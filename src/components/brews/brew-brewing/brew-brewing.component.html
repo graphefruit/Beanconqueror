@@ -1,384 +1,49 @@
 @if(choosenPreparation && baristamode === false) {
-  @if(uiShowSectionBeforeBrew()) {
-    <ion-card class="popover" style="display:flex; flex-direction: column;">
-      <ion-item lines="none">
-        <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{"BREW_HEADER_BEFORE_BREW" | translate }}</span>
-      </ion-item>
-      @for(field of brewFields().before; track field) {
-        @switch(field) {
-          @case ('grind_size') {
-            <ion-item lines="inset">
-              @if(settings.use_numeric_keyboard_for_grind_size !== true) {
-                <ion-input label-placement="stacked" label='{{"BREW_DATA_GRIND_SIZE" | translate}}' [(ngModel)]="data.grind_size" (ionInput)="touchGrind('grind_size')"
-                           placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_GRIND_SIZE' | translate}}" type="text" />
-              }
-              @if(settings.use_numeric_keyboard_for_grind_size === true) {
-                <ion-input label-placement="stacked" label='{{"BREW_DATA_GRIND_SIZE" | translate}}' [(ngModel)]="data.grind_size" (ionInput)="touchGrind('grind_size')"
-                           inputmode="decimal" placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_GRIND_SIZE' | translate}}" prevent-characters
-                           remove-empty-number type="text" />
-              }
-            </ion-item>
-          }
-          @case ('grind_weight') {
-            @if (data.bean_parts?.length > 1) {
-              @if (beanPartsPlace() === 'grind_weight') {
-                <ng-container [ngTemplateOutlet]="beanParts" />
-              }
-            } @else {
-              <ion-item lines="inset">
-                <ion-input #grindWeightInput label-placement="stacked" label='{{"BREW_DATA_GRIND_WEIGHT" | translate}}' [(ngModel)]="data.grind_weight" inputmode="decimal"
-                           placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_GRIND_WEIGHT' | translate}}" prevent-characters remove-empty-number
-                           type="text" />
-                <ion-button (click)="brewRatioCalculator()" [attr.aria-label]="'A11Y.BREW_RATIO_CALCULATOR' | translate" class="big-icon-only" fill="clear" slot="end" style="margin-left:0px;"
-                            tappable>
-                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-brew-ratio" slot="icon-only" />
-                </ion-button>
-                @if(graph()?.uiSmartScaleConnected) {
-                  <ion-button (click)="bluetoothScaleSetGrindWeight()" [attr.aria-label]="'A11Y.SET_GRIND_DOSE_FROM_SCALE' | translate" style="margin-left:0px;"
-                              class="big-icon-only" fill="clear" slot="end" tappable>
-                    <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
-                  </ion-button>
-                }
-              </ion-item>
-            }
-          }
-          @case ('brew_temperature') {
-            <ion-item lines="inset">
-              <ion-input label-placement="stacked" label='{{"BREW_DATA_BREW_TEMPERATURE" | translate}}' [(ngModel)]="data.brew_temperature" inputmode="decimal"
-                         placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BREW_TEMPERATURE' | translate}}" prevent-characters
-                         remove-empty-number type="text" />
-            </ion-item>
-          }
-          @case ('method_of_preparation') {
-            <ion-item lines="inset">
-              <ion-select label-placement="stacked" label='{{"BREW_DATA_PREPARATION_METHOD" | translate}}' [(ngModel)]="data.method_of_preparation"
-                          placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate}}" [showFinished]="false"
-                          appEntityPicker="preparation" (click)="preparationMethodFocused()" />
-            </ion-item>
-          }
-          @case ('bean_type') {
-            @if (data.bean_parts?.length > 1) {
-              <ng-container [ngTemplateOutlet]="beanParts" />
-            } @else {
-              <ion-item lines="inset">
-                <ion-select #beanSelect label-placement="stacked" label='{{"BREW_DATA_BEAN_TYPE" | translate}}' [(ngModel)]="data.bean" appEntityPicker="bean" [showFinished]="false"
-                            placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BEAN_TYPE' | translate}}" />
-                @if (anotherBeanUsable()) {
-                  <ion-button (click)="useAnotherBean()" [attr.aria-label]="'A11Y.BREW_USE_ANOTHER_BEAN' | translate"
-                              class="big-icon-only" fill="clear" slot="end" style="margin-left:0px;" tappable>
-                    <ion-icon aria-hidden="true" class="ion-color-accent" name="add-circle-outline" slot="icon-only" />
-                  </ion-button>
-                }
-              </ion-item>
-            }
-          }
-          @case ('mill') {
-            <ion-item lines="inset">
-              <ion-select label-placement="stacked" label='{{"BREW_DATA_MILL" | translate}}' [(ngModel)]="data.mill" (ngModelChange)="millChosen()" appEntityPicker="mill" [withBurrs]="true" [(millBurr)]="data.mill_burr" [keepsBurr]="isEdit" [showFinished]="false"
-                          placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_MILL' | translate}}" />
-            </ion-item>
-          }
-          @case ('mill_speed') {
-            @if(!(choosenMill) || (choosenMill | millFunctionPipe: MILL_FUNCTION_PIPE_ENUM.HAS_ADJUSTABLE_SPEED)) {
-              <ion-item lines="inset">
-                <ion-input label-placement="stacked" label='{{"BREW_DATA_MILL_SPEED" | translate}}' [(ngModel)]="data.mill_speed" (ionInput)="touchGrind('mill_speed')" inputmode="decimal"
-                           placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_MILL_SPEED' | translate}}" prevent-characters remove-empty-number
-                           type="text" />
-              </ion-item>
-            }
-          }
-          @case ('mill_timer') {
-            @if(!(choosenMill) || (choosenMill | millFunctionPipe: MILL_FUNCTION_PIPE_ENUM.HAS_TIMER)) {
-              <ion-item lines="inset">
-                <timer #brewMillTimer (timerTicked)="millTimerChanged($event)"
-                       [initialSeconds]="data.mill_timer" [initialMilliseconds]="data.mill_timer_milliseconds"
-                       label-id='brewMillTimer' label="{{'BREW_DATA_MILL_TIMER' | translate}}" timeInSeconds="0" />
-              </ion-item>
-            }
-          }
-          @case ('pressure_profile') {
-            <suggestion-list (picked)="data.pressure_profile = $event" [candidates]="storedPressureProfiles">
-              <ion-item lines="inset">
-                <ion-input label-placement="stacked" label='{{"BREW_DATA_PRESSURE_PROFILE" | translate}}'
-                           [(ngModel)]="data.pressure_profile" autocapitalize="sentences"
-                           placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_PRESSURE_PROFILE' | translate}}" spellcheck="false"
-                           type="text" />
-                @if((data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.IS_PRESSURE_PARAMETER_URL,data.pressure_profile])) {
-                  <ion-button style="margin-left:0px;" (click)="openURL(data.pressure_profile)"
-                              [attr.aria-label]="'A11Y.OPEN_PRESSURE_PROFILE_URL' | translate"
-                              class="big-icon-only" fill="clear" slot="end" tappable>
-                    <ion-icon aria-hidden="true" class="ion-color-accent" name="globe-outline" slot="icon-only" />
-                  </ion-button>
-                }
-              </ion-item>
-            </suggestion-list>
-          }
-          @case ('method_of_preparation_tool') {
-            <ion-item
-              [disabled]="!uiHasActivePreparationTools()" lines="inset">
-              <ion-select label-placement="stacked" label='{{"BREW_DATA_PREPARATION_METHOD_TOOL" | translate}}' [(ngModel)]="data.method_of_preparation_tools"
-                          placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate}}" [showFinished]="true"
-                          [multiple]="true" [preparationId]="data.method_of_preparation" appEntityPicker="preparation-tool" />
-            </ion-item>
-          }
-          @case ('water') {
-            <ion-item [disabled]="!uiHasWaterEntries()" lines="inset">
-              <ion-select label-placement="stacked" label='{{"BREW_DATA_WATER" | translate}}' [(ngModel)]="data.water" appEntityPicker="water" [showFinished]="isEdit === true"
-                          placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_WATER' | translate}}" />
-            </ion-item>
-          }
-          @case ('bean_weight_in') {
-            @if (data.bean_parts?.length > 1) {
-              @if (beanPartsPlace() === 'bean_weight_in') {
-                <ng-container [ngTemplateOutlet]="beanParts" />
-              }
-            } @else {
-            <ion-item lines="inset">
-              <ion-input #beanWeightInInput label-placement="stacked" label='{{"BREW_DATA_BEAN_WEIGHT_IN" | translate}}' [(ngModel)]="data.bean_weight_in" inputmode="decimal"
-                         placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BEAN_WEIGHT_IN' | translate}}" prevent-characters remove-empty-number
-                         type="text" />
-              @if(graph()?.uiSmartScaleConnected) {
-                <ion-button style="margin-left:0px;" (click)="bluetoothScaleSetBeanWeightIn()"
-                            [attr.aria-label]="'A11Y.SET_BEAN_WEIGHT_IN_FROM_SCALE' | translate"
-                            class="big-icon-only" fill="clear" slot="end" tappable>
-                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
-                </ion-button>
-              }
-            </ion-item>
-            }
-          }
-          @case ('vessel') {
-            <suggestion-list (picked)="data.vessel_name = $event.name; data.vessel_weight = $event.weight"
-                             [candidates]="storedVessels" [label]="vesselLabel">
-              <ion-item lines="inset">
-                <ion-row style="width:100%" class="ion-no-padding">
-                  <ion-col class="ion-no-padding vessel-name" size="7">
-                    <ion-input label-placement="stacked" label='{{"BREW_DATA_VESSEL_NAME" | translate}}'
-                               [(ngModel)]="data.vessel_name"
-                               placeholder="{{'BREW_DATA_VESSEL_NAME' | translate}}" type="text" />
-                  </ion-col>
-                  <ion-col class="ion-no-padding" size="5">
-                    <ion-input label-placement="stacked" label='{{"BREW_DATA_VESSEL_WEIGHT" | translate}}' [(ngModel)]="data.vessel_weight" inputmode="decimal"
-                               placeholder="{{'BREW_DATA_VESSEL_WEIGHT' | translate}}" prevent-characters remove-empty-number
-                               type="text" />
-                  </ion-col>
-                </ion-row>
-              </ion-item>
-            </suggestion-list>
-          }
-        }
+  <!-- One list of fields without sections. The machine and the devices with the graph are blocks, no fields: they stay at their
+       place before the first measured field, so a new layout never creates them anew. -->
+  @if(fields().before.length > 0) {
+    <ion-card class="popover brew-fields" style="display:flex; flex-direction: column;">
+      @for(field of fields().before; track field) {
+        <ng-container [ngTemplateOutlet]="brewField" [ngTemplateOutletContext]="{field: field}" />
       }
       <div class="last-item"></div>
     </ion-card>
   }
   <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' />
-  @if(uiShowSectionWhileBrew()) {
-    <ion-card class="popover" style="display:flex; flex-direction: column;">
-      <ion-item lines="none">
-        <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{"BREW_HEADER_WHILE_BREW" | translate }}</span>
-        @if(flowProfileDownloadable()) {
-          <ion-button (click)="downloadFlowProfile()"
-                      [attr.aria-label]="'A11Y.DOWNLOAD_FLOW_PROFILE' | translate"
-                      fill="clear" slot="end" style="margin-top: -4px;" tappable>
-            <ion-icon aria-hidden="true" name="download" slot="icon-only" />
-          </ion-button>
-        }
-        @if(brewBrewingGraphEl?.shallFlowProfileBeHidden()) {
-          <ion-button (click)="maximizeControlButtons()" [attr.aria-label]="'A11Y.MAXIMIZE_CONTROLS' | translate" fill="clear" slot="end" tappable>
-            <ion-icon aria-hidden="true" name="expand-outline" slot="icon-only" />
-          </ion-button>
-        } @else {
-          <ion-button (click)="chooseGraphToSetAsReference()" [attr.aria-label]="'A11Y.CHOOSE_REFERENCE_GRAPH' | translate" fill="clear" slot="end" tappable>
-            <ion-icon aria-hidden="true" name="analytics-outline" slot="icon-only" />
-          </ion-button>
-          <ion-button (click)="maximizeFlowGraph()" [attr.aria-label]="'A11Y.MAXIMIZE_FLOW_GRAPH' | translate" fill="clear" slot="end" tappable>
-            <ion-icon aria-hidden="true" name="expand-outline" slot="icon-only" />
-          </ion-button>
-        }
-      </ion-item>
-      <!-- The graph runs the brew with connected devices, and the header above reads it by its reference. It is
-           not repeated with the fields, which are laid out before and after it, so a new layout never recreates it. -->
-      @for(field of whileFieldsBeforeGraph(); track field) {
-        <ng-container [ngTemplateOutlet]="whileBrewField" [ngTemplateOutletContext]="{field: field}" />
+  <!-- Named without a heading: the form has no heading but its title. -->
+  <ion-card class="popover" role="group" [attr.aria-label]="'PREPARATION_MACHINE_DEVICES' | translate" style="display:flex; flex-direction: column;">
+    <ion-item lines="none">
+      @if(flowProfileDownloadable()) {
+        <ion-button (click)="downloadFlowProfile()"
+                    [attr.aria-label]="'A11Y.DOWNLOAD_FLOW_PROFILE' | translate"
+                    fill="clear" slot="end" style="margin-top: -4px;" tappable>
+          <ion-icon aria-hidden="true" name="download" slot="icon-only" />
+        </ion-button>
       }
-      <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' />
-      @for(field of whileFieldsAfterGraph(); track field) {
-        <ng-container [ngTemplateOutlet]="whileBrewField" [ngTemplateOutletContext]="{field: field}" />
+      @if(brewBrewingGraphEl?.shallFlowProfileBeHidden()) {
+        <ion-button (click)="maximizeControlButtons()" [attr.aria-label]="'A11Y.MAXIMIZE_CONTROLS' | translate" fill="clear" slot="end" tappable>
+          <ion-icon aria-hidden="true" name="expand-outline" slot="icon-only" />
+        </ion-button>
+      } @else {
+        <ion-button (click)="chooseGraphToSetAsReference()" [attr.aria-label]="'A11Y.CHOOSE_REFERENCE_GRAPH' | translate" fill="clear" slot="end" tappable>
+          <ion-icon aria-hidden="true" name="analytics-outline" slot="icon-only" />
+        </ion-button>
+        <ion-button (click)="maximizeFlowGraph()" [attr.aria-label]="'A11Y.MAXIMIZE_FLOW_GRAPH' | translate" fill="clear" slot="end" tappable>
+          <ion-icon aria-hidden="true" name="expand-outline" slot="icon-only" />
+        </ion-button>
       }
-      <div class="last-item"></div>
-    </ion-card>
-  }
-  @if(uiShowSectionAfterBrew()) {
-    <ion-card class="popover" style="clear:both;display:flex; flex-direction: column;">
-      <ion-item lines="none">
-        <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{"BREW_HEADER_AFTER_BREW" | translate }}</span>
-      </ion-item>
-      @for(field of brewFields().after; track field) {
-        @switch(field) {
-          @case ('brew_quantity') {
-            <ion-item lines="inset">
-              <ion-row style="width:100%">
-                <ion-col class="ion-no-padding" size="10">
-                  <ion-item class="ion-no-margin-important" lines='none'>
-                    <ion-label id='brew_quantity' position="stacked" aria-hidden="true">
-                      <div class="field-label">{{"BREW_DATA_BREW_QUANTITY" | translate}}</div>
-                      <p style="top: -7px; position: relative;">({{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}} , {{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_GRAMS_PER_LITER,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}})</p>
-                    </ion-label>
-                    <ion-input aria-labelledby='brew_quantity' [(ngModel)]="data.brew_quantity" inputmode="decimal"
-                               placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BREW_QUANTITY' | translate}}" prevent-characters
-                               remove-empty-number type="text" />
-                  </ion-item>
-                </ion-col>
-                <ion-col class="ion-no-padding ion-align-self-end" size="2">
-                  <ion-item class="ion-no-margin-important" lines='none'>
-                    <ion-select #brewQuantityType="ngModel" [attr.aria-label]="'A11Y.UNIT_OF' | translate: { field: ('BREW_DATA_BREW_QUANTITY' | translate) }" [(ngModel)]="data.brew_quantity_type"
-                                cancelText="{{'CANCEL'| translate }}" name="brewQuantityType" okText="{{'CHOOSE'| translate }}"
-                                style="max-width:100%;">
-                      @for(key of brewQuantityTypeEnums | keys; track key) {
-                        <ion-select-option value="{{key}}">
-                          {{brewQuantityTypeEnums[key]}}
-                        </ion-select-option>
-                      }
-                    </ion-select>
-                  </ion-item>
-                </ion-col>
-              </ion-row>
-              @if(graph()?.uiSmartScaleConnected) {
-                <ion-button style="margin-left:0px;" (click)="bluetoothScaleSetBrewQuantityWeight()"
-                            [attr.aria-label]="'A11Y.SET_BREW_WATER_QUANTITY_FROM_SCALE' | translate"
-                            class="big-icon-only" fill="clear" slot="end" tappable>
-                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
-                </ion-button>
-              }
-            </ion-item>
-          }
-          @case ('coffee_type') {
-            <suggestion-list (picked)="data.coffee_type = $event" [candidates]="storedCoffeeTypes">
-              <ion-item lines="inset">
-                <ion-input label-placement="stacked" label='{{"BREW_DATA_COFFEE_TYPE" | translate}}' [(ngModel)]="data.coffee_type" placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_COFFEE_TYPE' | translate}}"
-                  type="text" />
-              </ion-item>
-            </suggestion-list>
-          }
-          @case ('coffee_concentration') {
-            <ion-item lines="inset">
-              <ion-input label-placement="stacked" label='{{"BREW_DATA_COFFEE_CONCENTRATION" | translate}}' [(ngModel)]="data.coffee_concentration"
-                         placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_COFFEE_CONCENTRATION' | translate}}" type="text" />
-            </ion-item>
-          }
-          @case ('rating') {
-            <!-- The slider below says the name and the value. -->
-            <ion-item lines="none" aria-hidden="true">
-              <ion-label position="stacked" style="min-height:30px;">{{"BREW_DATA_RATING" | translate }}&nbsp;<ion-badge
-                style="vertical-align: top;">{{data.rating| toFixed: 2}}</ion-badge>
-              </ion-label>
-            </ion-item>
-            <ion-item style="" lines="inset">
-              <ion-range [rangeLabel]="'BREW_DATA_RATING' | translate" rangeOfMax [pinFormatter]="pinFormatter" [pin]="true" style='padding-left:15px;padding-right:15px;padding-bottom:0px;' (ionChange)="changedRating()" [(ngModel)]="data.rating" [max]="maxBrewRating" min="-1" snaps="true"
-                         [step]="settings.brew_rating_steps" >
-                @if (ratingStars()) {
-                  <div slot="end">
-                    <ngx-stars #brewStars [color]="'#BFB9B0'" [initialStars]="data.rating" [maxStars]="5" [readonly]="true"
-                               [wholeStars]="true" class="ion-float-right brew-stars" />
-                  </div>
-                }
-              </ion-range>
-            </ion-item>
-          }
-          @case ('note') {
-            <ion-item lines="inset">
-              <ion-label id='note' position="stacked" aria-hidden="true">{{"BREW_DATA_NOTES" | translate }}</ion-label>
-              <ion-textarea style='margin-top:20px;' [autoGrow]="true" aria-labelledby='note' [(ngModel)]="data.note" autocapitalize="sentences" autocomplete="true" autocorrect="true"
-                            placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_NOTES' | translate}}" rows="5" spellcheck="true" />
-            </ion-item>
-          }
-          @case ('brew_beverage_quantity') {
-            <ion-item lines="inset">
-              <ion-grid class="ion-no-padding">
-                <ion-row style="width:100%">
-                  <ion-col class="ion-no-padding" size="10">
-                    <ion-item class="ion-no-margin-important" lines='none'>
-                      <ion-label id='brew_beverage_quantity' position="stacked" aria-hidden="true">
-                        <div class="field-label">{{"BREW_DATA_BREW_BEVERAGE_QUANTITY" | translate}}</div>
-                        @if(espresso() || (data.brew_quantity <=0 && data.brew_beverage_quantity >0)) {
-                          <p style="top: -7px; position: relative;">
-                            ({{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}} , {{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_GRAMS_PER_LITER,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}})</p>
-                        }
-                      </ion-label>
-                      <ion-input aria-labelledby='brew_beverage_quantity' [(ngModel)]="data.brew_beverage_quantity" inputmode="decimal"
-                                 placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BREW_BEVERAGE_QUANTITY' | translate}}" prevent-characters
-                                 remove-empty-number type="text" />
-                    </ion-item>
-                  </ion-col>
-                  <ion-col class="ion-no-padding ion-align-self-end" size="2">
-                    <ion-item class="ion-no-margin-important" lines='none'>
-                      <ion-select #brewBeverageQuantityType="ngModel" [attr.aria-label]="'A11Y.UNIT_OF' | translate: { field: ('BREW_DATA_BREW_BEVERAGE_QUANTITY' | translate) }" [(ngModel)]="data.brew_beverage_quantity_type"
-                                  cancelText="{{'CANCEL'| translate }}" name="brewQuantityType" okText="{{'CHOOSE'| translate }}"
-                                  style="max-width:100%;">
-                        @for(key of brewQuantityTypeEnums | keys; track key) {
-                          <ion-select-option value="{{key}}">
-                            {{brewQuantityTypeEnums[key]}}
-                          </ion-select-option>
-                        }
-                      </ion-select>
-                    </ion-item>
-                  </ion-col>
-                </ion-row>
-              </ion-grid>
-              <ion-button style="margin-left:0px;" (click)="calculateBrewBeverageQuantity()" [attr.aria-label]="'A11Y.CALCULATE_BEVERAGE_QUANTITY' | translate" class="big-icon-only" fill="clear"
-                          slot="end" tappable>
-                <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-calculator" slot="icon-only" />
-              </ion-button>
-              @if(graph()?.uiSmartScaleConnected) {
-                <ion-button style="margin-left:0px;"
-                            (click)="bluetoothScaleSetBrewBeverageQuantityWeight()" [attr.aria-label]="'A11Y.SET_BEVERAGE_QUANTITY_FROM_SCALE' | translate" class="big-icon-only" fill="clear" slot="end"
-                            tappable>
-                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
-                </ion-button>
-              }
-            </ion-item>
-          }
-          @case ('tds') {
-            <ion-item lines="inset">
-              <ion-input label-placement="stacked" label='{{"BREW_DATA_TDS" | translate}}' [(ngModel)]="data.tds" inputmode="decimal"
-                         placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_TDS' | translate}}" prevent-characters remove-empty-number
-                         type="text" />
-              <ion-button (click)="calculateBrixToTds()" [attr.aria-label]="'A11Y.CALCULATE_BRIX_TO_TDS' | translate" class="big-icon-only" fill="clear" slot="end" tappable>
-                <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-refractometer" slot="icon-only" />
-              </ion-button>
-              @if(uiRefractometerConnected()) {
-                <ion-button style="margin-left:0px;" (click)="requestRefractometerRead()" [attr.aria-label]="'A11Y.READ_FROM_REFRACTOMETER' | translate" class="big-icon-only" fill="clear" slot="end" tappable>
-                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-microscope" slot="icon-only" />
-                </ion-button>
-              }
-            </ion-item>
-          }
-          @case ('calculated_extraction_yield') {
-            <ion-item lines="inset">
-              <ion-label>
-                {{'BREW_DATA_CALCULATED_EXTRACTION_YIELD' | translate}}: {{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_EXTRACTION_YIELD,data.tds,data.grind_weight,data.brew_beverage_quantity,data.brew_quantity]}}
-              </ion-label>
-              @if(data.tds && (data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_EXTRACTION_YIELD,data.tds,data.grind_weight,data.brew_beverage_quantity,data.brew_quantity])) {
-                <ion-button style="margin-left:0px;"
-                            (click)="showExtractionChart($event)" [attr.aria-label]="'A11Y.SHOW_EXTRACTION_CHART' | translate" class="big-icon-only" fill="clear" slot="end"
-                            tappable>
-                  <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-extraction-chart" slot="icon-only" />
-                </ion-button>
-              }
-            </ion-item>
-          }
-          @case ('set_custom_brew_time') {
-            <ion-item lines="inset">
-              <ion-input pickerField label-placement="stacked" label='{{"BREW_CREATION_DATE" | translate}}' readonly (click)="chooseDateTime($event);" [(data)]="customCreationDate" [transform-date]
-                         displayFormat="{{settings?.date_format}} HH:mm" />
-            </ion-item>
-          }
-          @case ('attachments') {
-            <div lines="inset">
-              <photo-add [(data)]="data" />
-            </div>
-          }
-        }
+    </ion-item>
+    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' />
+    <!-- The timer records the brew with the devices; without the field "Time" it stays here. -->
+    @if(!brewTimeShown()) {
+      <ng-container [ngTemplateOutlet]="brewTimer" />
+    }
+    <div class="last-item"></div>
+  </ion-card>
+  @if(fields().after.length > 0) {
+    <ion-card class="popover brew-fields" style="display:flex; flex-direction: column;">
+      @for(field of fields().after; track field) {
+        <ng-container [ngTemplateOutlet]="brewField" [ngTemplateOutletContext]="{field: field}" />
       }
       <div class="last-item"></div>
     </ion-card>
@@ -400,10 +65,170 @@
                 label="{{'BREW_DATA_TIME' | translate}}" />
   </ion-item>
 }
-<!-- A new layout can take a field to the other side of the graph or show it again, which creates its timer anew.
+<!-- A new layout can take a field to the other side of the blocks or show it again, which creates its timer anew.
      The timers of the stored times start with that time, so they never show another time than the one that is saved. -->
-<ng-template #whileBrewField let-field="field">
+<ng-template #brewField let-field="field">
   @switch(field) {
+    @case ('grind_size') {
+      <ion-item lines="inset">
+        @if(settings.use_numeric_keyboard_for_grind_size !== true) {
+          <ion-input label-placement="stacked" label='{{"BREW_DATA_GRIND_SIZE" | translate}}' [(ngModel)]="data.grind_size" (ionInput)="touchGrind('grind_size')"
+                     placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_GRIND_SIZE' | translate}}" type="text" />
+        }
+        @if(settings.use_numeric_keyboard_for_grind_size === true) {
+          <ion-input label-placement="stacked" label='{{"BREW_DATA_GRIND_SIZE" | translate}}' [(ngModel)]="data.grind_size" (ionInput)="touchGrind('grind_size')"
+                     inputmode="decimal" placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_GRIND_SIZE' | translate}}" prevent-characters
+                     remove-empty-number type="text" />
+        }
+      </ion-item>
+    }
+    @case ('grind_weight') {
+      @if (data.bean_parts?.length > 1) {
+        @if (beanPartsPlace() === 'grind_weight') {
+          <ng-container [ngTemplateOutlet]="beanParts" />
+        }
+      } @else {
+        <ion-item lines="inset">
+          <ion-input #grindWeightInput label-placement="stacked" label='{{"BREW_DATA_GRIND_WEIGHT" | translate}}' [(ngModel)]="data.grind_weight" inputmode="decimal"
+                     placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_GRIND_WEIGHT' | translate}}" prevent-characters remove-empty-number
+                     type="text" />
+          <ion-button (click)="brewRatioCalculator()" [attr.aria-label]="'A11Y.BREW_RATIO_CALCULATOR' | translate" class="big-icon-only" fill="clear" slot="end" style="margin-left:0px;"
+                      tappable>
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-brew-ratio" slot="icon-only" />
+          </ion-button>
+          @if(graph()?.uiSmartScaleConnected) {
+            <ion-button (click)="bluetoothScaleSetGrindWeight()" [attr.aria-label]="'A11Y.SET_GRIND_DOSE_FROM_SCALE' | translate" style="margin-left:0px;"
+                        class="big-icon-only" fill="clear" slot="end" tappable>
+              <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+            </ion-button>
+          }
+        </ion-item>
+      }
+    }
+    @case ('brew_temperature') {
+      <ion-item lines="inset">
+        <ion-input label-placement="stacked" label='{{"BREW_DATA_BREW_TEMPERATURE" | translate}}' [(ngModel)]="data.brew_temperature" inputmode="decimal"
+                   placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BREW_TEMPERATURE' | translate}}" prevent-characters
+                   remove-empty-number type="text" />
+      </ion-item>
+    }
+    @case ('method_of_preparation') {
+      <ion-item lines="inset">
+        <ion-select label-placement="stacked" label='{{"BREW_DATA_PREPARATION_METHOD" | translate}}' [(ngModel)]="data.method_of_preparation"
+                    placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate}}" [showFinished]="false"
+                    appEntityPicker="preparation" (click)="preparationMethodFocused()" />
+      </ion-item>
+    }
+    @case ('bean_type') {
+      @if (data.bean_parts?.length > 1) {
+        <ng-container [ngTemplateOutlet]="beanParts" />
+      } @else {
+        <ion-item lines="inset">
+          <ion-select #beanSelect label-placement="stacked" label='{{"BREW_DATA_BEAN_TYPE" | translate}}' [(ngModel)]="data.bean" appEntityPicker="bean" [showFinished]="false"
+                      placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BEAN_TYPE' | translate}}" />
+          @if (anotherBeanUsable()) {
+            <ion-button (click)="useAnotherBean()" [attr.aria-label]="'A11Y.BREW_USE_ANOTHER_BEAN' | translate"
+                        class="big-icon-only" fill="clear" slot="end" style="margin-left:0px;" tappable>
+              <ion-icon aria-hidden="true" class="ion-color-accent" name="add-circle-outline" slot="icon-only" />
+            </ion-button>
+          }
+        </ion-item>
+      }
+    }
+    @case ('mill') {
+      <ion-item lines="inset">
+        <ion-select label-placement="stacked" label='{{"BREW_DATA_MILL" | translate}}' [(ngModel)]="data.mill" (ngModelChange)="millChosen()" appEntityPicker="mill" [withBurrs]="true" [(millBurr)]="data.mill_burr" [keepsBurr]="isEdit" [showFinished]="false"
+                    placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_MILL' | translate}}" />
+      </ion-item>
+    }
+    @case ('mill_speed') {
+      @if(!(choosenMill) || (choosenMill | millFunctionPipe: MILL_FUNCTION_PIPE_ENUM.HAS_ADJUSTABLE_SPEED)) {
+        <ion-item lines="inset">
+          <ion-input label-placement="stacked" label='{{"BREW_DATA_MILL_SPEED" | translate}}' [(ngModel)]="data.mill_speed" (ionInput)="touchGrind('mill_speed')" inputmode="decimal"
+                     placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_MILL_SPEED' | translate}}" prevent-characters remove-empty-number
+                     type="text" />
+        </ion-item>
+      }
+    }
+    @case ('mill_timer') {
+      @if(!(choosenMill) || (choosenMill | millFunctionPipe: MILL_FUNCTION_PIPE_ENUM.HAS_TIMER)) {
+        <ion-item lines="inset">
+          <timer #brewMillTimer (timerTicked)="millTimerChanged($event)"
+                 [initialSeconds]="data.mill_timer" [initialMilliseconds]="data.mill_timer_milliseconds"
+                 label-id='brewMillTimer' label="{{'BREW_DATA_MILL_TIMER' | translate}}" timeInSeconds="0" />
+        </ion-item>
+      }
+    }
+    @case ('pressure_profile') {
+      <suggestion-list (picked)="data.pressure_profile = $event" [candidates]="storedPressureProfiles">
+        <ion-item lines="inset">
+          <ion-input label-placement="stacked" label='{{"BREW_DATA_PRESSURE_PROFILE" | translate}}'
+                     [(ngModel)]="data.pressure_profile" autocapitalize="sentences"
+                     placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_PRESSURE_PROFILE' | translate}}" spellcheck="false"
+                     type="text" />
+          @if((data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.IS_PRESSURE_PARAMETER_URL,data.pressure_profile])) {
+            <ion-button style="margin-left:0px;" (click)="openURL(data.pressure_profile)"
+                        [attr.aria-label]="'A11Y.OPEN_PRESSURE_PROFILE_URL' | translate"
+                        class="big-icon-only" fill="clear" slot="end" tappable>
+              <ion-icon aria-hidden="true" class="ion-color-accent" name="globe-outline" slot="icon-only" />
+            </ion-button>
+          }
+        </ion-item>
+      </suggestion-list>
+    }
+    @case ('method_of_preparation_tool') {
+      <ion-item
+        [disabled]="!uiHasActivePreparationTools()" lines="inset">
+        <ion-select label-placement="stacked" label='{{"BREW_DATA_PREPARATION_METHOD_TOOL" | translate}}' [(ngModel)]="data.method_of_preparation_tools"
+                    placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate}}" [showFinished]="true"
+                    [multiple]="true" [preparationId]="data.method_of_preparation" appEntityPicker="preparation-tool" />
+      </ion-item>
+    }
+    @case ('water') {
+      <ion-item [disabled]="!uiHasWaterEntries()" lines="inset">
+        <ion-select label-placement="stacked" label='{{"BREW_DATA_WATER" | translate}}' [(ngModel)]="data.water" appEntityPicker="water" [showFinished]="isEdit === true"
+                    placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_WATER' | translate}}" />
+      </ion-item>
+    }
+    @case ('bean_weight_in') {
+      @if (data.bean_parts?.length > 1) {
+        @if (beanPartsPlace() === 'bean_weight_in') {
+          <ng-container [ngTemplateOutlet]="beanParts" />
+        }
+      } @else {
+      <ion-item lines="inset">
+        <ion-input #beanWeightInInput label-placement="stacked" label='{{"BREW_DATA_BEAN_WEIGHT_IN" | translate}}' [(ngModel)]="data.bean_weight_in" inputmode="decimal"
+                   placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BEAN_WEIGHT_IN' | translate}}" prevent-characters remove-empty-number
+                   type="text" />
+        @if(graph()?.uiSmartScaleConnected) {
+          <ion-button style="margin-left:0px;" (click)="bluetoothScaleSetBeanWeightIn()"
+                      [attr.aria-label]="'A11Y.SET_BEAN_WEIGHT_IN_FROM_SCALE' | translate"
+                      class="big-icon-only" fill="clear" slot="end" tappable>
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+          </ion-button>
+        }
+      </ion-item>
+      }
+    }
+    @case ('vessel') {
+      <suggestion-list (picked)="data.vessel_name = $event.name; data.vessel_weight = $event.weight"
+                       [candidates]="storedVessels" [label]="vesselLabel">
+        <ion-item lines="inset">
+          <ion-row style="width:100%" class="ion-no-padding">
+            <ion-col class="ion-no-padding vessel-name" size="7">
+              <ion-input label-placement="stacked" label='{{"BREW_DATA_VESSEL_NAME" | translate}}'
+                         [(ngModel)]="data.vessel_name"
+                         placeholder="{{'BREW_DATA_VESSEL_NAME' | translate}}" type="text" />
+            </ion-col>
+            <ion-col class="ion-no-padding" size="5">
+              <ion-input label-placement="stacked" label='{{"BREW_DATA_VESSEL_WEIGHT" | translate}}' [(ngModel)]="data.vessel_weight" inputmode="decimal"
+                         placeholder="{{'BREW_DATA_VESSEL_WEIGHT' | translate}}" prevent-characters remove-empty-number
+                         type="text" />
+            </ion-col>
+          </ion-row>
+        </ion-item>
+      </suggestion-list>
+    }
     @case ('brew_temperature_time') {
       <ion-item lines="inset">
         <timer #brewTemperatureTime (timerTicked)="temperatureTimeChanged($event)"
@@ -412,18 +237,7 @@
       </ion-item>
     }
     @case ('brew_time') {
-      <ion-item lines="inset">
-        <brew-timer #timer (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
-                    (timerTicked)="brewTimeTicked($event)" (timerStartPressed)="timerStartPressed($event)"
-                    (timerResumedPressed)="timerResumedPressed($event)" (timerStarted)="timerStarted($event)"
-                    (timerResumed)="timerResumed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
-                    (ignoreWeight)="ignoreWeightClicked()"
-                    (unignoreWeight)="unignoreWeightClicked()"
-                    (tareScale)="tareScale($event)" [initialSeconds]="data.brew_time" [initialMilliseconds]="data.brew_time_milliseconds"
-                    [bloomTimerVisible]="bloomTimerShown()" [dripTimerVisible]="dripTimerShown()"
-                    [startLabel]="preparationDeviceSection()?.sanremoStart()"
-                    label="{{'BREW_DATA_TIME' | translate}}" />
-      </ion-item>
+      <ng-container [ngTemplateOutlet]="brewTimer" />
     }
     @case ('calculated_coffee_brew_time') {
       <ion-item lines="full">
@@ -446,7 +260,184 @@
                label-id='brewFirstDripTime' label="{{'BREW_DATA_COFFEE_FIRST_DRIP_TIME' | translate}}" />
       </ion-item>
     }
+    @case ('brew_quantity') {
+      <ion-item lines="inset">
+        <ion-row style="width:100%">
+          <ion-col class="ion-no-padding" size="10">
+            <ion-item class="ion-no-margin-important" lines='none'>
+              <ion-label id='brew_quantity' position="stacked" aria-hidden="true">
+                <div class="field-label">{{"BREW_DATA_BREW_QUANTITY" | translate}}</div>
+                <p style="top: -7px; position: relative;">({{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}} , {{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_GRAMS_PER_LITER,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}})</p>
+              </ion-label>
+              <ion-input aria-labelledby='brew_quantity' [(ngModel)]="data.brew_quantity" inputmode="decimal"
+                         placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BREW_QUANTITY' | translate}}" prevent-characters
+                         remove-empty-number type="text" />
+            </ion-item>
+          </ion-col>
+          <ion-col class="ion-no-padding ion-align-self-end" size="2">
+            <ion-item class="ion-no-margin-important" lines='none'>
+              <ion-select #brewQuantityType="ngModel" [attr.aria-label]="'A11Y.UNIT_OF' | translate: { field: ('BREW_DATA_BREW_QUANTITY' | translate) }" [(ngModel)]="data.brew_quantity_type"
+                          cancelText="{{'CANCEL'| translate }}" name="brewQuantityType" okText="{{'CHOOSE'| translate }}"
+                          style="max-width:100%;">
+                @for(key of brewQuantityTypeEnums | keys; track key) {
+                  <ion-select-option value="{{key}}">
+                    {{brewQuantityTypeEnums[key]}}
+                  </ion-select-option>
+                }
+              </ion-select>
+            </ion-item>
+          </ion-col>
+        </ion-row>
+        @if(graph()?.uiSmartScaleConnected) {
+          <ion-button style="margin-left:0px;" (click)="bluetoothScaleSetBrewQuantityWeight()"
+                      [attr.aria-label]="'A11Y.SET_BREW_WATER_QUANTITY_FROM_SCALE' | translate"
+                      class="big-icon-only" fill="clear" slot="end" tappable>
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+          </ion-button>
+        }
+      </ion-item>
+    }
+    @case ('coffee_type') {
+      <suggestion-list (picked)="data.coffee_type = $event" [candidates]="storedCoffeeTypes">
+        <ion-item lines="inset">
+          <ion-input label-placement="stacked" label='{{"BREW_DATA_COFFEE_TYPE" | translate}}' [(ngModel)]="data.coffee_type" placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_COFFEE_TYPE' | translate}}"
+            type="text" />
+        </ion-item>
+      </suggestion-list>
+    }
+    @case ('coffee_concentration') {
+      <ion-item lines="inset">
+        <ion-input label-placement="stacked" label='{{"BREW_DATA_COFFEE_CONCENTRATION" | translate}}' [(ngModel)]="data.coffee_concentration"
+                   placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_COFFEE_CONCENTRATION' | translate}}" type="text" />
+      </ion-item>
+    }
+    @case ('rating') {
+      <!-- The slider below says the name and the value. -->
+      <ion-item lines="none" aria-hidden="true">
+        <ion-label position="stacked" style="min-height:30px;">{{"BREW_DATA_RATING" | translate }}&nbsp;<ion-badge
+          style="vertical-align: top;">{{data.rating| toFixed: 2}}</ion-badge>
+        </ion-label>
+      </ion-item>
+      <ion-item style="" lines="inset">
+        <ion-range [rangeLabel]="'BREW_DATA_RATING' | translate" rangeOfMax [pinFormatter]="pinFormatter" [pin]="true" style='padding-left:15px;padding-right:15px;padding-bottom:0px;' (ionChange)="changedRating()" [(ngModel)]="data.rating" [max]="maxBrewRating" min="-1" snaps="true"
+                   [step]="settings.brew_rating_steps" >
+          @if (ratingStars()) {
+            <div slot="end">
+              <ngx-stars #brewStars [color]="'#BFB9B0'" [initialStars]="data.rating" [maxStars]="5" [readonly]="true"
+                         [wholeStars]="true" class="ion-float-right brew-stars" />
+            </div>
+          }
+        </ion-range>
+      </ion-item>
+    }
+    @case ('note') {
+      <ion-item lines="inset">
+        <ion-label id='note' position="stacked" aria-hidden="true">{{"BREW_DATA_NOTES" | translate }}</ion-label>
+        <ion-textarea style='margin-top:20px;' [autoGrow]="true" aria-labelledby='note' [(ngModel)]="data.note" autocapitalize="sentences" autocomplete="true" autocorrect="true"
+                      placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_NOTES' | translate}}" rows="5" spellcheck="true" />
+      </ion-item>
+    }
+    @case ('brew_beverage_quantity') {
+      <ion-item lines="inset">
+        <ion-grid class="ion-no-padding">
+          <ion-row style="width:100%">
+            <ion-col class="ion-no-padding" size="10">
+              <ion-item class="ion-no-margin-important" lines='none'>
+                <ion-label id='brew_beverage_quantity' position="stacked" aria-hidden="true">
+                  <div class="field-label">{{"BREW_DATA_BREW_BEVERAGE_QUANTITY" | translate}}</div>
+                  @if(espresso() || (data.brew_quantity <=0 && data.brew_beverage_quantity >0)) {
+                    <p style="top: -7px; position: relative;">
+                      ({{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}} , {{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_GRAMS_PER_LITER,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}})</p>
+                  }
+                </ion-label>
+                <ion-input aria-labelledby='brew_beverage_quantity' [(ngModel)]="data.brew_beverage_quantity" inputmode="decimal"
+                           placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BREW_BEVERAGE_QUANTITY' | translate}}" prevent-characters
+                           remove-empty-number type="text" />
+              </ion-item>
+            </ion-col>
+            <ion-col class="ion-no-padding ion-align-self-end" size="2">
+              <ion-item class="ion-no-margin-important" lines='none'>
+                <ion-select #brewBeverageQuantityType="ngModel" [attr.aria-label]="'A11Y.UNIT_OF' | translate: { field: ('BREW_DATA_BREW_BEVERAGE_QUANTITY' | translate) }" [(ngModel)]="data.brew_beverage_quantity_type"
+                            cancelText="{{'CANCEL'| translate }}" name="brewQuantityType" okText="{{'CHOOSE'| translate }}"
+                            style="max-width:100%;">
+                  @for(key of brewQuantityTypeEnums | keys; track key) {
+                    <ion-select-option value="{{key}}">
+                      {{brewQuantityTypeEnums[key]}}
+                    </ion-select-option>
+                  }
+                </ion-select>
+              </ion-item>
+            </ion-col>
+          </ion-row>
+        </ion-grid>
+        <ion-button style="margin-left:0px;" (click)="calculateBrewBeverageQuantity()" [attr.aria-label]="'A11Y.CALCULATE_BEVERAGE_QUANTITY' | translate" class="big-icon-only" fill="clear"
+                    slot="end" tappable>
+          <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-calculator" slot="icon-only" />
+        </ion-button>
+        @if(graph()?.uiSmartScaleConnected) {
+          <ion-button style="margin-left:0px;"
+                      (click)="bluetoothScaleSetBrewBeverageQuantityWeight()" [attr.aria-label]="'A11Y.SET_BEVERAGE_QUANTITY_FROM_SCALE' | translate" class="big-icon-only" fill="clear" slot="end"
+                      tappable>
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
+          </ion-button>
+        }
+      </ion-item>
+    }
+    @case ('tds') {
+      <ion-item lines="inset">
+        <ion-input label-placement="stacked" label='{{"BREW_DATA_TDS" | translate}}' [(ngModel)]="data.tds" inputmode="decimal"
+                   placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_TDS' | translate}}" prevent-characters remove-empty-number
+                   type="text" />
+        <ion-button (click)="calculateBrixToTds()" [attr.aria-label]="'A11Y.CALCULATE_BRIX_TO_TDS' | translate" class="big-icon-only" fill="clear" slot="end" tappable>
+          <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-refractometer" slot="icon-only" />
+        </ion-button>
+        @if(uiRefractometerConnected()) {
+          <ion-button style="margin-left:0px;" (click)="requestRefractometerRead()" [attr.aria-label]="'A11Y.READ_FROM_REFRACTOMETER' | translate" class="big-icon-only" fill="clear" slot="end" tappable>
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-microscope" slot="icon-only" />
+          </ion-button>
+        }
+      </ion-item>
+    }
+    @case ('calculated_extraction_yield') {
+      <ion-item lines="inset">
+        <ion-label>
+          {{'BREW_DATA_CALCULATED_EXTRACTION_YIELD' | translate}}: {{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_EXTRACTION_YIELD,data.tds,data.grind_weight,data.brew_beverage_quantity,data.brew_quantity]}}
+        </ion-label>
+        @if(data.tds && (data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_EXTRACTION_YIELD,data.tds,data.grind_weight,data.brew_beverage_quantity,data.brew_quantity])) {
+          <ion-button style="margin-left:0px;"
+                      (click)="showExtractionChart($event)" [attr.aria-label]="'A11Y.SHOW_EXTRACTION_CHART' | translate" class="big-icon-only" fill="clear" slot="end"
+                      tappable>
+            <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-extraction-chart" slot="icon-only" />
+          </ion-button>
+        }
+      </ion-item>
+    }
+    @case ('set_custom_brew_time') {
+      <ion-item lines="inset">
+        <ion-input pickerField label-placement="stacked" label='{{"BREW_CREATION_DATE" | translate}}' readonly (click)="chooseDateTime($event);" [(data)]="customCreationDate" [transform-date]
+                   displayFormat="{{settings?.date_format}} HH:mm" />
+      </ion-item>
+    }
+    @case ('attachments') {
+      <div lines="inset">
+        <photo-add [(data)]="data" />
+      </div>
+    }
   }
+</ng-template>
+<ng-template #brewTimer>
+  <ion-item lines="inset">
+    <brew-timer #timer (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
+                (timerTicked)="brewTimeTicked($event)" (timerStartPressed)="timerStartPressed($event)"
+                (timerResumedPressed)="timerResumedPressed($event)" (timerStarted)="timerStarted($event)"
+                (timerResumed)="timerResumed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
+                (ignoreWeight)="ignoreWeightClicked()"
+                (unignoreWeight)="unignoreWeightClicked()"
+                (tareScale)="tareScale($event)" [initialSeconds]="data.brew_time" [initialMilliseconds]="data.brew_time_milliseconds"
+                [bloomTimerVisible]="bloomTimerShown()" [dripTimerVisible]="dripTimerShown()"
+                [startLabel]="preparationDeviceSection()?.sanremoStart()"
+                label="{{'BREW_DATA_TIME' | translate}}" />
+  </ion-item>
 </ng-template>
 <ng-template #beanParts>
   <brew-bean-parts (partRemoved)="beanPartRemoved($event)" (partsChange)="beanPartsChanged($event)" (ratioCalculatorRequested)="brewRatioCalculator()"

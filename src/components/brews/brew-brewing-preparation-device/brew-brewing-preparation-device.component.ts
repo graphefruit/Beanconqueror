@@ -1330,6 +1330,7 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
+    this.brewComponent.measured.add('brew_beverage_quantity');
 
     try {
       const globalStopWeight: number =
@@ -1352,6 +1353,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.brewComponent.customCreationDate = '';
     }
 
+    this.brewComponent.measured.add('brew_time');
     this.brewComponent.timer?.setTime(seconds, milliseconds);
     this.brewComponent.timer?.changeEvent();
 
@@ -1409,6 +1411,7 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
+    this.brewComponent.measured.add('brew_beverage_quantity');
     this.brewComponent.data.brew_beverage_quantity = lastEntry.actual_weight;
 
     if (_historyData.profile?.name && this.isProfileParameterActive()) {
@@ -1428,6 +1431,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.brewComponent.customCreationDate = '';
     }
 
+    this.brewComponent.measured.add('brew_time');
     this.brewComponent.timer?.setTime(seconds, milliseconds);
     this.brewComponent.timer?.changeEvent();
 
@@ -1487,6 +1491,7 @@ export class BrewBrewingPreparationDeviceComponent
 
     const newBrewFlow = shotData.brewFlow;
     const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
+    this.brewComponent.measured.add('brew_beverage_quantity');
 
     this.brewComponent.data.brew_beverage_quantity =
       lastEntry.actual_weight || (shotData.notes?.doseOut ?? 0);
@@ -1619,6 +1624,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.brewComponent.changedRating();
     }
 
+    this.brewComponent.measured.add('brew_time');
     this.brewComponent.timer?.setTime(shotData.duration / 1000, 0);
     this.brewComponent.timer?.changeEvent();
 

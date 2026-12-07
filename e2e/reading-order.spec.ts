@@ -50,15 +50,16 @@ async function startWithBrewTemperatureFirst(page: Page): Promise<void> {
   });
 }
 
-/** A section card ("Before brewing", …) of the dialog on top. */
-function section(page: Page, title: string): Locator {
+/** The dialog on top. */
+function topModal(page: Page): Locator {
   // Ionic projects modal content into the dialog through a slot, so the
-  // card is found below the modal element rather than its dialog role.
-  return page
-    .locator('ion-modal')
-    .last()
-    .locator('ion-card')
-    .filter({ has: page.getByText(title, { exact: true }) });
+  // cards are found below the modal element rather than its dialog role.
+  return page.locator('ion-modal').last();
+}
+
+/** The cards of the fields of the dialog on top, around the blocks. */
+function fieldCards(page: Page): Locator {
+  return topModal(page).locator('ion-card.brew-fields');
 }
 
 interface Row {
@@ -67,19 +68,15 @@ interface Row {
 }
 
 /**
- * The rows of a section in the order of the markup, with their position on
- * screen. The section title and the closing spacer are left out, and so are
- * rows without height (the brew graph while no device is connected), which
- * have no place on screen to compare.
+ * The rows of the fields in the order of the markup, with their position on
+ * screen. The closing spacers are left out, and so are rows without height,
+ * which have no place on screen to compare.
  */
-async function rowsOf(card: Locator): Promise<Row[]> {
-  return card.evaluate((element) =>
-    [...element.children]
-      .filter(
-        (row) =>
-          !row.querySelector('.ion-title') &&
-          !row.classList.contains('last-item'),
-      )
+async function rowsOf(cards: Locator): Promise<Row[]> {
+  return cards.evaluateAll((elements) =>
+    elements
+      .flatMap((element) => [...element.children])
+      .filter((row) => !row.classList.contains('last-item'))
       .map((row) => {
         const box = row.getBoundingClientRect();
         // Ionic keeps the label of inputs and selects in a property.
@@ -104,21 +101,23 @@ async function rowsOf(card: Locator): Promise<Row[]> {
 }
 
 /**
- * Expects a section to list its rows in the markup in the order they are
- * shown from top to bottom, and returns that order.
+ * Expects the fields to be listed in the markup in the order they are shown
+ * from top to bottom, one list without sections, and returns that order.
  */
-async function expectReadingOrder(
-  page: Page,
-  title: string,
-): Promise<string[]> {
-  const card = section(page, title);
-  await expect(card).toBeVisible();
-  const rows = await rowsOf(card);
+async function expectReadingOrder(page: Page): Promise<string[]> {
+  const cards = fieldCards(page);
+  await expect(cards.first()).toBeVisible();
+  for (const name of ['Before brewing', 'While brewing', 'After brewing']) {
+    await expect(topModal(page).getByText(name, { exact: true })).toHaveCount(
+      0,
+    );
+  }
+  const rows = await rowsOf(cards);
   const markup = rows.map((row) => row.label);
   const screen = [...rows]
     .sort((a, b) => a.top - b.top)
     .map((row) => row.label);
-  expect(markup, `${title}: markup order equals screen order`).toEqual(screen);
+  expect(markup, 'markup order equals screen order').toEqual(screen);
   return markup;
 }
 
@@ -128,7 +127,7 @@ test('the brew form reads its fields in the sorted order', async ({
   await startWithBrewTemperatureFirst(page);
   await openAddBrew(page);
 
-  expect(await expectReadingOrder(page, 'Before brewing')).toEqual([
+  expect((await expectReadingOrder(page)).slice(0, 6)).toEqual([
     'Brew Temperature',
     'Bean Type',
     'Ground Coffee (gr)',
@@ -136,13 +135,9 @@ test('the brew form reads its fields in the sorted order', async ({
     'Grind Setting',
     'Preparation method',
   ]);
-  await expectReadingOrder(page, 'While brewing');
-  // Not sorted here, but the default order already shows the beverage
-  // quantity between the amount of water and the rating.
-  await expectReadingOrder(page, 'After brewing');
 
-  await testInfo.attach('before brewing (aria snapshot)', {
-    body: await section(page, 'Before brewing').ariaSnapshot(),
+  await testInfo.attach('brew form (aria snapshot)', {
+    body: await topModal(page).ariaSnapshot(),
     contentType: 'text/plain',
   });
 });
@@ -153,7 +148,7 @@ test('the brew details read their fields in the sorted order', async ({
   await startWithBrewTemperatureFirst(page);
   await brewAction(page, 'Details');
 
-  expect(await expectReadingOrder(page, 'Before brewing')).toEqual([
+  expect((await expectReadingOrder(page)).slice(0, 7)).toEqual([
     'Brew Temperature:',
     'Bean Type:',
     'Brew Ratio:',
@@ -162,11 +157,9 @@ test('the brew details read their fields in the sorted order', async ({
     'Grind Setting:',
     'Preparation method:',
   ]);
-  await expectReadingOrder(page, 'While brewing');
-  await expectReadingOrder(page, 'After brewing');
 
-  await testInfo.attach('before brewing (aria snapshot)', {
-    body: await section(page, 'Before brewing').ariaSnapshot(),
+  await testInfo.attach('brew details (aria snapshot)', {
+    body: await topModal(page).ariaSnapshot(),
     contentType: 'text/plain',
   });
 });
@@ -180,18 +173,17 @@ test('the brew graph stays in the brew form when the brew time is hidden', async
   await backToBrews(page);
 
   await openAddBrewWithoutTime(page, 'Not now');
-  await expect(brewField(page, 'Time')).toHaveCount(0);
   await expect(brewField(page, 'Bloom Time / Pre-infusion')).toBeVisible();
   // The graph runs the brew with connected devices (scale, pressure, brew by
-  // weight); the section header reads it to offer its controls. The web build
-  // reports the scale as connected, so the header settles on the graph.
-  await expect(
-    section(page, 'While brewing').locator('brew-brewing-graph'),
-  ).toHaveCount(1);
+  // weight) as a block beside the fields, with the timer that records the
+  // brew. The web build reports the scale as connected, so the block offers
+  // the controls of the graph.
+  await expect(topModal(page).locator('brew-brewing-graph')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Start timer' })).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Maximize flow graph' }),
   ).toBeVisible();
-  await expectReadingOrder(page, 'While brewing');
+  await expectReadingOrder(page);
 });
 
 test('Tab moves through the brew form in the sorted order', async ({

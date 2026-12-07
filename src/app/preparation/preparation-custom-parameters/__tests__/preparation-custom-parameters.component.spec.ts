@@ -1,4 +1,8 @@
-import { provideZonelessChangeDetection, WritableSignal } from '@angular/core';
+import {
+  provideZonelessChangeDetection,
+  signal,
+  WritableSignal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -8,14 +12,20 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
-import { ManageCustomParameterComponent } from '../../../../components/parameter/manage-custom-parameter/manage-custom-parameter.component';
-import { SortCustomParameterComponent } from '../../../../components/parameter/sort-custom-parameter/sort-custom-parameter.component';
+import { BrewFieldListComponent } from '../../../../components/parameter/brew-field-list/brew-field-list.component';
+import { BrewFieldPreviewComponent } from '../../../../components/parameter/brew-field-preview/brew-field-preview.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import {
+  readBrewFieldOrder,
+  writtenBrewOrder,
+} from '../../../../stores/brews/brew-field-order-rules';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { PreparationCustomParametersComponent } from '../preparation-custom-parameters.component';
 
 function storedMethod(
@@ -32,6 +42,9 @@ describe('PreparationCustomParametersComponent', () => {
   let dismiss: jasmine.Spy;
   let saveCustomParameters: jasmine.Spy;
   let showMessage: jasmine.Spy;
+  let split: WritableSignal<boolean>;
+  /** The settings sort the time first. */
+  const settingsOrder = writtenBrewOrder(['brew_time']);
 
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
@@ -39,6 +52,7 @@ describe('PreparationCustomParametersComponent', () => {
       .createSpy('saveCustomParameters')
       .and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
+    split = signal(false);
     TestBed.configureTestingModule({
       imports: [
         PreparationCustomParametersComponent,
@@ -50,7 +64,15 @@ describe('PreparationCustomParametersComponent', () => {
         { provide: PreparationCommands, useValue: { saveCustomParameters } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: UISettingsStorage, useValue: {} },
+        {
+          provide: SettingsStore,
+          useValue: { settings: () => ({ brew_order: settingsOrder }) },
+        },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+        {
+          provide: TabletLayoutService,
+          useValue: { split, tablet: signal(false) },
+        },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -58,11 +80,15 @@ describe('PreparationCustomParametersComponent', () => {
     translate.use('en');
   });
 
-  async function render(stored: DeepReadonly<IPreparation>) {
+  async function render(
+    stored: DeepReadonly<IPreparation>,
+    adding?: Preparation,
+  ) {
     const fixture = TestBed.createComponent(
       PreparationCustomParametersComponent,
     );
     fixture.componentRef.setInput('preparation', stored);
+    fixture.componentRef.setInput('adding', adding);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     const tabs = () =>
@@ -72,49 +98,73 @@ describe('PreparationCustomParametersComponent', () => {
     return { fixture, element, tabs, dialog: fixture.componentInstance };
   }
 
-  it('names the dialog and shows the tabs only with custom parameters', async () => {
+  it('is named "Fields and hints" and shows the fields only with custom parameters', async () => {
     const { element, tabs } = await render(storedMethod(false));
 
     expect(
       element
         .querySelector('[role="heading"][aria-level="1"]')
         ?.textContent?.trim(),
-    ).toBe(en.EDIT_PREPARATION_CUSTOM_PARAMETERS);
+    ).toBe(en.PREPARATION_DETAIL_FIELDS_SECTION);
     expect(element.querySelector('ion-checkbox')?.textContent?.trim()).toBe(
       en.ENABLE_PREPARATION_CUSTOM_PARAMETERS,
     );
     expect(tabs()).toEqual([]);
   });
 
-  it('shows the five tabs and the chosen one', async () => {
-    const { fixture, tabs, dialog } = await render(storedMethod(true));
+  it('shows the one list of fields or its preview', async () => {
+    const { fixture, element, tabs, dialog } = await render(storedMethod(true));
+    const shown = (type: unknown) =>
+      fixture.debugElement.query(By.directive(type as never));
 
-    expect(tabs()).toEqual([
-      en.CUSTOM_MANAGE_PARAMETERS,
-      en.CUSTOM_DEFAULT_PARAMETERS,
-      en.CUSTOM_SORT_PARAMETERS,
-      en.CUSTOM_LIST_VIEW_PARAMETERS,
-      en.CUSTOM_REPEAT_PARAMETERS,
-    ]);
-    const manage = fixture.debugElement.query(
-      By.directive(ManageCustomParameterComponent),
-    );
-    // The tab changes the dialog's copy, which it stores.
     expect(
-      (manage.componentInstance as ManageCustomParameterComponent).data(),
+      element.querySelector('ion-segment')?.getAttribute('aria-label'),
+    ).toBe(en.VIEW);
+    expect(tabs()).toEqual([
+      en.PREPARATION_FORM_FIELDS,
+      en.PREPARATION_FIELDS_PREVIEW,
+    ]);
+    // The list changes the dialog's copy, which it stores.
+    expect(
+      (
+        shown(BrewFieldListComponent)
+          .componentInstance as BrewFieldListComponent
+      ).data(),
     ).toBe(dialog.data);
+    expect(shown(BrewFieldPreviewComponent)).toBeNull();
 
     (dialog as unknown as { segment: WritableSignal<string> }).segment.set(
-      'sort',
+      'preview',
     );
     await fixture.whenStable();
 
+    expect(shown(BrewFieldPreviewComponent)).not.toBeNull();
+    expect(shown(BrewFieldListComponent)).toBeNull();
+  });
+
+  it('shows list and preview side by side on a wide tablet', async () => {
+    split.set(true);
+    const { fixture, tabs } = await render(storedMethod(true));
+
+    expect(tabs()).toEqual([]);
     expect(
-      fixture.debugElement.query(By.directive(SortCustomParameterComponent)),
+      fixture.debugElement.query(By.directive(BrewFieldListComponent)),
     ).not.toBeNull();
     expect(
-      fixture.debugElement.query(By.directive(ManageCustomParameterComponent)),
-    ).toBeNull();
+      fixture.debugElement.query(By.directive(BrewFieldPreviewComponent)),
+    ).not.toBeNull();
+  });
+
+  it('changes a method being added in place and stores nothing', async () => {
+    const adding = new Preparation();
+    const { dialog } = await render(storedMethod(false), adding);
+
+    expect(dialog.data).toBe(adding);
+    dialog.data.use_custom_parameters = true;
+    await dialog.save();
+
+    expect(readBrewFieldOrder(adding.brew_order)[0]).toBe('brew_time');
+    expect(saveCustomParameters).not.toHaveBeenCalled();
   });
 
   it('stores the switch through the commands on a copy of the stored method', async () => {
@@ -128,6 +178,30 @@ describe('PreparationCustomParametersComponent', () => {
     expect(dialog.data).toBeInstanceOf(Preparation);
     expect(stored.use_custom_parameters).toBeFalse();
     expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('starts the own fields with the order of the settings, not of the class', async () => {
+    const { dialog } = await render(storedMethod(false));
+
+    dialog.data.use_custom_parameters = true;
+    await dialog.save();
+
+    expect(readBrewFieldOrder(dialog.data.brew_order)[0]).toBe('brew_time');
+    expect(dialog.data.brew_order.getLabel('note')).toBe('BREW_DATA_NOTES');
+    expect(saveCustomParameters).toHaveBeenCalledOnceWith(dialog.data);
+  });
+
+  it('keeps the order a method sorted before', async () => {
+    const stored = JSON.parse(
+      JSON.stringify(storedMethod(false)),
+    ) as IPreparation;
+    stored.brew_order.after.attachments = 0;
+    const { dialog } = await render(stored);
+
+    dialog.data.use_custom_parameters = true;
+    await dialog.save();
+
+    expect(readBrewFieldOrder(dialog.data.brew_order)[17]).toBe('attachments');
   });
 
   it('reports once when the switch could not be stored', async () => {

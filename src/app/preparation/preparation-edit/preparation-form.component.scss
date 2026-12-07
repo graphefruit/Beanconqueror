@@ -159,20 +159,33 @@ ion-list.fields-row {
   }
 }
 
-.preset-title,
-.preset-sub {
-  display: block;
-}
-
 .preset-title {
   font-weight: 700;
   line-height: var(--bq-leading-heading);
 }
 
-.preset-sub {
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
+.preset-count {
   color: var(--bq-text-secondary);
+}
+
+// Indented to the text of the presets: it belongs to the chosen one.
+.overview {
+  --padding-start: calc(var(--bq-card-pad) + 1.25em + var(--bq-space-3));
+
+  .navrow {
+    min-height: 56px;
+  }
+
+  .overview-label {
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-heading);
+  }
+
+  // Names are never split inside a word.
+  .names {
+    hyphens: manual;
+    overflow-wrap: break-word;
+  }
 }
 
 .machine-note {

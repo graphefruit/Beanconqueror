@@ -1,0 +1,70 @@
+<ion-header>
+  <ion-toolbar class="bq-head bq-head--sheet">
+    <ion-title>
+      <span id="brew-field-sheet-title" role="heading" aria-level="1" tabindex="-1">{{ row().name }}</span>
+    </ion-title>
+    <ion-buttons slot="end">
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  @if (row().hints.length > 0) {
+    <div class="hints">
+      @for (hint of row().hints; track hint) {
+        <p>{{ hint | translate }}</p>
+      }
+    </div>
+  }
+  @if (row().preset || row().card || row().repeat) {
+    <ion-list class="bq-rows" inset>
+      @if (row().preset; as preset) {
+        <ion-item>
+          <ion-toggle
+            justify="space-between"
+            [checked]="preset.on"
+            [disabled]="preset.locked"
+            (ionChange)="toggle('default_last_coffee_parameters', $event.detail.checked)"
+          >
+            <span class="label">{{ 'PREPARATION_FIELD_PRESET' | translate }}</span>
+            <span class="sub">{{ 'PREPARATION_FIELD_PRESET_HINT' | translate }}</span>
+          </ion-toggle>
+        </ion-item>
+      }
+      @if (row().card; as card) {
+        <ion-item>
+          <ion-toggle
+            justify="space-between"
+            [checked]="card.on"
+            [disabled]="card.locked"
+            (ionChange)="toggle('visible_list_view_parameters', $event.detail.checked)"
+          >
+            <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>
+            <span class="sub">{{ 'PREPARATION_FIELD_ON_CARD_HINT' | translate }}</span>
+          </ion-toggle>
+        </ion-item>
+      }
+      @if (row().repeat; as repeat) {
+        <ion-item>
+          <ion-toggle
+            justify="space-between"
+            [checked]="repeat.on"
+            [disabled]="repeat.locked"
+            (ionChange)="toggle('repeat_coffee_parameters', $event.detail.checked)"
+          >
+            <span class="label">{{ 'PREPARATION_FIELD_REPEAT' | translate }}</span>
+          </ion-toggle>
+        </ion-item>
+      }
+    </ion-list>
+  }
+  <!-- The position describes the group, and so says why a button at the start or end is off. -->
+  <div class="move" role="group" [attr.aria-label]="'PREPARATION_FIELD_ORDER' | translate" aria-describedby="brew-field-sheet-position">
+    <p id="brew-field-sheet-position" class="position">
+      {{ 'PREPARATION_FIELD_POSITION' | translate: { position: index() + 1, count: count() } }}
+    </p>
+    <app-reorder-buttons [labelled]="true" [index]="index()" [count]="count()" [name]="row().name" (moved)="move($event)" />
+  </div>
+</ion-content>

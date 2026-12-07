@@ -1,4 +1,4 @@
-import { DecimalPipe, KeyValuePipe } from '@angular/common';
+import { DecimalPipe, KeyValuePipe, NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -49,6 +49,7 @@ import { Chart, ChartConfiguration } from 'chart.js';
 import moment from 'moment';
 
 import {
+  aroundBlocks,
   BREW_DETAIL_FIELDS,
   brewFieldLayout,
 } from '../../../brew-session/rules/brewFieldLayout';
@@ -112,6 +113,7 @@ let noPreparation: Preparation | undefined;
   styleUrls: ['./brew-detail.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     ItemButtonDirective,
     BrewGraphViewComponent,
     PhotoViewComponent,
@@ -197,15 +199,6 @@ export class BrewDetailComponent {
   protected readonly mill = computed(() => this.data().getMill());
   private readonly beanNames = inject(BrewBeanNames);
   protected readonly beans = computed(() => this.beanNames.view(this.data()));
-  protected readonly uiShowSectionBeforeBrew = computed(() =>
-    this.uiBrewHelper.showSectionBeforeBrew(this.choosenPreparation()),
-  );
-  protected readonly uiShowSectionWhileBrew = computed(() =>
-    this.uiBrewHelper.showSectionWhileBrew(this.choosenPreparation()),
-  );
-  protected readonly uiShowSectionAfterBrew = computed(() =>
-    this.uiBrewHelper.showSectionAfterBrew(this.choosenPreparation()),
-  );
   protected readonly uiShowCupping = computed(() =>
     this.uiBrewHelper.showCupping(this.data()),
   );
@@ -216,7 +209,8 @@ export class BrewDetailComponent {
   );
   private readonly preparations = inject(PreparationStore).entries;
   /**
-   * The shown fields of each section, in the configured order. They follow
+   * The shown fields, in the configured order, with the place of the machine
+   * among them. They follow
    * changes of settings and preparation while the details are open, e.g. when
    * the brew is edited from here.
    */
@@ -231,6 +225,8 @@ export class BrewDetailComponent {
       preparation,
     );
   });
+  /** The fields before and after the blocks of machine and graph. */
+  protected readonly fields = computed(() => aroundBlocks(this.brewFields()));
 
   constructor() {
     this.drawCuppingChart();

@@ -110,7 +110,7 @@ test('a known type is added with its name, style, accessories and the fields of 
   expect(await toolChips(page)).toEqual(['Paper filter', 'Metal filter']);
   await expect(
     preparationForm(page).getByRole('radio', {
-      name: /^The essentials, 8 fields: /,
+      name: 'The essentials, 10 fields',
     }),
   ).toBeChecked();
 

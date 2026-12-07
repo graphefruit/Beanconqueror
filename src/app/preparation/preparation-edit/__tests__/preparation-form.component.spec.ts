@@ -49,6 +49,8 @@ describe('PreparationFormComponent', () => {
   let modalDismiss: jasmine.Spy;
   let trackEvent: jasmine.Spy;
   let entries: ReturnType<typeof signal<IPreparation[]>>;
+  let settings: Settings;
+  let helper: Record<string, unknown>;
 
   const element = () => fixture.nativeElement as HTMLElement;
   const text = (selector: string) =>
@@ -98,6 +100,8 @@ describe('PreparationFormComponent', () => {
     create = jasmine.createSpy('create');
     modalDismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     trackEvent = jasmine.createSpy('trackEvent');
+    settings = new Settings();
+    helper = {};
     entries = signal([
       storedPreparation('v60', {
         name: 'V60 02',
@@ -136,10 +140,10 @@ describe('PreparationFormComponent', () => {
         { provide: PreparationCommands, useValue: {} },
         {
           provide: SettingsStore,
-          useValue: { settings: () => new Settings() },
+          useValue: { settings: () => settings },
         },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
-        { provide: UIPreparationHelper, useValue: {} },
+        { provide: UIPreparationHelper, useValue: helper },
         { provide: UIImage, useValue: {} },
         { provide: UIToast, useValue: {} },
         { provide: UIAlert, useValue: {} },
@@ -176,17 +180,126 @@ describe('PreparationFormComponent', () => {
       expect(trackEvent).toHaveBeenCalledWith('PREPARATION', 'ADD_TYPE');
     });
 
-    it('names each preset with its fields, the essentials chosen', () => {
+    it('names each preset with the number of its fields, the essentials chosen', () => {
       show({ type: PREPARATION_TYPES.V60 });
       const radios = [...element().querySelectorAll('ion-radio')];
+      const template = Object.entries(new Settings().manage_parameters).filter(
+        ([key, on]) => on && key !== 'set_last_coffee_brew',
+      ).length;
 
+      // Bean and method count, as everywhere a number of fields shows.
       expect(radios.map((radio) => radio.getAttribute('aria-label'))).toEqual([
-        'The essentials, 8 fields: Grinder, Grind size, Dose, Water amount, Temperature, Brew time, and 2 more fields',
-        jasmine.stringMatching(/^To brew again, 13 fields: /),
-        jasmine.stringMatching(/^Measure everything, \d+ fields: /),
-        'As template: Applies to new methods.',
+        'The essentials, 10 fields',
+        'To brew again, 15 fields',
+        jasmine.stringMatching(/^Measure everything, \d+ fields$/),
+        `As template, ${template} fields`,
       ]);
       expect(form().draft().preset).toBe('minimal');
+    });
+
+    it('sums up the fields of the chosen preset below it and moves with the choice', async () => {
+      settings.manage_parameters.set_last_coffee_brew = true;
+      show({ type: PREPARATION_TYPES.V60 });
+      const overview = () =>
+        element().querySelector<HTMLElement>('#preparation-form-overview');
+      const previous = () =>
+        overview().closest('ion-item')?.previousElementSibling;
+
+      expect(
+        previous()?.querySelector<HTMLIonRadioElement>('ion-radio')?.value,
+      ).toBe('minimal');
+      expect(overview().getAttribute('aria-label')).toBe(
+        'Fields and hints, 10 fields · 7 preset: Bean Type, Ground Coffee (gr), Grinder, Grind Setting, Brew Temperature, Time, Amount of water',
+      );
+      expect(overview().getAttribute('aria-haspopup')).toBe('dialog');
+
+      (
+        fixture.componentInstance as unknown as {
+          setPreset(preset: string): void;
+        }
+      ).setPreset('template');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(
+        previous()?.querySelector<HTMLIonRadioElement>('ion-radio')?.value,
+      ).toBe('template');
+    });
+
+    it('opens the fields of the new method and takes what was changed there', async () => {
+      const editCustomParameters = jasmine
+        .createSpy('editCustomParameters')
+        .and.callFake(
+          (
+            _shown: unknown,
+            adding: { manage_parameters: { tds: boolean } },
+          ) => {
+            adding.manage_parameters.tds = true;
+            return Promise.resolve();
+          },
+        );
+      helper.editCustomParameters = editCustomParameters;
+      show({ type: PREPARATION_TYPES.V60 });
+
+      await click('#preparation-form-overview');
+
+      const [shown, adding] = editCustomParameters.calls.mostRecent().args as [
+        unknown,
+        unknown,
+      ];
+      expect(adding).toBe(shown);
+      expect(form().draft().fields?.manage_parameters.tds).toBeTrue();
+      expect(text('#preparation-form-overview .value')).toBe(
+        '11 fields · none preset',
+      );
+    });
+
+    it('asks before another preset replaces the fields changed on their page', async () => {
+      helper.editCustomParameters = (
+        _shown: unknown,
+        adding: { manage_parameters: { tds: boolean } },
+      ) => {
+        adding.manage_parameters.tds = true;
+        return Promise.resolve();
+      };
+      const ask = jasmine
+        .createSpy('showConfirmWithYesNoTranslation')
+        .and.resolveTo('NO');
+      (
+        TestBed.inject(UIAlert) as unknown as {
+          showConfirmWithYesNoTranslation: jasmine.Spy;
+        }
+      ).showConfirmWithYesNoTranslation = ask;
+      show({ type: PREPARATION_TYPES.V60 });
+      await click('#preparation-form-overview');
+      const setPreset = (preset: string) =>
+        (
+          fixture.componentInstance as unknown as {
+            setPreset(preset: string): Promise<void>;
+          }
+        ).setPreset(preset);
+
+      await setPreset('all');
+
+      expect(ask).toHaveBeenCalledOnceWith(
+        'PREPARATION_FORM_PRESET_REPLACE_FIELDS',
+        undefined,
+        'PREPARATION_FORM_PRESET_REPLACE',
+        'CANCEL',
+        true,
+      );
+      expect(form().draft().preset).toBe('minimal');
+      expect(form().draft().fields?.manage_parameters.tds).toBeTrue();
+      expect(
+        element().querySelector<HTMLIonRadioGroupElement>('ion-radio-group')
+          ?.value,
+      ).toBe('minimal');
+
+      ask.and.resolveTo('YES');
+      await setPreset('all');
+
+      expect(form().draft().preset).toBe('all');
+      expect(form().draft().fields).toBeUndefined();
     });
 
     it('offers the accessories of methods of the same style as chips after the add chip', () => {

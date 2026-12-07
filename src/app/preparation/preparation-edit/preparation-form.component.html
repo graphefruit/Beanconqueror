@@ -100,18 +100,35 @@
     <fieldset class="capture">
       <legend>{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}</legend>
       <ion-list class="bq-rows" inset>
-        <ion-radio-group [value]="draft().preset" (ionChange)="setPreset($event.detail.value)">
+        <ion-radio-group id="preparation-form-presets" [value]="draft().preset" (ionChange)="setPreset($event.detail.value)">
           @for (preset of presets(); track preset.value) {
             <ion-item lines="full">
               <ion-radio [value]="preset.value" justify="start" label-placement="end" [attr.aria-label]="preset.say">
-                <span class="preset-title"
-                  >{{ preset.title }}@if (preset.count) {
-                    · {{ preset.count }}
-                  }</span
-                >
-                <span class="preset-sub">{{ preset.sub }}</span>
+                <span class="preset-title">{{ preset.title }}</span> <span class="preset-count">· {{ preset.count }}</span>
               </ion-radio>
             </ion-item>
+            @if (preset.value === draft().preset) {
+              <!-- Under the chosen preset, and moving with it: what its form records and presets. -->
+              <ion-item class="overview" lines="full">
+                <button
+                  type="button"
+                  class="navrow"
+                  id="preparation-form-overview"
+                  aria-haspopup="dialog"
+                  [attr.aria-label]="overview().say"
+                  (click)="editFields()"
+                >
+                  <span class="tt" aria-hidden="true">
+                    <span class="overview-label">{{ 'PREPARATION_DETAIL_FIELDS_SECTION' | translate }}</span>
+                    <span class="value">{{ overview().counts }}</span>
+                    @if (overview().names) {
+                      <span class="value names">{{ overview().names }}</span>
+                    }
+                  </span>
+                  <ng-container *ngTemplateOutlet="chevron" />
+                </button>
+              </ion-item>
+            }
           }
         </ion-radio-group>
       </ion-list>

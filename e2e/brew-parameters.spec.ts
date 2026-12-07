@@ -58,9 +58,6 @@ const grinderSelect = (page: Page) =>
   page.getByRole('button', { name: /^Grinder, / });
 const methodSelect = (page: Page) =>
   page.getByRole('button', { name: /^Preparation method, / });
-const sectionHeading = (page: Page, name: string) =>
-  page.getByRole('heading', { name, exact: true, level: 2 });
-
 /** Fields that are switched off in a fresh install. */
 const HIDDEN_BY_DEFAULT = [
   'Bean weight (g)',
@@ -175,14 +172,14 @@ test('managed parameters hide and show fields in the brew form', async ({
     page.getByRole('button', { name: 'Set bloom time' }),
   ).toHaveCount(0);
   await expect(brewField(page, 'Coffee Type')).toBeVisible();
-  // The fields that suggest earlier entries: profile and vessel before
-  // brewing, coffee type after it.
+  // The fields that suggest earlier entries, in one list without sections:
+  // vessel and profile of the recipe, the coffee type after the brew time.
+  for (const name of ['Before brewing', 'While brewing', 'After brewing']) {
+    await expect(page.getByRole('heading', { name })).toHaveCount(0);
+  }
   await expectVisualOrder([
-    sectionHeading(page, 'Before brewing'),
     brewField(page, 'Vessel name'),
     brewField(page, 'Profile'),
-    sectionHeading(page, 'While brewing'),
-    sectionHeading(page, 'After brewing'),
     brewField(page, 'Coffee Type'),
   ]);
   await expect(brewField(page, 'Vessel weight')).toBeVisible();
@@ -209,15 +206,14 @@ test('sorted parameters change the order of the brew form', async ({
   page,
 }) => {
   await openBrewParameterPage(page, 'Sort parameters');
-  await expect(
-    page.getByRole('main').filter({ hasText: 'Before brewing' }),
-  ).toContainText(/Before brewing\s*Bean Type\s*Bean weight/);
+  // All fields in one list, without sections.
+  const list = page.getByRole('main').filter({ hasText: 'Bean Type' });
+  await expect(list).toContainText(/Bean Type\s*Bean weight/);
+  await expect(list.getByRole('heading')).toHaveCount(0);
 
   await dragParameterAbove(page, 'Brew Temperature', 'Bean Type');
   // The dropped row is moved in the markup once the drop has completed.
-  await expect(
-    page.getByRole('main').filter({ hasText: 'Before brewing' }),
-  ).toContainText(/Before brewing\s*Brew Temperature\s*Bean Type/);
+  await expect(list).toContainText(/Brew Temperature\s*Bean Type/);
   await backToBrews(page);
 
   await openAddBrew(page);
@@ -238,11 +234,13 @@ test('custom parameters of a method replace the global ones for that method only
   // Ionic projects modal content into the dialog through a slot, so locators
   // cannot be chained below the dialog; the page behind it is hidden anyway.
   await setParameter(page, 'Use custom parameters', true);
-  // A method added "As template" starts with the global set.
-  await expect(
-    page.getByRole('checkbox', { name: /^First drip time/ }),
-  ).toBeChecked();
-  await setParameter(page, 'Brew Temperature', false);
+  // One list of all fields, each with its switch "in the form". A method
+  // added "As template" starts with the global set.
+  const inForm = (name: string) =>
+    page.getByRole('switch', { name: `${name} in the form` });
+  await expect(inForm('First drip time')).toBeChecked();
+  await inForm('Brew Temperature').click();
+  await expect(inForm('Brew Temperature')).not.toBeChecked();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await addPreparationMethod(page, 'Espresso Machine');

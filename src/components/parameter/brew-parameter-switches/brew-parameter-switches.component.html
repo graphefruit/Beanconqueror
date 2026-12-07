@@ -1,0 +1,18 @@
+<ion-card class="ion-padding">
+  @for (row of shown(); track row.key; let last = $last) {
+    <ion-item [disabled]="row.disabled" [lines]="last ? 'none' : undefined" tappable>
+      <ion-checkbox label-placement="start" [ngModel]="values()[row.key]" (ngModelChange)="toggle(row.key, $event)">
+        @if (row.hints.length > 0) {
+          <div class="ion-label">
+            <div class="field-label">{{ row.label | translate }}@if (row.alias) { / {{ row.alias | translate }}}</div>
+            @for (hint of row.hints; track hint) {
+              <p>{{ hint | translate }}</p>
+            }
+          </div>
+        } @else {
+          <div class="ion-label">{{ row.label | translate }}@if (row.alias) { / {{ row.alias | translate }}}</div>
+        }
+      </ion-checkbox>
+    </ion-item>
+  }
+</ion-card>

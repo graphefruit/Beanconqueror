@@ -1128,11 +1128,6 @@
       "count": 4
     }
   },
-  "src/brew-session/rules/__tests__/brewFieldLayout.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 12
-    }
-  },
   "src/classes/__tests__/storageClass.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 15
@@ -2527,9 +2522,6 @@
     },
     "@angular-eslint/prefer-signals": {
       "count": 3
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
     }
   },
   "src/components/brews/brew-brewing/__tests__/brew-brewing-mill-visibility.spec.ts": {
@@ -2640,14 +2632,9 @@
       "count": 4
     }
   },
-  "src/components/parameter/default-custom-parameter/default-custom-parameter.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 3
-    }
-  },
   "src/components/parameter/repeat-custom-parameter/repeat-custom-parameter.component.html": {
     "@angular-eslint/template/eqeqeq": {
-      "count": 3
+      "count": 1
     }
   },
   "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {

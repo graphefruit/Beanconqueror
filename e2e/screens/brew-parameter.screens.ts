@@ -121,21 +121,18 @@ test('brew parameter pages', async ({ page }) => {
   );
 });
 
-// The fields of a method open from its detail (K9).
-test('custom parameter tabs of a method', async ({ page }) => {
+// The fields of a method open from its detail (K9): one list and its preview.
+test('fields of a method', async ({ page }) => {
   test.setTimeout(300_000);
   await startWithPreparations(page);
   await openPreparationDetailRow(page, PREPARATIONS.espresso, /^Fields/);
   await page.getByRole('checkbox', { name: 'Use custom parameters' }).click();
   const dialog = page.locator('app-preparation-custom-parameters');
-  await expect(dialog.getByRole('tab')).toHaveCount(5);
+  await expect(dialog.getByRole('tab')).toHaveCount(2);
   const content = dialog.locator('ion-content');
   for (const [tab, name] of [
-    ['Manage', 'manage'],
-    ['Default', 'default'],
-    ['Sort', 'sort'],
-    ['List view parameters', 'listview'],
-    ['Repeat', 'repeat'],
+    ['Fields', 'fields'],
+    ['Preview', 'preview'],
   ]) {
     await showTab(dialog.getByRole('tab', { name: tab, exact: true }));
     await shotsWhileScrolling(page, content, `method-${name}`);

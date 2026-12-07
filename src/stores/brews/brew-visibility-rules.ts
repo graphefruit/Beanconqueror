@@ -4,8 +4,8 @@ import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBre
 
 /**
  * What the brew form, the brew details and the toolbar of the brew form show
- * for a preparation method. Which fields of a section are shown and in which
- * order is laid out by `brewFieldLayout`.
+ * for a preparation method. Which fields are shown and in which order is laid
+ * out by `brewFieldLayout`.
  */
 
 type BrewParameter = keyof IManageBrewParameter;
@@ -47,42 +47,38 @@ export function brewFieldOrder(
   return _useCustomPreparation ? _preparationOrder : _settingsOrder;
 }
 
-/** A section is shown as soon as one of its parameters is switched on. */
-const SECTION_PARAMETERS = {
-  before: [
-    'grind_size',
-    'grind_weight',
-    'brew_temperature',
-    'method_of_preparation',
-    'bean_type',
-    'mill',
-    'mill_speed',
-    'mill_timer',
-    'water',
-    'bean_weight_in',
-    'vessel',
-  ],
-  // The pressure profile shows this section, though its field is laid out
-  // before brewing.
-  while: [
-    'pressure_profile',
-    'brew_temperature_time',
-    'brew_time',
-    'coffee_blooming_time',
-    'coffee_first_drip_time',
-  ],
-  after: [
-    'brew_quantity',
-    'coffee_type',
-    'coffee_concentration',
-    'rating',
-    'note',
-    'set_custom_brew_time',
-    'attachments',
-    'tds',
-    'brew_beverage_quantity',
-  ],
-} as const satisfies Record<string, readonly BrewParameter[]>;
+/** The times and quantities, which the timer or a device can measure. */
+export const MEASURED_BREW_FIELDS = [
+  'brew_time',
+  'coffee_blooming_time',
+  'coffee_first_drip_time',
+  'brew_temperature_time',
+  'brew_quantity',
+  'brew_beverage_quantity',
+] as const satisfies readonly BrewParameter[];
+
+export type MeasuredBrewField = (typeof MEASURED_BREW_FIELDS)[number];
+
+/**
+ * What saving an edited brew keeps although its field is off: every time and
+ * quantity, which may have been measured before the field was switched off.
+ */
+export const EDITED_BREW_KEEPS: ReadonlySet<MeasuredBrewField> = new Set(
+  MEASURED_BREW_FIELDS,
+);
+
+/**
+ * Whether saving empties the value of `key`: its field is switched off, and
+ * it is not `kept` (measured in this brew, or any time and quantity of an
+ * edited brew). With "Start" the timer runs whatever fields are shown.
+ */
+export function clearsHiddenValue(
+  _parameters: IManageBrewParameter,
+  _key: BrewParameter,
+  _kept: ReadonlySet<string>,
+): boolean {
+  return !_parameters[_key] && !_kept.has(_key);
+}
 
 /** Whether the brew timer offers a button that takes the blooming time. */
 export function bloomTimerShown(
@@ -116,15 +112,6 @@ export function dripTimerShown(
       _preparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO) ||
     (_preparation.use_custom_parameters && ownFirstDrip)
   );
-}
-
-export type BrewSection = keyof typeof SECTION_PARAMETERS;
-
-export function brewSectionShown(
-  _section: BrewSection,
-  _parameters: IManageBrewParameter,
-): boolean {
-  return SECTION_PARAMETERS[_section].some((key) => !!_parameters[key]);
 }
 
 /** Whether the preparation is linked to a machine, connected or not. */

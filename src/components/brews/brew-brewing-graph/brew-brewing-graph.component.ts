@@ -4110,6 +4110,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         PREPARATION_STYLE_TYPE.ESPRESSO
       ) {
         if (_weight > 0) {
+          this.brewComponent.measured.add('brew_quantity');
           this.data.brew_quantity = this.uiHelper.toFixedIfNecessary(
             _weight,
             1,
@@ -4117,6 +4118,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         }
       } else {
         if (_weight > 0) {
+          this.brewComponent.measured.add('brew_beverage_quantity');
           // If the drip timer is showing, we can set the first drip and not doing a reference to the normal weight.
           this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
             _weight,
@@ -4135,6 +4137,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       this.data.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO
     ) {
       if (_weight > 0) {
+        this.brewComponent.measured.add('brew_beverage_quantity');
         // If the drip timer is showing, we can set the first drip and not doing a reference to the normal weight.
         this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
           _weight,

@@ -1,0 +1,177 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import de from '../../../../assets/i18n/de.json';
+import { Preparation } from '../../../../classes/preparation/preparation';
+import { LIVE_REGION } from '../../../../services/a11y/live-region';
+import { ScreenReaderState } from '../../../../services/a11y/screen-reader-state.service';
+import { movedBrewFields } from '../../../../stores/brews/brew-field-order-rules';
+import { brewFieldRows } from '../../../../stores/brews/brew-field-rows-rules';
+import type {
+  BrewFieldSheetHost,
+  ShownBrewField,
+} from '../../brew-field-list/brew-field-list.component';
+import { BrewFieldSheetComponent } from '../brew-field-sheet.component';
+
+/** A list of three fields that switches and moves them as the real one. */
+function host(preparation: Preparation) {
+  const shown = (): ShownBrewField[] =>
+    brewFieldRows(preparation, false)
+      .filter((row) =>
+        ['grind_size', 'brew_quantity', 'note'].includes(row.key),
+      )
+      .map((row) => ({
+        ...row,
+        name: row.key === 'brew_quantity' ? 'Wassermenge' : row.key,
+        hint: '',
+        say: '',
+      }));
+  const rows = signal(shown());
+  const list = {
+    rows,
+    toggle: jasmine
+      .createSpy('toggle')
+      .and.callFake((key: string, section: string, value: boolean) => {
+        (preparation as unknown as Record<string, Record<string, boolean>>)[
+          section
+        ][key] = value;
+        rows.set(shown());
+        return Promise.resolve();
+      }),
+    move: jasmine
+      .createSpy('move')
+      .and.callFake(({ from, to }: { from: number; to: number }) => {
+        rows.set(movedBrewFields(rows(), from, to));
+        return Promise.resolve();
+      }),
+  };
+  return list satisfies BrewFieldSheetHost;
+}
+
+describe('BrewFieldSheetComponent', () => {
+  let heard: string[];
+
+  beforeEach(() => {
+    heard = [];
+    TestBed.configureTestingModule({
+      imports: [BrewFieldSheetComponent, TranslateModule.forRoot()],
+      providers: [
+        provideZonelessChangeDetection(),
+        {
+          provide: LIVE_REGION,
+          useValue: { announce: (message: string) => heard.push(message) },
+        },
+        { provide: ScreenReaderState, useValue: { on: signal(false) } },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', de);
+    translate.use('de');
+  });
+
+  async function render(
+    list: BrewFieldSheetHost,
+  ): Promise<ComponentFixture<BrewFieldSheetComponent>> {
+    const fixture = TestBed.createComponent(BrewFieldSheetComponent);
+    fixture.componentRef.setInput('list', list);
+    fixture.componentRef.setInput('key', 'brew_quantity');
+    document.body.appendChild(fixture.nativeElement);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  afterEach(() => {
+    document
+      .querySelectorAll('brew-field-sheet')
+      .forEach((sheet) => sheet.remove());
+  });
+
+  function texts(fixture: ComponentFixture<unknown>, selector: string) {
+    return [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(selector),
+    ].map((element) => element.textContent?.replace(/\s+/g, ' ').trim());
+  }
+
+  it('is named after the field and takes the focus there', async () => {
+    const fixture = await render(host(new Preparation()));
+
+    const title = (fixture.nativeElement as HTMLElement).querySelector(
+      '#brew-field-sheet-title',
+    );
+    expect(title?.textContent?.trim()).toBe('Wassermenge');
+    expect(title?.getAttribute('role')).toBe('heading');
+    expect(document.activeElement).toBe(title);
+  });
+
+  it('offers card and repeat, and presetting only while it is on', async () => {
+    const preparation = new Preparation();
+    preparation.repeat_coffee_parameters.repeat_coffee_active = true;
+    const fixture = await render(host(preparation));
+
+    expect(texts(fixture, 'ion-toggle .label')).toEqual([
+      de.PREPARATION_FIELD_ON_CARD,
+      de.PREPARATION_FIELD_REPEAT,
+    ]);
+    expect(texts(fixture, '.hints p')).toEqual([
+      de.BREW_DATA_BREW_QUANTITY_TOOLTIP,
+      de.BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO,
+    ]);
+  });
+
+  it('switches through the list and shows the new state', async () => {
+    const preparation = new Preparation();
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    const list = host(preparation);
+    const fixture = await render(list);
+    const preset = () =>
+      (
+        fixture.nativeElement as HTMLElement
+      ).querySelector<HTMLIonToggleElement>('ion-toggle');
+    expect(preset().checked).toBeTrue();
+
+    (
+      fixture.componentInstance as unknown as {
+        toggle(section: string, value: boolean): void;
+      }
+    ).toggle('default_last_coffee_parameters', false);
+    await fixture.whenStable();
+
+    expect(list.toggle).toHaveBeenCalledOnceWith(
+      'brew_quantity',
+      'default_last_coffee_parameters',
+      false,
+    );
+    expect(preset().checked).toBeFalse();
+  });
+
+  it('moves the field, says its new position and follows it', async () => {
+    const list = host(new Preparation());
+    const fixture = await render(list);
+    expect(texts(fixture, '.position')).toEqual(['Position 2 von 3']);
+    const group = (fixture.nativeElement as HTMLElement).querySelector(
+      '[role="group"]',
+    );
+    expect(group?.getAttribute('aria-label')).toBe('Reihenfolge');
+    expect(group?.getAttribute('aria-describedby')).toBe(
+      'brew-field-sheet-position',
+    );
+    // The cross of the head closes the sheet; there is no second button.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'app-sheet-close-button',
+      ),
+    ).toBeNull();
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('.move-up')
+      .click();
+    await fixture.whenStable();
+
+    expect(list.move).toHaveBeenCalledOnceWith({ from: 1, to: 0 });
+    expect(heard).toEqual(['Wassermenge: Position 1 von 3']);
+    expect(texts(fixture, '.position')).toEqual(['Position 1 von 3']);
+    expect(texts(fixture, 'ion-button.move-up')).toEqual(['Nach oben']);
+  });
+});

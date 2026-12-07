@@ -1,5 +1,10 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
+  Component,
   CUSTOM_ELEMENTS_SCHEMA,
+  input,
+  model,
   NO_ERRORS_SCHEMA,
   provideZonelessChangeDetection,
   signal,
@@ -64,10 +69,29 @@ import { MillStore } from '../../../../stores/mills/mill.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
+/** The graph of the blocks, which the form reads; inert here. */
+@Component({
+  // eslint-disable-next-line @angular-eslint/component-selector -- the selector of the real graph
+  selector: 'brew-brewing-graph',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+})
+class BrewBrewingGraphStubComponent {
+  public readonly isEdit = input<boolean>();
+  public readonly brewComponent = input<unknown>();
+  public readonly data = model<unknown>();
+  public readonly hasFlowProfile = signal(false);
+  public uiSmartScaleConnected = false;
+
+  public shallFlowProfileBeHidden(): boolean {
+    return true;
+  }
+}
+
 /**
  * Tests brew field visibility using the REAL brew-brewing template.
  *
- * Child components (timer, brew-timer, brew-brewing-graph, etc.) and
+ * Child components (timer, brew-timer, etc.) and
  * directives (appEntityPicker etc.) are excluded from imports
  * and rendered as inert custom elements via CUSTOM_ELEMENTS_SCHEMA.
  * ngAfterViewInit is spied out to prevent @ViewChild NPEs.
@@ -105,6 +129,8 @@ describe('BrewBrewingComponent mill visibility', () => {
         imports: [
           // Forms
           FormsModule,
+          NgTemplateOutlet,
+          BrewBrewingGraphStubComponent,
           // Ionic components (needed for ControlValueAccessor on ngModel bindings)
           IonBadge,
           IonButton,
@@ -139,12 +165,7 @@ describe('BrewBrewingComponent mill visibility', () => {
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         {
           provide: UIBrewHelper,
-          useValue: jasmine.createSpyObj('UIBrewHelper', [
-            'fieldVisible',
-            'showSectionBeforeBrew',
-            'showSectionWhileBrew',
-            'showSectionAfterBrew',
-          ]),
+          useValue: jasmine.createSpyObj('UIBrewHelper', ['fieldVisible']),
         },
         {
           provide: UIBrewStorage,

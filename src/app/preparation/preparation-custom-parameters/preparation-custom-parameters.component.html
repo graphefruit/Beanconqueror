@@ -1,5 +1,5 @@
 <ion-header>
-  <app-header [title]="'EDIT_PREPARATION_CUSTOM_PARAMETERS' | translate">
+  <app-header [title]="'PREPARATION_DETAIL_FIELDS_SECTION' | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
   </app-header>
 </ion-header>
@@ -15,54 +15,31 @@
     </ion-card-content>
   </ion-card>
   @if (data.use_custom_parameters) {
-    <div>
-      <ion-segment scrollable="true" [ngModel]="segment()" (ngModelChange)="segment.set($event)"  class="ion-padding-vertical">
-        <ion-segment-button value="manage">
-          <ion-label>{{"CUSTOM_MANAGE_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="default">
-          <ion-label>{{"CUSTOM_DEFAULT_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="sort">
-          <ion-label>{{"CUSTOM_SORT_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="view">
-          <ion-label>{{"CUSTOM_LIST_VIEW_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="repeat">
-          <ion-label>{{"CUSTOM_REPEAT_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-      </ion-segment>
+    @if (split()) {
+      <!-- Tablet: the list and the form it gives side by side. -->
+      <div class="side-by-side">
+        <div><app-brew-field-list [data]="data" (changed)="changed()" /></div>
+        <section aria-labelledby="brew-field-preview-title"><app-brew-field-preview [data]="data" [version]="version()" /></section>
+      </div>
+    } @else {
+      <div class="segment">
+        <ion-segment [attr.aria-label]="'VIEW' | translate" [ngModel]="segment()" (ngModelChange)="segment.set($event)">
+          <ion-segment-button value="fields">
+            <ion-label>{{ 'PREPARATION_FORM_FIELDS' | translate }}</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="preview">
+            <ion-label>{{ 'PREPARATION_FIELDS_PREVIEW' | translate }}</ion-label>
+          </ion-segment-button>
+        </ion-segment>
+      </div>
       <div appTabPanel>
-        @switch (segment()) {
-          @case ('manage') {
-            <div>
-              <manage-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('default') {
-            <div>
-              <default-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('sort') {
-            <div>
-              <sort-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('view') {
-            <div>
-              <list-view-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('repeat') {
-            <div>
-              <repeat-custom-parameter [data]="data" />
-            </div>
-          }
+        @if (segment() === 'fields') {
+          <app-brew-field-list [data]="data" (changed)="changed()" />
+        } @else {
+          <app-brew-field-preview [data]="data" [version]="version()" />
         }
       </div>
-    </div>
+    }
   }
 </ion-content>
 <!--Needs to be empty-->

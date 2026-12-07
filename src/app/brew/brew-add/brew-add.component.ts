@@ -444,7 +444,10 @@ export class BrewAddComponent implements OnDestroy {
       await this.manageBrewBrewingTimer();
 
       this.uiLog.log('Brew add - Step 2');
-      this.uiBrewHelper.cleanInvisibleBrewData(this.data);
+      this.uiBrewHelper.cleanInvisibleBrewData(
+        this.data,
+        this.brewBrewing?.measured,
+      );
       this.uiBrewHelper.logUsedBrewParameters(this.data);
 
       // The brew is complete before it is stored, so the brew collection is
