@@ -26,6 +26,7 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import { ChoiceOption } from '../../../ui/choice-sheet/choice-sheet.component';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
@@ -107,6 +108,7 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
           useValue: { getConnectedDevice: () => sanremo },
         },
         { provide: UIBrewStorage, useValue: { getAllEntries: () => [] } },
+        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         { provide: UIHelper, useValue: {} },
         { provide: UIBeanStorage, useValue: {} },
         { provide: UIToast, useValue: {} },

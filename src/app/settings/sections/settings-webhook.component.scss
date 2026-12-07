@@ -1,0 +1,24 @@
+// "Test webhook" below the connection card, the lag card below the stop at
+// weight card (V5 T7): both keep the page gutter like the cards.
+.webhook-test {
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+}
+
+.webhook-lag {
+  margin: var(--bq-space-3) var(--bq-gutter) var(--bq-space-6);
+}
+
+// Where the webhook stays out, under its stop as a note of the section, not
+// hidden in the description of the switch.
+.webhook-note {
+  hyphens: manual;
+  margin: var(--bq-space-2) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// The name BeanConqueror is not split at a line end ("BeanCon-queror").
+p.bq-state {
+  hyphens: manual;
+}

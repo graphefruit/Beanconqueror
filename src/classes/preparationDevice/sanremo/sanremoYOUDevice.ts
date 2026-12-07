@@ -39,6 +39,7 @@ import {
 } from './sanremo-api';
 import { sanremoGet } from './sanremo-http';
 import {
+  sanremoResendRoute,
   SanremoShotReference,
   sanremoShotReference,
   SanremoStopRoute,
@@ -59,6 +60,7 @@ import {
   parseYoumodWrite,
   YOUMOD_UPLOAD_SLOTS,
   YoumodCommand,
+  youmodHeartbeatDue,
   youmodKeyTeaPath,
   YoumodUploadOptions,
   YoumodWriteQueue,
@@ -82,6 +84,10 @@ const SANREMO_CONNECT_TIMEOUT_MS = 3000;
 const SANREMO_STOP_CHECK_MS = 100;
 /** The module drops an app it has not heard from for about 4 s. */
 const SANREMO_KEEP_ALIVE_MS = 3000;
+/** After its quick tries a quiet connection asks again this often, so a machine switched on later is found. */
+const SANREMO_QUIET_RETRY_MS = 10000;
+/** How often the heartbeat checks whether one is due, so it starts within a second. */
+const YOUMOD_HEARTBEAT_CHECK_MS = 1000;
 
 /** Start and stop answers carry no documented result; only an explicit false is a refusal. */
 function parseSanremoAction(data: unknown): void {
@@ -105,6 +111,9 @@ export class SanremoYOUDevice extends PreparationDevice {
   public reconnectTries = 0;
   public keepAliveInterval = undefined;
   public reconnectionCounter = 0;
+  /** Off where a screen shows the state itself: then it keeps trying quietly instead of a dialog. */
+  public askToReconnect = true;
+  private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
   public lastRunnedProgramm: number = 0;
   /** sanremoShotData still holds the status from before a reconnect until this is set. */
@@ -115,19 +124,20 @@ export class SanremoYOUDevice extends PreparationDevice {
   private readonly youmodQueue = new YoumodWriteQueue({
     write: (value, timeoutMs) =>
       this.api(youmodKeyTeaPath(value), parseYoumodWrite, timeoutMs),
-    // A slot shot may report no program, only its running phase.
-    isBrewing: () =>
-      this.sanremoShotData.groupStatus !== 0 ||
-      isSanremoShotShown(
-        'youmodStop',
-        this.sanremoShotData.groupStatus,
-        this.sanremoShotData.statusPhase,
-      ),
+    isBrewing: () => this.isBrewing(),
   });
   /** The last slot BeanConqueror started, 1–16, with the time of the command. */
   private startedSlot: { slot: number; at: number } | undefined;
   private shotReference: SanremoShotReference = { kind: 'unknown' };
   private shotSeenAt: number | undefined;
+  /** While a brew holds the target weight (sanremoWeightStopArmed), YOUmod gets 246. */
+  private heartbeat:
+    { armed: () => boolean; timer: ReturnType<typeof setInterval> } | undefined;
+  /** Kept over a new hold, so a brew that holds again at once sends no second 246 right away. */
+  private lastHeartbeatAt: number | undefined;
+  private heartbeatSending = false;
+  /** See sanremoStopRoute; kept for the device, as a reconnect does not change the firmware. */
+  private weightStopIgnored = false;
   private stopRequest:
     | {
         requestedAt: number;
@@ -135,6 +145,8 @@ export class SanremoYOUDevice extends PreparationDevice {
         /** Undefined while the stop waits for a reconnect. */
         watch?: SanremoStopWatch & { startedAt: number };
         onResend?: () => void;
+        /** The machine took the 245 of this stop. */
+        weightStopSent?: boolean;
         resolve: (result: SanremoStopResult) => void;
         result: Promise<SanremoStopResult>;
       }
@@ -170,6 +182,10 @@ export class SanremoYOUDevice extends PreparationDevice {
   }
   private logInfo(...args: any[]) {
     UILog.getInstance().info('SanremoYOUDevice:', ...args);
+  }
+
+  public getConnectionURL(): string {
+    return this.connectionURL;
   }
 
   public getActualShotData() {
@@ -243,20 +259,6 @@ export class SanremoYOUDevice extends PreparationDevice {
     return this.pressure;
   }
 
-  public getResidualLagTime() {
-    const connectedPreparationDevice =
-      this.getPreparation().connectedPreparationDevice;
-    if (
-      connectedPreparationDevice.customParams &&
-      connectedPreparationDevice.customParams.residualLagTime
-    ) {
-      return connectedPreparationDevice.customParams.residualLagTime;
-    } else {
-      // Fixed value.
-      return 0.9;
-    }
-  }
-
   public getResidualLagTimeByProgram(program: number): number {
     const connectedPreparationDevice =
       this.getPreparation().connectedPreparationDevice;
@@ -284,22 +286,6 @@ export class SanremoYOUDevice extends PreparationDevice {
     }
     // Default fallback
     return 0.9;
-  }
-
-  public showInformationHintForBrewByWeightMode(): boolean {
-    const connectedPreparationDevice =
-      this.getPreparation().connectedPreparationDevice;
-    if (connectedPreparationDevice.customParams) {
-      if (
-        connectedPreparationDevice.customParams.showHintForBaristaMode ===
-        undefined
-      ) {
-        return true;
-      }
-
-      return connectedPreparationDevice.customParams.showHintForBaristaMode;
-    }
-    return false;
   }
 
   public getSaveLogfilesFromMachine(): boolean {
@@ -382,7 +368,9 @@ export class SanremoYOUDevice extends PreparationDevice {
   }
 
   public disconnectSocket() {
+    clearTimeout(this.reconnectTimer);
     this.endStop('aborted');
+    this.endHeartbeat();
     this.closeSocket();
   }
 
@@ -429,9 +417,12 @@ export class SanremoYOUDevice extends PreparationDevice {
       } else if (this.reconnectTries === 10) {
         timeout = 4000;
       }
-      setTimeout(() => {
-        this.reconnectToSocket();
-      }, timeout);
+      this.reconnectTimer = setTimeout(() => this.reconnectToSocket(), timeout);
+    } else if (!this.askToReconnect) {
+      this.reconnectTimer = setTimeout(
+        () => this.reconnectToSocket(),
+        SANREMO_QUIET_RETRY_MS,
+      );
     } else {
       this.reconnectTries = this.reconnectTries + 1;
 
@@ -456,6 +447,8 @@ export class SanremoYOUDevice extends PreparationDevice {
   /** retryWhenStuck: nobody awaits a reconnect, so it may give up a hanging socket. */
   public connectToSocket(retryWhenStuck = false): Promise<boolean> {
     this.logInfo('Connect to socket');
+    // A retry still waiting would open a second socket next to this one.
+    clearTimeout(this.reconnectTimer);
     let hasPromiseBeenCalled: boolean = false;
     const promise: Promise<boolean> = new Promise(async (resolve, reject) => {
       if (this.socket !== undefined) {
@@ -510,8 +503,8 @@ export class SanremoYOUDevice extends PreparationDevice {
           this.reconnectTries = 0;
           this.logInfo('Socket opened');
 
+          // Every close cleared the detection; one from the runtime since then is kept, as the tags pause during a shot.
           this._isConnected = true;
-          this.youmod.set(YOUMOD_NOT_SEEN);
 
           setTimeout(() => {
             this.sendJustAppConnectionToMachine();
@@ -729,6 +722,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   private stopRoute(): SanremoStopRoute {
     return sanremoStopRoute({
       youmodDetected: this.youmod().detected,
+      weightStopIgnored: this.weightStopIgnored,
       reference: this.currentReference(),
     });
   }
@@ -748,6 +742,22 @@ export class SanremoYOUDevice extends PreparationDevice {
   }
 
   private sendStop(groupStatus: number, route: SanremoStopRoute): boolean {
+    if (route === 'youmodWeightStop') {
+      const request = this.stopRequest;
+      // A 245 that did not get through is no failed stop yet: the watch falls back to cmd 3.
+      this.youmodQueue.weightStop().then(
+        () => {
+          request.weightStopSent = true;
+          this.logInfo(`Stop (245) sent at ${new Date().toISOString()}`);
+        },
+        (error: unknown) =>
+          this.logError(
+            'Stop (245) could not be sent',
+            error instanceof Error ? error.message : typeof error,
+          ),
+      );
+      return true;
+    }
     if (route === 'youmodStop') {
       const request = this.stopRequest;
       // Waits behind an upload; the queue refuses nothing else during a shot.
@@ -850,14 +860,18 @@ export class SanremoYOUDevice extends PreparationDevice {
           ? `still running ${watch.statusAfterMs} ms after the stop`
           : `no status from ${SANREMO_FRESH_STATUS_MS} ms after the stop, a second stop could start a new shot`;
     if (step === 'resend') {
+      const route = sanremoResendRoute(watch.route);
+      const fallback =
+        route === watch.route ? '' : this.fallBackFrom245(request);
       this.logInfo(
-        `Stop not effective (${reason}, groupStatus ${watch.groupStatus}), resending`,
+        `Stop not effective (${reason}, groupStatus ${watch.groupStatus}), resending${fallback}`,
       );
-      if (!this.sendStop(watch.groupStatus, watch.route)) {
+      if (!this.sendStop(watch.groupStatus, route)) {
         this.endStop('failed');
         return;
       }
       Object.assign(watch, {
+        route,
         resent: true,
         sawEnd: false,
         statusAfterMs: undefined,
@@ -875,6 +889,15 @@ export class SanremoYOUDevice extends PreparationDevice {
       );
     }
     this.endStop(step);
+  }
+
+  /** Only a 245 the machine took shows that the firmware ignores it, not a slow connection. */
+  private fallBackFrom245(request: { weightStopSent?: boolean }): string {
+    if (!request.weightStopSent) {
+      return ' with cmd 3, as 245 was not sent';
+    }
+    this.weightStopIgnored = true;
+    return ' with cmd 3, as the firmware ignored 245; later stops use cmd 3';
   }
 
   private endStop(result: SanremoStopResult) {
@@ -1053,6 +1076,9 @@ export class SanremoYOUDevice extends PreparationDevice {
     slot: number,
     value: SanremoSchedulerSlot,
   ): Promise<void> {
+    if (this.isBrewing()) {
+      throw new SanremoApiError('BREWING');
+    }
     await this.api(
       sanremoSetSchedulerSlotPath(slot, value),
       parseSanremoResult,
@@ -1125,6 +1151,69 @@ export class SanremoYOUDevice extends PreparationDevice {
     return this.statusSinceOpen;
   }
 
+  /**
+   * Tells YOUmod with 246 that the app holds the target weight: at once, then
+   * every 8 s while `armed` says so, YOUmod is seen, knows 245 and no upload
+   * runs. Ends with the returned release or the disconnect; a failed
+   * heartbeat is only logged.
+   */
+  public holdWeightStop(armed: () => boolean): () => void {
+    this.endHeartbeat();
+    const heartbeat = {
+      armed,
+      timer: setInterval(() => this.beat(), YOUMOD_HEARTBEAT_CHECK_MS),
+    };
+    this.heartbeat = heartbeat;
+    this.beat();
+    return () => {
+      if (this.heartbeat === heartbeat) {
+        this.endHeartbeat();
+      }
+    };
+  }
+
+  private beat() {
+    const held = this.heartbeat.armed();
+    // A YOUmod that ignored 245 predates 246 too.
+    const detected = this.youmod().detected && !this.weightStopIgnored;
+    if (!held) {
+      // The next hold starts with a heartbeat at once; a reconnect keeps the 8 s.
+      this.lastHeartbeatAt = undefined;
+    }
+    if (
+      !youmodHeartbeatDue({
+        held,
+        detected,
+        uploading: this.youmodQueue.isUploading(),
+        sending: this.heartbeatSending,
+        sinceLastMs:
+          this.lastHeartbeatAt === undefined
+            ? undefined
+            : Date.now() - this.lastHeartbeatAt,
+      })
+    ) {
+      return;
+    }
+    this.lastHeartbeatAt = Date.now();
+    this.heartbeatSending = true;
+    this.youmodQueue
+      .heartbeat()
+      .catch((error: unknown) =>
+        this.logError(
+          'Heartbeat (246) could not be sent',
+          error instanceof Error ? error.message : typeof error,
+        ),
+      )
+      .finally(() => (this.heartbeatSending = false));
+  }
+
+  private endHeartbeat() {
+    if (this.heartbeat) {
+      clearInterval(this.heartbeat.timer);
+      this.heartbeat = undefined;
+    }
+  }
+
   /** On the standard firmware keyTea is the hot water dose, so nothing is written before detection. */
   public async sendYoumodCommand(command: YoumodCommand): Promise<void> {
     this.requireYoumod();
@@ -1152,6 +1241,18 @@ export class SanremoYOUDevice extends PreparationDevice {
     if (!this.youmod().detected) {
       throw new SanremoApiError('NOT_CUSTOM');
     }
+  }
+
+  /** A slot shot may report no program, only its running phase. */
+  private isBrewing(): boolean {
+    return (
+      this.sanremoShotData.groupStatus !== 0 ||
+      isSanremoShotShown(
+        'youmodStop',
+        this.sanremoShotData.groupStatus,
+        this.sanremoShotData.statusPhase,
+      )
+    );
   }
 
   /** Logs the path and the error only; answers may hold the serial number or Wi-Fi data. */
@@ -1188,14 +1289,12 @@ export class SanremoYOUParams implements ISanremoYOUParams {
   public stopAtWeightP3: number = 0;
   public stopAtWeightM: number = 0;
 
-  public showHintForBaristaMode: boolean = true;
   constructor() {
     this.residualLagTime = 0.9;
     this.residualLagTimeP1 = 0.9;
     this.residualLagTimeP2 = 0.9;
     this.residualLagTimeP3 = 0.9;
     this.residualLagTimeM = 0.9;
-    this.showHintForBaristaMode = true;
 
     this.selectedMode = SanremoYOUMode.LISTENING;
   }

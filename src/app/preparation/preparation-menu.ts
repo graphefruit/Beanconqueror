@@ -239,7 +239,9 @@ export class PreparationMenu {
         );
         return true;
       case 'BARISTA':
-        await this.navController.navigateForward(BARISTA_MODE.link);
+        await this.navController.navigateForward(BARISTA_MODE.link, {
+          queryParams: { preparation: preparation.config.uuid },
+        });
         return true;
       default:
         return false;

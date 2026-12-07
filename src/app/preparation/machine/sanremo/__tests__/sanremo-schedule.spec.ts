@@ -9,6 +9,7 @@ import { defineCustomElement as defineLabel } from '@ionic/core/components/ion-l
 
 import {
   SanremoApiError,
+  SanremoApiErrorCode,
   SanremoScheduler,
   SanremoSchedulerSlot,
 } from '../../../../../classes/preparationDevice/sanremo/sanremo-api';
@@ -20,7 +21,7 @@ import {
   textOf,
 } from '../../../../../test-utils/sanremo-testing';
 import { SanremoMachines } from '../../../../sanremo/sanremo-machines.service';
-import { SR_APPLY, SR_DELETE } from '../../../../sanremo/sr-sheet';
+import { SR_APPLY } from '../../../../sanremo/sr-sheet';
 import { SanremoSchedulePage } from '../sanremo-schedule.page';
 import {
   SanremoSetpointWrite,
@@ -94,6 +95,13 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       },
     ];
     const values = { coffee: 93, group: 92, steam: 1.5 };
+    const readBack = (value: number) =>
+      Promise.resolve({ status: 'fulfilled' as const, value });
+    const readFailed = (code: SanremoApiErrorCode) =>
+      Promise.resolve({
+        status: 'rejected' as const,
+        reason: new SanremoApiError(code),
+      });
 
     beforeEach(() => {
       bed = setUpSanremo();
@@ -102,7 +110,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
     it('closes when every changed value was taken and read back', async () => {
       const write = jasmine
         .createSpy('write')
-        .and.callFake((_key: string, value: number) => Promise.resolve(value));
+        .and.callFake((_key: string, value: number) => readBack(value));
       const { element, fixture } = await render(SanremoTempSheetComponent, {
         rows,
         values,
@@ -114,7 +122,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       button(element, 'Apply').click();
       await settle(fixture);
       expect(write).not.toHaveBeenCalled();
-      expect(dismissed).toHaveBeenCalledWith(values, SR_APPLY);
+      expect(dismissed).toHaveBeenCalled();
     });
 
     it('stays open and says which value the machine refused or holds otherwise', async () => {
@@ -123,7 +131,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
         .and.callFake((key: string) =>
           key === 'coffee'
             ? Promise.reject(new SanremoApiError('REJECTED'))
-            : Promise.resolve(91.5),
+            : readBack(91.5),
         );
       const { element, fixture } = await render(SanremoTempSheetComponent, {
         rows,
@@ -152,12 +160,70 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       );
       expect(dismissed).not.toHaveBeenCalled();
 
-      // Closing hands back what the machine holds now.
-      element.querySelector<HTMLElement>('ion-buttons ion-button').click();
-      expect(dismissed).toHaveBeenCalledWith(
-        { coffee: 93, group: 91.5, steam: 1.5 },
-        SR_APPLY,
+      // The next Apply starts from what the machine holds now.
+      write.calls.reset();
+      component.pick('group', 91.5);
+      button(element, 'Apply').click();
+      await settle(fixture);
+      expect(write.calls.allArgs()).toEqual([['coffee', 95]]);
+    });
+
+    it('says a value was taken although the machine does not read it back', async () => {
+      const write = jasmine
+        .createSpy('write')
+        .and.callFake((key: string, value: number) =>
+          key === 'group' ? readFailed('REJECTED') : readBack(value),
+        );
+      const { element, fixture } = await render(SanremoTempSheetComponent, {
+        rows,
+        values,
+        write: write as SanremoSetpointWrite,
+      });
+      const component = fixture.componentInstance as unknown as {
+        pick(key: string, value: number): void;
+      };
+      component.pick('group', 93);
+      component.pick('steam', 1.2);
+      fixture.detectChanges();
+
+      button(element, 'Apply').click();
+      await settle(fixture);
+
+      const outcomes = element.querySelectorAll('.outcome');
+      expect(textOf(outcomes[0])).toBe(
+        'Accepted, but the machine does not report the value back',
       );
+      expect(outcomes[0].classList).not.toContain('refused');
+      expect(textOf(outcomes[1])).toBe('Accepted · now 1.2 °C');
+      expect(dismissed).not.toHaveBeenCalled();
+    });
+
+    it('says honestly when reading a value back failed over the connection', async () => {
+      const write = jasmine
+        .createSpy('write')
+        .and.callFake(() => readFailed('UNREACHABLE'));
+      const { element, fixture } = await render(SanremoTempSheetComponent, {
+        rows,
+        values,
+        write: write as SanremoSetpointWrite,
+      });
+      (
+        fixture.componentInstance as unknown as {
+          pick(key: string, value: number): void;
+        }
+      ).pick('group', 93);
+      fixture.detectChanges();
+
+      button(element, 'Apply').click();
+      await settle(fixture);
+
+      const outcome = element.querySelector('.outcome');
+      expect(textOf(outcome)).toBe(
+        'Accepted, but reading it back failed – check the connection',
+      );
+      expect(outcome.classList).toContain('refused');
+      expect(outcome.getAttribute('role')).toBe('alert');
+      expect(dismissed).not.toHaveBeenCalled();
     });
 
     it('names an error of the connection', async () => {
@@ -188,13 +254,16 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       bed = setUpSanremo();
     });
 
-    it('shows the window and only explains while writing is locked', async () => {
-      const { element } = await render(SanremoWindowSheetComponent, {
-        slot: 1,
+    it('shows the window to edit and offers no delete', async () => {
+      const { element, fixture } = await render(SanremoWindowSheetComponent, {
+        slot: 2,
         window: WEEKDAYS,
       });
 
-      expect(textOf(element)).toContain('Time window 1');
+      expect(textOf(element)).toContain('Time window 2');
+      expect(
+        element.querySelector<HTMLInputElement>('input[type=time]').value,
+      ).toBe('06:45');
       const days = element.querySelectorAll<HTMLButtonElement>('.day');
       expect([...days].map((day) => day.getAttribute('aria-pressed'))).toEqual([
         'true',
@@ -206,21 +275,11 @@ describe('Sanremo YOU machine sheets and schedule', () => {
         'false',
       ]);
       expect(days[0].getAttribute('aria-label')).toBe('Monday');
-      expect(days[0].disabled).toBeTrue();
-      expect(
-        element.querySelector<HTMLInputElement>('input[type=time]').value,
-      ).toBe('06:45');
-      expect(element.querySelector('ion-footer')).toBeNull();
-      expect(textOf(element)).toContain('Until then, set them on the machine');
-    });
+      expect(days[0].disabled).toBeFalse();
+      // How the machine reads a cleared window is not confirmed yet.
+      expect(button(element, 'Delete')).toBeUndefined();
+      expect(textOf(element)).not.toContain('set them on the machine');
 
-    it('saves the window edited, and deletes', async () => {
-      const { element, fixture } = await render(SanremoWindowSheetComponent, {
-        slot: 2,
-        window: WEEKDAYS,
-        writable: true,
-      });
-      const days = element.querySelectorAll<HTMLButtonElement>('.day');
       days[5].click();
       days[0].click();
       const off =
@@ -234,23 +293,17 @@ describe('Sanremo YOU machine sheets and schedule', () => {
         { ...WEEKDAYS, offHour: 10, offMinute: 15, days: 30 + 32 },
         SR_APPLY,
       );
-
-      button(element, 'Delete').click();
-      expect(dismissed).toHaveBeenCalledWith(undefined, SR_DELETE);
     });
 
     it('asks for a day before it saves', async () => {
       const { element, fixture } = await render(SanremoWindowSheetComponent, {
         slot: 3,
         window: { ...WEEKDAYS, days: 1 },
-        writable: true,
-        isNew: true,
       });
       element.querySelector<HTMLButtonElement>('.day').click();
       fixture.detectChanges();
 
       expect(textOf(element)).toContain('Choose at least one day.');
-      expect(button(element, 'Delete')).toBeUndefined();
       expect(
         button(element, 'Save').hasAttribute('disabled') ||
           (button(element, 'Save') as HTMLIonButtonElement).disabled,
@@ -259,32 +312,39 @@ describe('Sanremo YOU machine sheets and schedule', () => {
   });
 
   describe('the schedule page', () => {
+    const SATURDAY: SanremoSchedulerSlot = {
+      ...WEEKDAYS,
+      days: 96,
+      after: 'off',
+    };
     let scheduler: ReturnType<typeof signal<SanremoScheduler | undefined>>;
     let device: {
       setSchedulerEnabled: jasmine.Spy;
       setSchedulerSlot: jasmine.Spy;
     };
     let readScheduler: jasmine.Spy;
+    /** What the machine holds; each read hands it out. */
+    let held: (SanremoSchedulerSlot | null)[];
+    let calls: string[];
     let machineThere: boolean;
 
     beforeEach(() => {
+      held = [WEEKDAYS, null, SATURDAY, null, null, null];
+      calls = [];
       scheduler = signal<SanremoScheduler | undefined>(undefined);
       device = {
         setSchedulerEnabled: jasmine.createSpy('on').and.resolveTo(),
-        setSchedulerSlot: jasmine.createSpy('slot').and.resolveTo(),
+        setSchedulerSlot: jasmine
+          .createSpy('slot')
+          .and.callFake((slot: number, value: SanremoSchedulerSlot) => {
+            calls.push('write');
+            held[slot - 1] = value;
+            return Promise.resolve();
+          }),
       };
       readScheduler = jasmine.createSpy('readScheduler').and.callFake(() => {
-        scheduler.set({
-          enabled: true,
-          slots: [
-            WEEKDAYS,
-            null,
-            { ...WEEKDAYS, days: 96, after: 'off' },
-            null,
-            null,
-            null,
-          ],
-        });
+        calls.push('read');
+        scheduler.set({ enabled: true, slots: [...held] });
         return Promise.resolve();
       });
       machineThere = true;
@@ -303,9 +363,8 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       ]);
     });
 
-    async function page(writable = false) {
+    async function page() {
       const fixture = TestBed.createComponent(SanremoSchedulePage);
-      fixture.componentRef.setInput('writable', writable);
       fixture.detectChanges();
       await settle(fixture);
       return { fixture, element: fixture.nativeElement as HTMLElement };
@@ -325,19 +384,36 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       return add;
     }
 
+    function rowTexts(element: HTMLElement): string[] {
+      return [...element.querySelectorAll('ion-item[detail]')].map((row) =>
+        textOf(row),
+      );
+    }
+
+    /** Opens the window of the row and saves what is given. */
+    async function save(
+      shown: Awaited<ReturnType<typeof page>>,
+      row: number,
+      value: SanremoSchedulerSlot,
+    ) {
+      bed.modals.results.push({ data: value, role: SR_APPLY });
+      shown.element
+        .querySelectorAll<HTMLElement>('ion-item[detail]')
+        [row].click();
+      await settle(shown.fixture);
+      shown.fixture.detectChanges();
+    }
+
     it('lists the windows of the machine with their days and what follows', async () => {
       const { element } = await page();
 
       expect(textOf(element.querySelector('h1'))).toBe('Schedule');
-      const rows = [...element.querySelectorAll('ion-item[detail]')];
-      expect(rows.map((row) => textOf(row))).toEqual([
+      expect(rowTexts(element)).toEqual([
         'Mo–Fr · 06:45–09:30then Eco',
         'Sa, Su · 06:45–09:30then off',
       ]);
-      expect((await addRow(element)).getAttribute('aria-disabled')).toBe(
-        'true',
-      );
-      expect(textOf(element)).toContain('Until then, set them on the machine');
+      expect((await addRow(element)).hasAttribute('aria-disabled')).toBeFalse();
+      expect(textOf(element)).not.toContain('set them on the machine');
     });
 
     it('switches the scheduler and reads it back, and sets the switch back on an error', async () => {
@@ -365,57 +441,175 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       expect(toggle.checked).toBeTrue();
     });
 
-    it('opens a window and writes what was saved', async () => {
-      const { element, fixture } = await page(true);
-      const saved = { ...WEEKDAYS, onHour: 7 };
-      bed.modals.results.push({ data: saved, role: SR_APPLY });
+    it('keeps what the machine took when only reading it back fails', async () => {
+      const shown = await page();
+      const toggle = shown.element.querySelector('ion-toggle');
+      const unread = () => {
+        readScheduler.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+        return Promise.resolve();
+      };
+      const unconfirmed =
+        'Sent to the machine, but it could not be read back. What is shown may be out of date.';
+      device.setSchedulerEnabled.and.callFake(unread);
 
-      element.querySelector<HTMLElement>('ion-item[detail]').click();
-      await settle(fixture);
+      toggle.checked = false;
+      toggle.dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked: false } }),
+      );
+      await settle(shown.fixture);
+      expect(bed.toast.showInfoToast).toHaveBeenCalledOnceWith(
+        unconfirmed,
+        false,
+      );
+      expect(toggle.checked).toBeFalse();
+
+      bed.toast.showInfoToast.calls.reset();
+      readScheduler.and.callFake(() => {
+        scheduler.set({ enabled: false, slots: [...held] });
+        return Promise.resolve();
+      });
+      device.setSchedulerSlot.and.callFake(unread);
+      await save(shown, 0, { ...WEEKDAYS, onHour: 7 });
+      expect(bed.toast.showInfoToast).toHaveBeenCalledOnceWith(
+        unconfirmed,
+        false,
+      );
+    });
+
+    it('opens no window while a write is on its way, so no edit is dropped', async () => {
+      const shown = await page();
+      let finish: () => void;
+      device.setSchedulerSlot.and.returnValue(
+        new Promise<void>((resolve) => (finish = resolve)),
+      );
+
+      await save(shown, 0, { ...WEEKDAYS, onHour: 7 });
+      const rows = shown.element.querySelectorAll<HTMLIonItemElement>(
+        'ion-item[detail], .sr-add',
+      );
+      expect([...rows].map((row) => row.disabled)).toEqual([true, true, true]);
+      bed.modals.results.push({ data: SATURDAY, role: SR_APPLY });
+      rows[1].click();
+      shown.element.querySelector<HTMLElement>('.sr-add').click();
+      await settle(shown.fixture);
+      expect(bed.modals.create).toHaveBeenCalledTimes(1);
+
+      finish();
+      await settle(shown.fixture);
+      expect(
+        shown.element.querySelector<HTMLIonItemElement>('ion-item[detail]')
+          .disabled,
+      ).toBeFalse();
+      expect(device.setSchedulerSlot).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads before it writes only the window saved, reads it back and says it was taken', async () => {
+      const shown = await page();
+      calls = [];
+      const saved = { ...WEEKDAYS, onHour: 7 };
+
+      await save(shown, 0, saved);
 
       expect(bed.modals.propsOf(SanremoWindowSheetComponent)).toEqual({
         slot: 1,
         window: WEEKDAYS,
-        isNew: false,
-        writable: true,
       });
+      expect(calls).toEqual(['read', 'write', 'read']);
       expect(device.setSchedulerSlot).toHaveBeenCalledOnceWith(1, saved);
+      expect(bed.toast.showInfoToast).toHaveBeenCalledOnceWith(
+        'Time window saved in the machine',
+        false,
+      );
+      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 07:45–09:30then Eco');
     });
 
-    it('deletes a window by clearing its days and offers to take it back', async () => {
-      const { element, fixture } = await page(true);
-      bed.toast.showUndoToast.and.resolveTo(true);
-      bed.modals.results.push({ role: SR_DELETE });
+    it('says so when the machine holds Standby and Off the other way round, and shows what it holds', async () => {
+      const shown = await page();
+      device.setSchedulerSlot.and.callFake(
+        (slot: number, value: SanremoSchedulerSlot) => {
+          held[slot - 1] = {
+            ...value,
+            after: value.after === 'eco' ? 'off' : 'eco',
+          };
+          return Promise.resolve();
+        },
+      );
 
-      element.querySelectorAll<HTMLElement>('ion-item[detail]')[1].click();
-      await settle(fixture);
+      await save(shown, 0, { ...WEEKDAYS, onHour: 7 });
 
-      const window = { ...WEEKDAYS, days: 96, after: 'off' };
-      expect(device.setSchedulerSlot.calls.allArgs()).toEqual([
-        [3, { ...window, days: 0 }],
-        [3, window],
-      ]);
+      expect(bed.toast.showInfoToast).toHaveBeenCalledOnceWith(
+        'The machine took the time window, but goes to “Off” afterwards. The list shows what it holds.',
+        false,
+      );
+      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 07:45–09:30then off');
     });
 
-    it('adds a window in the first free slot', async () => {
-      const { element, fixture } = await page(true);
-      bed.modals.results.push({ data: WEEKDAYS, role: SR_APPLY });
-      const add = await addRow(element);
-      expect(add.hasAttribute('aria-disabled')).toBeFalse();
+    it('says so when the machine holds another window than the one sent', async () => {
+      const shown = await page();
+      device.setSchedulerSlot.and.callFake((slot: number) => {
+        held[slot - 1] = { ...WEEKDAYS, onHour: 8 };
+        return Promise.resolve();
+      });
 
-      add.click();
-      await settle(fixture);
+      await save(shown, 0, { ...WEEKDAYS, onHour: 7 });
 
-      expect(bed.modals.propsOf(SanremoWindowSheetComponent).isNew).toBeTrue();
-      expect(device.setSchedulerSlot).toHaveBeenCalledOnceWith(2, WEEKDAYS);
+      expect(bed.toast.showInfoToast).toHaveBeenCalledOnceWith(
+        'The machine holds another time window than the one sent. The list shows what it holds.',
+        false,
+      );
+      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 08:45–09:30then Eco');
     });
 
-    it('adds nothing while writing is locked', async () => {
+    it('writes nothing over a window changed on the machine meanwhile', async () => {
+      const shown = await page();
+      held[0] = { ...WEEKDAYS, offHour: 10 };
+
+      await save(shown, 0, { ...WEEKDAYS, onHour: 7 });
+
+      expect(device.setSchedulerSlot).not.toHaveBeenCalled();
+      expect(bed.toast.showInfoToast).toHaveBeenCalledOnceWith(
+        'This time window was changed on the machine meanwhile, so nothing was written. The list shows what it holds now.',
+        false,
+      );
+      expect(rowTexts(shown.element)[0]).toBe('Mo–Fr · 06:45–10:30then Eco');
+    });
+
+    it('says when the machine refused the window or a shot runs, and shows what it holds', async () => {
+      const shown = await page();
+      device.setSchedulerSlot.and.rejectWith(new SanremoApiError('REJECTED'));
+
+      await save(shown, 1, { ...SATURDAY, onHour: 8 });
+
+      expect(bed.toast.showInfoToast).toHaveBeenCalledOnceWith(
+        'PREPARATION_DEVICE.SANREMO_YOU_ERROR.REJECTED',
+      );
+      expect(rowTexts(shown.element)[1]).toBe('Sa, Su · 06:45–09:30then off');
+
+      device.setSchedulerSlot.and.rejectWith(new SanremoApiError('BREWING'));
+      await save(shown, 1, { ...SATURDAY, onHour: 8 });
+      expect(bed.toast.showInfoToast).toHaveBeenCalledWith(
+        'PREPARATION_DEVICE.SANREMO_YOU_ERROR.BREWING',
+      );
+    });
+
+    it('adds a window in the first free slot while it is still free', async () => {
       const { element, fixture } = await page();
+      // A free slot may read as a window without days.
+      held[1] = { ...WEEKDAYS, days: 0 };
+      bed.modals.results.push({ data: WEEKDAYS, role: SR_APPLY });
+
+      (await addRow(element)).click();
+      await settle(fixture);
+
+      expect(bed.modals.propsOf(SanremoWindowSheetComponent).slot).toBe(2);
+      expect(device.setSchedulerSlot).toHaveBeenCalledOnceWith(2, WEEKDAYS);
+
+      held[3] = SATURDAY;
+      bed.modals.results.push({ data: WEEKDAYS, role: SR_APPLY });
       element.querySelector<HTMLElement>('.sr-add').click();
       await settle(fixture);
-
-      expect(bed.modals.created.length).toBe(0);
+      expect(bed.modals.propsOf(SanremoWindowSheetComponent).slot).toBe(4);
+      expect(device.setSchedulerSlot).toHaveBeenCalledTimes(1);
     });
 
     it('says why there is nothing to show', async () => {

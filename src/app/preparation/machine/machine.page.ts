@@ -35,6 +35,7 @@ import { UIToast } from '../../../services/uiToast';
 import {
   deviceRowView,
   machinePageSections,
+  powerOutdated,
 } from '../../../stores/preparations/machine-rules';
 import {
   MachinePower,
@@ -57,8 +58,8 @@ import {
 import { MachineWrites } from './machine-writes';
 import { MachineGaggimateSectionComponent } from './sections/gaggimate-section.component';
 import { MachineMeticulousSectionComponent } from './sections/meticulous-section.component';
-import { MachineMove2SectionComponent } from './sections/move2-section.component';
 import { MachineSanremoSectionComponent } from './sections/sanremo-section.component';
+import { MachineStopSectionComponent } from './sections/stop-section.component';
 import { MachineXeniaSectionComponent } from './sections/xenia-section.component';
 
 const LINK_KEYS = {
@@ -107,7 +108,7 @@ function testReading(type: PreparationDeviceType): TestReading {
     DeviceRowComponent,
     MachineProblemComponent,
     MachineSanremoSectionComponent,
-    MachineMove2SectionComponent,
+    MachineStopSectionComponent,
     MachineMeticulousSectionComponent,
     MachineXeniaSectionComponent,
     MachineGaggimateSectionComponent,
@@ -204,6 +205,13 @@ export class MachinePage implements OnInit {
     }
     this.power.set('checking');
     this.power.set(await this.link.readPower(preparation));
+  }
+
+  /** The Sanremo part reached the machine, or lost it: the device row follows. */
+  protected sanremoReached(reached: boolean): void {
+    if (powerOutdated(this.power(), reached)) {
+      void this.readPower();
+    }
   }
 
   /** The button of the device row: switch, or ask again. */

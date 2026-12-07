@@ -49,12 +49,7 @@ export function lagDots(misses: readonly number[]): LagDot[] {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-labelledby]': 'titleId()' },
   template: `
-    @if (program()) {
-      <h3 class="title" [id]="titleId()">{{ program() }}</h3>
-      <p class="value">{{ title() }}</p>
-    } @else {
-      <h3 class="title" [id]="titleId()">{{ title() }}</h3>
-    }
+    <h3 class="title" [id]="titleId()">{{ title() }}</h3>
     @if (origin()) {
       <p class="quiet">{{ origin() }}</p>
     }
@@ -116,11 +111,6 @@ export function lagDots(misses: readonly number[]): LagDot[] {
       line-height: var(--bq-leading-caption);
     }
 
-    .value {
-      font-size: var(--bq-type-body);
-      line-height: var(--bq-leading-caption);
-    }
-
     .quiet {
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
@@ -178,10 +168,13 @@ export function lagDots(misses: readonly number[]): LagDot[] {
       cursor: pointer;
     }
 
+    /* Its text in line with the text above; the padding keeps the target. */
     .text {
+      margin-inline-start: calc(-1 * var(--bq-space-2));
       padding: 0 var(--bq-space-2);
       color: var(--bq-text-accent);
       font-weight: 600;
+      text-align: start;
     }
 
     .outline {
@@ -202,8 +195,6 @@ export function lagDots(misses: readonly number[]): LagDot[] {
 export class LagCardComponent {
   /** Value and state, e.g. "Lag 0.90 s · settled". */
   public readonly title = input.required<string>();
-  /** The program as the heading, with the title below it; none for a machine without programs. */
-  public readonly program = input('');
   /** Where the value comes from, e.g. "learned from 12 shots". */
   public readonly origin = input('');
   /** How far the shots missed their target in grams, oldest first. */

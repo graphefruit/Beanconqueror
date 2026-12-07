@@ -59,3 +59,37 @@ app-lag-card {
 .m-choice {
   font-weight: 600;
 }
+
+// A part of a section, e.g. "Barista mode" and "New brew" under "Stop at
+// weight": one step below the section title, so its title stays on top.
+// Regular, as the section title is caption 600 itself.
+.m-part {
+  margin: var(--bq-space-1) 0 0;
+  padding: 0 var(--bq-gutter) var(--bq-head-gap);
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// 24 above the next part, so the statistics stay with the barista mode.
+.m-part-next {
+  padding-top: var(--bq-space-6);
+}
+
+// The statistics 16 under the programs of the barista mode, as in the frame.
+.m-card.m-gap {
+  margin-top: var(--bq-space-4);
+}
+
+// "Volume too small" stands out of the value as a warning.
+.m-warn {
+  hyphens: manual;
+  color: var(--bq-text-primary);
+
+  ion-icon {
+    margin-inline-end: calc(var(--bq-space-1) / 2);
+    vertical-align: text-bottom;
+    color: var(--bq-warn);
+  }
+}

@@ -233,7 +233,10 @@ describe('PreparationMenu', () => {
     expect(brewHelper.addBrewWithPreparation.calls.first().args[0]).toEqual(
       jasmine.any(Preparation),
     );
-    expect(navigateForward).toHaveBeenCalledWith('/baristamode');
+    // The barista mode brews with the machine of this method.
+    expect(navigateForward).toHaveBeenCalledWith('/baristamode', {
+      queryParams: { preparation: 'p1' },
+    });
     expect(gone).not.toHaveBeenCalled();
   });
 

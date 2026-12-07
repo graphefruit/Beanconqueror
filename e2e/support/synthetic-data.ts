@@ -1406,8 +1406,7 @@ function createSanremo(random: Random, addedAt: number): SyntheticPreparation {
       url: SANREMO_URL,
       bluetoothId: '',
       bluetoothName: '',
-      // The hint about brewing by weight was already answered.
-      customParams: { showHintForBaristaMode: false },
+      customParams: {},
     },
   };
 }

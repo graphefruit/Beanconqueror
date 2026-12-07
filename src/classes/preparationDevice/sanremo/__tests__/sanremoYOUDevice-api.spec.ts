@@ -106,7 +106,7 @@ describe('SanremoYOUDevice Local API and YOUmod', () => {
 
     answer({ result: true });
     fetch.calls.reset();
-    await device.setApiTemperature('coffeBoiler', 93.5);
+    await device.setApiTemperature('coffeeBoiler', 93.5);
     await device.setSteamPressure(1.5);
     await device.setSchedulerEnabled(true);
     await device.setSchedulerSlot(2, {
@@ -120,7 +120,7 @@ describe('SanremoYOUDevice Local API and YOUmod', () => {
     await device.paddle('start');
 
     expect(urls()).toEqual([
-      'http://192.168.1.20/api/temperature/coffeBoiler/935',
+      'http://192.168.1.20/api/temperature/coffeeBoiler/935',
       'http://192.168.1.20/api/pressure/steamPressure/15',
       'http://192.168.1.20/api/scheduler/on',
       'http://192.168.1.20/api/scheduler/slot2/7/0/9/30/31/0',
@@ -143,6 +143,29 @@ describe('SanremoYOUDevice Local API and YOUmod', () => {
       'OUT_OF_RANGE',
     );
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('writes no time window during a shot, also on the standard firmware', async () => {
+    void device.connectToSocket();
+    socket.onopen({});
+    const window = {
+      onHour: 7,
+      onMinute: 0,
+      offHour: 9,
+      offMinute: 30,
+      days: 31,
+      after: 'eco' as const,
+    };
+    frame(1);
+
+    expect(await failure(device.setSchedulerSlot(1, window))).toBe('BREWING');
+    expect(fetch).not.toHaveBeenCalled();
+
+    frame(0);
+    await device.setSchedulerSlot(1, window);
+    expect(urls()).toEqual([
+      'http://192.168.1.20/api/scheduler/slot1/7/0/9/30/31/1',
+    ]);
   });
 
   describe('YOUmod', () => {
@@ -192,6 +215,8 @@ describe('SanremoYOUDevice Local API and YOUmod', () => {
       frame(0, 10935);
       expect(device.isYoumodDetected()).toBeTrue();
 
+      device.disconnectSocket();
+      void device.connectToSocket();
       socket.onopen({});
 
       expect(device.isYoumodDetected()).toBeFalse();

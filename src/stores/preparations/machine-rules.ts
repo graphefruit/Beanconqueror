@@ -10,6 +10,16 @@ import {
   normalizeDeviceUrl,
 } from './preparation-device-rules';
 import type { MachineLink } from './preparation-type-rules';
+import {
+  NEW_STOP_START,
+  STOP_START_PARAM,
+  StopMode,
+  stopModes,
+  StopProgram,
+  stopWeight,
+  stopWeightParam,
+  XENIA_BREW_BY_WEIGHT_PARAM,
+} from './stop-weight-rules';
 
 /**
  * Rules of the machine of a method: connecting it, its page and its lag, as
@@ -117,14 +127,21 @@ export function connectionFor(
     previous.type === type ||
     (previous.type === PreparationDeviceType.NONE &&
       (machine === undefined || machine === type));
+  // A machine new to the method starts new brews per bean; one that was
+  // connected before keeps what it had, also the start it never stored.
+  const fresh = !keep || Object.keys(kept).length === 0;
   return completedConnection({
     type,
     url: link.url ?? '',
     bluetoothId: link.bluetoothId ?? '',
     bluetoothName: link.bluetoothName ?? '',
-    customParams: keep
-      ? { ...deviceParams(type), ...kept }
-      : deviceParams(type),
+    customParams: {
+      ...deviceParams(type),
+      ...(fresh && stopModes(type).length > 0
+        ? { [STOP_START_PARAM]: NEW_STOP_START }
+        : {}),
+      ...(keep ? kept : {}),
+    },
   });
 }
 
@@ -184,20 +201,14 @@ export function chosenMachineSettings(
   };
 }
 
-/** How the page shows the lag: per program, one card, a preset, or not at all. */
-export type LagKind = 'programs' | 'card' | 'preset' | 'none';
-
 export interface MachinePageSections {
   readonly link: MachineLink;
   readonly address: boolean;
-  readonly lag: LagKind;
+  /** Whether the app stops the machine at a weight ("Stop at weight"). */
+  readonly stop: boolean;
+  /** The sentence under the page: what stays on this device. */
+  readonly foot: string;
 }
-
-const LAG_KINDS: Partial<Record<PreparationDeviceType, LagKind>> = {
-  [PreparationDeviceType.SANREMO_YOU]: 'programs',
-  [PreparationDeviceType.MOVE2]: 'card',
-  [PreparationDeviceType.XENIA]: 'preset',
-};
 
 /** What the page of a machine shows besides its connection. */
 export function machinePageSections(
@@ -207,15 +218,19 @@ export function machinePageSections(
   return {
     link,
     address: link !== 'bluetooth',
-    lag: LAG_KINDS[type] ?? 'none',
+    stop: stopModes(type).length > 0,
+    // The Sanremo YOU keeps temperatures and schedule itself (concept K9 V4).
+    foot:
+      type === PreparationDeviceType.SANREMO_YOU
+        ? 'SANREMO_MACHINE_THIS_DEVICE'
+        : 'PREPARATION_MACHINE_THIS_DEVICE',
   };
 }
 
-export type LagKey = 'P1' | 'P2' | 'P3' | 'M' | 'brewing' | 'single' | 'preset';
-
 /** One lag of a machine as its page shows it. */
 export interface LagEntry {
-  readonly key: LagKey;
+  readonly key: StopProgram;
+  readonly mode: StopMode;
   /** The field of `customParams` that holds it. */
   readonly param: string;
   /** The value the machine uses. */
@@ -237,7 +252,7 @@ const SANREMO_LAG = 0.9;
 const MOVE2_LAG = 0.9;
 const XENIA_LAG = 1.35;
 
-const PROGRAMS: readonly { key: LagKey; param: string }[] = [
+const PROGRAMS: readonly { key: StopProgram; param: string }[] = [
   { key: 'P1', param: 'residualLagTimeP1' },
   { key: 'P2', param: 'residualLagTimeP2' },
   { key: 'P3', param: 'residualLagTimeP3' },
@@ -254,7 +269,8 @@ function orFallback(value: unknown, fallback: number): number {
 }
 
 function entry(
-  key: LagKey,
+  key: StopProgram,
+  mode: StopMode,
   param: string,
   seconds: number,
   reset: number,
@@ -264,6 +280,7 @@ function entry(
 ): LagEntry {
   return {
     key,
+    mode,
     param,
     seconds,
     reset,
@@ -274,83 +291,208 @@ function entry(
   };
 }
 
+/** The field of `customParams` with when the user last set lag `param`. */
+function setAtParam(param: string): string {
+  return `${param}SetAt`;
+}
+
+/** The lags a Sanremo YOU learns, one per program, from the shots since each was set. */
+function programEntries(
+  params: Params,
+  baristaShots: readonly unknown[],
+  preparationUuid: string,
+): LagEntry[] {
+  return PROGRAMS.map(({ key, param }) => {
+    const value = stored(params, param);
+    return entry(
+      key,
+      'barista',
+      param,
+      typeof value === 'number' ? value : SANREMO_LAG,
+      SANREMO_LAG,
+      0,
+      true,
+      lagShots(
+        baristaShots,
+        preparationUuid,
+        key,
+        orFallback(stored(params, setAtParam(param)), 0),
+      ),
+    );
+  });
+}
+
+/** The field of `customParams` with the lag of a new brew on a Sanremo program. */
+function brewLagParam(program: StopProgram): string {
+  return `brewResidualLagTime${program}`;
+}
+
 /**
- * The lags of the machine of method `preparationUuid` with how its stored
- * shots hit their target. A Sanremo YOU learns one per program in the barista
- * mode and has one more for the brew form, which the user sets; a Move 2 has
- * one the user sets, a Xenia a preset. Each reads as its machine reads it.
+ * The lag a new brew on a Sanremo YOU uses for `program`: its own value once
+ * set on the machine page, before that, and for a place, the one value the
+ * brew form always had (0 there meaning the fallback, as the machine reads it).
+ */
+export function sanremoBrewLag(
+  params: Params,
+  program: StopProgram | undefined,
+): number {
+  const own = program && stored(params, brewLagParam(program));
+  return typeof own === 'number'
+    ? own
+    : orFallback(stored(params, 'residualLagTime'), SANREMO_LAG);
+}
+
+/**
+ * The lags of the machine of method `preparationUuid`. A Sanremo YOU learns
+ * one per program in the barista mode, with how the shots of `baristaShots`
+ * since it was last set hit their target (only those carry program and
+ * target), and keeps one per program for new brews, which the user sets; a
+ * Move 2 and a Xenia have one for new brews. Each reads as its machine reads it.
  */
 export function lagEntries(
   device: Connection,
-  storedBrews: readonly unknown[],
+  baristaShots: readonly unknown[],
   preparationUuid: string,
 ): LagEntry[] {
   const params = (device.customParams ?? {}) as Params;
   switch (device.type) {
     case PreparationDeviceType.SANREMO_YOU:
       return [
-        ...PROGRAMS.map(({ key, param }) => {
-          const value = stored(params, param);
-          return entry(
+        ...programEntries(params, baristaShots, preparationUuid),
+        ...PROGRAMS.map(({ key }) =>
+          entry(
             key,
-            param,
-            typeof value === 'number' ? value : SANREMO_LAG,
+            'brew',
+            brewLagParam(key),
+            sanremoBrewLag(params, key),
             SANREMO_LAG,
             0,
-            true,
-            lagShots(storedBrews, preparationUuid, key),
-          );
-        }),
-        entry(
-          'brewing',
-          'residualLagTime',
-          orFallback(stored(params, 'residualLagTime'), SANREMO_LAG),
-          SANREMO_LAG,
-          0,
-          false,
-          [],
+            false,
+            [],
+          ),
         ),
       ];
     case PreparationDeviceType.MOVE2:
+    case PreparationDeviceType.XENIA: {
+      const reset =
+        device.type === PreparationDeviceType.MOVE2 ? MOVE2_LAG : XENIA_LAG;
       return [
         entry(
           'single',
+          'brew',
           'residualLagTime',
-          orFallback(stored(params, 'residualLagTime'), MOVE2_LAG),
-          MOVE2_LAG,
-          0.1,
-          false,
-          lagShots(storedBrews, preparationUuid),
-        ),
-      ];
-    case PreparationDeviceType.XENIA:
-      return [
-        entry(
-          'preset',
-          'residualLagTime',
-          orFallback(stored(params, 'residualLagTime'), XENIA_LAG),
-          XENIA_LAG,
+          orFallback(stored(params, 'residualLagTime'), reset),
+          reset,
           0.1,
           false,
           [],
         ),
       ];
+    }
     default:
       return [];
   }
 }
 
-/** The connection with one lag set, to two decimals. */
+/**
+ * The connection with one lag set, to two decimals; a program lag also with
+ * when (unix seconds), as its shots before tell nothing about the new value.
+ */
 export function withLag(
   device: Connection,
   param: string,
   seconds: number,
+  setAt: number,
 ): IConnectedPreparationDevice {
   const changed = copy(device as IConnectedPreparationDevice);
   changed.customParams = {
     ...(changed.customParams as Params),
     [param]: Math.round(seconds * 100) / 100,
+    ...(PROGRAMS.some((program) => program.param === param) && {
+      [setAtParam(param)]: setAt,
+    }),
   };
+  return changed;
+}
+
+/** One program of a machine in one mode: where it stops, with its lag. */
+export interface StopEntry {
+  readonly mode: StopMode;
+  readonly program: StopProgram;
+  /** The field of `customParams` with the weight. */
+  readonly weightParam: string;
+  /** Grams; 0 when "Stop at weight" is off. */
+  readonly weight: number;
+  /** Xenia: whether the lag is counted in ("Brew by weight" active). */
+  readonly brewByWeight?: boolean;
+  readonly lag: LagEntry;
+}
+
+/**
+ * Every program of the machine of method `preparationUuid` in each mode the
+ * app stops it: the barista mode first, then new brews.
+ */
+export function stopEntries(
+  device: Connection,
+  baristaShots: readonly unknown[],
+  preparationUuid: string,
+): StopEntry[] {
+  const params = (device.customParams ?? {}) as Params;
+  return lagEntries(device, baristaShots, preparationUuid).map((lag) => ({
+    mode: lag.mode,
+    program: lag.key,
+    weightParam: stopWeightParam(lag.mode, lag.key),
+    weight: stopWeight(params, lag.mode, lag.key),
+    ...(device.type === PreparationDeviceType.XENIA && {
+      brewByWeight: params[XENIA_BREW_BY_WEIGHT_PARAM] === true,
+    }),
+    lag,
+  }));
+}
+
+/** What the sheet of a program changes. */
+export interface StopValues {
+  readonly weight: number;
+  readonly lag: number;
+  readonly brewByWeight?: boolean;
+}
+
+/**
+ * The connection with what changed in the sheet of `stop`: the weight to one
+ * decimal, the lag as `withLag` sets it, a Xenia's "Brew by weight". What did
+ * not change is not written, so a value only read never becomes stored.
+ * Undefined when nothing changed.
+ */
+export function withStop(
+  device: Connection,
+  stop: StopEntry,
+  values: StopValues,
+  setAt: number,
+): IConnectedPreparationDevice | undefined {
+  let changed: IConnectedPreparationDevice | undefined;
+  const params = () => (changed ?? device).customParams as Params;
+  const weight = Math.round(Math.max(0, values.weight) * 10) / 10;
+  if (weight !== stop.weight) {
+    changed = {
+      ...copy(device as IConnectedPreparationDevice),
+      customParams: { ...params(), [stop.weightParam]: weight },
+    };
+  }
+  if (
+    values.brewByWeight !== undefined &&
+    values.brewByWeight !== stop.brewByWeight
+  ) {
+    changed = {
+      ...copy(changed ?? (device as IConnectedPreparationDevice)),
+      customParams: {
+        ...params(),
+        [XENIA_BREW_BY_WEIGHT_PARAM]: values.brewByWeight,
+      },
+    };
+  }
+  if (Math.round(values.lag * 100) !== Math.round(stop.lag.seconds * 100)) {
+    changed = withLag(changed ?? device, stop.lag.param, values.lag, setAt);
+  }
   return changed;
 }
 
@@ -420,4 +562,12 @@ export function deviceRowView(
         action: undefined,
         actionLabel: '',
       };
+}
+
+/**
+ * The machine page reads the power once; when a part of the page later
+ * reaches the machine, or loses it, a state that says otherwise is read again.
+ */
+export function powerOutdated(power: MachinePower, reached: boolean): boolean {
+  return reached ? power === 'offline' : power === 'on' || power === 'off';
 }

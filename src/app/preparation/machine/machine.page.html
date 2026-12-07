@@ -104,12 +104,16 @@
       </button>
     </div>
 
+    @if (sections().stop) {
+      <app-machine-stop-section [preparation]="method" />
+    }
+
     @switch (type()) {
       @case ('SANREMO_YOU') {
-        <app-machine-sanremo-section [preparation]="method" />
-      }
-      @case ('MOVE2') {
-        <app-machine-move2-section [preparation]="method" />
+        <app-machine-sanremo-section
+          [preparation]="method"
+          (reached)="sanremoReached($event)"
+        />
       }
       @case ('METICULOUS') {
         <app-machine-meticulous-section [preparation]="method" />
@@ -123,7 +127,7 @@
     }
 
     <p class="m-intro last">
-      {{ 'PREPARATION_MACHINE_THIS_DEVICE' | translate }}
+      {{ sections().foot | translate }}
     </p>
   }
 </ion-content>

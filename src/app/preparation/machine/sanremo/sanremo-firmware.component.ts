@@ -73,7 +73,8 @@ let nextId = 0;
               <span class="m-state-title m-state-title--plain">{{
                 'SANREMO_MACHINE_DETECTED' | translate
               }}</span>
-              <span class="m-value">{{ detail() }}</span>
+              <!-- The group temperature changes each second: seen, not spoken. -->
+              <span class="m-value" aria-live="off">{{ detail() }}</span>
             </span>
           </div>
         }

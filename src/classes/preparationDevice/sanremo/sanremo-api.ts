@@ -52,8 +52,11 @@ export const SANREMO_PATH = {
   steamPressure: '/api/pressure/steamPressure',
 } as const;
 
-/** The spelling of the API: coffe, not coffee. */
-export type SanremoTemperatureTarget = 'group' | 'coffeBoiler';
+/**
+ * The documentation spells the path coffeBoiler, but a machine answers that
+ * with {"result":false}; it reads the coffee boiler only at coffeeBoiler.
+ */
+export type SanremoTemperatureTarget = 'group' | 'coffeeBoiler';
 
 /** °C, documented for both targets. */
 export const SANREMO_TEMPERATURE_RANGE = { min: 80, max: 110 } as const;
@@ -127,15 +130,12 @@ export function parseSanremoTemperature(
   data: unknown,
   target: SanremoTemperatureTarget,
 ): number {
-  return number(
-    record(data),
-    target === 'group' ? 'tempGroup' : 'coffeeBoiler',
-  );
+  return reading(data, target === 'group' ? 'tempGroup' : 'coffeeBoiler');
 }
 
 /** bar, as the documented example shows (1.5). */
 export function parseSanremoSteamPressure(data: unknown): number {
-  return number(record(data), 'steamPressure');
+  return reading(data, 'steamPressure');
 }
 
 export function parseSanremoName(data: unknown): string {
@@ -178,21 +178,14 @@ export type SanremoSchedulerEnd = 'off' | 'eco';
  * The documentation contradicts itself on `ecoMode`: reading says 0 = off,
  * 1 = eco; writing says 0 = eco, 1 = off. Its write example
  * (slot1/10/45/11/50/3/1) is exactly its read example of slot 4 with
- * ecoMode 1, so the same number goes both ways. Writing stays locked in the
- * UI until a machine has confirmed it.
+ * ecoMode 1, so the same number goes both ways. Every window written is
+ * read back at once, so a machine that holds it the other way round shows.
  */
 export const SANREMO_SCHEDULER_END_MODE: Readonly<
   Record<SanremoSchedulerEnd, number>
 > = { off: 0, eco: 1 };
 
 export const SANREMO_SCHEDULER_SLOTS = 6;
-
-/**
- * Windows are written once a machine has shown which ecoMode is "off" and
- * how an unused window reads (see above); until then the app shows them.
- * Switching the scheduler on and off is documented and stays writable.
- */
-export const SANREMO_SCHEDULER_SLOT_WRITES = false;
 
 export interface SanremoSchedulerSlot {
   readonly onHour: number;
@@ -349,6 +342,15 @@ function record(data: unknown): Record<string, unknown> {
     throw new SanremoApiError('BAD_ANSWER', typeof data);
   }
   return data as Record<string, unknown>;
+}
+
+/** A machine may refuse a read with {"result":false}, as a Sanremo YOU does for its coffee boiler. */
+function reading(data: unknown, key: string): number {
+  const answer = record(data);
+  if (answer.result === false && !(key in answer)) {
+    throw new SanremoApiError('REJECTED', key);
+  }
+  return number(answer, key);
 }
 
 function number(answer: Record<string, unknown>, key: string): number {

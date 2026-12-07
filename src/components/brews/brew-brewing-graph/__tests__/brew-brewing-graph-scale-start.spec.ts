@@ -123,6 +123,35 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
     expect(timer.startTimer).toHaveBeenCalledTimes(1);
   });
 
+  describe('brew by weight webhook', () => {
+    beforeEach(() => {
+      Object.assign(graph.settings, {
+        brew_by_weight_webhook: {
+          active: true,
+          url: 'http://192.168.1.50/relay/0?turn=off',
+          defaultTargetWeight: 36,
+        },
+      });
+    });
+
+    it('stops a new brew at the default target weight', async () => {
+      press(SCALE_TIMER_COMMAND.START);
+      await settle();
+
+      expect(graph['webhookTargetWeight']).toBe(36);
+    });
+
+    it('stays out of the barista mode', async () => {
+      graph.baristamode = true;
+      graph.data.brew_beverage_quantity = 40;
+
+      press(SCALE_TIMER_COMMAND.START);
+      await settle();
+
+      expect(graph['webhookTargetWeight']).toBe(0);
+    });
+  });
+
   it('starts at once and leaves the scale alone, its timer runs already', async () => {
     press(SCALE_TIMER_COMMAND.START);
     await settle();

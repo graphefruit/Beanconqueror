@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { IonModalToken, ModalController, NavController } from '@ionic/angular';
@@ -12,7 +13,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
-import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
@@ -20,12 +21,13 @@ import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.
 import { SanremoMachines } from '../../../sanremo/sanremo-machines.service';
 import { MachineAddressSheetComponent } from '../machine-address-sheet.component';
 import { MachineDisconnectSheetComponent } from '../machine-disconnect-sheet.component';
-import { MachineLagSheetComponent } from '../machine-lag-sheet.component';
 import { MachineSearchSheetComponent } from '../machine-search-sheet.component';
 import { SHEET_DONE } from '../machine-sheet';
+import { MachineStopSheetComponent } from '../machine-stop-sheet.component';
 import { MachineTestSheetComponent } from '../machine-test-sheet.component';
 import { MachineWrites } from '../machine-writes';
 import { MachinePage } from '../machine.page';
+import { MachineSanremoSectionComponent } from '../sections/sanremo-section.component';
 
 function method(
   type: PreparationDeviceType,
@@ -47,6 +49,7 @@ describe('MachinePage', () => {
   let create: jasmine.Spy;
   let sheetAnswer: { data?: unknown; role?: string };
   let back: jasmine.Spy;
+  let navigateForward: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
 
   function setup(
@@ -66,13 +69,12 @@ describe('MachinePage', () => {
       'connection',
       'disconnect',
       'param',
-      'lag',
-      'resetLag',
+      'stop',
     ]);
     writes.connection.and.resolveTo(true);
     writes.disconnect.and.resolveTo(true);
     writes.param.and.resolveTo(true);
-    writes.resetLag.and.resolveTo();
+    writes.stop.and.resolveTo();
     sheetAnswer = {};
     create = jasmine.createSpy('create').and.callFake(() =>
       Promise.resolve({
@@ -81,6 +83,7 @@ describe('MachinePage', () => {
       }),
     );
     back = jasmine.createSpy('back');
+    navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -92,15 +95,12 @@ describe('MachinePage', () => {
         { provide: MachineLink, useValue: link },
         { provide: MachineWrites, useValue: writes },
         { provide: ModalController, useValue: { create } },
-        { provide: NavController, useValue: { back } },
+        { provide: NavController, useValue: { back, navigateForward } },
         { provide: SanremoLibraryStore, useValue: { profiles: () => [] } },
         { provide: SanremoProfileStore, useValue: { profiles: () => [] } },
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
-        {
-          provide: BrewUsageStore,
-          useValue: { storedBrewsOf: () => [] },
-        },
+        { provide: BaristamodeBrewStore, useValue: { entries: () => [] } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -227,6 +227,25 @@ describe('MachinePage', () => {
     expect(element.querySelector('app-machine-problem')).toBeNull();
   });
 
+  it('asks the machine again once the Sanremo part reaches it', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.SANREMO_YOU),
+    );
+    link.readPower.and.resolveTo('offline');
+    await settle(fixture);
+    element.querySelector<HTMLButtonElement>('app-device-row button').click();
+    await settle(fixture);
+    expect(element.querySelector('app-machine-problem')).not.toBeNull();
+
+    link.readPower.and.resolveTo('on');
+    fixture.debugElement
+      .query(By.directive(MachineSanremoSectionComponent))
+      .componentInstance.reached.emit(true);
+    await settle(fixture);
+
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+  });
+
   it('offers no Wi-Fi search for a machine that answers', async () => {
     const { fixture, element } = setup(
       method(PreparationDeviceType.SANREMO_YOU),
@@ -243,7 +262,8 @@ describe('MachinePage', () => {
     expect(element.querySelector('app-device-row button')).toBeNull();
     // A Move 2 is reached over Bluetooth: no address.
     expect(buttonNamed(element, 'PREPARATION_MACHINE_ADDRESS')).toBeUndefined();
-    expect(element.querySelector('app-machine-move2-section')).not.toBeNull();
+    // All a Move 2 has besides its connection is "Stop at weight".
+    expect(element.querySelector('app-machine-stop-section')).not.toBeNull();
   });
 
   it('stores an address the sheet took and reads the machine again', async () => {
@@ -313,29 +333,76 @@ describe('MachinePage', () => {
     expect(writes.disconnect.calls.count()).toBe(0);
   });
 
-  it('shows the lag of every Sanremo program and opens one in a sheet', async () => {
+  it('shows stop at weight of the barista mode and of new brews apart', async () => {
     const { fixture, element } = setup(
-      method(PreparationDeviceType.SANREMO_YOU, { residualLagTimeP2: 0.8 }),
+      method(PreparationDeviceType.SANREMO_YOU, {
+        stopAtWeightP2: 40,
+        residualLagTimeP2: 0.8,
+      }),
     );
     await settle(fixture);
 
-    expect(element.querySelectorAll('app-lag-card').length).toBe(1);
-    const rows = element.querySelectorAll<HTMLButtonElement>(
-      'app-machine-sanremo-section .m-navrow',
+    const section = element.querySelector('app-machine-stop-section');
+    expect(
+      [...section.querySelectorAll('h3')].map((title) => title.textContent),
+    ).toEqual([
+      'PREPARATION_MACHINE_STOP_BARISTA',
+      'PREPARATION_MACHINE_STOP_BREW',
+    ]);
+    const cards = section.querySelectorAll('h3 + .m-card');
+    const barista = cards[0].querySelectorAll<HTMLButtonElement>('.m-navrow');
+    // Four programs; new brews also say what they start from.
+    expect(barista.length).toBe(4);
+    expect(cards[1].querySelectorAll('.m-navrow').length).toBe(5);
+    expect(cards[1].querySelector('.m-value')?.textContent).toBe(
+      'PREPARATION_MACHINE_STOP_START_LAST',
     );
-    // The three further programs and the brew form; the rest waits for the machine.
-    expect(rows.length).toBe(4);
 
-    sheetAnswer = { data: 'reset', role: SHEET_DONE };
-    rows[0].click();
+    sheetAnswer = {
+      data: { weight: 40, lag: 0.9, reset: true },
+      role: SHEET_DONE,
+    };
+    barista[1].click();
     await settle(fixture);
 
     const options = create.calls.mostRecent().args[0];
-    expect(options.component).toBe(MachineLagSheetComponent);
-    expect(options.componentProps.stepper).toBeFalse();
-    expect(writes.resetLag.calls.mostRecent().args[1]).toBe(
-      'residualLagTimeP2',
+    expect(options.component).toBe(MachineStopSheetComponent);
+    expect(options.componentProps.entry.program).toBe('P2');
+    expect(options.componentProps.entry.mode).toBe('barista');
+    const [, entry, values, undo] = writes.stop.calls.mostRecent().args;
+    expect(entry.weightParam).toBe('stopAtWeightP2');
+    expect(values).toEqual(jasmine.objectContaining({ weight: 40, lag: 0.9 }));
+    expect(undo.key).toBe('PREPARATION_MACHINE_LAG_RESET_UNDO');
+  });
+
+  it('stores what new brews start from', async () => {
+    const { fixture, element } = setup(method(PreparationDeviceType.MOVE2));
+    await settle(fixture);
+    sheetAnswer = { data: 'fixed', role: 'choose' };
+
+    element
+      .querySelector<HTMLButtonElement>('app-machine-stop-section .m-navrow')
+      .click();
+    await settle(fixture);
+
+    expect(writes.param.calls.mostRecent().args.slice(1)).toEqual([
+      'stopWeightStart',
+      'fixed',
+    ]);
+  });
+
+  it('leads from a Sanremo YOU to the statistics of its barista mode', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.SANREMO_YOU),
     );
+    await settle(fixture);
+
+    buttonNamed(
+      element,
+      'NAV_STATISTICS , PREPARATION_MACHINE_STOP_BARISTA',
+    ).click();
+
+    expect(navigateForward).toHaveBeenCalledWith('/baristamode/statistics');
   });
 
   it('closes the modal it is in', async () => {
@@ -349,5 +416,15 @@ describe('MachinePage', () => {
     expect(close.getAttribute('aria-label')).toBe('CLOSE');
     close.click();
     expect(dismiss).toHaveBeenCalledWith(undefined, 'closed');
+  });
+
+  it('leaves the statistics to the tab of the barista mode it is over', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.SANREMO_YOU),
+      [{ provide: IonModalToken, useValue: { dismiss: () => undefined } }],
+    );
+    await settle(fixture);
+
+    expect(element.textContent).not.toContain('STATISTICS');
   });
 });

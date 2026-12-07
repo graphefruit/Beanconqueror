@@ -1064,8 +1064,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "",
             "LAST_SHOT": "",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "",
-            "WE_COULD_NOT_CONNECT": "",
-            "BREW_BY_WEIGHT_HINT": ""
+            "WE_COULD_NOT_CONNECT": ""
         },
         "TYPE_GAGGIUINO": {
             "TITLE": ""

@@ -279,6 +279,11 @@ export class StepperComponent {
   public readonly unitName = input('');
   /** Id of the value field, which a jump from the settings search focuses. */
   public readonly controlId = input<string | null>(null);
+  /**
+   * Shows every decimal of the step, e.g. "36,0" at a step of 0.5, so the
+   * value keeps its width while stepping and steppers of a sheet line up.
+   */
+  public readonly fixedDecimals = input(false);
   /** Language of the shown number; the page's language by default. */
   public readonly language = input(documentLanguage());
   /** A new value, or null when switched off. */
@@ -362,7 +367,13 @@ export class StepperComponent {
   }
 
   private show(value: number): string {
-    return rangeValueText(value, this.step(), '', this.language());
+    return rangeValueText(
+      value,
+      this.step(),
+      '',
+      this.language(),
+      this.fixedDecimals(),
+    );
   }
 
   /** Said in the language of the device, which may not be the app's. */

@@ -36,18 +36,30 @@ export function sanremoShotReference(input: {
     : { kind: 'unknown' };
 }
 
-export type SanremoStopRoute = 'youmodStop' | 'key220';
+/** 245 (YOUmod weight stop), cmd 3 (YOUmod stop) or key 220 (the YOU button). */
+export type SanremoStopRoute = 'youmodWeightStop' | 'youmodStop' | 'key220';
 
 /**
- * The custom firmware stops with cmd 3, which never toggles. Key 220 toggles
- * the program of its id and could start P1 again for a slot shot, so a slot
- * shot always stops with cmd 3: it was started with cmd 2 on the same machine.
+ * YOUmod stops with 245, which never toggles, once it has reported itself on
+ * this connection; on the standard firmware keyTea is the tea dose. A YOUmod
+ * that ignored 245 stops with cmd 3 at once, not 3 s late. Key 220
+ * toggles the program of its id and could start P1 again for a slot shot, so a
+ * slot shot stops with cmd 3 while YOUmod is not seen (the tags pause during a
+ * shot): it was started with cmd 2 on the same machine.
  */
 export function sanremoStopRoute(input: {
   readonly youmodDetected: boolean;
+  /** A 245 got through on this machine and the shot ran on: its YOUmod predates 245. */
+  readonly weightStopIgnored: boolean;
   readonly reference: SanremoShotReference;
 }): SanremoStopRoute {
-  return input.youmodDetected || input.reference.kind === 'slot'
-    ? 'youmodStop'
-    : 'key220';
+  if (input.youmodDetected) {
+    return input.weightStopIgnored ? 'youmodStop' : 'youmodWeightStop';
+  }
+  return input.reference.kind === 'slot' ? 'youmodStop' : 'key220';
+}
+
+/** The second stop: a YOUmod older than 245 takes only cmd 3. */
+export function sanremoResendRoute(route: SanremoStopRoute): SanremoStopRoute {
+  return route === 'youmodWeightStop' ? 'youmodStop' : route;
 }

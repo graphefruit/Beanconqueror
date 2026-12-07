@@ -1,5 +1,6 @@
 import {
   SANREMO_STARTED_SLOT_MS,
+  sanremoResendRoute,
   sanremoShotReference,
   sanremoStopRoute,
 } from '../sanremo-shot-reference';
@@ -53,31 +54,67 @@ describe('Reference of a Sanremo shot', () => {
     }
   });
 
-  it('stops with command 3 on the custom firmware and with key 220 otherwise', () => {
+  it('stops with 245 on the custom firmware and with key 220 otherwise', () => {
     expect(
       sanremoStopRoute({
         youmodDetected: true,
+        weightStopIgnored: false,
         reference: { kind: 'program', program: 1 },
       }),
-    ).toBe('youmodStop');
+    ).toBe('youmodWeightStop');
+    expect(
+      sanremoStopRoute({
+        youmodDetected: true,
+        weightStopIgnored: false,
+        reference: { kind: 'slot', slot: 12 },
+      }),
+    ).toBe('youmodWeightStop');
     expect(
       sanremoStopRoute({
         youmodDetected: false,
+        weightStopIgnored: false,
         reference: { kind: 'program', program: 1 },
       }),
     ).toBe('key220');
-    // Key 220 toggles a program and could start P1 for a slot shot.
+    // Key 220 toggles a program and could start P1 for a slot shot; 245 needs
+    // the detection, as on the standard firmware keyTea is the tea dose.
     expect(
       sanremoStopRoute({
         youmodDetected: false,
+        weightStopIgnored: false,
         reference: { kind: 'slot', slot: 12 },
       }),
     ).toBe('youmodStop');
     expect(
       sanremoStopRoute({
         youmodDetected: false,
+        weightStopIgnored: false,
         reference: { kind: 'unknown' },
       }),
     ).toBe('key220');
+  });
+
+  it('stops a YOUmod that ignored 245 with cmd 3 from then on', () => {
+    for (const reference of [
+      { kind: 'program', program: 1 },
+      { kind: 'slot', slot: 12 },
+      { kind: 'unknown' },
+    ] as const) {
+      expect(
+        sanremoStopRoute({
+          youmodDetected: true,
+          weightStopIgnored: true,
+          reference,
+        }),
+      )
+        .withContext(reference.kind)
+        .toBe('youmodStop');
+    }
+  });
+
+  it('falls back to cmd 3 for the second stop, as an older YOUmod knows no 245', () => {
+    expect(sanremoResendRoute('youmodWeightStop')).toBe('youmodStop');
+    expect(sanremoResendRoute('youmodStop')).toBe('youmodStop');
+    expect(sanremoResendRoute('key220')).toBe('key220');
   });
 });

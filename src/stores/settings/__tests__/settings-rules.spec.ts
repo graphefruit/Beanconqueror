@@ -25,6 +25,10 @@ import {
   rangePin,
   repairImportedSettings,
   visualizerServerChange,
+  webhookDefaultWeight,
+  webhookLag,
+  webhookLearns,
+  webhookTarget,
   webhookUrlWithScheme,
   withPatch,
 } from '../settings-rules';
@@ -346,5 +350,132 @@ describe('settings rules', () => {
       expect(settings.brew_rating_steps).toBe(0.5);
       expect(settings.bean_rating_steps).toBe(0.1);
     });
+  });
+});
+
+describe('webhookLag', () => {
+  it('uses the learned lag', () => {
+    expect(webhookLag({ learnedLagTime: 0.65 })).toBe(0.65);
+  });
+
+  it('keeps a stored 0 as 0 s, as the stop always read it', () => {
+    // Installations before 0.5 s became the start value stored 0; their
+    // predictive stop must not move.
+    expect(webhookLag({ learnedLagTime: 0 })).toBe(0);
+  });
+
+  it('starts from half a second while nothing is stored', () => {
+    expect(webhookLag(undefined)).toBe(0.5);
+    expect(webhookLag({ learnedLagTime: undefined })).toBe(0.5);
+    expect(webhookLag({ learnedLagTime: Number.NaN })).toBe(0.5);
+    expect(webhookLag({ learnedLagTime: -1 })).toBe(0.5);
+  });
+});
+
+describe('webhookLearns', () => {
+  const shot = {
+    webhook: { active: true, predictiveMode: true },
+    baristaMode: false,
+    machineConnected: false,
+    frames: 12,
+  };
+
+  it('learns from a new brew whose stop the webhook predicted', () => {
+    expect(webhookLearns(shot)).toBeTrue();
+  });
+
+  it('learns nothing in the barista mode, which does not use the webhook', () => {
+    expect(webhookLearns({ ...shot, baristaMode: true })).toBeFalse();
+  });
+
+  it('learns nothing when the app stops a machine itself', () => {
+    // Then the frames are those of the machine, not of the webhook.
+    expect(webhookLearns({ ...shot, machineConnected: true })).toBeFalse();
+  });
+
+  it('learns nothing without predictive mode, webhook or frames', () => {
+    expect(
+      webhookLearns({
+        ...shot,
+        webhook: { active: true, predictiveMode: false },
+      }),
+    ).toBeFalse();
+    expect(
+      webhookLearns({
+        ...shot,
+        webhook: { active: false, predictiveMode: true },
+      }),
+    ).toBeFalse();
+    expect(webhookLearns({ ...shot, webhook: undefined })).toBeFalse();
+    expect(webhookLearns({ ...shot, frames: 0 })).toBeFalse();
+  });
+});
+
+describe('webhookDefaultWeight', () => {
+  it('reads the default target weight in grams', () => {
+    expect(webhookDefaultWeight({ defaultTargetWeight: 36 })).toBe(36);
+  });
+
+  it('reads the text that earlier versions stored from the field', () => {
+    expect(webhookDefaultWeight({ defaultTargetWeight: '36.5' as never })).toBe(
+      36.5,
+    );
+    expect(webhookDefaultWeight({ defaultTargetWeight: '36,5' as never })).toBe(
+      36.5,
+    );
+  });
+
+  it('is off (0) for nothing, 0, negative or no number', () => {
+    expect(webhookDefaultWeight(undefined)).toBe(0);
+    expect(webhookDefaultWeight({ defaultTargetWeight: 0 })).toBe(0);
+    expect(webhookDefaultWeight({ defaultTargetWeight: -2 })).toBe(0);
+    expect(webhookDefaultWeight({ defaultTargetWeight: '' as never })).toBe(0);
+    expect(webhookDefaultWeight({ defaultTargetWeight: 'x' as never })).toBe(0);
+  });
+});
+
+describe('webhookTarget', () => {
+  const brew = {
+    webhook: {
+      active: true,
+      url: 'http://192.168.1.50/relay/0?turn=off',
+      defaultTargetWeight: 36,
+    },
+    baristaMode: false,
+    machineConnected: false,
+    quantity: 0,
+  };
+
+  it('stops a new brew at the default target weight', () => {
+    expect(webhookTarget(brew)).toBe(36);
+  });
+
+  it('stops at the weight the brew was given', () => {
+    expect(webhookTarget({ ...brew, quantity: 40 })).toBe(40);
+  });
+
+  it('never stops in the barista mode', () => {
+    expect(webhookTarget({ ...brew, baristaMode: true })).toBe(0);
+    expect(webhookTarget({ ...brew, baristaMode: true, quantity: 40 })).toBe(0);
+  });
+
+  it('stays out while the app controls a connected machine', () => {
+    expect(webhookTarget({ ...brew, machineConnected: true })).toBe(0);
+  });
+
+  it('stays out when switched off, without an address or a weight', () => {
+    expect(
+      webhookTarget({ ...brew, webhook: { ...brew.webhook, active: false } }),
+    ).toBe(0);
+    expect(
+      webhookTarget({ ...brew, webhook: { ...brew.webhook, url: '  ' } }),
+    ).toBe(0);
+    expect(webhookTarget({ ...brew, webhook: undefined })).toBe(0);
+    expect(
+      webhookTarget({
+        ...brew,
+        webhook: { ...brew.webhook, defaultTargetWeight: 0 },
+      }),
+    ).toBe(0);
   });
 });

@@ -186,6 +186,10 @@ import {
   showsBurrChoice,
 } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
+import {
+  webhookLag,
+  webhookLearns,
+} from '../../../stores/settings/settings-rules';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
@@ -1011,9 +1015,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     );
   }
 
+  /** A new brew on a machine starts "Per bean" from the bean's last brew. */
+  public beanChosen(): void {
+    this.brewBrewingPreparationDeviceEl?.beanChanged();
+  }
+
   /** The parts were changed: the bean and the totals follow at once. */
   public beanPartsChanged(_parts: IBrewBeanPart[]) {
     writeBrewBeans(this.data, formBeansOfParts(_parts));
+    this.beanChosen();
     if (!hasBeanParts(this.data)) {
       // Back to one bean: the focus goes where the parts were.
       this.beanPartToFocus = undefined;
@@ -1343,6 +1353,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public async timerPaused(_event) {
     await this.brewBrewingGraphEl.timerPaused(_event);
+    await this.learnWebhookLag();
     if (this.baristamode) {
       const prepSanremoDeviceCall: SanremoYOUDevice = this
         .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
@@ -1376,31 +1387,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
               lastRunnedProgramm,
               newLagTime,
             );
-          }
-        }
-      } catch (ex) {}
-
-      // Webhook predictive lag learning — mirrors the Sanremo block above.
-      // Runs only when predictiveMode is on and there's brewbyweight data
-      // (i.e. the webhook's calculateBrewByWeight path ran this shot).
-      try {
-        const webhookCfg = this.settings.brew_by_weight_webhook;
-        if (
-          webhookCfg?.active &&
-          webhookCfg.predictiveMode &&
-          this.brewBrewingGraphEl.flow_profile_raw?.brewbyweight?.length > 0
-        ) {
-          const currentLag = webhookCfg.learnedLagTime ?? 0.5;
-          const newLag = this.calculateNextResidualLagTime(
-            this.brewBrewingGraphEl.flow_profile_raw,
-            currentLag,
-          );
-          if (newLag !== currentLag) {
-            this.uiLog.log(
-              `[Webhook BBW] Auto-adjusting lag from ${currentLag}s to ${newLag}s`,
-            );
-            webhookCfg.learnedLagTime = newLag;
-            await this.uiSettingsStorage.saveSettings(this.settings);
           }
         }
       } catch (ex) {}
@@ -1483,9 +1469,53 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /**
+   * The webhook's predictive stop learns its lag from a new brew it stopped,
+   * by the rule the Sanremo learns with. Its frames end where it fired, so
+   * the cup is what the scale weighed last.
+   */
+  private async learnWebhookLag(): Promise<void> {
+    const webhookCfg = this.settings.brew_by_weight_webhook;
+    const flow = this.brewBrewingGraphEl.flow_profile_raw;
+    // Most users never switch the webhook on: nothing else is read then.
+    if (
+      !webhookCfg?.active ||
+      !webhookLearns({
+        webhook: webhookCfg,
+        baristaMode: this.baristamode,
+        machineConnected:
+          this.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() ??
+          false,
+        frames: flow?.brewbyweight?.length ?? 0,
+      })
+    ) {
+      return;
+    }
+    const cup = flow.weight?.[flow.weight.length - 1]?.actual_weight;
+    if (typeof cup !== 'number') {
+      return;
+    }
+    try {
+      const currentLag = webhookLag(webhookCfg);
+      const newLag = this.calculateNextResidualLagTime(flow, currentLag, cup);
+      if (newLag !== currentLag) {
+        this.uiLog.log(
+          `[Webhook BBW] Auto-adjusting lag from ${currentLag}s to ${newLag}s`,
+        );
+        webhookCfg.learnedLagTime = newLag;
+        await this.uiSettingsStorage.saveSettings(this.settings);
+      }
+    } catch (error) {
+      this.uiLog.error('Webhook lag could not be learned', error);
+    }
+  }
+
+  /** `finalWeight`: the cup; by default the last frame, which a machine writes after its stop too. */
   private calculateNextResidualLagTime(
     history: BrewFlow,
     currentLag: number,
+    finalWeight = history.brewbyweight[history.brewbyweight.length - 1]
+      .actual_scale_weight,
   ): number {
     const MIN_LAG = 0.1;
     const MAX_LAG = 2.0;
@@ -1506,10 +1536,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     // Ensure we parse numbers correctly
     const flowAtTrigger = triggerFrame.average_flow_rate;
     const targetWeight = triggerFrame.target_weight;
-
-    // Use the very last weight recorded as the final result
-    const finalFrame = history.brewbyweight[history.brewbyweight.length - 1];
-    const finalWeight: number = finalFrame.actual_scale_weight;
 
     // Safety: Invalid flow
     if (!flowAtTrigger || flowAtTrigger < 0.1) {
@@ -2158,7 +2184,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.data.reference_flow_profile = new ReferenceGraph();
 
     if (this.brewBrewingPreparationDeviceEl) {
-      await this.brewBrewingPreparationDeviceEl.instancePreparationDevice(brew);
+      await this.brewBrewingPreparationDeviceEl.instancePreparationDevice(
+        brew,
+        _template,
+      );
     }
   }
 

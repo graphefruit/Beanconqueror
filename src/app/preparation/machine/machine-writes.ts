@@ -9,7 +9,9 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   disconnectedConnection,
   forgottenConnection,
-  withLag,
+  StopEntry,
+  StopValues,
+  withStop,
 } from '../../../stores/preparations/machine-rules';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 
@@ -55,28 +57,20 @@ export class MachineWrites {
     });
   }
 
-  /** Stores a lag, to two decimals. */
-  public lag(
+  /**
+   * Stores what the sheet of a program changed; nothing when nothing did.
+   * With `undo` (a reset), offers to take it back once stored.
+   */
+  public async stop(
     preparation: Method,
-    param: string,
-    seconds: number,
-  ): Promise<boolean> {
-    return this.connection(
-      preparation,
-      withLag(preparation.connectedPreparationDevice, param, seconds),
-    );
-  }
-
-  /** Sets a lag back to its start value and offers to take that back. */
-  public async resetLag(
-    preparation: Method,
-    param: string,
-    seconds: number,
-    message: { key: string; params: Record<string, string> },
+    stop: StopEntry,
+    values: StopValues,
+    undo?: { key: string; params: Record<string, string> },
   ): Promise<void> {
     const before = preparation.connectedPreparationDevice;
-    if (await this.lag(preparation, param, seconds)) {
-      await this.offerUndo(preparation, before, message);
+    const after = withStop(before, stop, values, Math.floor(Date.now() / 1000));
+    if (after && (await this.connection(preparation, after)) && undo) {
+      await this.offerUndo(preparation, before, undo);
     }
   }
 

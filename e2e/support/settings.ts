@@ -120,11 +120,27 @@ export async function backToDevices(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete$/);
 }
 
-/** The settings group page or device page on show. */
+/** The settings group page, device page or webhook page on show. */
 export function settingsPage(page: Page): Locator {
   return page.locator(
-    `${SETTINGS_PAGE}:not(.ion-page-hidden), app-device-page:not(.ion-page-hidden)`,
+    `${SETTINGS_PAGE}:not(.ion-page-hidden), app-device-page:not(.ion-page-hidden), app-settings-webhook-page:not(.ion-page-hidden)`,
   );
+}
+
+/** Opens the page of the webhook from the group Privacy & connections. */
+export async function openWebhookPage(page: Page): Promise<void> {
+  if (!page.url().endsWith('/home/profile/settings/datenschutz')) {
+    await openSettings(page, 'Privacy & connections');
+  }
+  await settingsPage(page)
+    .getByRole('button', { name: /^Brew by Weight Webhook/ })
+    .click();
+  await expect(page).toHaveURL(
+    /\/home\/profile\/settings\/datenschutz\/webhook$/,
+  );
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Brew by Weight Webhook' }),
+  ).toBeVisible();
 }
 
 /** The back button of the settings page on show, whatever its language. */
