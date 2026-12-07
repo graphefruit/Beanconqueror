@@ -680,7 +680,7 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `src/components`, `src/popover`) `UIBrewStorage` is used in 14 files and `UISettingsStorage` in 31.
 - Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and the
   redesigned folders (`src/app/profile/**`, `src/app/settings/group/**`, the settings group page,
-  Info & help and `src/app/mill/**`): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
+  Info & help, `src/app/mill/**` and `src/app/statistic/**`): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
   `@angular/animations`, no `new EventEmitter`, `new Chart`, `Camera.getPhoto` or
   `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Per
   collection for all UI folders once its last screen has moved: done for the grinders
