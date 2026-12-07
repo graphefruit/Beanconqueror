@@ -118,13 +118,16 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
     .click();
   const sheet = page.getByRole('dialog', { name: 'Use for, LUNAR-F' });
   await expect(sheet).toBeVisible();
-  const radios = sheet.getByRole('radio');
+  // The dialog role sits in the shadow root of ion-modal and its rows are
+  // slotted, so they are found through their group, not below the dialog.
+  const rows = page.getByRole('radiogroup', { name: 'Use for' });
+  const radios = rows.getByRole('radio');
   await expect(radios).toHaveCount(3);
-  const filter = sheet.getByRole('radio', { name: 'Filter', exact: true });
+  const filter = rows.getByRole('radio', { name: 'Filter', exact: true });
   await expect(filter).toBeChecked();
   await expect(filter).toBeFocused();
   await expect(
-    sheet.getByRole('radio', { name: 'Everything', exact: true }),
+    rows.getByRole('radio', { name: 'Everything', exact: true }),
   ).toHaveAccessibleDescription(
     'When no other scale fits. Until now Decent Scale – it becomes “Filter”.',
   );
@@ -134,7 +137,7 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await expect(
-    sheet.getByRole('radio', { name: 'Everything', exact: true }),
+    rows.getByRole('radio', { name: 'Everything', exact: true }),
   ).toBeFocused();
   await expect(sheet).toBeVisible();
   await expect.poll(storedSetting(page, 'scale_setups')).toEqual([
@@ -144,8 +147,16 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
   await page.keyboard.press('Space');
 
   await expect(sheet).toBeHidden();
+  // The scale that gives "Everything" up keeps the global values in its entry.
   await expect.poll(storedSetting(page, 'scale_setups')).toEqual([
-    { id: E, role: 'filter' },
+    {
+      id: E,
+      role: 'filter',
+      stay_connected: false,
+      command_delay: 50,
+      acaia_mode: 'V2',
+      acaia_heartbeat: 1000,
+    },
     { id: F, role: 'all' },
   ]);
   // Older versions connect the scale for everything.
