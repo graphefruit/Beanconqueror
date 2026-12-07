@@ -37,10 +37,13 @@
 }
 
 // The unit is chosen in a sheet: a filled box like the field beside it.
+// As wide as its longest unit, so the fields above each other end alike.
 .unit {
   display: flex;
   flex: none;
   align-items: center;
+  justify-content: space-between;
+  min-width: 6.5rem;
   gap: var(--bq-space-1);
   min-height: var(--bq-touch-target);
   padding: 0 var(--bq-space-2) 0 var(--bq-space-3);

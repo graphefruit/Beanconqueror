@@ -2113,7 +2113,7 @@
     "WATER_FORM_PROFILES_TWW": "Third Wave Water",
     "WATER_FORM_PROFILES_MORE": "Weitere Wasserprofile",
     "WATER_FORM_HARDNESS": "Härte und gelöste Stoffe",
-    "WATER_FORM_HARDNESS_CALC": "Aus Calcium und Magnesium berechnen (= {{value}})",
+    "WATER_FORM_HARDNESS_CALC": "Aus Calcium und Magnesium berechnen (=\u00a0{{value}})",
     "WATER_FORM_HARDNESS_CALC_SAY": "Aus Calcium und Magnesium berechnen, ergibt {{value}}",
     "WATER_FORM_HARDNESS_TAKEN": "Gesamthärte {{value}} übernommen",
     "MILL_FORM_NEW": "Neue Mühle",

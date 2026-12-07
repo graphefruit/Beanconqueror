@@ -2113,7 +2113,7 @@
     "WATER_FORM_PROFILES_TWW": "Third Wave Water",
     "WATER_FORM_PROFILES_MORE": "More water profiles",
     "WATER_FORM_HARDNESS": "Hardness and dissolved solids",
-    "WATER_FORM_HARDNESS_CALC": "Calculate from calcium and magnesium (= {{value}})",
+    "WATER_FORM_HARDNESS_CALC": "Calculate from calcium and magnesium (=\u00a0{{value}})",
     "WATER_FORM_HARDNESS_CALC_SAY": "Calculate from calcium and magnesium, gives {{value}}",
     "WATER_FORM_HARDNESS_TAKEN": "General hardness {{value}} taken over",
     "MILL_FORM_NEW": "New grinder",

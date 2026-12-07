@@ -140,7 +140,7 @@ describe('WaterFormComponent', () => {
       WATER_UNIT_PPM_SHORT: 'ppm',
       WATER_UNIT_SAY_PPM: 'ppm as calcium carbonate',
       WATER_FORM_HARDNESS_CALC:
-        'Calculate from calcium and magnesium (= {{value}})',
+        'Calculate from calcium and magnesium (=\u00a0{{value}})',
       WATER_FORM_HARDNESS_CALC_SAY:
         'Calculate from calcium and magnesium, gives {{value}}',
       WATER_SECTION: { WATER: { WATER_UNIT: { MG_L: 'mg/L', DH: '°dH' } } },
@@ -393,7 +393,7 @@ describe('WaterFormComponent', () => {
 
     it('is offered below the hardness once both minerals are there, and names its result', () => {
       expect(button()?.textContent?.trim()).toBe(
-        'Calculate from calcium and magnesium (= 149\u00a0ppm)',
+        'Calculate from calcium and magnesium (=\u00a0149\u00a0ppm)',
       );
       expect(button()?.getAttribute('aria-label')).toBe(
         'Calculate from calcium and magnesium, gives 149 ppm as calcium carbonate',
