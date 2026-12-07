@@ -1,0 +1,371 @@
+import { computed, inject, Service, Signal } from '@angular/core';
+
+import { StatisticBeanScope } from '../../interfaces/settings/iStatisticsSettings';
+import { filterBeansByRange } from '../../services/statistic/statistic-date-range';
+import { isActiveBean } from '../beans/bean-list-rules';
+import { BeanUsageStore } from '../beans/bean-usage.store';
+import { BeanStore } from '../beans/bean.store';
+import { BrewStatsStore } from '../brews/brew-stats.store';
+import {
+  BrewFact,
+  BrewGroup,
+  brewTotals,
+  equipmentByUuid,
+  equipmentName,
+  factsInPeriod,
+  groupByPeriod,
+  photosInPeriod,
+  ratingsByBean,
+  shownEquipment,
+  shownGroups,
+  spentOnBeans,
+  usageCounts,
+  usageHistory,
+  usedNewestFirst,
+} from '../brews/statistic-rules';
+import { GreenBeanStore } from '../green-beans/green-bean.store';
+import { MillStore } from '../mills/mill.store';
+import { PreparationStore } from '../preparations/preparation.store';
+import { RoastingMachineStore } from '../roasting-machines/roasting-machine.store';
+import { SettingsStore } from '../settings/settings.store';
+import {
+  cardOrder,
+  CardPlace,
+  STATISTIC_CARDS,
+  StatisticCardId,
+  StatisticPageId,
+} from './statistic-card-rules';
+import {
+  beanStock,
+  byValue,
+  CategoryKind,
+  ChartRow,
+  countByValue,
+  DayCount,
+  ratingsByCountry,
+} from './statistic-chart-rules';
+import { StatisticRangeStore } from './statistic-range.store';
+
+/** A chart of categories: bars, the largest first. */
+export interface BarsData {
+  readonly kind: 'bars';
+  readonly category: CategoryKind;
+  readonly rows: readonly ChartRow[];
+}
+
+/** What a chart over time counts or adds up. */
+export type SeriesQuantity = 'brews' | 'litres' | 'grams';
+
+/** A chart over time: a column per month or day with brews. */
+export interface ColumnsData {
+  readonly kind: 'columns';
+  readonly unit: 'month' | 'day';
+  readonly quantity: SeriesQuantity;
+  readonly points: readonly { readonly at: number; readonly value: number }[];
+}
+
+/** Several small charts over time, one per grinder or preparation method. */
+export interface HistoryData {
+  readonly kind: 'history';
+  readonly category: 'preparation' | 'mill';
+  readonly at: readonly number[];
+  readonly series: readonly {
+    readonly label: string;
+    readonly values: readonly number[];
+  }[];
+}
+
+export type ChartData = BarsData | ColumnsData | HistoryData;
+
+/** The numbers of the page General, by the id of their card. */
+export type GeneralCardId = (typeof STATISTIC_CARDS.general)[number];
+export type ChartCardId = Exclude<StatisticCardId, GeneralCardId>;
+
+/** The months of all time shown at most; of a period all. */
+const MONTHS_OF_ALL_TIME = 12;
+/** The days with brews of all time shown at most; of a period all. */
+const DAYS_OF_ALL_TIME = 30;
+
+function finite(groups: readonly BrewGroup[]): readonly BrewGroup[] {
+  return groups.filter((group) => Number.isFinite(group.at));
+}
+
+/**
+ * The numbers and charts of the statistics pages for the chosen period. Each
+ * number and chart is its own computed and is worked out only when a page
+ * shows it, so a card switched off costs nothing; each is worked out once per
+ * change of the period, the settings or the stored data.
+ */
+@Service()
+export class StatisticStore {
+  private readonly brewStats = inject(BrewStatsStore);
+  private readonly beans = inject(BeanStore).entries;
+  private readonly mills = inject(MillStore).entries;
+  private readonly preparations = inject(PreparationStore).entries;
+  private readonly greenBeans = inject(GreenBeanStore).entries;
+  private readonly roastingMachines = inject(RoastingMachineStore).entries;
+  private readonly usage = inject(BeanUsageStore).usage;
+  private readonly settings = inject(SettingsStore).settings;
+  public readonly range = inject(StatisticRangeStore).range;
+
+  private readonly statistics = computed(() => this.settings().statistics);
+  public readonly beanScope = computed((): StatisticBeanScope =>
+    this.statistics().bean_scope === 'active' ? 'active' : 'range',
+  );
+  public readonly beanDateField = computed(
+    () => this.statistics().bean_date_field,
+  );
+
+  /** The cards of each page in their places, shown or not. */
+  public readonly cards = computed(
+    (): Readonly<
+      Record<StatisticPageId, readonly CardPlace<StatisticCardId>[]>
+    > => {
+      const saved = this.statistics().cards;
+      return {
+        general: cardOrder(saved, STATISTIC_CARDS.general),
+        brews: cardOrder(saved, STATISTIC_CARDS.brews),
+        beans: cardOrder(saved, STATISTIC_CARDS.beans),
+        preps: cardOrder(saved, STATISTIC_CARDS.preps),
+        mills: cardOrder(saved, STATISTIC_CARDS.mills),
+      };
+    },
+  );
+
+  /** The time of the first brew, for "since March 2019"; undefined without one. */
+  public readonly firstBrewAt = computed(
+    () => this.brewStats.facts().find((fact) => Number.isFinite(fact.at))?.at,
+  );
+
+  public readonly brewsInRange = computed(() =>
+    factsInPeriod(this.brewStats.facts(), this.range()),
+  );
+  private readonly totals = computed(() => brewTotals(this.brewsInRange()));
+  private readonly shownMonths = computed(() =>
+    finite(
+      shownGroups(
+        groupByPeriod(this.brewsInRange(), 'month'),
+        this.range(),
+        MONTHS_OF_ALL_TIME,
+      ),
+    ),
+  );
+  private readonly days = computed(() =>
+    finite(groupByPeriod(this.brewsInRange(), 'day')),
+  );
+
+  private readonly millsByUuid = computed(() => equipmentByUuid(this.mills()));
+  private readonly preparationsByUuid = computed(() =>
+    equipmentByUuid(this.preparations()),
+  );
+  private readonly showArchivedMills = computed(
+    () => this.statistics().show_archived_mills !== false,
+  );
+  private readonly showArchivedPreparations = computed(
+    () => this.statistics().show_archived_preparations !== false,
+  );
+
+  /** The grinders with brews in the period, the one used last first. */
+  private readonly millsUsed = computed(() =>
+    shownEquipment(
+      usedNewestFirst(this.brewsInRange(), 'mill'),
+      this.millsByUuid(),
+      this.showArchivedMills(),
+    ),
+  );
+  private readonly preparationsUsed = computed(() =>
+    shownEquipment(
+      usedNewestFirst(this.brewsInRange(), 'preparation'),
+      this.preparationsByUuid(),
+      this.showArchivedPreparations(),
+    ),
+  );
+
+  /**
+   * The beans the page Beans counts: those of the period by the chosen date
+   * field, or the available ones, whatever the period.
+   */
+  public readonly scopedBeans = computed(() =>
+    this.beanScope() === 'active'
+      ? this.beans().filter(isActiveBean)
+      : filterBeansByRange(this.beans(), this.range(), this.beanDateField()),
+  );
+  /** The available beans and the grams left of them. */
+  public readonly stock = computed(() => beanStock(this.beans(), this.usage()));
+
+  /** The numbers the overview shows beside each page. */
+  public readonly overview = computed(() => ({
+    general: this.cards().general.filter((card) => card.on).length,
+    brews: this.brewsInRange().length,
+    beans: this.scopedBeans().length,
+    preps: this.preparationsUsed().filter((id) => id !== '').length,
+    mills: this.millsUsed().filter((id) => id !== '').length,
+  }));
+
+  /**
+   * The numbers of the page General. Grinders and preparation methods count
+   * as the pages Grinders and Preparations chart them: those used in the
+   * period, the archived ones only when they are counted in.
+   */
+  public readonly general: Readonly<Record<GeneralCardId, Signal<number>>> = {
+    'general.mills': computed(() => this.overview().mills),
+    'general.preparations': computed(() => this.overview().preps),
+    'general.ground': computed(() => this.totals().groundKg),
+    'general.money': computed(() => spentOnBeans(this.beans(), this.range())),
+    'general.cups': computed(() => this.totals().brews),
+    'general.quantity': computed(() => this.totals().drunk),
+    'general.time': computed(() => this.totals().brewTime),
+    'general.photos': computed(
+      () =>
+        this.totals().photos +
+        photosInPeriod(
+          [
+            this.mills(),
+            this.preparations(),
+            this.beans(),
+            this.greenBeans(),
+            this.roastingMachines(),
+          ],
+          this.range(),
+        ),
+    ),
+  };
+
+  public readonly charts: Readonly<Record<ChartCardId, Signal<ChartData>>> = {
+    'brews.total': computed(() =>
+      this.months('brews', (group) => group.facts.length),
+    ),
+    'brews.perDay': computed((): ColumnsData => ({
+      kind: 'columns',
+      unit: 'day',
+      quantity: 'brews',
+      points: shownGroups(this.days(), this.range(), DAYS_OF_ALL_TIME).map(
+        (group) => ({ at: group.at, value: group.facts.length }),
+      ),
+    })),
+    'brews.quantity': computed(() =>
+      this.months('litres', (group) => brewTotals(group.facts).drunk),
+    ),
+    'beans.country': computed(() =>
+      this.bars(
+        'country',
+        countByValue(this.scopedBeans(), (bean) =>
+          (bean.bean_information ?? []).map((info) => info.country),
+        ),
+      ),
+    ),
+    'beans.processing': computed(() =>
+      this.bars(
+        'processing',
+        countByValue(this.scopedBeans(), (bean) =>
+          (bean.bean_information ?? []).map((info) => info.processing),
+        ),
+      ),
+    ),
+    'beans.roaster': computed(() =>
+      this.bars(
+        'roaster',
+        countByValue(this.scopedBeans(), (bean) => [bean.roaster]),
+      ),
+    ),
+    'beans.ratingByCountry': computed(() =>
+      this.bars('rating', this.ratingRows()),
+    ),
+    'preps.usage': computed(() => this.preparationBars()),
+    'preps.timeline': computed(() =>
+      this.history('preparation', this.preparationsByUuid(), () =>
+        this.showArchivedPreparations(),
+      ),
+    ),
+    'mills.ground': computed(() =>
+      this.months('grams', (group) => brewTotals(group.facts).grindWeight),
+    ),
+    'mills.timeline': computed(() =>
+      this.history('mill', this.millsByUuid(), () => this.showArchivedMills()),
+    ),
+  };
+
+  /** The days with brews in the period, for the table of the brews per day. */
+  public readonly brewDays = computed((): DayCount[] =>
+    this.days().map((group) => ({ at: group.at, count: group.facts.length })),
+  );
+
+  /** The highest rating of a bean, the scale of the rating chart. */
+  public readonly beanRatingMax = computed(
+    () => this.settings().bean_rating || 5,
+  );
+
+  private months(
+    quantity: SeriesQuantity,
+    value: (group: BrewGroup) => number,
+  ): ColumnsData {
+    return {
+      kind: 'columns',
+      unit: 'month',
+      quantity,
+      points: this.shownMonths().map((group) => ({
+        at: group.at,
+        value: value(group),
+      })),
+    };
+  }
+
+  private bars(category: CategoryKind, rows: readonly ChartRow[]): BarsData {
+    return { kind: 'bars', category, rows };
+  }
+
+  private ratingRows(): ChartRow[] {
+    const settings = this.settings();
+    const maxBean = settings.bean_rating || 5;
+    const maxBrew = settings.brew_rating || 5;
+    // Of the available beans every brew counts, as the period does not.
+    const brews: readonly BrewFact[] =
+      this.beanScope() === 'active'
+        ? this.brewStats.facts()
+        : this.brewsInRange();
+    return ratingsByCountry(
+      this.scopedBeans(),
+      ratingsByBean(brews),
+      maxBrew > 0 ? maxBean / maxBrew : 1,
+    );
+  }
+
+  /** The uses of each method in the period, the most first. */
+  private preparationBars(): BarsData {
+    const ids = this.preparationsUsed();
+    const counts = usageCounts(this.brewsInRange(), ids, 'preparation');
+    const byUuid = this.preparationsByUuid();
+    return this.bars(
+      'preparation',
+      byValue(
+        ids.map((id, index) => ({
+          label: equipmentName(id, byUuid, ''),
+          value: counts[index],
+        })),
+      ),
+    );
+  }
+
+  /** Every method or grinder with a brew at all, over the shown months. */
+  private history(
+    category: 'preparation' | 'mill',
+    byUuid: ReturnType<typeof equipmentByUuid>,
+    showArchived: () => boolean,
+  ): HistoryData {
+    const shown = this.shownMonths();
+    const ids = shownEquipment(
+      usedNewestFirst(this.brewStats.facts(), category),
+      byUuid,
+      showArchived(),
+    );
+    return {
+      kind: 'history',
+      category,
+      at: shown.map((group) => group.at),
+      series: usageHistory(shown, ids, category).map((usage) => ({
+        label: equipmentName(usage.id, byUuid, ''),
+        values: usage.counts,
+      })),
+    };
+  }
+}
