@@ -188,8 +188,8 @@ export const WEBHOOK_LAG = 0.5;
 
 /**
  * The lag of the webhook's predictive stop as stored; the start value only
- * while none is. A new installation stores 0, which the stop always used as
- * 0 s, so it stays that.
+ * while none is. Installations before 0.5 s became the start value stored 0,
+ * which the stop always used as 0 s, so it stays that.
  */
 export function webhookLag(
   webhook: Pick<BrewByWeightWebhookConfig, 'learnedLagTime'> | undefined,
@@ -201,24 +201,76 @@ export function webhookLag(
 }
 
 /**
- * Whether a finished shot teaches the webhook its lag: only a new brew whose
- * stop the webhook predicted, i.e. predictive mode on, no machine the app
- * stops itself, and frames of the prediction. In the barista mode the frames
- * belong to the Sanremo, so they teach the webhook nothing, although the
- * webhook may still fire there at its target.
+ * The default target weight of the webhook in grams; 0 (off) for anything
+ * else. Earlier versions stored the text typed into the field.
  */
-export function webhookLearns(shot: {
-  readonly webhook:
-    Pick<BrewByWeightWebhookConfig, 'active' | 'predictiveMode'> | undefined;
+export function webhookDefaultWeight(
+  webhook: Pick<BrewByWeightWebhookConfig, 'defaultTargetWeight'> | undefined,
+): number {
+  const stored: unknown = webhook?.defaultTargetWeight;
+  const grams =
+    typeof stored === 'string' && stored.trim() !== ''
+      ? Number(stored.replace(',', '.'))
+      : stored;
+  return typeof grams === 'number' && Number.isFinite(grams) && grams > 0
+    ? grams
+    : 0;
+}
+
+interface WebhookBrew {
   readonly baristaMode: boolean;
   readonly machineConnected: boolean;
-  readonly frames: number;
-}): boolean {
+}
+
+/**
+ * The webhook is for machines the app cannot stop otherwise: it stays out
+ * while the app controls a connected machine, and of the barista mode.
+ */
+function webhookTakesPart(
+  webhook: Pick<BrewByWeightWebhookConfig, 'active'> | undefined,
+  brew: WebhookBrew,
+): boolean {
   return (
-    shot.webhook?.active === true &&
+    webhook?.active === true && !brew.baristaMode && !brew.machineConnected
+  );
+}
+
+/**
+ * The weight at which the webhook stops a brew: the weight the brew was
+ * given, else the default target weight; 0 when it does not stop it.
+ */
+export function webhookTarget(
+  brew: WebhookBrew & {
+    readonly webhook:
+      | Pick<
+          BrewByWeightWebhookConfig,
+          'active' | 'url' | 'defaultTargetWeight'
+        >
+      | undefined;
+    readonly quantity: number;
+  },
+): number {
+  if (!webhookTakesPart(brew.webhook, brew) || !brew.webhook.url?.trim()) {
+    return 0;
+  }
+  return brew.quantity > 0 ? brew.quantity : webhookDefaultWeight(brew.webhook);
+}
+
+/**
+ * Whether a finished shot teaches the webhook its lag: only a brew whose
+ * stop the webhook predicted, i.e. it took part, predictive mode was on and
+ * the prediction wrote its frames.
+ */
+export function webhookLearns(
+  shot: WebhookBrew & {
+    readonly webhook:
+      Pick<BrewByWeightWebhookConfig, 'active' | 'predictiveMode'> | undefined;
+    readonly frames: number;
+  },
+): boolean {
+  return (
+    webhookTakesPart(shot.webhook, shot) &&
     shot.webhook.predictiveMode === true &&
-    !shot.baristaMode &&
-    !shot.machineConnected &&
     shot.frames > 0
   );
 }

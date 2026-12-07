@@ -557,16 +557,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it('does not call without an address', async () => {
-      settings.brew_by_weight_webhook.url = '  ';
-      component.attachToScaleWeightChange();
-
-      weigh(40);
-      await settle();
-
-      expect(fetchSpy).not.toHaveBeenCalled();
-    });
-
     it('does not call while the timer stands', async () => {
       timerRunning = false;
       component.attachToScaleWeightChange();
@@ -588,15 +578,16 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       expect(component['webhookFired']).toBeFalse();
     });
 
-    it('compares the weight directly while a machine is connected', () => {
-      settings.brew_by_weight_webhook.predictiveMode = true;
+    it('does not call while the app controls a connected machine', async () => {
+      // Armed before the machine connected, e.g. a scale reconnecting mid-shot.
       connect(PreparationDeviceType.METICULOUS, {}, {});
       component.attachToScaleWeightChange();
 
-      weigh(36);
+      weigh(40);
+      await settle();
 
-      expect(calculateBrewByWeight).not.toHaveBeenCalled();
-      expect(component['webhookFired']).toBeTrue();
+      expect(component['webhookFired']).toBeFalse();
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 });

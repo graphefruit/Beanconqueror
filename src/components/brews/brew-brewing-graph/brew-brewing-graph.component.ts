@@ -133,7 +133,10 @@ import {
 import { DeviceState } from '../../../stores/devices/device-state';
 import { sanremoBrewLag } from '../../../stores/preparations/machine-rules';
 import { brewStopProgram } from '../../../stores/preparations/stop-weight-rules';
-import { webhookLag } from '../../../stores/settings/settings-rules';
+import {
+  webhookLag,
+  webhookTarget,
+} from '../../../stores/settings/settings-rules';
 import {
   StartAxes,
   startAxes,
@@ -437,9 +440,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     // Per-brew override still works: timerStarted() reads whatever is in the
     // field at brew start, so anything the user types after the modal opens
     // takes precedence over this default.
-    const cfg = this.settings?.brew_by_weight_webhook;
-    if (this.data && cfg?.active && cfg.defaultTargetWeight > 0) {
-      this.data.brew_beverage_quantity = cfg.defaultTargetWeight;
+    const prefill = webhookTarget({
+      webhook: this.settings?.brew_by_weight_webhook,
+      baristaMode: this.baristamode,
+      machineConnected: false,
+      quantity: 0,
+    });
+    if (this.data && prefill > 0) {
+      this.data.brew_beverage_quantity = prefill;
     }
 
     this.graphSizes = new ResizeObserver(([entry]) => {
@@ -2138,19 +2146,20 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
 
+    const prepDeviceConnected =
+      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected();
+
     // Reset webhook flag here (not in attachToScaleWeightChange) so a
     // scale reconnect mid-shot cannot re-arm the webhook.
     this.webhookFired = false;
-
-    const webhookCfg = this.settings?.brew_by_weight_webhook;
-
     // Capture target weight now, before brew_beverage_quantity gets
     // overwritten with the live scale reading during the shot.
-    // Priority: field already set on this brew > defaultTargetWeight in settings.
-    this.webhookTargetWeight =
-      this.data.brew_beverage_quantity > 0
-        ? this.data.brew_beverage_quantity
-        : (webhookCfg?.defaultTargetWeight ?? 0);
+    this.webhookTargetWeight = webhookTarget({
+      webhook: this.settings?.brew_by_weight_webhook,
+      baristaMode: this.baristamode,
+      machineConnected: prepDeviceConnected === true,
+      quantity: this.data.brew_beverage_quantity,
+    });
     if (spokenBrewValues(this.settings).startAndEnd) {
       this.textToSpeech.speakInFull(
         this.translate.instant('TEXT_TO_SPEECH.BREW_STARTED'),
@@ -2160,8 +2169,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     const temperatureDevice: TemperatureDevice =
       this.bleManager.getTemperatureDevice();
-    const prepDeviceConnected =
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected();
     if (!this.platform.is('capacitor')) {
       let weight = 0;
       let realtime_flow = 0;
@@ -3370,25 +3377,24 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           }
         }
 
-        // Generic brew-by-weight webhook. webhookFired is separate from
+        // Generic brew-by-weight webhook, armed at the start of a new brew
+        // (webhookTarget). webhookFired is separate from
         // machineStopScriptWasTriggered so scale reconnect cannot re-arm it.
         // Predictive mode: uses calculateBrewByWeight with learnedLagTime,
-        // pushing brewbyweight frames for post-brew lag learning. Only when
-        // no prep device connected (avoids duplicate frames).
+        // pushing brewbyweight frames for post-brew lag learning.
         // Direct mode: simple actual >= target.
-        // Cheapest and most-selective check first: the large majority of
-        // users never enable this, so bail out before doing any further work.
+        // A machine the app controls stops the shot itself, also when it
+        // connected after the start.
         if (
-          this.settings.brew_by_weight_webhook?.active &&
-          this.webhookFired === false &&
           this.webhookTargetWeight > 0 &&
-          this.settings.brew_by_weight_webhook?.url?.trim() &&
+          this.webhookFired === false &&
+          !prepDeviceConnected &&
           this.brewComponent.timer?.isTimerRunning()
         ) {
           const cfg = this.settings.brew_by_weight_webhook;
           let webhookThresholdHit: boolean;
 
-          if (cfg.predictiveMode && !prepDeviceConnected) {
+          if (cfg.predictiveMode) {
             webhookThresholdHit = this.calculateBrewByWeight(
               _val.actual,
               webhookLag(cfg),
