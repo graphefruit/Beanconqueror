@@ -10,6 +10,10 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { warningOutline } from 'ionicons/icons';
+
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { ScaleRole } from '../../../interfaces/settings/iScaleSetup';
@@ -19,24 +23,18 @@ import { DeviceState } from '../../../stores/devices/device-state';
 import {
   differentRoles,
   readSetups,
+  ROLE_NAME_KEYS,
   roleOfSetup,
+  scaleSearchNow,
   scaleTitle,
 } from '../../../stores/settings/scale-role-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { DeviceRowComponent } from '../../ui/device-row/device-row.component';
 
 /** "Scale for espresso" and the like. */
 export const SCALE_FOR_KEYS: Readonly<Record<ScaleRole, string>> = {
   all: 'SCALE_ROLE.SCALE_FOR_ALL',
   espresso: 'SCALE_ROLE.SCALE_FOR',
   filter: 'SCALE_ROLE.SCALE_FOR',
-};
-
-/** The word of a role inside a sentence. */
-export const ROLE_WORD_KEYS: Readonly<Record<ScaleRole, string>> = {
-  all: 'SCALE_ROLE.ALL',
-  espresso: 'BEAN_ROASTING_TYPE_ESPRESSO',
-  filter: 'BEAN_ROASTING_TYPE_FILTER',
 };
 
 const STATE_KEYS = {
@@ -47,31 +45,39 @@ const STATE_KEYS = {
 
 /**
  * The scale of the brew in the devices of the form, once two scales are set
- * up by brewing style: which scale fits, "searching …" while the app looks
- * for it, and "not found" with "Try again" and "Use {{other}}" (for this
- * brew only). Once the brew started both buttons go; the brew runs without a
- * scale then. Only the end of a search is announced.
+ * up by brewing style (V5 T12), as a field: its state above its name ("Scale
+ * for filter · connected", "searching …", "⚠ not found"), and with "not
+ * found" the buttons "Try again" and "Use {{other}}" (for this brew only).
+ * Once the brew started both buttons go; the brew runs without a scale then.
+ * A screen reader hears the group as "name, scale for filter, state"; only
+ * the end of a search is announced.
  */
 @Component({
   selector: 'brew-scale-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DeviceRowComponent, TranslatePipe],
+  imports: [IonIcon, TranslatePipe],
   template: `
     @if (row(); as r) {
       <div
         #group
         class="scale"
         tabindex="-1"
-        [attr.role]="r.notFound ? 'group' : null"
-        [attr.aria-label]="r.notFound ? r.label : null"
+        role="group"
+        [attr.aria-label]="r.label"
       >
-        <app-device-row
-          icon="beanconqueror-scale-outline"
-          [name]="r.name"
-          [role]="r.role"
-          [state]="r.state"
-          [warn]="r.notFound"
-        />
+        <p class="field" aria-hidden="true">
+          <span class="state" [class.warn]="r.notFound">
+            @if (r.notFound) {
+              <ion-icon name="warning-outline" />
+            }
+            @if (r.connected) {
+              {{ r.role }} <span class="nowrap">· {{ r.state }}</span>
+            } @else {
+              {{ r.state }}
+            }
+          </span>
+          <span class="name">{{ r.name }}</span>
+        </p>
         @if (r.notFound && !started()) {
           <div class="actions">
             <button
@@ -109,6 +115,48 @@ const STATE_KEYS = {
     .scale:focus-visible {
       outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+
+    /* A field of the concept: the state small above, the name below. */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--bq-text-gap);
+      margin: 0;
+      padding: var(--bq-space-2) var(--bq-card-pad);
+    }
+
+    .state {
+      font-size: var(--bq-type-caption);
+      font-weight: 600;
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+      overflow-wrap: break-word;
+    }
+
+    .state.warn {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--bq-space-1);
+      color: var(--bq-warn);
+
+      ion-icon {
+        flex: none;
+        width: 1em;
+        height: 1em;
+      }
+    }
+
+    /* "· connected" stays together, so no line ends on the separator. */
+    .nowrap {
+      white-space: nowrap;
+    }
+
+    .name {
+      font-size: var(--bq-type-body);
+      line-height: var(--bq-leading-body);
+      color: var(--bq-text-primary);
+      overflow-wrap: break-word;
     }
 
     /* Side by side when they fit, else one below the other in full width. */
@@ -155,22 +203,14 @@ export class BrewScaleRowComponent {
   private readonly setups = computed(() => readSetups(this.settings()));
 
   /** How the search for the scale of the brew stands. */
-  private readonly state = computed(() => {
-    const search = this.deviceState.scaleSearch();
-    if (!search || !differentRoles(this.setups())) {
-      return undefined;
-    }
-    const scale = this.deviceState.scale();
-    if (scale?.device_id?.toLowerCase() === search.id.toLowerCase()) {
-      return { id: search.id, state: 'connected' as const };
-    }
-    // A scale that dropped reconnects by itself: it is looked for again.
-    return {
-      id: search.id,
-      state:
-        search.state === 'connected' ? ('searching' as const) : search.state,
-    };
-  });
+  private readonly state = computed(() =>
+    differentRoles(this.setups())
+      ? scaleSearchNow(
+          this.deviceState.scaleSearch(),
+          this.deviceState.scale()?.device_id ?? '',
+        )
+      : undefined,
+  );
 
   protected readonly row = computed(() => {
     const current = this.state();
@@ -185,7 +225,7 @@ export class BrewScaleRowComponent {
       )?.id ?? '';
     const name = this.title(current.id);
     const roleText: string = this.translate.instant(SCALE_FOR_KEYS[role], {
-      role: this.translate.instant(ROLE_WORD_KEYS[role]),
+      role: this.translate.instant(ROLE_NAME_KEYS[role]),
     });
     const state: string = this.translate.instant(STATE_KEYS[current.state]);
     return {
@@ -193,13 +233,14 @@ export class BrewScaleRowComponent {
       role: roleText,
       state,
       notFound: current.state === 'not-found',
-      // The group of "not found" with its buttons is named by the row.
+      connected: current.state === 'connected',
       label: `${name}, ${roleText}, ${state}`,
       other: other === '' ? '' : this.title(other),
     };
   });
 
   public constructor() {
+    addIcons({ warningOutline });
     let before: string | undefined;
     effect(() => {
       const current = this.state();

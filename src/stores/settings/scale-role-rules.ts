@@ -4,6 +4,7 @@ import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetooth
 import { IScaleSetup, ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
+import type { ScaleSearch } from '../devices/device-state';
 import { deviceTitle, storedKnownDevices } from './known-device-rules';
 
 type Setup = DeepReadonly<IScaleSetup>;
@@ -674,6 +675,27 @@ export function brewScaleStyle(
     return undefined;
   }
   return brew.baristamode ? PREPARATION_STYLE_TYPE.ESPRESSO : style;
+}
+
+/**
+ * How the search for a scale stands now: connected while it is the connected
+ * scale; a scale that dropped reconnects by itself, so it is looked for
+ * again; else how the search ended.
+ */
+export function scaleSearchNow(
+  search: ScaleSearch | undefined,
+  connectedId: string,
+): ScaleSearch | undefined {
+  if (!search) {
+    return undefined;
+  }
+  if (sameId(search.id, connectedId)) {
+    return { id: search.id, state: 'connected' };
+  }
+  return {
+    id: search.id,
+    state: search.state === 'connected' ? 'searching' : search.state,
+  };
 }
 
 /** Only an Acaia scale has a connection mode and a heartbeat; a scale of unknown type may be one. */

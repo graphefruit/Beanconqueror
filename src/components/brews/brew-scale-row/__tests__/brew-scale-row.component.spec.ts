@@ -29,8 +29,8 @@ describe('BrewScaleRowComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
-  function text(element: HTMLElement): string {
-    return (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+  function text(element: Element | null): string {
+    return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
   }
 
   beforeEach(() => {
@@ -83,33 +83,44 @@ describe('BrewScaleRowComponent', () => {
     expect(text(element)).toBe('');
   });
 
-  it('names the scale of the method while searching, without buttons', async () => {
+  function group(element: HTMLElement): HTMLElement | null {
+    return element.querySelector<HTMLElement>('[role="group"]');
+  }
+
+  it('names the scale of the method while searching, the state above its name, without buttons', async () => {
     deviceState.setScaleSearch({ id: E, state: 'searching' });
     const { element } = await render();
 
-    expect(element.querySelector('.visually-hidden')?.textContent).toBe(
+    expect(group(element)?.getAttribute('aria-label')).toBe(
       'Bookoo Themis, Scale for Espresso, searching …',
     );
+    // What shows is said once, by the name of the group.
+    expect(element.querySelector('.field')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(text(element.querySelector('.field'))).toBe(
+      'searching … Bookoo Themis',
+    );
     expect(element.querySelectorAll('button').length).toBe(0);
-    expect(element.querySelector('[role="group"]')).toBeNull();
   });
 
-  it('shows the scale as connected once it is', async () => {
+  it('shows the scale as connected once it is, the separator tied to the state', async () => {
     deviceState.setScaleSearch({ id: F, state: 'searching' });
     deviceState.setScale({ device_id: F } as BluetoothScale);
     const { element } = await render();
 
-    expect(element.querySelector('.visually-hidden')?.textContent).toBe(
+    expect(group(element)?.getAttribute('aria-label')).toBe(
       'Acaia Pearl S, Scale for everything, connected',
     );
+    expect(text(element.querySelector('.state .nowrap'))).toBe('· connected');
   });
 
   it('offers to try again or to use the other scale when not found', async () => {
     deviceState.setScaleSearch({ id: E, state: 'not-found' });
     const { element } = await render();
 
-    const group = element.querySelector('[role="group"]');
-    expect(group?.getAttribute('aria-label')).toBe(
+    const notFound = group(element);
+    expect(notFound?.getAttribute('aria-label')).toBe(
       'Bookoo Themis, Scale for Espresso, not found',
     );
     const buttons = [...element.querySelectorAll('button')];
@@ -124,7 +135,7 @@ describe('BrewScaleRowComponent', () => {
 
     buttons[0].click();
     expect(scaleSwitch.retry).toHaveBeenCalled();
-    expect(document.activeElement).toBe(group);
+    expect(document.activeElement).toBe(notFound);
     buttons[1].click();
     expect(scaleSwitch.useOther).toHaveBeenCalled();
   });

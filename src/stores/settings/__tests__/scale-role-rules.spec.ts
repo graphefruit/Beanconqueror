@@ -22,6 +22,7 @@ import {
   scaleIdToStore,
   scaleJoinsRecording,
   scaleOnStart,
+  scaleSearchNow,
   ScaleSetupSettings,
   scaleTitle,
   scaleTypeOf,
@@ -868,6 +869,29 @@ describe('scale-role-rules', () => {
       expect(
         brewScaleStyle(pourOver, { ...open, recording: true }),
       ).toBeUndefined();
+    });
+  });
+
+  describe('scaleSearchNow', () => {
+    it('is connected while the scale looked for is the connected one', () => {
+      expect(
+        scaleSearchNow({ id: E, state: 'searching' }, E.toLowerCase()),
+      ).toEqual({
+        id: E,
+        state: 'connected',
+      });
+    });
+
+    it('looks again for a scale that dropped, and keeps the end of a search', () => {
+      expect(scaleSearchNow({ id: E, state: 'connected' }, '')).toEqual({
+        id: E,
+        state: 'searching',
+      });
+      expect(scaleSearchNow({ id: E, state: 'not-found' }, F)).toEqual({
+        id: E,
+        state: 'not-found',
+      });
+      expect(scaleSearchNow(undefined, E)).toBeUndefined();
     });
   });
 
