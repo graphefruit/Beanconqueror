@@ -74,13 +74,18 @@
   }
 }
 
-// 16 in the corner of the head, at the same place open and closed; turned
-// on an open card.
+// In the corner of the head, centred on the first line of the title, at the
+// same place open and closed; turned on an open card. 16 grows with the text
+// up to 24 (V5 T1, large text).
 .chevron {
+  --chevron-size: clamp(var(--bq-space-4), 1rem, var(--bq-space-6));
+
   flex: none;
   align-self: flex-start;
-  margin-block-start: var(--bq-space-1);
-  font-size: var(--bq-space-4);
+  margin-block-start: calc(
+    (var(--bq-type-lead) * var(--bq-leading-caption) - var(--chevron-size)) / 2
+  );
+  font-size: var(--chevron-size);
   color: var(--bq-text-secondary);
   transition: transform 0.2s;
 }
