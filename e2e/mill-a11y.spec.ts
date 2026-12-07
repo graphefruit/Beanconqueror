@@ -56,7 +56,7 @@ test('a card is one button with the values in words, opening a bar and a menu', 
 
   await openMillMenu(page, MILLS.hand);
   await expect(
-    page.getByRole('menuitem', { name: 'Show brews · 5', exact: true }),
+    page.getByRole('menuitem', { name: 'Show brews, 5', exact: true }),
   ).toBeVisible();
 });
 

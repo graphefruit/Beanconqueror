@@ -310,15 +310,12 @@ export async function preparationAction(
     .click();
 }
 
-/** Opens the detail of a method by "All details" of its card. */
+/** Opens the detail of a method by "Details" in the sheet of its card. */
 export async function openPreparationDetail(
   page: Page,
   name: string,
 ): Promise<void> {
-  await openPreparationCard(page, name);
-  await preparationCard(page, name)
-    .getByRole('button', { name: 'All details' })
-    .click();
+  await preparationAction(page, name, 'Details');
 }
 
 /** Back from the detail page to the list of the methods. */
@@ -346,7 +343,7 @@ export async function preparationMenuEntries(
   await openPreparationMenu(page, name);
   const entries = page.getByRole('menuitem');
   await expect(entries.first()).toBeVisible();
-  const texts = await entries.allInnerTexts();
+  const texts = await entries.allTextContents();
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
   return texts.map((entry) => entry.trim());

@@ -9,21 +9,14 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import { IonIcon } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import {
-  cafeOutline,
-  chevronForwardOutline,
-  flashOutline,
-  pencilOutline,
-} from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
 import {
-  ActionBarComponent,
-  BarAction,
-} from '../../../components/ui/action-bar/action-bar.component';
+  CardAction,
+  CardActionsComponent,
+} from '../../../components/ui/card-actions/card-actions.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
@@ -48,9 +41,9 @@ const MACHINE_STATE_KEYS = {
 /**
  * The card of a method (V4 12.3): its picture, name and style, or its
  * machine with the state the menu learned, and its brews as a sentence.
- * Opened, the bar Edit · Brew (Barista, Restore) · More follows the head,
- * and below the values its tools and "All details". A long press opens the
- * menu as "More" does. The page carries out the actions.
+ * Opened, Edit · Brew (Barista, Restore) · "…" follow the sentence, then its
+ * tools. A long press opens the sheet of "…" as well. The page carries out
+ * the actions.
  */
 @Component({
   selector: 'app-preparation-card',
@@ -62,10 +55,9 @@ const MACHINE_STATE_KEYS = {
   },
   imports: [
     ListRowComponent,
-    ActionBarComponent,
+    CardActionsComponent,
     LongPressDirective,
     IonIcon,
-    TranslatePipe,
   ],
   template: `
     <app-list-row
@@ -74,11 +66,9 @@ const MACHINE_STATE_KEYS = {
       [said]="said()"
       [expanded]="expanded()"
       [current]="current()"
-      [hint]="first()"
-      [hintBeside]="true"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
-      (long-press)="pressed.emit($event)"
+      (long-press)="more.emit()"
       [long-press-delay]="450"
     >
       <span bqLead class="thumb">
@@ -86,23 +76,18 @@ const MACHINE_STATE_KEYS = {
       </span>
       <span bqValues class="sentence">{{ sentence() }}</span>
       @if (expanded()) {
-        <app-action-bar
+        <app-card-actions
           [actions]="bar()"
           [name]="preparation().name"
           [menuOpen]="menuOpen()"
           (action)="action.emit($event)"
-          (more)="more.emit($event)"
+          (more)="more.emit()"
         />
       }
-      <!-- The list row shows these only on an open card. One root per block,
-           so each reaches its slot. -->
+      <!-- The list row shows it only on an open card. -->
       @if (tools()) {
         <p bqExtra class="tools">{{ tools() }}</p>
       }
-      <button bqExtra type="button" class="details" (click)="details.emit()">
-        {{ 'PREPARATION_LIST_ALL_DETAILS' | translate }}
-        <ion-icon name="chevron-forward-outline" aria-hidden="true" />
-      </button>
     </app-list-row>
   `,
 })
@@ -114,18 +99,14 @@ export class PreparationCardComponent {
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   public readonly expanded = input(false);
-  /** The first card of the list, which names the gesture. */
-  public readonly first = input(false);
   public readonly menuOpen = input(false);
   /** Beside the detail on a wide tablet: the head chooses, the shown one is current. */
   public readonly current = input<boolean | undefined>(undefined);
   public readonly toggled = output<void>();
-  /** A place of the bar: its role. */
+  /** A button of an opened card: its role. */
   public readonly action = output<string>();
-  public readonly more = output<MouseEvent>();
-  /** A long press on the card; opens the menu. */
-  public readonly pressed = output<Event>();
-  public readonly details = output<void>();
+  /** "…" of an opened card, or a long press on the card. */
+  public readonly more = output<void>();
 
   private readonly language = toSignal(
     this.translate.onLangChange.pipe(map((change) => change.lang)),
@@ -144,11 +125,10 @@ export class PreparationCardComponent {
     () => `preparation-${this.preparation().config.uuid}-actions`,
   );
 
-  protected readonly bar = computed((): BarAction[] =>
+  protected readonly bar = computed((): CardAction[] =>
     preparationBar(this.preparation()).map((entry) => ({
       id: entry.role,
       label: entry.translationKey,
-      icon: entry.icon,
     })),
   );
 
@@ -205,15 +185,5 @@ export class PreparationCardComponent {
     // Read, so a change of the language says the card anew.
     this.language();
     return this.translate.instant(key, params) as string;
-  }
-
-  public constructor() {
-    // The icons of the bar (preparation-action-rules).
-    addIcons({
-      cafeOutline,
-      chevronForwardOutline,
-      flashOutline,
-      pencilOutline,
-    });
   }
 }

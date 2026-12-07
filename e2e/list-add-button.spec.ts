@@ -27,6 +27,8 @@ interface List {
   expand?: (card: Locator) => Promise<void>;
   /** A field of the form the button opens. */
   opens: (page: Page) => Locator;
+  /** The search of the list, while it is used the button gives way (V5 T4). */
+  search?: string;
 }
 
 const LISTS: List[] = [
@@ -52,6 +54,7 @@ const LISTS: List[] = [
     expand: (card) =>
       card.getByRole('button', { expanded: false }).first().click(),
     opens: (page) => page.getByRole('textbox', { name: /^Name/ }),
+    search: 'Search grinders',
   },
   {
     name: 'preparation methods',
@@ -63,6 +66,7 @@ const LISTS: List[] = [
       card.getByRole('button', { expanded: false }).first().click(),
     opens: (page) =>
       page.locator('ion-modal').getByText('V60', { exact: true }),
+    search: 'Search preparations',
   },
   {
     name: 'water',
@@ -135,13 +139,20 @@ for (const list of LISTS) {
     await list.open(page);
     const cards = page.locator(list.card);
     await expect(cards.first()).toBeVisible();
+    // Where the button stands: a button that gives way while scrolling down
+    // comes back there as soon as the list scrolls up.
+    let place = { y: 0 };
+    await expect(async () => {
+      const before = (await addButton(page, list.add).boundingBox())!;
+      const after = (await addButton(page, list.add).boundingBox())!;
+      expect(after.y).toBe(before.y);
+      place = after;
+    }).toPass();
 
     await scrollToEnd(listOf(page, list));
-    // Measured again until the page has finished sliding in.
     await expect(async () => {
-      const button = (await addButton(page, list.add).boundingBox())!;
       const last = (await cards.last().boundingBox())!;
-      expect(last.y + last.height).toBeLessThanOrEqual(button.y);
+      expect(last.y + last.height).toBeLessThanOrEqual(place.y);
     }).toPass();
   });
 
@@ -167,5 +178,21 @@ for (const list of LISTS) {
     await list.expand?.(cards.last());
     await expect(options).toBeInViewport();
     await expect.poll(() => isUncovered(options)).toBe(true);
+  });
+}
+
+for (const list of LISTS.filter((one) => one.search)) {
+  test(`${list.name}: the add button gives way while the search is used`, async ({
+    page,
+  }) => {
+    await startWithData(page);
+    await list.open(page);
+    await expect(addButton(page, list.add)).toHaveCount(1);
+
+    await page.getByRole('searchbox', { name: list.search }).focus();
+    await expect(addButton(page, list.add)).toHaveCount(0);
+
+    await page.getByRole('searchbox', { name: list.search }).blur();
+    await expect(addButton(page, list.add)).toHaveCount(1);
   });
 }

@@ -1,5 +1,6 @@
-// The object card of the concept (V4 12.3): head, then the bar of an open
-// card, then the values, 8 apart, 12 inside, on the page gutter.
+// The object card (V5 T1): head with the arrow at its end, the values, then
+// the actions of an open card 12 below them; 8 apart, 12 inside, on the page
+// gutter, no lines.
 :host {
   position: relative;
   display: flex;
@@ -55,8 +56,39 @@
 }
 
 .panel {
+  margin-block-start: var(--bq-space-1);
+}
+
+// What an open card adds lies above the button of the head.
+.panel,
+.extra {
   position: relative;
   z-index: 1;
+}
+
+.extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-stack);
+
+  &:empty {
+    display: none;
+  }
+}
+
+// 16 in the corner of the head, at the same place open and closed; turned
+// on an open card.
+.chevron {
+  flex: none;
+  align-self: flex-start;
+  margin-block-start: var(--bq-space-1);
+  font-size: var(--bq-space-4);
+  color: var(--bq-text-secondary);
+  transition: transform 0.2s;
+}
+
+:host(.open) .chevron {
+  transform: rotate(180deg);
 }
 
 .lead {
@@ -94,68 +126,11 @@
   overflow-wrap: anywhere;
 }
 
-// The values with the chevron at the end of their line; the words of the
-// first card move to a line of their own where they do not fit beside.
+// The values as blocks: a line of 14 is no higher than its text.
 .values {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--bq-space-2);
-}
-
-.shown {
-  display: flex;
-  flex: 1 1 0;
   flex-direction: column;
   gap: var(--bq-stack);
-  min-width: min(100%, 6em);
-}
-
-// The values as blocks: a line of 14 is no higher than its text.
-.shown > span {
-  display: flex;
-  flex-direction: column;
-}
-
-// What an open card adds below its values lies above the button of the head.
-.extra {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-stack);
-}
-
-.more {
-  display: flex;
-  align-items: center;
-  gap: var(--bq-space-1);
-  margin-inline-start: auto;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  font-weight: 600;
-  color: var(--bq-text-secondary);
-  white-space: nowrap;
-
-  ion-icon {
-    flex: none;
-    transition: transform 0.2s;
-  }
-}
-
-// With its words the chevron takes a line of its own, so the values keep
-// their width.
-.more.word {
-  flex-basis: 100%;
-  justify-content: flex-end;
-}
-
-.more.word.beside {
-  flex-basis: auto;
-}
-
-:host(.open) .more ion-icon {
-  transform: rotate(180deg);
 }
 
 // The card shown beside the list keeps its area and gets a 2px ink frame

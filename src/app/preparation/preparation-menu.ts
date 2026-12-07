@@ -1,22 +1,26 @@
-import { computed, inject, Service, Signal, signal } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 
+import { ModalController, NavController } from '@ionic/angular';
+import { addIcons } from 'ionicons';
 import {
-  ModalController,
-  NavController,
-  PopoverController,
-} from '@ionic/angular';
+  archiveOutline,
+  cafeOutline,
+  copyOutline,
+  flashOutline,
+  listOutline,
+  pencilOutline,
+  powerOutline,
+  reorderThreeOutline,
+  trashOutline,
+} from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import {
-  ActionsPopoverComponent,
-  popoverAction,
-  popoverDivider,
-  popoverHeader,
-  PopoverItem,
-  popoverStatus,
-} from '../../components/actions-popover/actions-popover.component';
+  ActionSheetComponent,
+  sheetGroupsOf,
+} from '../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../components/ui/delete-sheet/delete-sheet.component';
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
 import { PREPARATION_ACTION } from '../../enums/preparations/preparationAction';
@@ -32,10 +36,8 @@ import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteChoice } from '../../stores/delete-flow';
 import {
-  PreparationActionEntry,
   preparationMenu,
   PreparationRole,
-  showsLongPressHint,
 } from '../../stores/preparations/preparation-action-rules';
 import {
   PreparationActionRunner,
@@ -55,9 +57,6 @@ import {
 
 type PreparationEntry = DeepReadonly<IPreparation>;
 
-/** Where this device notes that the hint on the long press was shown. */
-export const LONG_PRESS_HINT_KEY = 'bq-preparation-longpress-hint';
-
 /** What the user is told after switching the machine: done, failed. */
 const MACHINE_SWITCH_TOASTS = {
   on: [
@@ -70,13 +69,10 @@ const MACHINE_SWITCH_TOASTS = {
   ],
 } as const;
 
-/** How "More" or a long press opened the menu. */
-export type MenuTrigger = 'more' | 'longPress';
-
 /**
- * The menu of a method, of its card and of its detail: the entries of
- * `preparationMenu` at the button, and the one picked carried out. A machine
- * that can be switched is asked for its state when the menu opens, at most
+ * The sheet "More actions" of a method, of its card and of its detail: the
+ * entries of `preparationMenu`, and the one picked carried out. A machine
+ * that can be switched is asked for its state when the sheet opens, at most
  * five seconds; what it answered is kept for its card (`powers`).
  */
 @Service()
@@ -89,7 +85,6 @@ export class PreparationMenu {
   private readonly uiToast = inject(UIToast);
   private readonly machineLink = inject(MachineLink);
   private readonly modalController = inject(ModalController);
-  private readonly popoverController = inject(PopoverController);
   private readonly navController = inject(NavController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
@@ -100,11 +95,27 @@ export class PreparationMenu {
   /** What each machine answered when its menu was opened last. */
   public readonly powers = this.learned.asReadonly();
 
-  /** Shows the menu at `event`; the role of the entry picked. */
+  public constructor() {
+    // The icons of the sheet (preparation-action-rules).
+    addIcons({
+      archiveOutline,
+      cafeOutline,
+      copyOutline,
+      flashOutline,
+      listOutline,
+      pencilOutline,
+      powerOutline,
+      reorderThreeOutline,
+      trashOutline,
+    });
+  }
+
+  /**
+   * Shows the sheet "More actions" of `preparation`; the role of the entry
+   * picked. `inDetail`: opened where the details show already.
+   */
   public async pick(
     preparation: PreparationEntry,
-    event: Event,
-    trigger: MenuTrigger = 'more',
     inDetail = false,
   ): Promise<string | undefined> {
     this.uiAnalytics.trackEvent(
@@ -120,43 +131,23 @@ export class PreparationMenu {
     if (switchable) {
       void this.readPower(preparation).then((answer) => power.set(answer));
     }
-    const shown = computed(
-      () =>
-        new Set(
-          preparationMenu(preparation, { brews, power: power(), inDetail })
-            .flat()
-            .map((entry) => entry.role),
-        ),
-    );
-    const hint = showsLongPressHint(trigger, this.hintShown());
-    if (hint) {
-      this.noteHintShown();
-    }
-    const items = [
-      popoverHeader({ translationKey: preparation.name }),
-      popoverStatus({
-        translationKey: signal('PREPARATION_LIST_LONG_PRESS_HINT'),
-        visible: hint,
-      }),
-      ...this.itemsOf(
-        this.groupsOf(preparation, brews, inDetail),
-        (role) => shown().has(role),
-        switchable ? power : undefined,
+    const language = this.translate.getCurrentLang() ?? 'en';
+    // The state of a machine that is asked heads the group that switches it.
+    const groups = computed(() =>
+      sheetGroupsOf(
+        preparationMenu(preparation, { brews, power: power(), inDetail }),
+        (count) => numberText(count, language, { max: 0 }),
+      ).map((group, index) =>
+        index === 1 && switchable
+          ? { ...group, status: machinePowerMenu(power()).status }
+          : group,
       ),
-    ];
-    // Below its card, flush with its inner edge; in the detail below "…".
-    const target = event.target instanceof Element ? event.target : null;
-    const card = target?.closest('app-list-row');
-    const anchor = card ?? target?.closest('ion-button, button') ?? target;
-    return ActionsPopoverComponent.pick(this.modalController, {
-      id: 'preparation-popover-actions',
-      openedBy: event,
-      anchor: anchor
-        ? { element: anchor, popovers: this.popoverController, card: !!card }
-        : undefined,
-      items,
-      breakpoints: [0, 0.75, 1],
-      initialBreakpoint: 0.75,
+    );
+    return ActionSheetComponent.pick(this.modalController, {
+      id: 'preparation-actions',
+      title: preparation.name,
+      groups,
+      tablet: this.tabletLayout.tablet(),
     });
   }
 
@@ -253,88 +244,10 @@ export class PreparationMenu {
     }
   }
 
-  /**
-   * The entries of `groups` with a divider between the groups; each shows
-   * while `shows` says so. The state of a machine that is asked (`power`)
-   * heads the group that switches it.
-   */
-  private itemsOf(
-    groups: readonly PreparationActionEntry[][],
-    shows: (role: PreparationRole) => boolean,
-    power: Signal<MachinePower> | undefined,
-  ): PopoverItem[] {
-    return groups.flatMap((group, index) => [
-      ...(index > 0 ? [popoverDivider()] : []),
-      ...(index === 1 && power
-        ? [
-            popoverStatus({
-              translationKey: computed(() => machinePowerMenu(power()).status),
-            }),
-          ]
-        : []),
-      ...group.map((entry) =>
-        popoverAction({
-          role: entry.role,
-          translationKey: this.label(entry),
-          icon: entry.icon,
-          danger: entry.danger,
-          visible: computed(() => shows(entry.role)),
-        }),
-      ),
-    ]);
-  }
-
-  /**
-   * Every entry the menu may show, in its groups, both switches included;
-   * which show follows the state of the machine. Duplicate keeps the group
-   * of the machine the second one.
-   */
-  private groupsOf(
-    preparation: PreparationEntry,
-    brews: number,
-    inDetail: boolean,
-  ): PreparationActionEntry[][] {
-    const context = { brews, inDetail };
-    const off = preparationMenu(preparation, { ...context, power: 'off' });
-    const on = preparationMenu(preparation, { ...context, power: 'on' });
-    return off.map((group, index) => [
-      ...group,
-      ...(on[index] ?? []).filter(
-        (entry) => !group.some((one) => one.role === entry.role),
-      ),
-    ]);
-  }
-
-  /** "Brews · 412": the menu keeps a text that is no key as it is. */
-  private label(entry: PreparationActionEntry): string {
-    if (entry.count === undefined) {
-      return entry.translationKey;
-    }
-    const language = this.translate.getCurrentLang() ?? 'en';
-    return `${this.translate.instant(entry.translationKey) as string} · ${numberText(entry.count, language, { max: 0 })}`;
-  }
-
   private learn(uuid: string, power: MachinePower): void {
     const next = new Map(this.learned());
     next.set(uuid, power);
     this.learned.set(next);
-  }
-
-  private hintShown(): boolean {
-    try {
-      return localStorage.getItem(LONG_PRESS_HINT_KEY) !== null;
-    } catch {
-      // Without storage the hint shows each time; nothing else depends on it.
-      return false;
-    }
-  }
-
-  private noteHintShown(): void {
-    try {
-      localStorage.setItem(LONG_PRESS_HINT_KEY, '1');
-    } catch {
-      // See hintShown.
-    }
   }
 
   /**

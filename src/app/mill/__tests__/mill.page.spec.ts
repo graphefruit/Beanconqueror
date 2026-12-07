@@ -7,7 +7,10 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { Mill } from '../../../classes/mill/mill';
 import { Settings } from '../../../classes/settings/settings';
-import { ActionsPopoverComponent } from '../../../components/actions-popover/actions-popover.component';
+import {
+  ActionSheetComponent,
+  ActionSheetOptions,
+} from '../../../components/ui/action-sheet/action-sheet.component';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { FOCUS_LOST_EVENT } from '../../../services/a11y/page-focus.service';
@@ -277,11 +280,26 @@ describe('MillPage', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       const element = fixture.nativeElement as HTMLElement;
-      expect(element.querySelector('ion-fab-button')).not.toBeNull();
+      expect(element.querySelector('app-add-button button')).not.toBeNull();
 
       withForm(fixture.componentInstance).edit(mill('B'));
       fixture.detectChanges();
-      expect(element.querySelector('ion-fab-button')).toBeNull();
+      expect(element.querySelector('app-add-button button')).toBeNull();
+    });
+
+    it('edits in the right column from the sheet, which has no details there', async () => {
+      const pick = spyOn(ActionSheetComponent, 'pick').and.resolveTo('EDIT');
+      const shown = withForm(page());
+
+      await shown.more(mill('B'));
+
+      const roles = pick.calls
+        .mostRecent()
+        .args[1].groups()
+        .flatMap((group) => group.actions.map((entry) => entry.role));
+      expect(roles).not.toContain('DETAIL');
+      expect(shown.editing()?.name).toBe('B');
+      expect(helper.editMill.calls.count()).toBe(0);
     });
 
     it('keeps the form when the tablet is turned', () => {
@@ -303,16 +321,14 @@ describe('MillPage', () => {
     });
 
     it('shows the next grinder once the one shown has left the list', async () => {
-      const pick = spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(
-        'ARCHIVE',
-      );
+      const pick = spyOn(ActionSheetComponent, 'pick').and.resolveTo('ARCHIVE');
       runner.archive.and.callFake(async () => {
         entries.set([mill('A'), mill('B', true), mill('C')]);
         return true;
       });
       const shown = page();
       await shown.choose(mill('B'));
-      await shown.more(mill('B'), new MouseEvent('click'));
+      await shown.more(mill('B'));
       expect(pick).toHaveBeenCalledTimes(1);
       expect(shown.selected()?.name).toBe('C');
     });
@@ -331,7 +347,7 @@ describe('MillPage', () => {
     let pick: jasmine.Spy;
 
     beforeEach(() => {
-      pick = spyOn(ActionsPopoverComponent, 'pick');
+      pick = spyOn(ActionSheetComponent, 'pick');
     });
 
     async function choose(
@@ -340,21 +356,30 @@ describe('MillPage', () => {
     ): Promise<void> {
       pick.and.resolveTo(role);
       const shown = page();
-      await shown.more(mill(name), new MouseEvent('click'));
+      await shown.more(mill(name));
     }
 
     it('names the brews and offers archiving for a current grinder', async () => {
       const shown = page();
       pick.and.resolveTo(undefined);
-      await shown.more(mill('Hand'), new MouseEvent('click'));
+      await shown.more(mill('Hand'));
 
-      const items = (
-        pick.calls.mostRecent().args[1] as {
-          items: { role: string }[];
-        }
-      ).items.map((item) => item.role);
-      expect(items).toEqual(['ARCHIVE', 'DELETE']);
+      const items = (pick.calls.mostRecent().args[1] as ActionSheetOptions)
+        .groups()
+        .flatMap((group) => group.actions.map((entry) => entry.role));
+      expect(items).toEqual(['DETAIL', 'EDIT', 'ARCHIVE', 'DELETE']);
       expect(shown.menuFor()).toBeNull();
+    });
+
+    it('carries out Edit and Details of the sheet as the buttons of the card do', async () => {
+      await choose('EDIT');
+      await choose('DETAIL');
+      expect(helper.editMill.calls.count()).toBe(1);
+      expect(navigateForward).toHaveBeenCalledOnceWith([
+        '/home/profile/mills',
+        'Hand',
+      ]);
+      expect(runner.archive.calls.count()).toBe(0);
     });
 
     it('shows the brews of the grinder', async () => {
@@ -401,15 +426,12 @@ describe('MillPage', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       const element = fixture.nativeElement as HTMLElement;
-      const fab = element.querySelector<HTMLElement>('ion-fab-button');
+      const fab = element.querySelector<HTMLElement>('app-add-button button');
       const focus = spyOn(fab, 'focus');
       pick.and.resolveTo('ARCHIVE');
       entries.set([]);
 
-      await fixture.componentInstance.more(
-        mill('Niche'),
-        new MouseEvent('click'),
-      );
+      await fixture.componentInstance.more(mill('Niche'));
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -423,13 +445,10 @@ describe('MillPage', () => {
       await fixture.whenStable();
       const fab = (
         fixture.nativeElement as HTMLElement
-      ).querySelector<HTMLElement>('ion-fab-button');
+      ).querySelector<HTMLElement>('app-add-button button');
       pick.and.resolveTo('ARCHIVE');
       entries.set([]);
-      await fixture.componentInstance.more(
-        mill('Niche'),
-        new MouseEvent('click'),
-      );
+      await fixture.componentInstance.more(mill('Niche'));
       const focus = spyOn(fab, 'focus');
 
       const lost = new Event(FOCUS_LOST_EVENT, { cancelable: true });
@@ -450,7 +469,7 @@ describe('MillPage', () => {
       await fixture.whenStable();
       const fab = (
         fixture.nativeElement as HTMLElement
-      ).querySelector<HTMLElement>('ion-fab-button');
+      ).querySelector<HTMLElement>('app-add-button button');
       spyOn(fab, 'focus').and.callFake(() => {
         Object.defineProperty(document, 'activeElement', {
           configurable: true,
@@ -459,10 +478,7 @@ describe('MillPage', () => {
       });
       pick.and.resolveTo('ARCHIVE');
       entries.set([]);
-      await fixture.componentInstance.more(
-        mill('Niche'),
-        new MouseEvent('click'),
-      );
+      await fixture.componentInstance.more(mill('Niche'));
       fixture.detectChanges();
       await fixture.whenStable();
       delete (document as { activeElement?: unknown }).activeElement;
@@ -479,13 +495,10 @@ describe('MillPage', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       const element = fixture.nativeElement as HTMLElement;
-      const fab = element.querySelector<HTMLElement>('ion-fab-button');
+      const fab = element.querySelector<HTMLElement>('app-add-button button');
       pick.and.resolveTo('ARCHIVE');
       entries.set([]);
-      await fixture.componentInstance.more(
-        mill('Niche'),
-        new MouseEvent('click'),
-      );
+      await fixture.componentInstance.more(mill('Niche'));
       const focus = spyOn(fab, 'focus');
       element.classList.add('ion-page-hidden');
 

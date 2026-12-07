@@ -196,7 +196,9 @@ describe('the buttons of the lists', () => {
     return {
       page: fixture.componentInstance,
       header: element.querySelector('ion-header'),
-      fab: element.querySelectorAll<HTMLElement>('ion-fab ion-fab-button'),
+      fab: element.querySelectorAll<HTMLElement>(
+        'ion-fab ion-fab-button, app-add-button button',
+      ),
     };
   }
 

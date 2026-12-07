@@ -38,15 +38,10 @@ describe('MillCardComponent', () => {
     return head().querySelector('.title').textContent;
   }
 
-  async function show(
-    mill: DeepReadonly<IMill>,
-    expanded = false,
-    first = false,
-  ) {
+  async function show(mill: DeepReadonly<IMill>, expanded = false) {
     fixture = TestBed.createComponent(MillCardComponent);
     fixture.componentRef.setInput('mill', mill);
     fixture.componentRef.setInput('expanded', expanded);
-    fixture.componentRef.setInput('first', first);
     fixture.detectChanges();
     await fixture.whenStable();
   }
@@ -84,8 +79,6 @@ describe('MillCardComponent', () => {
       LAST_USED_GRIND_SIZE_SETTING: 'Mahlgrad',
       EDIT: 'Bearbeiten',
       DETAIL: 'Details',
-      ACTION_BAR_MORE: 'Weitere',
-      LIST_ROW_SHOW_MORE: 'Mehr zeigen',
     });
     translate.use('de');
   });
@@ -122,7 +115,7 @@ describe('MillCardComponent', () => {
       (value) => value.textContent,
     );
     expect(values).toEqual(['1.234', '28.02.2026', '12,5']);
-    expect(element().querySelector('app-action-bar')).toBeNull();
+    expect(element().querySelector('app-card-actions')).toBeNull();
   });
 
   it('shows dashes without brews and says that it is archived', async () => {
@@ -136,30 +129,38 @@ describe('MillCardComponent', () => {
     expect(values).toEqual(['0', '–', '–']);
   });
 
-  it('adds the bar when open and reports its actions', async () => {
+  it('adds Edit, Details and "…" below its values when open and reports them', async () => {
     await show(niche(), true);
     const chosen: string[] = [];
     fixture.componentInstance.action.subscribe((id) => chosen.push(id));
+    let more = 0;
+    fixture.componentInstance.more.subscribe(() => more++);
 
     const places = [
-      ...element().querySelectorAll<HTMLButtonElement>('app-action-bar button'),
+      ...element().querySelectorAll<HTMLButtonElement>(
+        'app-card-actions button',
+      ),
     ];
     expect(places.map((place) => place.textContent.trim())).toEqual([
       'Bearbeiten',
       'Details',
-      'Weitere',
+      '',
     ]);
     places[1].click();
+    places[2].click();
     expect(chosen).toEqual(['DETAIL']);
+    expect(more).toBe(1);
   });
 
-  it('names the gesture on the first card of the list only', async () => {
+  it('opens the sheet of "…" on a long press', async () => {
     await show(niche());
-    expect(element().querySelector('.more').textContent.trim()).toBe('');
+    let more = 0;
+    fixture.componentInstance.more.subscribe(() => more++);
 
-    await show(niche(), false, true);
-    expect(element().querySelector('.more').textContent.trim()).toBe(
-      'Mehr zeigen',
-    );
+    fixture.debugElement
+      .query((node) => node.name === 'app-list-row')
+      .triggerEventHandler('long-press', new Event('touchstart'));
+
+    expect(more).toBe(1);
   });
 });

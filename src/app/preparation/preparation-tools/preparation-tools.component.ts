@@ -22,7 +22,6 @@ import {
   IonTitle,
   IonToolbar,
   ModalController,
-  PopoverController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -30,17 +29,17 @@ import {
   archiveOutline,
   chevronBackOutline,
   ellipsisHorizontal,
+  pencilOutline,
+  trashOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import {
-  ActionsPopoverComponent,
-  popoverAction,
-  popoverDivider,
-  popoverHeader,
-} from '../../../components/actions-popover/actions-popover.component';
+  ActionSheetComponent,
+  sheetGroupsOf,
+} from '../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
@@ -103,7 +102,6 @@ export class PreparationToolsComponent {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
   private readonly runner = inject(PreparationActionRunner);
-  private readonly popoverController = inject(PopoverController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -159,32 +157,27 @@ export class PreparationToolsComponent {
   );
 
   public constructor() {
-    addIcons({ add, archiveOutline, chevronBackOutline, ellipsisHorizontal });
+    addIcons({
+      add,
+      archiveOutline,
+      chevronBackOutline,
+      ellipsisHorizontal,
+      pencilOutline,
+      trashOutline,
+    });
   }
 
   protected async back(): Promise<void> {
     await this.hostModal?.dismiss(undefined, 'closed');
   }
 
-  /** The menu of "More" on a row, and the entry chosen carried out. */
-  protected async more(tool: Tool, event: Event): Promise<void> {
-    const groups = toolMenu(tool);
-    const role = await ActionsPopoverComponent.pick(this.modalController, {
-      id: 'preparation-tool-popover-actions',
-      openedBy: event,
-      anchor:
-        event.currentTarget instanceof Element
-          ? { element: event.currentTarget, popovers: this.popoverController }
-          : undefined,
-      items: [
-        popoverHeader({ translationKey: tool.name }),
-        ...groups.flatMap((group, index) => [
-          ...(index > 0 ? [popoverDivider()] : []),
-          ...group.map((entry) => popoverAction(entry)),
-        ]),
-      ],
-      breakpoints: [0, 0.5, 1],
-      initialBreakpoint: 0.5,
+  /** The sheet of "…" on a row, and the entry chosen carried out. */
+  protected async more(tool: Tool): Promise<void> {
+    const role = await ActionSheetComponent.pick(this.modalController, {
+      id: 'preparation-tool-actions',
+      title: tool.name,
+      groups: signal(sheetGroupsOf(toolMenu(tool), String)),
+      tablet: this.tabletLayout.tablet(),
     });
     const uuid = this.uuid();
     switch (role as PreparationRole | undefined) {

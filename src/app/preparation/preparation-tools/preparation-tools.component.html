@@ -51,7 +51,7 @@
       <span class="name" aria-hidden="true">{{ row.tool.name }}</span>
       <span class="brews" aria-hidden="true">{{ row.brews }}</span>
     </button>
-    <ion-button slot="end" fill="clear" class="more" [attr.aria-label]="row.more" (click)="more(row.tool, $event)">
+    <ion-button slot="end" fill="clear" class="more" [attr.aria-label]="row.more" aria-haspopup="dialog" (click)="more(row.tool)">
       <ion-icon slot="icon-only" name="ellipsis-horizontal" aria-hidden="true" />
     </ion-button>
   </ion-item>

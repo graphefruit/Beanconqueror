@@ -328,15 +328,10 @@ describe('PreparationPage', () => {
     expect(page().open()).toBeNull();
   });
 
-  it('opens the same menu by More and by a long press, and carries out the pick', async () => {
-    const event = new MouseEvent('click');
-    await page().more(entries()[0], event, 'longPress');
+  it('opens the sheet of a card and carries out the pick', async () => {
+    await page().more(entries()[0]);
 
-    expect(menu.pick.calls.allArgs()).toContain([
-      entries()[0],
-      event,
-      'longPress',
-    ]);
+    expect(menu.pick.calls.allArgs()).toContain([entries()[0], false]);
     expect(menu.run.calls.allArgs()).toContain([
       entries()[0],
       'ARCHIVE',
@@ -358,8 +353,27 @@ describe('PreparationPage', () => {
     expect(head.querySelector('h1')).not.toBeNull();
     // Title and search scroll with the list; only the bar stays (V4 2.1).
     expect(head.closest('ion-content')).not.toBeNull();
-    expect(head.lastElementChild.tagName).toBe('ION-FAB');
-    element.querySelector<HTMLElement>('ion-fab-button').click();
+    expect(head.lastElementChild.tagName).toBe('APP-ADD-BUTTON');
+    element.querySelector<HTMLElement>('app-add-button button').click();
     expect(helper.addPreparation.calls.count()).toBe(1);
+  });
+
+  it('takes the "+" away while the search is used', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const search = element.querySelector('app-list-head ion-searchbar');
+
+    search.dispatchEvent(new CustomEvent('ionFocus'));
+    fixture.detectChanges();
+    expect(element.querySelector('app-add-button').hasAttribute('inert')).toBe(
+      true,
+    );
+
+    search.dispatchEvent(new CustomEvent('ionBlur'));
+    fixture.detectChanges();
+    expect(element.querySelector('app-add-button').hasAttribute('inert')).toBe(
+      false,
+    );
   });
 });

@@ -16,24 +16,22 @@ import {
   IonBackButton,
   IonButton,
   IonContent,
-  IonFab,
-  IonFabButton,
   IonHeader,
   IonIcon,
   ModalController,
   NavController,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { add } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import {
-  ActionsPopoverComponent,
-  popoverAction,
-} from '../../components/actions-popover/actions-popover.component';
 import { HeaderComponent } from '../../components/header/header.component';
+import { ActionSheetComponent } from '../../components/ui/action-sheet/action-sheet.component';
+import {
+  AddButtonComponent,
+  ScrollAway,
+} from '../../components/ui/add-button/add-button.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
+import { revealCard } from '../../components/ui/list-row/reveal-card';
 import {
   SplitShown,
   SplitViewComponent,
@@ -46,6 +44,7 @@ import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
 import { FOCUS_LOST_EVENT } from '../../services/a11y/page-focus.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
+import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIMillHelper } from '../../services/uiMillHelper';
 import { DeepReadonly } from '../../stores/core/read-only';
@@ -76,9 +75,6 @@ type Pane =
     }
   | { readonly kind: 'new'; readonly before: ReadonlySet<string> };
 
-/** Room the floating add button takes at the end of the list (H8). */
-const FAB_ROOM_PX = 88;
-
 /**
  * The grinders: the current ones, or the archive through a chip
  * that is there only while grinders are archived; a search from nine
@@ -108,10 +104,9 @@ const FAB_ROOM_PX = 88;
     IonBackButton,
     IonButton,
     IonContent,
-    IonFab,
-    IonFabButton,
     IonIcon,
     ListHeadComponent,
+    AddButtonComponent,
   ],
 })
 export class MillPage {
@@ -122,6 +117,7 @@ export class MillPage {
   private readonly menu = inject(MillMenu);
   private readonly navController = inject(NavController);
   private readonly modalController = inject(ModalController);
+  private readonly translate = inject(TranslateService);
   private readonly reducedMotion = inject(ReducedMotion);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -138,9 +134,19 @@ export class MillPage {
   public readonly open = signal<string | null>(null);
   /** The uuid of the card whose "…" menu is open. */
   public readonly menuFor = signal<string | null>(null);
+  /** The search is used: the "+" makes room. */
+  public readonly typing = signal(false);
+  private readonly scroll = new ScrollAway();
+  private readonly screenReader = inject(ScreenReaderState).on;
+  /** The "+" stays while a screen reader runs, which finds it by order. */
+  public readonly addAway = computed(
+    () => this.typing() || (!this.screenReader() && this.scroll.away()),
+  );
 
+  private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly tablet = this.tabletLayout.tablet;
   /** List and detail side by side (TabletLayoutService.split). */
-  public readonly split = inject(TabletLayoutService).split;
+  public readonly split = this.tabletLayout.split;
   public readonly pane = signal<Pane>({ kind: 'detail' });
   private readonly chosenMill = signal<string | null>(null);
   /** A form in the right column, kept when the tablet is turned. */
@@ -219,7 +225,10 @@ export class MillPage {
   private leftFocus: string | undefined | null = null;
 
   public constructor() {
-    addIcons({ add });
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(
+      () => void this.scroll.followContent(this.content(), destroyRef),
+    );
     // WebKit does not focus a tapped card, so the list cannot tell which row
     // lost focus, and the menu that is still closing pulls focus back from
     // the card focused before. Once it has closed and focus is lost, the
@@ -242,7 +251,7 @@ export class MillPage {
       }
     };
     document.addEventListener(FOCUS_LOST_EVENT, onFocusLost);
-    inject(DestroyRef).onDestroy(() =>
+    destroyRef.onDestroy(() =>
       document.removeEventListener(FOCUS_LOST_EVENT, onFocusLost),
     );
   }
@@ -271,9 +280,17 @@ export class MillPage {
     const opening = this.open() !== uuid;
     this.open.set(opening ? uuid : null);
     if (opening) {
-      afterNextRender(() => void this.clearOfAddButton(uuid), {
-        injector: this.injector,
-      });
+      afterNextRender(
+        () =>
+          void revealCard(
+            this.content(),
+            this.host.nativeElement.querySelector(
+              `[data-mill="${CSS.escape(uuid)}"]`,
+            ),
+            !this.reducedMotion.on(),
+          ),
+        { injector: this.injector },
+      );
     }
   }
 
@@ -293,10 +310,15 @@ export class MillPage {
     }
   }
 
-  /** A place of the bar of an opened card (phone). */
+  /**
+   * A button of an opened card, or Edit or Details of its sheet: Edit opens
+   * in the right column beside the list.
+   */
   public async act(mill: MillEntry, action: string): Promise<void> {
     const chosen = action as MILL_ACTION;
-    if (chosen === MILL_ACTION.EDIT) {
+    if (chosen === MILL_ACTION.EDIT && this.split()) {
+      this.edit(mill);
+    } else if (chosen === MILL_ACTION.EDIT) {
       await this.uiMillHelper.editMill(mill);
     } else if (chosen === MILL_ACTION.DETAIL) {
       await this.navController.navigateForward([
@@ -347,11 +369,20 @@ export class MillPage {
     return form ? form.confirmLeave() : Promise.resolve(true);
   }
 
-  public async more(mill: MillEntry, event: MouseEvent): Promise<void> {
+  /**
+   * "…" of a card or of the right column, or a long press on a card: the
+   * sheet "More actions". Beside the list the details show already.
+   */
+  public async more(mill: MillEntry): Promise<void> {
     this.leftFocus = null;
     this.menuFor.set(mill.config.uuid);
-    const role = await this.menu.pick(mill, event);
+    const role = await this.menu.pick(mill, this.split());
     this.menuFor.set(null);
+    const chosen = role as MILL_ACTION | undefined;
+    if (chosen === MILL_ACTION.EDIT || chosen === MILL_ACTION.DETAIL) {
+      await this.act(mill, chosen);
+      return;
+    }
     const next = this.neighbour(mill.config.uuid);
     await this.menu.run(
       mill,
@@ -367,20 +398,23 @@ export class MillPage {
   }
 
   /** The "…" of the list head: merging grinders. */
-  public async listMore(event: MouseEvent): Promise<void> {
+  public async listMore(): Promise<void> {
     this.listMenuOpen.set(true);
-    const role = await ActionsPopoverComponent.pick(this.modalController, {
+    const role = await ActionSheetComponent.pick(this.modalController, {
       id: 'mill-list-actions',
-      openedBy: event,
-      items: [
-        popoverAction({
-          role: MILL_ACTION.MERGE,
-          translationKey: 'MILL_MERGE',
-          icon: 'git-merge-outline',
-        }),
-      ],
-      breakpoints: [0, 0.5, 1],
-      initialBreakpoint: 0.5,
+      title: this.translate.instant('NAV_MILL') as string,
+      groups: signal([
+        {
+          actions: [
+            {
+              role: MILL_ACTION.MERGE,
+              translationKey: 'MILL_MERGE',
+              icon: 'git-merge-outline',
+            },
+          ],
+        },
+      ]),
+      tablet: this.tablet(),
     });
     this.listMenuOpen.set(false);
     if ((role as MILL_ACTION | undefined) === MILL_ACTION.MERGE) {
@@ -437,7 +471,7 @@ export class MillPage {
     return (
       (uuid && this.cardButton(uuid)) ||
       root.querySelector<HTMLElement>('.archive-chip') ||
-      root.querySelector<HTMLElement>('ion-fab-button')
+      root.querySelector<HTMLElement>('app-add-button button')
     );
   }
 
@@ -457,28 +491,6 @@ export class MillPage {
     return this.host.nativeElement.querySelector<HTMLElement>(
       `[data-mill="${CSS.escape(uuid)}"] button.head`,
     );
-  }
-
-  /** Scrolls an opened card so far up that its bar lies above the add button. */
-  private async clearOfAddButton(uuid: string): Promise<void> {
-    const content = this.content();
-    const card = this.host.nativeElement.querySelector(
-      `[data-mill="${CSS.escape(uuid)}"]`,
-    );
-    if (!content || !card) {
-      return;
-    }
-    const scroller = await content.getScrollElement();
-    const overlap =
-      card.getBoundingClientRect().bottom -
-      (scroller.getBoundingClientRect().bottom - FAB_ROOM_PX);
-    if (overlap > 0) {
-      await content.scrollByPoint(
-        0,
-        overlap,
-        this.reducedMotion.on() ? 0 : 200,
-      );
-    }
   }
 }
 

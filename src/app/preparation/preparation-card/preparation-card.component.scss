@@ -38,31 +38,3 @@
   color: var(--bq-text-secondary);
   overflow-wrap: anywhere;
 }
-
-// A text button whose word stands on the inner edge of the card.
-.details {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: var(--bq-space-1);
-  min-height: var(--bq-touch-target);
-  margin-inline-start: calc(-1 * var(--bq-space-2));
-  padding: 0 var(--bq-space-2);
-  border: 0;
-  border-radius: var(--bq-radius-button);
-  background: transparent;
-  color: var(--bq-text-accent);
-  font: inherit;
-  font-size: var(--bq-type-body);
-  font-weight: 600;
-  cursor: pointer;
-
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: calc(-1 * var(--bq-focus-ring-width));
-  }
-
-  ion-icon:dir(rtl) {
-    transform: scaleX(-1);
-  }
-}

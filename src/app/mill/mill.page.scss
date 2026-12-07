@@ -47,12 +47,6 @@ app-virtual-list {
   padding-block-start: var(--bq-space-2);
 }
 
-// The "+" 16 from the edges of the list, as on every V4 list.
-ion-fab[slot='fixed'] {
-  inset-block-end: calc(var(--bq-space-4) + var(--ion-safe-area-bottom));
-  inset-inline-end: var(--bq-space-4);
-}
-
 .empty {
   padding: var(--bq-section-gap) var(--bq-gutter);
   text-align: center;
@@ -73,6 +67,11 @@ app-split-view {
 
 .column {
   height: 100%;
+}
+
+// The "+" stays in the corner of the list column beside a detail.
+:host(.bq-split-page) .column {
+  contain: layout;
 }
 
 // Head of the right column: Edit and "…" at its end.

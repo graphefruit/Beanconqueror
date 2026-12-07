@@ -20,35 +20,30 @@ import { toast } from './support/toast';
 /**
  * The detail of a preparation method: a page of its own with the type, the line of use, the
  * accessories with their brews, the note and the fields, and "Brew" in its foot. The list opens
- * it from "All details" of a card and from "Details" of its menu.
+ * it from "Details" of the sheet "More actions" of a card.
  */
 
-test('"All details" of a card and "Details" show the detail of the method', async ({
+test('"Details" of the sheet of a card shows the detail of the method', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
-  for (const open of [
-    () => openPreparationDetail(page, PREPARATIONS.v60),
-    () => preparationAction(page, PREPARATIONS.v60, 'Details'),
-  ]) {
-    await open();
-    await expect(
-      page.getByRole('heading', { level: 1, name: PREPARATIONS.v60 }),
-    ).toBeVisible();
-    await expect(page.getByText('Type: V60, Pourover')).toBeAttached();
-    // The current accessories, the archived one left out, each with its brews.
-    await expect(
-      page.getByRole('list', { name: 'Accessories' }).getByRole('listitem'),
-    ).toHaveText([
-      new RegExp(`^${TOOLS.paper}\\s*,?\\s*2 brews$`),
-      new RegExp(`^${TOOLS.metal}\\s*,?\\s*1 brew$`),
-    ]);
-    await expect(
-      page.getByRole('button', { name: /^Fields\s+as the template$/ }),
-    ).toBeVisible();
-    await leavePreparationDetail(page);
-  }
+  await openPreparationDetail(page, PREPARATIONS.v60);
+  await expect(
+    page.getByRole('heading', { level: 1, name: PREPARATIONS.v60 }),
+  ).toBeVisible();
+  await expect(page.getByText('Type: V60, Pourover')).toBeAttached();
+  // The current accessories, the archived one left out, each with its brews.
+  await expect(
+    page.getByRole('list', { name: 'Accessories' }).getByRole('listitem'),
+  ).toHaveText([
+    new RegExp(`^${TOOLS.paper}\\s*,?\\s*2 brews$`),
+    new RegExp(`^${TOOLS.metal}\\s*,?\\s*1 brew$`),
+  ]);
+  await expect(
+    page.getByRole('button', { name: /^Fields\s+as the template$/ }),
+  ).toBeVisible();
+  await leavePreparationDetail(page);
 
   await preparationAction(page, PREPARATIONS.espresso, 'Details');
   await expect(

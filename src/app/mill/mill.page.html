@@ -12,10 +12,10 @@
       <ion-button
         header-slot="end"
         class="list-more"
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         [attr.aria-expanded]="listMenuOpen()"
         [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: 'NAV_MILL' | translate }"
-        (click)="listMore($event)"
+        (click)="listMore()"
       >
         <ion-icon slot="icon-only" name="beanconqueror-dots" aria-hidden="true" />
       </ion-button>
@@ -51,28 +51,20 @@
               [current]="mill.config.uuid === current()"
               [menuOpen]="menuFor() === mill.config.uuid"
               (toggled)="choose(mill)"
+              (more)="more(mill)"
             />
           } @else {
             <app-mill-card
               [mill]="mill"
-              [first]="mill === shown[0]"
               [expanded]="open() === mill.config.uuid"
               [menuOpen]="menuFor() === mill.config.uuid"
               (toggled)="toggle(mill)"
               (action)="act(mill, $event)"
-              (more)="more(mill, $event)"
+              (more)="more(mill)"
             />
           }
         </ng-template>
       </app-virtual-list>
-      <!-- Last in the list: it floats over the bottom right corner of the list; not beside an open form. -->
-      @if (!paneForming()) {
-        <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-          <ion-fab-button class="bq-fab" color="accent" [attr.aria-label]="'ADD_MILL' | translate" (click)="add()">
-            <ion-icon name="add" aria-hidden="true" />
-          </ion-fab-button>
-        </ion-fab>
-      }
     </ion-content>
   </div>
   <!-- Projected content is built even where it is not shown: only with the column. -->
@@ -90,10 +82,10 @@
               </ion-button>
               <ion-button
                 fill="clear"
-                aria-haspopup="menu"
+                aria-haspopup="dialog"
                 [attr.aria-expanded]="menuFor() === mill.config.uuid"
                 [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: mill.name }"
-                (click)="more(mill, $event)"
+                (click)="more(mill)"
               >
                 <ion-icon slot="icon-only" name="beanconqueror-dots" aria-hidden="true" />
               </ion-button>
@@ -128,6 +120,7 @@
     [searchable]="showSearch()"
     [query]="query()"
     (searched)="query.set($event)"
+    (typing)="typing.set($event)"
   >
     @if (showArchiveChip()) {
       <div class="chips">
@@ -135,6 +128,10 @@
           {{ 'TAB_ARCHIVE' | translate }} <span class="count">{{ archiveCount() }}</span>
         </button>
       </div>
+    }
+    <!-- After the search when tabbing; it floats over the bottom end of the list, not beside an open form. -->
+    @if (!paneForming()) {
+      <app-add-button [label]="'ADD_MILL' | translate" [away]="addAway()" (pressed)="add()" />
     }
   </app-list-head>
 </ng-template>

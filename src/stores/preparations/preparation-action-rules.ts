@@ -20,7 +20,7 @@ export interface PreparationActionEntry {
   readonly role: PreparationRole;
   readonly translationKey: string;
   readonly icon: string;
-  /** Shown after the label: the brews of "Brews · 412". */
+  /** Shown at the end of the row: the brews. */
   readonly count?: number;
   /** Drawn as a destructive action. */
   readonly danger?: true;
@@ -132,8 +132,9 @@ const DELETE: PreparationActionEntry = {
 };
 
 /**
- * The menu of "More" and of a long press on the card, in groups: editing on
- * top, then the brews and the machine, then archiving and deleting. A
+ * The sheet "More actions" of "…" and of a long press on the card, in
+ * groups (V5 T2): details and editing on top, then the brews, brewing,
+ * duplicating and the machine, then archiving and deleting. A
  * machine that can be switched (Sanremo YOU, Xenia with its second API) is
  * switched on in standby and to standby when on; while its state is not
  * known, neither is offered.
@@ -148,13 +149,13 @@ export function preparationMenu(
     !archived && switchesMachinePower(preparation.connectedPreparationDevice);
   const power = machinePowerMenu(context.power);
   const brews: PreparationActionEntry = {
-    ...entry(A.SHOW_BREWS, 'PREPARATION_MENU_BREWS', 'reorder-three-outline'),
+    ...entry(A.SHOW_BREWS, 'POPOVER_SHOW_BREWS', 'reorder-three-outline'),
     count: context.brews,
   };
   return [
     shown([
-      [EDIT, true],
       [DETAIL, context.inDetail !== true],
+      [EDIT, true],
     ]),
     shown([
       [brews, context.brews > 0],
@@ -168,18 +169,7 @@ export function preparationMenu(
 }
 
 /**
- * Whether the menu starts with the line that a long press opens it now, with
- * editing on top: only the first time a long press opens it on the device.
- */
-export function showsLongPressHint(
-  trigger: 'more' | 'longPress',
-  shownBefore: boolean,
-): boolean {
-  return trigger === 'longPress' && !shownBefore;
-}
-
-/**
- * The menu of "More" on a row of the accessories page: editing on top, then
+ * The sheet of "…" on a row of the accessories page: editing on top, then
  * archiving, or bringing an archived one back, and deleting.
  */
 export function toolMenu(tool: {

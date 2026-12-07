@@ -5,7 +5,6 @@ import {
   preparationBar,
   preparationMenu,
   PreparationRole,
-  showsLongPressHint,
   toolMenu,
 } from '../preparation-action-rules';
 
@@ -57,11 +56,11 @@ describe('preparationBar', () => {
 });
 
 describe('preparationMenu', () => {
-  it('has editing on top, then the brews, then archiving and deleting', () => {
+  it('has details and editing on top, then the brews, then archiving and deleting', () => {
     expect(
       groups(preparationMenu(prep(), { brews: 412, power: 'checking' })),
     ).toEqual([
-      [A.EDIT, A.DETAIL],
+      [A.DETAIL, A.EDIT],
       [A.SHOW_BREWS, 'BREW', A.REPEAT],
       [A.ARCHIVE, A.DELETE],
     ]);
@@ -70,7 +69,12 @@ describe('preparationMenu', () => {
   it('names the number of brews and marks deleting', () => {
     const menu = preparationMenu(prep(), { brews: 412, power: 'checking' });
 
-    expect(menu[1][0].count).toBe(412);
+    expect(menu[1][0]).toEqual({
+      role: A.SHOW_BREWS,
+      translationKey: 'POPOVER_SHOW_BREWS',
+      icon: 'reorder-three-outline',
+      count: 412,
+    });
     expect(menu[2][1].danger).toBeTrue();
     expect(menu[2][0].danger).toBeUndefined();
   });
@@ -132,18 +136,10 @@ describe('preparationMenu', () => {
     expect(
       groups(preparationMenu(archived, { brews: 3, power: 'off' })),
     ).toEqual([
-      [A.EDIT, A.DETAIL],
+      [A.DETAIL, A.EDIT],
       [A.SHOW_BREWS, A.REPEAT],
       ['UNARCHIVE', A.DELETE],
     ]);
-  });
-});
-
-describe('showsLongPressHint', () => {
-  it('explains the long press once, the first time it opens the menu', () => {
-    expect(showsLongPressHint('longPress', false)).toBeTrue();
-    expect(showsLongPressHint('longPress', true)).toBeFalse();
-    expect(showsLongPressHint('more', false)).toBeFalse();
   });
 });
 

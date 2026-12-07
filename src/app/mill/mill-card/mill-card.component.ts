@@ -15,14 +15,15 @@ import { map } from 'rxjs';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
 import {
-  ActionBarComponent,
-  BarAction,
-} from '../../../components/ui/action-bar/action-bar.component';
+  CardAction,
+  CardActionsComponent,
+} from '../../../components/ui/card-actions/card-actions.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import {
   ValuePair,
   ValueRowComponent,
 } from '../../../components/ui/value-row/value-row.component';
+import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { hasPhotos } from '../../../stores/beans/bean-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -44,18 +45,18 @@ const KIND_KEYS = {
   electric: 'MILL_KIND_ELECTRIC',
 } as const;
 
-/** The places of an opened card before "…": edit and details. */
-const BAR: readonly BarAction[] = MILL_CARD_BAR.map((entry) => ({
+/** The buttons of an opened card before "…": edit and details. */
+const BAR: readonly CardAction[] = MILL_CARD_BAR.map((entry) => ({
   id: entry.role,
   label: entry.translationKey,
-  icon: entry.icon,
 }));
 
 /**
  * The card of a grinder: photo or icon, name, kind and scale (or
  * the installed burrs), and always three values: brews, last use and the
- * last grind size. Opened, it adds the bar Edit · Details · "…". The page
- * carries out the actions.
+ * last grind size. Opened, it adds Edit · Details · "…" below the values;
+ * a long press opens the sheet of "…" as well. The page carries out the
+ * actions.
  */
 @Component({
   selector: 'app-mill-card',
@@ -65,7 +66,8 @@ const BAR: readonly BarAction[] = MILL_CARD_BAR.map((entry) => ({
   imports: [
     ListRowComponent,
     ValueRowComponent,
-    ActionBarComponent,
+    CardActionsComponent,
+    LongPressDirective,
     AsyncImageComponent,
     IonIcon,
   ],
@@ -77,9 +79,10 @@ const BAR: readonly BarAction[] = MILL_CARD_BAR.map((entry) => ({
       [said]="said()"
       [expanded]="expanded()"
       [current]="current()"
-      [hint]="first()"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
+      (long-press)="more.emit()"
+      [long-press-delay]="450"
     >
       <span bqLead class="thumb">
         <ion-icon name="beanconqueror-pepper-mill" aria-hidden="true" />
@@ -89,12 +92,12 @@ const BAR: readonly BarAction[] = MILL_CARD_BAR.map((entry) => ({
       </span>
       <app-value-row bqValues [values]="values()" />
       @if (expanded()) {
-        <app-action-bar
+        <app-card-actions
           [actions]="bar"
           [name]="mill().name"
           [menuOpen]="menuOpen()"
           (action)="action.emit($event)"
-          (more)="more.emit($event)"
+          (more)="more.emit()"
         />
       }
     </app-list-row>
@@ -108,15 +111,14 @@ export class MillCardComponent {
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
   public readonly expanded = input(false);
-  /** The first card of the list, which names the gesture. */
-  public readonly first = input(false);
   /** Beside the detail on a wide tablet: whether this grinder is shown. */
   public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);
   public readonly toggled = output<void>();
   /** A place of the bar: MILL_ACTION.EDIT or DETAIL. */
   public readonly action = output<string>();
-  public readonly more = output<MouseEvent>();
+  /** "…" of an opened card, or a long press on the card. */
+  public readonly more = output<void>();
 
   protected readonly bar = BAR;
 

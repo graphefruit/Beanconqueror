@@ -39,10 +39,12 @@ const archiveRow = (page: Page) =>
     .getByRole('button', { name: 'Archive, 1 preparation' });
 
 /** The words of the places of a bar. */
-async function barWords(bar: Locator): Promise<string[]> {
-  return (await bar.getByRole('button').allInnerTexts()).map((word) =>
-    word.trim(),
-  );
+/** Where the arrow of the head of `card` stands within the card. */
+async function arrowPlace(card: Locator): Promise<{ x: number; y: number }> {
+  const box = (await card.boundingBox())!;
+  // eslint-disable-next-line playwright/no-raw-locators -- the arrow is only drawn
+  const arrow = (await card.locator('.chevron').boundingBox())!;
+  return { x: arrow.x - box.x, y: arrow.y - box.y };
 }
 
 const listStatus = (page: Page) =>
@@ -67,36 +69,43 @@ test('the page lists the current methods used last first, each with its brews', 
   await expect(
     preparationCardHead(page, PREPARATIONS.jebena),
   ).toHaveAccessibleName(/^Äthiopische Jebena ?, Immersion, 0 brews$/);
-  // The first card names the gesture.
-  await expect(
-    preparationCard(page, PREPARATIONS.espresso).getByText('Show more'),
-  ).toBeVisible();
-  await expect(
-    preparationCard(page, PREPARATIONS.v60).getByText('Show more'),
-  ).toHaveCount(0);
+  // The arrow in the head says that a card opens; no words name the gesture.
+  await expect(page.getByText('Show more')).toHaveCount(0);
   await expect(archiveRow(page)).toBeVisible();
   // Nothing narrows the list, so it counts nothing.
   await expect(listStatus(page)).toHaveCount(0);
 });
 
-test('an open card shows its bar, its tools and all details', async ({
+test('an open card shows Edit, Brew and "…" below its values, then its tools', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
   const v60 = preparationCard(page, PREPARATIONS.v60);
+  const closed = await arrowPlace(v60);
   await preparationCardHead(page, PREPARATIONS.v60).click();
   await expect(preparationCardHead(page, PREPARATIONS.v60)).toHaveAttribute(
     'aria-expanded',
     'true',
   );
-  await expect
-    .poll(() => barWords(v60.getByRole('group', { name: 'Actions for V60' })))
-    .toEqual(['Edit', 'Brew', 'More']);
-  await expect(
-    v60.getByText('Accessories: Paper filter, Metal filter'),
-  ).toBeVisible();
-  await expect(v60.getByRole('button', { name: 'All details' })).toBeVisible();
+  const actions = v60.getByRole('group', { name: 'Actions for V60' });
+  await expect(actions.getByRole('button')).toHaveCount(3);
+  for (const name of ['Edit', 'Brew', 'More actions for V60']) {
+    await expect(
+      actions.getByRole('button', { name, exact: true }),
+    ).toBeVisible();
+  }
+  const tools = v60.getByText('Accessories: Paper filter, Metal filter');
+  await expect(tools).toBeVisible();
+  // The values stay where they were, the buttons follow them, the tools come last.
+  const sentence = (await v60.getByText(/^5 brews · /).boundingBox())!;
+  const buttons = (await actions.boundingBox())!;
+  expect(buttons.y).toBeGreaterThan(sentence.y + sentence.height);
+  expect((await tools.boundingBox())!.y).toBeGreaterThan(
+    buttons.y + buttons.height,
+  );
+  expect(await arrowPlace(v60)).toEqual(closed);
+  await expect(v60.getByRole('button', { name: 'All details' })).toHaveCount(0);
 
   // One card is open at a time.
   await preparationCardHead(page, PREPARATIONS.espresso).click();
@@ -130,11 +139,11 @@ test('the archive is a state of the list that Back leaves first', async ({
     preparationCardHead(page, PREPARATIONS.archived),
   ).toHaveAccessibleName(/, in the archive$/);
   await preparationCardHead(page, PREPARATIONS.archived).click();
-  await expect
-    .poll(() =>
-      barWords(chemex.getByRole('group', { name: 'Actions for Chemex' })),
-    )
-    .toEqual(['Edit', 'Restore', 'More']);
+  await expect(
+    chemex
+      .getByRole('group', { name: 'Actions for Chemex' })
+      .getByRole('button'),
+  ).toHaveText(['Edit', 'Restore', '']);
 
   await page.getByRole('button', { name: 'Back to Profile' }).click();
   await expect(page).toHaveURL(/\/home\/profile\/preparations$/);

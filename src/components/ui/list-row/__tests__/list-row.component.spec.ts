@@ -1,8 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
-
 import { ListRowComponent } from '../list-row.component';
 
 @Component({
@@ -15,8 +13,6 @@ import { ListRowComponent } from '../list-row.component';
     panelId="mill-1-actions"
     [expanded]="open()"
     [current]="current()"
-    [hint]="hint()"
-    [hintBeside]="beside()"
     (toggled)="open.set(!open())"
   >
     <span bqLead>Bild</span>
@@ -29,8 +25,6 @@ class HostComponent {
   public readonly open = signal(false);
   public readonly side = signal('');
   public readonly current = signal<boolean | undefined>(undefined);
-  public readonly hint = signal(false);
-  public readonly beside = signal(false);
 }
 
 describe('ListRowComponent', () => {
@@ -51,14 +45,8 @@ describe('ListRowComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      imports: [HostComponent],
     });
-    const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('de', {
-      LIST_ROW_SHOW_MORE: 'Mehr zeigen',
-      LIST_ROW_SHOW_LESS: 'Weniger',
-    });
-    translate.use('de');
     fixture = TestBed.createComponent(HostComponent);
     await settle();
   });
@@ -86,16 +74,29 @@ describe('ListRowComponent', () => {
     expect(element().querySelector('#mill-1-actions .added')).not.toBeNull();
   });
 
-  it('puts the bar of an open card right below its head, before the values', async () => {
+  it('turns the arrow at the end of its head, at the same place open and closed', async () => {
+    const arrow = head().querySelector('.chevron');
+    expect(arrow.getAttribute('aria-hidden')).toBe('true');
+    expect(head().lastElementChild).toBe(arrow);
+    expect(getComputedStyle(arrow).transform).toBe('none');
+
+    head().click();
+    await settle();
+
+    expect(head().lastElementChild).toBe(head().querySelector('.chevron'));
+    expect(
+      getComputedStyle(head().querySelector('.chevron')).transform,
+    ).not.toBe('none');
+    // No words for the gesture, no foot.
+    expect(element().textContent).not.toContain('Mehr zeigen');
+  });
+
+  it('puts the actions of an open card right below its values, then what it adds', async () => {
     const values = element().querySelector('.values');
     expect(head().contains(values)).toBeFalse();
-    expect(
-      element().querySelector('.values .shown > [aria-hidden="true"]')
-        .textContent,
-    ).toContain('Werte');
-    expect(
-      element().querySelector('.values .more').getAttribute('aria-hidden'),
-    ).toBe('true');
+    expect(values.getAttribute('aria-hidden')).toBe('true');
+    expect(values.textContent).toContain('Werte');
+    expect(element().querySelector('.extra-link')).toBeNull();
 
     head().click();
     await settle();
@@ -103,43 +104,15 @@ describe('ListRowComponent', () => {
     const parts = [...element().querySelector('app-list-row').children].map(
       (part) => part.className.split(' ')[0],
     );
-    expect(parts).toEqual(['head', 'panel', 'values']);
-  });
-
-  it('adds what an open card shows below its values, reachable and above the head', async () => {
-    expect(element().querySelector('.extra-link')).toBeNull();
-
-    head().click();
-    await settle();
-
-    const extra = element().querySelector('.values .shown .extra');
+    expect(parts).toEqual(['head', 'values', 'panel', 'extra']);
+    const extra = element().querySelector('.extra');
     expect(extra.querySelector('.extra-link').textContent).toBe('Alle Details');
     expect(extra.closest('[aria-hidden]')).toBeNull();
-    expect(getComputedStyle(extra).position).toBe('relative');
-    expect(getComputedStyle(extra).zIndex).toBe('1');
-  });
-
-  it('names the gesture in words on the first card only', async () => {
-    expect(element().querySelector('.more').textContent.trim()).toBe('');
-
-    expect(element().querySelector('.more').classList).not.toContain('word');
-
-    fixture.componentInstance.hint.set(true);
-    await settle();
-    expect(element().querySelector('.more').textContent.trim()).toBe(
-      'Mehr zeigen',
-    );
-    expect(element().querySelector('.more').classList).toContain('word');
-
-    head().click();
-    await settle();
-    expect(element().querySelector('.more').textContent.trim()).toBe('Weniger');
-
-    // Beside a sentence, the words keep to its line where they fit.
-    expect(element().querySelector('.more').classList).not.toContain('beside');
-    fixture.componentInstance.beside.set(true);
-    await settle();
-    expect(element().querySelector('.more').classList).toContain('beside');
+    // Above the button of the head, which takes a tap anywhere on the card.
+    for (const part of [extra, element().querySelector('.panel')]) {
+      expect(getComputedStyle(part).position).toBe('relative');
+      expect(getComputedStyle(part).zIndex).toBe('1');
+    }
   });
 
   it('shows the side text only when there is one', async () => {
@@ -154,7 +127,7 @@ describe('ListRowComponent', () => {
     await settle();
     expect(head().getAttribute('aria-expanded')).toBeNull();
     expect(head().getAttribute('aria-current')).toBeNull();
-    expect(element().querySelector('.more')).toBeNull();
+    expect(element().querySelector('.chevron')).toBeNull();
 
     fixture.componentInstance.current.set(true);
     await settle();

@@ -26,6 +26,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
 import MILL_TRACKING from '../../../data/tracking/millTracking';
+import { MILL_ACTION } from '../../../enums/mills/millActions';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { MillStore } from '../../../stores/mills/mill.store';
 import {
@@ -91,12 +92,12 @@ import { MillDetailComponent } from './mill-detail.component';
               />
             </ion-button>
             <ion-button
-              aria-haspopup="menu"
+              aria-haspopup="dialog"
               [attr.aria-expanded]="menuOpen()"
               [attr.aria-label]="
                 'A11Y.OPTIONS_FOR' | translate: { name: shown.name }
               "
-              (click)="more($event)"
+              (click)="more()"
             >
               <ion-icon
                 slot="icon-only"
@@ -172,14 +173,18 @@ export class MillDetailPage {
     }
   }
 
-  protected async more(event: MouseEvent): Promise<void> {
+  protected async more(): Promise<void> {
     const mill = this.mill();
     if (!mill) {
       return;
     }
     this.menuOpen.set(true);
-    const role = await this.menu.pick(mill, event);
+    const role = await this.menu.pick(mill, true);
     this.menuOpen.set(false);
+    if (role === (MILL_ACTION.EDIT as string)) {
+      await this.edit();
+      return;
+    }
     await this.menu.run(
       mill,
       role,

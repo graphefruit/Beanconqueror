@@ -76,7 +76,6 @@ describe('PreparationCardComponent', () => {
       PREPARATION_LIST_TOOLS: 'Zubehör: {{tools}}',
       PREPARATION_LIST_IN_ARCHIVE: 'im Archiv',
       PREPARATION_LIST_MACHINE_STANDBY: 'Standby',
-      PREPARATION_LIST_ALL_DETAILS: 'Alle Details',
       PREPARATION_DEVICE: { TYPE: { SANREMO_YOU: 'Sanremo YOU' } },
     });
     translate.use('de');
@@ -93,14 +92,14 @@ describe('PreparationCardComponent', () => {
     expect(element().querySelector('.title').textContent).toBe(
       'V60 02, Handfilter, 412 Brühungen, heute',
     );
-    expect(element().querySelector('app-action-bar')).toBeNull();
+    expect(element().querySelector('app-card-actions')).toBeNull();
     expect(
       element().querySelector('[data-preparation]') ??
         element().getAttribute('data-preparation'),
     ).toBe('v60');
   });
 
-  it('opens with the bar right below the head, then its tools and all details', async () => {
+  it('opens with its buttons right below the sentence, then its tools, no foot', async () => {
     fixture.componentRef.setInput(
       'preparation',
       method({
@@ -113,28 +112,34 @@ describe('PreparationCardComponent', () => {
     fixture.componentRef.setInput('expanded', true);
     await settle();
 
-    expect(element().querySelector('.panel app-action-bar')).not.toBeNull();
+    expect(element().querySelector('.panel app-card-actions')).not.toBeNull();
     const places = [
-      ...element().querySelectorAll('app-action-bar button span'),
-    ].map((place) => place.textContent);
-    expect(places).toEqual([
-      'EDIT',
-      'PREPARATION_ACTION_BREW',
-      'ACTION_BAR_MORE',
-    ]);
+      ...element().querySelectorAll('app-card-actions button.pill'),
+    ].map((place) => place.textContent.trim());
+    expect(places).toEqual(['EDIT', 'PREPARATION_ACTION_BREW']);
     expect(element().querySelector('.extra .tools').textContent).toBe(
       'Zubehör: Melodrip',
     );
-
-    let details = 0;
-    fixture.componentInstance.details.subscribe(() => details++);
-    element().querySelector<HTMLElement>('.extra .details').click();
-    expect(details).toBe(1);
+    expect(element().querySelector('.details')).toBeNull();
 
     const actions: string[] = [];
     fixture.componentInstance.action.subscribe((role) => actions.push(role));
-    element().querySelector<HTMLElement>('app-action-bar button').click();
+    element().querySelector<HTMLElement>('app-card-actions button').click();
     expect(actions).toEqual(['EDIT']);
+    let more = 0;
+    fixture.componentInstance.more.subscribe(() => more++);
+    element().querySelector<HTMLElement>('app-card-actions .more').click();
+    expect(more).toBe(1);
+  });
+
+  it('opens the sheet of "…" on a long press, also while closed', () => {
+    let more = 0;
+    fixture.componentInstance.more.subscribe(() => more++);
+    const row = fixture.debugElement.query(
+      (node) => node.name === 'app-list-row',
+    );
+    row.triggerEventHandler('long-press', new Event('touchstart'));
+    expect(more).toBe(1);
   });
 
   it('names a machine with the state its menu learned, and the archive', async () => {
@@ -162,7 +167,7 @@ describe('PreparationCardComponent', () => {
     );
   });
 
-  it('draws the symbol of Barista on its place, not an empty spot', async () => {
+  it('names Barista as the main action with a Sanremo YOU', async () => {
     fixture.componentRef.setInput(
       'preparation',
       method({
@@ -176,15 +181,10 @@ describe('PreparationCardComponent', () => {
     fixture.componentRef.setInput('expanded', true);
     await settle();
 
-    const names = [
-      ...element().querySelectorAll('app-action-bar button ion-icon'),
-    ].map((icon) => icon.getAttribute('name'));
-    expect(names).toContain('flash-outline');
-    // Ionicons keeps what addIcons registered on window.Ionicons.map.
-    const registered = (
-      window as unknown as { Ionicons: { map: Map<string, string> } }
-    ).Ionicons.map;
-    expect(names.filter((name) => !registered.has(name))).toEqual([]);
+    const places = [
+      ...element().querySelectorAll('app-card-actions button.pill'),
+    ].map((place) => place.textContent.trim());
+    expect(places).toEqual(['EDIT', 'PREPARATION_ACTION_BARISTA']);
   });
 
   it('lifts while its menu is open', async () => {
