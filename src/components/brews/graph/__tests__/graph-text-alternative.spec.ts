@@ -68,6 +68,35 @@ describe('describeFlowGraph', () => {
     );
   });
 
+  it('ends the values with a full stop before the marks', () => {
+    const buffer = new FlowSeriesBuffer();
+    for (let i = 0; i <= 300; i++) {
+      buffer.append('weight', i / 10, 19.2 + i / 10);
+    }
+    const drip = {
+      id: 'firstDrip' as const,
+      kind: 'vline' as const,
+      t: 1,
+      label: 'First drip',
+    };
+
+    expect(
+      describeFlowGraph(
+        'Graph',
+        buffer,
+        [def('weight', 'Weight', 'g')],
+        'de',
+        t,
+        [drip],
+      ),
+    ).toBe(
+      'Graph. Weight (g): 301 values from 0:00 to 0:30, highest 49,2 (0:30), lowest 19,2 (0:00). Marked: First drip at 0:01.',
+    );
+    expect(
+      describeFlowGraph('Graph', new FlowSeriesBuffer(), [], 'en', t, [drip]),
+    ).toBe('Graph. No data. Marked: First drip at 0:01.');
+  });
+
   it('says that there is no data', () => {
     expect(
       describeFlowGraph('Graph', new FlowSeriesBuffer(), [], 'en', t),

@@ -108,11 +108,41 @@ describe('BrewBrewingGraphComponent marks', () => {
     expect(component.firstDripButton()).toBe('First drip time 0:07, change');
   });
 
-  it('marks the stop weight the running brew uses', () => {
-    Object.assign(component, { webhookTargetWeight: 40 });
+  it('marks the stop weight of an active webhook', () => {
+    Object.assign(component, {
+      webhookTargetWeight: 40,
+      settings: {
+        brew_by_weight_webhook: { active: true, url: 'https://example.org' },
+      },
+    });
     component.ngDoCheck();
     expect(form.marks[0][0]).toEqual(
       jasmine.objectContaining({ id: 'target', y: 40 }),
+    );
+  });
+
+  it('marks no stop weight for a beverage quantity that stops nothing', () => {
+    Object.assign(component, {
+      webhookTargetWeight: 40,
+      settings: {
+        brew_by_weight_webhook: { active: false, url: 'https://example.org' },
+      },
+    });
+    component.ngDoCheck();
+    expect(form.marks[0]).toEqual([]);
+  });
+
+  it('marks the stop weight of the barista program before the webhook', () => {
+    Object.assign(component, {
+      baristaModeTargetWeight: 36,
+      webhookTargetWeight: 40,
+      settings: {
+        brew_by_weight_webhook: { active: true, url: 'https://example.org' },
+      },
+    });
+    component.ngDoCheck();
+    expect(form.marks[0][0]).toEqual(
+      jasmine.objectContaining({ id: 'target', y: 36 }),
     );
   });
 

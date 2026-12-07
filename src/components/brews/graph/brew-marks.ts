@@ -1,6 +1,8 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
+import type { BrewByWeightWebhookConfig } from '../../../interfaces/settings/iSettings';
 import { numberText } from '../../../stores/core/number-text';
 import type { Extent } from './axis-scale';
 import type { ChartAnnotation } from './brew-chart-port';
@@ -22,7 +24,7 @@ export type MarkedBrew = Pick<
 type Texts = (key: string, params?: Record<string, string>) => string;
 
 export interface MarkOptions {
-  /** The stop weight the running brew uses (barista program, webhook). */
+  /** The stop weight the running brew stops at (barista program, webhook). */
   liveTarget?: number;
   /** The first drip can be changed by a tap on its mark (the brew form). */
   firstDripTappable?: boolean;
@@ -38,7 +40,8 @@ function positive(value: unknown): number | undefined {
 
 /**
  * The weight a brew stops at: the one of the running brew, else the stop
- * weight its machine kept (Sanremo YOU, Move 2, the Xenia script at weight).
+ * weight its machine kept (Sanremo YOU unless it only listens, Move 2, the
+ * Xenia script at weight once a script started the shot).
  */
 export function brewTargetWeight(
   device: MarkedBrew['preparationDeviceBrew'],
@@ -50,17 +53,37 @@ export function brewTargetWeight(
   }
   const params = (device.params ?? {}) as {
     stopAtWeight?: unknown;
+    selectedMode?: unknown;
+    scriptStartId?: unknown;
     scriptAtWeightReachedNumber?: unknown;
   };
   switch (device.type) {
     case PreparationDeviceType.SANREMO_YOU:
+      return params.selectedMode === SanremoYOUMode.LISTENING
+        ? undefined
+        : positive(params.stopAtWeight);
     case PreparationDeviceType.MOVE2:
       return positive(params.stopAtWeight);
     case PreparationDeviceType.XENIA:
-      return positive(params.scriptAtWeightReachedNumber);
+      return positive(params.scriptStartId)
+        ? positive(params.scriptAtWeightReachedNumber)
+        : undefined;
     default:
       return undefined;
   }
+}
+
+/**
+ * The weight the brew-by-weight webhook fires at, or none while it fires at
+ * nothing: a beverage quantity alone stops no brew.
+ */
+export function webhookStopWeight(
+  webhook: Pick<BrewByWeightWebhookConfig, 'active' | 'url'> | undefined,
+  target: number,
+): number | undefined {
+  return webhook?.active && webhook.url?.trim() && target > 0
+    ? target
+    : undefined;
 }
 
 /**

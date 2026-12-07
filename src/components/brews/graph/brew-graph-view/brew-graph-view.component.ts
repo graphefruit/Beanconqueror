@@ -26,11 +26,7 @@ import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import type { ChartAnnotation } from '../brew-chart-port';
 import { FlowSeriesBuffer } from '../flow-series-buffer';
-import {
-  describeCursor,
-  describeFlowGraph,
-  describeMarks,
-} from '../graph-text-alternative';
+import { describeCursor, describeFlowGraph } from '../graph-text-alternative';
 import { CursorLabelsPlugin } from '../overlays/cursor-labels';
 import {
   initiallyVisible,
@@ -158,16 +154,14 @@ export class BrewGraphViewComponent {
     if (!live) {
       return title;
     }
-    const language = this.language();
-    const marks = describeMarks(this.marks(), language, t);
-    const values = describeFlowGraph(
+    return describeFlowGraph(
       title,
       live,
       this.shownLive(),
-      language,
+      this.language(),
       t,
+      this.marks(),
     );
-    return marks ? `${values} ${marks}` : values;
   });
   /** The words of the slider: the time and what the graph shows at it. */
   protected readonly valueText = computed(() => {

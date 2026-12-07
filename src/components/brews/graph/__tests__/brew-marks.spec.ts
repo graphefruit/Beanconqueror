@@ -1,4 +1,5 @@
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import {
   brewMarks,
@@ -6,6 +7,7 @@ import {
   brewTargetWeight,
   firstDripReached,
   markExtent,
+  webhookStopWeight,
   type MarkedBrew,
 } from '../brew-marks';
 
@@ -138,9 +140,33 @@ describe('brew marks', () => {
       expect(
         brewTargetWeight({
           type: PreparationDeviceType.XENIA,
-          params: { scriptAtWeightReachedNumber: 40 },
+          params: { scriptStartId: 2, scriptAtWeightReachedNumber: 40 },
         }),
       ).toBe(40);
+    });
+
+    it('is none where the machine stops nothing at that weight', () => {
+      expect(
+        brewTargetWeight({
+          type: PreparationDeviceType.SANREMO_YOU,
+          params: { stopAtWeight: 36, selectedMode: SanremoYOUMode.LISTENING },
+        }),
+      ).toBeUndefined();
+      expect(
+        brewTargetWeight({
+          type: PreparationDeviceType.SANREMO_YOU,
+          params: {
+            stopAtWeight: 36,
+            selectedMode: SanremoYOUMode.LISTENING_AND_CONTROLLING,
+          },
+        }),
+      ).toBe(36);
+      expect(
+        brewTargetWeight({
+          type: PreparationDeviceType.XENIA,
+          params: { scriptStartId: 0, scriptAtWeightReachedNumber: 40 },
+        }),
+      ).toBeUndefined();
     });
 
     it('is the stop weight of the running brew before that of its machine', () => {
@@ -172,6 +198,26 @@ describe('brew marks', () => {
           params: undefined,
         }),
       ).toBeUndefined();
+    });
+  });
+
+  describe('webhook stop weight', () => {
+    const webhook = { active: true, url: 'https://example.org/stop' };
+
+    it('is the weight the brew started with while a webhook stops it', () => {
+      expect(webhookStopWeight(webhook, 40)).toBe(40);
+    });
+
+    it('is none for a beverage quantity alone, without a webhook that stops', () => {
+      expect(
+        webhookStopWeight({ ...webhook, active: false }, 40),
+      ).toBeUndefined();
+      expect(webhookStopWeight({ ...webhook, url: '  ' }, 40)).toBeUndefined();
+      expect(
+        webhookStopWeight({ ...webhook, url: undefined }, 40),
+      ).toBeUndefined();
+      expect(webhookStopWeight(undefined, 40)).toBeUndefined();
+      expect(webhookStopWeight(webhook, 0)).toBeUndefined();
     });
   });
 
