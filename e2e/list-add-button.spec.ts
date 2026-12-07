@@ -55,8 +55,8 @@ const LISTS: List[] = [
   },
   {
     name: 'preparation methods',
-    open: (page) => openFromProfile(page, 'Preparation methods'),
-    add: 'Add preparation method',
+    open: (page) => openFromProfile(page, 'Preparations'),
+    add: 'Add preparation',
     card: 'preparation app-preparation-card',
     options: /^More actions for /,
     expand: (card) =>

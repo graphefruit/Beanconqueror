@@ -29,12 +29,12 @@ interface StoredParameters {
   default_last_coffee_parameters: Record<string, boolean>;
 }
 
-const grid = (page: Page) => dialogTitled(page, 'New method');
+const grid = (page: Page) => dialogTitled(page, 'New preparation');
 
 async function openTypes(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Add preparation method' }).click();
+  await page.getByRole('button', { name: 'Add preparation' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'New method' }),
+    page.getByRole('heading', { level: 1, name: 'New preparation' }),
   ).toBeVisible();
 }
 
@@ -69,7 +69,7 @@ test('the type grid shows the types in their groups, the machines with how they 
   const own = grid(page)
     .getByRole('group', { name: 'Pot & machine' })
     .getByRole('button');
-  await expect(own.last()).toHaveAccessibleName('Own method');
+  await expect(own.last()).toHaveAccessibleName('Own preparation');
 
   // The search keeps the types a word of whose name starts with it.
   await page
@@ -127,9 +127,7 @@ test('a known type is added with its name, style, accessories and the fields of 
   await formName(page).fill('Chemex 6 cups');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await expect(
-    toast(page, 'Preparation method added successfully'),
-  ).toBeVisible();
+  await expect(toast(page, 'Preparation added successfully')).toBeVisible();
   await dialogsClosed(page);
   // Unused, so after the used ones, by name.
   await expect
@@ -217,7 +215,7 @@ test('an own method needs a name; closing without changes adds nothing', async (
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);
 
-  await chooseType(page, 'Own method');
+  await chooseType(page, 'Own preparation');
   await expect(formName(page)).toHaveValue('');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(formName(page)).toHaveAttribute('aria-invalid', 'true');

@@ -166,9 +166,7 @@ test('"Duplicate" opens a copy without machine and photos, which "Save" adds wit
   await expect(formName(page)).toHaveValue('Copy of V60');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await expect(
-    toast(page, 'Preparation method copied successfully'),
-  ).toBeVisible();
+  await expect(toast(page, 'Preparation copied successfully')).toBeVisible();
   await dialogsClosed(page);
   // Unused, so after the used ones, by name.
   await expect
@@ -276,7 +274,9 @@ test('a method with brews is archived instead, or deleted with its brews', async
 
   await showPreparationArchive(page);
   await preparationAction(page, PREPARATIONS.v60, 'Delete');
-  await page.getByRole('button', { name: 'Delete method and 5 brews' }).click();
+  await page
+    .getByRole('button', { name: 'Delete preparation and 5 brews' })
+    .click();
   await expect(toast(page, `“${PREPARATIONS.v60}” deleted`)).toBeVisible();
   await toastButton(page, `“${PREPARATIONS.v60}” deleted`, 'Close').click();
   await expect

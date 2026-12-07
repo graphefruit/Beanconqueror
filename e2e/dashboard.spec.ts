@@ -196,7 +196,7 @@ test('a new installation shows empty counters, no brews and the hints on the tab
   ).toBeVisible();
   await expect(
     tabBar(page).getByRole('tab', {
-      name: 'Profile, a preparation method or grinder is missing',
+      name: 'Profile, a preparation or grinder is missing',
     }),
   ).toBeVisible();
   await expect(tabBar(page).locator('ion-badge')).toHaveCount(2);

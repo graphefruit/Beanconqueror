@@ -155,8 +155,8 @@ export async function addPreparationMethod(
   type: string,
 ): Promise<void> {
   await mainNavItem(page, 'Profile').click();
-  await page.getByRole('button', { name: /^Preparation methods/ }).click();
-  await page.getByRole('button', { name: 'Add preparation method' }).click();
+  await page.getByRole('button', { name: /^Preparations/ }).click();
+  await page.getByRole('button', { name: 'Add preparation' }).click();
   await page.getByRole('button', { name: type, exact: true }).click();
   // The brew tests start from the fields of the template.
   await page.getByRole('radio', { name: /^As template/ }).click();

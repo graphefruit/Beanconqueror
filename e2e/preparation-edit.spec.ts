@@ -195,9 +195,7 @@ test('"Duplicate" opens the form of a copy, which only "Save" adds', async ({
   expect(await storedPreparations(page)).toEqual(data.PREPARATION);
 
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(
-    toast(page, 'Preparation method copied successfully'),
-  ).toBeVisible();
+  await expect(toast(page, 'Preparation copied successfully')).toBeVisible();
   await dialogsClosed(page);
   const copy = (await storedPreparations(page)).at(-1)!;
   expect([copy.name, copy.note, copy.type]).toEqual([
@@ -226,7 +224,7 @@ test('the page of accessories stores a new accessory, and the form keeps it', as
     .getByRole('button', { name: 'Save' })
     .click();
   await expect.poll(() => pageTools(page)).toContain('Kettle, 0 brews');
-  await tools.getByRole('button', { name: 'Back to Edit method' }).click();
+  await tools.getByRole('button', { name: 'Back to Edit preparation' }).click();
 
   await expect
     .poll(() => toolChips(page))

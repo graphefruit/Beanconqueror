@@ -188,7 +188,7 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
   // A new brew opens with the method that sorts first.
   await openAdd(page);
   await expect(
-    page.getByRole('button', { name: 'Preparation method, Portafilter' }),
+    page.getByRole('button', { name: 'Preparation, Portafilter' }),
   ).toBeVisible();
   await expectMethodView(page, 'espresso');
   await chooseMethod(page, 'V60');
@@ -427,7 +427,7 @@ test('the parameters of a method hide its sections and suggestion fields until a
   // Kalita Wave sorts before the V60, so a new brew opens with it.
   await openAdd(page);
   await expect(
-    page.getByRole('button', { name: 'Preparation method, Kalita Wave' }),
+    page.getByRole('button', { name: 'Preparation, Kalita Wave' }),
   ).toBeVisible();
   await expectOwnParameters();
   await chooseMethod(page, 'V60');

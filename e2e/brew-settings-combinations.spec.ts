@@ -178,11 +178,11 @@ test('a scale records a brew after the method the form opened with hid "While br
       .click(),
   );
   await expect(
-    page.getByRole('button', { name: 'Preparation method, Kalita Wave' }),
+    page.getByRole('button', { name: 'Preparation, Kalita Wave' }),
   ).toBeVisible();
   await expect(heading(page, 'While brewing')).toHaveCount(0);
 
-  await chooseInBrewSelect(page, 'Preparation method', 'V60');
+  await chooseInBrewSelect(page, 'Preparation', 'V60');
   await expect(heading(page, 'While brewing')).toBeVisible();
   await page.getByRole('button', { name: 'Start timer' }).click();
   await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();

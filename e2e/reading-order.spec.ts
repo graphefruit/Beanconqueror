@@ -134,7 +134,7 @@ test('the brew form reads its fields in the sorted order', async ({
     'Ground Coffee (gr)',
     'Grinder',
     'Grind Setting',
-    'Preparation method',
+    'Preparation',
   ]);
   await expectReadingOrder(page, 'While brewing');
   // Not sorted here, but the default order already shows the beverage
@@ -206,7 +206,7 @@ test('Tab moves through the brew form in the sorted order', async ({
     brewField(page, 'Ground Coffee (gr)'),
     page.getByRole('button', { name: /^Grinder, / }),
     brewField(page, 'Grind Setting'),
-    page.getByRole('button', { name: /^Preparation method, / }),
+    page.getByRole('button', { name: /^Preparation, / }),
   ];
   const tops: number[] = [];
   for (const field of fields) {

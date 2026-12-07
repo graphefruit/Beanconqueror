@@ -209,9 +209,9 @@ export async function startAppWith(
 }
 
 export async function openPreparationPage(page: Page): Promise<void> {
-  await openFromProfile(page, 'Preparation methods');
+  await openFromProfile(page, 'Preparations');
   await expect(
-    page.getByRole('button', { name: 'Add preparation method' }),
+    page.getByRole('button', { name: 'Add preparation' }),
   ).toBeVisible();
 }
 
@@ -261,7 +261,9 @@ export async function openPreparationCard(
 
 /** Shows the archive through the row at the end of the current methods. */
 export async function showPreparationArchive(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Archive, \d+ methods?$/ }).click();
+  await page
+    .getByRole('button', { name: /^Archive, \d+ preparations?$/ })
+    .click();
   await expect(
     page.getByRole('button', { name: 'Archive, remove filter' }),
   ).toBeVisible();
@@ -321,9 +323,7 @@ export async function openPreparationDetail(
 
 /** Back from the detail page to the list of the methods. */
 export async function leavePreparationDetail(page: Page): Promise<void> {
-  await page
-    .getByRole('button', { name: 'Back to preparation methods' })
-    .click();
+  await page.getByRole('button', { name: 'Back to preparations' }).click();
   await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
 }
 
@@ -375,7 +375,7 @@ export function dialogTitled(page: Page, title: string | RegExp): Locator {
 
 /** The one form for adding, editing and duplicating a method. */
 export function preparationForm(page: Page): Locator {
-  return dialogTitled(page, /^(New method|Edit method)$/);
+  return dialogTitled(page, /^(New preparation|Edit preparation)$/);
 }
 
 /** The name field of the form. */
@@ -428,7 +428,7 @@ export async function pageTools(page: Page): Promise<string[]> {
 export async function openEditForm(page: Page, name: string): Promise<void> {
   await preparationAction(page, name, 'Edit');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Edit method' }),
+    page.getByRole('heading', { level: 1, name: 'Edit preparation' }),
   ).toBeVisible();
 }
 

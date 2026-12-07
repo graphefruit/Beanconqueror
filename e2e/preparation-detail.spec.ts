@@ -82,7 +82,7 @@ test('the detail is a page of its own with "Brew" in its foot', async ({
     page.getByRole('heading', { level: 1, name: PREPARATIONS.v60 }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Back to preparation methods' }),
+    page.getByRole('button', { name: 'Back to preparations' }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: `Edit: ${PREPARATIONS.v60}` }),

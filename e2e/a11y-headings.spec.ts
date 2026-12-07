@@ -296,7 +296,7 @@ for (const language of ['en', 'de'] as const) {
         open: (page, t) => addBy(page, t('A11Y.FILTER_BREWS')),
       },
       {
-        name: 'add preparation method',
+        name: 'add preparation',
         route: '/home/profile/preparations',
         open: (page, t) => addBy(page, t('ADD_PREPARATION')),
       },
