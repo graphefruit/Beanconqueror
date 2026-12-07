@@ -249,6 +249,20 @@ test('custom parameters of a method replace the global ones for that method only
   const switchBox = await inForm('First drip time').boundingBox();
   expect(rowBox?.height).toBeLessThan(80);
   expect(nameBox?.width).toBeGreaterThan(switchBox?.width ?? Infinity);
+  // The switches for all fields keep the end of their row, as every other
+  // switch row: the rule of the field rows had moved them into the middle
+  // and pushed the one of two lines over the edge.
+  const all = page.getByRole('group', { name: 'For all fields' });
+  await expect(all.getByRole('switch')).toHaveCount(3);
+  const listBox = await all.boundingBox();
+  const listEnd = listBox!.x + listBox!.width;
+  // eslint-disable-next-line playwright/no-raw-locators -- the track of a switch has no role
+  for (const track of await all.locator('ion-toggle .toggle-icon').all()) {
+    const trackBox = await track.boundingBox();
+    const trackEnd = trackBox!.x + trackBox!.width;
+    expect(trackEnd).toBeLessThanOrEqual(listEnd - 8);
+    expect(trackEnd).toBeGreaterThan(listEnd - 40);
+  }
   await inForm('Brew Temperature').click();
   await expect(inForm('Brew Temperature')).not.toBeChecked();
   await page.getByRole('button', { name: 'Back', exact: true }).click();

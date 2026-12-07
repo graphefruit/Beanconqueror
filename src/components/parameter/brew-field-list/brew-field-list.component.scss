@@ -79,8 +79,9 @@ ion-list.fields ion-item {
 }
 
 // In an item Ionic stretches a switch over the whole row (flex 1, width
-// 100%), which would squeeze the name to a letter per line.
-ion-toggle {
+// 100%), which would squeeze the name to a letter per line. The switches for
+// all fields carry their name and keep the whole row, as everywhere else.
+ion-list.fields ion-toggle {
   flex: none;
   width: auto;
   height: auto;
