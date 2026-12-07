@@ -7,10 +7,13 @@ import {
 } from '@angular/core';
 
 import { IonIcon, ModalController } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
+
+import {
+  hideSheetHandle,
+  SheetHeadComponent,
+} from '../sheet-head/sheet-head.component';
 
 /** An entry of the sheet; `translationKey` and `icon` as the rules give them. */
 export interface SheetAction {
@@ -96,20 +99,10 @@ export function moveInMenu(event: KeyboardEvent): void {
 @Component({
   selector: 'app-action-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonIcon],
+  imports: [TranslatePipe, IonIcon, SheetHeadComponent],
   styleUrl: './action-sheet.component.scss',
   template: `
-    <div class="head">
-      <h1 class="title" tabindex="-1">{{ title() }}</h1>
-      <button
-        type="button"
-        class="close"
-        [attr.aria-label]="'CLOSE' | translate"
-        (click)="close($event.currentTarget, 'cancel')"
-      >
-        <ion-icon name="close-outline" aria-hidden="true" />
-      </button>
-    </div>
+    <app-sheet-head [title]="title()" (closed)="close($event, 'cancel')" />
     <!-- A menu holds its entries only: the state of a group stands before
          it, and the group points to it. -->
     @for (group of shown(); track $index) {
@@ -145,13 +138,16 @@ export function moveInMenu(event: KeyboardEvent): void {
               class="entry"
               [class.danger]="entry.danger"
               [tabIndex]="firstGroup && first ? 0 : -1"
+              [attr.aria-label]="
+                entry.count
+                  ? (entry.translationKey | translate) + ', ' + entry.count
+                  : null
+              "
               (click)="close($event.currentTarget, entry.role)"
             >
               <ion-icon [name]="entry.icon" aria-hidden="true" />
               <span class="label">{{ entry.translationKey | translate }}</span>
               @if (entry.count) {
-                <!-- Said "Brews, 1,312": a pause between word and number. -->
-                <span class="visually-hidden">, </span>
                 <span class="count">{{ entry.count }}</span>
               }
             </button>
@@ -168,10 +164,6 @@ export class ActionSheetComponent {
 
   protected readonly shown = computed(() => this.groups()());
   protected readonly move = moveInMenu;
-
-  public constructor() {
-    addIcons({ closeOutline });
-  }
 
   /**
    * Opens the sheet and resolves the role of the entry chosen; undefined
@@ -191,6 +183,7 @@ export class ActionSheetComponent {
       ...(options.tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
     });
     await modal.present();
+    hideSheetHandle(modal);
     modal.querySelector<HTMLElement>('h1')?.focus();
     const { role } = await modal.onWillDismiss();
     const roles = options

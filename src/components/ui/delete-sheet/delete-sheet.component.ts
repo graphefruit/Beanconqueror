@@ -7,18 +7,19 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
-  IonHeader,
   IonIcon,
-  IonTitle,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { trashOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+
+import {
+  hideSheetHandle,
+  SheetHeadComponent,
+} from '../sheet-head/sheet-head.component';
 
 /** The answer chosen; undefined when the sheet was closed. */
 type DeleteChoice = 'archive' | 'delete' | undefined;
@@ -49,60 +50,54 @@ const CHOSEN = 'chosen';
 
 /**
  * Asked before an entry with brews is deleted: "Used in N brews", with
- * archiving as the main answer and deleting the entry with its brews as a
- * text button. Closes with the answer, or without one.
+ * archiving as the main answer over the full width and deleting as a text
+ * button in the accent with the bin (V4 B2). Closes with the answer, or
+ * without one.
  */
 @Component({
   selector: 'app-delete-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [
-    TranslatePipe,
-    IonHeader,
-    IonToolbar,
-    IonButtons,
-    IonButton,
-    IonIcon,
-    IonTitle,
-    IonContent,
-  ],
+  imports: [TranslatePipe, IonButton, IonIcon, IonContent, SheetHeadComponent],
+  styles: `
+    .answers {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--bq-space-2);
+    }
+
+    .answers ion-button {
+      min-height: calc(var(--bq-touch-target) + var(--bq-space-1));
+      margin: 0;
+    }
+
+    .remove {
+      --color: var(--bq-text-accent);
+    }
+  `,
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head bq-head--sheet">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target, undefined)"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{
-            title().key | translate: title().params
-          }}</span>
-        </ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="title().key | translate: title().params"
+      (closed)="close($event, undefined)"
+    />
     <ion-content class="ion-padding">
       <p class="bq-measure">{{ text().key | translate: text().params }}</p>
-      <div class="bq-btnline">
+      <div class="answers">
         <ion-button
           class="bq-primary"
           color="accent"
+          expand="block"
           (click)="close($event.target, 'archive')"
         >
           {{ 'DELETE_SHEET_ARCHIVE' | translate }}
         </ion-button>
         <ion-button
-          class="bq-text"
+          class="bq-text remove"
           fill="clear"
           (click)="close($event.target, 'delete')"
         >
+          <ion-icon slot="start" name="trash-outline" aria-hidden="true" />
           {{ remove().key | translate: remove().params }}
         </ion-button>
       </div>
@@ -131,7 +126,7 @@ export class DeleteSheetComponent {
   );
 
   public constructor() {
-    addIcons({ closeOutline });
+    addIcons({ trashOutline });
   }
 
   /** Opens the sheet, a dialog on a wide tablet; resolves the answer. */
@@ -157,6 +152,7 @@ export class DeleteSheetComponent {
       },
     });
     await modal.present();
+    hideSheetHandle(modal);
     const { data, role } = await modal.onWillDismiss<DeleteChoice>();
     return role === CHOSEN ? data : undefined;
   }
