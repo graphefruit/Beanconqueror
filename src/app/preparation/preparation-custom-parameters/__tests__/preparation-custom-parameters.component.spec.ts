@@ -14,8 +14,13 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import {
+  readBrewFieldOrder,
+  writtenBrewOrder,
+} from '../../../../stores/brews/brew-field-order-rules';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { PreparationCustomParametersComponent } from '../preparation-custom-parameters.component';
 
 function storedMethod(
@@ -32,6 +37,8 @@ describe('PreparationCustomParametersComponent', () => {
   let dismiss: jasmine.Spy;
   let saveCustomParameters: jasmine.Spy;
   let showMessage: jasmine.Spy;
+  /** The settings sort the time first. */
+  const settingsOrder = writtenBrewOrder(['brew_time']);
 
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
@@ -50,6 +57,10 @@ describe('PreparationCustomParametersComponent', () => {
         { provide: PreparationCommands, useValue: { saveCustomParameters } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: UISettingsStorage, useValue: {} },
+        {
+          provide: SettingsStore,
+          useValue: { settings: () => ({ brew_order: settingsOrder }) },
+        },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
       ],
     });
@@ -128,6 +139,30 @@ describe('PreparationCustomParametersComponent', () => {
     expect(dialog.data).toBeInstanceOf(Preparation);
     expect(stored.use_custom_parameters).toBeFalse();
     expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('starts the own fields with the order of the settings, not of the class', async () => {
+    const { dialog } = await render(storedMethod(false));
+
+    dialog.data.use_custom_parameters = true;
+    await dialog.save();
+
+    expect(readBrewFieldOrder(dialog.data.brew_order)[0]).toBe('brew_time');
+    expect(dialog.data.brew_order.getLabel('note')).toBe('BREW_DATA_NOTES');
+    expect(saveCustomParameters).toHaveBeenCalledOnceWith(dialog.data);
+  });
+
+  it('keeps the order a method sorted before', async () => {
+    const stored = JSON.parse(
+      JSON.stringify(storedMethod(false)),
+    ) as IPreparation;
+    stored.brew_order.after.attachments = 0;
+    const { dialog } = await render(stored);
+
+    dialog.data.use_custom_parameters = true;
+    await dialog.save();
+
+    expect(readBrewFieldOrder(dialog.data.brew_order)[17]).toBe('attachments');
   });
 
   it('reports once when the switch could not be stored', async () => {

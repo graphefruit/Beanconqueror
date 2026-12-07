@@ -10,6 +10,7 @@ import {
   flatBrewOrderStored,
   movedBrewFields,
   newInstallBrewOrder,
+  orderForOwnFields,
   readBrewFieldOrder,
   writtenBrewOrder,
 } from '../brew-field-order-rules';
@@ -453,6 +454,39 @@ describe('brew field order rules', () => {
         'b',
         'c',
       ]);
+    });
+  });
+
+  describe('switching on the own fields of a method', () => {
+    it('takes the order of the settings while the method keeps the default of the class', () => {
+      const settings = writtenBrewOrder(NEW_INSTALL_ORDER);
+
+      const taken = orderForOwnFields(stored(), settings);
+
+      expect(taken).toEqual(settings);
+      expect(taken).not.toBe(settings);
+      expect(readBrewFieldOrder(taken)).toEqual(NEW_INSTALL_ORDER);
+    });
+
+    it('takes the parts of settings that hold no flat list', () => {
+      const settings = stored();
+      settings.before.brew_temperature = 0;
+
+      const taken = orderForOwnFields(stored(), settings);
+
+      expect(readBrewFieldOrder(taken)).toEqual(readBrewFieldOrder(settings));
+      expect(taken.fields).toBeUndefined();
+    });
+
+    it('keeps an order of its own, sorted before or as one list', () => {
+      const settings = writtenBrewOrder(NEW_INSTALL_ORDER);
+      const sorted = stored();
+      sorted.after.attachments = 0;
+
+      expect(orderForOwnFields(sorted, settings)).toBeUndefined();
+      expect(
+        orderForOwnFields(writtenBrewOrder(CLASS_ORDER), settings),
+      ).toBeUndefined();
     });
   });
 

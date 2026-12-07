@@ -36,9 +36,11 @@ import { SortCustomParameterComponent } from '../../../components/parameter/sort
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIAlert } from '../../../services/uiAlert';
+import { orderForOwnFields } from '../../../stores/brews/brew-field-order-rules';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
   selector: 'app-preparation-custom-parameters',
@@ -71,6 +73,7 @@ export class PreparationCustomParametersComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly preparationCommands = inject(PreparationCommands);
   private readonly uiAlert = inject(UIAlert);
+  private readonly settingsStore = inject(SettingsStore);
 
   public static COMPONENT_ID: string = 'preparation-custom-parameters';
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
@@ -96,6 +99,15 @@ export class PreparationCustomParametersComponent implements OnInit {
   }
 
   public async save(): Promise<void> {
+    const order =
+      this.data.use_custom_parameters &&
+      orderForOwnFields(
+        this.data.brew_order,
+        this.settingsStore.settings().brew_order,
+      );
+    if (order) {
+      Object.assign(this.data.brew_order, order);
+    }
     await storedOrReported(this.uiAlert, () =>
       this.preparationCommands.saveCustomParameters(this.data),
     );

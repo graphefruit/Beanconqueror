@@ -1,3 +1,5 @@
+import { OrderBrewParameter } from '../../classes/parameter/orderBrewParameter';
+
 /**
  * The order of the brew fields as one list, as pure functions of the stored
  * `brew_order` of the settings or of a preparation. One source for the brew
@@ -281,4 +283,27 @@ export function brewBlocksPlace(fields: readonly string[]): number {
 /** The order the settings of a new installation start with. */
 export function newInstallBrewOrder(): WrittenBrewOrder {
   return writtenBrewOrder(DEFAULT_BREW_FIELD_ORDER);
+}
+
+/** The order of a method that was never sorted. */
+const UNSORTED = readBrewFieldOrder(new OrderBrewParameter()).join();
+
+/**
+ * The order a method starts its own fields with: a copy of the settings'
+ * order while its own was never sorted, so switching on its own fields shows
+ * them where they were. Undefined when it keeps its own.
+ */
+export function orderForOwnFields(
+  own: StoredBrewOrder,
+  settings: StoredBrewOrder,
+): StoredBrewOrder | undefined {
+  if (
+    Array.isArray(own.fields) ||
+    readBrewFieldOrder(own).join() !== UNSORTED
+  ) {
+    return undefined;
+  }
+  const { before, while: during, after, fields } = settings;
+  const parts = structuredClone({ before, while: during, after });
+  return Array.isArray(fields) ? { ...parts, fields: [...fields] } : parts;
 }
