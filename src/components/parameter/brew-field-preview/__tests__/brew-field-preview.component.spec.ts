@@ -141,7 +141,7 @@ describe('BrewFieldPreviewComponent', () => {
         ?.querySelector('.value')?.textContent;
 
     expect(texts(fixture, '.src')).toEqual([
-      'Ausgefüllt wie letzte Brühung · 7 Felder',
+      'Vorbelegt wie letzte Brühung · 7 Felder',
     ]);
     expect(value(de.BREW_DATA_BEAN_TYPE)).toBe('Kiambu AA');
     expect(value(de.BREW_DATA_GRIND_SIZE)).toBe('24 Klicks');
@@ -167,7 +167,7 @@ describe('BrewFieldPreviewComponent', () => {
     const fixture = await render(preparation);
 
     expect(texts(fixture, '.src')).toEqual([
-      'Ausgefüllt wie letzte Brühung · 1 Feld',
+      'Vorbelegt wie letzte Brühung · 1 Feld',
     ]);
   });
 

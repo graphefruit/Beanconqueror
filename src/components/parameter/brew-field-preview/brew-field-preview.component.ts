@@ -133,7 +133,7 @@ export class BrewFieldPreviewComponent {
       ? `${this.t('PREPARATION_FORM_MACHINE')} · ${devices}`
       : devices;
   });
-  /** "Filled in like the last brew · 5 fields", or nothing. */
+  /** "Preset as in the last brew · 5 fields", or nothing. */
   protected readonly source = computed(() => {
     const count = [...this.fields().before, ...this.fields().after].filter(
       (field) => field.prefilled,
