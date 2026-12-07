@@ -22,7 +22,7 @@ import {
   NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { ellipsisHorizontalOutline, pencilOutline } from 'ionicons/icons';
+import { ellipsisHorizontal, pencilOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -151,7 +151,7 @@ export class MillPage {
   private readonly screenReader = inject(ScreenReaderState).on;
   /** The "+" stays while a screen reader runs, which finds it by order. */
   public readonly addAway = computed(
-    () => this.typing() || (!this.screenReader() && this.scroll.away()),
+    () => !this.screenReader() && this.scroll.away(),
   );
 
   private readonly tabletLayout = inject(TabletLayoutService);
@@ -185,6 +185,10 @@ export class MillPage {
   /** The archive falls back to the current grinders once it is empty. */
   public readonly segment = computed((): MillSegment =>
     this.archiveShown() ? this.chosen() : 'open',
+  );
+  /** Where Back goes, which names it: from the archive to the current grinders. */
+  public readonly backTo = computed(() =>
+    this.segment() === 'archive' ? 'NAV_MILL' : 'NAV_PROFILE',
   );
   /** The search is there as soon as there is a grinder (V4 2.1). */
   public readonly showSearch = computed(
@@ -266,7 +270,7 @@ export class MillPage {
   private leftFocus: string | undefined | null = null;
 
   public constructor() {
-    addIcons({ ellipsisHorizontalOutline, pencilOutline });
+    addIcons({ ellipsisHorizontal, pencilOutline });
     const destroyRef = inject(DestroyRef);
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),

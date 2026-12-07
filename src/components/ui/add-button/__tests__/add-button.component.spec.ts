@@ -10,11 +10,13 @@ import { AddButtonComponent, ScrollAway } from '../add-button.component';
   template: `<app-add-button
     label="Mühle hinzufügen"
     [away]="away()"
+    [typing]="typing()"
     (pressed)="pressed = pressed + 1"
   />`,
 })
 class HostComponent {
   public readonly away = signal(false);
+  public readonly typing = signal(false);
   public pressed = 0;
 }
 
@@ -63,6 +65,17 @@ describe('AddButtonComponent', () => {
 
     expect(host().classList).toContain('away');
     expect(host().hasAttribute('inert')).toBeTrue();
+  });
+
+  // Tab from the search goes on to "+": it makes room while the search is
+  // used, but stays in reach, and comes back once the search is left.
+  it('makes room while the search is used and stays in reach of the keyboard', async () => {
+    fixture.componentInstance.typing.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(host().classList).toContain('away');
+    expect(host().hasAttribute('inert')).toBeFalse();
   });
 });
 

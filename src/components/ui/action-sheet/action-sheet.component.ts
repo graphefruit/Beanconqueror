@@ -110,6 +110,15 @@ export function moveInMenu(event: KeyboardEvent): void {
         <ion-icon name="close-outline" aria-hidden="true" />
       </button>
     </div>
+    <!-- A menu holds its entries only: the state of a group stands before
+         it, and the group points to it. -->
+    @for (group of shown(); track $index) {
+      @if (group.status) {
+        <p class="status" role="status" [id]="'action-sheet-status-' + $index">
+          {{ group.status | translate }}
+        </p>
+      }
+    }
     <div
       class="menu"
       role="menu"
@@ -117,11 +126,18 @@ export function moveInMenu(event: KeyboardEvent): void {
       [attr.aria-label]="title()"
       (keydown)="move($event)"
     >
-      @for (group of shown(); track $index; let firstGroup = $first) {
-        <div role="group" class="group">
-          @if (group.status) {
-            <p class="status" role="status">{{ group.status | translate }}</p>
-          }
+      @for (
+        group of shown();
+        track $index;
+        let firstGroup = $first, index = $index
+      ) {
+        <div
+          role="group"
+          class="group"
+          [attr.aria-describedby]="
+            group.status ? 'action-sheet-status-' + index : null
+          "
+        >
           @for (entry of group.actions; track entry.role; let first = $first) {
             <button
               type="button"

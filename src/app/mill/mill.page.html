@@ -4,8 +4,8 @@
       header-slot="start"
       class="bq-backlink"
       icon="chevron-back-outline"
-      [text]="'NAV_PROFILE' | translate"
-      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: 'NAV_PROFILE' | translate }"
+      [text]="backTo() | translate"
+      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: backTo() | translate }"
       defaultHref="/home/profile"
     />
     @if (mergeOffered()) {
@@ -98,7 +98,7 @@
                 [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: mill.name }"
                 (click)="more(mill)"
               >
-                <ion-icon slot="icon-only" name="ellipsis-horizontal-outline" aria-hidden="true" />
+                <ion-icon slot="icon-only" name="ellipsis-horizontal" aria-hidden="true" />
               </ion-button>
             </div>
           </ion-header>
@@ -135,7 +135,7 @@
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list, not beside an open form. -->
     @if (!paneForming()) {
-      <app-add-button [label]="'ADD_MILL' | translate" [away]="addAway()" (pressed)="add()" />
+      <app-add-button [label]="'ADD_MILL' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
     }
   </app-list-head>
 </ng-template>

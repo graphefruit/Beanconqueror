@@ -7,13 +7,6 @@
   box-shadow: var(--bq-shadow-card-open);
 }
 
-// "412 brews · today": the number with its word stays together.
-.sentence {
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
 .tools {
   margin: 0;
   font-size: var(--bq-type-caption);

@@ -4,8 +4,8 @@
       header-slot="start"
       class="bq-backlink"
       icon="chevron-back-outline"
-      [text]="'NAV_PROFILE' | translate"
-      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: 'NAV_PROFILE' | translate }"
+      [text]="backTo() | translate"
+      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: backTo() | translate }"
       defaultHref="/home/profile"
     />
   </app-header>
@@ -26,7 +26,7 @@
     (filter)="openFilter()"
   >
     <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
-    <app-add-button [label]="'ADD_PREPARATION' | translate" [away]="addAway()" (pressed)="add()" />
+    <app-add-button [label]="'ADD_PREPARATION' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
   </app-list-head>
 </ng-template>
 

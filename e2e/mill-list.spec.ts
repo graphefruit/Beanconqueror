@@ -38,14 +38,14 @@ test('the grinder page lists the current grinders by name with their last use', 
   ]);
   await expectScreenContract(page, { heading: 'Grinders' });
 
-  // Without a model the kind is not known: the last use only.
-  expect(await subline(page, MILLS.electric)).toEqual(['yesterday']);
-  expect(await subline(page, MILLS.hand)).toEqual(['Feb 26']);
+  // Without a model the kind is not known: the brews and the last use only.
+  expect(await subline(page, MILLS.electric)).toEqual(['1 brew', 'yesterday']);
+  expect(await subline(page, MILLS.hand)).toEqual(['5 brews', 'Feb 26']);
   expect(await subline(page, MILLS.unused)).toEqual([]);
 
   // A card is one button; its name says the line below the name in words.
   await expect(millCardButton(page, MILLS.hand)).toHaveAccessibleName(
-    new RegExp(`^${MILLS.hand} ?, last used February\\s26$`),
+    new RegExp(`^${MILLS.hand} ?, 5 brews, last used February\\s26$`),
   );
   await expect(millCardButton(page, MILLS.hand)).toHaveAttribute(
     'aria-expanded',
@@ -106,7 +106,8 @@ test('the archive row counts the archived grinders, shows them and Back leaves t
   expect((await facts(page, MILLS.archived))[0]).toBe('Brews: 1');
   expect((await facts(page, MILLS.archived))[2]).toBe('Last grind setting: 18');
 
-  await page.getByRole('button', { name: 'Back to Profile' }).click();
+  // Back is named after where it goes: the current grinders first.
+  await page.getByRole('button', { name: 'Back to Grinders' }).click();
   await expect
     .poll(() => millNames(page))
     .toEqual([MILLS.electric, MILLS.hand, MILLS.unused]);

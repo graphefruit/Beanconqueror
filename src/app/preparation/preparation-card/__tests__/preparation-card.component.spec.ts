@@ -99,11 +99,10 @@ describe('PreparationCardComponent', () => {
     );
   });
 
-  it('shows the style and the brews as a sentence, said as one name', () => {
-    expect(sub()).toBe('Handfilter');
-    expect(element().querySelector('.sentence').textContent).toBe(
-      '412 Brühungen · heute',
-    );
+  // V5 T10: one line beside the tile, no sentence of its own below it.
+  it('shows the style, the brews and the last use below the name, said as one name', () => {
+    expect(sub()).toBe('Handfilter · 412 Brühungen · heute');
+    expect(element().querySelector('.sentence')).toBeNull();
     expect(element().querySelector('.title').textContent).toBe(
       'V60 02, Handfilter, 412 Brühungen, heute',
     );
@@ -133,9 +132,7 @@ describe('PreparationCardComponent', () => {
       );
       await settle();
 
-      expect(element().querySelector('.sentence').textContent).toBe(
-        '412 Brühungen · 26. Feb 2024',
-      );
+      expect(sub()).toBe('Handfilter · 412 Brühungen · 26. Feb 2024');
       expect(element().querySelector('.title').textContent).toBe(
         'V60 02, Handfilter, 412 Brühungen, 26. February 2024',
       );
@@ -144,7 +141,7 @@ describe('PreparationCardComponent', () => {
     }
   });
 
-  it('opens with its buttons right below the sentence, then its tools, no foot', async () => {
+  it('opens with its buttons right below the line, then its tools, no foot', async () => {
     fixture.componentRef.setInput(
       'preparation',
       method({
@@ -200,11 +197,11 @@ describe('PreparationCardComponent', () => {
       }),
     );
     await settle();
-    expect(sub()).toBe('Sanremo YOU');
+    expect(sub()).toBe('Sanremo YOU · 412 Brühungen · heute');
 
     powers.set(new Map([['v60', 'off']]));
     await settle();
-    expect(sub()).toBe('Sanremo YOU · Standby');
+    expect(sub()).toBe('Sanremo YOU · Standby · 412 Brühungen · heute');
     expect(element().querySelector('.title').textContent).toContain(
       ', im Archiv',
     );

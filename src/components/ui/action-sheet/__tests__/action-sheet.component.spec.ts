@@ -114,6 +114,13 @@ describe('ActionSheetComponent', () => {
   it('tells the state of a group and follows its change', async () => {
     const status = element.querySelector('[role="status"]');
     expect(status.textContent.trim()).toBe('Maschine wird gefragt …');
+    // A menu holds only its entries; the group points to its state.
+    expect(status.closest('[role="menu"]')).toBeNull();
+    expect(
+      element
+        .querySelectorAll('[role="group"]')[1]
+        .getAttribute('aria-describedby'),
+    ).toBe(status.id);
 
     groups.set([GROUPS[0], { ...GROUPS[1], status: 'MACHINE_ON' }, GROUPS[2]]);
     fixture.detectChanges();

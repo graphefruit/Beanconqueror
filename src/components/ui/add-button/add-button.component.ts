@@ -62,9 +62,9 @@ export class ScrollAway {
 /**
  * The "+" of a list (V5 T4, answer c): floating in the bottom end corner of
  * its page on every platform, 16 from the edges, named for its list ("Add
- * grinder"). `away` while the list scrolls down, the search is used or the
- * keyboard is open: it slides out and leaves the reach of touch, keyboard and
- * screen readers. Messages stand above it (UIToast).
+ * grinder"). `away` while the list scrolls down: it slides out and leaves the
+ * reach of touch, keyboard and screen readers. While the search is used
+ * (`typing`) it only slides out. Messages stand above it (UIToast).
  */
 @Component({
   selector: 'app-add-button',
@@ -72,7 +72,7 @@ export class ScrollAway {
   imports: [IonIcon],
   styleUrl: './add-button.component.scss',
   host: {
-    '[class.away]': 'away()',
+    '[class.away]': 'away() || typing()',
     '[attr.inert]': "away() ? '' : null",
   },
   template: `
@@ -90,6 +90,11 @@ export class AddButtonComponent {
   /** The name of the button, e.g. "Add grinder". */
   public readonly label = input.required<string>();
   public readonly away = input(false);
+  /**
+   * The search is used: "+" makes room, but stays the next stop of Tab, and
+   * comes back once the focus leaves the search.
+   */
+  public readonly typing = input(false);
   public readonly pressed = output<void>();
 
   public constructor() {

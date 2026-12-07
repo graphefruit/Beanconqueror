@@ -26,6 +26,7 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { mergedInto } from '../../../stores/mills/merge-rules';
 import { MILL_CARD_BAR } from '../../../stores/mills/mill-action-rules';
 import {
+  countKey,
   millCardFacts,
   millIllustration,
   millLead,
@@ -73,7 +74,6 @@ interface Fact {
     <app-list-row
       [title]="mill().name"
       [subtitle]="subtitle()"
-      [side]="side()"
       [said]="said()"
       [expanded]="expanded()"
       [current]="current()"
@@ -186,18 +186,15 @@ export class MillCardComponent {
       : '';
   });
 
-  /** "Hand grinder · yesterday". */
+  /** "Hand grinder · 1,312 brews · yesterday". */
   protected readonly subtitle = computed(() =>
     millSubline(
       this.cardFacts(),
       this.lastUsed(),
       this.merged(),
       (key, params) => this.t(key, params),
+      (brews) => this.brewsText(brews),
     ),
-  );
-
-  protected readonly side = computed(() =>
-    this.mill().finished ? this.t('MILL_CARD_ARCHIVED') : '',
   );
 
   protected readonly facts = computed((): Fact[] => {
@@ -227,10 +224,12 @@ export class MillCardComponent {
   /** What a screen reader says after the name: the line below it in words. */
   protected readonly said = computed(() => {
     const lastUsed = this.lastUsedSaid();
+    const brews = this.cardFacts().brews;
     return [
       millLead(this.cardFacts(), this.merged(), (key, params) =>
         this.t(key, params),
       ),
+      brews > 0 ? this.brewsText(brews) : undefined,
       lastUsed ? this.t('MILL_CARD_SAY_LAST', { date: lastUsed }) : undefined,
       this.mill().finished ? this.t('MILL_CARD_SAY_ARCHIVED') : undefined,
     ]
@@ -238,6 +237,13 @@ export class MillCardComponent {
       .map((part) => `, ${part}`)
       .join('');
   });
+
+  private brewsText(brews: number): string {
+    const text = countKey('PREPARATION_LIST_BREWS', brews);
+    return this.t(text.key, {
+      count: numberText(brews, this.language(), { max: 0 }),
+    });
+  }
 
   private t(key: string, params?: Record<string, unknown>): string {
     // Read, so a change of the language says the card anew.

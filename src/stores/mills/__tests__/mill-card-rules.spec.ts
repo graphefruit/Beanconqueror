@@ -165,11 +165,18 @@ describe('countKey', () => {
 describe('millLead and millSubline', () => {
   const t = (key: string, params?: Record<string, unknown>) =>
     params ? `${key}(${params.name as string})` : key;
+  const count = (brews: number) => `${brews} brews`;
 
-  it('says what the grinder is and when it was used last (V5 T10)', () => {
+  it('says what the grinder is, its brews and when it was used last (V5 T10)', () => {
     expect(
-      millSubline({ kind: 'hand', installed: undefined }, 'Gestern', '', t),
-    ).toEqual(['MILL_KIND_HAND', 'Gestern']);
+      millSubline(
+        { kind: 'hand', installed: undefined, brews: 1312 },
+        'Gestern',
+        '',
+        t,
+        count,
+      ),
+    ).toEqual(['MILL_KIND_HAND', '1312 brews', 'Gestern']);
     expect(millLead({ kind: 'electric', installed: undefined }, '', t)).toBe(
       'MILL_KIND_ELECTRIC',
     );
@@ -177,19 +184,43 @@ describe('millLead and millSubline', () => {
 
   it('puts the installed burrs, or where a merged one went, in place of the kind', () => {
     expect(
-      millSubline({ kind: 'hand', installed: 'SSP MP' }, 'Heute', '', t),
+      millSubline(
+        { kind: 'hand', installed: 'SSP MP', brews: 0 },
+        'Heute',
+        '',
+        t,
+        count,
+      ),
     ).toEqual(['MILL_CARD_INSTALLED(SSP MP)', 'Heute']);
     expect(
-      millSubline({ kind: 'hand', installed: 'SSP MP' }, undefined, 'Niche', t),
+      millSubline(
+        { kind: 'hand', installed: 'SSP MP', brews: 0 },
+        undefined,
+        'Niche',
+        t,
+        count,
+      ),
     ).toEqual(['MILL_CARD_MERGED(Niche)']);
   });
 
-  it('guesses no kind and leaves out what is not known', () => {
+  it('guesses no kind and leaves out what is not known, also no brews', () => {
     expect(
-      millSubline({ kind: undefined, installed: undefined }, '1.12.', '', t),
+      millSubline(
+        { kind: undefined, installed: undefined, brews: 0 },
+        '1.12.',
+        '',
+        t,
+        count,
+      ),
     ).toEqual(['1.12.']);
     expect(
-      millSubline({ kind: undefined, installed: undefined }, undefined, '', t),
+      millSubline(
+        { kind: undefined, installed: undefined, brews: 0 },
+        undefined,
+        '',
+        t,
+        count,
+      ),
     ).toEqual([]);
     expect(
       millLead({ kind: undefined, installed: undefined }, '', t),

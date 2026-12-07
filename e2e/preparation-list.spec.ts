@@ -63,12 +63,15 @@ test('the page lists the current methods used last first, each with its brews', 
   await expect(
     preparationCardHead(page, PREPARATIONS.v60),
   ).toHaveAccessibleName(/^V60 ?, Pourover, 5 brews, /);
+  // Brews and last use stand in the line below the name (V5 T10).
   await expect(
-    preparationCard(page, PREPARATIONS.v60).getByText(/^5 brews · /),
+    preparationCard(page, PREPARATIONS.v60).getByText('5 brews', {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     preparationCardHead(page, PREPARATIONS.jebena),
-  ).toHaveAccessibleName(/^Äthiopische Jebena ?, Immersion, 0 brews$/);
+  ).toHaveAccessibleName(/^Äthiopische Jebena ?, Immersion$/);
   // The arrow in the head says that a card opens; no words name the gesture.
   await expect(page.getByText('Show more')).toHaveCount(0);
   await expect(archiveRow(page)).toBeVisible();
@@ -98,7 +101,9 @@ test('an open card shows Edit, Brew and "…" below its values, then its tools',
   const tools = v60.getByText('Accessories: Paper filter, Metal filter');
   await expect(tools).toBeVisible();
   // The values stay where they were, the buttons follow them, the tools come last.
-  const sentence = (await v60.getByText(/^5 brews · /).boundingBox())!;
+  const sentence = (await v60
+    .getByText('5 brews', { exact: true })
+    .boundingBox())!;
   const buttons = (await actions.boundingBox())!;
   expect(buttons.y).toBeGreaterThan(sentence.y + sentence.height);
   expect((await tools.boundingBox())!.y).toBeGreaterThan(
@@ -145,7 +150,8 @@ test('the archive is a state of the list that Back leaves first', async ({
       .getByRole('button'),
   ).toHaveText(['Edit', 'Restore', '']);
 
-  await page.getByRole('button', { name: 'Back to Profile' }).click();
+  // Back is named after where it goes: the current methods first.
+  await page.getByRole('button', { name: 'Back to Preparations' }).click();
   await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
   await expect.poll(() => preparationNames(page)).toEqual(USED_LAST_FIRST);
   await page.getByRole('button', { name: 'Back to Profile' }).click();

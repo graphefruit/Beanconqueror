@@ -170,8 +170,11 @@ describe('MillPage', () => {
     entries.set([mill('Hand grinder'), mill('Zassenhaus', true)]);
     shown.showArchive();
 
+    // Back is named after where it goes: the current grinders first.
+    expect(shown.backTo()).toBe('NAV_MILL');
     expect(await shown.mayLeave('/home/profile')).toBeFalse();
     expect(shown.segment()).toBe('open');
+    expect(shown.backTo()).toBe('NAV_PROFILE');
     expect(await shown.mayLeave('/home/profile')).toBeTrue();
   });
 

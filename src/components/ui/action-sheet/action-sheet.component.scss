@@ -23,7 +23,7 @@
   flex: none;
   align-items: center;
   gap: var(--bq-space-1);
-  min-height: calc(var(--bq-touch-target) + var(--bq-space-3));
+  min-height: calc(var(--bq-touch-target) + var(--bq-space-2));
   padding: var(--bq-space-2) var(--bq-space-1) 0 var(--bq-gutter);
 }
 
@@ -107,7 +107,8 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 52px;
-  padding: 0.625rem var(--bq-gutter);
+  // Fixed, so a row grows with its text only, not with a padding in rem.
+  padding: var(--bq-space-2) var(--bq-gutter);
   border: 0;
   background: transparent;
   color: var(--bq-text-primary);
@@ -134,9 +135,13 @@
   }
 }
 
+// Lines break between words; only a word wider than the line is
+// hyphenated, then with a hyphen.
 .label {
   flex: 1;
   min-width: 0;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
   overflow-wrap: break-word;
 }
 

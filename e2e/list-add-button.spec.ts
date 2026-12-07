@@ -29,6 +29,8 @@ interface List {
   opens: (page: Page) => Locator;
   /** The search of the list, while it is used the button gives way (V5 T4). */
   search?: string;
+  /** The stops of Tab from the search to the button: 2 with "Sort and filter". */
+  tabsToAdd?: number;
 }
 
 const LISTS: List[] = [
@@ -67,6 +69,7 @@ const LISTS: List[] = [
     opens: (page) =>
       page.locator('ion-modal').getByText('V60', { exact: true }),
     search: 'Search preparations',
+    tabsToAdd: 2,
   },
   {
     name: 'water',
@@ -187,12 +190,19 @@ for (const list of LISTS.filter((one) => one.search)) {
   }) => {
     await startWithData(page);
     await list.open(page);
-    await expect(addButton(page, list.add)).toHaveCount(1);
+    const add = addButton(page, list.add);
+    await expect(add).toBeInViewport();
 
-    await page.getByRole('searchbox', { name: list.search }).focus();
-    await expect(addButton(page, list.add)).toHaveCount(0);
+    const search = page.getByRole('searchbox', { name: list.search });
+    await search.focus();
+    await expect(add).not.toBeInViewport();
 
-    await page.getByRole('searchbox', { name: list.search }).blur();
-    await expect(addButton(page, list.add)).toHaveCount(1);
+    // It stays in reach of Tab after the search (or its filter) and comes
+    // back as soon as the focus leaves the search.
+    for (let stop = 0; stop < (list.tabsToAdd ?? 1); stop++) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(add).toBeFocused();
+    await expect(add).toBeInViewport();
   });
 }

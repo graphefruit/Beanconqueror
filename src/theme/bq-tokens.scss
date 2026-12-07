@@ -409,7 +409,8 @@ brew-timer,
   --bq-border-strong: #8c7a6a;
   --bq-border-card: rgba(234, 217, 196, 0.14);
   --bq-shadow-card: 0 0 transparent;
-  --bq-card-edge: var(--bq-border-card);
+  // Dark cards are a lighter surface without an outline (V5 T1 point 6).
+  --bq-card-edge: transparent;
   --bq-surface-card-open: #33291f;
   --bq-shadow-card-open: 0 8px 24px rgba(0, 0, 0, 0.45);
   --bq-surface-fab: #4e262d;

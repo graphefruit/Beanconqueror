@@ -77,6 +77,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--bq-stack);
+  // Groups are 16 apart (V5 T1 point 6): 8 more than the stack.
+  margin-block-start: var(--bq-space-2);
 
   &:empty {
     display: none;
@@ -200,8 +202,19 @@
 // width, one part of the line below the title per line; the arrow stays on
 // the first line, which keeps room for it.
 @container (max-width: 12.5em) {
+  // 12 at the sides instead of 16 (--bq-card-pad), so a long name keeps a
+  // word more per line; the card itself is the container and keeps its
+  // padding, so its content reaches 4 into it.
+  .head,
+  .panel,
+  .extra,
+  .values {
+    margin-inline: calc(var(--bq-card-pad) - var(--bq-space-4));
+  }
+
   .head {
     display: flow-root;
+    width: auto;
   }
 
   .lead {
@@ -255,7 +268,7 @@
         ) /
         2
     );
-    inset-inline-end: var(--bq-space-4);
+    inset-inline-end: var(--bq-card-pad);
     padding-inline: 0;
   }
 }

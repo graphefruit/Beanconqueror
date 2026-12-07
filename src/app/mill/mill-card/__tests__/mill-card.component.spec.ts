@@ -76,7 +76,8 @@ describe('MillCardComponent', () => {
       MILL_KIND_ELECTRIC: 'Elektrische Mühle',
       MILL_CARD_SAY_LAST: 'zuletzt {{date}}',
       MILL_CARD_SAY_ARCHIVED: 'archiviert',
-      MILL_CARD_ARCHIVED: 'Archiviert',
+      PREPARATION_LIST_BREWS_ONE: '{{count}} Brühung',
+      PREPARATION_LIST_BREWS_OTHER: '{{count}} Brühungen',
       MILL_GRIND_SAY_NUMBER: '{{value}}',
       MILL_SCALE_KIND: 'Art der Skala',
       PREPARATION_LIST_SORT_BREWS: 'Brühungen',
@@ -119,14 +120,14 @@ describe('MillCardComponent', () => {
       );
       await show(niche());
 
-      expect(sub()).toBe('26. Feb 2024');
-      expect(said()).toBe('Niche Zero, zuletzt 26. February 2024');
+      expect(sub()).toBe('3 Brühungen · 26. Feb 2024');
+      expect(said()).toBe('Niche Zero, 3 Brühungen, zuletzt 26. February 2024');
     } finally {
       moment.locale(locale);
     }
   });
 
-  it('shows the kind and the last use below the name, no values while closed (V5 T10)', async () => {
+  it('shows the kind, the brews and the last use below the name, no values while closed (V5 T10)', async () => {
     usage.set(
       new Map([
         [
@@ -148,8 +149,10 @@ describe('MillCardComponent', () => {
       }),
     );
 
-    expect(sub()).toBe('Elektrische Mühle · gestern');
-    expect(said()).toBe('Niche Zero, Elektrische Mühle, zuletzt gestern');
+    expect(sub()).toBe('Elektrische Mühle · 1.234 Brühungen · gestern');
+    expect(said()).toBe(
+      'Niche Zero, Elektrische Mühle, 1.234 Brühungen, zuletzt gestern',
+    );
     expect(
       element().querySelector('app-thumb ion-icon').getAttribute('name'),
     ).toBe('beanconqueror-mill-electric');
@@ -202,7 +205,7 @@ describe('MillCardComponent', () => {
     );
     await show(niche());
 
-    expect(sub()).toBe('heute');
+    expect(sub()).toBe('2 Brühungen · heute');
     expect(
       element().querySelector('app-thumb ion-icon').getAttribute('name'),
     ).toBe('beanconqueror-mill');
@@ -213,7 +216,8 @@ describe('MillCardComponent', () => {
 
     expect(said()).toBe('Niche Zero, archiviert');
     expect(sub()).toBe('');
-    expect(element().querySelector('.side').textContent).toBe('Archiviert');
+    // The archive is said by the head it stands under, not by every card.
+    expect(element().querySelector('.side')).toBeNull();
     expect(element().querySelector('app-thumb async-image')).not.toBeNull();
     expect(facts()).toEqual([
       'Brühungen: 0',

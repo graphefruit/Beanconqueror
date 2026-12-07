@@ -174,7 +174,7 @@ export class PreparationPage {
   private readonly screenReader = inject(ScreenReaderState).on;
   /** The "+" stays while a screen reader runs, which finds it by order. */
   public readonly addAway = computed(
-    () => this.typing() || (!this.screenReader() && this.scroll.away()),
+    () => !this.screenReader() && this.scroll.away(),
   );
 
   private readonly language = toSignal(
@@ -217,6 +217,10 @@ export class PreparationPage {
   public readonly searchable = computed(() => this.shown().total > 0);
   public readonly narrowed = computed(() => showsListStatus(this.shownState()));
   public readonly filters = computed(() => filterCount(this.shownState()));
+  /** Where Back goes, which names it: from the archive to the current methods. */
+  public readonly backTo = computed(() =>
+    afterBack(this.shownState()) ? 'PREPARATION_LIST_TITLE' : 'NAV_PROFILE',
+  );
 
   /** "4 of 11 methods". */
   public readonly status = computed(() => {

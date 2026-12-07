@@ -128,18 +128,22 @@ export function millLead(
 }
 
 /**
- * The line below the name in the grinder list (V5 T10): what the grinder is
- * and when it was used last, each part that is known.
+ * The line below the name in the grinder list (V5 T10): what the grinder is,
+ * its brews (`count` words them) and when it was used last, each part that
+ * is known.
  */
 export function millSubline(
-  facts: Pick<MillCardFacts, 'kind' | 'installed'>,
+  facts: Pick<MillCardFacts, 'kind' | 'installed' | 'brews'>,
   lastUsed: string | undefined,
   mergedName: string,
   t: Translate,
+  count: (brews: number) => string,
 ): string[] {
-  return [millLead(facts, mergedName, t), lastUsed].filter(
-    (part): part is string => !!part,
-  );
+  return [
+    millLead(facts, mergedName, t),
+    facts.brews > 0 ? count(facts.brews) : undefined,
+    lastUsed,
+  ].filter((part): part is string => !!part);
 }
 
 /** The drawing of a grinder without a photo: its kind, else a neutral grinder. */

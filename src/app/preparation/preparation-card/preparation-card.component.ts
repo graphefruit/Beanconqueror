@@ -39,9 +39,9 @@ const MACHINE_STATE_KEYS = {
 } as const;
 
 /**
- * The card of a method (V4 12.3): its picture, name and style, or its
- * machine with the state the menu learned, and its brews as a sentence.
- * Opened, Edit · Brew (Barista, Restore) · "…" follow the sentence, then its
+ * The card of a method (V5 T10): its picture, name and in one line its style,
+ * or its machine with the state the menu learned, its brews and last use.
+ * Opened, Edit · Brew (Barista, Restore) · "…" follow the line, then its
  * tools. A long press opens the sheet of "…" as well. Screen readers reach
  * the sheet by "…" only: a web view gives an element no named actions. The
  * page carries out the actions.
@@ -73,7 +73,6 @@ const MACHINE_STATE_KEYS = {
       [long-press-delay]="450"
     >
       <app-thumb bqLead [icon]="facts().icon" />
-      <span bqValues class="sentence">{{ sentence() }}</span>
       @if (expanded()) {
         <app-card-actions
           [actions]="bar()"
@@ -132,7 +131,7 @@ export class PreparationCardComponent {
   );
 
   /** "Sanremo YOU · Standby", else the style: "Pourover". */
-  protected readonly subtitle = computed((): string[] => {
+  private readonly lead = computed((): string[] => {
     const facts = this.facts();
     if (!facts.machine) {
       return [this.t(facts.styleKey)];
@@ -163,17 +162,26 @@ export class PreparationCardComponent {
     ),
   );
 
+  /** "412 brews", nothing without one. */
   private readonly brews = computed(() => {
     const brews = this.facts().brews;
+    if (brews === 0) {
+      return undefined;
+    }
     const text = countKey('PREPARATION_LIST_BREWS', brews);
     return this.t(text.key, {
       count: numberText(brews, this.language(), { max: 0 }),
     });
   });
 
-  /** "412 brews · today". */
-  protected readonly sentence = computed(() =>
-    [this.brews(), this.lastUsed()].filter((part) => !!part).join(' · '),
+  /**
+   * One line beside the tile (V5 T10): "Pourover · 412 brews · today"; the
+   * list row breaks it only between whole parts.
+   */
+  protected readonly subtitle = computed((): string[] =>
+    [...this.lead(), this.brews(), this.lastUsed()].filter(
+      (part): part is string => !!part,
+    ),
   );
 
   protected readonly tools = computed(() => {
@@ -186,7 +194,7 @@ export class PreparationCardComponent {
   /** Said after the name, one stop per card. */
   protected readonly said = computed(() => {
     const name = spokenName([
-      ...this.subtitle(),
+      ...this.lead(),
       this.brews(),
       this.lastUsedSaid(),
       this.facts().archived ? this.t('PREPARATION_LIST_IN_ARCHIVE') : undefined,

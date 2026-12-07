@@ -33,8 +33,9 @@
     outline-offset: var(--bq-focus-ring-offset);
   }
 
+  // The symbol grows with the text up to 30, in its column of 40.
   ion-icon {
-    --size: calc(var(--bq-space-4) + var(--bq-space-1));
+    --size: clamp(20px, 1.25rem, 30px);
 
     flex: none;
     box-sizing: content-box;
@@ -46,16 +47,18 @@
   }
 
   .chevron {
-    --size: var(--bq-space-4);
+    --size: clamp(var(--bq-space-4), 1rem, var(--bq-space-6));
 
     padding-inline: calc((var(--bq-space-6) - var(--size)) / 2);
   }
 }
 
+// Breaks between whole words ("1 preparation" holds a no-break space).
 .text {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  hyphens: manual;
+  overflow-wrap: break-word;
 }
 
 .chevron:dir(rtl) {
