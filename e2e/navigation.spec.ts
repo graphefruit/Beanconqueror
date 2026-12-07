@@ -192,7 +192,7 @@ test('water is listed in the profile once the section is switched on', async ({
   await page.getByRole('button', { name: /^Water/ }).click();
   await expect(page).toHaveURL(/\/home\/profile\/water$/);
   await expect(
-    page.getByRole('button', { name: 'Add water recipe' }),
+    page.getByRole('button', { name: 'Add water', exact: true }),
   ).toBeVisible();
 });
 

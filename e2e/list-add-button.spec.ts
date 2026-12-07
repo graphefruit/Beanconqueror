@@ -71,11 +71,13 @@ const LISTS: List[] = [
   {
     name: 'water',
     open: (page) => openFromProfile(page, 'Water'),
-    add: 'Add water recipe',
-    card: 'app-water water-information-card',
+    add: 'Add water',
+    card: 'app-water app-water-card',
     options: /^More actions for /,
-    opens: (page) =>
-      page.locator('ion-modal').getByText('Pure Coffee Water', { exact: true }),
+    expand: (card) =>
+      card.getByRole('button', { expanded: false }).first().click(),
+    opens: (page) => page.getByRole('button', { name: /^Pure Coffee Water,/ }),
+    search: 'Search waters',
   },
 ];
 
