@@ -74,6 +74,7 @@ export class WaterWording {
       kh: this.t('WATER_KH_SHORT'),
       amount: (value, unit) => this.amount({ value, unit }),
       brews: (count) => this.brews(count),
+      shareUnit: true,
     };
   }
 
@@ -84,6 +85,7 @@ export class WaterWording {
       kh: this.t('WATER_SECTION.WATER.TOTAL_ALKALINITY'),
       amount: (value, unit) => this.amountSaid({ value, unit }),
       brews: (count) => this.brews(count),
+      shareUnit: false,
     };
   }
 
