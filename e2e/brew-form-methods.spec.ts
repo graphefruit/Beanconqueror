@@ -247,7 +247,8 @@ test.describe('the Sanremo YOU check', () => {
       await shown(deviceChip(page).getByText('off', { exact: true }), offShown);
     }
 
-    // An error answer or none at all: the form says so and leaves the machine out.
+    // An error answer or none at all: the form says so, and the group of the machine says it cannot be
+    // reached instead of offering what to choose.
     for (const answer of ['http-error', 'unreachable'] as const) {
       await chooseMethod(page, 'V60');
       await connectSanremo(page, answer);
@@ -258,7 +259,13 @@ test.describe('the Sanremo YOU check', () => {
       );
       await alert.getByRole('button', { name: 'Ok' }).click();
       await expectMethodChosen(page, 'Sanremo');
-      await expect(machine).toHaveCount(0);
+      await expect(machine).toBeVisible();
+      await expect(
+        machine.getByText('Not reachable', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        machine.getByRole('radiogroup', { name: 'Mode' }),
+      ).toHaveCount(0);
       await expect(deviceChip(page)).toHaveAccessibleName(
         'Device connection: Disconnected',
       );
