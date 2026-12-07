@@ -1,10 +1,13 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   DOCUMENT,
+  ElementRef,
   inject,
+  Injector,
   input,
   signal,
 } from '@angular/core';
@@ -43,12 +46,17 @@ import { NFC_PORT, NfcState, NfcTag } from '../../../services/ports/nfc-port';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UILog } from '../../../services/uiLog';
 import {
+  cannotReadCodes,
+  codeFound,
   NfcPlatform,
   NfcReaderEvent,
   nfcRow,
   noCodeHint,
+  ReadErrors,
+  readErrorsAt,
   tagOutcome,
 } from '../../../stores/beans/bean-scan-rules';
+import { BeanStore } from '../../../stores/beans/bean.store';
 import { BeanScanCodeSheetComponent } from './bean-scan-code-sheet.component';
 import { SCAN_PLUGINS } from './scan-plugins';
 
@@ -64,8 +72,6 @@ type CameraState = 'starting' | 'running' | 'denied' | 'failed';
 export const SCAN_OPEN_CLASS = 'bq-scan-open';
 /** The polite hint comes after this long without a code. */
 export const NO_CODE_HINT_MS = 10_000;
-/** Barcode errors in a row after which the camera counts as unable to read codes. */
-const READ_ERRORS_TO_GIVE_UP = 3;
 /** From this root font size (150 %) the finder shrinks and long sentences stay for the screen reader. */
 const LARGE_TEXT_PX = 24;
 
@@ -105,6 +111,9 @@ export class BeanScanComponent {
   private readonly uiLog = inject(UILog);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly beans = inject(BeanStore);
 
   public static readonly COMPONENT_ID = 'bean-scan';
 
@@ -134,15 +143,40 @@ export class BeanScanComponent {
   protected readonly hint = computed(() =>
     noCodeHint(this.nfcState(), this.nfcPlatform, this.torch()),
   );
-  /** Large text with the hint: the hint replaces the finder, so nothing hides under the NFC row. */
+  /** The camera reads no codes, or the hint at large text: the sentence takes the place of the finder. */
   protected readonly finderShown = computed(
-    () => !(this.large && this.noCode()),
+    () => !(this.cannotRead() || (this.large && this.noCode())),
+  );
+  /** A warning replaced the sentence on aiming. */
+  protected readonly warned = computed(
+    () => this.cannotRead() || this.noCode(),
+  );
+  /** The sentence below the finder; one element, so the screen reader keeps its place when it changes. */
+  protected readonly guide = computed(() => {
+    if (this.cannotRead()) {
+      return 'SCAN_CAMERA_CANNOT_READ';
+    }
+    return this.noCode() ? this.hint() : 'SCAN_AIM';
+  });
+  /** Large text shows the short hint; the whole one stays for the screen reader. */
+  protected readonly shortGuide = computed(() =>
+    this.large && this.noCode() && !this.cannotRead()
+      ? 'SCAN_NO_CODE_SHORT'
+      : undefined,
   );
 
   private listeners: Promise<PluginListenerHandle>[] = [];
   private stopReading: (() => Promise<void>) | undefined;
+  /** The start of a reading under way; a second start waits for it. */
+  private readingStart: Promise<void> | undefined;
+  /** The start of the camera under way; a second start joins it. */
+  private cameraStart: Promise<void> | undefined;
+  /** The camera was asked to start, so it is stopped when the page ends. */
+  private cameraStarted = false;
+  /** NFC states before the first answer of `state()` are replays of the plugin. */
+  private nfcKnown = false;
   private noCodeTimer: ReturnType<typeof setTimeout> | undefined;
-  private readErrors = 0;
+  private readErrors: ReadErrors | undefined;
   private sheetOpen = false;
   private finished = false;
 
@@ -254,7 +288,8 @@ export class BeanScanComponent {
         openSettingsButtonTitle: this.text('SCAN_OPEN_SETTINGS'),
         cancelButtonTitle: this.text('CANCEL'),
       });
-      if (camera === 'granted') {
+      // The return to the app may have started it already.
+      if (camera === 'granted' && this.camera() === 'denied') {
         await this.startCamera();
       }
     } catch (error) {
@@ -262,8 +297,12 @@ export class BeanScanComponent {
     }
   }
 
-  /** iPhone: "Read NFC" opens the system sheet; the camera pauses meanwhile. */
+  /** iPhone: "Read NFC" opens the system sheet; the camera and its hint pause meanwhile. */
   protected async readNfc(): Promise<void> {
+    if (this.nfcEvent() === 'reading') {
+      return;
+    }
+    clearTimeout(this.noCodeTimer);
     await this.stopBarcodes();
     this.nfcEvent.set('reading');
     await this.startReading();
@@ -276,19 +315,39 @@ export class BeanScanComponent {
     }
   }
 
+  /** Camera and NFC start side by side; neither waits for the other. */
   private async start(): Promise<void> {
+    await Promise.all([this.startNfc(), this.startCamera()]);
+  }
+
+  private async startNfc(): Promise<void> {
     const state = await this.nfc.state();
+    this.nfcKnown = true;
     this.nfcState.set(state);
     if (state === 'on' && this.nfcPlatform === 'android') {
       await this.startReading();
     }
-    await this.startCamera();
   }
 
-  private async startCamera(): Promise<void> {
+  /** Starts the camera once; a start under way is joined, not repeated. */
+  private startCamera(): Promise<void> {
+    this.cameraStart ??= this.doStartCamera().finally(
+      () => (this.cameraStart = undefined),
+    );
+    return this.cameraStart;
+  }
+
+  private async doStartCamera(): Promise<void> {
     if (this.finished) {
       return;
     }
+    if (this.camera() === 'denied') {
+      // "Open settings" leaves with the refusal; focus goes to the title.
+      this.focusWhenLost(() =>
+        this.host.nativeElement.querySelector('#bean-scan-title'),
+      );
+    }
+    this.camera.set('starting');
     try {
       let { camera } = await this.plugins.camera.checkPermissions({
         disableAudio: true,
@@ -304,24 +363,27 @@ export class BeanScanComponent {
         return;
       }
       await this.listenToBarcodes();
+      this.cameraStarted = true;
       await this.plugins.camera.start({
         position: 'rear',
         toBack: true,
         disableAudio: true,
         barcodeScanner: { formats: ['qr_code'], detectionInterval: 300 },
       });
-      if (this.finished) {
-        // Closed while the camera started.
-        await this.dropListeners();
-        await this.plugins.camera.stop();
-        return;
-      }
     } catch (error) {
-      this.uiLog.error('Camera for scanning could not be started', error);
-      this.camera.set('failed');
-      this.say('SCAN_CAMERA_FAILED');
+      if (!this.finished) {
+        this.uiLog.error('Camera for scanning could not be started', error);
+        this.camera.set('failed');
+        this.say('SCAN_CAMERA_FAILED');
+      }
       return;
     }
+    if (this.finished) {
+      // Closed while the camera started: shutDown stops it once this start is over.
+      return;
+    }
+    this.readErrors = undefined;
+    this.cannotRead.set(false);
     this.camera.set('running');
     this.say('SCAN_CAMERA_STARTS');
     this.armNoCodeHint();
@@ -340,7 +402,8 @@ export class BeanScanComponent {
     const { camera } = await this.plugins.camera
       .checkPermissions({ disableAudio: true })
       .catch(() => ({ camera: 'denied' as const }));
-    if (camera === 'granted') {
+    // "Open settings" may have started it while the answer came.
+    if (camera === 'granted' && this.camera() === 'denied') {
       await this.startCamera();
     }
   }
@@ -357,8 +420,8 @@ export class BeanScanComponent {
         }
       }),
       this.plugins.camera.addListener('barcodeScanError', ({ message }) => {
-        this.readErrors++;
-        if (this.readErrors === READ_ERRORS_TO_GIVE_UP) {
+        this.readErrors = readErrorsAt(this.readErrors, Date.now());
+        if (!this.cannotRead() && cannotReadCodes(this.readErrors)) {
           this.uiLog.warn('Camera cannot read codes', message);
           this.cannotRead.set(true);
           this.say('SCAN_CAMERA_CANNOT_READ');
@@ -374,7 +437,12 @@ export class BeanScanComponent {
       return;
     }
     this.noCodeTimer = setTimeout(() => {
-      if (this.sheetOpen || this.finished || this.camera() !== 'running') {
+      if (
+        this.sheetOpen ||
+        this.finished ||
+        this.camera() !== 'running' ||
+        this.nfcEvent() === 'reading'
+      ) {
         return;
       }
       this.noCode.set(true);
@@ -382,7 +450,15 @@ export class BeanScanComponent {
     }, NO_CODE_HINT_MS);
   }
 
-  private async startReading(): Promise<void> {
+  /** Starts reading once; a second start waits for the one under way. */
+  private startReading(): Promise<void> {
+    this.readingStart ??= this.doStartReading().finally(
+      () => (this.readingStart = undefined),
+    );
+    return this.readingStart;
+  }
+
+  private async doStartReading(): Promise<void> {
     if (this.stopReading || this.finished) {
       return;
     }
@@ -394,7 +470,7 @@ export class BeanScanComponent {
         if (reason === 'failed') {
           this.sayRow();
         }
-        void this.startBarcodes();
+        this.backFromSystemSheet();
       },
     });
     if (read.ok && this.finished) {
@@ -419,39 +495,66 @@ export class BeanScanComponent {
       this.recognised({ kind: 'tag', link: outcome.link });
       return;
     }
+    this.nfcEvent.set(outcome);
+    this.sayRow();
     if (this.nfcPlatform === 'ios') {
       // The sheet closes after one tag; the camera reads again.
       await this.stopNfc();
-      void this.startBarcodes();
+      this.backFromSystemSheet();
     }
-    this.nfcEvent.set(outcome);
-    this.sayRow();
+  }
+
+  /** iPhone: the system sheet closed; camera, hint and focus come back. */
+  private backFromSystemSheet(): void {
+    void this.startBarcodes();
+    this.armNoCodeHint();
+    this.focusAfterRender(() => this.nfcButton());
   }
 
   private nfcSwitched(state: NfcState): void {
-    if (state === this.nfcState()) {
+    if (!this.nfcKnown || state === this.nfcState()) {
+      // A replay of the plugin before the page asked; start() reads the state itself.
       return;
     }
+    const before = this.nfcState();
     this.nfcState.set(state);
     this.nfcEvent.set('idle');
     this.sayRow();
+    if (before === 'off') {
+      // "Open settings" of the row is gone; focus goes to the row.
+      this.focusWhenLost(() =>
+        this.host.nativeElement.querySelector('.nfc-text'),
+      );
+    }
     if (this.nfcPlatform !== 'android') {
       return;
     }
-    if (state === 'on') {
-      void this.startReading();
-    } else {
+    if (state !== 'on') {
       void this.stopNfc();
+    } else if (!this.sheetOpen) {
+      // With a sheet open, resumeReading starts it once the sheet closes.
+      void this.startReading();
     }
   }
 
-  private recognised(result: BeanScanResult): void {
-    if (this.finished) {
+  private recognised(result: Extract<BeanScanResult, { link: string }>): void {
+    // A sheet above the page owns the moment; what is read meanwhile is left.
+    if (this.finished || this.sheetOpen) {
       return;
     }
     void this.haptics.success();
-    this.say('SCAN_CODE_FOUND', 'assertive');
+    const found = codeFound(result.link, (code) => this.beanName(code));
+    this.announcer.announce(
+      this.translate.instant(found.key, { name: found.name }) as string,
+      'assertive',
+    );
     void this.finish(result);
+  }
+
+  private beanName(code: string): string | undefined {
+    return this.beans
+      .entries()
+      .find((bean) => bean.internal_share_code === code)?.name;
   }
 
   private async pauseReading(): Promise<void> {
@@ -463,6 +566,8 @@ export class BeanScanComponent {
   }
 
   private async resumeReading(): Promise<void> {
+    this.readErrors = undefined;
+    this.cannotRead.set(false);
     await this.startBarcodes();
     if (this.nfcPlatform === 'android' && this.nfcState() === 'on') {
       await this.startReading();
@@ -489,6 +594,8 @@ export class BeanScanComponent {
   }
 
   private async stopNfc(): Promise<void> {
+    // A reading that is still starting is stopped once it runs.
+    await this.readingStart;
     const stop = this.stopReading;
     this.stopReading = undefined;
     await stop?.();
@@ -516,13 +623,26 @@ export class BeanScanComponent {
       return;
     }
     await Promise.allSettled([this.stopNfc(), this.dropListeners()]);
-    if (this.camera() === 'running') {
-      await this.plugins.camera
-        .stop()
-        .catch((error: unknown) =>
-          this.uiLog.warn('Camera could not be stopped', error),
-        );
+    // A start under way is not waited for, so Close closes at once.
+    if (this.cameraStart !== undefined) {
+      void this.cameraStart.then(() => this.stopCamera());
+    } else {
+      await this.stopCamera();
     }
+  }
+
+  /** Stops whatever the camera was asked to start, also after a start that failed half-way. */
+  private async stopCamera(): Promise<void> {
+    await this.dropListeners();
+    if (!this.cameraStarted) {
+      return;
+    }
+    this.cameraStarted = false;
+    await this.plugins.camera
+      .stop()
+      .catch((error: unknown) =>
+        this.uiLog.warn('Camera could not be stopped', error),
+      );
   }
 
   private async dropListeners(): Promise<void> {
@@ -530,6 +650,32 @@ export class BeanScanComponent {
     this.listeners = [];
     await Promise.allSettled(
       listeners.map(async (handle) => (await handle).remove()),
+    );
+  }
+
+  /** "Read NFC" of the row, where Ionic's button takes focus. */
+  private nfcButton(): HTMLElement | null {
+    const button =
+      this.host.nativeElement.querySelector<HTMLElement>('.nfc .read');
+    return button?.shadowRoot?.querySelector('button') ?? button;
+  }
+
+  /** Focuses `target` once drawn, if the focused button went away with the change. */
+  private focusWhenLost(target: () => Element | null): void {
+    this.focusAfterRender(target, true);
+  }
+
+  private focusAfterRender(target: () => Element | null, onlyWhenLost = false) {
+    afterNextRender(
+      () => {
+        const active = this.document.activeElement;
+        const lost =
+          !active || active === this.document.body || !active.isConnected;
+        if (!this.finished && (!onlyWhenLost || lost)) {
+          (target() as HTMLElement | null)?.focus();
+        }
+      },
+      { injector: this.injector },
     );
   }
 

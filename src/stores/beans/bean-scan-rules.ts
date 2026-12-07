@@ -1,4 +1,8 @@
-import { appLinkFromNdefMessage } from '../../services/nfcService/nfc-tag-link';
+import {
+  appLinkFromNdefMessage,
+  beanCodeLink,
+  internalLinkFromNfcTagLink,
+} from '../../services/nfcService/nfc-tag-link';
 import type { NfcState, NfcTag } from '../../services/ports/nfc-port';
 
 /** How the platform reads tags: Android along with the camera, iOS in a system sheet. */
@@ -40,7 +44,8 @@ export function nfcRow(
   const readButton = platform === 'ios' ? 'read' : undefined;
   switch (event) {
     case 'reading':
-      return row('SCAN_NFC_READING', 'polite', false, undefined);
+      // The button stays, so focus has its place when the system sheet closes.
+      return row('SCAN_NFC_READING', 'polite', false, readButton);
     case 'foreign':
       return row('SCAN_NFC_FOREIGN', 'assertive', true, readButton);
     case 'notRead':
@@ -60,6 +65,57 @@ function row(
   action: NfcRow['action'],
 ): NfcRow {
   return { text, detail: undefined, politeness, warn, action };
+}
+
+/** Errors of the code reader closer together than this belong to one streak. */
+const READ_ERROR_GAP_MS = 2_000;
+/** A streak of errors this long means the camera cannot read codes here. */
+export const CANNOT_READ_AFTER_MS = 5_000;
+
+/** A streak of errors of the code reader: when it began and its last error. */
+export interface ReadErrors {
+  readonly since: number;
+  readonly last: number;
+}
+
+/** The streak after an error at `now`; a pause starts a new one. */
+export function readErrorsAt(
+  errors: ReadErrors | undefined,
+  now: number,
+): ReadErrors {
+  return errors && now - errors.last <= READ_ERROR_GAP_MS
+    ? { since: errors.since, last: now }
+    : { since: now, last: now };
+}
+
+/**
+ * Whether the camera cannot read codes on this device (Android without Google
+ * Play services). Single failing frames, e.g. while the code reader is still
+ * being downloaded, do not count.
+ */
+export function cannotReadCodes(errors: ReadErrors): boolean {
+  return errors.last - errors.since >= CANNOT_READ_AFTER_MS;
+}
+
+const ROASTER_LINK = /[?&]qr=|bean\.html/i;
+
+/**
+ * What is said once a code was recognised: that roaster data loads, the name
+ * of the bean of a tin code or tag where it is known, otherwise only that a
+ * code was found.
+ */
+export function codeFound(
+  link: string,
+  beanName: (code: string) => string | undefined,
+): { readonly key: string; readonly name?: string } {
+  if (ROASTER_LINK.test(link)) {
+    return { key: 'SCAN_CODE_FOUND_ROASTER' };
+  }
+  const code = beanCodeLink(internalLinkFromNfcTagLink(link) ?? link)?.code;
+  const name = code === undefined ? undefined : beanName(code);
+  return name
+    ? { key: 'SCAN_CODE_FOUND_BEAN', name }
+    : { key: 'SCAN_CODE_FOUND' };
 }
 
 /** The polite hint after 10 s without a code: the ways out this device has. */

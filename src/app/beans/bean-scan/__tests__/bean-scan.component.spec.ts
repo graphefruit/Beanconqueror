@@ -13,6 +13,7 @@ import { HapticService } from '../../../../services/hapticService/haptic.service
 import { NFC_PORT } from '../../../../services/ports/nfc-port';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UILog } from '../../../../services/uiLog';
+import { BeanStore } from '../../../../stores/beans/bean.store';
 import { FakeNfcPort } from '../../../../test-utils/fake-nfc-port';
 import { BeanScanCodeSheetComponent } from '../bean-scan-code-sheet.component';
 import {
@@ -113,6 +114,14 @@ describe('BeanScanComponent', () => {
         { provide: HapticService, useValue: { success } },
         { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
         {
+          provide: BeanStore,
+          useValue: {
+            entries: signal([
+              { name: 'Kiambu AA', internal_share_code: '3E95E1' },
+            ]),
+          },
+        },
+        {
           provide: UILog,
           useValue: {
             log: () => undefined,
@@ -135,7 +144,7 @@ describe('BeanScanComponent', () => {
 
   /** Lets the start of camera and NFC run through. */
   async function settle(): Promise<void> {
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 30; i++) {
       await Promise.resolve();
     }
     await fixture.whenStable();
@@ -176,6 +185,18 @@ describe('BeanScanComponent', () => {
     return announce.calls.allArgs();
   }
 
+  /** Focuses an ion-button as a tap or a screen reader would. */
+  function focus(host: HTMLElement): void {
+    (host.shadowRoot?.querySelector('button') ?? host).focus();
+  }
+
+  /** Resolves later, when the test says so. */
+  function later<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+    let resolve: (value: T) => void = () => undefined;
+    const promise = new Promise<T>((done) => (resolve = done));
+    return { promise, resolve };
+  }
+
   describe('on Android with NFC on', () => {
     it('reads QR codes with the back camera behind the page and NFC along with it', async () => {
       await open();
@@ -211,7 +232,10 @@ describe('BeanScanComponent', () => {
       await settle();
 
       expect(success).toHaveBeenCalledTimes(1);
-      expect(said()).toContain(['Code found.', 'assertive']);
+      expect(said()).toContain([
+        'Code found. Loading roaster data.',
+        'assertive',
+      ]);
       expect(dismiss).toHaveBeenCalledOnceWith(
         { kind: 'scanned', link: ROASTER_LINK },
         undefined,
@@ -239,12 +263,13 @@ describe('BeanScanComponent', () => {
       expect(dismiss).toHaveBeenCalledTimes(1);
     });
 
-    it('closes with the link of a tag of the app', async () => {
+    it('closes with the link of a tag of the app and names its bean', async () => {
       await open();
 
       nfc.present({ ndefMessage: [uriRecord(TAG_LINK)] });
       await settle();
 
+      expect(said()).toContain(['Code found: Kiambu AA', 'assertive']);
       expect(dismiss).toHaveBeenCalledOnceWith(
         { kind: 'tag', link: TAG_LINK },
         undefined,
@@ -315,6 +340,36 @@ describe('BeanScanComponent', () => {
         document.documentElement.classList.contains(SCAN_OPEN_CLASS),
       ).toBeFalse();
     });
+
+    it('starts the camera without waiting for NFC', async () => {
+      const state = later<'on'>();
+      spyOn(nfc, 'state').and.returnValue(state.promise);
+      await open();
+
+      expect(camera.start).toHaveBeenCalledTimes(1);
+
+      state.resolve('on');
+      await settle();
+      expect(nfc.reading).toBeTrue();
+    });
+
+    it('reads once and says nothing when the plugin replays the NFC state on opening', async () => {
+      const watch = nfc.onStateChange.bind(nfc);
+      spyOn(nfc, 'onStateChange').and.callFake((listener) => {
+        const stop = watch(listener);
+        // Capacitor hands a retained event to the first listener at once.
+        void Promise.resolve().then(() => listener('on'));
+        return stop;
+      });
+      const read = spyOn(nfc, 'read').and.callThrough();
+      await open();
+
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(said()).not.toContain([
+        'NFC: hold your phone to the tin',
+        'polite',
+      ]);
+    });
   });
 
   describe('NFC switched off', () => {
@@ -343,6 +398,54 @@ describe('BeanScanComponent', () => {
       await settle();
       expect(nfc.reading).toBeFalse();
     });
+
+    it('moves focus to the row once NFC is on and its button is gone', async () => {
+      await open();
+      focus(button('Open settings'));
+      button('Open settings').click();
+      await settle();
+
+      nfc.switchState('on');
+      await settle();
+
+      expect(document.activeElement).toBe(element().querySelector('.nfc-text'));
+    });
+
+    it('tells the two "Open settings" apart by what they belong to', async () => {
+      camera.permission = 'denied';
+      await open();
+
+      const [cameraSettings, nfcSettings] = [
+        ...element().querySelectorAll<HTMLElement>('ion-button'),
+      ].filter((candidate) => candidate.textContent.trim() === 'Open settings');
+      const describedBy = (host: HTMLElement) =>
+        host.getAttribute('aria-describedby') ??
+        host.shadowRoot
+          ?.querySelector('button')
+          ?.getAttribute('aria-describedby');
+      expect(
+        element().querySelector(`#${describedBy(cameraSettings)}`)?.textContent,
+      ).toContain('Camera not allowed.');
+      expect(
+        element().querySelector(`#${describedBy(nfcSettings)}`)?.textContent,
+      ).toContain('NFC is off');
+    });
+
+    it('does not read while "Enter code" is open, only after', async () => {
+      const asked = later<string | undefined>();
+      spyOn(BeanScanCodeSheetComponent, 'ask').and.returnValue(asked.promise);
+      await open();
+      button('Enter code').click();
+      await settle();
+
+      nfc.switchState('on');
+      await settle();
+      expect(nfc.reading).toBeFalse();
+
+      asked.resolve(undefined);
+      await settle();
+      expect(nfc.reading).toBeTrue();
+    });
   });
 
   describe('on the iPhone', () => {
@@ -363,7 +466,6 @@ describe('BeanScanComponent', () => {
         'Hold the top of your iPhone near the tag.',
       ]);
       expect(text('.nfc-text')).toBe('Reading the tag …');
-      expect(button('Read NFC')).toBeUndefined();
 
       nfc.present({ ndefMessage: [uriRecord(TAG_LINK)] });
       await settle();
@@ -384,6 +486,32 @@ describe('BeanScanComponent', () => {
 
       expect(text('.nfc-text')).toBe('NFC: hold your phone to the tin');
       expect(camera.startBarcodeScanner).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps "Read NFC" while the sheet reads and gives it focus after', async () => {
+      await open();
+      const read = button('Read NFC');
+      focus(read);
+      read.click();
+      await settle();
+      expect(button('Read NFC')).toBe(read);
+
+      nfc.end('cancelled');
+      await settle();
+
+      expect(document.activeElement).toBe(read);
+    });
+
+    it('gives focus back to "Read NFC" after a foreign tag', async () => {
+      await open();
+      button('Read NFC').click();
+      await settle();
+      (document.activeElement as HTMLElement | null)?.blur();
+
+      nfc.present({ ndefMessage: [] });
+      await settle();
+
+      expect(document.activeElement).toBe(button('Read NFC'));
     });
 
     it('tells when the sheet could not read the tag', async () => {
@@ -474,6 +602,49 @@ describe('BeanScanComponent', () => {
       expect(element().querySelector('.blocked')).toBeNull();
     });
 
+    it('starts the camera once when the answer and the return to the app come together', async () => {
+      camera.permission = 'denied';
+      await open();
+      camera.requestPermissions.and.callFake(() => {
+        camera.permission = 'granted';
+        // Android resumes the app when its permission dialog closes.
+        resume.next();
+        return Promise.resolve({ camera: 'granted' });
+      });
+
+      button('Open settings').click();
+      await settle();
+
+      expect(camera.start).toHaveBeenCalledTimes(1);
+    });
+
+    it('moves focus to the title once the camera is allowed', async () => {
+      camera.permission = 'denied';
+      await open();
+      camera.requestPermissions.and.callFake(() => {
+        camera.permission = 'granted';
+        return Promise.resolve({ camera: 'granted' });
+      });
+      focus(button('Open settings'));
+
+      button('Open settings').click();
+      await settle();
+
+      expect(document.activeElement).toBe(
+        element().querySelector('#bean-scan-title'),
+      );
+    });
+
+    it('stops a camera whose start failed when the page closes', async () => {
+      camera.start.and.rejectWith(new Error('Camera is already running'));
+      await open();
+
+      button('Close').click();
+      await settle();
+
+      expect(camera.stop).toHaveBeenCalledTimes(1);
+    });
+
     it('starts once allowed in the settings and back in the app', async () => {
       camera.permission = 'denied';
       await open();
@@ -512,17 +683,43 @@ describe('BeanScanComponent', () => {
       ]);
     });
 
-    it('tells when the camera cannot read codes on this device', async () => {
-      await open();
+    describe('reading errors', () => {
+      beforeEach(() => {
+        jasmine.clock().install();
+        jasmine.clock().mockDate(new Date(2026, 11, 7));
+      });
+      afterEach(() => jasmine.clock().uninstall());
 
-      for (let i = 0; i < 3; i++) {
-        camera.emit('barcodeScanError', { message: 'Module unavailable' });
+      function errorsFor(ms: number): void {
+        for (let at = 0; at <= ms; at += 300) {
+          camera.emit('barcodeScanError', { message: 'Module unavailable' });
+          jasmine.clock().tick(300);
+        }
       }
-      await settle();
 
-      expect(text('.hint')).toBe(
-        'The camera cannot read codes on this device. Enter the code instead.',
-      );
+      it('tells when the camera cannot read codes on this device, in place of the finder', async () => {
+        await open();
+        const guide = element().querySelector('.aim');
+
+        errorsFor(6_000);
+        await settle();
+
+        expect(text('.hint')).toBe(
+          'The camera cannot read codes on this device. Enter the code instead.',
+        );
+        expect(element().querySelector('.hint')).toBe(guide);
+        expect(element().querySelector('.finder')).toBeNull();
+      });
+
+      it('lets a short burst of errors pass', async () => {
+        await open();
+
+        errorsFor(900);
+        await settle();
+
+        expect(element().querySelector('.hint')).toBeNull();
+        expect(element().querySelector('.finder')).not.toBeNull();
+      });
     });
 
     it('offers no light where the camera has none', async () => {
@@ -548,6 +745,9 @@ describe('BeanScanComponent', () => {
       const hint =
         'No code in view yet. Turn on the light, hold your phone to the tin or enter the code.';
       expect(text('.hint')).toBe(hint);
+      expect(element().querySelector('.hint')).toBe(
+        element().querySelector('.aim'),
+      );
       expect(said().filter(([message]) => message === hint).length).toBe(1);
     });
 
@@ -556,6 +756,7 @@ describe('BeanScanComponent', () => {
       await open();
       expect(element().querySelector('.finder.small')).not.toBeNull();
       expect(element().querySelector('.aim.visually-hidden')).not.toBeNull();
+      const guide = element().querySelector('.aim');
 
       jasmine.clock().tick(NO_CODE_HINT_MS);
       await settle();
@@ -563,6 +764,24 @@ describe('BeanScanComponent', () => {
       expect(element().querySelector('.finder')).toBeNull();
       expect(text('.hint [aria-hidden="true"]')).toBe('No code in view yet.');
       expect(text('.hint .visually-hidden')).toContain('Turn on the light');
+      expect(element().querySelector('.hint')).toBe(guide);
+    });
+
+    it('waits while the iPhone reads NFC in its sheet', async () => {
+      platform = 'ios';
+      await open();
+      button('Read NFC').click();
+      await settle();
+
+      jasmine.clock().tick(NO_CODE_HINT_MS);
+      await settle();
+      expect(element().querySelector('.hint')).toBeNull();
+
+      nfc.end('cancelled');
+      await settle();
+      jasmine.clock().tick(NO_CODE_HINT_MS);
+      await settle();
+      expect(element().querySelector('.hint')).not.toBeNull();
     });
   });
 
@@ -578,6 +797,28 @@ describe('BeanScanComponent', () => {
 
       expect(ask).toHaveBeenCalledTimes(1);
       expect(camera.stopBarcodeScanner).toHaveBeenCalledTimes(1);
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        { kind: 'typed', link: ROASTER_LINK },
+        undefined,
+        BeanScanComponent.COMPONENT_ID,
+      );
+    });
+
+    it('takes no code from the camera while the sheet is open, and the typed one after', async () => {
+      const asked = later<string | undefined>();
+      spyOn(BeanScanCodeSheetComponent, 'ask').and.returnValue(asked.promise);
+      await open();
+      button('Enter code').click();
+      await settle();
+
+      camera.emit('barcodeScanned', {
+        barcodes: [{ value: TAG_LINK, format: 'qr_code' }],
+      });
+      await settle();
+      expect(dismiss).not.toHaveBeenCalled();
+
+      asked.resolve(ROASTER_LINK);
+      await settle();
       expect(dismiss).toHaveBeenCalledOnceWith(
         { kind: 'typed', link: ROASTER_LINK },
         undefined,

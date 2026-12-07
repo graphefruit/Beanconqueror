@@ -1,8 +1,12 @@
 import {
+  CANNOT_READ_AFTER_MS,
+  cannotReadCodes,
+  codeFound,
   nfcRow,
   nfcWriteProblem,
   nfcWrittenHint,
   noCodeHint,
+  readErrorsAt,
   scanButtonLabel,
   tagOutcome,
   typedCodeLink,
@@ -53,13 +57,13 @@ describe('bean scan rules', () => {
       });
     });
 
-    it('hides the button while the system sheet of the iPhone reads', () => {
+    it('keeps "Read NFC" while the system sheet of the iPhone reads, so focus has a place', () => {
       expect(nfcRow('on', 'ios', 'reading')).toEqual({
         text: 'SCAN_NFC_READING',
         detail: undefined,
         politeness: 'polite',
         warn: false,
-        action: undefined,
+        action: 'read',
       });
     });
 
@@ -207,6 +211,67 @@ describe('bean scan rules', () => {
 
     it('says nothing when the user closed the sheet', () => {
       expect(nfcWriteProblem('cancelled')).toBeUndefined();
+    });
+  });
+
+  describe('read errors of the camera', () => {
+    it('lets a short burst pass, e.g. while the code reader is still downloading', () => {
+      let errors = readErrorsAt(undefined, 0);
+      errors = readErrorsAt(errors, 300);
+      errors = readErrorsAt(errors, 600);
+
+      expect(cannotReadCodes(errors)).toBeFalse();
+    });
+
+    it('gives up when errors keep coming', () => {
+      let errors = readErrorsAt(undefined, 0);
+      for (let at = 300; at <= CANNOT_READ_AFTER_MS + 300; at += 300) {
+        errors = readErrorsAt(errors, at);
+      }
+
+      expect(cannotReadCodes(errors)).toBeTrue();
+    });
+
+    it('starts again after a pause without errors', () => {
+      let errors = readErrorsAt(undefined, 0);
+      errors = readErrorsAt(errors, 300);
+      errors = readErrorsAt(errors, 60_000);
+      errors = readErrorsAt(errors, 60_300);
+
+      expect(cannotReadCodes(errors)).toBeFalse();
+    });
+  });
+
+  describe('codeFound', () => {
+    const names = new Map([['3E95E1', 'Kiambu AA']]);
+    const nameOf = (code: string) => names.get(code);
+
+    it('loads the roaster data of a roaster code', () => {
+      expect(
+        codeFound('https://beanconqueror.com/?qr=e7ada0a6', nameOf),
+      ).toEqual({ key: 'SCAN_CODE_FOUND_ROASTER' });
+      expect(
+        codeFound('https://beanconqueror.com/bean.html?id=e7ada0a6', nameOf),
+      ).toEqual({ key: 'SCAN_CODE_FOUND_ROASTER' });
+    });
+
+    it('names the bean of a tin code or tag', () => {
+      expect(codeFound(TAG_LINK, nameOf)).toEqual({
+        key: 'SCAN_CODE_FOUND_BEAN',
+        name: 'Kiambu AA',
+      });
+      expect(
+        codeFound('beanconqueror://int/bean/3E95E1/DETAIL', nameOf),
+      ).toEqual({ key: 'SCAN_CODE_FOUND_BEAN', name: 'Kiambu AA' });
+    });
+
+    it('says only "Code found" where the bean is not known', () => {
+      expect(
+        codeFound('beanconqueror://int/bean/NOPE01/START_BREW', nameOf),
+      ).toEqual({ key: 'SCAN_CODE_FOUND' });
+      expect(
+        codeFound('https://beanconqueror.com/?shareUserBean0=abc', nameOf),
+      ).toEqual({ key: 'SCAN_CODE_FOUND' });
     });
   });
 });

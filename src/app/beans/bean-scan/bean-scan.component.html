@@ -23,8 +23,8 @@
       @case ('denied') {
         <div class="blocked">
           <ion-icon name="camera-outline" aria-hidden="true" />
-          <p>{{ 'SCAN_CAMERA_DENIED' | translate }}</p>
-          <ion-button class="bq-text" fill="clear" (click)="allowCamera()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
+          <p id="bean-scan-camera-denied">{{ 'SCAN_CAMERA_DENIED' | translate }}</p>
+          <ion-button class="bq-text" fill="clear" aria-describedby="bean-scan-camera-denied" (click)="allowCamera()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
         </div>
       }
       @case ('failed') {
@@ -38,19 +38,14 @@
           <!-- The finder is a picture: it keeps its size and is not read. -->
           <div class="finder" [class.small]="large" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         }
-        @if (cannotRead()) {
-          <p class="hint">{{ 'SCAN_CAMERA_CANNOT_READ' | translate }}</p>
-        } @else if (noCode()) {
-          <!-- Large text shows the short sentence; the screen reader reads the whole one. -->
-          <p class="hint">
-            <span [class.visually-hidden]="large">{{ hint() | translate }}</span>
-            @if (large) {
-              <span aria-hidden="true">{{ 'SCAN_NO_CODE_SHORT' | translate }}</span>
-            }
-          </p>
-        } @else {
-          <p class="aim" [class.visually-hidden]="large">{{ 'SCAN_AIM' | translate }}</p>
-        }
+        <!-- One sentence that changes in place, so a screen reader on it keeps its place.
+          Large text shows the short hint; the screen reader reads the whole one. -->
+        <p class="aim" [class.hint]="warned()" [class.visually-hidden]="large && !warned()">
+          <span [class.visually-hidden]="shortGuide() !== undefined">{{ guide() | translate }}</span>
+          @if (shortGuide(); as short) {
+            <span aria-hidden="true">{{ short | translate }}</span>
+          }
+        </p>
       }
     }
   </div>
@@ -59,7 +54,7 @@
   @if (row(); as nfc) {
     <div class="nfc" [class.warn]="nfc.warn">
       <ion-icon name="beanconqueror-nfc-logo" aria-hidden="true" />
-      <p class="nfc-text">
+      <p class="nfc-text" id="bean-scan-nfc-text" tabindex="-1">
         <span>{{ nfc.text | translate }}</span>
         @if (nfc.detail) {
           <span class="nfc-detail">{{ nfc.detail | translate }}</span>
@@ -67,10 +62,10 @@
       </p>
       @switch (nfc.action) {
         @case ('read') {
-          <ion-button class="bq-secondary" fill="outline" (click)="readNfc()">{{ 'SCAN_NFC_READ' | translate }}</ion-button>
+          <ion-button class="bq-secondary read" fill="outline" (click)="readNfc()">{{ 'SCAN_NFC_READ' | translate }}</ion-button>
         }
         @case ('settings') {
-          <ion-button class="bq-text" fill="clear" (click)="openNfcSettings()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
+          <ion-button class="bq-text" fill="clear" aria-describedby="bean-scan-nfc-text" (click)="openNfcSettings()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
         }
       }
     </div>
