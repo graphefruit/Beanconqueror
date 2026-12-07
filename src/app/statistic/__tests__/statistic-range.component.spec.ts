@@ -5,11 +5,14 @@ import {
   at,
   configureStatistics,
   StatisticTestBed,
+  useEnglishMonths,
 } from '../../../test-utils/statistic-test-setup';
 import { StatisticRangeRowComponent } from '../range/statistic-range-row.component';
 import { StatisticRangeSheetComponent } from '../range/statistic-range-sheet.component';
 
 describe('the period of the statistics', () => {
+  useEnglishMonths();
+
   let bed: StatisticTestBed;
 
   beforeEach(() => {
@@ -39,21 +42,13 @@ describe('the period of the statistics', () => {
     }
 
     beforeEach(async () => {
-      // The sheet closes the modal it stands in.
-      const modal = document.createElement(
-        'ion-modal',
-      ) as unknown as HTMLElement & {
-        dismiss: jasmine.Spy;
-      };
-      dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
-      modal.dismiss = dismiss;
-      document.body.appendChild(modal);
+      dismiss = bed.dismiss;
       fixture = TestBed.createComponent(StatisticRangeSheetComponent);
-      modal.appendChild(fixture.nativeElement);
+      document.body.appendChild(fixture.nativeElement);
       await fixture.whenStable();
     });
 
-    afterEach(() => element().closest('ion-modal')?.remove());
+    afterEach(() => element().remove());
 
     it('names the five periods with what they mean today, the chosen one checked', () => {
       expect(

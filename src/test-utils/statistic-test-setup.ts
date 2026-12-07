@@ -181,7 +181,22 @@ export interface StatisticTestBed {
   heard: string[];
   /** `ModalController.create`. */
   create: jasmine.Spy;
+  /** `ModalController.dismiss`. */
+  dismiss: jasmine.Spy;
   split: ReturnType<typeof signal<boolean>>;
+}
+
+/**
+ * Months in English for the specs of a describe block, as the app has them
+ * in English; the locale of moment is global, so it is set back afterwards.
+ */
+export function useEnglishMonths(): void {
+  let before = 'en';
+  beforeAll(() => {
+    before = moment.locale();
+    moment.locale('en');
+  });
+  afterAll(() => moment.locale(before));
 }
 
 /** The test bed of the statistics pages in English, with a fake store. */
@@ -200,6 +215,7 @@ export function configureStatistics(
       return Promise.resolve(true);
     });
   const create = jasmine.createSpy('create');
+  const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
   const split = signal(false);
   TestBed.configureTestingModule({
     imports: [TranslateModule.forRoot()],
@@ -216,7 +232,7 @@ export function configureStatistics(
         provide: CurrencyService,
         useValue: { getActualCurrencySymbol: () => '€' },
       },
-      { provide: ModalController, useValue: { create } },
+      { provide: ModalController, useValue: { create, dismiss } },
       {
         provide: TabletLayoutService,
         useValue: { tablet: split, split },
@@ -228,8 +244,7 @@ export function configureStatistics(
   const translate = TestBed.inject(TranslateService);
   translate.setTranslation('en', en);
   translate.use('en');
-  moment.locale('en');
   // The real range store, so that the sheet and the store share the period.
   store.range = TestBed.inject(StatisticRangeStore).range;
-  return { store, settings, change, heard, create, split };
+  return { store, settings, change, heard, create, dismiss, split };
 }

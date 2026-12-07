@@ -6,6 +6,7 @@ import { StatisticRangeStore } from '../../../stores/statistics/statistic-range.
 import {
   configureStatistics,
   StatisticTestBed,
+  useEnglishMonths,
 } from '../../../test-utils/statistic-test-setup';
 import { routes } from '../../home/home.routes';
 import { StatisticCardSheetComponent } from '../customize/statistic-card-sheet.component';
@@ -42,6 +43,8 @@ function texts(element: HTMLElement, selector: string): string[] {
 }
 
 describe('statistic pages', () => {
+  useEnglishMonths();
+
   it('finds the overview of the stack of a tab', () => {
     expect(statisticBase('/home/profile/statistic/beans?x=1')).toBe(
       '/home/profile/statistic',

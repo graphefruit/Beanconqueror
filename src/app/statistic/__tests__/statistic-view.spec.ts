@@ -66,7 +66,12 @@ const COUNTRIES: BarsData = {
 };
 
 describe('statistic views', () => {
-  beforeAll(() => moment.locale('en'));
+  let before = 'en';
+  beforeAll(() => {
+    before = moment.locale();
+    moment.locale('en');
+  });
+  afterAll(() => moment.locale(before));
 
   it('says the bars in one sentence, shows five and gathers the rest', () => {
     const view = chartView('beans.country', COUNTRIES, context());

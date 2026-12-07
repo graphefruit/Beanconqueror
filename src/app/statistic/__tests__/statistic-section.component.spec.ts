@@ -4,10 +4,13 @@ import { StatisticPageId } from '../../../stores/statistics/statistic-card-rules
 import {
   configureStatistics,
   StatisticTestBed,
+  useEnglishMonths,
 } from '../../../test-utils/statistic-test-setup';
 import { StatisticSectionComponent } from '../section/statistic-section.component';
 
 describe('StatisticSectionComponent', () => {
+  useEnglishMonths();
+
   let bed: StatisticTestBed;
   let fixture: ComponentFixture<StatisticSectionComponent>;
 

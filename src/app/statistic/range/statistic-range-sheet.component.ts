@@ -25,6 +25,7 @@ import {
   IonPopover,
   IonTitle,
   IonToolbar,
+  ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
@@ -101,6 +102,7 @@ const MODES: readonly STATISTIC_RANGE_MODE[] = [
 export class StatisticRangeSheetComponent {
   private readonly range = inject(StatisticRangeStore);
   private readonly store = inject(StatisticStore);
+  private readonly modalController = inject(ModalController);
   private readonly injector = inject(Injector);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -228,6 +230,6 @@ export class StatisticRangeSheetComponent {
   }
 
   protected async close(): Promise<void> {
-    await this.host.closest('ion-modal')?.dismiss(undefined, 'cancel');
+    await this.modalController.dismiss(undefined, 'cancel');
   }
 }
