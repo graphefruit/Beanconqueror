@@ -12,6 +12,7 @@ import { Preparation } from '../../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../../classes/preparationDevice';
 import {
   SanremoApiError,
+  SanremoScheduler,
   SanremoSchedulerSlot,
 } from '../../../../../classes/preparationDevice/sanremo/sanremo-api';
 import { YoumodState } from '../../../../../classes/preparationDevice/sanremo/youmod-telemetry';
@@ -55,11 +56,15 @@ const ON: SanremoTelemetry = {
   brewing: false,
 };
 
-function method(customParams: Record<string, unknown>): IPreparation {
+function method(
+  customParams: Record<string, unknown>,
+  url = 'http://you.test',
+): IPreparation {
   const preparation = new Preparation();
   preparation.config.uuid = 'm1';
   preparation.connectedPreparationDevice.type =
     PreparationDeviceType.SANREMO_YOU;
+  preparation.connectedPreparationDevice.url = url;
   preparation.connectedPreparationDevice.customParams = customParams;
   return JSON.parse(JSON.stringify(preparation)) as IPreparation;
 }
@@ -84,6 +89,11 @@ describe('MachineSanremoSectionComponent', () => {
   let writes: { param: jasmine.Spy; resetLag: jasmine.Spy };
   let toast: { showInfoToast: jasmine.Spy };
   let navigateForward: jasmine.Spy;
+  let use: jasmine.Spy;
+  let release: jasmine.Spy;
+  let announce: jasmine.Spy;
+  let scheduler: ReturnType<typeof signal<SanremoScheduler | undefined>>;
+  let readScheduler: () => Promise<void>;
   let shots: unknown[];
 
   beforeEach(() => {
@@ -121,7 +131,10 @@ describe('MachineSanremoSectionComponent', () => {
       showInfoToast: jasmine.createSpy('showInfoToast').and.resolveTo(),
     };
     navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
-    const scheduler = signal({
+    release = jasmine.createSpy('release');
+    announce = jasmine.createSpy('announce');
+    readScheduler = () => Promise.resolve();
+    scheduler = signal<SanremoScheduler | undefined>({
       enabled: true,
       slots: [
         WEEKDAYS,
@@ -132,6 +145,19 @@ describe('MachineSanremoSectionComponent', () => {
         null,
       ],
     });
+    use = jasmine.createSpy('use').and.callFake(() =>
+      machineThere
+        ? {
+            detected,
+            youmod,
+            telemetry,
+            scheduler,
+            readScheduler: () => readScheduler(),
+            device,
+            release,
+          }
+        : undefined,
+    );
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
@@ -141,29 +167,14 @@ describe('MachineSanremoSectionComponent', () => {
         { provide: ModalController, useValue: modals },
         { provide: NavController, useValue: { navigateForward } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
-        { provide: Announcer, useValue: { announce: () => undefined } },
+        { provide: Announcer, useValue: { announce } },
         { provide: BaristamodeBrewStore, useValue: { entries: () => shots } },
         {
           provide: SanremoLibraryStore,
           useValue: { profiles: () => [{ group: 'builtin' }] },
         },
         { provide: SanremoProfileStore, useValue: { profiles: () => [] } },
-        {
-          provide: SanremoMachines,
-          useValue: {
-            use: () =>
-              machineThere
-                ? {
-                    detected,
-                    youmod,
-                    telemetry,
-                    scheduler,
-                    readScheduler: () => Promise.resolve(),
-                    device,
-                  }
-                : undefined,
-          },
-        },
+        { provide: SanremoMachines, useValue: { use } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -171,12 +182,15 @@ describe('MachineSanremoSectionComponent', () => {
     translate.use('en');
   });
 
-  async function render(customParams: Record<string, unknown> = {}): Promise<{
+  async function render(
+    customParams: Record<string, unknown> = {},
+    url?: string,
+  ): Promise<{
     fixture: ComponentFixture<MachineSanremoSectionComponent>;
     element: HTMLElement;
   }> {
     const fixture = TestBed.createComponent(MachineSanremoSectionComponent);
-    fixture.componentRef.setInput('preparation', method(customParams));
+    fixture.componentRef.setInput('preparation', method(customParams, url));
     fixture.detectChanges();
     await settle(fixture);
     return { fixture, element: fixture.nativeElement as HTMLElement };
@@ -192,6 +206,12 @@ describe('MachineSanremoSectionComponent', () => {
     return [...element.querySelectorAll<HTMLButtonElement>('.m-navrow')].find(
       (row) => textOf(row.querySelector('.m-label')) === label,
     );
+  }
+
+  /** A machine that answers nothing. */
+  function away() {
+    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    device.getSteamPressure.and.rejectWith(new SanremoApiError('UNREACHABLE'));
   }
 
   function custom() {
@@ -242,8 +262,6 @@ describe('MachineSanremoSectionComponent', () => {
     const { element, fixture } = await render({ firmware: 'custom' });
 
     expect(textOf(element)).toContain('YOUmod not detected yet');
-    expect(element.querySelector('#machine-sanremo-profiles')).toBeNull();
-    expect(element.querySelector('[data-care]')).toBeNull();
 
     [...element.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => textOf(button) === 'Check again')
@@ -252,6 +270,46 @@ describe('MachineSanremoSectionComponent', () => {
 
     expect(device.deviceConnected).toHaveBeenCalled();
     expect(device.connectToSocket).toHaveBeenCalled();
+  });
+
+  it('shows the profiles of custom before detection and greys out care with the reason', async () => {
+    const { element, fixture } = await render({ firmware: 'custom' });
+
+    expect(element.querySelector('#machine-sanremo-profiles')).not.toBeNull();
+    const rows = [...element.querySelectorAll('[data-care]')];
+    expect(rows.map((row) => row.getAttribute('aria-disabled'))).toEqual([
+      'true',
+      'true',
+      'true',
+      'true',
+    ]);
+    expect(textOf(rows[2])).toContain('waits for YOUmod');
+
+    element.querySelector<HTMLButtonElement>('[data-care=light]').click();
+    await settle(fixture);
+    expect(modals.created.length).toBe(0);
+    expect(device.sendYoumodCommand).not.toHaveBeenCalled();
+    expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+      'SANREMO_MACHINE_CARE_NOT_DETECTED',
+    );
+  });
+
+  it('reads the machine again once Check again reached it', async () => {
+    away();
+    const { element, fixture } = await render({ firmware: 'custom' });
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain(
+      'machine not reachable',
+    );
+
+    device.getApiTemperature.and.resolveTo(93);
+    device.getSteamPressure.and.resolveTo(1.5);
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => textOf(button) === 'Check again')
+      .click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain('Set 93.0');
   });
 
   it('tells when the machine cannot be asked again', async () => {
@@ -395,23 +453,252 @@ describe('MachineSanremoSectionComponent', () => {
     expect(textOf(report)).toContain('Low water level in the steam boiler');
   });
 
-  it('shows nothing old when the machine does not answer', async () => {
-    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
-    const { element } = await render();
+  it('greys out temperatures and schedule while the machine does not answer, with nothing old', async () => {
+    away();
+    telemetry.set(undefined);
+    const { element, fixture } = await render();
+    const coffee = rowNamed(element, 'Coffee boiler');
+    const schedule = rowNamed(element, 'Schedule');
 
-    expect(rowNamed(element, 'Coffee boiler')).toBeUndefined();
-    expect(rowNamed(element, 'Schedule')).toBeUndefined();
+    for (const row of [coffee, schedule]) {
+      expect(row.getAttribute('aria-disabled')).toBe('true');
+      expect(textOf(row.querySelector('.m-value'))).toBe(
+        'machine not reachable',
+      );
+    }
     expect(textOf(element)).toContain(
       'Temperatures, steam pressure and schedule are read once',
     );
+
+    expect(coffee.hasAttribute('aria-haspopup')).toBeFalse();
+    coffee.click();
+    schedule.click();
+    await settle(fixture);
+    expect(modals.created.length).toBe(0);
+    expect(navigateForward).not.toHaveBeenCalled();
+    expect(toast.showInfoToast.calls.allArgs()).toEqual([
+      ['SANREMO_MACHINE_AWAY'],
+      ['SANREMO_MACHINE_AWAY'],
+    ]);
   });
 
-  it('has no machine to ask without an address', async () => {
-    machineThere = false;
+  it('shows what the machine answers when it refuses one value, as a Sanremo YOU does for the coffee boiler', async () => {
+    device.getApiTemperature.and.callFake((target) =>
+      target === 'group'
+        ? Promise.resolve(87)
+        : Promise.reject(new SanremoApiError('REJECTED')),
+    );
+    device.getSteamPressure.and.resolveTo(0.9);
+    const { element, fixture } = await render();
+
+    const coffee = rowNamed(element, 'Coffee boiler');
+    expect(textOf(coffee.querySelector('.m-value'))).toBe('not readable');
+    // A tap reads it again, so the row is a button that says so.
+    expect(coffee.getAttribute('aria-disabled')).toBe('false');
+    expect(coffee.getAttribute('aria-label')).toBe(
+      'Coffee boiler, not readable, tap to read again',
+    );
+    expect(coffee.hasAttribute('aria-haspopup')).toBeFalse();
+    expect(rowNamed(element, 'Group').hasAttribute('aria-label')).toBeFalse();
+    expect(textOf(rowNamed(element, 'Group'))).toContain('Set 87.0');
+    expect(textOf(rowNamed(element, 'Steam pressure'))).toContain(
+      'Set 0.9 bar',
+    );
+    expect(textOf(rowNamed(element, 'Schedule'))).toContain('on · 2 time');
+    expect(textOf(element)).not.toContain('machine not reachable');
+
+    // A tap asks again; only when it is refused again does it say so.
+    coffee.click();
+    await settle(fixture);
+    expect(device.getApiTemperature).toHaveBeenCalledWith('coffeeBoiler');
+    expect(
+      device.getApiTemperature.calls
+        .allArgs()
+        .filter(([target]) => target === 'coffeeBoiler').length,
+    ).toBe(2);
+    expect(modals.created.length).toBe(0);
+    expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+      'SANREMO_MACHINE_UNREADABLE',
+    );
+    expect(announce).not.toHaveBeenCalled();
+
+    rowNamed(element, 'Group').click();
+    await settle(fixture);
+    const props = modals.propsOf(SanremoTempSheetComponent);
+    expect(props.values).toEqual({ group: 87, steam: 0.9 });
+    // The sheet holds only the value tapped, not every value read.
+    expect((props.rows as { key: string }[]).map((row) => row.key)).toEqual([
+      'group',
+    ]);
+
+    rowNamed(element, 'Steam pressure').click();
+    await settle(fixture);
+    const steam = modals.propsOf(SanremoTempSheetComponent);
+    expect((steam.rows as { key: string }[]).map((row) => row.key)).toEqual([
+      'steam',
+    ]);
+  });
+
+  /** As a Sanremo YOU answers: group and steam, the coffee boiler refused. */
+  function refusesCoffee() {
+    device.getApiTemperature.and.callFake((target) =>
+      target === 'group'
+        ? Promise.resolve(87)
+        : Promise.reject(new SanremoApiError('REJECTED')),
+    );
+    device.getSteamPressure.and.resolveTo(0.9);
+  }
+
+  it('reads only the value it could not read once tapped, says it, and opens it', async () => {
+    refusesCoffee();
+    let schedulerReads = 0;
+    readScheduler = () => {
+      schedulerReads++;
+      return Promise.resolve();
+    };
+    const { element, fixture } = await render();
+
+    let give: (value: number) => void;
+    device.getApiTemperature.and.returnValue(
+      new Promise<number>((resolve) => (give = resolve)),
+    );
+    const coffee = rowNamed(element, 'Coffee boiler');
+    coffee.click();
+    await settle(fixture);
+    // While it is asked, a tap does nothing.
+    expect(textOf(coffee.querySelector('.m-value'))).toBe(
+      'Asking the machine …',
+    );
+    expect(coffee.getAttribute('aria-disabled')).toBe('true');
+    coffee.click();
+    await settle(fixture);
+
+    give(93);
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(toast.showInfoToast).not.toHaveBeenCalled();
+    expect(announce).toHaveBeenCalledOnceWith(
+      'Coffee boiler read: 93.0\u00a0°C',
+    );
+    expect(modals.created.length).toBe(1);
+    expect(modals.propsOf(SanremoTempSheetComponent).values).toEqual({
+      coffee: 93,
+      group: 87,
+      steam: 0.9,
+    });
+    // Neither the other values, nor the scheduler, nor the board again.
+    expect(device.getApiTemperature).toHaveBeenCalledTimes(3);
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(1);
+    expect(schedulerReads).toBe(1);
+    expect(device.getIdInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls the machine away when it does not answer the value asked again', async () => {
+    refusesCoffee();
+    const { element, fixture } = await render();
+
+    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    device.getSteamPressure.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    rowNamed(element, 'Coffee boiler').click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(modals.created.length).toBe(0);
+    expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+      'SANREMO_MACHINE_AWAY',
+    );
+    for (const name of ['Coffee boiler', 'Group']) {
+      expect(textOf(rowNamed(element, name).querySelector('.m-value'))).toBe(
+        'machine not reachable',
+      );
+    }
+  });
+
+  it('asks the board version once per machine, not with each read again', async () => {
+    refusesCoffee();
+    const { element, fixture } = await render({ firmware: 'custom' });
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => textOf(button) === 'Check again')
+      .click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(2);
+    expect(device.getIdInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the board version again when the machine was not reached before', async () => {
+    away();
+    telemetry.set(undefined);
+    const { fixture } = await render();
+
+    device.getApiTemperature.and.resolveTo(93);
+    device.getSteamPressure.and.resolveTo(1.5);
+    telemetry.set(ON);
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(device.getIdInfo).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads what it could not read when the socket comes up, once', async () => {
+    refusesCoffee();
+    readScheduler = () => Promise.reject(new SanremoApiError('BAD_ANSWER'));
+    scheduler.set(undefined);
+    telemetry.set(undefined);
+    const { element, fixture } = await render();
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain(
+      'not readable',
+    );
+
+    device.getApiTemperature.and.resolveTo(93);
+    let schedulerReads = 0;
+    readScheduler = () => {
+      schedulerReads++;
+      return Promise.resolve();
+    };
+    telemetry.set(ON);
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain('Set 93.0');
+    expect(schedulerReads).toBe(1);
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(2);
+
+    // Further reports read nothing again.
+    telemetry.set({ ...ON, coffeeCelsius: 93.4 });
+    await settle(fixture);
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads what it could not read on Check again', async () => {
+    refusesCoffee();
+    const { element, fixture } = await render({ firmware: 'custom' });
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(1);
+
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => textOf(button) === 'Check again')
+      .click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(2);
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain(
+      'not readable',
+    );
+  });
+
+  it('takes a machine answering every read as no Sanremo as not reached', async () => {
+    device.getApiTemperature.and.rejectWith(
+      new SanremoApiError('HTTP_STATUS', '404'),
+    );
+    device.getSteamPressure.and.rejectWith(new SanremoApiError('BAD_ANSWER'));
     const { element } = await render();
 
-    expect(rowNamed(element, 'Coffee boiler')).toBeUndefined();
-    expect(rowNamed(element, 'Program 1')).toBeDefined();
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain(
+      'machine not reachable',
+    );
   });
 
   it('shows every program as a row that says how its lag gets on', async () => {
@@ -449,24 +736,158 @@ describe('MachineSanremoSectionComponent', () => {
     );
   });
 
-  it('opens the temperatures with a write that reads back', async () => {
+  it('says the schedule cannot be read when the machine answers it with nothing usable', async () => {
+    readScheduler = () => Promise.reject(new SanremoApiError('BAD_ANSWER'));
+    scheduler.set(undefined);
+    const { element } = await render();
+
+    const schedule = rowNamed(element, 'Schedule');
+    expect(textOf(schedule.querySelector('.m-value'))).toBe('not readable');
+    expect(textOf(rowNamed(element, 'Group'))).toContain('Set 92.0');
+  });
+
+  it('greys out what it read once the socket drops, and fills in again when the machine is back', async () => {
     const { element, fixture } = await render();
-    modals.results.push({
-      data: { coffee: 94, group: 92, steam: 1.5 },
-      role: SR_APPLY,
-    });
+    const reached: boolean[] = [];
+    fixture.componentInstance.reached.subscribe((is) => reached.push(is));
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain('Set 93.0');
+
+    telemetry.set(undefined);
+    await settle(fixture);
+    const coffee = rowNamed(element, 'Coffee boiler');
+    expect(coffee.getAttribute('aria-disabled')).toBe('true');
+    expect(textOf(coffee.querySelector('.m-value'))).toBe(
+      'machine not reachable',
+    );
+    expect(textOf(rowNamed(element, 'Schedule'))).toContain(
+      'machine not reachable',
+    );
+    expect(reached).toEqual([false]);
+    expect(announce).not.toHaveBeenCalled();
+
+    telemetry.set(ON);
+    await settle(fixture);
+    await settle(fixture);
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain('Set 93.0');
+    expect(reached).toEqual([false, true]);
+    expect(announce).toHaveBeenCalledOnceWith('Machine reachable, values read');
+  });
+
+  it('names the machine being away, not YOUmod, as the reason care waits', async () => {
+    away();
+    telemetry.set(undefined);
+    const { element, fixture } = await render({ firmware: 'custom' });
+
+    const light = element.querySelector<HTMLButtonElement>('[data-care=light]');
+    expect(textOf(light)).toContain('machine not reachable');
+    expect(light.hasAttribute('aria-haspopup')).toBeFalse();
+    expect(textOf(element)).not.toContain('Temperatures and schedule work');
+    light.click();
+    await settle(fixture);
+    expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+      'SANREMO_MACHINE_AWAY',
+    );
+  });
+
+  it('reads the machine again as soon as its socket reports', async () => {
+    away();
+    telemetry.set(undefined);
+    const { element, fixture } = await render();
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(1);
+
+    device.getApiTemperature.and.resolveTo(93);
+    device.getSteamPressure.and.resolveTo(1.5);
+    telemetry.set(ON);
+    await settle(fixture);
+    await settle(fixture);
+
+    const coffee = rowNamed(element, 'Coffee boiler');
+    expect(coffee.getAttribute('aria-disabled')).toBe('false');
+    expect(textOf(coffee)).toContain('Set 93.0 · now 93.1 °C');
+    expect(textOf(rowNamed(element, 'Schedule'))).toContain('on · 2 time');
+
+    // Further reports read nothing again.
+    telemetry.set({ ...ON, coffeeCelsius: 93.4 });
+    await settle(fixture);
+    expect(device.getSteamPressure).toHaveBeenCalledTimes(2);
+  });
+
+  it('connects once an address is given and lets the old machine go for a new one', async () => {
+    machineThere = false;
+    const { element, fixture } = await render({}, '');
+    expect(
+      rowNamed(element, 'Coffee boiler').getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(rowNamed(element, 'Program 1')).toBeDefined();
+
+    machineThere = true;
+    fixture.componentRef.setInput('preparation', method({}));
+    await settle(fixture);
+    await settle(fixture);
+    expect(use).toHaveBeenCalledTimes(2);
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain('Set 93.0');
+
+    fixture.componentRef.setInput(
+      'preparation',
+      method({ firmware: 'custom' }),
+    );
+    await settle(fixture);
+    expect(use).toHaveBeenCalledTimes(2);
+
+    fixture.componentRef.setInput('preparation', method({}, 'http://new.test'));
+    await settle(fixture);
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(use).toHaveBeenCalledTimes(3);
+  });
+
+  it('opens the temperatures with a write that reads back and tells the page at once', async () => {
+    const { element, fixture } = await render();
+    // The sheet is swiped away: it hands nothing back.
+    modals.results.push({ role: 'gesture' });
     rowNamed(element, 'Coffee boiler').click();
     await settle(fixture);
 
     const props = modals.propsOf(SanremoTempSheetComponent);
     expect(props.values).toEqual({ coffee: 93, group: 92, steam: 1.5 });
-    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain('Set 94.0');
 
     const write = props.write as SanremoSetpointWrite;
-    expect(await write('group', 93)).toBe(92);
-    expect(device.setApiTemperature).toHaveBeenCalledWith('group', 93);
+    device.getApiTemperature.and.resolveTo(94);
+    expect(await write('coffee', 94)).toEqual({
+      status: 'fulfilled',
+      value: 94,
+    });
+    expect(device.setApiTemperature).toHaveBeenCalledWith('coffeeBoiler', 94);
+    fixture.detectChanges();
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain('Set 94.0');
+
+    device.getSteamPressure.and.resolveTo(1.2);
     await write('steam', 1.2);
     expect(device.setSteamPressure).toHaveBeenCalledWith(1.2);
+    fixture.detectChanges();
+    expect(textOf(rowNamed(element, 'Steam pressure'))).toContain(
+      'Set 1.2 bar',
+    );
+
+    // Taken, but the machine refuses to read it back: asked again on a tap.
+    device.getApiTemperature.and.rejectWith(new SanremoApiError('REJECTED'));
+    const refused = await write('group', 93);
+    expect(device.setApiTemperature).toHaveBeenCalledWith('group', 93);
+    expect(refused.status).toBe('rejected');
+    fixture.detectChanges();
+    expect(textOf(rowNamed(element, 'Group').querySelector('.m-value'))).toBe(
+      'not readable',
+    );
+
+    // A read back that does not get through is handed on as such.
+    device.getApiTemperature.and.rejectWith(new SanremoApiError('UNREACHABLE'));
+    const failed = await write('coffee', 95);
+    expect(
+      failed.status === 'rejected' && (failed.reason as SanremoApiError).code,
+    ).toBe('UNREACHABLE');
+    fixture.detectChanges();
+    expect(
+      textOf(rowNamed(element, 'Coffee boiler').querySelector('.m-value')),
+    ).toBe('not readable');
   });
 
   it('leads to the schedule page', async () => {

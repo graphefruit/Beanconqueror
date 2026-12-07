@@ -52,6 +52,7 @@ describe('SanremoMachines', () => {
   let disconnect: jasmine.Spy;
   let detected: jasmine.Spy;
   let upload: jasmine.Spy;
+  let entries: ReturnType<typeof signal<ReturnType<typeof preparation>[]>>;
 
   beforeEach(() => {
     jasmine.clock().install();
@@ -68,6 +69,11 @@ describe('SanremoMachines', () => {
       SanremoYOUDevice.prototype,
       'uploadYoumodProfile',
     ).and.resolveTo();
+    entries = signal([
+      preparation('you', 'SANREMO_YOU'),
+      preparation('other', 'XENIA'),
+      preparation('no-address', 'SANREMO_YOU', ''),
+    ]);
     TestBed.configureTestingModule({
       providers: [
         { provide: HttpClient, useValue: {} },
@@ -77,13 +83,7 @@ describe('SanremoMachines', () => {
         },
         {
           provide: PreparationStore,
-          useValue: {
-            entries: signal([
-              preparation('you', 'SANREMO_YOU'),
-              preparation('other', 'XENIA'),
-              preparation('no-address', 'SANREMO_YOU', ''),
-            ]),
-          },
+          useValue: { entries },
         },
       ],
     });
@@ -186,8 +186,51 @@ describe('SanremoMachines', () => {
     expect(connect).toHaveBeenCalledTimes(2);
   });
 
-  it('uses the machine the brew holds open instead of a second connection', async () => {
+  it('connects to a new address anew and closes the old connection once given back', () => {
+    const page = lifetime();
+    const old = machines.use('you', page.ref);
+    entries.update((list) => [
+      preparation('you', 'SANREMO_YOU', 'http://new.test'),
+      ...list.slice(1),
+    ]);
+
+    const fresh = machines.use('you', lifetime().ref);
+    expect(connect).toHaveBeenCalledTimes(2);
+    expect(fresh.device).not.toBe(old.device);
+    expect(disconnect).not.toHaveBeenCalled();
+
+    old.release();
+    old.release();
+    page.end();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(disconnect.calls.mostRecent().object).toBe(old.device);
+    expect(machines.use('you', lifetime().ref).device).toBe(fresh.device);
+  });
+
+  /** The connected machine of a brew, at the address it was opened with. */
+  function brewMachine(url = 'http://you.test'): SanremoYOUDevice {
     const held = Object.create(SanremoYOUDevice.prototype) as SanremoYOUDevice;
+    spyOn(held, 'getConnectionURL').and.returnValue(url);
+    return held;
+  }
+
+  it('lets its own connection retry quietly, since the screens show the state', () => {
+    const machine = machines.use('you', lifetime().ref);
+
+    expect(machine.device.askToReconnect).toBeFalse();
+  });
+
+  it('opens its own connection when the brew holds the machine at an old address', () => {
+    machines.lend('you', brewMachine('http://old.test'));
+
+    const machine = machines.use('you', lifetime().ref);
+
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(machine.device.getConnectionURL()).toBe('http://you.test');
+  });
+
+  it('uses the machine the brew holds open instead of a second connection', async () => {
+    const held = brewMachine();
     const giveBack = machines.lend('you', held);
     const screen = lifetime();
 
@@ -196,6 +239,7 @@ describe('SanremoMachines', () => {
 
     expect(connect).not.toHaveBeenCalled();
     expect(upload.calls.mostRecent().object).toBe(held);
+    machine.release();
     screen.end();
     // The brew keeps its connection.
     expect(disconnect).not.toHaveBeenCalled();

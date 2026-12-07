@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { IonModalToken, ModalController, NavController } from '@ionic/angular';
@@ -26,6 +27,7 @@ import { SHEET_DONE } from '../machine-sheet';
 import { MachineTestSheetComponent } from '../machine-test-sheet.component';
 import { MachineWrites } from '../machine-writes';
 import { MachinePage } from '../machine.page';
+import { MachineSanremoSectionComponent } from '../sections/sanremo-section.component';
 
 function method(
   type: PreparationDeviceType,
@@ -224,6 +226,25 @@ describe('MachinePage', () => {
     expect(element.querySelector('app-machine-problem')).toBeNull();
   });
 
+  it('asks the machine again once the Sanremo part reaches it', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.SANREMO_YOU),
+    );
+    link.readPower.and.resolveTo('offline');
+    await settle(fixture);
+    element.querySelector<HTMLButtonElement>('app-device-row button').click();
+    await settle(fixture);
+    expect(element.querySelector('app-machine-problem')).not.toBeNull();
+
+    link.readPower.and.resolveTo('on');
+    fixture.debugElement
+      .query(By.directive(MachineSanremoSectionComponent))
+      .componentInstance.reached.emit(true);
+    await settle(fixture);
+
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+  });
+
   it('offers no Wi-Fi search for a machine that answers', async () => {
     const { fixture, element } = setup(
       method(PreparationDeviceType.SANREMO_YOU),
@@ -317,10 +338,16 @@ describe('MachinePage', () => {
     await settle(fixture);
 
     expect(element.querySelectorAll('app-lag-card').length).toBe(0);
-    const rows = element.querySelectorAll<HTMLButtonElement>(
-      'app-machine-sanremo-section .m-navrow',
+    const lagTitle = [
+      ...element.querySelectorAll('app-machine-sanremo-section h2'),
+    ].find((title) =>
+      title.textContent.includes('PREPARATION_MACHINE_LAG_PER_PROGRAM'),
     );
-    // The four programs and the brew form; the rest waits for the machine.
+    const rows =
+      lagTitle.nextElementSibling.querySelectorAll<HTMLButtonElement>(
+        '.m-navrow',
+      );
+    // The four programs and the brew form.
     expect(rows.length).toBe(5);
 
     sheetAnswer = { data: 'reset', role: SHEET_DONE };

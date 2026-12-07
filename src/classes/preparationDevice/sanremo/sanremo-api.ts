@@ -52,8 +52,11 @@ export const SANREMO_PATH = {
   steamPressure: '/api/pressure/steamPressure',
 } as const;
 
-/** The spelling of the API: coffe, not coffee. */
-export type SanremoTemperatureTarget = 'group' | 'coffeBoiler';
+/**
+ * The documentation spells the path coffeBoiler, but a machine answers that
+ * with {"result":false}; it reads the coffee boiler only at coffeeBoiler.
+ */
+export type SanremoTemperatureTarget = 'group' | 'coffeeBoiler';
 
 /** °C, documented for both targets. */
 export const SANREMO_TEMPERATURE_RANGE = { min: 80, max: 110 } as const;
@@ -127,15 +130,12 @@ export function parseSanremoTemperature(
   data: unknown,
   target: SanremoTemperatureTarget,
 ): number {
-  return number(
-    record(data),
-    target === 'group' ? 'tempGroup' : 'coffeeBoiler',
-  );
+  return reading(data, target === 'group' ? 'tempGroup' : 'coffeeBoiler');
 }
 
 /** bar, as the documented example shows (1.5). */
 export function parseSanremoSteamPressure(data: unknown): number {
-  return number(record(data), 'steamPressure');
+  return reading(data, 'steamPressure');
 }
 
 export function parseSanremoName(data: unknown): string {
@@ -349,6 +349,15 @@ function record(data: unknown): Record<string, unknown> {
     throw new SanremoApiError('BAD_ANSWER', typeof data);
   }
   return data as Record<string, unknown>;
+}
+
+/** A machine may refuse a read with {"result":false}, as a Sanremo YOU does for its coffee boiler. */
+function reading(data: unknown, key: string): number {
+  const answer = record(data);
+  if (answer.result === false && !(key in answer)) {
+    throw new SanremoApiError('REJECTED', key);
+  }
+  return number(answer, key);
 }
 
 function number(answer: Record<string, unknown>, key: string): number {

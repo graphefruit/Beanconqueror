@@ -1,4 +1,8 @@
-import { parseSanremoResult, SanremoApiError } from '../sanremo-api';
+import {
+  parseSanremoResult,
+  parseSanremoScheduler,
+  SanremoApiError,
+} from '../sanremo-api';
 import { sanremoGet, sanremoRequest } from '../sanremo-http';
 
 describe('Sanremo HTTP', () => {
@@ -53,6 +57,29 @@ describe('Sanremo HTTP', () => {
     );
 
     expect(data).toEqual({ tempGroup: 95.2 });
+  });
+
+  it('reads the scheduler of a machine that sends a trailing comma', async () => {
+    // As a Sanremo YOU (NetSoftware-httpd/0.3) answered on 6 Dec 2026, shortened.
+    answer(
+      '{"enabled":0,"slot1":{"onHH":7,"onMM":0,"offHH":9,"offMM":0,"maskDays":3,"ecoMode":0,},"slot2":{"onHH":0,"onMM":0,"offHH":0,"offMM":0,"maskDays":0,"ecoMode":0}}',
+    );
+
+    const scheduler = await sanremoGet(
+      'http://ip',
+      '/api/scheduler',
+      parseSanremoScheduler,
+    );
+
+    expect(scheduler.enabled).toBeFalse();
+    expect(scheduler.slots[0]).toEqual({
+      onHour: 7,
+      onMinute: 0,
+      offHour: 9,
+      offMinute: 0,
+      days: 3,
+      after: 'off',
+    });
   });
 
   it('hands text that is no JSON to the parser, which refuses it', async () => {
