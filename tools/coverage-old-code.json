@@ -26,7 +26,6 @@
   "src/app/info/terms/terms.component.ts",
   "src/app/roasting-section/roasting-section.page.ts",
   "src/app/roasting-section/roasting-section.routes.ts",
-  "src/app/water-section/water/water-add/water-add.component.ts",
   "src/classes/brew/baristamodeBrew.ts",
   "src/classes/devices/acaia/acaia.ts",
   "src/classes/devices/acaia/decoder.ts",
@@ -107,6 +106,5 @@
   "src/services/uiPreparationHelper.ts",
   "src/services/uiPreparationStorage.ts",
   "src/services/uiRoastingMachineHelper.ts",
-  "src/services/uiRoastingMachineStorage.ts",
-  "src/services/uiWaterHelper.ts"
+  "src/services/uiRoastingMachineStorage.ts"
 ]
