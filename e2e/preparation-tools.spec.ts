@@ -125,7 +125,7 @@ test('deleting an accessory removes it from the brews that used it', async ({
   await backToBrews(page);
 
   await page.getByRole('tab', { name: 'Profile' }).click();
-  await page.getByRole('button', { name: /^Preparation methods/ }).click();
+  await page.getByRole('button', { name: /^Preparations/ }).click();
   await editPreparationMethod(page);
   await addToolInForm(page, 'Scale');
   await page.getByRole('button', { name: 'Save' }).click();
@@ -169,7 +169,7 @@ test('deleting an accessory removes it from the brews that used it', async ({
   expect(whileUndo.method_of_preparation_tools).toEqual([tool.config.uuid]);
   await expect(toast(page, '“Scale” deleted')).toBeVisible();
   await toolsPage(page)
-    .getByRole('button', { name: 'Back to Edit method' })
+    .getByRole('button', { name: 'Back to Edit preparation' })
     .click();
   await page.getByRole('button', { name: 'Close editing' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -235,7 +235,7 @@ test('an accessory sheet stores the accessory at once, the form keeps its own ch
     .poll(() => toolNames(page))
     .toEqual(['Paper filter 02', TOOLS.metal]);
   await toolsPage(page)
-    .getByRole('button', { name: 'Back to Edit method' })
+    .getByRole('button', { name: 'Back to Edit preparation' })
     .click();
 
   await expect
@@ -352,13 +352,13 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
     .click();
   // First by language; its own parameters leave the tools out.
   await expect(
-    page.getByRole('button', { name: /^Preparation method, / }),
-  ).toHaveAccessibleName(`Preparation method, ${PREPARATIONS.jebena}`);
+    page.getByRole('button', { name: /^Preparation, / }),
+  ).toHaveAccessibleName(`Preparation, ${PREPARATIONS.jebena}`);
   await expect(
     page.getByRole('button', { name: /^Accessories, / }),
   ).toHaveCount(0);
 
-  await chooseInBrewSelect(page, 'Preparation method', PREPARATIONS.v60);
+  await chooseInBrewSelect(page, 'Preparation', PREPARATIONS.v60);
   const select = page.getByRole('button', { name: /^Accessories, / });
   const chooser = page.locator('preparation-tool-modal-select');
   await expect(async () => {

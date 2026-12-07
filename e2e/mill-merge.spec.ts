@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import {
-  archiveChip,
+  archiveRow,
   millAction,
   millCardButton,
   millField,
@@ -95,7 +95,7 @@ test('merging a grinder as burrs and splitting it off again keeps every brew', a
 
   // The archived grinder says where it went and comes back by splitting.
   await openMillPage(page);
-  await archiveChip(page).click();
+  await archiveRow(page).click();
   await expect(millCardButton(page, MILLS.electric)).toHaveAccessibleName(
     new RegExp(`merged into “${MILLS.hand}”`),
   );

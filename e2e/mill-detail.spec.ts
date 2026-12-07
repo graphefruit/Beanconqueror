@@ -105,3 +105,40 @@ test('the rows of scale, speed and timer open the form at their field', async ({
   await expect(form).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Clicks' })).toBeFocused();
 });
+
+test('the head shows one set of outline symbols at 24 with a stroke of 1.75 (V5 T10)', async ({
+  page,
+}) => {
+  await startWithMills(page);
+  await millBarAction(page, MILLS.hand, 'Details');
+  const symbols = ['Back', 'Edit', `More actions for ${MILLS.hand}`].map(
+    (name) =>
+      page
+        .getByRole('button', { name, exact: true })
+        .filter({ visible: true })
+        .last(),
+  );
+  await expect(symbols[1]).toBeVisible();
+
+  // The icons are drawn in shadow roots, once loaded.
+  for (const symbol of symbols) {
+    await expect
+      .poll(() =>
+        symbol.evaluate((button) => {
+          const icon =
+            button.shadowRoot?.querySelector('ion-icon') ??
+            button.querySelector('ion-icon');
+          const shape = icon?.shadowRoot?.querySelector('path, circle');
+          return shape
+            ? {
+                size: Math.round(icon!.getBoundingClientRect().width),
+                // 37 on the grid of 512 is 1.75 at 24.
+                stroke: getComputedStyle(shape).strokeWidth,
+                fill: getComputedStyle(shape).fill,
+              }
+            : undefined;
+        }),
+      )
+      .toEqual({ size: 24, stroke: '37px', fill: 'none' });
+  }
+});

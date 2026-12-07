@@ -3,29 +3,29 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
-import { ActionBarComponent, BarAction } from '../action-bar.component';
+import { CardAction, CardActionsComponent } from '../card-actions.component';
 
 @Component({
-  imports: [ActionBarComponent],
-  template: `<app-action-bar
+  imports: [CardActionsComponent],
+  template: `<app-card-actions
     [actions]="actions"
     name="Niche Zero"
     [menuOpen]="open()"
     (action)="chosen.push($event)"
-    (more)="more.push($event)"
+    (more)="more = more + 1"
   />`,
 })
 class HostComponent {
-  public readonly actions: readonly BarAction[] = [
-    { id: 'edit', label: 'EDIT', icon: 'beanconqueror-edit' },
-    { id: 'detail', label: 'DETAIL', icon: 'beanconqueror-detail' },
+  public readonly actions: readonly CardAction[] = [
+    { id: 'edit', label: 'EDIT' },
+    { id: 'detail', label: 'DETAIL' },
   ];
   public readonly open = signal(false);
   public readonly chosen: string[] = [];
-  public readonly more: MouseEvent[] = [];
+  public more = 0;
 }
 
-describe('ActionBarComponent', () => {
+describe('CardActionsComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
 
   function buttons(): HTMLButtonElement[] {
@@ -43,7 +43,6 @@ describe('ActionBarComponent', () => {
       EDIT: 'Bearbeiten',
       DETAIL: 'Details',
       ACTION_BAR_LABEL: 'Aktionen für {{name}}',
-      ACTION_BAR_MORE: 'Weitere',
       A11Y: { OPTIONS_FOR: 'Weitere Aktionen für {{name}}' },
     });
     translate.use('de');
@@ -52,7 +51,7 @@ describe('ActionBarComponent', () => {
     await fixture.whenStable();
   });
 
-  it('names its places, the group and "Weitere" with the entry', () => {
+  it('shows its actions as words and "…" as a round button named for the entry', () => {
     const group = (fixture.nativeElement as HTMLElement).querySelector(
       '[role="group"]',
     );
@@ -60,21 +59,29 @@ describe('ActionBarComponent', () => {
     expect(buttons().map((button) => button.textContent.trim())).toEqual([
       'Bearbeiten',
       'Details',
-      'Weitere',
+      '',
+    ]);
+    expect(buttons().map((button) => button.className)).toEqual([
+      'pill',
+      'pill',
+      'more',
     ]);
     const more = buttons()[2];
     expect(more.getAttribute('aria-label')).toBe(
       'Weitere Aktionen für Niche Zero',
     );
-    expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    expect(more.getAttribute('aria-haspopup')).toBe('dialog');
     expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(more.querySelector('ion-icon').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
   });
 
-  it('reports the action chosen and the click on "…"', () => {
+  it('reports the action chosen and "…"', () => {
     buttons()[1].click();
     buttons()[2].click();
     expect(fixture.componentInstance.chosen).toEqual(['detail']);
-    expect(fixture.componentInstance.more.length).toBe(1);
+    expect(fixture.componentInstance.more).toBe(1);
 
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();

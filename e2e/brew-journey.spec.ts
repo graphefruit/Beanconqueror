@@ -38,7 +38,7 @@ test('a new brew shows its entered values in the list and in the details', async
   await openAddBrew(page);
   // The only bean, method and grinder are preselected.
   await expect(
-    page.getByRole('button', { name: 'Preparation method, V60' }),
+    page.getByRole('button', { name: 'Preparation, V60' }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', {
@@ -85,7 +85,7 @@ test('a new brew shows its entered values in the list and in the details', async
   await expect(details).toMatchAriaSnapshot(`
     - 'button "Bean Type: Ethiopia Yirgacheffe Natural"'
     - 'button "Grinder: Comandante C40"'
-    - 'button "Preparation method: V60"'
+    - 'button "Preparation: V60"'
   `);
   let previous = -1;
   for (const label of [
@@ -94,7 +94,7 @@ test('a new brew shows its entered values in the list and in the details', async
     'Ground Coffee (gr):',
     'Grinder:',
     'Grind Setting:',
-    'Preparation method:',
+    'Preparation:',
     'Brew Temperature:',
     'Time:',
     'Amount of water:',
@@ -139,7 +139,7 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
   await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('18');
   await expect(brewField(page, WATER)).toHaveValue('300');
   await expect(
-    page.getByRole('button', { name: 'Preparation method, V60' }),
+    page.getByRole('button', { name: 'Preparation, V60' }),
   ).toBeVisible();
 
   await saveBrew(page);
@@ -171,7 +171,7 @@ test('leaving an untouched new or repeated brew closes it without asking', async
   // for anything it still sets after that.
   await openAddBrew(page);
   await expect(
-    page.getByRole('button', { name: 'Preparation method, V60' }),
+    page.getByRole('button', { name: 'Preparation, V60' }),
   ).toBeVisible();
   await page.waitForTimeout(1_000);
   await page.getByRole('button', { name: 'Cancel' }).click();

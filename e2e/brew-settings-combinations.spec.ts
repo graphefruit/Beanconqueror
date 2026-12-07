@@ -179,15 +179,15 @@ test('a scale records a brew after the method the form opened with hid every tim
       .click(),
   );
   await expect(
-    page.getByRole('button', { name: 'Preparation method, Kalita Wave' }),
+    page.getByRole('button', { name: 'Preparation, Kalita Wave' }),
   ).toBeVisible();
   await expect(brewField(page, 'Time')).toBeVisible();
 
   // Changing the method keeps graph and timer, and the devices stay
   // connected to them.
-  await chooseInBrewSelect(page, 'Preparation method', 'V60');
+  await chooseInBrewSelect(page, 'Preparation', 'V60');
   await expect(
-    page.getByRole('button', { name: 'Preparation method, V60' }),
+    page.getByRole('button', { name: 'Preparation, V60' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Start timer' }).click();
   await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();

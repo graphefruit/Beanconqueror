@@ -133,7 +133,7 @@ test('the brew form reads its fields in the sorted order', async ({
     'Ground Coffee (gr)',
     'Grinder',
     'Grind Setting',
-    'Preparation method',
+    'Preparation',
   ]);
 
   await testInfo.attach('brew form (aria snapshot)', {
@@ -155,7 +155,7 @@ test('the brew details read their fields in the sorted order', async ({
     'Ground Coffee (gr):',
     'Grinder:',
     'Grind Setting:',
-    'Preparation method:',
+    'Preparation:',
   ]);
 
   await testInfo.attach('brew details (aria snapshot)', {
@@ -198,7 +198,7 @@ test('Tab moves through the brew form in the sorted order', async ({
     brewField(page, 'Ground Coffee (gr)'),
     page.getByRole('button', { name: /^Grinder, / }),
     brewField(page, 'Grind Setting'),
-    page.getByRole('button', { name: /^Preparation method, / }),
+    page.getByRole('button', { name: /^Preparation, / }),
   ];
   const tops: number[] = [];
   for (const field of fields) {

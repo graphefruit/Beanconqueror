@@ -17,14 +17,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import {
   IonBackButton,
   IonContent,
-  IonFab,
-  IonFabButton,
   IonHeader,
-  IonIcon,
   ModalController,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { add } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
@@ -32,6 +27,10 @@ import { map } from 'rxjs';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderComponent } from '../../components/header/header.component';
 import { ActiveChipsComponent } from '../../components/ui/active-chips/active-chips.component';
+import {
+  AddButtonComponent,
+  ScrollAway,
+} from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import {
@@ -41,6 +40,7 @@ import {
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
+import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
 import {
   VirtualListComponent,
@@ -50,6 +50,7 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
+import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
@@ -85,13 +86,10 @@ import {
   PREPARATION_PANE_TITLE,
   PreparationDetailPaneComponent,
 } from './preparation-detail-page/preparation-detail-pane.component';
-import { MenuTrigger, PreparationMenu } from './preparation-menu';
+import { PreparationMenu } from './preparation-menu';
 
 type PreparationEntry = DeepReadonly<IPreparation>;
 type Row = ListRow<PreparationEntry>;
-
-/** Room the floating add button takes at the end of the list (H8). */
-const FAB_ROOM_PX = 88;
 
 /** The count of a narrowed list is said once typing pauses. */
 const STATUS_PAUSE_MS = 600;
@@ -134,9 +132,7 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
     IonHeader,
     IonBackButton,
     IonContent,
-    IonFab,
-    IonFabButton,
-    IonIcon,
+    AddButtonComponent,
   ],
 })
 export class PreparationPage {
@@ -172,6 +168,14 @@ export class PreparationPage {
   /** The uuid of the card chosen for the column beside the list. */
   public readonly chosen = signal<string | null>(null);
   public readonly paneTitle = PREPARATION_PANE_TITLE;
+  /** The search is used: the "+" makes room. */
+  public readonly typing = signal(false);
+  private readonly scroll = new ScrollAway();
+  private readonly screenReader = inject(ScreenReaderState).on;
+  /** The "+" stays while a screen reader runs, which finds it by order. */
+  public readonly addAway = computed(
+    () => this.typing() || (!this.screenReader() && this.scroll.away()),
+  );
 
   private readonly language = toSignal(
     this.translate.onLangChange.pipe(map((change) => change.lang)),
@@ -279,14 +283,16 @@ export class PreparationPage {
     return {
       row: say('PREPARATION_LIST_ARCHIVE_ROW', list.counts.archive),
       rowSay: say('PREPARATION_LIST_ARCHIVE_ROW_SAY', list.counts.archive),
-      head: this.t('PREPARATION_LIST_IN_ARCHIVE_HEAD'),
+      head: this.t('LIST_IN_ARCHIVE_HEAD'),
       headSay: say('PREPARATION_LIST_IN_ARCHIVE_SAY', list.archiveHits.length),
     };
   });
 
   public constructor() {
-    addIcons({ add });
     const destroyRef = inject(DestroyRef);
+    afterNextRender(
+      () => void this.scroll.followContent(this.content(), destroyRef),
+    );
     let timer: ReturnType<typeof setTimeout> | undefined;
     effect(() => {
       const status = this.narrowed() ? this.status() : '';
@@ -374,9 +380,17 @@ export class PreparationPage {
     const opening = this.open() !== uuid;
     this.open.set(opening ? uuid : null);
     if (opening) {
-      afterNextRender(() => void this.clearOfAddButton(uuid), {
-        injector: this.injector,
-      });
+      afterNextRender(
+        () =>
+          void revealCard(
+            this.content(),
+            this.host.nativeElement.querySelector(
+              `[data-preparation="${CSS.escape(uuid)}"]`,
+            ),
+            !this.reducedMotion.on(),
+          ),
+        { injector: this.injector },
+      );
     }
   }
 
@@ -390,29 +404,27 @@ export class PreparationPage {
     this.chosen.set(preparation.config.uuid);
   }
 
-  /** A place of the bar, or "All details". */
+  /** A button of an opened card, or an entry of its sheet. */
   public async act(preparation: PreparationEntry, role: string): Promise<void> {
     const next = this.neighbour(preparation.config.uuid);
     await this.menu.run(preparation, role, () => this.moveFocus(next));
   }
 
-  public async more(
-    preparation: PreparationEntry,
-    event: Event,
-    trigger: MenuTrigger = 'more',
-  ): Promise<void> {
+  /** "…" of a card or a long press on it: its sheet "More actions". */
+  public async more(preparation: PreparationEntry): Promise<void> {
     const uuid = preparation.config.uuid;
     this.menuFor.set(uuid);
-    const role = await this.menu.pick(preparation, event, trigger);
+    const role = await this.menu.pick(preparation, this.split());
     this.menuFor.set(null);
     await this.act(preparation, role ?? '');
   }
 
   /**
-   * The guard of the route: Back while the archive or all methods show goes
-   * back to the current ones first (12.1); anything else leaves.
+   * The guard of the route: Back (`to`, where it goes) while the archive or
+   * all methods show goes back to the current ones first (12.1); anything
+   * else leaves.
    */
-  public mayLeave(to: string): boolean {
+  public mayLeave(to?: string): boolean {
     const back = afterBack(this.shownState());
     if (!back || to !== '/home/profile') {
       return true;
@@ -482,7 +494,7 @@ export class PreparationPage {
               `[data-preparation="${CSS.escape(uuid)}"] button.head`,
             )) ||
           root.querySelector<HTMLElement>('app-list-head .filter') ||
-          root.querySelector<HTMLElement>('ion-fab-button');
+          root.querySelector<HTMLElement>('app-add-button button');
         target?.focus();
       },
       { injector: this.injector },
@@ -495,28 +507,6 @@ export class PreparationPage {
         this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
       { injector: this.injector },
     );
-  }
-
-  /** Scrolls an opened card up until it ends 16 above the add button. */
-  private async clearOfAddButton(uuid: string): Promise<void> {
-    const content = this.content();
-    const card = this.host.nativeElement.querySelector(
-      `[data-preparation="${CSS.escape(uuid)}"]`,
-    );
-    if (!content || !card) {
-      return;
-    }
-    const scroller = await content.getScrollElement();
-    const overlap =
-      card.getBoundingClientRect().bottom -
-      (scroller.getBoundingClientRect().bottom - FAB_ROOM_PX);
-    if (overlap > 0) {
-      await content.scrollByPoint(
-        0,
-        overlap,
-        this.reducedMotion.on() ? 0 : 200,
-      );
-    }
   }
 
   private t(key: string, params?: Record<string, unknown>): string {

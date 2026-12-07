@@ -337,6 +337,35 @@ describe('UIToast', () => {
       expect(toasts[0].positionAnchor).toBe(footer);
     });
 
+    it('stands above the "+" of the list shown, not above one away or hidden', async () => {
+      const uiToast = createService();
+      const page = (hidden: boolean) => {
+        const element = document.createElement('div');
+        element.className = hidden ? 'ion-page ion-page-hidden' : 'ion-page';
+        const add = document.createElement('app-add-button');
+        add.style.display = 'block';
+        add.style.height = '56px';
+        element.append(add);
+        document.body.append(element);
+        return { element, add };
+      };
+      const below = page(true);
+      const shown = page(false);
+      try {
+        void uiToast.showUndoToast('RESET_DONE');
+        await drainMicrotasks();
+        expect(toasts[0].positionAnchor).toBe(shown.add);
+
+        shown.add.classList.add('away');
+        void uiToast.showUndoToast('RESET_DONE');
+        await drainMicrotasks();
+        expect(toasts[1].positionAnchor).toBeUndefined();
+      } finally {
+        below.element.remove();
+        shown.element.remove();
+      }
+    });
+
     it('shows no toast for a screen that is already closed', async () => {
       const uiToast = createService();
       const injector = createEnvironmentInjector(

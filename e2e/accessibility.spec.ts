@@ -117,7 +117,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
     open: async (page) => {
       await openTab(page, 'Profile');
       await expect(
-        page.getByRole('button', { name: /^Preparation methods/ }),
+        page.getByRole('button', { name: /^Preparations/ }),
       ).toBeVisible();
       // The hub is taller than the phone screen. Scrolled, a row lies partly under
       // the sticky search; unscrolled, the footer lies below the fold. Either would
@@ -132,9 +132,9 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'preparations',
     open: async (page) => {
       await openTab(page, 'Profile');
-      await page.getByRole('button', { name: /^Preparation methods/ }).click();
+      await page.getByRole('button', { name: /^Preparations/ }).click();
       await expect(
-        page.getByRole('button', { name: 'Add preparation method' }),
+        page.getByRole('button', { name: 'Add preparation' }),
       ).toBeVisible();
     },
   },

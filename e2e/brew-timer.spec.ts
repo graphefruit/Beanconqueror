@@ -180,7 +180,7 @@ test.describe(() => {
     await openAddBrew(page);
     await expect(
       page.getByRole('button', {
-        name: 'Preparation method, Espresso Machine',
+        name: 'Preparation, Espresso Machine',
       }),
     ).toBeVisible();
 
@@ -230,8 +230,8 @@ test.describe(() => {
   }) => {
     await addPreparationMethod(page, 'Espresso Machine');
     await openAddBrew(page);
-    await chooseInBrewSelect(page, 'Preparation method', 'V60');
-    await chooseInBrewSelect(page, 'Preparation method', 'Espresso Machine');
+    await chooseInBrewSelect(page, 'Preparation', 'V60');
+    await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
 
     await startTimer(page);
     await tick(page, 3);

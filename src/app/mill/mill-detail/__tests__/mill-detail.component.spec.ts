@@ -124,6 +124,18 @@ describe('MillDetailComponent', () => {
     expect(texts(element, 'h2')).not.toContain('Burrs');
   });
 
+  it('says below the name what the grinder is, not its scale (V5 T10)', async () => {
+    let fixture = await render(
+      entry({ name: 'Niche Zero', model: 'niche-zero' }),
+    );
+    expect(texts(fixture.nativeElement as HTMLElement, '.meta')).toEqual([
+      'Electric grinder',
+    ]);
+
+    fixture = await render(entry({ name: 'DF64' }));
+    expect(texts(fixture.nativeElement as HTMLElement, '.meta')).toEqual([]);
+  });
+
   it('shows the name as the page title only when given one', async () => {
     let fixture = await render(entry({ name: 'Electric grinder' }));
     expect(texts(fixture.nativeElement as HTMLElement, 'h1')).toEqual([]);

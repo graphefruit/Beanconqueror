@@ -182,7 +182,7 @@ describe('PreparationDetailViewComponent', () => {
     const photo = root.querySelector<HTMLButtonElement>('button.photo');
 
     expect(photo?.getAttribute('aria-label')).toBe(
-      'Photo 1 of 2 of the method V60 02, show full screen',
+      'Photo 1 of 2 of the preparation V60 02, show full screen',
     );
     expect(text(photo?.querySelector('.count') ?? null)).toBe('1 / 2');
     expect(

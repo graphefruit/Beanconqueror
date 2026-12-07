@@ -170,38 +170,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // The "+" of a V4 list (V4 12.3).
-  ion-fab-button.bq-fab {
-    --box-shadow: var(--bq-shadow-fab);
-  }
-
-  // A menu at its anchor (ActionsPopoverComponent, V4 12.3): 250 wide below
-  // the card, flush with its inner edge. Near the end of the screen Ionic
-  // stretches the box to the bottom edge, so the menu draws its own surface
-  // and the box stays clear.
-  // The page stays undimmed: the lifted card shows which entry the menu is of.
-  ion-popover.bq-menu {
-    --width: min(250px, calc(100% - 2 * var(--bq-gutter)));
-    --background: transparent;
-    --backdrop-opacity: 0;
-    --box-shadow: none;
-    --offset-y: var(--bq-space-1);
-  }
-
-  ion-popover.bq-menu-card {
-    --offset-x: calc(-1 * var(--bq-card-pad));
-  }
-
-  ion-popover.bq-menu::part(content) {
-    overflow: visible;
-    border: 0;
-    pointer-events: none;
-  }
-
-  ion-popover.bq-menu-card:dir(rtl) {
-    --offset-x: var(--bq-card-pad);
-  }
-
   // ── Head: ion-toolbar.bq-head ─────────────────────────────────────────────
   // One line in every width: a long title ends in an ellipsis instead of
   // wrapping into the buttons. Bar chrome keeps its size at large text sizes
@@ -244,6 +212,29 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-weight: 600;
     letter-spacing: normal;
     text-transform: none;
+  }
+
+  // The symbols of a detail head (V5 T10): one outline set at 24 with a
+  // stroke of 1.75 (on the 512 grid of Ionicons), each in a target of 44;
+  // Back takes beanconqueror-chevron-back, as Ionicons fix the stroke of
+  // their chevrons.
+  .bq-head-symbols {
+    --ionicon-stroke-width: 37px;
+
+    ion-button {
+      min-width: var(--bq-touch-target);
+      min-height: var(--bq-touch-target);
+
+      ion-icon {
+        width: var(--bq-space-6);
+        height: var(--bq-space-6);
+      }
+    }
+
+    // Above the 20 of the head of every page.
+    ion-toolbar.bq-head ion-back-button {
+      --icon-font-size: var(--bq-space-6);
+    }
   }
 
   // Tab level: large title on the left.
@@ -535,11 +526,21 @@ $bq-page: ':where(.bq-page):is(html *)';
     --height: 90%;
   }
 
+  // The sheet "More actions" (ActionSheetComponent): at most 90 % high; its
+  // entries scroll within.
+  ion-modal.bq-action-sheet {
+    --max-height: 90%;
+  }
+
   // Tablets: an input sheet is a centred dialog (W14). It opens without
   // breakpoints there, so it is no .modal-sheet.
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
     --width: min(440px, calc(100% - 2 * var(--bq-content-gutter)));
     --max-height: 80%;
+
+    &.bq-action-sheet {
+      --width: min(480px, calc(100% - 2 * var(--bq-content-gutter)));
+    }
 
     // app.scss squares every modal on wide screens (--border-radius with
     // !important), so the dialog is rounded on its part.

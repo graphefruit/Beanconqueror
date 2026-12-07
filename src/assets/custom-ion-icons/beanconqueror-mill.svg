@@ -1,0 +1,13 @@
+<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="96" y="30" width="8" height="34" rx="3" style="fill:var(--il-metall-tief,#8C7A6B)"/>
+<rect x="96" y="28" width="62" height="9" rx="4.5" style="fill:var(--il-metall-tief,#8C7A6B)"/>
+<rect x="148" y="10" width="18" height="30" rx="9" style="fill:var(--il-holz-dunkel,#825634)"/>
+<path d="M54 64H146L136 92H64Z" style="fill:var(--il-metall-tief,#8C7A6B)"/>
+<path d="M54 64H72L78 92H64Z" style="fill:var(--il-metall-schatten,#6B5A4C)"/>
+<rect x="46" y="92" width="108" height="10" rx="3" style="fill:var(--il-metall-tief,#8C7A6B)"/>
+<rect x="52" y="102" width="96" height="74" style="fill:var(--il-holz,#B07A4F)"/>
+<rect x="52" y="102" width="18" height="74" style="fill:var(--il-holz-dunkel,#825634)"/>
+<rect x="80" y="128" width="58" height="34" rx="3" style="fill:var(--il-holz-dunkel,#825634)"/>
+<rect x="102" y="140" width="14" height="10" rx="5" style="fill:var(--il-metall-hell,#D9C8B6)"/>
+<rect x="48" y="176" width="104" height="10" rx="3" style="fill:var(--il-holz-dunkel,#825634)"/>
+</svg>

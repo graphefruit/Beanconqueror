@@ -1,9 +1,7 @@
 @use 'sass:color';
 @use 'bq-mode-colours' as mode;
 
-// Call-to-action fill (coral). Change it here and every accent button, checked
-// control and range fill follows in both modes.
-$bq-action-primary: #c73545;
+$bq-action-primary: mode.$action-primary;
 // Label on the fill: 5.22:1.
 $bq-on-action-primary: #ffffff;
 
@@ -95,12 +93,14 @@ $bq-on-action-primary: #ffffff;
   // keeps a list of shadows valid.
   --bq-shadow-card: 0 1px 2px rgba(33, 25, 20, 0.08);
   --bq-card-edge: transparent;
-  // An opened card, and the edge of a lifted one.
+  // An opened card, and a lifted one; in dark mode only by its lighter
+  // surface, without an edge (V5 T1).
   --bq-surface-card-open: var(--bq-surface-card);
   --bq-shadow-card-open: 0 10px 24px rgba(33, 25, 20, 0.16);
-  --bq-card-edge-open: transparent;
-  // The "+" of a list over its cards.
-  --bq-shadow-fab: 0 4px 12px rgba(33, 25, 20, 0.22);
+  // The "+" of a list over its cards (V5 T4): tonal, with a soft shadow.
+  --bq-surface-fab: #f6d7da;
+  --bq-shadow-fab:
+    0 1px 2px rgba(33, 25, 20, 0.14), 0 3px 8px rgba(33, 25, 20, 0.1);
   // Sheets and menus of the concept: between page and card, lighter than the
   // page in light mode and darker than a card in dark mode.
   --bq-surface-sheet: color-mix(
@@ -235,19 +235,10 @@ $bq-on-action-primary: #ffffff;
   // Sheets are rounded at the top only; they sit on the bottom edge.
   --bq-radius-sheet: var(--bq-radius-card);
 
-  // Pictures of the preparation methods (V4 2.12): the SVGs fill their areas
-  // with these roles (style="fill:var(--il-holz,#B07A4F)"), so a picture
-  // follows the mode. Without them, e.g. as an image in a shared brew, the
-  // light colours stand in. The edge keeps the shapes 3:1 off their tile.
-  --il-kachel: #f3e9dc;
-  --il-glas: #ffffff;
-  --il-metall-hell: #d9c8b6;
-  --il-metall-dunkel: #b5a08c;
-  --il-holz: #b07a4f;
-  --il-holz-dunkel: #825634;
-  --il-akzent: #{$bq-action-primary};
-  --il-tinte: #211914;
-  --il-kante: #7a5f4a;
+  // Pictures of the preparation methods (V4 2.12), so a picture follows the
+  // mode outside a list tile. Without them, e.g. as an image in a shared brew,
+  // the light colours stand in. The edge keeps the shapes 3:1 off their tile.
+  @include mode.illustration-light;
 }
 
 // Tablets keep the wider edge of their content column (TabletLayoutService).
@@ -421,8 +412,8 @@ brew-timer,
   --bq-card-edge: var(--bq-border-card);
   --bq-surface-card-open: #33291f;
   --bq-shadow-card-open: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --bq-card-edge-open: rgba(234, 217, 196, 0.45);
-  --bq-shadow-fab: 0 4px 12px rgba(0, 0, 0, 0.5);
+  --bq-surface-fab: #4e262d;
+  --bq-shadow-fab: 0 0 transparent;
   --bq-focus-ring: var(--bq-palette-white);
   --bq-focus-ring-gap: var(--bq-palette-espresso-900);
 

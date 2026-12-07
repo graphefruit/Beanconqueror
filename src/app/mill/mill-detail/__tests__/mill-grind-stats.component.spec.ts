@@ -121,18 +121,10 @@ describe('MillGrindStatsComponent', () => {
       'V60 · 4×',
       '22–25 · best ★ 4.5 at 24',
     ]);
-    // Bar from 22 to 25 on an axis from 21 to 26; circle at 24, star at 24.
-    const range = element.querySelector<HTMLElement>('.range');
-    expect(range.style.insetInlineStart).toBe('20%');
-    expect(range.style.width).toBe('60%');
-    expect(
-      element.querySelector<HTMLElement>('.dot').style.insetInlineStart,
-    ).toBe('60%');
-    expect(texts(element, '.axis > *')).toEqual([
-      '21',
-      'finer · coarser',
-      '26',
-    ]);
+    // A list, not a slider (V5 T10): no bar, no axis, no legend of marks.
+    for (const drawn of ['.track', '.range', '.dot', '.axis', '.legend']) {
+      expect(element.querySelector(drawn)).withContext(drawn).toBeNull();
+    }
     // No chips for a single preparation.
     expect(element.querySelector('app-chip-group')).toBeNull();
   });

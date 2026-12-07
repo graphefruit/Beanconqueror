@@ -209,9 +209,9 @@ export async function startAppWith(
 }
 
 export async function openPreparationPage(page: Page): Promise<void> {
-  await openFromProfile(page, 'Preparation methods');
+  await openFromProfile(page, 'Preparations');
   await expect(
-    page.getByRole('button', { name: 'Add preparation method' }),
+    page.getByRole('button', { name: 'Add preparation' }),
   ).toBeVisible();
 }
 
@@ -240,9 +240,12 @@ export function preparationCardHead(page: Page, name: string): Locator {
 
 /** The names of the cards on screen, from top to bottom. */
 export async function preparationNames(page: Page): Promise<string[]> {
+  // The title shows the name word by word, then the words only said.
   return preparationCards(page).evaluateAll((cards) =>
     cards.map((card) =>
-      (card.querySelector('.title')?.firstChild?.textContent ?? '').trim(),
+      [...card.querySelectorAll('.title .first, .title .word')]
+        .map((word) => word.textContent)
+        .join(' '),
     ),
   );
 }
@@ -261,7 +264,9 @@ export async function openPreparationCard(
 
 /** Shows the archive through the row at the end of the current methods. */
 export async function showPreparationArchive(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Archive, \d+ methods?$/ }).click();
+  await page
+    .getByRole('button', { name: /^Archive, \d+ preparations?$/ })
+    .click();
   await expect(
     page.getByRole('button', { name: 'Archive, remove filter' }),
   ).toBeVisible();
@@ -308,22 +313,17 @@ export async function preparationAction(
     .click();
 }
 
-/** Opens the detail of a method by "All details" of its card. */
+/** Opens the detail of a method by "Details" in the sheet of its card. */
 export async function openPreparationDetail(
   page: Page,
   name: string,
 ): Promise<void> {
-  await openPreparationCard(page, name);
-  await preparationCard(page, name)
-    .getByRole('button', { name: 'All details' })
-    .click();
+  await preparationAction(page, name, 'Details');
 }
 
 /** Back from the detail page to the list of the methods. */
 export async function leavePreparationDetail(page: Page): Promise<void> {
-  await page
-    .getByRole('button', { name: 'Back to preparation methods' })
-    .click();
+  await page.getByRole('button', { name: 'Back to preparations' }).click();
   await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
 }
 
@@ -346,7 +346,7 @@ export async function preparationMenuEntries(
   await openPreparationMenu(page, name);
   const entries = page.getByRole('menuitem');
   await expect(entries.first()).toBeVisible();
-  const texts = await entries.allInnerTexts();
+  const texts = await entries.allTextContents();
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
   return texts.map((entry) => entry.trim());
@@ -375,7 +375,7 @@ export function dialogTitled(page: Page, title: string | RegExp): Locator {
 
 /** The one form for adding, editing and duplicating a method. */
 export function preparationForm(page: Page): Locator {
-  return dialogTitled(page, /^(New method|Edit method)$/);
+  return dialogTitled(page, /^(New preparation|Edit preparation)$/);
 }
 
 /** The name field of the form. */
@@ -437,7 +437,7 @@ export async function pageTools(page: Page): Promise<string[]> {
 export async function openEditForm(page: Page, name: string): Promise<void> {
   await preparationAction(page, name, 'Edit');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Edit method' }),
+    page.getByRole('heading', { level: 1, name: 'Edit preparation' }),
   ).toBeVisible();
 }
 

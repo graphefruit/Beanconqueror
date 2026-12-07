@@ -1,5 +1,6 @@
-// A row of its own after the last card (V4 2.1): 8 below the card gap, as
-// a card of rows, 48 high.
+// A row of its own after the last card (V4 2.1): 8 below the card gap, 56
+// high in the raster of the rows (V5 T10): the symbol in the middle of the
+// column of the pictures, the text at the text edge, the arrow as ⌄.
 :host {
   display: block;
   margin-block: var(--bq-space-2) var(--bq-card-gap);
@@ -12,8 +13,8 @@
   gap: var(--bq-space-3);
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--bq-space-12);
-  padding: var(--bq-space-2) var(--bq-card-pad);
+  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  padding: var(--bq-space-2) var(--bq-space-4);
   border: 0;
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
@@ -33,9 +34,21 @@
   }
 
   ion-icon {
+    --size: calc(var(--bq-space-4) + var(--bq-space-1));
+
     flex: none;
-    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+    box-sizing: content-box;
+    padding-inline: calc(
+      (var(--bq-space-8) + var(--bq-space-2) - var(--size)) / 2
+    );
+    font-size: var(--size);
     color: var(--bq-text-secondary);
+  }
+
+  .chevron {
+    --size: var(--bq-space-4);
+
+    padding-inline: calc((var(--bq-space-6) - var(--size)) / 2);
   }
 }
 

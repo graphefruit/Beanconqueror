@@ -1,5 +1,5 @@
 import { MILL_ACTION } from '../../../enums/mills/millActions';
-import { MILL_CARD_BAR, millActions } from '../mill-action-rules';
+import { MILL_CARD_BAR, millMenu } from '../mill-action-rules';
 
 const A = MILL_ACTION;
 const roles = (entries: { role: MILL_ACTION }[]) =>
@@ -11,59 +11,94 @@ describe('MILL_CARD_BAR', () => {
   });
 });
 
-describe('millActions', () => {
-  it('offers the brews with their number, archiving and deleting on a card', () => {
-    const entries = millActions({ finished: false }, { brews: 12 });
+describe('millMenu', () => {
+  const groups = (entries: { role: MILL_ACTION }[][]) => entries.map(roles);
 
-    expect(roles(entries)).toEqual([A.SHOW_BREWS, A.ARCHIVE, A.DELETE]);
-    expect(entries[0]).toEqual({
+  it('has details and editing on top, then the brews, then archiving and deleting', () => {
+    const entries = millMenu({ finished: false }, { brews: 12 });
+
+    expect(groups(entries)).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.SHOW_BREWS],
+      [A.ARCHIVE, A.DELETE],
+    ]);
+    expect(entries[1][0]).toEqual({
       role: A.SHOW_BREWS,
       translationKey: 'POPOVER_SHOW_BREWS',
-      icon: 'beanconqueror-brew',
+      icon: 'reorder-three-outline',
       count: 12,
+    });
+    expect(entries[2][1]).toEqual({
+      role: A.DELETE,
+      translationKey: 'DELETE',
+      icon: 'trash-outline',
+      danger: true,
     });
   });
 
+  it('leaves out the details in the detail', () => {
+    expect(
+      groups(millMenu({ finished: false }, { brews: 12, inDetail: true }))[0],
+    ).toEqual([A.EDIT]);
+  });
+
   it('offers restoring instead of archiving for an archived grinder', () => {
-    expect(roles(millActions({ finished: true }, { brews: 3 }))).toEqual([
-      A.SHOW_BREWS,
-      A.UNARCHIVE,
-      A.DELETE,
+    expect(groups(millMenu({ finished: true }, { brews: 3 }))).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.SHOW_BREWS],
+      [A.UNARCHIVE, A.DELETE],
     ]);
   });
 
-  it('offers no brews for a grinder without any', () => {
-    expect(roles(millActions({ finished: false }, { brews: 0 }))).toEqual([
-      A.ARCHIVE,
-      A.DELETE,
+  it('draws restoring with an outline icon of Ionicons, as every entry', () => {
+    const icons = [
+      ...millMenu({ finished: false }, { brews: 3, merge: true, split: true }),
+      ...millMenu({ finished: true }, { brews: 3 }),
+    ]
+      .flat()
+      .map((entry) => entry.icon);
+
+    expect(icons).toContain('arrow-undo-outline');
+    for (const icon of icons) {
+      expect(icon).toMatch(/^[a-z-]+-outline$/);
+      expect(icon).not.toMatch(/^beanconqueror-/);
+    }
+  });
+
+  it('offers no brews for a grinder without any, and drops the empty group', () => {
+    expect(groups(millMenu({ finished: false }, { brews: 0 }))).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.ARCHIVE, A.DELETE],
     ]);
   });
 
   it('offers neither archiving nor restoring for a damaged archive mark', () => {
-    expect(roles(millActions({ finished: undefined }, { brews: 0 }))).toEqual([
-      A.DELETE,
+    expect(groups(millMenu({ finished: undefined }, { brews: 0 }))).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.DELETE],
     ]);
   });
 
-  it('offers splitting burrs off and merging before deleting', () => {
+  it('offers splitting burrs off and merging after the brews, in that order', () => {
     expect(
-      roles(
-        millActions(
-          { finished: false },
-          { brews: 2, merge: true, split: true },
-        ),
+      groups(
+        millMenu({ finished: false }, { brews: 2, merge: true, split: true }),
       ),
-    ).toEqual([A.SHOW_BREWS, A.ARCHIVE, A.SPLIT, A.MERGE, A.DELETE]);
+    ).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.SHOW_BREWS, A.SPLIT, A.MERGE],
+      [A.ARCHIVE, A.DELETE],
+    ]);
   });
 
   it('brings a merged grinder back by splitting only, and merges no archived one', () => {
     expect(
-      roles(
-        millActions(
+      groups(
+        millMenu(
           { finished: true },
           { brews: 0, merge: true, split: true, merged: true },
         ),
       ),
-    ).toEqual([A.SPLIT, A.DELETE]);
+    ).toEqual([[A.DETAIL, A.EDIT], [A.SPLIT], [A.DELETE]]);
   });
 });

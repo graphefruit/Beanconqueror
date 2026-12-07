@@ -5,21 +5,17 @@ import '../../../services/uiPreparationHelper';
 import { Signal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import {
-  ModalController,
-  NavController,
-  PopoverController,
-} from '@ionic/angular';
+import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import {
-  ActionsPopoverComponent,
-  PopoverAction,
-  PopoverItem,
-} from '../../../components/actions-popover/actions-popover.component';
+  ActionSheetComponent,
+  ActionSheetOptions,
+  SheetGroup,
+} from '../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../services/machine-link.service';
@@ -30,8 +26,11 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { PreparationActionRunner } from '../../../stores/preparations/preparation-action-runner';
-import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
-import { LONG_PRESS_HINT_KEY, PreparationMenu } from '../preparation-menu';
+import {
+  MachinePower,
+  machinePowerMenu,
+} from '../../../stores/preparations/preparation-device-rules';
+import { PreparationMenu } from '../preparation-menu';
 
 function method(fields: Partial<IPreparation> = {}): IPreparation {
   const entry = new Preparation();
@@ -47,15 +46,9 @@ const SANREMO = {
   customParams: {},
 } as IPreparation['connectedPreparationDevice'];
 
-const visible = (item: PopoverItem) =>
-  typeof item.visible === 'function' ? item.visible() : item.visible !== false;
-
-/** The roles the menu shows now. */
-function rolesOf(items: PopoverItem[]): string[] {
-  return items
-    .filter((item): item is PopoverAction => item.itemType === 'action')
-    .filter(visible)
-    .map((item) => item.role);
+/** The roles the sheet shows now. */
+function rolesOf(groups: readonly SheetGroup[]): string[] {
+  return groups.flatMap((group) => group.actions.map((entry) => entry.role));
 }
 
 /** Lets the promises that wait settle. */
@@ -67,8 +60,8 @@ async function settle(): Promise<void> {
 
 describe('PreparationMenu', () => {
   let menu: PreparationMenu;
-  let items: PopoverItem[];
-  let anchor: { element: Element; card?: boolean } | undefined;
+  let options: ActionSheetOptions;
+  const items = () => options.groups();
   let runner: jasmine.SpyObj<PreparationActionRunner>;
   let helper: jasmine.SpyObj<UIPreparationHelper>;
   let brewHelper: jasmine.SpyObj<UIBrewHelper>;
@@ -77,7 +70,6 @@ describe('PreparationMenu', () => {
   let navigateForward: jasmine.Spy;
 
   beforeEach(() => {
-    localStorage.removeItem(LONG_PRESS_HINT_KEY);
     runner = jasmine.createSpyObj<PreparationActionRunner>('Runner', [
       'archive',
       'unarchive',
@@ -100,9 +92,8 @@ describe('PreparationMenu', () => {
       'switchPower',
     ]);
     navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
-    spyOn(ActionsPopoverComponent, 'pick').and.callFake((_modals, options) => {
-      items = options.items;
-      anchor = options.anchor;
+    spyOn(ActionSheetComponent, 'pick').and.callFake((_modals, opened) => {
+      options = opened;
       return Promise.resolve('EDIT');
     });
     TestBed.configureTestingModule({
@@ -123,7 +114,6 @@ describe('PreparationMenu', () => {
         { provide: UIToast, useValue: toast },
         { provide: MachineLink, useValue: link },
         { provide: ModalController, useValue: {} },
-        { provide: PopoverController, useValue: {} },
         { provide: NavController, useValue: { navigateForward } },
         { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
       ],
@@ -131,87 +121,45 @@ describe('PreparationMenu', () => {
     menu = TestBed.inject(PreparationMenu);
   });
 
-  it('groups editing, the brews and archiving under the name of the method', async () => {
-    expect(await menu.pick(method(), new MouseEvent('click'))).toBe('EDIT');
+  it('groups the details, the brews and archiving under the name of the method', async () => {
+    TestBed.inject(TranslateService).use('de');
 
-    expect(items[0]).toEqual(
-      jasmine.objectContaining({ itemType: 'header', translationKey: 'V60' }),
-    );
-    expect(rolesOf(items)).toEqual([
-      'EDIT',
-      'DETAIL',
-      'SHOW_BREWS',
-      'BREW',
-      'REPEAT',
-      'ARCHIVE',
-      'DELETE',
+    expect(await menu.pick(method())).toBe('EDIT');
+
+    expect(options.id).toBe('preparation-actions');
+    expect(options.title).toBe('V60');
+    expect(options.tablet).toBeFalse();
+    expect(
+      items().map((group) => group.actions.map((entry) => entry.role)),
+    ).toEqual([
+      ['DETAIL', 'EDIT'],
+      ['SHOW_BREWS', 'BREW', 'REPEAT'],
+      ['ARCHIVE', 'DELETE'],
     ]);
-    const brews = items.find(
-      (item) => item.itemType === 'action' && item.role === 'SHOW_BREWS',
-    ) as PopoverAction;
-    expect(brews.translationKey).toBe('PREPARATION_MENU_BREWS · 412');
-    const remove = items.find(
-      (item) => item.itemType === 'action' && item.role === 'DELETE',
-    ) as PopoverAction;
-    expect(remove.danger).toBeTrue();
-    expect(items.filter((item) => item.itemType === 'divider').length).toBe(2);
-    expect(
-      items.filter((item) => item.itemType === 'status').filter(visible),
-    ).toEqual([]);
+    expect(items()[1].actions[0]).toEqual({
+      role: 'SHOW_BREWS',
+      translationKey: 'POPOVER_SHOW_BREWS',
+      icon: 'reorder-three-outline',
+      count: '412',
+    });
+    expect(items()[2].actions[1].danger).toBeTrue();
+    expect(items().some((group) => group.status)).toBeFalse();
   });
 
-  it('stands below the card it was opened on, else below its button', async () => {
-    const card = document.createElement('app-list-row');
-    const place = document.createElement('button');
-    card.append(place);
-    const click = new MouseEvent('click');
-    spyOnProperty(click, 'target').and.returnValue(place);
+  it('has no details in the detail', async () => {
+    await menu.pick(method(), true);
 
-    await menu.pick(method(), click);
-
-    expect(anchor.element).toBe(card);
-    expect(anchor.card).toBeTrue();
-
-    const head = document.createElement('ion-button');
-    const inDetail = new MouseEvent('click');
-    spyOnProperty(inDetail, 'target').and.returnValue(head);
-
-    await menu.pick(method(), inDetail, 'more', true);
-
-    expect(anchor.element).toBe(head);
-    expect(anchor.card).toBeFalse();
-  });
-
-  it('starts with the hint on the first long press on this device only', async () => {
-    await menu.pick(method(), new MouseEvent('click'), 'more');
-    expect(
-      items.filter((item) => item.itemType === 'status').filter(visible),
-    ).toEqual([]);
-
-    await menu.pick(method(), new MouseEvent('click'), 'longPress');
-    const hint = items.find((item) => item.itemType === 'status');
-    expect(visible(hint)).toBeTrue();
-    expect(hint.itemType === 'status' && hint.translationKey()).toBe(
-      'PREPARATION_LIST_LONG_PRESS_HINT',
-    );
-
-    await menu.pick(method(), new MouseEvent('click'), 'longPress');
-    expect(
-      visible(items.find((item) => item.itemType === 'status')),
-    ).toBeFalse();
+    expect(rolesOf(items()).slice(0, 2)).toEqual(['EDIT', 'SHOW_BREWS']);
   });
 
   it('asks the machine and offers to switch it on in standby, keeping its answer', async () => {
     link.readPower.and.resolveTo('off');
-    void menu.pick(
-      method({ connectedPreparationDevice: SANREMO }),
-      new MouseEvent('click'),
-    );
+    void menu.pick(method({ connectedPreparationDevice: SANREMO }));
     await settle();
 
-    expect(rolesOf(items)).toContain('TURN_MACHINE_ON');
-    expect(rolesOf(items)).not.toContain('TURN_MACHINE_OFF');
-    expect(rolesOf(items)).toContain('BARISTA');
+    expect(rolesOf(items())).toContain('TURN_MACHINE_ON');
+    expect(rolesOf(items())).not.toContain('TURN_MACHINE_OFF');
+    expect(rolesOf(items())).toContain('BARISTA');
     expect(menu.powers().get('p1')).toBe('off');
   });
 
@@ -220,29 +168,26 @@ describe('PreparationMenu', () => {
     link.readPower.and.returnValue(
       new Promise<MachinePower>((resolve) => (answer = resolve)),
     );
-    void menu.pick(
-      method({ connectedPreparationDevice: SANREMO }),
-      new MouseEvent('click'),
-    );
+    void menu.pick(method({ connectedPreparationDevice: SANREMO }));
     await settle();
     expect(menu.powers().get('p1')).toBeUndefined();
-    expect(rolesOf(items)).not.toContain('TURN_MACHINE_ON');
+    expect(rolesOf(items())).not.toContain('TURN_MACHINE_ON');
+    // The state heads the group that switches the machine.
+    expect(items()[1].status).toBe(machinePowerMenu('checking').status);
 
     answer('offline');
     await settle();
+    expect(items()[1].status).toBe(machinePowerMenu('offline').status);
     expect(menu.powers().get('p1')).toBe('offline');
-    expect(rolesOf(items)).not.toContain('TURN_MACHINE_ON');
-    expect(rolesOf(items)).not.toContain('TURN_MACHINE_OFF');
+    expect(rolesOf(items())).not.toContain('TURN_MACHINE_ON');
+    expect(rolesOf(items())).not.toContain('TURN_MACHINE_OFF');
   });
 
   it('offers standby while the machine is on', async () => {
     link.readPower.and.resolveTo('on');
-    void menu.pick(
-      method({ connectedPreparationDevice: SANREMO }),
-      new MouseEvent('click'),
-    );
+    void menu.pick(method({ connectedPreparationDevice: SANREMO }));
     await settle();
-    expect(rolesOf(items)).toContain('TURN_MACHINE_OFF');
+    expect(rolesOf(items())).toContain('TURN_MACHINE_OFF');
   });
 
   it('switches the machine and says whether it worked', async () => {

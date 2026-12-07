@@ -74,6 +74,8 @@ function fitsField(field: HTMLElement, text: string): boolean {
           "
           [searchName]="searchName()"
           (ionInput)="search($event)"
+          (ionFocus)="typing.emit(true)"
+          (ionBlur)="typing.emit(false)"
         />
         @if (filterSay()) {
           <button
@@ -110,6 +112,8 @@ export class ListHeadComponent {
   /** The filters set, not the sorting. */
   public readonly filterCount = input(0);
   public readonly searched = output<string>();
+  /** Whether the search is being used: it has the focus (and the keyboard). */
+  public readonly typing = output<boolean>();
   /** The button to sort and filter was chosen. */
   public readonly filter = output<void>();
 

@@ -50,10 +50,10 @@ test('preparation methods and grinders open from the profile and lead back', asy
   await startWithSkippedFirstRun(page);
 
   await openProfile(page);
-  await page.getByRole('button', { name: /^Preparation methods/ }).click();
+  await page.getByRole('button', { name: /^Preparations/ }).click();
   await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
   await expect(
-    page.getByRole('button', { name: 'Add preparation method' }),
+    page.getByRole('button', { name: 'Add preparation' }),
   ).toBeVisible();
   // The sections belong to the profile, so its tab stays selected.
   await expectProfileTabSelected(page);
@@ -212,7 +212,7 @@ for (const { from, to, add } of [
   {
     from: '/home/preparations',
     to: '/home/profile/preparations',
-    add: 'Add preparation method',
+    add: 'Add preparation',
   },
   { from: '/home/mills', to: '/home/profile/mills', add: 'Add grinder' },
 ] as const) {
@@ -230,7 +230,7 @@ for (const { from, to, add } of [
     await page.getByRole('button', { name: 'Back to Profile' }).click();
     await expect(page).toHaveURL(/\/home\/profile$/);
     await expect(
-      page.getByRole('button', { name: /^Preparation methods/ }),
+      page.getByRole('button', { name: /^Preparations/ }),
     ).toBeVisible();
   });
 }
@@ -301,13 +301,11 @@ test('the brewing parameters page still links to the preparation methods', async
   await startWithSkippedFirstRun(page);
 
   await openFromProfile(page, 'Brew fields');
-  await page
-    .getByRole('link', { name: 'Navigate to preparation methods' })
-    .click();
+  await page.getByRole('link', { name: 'Navigate to preparations' }).click();
 
   await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
   await expect(
-    page.getByRole('button', { name: 'Add preparation method' }),
+    page.getByRole('button', { name: 'Add preparation' }),
   ).toBeVisible();
   await expectProfileTabSelected(page);
   // The title scrolls with the list (V4); the bar keeps Back.
@@ -339,14 +337,14 @@ async function screenTitleIsCut(page: Page, title: string): Promise<boolean> {
 for (const language of [
   {
     name: 'English',
-    preparations: 'Preparation methods',
-    preparationsTitle: 'Preparation methods',
+    preparations: 'Preparations',
+    preparationsTitle: 'Preparations',
     grinders: 'Grinders',
     back: 'Back to Profile',
   },
   {
     name: 'German',
-    preparations: 'Zubereitungsmethoden',
+    preparations: 'Zubereitungen',
     preparationsTitle: 'Zubereitungen',
     grinders: 'Mühlen',
     back: 'Zurück zu Profil',
@@ -396,7 +394,7 @@ test('long German profile entries break at a syllable at 200 % text size', async
     document.documentElement.style.fontSize = '200%';
   });
 
-  const entry = page.getByRole('button', { name: /^Zubereitungsmethoden/ });
+  const entry = page.getByRole('button', { name: /^Zubereitungen/ });
   await expect(entry).toBeVisible();
   // The link role sits on Ionic's inner anchor; the label is slotted into the
   // item, so it is read from the host.
@@ -454,8 +452,8 @@ async function addGrinderFromProfile(page: Page): Promise<void> {
 }
 
 async function addPreparationFromProfile(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Preparation methods/ }).click();
-  await page.getByRole('button', { name: 'Add preparation method' }).click();
+  await page.getByRole('button', { name: /^Preparations/ }).click();
+  await page.getByRole('button', { name: 'Add preparation' }).click();
   await page.getByText('V60', { exact: true }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -469,7 +467,7 @@ test('the profile marks a missing grinder and names it', async ({ page }) => {
   await expect(profileDot(page)).toBeVisible();
   await openProfile(page);
   await expect(
-    page.getByRole('button', { name: 'Preparation methods None added yet' }),
+    page.getByRole('button', { name: 'Preparations None added yet' }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Grinders None added yet' }),
@@ -478,7 +476,7 @@ test('the profile marks a missing grinder and names it', async ({ page }) => {
   await addPreparationFromProfile(page);
   await expect(
     page.getByRole('button', {
-      name: 'Preparation methods 1 method',
+      name: 'Preparations 1 preparation',
       exact: true,
     }),
   ).toBeVisible();
@@ -515,7 +513,7 @@ test.describe('the Android back key', () => {
     page,
     native,
   }) => {
-    await page.getByRole('button', { name: /^Preparation methods/ }).click();
+    await page.getByRole('button', { name: /^Preparations/ }).click();
     await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
     await pressHardwareBack(page);
     await expect(page).toHaveURL(/\/home\/profile$/);
@@ -613,8 +611,8 @@ test('the barista mode is listed under equipment once a Sanremo YOU method exist
   const baristaMode = page.getByRole('button', { name: /^Baristamode/ });
   await expect(baristaMode).toHaveCount(0);
 
-  await page.getByRole('button', { name: /^Preparation methods/ }).click();
-  await page.getByRole('button', { name: 'Add preparation method' }).click();
+  await page.getByRole('button', { name: /^Preparations/ }).click();
+  await page.getByRole('button', { name: 'Add preparation' }).click();
   await page.getByText('Sanremo YOU', { exact: true }).click();
   await page.getByRole('button', { name: 'Next: connect' }).click();
   // A machine method asks for its connection next; it can be set up later.

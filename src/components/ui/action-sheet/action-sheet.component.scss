@@ -1,0 +1,154 @@
+// The sheet "More actions" (V5 T2): the head with the name and "✕", then
+// rows of at least 52 with an outline icon of 24 and the word 17/400, which
+// wraps and is never cut. Groups are 8 apart with an indented hairline; the
+// entries scroll where they need more than 90 % of the screen.
+:host {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  background: var(--bq-surface-sheet);
+  color: var(--bq-text-primary);
+
+  // Icon and gap, for the indent of the hairline.
+  --sheet-icon: min(1.5rem, 36px);
+  --sheet-gap: var(--bq-space-4);
+}
+
+:host-context(.bq-tablet) {
+  max-height: 80dvh;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--bq-space-1);
+  min-height: calc(var(--bq-touch-target) + var(--bq-space-3));
+  padding: var(--bq-space-2) var(--bq-space-1) 0 var(--bq-gutter);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: var(--bq-leading-subhead);
+  overflow-wrap: break-word;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-primary);
+  cursor: pointer;
+
+  ion-icon {
+    font-size: var(--sheet-icon);
+    color: inherit;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.menu {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-block: var(--bq-space-1)
+    calc(var(--bq-space-6) + var(--ion-safe-area-bottom));
+}
+
+.group + .group {
+  margin-block-start: var(--bq-space-1);
+
+  &::before {
+    content: '';
+    display: block;
+    height: 1px;
+    margin-block-end: var(--bq-space-1);
+    margin-inline-start: calc(
+      var(--bq-gutter) + var(--sheet-icon) + var(--sheet-gap)
+    );
+    background: var(--bq-border-card);
+  }
+}
+
+.status {
+  margin-block: 0;
+  padding: var(--bq-space-2) var(--bq-gutter);
+  padding-inline-start: calc(
+    var(--bq-gutter) + var(--sheet-icon) + var(--sheet-gap)
+  );
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: var(--sheet-gap);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.625rem var(--bq-gutter);
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 400;
+  line-height: var(--bq-leading-subhead);
+  text-align: start;
+  cursor: pointer;
+
+  &:active {
+    background: var(--bq-surface-mid);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+
+  ion-icon {
+    flex: none;
+    font-size: var(--sheet-icon);
+    color: inherit;
+  }
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.count {
+  flex: none;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+// Deleting: word and icon in the accent, no second red (D B4).
+.danger {
+  color: var(--bq-text-accent);
+}

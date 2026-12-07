@@ -166,7 +166,7 @@ describe('PreparationFormComponent', () => {
     it('is "New method" with type and style first and asks what it records', () => {
       show({ type: PREPARATION_TYPES.V60 });
 
-      expect(text('[role="heading"]')).toBe('New method');
+      expect(text('[role="heading"]')).toBe('New preparation');
       expect(order()).toEqual([
         'Type',
         'Name',
@@ -444,7 +444,7 @@ describe('PreparationFormComponent', () => {
     it('is "Edit method" with name, photo, note, type, accessories and fields', () => {
       show({ preparation: entries()[0] });
 
-      expect(text('[role="heading"]')).toBe('Edit method');
+      expect(text('[role="heading"]')).toBe('Edit preparation');
       expect(
         element()
           .querySelector('ion-buttons ion-button')

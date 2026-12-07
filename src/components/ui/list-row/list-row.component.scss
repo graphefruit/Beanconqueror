@@ -1,13 +1,20 @@
-// The object card of the concept (V4 12.3): head, then the bar of an open
-// card, then the values, 8 apart, 12 inside, on the page gutter.
+// The object card (V5 T1): head with the arrow at its end, the values, then
+// the actions of an open card 12 below them; 8 apart, 12 inside, on the page
+// gutter, no lines.
+// A closed row without values is 72 high (V5 T10): 8 above and below a
+// head of at least 56, 16 at the sides; an open one keeps 16 below.
 :host {
+  // 16 grows with the text up to 24 (V5 T1, large text).
+  --chevron-size: clamp(var(--bq-space-4), 1rem, var(--bq-space-6));
+
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--bq-stack);
+  container-type: inline-size;
   margin-block: 0 var(--bq-card-gap);
   margin-inline: var(--bq-gutter);
-  padding: var(--bq-card-pad);
+  padding: var(--bq-space-2) var(--bq-space-4);
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
   box-shadow:
@@ -17,17 +24,18 @@
 }
 
 :host(.open) {
+  padding-bottom: var(--bq-space-4);
   background: var(--bq-surface-card-open);
-  box-shadow:
-    var(--bq-shadow-card-open),
-    inset 0 0 0 1px var(--bq-card-edge-open);
+  box-shadow: var(--bq-shadow-card-open);
 }
 
+// Picture and arrow on the middle of the text (V5 T10).
 .head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--bq-space-3);
   width: 100%;
+  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
   padding: 0;
   border: 0;
   background: transparent;
@@ -55,8 +63,40 @@
 }
 
 .panel {
+  margin-block-start: var(--bq-space-1);
+}
+
+// What an open card adds lies above the button of the head.
+.panel,
+.extra {
   position: relative;
   z-index: 1;
+}
+
+.extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-stack);
+
+  &:empty {
+    display: none;
+  }
+}
+
+// At the end of the head in a column of 24, at the same place open and
+// closed; turned on an open card.
+.chevron {
+  flex: none;
+  align-self: center;
+  box-sizing: content-box;
+  padding-inline: calc((var(--bq-space-6) - var(--chevron-size)) / 2);
+  font-size: var(--chevron-size);
+  color: var(--bq-text-secondary);
+  transition: transform 0.2s;
+}
+
+:host(.open) .chevron {
+  transform: rotate(180deg);
 }
 
 .lead {
@@ -84,6 +124,22 @@
   line-height: var(--bq-leading-caption);
   font-weight: 600;
   overflow-wrap: anywhere;
+  hyphenate-limit-chars: 6 3 3;
+}
+
+// The name breaks between words; only a word wider than its line is
+// hyphenated (V5 T10): each further word is a box no wider than the line,
+// so it moves down whole, and is hyphenated inside only when it does not
+// fit a line. The first word stays inline, as it may start beside the
+// picture at large text. A word without hyphens still breaks anywhere.
+.first,
+.word {
+  hyphens: auto;
+}
+
+.word {
+  display: inline-block;
+  max-width: 100%;
 }
 
 .side,
@@ -94,68 +150,40 @@
   overflow-wrap: anywhere;
 }
 
-// The values with the chevron at the end of their line; the words of the
-// first card move to a line of their own where they do not fit beside.
-.values {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--bq-space-2);
+// The parts wrap as a whole, never inside "1,312 brews". The dot before a
+// part lies in the margin cut off at the start of the line, so a line never
+// starts with it.
+.sub {
+  display: block;
+  overflow: hidden;
 }
 
-.shown {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: var(--bq-stack);
-  min-width: min(100%, 6em);
+.parts {
+  display: block;
+  margin-inline-start: -1em;
 }
 
-// The values as blocks: a line of 14 is no higher than its text.
-.shown > span {
-  display: flex;
-  flex-direction: column;
-}
+.part {
+  display: inline-block;
+  max-width: 100%;
 
-// What an open card adds below its values lies above the button of the head.
-.extra {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-stack);
-}
-
-.more {
-  display: flex;
-  align-items: center;
-  gap: var(--bq-space-1);
-  margin-inline-start: auto;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  font-weight: 600;
-  color: var(--bq-text-secondary);
-  white-space: nowrap;
-
-  ion-icon {
-    flex: none;
-    transition: transform 0.2s;
+  &::before {
+    content: '·';
+    display: inline-block;
+    width: 1em;
+    text-align: center;
   }
 }
 
-// With its words the chevron takes a line of its own, so the values keep
-// their width.
-.more.word {
-  flex-basis: 100%;
-  justify-content: flex-end;
-}
+// The values as blocks: a line of 14 is no higher than its text.
+.values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-stack);
 
-.more.word.beside {
-  flex-basis: auto;
-}
-
-:host(.open) .more ion-icon {
-  transform: rotate(180deg);
+  &:empty {
+    display: none;
+  }
 }
 
 // The card shown beside the list keeps its area and gets a 2px ink frame
@@ -165,4 +193,69 @@
   box-shadow:
     var(--bq-shadow-card),
     inset 0 0 0 2px var(--bq-text-primary);
+}
+
+// Large text (from about 150 % at 320 pt, as the actions below): the
+// picture beside the first line, the text runs below it over the full
+// width, one part of the line below the title per line; the arrow stays on
+// the first line, which keeps room for it.
+@container (max-width: 12.5em) {
+  .head {
+    display: flow-root;
+  }
+
+  .lead {
+    float: inline-start;
+    margin-block-start: calc(
+      (
+          var(--bq-type-lead) *
+            var(--bq-leading-caption) - var(--bq-space-8) - var(--bq-space-2)
+        ) /
+        2
+    );
+    margin-inline-end: var(--bq-space-3);
+  }
+
+  .text,
+  .line,
+  .side {
+    display: block;
+  }
+
+  .title::before {
+    content: '';
+    float: inline-end;
+    width: calc(var(--chevron-size) + var(--bq-space-1));
+    height: 1px;
+  }
+
+  .sub {
+    margin-block-start: var(--bq-text-gap);
+    overflow: visible;
+  }
+
+  .parts {
+    margin-inline-start: 0;
+  }
+
+  .part {
+    display: block;
+
+    &::before {
+      content: none;
+    }
+  }
+
+  .chevron {
+    position: absolute;
+    top: calc(
+      var(--bq-space-2) +
+        (
+          var(--bq-type-lead) * var(--bq-leading-caption) - var(--chevron-size)
+        ) /
+        2
+    );
+    inset-inline-end: var(--bq-space-4);
+    padding-inline: 0;
+  }
 }

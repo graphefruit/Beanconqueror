@@ -4,7 +4,7 @@ import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBre
 
 /**
  * What the brew form, the brew details and the toolbar of the brew form show
- * for a preparation method. Which fields are shown and in which order is laid
+ * for a preparation. Which fields are shown and in which order is laid
  * out by `brewFieldLayout`.
  */
 
