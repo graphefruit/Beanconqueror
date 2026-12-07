@@ -95,14 +95,6 @@ export type PickedDeviceConnection = 'connected' | 'failed' | 'timeout';
 /** How connecting the scale the app wants went; 'stale' when another one was wanted meanwhile. */
 export type ScaleConnection = 'connected' | 'not-found' | 'stale';
 
-/** A scale connected or disconnected, with its id. */
-export interface ScaleEvent {
-  readonly type:
-    | CoffeeBluetoothServiceEvent.CONNECTED_SCALE
-    | CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE;
-  readonly id: string;
-}
-
 /** How long one search for the wanted scale runs. */
 export const SCALE_SEARCH_MS = 10_000;
 /** How long connecting the wanted scale may take; `ble.connect` waits without end on iOS. */
@@ -172,7 +164,6 @@ export class CoffeeBluetoothDevicesService {
   public ready: boolean;
   private readonly logger: Logger;
   private eventSubject = new Subject<CoffeeBluetoothServiceEvent>();
-  private readonly scaleEventSubject = new Subject<ScaleEvent>();
 
   /**
    * The scale the app wants now (two scales by brewing style); undefined
@@ -222,11 +213,6 @@ export class CoffeeBluetoothDevicesService {
   }
   public attachOnEvent(): Observable<CoffeeBluetoothServiceEvent> {
     return this.eventSubject.asObservable();
-  }
-
-  /** CONNECTED_SCALE and DISCONNECTED_SCALE with the id of the scale. */
-  public attachOnScaleEvent(): Observable<ScaleEvent> {
-    return this.scaleEventSubject.asObservable();
   }
 
   /** The id of the scale the app wants now; '' for none. */
@@ -1559,7 +1545,7 @@ export class CoffeeBluetoothDevicesService {
             _wasConnected = false;
           }
 
-          this.disconnectCallback(deviceId);
+          this.disconnectCallback();
           errorCallback();
 
           if (!wanted()) {
@@ -1941,14 +1927,10 @@ export class CoffeeBluetoothDevicesService {
         this.deviceState.setScaleSearch({ id: search.id, state: 'connected' });
       }
       this.__sendEvent(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
-      this.scaleEventSubject.next({
-        type: CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
-        id: deviceId,
-      });
     }
   }
 
-  private disconnectCallback(deviceId: string) {
+  private disconnectCallback() {
     if (this.scale) {
       this.scale.disconnectTriggered();
       this.scale = null;
@@ -1957,10 +1939,6 @@ export class CoffeeBluetoothDevicesService {
     }
     // Send disconnect callback, even if scale is already null/not existing anymore
     this.__sendEvent(CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE);
-    this.scaleEventSubject.next({
-      type: CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
-      id: deviceId,
-    });
   }
 
   private connectPressureCallback(

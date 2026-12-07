@@ -798,7 +798,7 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
   let settings: Record<string, unknown>;
   let scans: Found[];
   let connections: Map<string, Callbacks[]>;
-  let scaleEvents: { type: CoffeeBluetoothServiceEvent; id: string }[];
+  let scaleEvents: CoffeeBluetoothServiceEvent[];
   let active: boolean;
   let subscriptions: Subscription;
 
@@ -888,9 +888,14 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
     });
     service = TestBed.inject(CoffeeBluetoothDevicesService);
     deviceState = TestBed.inject(DeviceState);
-    subscriptions = service
-      .attachOnScaleEvent()
-      .subscribe((event) => scaleEvents.push(event));
+    subscriptions = service.attachOnEvent().subscribe((event) => {
+      if (
+        event === CoffeeBluetoothServiceEvent.CONNECTED_SCALE ||
+        event === CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE
+      ) {
+        scaleEvents.push(event);
+      }
+    });
   });
 
   afterEach(() => {
@@ -908,7 +913,7 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
   }
 
   it(
-    'searches the wanted scale, connects it and tells its id',
+    'searches the wanted scale, connects it and tells it',
     withMockClock(async () => {
       const { result } = await connectEspresso();
       expect(deviceState.scaleSearch()).toEqual({ id: E, state: 'searching' });
@@ -917,7 +922,7 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
       expect(await result).toBe('connected');
       expect(service.getScale()?.device_id).toBe(E);
       expect(scaleEvents).toEqual([
-        { type: CoffeeBluetoothServiceEvent.CONNECTED_SCALE, id: E },
+        CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
       ]);
       expect(deviceState.scaleSearch()).toEqual({ id: E, state: 'connected' });
       expect(service.scaleTarget()).toBe(E);
@@ -935,11 +940,10 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
       await advance(2000);
 
       expect(connectCalls(E)).toBe(2);
-      expect(scaleEvents.map((event) => event.type)).toEqual([
+      expect(scaleEvents).toEqual([
         CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
         CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
       ]);
-      expect(scaleEvents[1].id).toBe(E);
     }),
   );
 

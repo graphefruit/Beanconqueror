@@ -1562,8 +1562,7 @@
         "USE_OTHER": "{{name}} verwenden",
         "USE_OTHER_A11Y": "{{name}} für diese Brühung verwenden",
         "PREP_SCALE": "Waage: {{name}}",
-        "FORGOTTEN_PROMOTED": "{{name}} vergessen. {{other}} verwendet jetzt: Alles",
-        "SCALES": "Waagen"
+        "FORGOTTEN_PROMOTED": "{{name}} vergessen. {{other}} verwendet jetzt: Alles"
     },
     "BLUETOOTH_SWITCH_DEVICE": "Gerät wechseln",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "Generiere QR-Code \/ NFC",

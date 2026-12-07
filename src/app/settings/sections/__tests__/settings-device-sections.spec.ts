@@ -133,21 +133,6 @@ describe('settings of the Bluetooth devices', () => {
         } as never);
       });
 
-      it('disconnects one scale, which gives up its role, and the other one is for everything', async () => {
-        harness.bluetooth.getScale.and.returnValue({
-          device_id: E,
-        } as BluetoothScale);
-
-        expect(await devices.disconnectScale(E)).toBeTrue();
-
-        expect(harness.bluetooth.disconnect.calls.mostRecent().args).toEqual([
-          E,
-        ]);
-        expect(harness.stored().scale_setups).toEqual([{ id: F, role: 'all' }]);
-        expect(harness.stored().scale_id).toBe(F);
-        expect(harness.stored().scale_type).toBe('LUNAR' as never);
-      });
-
       it('only disconnects the connected scale from the device menu, both keep their roles', async () => {
         harness.bluetooth.getScale.and.returnValue({
           device_id: F,

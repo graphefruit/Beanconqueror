@@ -117,11 +117,6 @@ export class SettingsDevices {
     return this.leave(type, {});
   }
 
-  /** `disconnect` for one of two scales; it gives up its role (see withoutScaleSetup). */
-  public disconnectScale(id: string): Promise<boolean> {
-    return this.leave(BluetoothTypes.SCALE, {}, id);
-  }
-
   /**
    * "Add a second scale": the chooser connects it without touching the
    * first one; resolves the added scale, which still needs its role.

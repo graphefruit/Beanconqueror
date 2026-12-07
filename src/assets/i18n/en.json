@@ -1562,8 +1562,7 @@
         "USE_OTHER": "Use {{name}}",
         "USE_OTHER_A11Y": "Use {{name}} for this brew",
         "PREP_SCALE": "Scale: {{name}}",
-        "FORGOTTEN_PROMOTED": "{{name}} forgotten. {{other}} is now used for: Everything",
-        "SCALES": "Scales"
+        "FORGOTTEN_PROMOTED": "{{name}} forgotten. {{other}} is now used for: Everything"
     },
     "BLUETOOTH_SWITCH_DEVICE": "Switch device",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "Generate share code \/ nfc",
