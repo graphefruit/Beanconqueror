@@ -85,15 +85,17 @@ describe('brew marks', () => {
   });
 
   it('marks the stop weight as a line on the weight axis, in the language, with one decimal', () => {
-    expect(brewMarks(brew(), ESPRESSO, t, 'de', { liveTarget: 36 })).toEqual([
-      {
-        id: 'target',
-        kind: 'hline',
-        y: 36,
-        axisId: 'weight',
-        label: 'Stop at weight 36,0 g',
-      },
-    ]);
+    expect(brewMarks(brew(), ESPRESSO, t, 'de', { webhookTarget: 36 })).toEqual(
+      [
+        {
+          id: 'target',
+          kind: 'hline',
+          y: 36,
+          axisId: 'weight',
+          label: 'Stop at weight 36,0 g',
+        },
+      ],
+    );
   });
 
   it('reads the method and language of the app', () => {
@@ -107,10 +109,39 @@ describe('brew marks', () => {
         ...brew({ coffee_blooming_time: 5 }),
         getPreparation: () => ({ style_type: ESPRESSO }),
       },
-      { liveTarget: 36.5 },
+      { webhookTarget: 36.5 },
     );
     expect(marks.map((m) => m.kind)).toEqual(['range', 'hline']);
     expect(marks[1].label).toBe('Stop at weight 36.5 g');
+  });
+
+  it('marks no stop weight a brew kept from a machine its method does not have', () => {
+    const translate = {
+      instant: (key: string, params?: Record<string, string>) => t(key, params),
+      getCurrentLang: () => 'en',
+    };
+    const kept = brew({
+      preparationDeviceBrew: {
+        type: PreparationDeviceType.SANREMO_YOU,
+        params: { stopAtWeight: 36 },
+      },
+    });
+    const method = (type: PreparationDeviceType) => ({
+      ...kept,
+      getPreparation: () => ({
+        style_type: POUR_OVER,
+        connectedPreparationDevice: { type },
+      }),
+    });
+
+    expect(brewMarksIn(translate, method(PreparationDeviceType.NONE))).toEqual(
+      [],
+    );
+    expect(
+      brewMarksIn(translate, method(PreparationDeviceType.SANREMO_YOU)).map(
+        (m) => m.y,
+      ),
+    ).toEqual([36]);
   });
 
   it('keeps at most one mark of each kind, so a brew has three at most', () => {
@@ -119,7 +150,7 @@ describe('brew marks', () => {
       ESPRESSO,
       t,
       'en',
-      { liveTarget: 36 },
+      { webhookTarget: 36 },
     );
     expect(marks.map((m) => m.id)).toEqual(['bloom', 'firstDrip', 'target']);
   });
@@ -143,6 +174,19 @@ describe('brew marks', () => {
           params: { scriptStartId: 2, scriptAtWeightReachedNumber: 40 },
         }),
       ).toBe(40);
+    });
+
+    it('is none where the Xenia starts a script of its own at weight, as that need not stop', () => {
+      expect(
+        brewTargetWeight({
+          type: PreparationDeviceType.XENIA,
+          params: {
+            scriptStartId: 2,
+            scriptAtWeightReachedId: 5,
+            scriptAtWeightReachedNumber: 40,
+          },
+        }),
+      ).toBeUndefined();
     });
 
     it('is none where the machine stops nothing at that weight', () => {
@@ -169,16 +213,36 @@ describe('brew marks', () => {
       ).toBeUndefined();
     });
 
-    it('is the stop weight of the running brew before that of its machine', () => {
+    const sanremo = {
+      type: PreparationDeviceType.SANREMO_YOU,
+      params: { stopAtWeight: 36 },
+    };
+
+    it('is the weight of the running barista program before the one the machine kept', () => {
+      expect(brewTargetWeight(sanremo, { programTarget: 38 })).toBe(38);
+      expect(brewTargetWeight(sanremo, { programTarget: 0 })).toBeUndefined();
+    });
+
+    it('is none of the machine while it is not connected and stops nothing', () => {
       expect(
-        brewTargetWeight(
-          {
-            type: PreparationDeviceType.SANREMO_YOU,
-            params: { stopAtWeight: 36 },
-          },
-          38,
-        ),
-      ).toBe(38);
+        brewTargetWeight(sanremo, { machineConnected: false }),
+      ).toBeUndefined();
+      expect(
+        brewTargetWeight(sanremo, {
+          machineConnected: false,
+          webhookTarget: 40,
+        }),
+      ).toBe(40);
+      expect(brewTargetWeight(sanremo, { machineConnected: true })).toBe(36);
+    });
+
+    it('is the first that stops, of the machine and the webhook', () => {
+      expect(brewTargetWeight(sanremo, { webhookTarget: 40 })).toBe(36);
+      expect(brewTargetWeight(sanremo, { webhookTarget: 30 })).toBe(30);
+      expect(
+        brewTargetWeight(sanremo, { programTarget: 0, webhookTarget: 40 }),
+      ).toBe(40);
+      expect(brewTargetWeight(undefined, { webhookTarget: 40 })).toBe(40);
     });
 
     it('is none without a machine weight or with zero', () => {
@@ -227,7 +291,7 @@ describe('brew marks', () => {
       ESPRESSO,
       t,
       'en',
-      { liveTarget: 36 },
+      { webhookTarget: 36 },
     );
     expect(markExtent(marks, 'weight')).toEqual({ min: 36, max: 36 });
     expect(markExtent(marks, 'pressure')).toBeNull();

@@ -96,10 +96,12 @@ describe('BrewBrewingGraphComponent marks', () => {
 
   it('names the marks for screen readers and offers the first drip button', () => {
     data.coffee_first_drip_time = 7;
-    data.preparationDeviceBrew = {
-      type: PreparationDeviceType.SANREMO_YOU,
-      params: { stopAtWeight: 36 },
-    };
+    Object.assign(component, {
+      webhookTargetWeight: 36,
+      settings: {
+        brew_by_weight_webhook: { active: true, url: 'https://example.org' },
+      },
+    });
     component.ngDoCheck();
 
     expect(component.graphLabel()).toBe(
@@ -132,7 +134,12 @@ describe('BrewBrewingGraphComponent marks', () => {
     expect(form.marks[0]).toEqual([]);
   });
 
-  it('marks the stop weight of the barista program before the webhook', () => {
+  it('marks the stop weight of the barista program, earlier than the webhook', () => {
+    Object.assign(component.brewComponent, {
+      brewBrewingPreparationDeviceEl: {
+        preparationDeviceConnected: () => true,
+      },
+    });
     Object.assign(component, {
       baristaModeTargetWeight: 36,
       webhookTargetWeight: 40,
@@ -144,6 +151,78 @@ describe('BrewBrewingGraphComponent marks', () => {
     expect(form.marks[0][0]).toEqual(
       jasmine.objectContaining({ id: 'target', y: 36 }),
     );
+  });
+
+  describe('stop weight of the machine', () => {
+    let connected: boolean;
+
+    beforeEach(() => {
+      connected = true;
+      data.preparationDeviceBrew = {
+        type: PreparationDeviceType.MOVE2,
+        params: { stopAtWeight: 36 },
+      };
+      data.getPreparation().connectedPreparationDevice.type =
+        PreparationDeviceType.MOVE2;
+      Object.assign(component.brewComponent, {
+        brewBrewingPreparationDeviceEl: {
+          preparationDeviceConnected: () => connected,
+        },
+      });
+    });
+
+    it('is marked while the machine is connected and can stop the brew', () => {
+      component.ngDoCheck();
+      expect(form.marks[0]).toEqual([
+        jasmine.objectContaining({ id: 'target', y: 36 }),
+      ]);
+    });
+
+    it('is not marked while the machine is not connected, as nothing stops', () => {
+      connected = false;
+      component.ngDoCheck();
+      expect(form.marks[0]).toEqual([]);
+    });
+
+    it('gives way to an earlier webhook, the first stop that fires', () => {
+      Object.assign(component, {
+        webhookTargetWeight: 30,
+        settings: {
+          brew_by_weight_webhook: { active: true, url: 'https://example.org' },
+        },
+      });
+      component.ngDoCheck();
+      expect(form.marks[0]).toEqual([
+        jasmine.objectContaining({ id: 'target', y: 30 }),
+      ]);
+    });
+
+    it('stays before a later webhook, as the machine stops first', () => {
+      Object.assign(component, {
+        webhookTargetWeight: 40,
+        settings: {
+          brew_by_weight_webhook: { active: true, url: 'https://example.org' },
+        },
+      });
+      component.ngDoCheck();
+      expect(form.marks[0]).toEqual([
+        jasmine.objectContaining({ id: 'target', y: 36 }),
+      ]);
+    });
+  });
+
+  it('marks the webhook under a barista program that stops at nothing', () => {
+    Object.assign(component, {
+      baristaModeTargetWeight: 0,
+      webhookTargetWeight: 40,
+      settings: {
+        brew_by_weight_webhook: { active: true, url: 'https://example.org' },
+      },
+    });
+    component.ngDoCheck();
+    expect(form.marks[0]).toEqual([
+      jasmine.objectContaining({ id: 'target', y: 40 }),
+    ]);
   });
 
   it('offers no button where the first drip has no field to change it', () => {

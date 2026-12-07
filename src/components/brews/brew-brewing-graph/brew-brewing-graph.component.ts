@@ -994,12 +994,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     const marks = brewMarksIn(this.translate, this.data, {
-      liveTarget:
-        this.baristaModeTargetWeight ??
-        webhookStopWeight(
-          this.settings?.brew_by_weight_webhook,
-          this.webhookTargetWeight,
-        ),
+      machineConnected:
+        !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected(),
+      programTarget: this.baristaModeTargetWeight,
+      webhookTarget: webhookStopWeight(
+        this.settings?.brew_by_weight_webhook,
+        this.webhookTargetWeight,
+      ),
       firstDripTappable: !!this.brewComponent?.brewFirstDripTime,
     });
     const key = JSON.stringify(marks);

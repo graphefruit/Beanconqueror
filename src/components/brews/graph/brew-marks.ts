@@ -24,8 +24,15 @@ export type MarkedBrew = Pick<
 type Texts = (key: string, params?: Record<string, string>) => string;
 
 export interface MarkOptions {
-  /** The stop weight the running brew stops at (barista program, webhook). */
-  liveTarget?: number;
+  /**
+   * Whether the machine can stop the running brew: the brew form knows, a
+   * saved brew kept the stop weight of the machine it was made with.
+   */
+  machineConnected?: boolean;
+  /** The stop weight of the running barista program, 0 if it stops at none. */
+  programTarget?: number;
+  /** The weight the brew-by-weight webhook fires at (webhookStopWeight). */
+  webhookTarget?: number;
   /** The first drip can be changed by a tap on its mark (the brew form). */
   firstDripTappable?: boolean;
 }
@@ -39,25 +46,21 @@ function positive(value: unknown): number | undefined {
 }
 
 /**
- * The weight a brew stops at: the one of the running brew, else the stop
- * weight its machine kept (Sanremo YOU unless it only listens, Move 2, the
- * Xenia script at weight once a script started the shot).
+ * The stop weight a machine kept: Sanremo YOU unless it only listens, Move 2,
+ * the Xenia stop at weight once a script started the shot (a script of its
+ * own at weight need not stop it).
  */
-export function brewTargetWeight(
+function machineStopWeight(
   device: MarkedBrew['preparationDeviceBrew'],
-  liveTarget?: number,
 ): number | undefined {
-  const live = positive(liveTarget);
-  if (live !== undefined || !device) {
-    return live;
-  }
-  const params = (device.params ?? {}) as {
+  const params = (device?.params ?? {}) as {
     stopAtWeight?: unknown;
     selectedMode?: unknown;
     scriptStartId?: unknown;
+    scriptAtWeightReachedId?: unknown;
     scriptAtWeightReachedNumber?: unknown;
   };
-  switch (device.type) {
+  switch (device?.type) {
     case PreparationDeviceType.SANREMO_YOU:
       return params.selectedMode === SanremoYOUMode.LISTENING
         ? undefined
@@ -65,12 +68,33 @@ export function brewTargetWeight(
     case PreparationDeviceType.MOVE2:
       return positive(params.stopAtWeight);
     case PreparationDeviceType.XENIA:
-      return positive(params.scriptStartId)
+      return positive(params.scriptStartId) &&
+        !positive(params.scriptAtWeightReachedId)
         ? positive(params.scriptAtWeightReachedNumber)
         : undefined;
     default:
       return undefined;
   }
+}
+
+/**
+ * The weight a brew stops at: the first of its machine (the running barista
+ * program, else the stop weight the machine kept) and its webhook.
+ */
+export function brewTargetWeight(
+  device: MarkedBrew['preparationDeviceBrew'],
+  options: Omit<MarkOptions, 'firstDripTappable'> = {},
+): number | undefined {
+  const machine =
+    options.machineConnected === false
+      ? undefined
+      : options.programTarget !== undefined
+        ? positive(options.programTarget)
+        : machineStopWeight(device);
+  const webhook = positive(options.webhookTarget);
+  return machine !== undefined && webhook !== undefined
+    ? Math.min(machine, webhook)
+    : (machine ?? webhook);
 }
 
 /**
@@ -124,10 +148,7 @@ export function brewMarks(
       ...(options.firstDripTappable ? { tappable: true } : {}),
     });
   }
-  const target = brewTargetWeight(
-    brew.preparationDeviceBrew,
-    options.liveTarget,
-  );
+  const target = brewTargetWeight(brew.preparationDeviceBrew, options);
   if (target !== undefined) {
     marks.push({
       id: 'target',
@@ -142,20 +163,37 @@ export function brewMarks(
   return marks;
 }
 
-/** `brewMarks` of a brew, in the language of the app. */
+/**
+ * `brewMarks` of a brew, in the language of the app. The stop weight of a
+ * machine counts only while the method has that machine: it stays on a brew
+ * moved to another method or repeated with one.
+ */
 export function brewMarksIn(
   translate: {
     instant(key: string, params?: object): string;
     getCurrentLang(): string | undefined;
   },
   brew: MarkedBrew & {
-    getPreparation(): { style_type: PREPARATION_STYLE_TYPE } | undefined;
+    getPreparation():
+      | {
+          style_type: PREPARATION_STYLE_TYPE;
+          connectedPreparationDevice?: { type: PreparationDeviceType };
+        }
+      | undefined;
   },
   options?: MarkOptions,
 ): ChartAnnotation[] {
+  const preparation = brew.getPreparation();
+  const device = brew.preparationDeviceBrew;
   return brewMarks(
-    brew,
-    brew.getPreparation()?.style_type,
+    {
+      ...brew,
+      preparationDeviceBrew:
+        device?.type === preparation?.connectedPreparationDevice?.type
+          ? device
+          : undefined,
+    },
+    preparation?.style_type,
     (key, params) => String(translate.instant(key, params)),
     translate.getCurrentLang() ?? 'en',
     options,
