@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { MANAGE_ROWS } from '../brew-order';
+import { MANAGE_ROWS } from '../../../stores/brews/brew-field-rows-rules';
 import { BrewParameterSwitchesComponent } from '../brew-parameter-switches/brew-parameter-switches.component';
 import { CustomParameters } from '../custom-parameter-editor';
 

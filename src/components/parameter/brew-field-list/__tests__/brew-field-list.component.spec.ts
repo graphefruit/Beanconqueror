@@ -92,7 +92,7 @@ describe('BrewFieldListComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     const rows = items(fixture);
 
-    expect(rows.length).toBe(26);
+    expect(rows.length).toBe(25);
     expect(rows.every((row) => row.getAttribute('role') === 'listitem')).toBe(
       true,
     );
@@ -107,11 +107,11 @@ describe('BrewFieldListComponent', () => {
       ([key, on]) => on && key !== 'set_last_coffee_brew',
     ).length;
     expect(element.querySelector('.list-count')?.textContent?.trim()).toBe(
-      `${inForm} von 26 im Formular`,
+      `${inForm} von 25 im Formular`,
     );
     expect(
       element.querySelector('ion-list.fields')?.getAttribute('aria-label'),
-    ).toBe(`Felder, ${inForm} von 26 im Formular`);
+    ).toBe(`Felder, ${inForm} von 25 im Formular`);
   });
 
   it('shows "always" for the bean and a named switch for the others, the handle hidden', async () => {
@@ -204,6 +204,58 @@ describe('BrewFieldListComponent', () => {
         .map((row) => row.id),
     ).toEqual(['brew-field-brew_quantity']);
     expect(changes).toBe(1);
+  });
+
+  it('keeps the moves still being written when an earlier one is done', async () => {
+    const preparation = method();
+    const fixture = await render(preparation);
+    const list = fixture.componentInstance;
+    const saves: (() => void)[] = [];
+    saveCustomParameters.and.callFake(
+      () => new Promise<boolean>((resolve) => saves.push(() => resolve(true))),
+    );
+    const first = () =>
+      list
+        .rows()
+        .slice(0, 4)
+        .map((row) => row.key);
+    const flush = async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+    };
+
+    // "Down" three times on the bean while the first move is written.
+    void list.move({ from: 0, to: 1 });
+    void list.move({ from: 1, to: 2 });
+    void list.move({ from: 2, to: 3 });
+    await flush();
+    saves.shift()();
+    await flush();
+
+    expect(first()).toEqual([
+      'grind_size',
+      'brew_quantity',
+      'grind_weight',
+      'bean_type',
+    ]);
+
+    // One more, from what is shown; then all are written.
+    const last = list.move({ from: 3, to: 4 });
+    while (saves.length > 0 || saveCustomParameters.calls.count() < 4) {
+      saves.shift()?.();
+      await flush();
+    }
+    await last;
+    await flush();
+
+    expect(preparation.brew_order.fields.slice(0, 5)).toEqual([
+      'grind_size',
+      'brew_quantity',
+      'grind_weight',
+      'brew_temperature',
+      'bean_type',
+    ]);
+    expect(list.rows()[4].key).toBe('bean_type');
   });
 
   it('opens the sheet of a field with the list, and comes back to its row', async () => {

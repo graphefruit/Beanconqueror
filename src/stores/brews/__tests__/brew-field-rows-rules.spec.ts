@@ -1,6 +1,9 @@
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
-import { writtenBrewOrder } from '../../../stores/brews/brew-field-order-rules';
+import {
+  readBrewFieldOrder,
+  writtenBrewOrder,
+} from '../brew-field-order-rules';
 import {
   brewFieldRows,
   brewOrderEntries,
@@ -8,7 +11,7 @@ import {
   DEFAULT_ROWS,
   LIST_VIEW_ROWS,
   MANAGE_ROWS,
-} from '../brew-order';
+} from '../brew-field-rows-rules';
 
 describe('brew order', () => {
   it('lists all fields in the order of the form, with their labels', () => {
@@ -107,7 +110,7 @@ describe('brew order', () => {
     it('has one row per field in the order of the form, the fixed ones always in it', () => {
       const rows = brewFieldRows(method(), false);
 
-      expect(rows.length).toBe(26);
+      expect(rows.length).toBe(25);
       expect(rows.slice(0, 3).map((row) => row.key)).toEqual([
         'grind_size',
         'bean_type',
@@ -117,7 +120,38 @@ describe('brew order', () => {
       expect(bean.always).toBeTrue();
       expect(bean.inForm).toBeTrue();
       expect(rows[0].always).toBeFalse();
-      expect(rows.find((row) => row.key === 'mill').always).toBeTrue();
+      expect(rows.find((row) => row.key === 'mill').always).toBeFalse();
+    });
+
+    it('switches the grinder like any field, also on again once it is off', () => {
+      const preparation = method();
+      preparation.manage_parameters.mill = false;
+
+      expect(
+        brewFieldRows(preparation, false).find((row) => row.key === 'mill'),
+      ).toEqual(
+        jasmine.objectContaining({
+          inForm: false,
+          always: false,
+          formLocked: false,
+        }),
+      );
+    });
+
+    it('lists the temperature time only while it is in the form, at its place', () => {
+      const preparation = method();
+      const keys = () =>
+        brewFieldRows(preparation, false).map((row) => row.key);
+
+      expect(keys()).not.toContain('brew_temperature_time');
+
+      preparation.manage_parameters.brew_temperature_time = true;
+      expect(keys().length).toBe(26);
+      expect(keys().indexOf('brew_temperature_time')).toBe(
+        readBrewFieldOrder(preparation.brew_order).indexOf(
+          'brew_temperature_time',
+        ),
+      );
     });
 
     it('locks the water amount of an espresso off', () => {

@@ -8,11 +8,11 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { LIVE_REGION } from '../../../../services/a11y/live-region';
 import { ScreenReaderState } from '../../../../services/a11y/screen-reader-state.service';
 import { movedBrewFields } from '../../../../stores/brews/brew-field-order-rules';
+import { brewFieldRows } from '../../../../stores/brews/brew-field-rows-rules';
 import type {
   BrewFieldSheetHost,
   ShownBrewField,
 } from '../../brew-field-list/brew-field-list.component';
-import { brewFieldRows } from '../../brew-order';
 import { BrewFieldSheetComponent } from '../brew-field-sheet.component';
 
 /** A list of three fields that switches and moves them as the real one. */

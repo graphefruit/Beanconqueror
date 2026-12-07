@@ -9,9 +9,9 @@ import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
+import { BrewOrderEntry } from '../../../stores/brews/brew-field-rows-rules';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { BackupCommands } from '../../../stores/settings/backup-commands';
-import { BrewOrderEntry } from '../brew-order';
 import { BrewParameterSwitchesComponent } from '../brew-parameter-switches/brew-parameter-switches.component';
 import {
   CustomParameterEditor,

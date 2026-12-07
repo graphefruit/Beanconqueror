@@ -6,7 +6,7 @@ import { IonCard, IonCheckbox, IonItem, IonTitle } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
-import { LIST_VIEW_ROWS } from '../brew-order';
+import { LIST_VIEW_ROWS } from '../../../stores/brews/brew-field-rows-rules';
 import { BrewParameterSwitchesComponent } from '../brew-parameter-switches/brew-parameter-switches.component';
 import {
   CustomParameterEditor,

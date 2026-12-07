@@ -12,6 +12,7 @@ import {
   newInstallBrewOrder,
   orderForOwnFields,
   readBrewFieldOrder,
+  withUnlistedInPlace,
   writtenBrewOrder,
 } from '../brew-field-order-rules';
 
@@ -370,6 +371,23 @@ describe('brew field order rules', () => {
   });
 
   describe('writing', () => {
+    it('keeps a field that is not listed at its place when the listed ones move', () => {
+      const listed = NEW_INSTALL_ORDER.filter(
+        (key) => key !== 'brew_temperature_time',
+      );
+      const moved = movedBrewFields(listed, 0, listed.length - 1);
+
+      const order = withUnlistedInPlace(NEW_INSTALL_ORDER, moved);
+
+      expect(order.length).toBe(NEW_INSTALL_ORDER.length);
+      expect(order.indexOf('brew_temperature_time')).toBe(
+        NEW_INSTALL_ORDER.indexOf('brew_temperature_time'),
+      );
+      expect(order.filter((key) => key !== 'brew_temperature_time')).toEqual(
+        moved,
+      );
+    });
+
     it('writes the flat list and mirrors it into the three parts, numbered from 1', () => {
       const written = writtenBrewOrder(NEW_INSTALL_ORDER);
 

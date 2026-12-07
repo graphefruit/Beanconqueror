@@ -22,11 +22,11 @@ import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { movedBrewFields } from '../../../stores/brews/brew-field-order-rules';
+import { brewOrderEntries } from '../../../stores/brews/brew-field-rows-rules';
 import {
   ReorderButtonsComponent,
   ReorderMove,
 } from '../../reorder-buttons/reorder-buttons.component';
-import { brewOrderEntries } from '../brew-order';
 import {
   CustomParameterEditor,
   CustomParameters,

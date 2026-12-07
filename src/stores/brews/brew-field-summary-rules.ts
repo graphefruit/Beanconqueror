@@ -25,7 +25,7 @@ export function switchedOn(set: object, key: string): boolean {
 export interface BrewFieldSummary {
   /** Fields in the form, bean and method included. */
   readonly inForm: number;
-  /** All fields that can be in the form. */
+  /** All fields the list of the fields shows. */
   readonly total: number;
   /** The fields of the form preset from the last brew, in the form's order. */
   readonly prefilled: readonly BrewOrderField[];
@@ -53,6 +53,20 @@ export function brewFieldInForm(
   );
 }
 
+/**
+ * Whether the list of the fields shows `key`. What the temperature time
+ * measures is open, so it is no field to choose; who has it keeps it, and its
+ * place, until it is switched off.
+ */
+export function brewFieldListed(
+  sets: Pick<BrewFieldSets, 'manage_parameters'>,
+  key: BrewOrderField,
+): boolean {
+  return (
+    key !== 'brew_temperature_time' || switchedOn(sets.manage_parameters, key)
+  );
+}
+
 /** Whether a new brew takes `key` over from the last brew. */
 export function brewFieldPrefilled(
   sets: Pick<
@@ -76,7 +90,7 @@ export function brewFieldSummary(
   const inForm = order.filter((key) => brewFieldInForm(sets, key, espresso));
   return {
     inForm: inForm.length,
-    total: order.length,
+    total: order.filter((key) => brewFieldListed(sets, key)).length,
     prefilled: inForm.filter((key) => brewFieldPrefilled(sets, key)),
   };
 }

@@ -30,7 +30,19 @@ describe('brewFieldSummary', () => {
     );
 
     expect(summary.inForm).toBe(4);
-    expect(summary.total).toBe(BREW_ORDER_FIELDS.length);
+    // The temperature time is no field to choose while it is off.
+    expect(summary.total).toBe(BREW_ORDER_FIELDS.length - 1);
+  });
+
+  it('counts the temperature time among all fields only while it is in the form', () => {
+    const summary = brewFieldSummary(
+      sets(['bean_type', 'brew_temperature_time']),
+      false,
+    );
+
+    expect(summary).toEqual(
+      jasmine.objectContaining({ inForm: 2, total: BREW_ORDER_FIELDS.length }),
+    );
   });
 
   it('does not count the water amount of an espresso, which has none', () => {
@@ -75,7 +87,7 @@ describe('brewFieldSummary', () => {
 
     expect(summary).toEqual({
       inForm: 1,
-      total: BREW_ORDER_FIELDS.length,
+      total: BREW_ORDER_FIELDS.length - 1,
       prefilled: [],
     });
   });

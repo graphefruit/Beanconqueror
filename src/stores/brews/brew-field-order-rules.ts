@@ -307,3 +307,16 @@ export function orderForOwnFields(
   const parts = structuredClone({ before, while: during, after });
   return Array.isArray(fields) ? { ...parts, fields: [...fields] } : parts;
 }
+
+/**
+ * `order` with its listed fields in the order of `listed`: a field the list
+ * does not show keeps its place, so moving the shown ones never moves it.
+ */
+export function withUnlistedInPlace(
+  order: readonly BrewOrderField[],
+  listed: readonly BrewOrderField[],
+): BrewOrderField[] {
+  const shown = new Set(listed);
+  let next = 0;
+  return order.map((key) => (shown.has(key) ? listed[next++] : key));
+}

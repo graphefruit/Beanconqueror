@@ -7,7 +7,6 @@ import {
   inject,
   Injector,
   input,
-  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -29,10 +28,18 @@ import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { movedBrewFields } from '../../../stores/brews/brew-field-order-rules';
+import {
+  BrewOrderField,
+  movedBrewFields,
+  readBrewFieldOrder,
+  withUnlistedInPlace,
+} from '../../../stores/brews/brew-field-order-rules';
+import {
+  BrewFieldRow,
+  brewFieldRows,
+} from '../../../stores/brews/brew-field-rows-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 import { BrewFieldSheetComponent } from '../brew-field-sheet/brew-field-sheet.component';
-import { BrewFieldRow, brewFieldRows } from '../brew-order';
 import {
   BrewParameters,
   BrewParameterSection,
@@ -99,12 +106,26 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   /** Counts the changes of a method, which keeps the same object. */
   private readonly version = signal(0);
   private readonly espresso = computed(() => isBrewQuantityFixed(this.data()));
-  /** The shown rows: moved at once, read again once the move is done. */
-  public readonly rows = linkedSignal<readonly ShownBrewField[]>(() => {
+  /**
+   * The order of the last move while moves are still being written, one after
+   * the other: a write that is done must not show an older order meanwhile.
+   */
+  private readonly moving = signal<readonly BrewOrderField[] | undefined>(
+    undefined,
+  );
+  private writes = 0;
+  /** The shown rows: moved at once, read again once all moves are done. */
+  public readonly rows = computed<readonly ShownBrewField[]>(() => {
     this.version();
-    return brewFieldRows(this.data(), this.espresso()).map((row) =>
+    const rows = brewFieldRows(this.data(), this.espresso()).map((row) =>
       this.shown(row),
     );
+    const order = this.moving();
+    if (!order) {
+      return rows;
+    }
+    const byKey = new Map(rows.map((row) => [row.key, row]));
+    return order.flatMap((key) => byKey.get(key) ?? []);
   });
   /** "10 of 26 in the form". */
   protected readonly count = computed(() =>
@@ -178,13 +199,26 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
         SETTINGS_TRACKING.ACTIONS.REORDER_BREW,
       );
     }
-    const moved = movedBrewFields(this.rows(), from, to);
-    this.rows.set(moved);
-    await this.editor.reorder(
-      data,
-      moved.map((row) => row.key),
+    const moved = movedBrewFields(
+      this.rows().map((row) => row.key),
+      from,
+      to,
     );
-    this.done();
+    // Fields the list does not show keep their place.
+    const order = withUnlistedInPlace(
+      this.moving() ?? readBrewFieldOrder(data.brew_order),
+      moved,
+    );
+    this.moving.set(order);
+    this.writes++;
+    try {
+      await this.editor.reorder(data, order);
+    } finally {
+      if (--this.writes === 0) {
+        this.moving.set(undefined);
+      }
+      this.done();
+    }
   }
 
   /** The sheet of a field: a sheet on a phone, a centred dialog on a tablet. */

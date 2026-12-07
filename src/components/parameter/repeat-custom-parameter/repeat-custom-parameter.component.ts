@@ -12,7 +12,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
-import { REPEAT_ROWS } from '../brew-order';
+import { REPEAT_ROWS } from '../../../stores/brews/brew-field-rows-rules';
 import { BrewParameterSwitchesComponent } from '../brew-parameter-switches/brew-parameter-switches.component';
 import {
   CustomParameterEditor,

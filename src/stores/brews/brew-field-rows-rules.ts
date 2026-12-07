@@ -3,12 +3,13 @@ import {
   BrewOrderField,
   readBrewFieldOrder,
   StoredBrewOrder,
-} from '../../stores/brews/brew-field-order-rules';
+} from './brew-field-order-rules';
 import {
   brewFieldInForm,
+  brewFieldListed,
   brewFieldPrefilled,
   switchedOn,
-} from '../../stores/brews/brew-field-summary-rules';
+} from './brew-field-summary-rules';
 
 export interface BrewOrderEntry {
   readonly key: BrewOrderField;
@@ -144,6 +145,12 @@ export const LIST_VIEW_ROWS: BrewParameterRows = {
   tds: { fixed: true },
 };
 
+/**
+ * The one list of the fields of a method: only bean and method are always
+ * there; the grinder is switched like any field, as the presets do.
+ */
+const FIELD_LIST_ROWS: BrewParameterRows = { ...MANAGE_ROWS, mill: {} };
+
 /** The sets of brew parameters the one list of fields reads. */
 export interface BrewFieldListSets {
   readonly manage_parameters: object;
@@ -200,7 +207,8 @@ function fieldSwitch(
 
 /**
  * All fields in the order of the brew form, each with what the former tabs
- * (manage, preset, list view, repeat) set for it, as one list.
+ * (manage, preset, list view, repeat) set for it, as one list. A field that
+ * is not listed (`brewFieldListed`) is left out.
  */
 export function brewFieldRows(
   sets: BrewFieldListSets,
@@ -211,8 +219,9 @@ export function brewFieldRows(
     sets.repeat_coffee_parameters,
     'repeat_coffee_active',
   );
-  return brewParameterRows(sets.brew_order, MANAGE_ROWS, espresso).map(
-    ({ key, label, alias, disabled }) => {
+  return brewParameterRows(sets.brew_order, FIELD_LIST_ROWS, espresso)
+    .filter(({ key }) => brewFieldListed(sets, key))
+    .map(({ key, label, alias, disabled }) => {
       const inForm = brewFieldInForm(sets, key, espresso);
       const card = fieldSwitch(
         LIST_VIEW_ROWS,
@@ -226,7 +235,7 @@ export function brewFieldRows(
         alias,
         hints: [
           ...new Set(
-            [MANAGE_ROWS, DEFAULT_ROWS, LIST_VIEW_ROWS].flatMap(
+            [FIELD_LIST_ROWS, DEFAULT_ROWS, LIST_VIEW_ROWS].flatMap(
               (rows) => rows[key]?.hints ?? [],
             ),
           ),
@@ -254,6 +263,5 @@ export function brewFieldRows(
             )
           : undefined,
       };
-    },
-  );
+    });
 }

@@ -12,7 +12,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
-import { BrewParameterRows, brewParameterRows } from '../brew-order';
+import {
+  BrewParameterRows,
+  brewParameterRows,
+} from '../../../stores/brews/brew-field-rows-rules';
 import {
   BrewParameters,
   BrewParameterSection,
