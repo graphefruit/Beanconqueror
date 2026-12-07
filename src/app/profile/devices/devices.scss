@@ -79,3 +79,32 @@ ion-accordion {
     margin-inline: 0;
   }
 }
+
+/* "· connected" stays together, so no line ends on the separator. */
+.bq-nowrap {
+  white-space: nowrap;
+}
+
+// "+ Add a second scale": the sign close to its text, as in the concept.
+.add-second ion-icon[slot='start'] {
+  margin-inline-end: var(--bq-space-2);
+}
+
+// The page of one scale (V5 T12): its state in the letters of a row, the
+// value of "Use for" below its name, Connect and Switch device as outline
+// buttons below the card, the live weight in a card, renaming and forgetting
+// in a card of their own.
+.scale-status {
+  margin: 0;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+  color: var(--bq-text-primary);
+}
+
+.scale-buttons {
+  padding: var(--bq-space-3) var(--bq-gutter) 0;
+}
+
+.live-card {
+  padding-top: var(--bq-space-3);
+}

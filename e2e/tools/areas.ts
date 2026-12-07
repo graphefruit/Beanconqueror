@@ -174,6 +174,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/suggestion-list.spec.ts': ['@bean'],
   'e2e/system-bars.spec.ts': ['@layout', '@settings'],
   'e2e/tablet.spec.ts': ['@layout'],
+  'e2e/two-scales.spec.ts': ['@settings', '@brew', '@profile', '@date'],
   'e2e/typography.spec.ts': ['@layout', '@date'],
   'e2e/unwrapped.spec.ts': ['@statistic', '@date'],
   'e2e/update-from-8-8.spec.ts': ['@data', '@app'],

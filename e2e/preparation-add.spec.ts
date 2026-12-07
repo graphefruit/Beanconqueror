@@ -109,8 +109,8 @@ test('a known type is added with its name, style, accessories and the fields of 
     preparationForm(page).getByRole('button', { name: /^Type, / }),
   ).toHaveAccessibleName('Type, Chemex');
   await expect(
-    preparationForm(page).getByRole('button', { name: /^Style, / }),
-  ).toHaveAccessibleName('Style, Pourover');
+    preparationForm(page).getByRole('button', { name: /^Preparation style, / }),
+  ).toHaveAccessibleName('Preparation style, Pourover');
   // The tools of the pour-over V60 are suggested, the most brewed first.
   await expect.poll(() => toolChips(page)).toEqual([]);
   await expect(
@@ -197,8 +197,8 @@ test('an espresso method records the beverage instead of the water; "As template
 
   await chooseType(page, 'Espresso Machine');
   await expect(
-    preparationForm(page).getByRole('button', { name: /^Style, / }),
-  ).toHaveAccessibleName('Style, Espresso');
+    preparationForm(page).getByRole('button', { name: /^Preparation style, / }),
+  ).toHaveAccessibleName('Preparation style, Espresso');
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
   const espresso = (await storedPreparations(page)).at(

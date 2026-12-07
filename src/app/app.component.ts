@@ -104,6 +104,13 @@ import {
   ConnectedDevice,
   recordConnected,
 } from '../stores/settings/known-device-rules';
+import {
+  differentRoles,
+  readSetups,
+  scaleOnStart,
+  scaleTypeOf,
+  setupValues,
+} from '../stores/settings/scale-role-rules';
 import { SettingsStore } from '../stores/settings/settings.store';
 import { preparationMachineLink } from './preparation/preparation-detail-page/preparation-detail-link';
 
@@ -674,7 +681,7 @@ export class AppComponent implements AfterViewInit {
 
     const searchIds: Array<any> = [];
 
-    const scale_id: string = settings.scale_id;
+    const scale_id: string = this.__startScale().id;
 
     const refractometer_id: string = settings.refractometer_id;
 
@@ -704,10 +711,37 @@ export class AppComponent implements AfterViewInit {
     } catch (ex) {}
   }
 
-  private __connectSmartScale(_coldStart = false) {
+  /**
+   * The scale connected after the start: with two scales the one for
+   * everything, else the one used last, which the app then wants; with one
+   * scale the stored one, as before. None once a brew or the user already
+   * looks for a scale (connectScale): the start must not take it over.
+   */
+  private __startScale(): { id: string; type: ScaleType } {
     const settings = this.uiSettingsStorage.getSettings();
-    const scale_id: string = settings.scale_id;
-    const scale_type: ScaleType = settings.scale_type;
+    const setups = readSetups(settings);
+    if (!differentRoles(setups)) {
+      return { id: settings.scale_id, type: settings.scale_type };
+    }
+    if (this.deviceState.scaleSearch()) {
+      return { id: '', type: settings.scale_type };
+    }
+    const id = scaleOnStart(setups, settings.scale_id)?.id ?? '';
+    this.bleManager.useScale(id);
+    return { id, type: scaleTypeOf(settings, id) };
+  }
+
+  /** The scale the app wants now, with its type; see CoffeeBluetoothDevicesService.scaleTarget. */
+  private __currentScale(): { id: string; type: ScaleType } {
+    const settings = this.uiSettingsStorage.getSettings();
+    const id = this.bleManager.scaleTarget();
+    return { id, type: scaleTypeOf(settings, id) ?? settings.scale_type };
+  }
+
+  private __connectSmartScale(_coldStart = false) {
+    const { id: scale_id, type: scale_type } = _coldStart
+      ? this.__startScale()
+      : this.__currentScale();
     this.uiLog.log(`Connect smartscale? Saved: ${!!scale_id}`);
     if (scale_id !== undefined && scale_id !== '') {
       this.bleManager.autoConnectScale(
@@ -843,17 +877,28 @@ export class AppComponent implements AfterViewInit {
     };
   }
 
+  /** Only the scale in use, by its own "stay connected". */
+  private __pauseScale() {
+    const scale_id = this.bleManager.scaleTarget();
+    const settings = this.uiSettingsStorage.getSettings();
+    if (scale_id && !setupValues(settings, scale_id).stayConnected) {
+      // Don't show message on device pause.
+      this.bleManager.disconnect(scale_id, false);
+    }
+  }
+
+  private __resumeScale() {
+    const settings = this.uiSettingsStorage.getSettings();
+    if (!setupValues(settings, this.bleManager.scaleTarget()).stayConnected) {
+      this.__connectSmartScale();
+    }
+  }
+
   private __attachOnDevicePause() {
     App.addListener('pause', async () => {
       this.uiHelper.setActualAppState(false);
       const settings: Settings = this.uiSettingsStorage.getSettings();
-      if (settings.bluetooth_scale_stay_connected === false) {
-        const decent_scale_id: string = settings.scale_id;
-        if (decent_scale_id !== undefined && decent_scale_id !== '') {
-          // Don't show message on device pause.
-          this.bleManager.disconnect(settings.scale_id, false);
-        }
-      }
+      this.__pauseScale();
 
       if (settings.pressure_stay_connected === false) {
         const pressure_id: string = settings.pressure_id;
@@ -893,9 +938,7 @@ export class AppComponent implements AfterViewInit {
       this.uiHelper.setActualAppState(true);
       this.uiLog.log('App resumed');
       const settings: Settings = this.uiSettingsStorage.getSettings();
-      if (settings.bluetooth_scale_stay_connected === false) {
-        this.__connectSmartScale();
-      }
+      this.__resumeScale();
       if (settings.pressure_stay_connected === false) {
         this.__connectPressureDevice();
       }

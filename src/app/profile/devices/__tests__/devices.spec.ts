@@ -34,6 +34,7 @@ import { LiveGraphSettingsComponent } from '../live-graph-settings.component';
 import { PressureDeviceComponent } from '../pressure-device.component';
 import { RefractometerDeviceComponent } from '../refractometer-device.component';
 import { ScaleDeviceComponent } from '../scale-device.component';
+import { ScaleSetupComponent } from '../scale-setup.component';
 import { TemperatureDeviceComponent } from '../temperature-device.component';
 
 function method(
@@ -85,6 +86,7 @@ describe('devices group', () => {
       page?: string;
       pane?: boolean;
       language?: 'en' | 'de';
+      inputs?: Record<string, unknown>;
     } = {},
   ): Promise<HTMLElement> {
     preparations = signal([]);
@@ -125,6 +127,7 @@ describe('devices group', () => {
       },
     });
     harness.given(settings);
+    harness.inputs = options.inputs ?? {};
     return harness.render(options.language);
   }
 
@@ -318,7 +321,7 @@ describe('devices group', () => {
         known_bluetooth_devices: [known({})],
       });
 
-      expect(actions()).toEqual(['Connect']);
+      expect(actions()).toEqual(['Connect', 'Add a second scale']);
     });
 
     it('says under a saved scale when it last connected, not under a connected one', async () => {
@@ -352,7 +355,332 @@ describe('devices group', () => {
       TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
       await harness.settle();
 
-      expect(actions()).toEqual(['Disconnect', 'Switch device']);
+      expect(actions()).toEqual([
+        'Disconnect',
+        'Switch device',
+        'Add a second scale',
+      ]);
+    });
+
+    describe('two scales', () => {
+      const added = { id: 'S2', type: 'LUNAR', title: 'LUNAR-2' };
+      const two = {
+        scale_id: 'S1',
+        known_bluetooth_devices: [
+          known({}),
+          known({ id: 'S2', type: 'LUNAR', name: 'LUNAR-2' }),
+        ],
+        scale_setups: [
+          { id: 'S1', role: 'all' },
+          { id: 'S2', role: 'filter' },
+        ],
+      };
+
+      function dismissWith(...answers: unknown[]) {
+        harness.modal.onWillDismiss.and.returnValues(
+          ...answers.map((answer) => Promise.resolve(answer)),
+        );
+      }
+
+      it('adds a second scale: the search, then "Use for" with everything taken, and stores its role', async () => {
+        await show(ScaleDeviceComponent, {
+          scale_id: 'S1',
+          known_bluetooth_devices: two.known_bluetooth_devices,
+        });
+        dismissWith({ data: { added } }, { data: 'filter', role: 'choose' });
+
+        item('Add a second scale').click();
+        await harness.settle();
+        await harness.fixture.whenStable();
+
+        const [chooser, sheet] = harness.modalCtrl.create.calls
+          .allArgs()
+          .map((args) => args[0] as { componentProps: object });
+        expect(chooser.componentProps).toEqual({
+          bluetoothTypeSearch: BluetoothTypes.SCALE,
+          addScale: true,
+        });
+        expect(sheet.componentProps).toEqual({
+          name: 'LUNAR-2',
+          role: undefined,
+          otherName: 'Decent Scale',
+          otherRole: 'all',
+        });
+        expect(harness.stored().scale_setups).toEqual(
+          two.scale_setups as never,
+        );
+        expect(harness.stored().scale_id).toBe('S1');
+        expect(harness.bluetooth.useScale.calls.allArgs()).toContain(['S2']);
+        // The page turned into the list: the focus is on the row of the new scale.
+        await harness.settle();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        expect(
+          document.activeElement?.closest('[data-pane-page="waage-2"]'),
+        ).not.toBeNull();
+      });
+
+      it('stores nothing when "Use for" closes without a role and connects the first scale again', async () => {
+        await show(ScaleDeviceComponent, {
+          scale_id: 'S1',
+          known_bluetooth_devices: two.known_bluetooth_devices,
+        });
+        dismissWith({ data: { added } }, { role: 'cancel' });
+
+        item('Add a second scale').click();
+        await harness.settle();
+        await harness.fixture.whenStable();
+
+        expect(harness.stored().scale_setups).toBeUndefined();
+        expect(harness.bluetooth.endScaleTrial.calls.any()).toBeTrue();
+        expect(harness.bluetooth.leaveScale.calls.allArgs()).toContain(['S2']);
+        expect(harness.bluetooth.connectScale.calls.allArgs()).toContain([
+          'S1',
+          'DECENT' as never,
+        ]);
+      });
+
+      it('lists both scales with role and state, each opening its own page', async () => {
+        await show(ScaleDeviceComponent, two);
+        TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
+        await harness.settle();
+
+        expect(actions()).toEqual([]);
+        const rows = [
+          ...harness.element.querySelectorAll<HTMLElement>(
+            'ion-item[data-pane-page^="waage-"]',
+          ),
+        ];
+        expect(
+          rows.map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
+        ).toEqual([
+          'Decent Scale for everything · not connected',
+          'LUNAR-2 for Filter · connected',
+        ]);
+        expect(
+          harness.element.querySelector('[id="scale.commandDelay"]'),
+        ).toBeNull();
+
+        const navigate = spyOn(
+          TestBed.inject(Router),
+          'navigate',
+        ).and.resolveTo(true);
+        rows[1].click();
+        expect(navigate.calls.mostRecent().args[0]).toEqual([
+          '/home/profile/settings/geraete/waage-2',
+        ]);
+      });
+
+      it('names the page of a scale after the scale and shows its setup', async () => {
+        await show(DevicePageComponent, two, { page: 'waage-2' });
+
+        const title = harness.element.querySelector('[role="heading"]');
+        expect(title.textContent.trim()).toBe('LUNAR-2');
+        expect(harness.element.querySelector('app-scale-setup')).not.toBeNull();
+      });
+    });
+
+    describe('the page of one of two scales', () => {
+      const two = {
+        scale_id: 'S1',
+        known_bluetooth_devices: [
+          known({}),
+          known({ id: 'S2', type: 'LUNAR', name: 'LUNAR-2' }),
+        ],
+        scale_setups: [
+          { id: 'S1', role: 'all' },
+          { id: 'S2', role: 'filter' },
+        ],
+      };
+
+      async function showSetup(index: number, extra: object = {}) {
+        await show(
+          ScaleSetupComponent,
+          { ...two, ...extra },
+          { inputs: { index } },
+        );
+      }
+
+      function button(text: string): HTMLElement {
+        const found = [
+          ...harness.element.querySelectorAll<HTMLElement>('ion-button'),
+        ].find((each) => (each.textContent ?? '').includes(text));
+        expect(found).withContext(text).toBeDefined();
+        return found;
+      }
+
+      it('says its state, what it is used for, and connects it now', async () => {
+        await showSetup(1);
+
+        expect(nameOf(item('LUNAR-2')).replace(/\s+/g, ' ').trim()).toContain(
+          'LUNAR-2 saved, not connected',
+        );
+        expect(nameOf(item('Use for'))).toContain('Filter');
+        button('Connect').click();
+        expect(harness.bluetooth.connectScale.calls.allArgs()).toContain([
+          'S2',
+          'LUNAR' as never,
+        ]);
+
+        TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
+        await harness.settle();
+        button('Disconnect').click();
+        await harness.settle();
+        expect(harness.bluetooth.leaveScale.calls.allArgs()).toContain(['S2']);
+        expect(harness.stored().scale_setups).toEqual(
+          two.scale_setups as never,
+        );
+      });
+
+      it('shows its search, says how it ended and starts no second one meanwhile', async () => {
+        await showSetup(1);
+        const state = TestBed.inject(DeviceState);
+
+        state.setScaleSearch({ id: 'S2', state: 'searching' });
+        await harness.settle();
+        expect(nameOf(item('LUNAR-2'))).toContain('searching …');
+        expect(button('Connect').getAttribute('aria-disabled')).toBe('true');
+        button('Connect').click();
+        expect(harness.bluetooth.connectScale.calls.any()).toBeFalse();
+
+        state.setScaleSearch({ id: 'S2', state: 'not-found' });
+        await harness.settle();
+        expect(nameOf(item('LUNAR-2'))).toContain('not found');
+        expect(announce).toHaveBeenCalledWith('LUNAR-2, not found');
+        expect(button('Connect').hasAttribute('aria-disabled')).toBeFalse();
+
+        state.setScaleSearch({ id: 'S2', state: 'searching' });
+        await harness.settle();
+        state.setScaleSearch({ id: 'S2', state: 'permission' });
+        await harness.settle();
+        const why =
+          'BeanConqueror may not use Bluetooth or the location, so it cannot find LUNAR-2.';
+        expect(nameOf(item('LUNAR-2'))).toContain(why);
+        expect(announce.calls.mostRecent().args[0]).toContain(why);
+      });
+
+      it('shows the values of Acaia for an Acaia scale', async () => {
+        await show(ScaleSetupComponent, two, {
+          inputs: { index: 1 },
+          platforms: ['ios'],
+        });
+
+        for (const id of ['acaiaHeartbeat', 'acaiaConnectionMode']) {
+          expect(harness.element.querySelector(`[id="scale.setup.${id}"]`))
+            .withContext(id)
+            .not.toBeNull();
+        }
+      });
+
+      it('shows no values of Acaia for another scale', async () => {
+        await showSetup(1, {
+          known_bluetooth_devices: [
+            known({}),
+            known({ id: 'S2', type: 'BOOKOOSCALE', name: 'BOOKOO_SC' }),
+          ],
+        });
+
+        expect(
+          harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
+        ).toBeNull();
+        expect(
+          harness.element.querySelector('[id="scale.setup.commandDelay"]'),
+        ).not.toBeNull();
+      });
+
+      it('renames and forgets the scale on its page, then goes back to the scale page', async () => {
+        await show(ScaleSetupComponent, two, {
+          inputs: { index: 1 },
+          pane: true,
+        });
+        const back = spyOn(TestBed.inject(ProfilePane), 'back');
+
+        expect(item('Rename LUNAR-2')).toBeDefined();
+        item('Forget LUNAR-2').click();
+        await harness.settle();
+        await harness.fixture.whenStable();
+
+        expect(harness.showConfirm).toHaveBeenCalled();
+        expect(
+          harness.stored().known_bluetooth_devices.map((each) => each.id),
+        ).toEqual(['S1']);
+        expect(harness.stored().scale_setups).toEqual([
+          { id: 'S1', role: 'all' },
+        ] as never);
+        expect(back).toHaveBeenCalled();
+        // No scale is connected: the one left connects, as one scale does.
+        expect(
+          harness.bluetooth.connectScale.calls.allArgs().map((args) => args[0]),
+        ).toEqual(['S1']);
+      });
+
+      it('swaps the roles and offers to undo it', async () => {
+        await showSetup(1);
+        harness.modal.onWillDismiss.and.resolveTo({
+          data: 'all',
+          role: 'choose',
+        });
+        undo.and.resolveTo(true);
+
+        item('Use for').click();
+        await harness.settle();
+        await harness.fixture.whenStable();
+        await harness.settle();
+
+        expect(
+          (
+            harness.modalCtrl.create.calls.mostRecent().args[0] as {
+              componentProps: object;
+            }
+          ).componentProps,
+        ).toEqual({
+          name: 'LUNAR-2',
+          role: 'filter',
+          otherName: 'Decent Scale',
+          otherRole: 'all',
+        });
+        expect(undo.calls.mostRecent().args).toEqual([
+          'SCALE_ROLE.SWAPPED',
+          { name: 'Decent Scale', role: 'Filter' },
+        ]);
+        // Undone: the roles of before.
+        expect(harness.stored().scale_setups).toEqual(
+          two.scale_setups as never,
+        );
+        expect(announceUndone).toHaveBeenCalled();
+      });
+
+      it('keeps its own values, and switches its device keeping the role', async () => {
+        await showSetup(1);
+
+        toggle('Keep scale connected').dispatchEvent(
+          new CustomEvent('ionChange', { detail: { checked: true } }),
+        );
+        await harness.settle();
+        expect(harness.stored().scale_setups).toEqual([
+          { id: 'S1', role: 'all' },
+          { id: 'S2', role: 'filter', stay_connected: true },
+        ] as never);
+        expect(harness.stored().bluetooth_scale_stay_connected).toBeFalse();
+
+        button('Switch device').click();
+        await harness.settle();
+        expect(
+          (
+            harness.modalCtrl.create.calls.mostRecent().args[0] as {
+              componentProps: object;
+            }
+          ).componentProps,
+        ).toEqual({
+          bluetoothTypeSearch: BluetoothTypes.SCALE,
+          replaceId: 'S2',
+        });
+      });
+
+      it('shows nothing of a scale that is gone', async () => {
+        await showSetup(1, { scale_setups: [{ id: 'S1', role: 'all' }] });
+
+        expect(harness.element.textContent).toContain('Not set up');
+      });
     });
 
     it('keeps the connection in the background in the card of the connection', async () => {

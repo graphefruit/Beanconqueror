@@ -7,11 +7,14 @@ import { LiveGraphSettingsComponent } from './live-graph-settings.component';
 import { PressureDeviceComponent } from './pressure-device.component';
 import { RefractometerDeviceComponent } from './refractometer-device.component';
 import { ScaleDeviceComponent } from './scale-device.component';
+import { ScaleSetupComponent } from './scale-setup.component';
 import { TemperatureDeviceComponent } from './temperature-device.component';
 
 /** The title of each page below the devices group, a translation key. */
 export const DEVICE_PAGE_TITLES: Readonly<Record<DevicePage, string>> = {
   waage: DEVICE_KIND_TITLE[BluetoothTypes.SCALE],
+  'waage-1': DEVICE_KIND_TITLE[BluetoothTypes.SCALE],
+  'waage-2': DEVICE_KIND_TITLE[BluetoothTypes.SCALE],
   drucksensor: DEVICE_KIND_TITLE[BluetoothTypes.PRESSURE],
   thermometer: DEVICE_KIND_TITLE[BluetoothTypes.TEMPERATURE],
   refraktometer: DEVICE_KIND_TITLE[BluetoothTypes.TDS],
@@ -28,6 +31,7 @@ export const DEVICE_PAGE_TITLES: Readonly<Record<DevicePage, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ScaleDeviceComponent,
+    ScaleSetupComponent,
     PressureDeviceComponent,
     TemperatureDeviceComponent,
     RefractometerDeviceComponent,
@@ -38,6 +42,12 @@ export const DEVICE_PAGE_TITLES: Readonly<Record<DevicePage, string>> = {
     @switch (page()) {
       @case ('waage') {
         <app-scale-device [scrolling]="scrolling()" />
+      }
+      @case ('waage-1') {
+        <app-scale-setup [index]="0" [scrolling]="scrolling()" />
+      }
+      @case ('waage-2') {
+        <app-scale-setup [index]="1" [scrolling]="scrolling()" />
       }
       @case ('drucksensor') {
         <app-pressure-device [scrolling]="scrolling()" />

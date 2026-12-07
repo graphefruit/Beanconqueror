@@ -7,6 +7,15 @@ import { TemperatureDevice } from '../../classes/devices/temperatureBluetoothDev
 import { BluetoothTypes } from '../../classes/devices/types';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 
+/** How the search for the scale of the brew went; the last two say why it could not search. */
+export type ScaleSearchState =
+  'searching' | 'connected' | 'not-found' | 'bluetooth-off' | 'permission';
+
+export interface ScaleSearch {
+  readonly id: string;
+  readonly state: ScaleSearchState;
+}
+
 /**
  * The connected Bluetooth devices as signals. `CoffeeBluetoothDevicesService`
  * sets them; its fields and the devices' emitters stay for the code that uses
@@ -44,6 +53,19 @@ export class DeviceState {
       case BluetoothTypes.TDS:
         return !!this.refractometerDevice();
     }
+  }
+
+  private readonly scaleSearchSource = signal<ScaleSearch | undefined>(
+    undefined,
+  );
+  /**
+   * The scale the app looks for on its own (two scales by brewing style):
+   * its id and how the search went; undefined while none was looked for.
+   */
+  public readonly scaleSearch = this.scaleSearchSource.asReadonly();
+
+  public setScaleSearch(search: ScaleSearch | undefined): void {
+    this.scaleSearchSource.set(search);
   }
 
   private readonly startConnectionSource = signal(false);

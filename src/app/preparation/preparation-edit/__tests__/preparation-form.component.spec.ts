@@ -10,6 +10,7 @@ import { IonModalToken, ModalController } from '@ionic/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
+import { BluetoothTypes } from '../../../../classes/devices/types';
 import { Settings } from '../../../../classes/settings/settings';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
 import { ChoiceMultiSheetComponent } from '../../../../components/ui/choice-multi-sheet/choice-multi-sheet.component';
@@ -400,12 +401,59 @@ describe('PreparationFormComponent', () => {
       expect(form().draft().style_type).toBe(PREPARATION_STYLE_TYPE.ESPRESSO);
     });
 
+    it('names the scale of the style under it only with two scales set up', () => {
+      const scale = (id: string, name: string) => ({
+        kind: BluetoothTypes.SCALE as const,
+        type: 'DECENT',
+        id,
+        name,
+        label: '',
+        last_connected: 0,
+        platform: '' as const,
+      });
+      settings.scale_id = 'E';
+      settings.known_bluetooth_devices = [
+        scale('E', 'Bookoo Themis'),
+        scale('F', 'Acaia Pearl S'),
+      ];
+      show({ type: PREPARATION_TYPES.CUSTOM_PREPARATION });
+      const style = () => element().querySelector('#preparation-form-style');
+      // One scale: as before.
+      expect(style()?.getAttribute('aria-label')).toBe(
+        'Preparation style, Espresso',
+      );
+
+      settings.scale_setups = [
+        { id: 'E', role: 'espresso' },
+        { id: 'F', role: 'all' },
+      ];
+      show({ type: PREPARATION_TYPES.CUSTOM_PREPARATION });
+
+      // The own method starts as an espresso, so it takes the scale for espresso.
+      // One word for the field everywhere; spoken without the colon.
+      expect(style()?.getAttribute('aria-label')).toBe(
+        'Preparation style, Espresso, Scale Bookoo Themis',
+      );
+      expect(style()?.querySelector('.label')?.textContent).toBe(
+        'Preparation style',
+      );
+      // A quiet second line below the value.
+      expect(style()?.querySelector('.meta')?.textContent).toBe(
+        'Scale: Bookoo Themis',
+      );
+    });
+
     it('keeps a style chosen in its sheet when the type changes', async () => {
       show({ type: PREPARATION_TYPES.V60 });
       sheetAnswers(PREPARATION_STYLE_TYPE.FULL_IMMERSION);
       await click('#preparation-form-style');
       expect(create.calls.mostRecent().args[0]).toEqual(
-        jasmine.objectContaining({ component: ChoiceSheetComponent }),
+        jasmine.objectContaining({
+          component: ChoiceSheetComponent,
+          componentProps: jasmine.objectContaining({
+            title: 'Preparation style',
+          }),
+        }),
       );
 
       sheetAnswers(PREPARATION_TYPES.PORTAFILTER);

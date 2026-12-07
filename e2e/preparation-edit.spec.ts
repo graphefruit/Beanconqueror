@@ -45,8 +45,8 @@ test('saving an edited method stores the changed values', async ({ page }) => {
   ).toHaveAccessibleName('Type, Espresso Machine');
   await expect(formName(page)).toHaveValue(PREPARATIONS.espresso);
   await expect(
-    preparationForm(page).getByRole('button', { name: /^Style, / }),
-  ).toHaveAccessibleName('Style, Espresso');
+    preparationForm(page).getByRole('button', { name: /^Preparation style, / }),
+  ).toHaveAccessibleName('Preparation style, Espresso');
   await expect(note(page)).toHaveValue(ESPRESSO_NOTE);
 
   await formName(page).fill('Lever machine');
@@ -114,8 +114,8 @@ test('another type on the grid sets its style and keeps the name and the fields'
     .getByRole('button', { name: 'Espresso Machine', exact: true })
     .click();
   await expect(
-    preparationForm(page).getByRole('button', { name: /^Style, / }),
-  ).toHaveAccessibleName('Style, Espresso');
+    preparationForm(page).getByRole('button', { name: /^Preparation style, / }),
+  ).toHaveAccessibleName('Preparation style, Espresso');
   await expect(formName(page)).toHaveValue(PREPARATIONS.v60);
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);

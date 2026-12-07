@@ -1212,7 +1212,7 @@
       "count": 1
     },
     "no-empty": {
-      "count": 3
+      "count": 2
     },
     "no-prototype-builtins": {
       "count": 2
@@ -3103,7 +3103,7 @@
       "count": 18
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 34
+      "count": 33
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 20

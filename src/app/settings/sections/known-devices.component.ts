@@ -34,6 +34,7 @@ import {
   phonePlatform,
 } from '../../../stores/settings/known-device-rules';
 import { HEADING_OFFSET } from '../group/section-title.component';
+import { KnownDeviceActions } from '../known-device-actions';
 import { SettingsDevices } from '../settings-devices';
 import { SettingsEditor } from '../settings-editor';
 
@@ -41,7 +42,7 @@ import { SettingsEditor } from '../settings-editor';
 const FOCUSABLE = 'button, [tabindex]';
 
 /** Ionic renders a control after Angular; it takes focus once it has. */
-function focusWhenShown(element: HTMLElement | null, frames = 30): void {
+export function focusWhenShown(element: HTMLElement | null, frames = 30): void {
   if (!element) {
     return;
   }
@@ -101,6 +102,7 @@ export class KnownDevicesComponent {
 
   private readonly editor = new SettingsEditor();
   private readonly devices = new SettingsDevices(this.editor);
+  private readonly actions = new KnownDeviceActions(this.editor, this.devices);
   private readonly settings = this.editor.settings;
 
   protected readonly dateFormat = computed(() => this.settings().date_format);
@@ -132,67 +134,18 @@ export class KnownDevicesComponent {
     addIcons({ createOutline, trashOutline });
   }
 
-  public async rename(row: KnownDeviceRow): Promise<void> {
-    const alert = await this.alertCtrl.create({
-      header: this.translate.instant('KNOWN_DEVICES.RENAME_TITLE'),
-      message: this.translate.instant('KNOWN_DEVICES.RENAME_MESSAGE', {
-        name: row.name || row.type || row.id,
-      }),
-      inputs: [
-        {
-          name: 'label',
-          type: 'text',
-          value: row.label,
-          placeholder: row.name || row.type,
-          attributes: {
-            'aria-label': this.translate.instant('KNOWN_DEVICES.LABEL'),
-            maxlength: 40,
-          },
-        },
-      ],
-      buttons: [
-        { text: this.translate.instant('CANCEL'), role: 'cancel' },
-        { text: this.translate.instant('SAVE'), role: 'confirm' },
-      ],
-    });
-    await alert.present();
-    const { role, data } = await alert.onDidDismiss<{
-      values?: { label?: string };
-    }>();
-    if (role === 'confirm') {
-      await this.devices.rename(this.kind(), row.id, data?.values?.label ?? '');
-    }
+  public rename(row: KnownDeviceRow): Promise<void> {
+    return this.actions.rename(this.kind(), row);
   }
 
   /**
    * After asking; focus then goes to the device at its place, else to Connect
-   * or to the note that none is left. Undo lists the device again; the one in
-   * use stays disconnected.
+   * or to the note that none is left (KnownDeviceActions.forget).
    */
-  public async forget(row: KnownDeviceRow, index: number): Promise<void> {
-    const answer = await this.uiAlert.showConfirm(
-      row.active
-        ? 'KNOWN_DEVICES.FORGET_ACTIVE_QUESTION'
-        : 'KNOWN_DEVICES.FORGET_QUESTION',
-      'KNOWN_DEVICES.FORGET_TITLE',
-      true,
-      { name: row.title },
+  public forget(row: KnownDeviceRow, index: number): Promise<void> {
+    return this.actions.forget(this.kind(), row, () =>
+      this.focusAfterForget(index),
     );
-    const entry = this.devices.known(this.kind(), row.id);
-    if (answer !== 'YES' || !(await this.devices.forget(this.kind(), row.id))) {
-      return;
-    }
-    this.focusAfterForget(index);
-    if (
-      entry &&
-      (await this.uiToast.showUndoToast('KNOWN_DEVICES.FORGOTTEN', {
-        name: row.title,
-      }))
-    ) {
-      if (await this.devices.restore(entry)) {
-        this.uiToast.announceUndone();
-      }
-    }
   }
 
   private focusAfterForget(index: number): void {

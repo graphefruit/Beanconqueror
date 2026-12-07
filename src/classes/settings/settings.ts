@@ -25,6 +25,7 @@ import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
 import { IGraphColors } from '../../interfaces/settings/iGraphColors';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
+import { IScaleSetup } from '../../interfaces/settings/iScaleSetup';
 import {
   BrewByWeightWebhookConfig,
   ISettings,
@@ -272,6 +273,8 @@ export class Settings implements ISettings {
   public refractometer_stay_connected: boolean;
 
   public known_bluetooth_devices: IKnownBluetoothDevice[];
+  /** Left out until a second scale is set up; see readSetups. */
+  public scale_setups?: IScaleSetup[];
 
   public currency: string;
   public brew_display_image_type: BREW_DISPLAY_IMAGE_TYPE;

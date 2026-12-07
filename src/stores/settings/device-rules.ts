@@ -6,6 +6,7 @@ import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
 import { activeId, deviceTitle, knownOfKind } from './known-device-rules';
+import { setupsWithoutValues } from './scale-role-rules';
 import { SettingsPatch } from './settings-rules';
 
 /** The Bluetooth device kinds in the order the devices group lists them. */
@@ -206,6 +207,16 @@ export function deviceReset(
     if (JSON.stringify(settings[field]) !== JSON.stringify(defaults[field])) {
       changed++;
     }
+  }
+  // The values of each scale too; the scales keep their roles.
+  const setups =
+    kind === BluetoothTypes.SCALE
+      ? setupsWithoutValues(settings.scale_setups)
+      : undefined;
+  if (setups) {
+    reset.scale_setups = setups.setups;
+    undo.scale_setups = copy(settings.scale_setups);
+    changed += setups.changed;
   }
   return {
     reset,

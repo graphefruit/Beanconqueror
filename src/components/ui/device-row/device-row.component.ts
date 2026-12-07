@@ -25,15 +25,16 @@ import { warningOutline } from 'ionicons/icons';
     <span class="text">
       <span class="visually-hidden">{{ said() }}</span>
       <span class="name" aria-hidden="true">{{ name() }}</span>
+      <!-- The no-break space ties the separator to the state, so no line ends on it. -->
       <span class="state" aria-hidden="true">
-        {{ role() }} ·
+        {{ role() }}
         @if (warn()) {
-          <span class="warn">
+          ·&nbsp;<span class="warn">
             <ion-icon name="warning-outline" />
             {{ state() }}
           </span>
         } @else {
-          {{ state() }}
+          ·&nbsp;{{ state() }}
         }
       </span>
     </span>

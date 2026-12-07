@@ -1,5 +1,6 @@
 import { inject, Service } from '@angular/core';
 
+import { Platform } from '@ionic/angular';
 import { Storage } from '@ionic/storage';
 
 import { AppEvent } from '../classes/appEvent/appEvent';
@@ -24,7 +25,11 @@ import {
   IRestoreNote,
   RESTORE_SOURCE,
 } from '../interfaces/changeTracking/iRestoreNote';
-import { withDeviceKnownDevices } from '../stores/settings/known-device-rules';
+import {
+  phonePlatform,
+  withDeviceKnownDevices,
+} from '../stores/settings/known-device-rules';
+import { withDeviceScaleSetups } from '../stores/settings/scale-role-rules';
 import { EventQueueService } from './queueService/queue-service.service';
 import { UILog } from './uiLog';
 
@@ -39,6 +44,7 @@ export class UIStorage {
   private readonly storage = inject(Storage);
   private eventQueue = inject(EventQueueService);
   private readonly uiLog = inject(UILog);
+  private readonly platform = inject(Platform);
 
   private _storage: Storage | null = null;
 
@@ -555,7 +561,8 @@ export class UIStorage {
   /**
    * Backups do not contain credentials, so importing one must not wipe the
    * credentials already stored on this device. The Bluetooth devices this
-   * phone knows are kept next to those of the backup.
+   * phone knows are kept next to those of the backup, and so are the roles
+   * of its scales.
    */
   private __keepDeviceSecrets(_data: any, _deviceData: any): any {
     const importedSettings = _data?.SETTINGS;
@@ -566,9 +573,13 @@ export class UIStorage {
     return {
       ..._data,
       SETTINGS: importedSettings.map((_settings: unknown) =>
-        withDeviceKnownDevices(
-          withDeviceSettingsSecrets(_settings, deviceSettings),
+        withDeviceScaleSetups(
+          withDeviceKnownDevices(
+            withDeviceSettingsSecrets(_settings, deviceSettings),
+            deviceSettings,
+          ),
           deviceSettings,
+          phonePlatform(this.platform),
         ),
       ),
     };

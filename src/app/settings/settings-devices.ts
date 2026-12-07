@@ -5,8 +5,12 @@ import { ModalController } from '@ionic/angular';
 import { BluetoothTypes } from '../../classes/devices';
 import { Logger } from '../../classes/devices/common/logger';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
+import { IScaleSetup, ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { BluetoothDeviceChooserPopoverComponent } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
+import {
+  AddedScale,
+  BluetoothDeviceChooserPopoverComponent,
+} from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
@@ -17,6 +21,14 @@ import {
   withLabel,
   withoutDevice,
 } from '../../stores/settings/known-device-rules';
+import {
+  addedScalePatch,
+  differentRoles,
+  readSetups,
+  scaleTypeOf,
+  setupOf,
+  withoutScaleSetup,
+} from '../../stores/settings/scale-role-rules';
 import {
   forgottenDevice,
   SettingsPatch,
@@ -91,8 +103,119 @@ export class SettingsDevices {
    * A forgotten device is still disconnected by its id, which stops a native
    * connecting that waits for it (forgetting first ends the reconnect chain).
    */
-  public disconnect(type: DeviceType): Promise<boolean> {
+  public async disconnect(type: DeviceType): Promise<boolean> {
+    const settings = this.editor.settings();
+    if (type === BluetoothTypes.SCALE && differentRoles(readSetups(settings))) {
+      // With two scales both keep their roles; only the connected one is left.
+      const id = this.bluetooth.getScale()?.device_id;
+      if (id) {
+        await this.disconnectScaleNow(id);
+      }
+      return true;
+    }
     return this.leave(type, {});
+  }
+
+  /**
+   * "Add a second scale": the chooser connects it without touching the
+   * first one; resolves the added scale, which still needs its role.
+   */
+  public async chooseSecondScale(): Promise<AddedScale | undefined> {
+    const modal = await this.modalCtrl.create({
+      component: BluetoothDeviceChooserPopoverComponent,
+      id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
+      componentProps: {
+        bluetoothTypeSearch: BluetoothTypes.SCALE,
+        addScale: true,
+      },
+    });
+    await modal.present();
+    const { data } = await modal.onWillDismiss<{ added?: AddedScale }>();
+    return data?.added;
+  }
+
+  /**
+   * Stores the added scale with its role; without a role nothing is stored
+   * (it stays among the known devices), it is disconnected and the first
+   * scale is connected again.
+   */
+  public async storeSecondScale(
+    added: AddedScale,
+    role: ScaleRole | undefined,
+  ): Promise<boolean> {
+    const settings = this.editor.settings();
+    const patch = role
+      ? addedScalePatch(settings, added.id, role, added.type)
+      : undefined;
+    if (patch && (await this.editor.change(patch))) {
+      this.uiLog.log('Second scale added for ' + role);
+      this.bluetooth.useScale(added.id);
+      return true;
+    }
+    this.bluetooth.endScaleTrial();
+    await this.bluetooth.leaveScale(added.id);
+    const first = settings.scale_id;
+    if (first) {
+      void this.bluetooth.connectScale(
+        first,
+        scaleTypeOf(settings, first) ?? settings.scale_type,
+      );
+    }
+    return false;
+  }
+
+  /** "Switch device" for one of two scales: the new one takes its role. */
+  public async switchScale(id: string): Promise<void> {
+    const modal = await this.modalCtrl.create({
+      component: BluetoothDeviceChooserPopoverComponent,
+      id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
+      componentProps: {
+        bluetoothTypeSearch: BluetoothTypes.SCALE,
+        replaceId: id,
+      },
+    });
+    await modal.present();
+    await modal.onWillDismiss();
+  }
+
+  /** Connects one of two scales now, with a search of its own; the result shows in DeviceState. */
+  public connectScaleNow(id: string): void {
+    const settings = this.editor.settings();
+    this.bluetooth
+      .connectScale(id, scaleTypeOf(settings, id) ?? settings.scale_type)
+      .catch((error: unknown) =>
+        this.uiLog.error('Scale could not be connected', error),
+      );
+  }
+
+  /** Disconnects one of two scales; it keeps its role. */
+  public async disconnectScaleNow(id: string): Promise<void> {
+    const disconnected = await this.bluetooth
+      .leaveScale(id)
+      .catch((error: unknown) => {
+        this.uiLog.error('Bluetooth disconnect failed', error);
+        return false;
+      });
+    if (!disconnected) {
+      await this.uiAlert.showMessage(
+        'BLUETOOTH_DISCONNECT_FAILED',
+        undefined,
+        undefined,
+        true,
+      );
+    }
+  }
+
+  /** What a scale role change or forgetting may change, to undo it. */
+  public scaleState(): SettingsPatch {
+    const settings = this.editor.settings();
+    return {
+      scale_setups: Array.isArray(settings.scale_setups)
+        ? (settings.scale_setups as IScaleSetup[])
+        : undefined,
+      scale_id: settings.scale_id,
+      scale_type: settings.scale_type,
+    };
   }
 
   /**
@@ -110,9 +233,10 @@ export class SettingsDevices {
       ) as IKnownBluetoothDevice[],
     };
     const active = activeId(settings, type);
-    return active !== '' && sameDevice(device, { kind: type, id: active })
-      ? this.leave(type, removed)
-      : this.editor.change(removed);
+    const inUse =
+      (active !== '' && sameDevice(device, { kind: type, id: active })) ||
+      (type === BluetoothTypes.SCALE && !!setupOf(readSetups(settings), id));
+    return inUse ? this.leave(type, removed, id) : this.editor.change(removed);
   }
 
   /**
@@ -131,9 +255,13 @@ export class SettingsDevices {
     ).find((entry) => sameDevice(entry, { kind: type, id }));
   }
 
-  /** Lists a forgotten device again, as it was stored. */
-  public restore(entry: IKnownBluetoothDevice): Promise<boolean> {
+  /** Lists a forgotten device again, as it was stored, with the scale roles of before (`scaleState`). */
+  public restore(
+    entry: IKnownBluetoothDevice,
+    scales: SettingsPatch = {},
+  ): Promise<boolean> {
     return this.editor.change({
+      ...scales,
       known_bluetooth_devices: [
         ...withoutDevice(
           this.editor.settings().known_bluetooth_devices ?? [],
@@ -155,15 +283,21 @@ export class SettingsDevices {
     });
   }
 
-  /** `disconnect`, storing `patch` with the forgotten device. */
+  /**
+   * `disconnect`, storing `patch` with the forgotten device. A scale with a
+   * role gives it up; with two scales the one left over is for everything,
+   * the scale in use follows the roles and it is connected when none is.
+   */
   private async leave(
     type: DeviceType,
     patch: SettingsPatch,
+    deviceId?: string,
   ): Promise<boolean> {
     const device = DEVICES[type];
-    const id = this.editor.settings()[device.id] as string;
+    const settings = this.editor.settings();
+    const id = deviceId ?? (settings[device.id] as string);
     let disconnected = true;
-    const connected = !!device.connected(this.bluetooth);
+    const connected = this.isConnected(type, id);
     if (id !== '' && connected) {
       disconnected = await device
         .disconnect(this.bluetooth, id)
@@ -182,13 +316,43 @@ export class SettingsDevices {
       return false;
     }
     const stored = await this.editor.change({
-      ...forgottenDevice(type),
+      ...this.forgotten(type, id),
       ...patch,
     });
     if (id !== '' && !connected) {
       await this.bluetooth.disconnectById(id);
     }
+    // The scale left over connects as one scale does; its role alone would not.
+    const left = this.editor.settings().scale_id;
+    if (
+      stored &&
+      type === BluetoothTypes.SCALE &&
+      left &&
+      !this.bluetooth.getScale()
+    ) {
+      this.connectScaleNow(left);
+    }
     return stored;
+  }
+
+  /** With two scales the one left may not be the connected one. */
+  private isConnected(type: DeviceType, id: string): boolean {
+    const connected = DEVICES[type].connected(this.bluetooth);
+    if (!connected || type !== BluetoothTypes.SCALE) {
+      return !!connected;
+    }
+    const scaleId = this.bluetooth.getScale()?.device_id;
+    return (
+      !scaleId || sameDevice({ kind: type, id: scaleId }, { kind: type, id })
+    );
+  }
+
+  private forgotten(type: DeviceType, id: string): SettingsPatch {
+    const settings = this.editor.settings();
+    if (type === BluetoothTypes.SCALE && Array.isArray(settings.scale_setups)) {
+      return withoutScaleSetup(settings, id).patch;
+    }
+    return forgottenDevice(type);
   }
 
   /** Switches the Bluetooth log; logging follows what was stored. */

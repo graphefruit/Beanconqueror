@@ -249,6 +249,37 @@ describe('device rules', () => {
       }
     });
 
+    it('sets the values of each scale back too, its role stays', () => {
+      const current = settings({
+        scale_id: 'S1',
+        scale_setups: [
+          { id: 'S1', role: 'all' },
+          {
+            id: 'S2',
+            role: 'espresso',
+            command_delay: 300,
+            stay_connected: true,
+          },
+        ],
+      });
+
+      const { reset, undo, changed } = deviceReset(
+        current,
+        BluetoothTypes.SCALE,
+      );
+
+      expect(changed).toBe(2);
+      expect(reset.scale_setups).toEqual([
+        { id: 'S1', role: 'all' },
+        { id: 'S2', role: 'espresso' },
+      ]);
+      expect(undo.scale_setups).toEqual(current.scale_setups as never);
+      // Without setups nothing about them is reset.
+      expect(
+        'scale_setups' in deviceReset(settings(), BluetoothTypes.SCALE).reset,
+      ).toBeFalse();
+    });
+
     it('copies nested values, so the patch does not share the settings', () => {
       const current = settings({ graph_pressure: { upper: 12, lower: 1 } });
 

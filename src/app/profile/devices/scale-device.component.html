@@ -1,4 +1,18 @@
 <app-section-title>{{ "DEVICES.SECTION.CONNECTION" | translate }}</app-section-title>
+@if (scaleRows().length > 1) {
+<!-- Two scales: each opens its own page with what differs per scale, renaming and forgetting there too. -->
+<ion-list class="bq-rows" inset>
+  @for (row of scaleRows(); track row.id) {
+  <ion-item detail="true" [attr.data-pane-page]="row.page" [attr.aria-label]="row.said" [rowLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
+    <ion-label class="ion-text-wrap">
+      {{ row.name }}
+      <!-- The separator sticks to the word after it, so no line ends on it. -->
+      <p class="bq-state bq-state--value">{{ row.role }} <span class="bq-nowrap">· {{ row.state }}</span></p>
+    </ion-label>
+  </ion-item>
+  }
+</ion-list>
+} @else {
 <app-device-connection [kind]="kind">
   <app-live-weight />
   <ion-item>
@@ -7,7 +21,14 @@
       {{ "SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE" | translate }}
     </ion-toggle>
   </ion-item>
+  @if (scaleRows().length === 1) {
+  <ion-item button detail="false" aria-haspopup="dialog" id="scale.addSecond" class="add-second" (click)="addSecond()">
+    <ion-icon slot="start" name="add-outline" aria-hidden="true" />
+    <ion-label>{{ "SCALE_ROLE.ADD_SECOND" | translate }}</ion-label>
+  </ion-item>
+  }
 </app-device-connection>
+}
 
 <app-section-title>{{ "DEVICES.SECTION.ON_OPEN" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>
@@ -129,6 +150,8 @@
         </ion-toggle>
       </ion-item>
       }
+      <!-- With two scales these values are set on the page of each scale. -->
+      @if (scaleRows().length < 2) {
       <ion-item>
         <ion-range id="scale.commandDelay" labelPlacement="stacked" [label]="'SMART_SCALE_COMMAND_DELAY' | translate"
           [rangeLabel]="'SMART_SCALE_COMMAND_DELAY' | translate" rangeUnit="ms" [disabled]="scrolling()"
@@ -168,6 +191,7 @@
           <p>{{ "SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP" | translate }}</p>
         </ion-label>
       </ion-item>
+      }
       <app-device-log-link />
       <app-device-reset [kind]="kind" />
     </ion-list>

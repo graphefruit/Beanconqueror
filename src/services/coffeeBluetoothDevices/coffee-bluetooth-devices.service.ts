@@ -67,6 +67,12 @@ import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { DeviceState } from '../../stores/devices/device-state';
+import {
+  readSetups,
+  roleOfSetup,
+  setupOf,
+  setupValues,
+} from '../../stores/settings/scale-role-rules';
 import { messageOf } from '../ports/port-result';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIHelper } from '../uiHelper';
@@ -85,6 +91,20 @@ export class BluetoothScanDisplacedError extends Error {
 }
 
 export type PickedDeviceConnection = 'connected' | 'failed' | 'timeout';
+
+/** How connecting the scale the app wants went; 'stale' when another one was wanted meanwhile. */
+export type ScaleConnection = 'connected' | 'not-found' | 'stale';
+
+/** How long one search for the wanted scale runs. */
+export const SCALE_SEARCH_MS = 10_000;
+/** How long connecting the wanted scale may take; `ble.connect` waits without end on iOS. */
+export const SCALE_CONNECT_MS = 30_000;
+/** A search taken over by another caller is started again this often. */
+const SCALE_SEARCH_TRIES = 3;
+/** Android answers GATT 133 when connecting right after the scan stopped. */
+const ANDROID_SCAN_SETTLE_MS = 500;
+
+type ScaleScan = 'found' | 'displaced' | 'ended' | 'stale';
 
 interface ActiveScan {
   timer: ReturnType<typeof setTimeout> | null;
@@ -144,6 +164,23 @@ export class CoffeeBluetoothDevicesService {
   public ready: boolean;
   private readonly logger: Logger;
   private eventSubject = new Subject<CoffeeBluetoothServiceEvent>();
+
+  /**
+   * The scale the app wants now (two scales by brewing style); undefined
+   * until one is chosen, and then the stored scale (`scale_id`) is wanted,
+   * as with one scale. Only a scale that is set up counts, or one the
+   * chooser tries (`scaleTrial`).
+   */
+  private wantedScaleId: string | undefined;
+  private scaleTrial = false;
+  /** Counts up with every switch; the reconnecting of an older one ends. */
+  private scaleGeneration = 0;
+  /** Ends the running search for the wanted scale. */
+  private endScaleSearch?: () => void;
+  /** Ids of scales whose `ble.connect` has not answered yet. */
+  private readonly scaleConnecting = new Set<string>();
+  /** The direct searches of other callers (start, Move 2, reconnecting); a scale search waits for them. */
+  private directSearches: Promise<unknown> = Promise.resolve();
   private androidPermissions: any = null;
 
   /** The scan that owns the one native scan; a new scan or a stop by anyone else displaces it. */
@@ -176,6 +213,276 @@ export class CoffeeBluetoothDevicesService {
   }
   public attachOnEvent(): Observable<CoffeeBluetoothServiceEvent> {
     return this.eventSubject.asObservable();
+  }
+
+  /** The id of the scale the app wants now; '' for none. */
+  public scaleTarget(): string {
+    const settings = this.uiStettingsStorage.getSettings();
+    const wanted = this.wantedScaleId;
+    if (
+      wanted !== undefined &&
+      (this.scaleTrial || (settings && setupOf(readSetups(settings), wanted)))
+    ) {
+      return wanted;
+    }
+    return settings?.scale_id ?? '';
+  }
+
+  /**
+   * Makes `id` the wanted scale and ends the reconnecting of any other one.
+   * `trial`: the chooser connects a scale that is not set up yet.
+   */
+  public useScale(id: string, trial = false): void {
+    const before = this.scaleTarget();
+    this.wantedScaleId = id;
+    this.scaleTrial = trial;
+    if (!sameDeviceId(before, this.scaleTarget())) {
+      this.scaleGeneration++;
+      // A search for another scale ends here; it must not stay "searching".
+      const search = this.deviceState.scaleSearch();
+      if (search?.state === 'searching' && !sameDeviceId(search.id, id)) {
+        this.endScaleSearch?.();
+        this.deviceState.setScaleSearch(undefined);
+      }
+    }
+  }
+
+  /**
+   * Disconnects the scale `id` without giving up its role: no scale is
+   * wanted until a brew, the barista mode or the user asks for one again.
+   */
+  public async leaveScale(id: string): Promise<boolean> {
+    this.endScaleSearch?.();
+    if (sameDeviceId(this.scaleTarget(), id)) {
+      this.wantedScaleId = '';
+      this.scaleTrial = true;
+    }
+    this.scaleGeneration++;
+    this.deviceState.setScaleSearch(undefined);
+    if (this.scale && sameDeviceId(this.scale.device_id ?? '', id)) {
+      return this.disconnect(id, false);
+    }
+    await this.disconnectById(id);
+    return true;
+  }
+
+  /** The chooser is done with its trial; the wanted scale counts again only when set up. */
+  public endScaleTrial(): void {
+    if (this.scaleTrial) {
+      this.scaleTrial = false;
+      this.scaleGeneration++;
+    }
+  }
+
+  /**
+   * Connects the wanted scale on demand (two scales by brewing style): the
+   * other scale is disconnected and its reconnecting ends, then a search of
+   * its own looks for `id` (a search another caller took over is started
+   * again, it is not "not found") and connects it within SCALE_CONNECT_MS.
+   * Never more than one such search runs; a newer call ends this one.
+   */
+  public async connectScale(
+    id: string,
+    type: ScaleType,
+  ): Promise<ScaleConnection> {
+    const current = this.scale;
+    if (current && sameDeviceId(current.device_id ?? '', id)) {
+      this.useScale(id);
+      this.deviceState.setScaleSearch({ id, state: 'connected' });
+      return 'connected';
+    }
+    this.endScaleSearch?.();
+    this.useScale(id);
+    const generation = ++this.scaleGeneration;
+    const stale = () => generation !== this.scaleGeneration;
+    this.deviceState.setScaleSearch({ id, state: 'searching' });
+    this.logger.log('Looking for the ' + this.roleName(id));
+    await this.leaveScaleBefore(current, stale);
+    const searched = await this.lookForScale(id, stale);
+    if (searched !== 'found') {
+      return searched;
+    }
+    if (Capacitor.getPlatform() === 'android') {
+      await sleep(ANDROID_SCAN_SETTLE_MS);
+      if (stale()) {
+        return 'stale';
+      }
+    }
+    const connected = await this.connectFoundScale(id, type);
+    this.endScaleSearch = undefined;
+    if (stale()) {
+      return 'stale';
+    }
+    if (!connected) {
+      // Ends a connecting that still waits, and the reconnecting with it.
+      this.scaleGeneration++;
+      void this.disconnectById(id);
+      return this.scaleNotFound(id);
+    }
+    this.deviceState.setScaleSearch({ id, state: 'connected' });
+    return 'connected';
+  }
+
+  /**
+   * Ends every connecting that still waits, also one of this scale from
+   * before (e.g. the start), so that one search and one connect run; then
+   * disconnects the scale of before, unless a newer switch came meanwhile.
+   */
+  private async leaveScaleBefore(
+    current: BluetoothScale | null,
+    stale: () => boolean,
+  ): Promise<void> {
+    await Promise.all(
+      [...this.scaleConnecting].map((pending) => this.disconnectById(pending)),
+    );
+    if (!stale() && current && this.scale === current) {
+      await this.disconnect(current.device_id, false);
+    }
+  }
+
+  /** 'found', else how the search ended: not found, could not search, or stale. */
+  private async lookForScale(
+    id: string,
+    stale: () => boolean,
+  ): Promise<'found' | ScaleConnection> {
+    const problem = stale() ? undefined : await this.scaleSearchProblem();
+    if (stale()) {
+      return 'stale';
+    }
+    if (problem) {
+      this.logger.log(
+        'The ' + this.roleName(id) + ' cannot be searched: ' + problem,
+      );
+      this.deviceState.setScaleSearch({ id, state: problem });
+      return 'not-found';
+    }
+    const found = await this.searchScale(id, stale);
+    if (stale()) {
+      return 'stale';
+    }
+    return found ? 'found' : this.scaleNotFound(id);
+  }
+
+  /**
+   * Resolves whether the scale connected within SCALE_CONNECT_MS; a newer
+   * search ends the wait. A failed attempt (e.g. Android's GATT 133) does not
+   * end it: the reconnecting of autoConnectScale tries again meanwhile.
+   */
+  private connectFoundScale(id: string, type: ScaleType): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => resolve(false), SCALE_CONNECT_MS);
+      this.endScaleSearch = () => {
+        clearTimeout(timer);
+        resolve(false);
+      };
+      void this.autoConnectScale(type, id, false, () => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+    });
+  }
+
+  /** Why the scale cannot be searched now; asks for nothing, as a brew may run. */
+  private async scaleSearchProblem(): Promise<
+    'bluetooth-off' | 'permission' | undefined
+  > {
+    if (
+      !(await this.hasLocationPermission()) ||
+      !(await this.hasBluetoothPermission())
+    ) {
+      return 'permission';
+    }
+    return (await this.bluetoothOn()) ? undefined : 'bluetooth-off';
+  }
+
+  private scaleNotFound(id: string): ScaleConnection {
+    this.logger.log('The ' + this.roleName(id) + ' was not found');
+    this.deviceState.setScaleSearch({ id, state: 'not-found' });
+    return 'not-found';
+  }
+
+  /** "scale for filter" and the like, for the log; the role tells two scales apart. */
+  private roleName(id: string): string {
+    const settings = this.uiStettingsStorage.getSettings();
+    const role = settings ? roleOfSetup(readSetups(settings), id) : undefined;
+    return role ? 'scale for ' + role : 'scale';
+  }
+
+  private async searchScale(
+    id: string,
+    stale: () => boolean,
+  ): Promise<boolean> {
+    for (let attempt = 0; attempt < SCALE_SEARCH_TRIES; attempt++) {
+      await this.directSearches;
+      if (stale() || !(await this.bluetoothOn())) {
+        return false;
+      }
+      if (stale()) {
+        return false;
+      }
+      const result = await this.scanForScale(id);
+      if (result !== 'displaced') {
+        return result === 'found';
+      }
+      this.logger.log('Scale search displaced, searching again');
+    }
+    return false;
+  }
+
+  /** iOS reports Bluetooth only after a while; Android at once. */
+  private async bluetoothOn(): Promise<boolean> {
+    if (await this.isBleEnabled()) {
+      return true;
+    }
+    return (
+      Capacitor.getPlatform() === 'ios' &&
+      (await this.enableIOSBluetooth()) === true
+    );
+  }
+
+  private scanForScale(id: string): Promise<ScaleScan> {
+    return new Promise<ScaleScan>((resolve) => {
+      let done = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (result: ScaleScan) => {
+        if (!done) {
+          done = true;
+          this.endScaleSearch = undefined;
+          resolve(result);
+        }
+      };
+      this.endScaleSearch = () => {
+        if (timer !== undefined) {
+          this.releaseScan(timer);
+        }
+        finish('stale');
+      };
+      try {
+        timer = this.scanAllBluetoothDevicesAndPassBack(
+          (device: { id?: string }, stopOwnScan) => {
+            if (device?.id && sameDeviceId(device.id, id)) {
+              stopOwnScan();
+              finish('found');
+            }
+          },
+          () => finish('ended'),
+          SCALE_SEARCH_MS,
+          () => finish('displaced'),
+        );
+      } catch (ex) {
+        this.logger.error('Scale search could not start: ' + messageOf(ex));
+        if (timer !== undefined) {
+          this.releaseScan(timer);
+        }
+        finish('ended');
+      }
+    });
+  }
+
+  /** The direct searches run one after another with a scale search; see connectScale. */
+  private trackDirectSearch<T>(search: Promise<T>): Promise<T> {
+    this.directSearches = Promise.allSettled([this.directSearches, search]);
+    return search;
   }
 
   public async hasLocationPermission(): Promise<boolean> {
@@ -369,11 +676,18 @@ export class CoffeeBluetoothDevicesService {
     return observable;
   }
 
-  public async findDeviceWithDirectIds(
-    _ids: Array<any>,
+  public findDeviceWithDirectIds(
+    _ids: readonly string[],
     _timeout: number = 60000,
   ): Promise<boolean> {
-    return await new Promise((resolve) => {
+    return this.trackDirectSearch(this.searchDirectIds(_ids, _timeout));
+  }
+
+  private searchDirectIds(
+    _ids: readonly string[],
+    _timeout: number,
+  ): Promise<boolean> {
+    return new Promise((resolve) => {
       let counter: number = 1;
 
       if (_ids && _ids.length <= 0) {
@@ -493,11 +807,16 @@ export class CoffeeBluetoothDevicesService {
       }, 1000);
     });
   }
-  public async findDeviceWithDirectId(
+  public findDeviceWithDirectId(
     _id,
     _timeout: number = 15000,
   ): Promise<boolean> {
-    return await new Promise((resolve) => {
+    return this.trackDirectSearch(this.searchDirectId(_id, _timeout));
+  }
+
+  /** Untracked: the reconnecting of the scale uses it, which a switch displaces. */
+  private searchDirectId(_id, _timeout: number): Promise<boolean> {
+    return new Promise((resolve) => {
       let counter: number = 1;
 
       const iOSScanInterval = setInterval(async () => {
@@ -601,8 +920,11 @@ export class CoffeeBluetoothDevicesService {
     return new Promise<boolean>(async (resolve, reject) => {
       try {
         await ble.withPromises.disconnect(deviceId);
-        this.scale?.disconnectTriggered();
-        this.scale = null;
+        // Another scale in the slot stays: only the own one is dropped.
+        if (!this.isOtherThanCurrent(this.scale, deviceId)) {
+          this.scale?.disconnectTriggered();
+          this.scale = null;
+        }
         if (show_toast) {
           this.uiToast.showInfoToast('SCALE.DISCONNECTED_SUCCESSFULLY');
         }
@@ -712,6 +1034,7 @@ export class CoffeeBluetoothDevicesService {
       const connected = () => settle('connected');
       const failed = () => settle('failed');
       if (_kind === BluetoothTypes.SCALE) {
+        this.useScale(deviceId, true);
         void this.autoConnectScale(
           _type as ScaleType,
           deviceId,
@@ -1191,6 +1514,11 @@ export class CoffeeBluetoothDevicesService {
     _timeout: number = 60000,
     _wasConnected: boolean = false,
   ) {
+    const generation = this.scaleGeneration;
+    // The reconnecting goes on only for the wanted scale and until another switch.
+    const wanted = () =>
+      generation === this.scaleGeneration &&
+      sameDeviceId(this.scaleTarget(), deviceId);
     if (_scanForDevices) {
       this.logger.log('AutoConnectScale - Scan for device');
       // iOS needs to know the scale, before auto connect can be done
@@ -1201,26 +1529,25 @@ export class CoffeeBluetoothDevicesService {
       'AutoConnectScale - We can start to connect to the type ' + deviceType,
     );
     try {
+      this.scaleConnecting.add(deviceId);
       ble.connect(
         deviceId,
         (data: PeripheralData) => {
-          if (
-            this.isLeftDevice(
-              this.uiStettingsStorage.getSettings()?.scale_id,
-              deviceId,
-            )
-          ) {
+          this.scaleConnecting.delete(deviceId);
+          if (this.isLeftDevice(this.scaleTarget(), deviceId)) {
             this.ignoreLeftConnect(deviceId);
             return;
           }
-          this.logger.log('AutoConnectScale - Scale device connected.');
+          this.logger.log(
+            'AutoConnectScale - ' + this.roleName(deviceId) + ' connected.',
+          );
           _wasConnected = true;
           this.uiAnalytics.trackEvent(
             BLUETOOTH_TRACKING.TITLE,
             BLUETOOTH_TRACKING.ACTIONS.SCALE_USED,
             deviceType,
           );
-          this.connectCallback(deviceType, data);
+          this.connectCallback(deviceType, data, deviceId);
           successCallback();
 
           try {
@@ -1238,10 +1565,11 @@ export class CoffeeBluetoothDevicesService {
           } catch (ex) {}
         },
         async () => {
+          this.scaleConnecting.delete(deviceId);
           const settings = this.uiStettingsStorage.getSettings();
           if (
             this.uiHelper.isActualAppStateActive() === false &&
-            settings.bluetooth_scale_stay_connected === false
+            setupValues(settings, deviceId).stayConnected === false
           ) {
             //The app is actually not active, so we ignore the whole disconnect call, because we will connect again when we go active.
             return;
@@ -1251,8 +1579,10 @@ export class CoffeeBluetoothDevicesService {
             errorCallback();
             return;
           }
-          this.logger.log('AutoConnectScale - Scale device disconnected.');
-          if (_wasConnected === true && settings.scale_id) {
+          this.logger.log(
+            'AutoConnectScale - ' + this.roleName(deviceId) + ' disconnected.',
+          );
+          if (_wasConnected === true && this.scaleTarget()) {
             if (settings.bluetooth_devices_show_connection_messages === true) {
               this.uiToast.showInfoToast('SCALE.DISCONNECTED_UNPLANNED');
             }
@@ -1262,25 +1592,26 @@ export class CoffeeBluetoothDevicesService {
           this.disconnectCallback();
           errorCallback();
 
-          if (settings.scale_id && settings.scale_id === deviceId) {
-            if (Capacitor.getPlatform() === 'android') {
-              await this.findDeviceWithDirectId(deviceId, 6000);
+          if (!wanted()) {
+            return;
+          }
+          if (Capacitor.getPlatform() === 'android') {
+            await this.searchDirectId(deviceId, 6000);
+            // Give it a short delay before reconnect
+            await sleep(500);
+          } else if (Capacitor.getPlatform() === 'ios') {
+            if (deviceType === ScaleType.LUNAR) {
+              await this.enableIOSBluetooth();
+              await this.searchDirectId(deviceId, 6000);
               // Give it a short delay before reconnect
-
               await sleep(500);
-            } else if (Capacitor.getPlatform() === 'ios') {
-              if (settings?.scale_type === ScaleType.LUNAR) {
-                await this.enableIOSBluetooth();
-                await this.findDeviceWithDirectId(deviceId, 6000);
-                // Give it a short delay before reconnect
-
-                await sleep(500);
-              }
             }
+          }
 
-            await sleep(2000);
+          await sleep(2000);
 
-            // as long as the pressure id is known, and the device id is still the same try to reconnect.
+          // As long as this scale is wanted and no switch came in between, try to reconnect.
+          if (wanted()) {
             this.autoConnectScale(
               deviceType,
               deviceId,
@@ -1294,6 +1625,7 @@ export class CoffeeBluetoothDevicesService {
         },
       );
     } catch (ex) {
+      this.scaleConnecting.delete(deviceId);
       this.connectFailed('AutoConnectScale', ex, errorCallback);
     }
   }
@@ -1625,12 +1957,19 @@ export class CoffeeBluetoothDevicesService {
     return +parsedFloat.toFixed(dp);
   }
 
-  private connectCallback(deviceType: ScaleType, data: PeripheralData) {
+  private connectCallback(
+    deviceType: ScaleType,
+    data: PeripheralData,
+    deviceId: string,
+  ) {
     // wait for full data
     if (!this.scale || 'characteristics' in data) {
       this.scale = makeDevice(deviceType, data);
       this.logger.log('Connected successfully');
-      // this.uiToast.showInfoToast('SCALE.CONNECTED_SUCCESSFULLY');
+      const search = this.deviceState.scaleSearch();
+      if (search && sameDeviceId(search.id, deviceId)) {
+        this.deviceState.setScaleSearch({ id: search.id, state: 'connected' });
+      }
       this.__sendEvent(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
     }
   }

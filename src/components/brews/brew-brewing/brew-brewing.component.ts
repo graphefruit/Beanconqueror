@@ -8,6 +8,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   EventEmitter,
   HostListener,
@@ -123,6 +124,7 @@ import {
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { HapticService } from '../../../services/hapticService/haptic.service';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
+import { ScaleSwitch } from '../../../services/scale-switch.service';
 import {
   brewTimeToSay,
   spokenBrewValues,
@@ -186,6 +188,12 @@ import {
   showsBurrChoice,
 } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
+import { styleOf } from '../../../stores/preparations/preparation-type-rules';
+import {
+  brewScaleStyle,
+  differentRoles,
+  readSetups,
+} from '../../../stores/settings/scale-role-rules';
 import {
   webhookLag,
   webhookLearns,
@@ -205,6 +213,7 @@ import {
   SCALE_BUTTON,
 } from '../brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
+import { BrewScaleRowComponent } from '../brew-scale-row/brew-scale-row.component';
 
 declare var cordova;
 
@@ -219,6 +228,7 @@ const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
   styleUrls: ['./brew-brewing.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    BrewScaleRowComponent,
     FormsModule,
     NgTemplateOutlet,
     PreventCharacterDirective,
@@ -389,6 +399,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly layoutSettings = signal<Settings>(undefined, {
     equal: () => false,
   });
+  /** With two scales for different roles the devices show which one the brew looks for. */
+  protected readonly scaleRowShown = computed(() => {
+    const settings = this.layoutSettings();
+    return (
+      !this.isEdit &&
+      settings !== undefined &&
+      differentRoles(readSetups(settings))
+    );
+  });
   private readonly preparation = signal<Preparation>(undefined, {
     equal: () => false,
   });
@@ -489,6 +508,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    */
   private graphDevices: GraphDeviceState<BrewBrewingGraphComponent> = undefined;
 
+  private readonly scaleSwitch = inject(ScaleSwitch);
+  /** From the start of the brew until its reset: the scale stays as it began. */
+  protected readonly scaleRecording = signal(false);
+  private scaleFollowed = false;
+
   constructor() {
     addIcons({
       globeOutline,
@@ -497,6 +521,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       analyticsOutline,
       addCircleOutline,
     });
+    effect(() => this.followScale());
     // After rendering, so a graph shown for the new method exists.
     afterRenderEffect(() =>
       this.followGraphDevices({
@@ -1101,6 +1126,29 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /**
+   * With two scales the one of the method connects (brewScaleStyle), on
+   * opening and on every change of the method; within a recording only after
+   * its reset.
+   */
+  private followScale(): void {
+    const preparation = this.preparation();
+    const style = brewScaleStyle(
+      preparation ? styleOf(preparation) : undefined,
+      {
+        baristamode: this.baristamode,
+        isEdit: this.isEdit,
+        recording: this.scaleRecording(),
+      },
+    );
+    if (style !== undefined) {
+      untracked(() => {
+        this.scaleSwitch.follow(style, !this.scaleFollowed);
+        this.scaleFollowed = true;
+      });
+    }
+  }
+
   public ngOnInit(): void {
     this.settings = this.uiSettingsStorage.getSettings();
     this.layoutSettings.set(this.settings);
@@ -1145,6 +1193,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     this.brewBrewingGraphEl.timerStarted(_event);
+    this.scaleRecording.set(true);
     if (
       this.settings.haptic_feedback_active &&
       this.settings.haptic_feedback_brew_started
@@ -1578,6 +1627,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public async timerReset(_event) {
     await this.brewBrewingGraphEl.timerReset(_event);
+    this.scaleRecording.set(false);
   }
 
   public temperatureTimeChanged(_event): void {
