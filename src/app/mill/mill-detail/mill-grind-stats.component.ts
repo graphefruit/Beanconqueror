@@ -27,6 +27,7 @@ import { numberText, stepDecimals } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   formatGrind,
+  grindRangeEnds,
   grindScaleOf,
   hearGrind,
 } from '../../../stores/mills/grind-scale';
@@ -329,6 +330,9 @@ export class MillGrindStatsComponent {
     const bean = this.beanName(row.bean);
     const preparation = this.preparationName(row.preparation);
     const fits = row.min !== undefined && row.max !== undefined;
+    const ends = fits
+      ? grindRangeEnds(row.min, row.max, scale, this.language())
+      : [];
     const best = this.bestOf(row, scale);
     const brews = countKey('MILL_CARD_SAY_BREWS', row.brews);
     const said = [
@@ -336,15 +340,15 @@ export class MillGrindStatsComponent {
       preparation,
       section.name ? this.t('MILL_STATS_SAY_BURR', { name: section.name }) : '',
       this.t(brews.key, { count: this.number(row.brews) }),
-      fits && row.min === row.max
-        ? this.heard(row.max, scale)
-        : fits
-          ? this.t('MILL_STATS_SAY_RANGE', {
+      !fits
+        ? this.t('MILL_STATS_ONLY_TEXT')
+        : ends.length === 1
+          ? this.heard(row.max, scale)
+          : this.t('MILL_STATS_SAY_RANGE', {
               // "22 to 25 clicks": the unit once, with the second value.
-              min: this.grind(row.min, scale),
+              min: ends[0],
               max: this.heard(row.max, scale),
-            })
-          : this.t('MILL_STATS_ONLY_TEXT'),
+            }),
       row.mostFrequent !== undefined
         ? this.t('MILL_STATS_SAY_MOST', {
             value: this.heard(row.mostFrequent, scale),
@@ -364,9 +368,7 @@ export class MillGrindStatsComponent {
             })
           : '',
       brews: `${preparation} · ${this.number(row.brews)}×`,
-      range: fits
-        ? `${this.grind(row.min, scale)}–${this.grind(row.max, scale)}`
-        : this.t('MILL_STATS_ONLY_TEXT'),
+      range: fits ? ends.join('–') : this.t('MILL_STATS_ONLY_TEXT'),
       best: best?.shown ?? '',
       said: said.filter((part) => part !== '').join(', '),
     };
