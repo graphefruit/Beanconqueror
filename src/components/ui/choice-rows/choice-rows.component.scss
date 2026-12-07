@@ -1,5 +1,6 @@
 // Measures of the concept (V5 bqChoiceRows): rows of at least 60 in a card,
-// the mark at the start, the name in the body size with its hint below.
+// the mark at the start on the line of the name, the name in the body size
+// with its hint below; the content stands in the middle of the row.
 :host {
   display: block;
   container-type: inline-size;
@@ -15,9 +16,11 @@
 }
 
 .row {
-  display: flex;
-  align-items: center;
-  gap: var(--bq-space-3);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: start;
+  column-gap: var(--bq-space-3);
   min-height: 60px;
   padding: var(--bq-space-2) var(--bq-card-pad);
   color: var(--bq-text-primary);
@@ -34,8 +37,10 @@
 }
 
 .mark {
-  flex: none;
   box-sizing: border-box;
+  margin-top: calc(
+    (var(--bq-type-body) * var(--bq-leading-body) - var(--bq-control-size)) / 2
+  );
   width: var(--bq-control-size);
   height: var(--bq-control-size);
   border: var(--bq-control-border-width) solid var(--bq-control-border);
@@ -106,7 +111,9 @@
   }
 
   :host(.pill) .row {
+    display: flex;
     flex: 1 1 0;
+    align-items: center;
     justify-content: center;
     min-height: var(--bq-touch-target);
     padding: var(--bq-space-1) var(--bq-space-3);
