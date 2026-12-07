@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 
 import {
+  IonIcon,
   IonItem,
   IonList,
   IonReorder,
@@ -23,11 +24,7 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { Preparation } from '../../../classes/preparation/preparation';
-import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
-import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
-import { UIAnalytics } from '../../../services/uiAnalytics';
 import {
   BrewOrderField,
   movedBrewFields,
@@ -87,11 +84,11 @@ export interface BrewFieldSheetHost {
     IonToggle,
     IonReorderGroup,
     IonReorder,
+    IonIcon,
   ],
 })
 export class BrewFieldListComponent implements BrewFieldSheetHost {
   private readonly modalController = inject(ModalController);
-  private readonly uiAnalytics = inject(UIAnalytics);
   private readonly translate = inject(TranslateService);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly injector = inject(Injector);
@@ -188,17 +185,6 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   /** The same move as a drag, made with the buttons of the sheet. */
   public async move({ from, to }: ReorderMove): Promise<void> {
     const data = this.data();
-    if (data instanceof Preparation) {
-      this.uiAnalytics.trackEvent(
-        PREPARATION_TRACKING.TITLE,
-        PREPARATION_TRACKING.ACTIONS.REORDER_BREW,
-      );
-    } else {
-      this.uiAnalytics.trackEvent(
-        SETTINGS_TRACKING.TITLE,
-        SETTINGS_TRACKING.ACTIONS.REORDER_BREW,
-      );
-    }
     const moved = movedBrewFields(
       this.rows().map((row) => row.key),
       from,

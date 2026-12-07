@@ -247,6 +247,31 @@ describe('the custom parameter tabs of a method', () => {
     );
   });
 
+  it('drop the moves queued with a failed backup, and try again with the next', async () => {
+    backupBeforeFirstFlatBrewOrder.and.resolveTo(false);
+    const tab = create(
+      SortCustomParameterComponent,
+      new Preparation(),
+    ) as unknown as SortTab;
+
+    // Three taps on "Down" while the first backup still runs.
+    await Promise.all([
+      tab.move({ from: 0, to: 1 }),
+      tab.move({ from: 0, to: 1 }),
+      tab.move({ from: 0, to: 1 }),
+    ]);
+
+    expect(backupBeforeFirstFlatBrewOrder).toHaveBeenCalledTimes(1);
+    expect(showMessage).toHaveBeenCalledTimes(1);
+    expect(saveCustomParameters).not.toHaveBeenCalled();
+
+    backupBeforeFirstFlatBrewOrder.and.resolveTo(true);
+    await tab.move({ from: 0, to: 1 });
+
+    expect(backupBeforeFirstFlatBrewOrder).toHaveBeenCalledTimes(2);
+    expect(saveCustomParameters).toHaveBeenCalledTimes(1);
+  });
+
   it('leave it to the backup whether one is due, once per tab', async () => {
     const tab = () =>
       create(

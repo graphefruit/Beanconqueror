@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  inject,
   input,
   linkedSignal,
 } from '@angular/core';
@@ -17,10 +16,6 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { Preparation } from '../../../classes/preparation/preparation';
-import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
-import SETTINGS_TRACKING from '../../../data/tracking/settingsTracking';
-import { UIAnalytics } from '../../../services/uiAnalytics';
 import { movedBrewFields } from '../../../stores/brews/brew-field-order-rules';
 import { brewOrderEntries } from '../../../stores/brews/brew-field-rows-rules';
 import {
@@ -48,8 +43,6 @@ import {
   ],
 })
 export class SortCustomParameterComponent {
-  private readonly uiAnalytics = inject(UIAnalytics);
-
   public readonly data = input.required<CustomParameters>();
 
   private readonly editor = new CustomParameterEditor();
@@ -70,17 +63,6 @@ export class SortCustomParameterComponent {
   /** The same move as a drag, made with the buttons of an entry. */
   protected async move({ from, to }: ReorderMove): Promise<void> {
     const data = this.data();
-    if (data instanceof Preparation) {
-      this.uiAnalytics.trackEvent(
-        PREPARATION_TRACKING.TITLE,
-        PREPARATION_TRACKING.ACTIONS.REORDER_BREW,
-      );
-    } else {
-      this.uiAnalytics.trackEvent(
-        SETTINGS_TRACKING.TITLE,
-        SETTINGS_TRACKING.ACTIONS.REORDER_BREW,
-      );
-    }
     const moved = movedBrewFields(this.entries(), from, to);
     this.entries.set(moved);
     const stored = await this.editor.reorder(

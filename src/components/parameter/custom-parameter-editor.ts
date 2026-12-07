@@ -13,10 +13,13 @@ import { ManageBrewParameter } from '../../classes/parameter/manageBrewParameter
 import { RepeatBrewParameter } from '../../classes/parameter/repeatBrewParameter';
 import { Preparation } from '../../classes/preparation/preparation';
 import { storedOrReported } from '../../classes/storedOrReported';
+import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
+import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IOrderBrewParameter } from '../../interfaces/parameter/iOrderBrewParameter';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { UIAlert } from '../../services/uiAlert';
+import { UIAnalytics } from '../../services/uiAnalytics';
 import {
   BrewOrderField,
   writtenBrewOrder,
@@ -85,11 +88,17 @@ export class CustomParameterEditor {
   private readonly dialog = inject(METHOD_FIELDS_DIALOG, { optional: true });
   private readonly preparationCommands = inject(PreparationCommands);
   private readonly uiAlert = inject(UIAlert);
+  private readonly uiAnalytics = inject(UIAnalytics);
   // Only sorting needs the backup, with all it depends on.
   private readonly injector = inject(Injector);
   private writing = Promise.resolve(true);
   /** Backed up in this tab, or none was due. */
   private backedUp = false;
+  /**
+   * The backup the queued moves wait for: one try, and one message when it
+   * fails, for all moves made meanwhile; the next move tries again.
+   */
+  private backingUp?: Promise<boolean>;
 
   /** Resolves whether `key` of `section` was stored as `value`. */
   public toggle<S extends BrewParameterSection>(
@@ -117,8 +126,25 @@ export class CustomParameterEditor {
     data: CustomParameters,
     fields: readonly BrewOrderField[],
   ): Promise<boolean> {
+    if (data instanceof Preparation) {
+      this.uiAnalytics.trackEvent(
+        PREPARATION_TRACKING.TITLE,
+        PREPARATION_TRACKING.ACTIONS.REORDER_BREW,
+      );
+    } else {
+      this.uiAnalytics.trackEvent(
+        SETTINGS_TRACKING.TITLE,
+        SETTINGS_TRACKING.ACTIONS.REORDER_BREW,
+      );
+    }
     const written = this.writing.then(() => this.writeOrder(data, fields));
-    this.writing = written.catch(() => false);
+    const queue = written.catch(() => false);
+    this.writing = queue;
+    void queue.then(() => {
+      if (this.writing === queue) {
+        this.backingUp = undefined;
+      }
+    });
     return written;
   }
 
@@ -126,8 +152,11 @@ export class CustomParameterEditor {
     data: CustomParameters,
     fields: readonly BrewOrderField[],
   ): Promise<boolean> {
-    if (!this.backedUp && !(await this.backup())) {
-      return false;
+    if (!this.backedUp) {
+      this.backingUp ??= this.backup();
+      if (!(await this.backingUp)) {
+        return false;
+      }
     }
     const order = writtenBrewOrder(fields);
     if (data instanceof Preparation) {
