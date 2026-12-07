@@ -7,21 +7,6 @@
   box-shadow: var(--bq-shadow-card-open);
 }
 
-// The picture on its tile, 40 with a radius of 12.
-.thumb {
-  display: grid;
-  place-items: center;
-  width: calc(var(--bq-space-8) + var(--bq-space-2));
-  height: calc(var(--bq-space-8) + var(--bq-space-2));
-  border-radius: var(--bq-radius-tile);
-  background: var(--bq-surface-icon);
-  color: var(--bq-text-secondary);
-
-  ion-icon {
-    font-size: var(--bq-space-8);
-  }
-}
-
 // "412 brews · today": the number with its word stays together.
 .sentence {
   font-size: var(--bq-type-caption);

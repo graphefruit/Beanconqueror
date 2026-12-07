@@ -10,8 +10,9 @@ import { addIcons } from 'ionicons';
 import { chevronDownOutline } from 'ionicons/icons';
 
 /**
- * The card of an entry in a list (V5 T1): one button with a picture
- * (`[bqLead]`), the name, a line below it and the arrow at its end, which
+ * The card of an entry in a list (V5 T1, T10): one button with a picture
+ * (`[bqLead]`), the name, a line below it in parts, which wrap as a whole,
+ * and the arrow at its end, which
  * opens and closes the card (aria-expanded) and takes a tap anywhere on the
  * card. The values (`[bqValues]`) follow and stay as they are when it opens;
  * an open card adds its actions right below them, then what only an open
@@ -54,8 +55,14 @@ import { chevronDownOutline } from 'ionicons/icons';
             <span class="side" aria-hidden="true">{{ side() }}</span>
           }
         </span>
-        @if (subtitle()) {
-          <span class="sub" aria-hidden="true">{{ subtitle() }}</span>
+        @if (subtitle().length > 0) {
+          <span class="sub" aria-hidden="true"
+            ><span class="parts">
+              @for (part of subtitle(); track $index) {
+                <span class="part">{{ part }}</span>
+              }
+            </span></span
+          >
         }
       </span>
       @if (current() === undefined) {
@@ -79,7 +86,8 @@ import { chevronDownOutline } from 'ionicons/icons';
 })
 export class ListRowComponent {
   public readonly title = input.required<string>();
-  public readonly subtitle = input('');
+  /** The parts of the line below the title: "Hand grinder", "yesterday". */
+  public readonly subtitle = input<readonly string[]>([]);
   /** Short text at the end of the title line, e.g. "Archived". */
   public readonly side = input('');
   /** Said after the title, starting with ', '. */

@@ -7,7 +7,7 @@ import { ListRowComponent } from '../list-row.component';
   imports: [ListRowComponent],
   template: `<app-list-row
     title="Niche Zero"
-    subtitle="Zahl"
+    [subtitle]="subtitle()"
     [side]="side()"
     said=", Zahl, 12 Brühungen"
     panelId="mill-1-actions"
@@ -15,8 +15,10 @@ import { ListRowComponent } from '../list-row.component';
     [current]="current()"
     (toggled)="open.set(!open())"
   >
-    <span bqLead>Bild</span>
-    <span bqValues>Werte</span>
+    <span bqLead class="lead-tile">Bild</span>
+    @if (values()) {
+      <span bqValues>Werte</span>
+    }
     <span class="added">Leiste</span>
     <a bqExtra href="#detail" class="extra-link">Alle Details</a>
   </app-list-row>`,
@@ -25,6 +27,8 @@ class HostComponent {
   public readonly open = signal(false);
   public readonly side = signal('');
   public readonly current = signal<boolean | undefined>(undefined);
+  public readonly subtitle = signal<readonly string[]>(['Zahl']);
+  public readonly values = signal(true);
 }
 
 describe('ListRowComponent', () => {
@@ -43,7 +47,26 @@ describe('ListRowComponent', () => {
     await fixture.whenStable();
   }
 
+  // The spacing tokens of the app (bq-tokens.scss), which tests do not load.
+  const TOKENS = {
+    '--bq-space-2': '8px',
+    '--bq-space-3': '12px',
+    '--bq-space-4': '16px',
+    '--bq-space-6': '24px',
+    '--bq-space-8': '32px',
+    '--bq-space-12': '48px',
+  };
+
+  afterEach(() => {
+    for (const name of Object.keys(TOKENS)) {
+      document.documentElement.style.removeProperty(name);
+    }
+  });
+
   beforeEach(async () => {
+    for (const [name, value] of Object.entries(TOKENS)) {
+      document.documentElement.style.setProperty(name, value);
+    }
     TestBed.configureTestingModule({
       imports: [HostComponent],
     });
@@ -135,5 +158,64 @@ describe('ListRowComponent', () => {
     expect(
       element().querySelector('app-list-row').classList.contains('current'),
     ).toBeTrue();
+  });
+
+  it('shows the parts of the line below the title as whole parts', async () => {
+    fixture.componentInstance.subtitle.set([
+      'Handmühle',
+      '1.312 Brühungen',
+      'gestern',
+    ]);
+    await settle();
+    const parts = [...element().querySelectorAll('.sub .part')];
+    expect(parts.map((part) => part.textContent)).toEqual([
+      'Handmühle',
+      '1.312 Brühungen',
+      'gestern',
+    ]);
+    // A part wraps as a whole; the dot before a part that starts a line is cut off.
+    expect(getComputedStyle(parts[1]).display).toBe('inline-block');
+    expect(getComputedStyle(parts[1], '::before').content).toBe('"·"');
+    expect(getComputedStyle(element().querySelector('.sub')).overflow).toBe(
+      'hidden',
+    );
+
+    fixture.componentInstance.subtitle.set([]);
+    await settle();
+    expect(element().querySelector('.sub')).toBeNull();
+  });
+
+  it('is 72 high when closed without values, picture and arrow on the middle of the text', async () => {
+    fixture.componentInstance.values.set(false);
+    await settle();
+    const row = element().querySelector('app-list-row');
+    const values = element().querySelector('.values');
+    expect(getComputedStyle(values).display).toBe('none');
+    expect(getComputedStyle(head()).alignItems).toBe('center');
+    expect(getComputedStyle(head()).minHeight).toBe('56px');
+    expect(getComputedStyle(row).paddingTop).toBe('8px');
+    expect(getComputedStyle(row).paddingBottom).toBe('8px');
+    expect(getComputedStyle(row).paddingInlineStart).toBe('16px');
+    expect(getComputedStyle(head().querySelector('.chevron')).alignSelf).toBe(
+      'center',
+    );
+  });
+
+  it('puts the picture beside the first line at large text sizes and lets the text run below it', async () => {
+    const row = element().querySelector<HTMLElement>('app-list-row');
+    row.style.width = '160px';
+    fixture.componentInstance.subtitle.set(['Handmühle', 'gestern']);
+    await settle();
+    // 160 less the padding is less than 12.5em of 16px: large text.
+    expect(getComputedStyle(head()).display).toBe('flow-root');
+    expect(getComputedStyle(head().querySelector('.lead')).float).toBe(
+      'inline-start',
+    );
+    const parts = [...element().querySelectorAll('.sub .part')];
+    expect(getComputedStyle(parts[1]).display).toBe('block');
+    expect(getComputedStyle(parts[1], '::before').content).toBe('none');
+    expect(getComputedStyle(element().querySelector('.sub')).overflow).toBe(
+      'visible',
+    );
   });
 });

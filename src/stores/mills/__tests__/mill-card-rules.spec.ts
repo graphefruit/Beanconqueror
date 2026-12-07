@@ -6,7 +6,10 @@ import {
   countKey,
   lastUsedText,
   millCardFacts,
+  millIllustration,
+  millLead,
   millMatches,
+  millSubline,
   scaleKindKey,
 } from '../mill-card-rules';
 
@@ -174,5 +177,48 @@ describe('countKey', () => {
   it('picks the form for one and for any other count', () => {
     expect(countKey('X', 1)).toEqual({ key: 'X_ONE', params: { count: 1 } });
     expect(countKey('X', 0)).toEqual({ key: 'X_OTHER', params: { count: 0 } });
+  });
+});
+
+describe('millLead and millSubline', () => {
+  const t = (key: string, params?: Record<string, unknown>) =>
+    params ? `${key}(${params.name as string})` : key;
+
+  it('says what the grinder is and when it was used last (V5 T10)', () => {
+    expect(
+      millSubline({ kind: 'hand', installed: undefined }, 'Gestern', '', t),
+    ).toEqual(['MILL_KIND_HAND', 'Gestern']);
+    expect(millLead({ kind: 'electric', installed: undefined }, '', t)).toBe(
+      'MILL_KIND_ELECTRIC',
+    );
+  });
+
+  it('puts the installed burrs, or where a merged one went, in place of the kind', () => {
+    expect(
+      millSubline({ kind: 'hand', installed: 'SSP MP' }, 'Heute', '', t),
+    ).toEqual(['MILL_CARD_INSTALLED(SSP MP)', 'Heute']);
+    expect(
+      millSubline({ kind: 'hand', installed: 'SSP MP' }, undefined, 'Niche', t),
+    ).toEqual(['MILL_CARD_MERGED(Niche)']);
+  });
+
+  it('guesses no kind and leaves out what is not known', () => {
+    expect(
+      millSubline({ kind: undefined, installed: undefined }, '1.12.', '', t),
+    ).toEqual(['1.12.']);
+    expect(
+      millSubline({ kind: undefined, installed: undefined }, undefined, '', t),
+    ).toEqual([]);
+    expect(
+      millLead({ kind: undefined, installed: undefined }, '', t),
+    ).toBeUndefined();
+  });
+});
+
+describe('millIllustration', () => {
+  it('draws the kind of the grinder, and a neutral grinder without one', () => {
+    expect(millIllustration('hand')).toBe('beanconqueror-mill-hand');
+    expect(millIllustration('electric')).toBe('beanconqueror-mill-electric');
+    expect(millIllustration(undefined)).toBe('beanconqueror-mill');
   });
 });

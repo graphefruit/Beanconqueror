@@ -36,6 +36,12 @@ describe('PreparationCardComponent', () => {
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
+  /** The line below the name, its parts joined as they are shown. */
+  function sub(): string {
+    return [...element().querySelectorAll('.sub .part')]
+      .map((part) => part.textContent)
+      .join(' · ');
+  }
 
   async function settle(): Promise<void> {
     fixture.detectChanges();
@@ -84,8 +90,16 @@ describe('PreparationCardComponent', () => {
     await settle();
   });
 
+  it('shows the drawing of its type on the tile of every list (V5 T10)', () => {
+    const thumb = element().querySelector('app-thumb');
+    expect(thumb.getAttribute('aria-hidden')).toBe('true');
+    expect(thumb.querySelector('ion-icon').getAttribute('name')).toMatch(
+      /^beanconqueror-preparation/,
+    );
+  });
+
   it('shows the style and the brews as a sentence, said as one name', () => {
-    expect(element().querySelector('.sub').textContent).toBe('Handfilter');
+    expect(sub()).toBe('Handfilter');
     expect(element().querySelector('.sentence').textContent).toBe(
       '412 Brühungen · heute',
     );
@@ -155,13 +169,11 @@ describe('PreparationCardComponent', () => {
       }),
     );
     await settle();
-    expect(element().querySelector('.sub').textContent).toBe('Sanremo YOU');
+    expect(sub()).toBe('Sanremo YOU');
 
     powers.set(new Map([['v60', 'off']]));
     await settle();
-    expect(element().querySelector('.sub').textContent).toBe(
-      'Sanremo YOU · Standby',
-    );
+    expect(sub()).toBe('Sanremo YOU · Standby');
     expect(element().querySelector('.title').textContent).toContain(
       ', im Archiv',
     );

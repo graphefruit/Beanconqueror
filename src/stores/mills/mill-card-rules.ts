@@ -101,6 +101,52 @@ function lastGrindOf(
   };
 }
 
+const KIND_KEYS: Readonly<Record<MillKind, string>> = {
+  hand: 'MILL_KIND_HAND',
+  electric: 'MILL_KIND_ELECTRIC',
+};
+
+type Translate = (key: string, params?: Record<string, unknown>) => string;
+
+/**
+ * What a grinder is: where a merged one went (`mergedName`), else its
+ * installed burrs from two active burrs on, else its kind; undefined when
+ * none is known, as the kind is never guessed.
+ */
+export function millLead(
+  facts: Pick<MillCardFacts, 'kind' | 'installed'>,
+  mergedName: string,
+  t: Translate,
+): string | undefined {
+  if (mergedName) {
+    return t('MILL_CARD_MERGED', { name: mergedName });
+  }
+  if (facts.installed) {
+    return t('MILL_CARD_INSTALLED', { name: facts.installed });
+  }
+  return facts.kind ? t(KIND_KEYS[facts.kind]) : undefined;
+}
+
+/**
+ * The line below the name in the grinder list (V5 T10): what the grinder is
+ * and when it was used last, each part that is known.
+ */
+export function millSubline(
+  facts: Pick<MillCardFacts, 'kind' | 'installed'>,
+  lastUsed: string | undefined,
+  mergedName: string,
+  t: Translate,
+): string[] {
+  return [millLead(facts, mergedName, t), lastUsed].filter(
+    (part): part is string => !!part,
+  );
+}
+
+/** The drawing of a grinder without a photo: its kind, else a neutral grinder. */
+export function millIllustration(kind: MillKind | undefined): string {
+  return kind ? `beanconqueror-mill-${kind}` : 'beanconqueror-mill';
+}
+
 /**
  * When a grinder was used last: "Today", "Yesterday", else the date of unix
  * seconds `at` in `dateFormat`; undefined without a brew.

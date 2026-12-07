@@ -8,8 +8,6 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
-import { IonIcon } from '@ionic/angular';
-
 import { TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
@@ -18,6 +16,7 @@ import {
   CardActionsComponent,
 } from '../../../components/ui/card-actions/card-actions.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -58,7 +57,7 @@ const MACHINE_STATE_KEYS = {
     ListRowComponent,
     CardActionsComponent,
     LongPressDirective,
-    IonIcon,
+    ThumbComponent,
   ],
   template: `
     <app-list-row
@@ -72,9 +71,7 @@ const MACHINE_STATE_KEYS = {
       (long-press)="more.emit()"
       [long-press-delay]="450"
     >
-      <span bqLead class="thumb">
-        <ion-icon [name]="facts().icon" aria-hidden="true" />
-      </span>
+      <app-thumb bqLead [icon]="facts().icon" />
       <span bqValues class="sentence">{{ sentence() }}</span>
       @if (expanded()) {
         <app-card-actions
@@ -134,15 +131,15 @@ export class PreparationCardComponent {
   );
 
   /** "Sanremo YOU · Standby", else the style: "Pourover". */
-  protected readonly subtitle = computed(() => {
+  protected readonly subtitle = computed((): string[] => {
     const facts = this.facts();
     if (!facts.machine) {
-      return this.t(facts.styleKey);
+      return [this.t(facts.styleKey)];
     }
     const machine = this.t(`PREPARATION_DEVICE.TYPE.${facts.machine}`);
     return facts.machineState
-      ? `${machine} · ${this.t(MACHINE_STATE_KEYS[facts.machineState])}`
-      : machine;
+      ? [machine, this.t(MACHINE_STATE_KEYS[facts.machineState])]
+      : [machine];
   });
 
   private readonly lastUsed = computed(() =>
@@ -175,7 +172,7 @@ export class PreparationCardComponent {
   /** Said after the name, one stop per card. */
   protected readonly said = computed(() => {
     const name = spokenName([
-      this.subtitle(),
+      ...this.subtitle(),
       this.sentence(),
       this.facts().archived ? this.t('PREPARATION_LIST_IN_ARCHIVE') : undefined,
     ]);
