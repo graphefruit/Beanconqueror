@@ -20,7 +20,7 @@ import { StorageClass } from '../../classes/storageClass';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BeanStore } from '../../stores/beans/bean.store';
-import { MEASURED_BREW_FIELDS } from '../../stores/brews/brew-visibility-rules';
+import { EDITED_BREW_KEEPS } from '../../stores/brews/brew-visibility-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { WaterStore } from '../../stores/waters/water.store';
@@ -336,9 +336,9 @@ describe('UIBrewHelper brew data', () => {
       expect(stored(brew)).toEqual(stored(recordedBrew()));
     });
 
-    // Saving an edited brew runs the same cleaning, so a value recorded while
-    // the parameter was shown is erased once the parameter is hidden.
-    describe('known gap: erases what was recorded before a parameter was hidden', () => {
+    // Saving a new brew empties what its hidden fields took over from the
+    // last brew.
+    describe('empties a value whose parameter is hidden', () => {
       for (const [parameter, cleared] of Object.entries(clearedBy)) {
         it(`${parameter} only empties ${Object.keys(cleared).join(', ')}`, () => {
           settings.manage_parameters[parameter] = false;
@@ -358,7 +358,26 @@ describe('UIBrewHelper brew data', () => {
       settings.manage_parameters = allParameters(false);
       const brew = link(recordedBrew());
 
-      helper.cleanInvisibleBrewData(brew, new Set(MEASURED_BREW_FIELDS));
+      helper.cleanInvisibleBrewData(
+        brew,
+        new Set(['brew_time', 'brew_beverage_quantity'] as const),
+      );
+
+      const original = stored(recordedBrew());
+      expect(stored(brew)).toEqual({
+        ...original,
+        ...everythingCleared,
+        brew_time: original.brew_time,
+        brew_time_milliseconds: original.brew_time_milliseconds,
+        brew_beverage_quantity: original.brew_beverage_quantity,
+      });
+    });
+
+    it('keeps every time and quantity of an edited brew, also when the field is off', () => {
+      settings.manage_parameters = allParameters(false);
+      const brew = link(recordedBrew());
+
+      helper.cleanInvisibleBrewData(brew, EDITED_BREW_KEEPS);
 
       const original = stored(recordedBrew());
       expect(stored(brew)).toEqual({
@@ -372,6 +391,9 @@ describe('UIBrewHelper brew data', () => {
         coffee_first_drip_time: original.coffee_first_drip_time,
         coffee_first_drip_time_milliseconds:
           original.coffee_first_drip_time_milliseconds,
+        brew_temperature_time: original.brew_temperature_time,
+        brew_temperature_time_milliseconds:
+          original.brew_temperature_time_milliseconds,
         brew_quantity: original.brew_quantity,
         brew_beverage_quantity: original.brew_beverage_quantity,
       });

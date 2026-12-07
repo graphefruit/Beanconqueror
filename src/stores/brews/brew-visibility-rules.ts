@@ -47,11 +47,12 @@ export function brewFieldOrder(
   return _useCustomPreparation ? _preparationOrder : _settingsOrder;
 }
 
-/** Values the timer or a device measures while brewing. */
+/** The times and quantities, which the timer or a device can measure. */
 export const MEASURED_BREW_FIELDS = [
   'brew_time',
   'coffee_blooming_time',
   'coffee_first_drip_time',
+  'brew_temperature_time',
   'brew_quantity',
   'brew_beverage_quantity',
 ] as const satisfies readonly BrewParameter[];
@@ -59,16 +60,24 @@ export const MEASURED_BREW_FIELDS = [
 export type MeasuredBrewField = (typeof MEASURED_BREW_FIELDS)[number];
 
 /**
+ * What saving an edited brew keeps although its field is off: every time and
+ * quantity, which may have been measured before the field was switched off.
+ */
+export const EDITED_BREW_KEEPS: ReadonlySet<MeasuredBrewField> = new Set(
+  MEASURED_BREW_FIELDS,
+);
+
+/**
  * Whether saving empties the value of `key`: its field is switched off, and
- * neither the timer nor a device measured it in this brew. With "Start" the
- * timer runs whatever fields are shown, so its values are kept.
+ * it is not `kept` (measured in this brew, or any time and quantity of an
+ * edited brew). With "Start" the timer runs whatever fields are shown.
  */
 export function clearsHiddenValue(
   _parameters: IManageBrewParameter,
   _key: BrewParameter,
-  _measured: ReadonlySet<string>,
+  _kept: ReadonlySet<string>,
 ): boolean {
-  return !_parameters[_key] && !_measured.has(_key);
+  return !_parameters[_key] && !_kept.has(_key);
 }
 
 /** Whether the brew timer offers a button that takes the blooming time. */

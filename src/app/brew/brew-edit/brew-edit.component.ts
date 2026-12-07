@@ -58,6 +58,7 @@ import {
   BrewFormState,
   brewFormState,
 } from '../../../stores/brews/brew-form-rules';
+import { EDITED_BREW_KEEPS } from '../../../stores/brews/brew-visibility-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 
 declare var window;
@@ -217,10 +218,7 @@ export class BrewEditComponent implements OnInit {
     if (newUnix !== this.data.config.unix_timestamp) {
       this.data.config.unix_timestamp = newUnix;
     }
-    this.uiBrewHelper.cleanInvisibleBrewData(
-      this.data,
-      this.brewBrewing?.measured,
-    );
+    this.uiBrewHelper.cleanInvisibleBrewData(this.data, EDITED_BREW_KEEPS);
 
     if (
       this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.weight.length >

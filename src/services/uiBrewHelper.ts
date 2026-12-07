@@ -422,19 +422,19 @@ export class UIBrewHelper {
   }
 
   /**
-   * Empties the values of fields that are switched off, except what timer or
-   * devices measured in this brew (`measured`).
+   * Empties the values of fields that are switched off, except the times and
+   * quantities in `kept` (see `clearsHiddenValue`).
    */
   public cleanInvisibleBrewData(
     brew: Brew,
-    measured: ReadonlySet<MeasuredBrewField> = new Set(),
+    kept: ReadonlySet<MeasuredBrewField> = new Set(),
   ) {
     const parameters = managedBrewParameters(
       brew.getPreparation(),
       this.uiSettingsStorage.getSettings(),
     );
     const clears = (key: MeasuredBrewField) =>
-      clearsHiddenValue(parameters, key, measured);
+      clearsHiddenValue(parameters, key, kept);
 
     const mill: Mill = brew.getMill();
     // The parts of several beans hold their weights also when a weight is
@@ -461,7 +461,7 @@ export class UIBrewHelper {
     if (!parameters.brew_temperature) {
       brew.brew_temperature = 0;
     }
-    if (!parameters.brew_temperature_time) {
+    if (clears('brew_temperature_time')) {
       brew.brew_temperature_time = 0;
       brew.brew_temperature_time_milliseconds = 0;
     }

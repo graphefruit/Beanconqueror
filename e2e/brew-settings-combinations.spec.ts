@@ -57,14 +57,14 @@ const SECTIONS = [
   {
     hidden: 'While brewing',
     parameters: WHILE_PARAMETERS,
-    // Editing empties the values of hidden parameters (cleanInvisibleBrewData),
-    // also those recorded before they were hidden.
-    afterEdit: { ...STORED_AFTER, brew_time: 0, coffee_blooming_time: 0 },
+    // Editing keeps the times and quantities recorded before their fields
+    // were hidden, and empties the other hidden values.
+    afterEdit: { ...STORED_AFTER, ...STORED_WHILE },
   },
   {
     hidden: 'After brewing',
     parameters: AFTER_PARAMETERS,
-    afterEdit: { ...STORED_WHILE, brew_quantity: 0, note: '', rating: 0 },
+    afterEdit: { ...STORED_WHILE, brew_quantity: 300, note: '', rating: 0 },
   },
 ] as const;
 
