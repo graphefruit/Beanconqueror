@@ -19,7 +19,7 @@ import {
   startOnDashboard,
   type DashboardDataSet,
 } from './support/dashboard';
-import { chooseRange } from './support/statistics';
+import { chooseRange, statisticScreen } from './support/statistics';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
@@ -296,7 +296,7 @@ test('a period chosen in the statistics leaves the counters of the dashboard on 
   await startOnDashboard(page);
   await dashboardCounter(page, 'withoutCoffee').click();
   await expect(page).toHaveURL(/\/home\/dashboard\/statistic$/);
-  await chooseRange(page, 'Last month');
+  await chooseRange(statisticScreen(page, 'overview'), 'Last month');
   await backToDashboard(page);
 
   // February holds 12 of the 14 brews and none of the beans; the dashboard still counts all.

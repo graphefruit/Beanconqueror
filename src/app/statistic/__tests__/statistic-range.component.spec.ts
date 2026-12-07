@@ -1,13 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { StatisticRangeStore } from '../../../stores/statistics/statistic-range.store';
-import { StatisticRangeRowComponent } from '../range/statistic-range-row.component';
-import { StatisticRangeSheetComponent } from '../range/statistic-range-sheet.component';
 import {
   at,
   configureStatistics,
   StatisticTestBed,
-} from './statistic-test-setup';
+} from '../../../test-utils/statistic-test-setup';
+import { StatisticRangeRowComponent } from '../range/statistic-range-row.component';
+import { StatisticRangeSheetComponent } from '../range/statistic-range-sheet.component';
 
 describe('the period of the statistics', () => {
   let bed: StatisticTestBed;

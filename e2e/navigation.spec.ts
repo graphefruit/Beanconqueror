@@ -311,6 +311,10 @@ test('the statistics open from the profile and from their former link, and lead 
     .filter({ visible: true })
     .click();
   await expect(page).toHaveURL(/\/home\/profile$/);
+  // The statistics have left before they are opened again.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Statistics' }),
+  ).toHaveCount(0);
 
   await followInAppLink(page, '/statistic');
   await expect(page).toHaveURL(/\/home\/profile\/statistic$/);

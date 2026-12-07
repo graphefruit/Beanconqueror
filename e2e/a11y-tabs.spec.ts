@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { showTab } from './support/beans';
 import { tabKey } from './support/keyboard';
 import { seedDatabase } from './support/seed';
+import { statisticScreen } from './support/statistics';
 import { generateDataSet } from './support/synthetic-data';
 import { startsWith, text, type Language } from './support/texts';
 
@@ -531,27 +532,31 @@ for (const language of ['en', 'de'] as const) {
     test('the statistics work by keyboard', async ({ page }) => {
       await start(page, language);
       await show(page, '/home/profile/statistic');
-      const brews = page.getByRole('button', {
+      const brews = statisticScreen(page, 'overview').getByRole('button', {
         name: startsWith(`${t('STATISTIC_TAB_BREWS')} `),
       });
       await brews.focus();
       await page.keyboard.press('Enter');
+      const shown = statisticScreen(page, 'page');
       await expect(
-        page.getByRole('heading', {
+        shown.getByRole('heading', {
           level: 1,
           name: t('STATISTIC_TAB_BREWS'),
         }),
       ).toBeVisible();
 
       // The period: a row that opens a sheet; the arrow keys only move the focus.
-      const period = page.getByRole('button', {
+      const period = shown.getByRole('button', {
         name: startsWith(t('STATISTIC_RANGE')),
       });
       await period.focus();
       await page.keyboard.press('Enter');
-      const periods = page.getByRole('radiogroup', {
-        name: t('STATISTIC_RANGE'),
-      });
+      const periods = statisticScreen(page, 'period sheet').getByRole(
+        'radiogroup',
+        {
+          name: t('STATISTIC_RANGE'),
+        },
+      );
       const allTime = periods.getByRole('radio', {
         name: startsWith(t('STATISTIC_RANGE_ALL_TIME')),
       });

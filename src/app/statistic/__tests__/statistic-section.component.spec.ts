@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { StatisticPageId } from '../../../stores/statistics/statistic-card-rules';
+import {
+  configureStatistics,
+  StatisticTestBed,
+} from '../../../test-utils/statistic-test-setup';
 import { StatisticSectionComponent } from '../section/statistic-section.component';
-import { configureStatistics, StatisticTestBed } from './statistic-test-setup';
 
 describe('StatisticSectionComponent', () => {
   let bed: StatisticTestBed;

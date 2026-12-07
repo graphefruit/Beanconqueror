@@ -7,29 +7,29 @@ import { ModalController } from '@ionic/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
-import en from '../../../assets/i18n/en.json';
-import { Settings } from '../../../classes/settings/settings';
-import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
-import { StatisticBeanScope } from '../../../interfaces/settings/iStatisticsSettings';
-import { LIVE_REGION } from '../../../services/a11y/live-region';
-import { CurrencyService } from '../../../services/currencyService/currency.service';
-import { IStatisticDateRange } from '../../../services/statistic/statistic-date-range';
-import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
-import { UIAlert } from '../../../services/uiAlert';
-import { SettingsCommands } from '../../../stores/settings/settings-commands';
-import { withPatch } from '../../../stores/settings/settings-rules';
-import { SettingsStore } from '../../../stores/settings/settings.store';
+import en from '../assets/i18n/en.json';
+import { Settings } from '../classes/settings/settings';
+import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../enums/settings/statisticBeanDateField';
+import { StatisticBeanScope } from '../interfaces/settings/iStatisticsSettings';
+import { LIVE_REGION } from '../services/a11y/live-region';
+import { CurrencyService } from '../services/currencyService/currency.service';
+import { IStatisticDateRange } from '../services/statistic/statistic-date-range';
+import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../services/uiAlert';
+import { SettingsCommands } from '../stores/settings/settings-commands';
+import { withPatch } from '../stores/settings/settings-rules';
+import { SettingsStore } from '../stores/settings/settings.store';
 import {
   cardOrder,
   STATISTIC_CARDS,
-} from '../../../stores/statistics/statistic-card-rules';
-import { StatisticRangeStore } from '../../../stores/statistics/statistic-range.store';
+} from '../stores/statistics/statistic-card-rules';
+import { StatisticRangeStore } from '../stores/statistics/statistic-range.store';
 import {
   ChartCardId,
   ChartData,
   GeneralCardId,
   StatisticStore,
-} from '../../../stores/statistics/statistic.store';
+} from '../stores/statistics/statistic.store';
 
 export const at = (date: string) => moment(date).unix();
 

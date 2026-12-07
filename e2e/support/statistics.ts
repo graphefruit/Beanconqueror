@@ -307,16 +307,32 @@ export async function startWithStatistics(
   await openStatistics(page);
 }
 
-/*
- * Ionic hides the pages below the one in view from screen readers (aria-hidden), so the role
- * queries below find the overview, a page or a sheet in view only.
- */
+/** The screens of the statistics: the overview, a page, its customizing and the sheets. */
+export type StatisticScreen =
+  'overview' | 'page' | 'customize' | 'card sheet' | 'period sheet';
+
+const SCREENS: Readonly<Record<StatisticScreen, string>> = {
+  overview: 'statistic',
+  // Ionic keeps a page below the one in view; a page left with Back is gone.
+  page: 'statistic-section:not(.ion-page-hidden)',
+  customize: 'statistic-customize',
+  'card sheet': 'app-statistic-card-sheet',
+  'period sheet': 'app-statistic-range-sheet',
+};
+
+/** A screen of the statistics; the profile hub and Home have rows of the same names. */
+export function statisticScreen(page: Page, screen: StatisticScreen): Locator {
+  return page.locator(SCREENS[screen]);
+}
 
 /** Opens the overview "Statistics" from the profile. */
 export async function openStatistics(page: Page): Promise<void> {
   await openFromProfile(page, 'Statistics');
   await expect(
-    page.getByRole('heading', { name: 'Statistics', level: 1 }),
+    statisticScreen(page, 'overview').getByRole('heading', {
+      name: 'Statistics',
+      level: 1,
+    }),
   ).toBeVisible();
 }
 
@@ -334,7 +350,9 @@ const PAGE_NAMES: StatisticPageName[] = [
 
 /** The row of a page in the overview, named "Beans 41 beans". */
 export function pageRow(page: Page, name: StatisticPageName): Locator {
-  return page.getByRole('button', { name: new RegExp(`^${name} \\d`) });
+  return statisticScreen(page, 'overview').getByRole('button', {
+    name: new RegExp(`^${name} \\d`),
+  });
 }
 
 /** The rows of the five pages in the overview, as "name number". */
@@ -353,54 +371,58 @@ export async function openStatisticPage(
   name: StatisticPageName,
 ): Promise<void> {
   await pageRow(page, name).click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await expect(
+    statisticScreen(page, 'page').getByRole('heading', { name, level: 1 }),
+  ).toBeVisible();
 }
 
 /** Back from a page to the overview. */
 export async function backToOverview(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Back to Statistics' }).click();
+  await statisticScreen(page, 'page')
+    .getByRole('button', { name: 'Back to Statistics' })
+    .click();
   await expect(
-    page.getByRole('heading', { name: 'Statistics', level: 1 }),
+    statisticScreen(page, 'overview').getByRole('heading', {
+      name: 'Statistics',
+      level: 1,
+    }),
   ).toBeVisible();
 }
 
-/** The row "Period" of the overview or page in view, named with the period. */
-export function rangeRow(page: Page): Locator {
-  return page.getByRole('button', { name: /^Period\b/ });
+/** The row "Period" of a screen, named with the period. */
+export function rangeRow(within: Locator): Locator {
+  return within.getByRole('button', { name: /^Period\b/ });
 }
 
 /** The app words of the periods in the sheet "Period". */
 export type StatisticRange =
   'All time' | 'This month' | 'Last month' | 'This year' | 'Custom';
 
-/** The sheet "Period". */
-export function rangeSheet(page: Page): Locator {
-  return page.getByRole('dialog');
-}
-
 /** The periods in the sheet "Period". */
 export function rangeChoice(page: Page): Locator {
-  return page.getByRole('radiogroup', { name: 'Period' });
+  return statisticScreen(page, 'period sheet').getByRole('radiogroup', {
+    name: 'Period',
+  });
 }
 
-/** Opens the sheet "Period" from the row of the overview or page in view. */
-export async function openRangeSheet(page: Page): Promise<Locator> {
-  await rangeRow(page).click();
+/** Opens the sheet "Period" from the row of a screen. */
+export async function openRangeSheet(within: Locator): Promise<Locator> {
+  await rangeRow(within).click();
+  const page = within.page();
   await expect(rangeChoice(page)).toBeVisible();
-  return rangeSheet(page);
+  return statisticScreen(page, 'period sheet');
 }
 
-/** Takes a period in the sheet, from the row of the overview or page in view. */
+/** Takes a period in the sheet, from the row of a screen. */
 export async function chooseRange(
-  page: Page,
+  within: Locator,
   range: StatisticRange,
 ): Promise<void> {
-  await openRangeSheet(page);
-  await rangeChoice(page)
-    .getByRole('radio', { name: new RegExp(`^${range}\\b`) })
-    .click();
+  await openRangeSheet(within);
+  const choice = rangeChoice(within.page());
+  await choice.getByRole('radio', { name: new RegExp(`^${range}\\b`) }).click();
   if (range !== 'Custom') {
-    await expect(rangeChoice(page)).toHaveCount(0);
+    await expect(choice).toHaveCount(0);
   }
 }
 
@@ -417,15 +439,15 @@ function heard(elements: Element[]): string[] {
 
 /** The numbers of the page General as a screen reader hears them, in the order of the page. */
 export async function generalNumbers(page: Page): Promise<string[]> {
-  return page
+  return statisticScreen(page, 'page')
     .getByRole('region', { name: 'Key figures' })
     .getByRole('listitem')
     .evaluateAll(heard);
 }
 
-/** The sentences of the cards in view, each the text alternative of its chart. */
-export async function cardSentences(page: Page): Promise<string[]> {
-  return page
+/** The sentences of the cards of a screen, each the text alternative of its chart. */
+export async function cardSentences(within: Locator): Promise<string[]> {
+  return within
     .getByRole('region')
     .evaluateAll((cards) =>
       cards
@@ -438,7 +460,7 @@ export async function cardSentences(page: Page): Promise<string[]> {
     );
 }
 
-/** The card in view named by its title. */
-export function statisticCard(page: Page, title: string): Locator {
-  return page.getByRole('region', { name: title, exact: true });
+/** The card of a screen named by its title. */
+export function statisticCard(within: Locator, title: string): Locator {
+  return within.getByRole('region', { name: title, exact: true });
 }

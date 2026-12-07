@@ -9,8 +9,8 @@ import {
   openStatistics,
   pageRow,
   rangeRow,
-  rangeSheet,
   startWithStatistics,
+  statisticScreen,
   type StatisticRange,
 } from './support/statistics';
 
@@ -162,7 +162,7 @@ for (const [range, expected] of Object.entries(EXPECTED) as [
   test(`the period ${range} shows its numbers and charts`, async ({ page }) => {
     await startWithStatistics(page);
     if (range !== 'All time') {
-      await chooseRange(page, range);
+      await chooseRange(statisticScreen(page, 'overview'), range);
     }
     await expectPageRows(page, expected.overview);
 
@@ -170,18 +170,22 @@ for (const [range, expected] of Object.entries(EXPECTED) as [
     await expect.poll(() => generalNumbers(page)).toEqual(expected.general);
     await backToOverview(page);
     await openStatisticPage(page, 'Brews');
-    await expect.poll(() => cardSentences(page)).toEqual(expected.brews);
+    await expect
+      .poll(() => cardSentences(statisticScreen(page, 'page')))
+      .toEqual(expected.brews);
     await backToOverview(page);
     await openStatisticPage(page, 'Beans');
-    await expect.poll(() => cardSentences(page)).toEqual(expected.beans);
+    await expect
+      .poll(() => cardSentences(statisticScreen(page, 'page')))
+      .toEqual(expected.beans);
   });
 }
 
 test('a custom period follows the chosen dates', async ({ page }) => {
   await startWithStatistics(page);
   await openStatisticPage(page, 'General');
-  await chooseRange(page, 'Custom');
-  const sheet = rangeSheet(page);
+  await chooseRange(statisticScreen(page, 'page'), 'Custom');
+  const sheet = statisticScreen(page, 'period sheet');
   // The sheet stays open, the focus on "From".
   const from = sheet.getByRole('button', { name: 'From Mar 1, 2026' });
   await expect(from).toBeFocused();
@@ -198,7 +202,7 @@ test('a custom period follows the chosen dates', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toHaveCount(0);
 
-  await expect(rangeRow(page)).toHaveAccessibleName(
+  await expect(rangeRow(statisticScreen(page, 'page'))).toHaveAccessibleName(
     /Custom · 10\.02\.2026 to 15\.03\.2026/,
   );
   // 10 February to 15 March.
@@ -220,18 +224,20 @@ test('the period stays between the overview and its pages, and starts with all t
   page,
 }) => {
   await startWithStatistics(page);
-  await chooseRange(page, 'Last month');
+  await chooseRange(statisticScreen(page, 'overview'), 'Last month');
   await openStatisticPage(page, 'Brews');
-  await expect(rangeRow(page)).toHaveAccessibleName(
+  await expect(rangeRow(statisticScreen(page, 'page'))).toHaveAccessibleName(
     /Last month · February 2026/,
   );
   await backToOverview(page);
-  await expect(rangeRow(page)).toHaveAccessibleName(/Last month/);
+  await expect(
+    rangeRow(statisticScreen(page, 'overview')),
+  ).toHaveAccessibleName(/Last month/);
 
   // Back to the profile and in again.
   await openStatistics(page);
-  await expect(rangeRow(page)).toHaveAccessibleName(
-    /All time · since May 2025/,
-  );
+  await expect(
+    rangeRow(statisticScreen(page, 'overview')),
+  ).toHaveAccessibleName(/All time · since May 2025/);
   await expect(pageRow(page, 'Brews')).toHaveAccessibleName('Brews 9 brews');
 });

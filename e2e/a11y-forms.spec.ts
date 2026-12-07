@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { showScreen as show } from './support/navigation';
 import { seedDatabase } from './support/seed';
 import { settingsPage } from './support/settings';
+import { statisticScreen } from './support/statistics';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
 import { startsWith, text, type Language } from './support/texts';
@@ -468,15 +469,17 @@ for (const language of ['en', 'de'] as const) {
     test('charts have a text with their title and values', async ({ page }) => {
       await start(page, language);
       await show(page, '/home/profile/statistic');
+      const overview = statisticScreen(page, 'overview');
+      const shown = statisticScreen(page, 'page');
       for (const tab of ['STATISTIC_TAB_BREWS', 'STATISTIC_TAB_BEANS']) {
-        await page
+        await overview
           .getByRole('button', { name: startsWith(`${t(tab)} `) })
           .click();
         await expect(
-          page.getByRole('heading', { level: 1, name: t(tab) }),
+          shown.getByRole('heading', { level: 1, name: t(tab) }),
         ).toBeVisible();
         // A card is a region named by its title, with a sentence below it.
-        const cards = page.getByRole('region');
+        const cards = shown.getByRole('region');
         await expect(cards.first()).toBeVisible();
         for (const card of await cards.all()) {
           await expect(card).toHaveAccessibleName(/\S/);
@@ -484,20 +487,20 @@ for (const language of ['en', 'de'] as const) {
             /\S+ \S/,
           );
         }
-        await page
+        await shown
           .getByRole('button', {
             name: t('LIST_HEAD_BACK_TO', { name: t('NAV_STATISTICS') }),
           })
           .click();
       }
 
-      await page
+      await overview
         .getByRole('button', { name: startsWith(t('STATISTIC_RANGE')) })
         .click();
-      await page
+      const sheet = statisticScreen(page, 'period sheet');
+      await sheet
         .getByRole('radio', { name: startsWith(t('STATISTIC_RANGE_CUSTOM')) })
         .click();
-      const sheet = page.getByRole('dialog');
       await expect(
         sheet.getByRole('button', {
           name: startsWith(`${t('STATISTIC_RANGE_FROM')} `),

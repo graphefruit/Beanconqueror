@@ -3,13 +3,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
 import { StatisticRangeStore } from '../../../stores/statistics/statistic-range.store';
+import {
+  configureStatistics,
+  StatisticTestBed,
+} from '../../../test-utils/statistic-test-setup';
 import { routes } from '../../home/home.routes';
 import { StatisticCardSheetComponent } from '../customize/statistic-card-sheet.component';
 import { StatisticCustomizePage } from '../customize/statistic-customize.page';
 import { StatisticSectionPage } from '../section/statistic-section.page';
 import { statisticBase, statisticOrigin } from '../statistic-base';
 import { StatisticPage } from '../statistic.page';
-import { configureStatistics, StatisticTestBed } from './statistic-test-setup';
 
 /** Stands in for the pages, whose routes are tested. */
 @Component({ template: '' })

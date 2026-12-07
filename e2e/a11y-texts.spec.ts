@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { seedDatabase } from './support/seed';
 import { settingsPage } from './support/settings';
+import { statisticScreen } from './support/statistics';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
 import { mainTabName, startsWith, text, type Language } from './support/texts';
@@ -204,10 +205,10 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       await openFromProfile(page, language, 'NAV_STATISTICS');
-      await page
+      await statisticScreen(page, 'overview')
         .getByRole('button', { name: startsWith(t('STATISTIC_RANGE')) })
         .click();
-      await page
+      await statisticScreen(page, 'period sheet')
         .getByRole('radio', { name: startsWith(t('STATISTIC_RANGE_CUSTOM')) })
         .click();
       await visible(page.locator('ion-datetime-button')).first().click();
