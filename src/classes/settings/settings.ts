@@ -47,6 +47,26 @@ import { OrderBrewParameter } from '../parameter/orderBrewParameter';
 import { RepeatBrewParameter } from '../parameter/repeatBrewParameter';
 import { StatisticsSettings } from './statisticsSettings';
 
+/**
+ * The webhook of a new installation. Its lag starts at 0.5 s, WEBHOOK_LAG of
+ * settings-rules.ts, which imports this class; a stored lag stays as it is.
+ */
+function newWebhook(): BrewByWeightWebhookConfig {
+  return {
+    active: false,
+    url: '',
+    authType: WEBHOOK_AUTH_TYPE_ENUM.NONE,
+    bearerToken: '',
+    basicUsername: '',
+    basicPassword: '',
+    customHeaderName: '',
+    customHeaderValue: '',
+    defaultTargetWeight: 0,
+    predictiveMode: false,
+    learnedLagTime: 0.5,
+  };
+}
+
 export class Settings implements ISettings {
   public graph_colors: IGraphColors;
   public theme_mode: THEME_MODE_ENUM;
@@ -637,19 +657,7 @@ export class Settings implements ISettings {
     this.visualizer_password = '';
     this.visualizer_upload_automatic = false;
 
-    this.brew_by_weight_webhook = {
-      active: false,
-      url: '',
-      authType: WEBHOOK_AUTH_TYPE_ENUM.NONE,
-      bearerToken: '',
-      basicUsername: '',
-      basicPassword: '',
-      customHeaderName: '',
-      customHeaderValue: '',
-      defaultTargetWeight: 0,
-      predictiveMode: false,
-      learnedLagTime: 0,
-    };
+    this.brew_by_weight_webhook = newWebhook();
 
     this.ai_provider = AI_PROVIDER_ENUM.NO_PROVIDER;
     this.cloud_ai_api_key = '';
@@ -793,19 +801,7 @@ export class Settings implements ISettings {
     // Field does not exist in any previously-released settings version —
     // initialize with safe defaults for users upgrading from an older build.
     if (!settingsObj.brew_by_weight_webhook) {
-      this.brew_by_weight_webhook = {
-        active: false,
-        url: '',
-        authType: WEBHOOK_AUTH_TYPE_ENUM.NONE,
-        bearerToken: '',
-        basicUsername: '',
-        basicPassword: '',
-        customHeaderName: '',
-        customHeaderValue: '',
-        defaultTargetWeight: 0,
-        predictiveMode: false,
-        learnedLagTime: 0,
-      };
+      this.brew_by_weight_webhook = newWebhook();
     } else {
       if (this.brew_by_weight_webhook.defaultTargetWeight === undefined) {
         this.brew_by_weight_webhook.defaultTargetWeight = 0;
@@ -814,7 +810,8 @@ export class Settings implements ISettings {
         this.brew_by_weight_webhook.predictiveMode = false;
       }
       if (this.brew_by_weight_webhook.learnedLagTime === undefined) {
-        this.brew_by_weight_webhook.learnedLagTime = 0.5;
+        this.brew_by_weight_webhook.learnedLagTime =
+          newWebhook().learnedLagTime;
       }
     }
   }
