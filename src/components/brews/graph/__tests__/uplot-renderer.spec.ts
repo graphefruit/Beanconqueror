@@ -187,6 +187,23 @@ describe('UplotRenderer', () => {
     expect(frames.pending).toBe(0);
   });
 
+  it('skips a frame requested just before the pause and draws it once resumed', async () => {
+    await mount();
+    feed(buffer, 0, 1);
+    await frames.run();
+    const draws = probe.draws;
+
+    feed(buffer, 1, 2);
+    expect(frames.pending).toBe(1);
+    renderer.setPaused(true);
+    await frames.run();
+    expect(probe.draws).toBe(draws);
+
+    renderer.setPaused(false);
+    await frames.run();
+    expect(probe.draws).toBe(draws + 1);
+  });
+
   it('wakes up for a change of the reference buffer', async () => {
     await mount();
     const reference = new FlowSeriesBuffer();
