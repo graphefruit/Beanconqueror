@@ -12,7 +12,7 @@ import {
   hearGrind,
   parseGrind,
 } from './grind-scale';
-import { MILL_MODELS, MillKind, nameMatches } from './mill-models';
+import { MILL_MODELS, MillKind } from './mill-models';
 
 type Mill = DeepReadonly<IMill>;
 
@@ -167,16 +167,6 @@ export function lastUsedText(
   return day.isSame(now.clone().subtract(1, 'day'), 'day')
     ? t('YESTERDAY')
     : day.format(dateFormat);
-}
-
-/** The grinders whose name has a word starting with `query`. */
-export function millMatches<M extends Pick<Mill, 'name'>>(
-  mills: readonly M[],
-  query: string,
-): readonly M[] {
-  return query.trim() === ''
-    ? mills
-    : mills.filter((mill) => nameMatches(mill.name ?? '', query));
 }
 
 /** `prefix_ONE` or `prefix_OTHER` with the count, for texts with a number. */

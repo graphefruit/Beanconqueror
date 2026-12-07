@@ -4,6 +4,7 @@ import {
   millChoices,
   millFieldStates,
   millLists,
+  millMatches,
   millRows,
   scaleFit,
 } from '../mill-rules';
@@ -247,30 +248,72 @@ describe('scaleFit', () => {
 });
 
 describe('millRows', () => {
-  const a = { config: { uuid: 'a' } };
-  const b = { config: { uuid: 'b' } };
+  const grinder = (name: string) => ({ name, config: { uuid: name } });
+  const card = (mill: ReturnType<typeof grinder>) => ({
+    kind: 'card' as const,
+    key: mill.config.uuid,
+    mill,
+  });
+  const lists = {
+    open: [grinder('Comandante C40'), grinder('Niche Zero')],
+    archive: [grinder('Zassenhaus'), grinder('Comandante MK3')],
+  };
 
   it('ends the current grinders with the row of the archive (V5 T10)', () => {
-    expect(millRows([a, b], 'open', 2, false)).toEqual([
-      { kind: 'card', key: 'a', mill: a },
-      { kind: 'card', key: 'b', mill: b },
+    expect(millRows(lists, 'open', '', true)).toEqual([
+      card(lists.open[0]),
+      card(lists.open[1]),
       { kind: 'archiveRow', key: 'archive-row', count: 2 },
     ]);
   });
 
-  it('has no archive row without archived grinders shown, or while searching', () => {
-    expect(millRows([a], 'open', 0, false).map((row) => row.kind)).toEqual([
-      'card',
+  it('has no archive row without archived grinders or with the archive hidden', () => {
+    const kinds = (rows: { kind: string }[]) => rows.map((row) => row.kind);
+    expect(
+      kinds(millRows({ ...lists, archive: [] }, 'open', '', true)),
+    ).toEqual(['card', 'card']);
+    expect(kinds(millRows(lists, 'open', '', false))).toEqual(['card', 'card']);
+    expect(kinds(millRows(lists, 'open', 'zass', false))).toEqual([]);
+  });
+
+  it('finds archived grinders, too, under their own head (V5-11)', () => {
+    expect(millRows(lists, 'open', 'coman', true)).toEqual([
+      card(lists.open[0]),
+      { kind: 'archiveHead', key: 'archive-head', count: 1 },
+      card(lists.archive[1]),
     ]);
-    expect(millRows([a], 'open', 3, true).map((row) => row.kind)).toEqual([
-      'card',
+    expect(millRows(lists, 'open', 'zass', true)).toEqual([
+      { kind: 'archiveHead', key: 'archive-head', count: 1 },
+      card(lists.archive[0]),
+    ]);
+    expect(millRows(lists, 'open', 'niche', true)).toEqual([
+      card(lists.open[1]),
     ]);
   });
 
-  it('shows the archive under its head', () => {
-    expect(millRows([b], 'archive', 1, false)).toEqual([
-      { kind: 'archiveHead', key: 'archive-head', count: 1 },
-      { kind: 'card', key: 'b', mill: b },
+  it('shows the archive under its head, counting what the search finds', () => {
+    expect(millRows(lists, 'archive', '', true)).toEqual([
+      { kind: 'archiveHead', key: 'archive-head', count: 2 },
+      card(lists.archive[0]),
+      card(lists.archive[1]),
     ]);
+    expect(millRows(lists, 'archive', 'zass', true)).toEqual([
+      { kind: 'archiveHead', key: 'archive-head', count: 1 },
+      card(lists.archive[0]),
+    ]);
+  });
+});
+
+describe('millMatches', () => {
+  const mills = [{ name: 'Mahlkönig EK43' }, { name: 'Niche Zero' }];
+
+  it('finds grinders by a word of their name, umlauts spelled out', () => {
+    expect(millMatches(mills, 'mahlkoenig').map((one) => one.name)).toEqual([
+      'Mahlkönig EK43',
+    ]);
+    expect(millMatches(mills, 'zer').map((one) => one.name)).toEqual([
+      'Niche Zero',
+    ]);
+    expect(millMatches(mills, '  ')).toEqual(mills);
   });
 });

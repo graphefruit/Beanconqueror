@@ -53,7 +53,7 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { UIMillHelper } from '../../services/uiMillHelper';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { MillActionRunner } from '../../stores/mills/mill-action-runner';
-import { countKey, millMatches } from '../../stores/mills/mill-card-rules';
+import { countKey } from '../../stores/mills/mill-card-rules';
 import {
   millLists,
   MillRow,
@@ -190,37 +190,44 @@ export class MillPage {
   public readonly showSearch = computed(
     () => this.lists().open.length + this.lists().archive.length > 0,
   );
-  /** The grinders shown, by name. */
-  public readonly mills = computed(() =>
-    millMatches(
-      this.lists()[this.segment()],
-      this.showSearch() ? this.query() : '',
-    ),
-  );
   public readonly searching = computed(
     () => this.showSearch() && this.query().trim() !== '',
   );
-  /** The grinders shown with the way to the archive. */
+  /** The grinders found with the way to the archive, or the archived hits. */
   public readonly rows = computed(() =>
     millRows(
-      this.mills(),
+      this.lists(),
       this.segment(),
-      this.archiveShown() ? this.archiveCount() : 0,
-      this.searching(),
+      this.showSearch() ? this.query() : '',
+      this.archiveShown(),
     ),
   );
-  /** "Archive · 2 grinders" and "Archive · 2" with their names. */
+  /** The grinders shown, by name. */
+  public readonly mills = computed(() =>
+    this.rows().flatMap((row) => (row.kind === 'card' ? [row.mill] : [])),
+  );
+  /**
+   * "Archive · 2 grinders" with its name; the head of the archive or of the
+   * archived hits with the number it shows.
+   */
   public readonly archiveTexts = computed(() => {
-    const count = this.archiveCount();
-    const say = (prefix: string) => {
+    const say = (prefix: string, count: number) => {
       const text = countKey(prefix, count);
       return this.translate.instant(text.key, text.params) as string;
     };
+    const head = this.rows().find((row) => row.kind === 'archiveHead');
+    const shown = head?.kind === 'archiveHead' ? head.count : 0;
+    const archive = this.segment() === 'archive';
     return {
-      row: say('MILL_LIST_ARCHIVE_ROW'),
-      rowSay: say('MILL_LIST_ARCHIVE_ROW_SAY'),
-      head: this.translate.instant('TAB_ARCHIVE') as string,
-      headSay: say('MILL_LIST_ARCHIVE_ROW_SAY'),
+      row: say('MILL_LIST_ARCHIVE_ROW', this.archiveCount()),
+      rowSay: say('MILL_LIST_ARCHIVE_ROW_SAY', this.archiveCount()),
+      head: this.translate.instant(
+        archive ? 'TAB_ARCHIVE' : 'LIST_IN_ARCHIVE_HEAD',
+      ) as string,
+      headSay: say(
+        archive ? 'MILL_LIST_ARCHIVE_ROW_SAY' : 'MILL_LIST_IN_ARCHIVE_SAY',
+        shown,
+      ),
     };
   });
 

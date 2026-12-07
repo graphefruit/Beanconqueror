@@ -174,3 +174,20 @@ test('the search finds grinders by a word of the name', async ({ page }) => {
   await search.fill('xyz');
   await expect(page.getByText('No grinder matches “xyz”.')).toBeVisible();
 });
+
+test('the search finds archived grinders, too, under their own head', async ({
+  page,
+}) => {
+  await startWithMills(page);
+  const search = page.getByRole('searchbox', { name: 'Search grinders' });
+
+  await search.fill('zass');
+  await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'In the archive, 1 grinder' }),
+  ).toBeVisible();
+  await expect(archiveRow(page)).toHaveCount(0);
+
+  await search.fill('');
+  await expect(archiveRow(page)).toBeVisible();
+});

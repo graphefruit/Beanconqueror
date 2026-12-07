@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { Mill } from '../../../classes/mill/mill';
 import { Settings } from '../../../classes/settings/settings';
@@ -192,11 +192,50 @@ describe('MillPage', () => {
     entries.set([mill('Grinder 1'), mill('Mahlkönig EK43', true)]);
     expect(shown.showSearch()).toBeTrue();
     shown.query.set('ek');
-    expect(names(shown)).toEqual([]);
+    expect(names(shown)).toEqual(['Mahlkönig EK43']);
+    expect(shown.rows()[0].kind).toBe('archiveHead');
     expect(shown.searching()).toBeTrue();
 
     entries.set([mill('Grinder 1'), mill('Mahlkönig EK43')]);
     expect(names(shown)).toEqual(['Mahlkönig EK43']);
+    expect(shown.rows()[0].kind).toBe('card');
+  });
+
+  it('finds archived grinders under their head while searching, and counts what it shows (V5-11)', () => {
+    TestBed.inject(TranslateService).setTranslation('en', {
+      TAB_ARCHIVE: 'Archive',
+      LIST_IN_ARCHIVE_HEAD: 'In the archive',
+      MILL_LIST_ARCHIVE_ROW_SAY_OTHER: 'Archive, {{count}} grinders',
+      MILL_LIST_ARCHIVE_ROW_SAY_ONE: 'Archive, 1 grinder',
+      MILL_LIST_IN_ARCHIVE_SAY_ONE: 'In the archive, 1 grinder',
+    });
+    TestBed.inject(TranslateService).use('en');
+    const shown = page();
+    entries.set([
+      mill('Comandante C40'),
+      mill('Zassenhaus', true),
+      mill('Kinu', true),
+      mill('Comandante MK3', true),
+    ]);
+
+    shown.query.set('zass');
+    expect(shown.rows().map((row) => row.kind)).toEqual([
+      'archiveHead',
+      'card',
+    ]);
+    expect(names(shown)).toEqual(['Zassenhaus']);
+    expect(shown.archiveTexts().head).toBe('In the archive');
+    expect(shown.archiveTexts().headSay).toBe('In the archive, 1 grinder');
+
+    shown.query.set('');
+    shown.showArchive();
+    expect(shown.archiveTexts().head).toBe('Archive');
+    expect(shown.archiveTexts().headSay).toBe('Archive, 3 grinders');
+    shown.query.set('coman');
+    expect(shown.rows()[0]).toEqual(
+      jasmine.objectContaining({ kind: 'archiveHead', count: 1 }),
+    );
+    expect(shown.archiveTexts().headSay).toBe('Archive, 1 grinder');
   });
 
   it('opens one card at a time', () => {

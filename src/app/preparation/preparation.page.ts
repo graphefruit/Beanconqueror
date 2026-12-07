@@ -283,7 +283,7 @@ export class PreparationPage {
     return {
       row: say('PREPARATION_LIST_ARCHIVE_ROW', list.counts.archive),
       rowSay: say('PREPARATION_LIST_ARCHIVE_ROW_SAY', list.counts.archive),
-      head: this.t('PREPARATION_LIST_IN_ARCHIVE_HEAD'),
+      head: this.t('LIST_IN_ARCHIVE_HEAD'),
       headSay: say('PREPARATION_LIST_IN_ARCHIVE_SAY', list.archiveHits.length),
     };
   });

@@ -8,7 +8,6 @@ import {
   millCardFacts,
   millIllustration,
   millLead,
-  millMatches,
   millSubline,
   scaleKindKey,
 } from '../mill-card-rules';
@@ -153,23 +152,6 @@ describe('lastUsedText', () => {
     );
     expect(lastUsedText(undefined, 'DD.MM.YYYY', t, now)).toBeUndefined();
     expect(lastUsedText(-1, 'DD.MM.YYYY', t, now)).toBeUndefined();
-  });
-});
-
-describe('millMatches', () => {
-  const mills = [
-    mill({ name: 'Mahlkönig EK43' }),
-    mill({ name: 'Niche Zero' }),
-  ];
-
-  it('finds grinders by a word of their name, umlauts spelled out', () => {
-    expect(millMatches(mills, 'mahlkoenig').map((one) => one.name)).toEqual([
-      'Mahlkönig EK43',
-    ]);
-    expect(millMatches(mills, 'zer').map((one) => one.name)).toEqual([
-      'Niche Zero',
-    ]);
-    expect(millMatches(mills, '  ')).toEqual(mills);
   });
 });
 
