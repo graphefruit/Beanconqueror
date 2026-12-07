@@ -1,0 +1,57 @@
+<div class="list-head" aria-hidden="true">
+  <span class="list-title">{{ 'PREPARATION_FORM_FIELDS' | translate }}</span>
+  <span class="list-count">{{ count() }}</span>
+</div>
+<!-- One list in the order of the form; the handle drags, the sheet of a field moves it without dragging. -->
+<ion-list class="bq-rows fields" inset role="list" [attr.aria-label]="listName()">
+  <ion-reorder-group [disabled]="false" (ionReorderEnd)="reorder($event)">
+    @for (row of rows(); track row.key; let last = $last) {
+      <ion-item role="listitem" [id]="'brew-field-' + row.key" [lines]="last ? 'none' : 'full'">
+        <button
+          type="button"
+          class="open"
+          aria-haspopup="dialog"
+          [attr.aria-label]="row.say"
+          (click)="open(row)"
+        >
+          <span class="name">{{ row.name }}</span>
+          @if (row.hint) {
+            <span class="hint">{{ row.hint }}</span>
+          }
+        </button>
+        @if (row.always) {
+          <span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
+        } @else {
+          <ion-toggle
+            [checked]="row.inForm"
+            [disabled]="row.formLocked"
+            [attr.aria-label]="'PREPARATION_FIELDS_IN_FORM' | translate: { name: row.name }"
+            (ionChange)="toggle(row.key, 'manage_parameters', $event.detail.checked)"
+          />
+        }
+        <ion-reorder slot="end" aria-hidden="true" />
+      </ion-item>
+    }
+  </ion-reorder-group>
+</ion-list>
+
+<div class="list-head" id="brew-field-list-all">
+  <span class="list-title">{{ 'PREPARATION_FIELDS_ALL' | translate }}</span>
+</div>
+<ion-list class="bq-rows all" inset role="group" aria-labelledby="brew-field-list-all">
+  <ion-item>
+    <ion-toggle justify="space-between" [checked]="all().preset" (ionChange)="toggle('set_last_coffee_brew', 'manage_parameters', $event.detail.checked)">
+      {{ 'PAGE_SETTINGS_PRESET_LAST_BREW' | translate }}
+    </ion-toggle>
+  </ion-item>
+  <ion-item>
+    <ion-toggle justify="space-between" [checked]="all().repeat" (ionChange)="toggle('repeat_coffee_active', 'repeat_coffee_parameters', $event.detail.checked)">
+      {{ 'CUSTOM_REPEAT_PARAMETERS_DESCRIPTION' | translate }}
+    </ion-toggle>
+  </ion-item>
+  <ion-item lines="none">
+    <ion-toggle justify="space-between" [checked]="all().beanAge" (ionChange)="toggle('bean_age_by_brew_date', 'visible_list_view_parameters', $event.detail.checked)">
+      {{ 'BEAN_AGE_BY_BREW_DATE' | translate }}
+    </ion-toggle>
+  </ion-item>
+</ion-list>

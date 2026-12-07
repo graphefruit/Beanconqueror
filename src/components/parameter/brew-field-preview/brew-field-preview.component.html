@@ -1,0 +1,33 @@
+<h2 class="head" id="brew-field-preview-title">{{ 'PREPARATION_FIELDS_PREVIEW_TITLE' | translate: { name: data().name } }}</h2>
+<p class="cap">{{ 'PREPARATION_FIELDS_PREVIEW_INTRO' | translate: { title: ('ADD_BREW' | translate) } }}</p>
+@if (prefilled() > 0) {
+  <p class="src">{{ 'PREPARATION_FIELDS_PREVIEW_SOURCE' | translate: { count: prefilled() } }}</p>
+}
+@if (fields().before.length > 0) {
+  <ng-container *ngTemplateOutlet="card; context: { $implicit: fields().before }" />
+}
+@if (fields().blocks) {
+  <div class="card">
+    <div class="field">
+      <span class="label">{{ 'PREPARATION_FORM_MACHINE' | translate }} · {{ 'PREPARATION_MACHINE_DEVICES' | translate }}</span>
+      <span class="value empty">–</span>
+    </div>
+  </div>
+}
+@if (fields().after.length > 0) {
+  <ng-container *ngTemplateOutlet="card; context: { $implicit: fields().after }" />
+}
+
+<ng-template #card let-fields>
+  <div class="card">
+    @for (field of fields; track field.key) {
+      <div class="field">
+        <span class="label">{{ field.label }}</span>
+        <span class="value" [class.empty]="field.empty">{{ field.value }}</span>
+        @if (field.prefilled) {
+          <span class="meta">{{ 'PREPARATION_FIELDS_PREVIEW_WILL_PRESET' | translate }}</span>
+        }
+      </div>
+    }
+  </div>
+</ng-template>

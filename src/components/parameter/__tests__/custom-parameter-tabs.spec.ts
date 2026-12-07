@@ -1,4 +1,4 @@
-import { Type } from '@angular/core';
+import { Injector, runInInjectionContext, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -13,7 +13,10 @@ import { PreparationCommands } from '../../../stores/preparations/preparation-co
 import { BackupCommands } from '../../../stores/settings/backup-commands';
 import { BrewOrderEntry } from '../brew-order';
 import { BrewParameterSwitchesComponent } from '../brew-parameter-switches/brew-parameter-switches.component';
-import { CustomParameterEditor } from '../custom-parameter-editor';
+import {
+  CustomParameterEditor,
+  METHOD_FIELDS_DIALOG,
+} from '../custom-parameter-editor';
 import { DefaultCustomParameterComponent } from '../default-custom-parameter/default-custom-parameter.component';
 import { ListViewCustomParameterComponent } from '../list-view-custom-parameter/list-view-custom-parameter.component';
 import { ManageCustomParameterComponent } from '../manage-custom-parameter/manage-custom-parameter.component';
@@ -267,5 +270,25 @@ describe('the custom parameter tabs of a method', () => {
     expect(() =>
       editor.toggle(new Settings(), 'manage_parameters', 'grind_size', true),
     ).toThrowError(/provides their editor/);
+  });
+
+  it('keep the changes to a method being added in its copy, which its form stores', async () => {
+    const adding = method();
+    const injector = Injector.create({
+      providers: [
+        { provide: METHOD_FIELDS_DIALOG, useValue: { adding: signal(adding) } },
+      ],
+      parent: TestBed.inject(Injector),
+    });
+    const editor = runInInjectionContext(
+      injector,
+      () => new CustomParameterEditor(),
+    );
+
+    expect(
+      await editor.toggle(adding, 'manage_parameters', 'grind_size', false),
+    ).toBeTrue();
+    expect(adding.manage_parameters.grind_size).toBeFalse();
+    expect(saveCustomParameters).not.toHaveBeenCalled();
   });
 });

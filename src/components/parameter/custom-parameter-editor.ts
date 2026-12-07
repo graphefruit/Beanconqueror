@@ -1,4 +1,10 @@
-import { inject, Injector, Provider } from '@angular/core';
+import {
+  inject,
+  InjectionToken,
+  Injector,
+  Provider,
+  Signal,
+} from '@angular/core';
 
 import { SettingsEditor } from '../../app/settings/settings-editor';
 import { DefaultBrewParameter } from '../../classes/parameter/defaultBrewParameter';
@@ -52,6 +58,16 @@ export function isBrewQuantityFixed(data: CustomParameters): boolean {
   );
 }
 
+/** The dialog of the fields of a method, for what it shows. */
+export interface MethodFieldsDialog {
+  /** A method being added: changed in place, stored by its form on "Save". */
+  readonly adding: Signal<Preparation | undefined>;
+}
+
+export const METHOD_FIELDS_DIALOG = new InjectionToken<MethodFieldsDialog>(
+  'METHOD_FIELDS_DIALOG',
+);
+
 /** For a page with the brew parameters of the settings, and its tabs. */
 export function provideSettingsEditor(): Provider {
   return { provide: SettingsEditor, useFactory: () => new SettingsEditor() };
@@ -66,6 +82,7 @@ export function provideSettingsEditor(): Provider {
  */
 export class CustomParameterEditor {
   private readonly settings = inject(SettingsEditor, { optional: true });
+  private readonly dialog = inject(METHOD_FIELDS_DIALOG, { optional: true });
   private readonly preparationCommands = inject(PreparationCommands);
   private readonly uiAlert = inject(UIAlert);
   // Only sorting needs the backup, with all it depends on.
@@ -136,6 +153,9 @@ export class CustomParameterEditor {
   }
 
   private store(preparation: Preparation): Promise<boolean> {
+    if (this.dialog?.adding()) {
+      return Promise.resolve(true);
+    }
     return storedOrReported(this.uiAlert, () =>
       this.preparationCommands.saveCustomParameters(preparation),
     );

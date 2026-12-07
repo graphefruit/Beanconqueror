@@ -4,6 +4,11 @@ import {
   readBrewFieldOrder,
   StoredBrewOrder,
 } from '../../stores/brews/brew-field-order-rules';
+import {
+  brewFieldInForm,
+  brewFieldPrefilled,
+  switchedOn,
+} from '../../stores/brews/brew-field-summary-rules';
 
 export interface BrewOrderEntry {
   readonly key: BrewOrderField;
@@ -138,3 +143,117 @@ export const LIST_VIEW_ROWS: BrewParameterRows = {
   brew_beverage_quantity: { fixed: true },
   tds: { fixed: true },
 };
+
+/** The sets of brew parameters the one list of fields reads. */
+export interface BrewFieldListSets {
+  readonly manage_parameters: object;
+  readonly default_last_coffee_parameters: object;
+  readonly visible_list_view_parameters: object;
+  readonly repeat_coffee_parameters: object;
+  readonly brew_order: StoredBrewOrder;
+}
+
+/** A switch of the sheet of a field. */
+export interface BrewFieldSwitch {
+  readonly on: boolean;
+  /** Fixed, as the former tab had it: shown, not changed. */
+  readonly locked: boolean;
+}
+
+/** A field as the one list of the fields of a method shows it. */
+export interface BrewFieldRow {
+  readonly key: BrewOrderField;
+  readonly label: string;
+  readonly alias?: string;
+  /** The hints the former tabs showed for the field, each once. */
+  readonly hints: readonly string[];
+  readonly inForm: boolean;
+  /** Always in the form: no switch, "always". */
+  readonly always: boolean;
+  /** The switch "in the form" shows its state but cannot change it. */
+  readonly formLocked: boolean;
+  /** A new brew takes the value over from the last brew. */
+  readonly prefilled: boolean;
+  readonly onCard: boolean;
+  /** "Preset": only while presetting from the last brew is on. */
+  readonly preset?: BrewFieldSwitch;
+  /** "Show on the card". */
+  readonly card?: BrewFieldSwitch;
+  /** Taken over when repeating a brew: only while that is on. */
+  readonly repeat?: BrewFieldSwitch;
+}
+
+function fieldSwitch(
+  rows: BrewParameterRows,
+  set: object,
+  key: BrewOrderField,
+  espresso: boolean,
+): BrewFieldSwitch | undefined {
+  const spec = rows[key];
+  return spec === undefined
+    ? undefined
+    : {
+        on: switchedOn(set, key),
+        locked: spec.fixed === true || (spec.fixed === 'espresso' && espresso),
+      };
+}
+
+/**
+ * All fields in the order of the brew form, each with what the former tabs
+ * (manage, preset, list view, repeat) set for it, as one list.
+ */
+export function brewFieldRows(
+  sets: BrewFieldListSets,
+  espresso: boolean,
+): BrewFieldRow[] {
+  const presetting = switchedOn(sets.manage_parameters, 'set_last_coffee_brew');
+  const repeating = switchedOn(
+    sets.repeat_coffee_parameters,
+    'repeat_coffee_active',
+  );
+  return brewParameterRows(sets.brew_order, MANAGE_ROWS, espresso).map(
+    ({ key, label, alias, disabled }) => {
+      const inForm = brewFieldInForm(sets, key, espresso);
+      const card = fieldSwitch(
+        LIST_VIEW_ROWS,
+        sets.visible_list_view_parameters,
+        key,
+        espresso,
+      );
+      return {
+        key,
+        label,
+        alias,
+        hints: [
+          ...new Set(
+            [MANAGE_ROWS, DEFAULT_ROWS, LIST_VIEW_ROWS].flatMap(
+              (rows) => rows[key]?.hints ?? [],
+            ),
+          ),
+        ],
+        inForm,
+        always: disabled && inForm,
+        formLocked: disabled && !inForm,
+        prefilled: inForm && brewFieldPrefilled(sets, key),
+        onCard: card?.on ?? false,
+        preset: presetting
+          ? fieldSwitch(
+              DEFAULT_ROWS,
+              sets.default_last_coffee_parameters,
+              key,
+              espresso,
+            )
+          : undefined,
+        card,
+        repeat: repeating
+          ? fieldSwitch(
+              REPEAT_ROWS,
+              sets.repeat_coffee_parameters,
+              key,
+              espresso,
+            )
+          : undefined,
+      };
+    },
+  );
+}

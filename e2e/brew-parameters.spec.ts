@@ -234,11 +234,13 @@ test('custom parameters of a method replace the global ones for that method only
   // Ionic projects modal content into the dialog through a slot, so locators
   // cannot be chained below the dialog; the page behind it is hidden anyway.
   await setParameter(page, 'Use custom parameters', true);
-  // A method added "As template" starts with the global set.
-  await expect(
-    page.getByRole('checkbox', { name: /^First drip time/ }),
-  ).toBeChecked();
-  await setParameter(page, 'Brew Temperature', false);
+  // One list of all fields, each with its switch "in the form". A method
+  // added "As template" starts with the global set.
+  const inForm = (name: string) =>
+    page.getByRole('switch', { name: `${name} in the form` });
+  await expect(inForm('First drip time')).toBeChecked();
+  await inForm('Brew Temperature').click();
+  await expect(inForm('Brew Temperature')).not.toBeChecked();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await addPreparationMethod(page, 'Espresso Machine');

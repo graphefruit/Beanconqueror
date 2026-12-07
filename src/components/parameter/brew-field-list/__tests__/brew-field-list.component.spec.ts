@@ -1,0 +1,235 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import de from '../../../../assets/i18n/de.json';
+import { Preparation } from '../../../../classes/preparation/preparation';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../../../services/uiAlert';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { writtenBrewOrder } from '../../../../stores/brews/brew-field-order-rules';
+import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
+import { BackupCommands } from '../../../../stores/settings/backup-commands';
+import { BrewFieldSheetComponent } from '../../brew-field-sheet/brew-field-sheet.component';
+import { BrewFieldListComponent } from '../brew-field-list.component';
+
+describe('BrewFieldListComponent', () => {
+  let saveCustomParameters: jasmine.Spy;
+  let create: jasmine.Spy;
+  let changes: number;
+
+  beforeEach(() => {
+    saveCustomParameters = jasmine
+      .createSpy('saveCustomParameters')
+      .and.resolveTo(true);
+    create = jasmine.createSpy('create').and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({}),
+    });
+    changes = 0;
+    TestBed.configureTestingModule({
+      imports: [BrewFieldListComponent, TranslateModule.forRoot()],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: PreparationCommands, useValue: { saveCustomParameters } },
+        {
+          provide: UIAlert,
+          useValue: { showMessage: () => Promise.resolve() },
+        },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+        {
+          provide: BackupCommands,
+          useValue: {
+            backupBeforeFirstFlatBrewOrder: () => Promise.resolve(true),
+          },
+        },
+        { provide: ModalController, useValue: { create } },
+        {
+          provide: TabletLayoutService,
+          useValue: { tablet: signal(false), split: signal(false) },
+        },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', de);
+    translate.use('de');
+  });
+
+  function method(): Preparation {
+    const preparation = new Preparation();
+    preparation.name = 'V60 02';
+    preparation.use_custom_parameters = true;
+    preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
+    Object.assign(
+      preparation.brew_order,
+      writtenBrewOrder(['bean_type', 'grind_size', 'brew_quantity']),
+    );
+    return preparation;
+  }
+
+  async function render(
+    data: Preparation,
+  ): Promise<ComponentFixture<BrewFieldListComponent>> {
+    const fixture = TestBed.createComponent(BrewFieldListComponent);
+    fixture.componentRef.setInput('data', data);
+    fixture.componentInstance.changed.subscribe(() => changes++);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  const items = (fixture: ComponentFixture<unknown>) => [
+    ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      'ion-list.fields ion-item',
+    ),
+  ];
+
+  it('lists every field once in the order of the form, named by the head', async () => {
+    const fixture = await render(method());
+    const element = fixture.nativeElement as HTMLElement;
+    const rows = items(fixture);
+
+    expect(rows.length).toBe(26);
+    expect(rows.every((row) => row.getAttribute('role') === 'listitem')).toBe(
+      true,
+    );
+    expect(
+      rows.slice(0, 3).map((row) => row.querySelector('.name')?.textContent),
+    ).toEqual([
+      de.BREW_DATA_BEAN_TYPE,
+      de.BREW_DATA_GRIND_SIZE,
+      de.BREW_DATA_BREW_QUANTITY,
+    ]);
+    const inForm = Object.entries(new Preparation().manage_parameters).filter(
+      ([key, on]) => on && key !== 'set_last_coffee_brew',
+    ).length;
+    expect(element.querySelector('.list-count')?.textContent?.trim()).toBe(
+      `${inForm} von 26 im Formular`,
+    );
+    expect(
+      element.querySelector('ion-list.fields')?.getAttribute('aria-label'),
+    ).toBe(`Felder, ${inForm} von 26 im Formular`);
+  });
+
+  it('shows "always" for the bean and a named switch for the others, the handle hidden', async () => {
+    const rows = items(await render(method()));
+    const [bean, grind] = rows;
+
+    expect(bean.querySelector('.always')?.textContent?.trim()).toBe('immer');
+    expect(bean.querySelector('ion-toggle')).toBeNull();
+    expect(grind.querySelector('ion-toggle')?.getAttribute('aria-label')).toBe(
+      'Mahlgrad im Formular',
+    );
+    expect(
+      grind.querySelector('ion-reorder')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+  });
+
+  it('tells in the row what is preset and on the card, and in its name', async () => {
+    const preparation = method();
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    const grind = items(await render(preparation))[1];
+
+    expect(grind.querySelector('.hint')?.textContent?.trim()).toBe(
+      'vorbelegt · auf der Karte',
+    );
+    const open = grind.querySelector('button.open');
+    expect(open?.getAttribute('aria-label')).toBe(
+      'Mahlgrad, vorbelegt, auf der Karte',
+    );
+    expect(open?.getAttribute('aria-haspopup')).toBe('dialog');
+  });
+
+  it('switches a field in the form in the copy, stores it and says so', async () => {
+    const preparation = method();
+    const fixture = await render(preparation);
+
+    await fixture.componentInstance.toggle(
+      'grind_size',
+      'manage_parameters',
+      false,
+    );
+    await fixture.whenStable();
+
+    expect(preparation.manage_parameters.grind_size).toBeFalse();
+    expect(saveCustomParameters).toHaveBeenCalledOnceWith(preparation);
+    expect(changes).toBe(1);
+    expect(
+      fixture.componentInstance.rows().find((row) => row.key === 'grind_size')
+        ?.inForm,
+    ).toBeFalse();
+  });
+
+  it('switches presetting, repeating and the bean age for all fields', async () => {
+    const preparation = method();
+    const fixture = await render(preparation);
+    const list = fixture.componentInstance;
+
+    await list.toggle('set_last_coffee_brew', 'manage_parameters', true);
+    await list.toggle('repeat_coffee_active', 'repeat_coffee_parameters', true);
+    await list.toggle(
+      'bean_age_by_brew_date',
+      'visible_list_view_parameters',
+      true,
+    );
+
+    expect(preparation.manage_parameters.set_last_coffee_brew).toBeTrue();
+    expect(
+      preparation.repeat_coffee_parameters.repeat_coffee_active,
+    ).toBeTrue();
+    expect(
+      preparation.visible_list_view_parameters.bean_age_by_brew_date,
+    ).toBeTrue();
+    expect(list.rows()[1].preset).toEqual({ on: true, locked: false });
+  });
+
+  it('moves a field across the whole list and stores the order', async () => {
+    const preparation = method();
+    const fixture = await render(preparation);
+
+    await fixture.componentInstance.move({ from: 2, to: 0 });
+    await fixture.whenStable();
+
+    expect(preparation.brew_order.fields.slice(0, 3)).toEqual([
+      'brew_quantity',
+      'bean_type',
+      'grind_size',
+    ]);
+    expect(
+      items(fixture)
+        .slice(0, 1)
+        .map((row) => row.id),
+    ).toEqual(['brew-field-brew_quantity']);
+    expect(changes).toBe(1);
+  });
+
+  it('opens the sheet of a field with the list, and comes back to its row', async () => {
+    const fixture = await render(method());
+    document.body.appendChild(fixture.nativeElement);
+
+    items(fixture)[1].querySelector<HTMLElement>('button.open').click();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(create).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({
+        component: BrewFieldSheetComponent,
+        cssClass: 'bq-sheet',
+        initialBreakpoint: 1,
+        componentProps: {
+          list: fixture.componentInstance,
+          key: 'grind_size',
+        },
+      }),
+    );
+    expect(document.activeElement).toBe(
+      items(fixture)[1].querySelector('button.open'),
+    );
+    (fixture.nativeElement as HTMLElement).remove();
+  });
+});
