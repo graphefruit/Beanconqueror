@@ -59,6 +59,27 @@ describe('lagTexts', () => {
     );
   });
 
+  it('says how a learning lag gets on, from the last five shots', () => {
+    const texts = lagTexts(
+      entry({ misses: [0.6, 0.7, 0.1, 0.6, 0.2] }),
+      translate,
+      'de',
+    );
+
+    expect(texts.title).toBe(
+      'PREPARATION_MACHINE_LAG_TITLE {"seconds":"0,90\u00a0s","state":"PREPARATION_MACHINE_LAG_LEARNING · PREPARATION_MACHINE_LAG_PROGRESS_OTHER {\\"within\\":2,\\"count\\":5}"}',
+    );
+    expect(lagTexts(entry({ misses: [0.8] }), translate, 'en').title).toContain(
+      'PREPARATION_MACHINE_LAG_PROGRESS_ONE {\\"within\\":0,\\"count\\":1}',
+    );
+  });
+
+  it('says that a learned lag has no shot stopped by weight yet', () => {
+    expect(lagTexts(entry({}), translate, 'en').title).toBe(
+      'PREPARATION_MACHINE_LAG_TITLE {"seconds":"0.90\u00a0s","state":"PREPARATION_MACHINE_LAG_NO_SHOT"}',
+    );
+  });
+
   it('adds the hint to an unstable lag', () => {
     expect(
       lagTexts(entry({ misses: [1, -1, 1, -1] }), translate, 'en').hint,

@@ -1,4 +1,4 @@
-import { LagState } from '../../../stores/preparations/lag-rules';
+import { LagState, LagSummary } from '../../../stores/preparations/lag-rules';
 import {
   LagEntry,
   secondsText,
@@ -51,6 +51,26 @@ const LABEL_KEYS: Record<LagEntry['key'], string> = {
   preset: 'PREPARATION_MACHINE_PRESET',
 };
 
+/**
+ * The state of a lag; one still learning says how its last shots hit the
+ * target, or that none was stopped by the weight yet.
+ */
+function stateText(summary: LagSummary, translate: Translate): string {
+  if (summary.state !== 'learning') {
+    return translate(STATE_KEYS[summary.state]);
+  }
+  if (summary.recent === 0) {
+    return translate('PREPARATION_MACHINE_LAG_NO_SHOT');
+  }
+  const progress = translate(
+    summary.recent === 1
+      ? 'PREPARATION_MACHINE_LAG_PROGRESS_ONE'
+      : 'PREPARATION_MACHINE_LAG_PROGRESS_OTHER',
+    { within: summary.recentWithin, count: summary.recent },
+  );
+  return `${translate(STATE_KEYS.learning)} · ${progress}`;
+}
+
 /** What the page says about a lag, in the language of the app. */
 export function lagTexts(
   entry: LagEntry,
@@ -65,7 +85,7 @@ export function lagTexts(
     seconds,
     title: translate('PREPARATION_MACHINE_LAG_TITLE', {
       seconds,
-      state: translate(STATE_KEYS[summary.state]),
+      state: stateText(summary, translate),
     }),
     origin:
       entry.learned && summary.shots > 0

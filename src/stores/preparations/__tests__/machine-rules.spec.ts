@@ -43,6 +43,7 @@ function shot(
     pressure_profile: program,
     desired_beverage_quantity: target,
     brew_beverage_quantity: weight,
+    stopped_by_weight: true,
   };
 }
 
@@ -274,8 +275,8 @@ describe('machinePageSections', () => {
 });
 
 describe('lagEntries', () => {
-  it('reads every program of a Sanremo YOU from its shots', () => {
-    const brews = [
+  it('reads every program of a Sanremo YOU from its barista shots', () => {
+    const shots = [
       shot('P1', 36, 36.2, 1),
       shot('P1', 36, 35.9, 2),
       shot('P1', 36, 36.1, 3),
@@ -289,7 +290,7 @@ describe('lagEntries', () => {
         residualLagTimeP2: 0,
         residualLagTime: 0,
       }),
-      brews,
+      shots,
       'm1',
     );
 
@@ -326,7 +327,23 @@ describe('lagEntries', () => {
     expect(entries[4].summary.state).toBe('fixed');
   });
 
-  it('shows the lag of a Move 2 as set by the user, with its shots', () => {
+  it('reads a program only from the shots since its lag was last set', () => {
+    const shots = [shot('P1', 36, 22, 1), shot('P1', 36, 36.2, 5)];
+    const [p1] = lagEntries(
+      device(PreparationDeviceType.SANREMO_YOU, {
+        residualLagTimeP1: 0.9,
+        residualLagTimeP1SetAt: 5,
+      }),
+      shots,
+      'm1',
+    );
+
+    expect(p1.misses).toEqual([0.2]);
+    expect(p1.summary.shots).toBe(1);
+  });
+
+  it('shows the lag of a Move 2 as set by the user, without shots', () => {
+    // A brew of the Move 2 does not keep whether its weight stopped it.
     const entries = lagEntries(
       device(PreparationDeviceType.MOVE2, { residualLagTime: 0.6 }),
       [shot('', 36, 36.4, 1)],
@@ -341,7 +358,7 @@ describe('lagEntries', () => {
         reset: 0.9,
         min: 0.1,
         learned: false,
-        misses: [0.4],
+        misses: [],
       }),
     ]);
     expect(entries[0].summary.state).toBe('fixed');
@@ -366,19 +383,33 @@ describe('lagEntries', () => {
 });
 
 describe('withLag', () => {
-  it('sets one lag to two decimals and keeps the rest', () => {
+  it('sets one lag to two decimals with when it was set and keeps the rest', () => {
     const before = device(PreparationDeviceType.SANREMO_YOU, {
       residualLagTimeP1: 0.9,
       residualLagTimeP2: 0.8,
     });
 
-    const after = withLag(before, 'residualLagTimeP2', 1.0500000001);
+    const after = withLag(before, 'residualLagTimeP2', 1.0500000001, 1700);
 
     expect(after.customParams).toEqual({
       residualLagTimeP1: 0.9,
       residualLagTimeP2: 1.05,
+      residualLagTimeP2SetAt: 1700,
     });
     expect(before.customParams.residualLagTimeP2).toBe(0.8);
+  });
+
+  it('keeps no time for a lag nothing learns from shots', () => {
+    // Only the programs of a Sanremo YOU read their shots since the lag was set.
+    for (const type of [
+      PreparationDeviceType.SANREMO_YOU,
+      PreparationDeviceType.MOVE2,
+      PreparationDeviceType.XENIA,
+    ]) {
+      expect(
+        withLag(device(type), 'residualLagTime', 1.1, 1700).customParams,
+      ).toEqual({ residualLagTime: 1.1 });
+    }
   });
 });
 

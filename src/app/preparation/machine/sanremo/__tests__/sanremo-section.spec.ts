@@ -20,7 +20,7 @@ import { IPreparation } from '../../../../../interfaces/preparation/iPreparation
 import { Announcer } from '../../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../../services/uiToast';
-import { BrewUsageStore } from '../../../../../stores/brews/brew-usage.store';
+import { BaristamodeBrewStore } from '../../../../../stores/baristamode/baristamode-brew.store';
 import { SanremoLibraryStore } from '../../../../../stores/sanremo/sanremo-library.store';
 import { SanremoTelemetry } from '../../../../../stores/sanremo/sanremo-machine-rules';
 import { SanremoProfileStore } from '../../../../../stores/sanremo/sanremo-profile.store';
@@ -29,6 +29,7 @@ import { SanremoMachines } from '../../../../sanremo/sanremo-machines.service';
 import { SrConfirmSheetComponent } from '../../../../sanremo/sr-confirm-sheet.component';
 import { SR_APPLY } from '../../../../sanremo/sr-sheet';
 import { SrValueSheetComponent } from '../../../../sanremo/sr-value-sheet.component';
+import { MachineLagSheetComponent } from '../../machine-lag-sheet.component';
 import { MachineWrites } from '../../machine-writes';
 import { MachineSanremoSectionComponent } from '../../sections/sanremo-section.component';
 import {
@@ -80,9 +81,10 @@ describe('MachineSanremoSectionComponent', () => {
   let telemetry: ReturnType<typeof signal<SanremoTelemetry | undefined>>;
   let machineThere: boolean;
   let modals: FakeModals;
-  let writes: { param: jasmine.Spy };
+  let writes: { param: jasmine.Spy; resetLag: jasmine.Spy };
   let toast: { showInfoToast: jasmine.Spy };
   let navigateForward: jasmine.Spy;
+  let shots: unknown[];
 
   beforeEach(() => {
     device = jasmine.createSpyObj('SanremoYOUDevice', [
@@ -109,8 +111,12 @@ describe('MachineSanremoSectionComponent', () => {
     youmod = signal<YoumodState>({ detected: false });
     telemetry = signal<SanremoTelemetry | undefined>(ON);
     machineThere = true;
+    shots = [];
     modals = new FakeModals();
-    writes = { param: jasmine.createSpy('param').and.resolveTo(true) };
+    writes = {
+      param: jasmine.createSpy('param').and.resolveTo(true),
+      resetLag: jasmine.createSpy('resetLag').and.resolveTo(),
+    };
     toast = {
       showInfoToast: jasmine.createSpy('showInfoToast').and.resolveTo(),
     };
@@ -136,7 +142,7 @@ describe('MachineSanremoSectionComponent', () => {
         { provide: NavController, useValue: { navigateForward } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         { provide: Announcer, useValue: { announce: () => undefined } },
-        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: BaristamodeBrewStore, useValue: { entries: () => shots } },
         {
           provide: SanremoLibraryStore,
           useValue: { profiles: () => [{ group: 'builtin' }] },
@@ -405,7 +411,42 @@ describe('MachineSanremoSectionComponent', () => {
     const { element } = await render();
 
     expect(rowNamed(element, 'Coffee boiler')).toBeUndefined();
-    expect(element.querySelector('app-lag-card')).not.toBeNull();
+    expect(rowNamed(element, 'Program 1')).toBeDefined();
+  });
+
+  it('shows every program as a row that says how its lag gets on', async () => {
+    shots = [0.6, 0.7, 0.1, 0.6, 0.2].map((miss, index) => ({
+      config: { uuid: `b${index}`, unix_timestamp: 100 + index },
+      method_of_preparation: 'm1',
+      pressure_profile: 'P1',
+      stopped_by_weight: true,
+      desired_beverage_quantity: 36,
+      brew_beverage_quantity: 36 + miss,
+    }));
+    const { element, fixture } = await render();
+
+    expect(element.querySelector('app-lag-card')).toBeNull();
+    const p1 = rowNamed(element, 'Program 1');
+    // The row has no label of its own: a screen reader says what it shows.
+    expect(p1.hasAttribute('aria-label')).toBeFalse();
+    expect(textOf(p1)).toBe(
+      'Program 1Lag 0.90 s · still learning · 2 of last 5 on target',
+    );
+    expect(textOf(rowNamed(element, 'Manual'))).toContain(
+      'no weight-stopped shot in the barista mode yet',
+    );
+
+    modals.results.push({ data: 'reset', role: 'done' });
+    p1.click();
+    await settle(fixture);
+
+    // The sheet keeps what the card of program 1 showed, Reset included.
+    const props = modals.propsOf(MachineLagSheetComponent);
+    expect(props.stepper).toBeFalse();
+    expect(props.misses).toEqual([0.6, 0.7, 0.1, 0.6, 0.2]);
+    expect(writes.resetLag.calls.mostRecent().args[1]).toBe(
+      'residualLagTimeP1',
+    );
   });
 
   it('opens the temperatures with a write that reads back', async () => {
