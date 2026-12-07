@@ -79,4 +79,38 @@ describe('Settings - statistics', () => {
     // Assert
     expect(settings.statistics instanceof StatisticsSettings).toBe(true);
   });
+
+  // The way 8.x and this version read and write the statistics settings:
+  // Object.assign into a fresh instance, then the instance is stored again.
+  it('keeps the sub-fields of the statistics pages through loading and saving', () => {
+    const stored = {
+      bean_date_field: STATISTIC_BEAN_DATE_FIELD_ENUM.ROAST,
+      show_archived_preparations: true,
+      show_archived_mills: false,
+      bean_scope: 'active',
+      cards: {
+        'beans.roaster': { pos: 1, on: true },
+        'beans.processing': { pos: 2, on: false },
+        // A card of a later version.
+        'beans.flavour': { pos: 3, on: true },
+      },
+      // A field of a later version.
+      later_field: { kept: true },
+    };
+    const settings = new Settings();
+
+    settings.initializeByObject({
+      statistics: JSON.parse(JSON.stringify(stored)),
+    } as ISettings);
+    const saved = JSON.parse(JSON.stringify(settings)) as ISettings;
+
+    expect(saved.statistics as unknown).toEqual(stored);
+  });
+
+  it('stores no card setting and no bean choice until they are changed', () => {
+    const saved = JSON.parse(JSON.stringify(new Settings())) as ISettings;
+
+    expect('cards' in saved.statistics).toBeFalse();
+    expect('bean_scope' in saved.statistics).toBeFalse();
+  });
 });
