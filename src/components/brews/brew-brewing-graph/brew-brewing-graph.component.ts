@@ -671,12 +671,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
 
   /** See scaleJoinsRecording: with two scales a recording keeps the scale it began with. */
   private scaleJoins(): boolean {
+    const id = this.bleManager.getScale()?.device_id ?? '';
     const joins = scaleJoinsRecording(
       this.recordingScale,
-      this.bleManager.getScale()?.device_id ?? '',
-      differentRoles(readSetups(this.uiSettingsStorage.getSettings())),
+      id,
+      differentRoles(readSetups(this.settings)),
     );
-    if (!joins) {
+    if (!joins && id !== '') {
       this.uiLog.log(
         'Brew - A scale other than the one of the recording connected, it is not used',
       );
@@ -1657,8 +1658,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   public async timerResumed(_event) {
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
-    this.recordingScale = this.scaleOfRecording();
-    const scale: BluetoothScale = this.bleManager.getScale();
+    // The scale of the recording stays, also when it dropped during the pause.
+    this.recordingScale ??= this.scaleOfRecording();
+    const scale: BluetoothScale | null = this.scaleJoins()
+      ? this.bleManager.getScale()
+      : null;
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     const temperatureDevice: TemperatureDevice =
       this.bleManager.getTemperatureDevice();

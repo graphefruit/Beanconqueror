@@ -10,6 +10,7 @@ interface RecordingScale {
   scaleJoins(): boolean;
   scaleOfRecording(): string | null;
   scaleCommandDelay(): number;
+  timerResumed(event: unknown): Promise<void>;
 }
 
 /** With two scales a recording keeps the scale it began with. */
@@ -38,7 +39,13 @@ describe('BrewBrewingGraphComponent and the scale of the recording', () => {
     graph = Object.assign(Object.create(BrewBrewingGraphComponent.prototype), {
       settings,
       recordingScale: undefined,
-      bleManager: { getScale: () => connected },
+      bleManager: {
+        getScale: () => connected,
+        getPressureDevice: () => null,
+        getTemperatureDevice: () => null,
+      },
+      data: { brew_time: 0 },
+      updateChart: () => undefined,
       uiSettingsStorage: { getSettings: () => settings },
       uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
     }) as RecordingScale;
@@ -62,6 +69,19 @@ describe('BrewBrewingGraphComponent and the scale of the recording', () => {
     connected = { device_id: E };
 
     expect(graph.recordingScale).toBeNull();
+    expect(graph.scaleJoins()).toBeFalse();
+  });
+
+  it('takes the scale of the recording back after it dropped during a pause', async () => {
+    graph.recordingScale = graph.scaleOfRecording();
+    connected = null;
+
+    await graph.timerResumed(undefined);
+    expect(graph.recordingScale).toBe(E);
+
+    connected = { device_id: E };
+    expect(graph.scaleJoins()).toBeTrue();
+    connected = { device_id: F };
     expect(graph.scaleJoins()).toBeFalse();
   });
 
