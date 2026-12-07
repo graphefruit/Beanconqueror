@@ -70,8 +70,13 @@ async function untilShown(page: Page, locator: Locator): Promise<void> {
 /** The rows of the scales on the scale page. */
 function scaleRows(page: Page) {
   return devicePage(page).getByRole('button', {
-    name: /^(Decent Scale|LUNAR-F|LUNAR-G)/,
+    name: /^(Decent Scale|LUNAR-F|LUNAR-G),/,
   });
+}
+
+/** What the rows of the scales show: the name, below it role and state. */
+function scaleRowTexts(page: Page) {
+  return devicePage(page).locator('ion-item[data-pane-page^="waage-"]');
 }
 
 test('two scales are listed with their role, and "Use for" swaps the roles with undo', async ({
@@ -80,10 +85,14 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
   await startOnSettings(page, withTwoScales, 'Devices');
   await openDevicePage(page, 'Scale');
 
-  await expect(scaleRows(page)).toHaveText([
+  await expect(scaleRowTexts(page)).toHaveText([
     /Decent Scale\s*for everything · not connected/,
     /LUNAR-F\s*for Filter · not connected/,
   ]);
+  await expect(scaleRows(page)).toHaveCount(2);
+  await expect(scaleRows(page).nth(1)).toHaveAccessibleName(
+    'LUNAR-F, for Filter, not connected',
+  );
   await expect(
     devicePage(page).getByRole('button', { name: 'Add a second scale' }),
   ).toHaveCount(0);
@@ -91,11 +100,19 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
 
   await scaleRows(page).nth(1).click();
   await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete\/waage-2$/);
-  await expect(devicePage(page).getByRole('heading', { level: 1 })).toHaveText(
-    'LUNAR-F',
-  );
+  // The scale page stays below until the new page slid in.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'LUNAR-F', exact: true }),
+  ).toBeVisible();
   await expect(
     devicePage(page).getByText('LUNAR-F saved, not connected'),
+  ).toBeVisible();
+  // Renaming and forgetting belong to the scale too.
+  await expect(
+    devicePage(page).getByRole('button', { name: 'Rename LUNAR-F' }),
+  ).toBeVisible();
+  await expect(
+    devicePage(page).getByRole('button', { name: 'Forget LUNAR-F' }),
   ).toBeVisible();
 
   await devicePage(page)
@@ -105,10 +122,11 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
   await expect(sheet).toBeVisible();
   const radios = sheet.getByRole('radio');
   await expect(radios).toHaveCount(3);
-  await expect(sheet.getByRole('radio', { name: 'Filter' })).toBeChecked();
-  await expect(sheet.getByRole('radio', { name: 'Filter' })).toBeFocused();
+  const filter = sheet.getByRole('radio', { name: 'Filter', exact: true });
+  await expect(filter).toBeChecked();
+  await expect(filter).toBeFocused();
   await expect(
-    sheet.getByRole('radio', { name: 'Everything' }),
+    sheet.getByRole('radio', { name: 'Everything', exact: true }),
   ).toHaveAccessibleDescription(
     'When no other scale fits. Until now Decent Scale – it becomes “Filter”.',
   );
@@ -117,7 +135,9 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
   // The arrow keys only move the focus; Space takes the role.
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  await expect(sheet.getByRole('radio', { name: 'Everything' })).toBeFocused();
+  await expect(
+    sheet.getByRole('radio', { name: 'Everything', exact: true }),
+  ).toBeFocused();
   await expect(sheet).toBeVisible();
   await expect.poll(storedSetting(page, 'scale_setups')).toEqual([
     { id: E, role: 'all' },
@@ -186,7 +206,7 @@ test('a scale an older version switched to takes the role of the scale it replac
   );
   await openDevicePage(page, 'Scale');
 
-  await expect(scaleRows(page)).toHaveText([
+  await expect(scaleRowTexts(page)).toHaveText([
     /LUNAR-G\s*for everything · not connected/,
     /LUNAR-F\s*for Filter · not connected/,
   ]);
