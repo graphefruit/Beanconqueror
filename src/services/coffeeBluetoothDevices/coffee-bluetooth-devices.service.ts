@@ -305,11 +305,11 @@ export class CoffeeBluetoothDevicesService {
     const stale = () => generation !== this.scaleGeneration;
     this.deviceState.setScaleSearch({ id, state: 'searching' });
     this.logger.log('Looking for the ' + this.roleName(id));
-    for (const other of [...this.scaleConnecting]) {
-      if (!sameDeviceId(other, id)) {
-        void this.disconnectById(other);
-      }
-    }
+    // Ends every connecting that still waits, also one of this scale from
+    // before (e.g. the start), so that one search and one connect run.
+    await Promise.all(
+      [...this.scaleConnecting].map((pending) => this.disconnectById(pending)),
+    );
     if (current) {
       await this.disconnect(current.device_id, false);
     }

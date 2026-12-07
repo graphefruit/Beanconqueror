@@ -10,6 +10,7 @@ import { IonModalToken, ModalController } from '@ionic/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
+import { BluetoothTypes } from '../../../../classes/devices/types';
 import { Settings } from '../../../../classes/settings/settings';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
 import { ChoiceMultiSheetComponent } from '../../../../components/ui/choice-multi-sheet/choice-multi-sheet.component';
@@ -398,6 +399,39 @@ describe('PreparationFormComponent', () => {
       );
       expect(form().draft().type).toBe(PREPARATION_TYPES.PORTAFILTER);
       expect(form().draft().style_type).toBe(PREPARATION_STYLE_TYPE.ESPRESSO);
+    });
+
+    it('names the scale of the style under it only with two scales set up', () => {
+      const scale = (id: string, name: string) => ({
+        kind: BluetoothTypes.SCALE as const,
+        type: 'DECENT',
+        id,
+        name,
+        label: '',
+        last_connected: 0,
+        platform: '' as const,
+      });
+      settings.scale_id = 'E';
+      settings.known_bluetooth_devices = [
+        scale('E', 'Bookoo Themis'),
+        scale('F', 'Acaia Pearl S'),
+      ];
+      show({ type: PREPARATION_TYPES.CUSTOM_PREPARATION });
+      const style = () => element().querySelector('#preparation-form-style');
+      // One scale: as before.
+      expect(style()?.getAttribute('aria-label')).not.toContain('Scale');
+
+      settings.scale_setups = [
+        { id: 'E', role: 'espresso' },
+        { id: 'F', role: 'all' },
+      ];
+      show({ type: PREPARATION_TYPES.CUSTOM_PREPARATION });
+
+      // The own method starts as an espresso, so it takes the scale for espresso.
+      expect(style()?.getAttribute('aria-label')).toBe(
+        'Style, Espresso, Scale: Bookoo Themis',
+      );
+      expect(style()?.textContent).toContain('Scale: Bookoo Themis');
     });
 
     it('keeps a style chosen in its sheet when the type changes', async () => {

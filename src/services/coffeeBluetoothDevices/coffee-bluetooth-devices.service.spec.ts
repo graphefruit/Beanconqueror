@@ -989,6 +989,20 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
   );
 
   it(
+    'ends a connecting of the same scale from the start, so one search and one connect run',
+    withMockClock(async () => {
+      // The start connects without a search of this kind.
+      await service.autoConnectScale(ScaleType.SMARTCHEF, E);
+      const { result } = await connectEspresso();
+
+      expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledWith(E);
+      expect(connectCalls(E)).toBe(2);
+      last(E).connected({ id: E, characteristics: [] });
+      expect(await result).toBe('connected');
+    }),
+  );
+
+  it(
     'reports not found once connecting took its time, also on iOS where it waits without end',
     withMockClock(async () => {
       spyOn(Capacitor, 'getPlatform').and.returnValue('ios');
