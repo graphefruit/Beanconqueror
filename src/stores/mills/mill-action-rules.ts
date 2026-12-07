@@ -67,7 +67,7 @@ const ARCHIVE: MillActionEntry = {
 const UNARCHIVE: MillActionEntry = {
   role: A.UNARCHIVE,
   translationKey: 'MILL_UNARCHIVE',
-  icon: 'beanconqueror-unfinish',
+  icon: 'arrow-undo-outline',
 };
 const DELETE: MillActionEntry = {
   role: A.DELETE,

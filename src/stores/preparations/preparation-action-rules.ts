@@ -59,7 +59,7 @@ const MAIN: Readonly<
   UNARCHIVE: {
     role: 'UNARCHIVE',
     translationKey: 'PREPARATION_UNARCHIVE',
-    icon: 'beanconqueror-unfinish',
+    icon: 'arrow-undo-outline',
   },
 };
 

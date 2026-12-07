@@ -4,6 +4,7 @@ import { ModalController, NavController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   archiveOutline,
+  arrowUndoOutline,
   cafeOutline,
   copyOutline,
   flashOutline,
@@ -99,6 +100,7 @@ export class PreparationMenu {
     // The icons of the sheet (preparation-action-rules).
     addIcons({
       archiveOutline,
+      arrowUndoOutline,
       cafeOutline,
       copyOutline,
       flashOutline,

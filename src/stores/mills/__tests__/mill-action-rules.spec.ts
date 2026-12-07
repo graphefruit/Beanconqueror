@@ -50,6 +50,21 @@ describe('millMenu', () => {
     ]);
   });
 
+  it('draws restoring with an outline icon of Ionicons, as every entry', () => {
+    const icons = [
+      ...millMenu({ finished: false }, { brews: 3, merge: true, split: true }),
+      ...millMenu({ finished: true }, { brews: 3 }),
+    ]
+      .flat()
+      .map((entry) => entry.icon);
+
+    expect(icons).toContain('arrow-undo-outline');
+    for (const icon of icons) {
+      expect(icon).toMatch(/^[a-z-]+-outline$/);
+      expect(icon).not.toMatch(/^beanconqueror-/);
+    }
+  });
+
   it('offers no brews for a grinder without any, and drops the empty group', () => {
     expect(groups(millMenu({ finished: false }, { brews: 0 }))).toEqual([
       [A.DETAIL, A.EDIT],

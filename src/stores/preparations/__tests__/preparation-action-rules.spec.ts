@@ -143,6 +143,35 @@ describe('preparationMenu', () => {
   });
 });
 
+describe('the icons of the sheets', () => {
+  it('are outlines of Ionicons, restoring too', () => {
+    const icons = [
+      ...preparationMenu(prep(PreparationDeviceType.SANREMO_YOU), {
+        brews: 3,
+        power: 'off',
+      }),
+      ...preparationMenu(prep(PreparationDeviceType.SANREMO_YOU), {
+        brews: 3,
+        power: 'on',
+      }),
+      ...preparationMenu(prep(PreparationDeviceType.NONE, { finished: true }), {
+        brews: 3,
+        power: 'off',
+      }),
+      ...toolMenu({ archived: false }),
+      ...toolMenu({ archived: true }),
+      [...preparationBar(prep(PreparationDeviceType.NONE, { finished: true }))],
+    ]
+      .flat()
+      .map((entry) => entry.icon);
+
+    expect(icons).toContain('arrow-undo-outline');
+    for (const icon of icons) {
+      expect(icon).toMatch(/^[a-z-]+-outline$/);
+    }
+  });
+});
+
 describe('toolMenu', () => {
   const groups = (menu: PreparationActionEntry[][]) => menu.map(roles);
 

@@ -4,6 +4,7 @@ import { ModalController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   archiveOutline,
+  arrowUndoOutline,
   gitBranchOutline,
   gitMergeOutline,
   listOutline,
@@ -67,6 +68,7 @@ export class MillMenu {
     // The icons of the sheet (mill-action-rules).
     addIcons({
       archiveOutline,
+      arrowUndoOutline,
       gitBranchOutline,
       gitMergeOutline,
       listOutline,

@@ -27,6 +27,7 @@ import { addIcons } from 'ionicons';
 import {
   add,
   archiveOutline,
+  arrowUndoOutline,
   chevronBackOutline,
   ellipsisHorizontal,
   pencilOutline,
@@ -160,6 +161,7 @@ export class PreparationToolsComponent {
     addIcons({
       add,
       archiveOutline,
+      arrowUndoOutline,
       chevronBackOutline,
       ellipsisHorizontal,
       pencilOutline,
