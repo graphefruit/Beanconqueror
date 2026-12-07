@@ -111,7 +111,10 @@ export interface SanremoTelemetry {
   readonly alarms: number;
   readonly warnings: number;
   readonly coffeeCelsius: number;
-  readonly steamCelsius: number;
+  /** Undefined when the frame does not carry it, so no 0 °C is shown. */
+  readonly steamCelsius?: number;
+  /** Steam boiler pressure now, in bar. */
+  readonly steamBar?: number;
   /** A shot, rinse or paddle runs: care waits. */
   readonly brewing: boolean;
 }
@@ -121,7 +124,9 @@ interface SanremoFrame {
   readonly alarms?: number;
   readonly warnings?: number;
   readonly tempBoilerCoffe?: number;
-  readonly tempBolierService?: number;
+  /** Spelled so by the machine. */
+  readonly tempBolierServices?: number;
+  readonly pumpServicesPress?: number;
   readonly groupStatus?: number;
   readonly statusPhase?: number;
 }
@@ -138,10 +143,23 @@ export function sanremoTelemetry(
     alarms: frame.alarms ?? 0,
     warnings: frame.warnings ?? 0,
     coffeeCelsius: frame.tempBoilerCoffe ?? 0,
-    steamCelsius: frame.tempBolierService ?? 0,
+    steamCelsius: finite(frame.tempBolierServices),
+    // The documentation shows bar (1.92), the Wi-Fi module sends hundredths:
+    // 80 at 116.5 °C and 202 at 134.3 °C, as saturated steam has it.
+    steamBar: divided(finite(frame.pumpServicesPress), 100),
     // A slot shot may report no program, only its running phase.
     brewing: !!frame.groupStatus || !!frame.statusPhase,
   };
+}
+
+function finite(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : undefined;
+}
+
+function divided(value: number | undefined, by: number): number | undefined {
+  return value === undefined ? undefined : value / by;
 }
 
 /** The alarm and warning bits as text keys; an alarm makes it an alert. */
