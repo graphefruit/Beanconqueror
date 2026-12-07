@@ -27,6 +27,21 @@ class HostComponent {
   public readonly chosen: string[] = [];
 }
 
+@Component({
+  imports: [ChoiceRowsComponent],
+  template: `<app-choice-rows
+    [options]="options"
+    (chosen)="chosen.push($event)"
+  />`,
+})
+class DisabledHostComponent {
+  public readonly options: ChoiceRowsOption<string>[] = [
+    { value: 'all', label: 'Everything', hint: 'Taken.', disabled: true },
+    { value: 'espresso', label: 'Espresso' },
+  ];
+  public readonly chosen: string[] = [];
+}
+
 describe('ChoiceRowsComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
 
@@ -132,5 +147,39 @@ describe('ChoiceRowsComponent', () => {
     expect(document.activeElement).toBe(rows()[2]);
     component.focus('none');
     expect(document.activeElement).toBe(rows()[2]);
+  });
+
+  it('names each row by its label alone and describes it by its hint', () => {
+    const [first, second] = rows();
+    const label = (row: HTMLElement, attribute: string) =>
+      document.getElementById(row.getAttribute(attribute) ?? '')?.textContent;
+
+    expect(label(first, 'aria-labelledby')).toBe('All time');
+    expect(label(first, 'aria-describedby')).toBe('since March 2019');
+    expect(label(second, 'aria-labelledby')).toBe('This month');
+    expect(second.hasAttribute('aria-describedby')).toBeFalse();
+  });
+
+  it('keeps a disabled row readable and focusable, but chooses nothing with it', async () => {
+    const disabled = TestBed.createComponent(DisabledHostComponent);
+    document.body.appendChild(disabled.nativeElement);
+    await disabled.whenStable();
+    const [taken, free] = [
+      ...(disabled.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '[role=radio]',
+      ),
+    ];
+
+    expect(taken.getAttribute('aria-disabled')).toBe('true');
+    expect(taken.tabIndex).toBe(0);
+    taken.click();
+    taken.focus();
+    press(taken, 'Enter');
+    free.click();
+
+    expect(document.activeElement).toBe(taken);
+    expect(disabled.componentInstance.chosen).toEqual(['espresso']);
+    expect(free.hasAttribute('aria-disabled')).toBeFalse();
+    (disabled.nativeElement as HTMLElement).remove();
   });
 });

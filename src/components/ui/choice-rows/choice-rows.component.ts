@@ -9,12 +9,19 @@ import {
   viewChildren,
 } from '@angular/core';
 
-/** One row of a choice; `label` and `hint` are shown as they are. */
+/**
+ * One row of a choice; `label` and `hint` are shown as they are, a hint may
+ * hold more than one line (`\n`). A disabled row stays readable and
+ * focusable, so its hint (the reason) is heard.
+ */
 export interface ChoiceRowsOption<T> {
   readonly value: T;
   readonly label: string;
   readonly hint?: string;
+  readonly disabled?: boolean;
 }
+
+let nextId = 0;
 
 /**
  * A single choice as rows with a radio mark (V5 bqChoiceRows), for a sheet
@@ -24,7 +31,7 @@ export interface ChoiceRowsOption<T> {
  * radio group chooses on the arrow keys, which is why this is no
  * ion-radio-group. As a pill (`pill`) two short words stand side by side
  * like a segment, and turn into rows again where they no longer fit, e.g. at
- * large text sizes.
+ * large text sizes. A disabled row says why in its hint and chooses nothing.
  */
 @Component({
   selector: 'app-choice-rows',
@@ -32,11 +39,16 @@ export interface ChoiceRowsOption<T> {
   template: `
     <div class="rows" role="radiogroup" [attr.aria-labelledby]="labelledBy()">
       @for (option of options(); track $index; let index = $index) {
+        <!-- Named by its label, described by its hint: "Espresso, radio button", then the sentence. -->
         <div
           #row
           class="row"
           role="radio"
+          [class.disabled]="option.disabled"
           [attr.aria-checked]="index === chosenIndex()"
+          [attr.aria-disabled]="option.disabled ? 'true' : null"
+          [attr.aria-labelledby]="id + '-l' + index"
+          [attr.aria-describedby]="option.hint ? id + '-h' + index : null"
           [tabindex]="index === focusIndex() ? 0 : -1"
           (focus)="focusIndex.set(index)"
           (click)="choose(index)"
@@ -44,10 +56,14 @@ export interface ChoiceRowsOption<T> {
         >
           <span class="mark" aria-hidden="true"></span>
           <span class="text">
-            <span class="label">{{ option.label }}</span>
+            <span class="label" [id]="id + '-l' + index">{{
+              option.label
+            }}</span>
             @if (option.hint) {
               &ngsp;
-              <span class="hint">{{ option.hint }}</span>
+              <span class="hint" [id]="id + '-h' + index">{{
+                option.hint
+              }}</span>
             }
           </span>
         </div>
@@ -68,6 +84,7 @@ export class ChoiceRowsComponent<T> {
   /** A row was chosen by a tap, Space or Enter, also the one chosen before. */
   public readonly chosen = output<T>();
 
+  protected readonly id = `bq-choice-rows-${nextId++}`;
   private readonly rows = viewChildren<ElementRef<HTMLElement>>('row');
 
   protected readonly chosenIndex = computed(() =>
@@ -93,7 +110,10 @@ export class ChoiceRowsComponent<T> {
 
   protected choose(index: number): void {
     this.focusIndex.set(index);
-    this.chosen.emit(this.options()[index].value);
+    const option = this.options()[index];
+    if (!option.disabled) {
+      this.chosen.emit(option.value);
+    }
   }
 
   protected key(event: KeyboardEvent): void {

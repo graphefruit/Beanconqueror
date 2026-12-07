@@ -70,7 +70,19 @@
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
+  white-space: pre-line;
   overflow-wrap: break-word;
+}
+
+// A row that cannot be chosen: its name and mark faded, its hint (the
+// reason) stays readable.
+.row.disabled {
+  cursor: default;
+
+  .label,
+  .mark {
+    opacity: 0.55;
+  }
 }
 
 // High contrast: the mark keeps a fill the system does not take away.
