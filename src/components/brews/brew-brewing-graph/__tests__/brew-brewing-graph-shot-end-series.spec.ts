@@ -172,9 +172,11 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
       send = jasmine.createSpy('sendActualWeightAndFlowDataToMachine');
       prepDeviceEl.preparationDevice = {
         getActualShotData: () => shotData,
+        getShotReference: () => ({ kind: 'unknown' }),
         getResidualLagTime: () => 1,
         sendActualWeightAndFlowDataToMachine: send,
         connectToSocket: () => Promise.resolve(true),
+        holdWeightStop: () => () => undefined,
       };
       prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
       prepDeviceEl.getPreparationDeviceType.and.returnValue(

@@ -70,7 +70,6 @@ import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
-import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
@@ -86,6 +85,7 @@ import {
   magicTapAction,
   spokenStopTime,
 } from '../../../stores/brews/magic-tap-rules';
+import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 
 // Define this interface if not already globally available or imported
@@ -123,7 +123,7 @@ export class BrewAddComponent implements OnDestroy {
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly uiMillStorage = inject(UIMillStorage);
+  private readonly millStore = inject(MillStore);
   private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
   private readonly uiBrewHelper = inject(UIBrewHelper);
@@ -186,8 +186,8 @@ export class BrewAddComponent implements OnDestroy {
       .filter((e) => !e.finished)
       .sort((a, b) => a.name.localeCompare(b.name))[0]?.config?.uuid;
 
-    this.data.mill = this.uiMillStorage
-      .getAllEntries()
+    this.data.mill = this.millStore
+      .entries()
       .filter((e) => !e.finished)
       .sort((a, b) => a.name.localeCompare(b.name))[0]?.config?.uuid;
 
@@ -444,7 +444,10 @@ export class BrewAddComponent implements OnDestroy {
       await this.manageBrewBrewingTimer();
 
       this.uiLog.log('Brew add - Step 2');
-      this.uiBrewHelper.cleanInvisibleBrewData(this.data);
+      this.uiBrewHelper.cleanInvisibleBrewData(
+        this.data,
+        this.brewBrewing?.measured,
+      );
       this.uiBrewHelper.logUsedBrewParameters(this.data);
 
       // The brew is complete before it is stored, so the brew collection is

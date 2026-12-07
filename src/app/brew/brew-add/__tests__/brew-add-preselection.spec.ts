@@ -20,12 +20,12 @@ import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIHealthKit } from '../../../../services/uiHealthKit';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
-import { UIMillStorage } from '../../../../services/uiMillStorage';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
+import { MillStore } from '../../../../stores/mills/mill.store';
 import { BrewAddComponent } from '../brew-add.component';
 
 interface Entry {
@@ -67,10 +67,7 @@ describe('BrewAddComponent preselection of a new brew', () => {
           UIPreparationStorage,
           storage(() => preparations),
         ),
-        stub(
-          UIMillStorage,
-          storage(() => mills),
-        ),
+        stub(MillStore, { entries: () => mills }),
         stub(UISettingsStorage, { getSettings: () => new Settings() }),
         stub(EventQueueService, { on: () => new Subject() }),
         stub(ElementRef, new ElementRef(document.createElement('div'))),

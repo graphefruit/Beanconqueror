@@ -84,12 +84,15 @@ export function globalParameters(data: FirstBrewData): Parameters {
 
 /** What the Sanremo YOU answers while heating up or ready; only `status` tells it from off. */
 const SANREMO_ON = { ...SANREMO_RUNTIME_OFF, status: 1, description: 'ON' };
+/** YOUmod reports its group temperature (92.4 °C) in the tea dose. */
+const SANREMO_YOUMOD = { ...SANREMO_ON, doses: { keyTea: 10924 } };
 
 /**
- * How the simulated Sanremo YOU answers: switched on or off, with an HTTP error, or not at all
- * as on another network.
+ * How the simulated Sanremo YOU answers: switched on or off, on with the custom firmware YOUmod,
+ * with an HTTP error, or not at all as on another network.
  */
-export type SanremoAnswer = 'on' | 'off' | 'http-error' | 'unreachable';
+export type SanremoAnswer =
+  'on' | 'youmod' | 'off' | 'http-error' | 'unreachable';
 
 /**
  * Answers the Sanremo YOU's connection check; switched off by default, which the brew form
@@ -112,7 +115,12 @@ export async function connectSanremo(
       default:
         return route.fulfill({
           status: 200,
-          json: answer === 'on' ? SANREMO_ON : SANREMO_RUNTIME_OFF,
+          json:
+            answer === 'youmod'
+              ? SANREMO_YOUMOD
+              : answer === 'on'
+                ? SANREMO_ON
+                : SANREMO_RUNTIME_OFF,
         });
     }
   });
@@ -144,7 +152,7 @@ export async function pickMethod(
   name: string,
   radioName?: string,
 ): Promise<void> {
-  const select = page.getByRole('button', { name: /^Preparation method, / });
+  const select = page.getByRole('button', { name: /^Preparation, / });
   const radio = page.getByRole('radio', {
     name: new RegExp(
       `^${radioName ? escapeRegExp(radioName) : `${escapeRegExp(name)}(, connected to .+)?`} Last used: `,
@@ -166,7 +174,7 @@ export async function expectMethodChosen(
   name: string,
 ): Promise<void> {
   await expect(
-    page.getByRole('button', { name: `Preparation method, ${name}` }),
+    page.getByRole('button', { name: `Preparation, ${name}` }),
   ).toBeVisible();
   // Only the brew form is left.
   await expect(page.getByRole('dialog')).toHaveCount(1);

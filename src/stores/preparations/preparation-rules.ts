@@ -71,9 +71,9 @@ export function preparationView<P extends ListFields>(
       sort.sort_after === PREPARATION_SORT_AFTER.TYPE
     ) {
       view.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
-    }
-    if (sort.sort_order === PREPARATION_SORT_ORDER.DESCENDING) {
-      view.reverse();
+      if (sort.sort_order === PREPARATION_SORT_ORDER.DESCENDING) {
+        view.reverse();
+      }
     }
   }
   // An empty term ("v60," or ", ") would match every method.
@@ -104,9 +104,20 @@ export function hasDeviceConnection(
   );
 }
 
-/** The icon of a type of method. */
+/** Machines whose icon is a photo: drawn as a portafilter, like the other pictures. */
+const PHOTO_ICONS: readonly string[] = [
+  PREPARATION_TYPES.SANREMO_YOU,
+  PREPARATION_TYPES.MOVE2,
+  PREPARATION_TYPES.METICULOUS,
+  PREPARATION_TYPES.XENIA,
+  PREPARATION_TYPES.GAGGIUINO,
+];
+
+/** The picture of a type of method. */
 export function preparationIcon(type: PREPARATION_TYPES): string {
-  return new Preparation().getIcon(type);
+  return new Preparation().getIcon(
+    PHOTO_ICONS.includes(type) ? PREPARATION_TYPES.PORTAFILTER : type,
+  );
 }
 
 /**
@@ -136,6 +147,23 @@ export function toolUses(
       if (count !== undefined) {
         uses.set(uuid as string, count + 1);
       }
+    }
+  }
+  return uses;
+}
+
+/**
+ * For each tool of the methods, the brews made with it, each method's from
+ * `brewsOf` (its brews in their stored form).
+ */
+export function toolUsesAcross(
+  methods: readonly PreparationFields<'config' | 'tools'>[],
+  brewsOf: (uuid: string) => readonly unknown[],
+): ReadonlyMap<string, number> {
+  const uses = new Map<string, number>();
+  for (const method of methods) {
+    for (const [tool, count] of toolUses(method, brewsOf(method.config.uuid))) {
+      uses.set(tool, (uses.get(tool) ?? 0) + count);
     }
   }
   return uses;

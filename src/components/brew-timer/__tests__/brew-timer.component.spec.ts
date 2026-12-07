@@ -175,6 +175,22 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
+  it('names the start after the place of the Sanremo YOU it starts', async () => {
+    await open(false);
+    fixture.componentRef.setInput('startLabel', {
+      key: 'SANREMO_BREW.START_PLACE',
+      spokenKey: 'SANREMO_BREW.START_PLACE_NAMED_SPOKEN',
+      params: { place: 12, name: 'Turbo 6 bar' },
+    });
+    fixture.detectChanges();
+
+    expect(buttons()).toContain('Start, place 12, Turbo 6 bar');
+    expect(element.querySelector('.start-place')?.textContent.trim()).toBe(
+      'Start place 12',
+    );
+    await stop();
+  });
+
   it('starts with the stored time of a field that is shown again', async () => {
     await open(false, { seconds: 95, milliseconds: 120 });
 

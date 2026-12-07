@@ -1,0 +1,72 @@
+// Title 28/700 on the gutter, below it the search row of 44 with the button
+// beside the field, 8 apart; the list starts 8 below.
+:host {
+  display: block;
+  padding-block-end: var(--bq-space-2);
+}
+
+.title {
+  margin: 0;
+  padding: 0 var(--bq-gutter) var(--bq-space-2);
+  font-size: var(--bq-type-page-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-display);
+  color: var(--bq-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  padding-inline: var(--bq-gutter);
+}
+
+ion-searchbar {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  --background: var(--bq-surface-icon);
+  --border-radius: var(--bq-radius-tile);
+}
+
+.filter {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-tile);
+  background: transparent;
+  color: var(--bq-text-primary);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+
+  ion-icon {
+    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+  }
+}
+
+// How many filters are set, at the top end of the button.
+.badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  min-width: calc(var(--bq-space-4) + var(--bq-space-1));
+  padding-inline: var(--bq-space-1);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-text-primary);
+  color: var(--bq-surface-page);
+  font-size: var(--bq-type-micro);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

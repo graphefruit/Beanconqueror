@@ -263,7 +263,7 @@ test.describe('dialogs of a damaged installation', () => {
         /Entries\s*This device\s*Backup/,
         /Beans\s*1\s*2/,
         /Brews\s*0\s*3/,
-        /Methods\s*1\s*1/,
+        /Preparations\s*1\s*1/,
         /Grinders\s*1\s*1/,
       ]);
       await expect(

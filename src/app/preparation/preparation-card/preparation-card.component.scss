@@ -1,0 +1,16 @@
+:host {
+  display: block;
+}
+
+// Lifted while its menu is open, as an open card.
+:host(.lifted) app-list-row {
+  box-shadow: var(--bq-shadow-card-open);
+}
+
+.tools {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  overflow-wrap: anywhere;
+}

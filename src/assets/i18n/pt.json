@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Excluir grãos verdes? Todos os grãos torrados associados, assim como as cervejas, serão excluídos!",
     "DELETE_MILL_QUESTION": "Excluir grinder? Todas as extrações associadas também serão excluídas!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Excluir método de preparação? Todas as extrações associadas também serão excluídas!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Excluir ferramenta de extração? Todas as extrações associadas a esta ferramenta serão atualizadas.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "O aplicativo não pôde ser iniciado corretamente devido à ausência do sistema de arquivos",
     "CARE": "Cuidado",
     "ERROR_OCCURED": "Ocorreu um erro",
@@ -252,8 +251,6 @@
     "CUPPING_SCORE_TOOLTIP": "100-95 = Fantástico, 90-94 = Excecional, 85-89 = Muito bom, 80-84 = Bom, 75-79 = Razoável, 70-74 = Fraco",
     "DETAIL_BREW": "Detalhes da extração",
     "DETAIL_BEAN": "Detalhes do café",
-    "DETAIL_MILL": "Detalhes do moedor",
-    "DETAIL_PREPARATION": "Detalhes da extração",
     "EDIT_BREW": "Editar extração",
     "ADD_BEAN": "Adicionar café",
     "EDIT_BEAN": "Editar café",
@@ -906,7 +903,6 @@
     "UNARCHIVE": "Restaurar",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "Mostrar extrações arquivadas no painel",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "As extrações arquivadas devem ser exibidas na página inicial?",
-    "COPY": "Cópia",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "Método de preparação copiado com sucesso",
     "PREPARATION_TYPE_CAFEC_FLOWER": "Cafec Flower",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "December Dripper",
@@ -1022,12 +1018,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "Url",
-        "CHOOSE_DEVICE": "Selecione o dispositivo",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Não foi possível estabelecer a conexão com a máquina",
-            "SUCCESFULLY": "A conexão com a máquina foi bem-sucedida"
-        },
         "TYPE_XENIA": {
             "TITLE": "Máquina Xenia",
             "PRESS_START_SCRIPT": "Iniciar script na inicialização",
@@ -1045,8 +1035,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Extração por peso ativada"
         },
         "API_VERSION": "Versão da API",
-        "RESIDUAL_LAG_TIME": "Tempo de atraso residual",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Defina o tempo para corresponder à água restante. Com um porta-filtro aberto, você precisaria de um tempo menor, com um com bico, um maior. Quanto mais lenta for a sua balança relatar o peso, mais tempo de mudança você precisa",
         "TYPE_METICULOUS": {
             "TITLE": "Máquina Meticulosa",
             "NO_PROFILE": "Sem perfil",
@@ -1077,8 +1065,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Insira o peso desejado da bebida em gramas",
             "LAST_SHOT": "Última extração",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "O Baristamode só funciona com balanças conectadas. Por favor, conecte uma.",
-            "WE_COULD_NOT_CONNECT": "Não conseguimos conectar à máquina.",
-            "BREW_BY_WEIGHT_HINT": "O volume programado em ml deve ser maior que o peso alvo em gramas para que a injeção pare no peso definido. Caso contrário, ajuste o volume em ml."
+            "WE_COULD_NOT_CONNECT": "Não conseguimos conectar à máquina."
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"
@@ -1098,18 +1085,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "Máquina GaggiMate",
-            "LATEST_SHOTS": "Últimas extrações",
-            "LATEST_SHOTS_DESCRIPTION": "Selecione quantas extrações recentes devem ser carregadas do GaggiMate para o importador.",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "A lista de extrações recentes não está disponível. Verifique a versão do firmware da sua GaggiMate.",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Nenhuma extração disponível",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Nenhuma extração disponível devido a possível incompatibilidade de versão. Versão máxima do arquivo suportada: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Não foi possível estabelecer conexão com o GaggiMate. Verifique sua conexão de rede, o URL nas configurações de \"conexão do dispositivo\" e a versão do firmware do GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Esta extração já foi importada. Deseja importá-la novamente?",
-            "CONFIRM_DUPLICATE_IMPORT": "Confirme se uma extraão já importada deve ser importada novamente.",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Este grão de café está faltando. Deseja adicioná-lo?",
-            "CONFIRM_BEAN_ADD": "Pergunte se um grão que esteja faltando deve ser adicionado.",
-            "USE_TARGET_TEMPERATURE": "Importe a temperatura alvo do perfil em vez da média medida.",
-            "WRITE_BACK_NOTES": "Ao salvar uma extração importada, adicione a classificação, a dose, a moagem, o tipo de grão e as observações à dose no GaggiMate, caso esses campos estejam vazios.",
             "WRITE_BACK_NOTES_SUCCESS": "As anotações sobre as extrações com a GaggiMate foram atualizadas.",
             "WRITE_BACK_NOTES_ERROR": "A GaggiMate está inacessível. Sua receita foi salva, mas as anotações da extração na GaggiMate não foram atualizadas.",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Esta extração não existe mais no GaggiMate; as anotações da extração não foram atualizadas.",
@@ -1366,7 +1347,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Tipo de armazenamento de congelamento",
     "BEAN_DATA_FROZEN_NOTE": "Notas congeladas",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Ativando isso, resulta em um gráfico que estará um segundo atrasado",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Salvar os logs da maquina quando salvar uma extração",
     "IMPORT_SHOT_FROM_METICULOUS": "Importar uma extração de expresso",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Todas as entradas encontradas na planilha Excel, foram transformadas em novos grãos verdes. Boas torras!",
     "IMPORT_UNSUCCESSFULLY": "Importação falhou ",
@@ -1572,8 +1552,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "Eslovaco",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "Japonês",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "Russo",
-    "MILL_HAS_ADJUSTABLE_SPEED": "Tem velocidade ajustável",
-    "MILL_HAS_TIMER": "Tem temporizador",
     "PREPARATION_SORT_NAME": "Nome da preparação",
     "PREPARATION_SORT_TYPE": "Tipo de preparação",
     "SCAN_BEAN_QR": "Escaneie o código QR",

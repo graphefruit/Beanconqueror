@@ -1,0 +1,19 @@
+// The text beside a stepper holds 136 at 390, the stepper the rest.
+.bq-stepper-row .bq-stepper-label {
+  display: flex;
+  flex: 1 1 8.5em;
+  flex-direction: column;
+}
+
+// What the machine said to a value, across the row below it.
+.outcome {
+  flex-basis: 100%;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+
+  &.refused {
+    color: var(--bq-text-accent);
+    font-weight: 600;
+  }
+}

@@ -2,7 +2,11 @@ import { IGrindScale } from '../../../interfaces/mill/iMill';
 import {
   clampGrind,
   formatGrind,
+  grindAt,
+  grindIndex,
+  grindRangeEnds,
   grindScaleOf,
+  grindSteps,
   hearGrind,
   hearGrindSetting,
   parseGrind,
@@ -182,6 +186,21 @@ describe('formatGrind', () => {
   });
 });
 
+describe('grindRangeEnds', () => {
+  it('gives both ends of a range as shown', () => {
+    expect(grindRangeEnds(14, 22, CLICKS)).toEqual(['14', '22']);
+    expect(grindRangeEnds(12, 12.5, NICHE, 'de')).toEqual(['12', '12,5']);
+    expect(grindRangeEnds(227, 230, J_MAX)).toEqual(['2.4.7', '2.5.0']);
+  });
+
+  it('gives one end when both show the same setting', () => {
+    expect(grindRangeEnds(14, 14, CLICKS)).toEqual(['14']);
+    // Shown with the digits of the step, two settings can read alike.
+    expect(grindRangeEnds(12.01, 12.02, NICHE)).toEqual(['12']);
+    expect(grindRangeEnds(227, 227, J_MAX)).toEqual(['2.4.7']);
+  });
+});
+
 describe('stepGrind and clampGrind', () => {
   it('goes finer with negative steps and coarser with positive ones', () => {
     expect(stepGrind(24, CLICKS, -1)).toBe(23);
@@ -237,5 +256,25 @@ describe('hearGrindSetting', () => {
       key: 'MILL_GRIND_SIZE_SAY',
       params: { grind: '12' },
     });
+  });
+});
+
+describe('the steps of a scale, for the grind dial', () => {
+  const niche: IGrindScale = { kind: 'number', min: 0, max: 50, step: 0.5 };
+  const jmax: IGrindScale = { kind: 'turns', turns: 5, numbers: 9, ticks: 10 };
+
+  it('counts the settings from the finest to the coarsest', () => {
+    expect(grindSteps(niche)).toBe(100);
+    expect(grindSteps({ kind: 'clicks', min: 0, max: 40 })).toBe(40);
+    expect(grindSteps(jmax)).toBe(449);
+    expect(grindSteps({ kind: 'text' })).toBe(0);
+  });
+
+  it('turns a setting into its step and back', () => {
+    expect(grindIndex(12.5, niche)).toBe(25);
+    expect(grindAt(25, niche)).toBe(12.5);
+    expect(grindIndex(97, jmax)).toBe(97);
+    expect(grindAt(-3, niche)).toBe(0);
+    expect(grindAt(500, niche)).toBe(50);
   });
 });

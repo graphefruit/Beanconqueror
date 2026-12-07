@@ -24,8 +24,8 @@ import {
 
 // Apple's minimum; WCAG 2.5.5 asks the same.
 const MIN_TARGET = 44;
-// The padding of a row in a card (--bq-space-4).
-const ROW_INSET = 16;
+// The padding of a row in a card (--bq-card-pad).
+const ROW_INSET = 12;
 
 type Check = 'overflow' | 'text' | 'targets' | 'rows' | 'oneLine' | 'hyphens';
 
@@ -130,7 +130,6 @@ const SCREENS: Screen[] = [
     known: {
       overflow:
         'field labels (e.g. ground coffee) are wider than the screen and cut by the field',
-      text: 'the section titles (before, while, after brewing) are cut off at the right',
       targets:
         'graph buttons 66×40, unit selects gr/ml 24–40 px wide, Cancel/Save 40 px high',
     },

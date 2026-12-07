@@ -325,6 +325,9 @@
                 $safeNavigationMigration(preparation?.visible_list_view_parameters.grind_size),
                 $safeNavigationMigration(preparation?.use_custom_parameters)])) {
                 <span>{{ brew?.grind_size }}</span>
+                @if (brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BURR_NAME; as burr) {
+                  <span>&nbsp;·&nbsp;{{ burr }}</span>
+                }
                 }@if (brew?.mill_speed > 0 && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.mill_speed,
                 $safeNavigationMigration(preparation?.visible_list_view_parameters.mill_speed),
                 $safeNavigationMigration(preparation?.use_custom_parameters)])) {

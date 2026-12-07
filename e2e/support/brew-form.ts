@@ -109,25 +109,6 @@ export function topDialog(page: Page): Locator {
   return page.getByRole('dialog').last();
 }
 
-/**
- * The question to show the brew time. The web build counts a scale as
- * connected, so a brew form without the brew time asks it once.
- */
-export function timeParameterHint(page: Page): Locator {
-  return page.getByRole('alertdialog', { name: 'Show the brew time?' });
-}
-
-/** Opens the brew form without the brew time and answers its question. */
-export async function openAddBrewWithoutTime(
-  page: Page,
-  answer: 'Not now' | 'Show time',
-): Promise<void> {
-  await tapAddBrew(page);
-  await timeParameterHint(page).getByRole('button', { name: answer }).click();
-  await expect(timeParameterHint(page)).toHaveCount(0);
-  await expect(brewField(page, 'Creation Date')).toBeVisible();
-}
-
 /** The brew cards of the Brews tab (the page's main region). */
 export function brewList(page: Page): Locator {
   return page.locator('brew').getByRole('main');
@@ -155,9 +136,11 @@ export async function addPreparationMethod(
   type: string,
 ): Promise<void> {
   await mainNavItem(page, 'Profile').click();
-  await page.getByRole('button', { name: /^Preparation methods/ }).click();
-  await page.getByRole('button', { name: 'Add preparation method' }).click();
+  await page.getByRole('button', { name: /^Preparations/ }).click();
+  await page.getByRole('button', { name: 'Add preparation' }).click();
   await page.getByRole('button', { name: type, exact: true }).click();
+  // The brew tests start from the fields of the template.
+  await page.getByRole('radio', { name: /^As template/ }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await showBrewsTab(page);
@@ -266,13 +249,14 @@ export async function showBrewsTab(page: Page): Promise<void> {
   ).toHaveCount(1);
 }
 
-/** Sets or clears a parameter checkbox; the label starts with the parameter name. */
+/** Sets or clears a parameter checkbox or switch; the label starts with the parameter name. */
 export async function setParameter(
   page: Page,
   name: string,
   checked: boolean,
+  role: 'checkbox' | 'switch' = 'checkbox',
 ): Promise<void> {
-  const box = page.getByRole('checkbox', {
+  const box = page.getByRole(role, {
     name: new RegExp(`^${escapeRegExp(name)}`),
   });
   // A click during the page transition can get lost; click until it sticks.

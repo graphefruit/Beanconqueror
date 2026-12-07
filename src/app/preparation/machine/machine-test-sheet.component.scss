@@ -1,0 +1,42 @@
+@use 'machine' as *;
+
+ion-content {
+  --padding-top: var(--bq-space-2);
+  --padding-bottom: var(--bq-space-4);
+}
+
+ul {
+  margin: 0 var(--bq-gutter);
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  min-height: var(--bq-space-8);
+  padding: var(--bq-space-2) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+
+  & + li {
+    border-top: 1px solid var(--bq-border-card);
+  }
+
+  ion-icon,
+  ion-spinner {
+    flex: none;
+    width: var(--bq-space-4);
+    height: var(--bq-space-4);
+    color: var(--bq-text-primary);
+  }
+
+  b {
+    font-weight: 700;
+  }
+}
+
+.m-intro {
+  margin-inline: var(--bq-gutter);
+}

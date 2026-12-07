@@ -3,16 +3,12 @@ import { inject, Injector, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateService } from '@ngx-translate/core';
-
 import { PreparationAddComponent } from '../app/preparation/preparation-add/preparation-add.component';
-import { PreparationConnectedDeviceComponent } from '../app/preparation/preparation-connected-device/preparation-connected-device.component';
-import { PreparationDetailComponent } from '../app/preparation/preparation-detail/preparation-detail.component';
+import { PreparationCustomParametersComponent } from '../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component';
 import { PreparationEditToolComponent } from '../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
-import { PreparationEditComponent } from '../app/preparation/preparation-edit/preparation-edit.component';
+import { PreparationFormComponent } from '../app/preparation/preparation-edit/preparation-form.component';
 import { PreparationSortToolsComponent } from '../app/preparation/preparation-sort-tools/preparation-sort-tools.component';
 import { Brew } from '../classes/brew/brew';
-import { Config } from '../classes/objectConfig/objectConfig';
 import { Preparation } from '../classes/preparation/preparation';
 import { PreparationTool } from '../classes/preparation/preparationTool';
 import {
@@ -29,7 +25,6 @@ import {
   toLegacyPreparation,
 } from '../stores/preparations/preparation.store';
 import { UIAnalytics } from './uiAnalytics';
-import { UIHelper } from './uiHelper';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIToast } from './uiToast';
 
@@ -40,8 +35,6 @@ import { UIToast } from './uiToast';
 @Service()
 export class UIPreparationHelper {
   private readonly modalController = inject(ModalController);
-  private readonly uiHelper = inject(UIHelper);
-  private readonly translate = inject(TranslateService);
   private readonly httpClient = inject(HttpClient);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiToast = inject(UIToast);
@@ -64,7 +57,7 @@ export class UIPreparationHelper {
     }
   }
 
-  public async addPreparation(_hideToastMessage: boolean = false) {
+  public async addPreparation(_hideToastMessage = false) {
     const modal = await this.modalController.create({
       component: PreparationAddComponent,
       showBackdrop: true,
@@ -75,19 +68,26 @@ export class UIPreparationHelper {
     await modal.onWillDismiss();
   }
 
-  public async editPreparation(_preparation: DeepReadonly<IPreparation>) {
-    const modal = await this.modalController.create({
-      component: PreparationEditComponent,
-      componentProps: { preparation: _preparation },
-      id: PreparationEditComponent.COMPONENT_ID,
+  public editPreparation(_preparation: DeepReadonly<IPreparation>) {
+    return PreparationFormComponent.open(this.modalController, {
+      preparation: _preparation,
     });
-    await modal.present();
-    await modal.onWillDismiss();
+  }
+
+  /**
+   * The form of a copy of the method (`duplicatePreparation`): only "Save"
+   * adds it, without the machine, which stays with the method.
+   */
+  public duplicatePreparation(_preparation: DeepReadonly<IPreparation>) {
+    return PreparationFormComponent.open(this.modalController, {
+      copyOf: _preparation,
+    });
   }
   /**
-   * The dialog stores the connection of the stored method. A `Preparation`
-   * passed in takes it on afterwards: the barista mode holds the one of its
-   * brew, which its machine reads.
+   * A method without a machine gets the wizard "Connect machine"; one with a
+   * machine shows its machine page. Both store on their own. A `Preparation`
+   * passed in takes the stored connection on afterwards: the barista mode
+   * holds the one of its brew, which its machine reads.
    */
   public async connectDevice(
     _preparation: DeepReadonly<IPreparation> | Preparation,
@@ -96,22 +96,32 @@ export class UIPreparationHelper {
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.CONNECT_DEVICE,
     );
-    const modal = await this.modalController.create({
-      component: PreparationConnectedDeviceComponent,
-      componentProps: { preparation: _preparation },
-      id: PreparationConnectedDeviceComponent.COMPONENT_ID,
-    });
-    await modal.present();
-    await modal.onWillDismiss();
-    if (_preparation instanceof Preparation) {
-      // Taken when needed: the store is created with its first use.
-      const stored = this.injector
-        .get(PreparationStore)
+    // Taken when needed: the store is created with its first use.
+    const store = this.injector.get(PreparationStore);
+    const stored = () =>
+      store
         .entries()
         .find((entry) => entry.config.uuid === _preparation.config.uuid);
-      if (stored) {
-        _preparation.initializeByObject(toLegacyPreparation(stored));
-      }
+    const method = stored() ?? _preparation;
+    // Loaded when needed: the machine screens use this helper themselves.
+    if (method.connectedPreparationDevice.type === PreparationDeviceType.NONE) {
+      const { MachineWizardComponent } =
+        await import('../app/preparation/machine/machine-wizard.component');
+      await MachineWizardComponent.open(this.modalController, method);
+    } else {
+      const { MachinePage } =
+        await import('../app/preparation/machine/machine.page');
+      const modal = await this.modalController.create({
+        component: MachinePage,
+        componentProps: { uuid: method.config.uuid },
+        id: MachinePage.COMPONENT_ID,
+      });
+      await modal.present();
+      await modal.onWillDismiss();
+    }
+    const after = stored();
+    if (_preparation instanceof Preparation && after) {
+      _preparation.initializeByObject(toLegacyPreparation(after));
     }
   }
 
@@ -145,37 +155,41 @@ export class UIPreparationHelper {
     await modal.onWillDismiss();
   }
 
-  public async detailPreparation(_preparation: DeepReadonly<IPreparation>) {
+  /**
+   * The fields of a stored method in their dialog, which stores them itself;
+   * or of a method being added (`adding`), which it changes in place.
+   */
+  public async editCustomParameters(
+    _preparation: DeepReadonly<IPreparation>,
+    adding?: Preparation,
+  ) {
+    this.uiAnalytics.trackEvent(
+      PREPARATION_TRACKING.TITLE,
+      PREPARATION_TRACKING.ACTIONS.CUSTOM_PARAMETERS,
+    );
     const modal = await this.modalController.create({
-      component: PreparationDetailComponent,
-      id: PreparationDetailComponent.COMPONENT_ID,
-      componentProps: { preparation: _preparation },
+      component: PreparationCustomParametersComponent,
+      componentProps: { preparation: _preparation, adding },
+      id: PreparationCustomParametersComponent.COMPONENT_ID,
     });
     await modal.present();
     await modal.onWillDismiss();
   }
 
-  /** A copy of the method to add as a new one: new ids, no photos. */
-  public copyPreparation(_preparation: Preparation): Preparation {
-    const clonedPreparation: Preparation =
-      this.uiHelper.cloneData(_preparation);
-    // Reset the id and the timestamp, so we'll create a new one
-    clonedPreparation.config = new Config();
-    clonedPreparation.name =
-      this.translate.instant('COPY') + ' ' + clonedPreparation.name;
-
-    const newTools: Array<PreparationTool> = this.uiHelper.cloneData(
-      clonedPreparation.tools,
-    );
-    clonedPreparation.tools = [];
-    for (const tool of newTools) {
-      const newTool: PreparationTool = this.uiHelper.cloneData(tool);
-      clonedPreparation.addToolByObject(newTool);
-    }
-
-    // No attachments.
-    clonedPreparation.attachments = [];
-    return clonedPreparation;
+  /**
+   * The detail of the method as a modal, e.g. over a brew. Loaded when
+   * needed: the page reaches the brew helper, which reaches this one.
+   */
+  public async detailPreparation(_preparation: DeepReadonly<IPreparation>) {
+    const { PreparationDetailPage } =
+      await import('../app/preparation/preparation-detail-page/preparation-detail.page');
+    const modal = await this.modalController.create({
+      component: PreparationDetailPage,
+      id: PreparationDetailPage.COMPONENT_ID,
+      componentProps: { uuid: _preparation.config.uuid },
+    });
+    await modal.present();
+    await modal.onWillDismiss();
   }
 
   public getConnectedDevice(_preparation: Preparation): PreparationDevice {

@@ -7,6 +7,7 @@ import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { ScaleType } from '../../../../classes/devices/types';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { SanremoShotReference } from '../../../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import { Settings } from '../../../../classes/settings/settings';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -286,9 +287,12 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     });
 
     it('asks with the target, lag time and prediction of a Sanremo YOU', () => {
+      preparation.connectedPreparationDevice.customParams = {
+        residualLagTime: 1.1,
+      };
       connect(
         PreparationDeviceType.SANREMO_YOU,
-        { getResidualLagTime: () => 1.1 },
+        {},
         {
           selectedMode: SanremoYOUMode.LISTENING_AND_CONTROLLING,
           stopAtWeight: 36,
@@ -299,6 +303,26 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       weigh(25);
 
       expect(stopAsked()).toEqual([[25, 1.1, 36, true]]);
+    });
+
+    it('asks a new brew on a Sanremo program with the lag of that program', () => {
+      preparation.connectedPreparationDevice.customParams = {
+        residualLagTime: 1.1,
+        brewResidualLagTimeP2: 0.7,
+      };
+      connect(
+        PreparationDeviceType.SANREMO_YOU,
+        {},
+        {
+          selectedMode: SanremoYOUMode.PROFILE_P2_CONTROLLING,
+          stopAtWeight: 40,
+        },
+      );
+      component.attachToScaleWeightChange();
+
+      weigh(25);
+
+      expect(stopAsked()).toEqual([[25, 0.7, 40, true]]);
     });
 
     it('asks with the lag time of a Xenia and its own choice of prediction', () => {
@@ -393,9 +417,11 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
 
     describe('in barista mode with a Sanremo YOU', () => {
       let groupStatus: number;
+      let reference: SanremoShotReference;
       let lagByProgram: jasmine.Spy;
 
       beforeEach(() => {
+        reference = { kind: 'unknown' };
         lagByProgram = jasmine
           .createSpy('getResidualLagTimeByProgram')
           .and.callFake((program: number) => program / 10);
@@ -405,6 +431,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
             getResidualLagTime: () => 1.1,
             getResidualLagTimeByProgram: lagByProgram,
             getActualShotData: () => ({ groupStatus }),
+            getShotReference: () => reference,
             sendActualWeightAndFlowDataToMachine: () => undefined,
           },
           {
@@ -455,7 +482,22 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         });
       }
 
-      it('keeps the target of the device while no program runs', () => {
+      it('takes no program target for a place BeanConqueror started', () => {
+        groupStatus = 1;
+        reference = { kind: 'slot', slot: 12 };
+        component.attachToScaleWeightChange();
+
+        weigh(25);
+
+        expect(component.baristaModeTargetWeight).toBeUndefined();
+        expect(stopAsked()).toEqual([[25, 0.1, undefined, true]]);
+      });
+
+      it('keeps the target and lag of the device while no program runs', () => {
+        // The one lag the brew form always had.
+        preparation.connectedPreparationDevice.customParams = {
+          residualLagTime: 1.1,
+        };
         groupStatus = 0;
         component.attachToScaleWeightChange();
 
@@ -515,16 +557,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it('does not call without an address', async () => {
-      settings.brew_by_weight_webhook.url = '  ';
-      component.attachToScaleWeightChange();
-
-      weigh(40);
-      await settle();
-
-      expect(fetchSpy).not.toHaveBeenCalled();
-    });
-
     it('does not call while the timer stands', async () => {
       timerRunning = false;
       component.attachToScaleWeightChange();
@@ -546,15 +578,27 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       expect(component['webhookFired']).toBeFalse();
     });
 
-    it('compares the weight directly while a machine is connected', () => {
-      settings.brew_by_weight_webhook.predictiveMode = true;
+    it('does not call when a machine the app controls connects after the scale', async () => {
+      component.attachToScaleWeightChange();
+      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
+
+      weigh(40);
+      await settle();
+
+      expect(component['webhookFired']).toBeFalse();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not call while the app controls a connected machine', async () => {
+      // Armed before the machine connected, e.g. a scale reconnecting mid-shot.
       connect(PreparationDeviceType.METICULOUS, {}, {});
       component.attachToScaleWeightChange();
 
-      weigh(36);
+      weigh(40);
+      await settle();
 
-      expect(calculateBrewByWeight).not.toHaveBeenCalled();
-      expect(component['webhookFired']).toBeTrue();
+      expect(component['webhookFired']).toBeFalse();
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 });

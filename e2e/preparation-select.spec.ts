@@ -22,7 +22,7 @@ import { readStoredValue } from './support/stored-values';
  */
 
 const methodSelect = (page: Page) =>
-  page.getByRole('button', { name: /^Preparation method, / });
+  page.getByRole('button', { name: /^Preparation, / });
 
 const chooser = (page: Page) => page.locator('preparation-modal-select');
 
@@ -44,10 +44,12 @@ async function openBrewFilterChooser(page: Page): Promise<void> {
     .getByRole('button', { name: 'Filter brews' })
     .filter({ visible: true })
     .click();
-  await expect(page.locator('ion-select[preparation-overlay]')).toBeVisible();
-  await page.locator('ion-select[preparation-overlay]').click();
   await expect(
-    page.getByRole('dialog', { name: 'Select preparation methods' }),
+    page.locator('ion-select[appentitypicker="preparation"]'),
+  ).toBeVisible();
+  await page.locator('ion-select[appentitypicker="preparation"]').click();
+  await expect(
+    page.getByRole('dialog', { name: 'Select preparations' }),
   ).toBeVisible();
 }
 
@@ -59,7 +61,7 @@ test('the brew form offers the current methods with their last use', async ({
   await openBrewFormChooser(page);
 
   await expect(
-    page.getByRole('dialog', { name: 'Select preparation method' }),
+    page.getByRole('dialog', { name: 'Select preparation' }),
   ).toBeVisible();
   // No archive tab: the brew form leaves the archived methods out.
   await expect(chooser(page).getByRole('tab')).toHaveCount(1);
@@ -83,10 +85,10 @@ test('the brew form offers the current methods with their last use', async ({
   await chooser(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(chooser(page)).toHaveCount(0);
   await expect(methodSelect(page)).toHaveAccessibleName(
-    `Preparation method, ${PREPARATIONS.jebena}`,
+    `Preparation, ${PREPARATIONS.jebena}`,
   );
 
-  await chooseInBrewSelect(page, 'Preparation method', PREPARATIONS.v60);
+  await chooseInBrewSelect(page, 'Preparation', PREPARATIONS.v60);
   await saveBrew(page);
   const brews =
     (await readStoredValue<
@@ -146,7 +148,7 @@ test('the brew filter chooses several methods and leaves them sorted by language
   await expect(chooser(page)).toHaveCount(0);
 
   // The names follow the list, not the order of the taps.
-  const field = page.locator('ion-select[preparation-overlay]');
+  const field = page.locator('ion-select[appentitypicker="preparation"]');
   await expect(field).toContainText(
     `${PREPARATIONS.jebena}, ${PREPARATIONS.v60}`,
   );
@@ -178,9 +180,9 @@ test('the brew filter chooses several methods and leaves them sorted by language
       seededPreparation(data, PREPARATIONS.v60).config.uuid,
     ]);
 
-  // The page reads the stored methods: unsorted, it keeps their stored order.
+  // The page reads the stored methods, used last first.
   await openPreparationPage(page);
   await expect
     .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.v60, PREPARATIONS.espresso, PREPARATIONS.jebena]);
+    .toEqual([PREPARATIONS.espresso, PREPARATIONS.v60, PREPARATIONS.jebena]);
 });

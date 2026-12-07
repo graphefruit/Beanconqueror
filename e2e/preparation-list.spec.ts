@@ -1,145 +1,170 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { beanCardValue, dialogsClosed, showTab } from './support/beans';
+import { dialogsClosed } from './support/beans';
 import { headingOutline } from './support/headings';
 import {
   createPreparationDataSet,
+  openPreparationFilter,
   openPreparationPage,
   preparationCard,
+  preparationCardHead,
   preparationCards,
   preparationNames,
   PREPARATIONS,
-  preparationSegment,
+  showPreparationArchive,
   startWithPreparations,
   storedPreparationSettings,
 } from './support/preparations';
 
 /**
- * Characterization of the page of the preparation methods as it works today: the tabs "Current"
- * and "Archive", the order of the cards (as stored unless a sort is chosen), what a card shows,
- * the search and the sort.
+ * The page of the preparation methods (K9): the head with title, search and "Sort and filter",
+ * the cards used last first, the archive row and the archive as a state that Back leaves first,
+ * the search with the archived hits apart, and the sheet "Sort and filter".
  */
 
-const UNSORTED = { sort_after: 'UNKNOWN', sort_order: 'UNKNOWN' };
+/** As the data set uses them: the espresso brewed last, the V60 before, the Jebena never. */
+const USED_LAST_FIRST = [
+  PREPARATIONS.espresso,
+  PREPARATIONS.v60,
+  PREPARATIONS.jebena,
+];
 
-async function searchPreparations(page: Page, text: string): Promise<void> {
-  const search = page.getByRole('searchbox', {
-    name: 'Search preparation methods',
+const searchField = (page: Page) =>
+  page.getByRole('searchbox', { name: 'Search preparations' });
+
+const archiveRow = (page: Page) =>
+  page
+    .locator('preparation')
+    .getByRole('button', { name: 'Archive, 1 preparation' });
+
+/** The words of the places of a bar. */
+/** Where the arrow of the head of `card` stands within the card. */
+async function arrowPlace(card: Locator): Promise<{ x: number; y: number }> {
+  // In one frame: the page may still slide in.
+  return card.evaluate((host) => {
+    const box = host.getBoundingClientRect();
+    const arrow = host.querySelector('.chevron')!.getBoundingClientRect();
+    return {
+      x: Math.round(arrow.x - box.x),
+      y: Math.round(arrow.y - box.y),
+    };
   });
-  await search.fill(text);
-  // The list is filtered 750 ms after the last key and once more when the field is left.
-  await search.blur();
 }
 
-const sortButton = (page: Page) =>
-  page.getByRole('button', { name: /^Sort preparations/ });
+const listStatus = (page: Page) =>
+  page.locator('preparation app-active-chips .status');
 
-/** Opens the sort sheet, picks an order and a field (if given) and applies it. */
-async function sortBy(
-  page: Page,
-  choice: { order?: 'Ascending' | 'Descending'; after?: string },
-): Promise<void> {
-  await sortButton(page).click();
-  await page.getByRole('button', { name: 'Apply filter' }).click({
-    trial: true,
-  });
-  if (choice.order) {
-    await page.locator('app-preparation-sort').getByText(choice.order).click();
-  }
-  if (choice.after) {
-    await page.locator('app-preparation-sort').getByText(choice.after).click();
-  }
-  await page.getByRole('button', { name: 'Apply filter' }).click();
-  await dialogsClosed(page);
-}
-
-test('the page lists the current methods in their stored order with their use', async ({
+test('the page lists the current methods used last first, each with its brews', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
-  await expect(preparationSegment(page, 'Current')).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await expect(preparationSegment(page, 'Current')).toHaveAccessibleName(
-    'Current, 3 in total',
-  );
-  await expect(preparationSegment(page, 'Archive')).toHaveAccessibleName(
-    'Archive, 1 in total',
-  );
-  // Neither by name nor by language: as stored.
-  await expect
-    .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.v60, PREPARATIONS.espresso, PREPARATIONS.jebena]);
+  await expect.poll(() => preparationNames(page)).toEqual(USED_LAST_FIRST);
   expect(
-    (await headingOutline(page)).filter(({ level }) => level <= 2),
-  ).toEqual(
-    expect.arrayContaining([
-      { level: 1, name: 'Methods' },
-      { level: 2, name: PREPARATIONS.v60 },
-      { level: 2, name: PREPARATIONS.espresso },
-      { level: 2, name: PREPARATIONS.jebena },
-    ]),
-  );
-
-  const values = (name: string) => {
-    const card = preparationCard(page, name);
-    return Promise.all(
-      ['Brews', 'Grams brewed', 'Coffee drunk', 'Beans consumed'].map(
-        async (label) => (await beanCardValue(card, label).innerText()).trim(),
-      ),
-    );
-  };
-  // The beverage counts where there is one, the water otherwise.
-  expect(await values(PREPARATIONS.v60)).toEqual([
-    '5',
-    '153',
-    '1.25\u00a0(l/kg)',
-    '3',
-  ]);
-  expect(await values(PREPARATIONS.espresso)).toEqual([
-    '1',
-    '18',
-    '0.04\u00a0(l/kg)',
-    '1',
-  ]);
-  expect(await values(PREPARATIONS.jebena)).toEqual([
-    '0',
-    '0',
-    '0\u00a0(l/kg)',
-    '0',
-  ]);
-  // Only a method with custom parameters says so.
+    (await headingOutline(page)).filter(({ level }) => level === 1),
+  ).toEqual(expect.arrayContaining([{ level: 1, name: 'Preparations' }]));
+  // One stop per card: the name says the style and the brews, which the card shows.
   await expect(
-    preparationCard(page, PREPARATIONS.jebena).getByText(
-      'Parameters customized',
-    ),
+    preparationCardHead(page, PREPARATIONS.v60),
+  ).toHaveAccessibleName(/^V60 ?, Pourover, 5 brews, /);
+  // Brews and last use stand in the line below the name (V5 T10).
+  await expect(
+    preparationCard(page, PREPARATIONS.v60).getByText('5 brews', {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
-    preparationCard(page, PREPARATIONS.v60).getByText('Parameters customized'),
-  ).toHaveCount(0);
+    preparationCardHead(page, PREPARATIONS.jebena),
+  ).toHaveAccessibleName(/^Äthiopische Jebena ?, Immersion$/);
+  // The arrow in the head says that a card opens; no words name the gesture.
+  await expect(page.getByText('Show more')).toHaveCount(0);
+  await expect(archiveRow(page)).toBeVisible();
+  // Nothing narrows the list, so it counts nothing.
+  await expect(listStatus(page)).toHaveCount(0);
+});
 
-  await showTab(preparationSegment(page, 'Archive'));
-  await expect
-    .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.archived]);
-  await expect(
-    beanCardValue(preparationCard(page, PREPARATIONS.archived), 'Brews'),
-  ).toHaveText('1');
+test('an open card shows Edit, Brew and "…" below its values, then its tools', async ({
+  page,
+}) => {
+  await startWithPreparations(page);
+
+  const v60 = preparationCard(page, PREPARATIONS.v60);
+  const closed = await arrowPlace(v60);
+  await preparationCardHead(page, PREPARATIONS.v60).click();
+  await expect(preparationCardHead(page, PREPARATIONS.v60)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  const actions = v60.getByRole('group', { name: 'Actions for V60' });
+  await expect(actions.getByRole('button')).toHaveCount(3);
+  for (const name of ['Edit', 'Brew', 'More actions for V60']) {
+    await expect(
+      actions.getByRole('button', { name, exact: true }),
+    ).toBeVisible();
+  }
+  const tools = v60.getByText('Accessories: Paper filter, Metal filter');
+  await expect(tools).toBeVisible();
+  // The values stay where they were, the buttons follow them, the tools come last.
+  const sentence = (await v60
+    .getByText('5 brews', { exact: true })
+    .boundingBox())!;
+  const buttons = (await actions.boundingBox())!;
+  expect(buttons.y).toBeGreaterThan(sentence.y + sentence.height);
+  expect((await tools.boundingBox())!.y).toBeGreaterThan(
+    buttons.y + buttons.height,
+  );
+  // The arrow turns in 0.2 s.
+  await expect.poll(() => arrowPlace(v60)).toEqual(closed);
+  await expect(v60.getByRole('button', { name: 'All details' })).toHaveCount(0);
+
+  // One card is open at a time.
+  await preparationCardHead(page, PREPARATIONS.espresso).click();
+  await expect(preparationCardHead(page, PREPARATIONS.v60)).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
 });
 
 test('the profile counts the current methods', async ({ page }) => {
   await startWithPreparations(page);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Profile' }).click();
 
   await expect(
-    page.getByRole('button', { name: /^Preparation methods 3 / }),
+    page.getByRole('button', { name: /^Preparations 3 / }),
   ).toBeVisible();
 });
 
-test('without archived methods shown the page has no archive tab', async ({
+test('the archive is a state of the list that Back leaves first', async ({
+  page,
+}) => {
+  await startWithPreparations(page);
+
+  await showPreparationArchive(page);
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual([PREPARATIONS.archived]);
+  await expect(listStatus(page)).toHaveText('1 of 4 preparations');
+  const chemex = preparationCard(page, PREPARATIONS.archived);
+  await expect(
+    preparationCardHead(page, PREPARATIONS.archived),
+  ).toHaveAccessibleName(/, in the archive$/);
+  await preparationCardHead(page, PREPARATIONS.archived).click();
+  await expect(
+    chemex
+      .getByRole('group', { name: 'Actions for Chemex' })
+      .getByRole('button'),
+  ).toHaveText(['Edit', 'Restore', '']);
+
+  // Back is named after where it goes: the current methods first.
+  await page.getByRole('button', { name: 'Back to Preparations' }).click();
+  await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
+  await expect.poll(() => preparationNames(page)).toEqual(USED_LAST_FIRST);
+  await page.getByRole('button', { name: 'Back to Profile' }).click();
+  await expect(page).toHaveURL(/\/home\/profile$/);
+});
+
+test('without archived methods shown the list has no archive', async ({
   page,
 }) => {
   await startWithPreparations(
@@ -147,166 +172,145 @@ test('without archived methods shown the page has no archive tab', async ({
     createPreparationDataSet({ show_archived_preparations: false }),
   );
 
-  await expect(preparationSegment(page, 'Current')).toBeVisible();
-  await expect(preparationSegment(page, 'Archive')).toHaveCount(0);
-  await expect
-    .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.v60, PREPARATIONS.espresso, PREPARATIONS.jebena]);
+  await expect.poll(() => preparationNames(page)).toEqual(USED_LAST_FIRST);
+  await expect(archiveRow(page)).toHaveCount(0);
+  await searchField(page).fill('chemex');
+  await expect(preparationCards(page)).toHaveCount(0);
+  await expect(page.getByText('No hits for “chemex”.')).toBeVisible();
 });
 
-test('empty tabs say that no method was added or archived', async ({
+test('without any method the page offers the first one and no search', async ({
+  page,
+}) => {
+  const data = createPreparationDataSet();
+  await startWithPreparations(page, { ...data, PREPARATION: [], BREWS: [] });
+
+  await expect(page.getByText('No preparations yet.')).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /^Sort and filter/ }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add the first preparation' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'New preparation' }),
+  ).toBeVisible();
+});
+
+test('with archived methods only the list holds the archive row', async ({
   page,
 }) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, {
     ...data,
     PREPARATION: data.PREPARATION.filter((entry) => entry.finished),
-    BREWS: [],
   });
 
   await expect(preparationCards(page)).toHaveCount(0);
-  await expect(
-    page.getByText("You didn't add any brewing methods yet."),
-  ).toBeVisible();
-  // Without a method in the tab there is neither a search nor a sort.
-  await expect(page.getByRole('searchbox')).toHaveCount(0);
-  await expect(sortButton(page)).toHaveCount(0);
-
-  await showTab(preparationSegment(page, 'Archive'));
+  await showPreparationArchive(page);
   await expect
     .poll(() => preparationNames(page))
     .toEqual([PREPARATIONS.archived]);
 });
 
-test('an empty archive tab says that no method was archived', async ({
-  page,
-}) => {
-  const data = createPreparationDataSet();
-  await startWithPreparations(page, {
-    ...data,
-    PREPARATION: data.PREPARATION.filter((entry) => !entry.finished),
-  });
-
-  await showTab(preparationSegment(page, 'Archive'));
-  await expect(preparationCards(page)).toHaveCount(0);
-  await expect(
-    page.getByText('You do not have any archived preparation methods.'),
-  ).toBeVisible();
-});
-
-test('the search finds names, types and notes, several terms split by commas', async ({
+test('the search finds names, types and notes, the archived hits apart', async ({
   page,
 }) => {
   await startWithPreparations(page);
 
-  await searchPreparations(page, 'v60');
+  await searchField(page).fill('v60');
   await expect.poll(() => preparationNames(page)).toEqual([PREPARATIONS.v60]);
-  await expect(preparationSegment(page, 'Current')).toHaveAccessibleName(
-    'Current, 1 of 3 shown',
-  );
-  // The stored type, not its translation "Espresso Machine".
-  await searchPreparations(page, 'portafilter');
+  await expect(listStatus(page)).toHaveText('1 of 4 preparations');
+  // The stored type, not its translation.
+  await searchField(page).fill('portafilter');
   await expect
     .poll(() => preparationNames(page))
     .toEqual([PREPARATIONS.espresso]);
-  await searchPreparations(page, 'DARK ROASTS');
+  await searchField(page).fill('DARK ROASTS');
   await expect
     .poll(() => preparationNames(page))
     .toEqual([PREPARATIONS.espresso]);
-  await searchPreparations(page, 'jebena, v60');
+  await searchField(page).fill('jebena, v60');
   await expect
     .poll(() => preparationNames(page))
     .toEqual([PREPARATIONS.v60, PREPARATIONS.jebena]);
-  await searchPreparations(page, 'siphon');
-  await expect(preparationCards(page)).toHaveCount(0);
-  await expect(
-    page.getByText("You didn't add any brewing methods yet."),
-  ).toBeVisible();
-  // The search bar stays while it filters everything away.
-  await expect(page.getByRole('searchbox')).toBeVisible();
 
-  // Each tab has a search of its own.
-  await showTab(preparationSegment(page, 'Archive'));
-  await expect(page.getByRole('searchbox')).toHaveValue('');
+  // Archived hits follow under their own heading; no archive row.
+  await searchField(page).fill('chemex');
+  await expect(
+    page.getByRole('heading', {
+      level: 2,
+      name: 'In the archive, 1 preparation',
+    }),
+  ).toBeVisible();
   await expect
     .poll(() => preparationNames(page))
     .toEqual([PREPARATIONS.archived]);
-  await showTab(preparationSegment(page, 'Current'));
-  await expect(page.getByRole('searchbox')).toHaveValue('siphon');
+  await expect(archiveRow(page)).toHaveCount(0);
+
+  await searchField(page).fill('siphon');
+  await expect(preparationCards(page)).toHaveCount(0);
+  await expect(page.getByText('No hits for “siphon”.')).toBeVisible();
+  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await expect.poll(() => preparationNames(page)).toEqual(USED_LAST_FIRST);
 });
 
-test('the sort orders by name or by type and is stored per tab', async ({
+test('the sheet sorts and filters, the sort is kept after a restart', async ({
   page,
 }) => {
   await startWithPreparations(page);
-  await expect(sortButton(page)).toHaveAccessibleName('Sort preparations');
-
-  // An order alone sorts by name; by character code, so "Ä" comes last.
-  await sortBy(page, { order: 'Ascending' });
-  await expect
-    .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.espresso, PREPARATIONS.v60, PREPARATIONS.jebena]);
-  await expect(sortButton(page)).toHaveAccessibleName(
-    'Sort preparations (active)',
+  const filterButton = page.getByRole('button', { name: /^Sort and filter/ });
+  await expect(filterButton).toHaveAccessibleName(
+    'Sort and filter, sorted by Used last first',
   );
-  expect((await storedPreparationSettings(page)).preparation_sort).toEqual({
-    OPEN: { sort_after: 'NAME', sort_order: 'ASCENDING' },
-    ARCHIVED: UNSORTED,
-  });
 
-  await sortBy(page, { order: 'Descending' });
+  let sheet = await openPreparationFilter(page);
+  await expect(sheet.getByRole('button', { name: 'Reset' })).toBeDisabled();
+  await sheet.getByRole('radio', { name: 'Name' }).click();
+  await expect(sheet.getByRole('radio', { name: 'A to Z' })).toBeVisible();
+  await sheet.getByRole('radio', { name: 'Z to A' }).click();
+  await sheet.getByRole('button', { name: 'Show 3 preparations' }).click();
+  await dialogsClosed(page);
+  // By the language: "Ä" comes with the A.
   await expect
     .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.jebena, PREPARATIONS.v60, PREPARATIONS.espresso]);
-
-  // By the stored type: CUSTOM_PREPARATION, PORTAFILTER, V60.
-  await sortBy(page, { order: 'Ascending', after: 'Preparation type' });
-  await expect
-    .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.jebena, PREPARATIONS.espresso, PREPARATIONS.v60]);
+    .toEqual([PREPARATIONS.v60, PREPARATIONS.espresso, PREPARATIONS.jebena]);
   expect((await storedPreparationSettings(page)).preparation_sort.OPEN).toEqual(
-    { sort_after: 'TYPE', sort_order: 'ASCENDING' },
+    { sort_after: 'NAME', sort_order: 'DESCENDING' },
   );
 
-  // The archive keeps its own sort.
-  await showTab(preparationSegment(page, 'Archive'));
-  await expect(sortButton(page)).toHaveAccessibleName('Sort preparations');
-  await showTab(preparationSegment(page, 'Current'));
+  // A style is a filter: counted on the button and shown as a chip.
+  sheet = await openPreparationFilter(page);
+  await sheet.getByRole('button', { name: 'Pourover' }).click();
+  await expect(sheet.getByRole('button', { name: 'Pourover' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await sheet.getByRole('button', { name: 'Show 1 preparation' }).click();
+  await dialogsClosed(page);
+  await expect.poll(() => preparationNames(page)).toEqual([PREPARATIONS.v60]);
+  await expect(filterButton).toHaveAccessibleName(
+    'Sort and filter, sorted by Z to A, 1 filter set',
+  );
+  await page.getByRole('button', { name: 'Pourover, remove filter' }).click();
+  await expect.poll(() => preparationNames(page)).toHaveLength(3);
 
-  // The same after a restart.
+  // The sort is stored; the filters are not.
   await page.goto('/');
   await openPreparationPage(page);
   await expect
     .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.jebena, PREPARATIONS.espresso, PREPARATIONS.v60]);
-
-  await sortButton(page).click();
-  await page.getByRole('button', { name: 'Reset filter' }).click();
-  await dialogsClosed(page);
-  await expect
-    .poll(() => preparationNames(page))
     .toEqual([PREPARATIONS.v60, PREPARATIONS.espresso, PREPARATIONS.jebena]);
-  expect((await storedPreparationSettings(page)).preparation_sort).toEqual({
-    OPEN: UNSORTED,
-    ARCHIVED: UNSORTED,
-  });
 });
 
-test('closing the sort sheet keeps the order', async ({ page }) => {
+test('closing the sheet keeps the order', async ({ page }) => {
   await startWithPreparations(page);
 
-  await sortButton(page).click();
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Sort preparations' }),
-  ).toBeAttached();
-  await page.locator('app-preparation-sort').getByText('Descending').click();
-  await page.keyboard.press('Escape');
+  const sheet = await openPreparationFilter(page);
+  await sheet.getByRole('radio', { name: 'Name' }).click();
+  await sheet.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
 
-  await expect
-    .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.v60, PREPARATIONS.espresso, PREPARATIONS.jebena]);
-  // Nothing was stored.
+  await expect.poll(() => preparationNames(page)).toEqual(USED_LAST_FIRST);
   expect(
     (await storedPreparationSettings(page)).preparation_sort,
   ).toBeUndefined();

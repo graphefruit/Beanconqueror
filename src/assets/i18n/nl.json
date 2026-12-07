@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Groene bonen verwijderen? Alle bijbehorende geroosterde bonen, evenals brouwsels worden verwijderd!",
     "DELETE_MILL_QUESTION": "Grinder verwijderen? Alle bijbehorende brouwsels worden ook verwijderd!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Bereidingswijze verwijderen? Alle bijbehorende brouwsels worden ook verwijderd!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Bereidingstool verwijderen? Alle brouwsels die aan deze tool zijn gekoppeld, worden bijgewerkt.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "App kon niet correct worden gestart vanwege ontbrekend bestandssysteem",
     "CARE": "Zorg",
     "ERROR_OCCURED": "Er is een fout opgetreden",
@@ -252,8 +251,6 @@
     "CUPPING_SCORE_TOOLTIP": "100-95 = Verbazingwekkend, 90-94 = Uitstekend, 85-89 = Zeer goed, 80-84 = Goed, 75-79 = Redelijk, 70-74 = Slecht",
     "DETAIL_BREW": "Brouw details",
     "DETAIL_BEAN": "Boon details",
-    "DETAIL_MILL": "Maler details",
-    "DETAIL_PREPARATION": "Bereidings details",
     "EDIT_BREW": "Bewerk brouwsel",
     "ADD_BEAN": "Boon toevoegen",
     "EDIT_BEAN": "Bewerken boon",
@@ -906,7 +903,6 @@
     "UNARCHIVE": "Herstel",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "Toon gearchiveerde brouwsels op dashboard",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "Moeten gearchiveerde brouwsels op de startpagina worden weergegeven?",
-    "COPY": "Kopiëren",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "Bereidingsmethode succesvol gekopieerd",
     "PREPARATION_TYPE_CAFEC_FLOWER": "Cafec Flower",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "December Dripper",
@@ -1022,12 +1018,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "URL-adres",
-        "CHOOSE_DEVICE": "Kies apparaat",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Er kon geen verbinding met de machine worden gemaakt",
-            "SUCCESFULLY": "Verbinding met machine was succesvol"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia machine",
             "PRESS_START_SCRIPT": "Start script bij start",
@@ -1045,8 +1035,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Brouwen op gewicht actief"
         },
         "API_VERSION": "Api-versie",
-        "RESIDUAL_LAG_TIME": "Resterende vertragingstijd",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Stel de tijd in die overeenkomt met het resterende water. Met een naakte portafilter heb je een lagere tijd nodig, met een tuit een hogere. Hoe langzamer uw weegschaal het gewicht rapporteert, hoe meer tijd u nodig heeft",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous machine",
             "NO_PROFILE": "Geen profiel",
@@ -1077,8 +1065,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Voer het gewenste brouwgewicht in grammen in",
             "LAST_SHOT": "Laatste schot",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Barista modus werkt alleen met aangesloten weegschaal, sluit er een aan",
-            "WE_COULD_NOT_CONNECT": "We konden geen verbinding maken met de machine",
-            "BREW_BY_WEIGHT_HINT": "Het geprogrammeerde volume in ml moet hoger zijn dan het streefgewicht in grammen, zodat de injectie stopt bij het ingestelde gewicht. Als dit niet het geval is, pas dan het volume in ml aan."
+            "WE_COULD_NOT_CONNECT": "We konden geen verbinding maken met de machine"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"
@@ -1098,18 +1085,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate-machine",
-            "LATEST_SHOTS": "Nieuwste Bereidingen",
-            "LATEST_SHOTS_DESCRIPTION": "Geef aan hoeveel recente bereidingen je vanuit GaggiMate naar de importer wilt laden",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "De lijst met recente bereidingen is niet beschikbaar. Controleer de firmwareversie van je GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Er zijn geen bereidingen beschikbaar",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Er zijn geen bereidingen beschikbaar vanwege een mogelijke versie-conflict. Maximaal ondersteunde bestandsversie: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Er kon geen verbinding worden gemaakt met GaggiMate. Controleer je netwerkverbinding, de URL in de instellingen voor \"apparaatverbinding\" en de firmwareversie van GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Deze bereiding is al geïmporteerd. Wil je hem nogmaals importeren?",
-            "CONFIRM_DUPLICATE_IMPORT": "Bevestig of een reeds geïmporteerde bereiding opnieuw moet worden geïmporteerd",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Deze espresso koffieboon ontbreekt. Wil je deze toevoegen?",
-            "CONFIRM_BEAN_ADD": "Vraag of er een ontbrekende koffieboon moet worden toegevoegd",
-            "USE_TARGET_TEMPERATURE": "Importeer de doeltemperatuur van het profiel in plaats van het gemeten gemiddelde",
-            "WRITE_BACK_NOTES": "Wanneer je een geïmporteerde bereiding opslaat, vul dan de beoordeling, dosering, maalgraad, bonensoort en opmerkingen voor het kopje in op de GaggiMate als deze velden daar nog leeg zijn",
             "WRITE_BACK_NOTES_SUCCESS": "De espresso shot notities voor de GaggiMate zijn bijgewerkt",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate is niet bereikbaar. Je zetbeurt is opgeslagen, maar de aantekeningen bij de zetbeurt op de GaggiMate zijn niet bijgewerkt",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Deze espresso shot bestaat niet meer op de GaggiMate; de opmerkingen bij de espresso shot zijn niet bijgewerkt",
@@ -1366,7 +1347,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Vriezer opslagtype",
     "BEAN_DATA_FROZEN_NOTE": "Bevroren notities",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Als je dit activeert, loopt de grafiek één seconde achter",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Bewaar de machine logs bij het opslaan van een brouwsel",
     "IMPORT_SHOT_FROM_METICULOUS": "Importeer een shot",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Alle gevonden items in de Excel-lijst zijn omgezet in nieuwe bonen. Geniet van een smakelijk kopje koffie!",
     "IMPORT_UNSUCCESSFULLY": "Importeren is niet gelukt",
@@ -1572,8 +1552,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "Slowaaks",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "Japans",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "Russisch",
-    "MILL_HAS_ADJUSTABLE_SPEED": "Heeft instelbare snelheid",
-    "MILL_HAS_TIMER": "Heeft timer",
     "PREPARATION_SORT_NAME": "Bereidingswijze",
     "PREPARATION_SORT_TYPE": "Bereidingsstijl",
     "SCAN_BEAN_QR": "Scan de QR-code",

@@ -1,0 +1,182 @@
+import moment from 'moment';
+
+import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
+import { EquipmentUsage } from '../brews/brew-usage.store';
+import { DeepReadonly } from '../core/read-only';
+import { field } from '../core/stored-entry-fields';
+import { TranslatedText } from '../delete-rules';
+import { burrUses, installedBurr, showsBurrChoice } from './burr-rules';
+import {
+  formatGrind,
+  grindScaleOf,
+  hearGrind,
+  parseGrind,
+} from './grind-scale';
+import { MILL_MODELS, MillKind } from './mill-models';
+
+type Mill = DeepReadonly<IMill>;
+
+/** What the card of a grinder shows, before it is translated. */
+export interface MillCardFacts {
+  /** Hand or electric, from the model the grinder was set up from. */
+  readonly kind: MillKind | undefined;
+  /** Translation key of the kind of scale of the grinder. */
+  readonly scaleKey: string;
+  /** Name of the installed burrs, only from two active burrs on. */
+  readonly installed: string | undefined;
+  readonly brews: number;
+  /** Unix seconds of the last brew; undefined without brews. */
+  readonly lastAt: number | undefined;
+  /** Grind size of the last brew as shown, read in the scale of the grinder. */
+  readonly lastGrind: string | undefined;
+  /** How a screen reader says a grind size that fits the scale. */
+  readonly lastGrindHeard: TranslatedText | undefined;
+}
+
+const SCALE_KEYS: Readonly<Record<IGrindScale['kind'], string>> = {
+  number: 'MILL_SCALE_KIND_NUMBER',
+  clicks: 'MILL_SCALE_KIND_CLICKS',
+  turns: 'MILL_SCALE_KIND_TURNS',
+  micron: 'MILL_SCALE_KIND_MICRON',
+  text: 'MILL_SCALE_KIND_TEXT',
+};
+
+/** The short name of a kind of scale; clicks with Red Clix by that name. */
+export function scaleKindKey(scale: IGrindScale): string {
+  return scale.kind === 'clicks' && scale.rc
+    ? 'MILL_SCALE_KIND_RED_CLIX'
+    : SCALE_KEYS[scale.kind];
+}
+
+/**
+ * The facts of the card of `mill`. `millBrews` gives the stored brews of the
+ * grinder; it is only read for a grinder with two active burrs, whose
+ * installed burrs depend on the brews. Old grind sizes stay as they are when
+ * they do not fit the scale.
+ */
+export function millCardFacts(
+  mill: Mill,
+  usage: Pick<EquipmentUsage, 'brews' | 'lastBrew'> | undefined,
+  millBrews: () => readonly unknown[],
+  language: string,
+): MillCardFacts {
+  const lastBrew = usage?.lastBrew;
+  const config = lastBrew
+    ? (field(lastBrew, 'config', null) as { unix_timestamp?: number } | null)
+    : undefined;
+  return {
+    kind: MILL_MODELS.find((model) => model.id === mill.model)?.kind,
+    scaleKey: scaleKindKey(grindScaleOf(mill)),
+    installed: showsBurrChoice(mill)
+      ? installedBurr(mill, burrUses(millBrews(), mill))?.name
+      : undefined,
+    brews: usage?.brews ?? 0,
+    lastAt: lastBrew ? (config?.unix_timestamp ?? -1) : undefined,
+    ...lastGrindOf(mill, lastBrew, language),
+  };
+}
+
+function lastGrindOf(
+  mill: Mill,
+  lastBrew: Record<string, unknown> | undefined,
+  language: string,
+): Pick<MillCardFacts, 'lastGrind' | 'lastGrindHeard'> {
+  const raw = lastBrew ? field(lastBrew, 'grind_size', '') : '';
+  const scale = grindScaleOf(mill);
+  const value = parseGrind(raw, scale);
+  if (value !== undefined) {
+    return {
+      lastGrind: formatGrind(value, scale, language),
+      lastGrindHeard: hearGrind(value, scale, language),
+    };
+  }
+  const text =
+    typeof raw === 'string' || typeof raw === 'number'
+      ? String(raw).trim()
+      : '';
+  // An old text is said as it is.
+  return {
+    lastGrind: text === '' ? undefined : text,
+    lastGrindHeard: undefined,
+  };
+}
+
+const KIND_KEYS: Readonly<Record<MillKind, string>> = {
+  hand: 'MILL_KIND_HAND',
+  electric: 'MILL_KIND_ELECTRIC',
+};
+
+type Translate = (key: string, params?: Record<string, unknown>) => string;
+
+/**
+ * What a grinder is: where a merged one went (`mergedName`), else its
+ * installed burrs from two active burrs on, else its kind; undefined when
+ * none is known, as the kind is never guessed.
+ */
+export function millLead(
+  facts: Pick<MillCardFacts, 'kind' | 'installed'>,
+  mergedName: string,
+  t: Translate,
+): string | undefined {
+  if (mergedName) {
+    return t('MILL_CARD_MERGED', { name: mergedName });
+  }
+  if (facts.installed) {
+    return t('MILL_CARD_INSTALLED', { name: facts.installed });
+  }
+  return facts.kind ? t(KIND_KEYS[facts.kind]) : undefined;
+}
+
+/**
+ * The line below the name in the grinder list (V5 T10): what the grinder is,
+ * its brews (`count` words them) and when it was used last, each part that
+ * is known.
+ */
+export function millSubline(
+  facts: Pick<MillCardFacts, 'kind' | 'installed' | 'brews'>,
+  lastUsed: string | undefined,
+  mergedName: string,
+  t: Translate,
+  count: (brews: number) => string,
+): string[] {
+  return [
+    millLead(facts, mergedName, t),
+    facts.brews > 0 ? count(facts.brews) : undefined,
+    lastUsed,
+  ].filter((part): part is string => !!part);
+}
+
+/** The drawing of a grinder without a photo: its kind, else a neutral grinder. */
+export function millIllustration(kind: MillKind | undefined): string {
+  return kind ? `beanconqueror-mill-${kind}` : 'beanconqueror-mill';
+}
+
+/**
+ * When a grinder was used last: "Today", "Yesterday", else the date of unix
+ * seconds `at` in `dateFormat`; undefined without a brew.
+ */
+export function lastUsedText(
+  at: number | undefined,
+  dateFormat: string,
+  t: (key: string) => string,
+  now: moment.Moment = moment(),
+): string | undefined {
+  if (at === undefined || at < 0) {
+    return undefined;
+  }
+  const day = moment.unix(at);
+  if (day.isSame(now, 'day')) {
+    return t('TODAY');
+  }
+  return day.isSame(now.clone().subtract(1, 'day'), 'day')
+    ? t('YESTERDAY')
+    : day.format(dateFormat);
+}
+
+/** `prefix_ONE` or `prefix_OTHER` with the count, for texts with a number. */
+export function countKey(prefix: string, count: number): TranslatedText {
+  return {
+    key: `${prefix}_${count === 1 ? 'ONE' : 'OTHER'}`,
+    params: { count },
+  };
+}

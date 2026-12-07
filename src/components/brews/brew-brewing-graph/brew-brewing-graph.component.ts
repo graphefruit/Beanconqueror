@@ -56,7 +56,6 @@ import {
   deviceSilenceHint,
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
-import { timeParameterHintDue } from '../../../brew-session/rules/timeParameterHint';
 import { Brew } from '../../../classes/brew/brew';
 import {
   BrewFlow,
@@ -84,12 +83,12 @@ import {
   Move2Device,
   Move2Params,
 } from '../../../classes/preparationDevice/move2/move2Device';
+import { SanremoShotReference } from '../../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { triggerBrewByWeightWebhook } from '../../../classes/settings/brewByWeightWebhook';
 import { Settings } from '../../../classes/settings/settings';
-import { storedOrReported } from '../../../classes/storedOrReported';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
@@ -113,11 +112,18 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import { firstDripDetected } from '../../../stores/brews/brew-visibility-rules';
+import {
+  firstDripDetected,
+  hasPreparationDevice,
+} from '../../../stores/brews/brew-visibility-rules';
+import {
+  sanremoProgramTarget,
+  sanremoShotLabel,
+  sanremoWeightStopArmed,
+} from '../../../stores/brews/sanremo-brew-rules';
 import {
   hasShotEndedByPressure,
   hasShotEndedByWeight,
@@ -127,6 +133,12 @@ import {
   shotEndMinimumWeight,
 } from '../../../stores/brews/shot-end-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
+import { sanremoBrewLag } from '../../../stores/preparations/machine-rules';
+import { brewStopProgram } from '../../../stores/preparations/stop-weight-rules';
+import {
+  webhookLag,
+  webhookTarget,
+} from '../../../stores/settings/settings-rules';
 import {
   StartAxes,
   startAxes,
@@ -200,7 +212,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly platform = inject(Platform);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly deviceState = inject(DeviceState);
-  private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly translate = inject(TranslateService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
@@ -350,6 +361,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private xeniaOverviewInterval: any = undefined;
   private meticulousInterval: any = undefined;
   private sanremoYOUFetchingInterval: any = undefined;
+  /** Ends the heartbeat that tells YOUmod the app holds the target weight. */
+  private releaseSanremoTarget: (() => void) | undefined;
   private move2FetchingInterval: any = undefined;
 
   public ignoreScaleWeight = false;
@@ -435,20 +448,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public ngOnInit() {
     this.settings = this.uiSettingsStorage.getSettings();
 
-    // Pre-fill brew_beverage_quantity from the webhook default target weight
-    // when the brew modal opens, so the user sees it before starting.
-    //
-    // This deliberately also overwrites a value carried over from a repeated
-    // brew. That carried-over value is the previous shot's *actual yield*,
-    // not a target, so the configured default is the more meaningful starting
-    // point whenever the webhook is active.
-    //
-    // Per-brew override still works: timerStarted() reads whatever is in the
-    // field at brew start, so anything the user types after the modal opens
-    // takes precedence over this default.
-    const cfg = this.settings?.brew_by_weight_webhook;
-    if (this.data && cfg?.active && cfg.defaultTargetWeight > 0) {
-      this.data.brew_beverage_quantity = cfg.defaultTargetWeight;
+    // An empty weight of a new brew shows the default target weight of the
+    // webhook before the start; a weight it already has (typed, repeated,
+    // last parameters) wins, whichever loads first, and an edited brew keeps
+    // its measured one. The webhook stops at the weight held at the start.
+    const prefill = webhookTarget({
+      webhook: this.settings?.brew_by_weight_webhook,
+      baristaMode: this.baristamode,
+      // Before the machine connects, its method says the app stops it.
+      machineConnected: hasPreparationDevice(
+        this.data?.getPreparation()?.connectedPreparationDevice.type,
+      ),
+      quantity: this.data?.brew_beverage_quantity ?? 0,
+    });
+    if (!this.isEdit && this.data && prefill > 0) {
+      this.data.brew_beverage_quantity = prefill;
     }
 
     this.graphSizes = new ResizeObserver(([entry]) => {
@@ -502,7 +516,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     if (isSomethingConnected === true) {
       this.redrawGraph();
-      void this.hintTimeParameter();
     }
 
     this.bluetoothSubscription = this.bleManager
@@ -554,7 +567,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           if (this.brewComponent.timer?.isTimerRunning() !== true) {
             this.redrawGraph();
           }
-          void this.hintTimeParameter();
         }
         // If scale disconnected, sometimes the timer run but the screen was not refreshed, so maybe it helpes to detect the change.
         setTimeout(() => {
@@ -563,54 +575,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }, 200);
         this.brewComponent?.checkChanges();
       });
-  }
-
-  private timeParameterHinted = false;
-
-  /** Offers to show the brew time, see timeParameterHintDue. */
-  private async hintTimeParameter(): Promise<void> {
-    const preparation = this.brewComponent?.choosenPreparation;
-    if (!preparation) {
-      return;
-    }
-    const parameters = preparation.use_custom_parameters
-      ? preparation.manage_parameters
-      : this.settings.manage_parameters;
-    if (
-      !timeParameterHintDue({
-        parameters,
-        baristaMode: this.baristamode,
-        editing: this.isEdit,
-        hinted: this.timeParameterHinted,
-      })
-    ) {
-      return;
-    }
-    this.timeParameterHinted = true;
-    try {
-      const choice = await this.uiAlert.showConfirmWithYesNoTranslation(
-        'TIME_PARAMETER_HINT_DESCRIPTION',
-        'TIME_PARAMETER_HINT_TITLE',
-        'TIME_PARAMETER_HINT_SHOW',
-        'TIME_PARAMETER_HINT_NOT_NOW',
-        true,
-      );
-      if (choice !== 'YES') {
-        return;
-      }
-      parameters.brew_time = true;
-      // The brew form lays out its fields again once the change is stored.
-      const saved = await storedOrReported(this.uiAlert, () =>
-        preparation.use_custom_parameters
-          ? this.uiPreparationStorage.update(preparation)
-          : this.uiSettingsStorage.saveSettings(this.settings),
-      );
-      if (!saved) {
-        parameters.brew_time = false;
-      }
-    } catch (ex) {
-      this.uiLog.error('Brew - Time parameter hint failed', ex);
-    }
   }
 
   // Known from the first render: the form swaps its header buttons once a
@@ -1819,6 +1783,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
 
     this.stopFetchingDataFromSanremoYOU();
+    // Before the shot starts, so YOUmod already knows the app stops it.
+    this.releaseSanremoTarget = prepDeviceCall.holdWeightStop(() =>
+      this.sanremoWeightStopArmed(prepDeviceCall),
+    );
 
     /**const setSanremoData = () => {
           const temp = prepDeviceCall.getTemperature();
@@ -2117,6 +2085,24 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       clearInterval(this.sanremoYOUFetchingInterval);
       this.sanremoYOUFetchingInterval = undefined;
     }
+    this.releaseSanremoTarget?.();
+    this.releaseSanremoTarget = undefined;
+  }
+
+  private sanremoWeightStopArmed(device: SanremoYOUDevice): boolean {
+    const params = this.data.preparationDeviceBrew?.params;
+    return (
+      params !== undefined &&
+      sanremoWeightStopArmed({
+        mode: params.selectedMode,
+        baristaMode: this.baristamode,
+        scaleConnected: this.smartScaleConnected(),
+        params,
+        shot: device.getActualShotData().statusPhase
+          ? device.getShotReference()
+          : undefined,
+      })
+    );
   }
 
   public startFetchingDataFromMove2() {
@@ -2222,19 +2208,20 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.recording = true;
     this.rearmFirstDrip();
 
+    const prepDeviceConnected =
+      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected();
+
     // Reset webhook flag here (not in attachToScaleWeightChange) so a
     // scale reconnect mid-shot cannot re-arm the webhook.
     this.webhookFired = false;
-
-    const webhookCfg = this.settings?.brew_by_weight_webhook;
-
     // Capture target weight now, before brew_beverage_quantity gets
     // overwritten with the live scale reading during the shot.
-    // Priority: field already set on this brew > defaultTargetWeight in settings.
-    this.webhookTargetWeight =
-      this.data.brew_beverage_quantity > 0
-        ? this.data.brew_beverage_quantity
-        : (webhookCfg?.defaultTargetWeight ?? 0);
+    this.webhookTargetWeight = webhookTarget({
+      webhook: this.settings?.brew_by_weight_webhook,
+      baristaMode: this.baristamode,
+      machineConnected: prepDeviceConnected === true,
+      quantity: this.data.brew_beverage_quantity,
+    });
     if (spokenBrewValues(this.settings).startAndEnd) {
       this.textToSpeech.speakInFull(
         this.translate.instant('TEXT_TO_SPEECH.BREW_STARTED'),
@@ -2244,8 +2231,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     const temperatureDevice: TemperatureDevice =
       this.bleManager.getTemperatureDevice();
-    const prepDeviceConnected =
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected();
     if (!this.platform.is('capacitor')) {
       let weight = 0;
       let realtime_flow = 0;
@@ -2476,19 +2461,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       const prepDeviceCall: SanremoYOUDevice = this.brewComponent
         .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
 
-      if (
-        this.data.preparationDeviceBrew?.params.selectedMode !==
-          SanremoYOUMode.LISTENING &&
-        this.data.preparationDeviceBrew?.params.selectedMode !==
-          SanremoYOUMode.LISTENING_AND_CONTROLLING
-      ) {
-        prepDeviceCall
-          .startShot(this.data.preparationDeviceBrew?.params.selectedMode)
-          .catch((_msg) => {
-            this.uiLog.log('We could not start shot on sanremo: ' + _msg);
-            this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
-          });
+      // Its heartbeat tells YOUmod before the shot that the app stops it.
+      if (this.baristamode === false) {
+        this.startFetchingDataFromSanremoYOU();
       }
+      this.startShotOnSanremoYOU(prepDeviceCall);
 
       if (
         this.settings.bluetooth_scale_maximize_on_start_timer === true &&
@@ -2496,10 +2473,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         !this.baristamode
       ) {
         this.brewComponent.maximizeFlowGraph();
-      }
-
-      if (this.baristamode === false) {
-        this.startFetchingDataFromSanremoYOU();
       }
     } else if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
@@ -3198,6 +3171,38 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /** Starts the chosen program or place; listening modes leave the start to the machine. */
+  private startShotOnSanremoYOU(prepDeviceCall: SanremoYOUDevice): void {
+    const params = this.data.preparationDeviceBrew?.params;
+    const mode = params?.selectedMode;
+    if (
+      mode === SanremoYOUMode.LISTENING ||
+      mode === SanremoYOUMode.LISTENING_AND_CONTROLLING
+    ) {
+      return;
+    }
+    const start =
+      mode === SanremoYOUMode.SLOT_CONTROLLING
+        ? prepDeviceCall.startSlot(params.slot)
+        : prepDeviceCall.startShot(mode);
+    start.catch((_msg) => {
+      this.uiLog.log('We could not start shot on sanremo: ' + _msg);
+      this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
+    });
+  }
+
+  /**
+   * A place BeanConqueror started is the shot's profile; otherwise the
+   * program the machine reports.
+   */
+  private sanremoReference(
+    device: SanremoYOUDevice,
+    program: number,
+  ): SanremoShotReference {
+    const reference = device.getShotReference();
+    return reference.kind === 'slot' ? reference : { kind: 'program', program };
+  }
+
   private stopShotOnSanremoYOU(
     prepDeviceCall: SanremoYOUDevice,
     toastWhenConfirmed: boolean,
@@ -3289,7 +3294,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             const prepSanremoDeviceCall: SanremoYOUDevice = this.brewComponent
               .brewBrewingPreparationDeviceEl
               .preparationDevice as SanremoYOUDevice;
-            residual_lag_time = prepSanremoDeviceCall.getResidualLagTime();
+            // New brews keep a lag per program (machine page); the barista
+            // mode reads its learned one per shot below.
+            residual_lag_time = sanremoBrewLag(
+              this.data.getPreparation().connectedPreparationDevice
+                .customParams ?? {},
+              brewStopProgram(
+                PreparationDeviceType.SANREMO_YOU,
+                this.data.preparationDeviceBrew.params.selectedMode,
+              ),
+            );
             targetWeight = this.data.preparationDeviceBrew.params.stopAtWeight;
             brewByWeightActive = true;
             break;
@@ -3379,18 +3393,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                       .preparationDevice as SanremoYOUDevice
                   ).getActualShotData().groupStatus;
                   if (groupStatus !== 0) {
-                    if (groupStatus === 1) {
-                      this.baristaModeTargetWeight =
-                        this.data.preparationDeviceBrew.params.stopAtWeightP1;
-                    } else if (groupStatus === 2) {
-                      this.baristaModeTargetWeight =
-                        this.data.preparationDeviceBrew.params.stopAtWeightP2;
-                    } else if (groupStatus === 3) {
-                      this.baristaModeTargetWeight =
-                        this.data.preparationDeviceBrew.params.stopAtWeightP3;
-                    } else if (groupStatus === 4) {
-                      this.baristaModeTargetWeight =
-                        this.data.preparationDeviceBrew.params.stopAtWeightM;
+                    const program = sanremoProgramTarget(
+                      this.sanremoReference(
+                        this.brewComponent.brewBrewingPreparationDeviceEl
+                          .preparationDevice as SanremoYOUDevice,
+                        groupStatus,
+                      ),
+                      this.data.preparationDeviceBrew.params,
+                    );
+                    if (program) {
+                      this.baristaModeTargetWeight = program.targetWeight;
                     }
 
                     //We overwrite for this shot the target weight, because we have a barista mode target weight
@@ -3432,29 +3444,27 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           }
         }
 
-        // Generic brew-by-weight webhook. webhookFired is separate from
+        // Generic brew-by-weight webhook, armed at the start of a new brew
+        // (webhookTarget). webhookFired is separate from
         // machineStopScriptWasTriggered so scale reconnect cannot re-arm it.
         // Predictive mode: uses calculateBrewByWeight with learnedLagTime,
-        // pushing brewbyweight frames for post-brew lag learning. Only when
-        // no prep device connected (avoids duplicate frames).
+        // pushing brewbyweight frames for post-brew lag learning.
         // Direct mode: simple actual >= target.
-        // Cheapest and most-selective check first: the large majority of
-        // users never enable this, so bail out before doing any further work.
+        // A machine the app controls stops the shot itself, also when it
+        // connected after the start, so its connection is asked per weight.
         if (
-          webhookStopWeight(
-            this.settings.brew_by_weight_webhook,
-            this.webhookTargetWeight,
-          ) !== undefined &&
+          this.webhookTargetWeight > 0 &&
           this.webhookFired === false &&
-          this.brewComponent.timer?.isTimerRunning()
+          this.brewComponent.timer?.isTimerRunning() &&
+          !this.brewComponent.brewBrewingPreparationDeviceEl?.preparationDeviceConnected()
         ) {
           const cfg = this.settings.brew_by_weight_webhook;
           let webhookThresholdHit: boolean;
 
-          if (cfg.predictiveMode && !prepDeviceConnected) {
+          if (cfg.predictiveMode) {
             webhookThresholdHit = this.calculateBrewByWeight(
               _val.actual,
-              cfg.learnedLagTime ?? 0.5,
+              webhookLag(cfg),
               this.webhookTargetWeight,
               true,
               scale,
@@ -4203,6 +4213,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         PREPARATION_STYLE_TYPE.ESPRESSO
       ) {
         if (_weight > 0) {
+          this.brewComponent.measured.add('brew_quantity');
           this.data.brew_quantity = this.uiHelper.toFixedIfNecessary(
             _weight,
             1,
@@ -4210,6 +4221,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       } else {
         if (_weight > 0) {
+          this.brewComponent.measured.add('brew_beverage_quantity');
           // If the drip timer is showing, we can set the first drip and not doing a reference to the normal weight.
           this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
             _weight,
@@ -4228,6 +4240,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.data.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO
     ) {
       if (_weight > 0) {
+        this.brewComponent.measured.add('brew_beverage_quantity');
         // If the drip timer is showing, we can set the first drip and not doing a reference to the normal weight.
         this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
           _weight,
@@ -4684,17 +4697,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.smartScaleAvgFlowPerSecondBaristaEl.nativeElement.innerText =
         avgFlow + ' g/s';
       this.timerBaristaEl.nativeElement.innerText = brewtime + 's';
-      this.lastShotEl.nativeElement.innerText =
-        prepDeviceCall?.lastRunnedProgramm;
-      if (prepDeviceCall.lastRunnedProgramm === 1) {
-        this.lastShotEl.nativeElement.innerText = 'P1';
-      } else if (prepDeviceCall.lastRunnedProgramm === 2) {
-        this.lastShotEl.nativeElement.innerText = 'P2';
-      } else if (prepDeviceCall.lastRunnedProgramm === 3) {
-        this.lastShotEl.nativeElement.innerText = 'P3';
-      } else if (prepDeviceCall.lastRunnedProgramm === 4) {
-        this.lastShotEl.nativeElement.innerText = 'M';
-      }
+      const shot = sanremoShotLabel(
+        this.sanremoReference(
+          prepDeviceCall,
+          prepDeviceCall.lastRunnedProgramm,
+        ),
+      );
+      this.lastShotEl.nativeElement.innerText = this.translate.instant(
+        shot.key,
+        shot.params,
+      );
 
       this.shotVolumeEl.nativeElement.innerText =
         prepDeviceCall.getActualShotData().counterVol + 'ml';

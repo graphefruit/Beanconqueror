@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { FIRST_BREW_DATA } from './first-brew-data';
+import { FIRST_BREW_DATA, NEW_INSTALL_SETTINGS } from './first-brew-data';
 import { currentMainNavItem } from './navigation';
 import { seedDatabase } from './seed';
 
@@ -35,7 +35,7 @@ export async function completeFirstRun(page: Page): Promise<void> {
  */
 export const SKIPPED_FIRST_RUN_DATA = {
   DEVICE: FIRST_BREW_DATA.DEVICE,
-  SETTINGS: FIRST_BREW_DATA.SETTINGS,
+  SETTINGS: NEW_INSTALL_SETTINGS,
   VERSION: FIRST_BREW_DATA.VERSION,
 };
 

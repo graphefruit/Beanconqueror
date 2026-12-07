@@ -1,0 +1,302 @@
+// The detail of a method as measured on the frames k9-detail-notiz and
+// k9-detail-maschine (390 wide): every edge on the gutter, cards of rows
+// with the card padding, section titles 24 after what is above.
+:host {
+  display: block;
+  padding-bottom: var(--bq-space-6);
+}
+
+// Picture of the type in its tile, the name and the type beside it.
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+}
+
+.illu {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-surface-icon);
+  color: var(--bq-text-primary);
+
+  ion-icon {
+    width: 80%;
+    height: 80%;
+  }
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-text-gap);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--bq-type-detail-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-primary);
+  overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.type,
+.use {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// A line breaks only before "·": each part keeps its words together, and a
+// part is a box, so the line may break between parts without a space.
+.use {
+  margin: var(--bq-space-2) var(--bq-gutter) 0;
+
+  .part {
+    display: inline-block;
+    margin-inline-end: 0.3em;
+    white-space: nowrap;
+  }
+
+  .star {
+    margin-inline-end: var(--bq-space-1);
+    vertical-align: -0.125em;
+    color: var(--bq-action-secondary);
+  }
+
+  b {
+    font-size: var(--bq-type-body);
+    font-weight: 600;
+    color: var(--bq-text-primary);
+  }
+}
+
+// Cards: a shadow in light mode, an edge drawn inside in dark mode.
+%card {
+  margin: 0 var(--bq-gutter);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-card-edge);
+  color: var(--bq-text-primary);
+}
+
+.success {
+  @extend %card;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-stack);
+  padding: var(--bq-card-pad);
+}
+
+.success-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-card);
+  background: transparent;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.success-head {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+}
+
+.sil {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+
+.success-titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-text-gap);
+  min-width: 0;
+}
+
+.success-bean {
+  font-size: var(--bq-type-lead);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  overflow-wrap: anywhere;
+}
+
+.success-when,
+.sub {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.rows {
+  @extend %card;
+  margin-block: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+// The settings of the machine sit 12 below its row.
+.rows + .rows {
+  margin-top: var(--bq-space-3);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-1) var(--bq-space-3);
+  width: 100%;
+  min-height: var(--bq-space-12);
+  margin: 0;
+  padding: var(--bq-space-2) var(--bq-card-pad);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-caption);
+
+  & + & {
+    border-top: 1px solid var(--bq-border-subtle);
+  }
+}
+
+.navrow {
+  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  // `font` took the line height of the card; a row has its own.
+  line-height: var(--bq-leading-caption);
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.navrow-text,
+.device-text > span[aria-hidden] {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--bq-text-gap);
+  min-width: 0;
+}
+
+.device-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.label {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--bq-text-secondary);
+}
+
+.device {
+  flex-wrap: wrap;
+  min-height: calc(var(--bq-space-12) + var(--bq-space-3));
+}
+
+.device-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+// 40 visible with 12 inside, as in the frame; the touch target stays 44.
+// At the end of the row, also on a line of its own; the row's classes
+// outweigh the margin of every pill. The larger target lies under the
+// button, so a tap on the button itself still reaches it.
+.device ion-button.switch-on {
+  --padding-top: 0;
+  --padding-bottom: 0;
+  --padding-start: var(--bq-card-pad);
+  --padding-end: var(--bq-card-pad);
+  position: relative;
+  isolation: isolate;
+  min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
+  margin-inline-start: auto;
+
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-inline: 0;
+    top: 50%;
+    height: var(--bq-touch-target);
+    transform: translateY(-50%);
+  }
+}
+
+// The title of the accessories with "Manage" at its end; the button is taller
+// than the title and would push it down.
+.section-with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-2);
+
+  h2 {
+    margin: 0;
+    font: inherit;
+    color: inherit;
+  }
+
+  ion-button {
+    --padding-start: var(--bq-space-2);
+    --padding-end: var(--bq-space-2);
+    margin-block: calc(-1 * var(--bq-space-3));
+    font-size: var(--bq-type-body);
+  }
+}
+
+.tool-name {
+  flex: 1 1 0;
+  min-width: min(100%, 5em);
+  overflow-wrap: anywhere;
+}
+
+.value {
+  margin-inline-start: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+// The note is the user's own text: wrapped at spaces, never hyphenated.
+.note {
+  hyphens: manual;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

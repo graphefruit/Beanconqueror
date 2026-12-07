@@ -171,6 +171,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         ]),
         brewComponent: {
           timer,
+          measured: new Set(),
           choosenPreparation: preparation,
           brewBrewingPreparationDeviceEl: prepDeviceEl,
           getTime: () => Math.floor((Date.now() - shotStart) / 1000),
@@ -316,10 +317,12 @@ describe('BrewBrewingGraphComponent shot end', () => {
     let shotData: SanremoShotData;
     let machine: {
       getActualShotData: () => SanremoShotData;
+      getShotReference: () => { kind: 'unknown' };
       getResidualLagTime: () => number;
       getResidualLagTimeByProgram: () => number;
       sendActualWeightAndFlowDataToMachine: jasmine.Spy;
       connectToSocket: () => Promise<boolean>;
+      holdWeightStop: () => () => void;
     };
 
     beforeEach(() => {
@@ -328,12 +331,14 @@ describe('BrewBrewingGraphComponent shot end', () => {
       shotData.statusPhase = 1;
       machine = {
         getActualShotData: () => shotData,
+        getShotReference: () => ({ kind: 'unknown' }),
         getResidualLagTime: () => 1,
         getResidualLagTimeByProgram: () => 1,
         sendActualWeightAndFlowDataToMachine: jasmine.createSpy(
           'sendActualWeightAndFlowDataToMachine',
         ),
         connectToSocket: () => Promise.resolve(true),
+        holdWeightStop: () => () => undefined,
       };
       data.preparationDeviceBrew = {
         type: PreparationDeviceType.SANREMO_YOU,

@@ -1,9 +1,13 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   input,
+  linkedSignal,
 } from '@angular/core';
 
 import {
@@ -13,8 +17,10 @@ import {
   IonIcon,
   ModalController,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { closeOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { BrewInformationComponent } from '../../../components/brew-information/brew-information.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
@@ -28,13 +34,20 @@ import {
   brewCardsShownWith,
   BrewOfRowPipe,
 } from '../../../pipes/brew/brewOfRow';
+import { Announcer } from '../../../services/a11y/announcer.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import {
   BrewListRow,
+  BrewNarrowing,
   BrewRowRef,
+  narrowRows,
   rowsOf,
 } from '../../../stores/brews/brew-list-rules';
 import { BrewListStore } from '../../../stores/brews/brew-list.store';
+import { field } from '../../../stores/core/stored-entry-fields';
+import { burrIdOfBrew } from '../../../stores/mills/burr-rules';
+import { MillStore } from '../../../stores/mills/mill.store';
+import { focusControl } from '../../settings/group/focus-setting';
 
 /** The field of a brew that names an entry of each `type`; bean otherwise. */
 const REF_OF_TYPE: Readonly<Record<string, BrewRowRef>> = {
@@ -46,6 +59,7 @@ const REF_OF_TYPE: Readonly<Record<string, BrewRowRef>> = {
 @Component({
   selector: 'app-bean-associated-brews',
   templateUrl: './associated-brews.component.html',
+  styleUrl: './associated-brews.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     VirtualListComponent,
@@ -65,6 +79,11 @@ export class AssociatedBrewsComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly brewList = inject(BrewListStore);
+  private readonly millStore = inject(MillStore);
+  private readonly announcer = inject(Announcer);
+  private readonly translate = inject(TranslateService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   public static readonly COMPONENT_ID = 'associated-brews';
 
@@ -72,20 +91,67 @@ export class AssociatedBrewsComponent {
   /** Whose brews: `bean`, `mill`, `preparation` or `water`. */
   public readonly type = input.required<string>();
 
+  /**
+   * Narrows the brews of a grinder to a bean, preparation and burrs;
+   * `narrowLabel` names it on the chip that removes it.
+   */
+  public readonly narrowing = input<BrewNarrowing | undefined>(undefined);
+  public readonly narrowLabel = input('');
+
+  /** The narrowing is on until its chip is tapped. */
+  protected readonly narrowed = linkedSignal(() => !!this.narrowing());
+
   /** Follows the brews, so a card action shows its change at once. */
-  protected readonly rows = computed(() =>
-    rowsOf(
+  protected readonly rows = computed(() => {
+    const rows = rowsOf(
       this.brewList.rows(),
       REF_OF_TYPE[this.type()] ?? 'bean',
       this.uuid(),
-    ),
-  );
+    );
+    const narrowing = this.narrowing();
+    if (!narrowing || !this.narrowed()) {
+      return rows;
+    }
+    const mill = this.millStore
+      .entries()
+      .find((entry) => entry.config.uuid === this.uuid());
+    return narrowRows(rows, narrowing, (row) =>
+      mill
+        ? burrIdOfBrew(mill, { mill_burr: field(row.raw, 'mill_burr', '') })
+        : '',
+    );
+  });
   protected readonly shownWith = brewCardsShownWith();
   /** Brews of a bean show its share of a dose of several beans. */
   protected readonly forBean = computed(() =>
     (REF_OF_TYPE[this.type()] ?? 'bean') === 'bean' ? this.uuid() : '',
   );
   protected readonly rowKey = (row: BrewListRow): string => row.key;
+
+  public constructor() {
+    addIcons({ closeOutline });
+  }
+
+  /** Shows every brew again; the focus goes to Back, the chip is gone. */
+  protected removeNarrowing(): void {
+    this.narrowed.set(false);
+    this.announcer.announce(
+      this.translate.instant('BREWS_FILTER_REMOVED', {
+        count: this.rows().length,
+      }) as string,
+    );
+    afterNextRender(
+      () => {
+        const back = this.host.nativeElement.querySelector<HTMLElement>(
+          'ion-header ion-button',
+        );
+        if (back) {
+          void focusControl(back);
+        }
+      },
+      { injector: this.injector },
+    );
+  }
 
   public ionViewWillEnter(): void {
     this.uiAnalytics.trackEvent(

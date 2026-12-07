@@ -111,3 +111,79 @@
     }
   }
 }
+
+/* The machine group of the brew form (V5 T6): a card of rows, its name the
+   first line, as far from the cards around it as they are from each other. */
+:host .sanremo-group {
+  .sanremo-name {
+    margin: 0;
+    padding: var(--bq-space-3) var(--bq-card-pad) 0;
+    font-size: var(--bq-type-caption);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  ion-item {
+    margin-inline: 0;
+  }
+
+  // The host takes every line off its legacy items; the rows of this card are
+  // parted by a line across the card.
+  ion-item.item-lines-full {
+    --border-width: 0 0 1px 0;
+  }
+
+  // The head row of the mode: as tall as a touch target, in the letters of the rows below.
+  .sanremo-legend {
+    display: flex;
+    align-items: center;
+    min-height: var(--bq-touch-target);
+    margin: 0;
+    padding: var(--bq-space-2) var(--bq-card-pad) 0;
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+    color: var(--bq-text-primary);
+  }
+
+  ion-radio::part(label) {
+    margin-inline-start: var(--bq-space-3);
+    white-space: normal;
+  }
+
+  .sanremo-navrow {
+    --min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+
+    ion-label {
+      margin-block: var(--bq-space-2);
+    }
+  }
+
+  .sanremo-nav-label,
+  .sanremo-nav-value {
+    display: block;
+  }
+
+  // Label and value as tight as in the frame: both lines at 1.4.
+  .sanremo-nav-label {
+    font-size: var(--bq-type-body);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-primary);
+  }
+
+  .sanremo-nav-value {
+    margin-top: var(--bq-space-1);
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+    white-space: normal;
+  }
+
+  .sanremo-note {
+    margin: var(--bq-space-2) var(--bq-gutter) 0;
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+}

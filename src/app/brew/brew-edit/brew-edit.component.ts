@@ -52,7 +52,10 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
-import { reconcileFormBeans } from '../../../stores/brews/brew-bean-form-rules';
+import {
+  reconcileFormBeans,
+  writeBeansToSave,
+} from '../../../stores/brews/brew-bean-form-rules';
 import {
   brewFormChanged,
   BrewFormState,
@@ -217,7 +220,8 @@ export class BrewEditComponent implements OnInit {
     if (newUnix !== this.data.config.unix_timestamp) {
       this.data.config.unix_timestamp = newUnix;
     }
-    this.uiBrewHelper.cleanInvisibleBrewData(this.data);
+    // Editing empties nothing: a value stays when its field is off by now.
+    writeBeansToSave(this.data);
 
     if (
       this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.weight.length >

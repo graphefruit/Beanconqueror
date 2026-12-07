@@ -1,0 +1,66 @@
+// The head keeps 8 below the search; the first card follows (V5 T10).
+app-virtual-list {
+  padding-block-start: 0;
+}
+
+.empty {
+  padding: var(--bq-section-gap) var(--bq-gutter);
+  text-align: center;
+  color: var(--bq-text-secondary);
+
+  ion-icon {
+    color: var(--bq-text-secondary);
+  }
+}
+
+// Wide tablets: the list and the right column below the head of
+// the page, each scrolling in its own content.
+app-split-view {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.column {
+  height: 100%;
+}
+
+// The "+" stays in the corner of the list column beside a detail.
+:host(.bq-split-page) .column {
+  contain: layout;
+}
+
+// Head of the right column: Edit and "…" at its end.
+.pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-1) var(--bq-space-2) var(--bq-space-1)
+    var(--bq-space-4);
+  background: var(--bq-surface-page);
+
+  ion-button {
+    min-width: var(--bq-touch-target);
+    height: var(--bq-touch-target);
+    margin: 0;
+  }
+}
+
+.pane-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--bq-space-4);
+  padding: var(--bq-space-12) var(--bq-content-gutter);
+  text-align: center;
+}
+
+.pane-title {
+  margin: 0;
+  font-size: var(--bq-type-head-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+  color: var(--bq-text-primary);
+}

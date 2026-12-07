@@ -119,7 +119,11 @@ export abstract class StorageClass {
     return Math.floor(Date.now() / 1000);
   }
 
-  protected prepareEntryForStorage(_entry: any): any {
+  /**
+   * The entry as it is stored, for adding and replacing alike. `_stored` is
+   * the entry it replaces; undefined when it is added.
+   */
+  protected prepareEntryForStorage(_entry: any, _stored?: unknown): any {
     return _entry;
   }
 
@@ -420,7 +424,11 @@ export abstract class StorageClass {
       return false;
     }
     try {
-      let updatedObj = this.prepareEntryForStorage(_obj);
+      const uuid = _obj?.config?.uuid;
+      const replaced = this.storedData.find(
+        (entry) => entry.config.uuid === uuid,
+      );
+      let updatedObj = this.prepareEntryForStorage(_obj, replaced);
       let didUpdate: boolean = false;
       for (let i = 0; i < this.storedData.length; i++) {
         if (this.storedData[i].config.uuid === updatedObj.config.uuid) {
@@ -675,9 +683,15 @@ export abstract class StorageClass {
         }
       }
       for (const [position, update] of updates.entries()) {
+        const at = firstIndex.get((update as StoredEntry)?.config?.uuid);
         const prepared: StoredEntry =
           position < toPrepare.length
-            ? this.prepareEntryForStorage(update)
+            ? this.prepareEntryForStorage(
+                update,
+                at === undefined
+                  ? undefined
+                  : (replacements.get(at) ?? data[at]),
+              )
             : (update as StoredEntry);
         const index = firstIndex.get(prepared.config.uuid);
         if (index === undefined) {

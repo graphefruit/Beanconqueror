@@ -1,4 +1,5 @@
 import {
+  isSanremoShotShown,
   nextSanremoStopStep,
   noteSanremoStopStatus,
   SanremoStopWatch,
@@ -133,5 +134,67 @@ describe('nextSanremoStopStep', () => {
     noteSanremoStopStatus(w, 1, 20);
     noteSanremoStopStatus(w, 1, 0.5);
     expect(nextSanremoStopStep(w, 600)).toBe('failed');
+  });
+});
+
+describe('the shot a stop watches', () => {
+  it('is the program shown by groupStatus for key 220, whatever the phase', () => {
+    expect(isSanremoShotShown('key220', 2, 0)).toBeTrue();
+    expect(isSanremoShotShown('key220', 0, 3)).toBeFalse();
+    expect(isSanremoShotShown(undefined, 0, 3)).toBeFalse();
+  });
+
+  it('is also a running phase without a program for cmd 3, which a slot shot may report', () => {
+    expect(isSanremoShotShown('youmodStop', 0, 3)).toBeTrue();
+    expect(isSanremoShotShown('youmodStop', 1, 0)).toBeTrue();
+    expect(isSanremoShotShown('youmodStop', 0, 0)).toBeFalse();
+  });
+
+  it('counts a running phase for 245 like for cmd 3, as neither toggles', () => {
+    expect(isSanremoShotShown('youmodWeightStop', 0, 3)).toBeTrue();
+    expect(isSanremoShotShown('youmodWeightStop', 0, 0)).toBeFalse();
+    expect(isSanremoShotShown('youmodWeightStop', 5, 2)).toBeFalse();
+  });
+
+  for (const other of [5, 6]) {
+    it(`is never a rinse or paddle run (${other}), which cmd 3 might cancel`, () => {
+      expect(isSanremoShotShown('youmodStop', other, 2)).toBeFalse();
+    });
+  }
+
+  it('lets cmd 3 resend for a slot shot that shows only its phase', () => {
+    const w: SanremoStopWatch = {
+      route: 'youmodStop',
+      groupStatus: 0,
+      statusPhase: 2,
+      sawEnd: false,
+      resent: false,
+      statusAfterMs: 1200,
+    };
+    expect(nextSanremoStopStep(w, 3000)).toBe('resend');
+  });
+
+  it('confirms cmd 3 once the phase has ended', () => {
+    const w: SanremoStopWatch = {
+      route: 'youmodStop',
+      groupStatus: 0,
+      statusPhase: 3,
+      sawEnd: false,
+      resent: false,
+    };
+    noteSanremoStopStatus(w, 0, 20, 0);
+    expect(w.statusPhase).toBe(0);
+    expect(nextSanremoStopStep(w, 2000)).toBe('confirmed');
+  });
+
+  it('counts the volume of a slot shot that shows only its phase', () => {
+    const w: SanremoStopWatch = {
+      route: 'youmodStop',
+      groupStatus: 0,
+      sawEnd: false,
+      resent: false,
+    };
+    noteSanremoStopStatus(w, 0, 20, 2);
+    expect(w.maxRunningVol).toBe(20);
   });
 });

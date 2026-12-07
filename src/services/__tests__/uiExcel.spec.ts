@@ -253,7 +253,11 @@ describe('UIExcel', () => {
 
   describe('exporting brews', () => {
     /** The brew sheet as rows, from a brew of `parts`. */
-    function exportedRows(parts?: Brew['bean_parts']): unknown[][] {
+    function exportedRows(
+      parts?: Brew['bean_parts'],
+      mill = new Mill(),
+      millBurr?: string,
+    ): unknown[][] {
       const beans: Record<string, Bean> = {};
       for (const [uuid, name] of [
         ['A', 'Ethiopia'],
@@ -267,10 +271,11 @@ describe('UIExcel', () => {
       brew.bean = 'A';
       brew.grind_weight = 18;
       brew.bean_parts = parts;
+      brew.mill_burr = millBurr;
       spyOn(brew, 'getBean').and.returnValue(beans.A);
       spyOn(brew, 'storedBean').and.callFake((uuid) => beans[uuid]);
       spyOn(brew, 'getPreparation').and.returnValue(new Preparation());
-      spyOn(brew, 'getMill').and.returnValue(new Mill());
+      spyOn(brew, 'getMill').and.returnValue(mill);
       spyOn(brew, 'getExtractionYield').and.returnValue('0');
       spyOn(brew, 'getBrewRatio').and.returnValue('');
       spyOn(brew, 'getCalculatedBeanAge').and.returnValue(0);
@@ -302,11 +307,71 @@ describe('UIExcel', () => {
         'BREW_DATA_PREPARATION_METHOD',
         'BREW_DATA_BEAN_TYPE',
       ]);
-      expect(header.slice(-2)).toEqual(['BREW_DATA_WATER', 'BREW_BEAN_SHARES']);
+      expect(header.slice(-3)).toEqual([
+        'BREW_DATA_WATER',
+        'BREW_BEAN_SHARES',
+        'BREW_DATA_MILL_BURR',
+      ]);
       expect(single[1].length).toBe(header.length);
-      expect(single[1].at(-1)).toBe('');
-      expect(mixed[1].slice(0, -1)).toEqual(single[1].slice(0, -1));
-      expect(mixed[1].at(-1)).toBe('Ethiopia 10 g, Brazil 8 g');
+      expect(single[1].at(-2)).toBe('');
+      expect(mixed[1].slice(0, -2)).toEqual(single[1].slice(0, -2));
+      expect(mixed[1].at(-2)).toBe('Ethiopia 10 g, Brazil 8 g');
+    });
+
+    it('names the burrs of a brew last, the base burrs for a brew without', () => {
+      const mill = new Mill();
+      mill.config.uuid = 'df64';
+      mill.burrs = [
+        {
+          config: { uuid: 'df64', unix_timestamp: 1 },
+          name: 'Original',
+          archived: false,
+        },
+        {
+          config: { uuid: 'ssp', unix_timestamp: 2 },
+          name: 'SSP MP',
+          archived: false,
+        },
+      ];
+
+      expect(exportedRows(undefined, mill, 'ssp')[1].at(-1)).toBe('SSP MP');
+      expect(exportedRows(undefined, mill)[1].at(-1)).toBe('Original');
+      expect(exportedRows()[1].at(-1)).toBe('');
+    });
+
+    it('lists the burrs of each grinder on the grinder sheet, last', () => {
+      const plain = new Mill();
+      plain.name = 'C40';
+      const withBurrs = new Mill();
+      withBurrs.name = 'DF64';
+      withBurrs.burrs = [
+        {
+          config: { uuid: 'a', unix_timestamp: 1 },
+          name: 'Original',
+          archived: false,
+        },
+        {
+          config: { uuid: 'b', unix_timestamp: 2 },
+          name: 'SSP MP',
+          archived: true,
+        },
+      ];
+      millStorage.entries = [plain, withBurrs];
+      (excel as unknown as { settings: Settings }).settings = settings;
+      const workbook = XLSX.utils.book_new();
+      (
+        excel as unknown as { exportGrinders(wb: XLSX.WorkBook): void }
+      ).exportGrinders(workbook);
+      const rows: unknown[][] = XLSX.utils.sheet_to_json(
+        workbook.Sheets.NAV_MILL,
+        { header: 1, defval: '' },
+      );
+
+      expect(rows[0].at(-1)).toBe('MILL_BURRS');
+      expect(rows.slice(1).map((row) => row.at(-1))).toEqual([
+        '',
+        'Original, SSP MP',
+      ]);
     });
   });
 
@@ -1451,8 +1516,9 @@ describe('UIExcel', () => {
           'ARCHIVED',
           'EXCEL.GRINDER.CREATION_DATE',
           'EXCEL.GRINDER.ID',
+          'MILL_BURRS',
         ],
-        ['Comandante', 'Red clix', false, '14.11.2023 22:13:20', 'mill-1'],
+        ['Comandante', 'Red clix', false, '14.11.2023 22:13:20', 'mill-1', ''],
       ]);
     });
 
@@ -1599,11 +1665,12 @@ describe('UIExcel', () => {
       await excel.export();
 
       const [header, row] = (await exportedFile()).rows('NAV_BREWS');
-      expect(header.length).toBe(30);
+      expect(header.length).toBe(31);
       expect(header[0]).toBe('BREW_DATA_GRIND_SIZE');
       expect(header[28]).toBe('EXCEL.GRINDER.ID');
       // New columns come last, so the ones before stay where they were.
       expect(header[29]).toBe('BREW_BEAN_SHARES');
+      expect(header[30]).toBe('BREW_DATA_MILL_BURR');
       expect(row).toEqual([
         '22',
         15,
@@ -1634,6 +1701,7 @@ describe('UIExcel', () => {
         'bean-1',
         'preparation-1',
         'mill-1',
+        '',
         '',
       ]);
     });
@@ -1683,7 +1751,7 @@ describe('UIExcel', () => {
       const withWater = (await exportedFile()).rows('NAV_BREWS');
 
       expect(withoutWater[0]).not.toContain('BREW_DATA_WATER');
-      expect(withoutWater[0].length).toBe(30);
+      expect(withoutWater[0].length).toBe(31);
       expect(withWater[0][29]).toBe('BREW_DATA_WATER');
       expect(withWater[0][30]).toBe('BREW_BEAN_SHARES');
       expect(withWater[1][29]).toBe('Soft water');

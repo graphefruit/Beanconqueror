@@ -19,6 +19,7 @@ import {
   toolChoices,
   toolsMatching,
   toolUses,
+  toolUsesAcross,
   withWaterRecorded,
 } from '../preparation-rules';
 
@@ -99,6 +100,19 @@ describe('preparationView', () => {
       'Old French press',
       'Bialetti',
     ]);
+  });
+
+  it('keeps the stored order for a sort of the list it cannot apply', () => {
+    expect(
+      names(
+        preparationView(
+          OPEN,
+          METHODS,
+          '',
+          sort(PREPARATION_SORT_AFTER.BREWS, PREPARATION_SORT_ORDER.DESCENDING),
+        ),
+      ),
+    ).toEqual(['V60 at home', 'Äthiopien', 'espresso']);
   });
 
   it('sorts by name or type by character code, without changing the list', () => {
@@ -203,6 +217,41 @@ describe('preparationIcon', () => {
       'beanconqueror-preparation-custom',
     );
   });
+
+  it('draws Melitta and Clever Dripper as a dripper, the filter machine as a Moccamaster', () => {
+    expect(preparationIcon(PREPARATION_TYPES.MELITTA)).toBe(
+      'beanconqueror-preparation-dripper',
+    );
+    expect(preparationIcon(PREPARATION_TYPES.CLEVER_DRIPPER)).toBe(
+      'beanconqueror-preparation-dripper',
+    );
+    expect(preparationIcon(PREPARATION_TYPES.FILTER_MACHINE)).toBe(
+      'beanconqueror-preparation-mocca-master',
+    );
+  });
+
+  it('draws an unknown type, as from a newer app, as an own method', () => {
+    expect(preparationIcon('NEW_DRIPPER' as PREPARATION_TYPES)).toBe(
+      'beanconqueror-preparation-custom',
+    );
+  });
+
+  it('draws the machines with a photo as a portafilter, GaggiMate with its drawing', () => {
+    for (const type of [
+      PREPARATION_TYPES.SANREMO_YOU,
+      PREPARATION_TYPES.MOVE2,
+      PREPARATION_TYPES.METICULOUS,
+      PREPARATION_TYPES.XENIA,
+      PREPARATION_TYPES.GAGGIUINO,
+    ]) {
+      expect(preparationIcon(type)).toBe(
+        'beanconqueror-preparation-portafilter',
+      );
+    }
+    expect(preparationIcon(PREPARATION_TYPES.GAGGIMATE)).toBe(
+      'beanconqueror-preparation-gaggimate',
+    );
+  });
 });
 
 describe('toolUses', () => {
@@ -242,6 +291,49 @@ describe('toolUses', () => {
     ]);
 
     expect(uses.get('t1')).toBe(1);
+  });
+});
+
+describe('toolUsesAcross', () => {
+  const tool = (uuid: string) => ({ config: { uuid } });
+  const methods = [
+    { config: { uuid: 'p1' }, tools: [tool('t1'), tool('t2')] },
+    { config: { uuid: 'p2' }, tools: [tool('t3'), tool('shared')] },
+    { config: { uuid: 'p3' }, tools: [tool('shared')] },
+  ] as never[];
+  const brews: Record<string, unknown[]> = {
+    p1: [{ method_of_preparation: 'p1', method_of_preparation_tools: ['t2'] }],
+    p2: [
+      { method_of_preparation: 'p2', method_of_preparation_tools: ['t3'] },
+      {
+        method_of_preparation: 'p2',
+        method_of_preparation_tools: ['t3', 'shared'],
+      },
+    ],
+    p3: [
+      { method_of_preparation: 'p3', method_of_preparation_tools: ['shared'] },
+    ],
+  };
+
+  it('counts the brews with each tool over the methods, each from its own brews', () => {
+    const asked: string[] = [];
+    const uses = toolUsesAcross(methods, (uuid) => {
+      asked.push(uuid);
+      return brews[uuid] ?? [];
+    });
+
+    expect(asked).toEqual(['p1', 'p2', 'p3']);
+    expect(Object.fromEntries(uses)).toEqual({
+      t1: 0,
+      t2: 1,
+      t3: 2,
+      // One tool uuid in two methods (older data) adds the brews of both.
+      shared: 2,
+    });
+  });
+
+  it('is empty without methods', () => {
+    expect(toolUsesAcross([], () => []).size).toBe(0);
   });
 });
 

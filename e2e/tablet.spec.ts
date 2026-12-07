@@ -11,7 +11,13 @@ import {
   shortenViewportForKeyboard,
   waitForAnimations,
 } from './support/layout';
+import { MILLS, startWithMills } from './support/mills';
 import { openTab } from './support/navigation';
+import {
+  preparationCards,
+  preparationNames,
+  startWithPreparations,
+} from './support/preparations';
 import { openFromProfile, profileHub, showProfileHub } from './support/profile';
 
 /**
@@ -206,4 +212,89 @@ test('the column and the sheet panel stay while the keyboard shortens the viewpo
   expect(
     Math.abs(panel.left - (panel.viewportWidth - panel.right)),
   ).toBeLessThan(2);
+});
+
+test('grinders: the list beside the detail, edited in the right column, asks before changes are lost', async ({
+  page,
+}) => {
+  test.skip(
+    page.viewportSize()!.width < SPLIT_MIN_WIDTH,
+    'list and detail sit side by side only from 900 wide',
+  );
+  await startWithMills(page);
+  const card = (name: string) =>
+    page.getByRole('button', { name: new RegExp(`^${name}( ?, |$)`) });
+  const detail = page.getByRole('region', { name: MILLS.electric });
+
+  // The first grinder by name is shown and marked in the list.
+  await expect(card(MILLS.electric)).toHaveAttribute('aria-current', 'true');
+  await expect(
+    detail.getByRole('heading', { level: 2, name: MILLS.electric }),
+  ).toBeVisible();
+
+  await card(MILLS.hand).click();
+  await expect(card(MILLS.hand)).toHaveAttribute('aria-current', 'true');
+  await expect(card(MILLS.electric)).not.toHaveAttribute('aria-current');
+  const hand = page.getByRole('region', { name: MILLS.hand });
+  await hand.getByRole('button', { name: 'Edit', exact: true }).click();
+
+  // The form takes the place of the detail; the list stays.
+  const form = page.getByRole('region', { name: 'Edit grinder' });
+  const title = form.getByRole('heading', { level: 2, name: 'Edit grinder' });
+  await expect(title).toBeFocused();
+  await expect(card(MILLS.unused)).toBeVisible();
+  // The grinder being edited stays marked in the list.
+  await expect(card(MILLS.hand)).toHaveAttribute('aria-current', 'true');
+  await form
+    .getByRole('textbox', { name: 'Name', exact: true })
+    .fill('Dropped');
+
+  // Another grinder with changes asks; "No" keeps the input.
+  await card(MILLS.unused).click();
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(question).toHaveCount(0);
+  await expect(
+    form.getByRole('textbox', { name: 'Name', exact: true }),
+  ).toHaveValue('Dropped');
+  await card(MILLS.unused).click();
+  await question.getByRole('button', { name: 'Yes', exact: true }).click();
+  await expect(page.getByRole('region', { name: MILLS.unused })).toBeVisible();
+  await expect(card(MILLS.unused)).toBeFocused();
+
+  // Closing without changes goes back to the detail, with the focus on Edit.
+  const unused = page.getByRole('region', { name: MILLS.unused });
+  await unused.getByRole('button', { name: 'Edit', exact: true }).click();
+  await form.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(
+    unused.getByRole('button', { name: 'Edit', exact: true }),
+  ).toBeFocused();
+  await expect(card(MILLS.hand)).toBeVisible();
+});
+
+test('methods: the list beside the detail, a card chooses the method shown', async ({
+  page,
+}) => {
+  test.skip(
+    page.viewportSize()!.width < SPLIT_MIN_WIDTH,
+    'list and detail sit side by side only from 900 wide',
+  );
+  await startWithPreparations(page);
+  const head = (index: number) =>
+    preparationCards(page).nth(index).getByRole('button').first();
+
+  // The first method is shown and marked in the list.
+  await expect(head(0)).toHaveAttribute('aria-current', 'true');
+  // Read only once the list is drawn: the names are not awaited.
+  const [first, second] = await preparationNames(page);
+  await expect(
+    page
+      .getByRole('region', { name: first })
+      .getByRole('heading', { level: 2, name: first }),
+  ).toBeVisible();
+
+  await head(1).click();
+  await expect(head(1)).toHaveAttribute('aria-current', 'true');
+  await expect(head(0)).not.toHaveAttribute('aria-current');
+  await expect(page.getByRole('region', { name: second })).toBeVisible();
 });

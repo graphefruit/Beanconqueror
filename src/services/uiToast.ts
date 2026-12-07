@@ -1,4 +1,4 @@
-import { inject, Service } from '@angular/core';
+import { DestroyRef, inject, Service } from '@angular/core';
 
 import { ToastButton, ToastController } from '@ionic/angular';
 
@@ -46,6 +46,16 @@ function turnOffOwnLiveRegion(toast: HTMLElement): void {
   toast.shadowRoot
     ?.querySelectorAll(OWN_LIVE_REGIONS)
     .forEach((region) => region.setAttribute('aria-live', 'off'));
+}
+
+/** The "+" of the list shown, if it is there and not away. */
+function shownAddButton(doc: Document): HTMLElement | undefined {
+  return [
+    ...doc.querySelectorAll<HTMLElement>('app-add-button:not(.away)'),
+  ].find(
+    (button) =>
+      button.getClientRects().length > 0 && !button.closest('.ion-page-hidden'),
+  );
 }
 
 /**
@@ -143,27 +153,47 @@ export class UIToast {
   /**
    * Says what was just done and offers to take it back; resolves whether
    * "Undo" was chosen. The message stays in the overlay, so it is not lost
-   * when the page under it renders again.
+   * when the page under it renders again. With `until`, it closes with that
+   * screen, as there is nothing left there to take back; with `above`, it
+   * leaves that element free, e.g. the buttons at the foot of a form, else
+   * the "+" of the list shown (V5 T4).
    */
   public async showUndoToast(
     _message: string,
     params?: Record<string, string>,
+    { until, above }: { until?: DestroyRef; above?: HTMLElement } = {},
   ): Promise<boolean> {
     const message = this.translate.instant(_message, params) as string;
     const undo = this.translate.instant('UNDO') as string;
     const toast = await this.toastController.create({
       message: message,
-      duration: this.screenReader.on()
-        ? UNDO_TOAST_SCREEN_READER_MS
-        : UNDO_TOAST_MS,
+      duration: this.undoSeconds() * 1000,
       position: 'bottom',
+      positionAnchor: above ?? shownAddButton(document),
       animated: false,
       buttons: [{ text: undo, role: 'undo' }, this.closeButton()],
     });
+    // Checked once the toast exists: the screen may close while it is made.
+    if (until?.destroyed) {
+      toast.remove();
+      return false;
+    }
+    const stop = until?.onDestroy(
+      () => void toast.dismiss(undefined, 'cancel'),
+    );
     // Said with the button, which a screen reader user has to find in time.
     await this.present(toast, `${message}, ${undo}`);
     const { role } = await toast.onDidDismiss();
+    stop?.();
     return role === 'undo';
+  }
+
+  /** How long a message with "Undo" stays, which a question may tell. */
+  public undoSeconds(): number {
+    return (
+      (this.screenReader.on() ? UNDO_TOAST_SCREEN_READER_MS : UNDO_TOAST_MS) /
+      1000
+    );
   }
 
   /** After "Undo" was carried out: the toast is gone, so this is said. */

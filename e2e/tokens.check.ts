@@ -172,6 +172,8 @@ describe('contrast of the token pairs (WCAG AA)', () => {
     ['--bq-text-accent', GROUNDS, TEXT],
     ['--bq-text-link', GROUNDS, TEXT],
     ['--bq-control-error', GROUNDS, TEXT],
+    // A warning in words, e.g. "not reachable" in the device row.
+    ['--bq-warn', GROUNDS, TEXT],
     // The tab bar is drawn in the card colour.
     ['--bq-nav-inactive', ['--bq-surface-card'], TEXT],
     // Segment labels, and the accent outline of the chosen one.

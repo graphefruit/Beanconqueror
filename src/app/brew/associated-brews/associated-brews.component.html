@@ -2,6 +2,14 @@
   <app-header [title]="'NAV_BREWS' | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
   </app-header>
+  @if (narrowed()) {
+    <div class="filter">
+      <button type="button" class="filter-chip" [attr.aria-label]="'BREWS_FILTER_REMOVE' | translate: { filter: narrowLabel() }" (click)="removeNarrowing()">
+        <span class="filter-text">{{ narrowLabel() }}</span>
+        <ion-icon name="close-outline" aria-hidden="true" />
+      </button>
+    </div>
+  }
 </ion-header>
 <ion-content>
     @if(rows().length > 0) {

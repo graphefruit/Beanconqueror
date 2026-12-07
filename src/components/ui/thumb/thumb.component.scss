@@ -1,0 +1,28 @@
+@use '../../../theme/bq-mode-colours' as mode;
+
+// 40 with a radius of 10 at every text size, no frame, no shadow. Sand and
+// the light roles of the drawings in both modes: never a dark tile.
+:host {
+  @include mode.illustration-light;
+
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--il-kachel);
+}
+
+ion-icon {
+  width: 34px;
+  height: 34px;
+}
+
+async-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+}

@@ -383,9 +383,13 @@ for (const language of ['en', 'de'] as const) {
         }),
       ).toBeVisible();
       expect(await choice.getByRole('button').count()).toBeGreaterThan(40);
-      await click(page, t('BACK'));
+      await click(page, t('CLOSE'));
       await expect(page.getByRole('dialog')).toHaveCount(0);
 
+      // The card opens first; its bar holds "More".
+      await visible(
+        page.getByRole('button', { name: /^Espresso machine ?,/ }),
+      ).click();
       await visible(
         page.getByRole('button', {
           name: t('A11Y.OPTIONS_FOR', { name: 'Espresso machine' }),
@@ -395,17 +399,22 @@ for (const language of ['en', 'de'] as const) {
         page.getByRole('menuitem', { name: t('EDIT'), exact: true }),
       ).click();
       const edit = openModal(page);
+      // Once slid in, the form takes the focus to its title; a chip focused
+      // before that would lose it and Enter would land on the title.
+      await expect(edit.getByRole('heading', { level: 1 })).toBeFocused();
+      // The heading names the accessories; a chip is a toggle button that
+      // works by keyboard.
+      await expect(
+        edit.getByRole('heading', { name: t('PREPARATION_FORM_TOOLS') }),
+      ).toBeVisible();
       const chip = edit.getByRole('button', {
-        name: t('A11Y.EDIT_TOOL', { tool: '18 g basket' }),
+        name: '18 g basket',
+        exact: true,
       });
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
       await chip.focus();
       await page.keyboard.press('Enter');
-      // The tool opens in a dialog of its own.
-      await expect(
-        visible(
-          page.getByRole('textbox', { name: startsWith(t('NAME')) }),
-        ).last(),
-      ).toHaveValue('18 g basket');
+      await expect(chip).toHaveAttribute('aria-pressed', 'false');
     });
 
     test('sorting works by keyboard and says the new position', async ({

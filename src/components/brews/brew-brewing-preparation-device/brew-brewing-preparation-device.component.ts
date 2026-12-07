@@ -4,11 +4,13 @@ import {
   computed,
   EventEmitter,
   inject,
+  Injector,
   Input,
   OnDestroy,
   OnInit,
   Output,
   signal,
+  Type,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -23,6 +25,9 @@ import {
   IonInput,
   IonItem,
   IonLabel,
+  IonList,
+  IonRadio,
+  IonRadioGroup,
   IonRow,
   IonSelect,
   IonSelectOption,
@@ -32,12 +37,13 @@ import { addIcons } from 'ionicons';
 import { cloudDownloadOutline, informationCircleOutline } from 'ionicons/icons';
 
 import { HistoryListingEntry } from '@meticulous-home/espresso-api/dist/types';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { BrewModalImportShotGaggimateComponent } from '../../../app/brew/brew-modal-import-shot-gaggimate/brew-modal-import-shot-gaggimate.component';
 import { BrewModalImportShotGaggiuinoComponent } from '../../../app/brew/brew-modal-import-shot-gaggiuino/brew-modal-import-shot-gaggiuino.component';
 import { BrewModalImportShotMeticulousComponent } from '../../../app/brew/brew-modal-import-shot-meticulous/brew-modal-import-shot-meticulous.component';
+import { SanremoMachines } from '../../../app/sanremo/sanremo-machines.service';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -87,7 +93,9 @@ import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-numb
 import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { AppNumberPipe } from '../../../pipes/app-number';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
@@ -98,11 +106,41 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   hasPreparationDevice,
   preparationDeviceConnected,
 } from '../../../stores/brews/brew-visibility-rules';
+import {
+  sanremoControls,
+  sanremoModeFor,
+  sanremoPlaceDetailKey,
+  sanremoPlaceName,
+  sanremoProgramKey,
+  sanremoProgramOptions,
+  sanremoStartLabel,
+} from '../../../stores/brews/sanremo-brew-rules';
+import {
+  brewStopProgram,
+  ChosenStop,
+  fixedStop,
+  keepsFormStop,
+  startStop,
+  stopStart,
+  stopWeight,
+} from '../../../stores/preparations/stop-weight-rules';
+import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
+import { SanremoProfileStore } from '../../../stores/sanremo/sanremo-profile.store';
+import {
+  machineSlots,
+  SanremoSlotRecord,
+} from '../../../stores/sanremo/slot-journal-rules';
+import {
+  ChoiceSheetComponent,
+  openChosen,
+} from '../../ui/choice-sheet/choice-sheet.component';
 import { BrewBrewingComponent } from '../brew-brewing/brew-brewing.component';
+import { SanremoPlaceSheetComponent } from './sanremo-place-sheet.component';
 
 type ConnectedMachine =
   | XeniaDevice
@@ -123,6 +161,7 @@ type MachineTargets = XeniaParams &
 
 /** What the form shows of the machine, taken when it has been connected. */
 interface ShownMachine {
+  /** Undefined while the connection is checked. */
   connected: boolean | undefined;
   type: PreparationDeviceType | undefined;
   deviceSet: boolean | undefined;
@@ -153,6 +192,7 @@ const NOT_CONNECTED_MESSAGE: Partial<Record<PreparationDeviceType, string>> = {
     PreventCharacterDirective,
     RemoveEmptyNumberDirective,
     TranslatePipe,
+    AppNumberPipe,
     IonCard,
     IonItem,
     IonSelect,
@@ -166,6 +206,9 @@ const NOT_CONNECTED_MESSAGE: Partial<Record<PreparationDeviceType, string>> = {
     IonCol,
     IonCardHeader,
     IonCardContent,
+    IonList,
+    IonRadio,
+    IonRadioGroup,
   ],
 })
 export class BrewBrewingPreparationDeviceComponent
@@ -181,6 +224,8 @@ export class BrewBrewingPreparationDeviceComponent
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly modalController = inject(ModalController);
+  // Taken when a sheet opens: the tests of the other machines provide neither.
+  private readonly injector = inject(Injector);
   readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly brew = signal<Brew | undefined>(undefined);
   @Input() public set data(value: Brew) {
@@ -196,6 +241,8 @@ export class BrewBrewingPreparationDeviceComponent
   @Input() public baristamode = false;
 
   private readonly device = signal<ConnectedMachine | undefined>(undefined);
+  /** Gives the Sanremo YOU lent to the profile screens back. */
+  private giveBackSanremo: (() => void) | undefined;
   private readonly shownMachine = signal<ShownMachine>({
     connected: undefined,
     type: undefined,
@@ -254,6 +301,59 @@ export class BrewBrewingPreparationDeviceComponent
   public get uiHasAPreparationDeviceSet(): boolean | undefined {
     return this.shownMachine().deviceSet;
   }
+  /** Names of the built-in profiles on places 1–11, once the library is loaded. */
+  private readonly sanremoBuiltinNames = signal<readonly string[]>([]);
+  /** The program to return to after "record only". */
+  private sanremoLastProgram: SanremoYOUMode | undefined;
+  /** What the Sanremo group of the form shows. */
+  protected readonly sanremoGroup = computed(() => {
+    const mode = this.targets()?.selectedMode;
+    const place =
+      mode === SanremoYOUMode.SLOT_CONTROLLING
+        ? this.targets()?.slot
+        : undefined;
+    return {
+      control: sanremoControls(mode),
+      manual: mode === SanremoYOUMode.MANUAL_CONTROLLING,
+      programKey: sanremoProgramKey(mode),
+      place,
+      placeMissing:
+        mode === SanremoYOUMode.SLOT_CONTROLLING && place === undefined,
+      placeName: sanremoPlaceName(
+        place,
+        this.sanremoBuiltinNames(),
+        this.sanremoSlots(),
+      ),
+      placeDetailKey: sanremoPlaceDetailKey(place ?? 0, this.sanremoSlots()),
+    };
+  });
+  /** "Start Platz 12" for the timer of the form; none for a key or another machine. */
+  public readonly sanremoStart = computed(() => {
+    const group = this.sanremoGroup();
+    return sanremoStartLabel(
+      this.targets()?.selectedMode,
+      group.place,
+      group.placeName,
+    );
+  });
+  /** What BeanConqueror loaded onto the places of this machine (slot journal). */
+  private readonly sanremoSlots = computed(() => {
+    const machine = this.brew()?.getPreparation()?.config.uuid;
+    if (!machine || !this.sanremoYOU()) {
+      return new Map<number, SanremoSlotRecord>();
+    }
+    return machineSlots(
+      this.injector.get(SanremoProfileStore).slots(),
+      machine,
+    );
+  });
+  /** Places only with the custom firmware, or when the brew has one already. */
+  private readonly sanremoPlacesOffered = computed(
+    () =>
+      (this.sanremoYOU()?.isYoumodDetected() ?? false) ||
+      this.targets()?.selectedMode === SanremoYOUMode.SLOT_CONTROLLING,
+  );
+
   /** Reachable but switched off; only the Sanremo YOU tells this. */
   private readonly sanremoTurnedOff = computed(
     () => this.sanremoYOU()?.isTurnedOff() ?? false,
@@ -262,7 +362,20 @@ export class BrewBrewingPreparationDeviceComponent
     return this.sanremoTurnedOff();
   }
 
+  /** A Sanremo YOU that did not answer; its group says so. */
+  protected readonly sanremoAway = computed(() => {
+    const machine = this.shownMachine();
+    return (
+      machine.connected === false &&
+      machine.type === PreparationDeviceType.SANREMO_YOU
+    );
+  });
+
   private eventQueue = inject(EventQueueService);
+  /** Whether this brew takes its stop from the machine page (a new brew). */
+  private startsStop = false;
+  /** The weight it took, to tell whether the user changed it since. */
+  private startedWeight: number | undefined;
 
   constructor() {
     addIcons({ cloudDownloadOutline, informationCircleOutline });
@@ -315,9 +428,28 @@ export class BrewBrewingPreparationDeviceComponent
     await this.savePreparation();
   }
 
-  public async setBaristaHintHasBeenShown() {
-    this.preparation.connectedPreparationDevice.customParams.showHintForBaristaMode = false;
-    await this.savePreparation();
+  /**
+   * The barista mode takes the weight of each program from the machine page:
+   * when it connects and after the page was open over it. A program the page
+   * switched off stops at no weight.
+   */
+  public baristaWeightsFromMachine(): void {
+    const params = this.data.preparationDeviceBrew?.params as
+      SanremoYOUParams | undefined;
+    if (!this.baristamode || !params) {
+      return;
+    }
+    // The page stored a new preparation; a later save here must not undo it,
+    // and the machine learns its lags on from what the page set (Reset).
+    this.preparation = this.data.getPreparation() ?? this.preparation;
+    this.device()?.usePreparation(this.preparation);
+    const stored = (this.preparation?.connectedPreparationDevice
+      ?.customParams ?? {}) as Record<string, unknown>;
+    params.stopAtWeightP1 = stopWeight(stored, 'barista', 'P1');
+    params.stopAtWeightP2 = stopWeight(stored, 'barista', 'P2');
+    params.stopAtWeightP3 = stopWeight(stored, 'barista', 'P3');
+    params.stopAtWeightM = stopWeight(stored, 'barista', 'M');
+    this.publishTargets();
   }
 
   private async savePreparation(): Promise<void> {
@@ -330,10 +462,10 @@ export class BrewBrewingPreparationDeviceComponent
     this.targetsVersion.update((version) => version + 1);
   }
 
-  private setUIParams(): void {
+  private setUIParams(checking = false): void {
     this.publishTargets();
     this.shownMachine.set({
-      connected: this.preparationDeviceConnected(),
+      connected: checking ? undefined : this.preparationDeviceConnected(),
       type: this.getDataPreparationDeviceType(),
       deviceSet: this.hasAPreparationDeviceSet(),
     });
@@ -387,6 +519,96 @@ export class BrewBrewingPreparationDeviceComponent
     this.sanremoYOUModeSelected();
   }
 
+  protected sanremoControlChanged(control: boolean): void {
+    const params = this.targets() as SanremoYOUParams;
+    if (sanremoControls(params.selectedMode)) {
+      this.sanremoLastProgram = params.selectedMode;
+    }
+    params.selectedMode = sanremoModeFor(
+      control,
+      this.sanremoLastProgram ?? params.selectedMode,
+    );
+    this.publishTargets();
+    this.sanremoSelectedModeChange();
+    this.restartStop();
+  }
+
+  protected async chooseSanremoProgram(): Promise<void> {
+    const params = this.targets() as SanremoYOUParams;
+    const mode = await this.openSheet<SanremoYOUMode>(ChoiceSheetComponent, {
+      title: this.injector
+        .get(TranslateService)
+        .instant('SANREMO_BREW.PROGRAM'),
+      options: sanremoProgramOptions(this.sanremoPlacesOffered()),
+      value: params.selectedMode,
+    });
+    if (mode === undefined || mode === params.selectedMode) {
+      return;
+    }
+    if (mode === SanremoYOUMode.SLOT_CONTROLLING && !params.slot) {
+      // A place without a number would not start; the program stays until one is chosen.
+      const place = await this.pickSanremoPlace(undefined);
+      if (place === undefined) {
+        return;
+      }
+      params.slot = place;
+    }
+    params.selectedMode = mode;
+    this.publishTargets();
+    this.sanremoSelectedModeChange();
+    this.restartStop();
+  }
+
+  protected async chooseSanremoPlace(): Promise<void> {
+    const params = this.targets() as SanremoYOUParams;
+    const place = await this.pickSanremoPlace(params.slot);
+    if (place !== undefined && place !== params.slot) {
+      params.slot = place;
+      this.publishTargets();
+    }
+  }
+
+  private async pickSanremoPlace(
+    value: number | undefined,
+  ): Promise<number | undefined> {
+    await this.loadSanremoNames();
+    return this.openSheet<number>(SanremoPlaceSheetComponent, {
+      value,
+      builtinNames: this.sanremoBuiltinNames(),
+      slots: this.sanremoSlots(),
+    });
+  }
+
+  /** The library is a chunk of its own; without it the places have no names. */
+  private async loadSanremoNames(): Promise<void> {
+    if (this.sanremoBuiltinNames().length > 0) {
+      return;
+    }
+    try {
+      const library = await loadSanremoLibrary();
+      this.sanremoBuiltinNames.set(
+        library
+          .filter((profile) => profile.group === 'builtin')
+          .map((profile) => profile.name),
+      );
+    } catch (error) {
+      this.uiLog.error('Sanremo profile library could not be loaded', error);
+    }
+  }
+
+  /** A sheet as high as its content on a phone, a centred dialog on a tablet. */
+  private openSheet<T>(
+    component: Type<unknown>,
+    componentProps: Record<string, unknown>,
+  ): Promise<T | undefined> {
+    return openChosen<T>(
+      this.modalController,
+      this.injector.get(TabletLayoutService).tablet(),
+      component,
+      componentProps,
+    );
+  }
+
   public sanremoYOUModeSelected() {
     this.brewComponent.brewBrewingGraphEl?.sanremoYOUModeSelected();
   }
@@ -400,15 +622,22 @@ export class BrewBrewingPreparationDeviceComponent
     return this.preparation?.connectedPreparationDevice.type;
   }
 
-  public async instancePreparationDevice(_brew: Brew = null) {
+  /**
+   * Connects the machine of the method. `repeat`: `_brew` is repeated, so it
+   * keeps its stop; any other new brew starts with the stop of the machine
+   * page ("Start for new brews").
+   */
+  public async instancePreparationDevice(_brew: Brew = null, repeat = false) {
     /**
      * If we change the preparation device, we may have the previous device still connected, so disconnect it.
      */
     await this.disconnectCurrentDevice();
+    this.startsStop = !this.isEdit && !this.baristamode && !repeat;
+    this.startedWeight = undefined;
     this.preparation = this.data.getPreparation();
     // While its machine is checked, the new method shows it as not connected
     // rather than the state of the previous method's machine.
-    this.setUIParams();
+    this.setUIParams(true);
     const connectedDevice: PreparationDevice =
       this.uiPreparationHelper.getConnectedDevice(this.preparation);
     if (connectedDevice) {
@@ -584,6 +813,7 @@ export class BrewBrewingPreparationDeviceComponent
             this.data.preparationDeviceBrew.params = new XeniaParams();
             // Atleast set xenia, reset is not needed
           }
+          this.startStop();
         }
       }
     } catch (ex) {
@@ -593,7 +823,98 @@ export class BrewBrewingPreparationDeviceComponent
     await this.uiAlert.hideLoadingSpinner();
   }
 
+  /**
+   * Sets the stop of a new brew from the machine page: its fixed value, or
+   * the stop of the last brew with the bean or of the last brew. Nothing for
+   * an edited or repeated brew, the barista mode, or a mode the app does not
+   * stop (listening, a place).
+   */
+  private startStop(): void {
+    const deviceBrew = this.data.preparationDeviceBrew;
+    const program = brewStopProgram(
+      deviceBrew?.type,
+      deviceBrew?.params?.selectedMode,
+    );
+    if (!this.startsStop || !program || !deviceBrew.params) {
+      return;
+    }
+    const preparation = this.data.getPreparation();
+    const uuid = preparation?.config?.uuid;
+    if (!uuid) {
+      return;
+    }
+    const params = (preparation.connectedPreparationDevice?.customParams ??
+      {}) as Record<string, unknown>;
+    const start = startStop(
+      this.injector
+        .get(BrewUsageStore)
+        .storedBrewsOf('method_of_preparation', uuid),
+      {
+        start: stopStart(params),
+        bean: this.data.bean ?? '',
+        preparation: uuid,
+        type: deviceBrew.type,
+        program,
+      },
+      fixedStop(params, deviceBrew.type, program),
+    );
+    if (start.from === 'fixed' && keepsFormStop(params, program)) {
+      this.startedWeight = this.formWeight();
+      return;
+    }
+    this.setStop(start);
+  }
+
+  /** Writes `stop` into the brew's machine settings. */
+  private setStop(stop: ChosenStop): void {
+    const deviceBrew = this.data.preparationDeviceBrew;
+    if (deviceBrew.type === PreparationDeviceType.XENIA) {
+      deviceBrew.params.scriptAtWeightReachedNumber = stop.weight;
+      deviceBrew.params.brew_by_weight_active = stop.brewByWeight === true;
+    } else {
+      deviceBrew.params.stopAtWeight = stop.weight;
+    }
+    this.startedWeight = stop.weight;
+    this.publishTargets();
+  }
+
+  /** The weight the form stops this brew at now. */
+  private formWeight(): number | undefined {
+    const deviceBrew = this.data.preparationDeviceBrew;
+    return deviceBrew?.type === PreparationDeviceType.XENIA
+      ? (deviceBrew.params as XeniaParams).scriptAtWeightReachedNumber
+      : (deviceBrew?.params as SanremoYOUParams | undefined)?.stopAtWeight;
+  }
+
+  /** The bean of a new brew was chosen: "Per bean" starts from its last brew. */
+  public beanChanged(): void {
+    this.restartStop();
+  }
+
+  /**
+   * Another program or bean follows with its own start, unless the user
+   * changed the weight.
+   */
+  private restartStop(): void {
+    const weight = this.formWeight();
+    if (weight === this.startedWeight || weight === 0) {
+      this.startStop();
+    }
+  }
+
+  /** The profile screens opened meanwhile use this machine, not a second connection. */
+  private lendSanremo(device: SanremoYOUDevice): void {
+    const machine = this.data.getPreparation()?.config?.uuid;
+    if (machine) {
+      this.giveBackSanremo = this.injector
+        .get(SanremoMachines)
+        .lend(machine, device);
+    }
+  }
+
   private async disconnectCurrentDevice() {
+    this.giveBackSanremo?.();
+    this.giveBackSanremo = undefined;
     const device = this.device() || this.activeConnectingDevice;
     if (device) {
       if (device instanceof BluetoothPreparationDevice) {
@@ -671,6 +992,7 @@ export class BrewBrewingPreparationDeviceComponent
             this.data.preparationDeviceBrew = lastDeviceBrew;
           }
         }
+        this.startStop();
       }
     }
 
@@ -885,6 +1207,7 @@ export class BrewBrewingPreparationDeviceComponent
             this.data.preparationDeviceBrew = lastDeviceBrew;
           }
         }
+        this.startStop();
       }
     }
 
@@ -893,6 +1216,7 @@ export class BrewBrewingPreparationDeviceComponent
       async () => {
         await this.uiAlert.hideLoadingSpinner();
         this.device.set(connectedDevice);
+        this.lendSanremo(connectedDevice);
       },
       async () => {
         await this.uiAlert.hideLoadingSpinner();
@@ -910,38 +1234,19 @@ export class BrewBrewingPreparationDeviceComponent
       //Ignore the rest of this function
       return;
     } else {
+      if (
+        this.baristamode === false &&
+        this.data.preparationDeviceBrew.params.selectedMode ===
+          SanremoYOUMode.SLOT_CONTROLLING
+      ) {
+        void this.loadSanremoNames();
+      }
       if (this.baristamode === true) {
         this.data.preparationDeviceBrew.params.selectedMode =
           SanremoYOUMode.LISTENING_AND_CONTROLLING;
         this.sanremoYOUModeSelected();
 
-        if (
-          this.preparation.connectedPreparationDevice.customParams
-            .stopAtWeightP1
-        ) {
-          this.data.preparationDeviceBrew.params.stopAtWeightP1 =
-            this.preparation.connectedPreparationDevice.customParams.stopAtWeightP1;
-        }
-        if (
-          this.preparation.connectedPreparationDevice.customParams
-            .stopAtWeightP2
-        ) {
-          this.data.preparationDeviceBrew.params.stopAtWeightP2 =
-            this.preparation.connectedPreparationDevice.customParams.stopAtWeightP2;
-        }
-        if (
-          this.preparation.connectedPreparationDevice.customParams
-            .stopAtWeightP3
-        ) {
-          this.data.preparationDeviceBrew.params.stopAtWeightP3 =
-            this.preparation.connectedPreparationDevice.customParams.stopAtWeightP3;
-        }
-        if (
-          this.preparation.connectedPreparationDevice.customParams.stopAtWeightM
-        ) {
-          this.data.preparationDeviceBrew.params.stopAtWeightM =
-            this.preparation.connectedPreparationDevice.customParams.stopAtWeightM;
-        }
+        this.baristaWeightsFromMachine();
       }
     }
 
@@ -1068,11 +1373,11 @@ export class BrewBrewingPreparationDeviceComponent
   ) {
     const newMoment = moment(new Date()).startOf('day');
 
-    let firstDripTimeSet: boolean = false;
+    let firstDripTimeSet = false;
     const newBrewFlow = new BrewFlow();
 
-    let seconds: number = 0;
-    let milliseconds: number = 0;
+    let seconds = 0;
+    let milliseconds = 0;
 
     const datapoints = shotData.rawData.datapoints;
 
@@ -1135,6 +1440,7 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
+    this.brewComponent.measured.add('brew_beverage_quantity');
 
     try {
       const globalStopWeight: number =
@@ -1157,6 +1463,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.brewComponent.customCreationDate = '';
     }
 
+    this.brewComponent.measured.add('brew_time');
     this.brewComponent.timer?.setTime(seconds, milliseconds);
     this.brewComponent.timer?.changeEvent();
 
@@ -1175,14 +1482,14 @@ export class BrewBrewingPreparationDeviceComponent
   private generateShotFlowProfileFromMeticulousData(_historyData) {
     const newMoment = moment(new Date()).startOf('day');
 
-    let firstDripTimeSet: boolean = false;
+    let firstDripTimeSet = false;
     const newBrewFlow = MeticulousDevice.returnBrewFlowForShotData(
       _historyData.data,
     );
 
-    let seconds: number = 0;
-    let milliseconds: number = 0;
-    for (const entry of _historyData.data as any) {
+    let seconds = 0;
+    let milliseconds = 0;
+    for (const entry of _historyData.data) {
       const shotEntry: any = entry.shot;
       const shotEntryTime = newMoment.clone().add('milliseconds', entry.time);
       const timestamp = shotEntryTime.format('HH:mm:ss.SSS');
@@ -1214,6 +1521,7 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
+    this.brewComponent.measured.add('brew_beverage_quantity');
     this.brewComponent.data.brew_beverage_quantity = lastEntry.actual_weight;
 
     if (_historyData.profile?.name && this.isProfileParameterActive()) {
@@ -1233,6 +1541,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.brewComponent.customCreationDate = '';
     }
 
+    this.brewComponent.measured.add('brew_time');
     this.brewComponent.timer?.setTime(seconds, milliseconds);
     this.brewComponent.timer?.changeEvent();
 
@@ -1254,7 +1563,7 @@ export class BrewBrewingPreparationDeviceComponent
 
     await modal.present();
     const rData = await modal.onWillDismiss();
-    if (rData && rData.data && rData.data.choosenData) {
+    if (rData?.data?.choosenData) {
       const chosenEntry = rData.data.choosenData as GaggimateShotData;
       try {
         await this.generateShotFlowProfileFromGaggimateData(chosenEntry);
@@ -1292,6 +1601,7 @@ export class BrewBrewingPreparationDeviceComponent
 
     const newBrewFlow = shotData.brewFlow;
     const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
+    this.brewComponent.measured.add('brew_beverage_quantity');
 
     this.brewComponent.data.brew_beverage_quantity =
       lastEntry.actual_weight || (shotData.notes?.doseOut ?? 0);
@@ -1424,6 +1734,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.brewComponent.changedRating();
     }
 
+    this.brewComponent.measured.add('brew_time');
     this.brewComponent.timer?.setTime(shotData.duration / 1000, 0);
     this.brewComponent.timer?.changeEvent();
 
@@ -1467,8 +1778,7 @@ export class BrewBrewingPreparationDeviceComponent
   public preinfusionPauseStartBlur() {
     const params = this.data.preparationDeviceBrew.params as Move2Params;
     if (
-      params &&
-      params.preinfusionPauseStart !== undefined &&
+      params?.preinfusionPauseStart !== undefined &&
       params.preinfusionPauseStart !== null
     ) {
       let val = params.preinfusionPauseStart;
@@ -1494,8 +1804,7 @@ export class BrewBrewingPreparationDeviceComponent
   public preinfusionPauseTimeBlur() {
     const params = this.data.preparationDeviceBrew.params as Move2Params;
     if (
-      params &&
-      params.preinfusionPauseTime !== undefined &&
+      params?.preinfusionPauseTime !== undefined &&
       params.preinfusionPauseTime !== null
     ) {
       let val = params.preinfusionPauseTime;

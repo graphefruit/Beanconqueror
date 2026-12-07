@@ -1,5 +1,10 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router, Routes } from '@angular/router';
+import {
+  CanActivateFn,
+  CanDeactivateFn,
+  Router,
+  Routes,
+} from '@angular/router';
 
 import { isSettingsGroup } from '../../stores/profile-hub-rules';
 import { DEVICE_ROUTES } from '../profile/devices/devices.routes';
@@ -7,6 +12,21 @@ import { DEVICE_ROUTES } from '../profile/devices/devices.routes';
 const statistics = () => import('../statistic/statistic.page');
 const brewParameters = () => import('../brew-parameter/brew-parameter.routes');
 const beanParameters = () => import('../bean-parameter/bean-parameter.routes');
+
+/**
+ * The guard of a list whose Back leaves its archive first: the page hears
+ * where Back goes (`back`), and nothing on a tap on a tab, which leaves at
+ * once. Ionic sends a tap on a tab to its root with navigateRoot, which
+ * passes the direction of its animation along; Back pops without one.
+ */
+const backLeavesArchiveFirst: CanDeactivateFn<{
+  mayLeave?: (back?: string) => boolean | Promise<boolean>;
+}> = (page, _route, _state, next) => {
+  const extras = inject(Router).currentNavigation()?.extras as
+    { animationDirection?: unknown } | undefined;
+  const tab = extras?.animationDirection !== undefined;
+  return page.mayLeave?.(tab ? undefined : next.url) ?? true;
+};
 
 /** A group of the settings exists; any other path opens the hub. */
 const knownGroup: CanActivateFn = (route) =>
@@ -47,10 +67,46 @@ export const routes: Routes = [
   {
     path: 'profile/preparations',
     loadComponent: () => import('../preparation/preparation.page'),
+    // Back while the archive shows goes back to the current methods first.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/preparations/:uuid',
+    loadComponent: () =>
+      import('../preparation/preparation-detail-page/preparation-detail.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/machine',
+    loadComponent: () => import('../preparation/machine/machine.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/machine/schedule',
+    loadComponent: () =>
+      import('../preparation/machine/sanremo/sanremo-schedule.page'),
   },
   {
     path: 'profile/mills',
     loadComponent: () => import('../mill/mill.page'),
+    // A form beside the list on a wide tablet asks before its input is lost;
+    // Back while the archive shows goes back to the current grinders first.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/mills/:uuid',
+    loadComponent: () => import('../mill/mill-detail/mill-detail.page'),
+  },
+  // The profiles of a Sanremo YOU; the machine page of the method leads here.
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles',
+    loadComponent: () => import('../sanremo/sanremo-profiles.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles/library/:group',
+    loadComponent: () => import('../sanremo/sanremo-library.page'),
+  },
+  {
+    path: 'profile/preparations/:uuid/sanremo/profiles/:profile',
+    loadComponent: () => import('../sanremo/sanremo-profile.page'),
   },
   // The section switches are part of the group General.
   {
@@ -81,6 +137,10 @@ export const routes: Routes = [
     ...route,
     path: `profile/settings/geraete/${route.path}`,
   })),
+  {
+    path: 'profile/settings/datenschutz/webhook',
+    loadComponent: () => import('../settings/settings-webhook.page'),
+  },
   {
     path: 'profile/settings/:group',
     canActivate: [knownGroup],

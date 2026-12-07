@@ -194,6 +194,21 @@ export function formatGrind(
   return decimalText(value, scale, language);
 }
 
+/**
+ * The ends of a range of settings as shown: "14" and "22", or only "14"
+ * when both ends show the same setting.
+ */
+export function grindRangeEnds(
+  min: number,
+  max: number,
+  scale: IGrindScale,
+  language = 'en',
+): readonly string[] {
+  const from = formatGrind(min, scale, language);
+  const to = formatGrind(max, scale, language);
+  return from === to ? [from] : [from, to];
+}
+
 /** The setting `steps` steps away, within the scale; negative is finer. */
 export function stepGrind(
   value: number,
@@ -251,4 +266,25 @@ export function hearGrindSetting(
         params: { grind: brew.grind_size, speed: brew.mill_speed },
       }
     : { key: 'MILL_GRIND_SIZE_SAY', params: { grind: brew.grind_size } };
+}
+
+/** The number of steps from the finest to the coarsest setting; 0 for free text. */
+export function grindSteps(scale: IGrindScale): number {
+  if (scale.kind === 'text') {
+    return 0;
+  }
+  const { min, max } = bounds(scale);
+  return Math.round((max - min) / stepOf(scale));
+}
+
+/** The step of a setting, counted from the finest. */
+export function grindIndex(value: number, scale: IGrindScale): number {
+  return Math.round(
+    (clampGrind(value, scale) - bounds(scale).min) / stepOf(scale),
+  );
+}
+
+/** The setting at step `index`, within the scale. */
+export function grindAt(index: number, scale: IGrindScale): number {
+  return clampGrind(bounds(scale).min + index * stepOf(scale), scale);
 }

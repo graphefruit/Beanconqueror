@@ -682,8 +682,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   redesigned folders (`src/app/profile/**`, `src/app/settings/group/**`, the settings group page,
   Info & help and `src/app/mill/**`): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
   `@angular/animations`, no `new EventEmitter`, `new Chart`, `Camera.getPhoto` or
-  `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Planned:
-  per collection for all UI folders once its last screen has moved.
+  `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Per
+  collection for all UI folders once its last screen has moved: done for the grinders
+  (`UIMillStorage`; only the app start still opens the storage).
 
 **R3. One way to change data, no global bus, everything that runs has an end.**
 
@@ -831,22 +832,47 @@ description. Lint suppressions follow [Running tests](#running-tests).
   angular-eslint template parser; a check script only if that is not enough
   (`@angular-eslint/template/no-call-expression` offers only allow lists).
 
+**Forms with Signal Forms (decision D, from the grinder form).**
+
+- A form keeps its input in one draft signal (a plain object, see `mill-form-rules.ts`) and wraps
+  it with `form()` from `@angular/forms/signals`. Ionic fields (`ion-input`, `ion-textarea`,
+  `ion-toggle`) take `[formField]` directly: their value accessors work through the interop in
+  both directions. A blank check uses `validate` with `requiredError()`, so a name of spaces is
+  no name; `RequiredFields.report` still marks and announces the fields.
+- New building blocks hold their value as `model()` (the shape of `FormValueControl`), e.g.
+  `app-chip-group`: a form binds them with `[formField]` or with `[value]` and `(valueChange)`
+  updating the draft, and a screen that saves at once binds them the same way. The existing
+  stepper and choice row keep `input()` and `output()` until they are touched for a form.
+- Nothing is written before "Save", which writes once. On `pause` the draft stays in the form.
+
+**List | detail on a wide tablet (first used by the grinders).**
+
+- `app-split-view` holds the list and the detail region side by side from 900 wide on a tablet
+  (`TabletLayoutService.split`); the profile hub and the grinders use it. A list with its own
+  `ion-content` (virtual list) keeps it in the list column, so the list is built once for phone and
+  tablet; `show` keeps the columns in place when only one shows. Projected content is built even
+  where it is not shown, so the detail column renders its content only when it shows.
+- A card beside the detail chooses (`app-list-row [current]`, aria-current) instead of opening.
+  Edit and New open in the right column with the same form as the phone modal; changes there are
+  asked about (`DiscardGuard.confirmLeave`) before another entry, Back or Android back replaces it.
+
 ### Look, motion and speed
 
 **R11. One set of tokens; SCSS only through tokens.**
 
 - Rule: The only source is `src/theme/bq-tokens.scss`; values of the design handoff are mapped
   there. New SCSS has no hex colour, no `!important`, no `::ng-deep`, no `style="…"`, spacing only
-  through `--bq-space-*`, and logical properties only. A test checks the native copies (widgets,
+  through `--bq-space-*` and the roles built on them (`--bq-gutter`, `--bq-card-pad`,
+  `--bq-section-gap` …), and logical properties only. A test checks the native copies (widgets,
   splash, system bars) against the tokens. `variables.scss` is deleted at the end. The existing uses
   may only shrink.
 - Why: Three palettes, 220 `!important`, 433 inline styles; of 556 spacing values 19 use tokens, and
   252 physical directions break right-to-left.
 - Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`, and in the
-  redesigned folders hex colours, `!important`, `::ng-deep` and `left`/`right` in `text-align`,
-  `float` and `clear` (the override in `.stylelintrc.json`, which each newly redesigned folder
-  joins); `pnpm check:ratchets` counts the existing uses. Inline `styles` of
-  components are not linted.
+  redesigned folders hex colours, `!important`, `::ng-deep`, `px` in margins, paddings, insets and
+  gaps, and `left`/`right` in `text-align`, `float` and `clear` (the override in
+  `.stylelintrc.json`, which each newly redesigned folder joins); `pnpm check:ratchets` counts the
+  existing uses. Inline `styles` of components are not linted.
 
 **R12. Motion only on the compositor, and it can be switched off, in Ionic too.**
 

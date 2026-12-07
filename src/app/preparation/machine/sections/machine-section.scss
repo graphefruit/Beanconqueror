@@ -1,0 +1,95 @@
+@use '../machine' as *;
+
+:host {
+  display: block;
+}
+
+app-lag-card {
+  margin: 0 var(--bq-gutter);
+}
+
+// API version: two choices in a pill track, the chosen one on the card.
+.m-seg {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: calc(var(--bq-space-1) / 2);
+  margin: 0 var(--bq-gutter);
+  padding: calc(var(--bq-space-1) / 2);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-surface-icon);
+
+  label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: var(--bq-space-8);
+    padding: var(--bq-space-1) var(--bq-space-3);
+    border-radius: var(--bq-radius-pill);
+    color: var(--bq-text-primary);
+    font-size: var(--bq-type-caption);
+    font-weight: 600;
+    line-height: var(--bq-leading-caption);
+    text-align: center;
+    cursor: pointer;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      top: 50%;
+      height: max(var(--bq-touch-target), 100%);
+      transform: translateY(-50%);
+    }
+
+    &:has(input:checked) {
+      background: var(--bq-surface-card);
+      box-shadow:
+        inset 0 0 0 1px var(--bq-border-strong),
+        var(--bq-shadow-segment);
+    }
+
+    &:has(input:focus-visible) {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: var(--bq-focus-ring-offset);
+    }
+  }
+}
+
+.m-choice {
+  font-weight: 600;
+}
+
+// A part of a section, e.g. "Barista mode" and "New brew" under "Stop at
+// weight": one step below the section title, so its title stays on top.
+// Regular, as the section title is caption 600 itself.
+.m-part {
+  margin: var(--bq-space-1) 0 0;
+  padding: 0 var(--bq-gutter) var(--bq-head-gap);
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// 24 above the next part, so the statistics stay with the barista mode.
+.m-part-next {
+  padding-top: var(--bq-space-6);
+}
+
+// The statistics 16 under the programs of the barista mode, as in the frame.
+.m-card.m-gap {
+  margin-top: var(--bq-space-4);
+}
+
+// "Volume too small" stands out of the value as a warning.
+.m-warn {
+  hyphens: manual;
+  color: var(--bq-text-primary);
+
+  ion-icon {
+    margin-inline-end: calc(var(--bq-space-1) / 2);
+    vertical-align: text-bottom;
+    color: var(--bq-warn);
+  }
+}

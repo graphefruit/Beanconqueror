@@ -36,6 +36,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     brewComponent = {
       checkChanges,
       data: new Brew(),
+      measured: new Set(),
       keepsBeanParts: () => false,
     } as unknown as BrewBrewingComponent;
     component = Object.assign(
@@ -63,6 +64,8 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
 
     expect(brewComponent.data.brew_beverage_quantity).toBe(36);
     expect(checkChanges).toHaveBeenCalled();
+    // The time of the shot was not taken over.
+    expect(brewComponent.measured.has('brew_time')).toBeFalse();
   });
 
   it('leaves the form alone when no shot was chosen', async () => {
@@ -93,6 +96,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       data,
       uiLog: { log },
       keepsBeanParts,
+      measured: new Set(),
       brewBrewingGraphEl: { showShot: () => undefined },
     } as unknown as BrewBrewingComponent;
     const formBrew = new Brew();
@@ -127,6 +131,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       data: new Brew(),
       uiLog: { log: () => undefined },
       keepsBeanParts,
+      measured: new Set(),
       brewBrewingGraphEl: { showShot: () => undefined },
     } as unknown as BrewBrewingComponent;
     const formBrew = new Brew();
@@ -144,5 +149,10 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
 
     expect(component.brewComponent.data.bean).toBe('K');
     expect(component.brewComponent.data.grind_weight).toBe(20);
+    // Kept on saving, also when the field "Time" is off.
+    expect([...component.brewComponent.measured]).toEqual([
+      'brew_beverage_quantity',
+      'brew_time',
+    ]);
   });
 });

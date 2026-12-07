@@ -1,0 +1,44 @@
+@use 'machine' as *;
+
+// Bar of a machine page (concept K9 machineFrame): only the way back, 44
+// square in a bar of 52; the title stands in the content.
+.bar {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--bq-touch-target) + var(--bq-space-2));
+  padding: 0 var(--bq-space-1);
+  background: var(--bq-surface-page);
+}
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-primary);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+
+  ion-icon {
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
+  }
+}
+
+ion-content {
+  --background: var(--bq-surface-page);
+  --padding-bottom: var(--bq-space-4);
+}
+
+// On a tablet the page is the detail column of the concept (k14 "breit"):
+// the app's centred column, as wide as a pane, with the page's own gutters.
+:host-context(.bq-tablet) {
+  --bq-content-max-width: var(--bq-pane-max-width);
+}

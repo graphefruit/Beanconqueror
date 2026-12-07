@@ -169,6 +169,7 @@ describe('UIBrewHelper opening the brew form', () => {
       () => helper.repeatBrew(lastBrew),
       () => helper.startBrewForBeanByInternalShareCode('BEAN01'),
       () => helper.repeatLastBrewForBeanByInternalShareCode('BEAN01'),
+      () => helper.addBrewWithPreparation(preparation),
     ];
     for (const open of entryPoints) {
       void open();
@@ -186,6 +187,7 @@ describe('UIBrewHelper opening the brew form', () => {
       { brew_template: lastBrew },
       { bean_preset: bean },
       { brew_template: lastBrew },
+      { loadSpecificLastPreparation: preparation },
     ]);
   });
 

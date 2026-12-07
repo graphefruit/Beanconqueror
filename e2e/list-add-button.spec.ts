@@ -23,8 +23,12 @@ interface List {
   options: RegExp;
   /** The button that collapses the cards, if the list has one. */
   collapse?: string;
+  /** Opens a card whose options show only then. */
+  expand?: (card: Locator) => Promise<void>;
   /** A field of the form the button opens. */
   opens: (page: Page) => Locator;
+  /** The search of the list, while it is used the button gives way (V5 T4). */
+  search?: string;
 }
 
 const LISTS: List[] = [
@@ -44,18 +48,25 @@ const LISTS: List[] = [
     name: 'grinders',
     open: (page) => openFromProfile(page, 'Grinders'),
     add: 'Add grinder',
-    card: 'mill mill-information-card',
+    card: 'mill app-mill-card',
     options: /^More actions for /,
+    // The opened card scrolls its bar clear of the add button (H8).
+    expand: (card) =>
+      card.getByRole('button', { expanded: false }).first().click(),
     opens: (page) => page.getByRole('textbox', { name: /^Name/ }),
+    search: 'Search grinders',
   },
   {
     name: 'preparation methods',
-    open: (page) => openFromProfile(page, 'Preparation methods'),
-    add: 'Add preparation method',
-    card: 'preparation preparation-information-card',
+    open: (page) => openFromProfile(page, 'Preparations'),
+    add: 'Add preparation',
+    card: 'preparation app-preparation-card',
     options: /^More actions for /,
+    expand: (card) =>
+      card.getByRole('button', { expanded: false }).first().click(),
     opens: (page) =>
       page.locator('ion-modal').getByText('V60', { exact: true }),
+    search: 'Search preparations',
   },
   {
     name: 'water',
@@ -128,13 +139,20 @@ for (const list of LISTS) {
     await list.open(page);
     const cards = page.locator(list.card);
     await expect(cards.first()).toBeVisible();
+    // Where the button stands: a button that gives way while scrolling down
+    // comes back there as soon as the list scrolls up.
+    let place = { y: 0 };
+    await expect(async () => {
+      const before = (await addButton(page, list.add).boundingBox())!;
+      const after = (await addButton(page, list.add).boundingBox())!;
+      expect(after.y).toBe(before.y);
+      place = after;
+    }).toPass();
 
     await scrollToEnd(listOf(page, list));
-    // Measured again until the page has finished sliding in.
     await expect(async () => {
-      const button = (await addButton(page, list.add).boundingBox())!;
       const last = (await cards.last().boundingBox())!;
-      expect(last.y + last.height).toBeLessThanOrEqual(button.y);
+      expect(last.y + last.height).toBeLessThanOrEqual(place.y);
     }).toPass();
   });
 
@@ -157,7 +175,36 @@ for (const list of LISTS) {
       .last()
       .getByRole('button', { name: list.options, exact: true });
     await scrollToEnd(listOf(page, list));
+    await list.expand?.(cards.last());
     await expect(options).toBeInViewport();
     await expect.poll(() => isUncovered(options)).toBe(true);
+  });
+}
+
+for (const list of LISTS.filter((one) => one.search)) {
+  test(`${list.name}: the add button gives way while the search is used`, async ({
+    page,
+  }) => {
+    await startWithData(page);
+    await list.open(page);
+    // An inert button has no role, so the host is found by its label.
+    // eslint-disable-next-line playwright/no-raw-locators -- "away" is a state of the host, not of its role
+    const host = page.locator('app-add-button').filter({
+      has: page.locator(`button[aria-label="${list.add}"]`),
+    });
+    await expect(host).not.toHaveClass(/\baway\b/);
+
+    const search = page.getByRole('searchbox', { name: list.search });
+    await search.fill('a');
+    await expect(host).toHaveClass(/\baway\b/);
+    // Hidden, it is out of reach of Tab and screen readers.
+    await expect(host).toHaveAttribute('inert', '');
+
+    // Emptied without a keyboard open, it is back though the field keeps
+    // the focus.
+    await search.fill('');
+    await expect(search).toBeFocused();
+    await expect(host).not.toHaveClass(/\baway\b/);
+    await expect(host).not.toHaveAttribute('inert');
   });
 }

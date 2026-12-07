@@ -7,6 +7,7 @@ import { NavController } from '@ionic/angular';
 import { Settings } from '../../../classes/settings/settings';
 import { StorageClass } from '../../../classes/storageClass';
 import { ReorderButtonsComponent } from '../../../components/reorder-buttons/reorder-buttons.component';
+import { BackupCommands } from '../../../stores/settings/backup-commands';
 import {
   SectionHarness,
   until,
@@ -18,10 +19,19 @@ import { RepeatParameterComponent } from '../repeat-parameter/repeat-parameter.c
 import { SortParameterComponent } from '../sort-parameter/sort-parameter.component';
 
 describe('brew parameter pages', () => {
+  let backupBeforeFirstFlatBrewOrder: jasmine.Spy;
+
+  beforeEach(() => {
+    backupBeforeFirstFlatBrewOrder = jasmine
+      .createSpy('backupBeforeFirstFlatBrewOrder')
+      .and.resolveTo(true);
+  });
+
   function harnessOf<T>(page: Type<T>): SectionHarness<T> {
     const harness = new SectionHarness<T>(page, [
       provideRouter([]),
       { provide: NavController, useValue: {} },
+      { provide: BackupCommands, useValue: { backupBeforeFirstFlatBrewOrder } },
     ]);
     harness.configure();
     return harness;
@@ -55,17 +65,11 @@ describe('brew parameter pages', () => {
         'BREW_DATA_PREPARATION_METHOD',
       ].map((key) => harness.t(key)),
     );
+    // One list without sections.
     expect(
-      [...harness.element.querySelectorAll('ion-title[role="heading"]')].map(
-        (heading) => heading.textContent,
-      ),
-    ).toEqual(
-      [
-        'SORT_PARAMETERS_BEFORE',
-        'SORT_PARAMETERS_MEANWHILE',
-        'SORT_PARAMETERS_AFTER',
-      ].map((key) => harness.t(key)),
-    );
+      harness.element.querySelectorAll('ion-content [role="heading"]').length,
+    ).toBe(0);
+    expect(harness.element.querySelectorAll('ion-card').length).toBe(1);
   });
 
   it('store a switched parameter of the form at once, and only that one', async () => {
@@ -111,7 +115,7 @@ describe('brew parameter pages', () => {
       (harness.stored() as unknown as Settings).manage_parameters
         .set_last_coffee_brew,
     ).toBeTrue();
-    expect(cards()).toBe(4);
+    expect(cards()).toBe(2);
 
     await harness.tap(checkboxOf(harness, 'BREW_DATA_GRIND_SIZE'));
     expect(harness.stored().default_last_coffee_parameters.grind_size).toBe(
@@ -145,12 +149,10 @@ describe('brew parameter pages', () => {
   });
 
   describe('sort', () => {
-    const labels = (harness: SectionHarness<unknown>, card: number) =>
-      [
-        ...harness.element
-          .querySelectorAll('ion-card')
-          [card].querySelectorAll('ion-label'),
-      ].map((label) => label.textContent.trim());
+    const labels = (harness: SectionHarness<unknown>) =>
+      [...harness.element.querySelectorAll('ion-card ion-label')].map((label) =>
+        label.textContent.trim(),
+      );
 
     async function render(): Promise<SectionHarness<SortParameterComponent>> {
       const harness = harnessOf(SortParameterComponent);
@@ -158,10 +160,14 @@ describe('brew parameter pages', () => {
       return harness;
     }
 
-    it('lists the fields of each phase in their order', async () => {
+    it('lists all fields as one list in the order of the form', async () => {
       const harness = await render();
 
-      expect(labels(harness, 1)).toEqual(
+      expect(harness.element.querySelectorAll('ion-reorder-group').length).toBe(
+        1,
+      );
+      expect(labels(harness).length).toBe(26);
+      expect(labels(harness).slice(13, 17)).toEqual(
         [
           'BREW_DATA_TEMPERATURE_TIME',
           'BREW_DATA_TIME',
@@ -171,33 +177,28 @@ describe('brew parameter pages', () => {
       );
     });
 
-    it('stores a field moved with its buttons', async () => {
+    it('stores a field moved with its buttons as one list and in the parts, after a backup', async () => {
       const harness = await render();
       const buttons = harness.fixture.debugElement.queryAll(
         By.directive(ReorderButtonsComponent),
       );
 
-      // The first field of the brew, moved one down.
-      buttons[13].triggerEventHandler('moved', { from: 0, to: 1 });
-      await until(
-        () => harness.stored().brew_order.while.brew_temperature_time === 1,
-      );
+      // The temperature time, moved to the top of all fields.
+      buttons[13].triggerEventHandler('moved', { from: 13, to: 0 });
+      await until(() => harness.stored().brew_order.fields !== undefined);
       await harness.settle();
 
+      expect(backupBeforeFirstFlatBrewOrder).toHaveBeenCalledTimes(1);
+      expect(harness.stored().brew_order.fields[0]).toBe(
+        'brew_temperature_time',
+      );
       expect(harness.stored().brew_order.while).toEqual({
-        brew_time: 0,
         brew_temperature_time: 1,
-        coffee_blooming_time: 2,
-        coffee_first_drip_time: 3,
+        brew_time: 2,
+        coffee_blooming_time: 3,
+        coffee_first_drip_time: 4,
       });
-      expect(harness.stored().brew_order.before).toEqual(
-        harness.initial.brew_order.before,
-      );
-      expect(labels(harness, 1).slice(0, 2)).toEqual(
-        ['BREW_DATA_TIME', 'BREW_DATA_TEMPERATURE_TIME'].map((key) =>
-          harness.t(key),
-        ),
-      );
+      expect(labels(harness)[0]).toBe(harness.t('BREW_DATA_TEMPERATURE_TIME'));
     });
 
     it('stores a field dragged to its place', async () => {
@@ -205,34 +206,31 @@ describe('brew parameter pages', () => {
       const complete = jasmine.createSpy('complete');
 
       harness.fixture.debugElement
-        .queryAll(By.css('ion-reorder-group'))[2]
+        .query(By.css('ion-reorder-group'))
         .triggerEventHandler('ionReorderEnd', {
-          detail: { from: 1, to: 0, complete },
+          detail: { from: 18, to: 17, complete },
         });
-      await until(
-        () => harness.stored().brew_order.after.coffee_concentration === 0,
-      );
+      await until(() => harness.stored().brew_order.fields !== undefined);
 
       expect(complete).toHaveBeenCalledOnceWith();
-      expect(harness.stored().brew_order.after.coffee_type).toBe(1);
+      expect(harness.stored().brew_order.after.coffee_concentration).toBe(1);
+      expect(harness.stored().brew_order.after.coffee_type).toBe(2);
     });
 
     it('reports an order that could not be stored and shows the stored one again', async () => {
       const harness = await render();
       harness.db.failingWrites.add('SETTINGS');
       const shown = StorageClass.getMessagesShown();
-      const before = labels(harness, 2);
+      const before = labels(harness);
 
       harness.fixture.debugElement
         .queryAll(By.directive(ReorderButtonsComponent))[17]
-        .triggerEventHandler('moved', { from: 0, to: 1 });
+        .triggerEventHandler('moved', { from: 17, to: 18 });
       await until(() => StorageClass.getMessagesShown() > shown);
       await harness.settle();
 
-      expect(labels(harness, 2)).toEqual(before);
-      expect(harness.stored().brew_order.after).toEqual(
-        harness.initial.brew_order.after,
-      );
+      expect(labels(harness)).toEqual(before);
+      expect(harness.stored().brew_order).toEqual(harness.initial.brew_order);
     });
   });
 });

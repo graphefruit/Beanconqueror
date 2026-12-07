@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "确定要删除这款生豆吗？ 所有相关的咖啡豆以及冲泡数据都将被删除！",
     "DELETE_MILL_QUESTION": "确定要删除这个研磨机吗？ 所有相关的冲泡数据也将被删除！",
     "DELETE_PREPARATION_METHOD_QUESTION": "确定要删除这个器具吗？ 所有相关的冲泡数据也将被删除！",
-    "DELETE_PREPARATION_TOOL_QUESTION": "确定要删除这个工具吗？ 所有相关的冲泡数据也将被删除。",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "由于缺少文件系统，应用程序无法正确启动",
     "CARE": "关心",
     "ERROR_OCCURED": "出现错误",
@@ -252,8 +251,6 @@
     "CUPPING_SCORE_TOOLTIP": "100-95 = 令人震惊，90-94 = 杰出，85-89 = 非常好，80-84 = 好，75-79 = 一般，70-74 = 差",
     "DETAIL_BREW": "冲泡详情",
     "DETAIL_BEAN": "咖啡豆详情",
-    "DETAIL_MILL": "研磨机详情",
-    "DETAIL_PREPARATION": "准备冲泡",
     "EDIT_BREW": "编辑冲泡",
     "ADD_BEAN": "添加咖啡豆",
     "EDIT_BEAN": "编辑咖啡豆",
@@ -906,7 +903,6 @@
     "UNARCHIVE": "取消归档",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "在仪表盘上显示已归档的冲泡",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "已归档的冲泡应该显示在主页上吗？",
-    "COPY": "复制",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "杯测方法复制成功",
     "PREPARATION_TYPE_CAFEC_FLOWER": "Cafec 花辦滤杯(Cafec Flower)",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "December 可调咖啡滤杯(December Dripper)",
@@ -1022,12 +1018,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "Url",
-        "CHOOSE_DEVICE": "选择设备",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "无法连接到设备",
-            "SUCCESFULLY": "已成功连接到设备"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",
             "PRESS_START_SCRIPT": "设备启动时执行脚本",
@@ -1045,8 +1035,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "按重量启动冲泡"
         },
         "API_VERSION": "Api 版本",
-        "RESIDUAL_LAG_TIME": "残留延迟时间",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "设置时间以匹配剩余的水量。使用无底手柄时，你需要设定一个较短的时间；使用有底手柄时，则需要设定一个较长的时间。如果秤的重量数据传输的越慢，你需要调整的时间就越多",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous 咖啡机",
             "NO_PROFILE": "无配置文件",
@@ -1077,8 +1065,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "以克为单位输入目标萃取量",
             "LAST_SHOT": "上一杯",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode is just working with connected scale, please connect one",
-            "WE_COULD_NOT_CONNECT": "我们无法连接到机器。",
-            "BREW_BY_WEIGHT_HINT": "The programmed volume in ml must be higher than the target weight in grams for the shot to stop at the set weight. If its not the case, please adjust the volume in ml."
+            "WE_COULD_NOT_CONNECT": "我们无法连接到机器。"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"
@@ -1098,18 +1085,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate机器",
-            "LATEST_SHOTS": "最后的沖泡",
-            "LATEST_SHOTS_DESCRIPTION": "选择要从 GaggiMate 加载到导入器的最後沖泡数量",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "最近的沖泡列表不可用，请检查您的 GaggiMate 的固件版本。",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "沒有沖泡記錄",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "由于版本可能不匹配，暂无沖泡表。支持的最高文件版本：{{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "无法连接到 GaggiMate，请检查您的网络连接、“设备连接”设置中的 URL 以及 GaggiMate 固件版本。",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "此沖泡已经导入过了，是否次导入?",
-            "CONFIRM_DUPLICATE_IMPORT": "确认是否需要重復导入此沖泡",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "这款咖啡豆沒有資料。你想添加吗？",
-            "CONFIRM_BEAN_ADD": "询问是否应该添加缺失的咖啡豆",
-            "USE_TARGET_TEMPERATURE": "导入目标温度曲线，而不是测量的平均值。",
-            "WRITE_BACK_NOTES": "保存导入的咖啡冲泡记录时，如果 GaggiMate 上的评分、咖啡粉量、研磨度、咖啡豆和备注信息为空，请将其添加到记录中。",
             "WRITE_BACK_NOTES_SUCCESS": "GaggiMate 的沖泡说明已更新",
             "WRITE_BACK_NOTES_ERROR": "无法连接 GaggiMate。您的冲泡记录已保存，但 GaggiMate 上的冲泡笔记未更新。",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "此沖泡已从 GaggiMate 中删除，沖泡注释未被更新。",
@@ -1366,7 +1347,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "冷冻储存类型",
     "BEAN_DATA_FROZEN_NOTE": "冰冻风味叙述",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "激活此功能后，图表将落后一秒",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "保存冲泡时保存机器日志",
     "IMPORT_SHOT_FROM_METICULOUS": "导入一个冲泡记录",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "所有在excel列表中找到的条目，都被转换成新的豆子，享受美味的冲泡！",
     "IMPORT_UNSUCCESSFULLY": "导入失败",
@@ -1572,8 +1552,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "斯洛伐克语",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "日语",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "俄语",
-    "MILL_HAS_ADJUSTABLE_SPEED": "可调节速度",
-    "MILL_HAS_TIMER": "具有定时器",
     "PREPARATION_SORT_NAME": "准备名称",
     "PREPARATION_SORT_TYPE": "准备类型",
     "SCAN_BEAN_QR": "扫描二维码",

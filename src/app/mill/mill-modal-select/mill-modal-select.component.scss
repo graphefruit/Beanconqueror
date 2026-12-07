@@ -1,8 +1,53 @@
-:host {
-  ion-item {
-    margin-left: 16px;
-    margin-right: 16px;
-    line-height: 0.75rem;
-    font-size: var(--bq-type-micro);
+// A choice sheet of V4: rows in a card on the gutter, the name 16 and its
+// facts 14 below it, the photo 40 at the end (K10).
+ion-segment {
+  margin: var(--bq-space-2) var(--bq-gutter) 0;
+  width: auto;
+}
+
+ion-list.bq-rows {
+  margin-block: var(--bq-space-2) var(--bq-space-4);
+}
+
+ion-radio::part(label),
+ion-checkbox::part(label) {
+  white-space: normal;
+}
+
+.choice-label {
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-caption);
+  overflow-wrap: anywhere;
+}
+
+p {
+  margin: var(--bq-text-gap) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-inline-start: var(--bq-space-3);
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-surface-icon);
+  overflow: hidden;
+
+  async-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+// Cancel as wide as its word, Choose takes the rest.
+ion-footer .bq-btnline {
+  padding: var(--bq-space-2) var(--bq-space-3);
+
+  .bq-primary {
+    flex: 1;
   }
 }

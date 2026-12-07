@@ -58,6 +58,7 @@ import { FakeHealthPort } from '../../../test-utils/fake-health-port';
 import { SectionHarness } from '../../../test-utils/settings-section-harness';
 import { LogComponent } from '../../info/log/log.component';
 import { SettingsGroupComponent } from '../../settings/group/settings-group.component';
+import { SettingsWebhookComponent } from '../../settings/sections/settings-webhook.component';
 import { LiveGraphSettingsComponent } from '../devices/live-graph-settings.component';
 import { PressureDeviceComponent } from '../devices/pressure-device.component';
 import { RefractometerDeviceComponent } from '../devices/refractometer-device.component';
@@ -115,6 +116,7 @@ const DEVICE_PAGES: Readonly<Record<string, Type<unknown>>> = {
   [`${SETTINGS_PATH}/geraete/refraktometer`]: RefractometerDeviceComponent,
   [`${SETTINGS_PATH}/geraete/live-graph`]: LiveGraphSettingsComponent,
   '/home/profile/info/logs': LogComponent,
+  [`${SETTINGS_PATH}/datenschutz/webhook`]: SettingsWebhookComponent,
 };
 
 /** Every switch that shows further rows is on. */

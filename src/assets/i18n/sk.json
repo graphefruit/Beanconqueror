@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Zmazať toto zelené zrno? Všetky pražené zrná a prípravy spojené s ním budú tiež vymazané!",
     "DELETE_MILL_QUESTION": "Zmazať tento mlynček? Všetky prípravy spojené s ním budú tiež vymazané!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Zmazať metódu prípravy? Všetky prípravy spojené s ňou budú tiež vymazané!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Zmazať pomôcku pre prípravu? Všetky prípravy spojené s ňou budú tiež vymazané!",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Aplikácia sa nemohla správne spustiť kvôli chýbajúcemu súborovému systému",
     "CARE": "Starostlivosť",
     "ERROR_OCCURED": "Vyskytla sa chyba",
@@ -252,8 +251,6 @@
     "CUPPING_SCORE_TOOLTIP": "100-95 = Ohromujúce, 90-94 = Vynikajúce, 85-89 = Veľmi dobré, 80-84 = Dobré, 75-79 = Uspokojivé, 70-74 = Slabé",
     "DETAIL_BREW": "Detaily prípravy",
     "DETAIL_BEAN": "Podrobnosti o zrnách",
-    "DETAIL_MILL": "Detaily mlynčeka",
-    "DETAIL_PREPARATION": "Detaily prípravy",
     "EDIT_BREW": "Upraviť prípravu",
     "ADD_BEAN": "Pridať zrno",
     "EDIT_BEAN": "Upraviť zrno",
@@ -906,7 +903,6 @@
     "UNARCHIVE": "Obnoviť",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "",
-    "COPY": "",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "",
     "PREPARATION_TYPE_CAFEC_FLOWER": "",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "",
@@ -1021,12 +1017,6 @@
             "GAGGIUINO": "Gaggiuino",
             "MOVE2": ""
         },
-        "URL": "URL",
-        "CHOOSE_DEVICE": "Vyberte zariadenie",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Nepodarilo sa nadviazať spojenie so zariadením",
-            "SUCCESFULLY": "Pripojenie k zariadeniu bolo úspešné"
-        },
         "TYPE_XENIA": {
             "TITLE": "Stroj Xenia",
             "PRESS_START_SCRIPT": "Spustiť skript pri štarte",
@@ -1044,8 +1034,6 @@
             "BREW_BY_WEIGHT_ACTIVE": ""
         },
         "API_VERSION": "",
-        "RESIDUAL_LAG_TIME": "",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "",
         "TYPE_METICULOUS": {
             "TITLE": "Stroj Meticulous",
             "NO_PROFILE": "Bez profilu",
@@ -1076,8 +1064,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Zadajte cieľovú hmotnosť nápoja v gramoch",
             "LAST_SHOT": "Posledný shot",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode pracuje len s pripojenou váhou, pripojte nejakú",
-            "WE_COULD_NOT_CONNECT": "Nepodarilo sa pripojiť k zariadeniu",
-            "BREW_BY_WEIGHT_HINT": "Naprogramovaný objem v ml musí byť vyšší ako cieľová hmotnosť v gramoch, aby sa shot zastavil na určenej hmotnosti. Ak to tak nie je, upravte objem v ml."
+            "WE_COULD_NOT_CONNECT": "Nepodarilo sa pripojiť k zariadeniu"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Stroj s Gaggiuinom"
@@ -1344,7 +1331,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Typ skladovania pri zamrazení",
     "BEAN_DATA_FROZEN_NOTE": "",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "",
     "IMPORT_SHOT_FROM_METICULOUS": "Importovať shot",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "",
     "IMPORT_UNSUCCESSFULLY": "Import neúspešný",
@@ -1550,8 +1536,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "Slovenčina",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "Japončina",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "Ruština",
-    "MILL_HAS_ADJUSTABLE_SPEED": "",
-    "MILL_HAS_TIMER": "",
     "PREPARATION_SORT_NAME": "",
     "PREPARATION_SORT_TYPE": "",
     "SCAN_BEAN_QR": "",

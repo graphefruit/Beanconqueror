@@ -542,3 +542,29 @@ export function rowsOf(
       return at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0;
     });
 }
+
+/**
+ * Narrows the brews of a grinder to one bean, preparation and set of burrs
+ * (a row of the grind statistics opens them). A part left out does
+ * not narrow; `burrOf` names the burrs of a row.
+ */
+export interface BrewNarrowing {
+  readonly bean?: string;
+  readonly preparation?: string;
+  readonly burr?: string;
+}
+
+export function narrowRows(
+  rows: readonly BrewListRow[],
+  narrowing: BrewNarrowing,
+  burrOf: (row: BrewListRow) => string,
+): BrewListRow[] {
+  const { bean, preparation, burr } = narrowing;
+  return rows.filter(
+    (row) =>
+      (bean === undefined || row.bean === bean) &&
+      (preparation === undefined ||
+        row.method_of_preparation === preparation) &&
+      (burr === undefined || burrOf(row) === burr),
+  );
+}

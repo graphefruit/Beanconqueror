@@ -1,0 +1,199 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { TranslateModule } from '@ngx-translate/core';
+
+import { ListHeadComponent } from '../list-head.component';
+
+@Component({
+  imports: [ListHeadComponent],
+  template: `<app-list-head
+    title="Mühlen"
+    titleId="mill-title"
+    searchName="Mühlen durchsuchen"
+    [query]="query()"
+    [filterSay]="say()"
+    [searchable]="searchable()"
+    [filterCount]="filters()"
+    (searched)="searches.push($event)"
+    (typing)="typing.push($event)"
+    (filter)="opened = opened + 1"
+  >
+    <button type="button" class="add">Mühle hinzufügen</button>
+  </app-list-head>`,
+})
+class HostComponent {
+  public readonly query = signal('');
+  public readonly filters = signal(0);
+  public readonly searchable = signal(true);
+  public readonly say = signal(
+    'Sortieren und filtern, sortiert nach zuletzt benutzt zuerst',
+  );
+  public readonly searches: string[] = [];
+  public readonly typing: boolean[] = [];
+  public opened = 0;
+}
+
+describe('ListHeadComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function filterButton(): HTMLButtonElement {
+    return element().querySelector('button.filter');
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  /** What the field does when its width changes. */
+  let resized: () => void;
+
+  beforeEach(async () => {
+    spyOn(window, 'ResizeObserver').and.callFake(
+      class {
+        public constructor(callback: () => void) {
+          resized = callback;
+        }
+        public observe(): void {
+          // Resizes come from the test.
+        }
+        public disconnect(): void {
+          // Nothing to stop.
+        }
+      } as unknown as (callback: ResizeObserverCallback) => ResizeObserver,
+    );
+    TestBed.configureTestingModule({
+      imports: [HostComponent, TranslateModule.forRoot()],
+    });
+    fixture = TestBed.createComponent(HostComponent);
+    await settle();
+  });
+
+  it('heads the list with its title, then the search, then what the page adds', () => {
+    const title = element().querySelector('h1');
+    expect(title.textContent.trim()).toBe('Mühlen');
+    expect(title.id).toBe('mill-title');
+    expect(title.getAttribute('tabindex')).toBe('-1');
+
+    const parts = [...element().querySelector('app-list-head').children].map(
+      (part) => part.tagName.toLowerCase() + '.' + part.classList[0],
+    );
+    expect(parts).toEqual(['h1.title', 'div.search-row', 'button.add']);
+
+    const search = element().querySelector<
+      HTMLElement & { placeholder: string }
+    >('ion-searchbar');
+    expect(search.getAttribute('role')).toBe('search');
+    expect(search.placeholder).toBe('Mühlen durchsuchen');
+  });
+
+  it('has one button to sort and filter, named with the sorting', async () => {
+    const buttons = element().querySelectorAll('.search-row > button');
+    expect(buttons.length).toBe(1);
+    expect(filterButton().getAttribute('aria-label')).toBe(
+      'Sortieren und filtern, sortiert nach zuletzt benutzt zuerst',
+    );
+    expect(filterButton().getAttribute('aria-haspopup')).toBe('dialog');
+    expect(filterButton().querySelector('.badge')).toBeNull();
+
+    filterButton().click();
+    expect(fixture.componentInstance.opened).toBe(1);
+
+    fixture.componentInstance.filters.set(2);
+    await settle();
+    const badge = filterButton().querySelector('.badge');
+    expect(badge.textContent.trim()).toBe('2');
+    expect(badge.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('has no button to sort and filter where the list has no sort', async () => {
+    fixture.componentInstance.say.set('');
+    await settle();
+    expect(filterButton()).toBeNull();
+    expect(element().querySelector('ion-searchbar')).not.toBeNull();
+  });
+
+  it('leaves the search and the button out without entries', async () => {
+    fixture.componentInstance.searchable.set(false);
+    await settle();
+    expect(element().querySelector('.search-row')).toBeNull();
+    expect(element().querySelector('h1')).not.toBeNull();
+  });
+
+  it('lines up with the list beside the gutters of a tablet', () => {
+    expect(element().querySelector('app-list-head').classList).toContain(
+      'list-head',
+    );
+  });
+
+  it('says only the short word in the field where its name does not fit', async () => {
+    const search = element().querySelector<
+      HTMLElement & { placeholder: string }
+    >('ion-searchbar');
+    search.style.display = 'block';
+    search.style.flex = 'none';
+    // The app's font settings leave the shorthand "font" empty.
+    const input = search.querySelector('input');
+    input.style.fontSize = '16px';
+    input.style.fontFeatureSettings = '"ss04"';
+
+    search.style.width = '400px';
+    resized();
+    await settle();
+    expect(search.placeholder).toBe('Mühlen durchsuchen');
+
+    search.style.width = '120px';
+    resized();
+    await settle();
+    expect(search.placeholder).toBe('LIST_HEAD_SEARCH_SHORT');
+  });
+
+  it('reports what is typed into the search', () => {
+    const search = element().querySelector('ion-searchbar');
+    search.dispatchEvent(
+      new CustomEvent('ionInput', { detail: { value: 'nic' } }),
+    );
+    search.dispatchEvent(
+      new CustomEvent('ionInput', { detail: { value: null } }),
+    );
+    expect(fixture.componentInstance.searches).toEqual(['nic', '']);
+  });
+
+  it('reports while the search is used, so the "+" can make room', async () => {
+    const search = element().querySelector('ion-searchbar');
+    const typing = fixture.componentInstance.typing;
+    search.dispatchEvent(new CustomEvent('ionFocus'));
+    window.dispatchEvent(new Event('keyboardWillShow'));
+    await settle();
+    search.dispatchEvent(new CustomEvent('ionBlur'));
+    await settle();
+    expect(typing).toEqual([true, false]);
+  });
+
+  it('gives the "+" back once the search is empty and the keyboard closed, though the field keeps the focus', async () => {
+    const search = element().querySelector('ion-searchbar');
+    const typing = fixture.componentInstance.typing;
+    search.dispatchEvent(new CustomEvent('ionFocus'));
+    await settle();
+    // Focus alone, e.g. with a hardware keyboard, is no use yet.
+    expect(typing).toEqual([]);
+
+    fixture.componentInstance.query.set('nic');
+    await settle();
+    expect(typing).toEqual([true]);
+
+    // Clear the search, then close the keyboard with Android back.
+    window.dispatchEvent(new Event('keyboardWillShow'));
+    fixture.componentInstance.query.set('');
+    await settle();
+    expect(typing).toEqual([true]);
+    window.dispatchEvent(new Event('keyboardWillHide'));
+    await settle();
+    expect(typing).toEqual([true, false]);
+  });
+});

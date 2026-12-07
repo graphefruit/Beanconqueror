@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Smazat zelenou kávu? Všechny související pražené kávy i přípravy vaření budou smazány!",
     "DELETE_MILL_QUESTION": "Smazat mlýnek? Všechny související přípravy vaření kávy budou také smazány!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Smazat způsob přípravy? Všechny související přípravy vaření budou také smazány!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Odstranit přípravný nástroj? Všechny s ním spojené přípravy vaření budou aktualizovány.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Aplikaci se nepodařilo správně spustit kvůli chybějícímu souborovému systému",
     "CARE": "Péče",
     "ERROR_OCCURED": "Došlo k chybě",
@@ -252,8 +251,6 @@
     "CUPPING_SCORE_TOOLTIP": "100–95 = ohromující, 90–94 = vynikající, 85–89 = velmi dobré, 80–84 = dobré, 75–79 = ucházející, 70–74 = slabé",
     "DETAIL_BREW": "Podrobnosti o přípravě vaření",
     "DETAIL_BEAN": "Podrobnosti o zrnech",
-    "DETAIL_MILL": "Podrobnosti o mlýnku",
-    "DETAIL_PREPARATION": "Podrobnosti o přípravě",
     "EDIT_BREW": "Upravit přípravu",
     "ADD_BEAN": "Přidat zrnka",
     "EDIT_BEAN": "Upravit zrno",
@@ -906,7 +903,6 @@
     "UNARCHIVE": "Obnovit",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "Zobrazit archivované postupy přípravy vaření na domovské stránce",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "Mají se archivované postupy přípravy vaření zobrazovat na domovské stránce?",
-    "COPY": "Kopírovat",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "Způsob přípravy byl úspěšně zkopírován",
     "PREPARATION_TYPE_CAFEC_FLOWER": "Cafec Flower",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "December Dripper",
@@ -1022,12 +1018,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "URL",
-        "CHOOSE_DEVICE": "Vyberte zařízení",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Připojení zařízení se nepodařilo navázat",
-            "SUCCESFULLY": "Připojení ke stroji bylo úspěšné"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",
             "PRESS_START_SCRIPT": "Spustit skript při spuštění",
@@ -1045,8 +1035,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Nastavení přípravy vaření podle hmotnosti je aktivní"
         },
         "API_VERSION": "Verze API",
-        "RESIDUAL_LAG_TIME": "Zbývající prodleva",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Nastavte čas tak, aby odpovídal zbývajícímu množství vody. S holým portafiltrem budete potřebovat kratší čas, se zobáčkovým delší. Čím pomaleji vaše váha zobrazuje hmotnost, tím větší úpravu času musíte provést.",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous Machine",
             "NO_PROFILE": "Žádný profil",
@@ -1077,8 +1065,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Zadejte cílovou hmotnost nápoje v gramech",
             "LAST_SHOT": "Poslední shot",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Režim baristy funguje pouze s připojenou váhou, prosím, připojte ji.",
-            "WE_COULD_NOT_CONNECT": "Nepodařilo se nám připojit k zařízení",
-            "BREW_BY_WEIGHT_HINT": "Naprogramovaný objem v ml musí být vyšší než cílová hmotnost v gramech, aby se shot zastavil na nastavené hmotnosti. Pokud tomu tak není, upravte prosím objem v ml."
+            "WE_COULD_NOT_CONNECT": "Nepodařilo se nám připojit k zařízení"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"
@@ -1098,18 +1085,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "přístroj GaggiMate",
-            "LATEST_SHOTS": "Nejnovější shoty",
-            "LATEST_SHOTS_DESCRIPTION": "Vyberte, kolik nejnovějších shotů se má načíst z aplikace GaggiMate do importéru",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Seznam posledních shotů není k dispozici, zkontrolujte verzi firmwaru vašeho zařízení GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Žádné shoty nejsou k dispozici",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "K dispozici nejsou žádné shoty kvůli možnému nesouladu verzí. Maximální podporovaná verze souboru: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Nepodařilo se navázat spojení s GaggiMate. Zkontrolujte prosím připojení k síti, adresu URL v nastavení „připojení zařízení“ a verzi firmwaru GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Tento shot již byl importován. Chcete jej importovat znovu?",
-            "CONFIRM_DUPLICATE_IMPORT": "Potvrďte, zda má být již importovaný shot importován znovu",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Tento fazolový shot chybí. Chcete jej přidat?",
-            "CONFIRM_BEAN_ADD": "Zeptat se, zda je třeba doplnit chybějící zrna",
-            "USE_TARGET_TEMPERATURE": "Načíst cílovou teplotu profilu namísto naměřené průměrné teploty",
-            "WRITE_BACK_NOTES": "Při ukládání importované přípravy doplňte v aplikaci GaggiMate hodnocení, dávku, velikost mletí, druh kávových zrn a poznámky k danému shotu, pokud tam ještě nejsou vyplněny.",
             "WRITE_BACK_NOTES_SUCCESS": "Poznámky k shotu v aplikaci GaggiMate byly aktualizovány",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate není dostupný. Vaše příprava byla uložena, ale poznámky k shotu v GaggiMate nebyly aktualizovány.",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Tento shot již v aplikaci GaggiMate není k dispozici, poznámky k shotu nebyly aktualizovány",
@@ -1366,7 +1347,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Typ zamražovacího úložiště",
     "BEAN_DATA_FROZEN_NOTE": "Poznámky o zmražení",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Aktivací této funkce vznikne graf, který bude o jednu sekundu pozadu",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Při ukládání přípravy uložte protokoly přístroje",
     "IMPORT_SHOT_FROM_METICULOUS": "Importovat Shot",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Všechny nalezené položky v seznamu Excelu byly přeměněny na nové zrna, užijte si lahodný nápoj!",
     "IMPORT_UNSUCCESSFULLY": "Import byl neúspěšný",
@@ -1572,8 +1552,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "Slovensky",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "Japonky",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "Rusky",
-    "MILL_HAS_ADJUSTABLE_SPEED": "Má nastavitelnou rychlost",
-    "MILL_HAS_TIMER": "Má časovač",
     "PREPARATION_SORT_NAME": "Jméno přípravy",
     "PREPARATION_SORT_TYPE": "Typ přípravy",
     "SCAN_BEAN_QR": "Naskenujte QR kód",

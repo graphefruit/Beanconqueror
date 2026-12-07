@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { Mill } from '../../../classes/mill/mill';
 import { IGrindScale, IMill } from '../../../interfaces/mill/iMill';
+import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { MillCommands } from '../mill-commands';
@@ -52,6 +53,11 @@ describe('MillCommands', () => {
       storedMill('c'),
       storedMill('d'),
     ]);
+    // Grinder "a" has a brew, "c" has none.
+    db.values.set('BREWS', [
+      { config: { uuid: 'brew', unix_timestamp: 1_700_000_100 }, mill: 'a' },
+    ]);
+    await TestBed.inject(UIBrewStorage).initializeStorage();
     storage = TestBed.inject(UIMillStorage);
     await storage.initializeStorage();
     commands = TestBed.inject(MillCommands);
@@ -154,5 +160,197 @@ describe('MillCommands', () => {
     expect(await commands.unarchive('b')).toBeTrue();
 
     expect(storedOne('b').finished).toBeFalse();
+  });
+
+  it('keeps stored burrs a form left out', async () => {
+    const burrs = [
+      {
+        config: { uuid: 'a', unix_timestamp: 1 },
+        name: 'Original',
+        archived: false,
+      },
+      {
+        config: { uuid: 'ssp', unix_timestamp: 2 },
+        name: 'SSP',
+        archived: false,
+      },
+    ];
+    await commands.edit(formOf('a', { burrs }));
+
+    await commands.edit(formOf('a', { burrs: [] }));
+
+    expect(storedOne('a').burrs.map((burr) => burr.config.uuid)).toEqual([
+      'a',
+      'ssp',
+    ]);
+  });
+
+  describe('merging and splitting', () => {
+    interface StoredBrew {
+      config: { uuid: string };
+      mill: string;
+      mill_burr?: string;
+    }
+    const burrIds = (uuid: string) =>
+      storedOne(uuid).burrs.map((burr) => burr.config.uuid);
+    const brews = () => db.values.get('BREWS') as StoredBrew[];
+    const placed = () =>
+      brews()
+        .map((brew) => [brew.config.uuid, brew.mill, brew.mill_burr ?? ''])
+        .sort();
+
+    beforeEach(async () => {
+      db.values.set('BREWS', [
+        { config: { uuid: 'b1', unix_timestamp: 1_700_000_100 }, mill: 'a' },
+        { config: { uuid: 'b2', unix_timestamp: 1_700_000_200 }, mill: 'c' },
+        { config: { uuid: 'b3', unix_timestamp: 1_700_000_300 }, mill: 'c' },
+        { config: { uuid: 'b4', unix_timestamp: 1_700_000_400 }, mill: 'd' },
+      ]);
+      await TestBed.inject(UIBrewStorage).initializeStorage();
+    });
+
+    it('moves the brews in one save, sets their burrs and archives the source', async () => {
+      const writes = db.writes('BREWS');
+
+      expect(
+        await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original'),
+      ).toBe('merged');
+
+      expect(db.writes('BREWS')).toBe(writes + 1);
+      expect(brews().length).toBe(4);
+      expect(placed()).toEqual([
+        ['b1', 'a', ''],
+        ['b2', 'a', 'c'],
+        ['b3', 'a', 'c'],
+        ['b4', 'd', ''],
+      ]);
+      expect(burrIds('a')).toEqual(['a', 'c']);
+      expect(storedOne('c').finished).toBeTrue();
+      // Never deleted.
+      expect(db.uuids('MILL')).toContain('c');
+    });
+
+    it('splits the burrs back: every brew where it was before', async () => {
+      await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original');
+
+      expect(await commands.split('a', 'c')).toBe(storedOne('c').name);
+
+      expect(placed()).toEqual([
+        ['b1', 'a', ''],
+        ['b2', 'c', ''],
+        ['b3', 'c', ''],
+        ['b4', 'd', ''],
+      ]);
+      expect(storedOne('c').finished).toBeFalse();
+      expect(storedOne('a').burrs.map((burr) => burr.archived)).toEqual([
+        false,
+        true,
+      ]);
+    });
+
+    it('makes a new grinder for burrs that came from none', async () => {
+      const uuid = 'rc';
+      await commands.edit(
+        formOf('a', {
+          burrs: [
+            {
+              config: { uuid: 'a', unix_timestamp: 1 },
+              name: 'Original',
+              archived: false,
+            },
+            {
+              config: { uuid, unix_timestamp: 2 },
+              name: 'Red Clix',
+              archived: false,
+            },
+          ],
+        }),
+      );
+      db.values.set('BREWS', [
+        {
+          config: { uuid: 'b1', unix_timestamp: 1_700_000_100 },
+          mill: 'a',
+          mill_burr: uuid,
+        },
+      ]);
+      await TestBed.inject(UIBrewStorage).initializeStorage();
+
+      expect(await commands.split('a', uuid)).toBe('Red Clix');
+
+      expect(storedOne(uuid).name).toBe('Red Clix');
+      expect(placed()).toEqual([['b1', uuid, '']]);
+    });
+
+    it('takes the burrs back when the brews cannot be saved', async () => {
+      const before = JSON.stringify(storedOne('a'));
+      db.failingWrites.add('BREWS');
+
+      expect(
+        await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original'),
+      ).toBe('unchanged');
+
+      db.failingWrites.delete('BREWS');
+      expect(JSON.stringify(storedOne('a').burrs)).toBe(
+        JSON.stringify(JSON.parse(before).burrs),
+      );
+      expect(storedOne('c').finished).toBeFalse();
+      expect(placed()).toEqual([
+        ['b1', 'a', ''],
+        ['b2', 'c', ''],
+        ['b3', 'c', ''],
+        ['b4', 'd', ''],
+      ]);
+    });
+
+    /** Grinders can no longer be stored once the brews are saved. */
+    function failMillsAfterBrews(): void {
+      const storage = TestBed.inject(UIBrewStorage);
+      const apply = storage.applyChanges.bind(storage);
+      spyOn(storage, 'applyChanges').and.callFake(async (...args) => {
+        const result = await apply(...args);
+        db.failingWrites.add('MILL');
+        return result;
+      });
+    }
+
+    it('says when only archiving the source failed: the brews are moved', async () => {
+      failMillsAfterBrews();
+
+      expect(
+        await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original'),
+      ).toBe('moved');
+
+      expect(placed()).toEqual([
+        ['b1', 'a', ''],
+        ['b2', 'a', 'c'],
+        ['b3', 'a', 'c'],
+        ['b4', 'd', ''],
+      ]);
+      expect(storedOne('c').finished).toBeFalse();
+    });
+
+    it('does not report a split done when the burrs stay current', async () => {
+      await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original');
+      failMillsAfterBrews();
+
+      expect(await commands.split('a', 'c')).toBeUndefined();
+
+      expect(placed()).toContain(['b2', 'c', '']);
+    });
+
+    it('merges nothing into an archived grinder or into itself', async () => {
+      const writes = db.writes('MILL');
+
+      expect(await commands.merge('b', [{ uuid: 'c', name: 'x' }], 'O')).toBe(
+        'unchanged',
+      );
+      expect(await commands.merge('a', [{ uuid: 'a', name: 'x' }], 'O')).toBe(
+        'unchanged',
+      );
+      expect(await commands.merge('a', [], 'O')).toBe('unchanged');
+      expect(await commands.split('a', 'a')).toBeUndefined();
+
+      expect(db.writes('MILL')).toBe(writes);
+    });
   });
 });

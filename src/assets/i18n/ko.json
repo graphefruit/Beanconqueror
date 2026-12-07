@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "",
     "DELETE_MILL_QUESTION": "",
     "DELETE_PREPARATION_METHOD_QUESTION": "",
-    "DELETE_PREPARATION_TOOL_QUESTION": "",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "",
     "CARE": "",
     "ERROR_OCCURED": "",
@@ -252,8 +251,6 @@
     "CUPPING_SCORE_TOOLTIP": "",
     "DETAIL_BREW": "",
     "DETAIL_BEAN": "",
-    "DETAIL_MILL": "",
-    "DETAIL_PREPARATION": "",
     "EDIT_BREW": "",
     "ADD_BEAN": "",
     "EDIT_BEAN": "",
@@ -906,7 +903,6 @@
     "UNARCHIVE": "",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "",
-    "COPY": "",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "",
     "PREPARATION_TYPE_CAFEC_FLOWER": "",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "",
@@ -1021,12 +1017,6 @@
             "GAGGIUINO": "",
             "MOVE2": ""
         },
-        "URL": "",
-        "CHOOSE_DEVICE": "",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "",
-            "SUCCESFULLY": ""
-        },
         "TYPE_XENIA": {
             "TITLE": "",
             "PRESS_START_SCRIPT": "",
@@ -1044,8 +1034,6 @@
             "BREW_BY_WEIGHT_ACTIVE": ""
         },
         "API_VERSION": "",
-        "RESIDUAL_LAG_TIME": "",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "",
         "TYPE_METICULOUS": {
             "TITLE": "",
             "NO_PROFILE": "",
@@ -1076,8 +1064,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "",
             "LAST_SHOT": "",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "",
-            "WE_COULD_NOT_CONNECT": "",
-            "BREW_BY_WEIGHT_HINT": ""
+            "WE_COULD_NOT_CONNECT": ""
         },
         "TYPE_GAGGIUINO": {
             "TITLE": ""
@@ -1344,7 +1331,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "",
     "BEAN_DATA_FROZEN_NOTE": "",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "",
     "IMPORT_SHOT_FROM_METICULOUS": "",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "",
     "IMPORT_UNSUCCESSFULLY": "",
@@ -1550,8 +1536,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "슬로바키아어",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "일본어",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "러시아어",
-    "MILL_HAS_ADJUSTABLE_SPEED": "",
-    "MILL_HAS_TIMER": "",
     "PREPARATION_SORT_NAME": "",
     "PREPARATION_SORT_TYPE": "",
     "SCAN_BEAN_QR": "",

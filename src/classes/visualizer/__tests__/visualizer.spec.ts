@@ -1,5 +1,6 @@
 import BaristamodeBrew from '../../brew/baristamodeBrew';
 import { Brew } from '../../brew/brew';
+import { Mill } from '../../mill/mill';
 import { Visualizer } from '../visualizer';
 
 describe('Visualizer', () => {
@@ -58,6 +59,20 @@ describe('Visualizer', () => {
       visualizer.brew.note = 'Sweet';
       visualizer.mapBeanShares('A 9 g, B 9 g');
       expect(visualizer.brew.note).toBe('Sweet\nA 9 g, B 9 g');
+    });
+  });
+
+  describe('mapMill', () => {
+    it('names the burrs of a brew in brackets after the grinder', () => {
+      const mill = new Mill();
+      mill.name = 'DF64 Gen 2';
+      const visualizer = new Visualizer();
+
+      visualizer.mapMill(mill, 'SSP MP');
+      expect(visualizer.mill.name).toBe('DF64 Gen 2 (SSP MP)');
+
+      visualizer.mapMill(mill);
+      expect(visualizer.mill.name).toBe('DF64 Gen 2');
     });
   });
 });

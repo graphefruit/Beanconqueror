@@ -101,12 +101,7 @@ test.describe('welcome dialog', () => {
     ).toBeVisible();
     await welcomeStep(page, 2).getByRole('button', { name: 'Skip' }).click();
 
-    await expectWelcomeStep(
-      page,
-      3,
-      'Add preparation method',
-      'Preparation method',
-    );
+    await expectWelcomeStep(page, 3, 'Add preparation', 'Preparation');
     await welcomeStep(page, 3).getByRole('button', { name: 'Skip' }).click();
 
     await expectWelcomeStep(page, 4, 'First Grinder', 'Grinder');
@@ -182,12 +177,7 @@ test.describe('welcome dialog', () => {
     ).toBeAttached();
     await page.getByRole('button', { name: 'Cancel' }).click();
 
-    await expectWelcomeStep(
-      page,
-      3,
-      'Add preparation method',
-      'Preparation method',
-    );
+    await expectWelcomeStep(page, 3, 'Add preparation', 'Preparation');
   });
 });
 

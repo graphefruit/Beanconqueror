@@ -1,4 +1,4 @@
-import { DecimalPipe, KeyValuePipe } from '@angular/common';
+import { DecimalPipe, KeyValuePipe, NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -49,6 +49,7 @@ import { Chart, ChartConfiguration } from 'chart.js';
 import moment from 'moment';
 
 import {
+  aroundBlocks,
   BREW_DETAIL_FIELDS,
   brewFieldLayout,
 } from '../../../brew-session/rules/brewFieldLayout';
@@ -100,8 +101,12 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
 
-/** Lays out a brew whose preparation method is gone, as `getPreparation()` does. */
-const NO_PREPARATION = new Preparation();
+/**
+ * Lays out a brew whose preparation method is gone, as `getPreparation()`
+ * does. Made on first use: the class of a method reaches this file through
+ * its helpers, so it may not be defined yet while this file loads.
+ */
+let noPreparation: Preparation | undefined;
 
 @Component({
   selector: 'brew-detail',
@@ -109,6 +114,7 @@ const NO_PREPARATION = new Preparation();
   styleUrls: ['./brew-detail.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     ItemButtonDirective,
     BrewGraphViewComponent,
     PhotoViewComponent,
@@ -197,15 +203,6 @@ export class BrewDetailComponent {
   protected readonly mill = computed(() => this.data().getMill());
   private readonly beanNames = inject(BrewBeanNames);
   protected readonly beans = computed(() => this.beanNames.view(this.data()));
-  protected readonly uiShowSectionBeforeBrew = computed(() =>
-    this.uiBrewHelper.showSectionBeforeBrew(this.choosenPreparation()),
-  );
-  protected readonly uiShowSectionWhileBrew = computed(() =>
-    this.uiBrewHelper.showSectionWhileBrew(this.choosenPreparation()),
-  );
-  protected readonly uiShowSectionAfterBrew = computed(() =>
-    this.uiBrewHelper.showSectionAfterBrew(this.choosenPreparation()),
-  );
   protected readonly uiShowCupping = computed(() =>
     this.uiBrewHelper.showCupping(this.data()),
   );
@@ -216,7 +213,8 @@ export class BrewDetailComponent {
   );
   private readonly preparations = inject(PreparationStore).entries;
   /**
-   * The shown fields of each section, in the configured order. They follow
+   * The shown fields, in the configured order, with the place of the machine
+   * among them. They follow
    * changes of settings and preparation while the details are open, e.g. when
    * the brew is edited from here.
    */
@@ -224,12 +222,28 @@ export class BrewDetailComponent {
     const uuid = this.data().method_of_preparation;
     const preparation =
       this.preparations().find((entry) => entry.config.uuid === uuid) ??
-      NO_PREPARATION;
+      (noPreparation ??= new Preparation());
     return brewFieldLayout(
       BREW_DETAIL_FIELDS,
       this.shownSettings(),
       preparation,
     );
+  });
+  /** The machine of a Sanremo brew stands among the fields. */
+  protected readonly machineShown = computed(
+    () =>
+      this.data()?.preparationDeviceBrew?.type ===
+      PreparationDeviceType.SANREMO_YOU,
+  );
+  /**
+   * The fields before and after the machine; without it they are one card,
+   * as in the form (V5 T6 point 4).
+   */
+  protected readonly fields = computed(() => {
+    const around = aroundBlocks(this.brewFields());
+    return this.machineShown()
+      ? around
+      : { before: [], after: [...around.before, ...around.after] };
   });
 
   constructor() {
@@ -547,7 +561,6 @@ export class BrewDetailComponent {
 
   protected readonly BREW_FUNCTION_PIPE_ENUM = BREW_FUNCTION_PIPE_ENUM;
   protected readonly MILL_FUNCTION_PIPE_ENUM = MILL_FUNCTION_PIPE_ENUM;
-  protected readonly PreparationDeviceType = PreparationDeviceType;
   protected readonly PREPARATION_DEVICE_TYPE_ENUM = PreparationDeviceType;
   protected readonly SanremoYOUMode = SanremoYOUMode;
 }

@@ -186,7 +186,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "確定要刪除這款生豆嗎？ 所有相關的咖啡豆以及萃取資料都將被刪除！",
     "DELETE_MILL_QUESTION": "確定要刪除這個研磨機嗎？ 所有相關的萃取資料也將被刪除！",
     "DELETE_PREPARATION_METHOD_QUESTION": "確定要刪除這個器具嗎？ 所有相關的萃取資料也將被刪除！",
-    "DELETE_PREPARATION_TOOL_QUESTION": "確定要刪除這個工具嗎？ 所有相關的萃取資料也將被刪除。",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "由於缺少檔案系統，應用程式無法正確啟動",
     "CARE": "關心",
     "ERROR_OCCURED": "出現錯誤",
@@ -252,8 +251,6 @@
     "CUPPING_SCORE_TOOLTIP": "100-95 = 令人震驚，90-94 = 傑出，85-89 = 非常好，80-84 = 好，75-79 = 一般，70-74 = 差",
     "DETAIL_BREW": "萃取詳情",
     "DETAIL_BEAN": "咖啡豆詳情",
-    "DETAIL_MILL": "研磨機詳情",
-    "DETAIL_PREPARATION": "準備萃取",
     "EDIT_BREW": "編輯萃取",
     "ADD_BEAN": "添加咖啡豆",
     "EDIT_BEAN": "編輯咖啡豆",
@@ -906,7 +903,6 @@
     "UNARCHIVE": "取消歸檔",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "在儀錶盤上顯示已歸檔的萃取",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "已歸檔的萃取應該顯示在主頁上嗎？",
-    "COPY": "複製",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "杯測方法複製成功",
     "PREPARATION_TYPE_CAFEC_FLOWER": "Cafec 花辦濾杯(Cafec Flower)",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "December 可調咖啡濾杯(December Dripper)",
@@ -1022,12 +1018,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "URL",
-        "CHOOSE_DEVICE": "選擇設備",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "無法連接到設備",
-            "SUCCESFULLY": "已成功連接到設備"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia 機器",
             "PRESS_START_SCRIPT": "設備啟動時執行腳本",
@@ -1045,8 +1035,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "按重量啟動萃取"
         },
         "API_VERSION": "API 版本",
-        "RESIDUAL_LAG_TIME": "殘留延遲時間",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "設置時間以匹配剩餘的水量。使用無底手柄時，你需要設定一個較短的時間；使用有底手柄時，則需要設定一個較長的時間。如果秤的重量資料傳輸的越慢，你需要調整的時間就越多",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous 咖啡機",
             "NO_PROFILE": "無設定檔",
@@ -1077,8 +1065,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "以克為單位輸入目標萃取量",
             "LAST_SHOT": "上一杯",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "連接了電子秤才能使用咖啡師模式，請連接一台",
-            "WE_COULD_NOT_CONNECT": "我們無法連接到機器。",
-            "BREW_BY_WEIGHT_HINT": "設定的容量(mL)必須高於目標重量(g)，萃取才能在設定的重量停止。否則，請調整容量(mL)。"
+            "WE_COULD_NOT_CONNECT": "我們無法連接到機器。"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"
@@ -1098,18 +1085,12 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate機器",
-            "LATEST_SHOTS": "最後的箤取",
-            "LATEST_SHOTS_DESCRIPTION": "選擇要從 GaggiMate 載入到匯入器的最後箤取數量。",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "最近箤取清單不可用，請檢查您的 GaggiMate 的韌體版本。",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "沒有箤取記錄",
             "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "由於版本可能不匹配，暫無箤取表。支援的最高檔案版本：{{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "無法連線到 GaggiMate，請檢查您的網路連線、「裝置連線」設定中的 URL 以及 GaggiMate 韌體版本。",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "此箤取已被匯入，是否再次匯入?",
-            "CONFIRM_DUPLICATE_IMPORT": "確認是否需要重覆匯入此箤取",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "這款咖啡豆沒有資料。你想添加嗎？",
-            "CONFIRM_BEAN_ADD": "詢問是否需要加入缺少的咖啡豆",
-            "USE_TARGET_TEMPERATURE": "導入目標溫度曲線，而不是測量的平均值。",
-            "WRITE_BACK_NOTES": "儲存導入的咖啡箤取記錄時，如果 GaggiMate 上的評分、咖啡粉量、研磨度、咖啡豆和備註資訊為空，請將其添加到記錄中。",
             "WRITE_BACK_NOTES_SUCCESS": "GaggiMate 的箤取說明已更新",
             "WRITE_BACK_NOTES_ERROR": "無法連接 GaggiMate。您的箤取記錄已保存，但 GaggiMate 上的箤取筆記未更新。",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "此箤取已從 GaggiMate 中刪除，箤取註解未被更新。",
@@ -1366,7 +1347,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "冷凍儲存類型",
     "BEAN_DATA_FROZEN_NOTE": "冰凍風味敘述",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "啟動此功能後，圖表將落後一秒",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "保存萃取時保存機器日誌",
     "IMPORT_SHOT_FROM_METICULOUS": "導入一個萃取記錄",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "所有在excel列表中找到的條目，都被轉換成新的豆子，享受美味的萃取！",
     "IMPORT_UNSUCCESSFULLY": "導入失敗",
@@ -1572,8 +1552,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "斯洛伐克語",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "日語",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "俄語",
-    "MILL_HAS_ADJUSTABLE_SPEED": "可調節速度",
-    "MILL_HAS_TIMER": "有定時器",
     "PREPARATION_SORT_NAME": "準備名稱",
     "PREPARATION_SORT_TYPE": "準備類別",
     "SCAN_BEAN_QR": "掃描二維碼",

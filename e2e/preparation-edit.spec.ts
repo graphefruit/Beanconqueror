@@ -1,81 +1,65 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, showTab } from './support/beans';
+import { dialogsClosed } from './support/beans';
 import {
+  addToolInForm,
   createPreparationDataSet,
+  dialogTitled,
   ESPRESSO_NOTE,
+  formName,
+  openEditForm,
+  pageTools,
   preparationAction,
   preparationCard,
-  preparationField,
+  preparationForm,
   preparationNames,
   PREPARATIONS,
-  preparationSegment,
   seededPreparation,
   startWithPreparations,
   storedPreparation,
   storedPreparations,
   toolChips,
-  toolField,
   TOOLS,
 } from './support/preparations';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Characterization of editing and showing a preparation method as it works today: what "Save"
- * stores, that leaving the dialog drops the changes without a question, archiving from the
- * dialog, and the read-only details with the use of each tool.
+ * Editing and duplicating a preparation method in the one form (V4 K08, K09): what "Save"
+ * stores, that closing with changes asks first, changing the type on the grid and the page of
+ * accessories. The detail has a spec of its own (preparation-detail.spec.ts).
  */
 
-const notes = (page: Page) =>
-  page.getByRole('textbox', { name: 'Notes', disabled: false });
-
-async function openEdit(page: Page, name: string): Promise<void> {
-  await preparationAction(page, name, 'Edit');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Edit preparation method' }),
-  ).toBeVisible();
-}
+const note = (page: Page) =>
+  preparationForm(page).getByRole('textbox', { name: 'Note' });
 
 test('saving an edited method stores the changed values', async ({ page }) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);
   const before = seededPreparation(data, PREPARATIONS.espresso);
 
-  await openEdit(page, PREPARATIONS.espresso);
+  await openEditForm(page, PREPARATIONS.espresso);
   await expect(
-    page.getByRole('button', { name: /^Preparation method, / }),
-  ).toHaveAccessibleName('Preparation method, Espresso Machine');
-  await expect(preparationField(page, 'Name*')).toHaveValue(
-    PREPARATIONS.espresso,
-  );
+    preparationForm(page).getByRole('button', { name: /^Type, / }),
+  ).toHaveAccessibleName('Type, Espresso Machine');
+  await expect(formName(page)).toHaveValue(PREPARATIONS.espresso);
   await expect(
-    page.getByRole('button', { name: /^Preparation style, / }),
-  ).toHaveAccessibleName('Preparation style, Espresso');
-  await expect(notes(page)).toHaveValue(ESPRESSO_NOTE);
-  await expect(
-    page.getByRole('checkbox', { name: 'Archived?' }),
-  ).not.toBeChecked();
-  // Without tools there is nothing to sort.
-  await expect(
-    page.getByRole('button', { name: 'Sort preparation tools' }),
-  ).toBeDisabled();
+    preparationForm(page).getByRole('button', { name: /^Style, / }),
+  ).toHaveAccessibleName('Style, Espresso');
+  await expect(note(page)).toHaveValue(ESPRESSO_NOTE);
 
-  await preparationField(page, 'Name*').fill('Lever machine');
-  await notes(page).fill('New gasket');
-  // A tool typed but not added is added by "Save".
-  await toolField(page).fill('Bottomless portafilter');
+  await formName(page).fill('Lever machine');
+  await note(page).fill('New gasket');
+  await addToolInForm(page, 'Bottomless portafilter');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Preparation has been edited')).toBeVisible();
   await dialogsClosed(page);
   await expect(preparationCard(page, 'Lever machine')).toBeVisible();
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.v60,
-    'Lever machine',
-    PREPARATIONS.jebena,
-  ]);
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual(['Lever machine', PREPARATIONS.v60, PREPARATIONS.jebena]);
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
   const stored = await storedPreparation(page, 'Lever machine');
@@ -105,160 +89,143 @@ test('saving an edited method stores the changed values', async ({ page }) => {
   ).toEqual(data.PREPARATION.filter((entry) => entry !== before));
 });
 
-test('choosing another type sets its style', async ({ page }) => {
-  await startWithPreparations(page);
+test('another type on the grid sets its style and keeps the name and the fields', async ({
+  page,
+}) => {
+  const data = createPreparationDataSet();
+  await startWithPreparations(page, data);
+  const before = seededPreparation(data, PREPARATIONS.v60);
 
-  await openEdit(page, PREPARATIONS.jebena);
+  await openEditForm(page, PREPARATIONS.v60);
   await expect(
-    page.getByRole('button', { name: /^Preparation style, / }),
-  ).toHaveAccessibleName('Preparation style, Immersion');
-  await expect(
-    page.getByRole('button', { name: /^Preparation method, / }),
-  ).toHaveAccessibleName('Preparation method, Custom preparation method');
-  // Opened from the keyboard: Ionic layers the select's visible wrapper over its button.
-  await page.getByRole('button', { name: /^Preparation method, / }).focus();
-  await page.keyboard.press('Enter');
-  const types = page.getByRole('alertdialog', { name: 'Preparation method' });
-  await types
-    .getByRole('radio', { name: 'Espresso Machine', exact: true })
+    preparationForm(page).getByRole('button', { name: /^Type, / }),
+  ).toHaveAccessibleName('Type, V60');
+  await preparationForm(page)
+    .getByRole('button', { name: /^Type, / })
     .click();
-  await types.getByRole('button', { name: 'Choose' }).click();
-  await expect(types).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: /^Preparation style, / }),
-  ).toHaveAccessibleName('Preparation style, Espresso');
-  // The name stays.
-  await expect(preparationField(page, 'Name*')).toHaveValue(
-    PREPARATIONS.jebena,
-  );
+    page.getByRole('heading', { level: 1, name: 'Change type' }),
+  ).toBeVisible();
+  const types = dialogTitled(page, 'Change type');
+  await expect(
+    types.getByRole('button', { name: 'V60', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await types
+    .getByRole('button', { name: 'Espresso Machine', exact: true })
+    .click();
+  await expect(
+    preparationForm(page).getByRole('button', { name: /^Style, / }),
+  ).toHaveAccessibleName('Style, Espresso');
+  await expect(formName(page)).toHaveValue(PREPARATIONS.v60);
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
 
-  const stored = await storedPreparation(page, PREPARATIONS.jebena);
+  const stored = await storedPreparation(page, PREPARATIONS.v60);
   expect([stored?.type, stored?.style_type]).toEqual([
     'PORTAFILTER',
     'ESPRESSO',
   ]);
+  // The fields of the method stay as they were.
+  expect(stored?.use_custom_parameters).toBe(before.use_custom_parameters);
 });
 
 test('a method without a name is not saved', async ({ page }) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);
 
-  await openEdit(page, PREPARATIONS.v60);
-  await preparationField(page, 'Name*').fill('');
+  await openEditForm(page, PREPARATIONS.v60);
+  await formName(page).fill('');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await expect(preparationField(page, 'Name*')).toHaveAttribute(
-    'aria-invalid',
-    'true',
-  );
+  await expect(formName(page)).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await dialogsClosed(page);
-  expect(await storedPreparations(page)).toEqual(data.PREPARATION);
+  await expect.poll(() => storedPreparations(page)).toEqual(data.PREPARATION);
 });
 
-test('leaving the dialog drops the changes without a question', async ({
+test('closing with changes asks first; closing without them does not', async ({
   page,
 }) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);
 
-  for (const leave of [
-    () => page.getByRole('button', { name: 'Cancel' }).click(),
-    () => page.getByRole('button', { name: 'Back', exact: true }).click(),
-  ]) {
-    await openEdit(page, PREPARATIONS.v60);
-    await preparationField(page, 'Name*').fill('Changed');
-    await toolField(page).fill('Kalita filter');
-    await page.getByRole('button', { name: 'Add tool' }).click();
-    await leave();
-    await dialogsClosed(page);
-  }
-
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.v60,
-    PREPARATIONS.espresso,
-    PREPARATIONS.jebena,
-  ]);
-  expect(await storedPreparations(page)).toEqual(data.PREPARATION);
-  await openEdit(page, PREPARATIONS.v60);
+  await openEditForm(page, PREPARATIONS.v60);
   await expect
-    .poll(() => toolChips(page, 'preparation-edit'))
-    .toEqual([TOOLS.paper, TOOLS.metal, TOOLS.cloth]);
+    .poll(() => toolChips(page))
+    .toEqual([`${TOOLS.paper} ✓`, `${TOOLS.metal} ✓`, TOOLS.cloth]);
+  await page.getByRole('button', { name: 'Close editing' }).click();
+  await dialogsClosed(page);
+
+  await openEditForm(page, PREPARATIONS.v60);
+  await formName(page).fill('Changed');
+  await preparationForm(page)
+    .getByRole('button', { name: TOOLS.paper })
+    .click();
+  await page.getByRole('button', { name: 'Close editing' }).click();
+  const question = page.getByRole('alertdialog');
+  await expect(question).toBeVisible();
+  await question.getByRole('button', { name: 'Yes', exact: true }).click();
+  await dialogsClosed(page);
+
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual([PREPARATIONS.espresso, PREPARATIONS.v60, PREPARATIONS.jebena]);
+  await expect.poll(() => storedPreparations(page)).toEqual(data.PREPARATION);
 });
 
-test('"Archived?" in the dialog moves the method to the archive', async ({
+test('"Duplicate" opens the form of a copy, which only "Save" adds', async ({
   page,
 }) => {
-  await startWithPreparations(page);
+  const data = createPreparationDataSet();
+  await startWithPreparations(page, data);
 
-  await openEdit(page, PREPARATIONS.jebena);
-  await page.getByRole('checkbox', { name: 'Archived?' }).click();
+  await preparationAction(page, PREPARATIONS.espresso, 'Duplicate');
+  await expect(
+    preparationForm(page).getByText(
+      `Copy of ${PREPARATIONS.espresso} with type, style, accessories, fields and note.`,
+    ),
+  ).toBeVisible();
+  await expect(formName(page)).toHaveValue(`Copy of ${PREPARATIONS.espresso}`);
+  await expect(formName(page)).toBeFocused();
+  await expect.poll(() => storedPreparations(page)).toEqual(data.PREPARATION);
+
   await page.getByRole('button', { name: 'Save' }).click();
+  await expect(toast(page, 'Preparation copied successfully')).toBeVisible();
   await dialogsClosed(page);
-
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.v60,
-    PREPARATIONS.espresso,
+  const copy = (await storedPreparations(page)).at(-1)!;
+  expect([copy.name, copy.note, copy.type]).toEqual([
+    `Copy of ${PREPARATIONS.espresso}`,
+    ESPRESSO_NOTE,
+    'PORTAFILTER',
   ]);
-  await showTab(preparationSegment(page, 'Archive'));
-  // As stored, not by name.
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.jebena,
-    PREPARATIONS.archived,
-  ]);
-  expect((await storedPreparation(page, PREPARATIONS.jebena))?.finished).toBe(
-    true,
-  );
 });
 
-test('a tap on a card and "Details" show the method read-only', async ({
+test('the page of accessories stores a new accessory, and the form keeps it', async ({
   page,
 }) => {
   await startWithPreparations(page);
-  const details = page.getByRole('dialog', { name: 'Preparation details' });
 
-  for (const open of [
-    () => preparationCard(page, PREPARATIONS.v60).locator('ion-card').click(),
-    () => preparationAction(page, PREPARATIONS.v60, 'Details'),
-  ]) {
-    await open();
-    await expect(details).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Preparation details' }),
-    ).toBeVisible();
-    const detail = page.locator('app-preparation-detail');
-    await expect(detail.locator('ion-item')).toHaveText([
-      /Preparation method:\s*V60/,
-      /Name:\s*V60/,
-      /Preparation style:\s*Pourover/,
-      /Preparation tools:/,
-      /Notes:/,
-    ]);
-    // Every tool, the archived one as well, with the number of brews it was used in.
-    await expect(detail.locator('ion-chip')).toHaveText([
-      /^Paper filter\s*2$/,
-      /^Metal filter\s*1$/,
-      /^Cloth filter\s*1$/,
-    ]);
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    await dialogsClosed(page);
-  }
+  await openEditForm(page, PREPARATIONS.v60);
+  await page.getByRole('button', { name: 'Manage accessories' }).click();
+  const tools = dialogTitled(page, 'Accessories');
+  await expect
+    .poll(() => pageTools(page))
+    .toEqual([`${TOOLS.paper}, 2 brews`, `${TOOLS.metal}, 1 brew`]);
+  await expect(tools.getByText('Archive · 1 accessory')).toBeVisible();
+  await tools.getByText('Add accessory').click();
+  await page.getByRole('alertdialog').getByRole('textbox').fill('Kettle');
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Save' })
+    .click();
+  await expect.poll(() => pageTools(page)).toContain('Kettle, 0 brews');
+  await tools.getByRole('button', { name: 'Back to Edit preparation' }).click();
 
-  await preparationAction(page, PREPARATIONS.espresso, 'Details');
-  // The content is there before the dialog opens, while the menu still closes and the page with
-  // its own "Back" can still be reached.
-  await expect(details).toBeVisible();
-  const detail = page.locator('app-preparation-detail');
-  await expect(detail.locator('ion-chip')).toHaveCount(0);
-  await expect(detail.locator('ion-item').nth(3)).toHaveText(
-    /Preparation tools:\s*-/,
-  );
-  await expect(detail.locator('pre')).toHaveText(ESPRESSO_NOTE, {
-    useInnerText: true,
-  });
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect
+    .poll(() => toolChips(page))
+    .toEqual([`${TOOLS.paper} ✓`, `${TOOLS.metal} ✓`, TOOLS.cloth, 'Kettle ✓']);
+  // Stored by the page already: closing the form does not ask.
+  await page.getByRole('button', { name: 'Close editing' }).click();
   await dialogsClosed(page);
+  const v60 = await storedPreparation(page, PREPARATIONS.v60);
+  expect(v60?.tools.map((tool) => tool.name)).toContain('Kettle');
 });

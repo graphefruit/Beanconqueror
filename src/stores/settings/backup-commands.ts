@@ -55,7 +55,9 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIUpdate } from '../../services/uiUpdate';
 import { UiVersionStorage } from '../../services/uiVersionStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
+import { flatBrewOrderStored } from '../brews/brew-field-order-rules';
 import { StoreHub } from '../core/store-hub';
+import { SanremoProfileStorage } from '../sanremo/sanremo-profile-storage';
 import {
   BackupContent,
   backupToImport,
@@ -168,6 +170,7 @@ export class BackupCommands {
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiBaristamodeBrewStorage = inject(UIBaristamodeBrewStorage);
+  private readonly sanremoProfileStorage = inject(SanremoProfileStorage);
   private readonly uiGraphStorage = inject(UIGraphStorage);
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
@@ -201,6 +204,33 @@ export class BackupCommands {
   /** Whether an import saves the current data first; not in the browser. */
   public savesBackupBeforeImport(): boolean {
     return this.uiExportImportHelper.savesBackupBeforeImport();
+  }
+
+  /**
+   * Saves all data into a backup file before a change of many brews
+   * (deleting with brews, merging, splitting); false when that failed, and
+   * nothing may be changed.
+   */
+  public backupBeforeChange(): Promise<boolean> {
+    return this.uiExportImportHelper.writeBackupBeforeChange();
+  }
+
+  /**
+   * Saves all data into a backup file before the order of the brew fields is
+   * stored as one list for the first time on this installation; false when
+   * that failed. Later lists need none, so sorting a 30,000-brew installation
+   * waits for a full export once.
+   */
+  public backupBeforeFirstFlatBrewOrder(): Promise<boolean> {
+    const stored = [
+      this.uiSettingsStorage.getSettings().brew_order,
+      ...this.uiPreparationStorage
+        .getAllEntries()
+        .map((preparation) => preparation.brew_order),
+    ];
+    return flatBrewOrderStored(stored)
+      ? Promise.resolve(true)
+      : this.backupBeforeChange();
   }
 
   /** What the device holds, compared with a file before an import. */
@@ -301,6 +331,7 @@ export class BackupCommands {
             this.uiGraphStorage,
             this.uiMillStorage,
             this.uiBaristamodeBrewStorage,
+            this.sanremoProfileStorage,
           ].map((storage) => storage.getDBPath()),
           this.settingsStore.settings(),
         ),
@@ -849,6 +880,7 @@ export class BackupCommands {
       this.uiWaterStorage,
       this.uiGraphStorage,
       this.uiBaristamodeBrewStorage,
+      this.sanremoProfileStorage,
     ];
     const notRead: string[] = [];
     for (const storage of storages) {

@@ -1,6 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 
+import { OrderBrewParameter } from '../../classes/parameter/orderBrewParameter';
 import { EXPERIENCE_MODE_ENUM } from '../../enums/settings/experienceMode';
+import {
+  DEFAULT_BREW_FIELD_ORDER,
+  newInstallBrewOrder,
+  readBrewFieldOrder,
+  StoredBrewOrder,
+} from '../../stores/brews/brew-field-order-rules';
+import { newInstallationSettings } from '../../stores/settings/settings-rules';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
@@ -160,6 +168,70 @@ describe('UISettingsStorage experience mode for created settings', () => {
     expect(
       (storage.data.get('SETTINGS') as { wake_lock: boolean }[])[0].wake_lock,
     ).toBeTrue();
+  });
+
+  it('sorts the brew fields of created settings by topic', async () => {
+    const storage = createStorage({
+      VERSION: [{ updatedDataVersions: [] }],
+    });
+
+    const settingsStorage = await startSettingsStorage(storage);
+
+    const stored = (
+      storage.data.get('SETTINGS') as { brew_order: StoredBrewOrder }[]
+    )[0].brew_order;
+    expect(stored).toEqual(jasmine.objectContaining(newInstallBrewOrder()));
+    expect(
+      readBrewFieldOrder(settingsStorage.getSettings().brew_order),
+    ).toEqual([...DEFAULT_BREW_FIELD_ORDER]);
+    expect(settingsStorage.getSettings().brew_order.getLabel('note')).toBe(
+      'BREW_DATA_NOTES',
+    );
+  });
+
+  // What the sync compares a new device with: nothing more is stored.
+  it('stores the values newInstallationSettings names on a new installation', async () => {
+    const storage = createStorage({
+      VERSION: [{ updatedDataVersions: [] }],
+    });
+
+    await startSettingsStorage(storage);
+
+    const stored = (
+      storage.data.get('SETTINGS') as Record<string, unknown>[]
+    )[0];
+    for (const [key, value] of Object.entries(newInstallationSettings())) {
+      expect(stored[key])
+        .withContext(key)
+        .toEqual(JSON.parse(JSON.stringify(value)));
+    }
+  });
+
+  // Brews without settings: the order stays as the parts give it, and the
+  // first sorting still saves a backup first (no flat list is stored yet).
+  it('leaves the brew fields unsorted when only the settings are missing', async () => {
+    const storage = createStorage({ BREWS: entries('brew', 3) });
+
+    const settings = (await startSettingsStorage(storage)).getSettings();
+
+    expect(settings.brew_order.fields).toBeUndefined();
+    expect(
+      (storage.data.get('SETTINGS') as { brew_order: StoredBrewOrder }[])[0]
+        .brew_order.fields,
+    ).toBeUndefined();
+  });
+
+  it('keeps the order of the brew fields of stored settings', async () => {
+    const before = { ...new OrderBrewParameter().before, note: 3 };
+    const storage = createStorage({
+      SETTINGS: [{ brew_order: { ...new OrderBrewParameter(), before } }],
+      BREWS: entries('brew', 3),
+    });
+
+    const settings = (await startSettingsStorage(storage)).getSettings();
+
+    expect(settings.brew_order.fields).toBeUndefined();
+    expect(settings.brew_order.before).toEqual(before);
   });
 
   it('keeps the display setting of stored settings, also when it is missing', async () => {

@@ -275,6 +275,27 @@ export class ShareService {
     });
   }
 
+  /**
+   * Opens the share dialog with a link, e.g. of a Sanremo YOU profile.
+   * Resolves false when it could not be shared; closing the dialog counts as
+   * shared. Neither the link nor that it was shared is tracked or logged.
+   */
+  public async shareLink(_link: string): Promise<boolean> {
+    try {
+      await Share.share({ url: _link });
+      return true;
+    } catch (ex) {
+      if (isShareCancelled(ex)) {
+        return true;
+      }
+      this.uiLog.error(
+        'Share - the link could not be shared',
+        ex instanceof Error ? ex.name : typeof ex,
+      );
+      return false;
+    }
+  }
+
   public async shareUrl(_dataUrl: string) {
     try {
       await Share.share({

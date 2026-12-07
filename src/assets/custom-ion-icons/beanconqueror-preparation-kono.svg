@@ -1,12 +1,12 @@
 <svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M50.6694 71.2H30.6694C30.6694 71.2 28.8694 105.94 78.3694 124.61" stroke="#D9DCE0" stroke-width="6" stroke-linejoin="round"/>
-<path d="M42.6694 58H167.239L127.469 138H82.7894L42.6694 58Z" fill="#E1E3E1"/>
-<path opacity="0.47" d="M71.9895 96.3999L88.7895 138.8" stroke="#9C9B9B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<path opacity="0.47" d="M139.989 96.3999L123.189 138.8" stroke="#9C9B9B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<path opacity="0.47" d="M105.069 96.3999V138.8" stroke="#9C9B9B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<path opacity="0.47" d="M85.9895 98.3999L97.1895 136" stroke="#9C9B9B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<path opacity="0.47" d="M124.389 98.3999L113.189 136" stroke="#9C9B9B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M75.4695 142H136.479" stroke="#B6B6B5" stroke-width="7" stroke-miterlimit="10"/>
-<path d="M39.4695 137.2H168.949" stroke="#E1E3E1" stroke-width="5" stroke-miterlimit="10" stroke-linecap="round"/>
-<path opacity="0.18" d="M42.6694 58L50.6694 73.95H159.309L167.239 58H42.6694Z" fill="#B6B6B5"/>
+<path d="M50.6694 71.2H30.6694C30.6694 71.2 28.8694 105.94 78.3694 124.61" stroke-width="6" stroke-linejoin="round" style="stroke:var(--il-glas,#D9DCE0)"/>
+<path d="M42.6694 58H167.239L127.469 138H82.7894L42.6694 58Z" style="fill:var(--il-glas,#E1E3E1)"/>
+<path opacity="0.47" d="M71.9895 96.3999L88.7895 138.8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--il-metall-dunkel,#9C9B9B)"/>
+<path opacity="0.47" d="M139.989 96.3999L123.189 138.8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--il-metall-dunkel,#9C9B9B)"/>
+<path opacity="0.47" d="M105.069 96.3999V138.8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--il-metall-dunkel,#9C9B9B)"/>
+<path opacity="0.47" d="M85.9895 98.3999L97.1895 136" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--il-metall-dunkel,#9C9B9B)"/>
+<path opacity="0.47" d="M124.389 98.3999L113.189 136" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--il-metall-dunkel,#9C9B9B)"/>
+<path d="M75.4695 142H136.479" stroke-width="7" stroke-miterlimit="10" style="stroke:var(--il-metall-hell,#B6B6B5)"/>
+<path d="M39.4695 137.2H168.949" stroke-width="5" stroke-miterlimit="10" stroke-linecap="round" style="stroke:var(--il-glas,#E1E3E1)"/>
+<path opacity="0.18" d="M42.6694 58L50.6694 73.95H159.309L167.239 58H42.6694Z" style="fill:var(--il-metall-hell,#B6B6B5)"/>
 </svg>
