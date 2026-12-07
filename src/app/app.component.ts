@@ -878,16 +878,28 @@ export class AppComponent implements AfterViewInit {
     };
   }
 
+  /** Only the scale in use, by its own "stay connected". */
+  private __pauseScale() {
+    const scale_id = this.bleManager.scaleTarget();
+    const settings = this.uiSettingsStorage.getSettings();
+    if (scale_id && !setupValues(settings, scale_id).stayConnected) {
+      // Don't show message on device pause.
+      this.bleManager.disconnect(scale_id, false);
+    }
+  }
+
+  private __resumeScale() {
+    const settings = this.uiSettingsStorage.getSettings();
+    if (!setupValues(settings, this.bleManager.scaleTarget()).stayConnected) {
+      this.__connectSmartScale();
+    }
+  }
+
   private __attachOnDevicePause() {
     App.addListener('pause', async () => {
       this.uiHelper.setActualAppState(false);
       const settings: Settings = this.uiSettingsStorage.getSettings();
-      // Only the scale in use, by its own "stay connected".
-      const scale_id = this.bleManager.scaleTarget();
-      if (scale_id && !setupValues(settings, scale_id).stayConnected) {
-        // Don't show message on device pause.
-        this.bleManager.disconnect(scale_id, false);
-      }
+      this.__pauseScale();
 
       if (settings.pressure_stay_connected === false) {
         const pressure_id: string = settings.pressure_id;
@@ -927,9 +939,7 @@ export class AppComponent implements AfterViewInit {
       this.uiHelper.setActualAppState(true);
       this.uiLog.log('App resumed');
       const settings: Settings = this.uiSettingsStorage.getSettings();
-      if (!setupValues(settings, this.bleManager.scaleTarget()).stayConnected) {
-        this.__connectSmartScale();
-      }
+      this.__resumeScale();
       if (settings.pressure_stay_connected === false) {
         this.__connectPressureDevice();
       }
