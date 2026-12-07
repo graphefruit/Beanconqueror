@@ -1,0 +1,279 @@
+/**
+ * The order of the brew fields as one list, as pure functions of the stored
+ * `brew_order` of the settings or of a preparation. One source for the brew
+ * form, the brew details, the field tabs and a preview.
+ *
+ * The order is stored twice: as the flat list `fields` and in the three parts
+ * `before`, `while` and `after` with a number per field, which versions up to
+ * 8.x and older backups read and write. Reading prefers the flat list as long
+ * as it matches the parts; writing always writes both.
+ */
+
+/** The parts of the stored order. */
+export type BrewPhase = 'before' | 'while' | 'after';
+
+/** The fields of each part, in the order of the class. */
+const PARTS = {
+  before: [
+    'bean_type',
+    'bean_weight_in',
+    'grind_weight',
+    'mill',
+    'grind_size',
+    'mill_timer',
+    'mill_speed',
+    'method_of_preparation',
+    'method_of_preparation_tool',
+    'brew_temperature',
+    'water',
+    'vessel',
+    'pressure_profile',
+  ],
+  while: [
+    'brew_temperature_time',
+    'brew_time',
+    'coffee_blooming_time',
+    'coffee_first_drip_time',
+  ],
+  after: [
+    'coffee_type',
+    'coffee_concentration',
+    'brew_quantity',
+    'brew_beverage_quantity',
+    'tds',
+    'rating',
+    'note',
+    'set_custom_brew_time',
+    'attachments',
+  ],
+} as const;
+
+const PHASES: readonly BrewPhase[] = ['before', 'while', 'after'];
+
+/** A field with a place in the order. */
+export type BrewOrderField = (typeof PARTS)[BrewPhase][number];
+
+/** Every field, in the order of the class. */
+export const BREW_ORDER_FIELDS: readonly BrewOrderField[] = PHASES.flatMap(
+  (phase) => PARTS[phase],
+);
+
+const PHASE_OF = new Map<string, BrewPhase>(
+  PHASES.flatMap((phase) => PARTS[phase].map((key) => [key, phase] as const)),
+);
+
+export function isBrewOrderField(value: unknown): value is BrewOrderField {
+  return typeof value === 'string' && PHASE_OF.has(value);
+}
+
+/**
+ * What a field is about. Only orders the default of a new installation and
+ * places the blocks of the brew form; never stored, never shown.
+ */
+export type BrewFieldTopic =
+  'bean' | 'grind' | 'recipe' | 'measured' | 'rating';
+
+export const BREW_FIELD_TOPIC: Readonly<
+  Record<BrewOrderField, BrewFieldTopic>
+> = {
+  bean_type: 'bean',
+  bean_weight_in: 'bean',
+  mill: 'grind',
+  grind_size: 'grind',
+  mill_timer: 'grind',
+  mill_speed: 'grind',
+  method_of_preparation: 'recipe',
+  method_of_preparation_tool: 'recipe',
+  pressure_profile: 'recipe',
+  grind_weight: 'recipe',
+  brew_quantity: 'recipe',
+  brew_temperature: 'recipe',
+  water: 'recipe',
+  vessel: 'recipe',
+  coffee_type: 'recipe',
+  coffee_concentration: 'recipe',
+  brew_time: 'measured',
+  coffee_blooming_time: 'measured',
+  coffee_first_drip_time: 'measured',
+  brew_temperature_time: 'measured',
+  brew_beverage_quantity: 'measured',
+  tds: 'measured',
+  rating: 'rating',
+  note: 'rating',
+  set_custom_brew_time: 'rating',
+  attachments: 'rating',
+};
+
+/** The order of a new installation: by topic, in this order within each. */
+export const DEFAULT_BREW_FIELD_ORDER: readonly BrewOrderField[] = [
+  'bean_type',
+  'bean_weight_in',
+  'mill',
+  'grind_size',
+  'mill_timer',
+  'mill_speed',
+  'method_of_preparation',
+  'method_of_preparation_tool',
+  'pressure_profile',
+  'grind_weight',
+  'brew_quantity',
+  'brew_temperature',
+  'water',
+  'vessel',
+  'coffee_type',
+  'coffee_concentration',
+  'brew_time',
+  'coffee_blooming_time',
+  'coffee_first_drip_time',
+  'brew_temperature_time',
+  'brew_beverage_quantity',
+  'tds',
+  'rating',
+  'note',
+  'set_custom_brew_time',
+  'attachments',
+];
+
+/** The order as it is stored; anything can be in it after an import. */
+export interface StoredBrewOrder {
+  readonly before?: unknown;
+  readonly while?: unknown;
+  readonly after?: unknown;
+  readonly fields?: unknown;
+}
+
+/** The order as it is written: the flat list and the three parts. */
+export interface WrittenBrewOrder {
+  fields: BrewOrderField[];
+  before: Record<string, number>;
+  while: Record<string, number>;
+  after: Record<string, number>;
+}
+
+/** A number that is missing or no whole number counts as 0. */
+function numberOf(part: unknown, key: string): number {
+  const value =
+    part !== null && typeof part === 'object'
+      ? (part as Record<string, unknown>)[key]
+      : undefined;
+  return Number.isInteger(value) ? (value as number) : 0;
+}
+
+/** The fields of a part by their numbers; equal numbers keep the class order. */
+function partOrder(order: StoredBrewOrder, phase: BrewPhase): BrewOrderField[] {
+  const part = order[phase];
+  return [...PARTS[phase]].sort(
+    (one, other) => numberOf(part, one) - numberOf(part, other),
+  );
+}
+
+/** The known entries of a list, each once. */
+function knownFields(list: readonly unknown[]): BrewOrderField[] {
+  return [...new Set(list.filter(isBrewOrderField))];
+}
+
+/**
+ * Whether the flat list keeps the order of every part. When 8.x or an older
+ * backup changed a part, the flat list no longer does, and the parts win.
+ */
+function matchesParts(
+  fields: readonly BrewOrderField[],
+  parts: Readonly<Record<BrewPhase, readonly BrewOrderField[]>>,
+): boolean {
+  const listed = new Set(fields);
+  return PHASES.every((phase) => {
+    const inList = fields.filter((key) => PHASE_OF.get(key) === phase);
+    const inPart = parts[phase].filter((key) => listed.has(key));
+    return inList.every((key, index) => key === inPart[index]);
+  });
+}
+
+/**
+ * All fields in the order to show them: the stored flat list while it is
+ * valid, fields it does not know yet at the end; otherwise the parts one
+ * after the other, which is the order of the former sections.
+ */
+export function readBrewFieldOrder(order: StoredBrewOrder): BrewOrderField[] {
+  const parts = {
+    before: partOrder(order, 'before'),
+    while: partOrder(order, 'while'),
+    after: partOrder(order, 'after'),
+  };
+  const all = PHASES.flatMap((phase) => parts[phase]);
+  if (!Array.isArray(order.fields)) {
+    return all;
+  }
+  const fields = knownFields(order.fields);
+  if (!matchesParts(fields, parts)) {
+    return all;
+  }
+  const listed = new Set(fields);
+  return [...fields, ...all.filter((key) => !listed.has(key))];
+}
+
+/**
+ * What to store for `fields`: the list with every known field once (missing
+ * ones at the end in the order of the class) and the parts numbered from 1 in
+ * the same relative order.
+ */
+export function writtenBrewOrder(fields: readonly unknown[]): WrittenBrewOrder {
+  const known = knownFields(fields);
+  const listed = new Set(known);
+  const all = [
+    ...known,
+    ...BREW_ORDER_FIELDS.filter((key) => !listed.has(key)),
+  ];
+  const written: WrittenBrewOrder = {
+    fields: all,
+    before: {},
+    while: {},
+    after: {},
+  };
+  for (const key of all) {
+    const part = written[PHASE_OF.get(key)];
+    part[key] = Object.keys(part).length + 1;
+  }
+  return written;
+}
+
+/** Whether the flat list was stored already; before that a backup is due. */
+export function hasFlatBrewOrder(order: StoredBrewOrder): boolean {
+  return Array.isArray(order.fields);
+}
+
+/** `fields` with the field at `from` moved to `to`. */
+export function movedBrewFields<T>(
+  fields: readonly T[],
+  from: number,
+  to: number,
+): T[] {
+  const moved = [...fields];
+  moved.splice(to, 0, ...moved.splice(from, 1));
+  return moved;
+}
+
+const BEFORE_BLOCKS: ReadonlySet<BrewFieldTopic> = new Set([
+  'bean',
+  'grind',
+  'recipe',
+]);
+
+/**
+ * How many fields of `fields` stand before the blocks of the brew form (the
+ * machine and the devices): all up to the last field about the bean, the
+ * grind or the recipe.
+ */
+export function brewBlocksPlace(fields: readonly string[]): number {
+  for (let index = fields.length - 1; index >= 0; index--) {
+    const topic = BREW_FIELD_TOPIC[fields[index] as BrewOrderField];
+    if (BEFORE_BLOCKS.has(topic)) {
+      return index + 1;
+    }
+  }
+  return 0;
+}
+
+/** The order the settings of a new installation start with. */
+export function newInstallBrewOrder(): WrittenBrewOrder {
+  return writtenBrewOrder(DEFAULT_BREW_FIELD_ORDER);
+}
