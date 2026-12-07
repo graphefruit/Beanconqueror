@@ -189,6 +189,7 @@ import {
 } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
+import { brewScaleStyle } from '../../../stores/settings/scale-role-rules';
 import {
   webhookLag,
   webhookLearns,
@@ -497,6 +498,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly scaleSwitch = inject(ScaleSwitch);
   /** From the start of the brew until its reset: the scale stays as it began. */
   protected readonly scaleRecording = signal(false);
+  private scaleFollowed = false;
 
   constructor() {
     addIcons({
@@ -506,22 +508,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       analyticsOutline,
       addCircleOutline,
     });
-    // With two scales the one of the method connects, on opening and on every
-    // change of the method; within a recording only after its reset.
-    let scaleFollowed = false;
-    effect(() => {
-      const preparation = this.preparation();
-      if (!preparation || this.isEdit || this.scaleRecording()) {
-        return;
-      }
-      const style = this.baristamode
-        ? PREPARATION_STYLE_TYPE.ESPRESSO
-        : styleOf(preparation);
-      untracked(() => {
-        this.scaleSwitch.follow(style, !scaleFollowed);
-        scaleFollowed = true;
-      });
-    });
+    effect(() => this.followScale());
     // After rendering, so a graph shown for the new method exists.
     afterRenderEffect(() =>
       this.followGraphDevices({
@@ -1123,6 +1110,29 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (this.preparationMethodFocusedSubscription) {
       this.preparationMethodFocusedSubscription.unsubscribe();
       this.preparationMethodFocusedSubscription = undefined;
+    }
+  }
+
+  /**
+   * With two scales the one of the method connects (brewScaleStyle), on
+   * opening and on every change of the method; within a recording only after
+   * its reset.
+   */
+  private followScale(): void {
+    const preparation = this.preparation();
+    const style = brewScaleStyle(
+      preparation ? styleOf(preparation) : undefined,
+      {
+        baristamode: this.baristamode,
+        isEdit: this.isEdit,
+        recording: this.scaleRecording(),
+      },
+    );
+    if (style !== undefined) {
+      untracked(() => {
+        this.scaleSwitch.follow(style, !this.scaleFollowed);
+        this.scaleFollowed = true;
+      });
     }
   }
 
