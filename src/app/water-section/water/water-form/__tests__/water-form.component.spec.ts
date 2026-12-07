@@ -79,6 +79,17 @@ describe('WaterFormComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  /** Until Ionic has drawn its elements, which places what they hold. */
+  async function drawn(): Promise<void> {
+    await Promise.all(
+      [...element().querySelectorAll('ion-content, ion-item')].map((one) =>
+        (
+          one as HTMLElement & { componentOnReady?(): Promise<unknown> }
+        ).componentOnReady?.(),
+      ),
+    );
+  }
+
   function form(): FormView {
     return fixture.componentInstance as unknown as FormView;
   }
@@ -155,7 +166,7 @@ describe('WaterFormComponent', () => {
       WATER_FORM_UNIT_HARDNESS: 'Unit of the hardness',
       WATER_FORM_UNIT_MINERALS: 'Unit of the minerals',
       WATER_FORM_UNIT_MIXED: 'Differs per value',
-      WATER_KH_ABOVE_SCA: 'KH above the SCA recommendation',
+      WATER_KH_ABOVE_SCA: 'KH above the SCA recommendation (40–75\u00a0ppm)',
       WATER_FORM_HARDNESS_CALC:
         'Calculate from calcium and magnesium (=\u00a0{{value}})',
       WATER_FORM_HARDNESS_CALC_SAY:
@@ -345,7 +356,7 @@ describe('WaterFormComponent', () => {
   });
 
   describe('an existing water', () => {
-    it('shows its values with their units and names each field with its unit', () => {
+    it('shows its values with their units and names each field with its unit', async () => {
       show({ water: entry('a') });
 
       expect(element().querySelector('[role="heading"]')?.textContent).toBe(
@@ -387,6 +398,50 @@ describe('WaterFormComponent', () => {
         'Unit of the hardness, Unknown',
       );
       expect(trackEvent).toHaveBeenCalledWith('WATER', 'EDIT');
+      // The number 600 at the end of its short field (V4 C2).
+      const short = element().querySelector<HTMLElement>(
+        '.amount-in ion-input',
+      );
+      await drawn();
+      expect(getComputedStyle(short).textAlign).toBe('end');
+      expect(getComputedStyle(short).fontWeight).toBe('600');
+    });
+
+    it('never breaks the range of the SCA hint nor hyphenates its words (V5 3.2)', async () => {
+      show({ water: entry('a') });
+      type({ total_alkalinity: '125', total_alkalinity_type: 'PPM' });
+      fixture.detectChanges();
+      await drawn();
+      const hint = element().querySelector<HTMLElement>('.hint');
+      expect(getComputedStyle(hint.querySelector('.range')).whiteSpace).toBe(
+        'nowrap',
+      );
+      expect(getComputedStyle(hint).hyphens).toBe('manual');
+    });
+
+    it('puts unit and field below their name, at its edge, where they do not fit beside it (V4 C2)', async () => {
+      show({ water: entry('a') });
+      await drawn();
+      const row = element().querySelector<HTMLElement>('.unit-row');
+      const amount = element().querySelector<HTMLElement>('.amount');
+      row.style.width = '120px';
+      amount.style.width = '120px';
+      const label = row.querySelector<HTMLElement>('.unit-label');
+      const value = row.querySelector<HTMLElement>('.unit-value');
+      expect(value.offsetTop).toBeGreaterThan(label.offsetTop);
+      expect(value.getBoundingClientRect().left).toBe(
+        label.getBoundingClientRect().left,
+      );
+      // A name is not hyphenated (V5 3.2).
+      expect(getComputedStyle(label).hyphens).toBe('manual');
+      const name = amount.querySelector<HTMLElement>('.amount-label');
+      const input = amount.querySelector<HTMLElement>('.amount-in');
+      expect(input.getBoundingClientRect().top).toBeGreaterThan(
+        name.getBoundingClientRect().top,
+      );
+      expect(input.getBoundingClientRect().left).toBe(
+        name.getBoundingClientRect().left,
+      );
     });
 
     it('rewrites only what was changed and keeps the rest exactly as stored', async () => {
@@ -478,12 +533,16 @@ describe('WaterFormComponent', () => {
       expect(form().sections()[0].rows[1].unit).toBe('°dH');
     });
 
-    it('tells below the alkalinity where it is outside the SCA recommendation, and says it with the field', () => {
+    it('tells below the alkalinity where it is outside the SCA recommendation, and says it with the field', async () => {
       show({ water: entry('a') });
       type({ total_alkalinity: '125', total_alkalinity_type: 'PPM' });
       fixture.detectChanges();
       const hint = element().querySelector<HTMLElement>('.hint');
-      expect(hint?.textContent?.trim()).toBe('KH above the SCA recommendation');
+      expect(hint?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'KH above the SCA recommendation (40–75 ppm)',
+      );
+      // The range never breaks; no word of the hint is hyphenated (V5 3.2).
+      expect(hint.querySelector('.range').textContent).toBe('(40–75\u00a0ppm)');
       // Described by the hint even before it shows: Ionic reads it once.
       const fields = element().querySelectorAll<HTMLElement>(
         'ion-input[aria-describedby]',

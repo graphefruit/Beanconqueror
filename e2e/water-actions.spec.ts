@@ -234,12 +234,15 @@ test('a water with brews is archived instead, or deleted, and its brews stay wit
 
   await waterAction(page, WATERS.bottled, 'Delete');
   await expect(
-    page.getByRole('dialog', { name: 'Used in 3 brews' }),
+    page.getByRole('dialog', { name: `Delete “${WATERS.bottled}”?` }),
   ).toBeVisible();
   await expect(
-    page.getByText('The 3 brews keep their values, only without this water.', {
-      exact: false,
-    }),
+    page.getByText(
+      'Used in 3 brews. They keep their values, only without this water.',
+      {
+        exact: false,
+      },
+    ),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Archive instead' }).click();
   await expect(toast(page, `“${WATERS.bottled}” archived`)).toBeVisible();

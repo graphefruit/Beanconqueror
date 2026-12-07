@@ -175,6 +175,10 @@ describe('WaterDetailComponent', () => {
       'Calcium, 40 milligrams per litre',
     );
     expect(rows[0].querySelector('.field-value')?.textContent).toBe('40');
+    // A value 600 as in the opened card (V4 C3).
+    expect(
+      getComputedStyle(rows[0].querySelector('.field-value')).fontWeight,
+    ).toBe('600');
     expect(rows[2].querySelector('.visually-hidden')?.textContent).toBe(
       'Sodium, no value',
     );

@@ -87,4 +87,21 @@ describe('CardActionsComponent', () => {
     fixture.detectChanges();
     expect(buttons()[2].getAttribute('aria-expanded')).toBe('true');
   });
+
+  it('keeps "…" round at large text: 40 × 40, its dots at most 1.5 times (V5 T13, O10)', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.fontSize = '32px';
+    document.documentElement.style.fontSize = '32px';
+    try {
+      await fixture.whenStable();
+      const more = buttons()[2];
+      const box = more.getBoundingClientRect();
+      expect([box.width, box.height]).toEqual([40, 40]);
+      expect(getComputedStyle(more.querySelector('ion-icon')).fontSize).toBe(
+        '33px',
+      );
+    } finally {
+      document.documentElement.style.removeProperty('font-size');
+    }
+  });
 });

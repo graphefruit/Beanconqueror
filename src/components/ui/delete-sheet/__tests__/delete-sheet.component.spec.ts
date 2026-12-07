@@ -35,6 +35,17 @@ describe('DeleteSheetComponent', () => {
     expect(element.querySelector('p').textContent).toBe(
       'Löschen entfernt auch diese 3 Brühungen.',
     );
+    // The text right below the head (V4 B2), not 16 + 16 further down;
+    // copies on the page, as the modal does not draw what it holds here.
+    const [text, content] = ['p', 'ion-content'].map((selector) =>
+      document.body.appendChild(element.querySelector(selector).cloneNode()),
+    ) as HTMLElement[];
+    expect(getComputedStyle(text).marginTop).toBe('0px');
+    expect(getComputedStyle(content).getPropertyValue('--padding-top')).toBe(
+      '0',
+    );
+    text.remove();
+    content.remove();
     const [, archive, remove] = [
       element.querySelector<HTMLElement>('app-sheet-head button.close'),
       ...element.querySelectorAll<HTMLElement>('ion-button'),

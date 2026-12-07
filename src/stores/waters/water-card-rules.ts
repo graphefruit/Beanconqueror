@@ -114,6 +114,8 @@ export interface WaterWords {
   readonly kh: string;
   /** "150 ppm", or "150" without a unit. */
   readonly amount: (value: number, unit: string | undefined) => string;
+  /** The short name of a unit: "ppm". */
+  readonly unit: (unit: string) => string;
   readonly brews: (count: number) => string;
   /**
    * A unit shared by hardness and alkalinity is named once, at the end; as
@@ -122,18 +124,27 @@ export interface WaterWords {
   readonly shareUnit: boolean;
 }
 
+/** Values that share a unit named once, at the end: "GH 150", "KH 125 ppm". */
+export type WaterPart =
+  string | { readonly pieces: readonly string[]; readonly unit: string };
+
+/** A part as one text: the values of a shared unit joined by "·". */
+export function waterPartText(part: WaterPart): string {
+  return typeof part === 'string' ? part : part.pieces.join('\u00a0· ');
+}
+
 /**
  * The line below the name of a water card (V5 3.2): "GH 150 · KH 125 ppm ·
  * 13 brews", each part only when known. Hardness and alkalinity in the same
- * unit name it once, at the end, in one part that wraps after "·" only, so
- * "GH 150" never stands on a line without its unit; in different units each
- * its own.
+ * unit name it once, at the end, in one part that wraps after "·" only; at
+ * large text each takes a line of its own with the unit (`unit`), so "GH
+ * 150" never stands on a line without it. In different units each its own.
  */
 export function waterSubline(
   water: WaterValues,
   brews: number,
   words: WaterWords,
-): string[] {
+): WaterPart[] {
   const gh = waterAmount(water, 'general_hardness');
   const kh = waterAmount(water, 'total_alkalinity');
   const shared = words.shareUnit && !!gh && !!kh && gh.unit === kh.unit;
@@ -143,8 +154,9 @@ export function waterSubline(
   const khText = kh
     ? `${words.kh}\u00a0${words.amount(kh.value, kh.unit)}`
     : '';
+  const unit = shared && kh.unit ? words.unit(kh.unit) : '';
   return [
-    ...(shared ? [`${ghText}\u00a0· ${khText}`] : [ghText, khText]),
+    ...(shared ? [{ pieces: [ghText, khText], unit }] : [ghText, khText]),
     brews > 0 ? words.brews(brews) : '',
   ].filter((part) => part !== '');
 }

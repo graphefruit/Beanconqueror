@@ -3,6 +3,7 @@ import { WATER_UNIT } from '../../../enums/water/waterUnit';
 import {
   waterAmount,
   waterCardValues,
+  waterPartText,
   waterSubline,
   waterUnitKey,
   WaterWords,
@@ -16,6 +17,7 @@ const words: WaterWords = {
   gh: 'GH',
   kh: 'KH',
   amount: (value, unit) => (unit ? `${value}\u00a0${unit}` : String(value)),
+  unit: (unit) => unit,
   brews: (count) => `${count} brews`,
   shareUnit: true,
 };
@@ -77,9 +79,14 @@ describe('waterSubline', () => {
       total_alkalinity_type: 'PPM' as WATER_UNIT,
     });
 
-    // One part, which wraps after "·" only: "GH 150" never stands alone.
+    // One part, which wraps after "·" only; at large text a line per
+    // value, then each with the unit: "GH 150" never stands alone.
     expect(waterSubline(stored, 13, words)).toEqual([
-      'GH 150 · KH 125 PPM',
+      { pieces: ['GH\u00a0150', 'KH\u00a0125\u00a0PPM'], unit: 'PPM' },
+      '13 brews',
+    ]);
+    expect(waterSubline(stored, 13, words).map(waterPartText)).toEqual([
+      'GH\u00a0150\u00a0· KH\u00a0125\u00a0PPM',
       '13 brews',
     ]);
   });

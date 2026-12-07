@@ -72,6 +72,7 @@ import {
   WATER_MINERALS,
   WATER_UNIT_KEYS,
   WaterField,
+  waterPartText,
   waterSubline,
 } from '../../../../stores/waters/water-card-rules';
 import { WaterCommands } from '../../../../stores/waters/water-commands';
@@ -119,7 +120,17 @@ interface AmountRow {
   readonly said: string;
   /** Where the alkalinity tells of the SCA recommendation; the others none. */
   readonly hintId: string | null;
-  readonly hint: string | undefined;
+  /** The text with its range "(40–75 ppm)" apart, which never breaks. */
+  readonly hint: { readonly text: string; readonly range: string } | undefined;
+}
+
+/** "KH above … (40–75 ppm)" as the text and the range at its end. */
+function apartRange(text: string): {
+  readonly text: string;
+  readonly range: string;
+} {
+  const match = /^(.*\S)\s+(\([^()]*\))$/su.exec(text);
+  return match ? { text: match[1], range: match[2] } : { text, range: '' };
 }
 
 /**
@@ -356,12 +367,12 @@ export class WaterFormComponent implements OnInit {
             ? this.words.t(`WATER_TYPE_SHORT_${preset.type}`)
             : name,
         line: [
-          ...waterSubline(fields, 0, this.words.shown()),
+          ...waterSubline(fields, 0, this.words.shown()).map(waterPartText),
           `TDS\u00a0${this.words.amount(tds)}`,
         ].join(' · '),
         said: [
           name,
-          ...waterSubline(fields, 0, this.words.said()),
+          ...waterSubline(fields, 0, this.words.said()).map(waterPartText),
           `${this.words.t(WATER_FIELD_LABELS.tds)} ${this.words.amountSaid(tds)}`,
         ].join(', '),
         icon: symbol?.kind === 'icon' ? symbol.name : 'water-outline',
@@ -441,8 +452,10 @@ export class WaterFormComponent implements OnInit {
       said: unit ? `${label}, ${this.unitHeard(key)}` : label,
       hintId: field === 'total_alkalinity' ? `${id}-hint` : null,
       hint: sca
-        ? this.words.t(
-            sca === 'above' ? 'WATER_KH_ABOVE_SCA' : 'WATER_KH_BELOW_SCA',
+        ? apartRange(
+            this.words.t(
+              sca === 'above' ? 'WATER_KH_ABOVE_SCA' : 'WATER_KH_BELOW_SCA',
+            ),
           )
         : undefined,
     };

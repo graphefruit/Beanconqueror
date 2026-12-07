@@ -131,7 +131,7 @@ export class WaterMenu {
     }
   }
 
-  /** "Used in N brews": the brews keep their values without the water. */
+  /** "Delete “Tap”?" (V4 B2): its N brews keep their values without it. */
   private askDelete(name: string, brews: number): Promise<DeleteChoice> {
     return DeleteSheetComponent.ask(
       this.modalController,
@@ -140,6 +140,7 @@ export class WaterMenu {
       {
         brews,
         deletePlural: 'WATER_DELETE_SHEET_DELETE',
+        titlePlural: 'WATER_DELETE_SHEET_TITLE',
         textPlural: 'WATER_DELETE_SHEET_TEXT',
         params: { name },
       },

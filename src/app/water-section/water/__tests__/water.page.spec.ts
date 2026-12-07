@@ -640,11 +640,13 @@ describe('WaterPage', () => {
       expect(options.componentProps).toEqual({
         brews: 4,
         deletePlural: 'WATER_DELETE_SHEET_DELETE',
+        titlePlural: 'WATER_DELETE_SHEET_TITLE',
         textPlural: 'WATER_DELETE_SHEET_TEXT',
         params: { name: 'Hand' },
       });
+      // Named for the water (V4 B2), the brews in the text.
       expect(options.htmlAttributes['aria-label']).toBe(
-        'DELETE_SHEET_TITLE_OTHER',
+        'WATER_DELETE_SHEET_TITLE_OTHER',
       );
 
       sheetAnswer = { role: 'cancel' };
@@ -773,5 +775,25 @@ describe('WaterPage', () => {
       .dispatchEvent(new CustomEvent('ionInput', { detail: { value: 'ni' } }));
     expect(fixture.componentInstance.query()).toBe('ni');
     expect(names(fixture.componentInstance)).toEqual(['Niche']);
+  });
+
+  it('names the page in the bar once its title has scrolled away, and leads to the top (V5 T3)', async () => {
+    entries.set([water('Niche'), water('Hand')]);
+    const fixture = TestBed.createComponent(WaterPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('ion-header .bq-bar-title')).toBeNull();
+
+    fixture.componentInstance.titleAway.set(true);
+    fixture.detectChanges();
+    const bar = element.querySelector<HTMLElement>('ion-header .bq-bar-title');
+    expect(bar.textContent.replace(/\s+/g, ' ').trim()).toBe(
+      'WATER_SECTION.NAV_WATER. LIST_HEAD_TO_TOP',
+    );
+    bar.click();
+    expect(document.activeElement).toBe(
+      element.querySelector('app-list-head h1'),
+    );
   });
 });

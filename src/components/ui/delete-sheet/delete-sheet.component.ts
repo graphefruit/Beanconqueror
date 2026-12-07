@@ -49,7 +49,8 @@ interface DeleteSheetTexts {
 const CHOSEN = 'chosen';
 
 /**
- * Asked before an entry with brews is deleted: "Used in N brews", with
+ * Asked before an entry with brews is deleted: "Used in N brews", or
+ * "Delete “Tap”?" with the brews in the text (`titlePlural`), with
  * archiving as the main answer over the full width and deleting as a text
  * button in the accent with the bin (V4 B2). Closes with the answer, or
  * without one.
@@ -71,6 +72,15 @@ const CHOSEN = 'chosen';
       min-height: calc(var(--bq-touch-target) + var(--bq-space-1));
       margin: 0;
     }
+
+    /* The text right below the head: 8 to 12 under the title (V4 B2). */
+    ion-content {
+      --padding-top: 0;
+    }
+
+    .text {
+      margin-block-start: 0;
+    }
   `,
   template: `
     <app-sheet-head
@@ -78,7 +88,7 @@ const CHOSEN = 'chosen';
       (closed)="close($event, undefined)"
     />
     <ion-content class="ion-padding">
-      <p class="bq-measure">{{ text().key | translate: text().params }}</p>
+      <p class="bq-measure text">{{ text().key | translate: text().params }}</p>
       <div class="answers">
         <ion-button
           class="bq-primary"

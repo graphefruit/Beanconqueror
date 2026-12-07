@@ -4,6 +4,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--bq-space-2);
+
+  // On a wide tablet name and field stay close to each other.
+  > * {
+    max-width: 480px;
+  }
 }
 
 .unit-row {
@@ -31,29 +36,43 @@
   }
 }
 
+// Name and unit on one line while both fit; at large text sizes the unit
+// below the name, at its edge (V4 C2), the arrow at the end.
+.unit-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-2);
+  min-width: 0;
+}
+
+// Names are not hyphenated (V5 3.2).
 .unit-label {
-  flex: 1 1 auto;
+  flex: none;
+  hyphens: manual;
 }
 
 .unit-value {
   min-width: 0;
   color: var(--bq-text-secondary);
-  text-align: end;
   overflow-wrap: anywhere;
 }
 
-// The field stays beside its name as long as both fit, below it at large
-// text sizes, at the end.
+// The field stays beside its name as long as both fit; at large text sizes
+// it moves below it, at the edge of the name (a line alone starts there).
 .amount {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--bq-space-1) var(--bq-space-2);
 }
 
 .amount-label {
   flex: 1 1 8em;
   min-width: 0;
+  hyphens: manual;
   overflow-wrap: anywhere;
 
   small {
@@ -69,16 +88,14 @@
   flex: none;
   align-items: center;
   gap: var(--bq-space-1);
-  margin-inline-start: auto;
 
-  // A short field of 72 at 100 % (V4 K3), the number at the end.
+  // A short field of 72 at 100 % (V4 K3), the number 600 at its end before
+  // the unit (V4 C2). Ionic's input takes text-align and weight from here.
   ion-input {
     width: 4.5em;
-
-    input {
-      text-align: end;
-      font-variant-numeric: tabular-nums;
-    }
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
   }
 }
 
@@ -108,9 +125,11 @@
   }
 }
 
-// Where the alkalinity stands against the SCA recommendation (V4 K3).
+// Where the alkalinity stands against the SCA recommendation (V4 K3); words
+// are not hyphenated, the range never breaks.
 .hint {
   display: flex;
+  hyphens: manual;
   align-items: flex-start;
   gap: var(--bq-space-2);
   margin: 0;
@@ -126,7 +145,14 @@
   }
 }
 
+.range {
+  white-space: nowrap;
+}
+
+// The search of the lists (V4 C1): field colour, its edge, radius 12.
 .presets-search {
+  --background: var(--bq-surface-icon);
+  --border-radius: var(--bq-radius-tile);
   padding-inline: var(--bq-gutter);
 }
 
@@ -148,6 +174,7 @@
 }
 
 .preset {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: var(--bq-space-3);
@@ -174,8 +201,18 @@
   }
 }
 
-.preset + .preset {
-  box-shadow: inset 0 1px 0 var(--bq-card-edge);
+// A hairline between the rows from the text to the edge (V4 C1).
+.preset + .preset::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  // The padding, the picture of 40 and the gap after it.
+  inset-inline: calc(
+      var(--bq-space-4) + var(--bq-space-8) + var(--bq-space-2) +
+        var(--bq-space-3)
+    )
+    0;
+  border-block-start: 1px solid var(--bq-border-subtle);
 }
 
 .preset-text {

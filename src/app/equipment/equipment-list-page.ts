@@ -160,6 +160,8 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   public readonly menuFor = signal<string | null>(null);
   /** The search is used: the "+" makes room. */
   public readonly typing = signal(false);
+  /** The title of the list is scrolled away: the bar names the page. */
+  public readonly titleAway = signal(false);
   private readonly scroll = new ScrollAway();
   private readonly screenReader = inject(ScreenReaderState).on;
   /** The "+" stays while a screen reader runs, which finds it by order. */
@@ -422,6 +424,14 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
         return t(text.key, text.params);
       },
     };
+  }
+
+  /** The title in the bar was chosen: to the top, on the title of the list. */
+  public toTop(): void {
+    this.list()?.scrollToTop();
+    this.host.nativeElement
+      .querySelector<HTMLElement>('app-list-head .title')
+      ?.focus({ preventScroll: true });
   }
 
   /** The archive instead of the current entries; focus on its first one. */

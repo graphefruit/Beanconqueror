@@ -10,6 +10,9 @@
 
   // Icon of the close button, as the entries of a sheet have them.
   --sheet-icon: min(1.5rem, 36px);
+  // 17 that grows to 24, so the head stays at most 96 at 200 % (V5 T2) and
+  // the answers below it are in view.
+  --sheet-title: min(1.0625rem, 24px);
 }
 
 // Lines break between words; only a word wider than the line is
@@ -18,7 +21,7 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--sheet-title);
   font-weight: 600;
   line-height: var(--bq-leading-subhead);
   overflow-wrap: break-word;

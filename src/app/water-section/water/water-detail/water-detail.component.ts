@@ -76,6 +76,15 @@ interface MineralRow {
       --value-min: 9em;
     }
 
+    /* A mineral 16/600 in ink, as in the opened card (V4 C3, V5 3.2); the
+       name of the row of brews, too. */
+    .minerals .field-value,
+    .use .field > :first-child {
+      font-size: var(--bq-type-body);
+      font-weight: 600;
+      color: var(--bq-text-primary);
+    }
+
     .hint {
       display: flex;
       align-items: flex-start;
@@ -130,7 +139,7 @@ interface MineralRow {
         mineralsTitle().said
       }}</span></app-section-title
     >
-    <ion-list class="bq-rows" inset>
+    <ion-list class="bq-rows minerals" inset>
       @for (row of minerals(); track row.field) {
         <ion-item [attr.data-field]="row.field">
           <ion-label>
@@ -146,7 +155,7 @@ interface MineralRow {
 
     @if (brews(); as use) {
       <app-section-title>{{ 'WATER_USE' | translate }}</app-section-title>
-      <ion-list class="bq-rows" inset>
+      <ion-list class="bq-rows use" inset>
         <ion-item button detail="true" (click)="showBrews()">
           <ion-label>
             <span class="visually-hidden">{{ use.said }}</span>

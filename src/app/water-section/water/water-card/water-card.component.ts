@@ -20,6 +20,7 @@ import { WATER_CARD_BAR } from '../../../../stores/waters/water-action-rules';
 import {
   WATER_FIELD_LABELS,
   waterCardValues,
+  waterPartText,
   waterSubline,
 } from '../../../../stores/waters/water-card-rules';
 import { WaterWording } from '../water-wording';
@@ -149,7 +150,9 @@ export class WaterCardComponent {
   /** What a screen reader says after the name: the line below it in words. */
   protected readonly said = computed(() =>
     [
-      ...waterSubline(this.water(), this.brews(), this.words.said()),
+      ...waterSubline(this.water(), this.brews(), this.words.said()).map(
+        waterPartText,
+      ),
       this.water().finished ? this.words.t('MILL_CARD_SAY_ARCHIVED') : '',
     ]
       .filter((part) => part !== '')

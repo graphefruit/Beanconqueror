@@ -75,6 +75,11 @@ $bq-page: ':where(.bq-page):is(html *)';
       margin: 0;
       font-weight: 600;
       letter-spacing: normal;
+
+      // Its symbol in the colour of its word, e.g. the bin of "Delete" (T2).
+      ion-icon {
+        color: inherit;
+      }
     }
 
     // Buttons side by side; they wrap at large text sizes.
@@ -227,6 +232,29 @@ $bq-page: ':where(.bq-page):is(html *)';
     --padding-end: var(--bq-space-2);
     min-height: var(--bq-touch-target);
     font-size: var(--bq-type-backlink);
+  }
+
+  // The title of a list in its bar once it has scrolled away (V5 T3 point
+  // 1): 17/600 after Back, one line; it leads to the top.
+  ion-toolbar.bq-head .bq-bar-title {
+    min-width: 0;
+    min-height: var(--bq-touch-target);
+    padding: 0 var(--bq-space-2);
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--bq-radius-tile);
+    background: transparent;
+    color: var(--bq-text-primary);
+    font-size: var(--bq-type-backlink);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
   }
 
   ion-toolbar.bq-head ion-back-button.bq-backlink::part(text) {

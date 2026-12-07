@@ -6,6 +6,8 @@
 :host {
   // 16 grows with the text up to 24 (V5 T1, large text).
   --chevron-size: clamp(var(--bq-space-4), 1rem, var(--bq-space-6));
+  // The title 17/600 (V5 T1, T10, T13).
+  --title-size: 1.0625rem;
 
   position: relative;
   display: flex;
@@ -128,7 +130,7 @@
 }
 
 .title {
-  font-size: var(--bq-type-lead);
+  font-size: var(--title-size);
   line-height: var(--bq-leading-caption);
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -195,9 +197,10 @@
 }
 
 // The card shown beside the list keeps its area and gets a 2px ink frame
-// inside its edge: a shape, not a colour alone (K14, every list beside its
-// detail).
+// inside its edge and the fill of a chosen row: a shape, not a colour alone
+// (K14, Brain 2.2: frame and fill; every list beside its detail).
 :host(.current) {
+  background: var(--bq-surface-icon);
   box-shadow:
     var(--bq-shadow-card),
     inset 0 0 0 2px var(--bq-text-primary);
@@ -227,7 +230,7 @@
     float: inline-start;
     margin-block-start: calc(
       (
-          var(--bq-type-lead) *
+          var(--title-size) *
             var(--bq-leading-caption) - var(--bq-space-8) - var(--bq-space-2)
         ) /
         2
@@ -265,13 +268,24 @@
     }
   }
 
+  // "GH 150 · KH 125 ppm" becomes "GH 150 ppm" over "KH 125 ppm" (V5 3.2).
+  .piece {
+    display: block;
+  }
+
+  .piece[data-unit]::after {
+    content: '\00a0' attr(data-unit);
+  }
+
+  .dot {
+    display: none;
+  }
+
   .chevron {
     position: absolute;
     top: calc(
       var(--bq-space-2) +
-        (
-          var(--bq-type-lead) * var(--bq-leading-caption) - var(--chevron-size)
-        ) /
+        (var(--title-size) * var(--bq-leading-caption) - var(--chevron-size)) /
         2
     );
     inset-inline-end: var(--bq-card-pad);
