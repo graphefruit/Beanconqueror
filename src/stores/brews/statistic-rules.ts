@@ -8,6 +8,7 @@ import {
   resolveBeanRangeDate,
 } from '../../services/statistic/statistic-date-range';
 import { field } from '../core/stored-entry-fields';
+import { StatisticPageId } from '../statistics/statistic-card-rules';
 import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
 import { firstByUuid } from './brew-list-rules';
 
@@ -23,7 +24,7 @@ export interface BrewFact {
   readonly beans?: readonly string[];
   readonly mill: string;
   readonly preparation: string;
-  readonly grindWeight: number;
+  readonly grindWeight?: number;
   readonly beanWeightIn: number;
   /** The beverage quantity, the brew quantity where there is none. */
   readonly quantity: number;
@@ -131,40 +132,36 @@ export function factsInPeriod(
   return undated === 0 ? inRange : [...facts.slice(0, undated), ...inRange];
 }
 
+/**
+ * Sums are not rounded, so the totals of months add up to the whole; they are
+ * rounded only when shown.
+ */
 export interface BrewTotals {
   readonly brews: number;
-  /** Beans ground in kg: the weight put in, else the ground weight. */
-  readonly groundKg: number;
+  /** Beans ground in grams: the weight put in, else the ground weight. */
+  readonly ground: number;
   /** Sum of the quantities in kg or litres. */
   readonly drunk: number;
-  /** Sum of the ground weights in grams. */
-  readonly grindWeight: number;
   readonly brewTime: number;
   readonly photos: number;
 }
-
-const toKiloRounded = (grams: number): number =>
-  Math.round((grams / 1000) * 100) / 100;
 
 /** What the facts add up to, in one pass. */
 export function brewTotals(facts: readonly BrewFact[]): BrewTotals {
   let ground = 0;
   let quantity = 0;
-  let grindWeight = 0;
   let brewTime = 0;
   let photos = 0;
   for (const fact of facts) {
     ground += fact.beanWeightIn > 0 ? +fact.beanWeightIn : +fact.grindWeight;
     quantity += fact.quantity;
-    grindWeight += fact.grindWeight;
     brewTime += fact.brewTime;
     photos += fact.photos;
   }
   return {
     brews: facts.length,
-    groundKg: toKiloRounded(ground),
-    drunk: toKiloRounded(quantity),
-    grindWeight,
+    ground,
+    drunk: quantity / 1000,
     brewTime,
     photos,
   };
@@ -362,6 +359,51 @@ export function spentOnBeans(
     }
   }
   return spent;
+}
+
+/**
+ * The earliest date of the beans by `field`, as the page Beans counts them:
+ * the date they were added where they have none; undefined without beans.
+ */
+export function firstBeanAt(
+  beans: readonly DatedBean[],
+  field: STATISTIC_BEAN_DATE_FIELD_ENUM,
+): number | undefined {
+  let first: number | undefined;
+  for (const bean of beans) {
+    const at = resolveBeanRangeDate(bean, field);
+    if (Number.isFinite(at) && (first === undefined || at < first)) {
+      first = at;
+    }
+  }
+  return first;
+}
+
+/** Where the period is chosen: the overview or one of its pages. */
+export type StatisticRangePlace = StatisticPageId | 'overview';
+
+/**
+ * Since when all time counts, for "since March 2019", as each place counts:
+ * the page Beans since its first bean, the pages of brews, methods and
+ * grinders since the first brew, the overview and General since the first
+ * brew or bean; undefined without any.
+ */
+export function allTimeStart(
+  firstBrewAt: number | undefined,
+  firstBean: number | undefined,
+): Readonly<Record<StatisticRangePlace, number | undefined>> {
+  const known = [firstBrewAt, firstBean].filter(
+    (at): at is number => at !== undefined,
+  );
+  const first = known.length === 0 ? undefined : Math.min(...known);
+  return {
+    overview: first,
+    general: first,
+    brews: firstBrewAt,
+    preps: firstBrewAt,
+    mills: firstBrewAt,
+    beans: firstBean,
+  };
 }
 
 /** What the charts need of a grinder or preparation method. */

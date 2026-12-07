@@ -182,6 +182,13 @@ const SERIES_UNIT: Readonly<Record<SeriesQuantity, string>> = {
   grams: '\u00a0g',
 };
 
+/** "13 beans without a country.": the beans a chart of categories leaves out. */
+const SAY_WITHOUT: Partial<Record<CategoryKind, string>> = {
+  country: 'STATISTIC_SAY_WITHOUT_COUNTRY',
+  processing: 'STATISTIC_SAY_WITHOUT_PROCESSING',
+  roaster: 'STATISTIC_SAY_WITHOUT_ROASTER',
+};
+
 const TABLE_ALL: Partial<Record<CategoryKind, string>> = {
   country: 'STATISTIC_TABLE_ALL_COUNTRY',
   rating: 'STATISTIC_TABLE_ALL_COUNTRY',
@@ -274,10 +281,17 @@ function named(texts: StatisticTexts, label: string): string {
   return label === '' ? texts.translate('NOT_FOUND') : label;
 }
 
+/** "41 beans", "41 available beans". */
+function beansText(context: ViewContext, count: number): TranslatedText {
+  return quantity(context.active ? 'ACTIVE_BEANS' : 'BEANS', count);
+}
+
+/** What a chart of categories counts: the brews, or the beans with a value. */
 function categoryTotal(
   kind: CategoryKind,
   context: ViewContext,
   rows: readonly ChartRow[],
+  without: number,
 ): TranslatedText | undefined {
   if (kind === 'rating') {
     return undefined;
@@ -288,7 +302,7 @@ function categoryTotal(
       rows.reduce((sum, row) => sum + row.value, 0),
     );
   }
-  return quantity(context.active ? 'ACTIVE_BEANS' : 'BEANS', context.beans());
+  return beansText(context, context.beans() - without);
 }
 
 /** The table of a chart of categories: every row, not only the top five. */
@@ -368,23 +382,36 @@ function barsView(
     value: kind === 'rating' ? Math.round(row.value * 10) / 10 : row.value,
   }));
   const all = TABLE_ALL[kind];
+  const without = data.without ?? 0;
+  const sayWithout = SAY_WITHOUT[kind];
+  const withoutSay =
+    without > 0 && sayWithout
+      ? texts.translate(sayWithout, {
+          total: words(texts, beansText(context, without)),
+        })
+      : '';
   // The available beans do not depend on the period, so their nothing does not either.
   const stockEmpty =
     rows.length === 0 && context.active && id.startsWith('beans.');
+  const summary = stockEmpty
+    ? texts.translate('STATISTIC_SAY_EMPTY_STOCK')
+    : words(
+        texts,
+        chartSummary(
+          rows,
+          kind,
+          categoryTotal(kind, context, rows, without),
+          context.ratingMax,
+        ),
+      );
   return {
     id,
     title: texts.translate(CARD_TITLES[id]),
-    say: stockEmpty
-      ? texts.translate('STATISTIC_SAY_EMPTY_STOCK')
-      : words(
-          texts,
-          chartSummary(
-            rows,
-            kind,
-            categoryTotal(kind, context, rows),
-            context.ratingMax,
-          ),
-        ),
+    // Of beans that all lack a value, only that they do.
+    say:
+      rows.length === 0 && withoutSay !== ''
+        ? withoutSay
+        : [summary, withoutSay].filter((part) => part !== '').join(' '),
     bars: barRows(kind, rows, context),
     tableMore:
       rows.length > 5 && all
@@ -455,10 +482,15 @@ function amountOf(
   return { unit: SERIES_QUANTITY[kind], value, short: SERIES_UNIT[kind] };
 }
 
+/** A value rounded as shown, so "1 litre" is said in the singular. */
+function asShown(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 /** An amount in words with its unit, rounded as shown. */
 function amountText(kind: SeriesQuantity, value: number): TranslatedText {
   const amount = amountOf(kind, value);
-  return quantity(amount.unit, Math.round(amount.value * 100) / 100);
+  return quantity(amount.unit, asShown(amount.value));
 }
 
 function valueSaid(
@@ -520,7 +552,6 @@ function columnsView(
   const months = monthsOf(texts, data.unit === 'month' ? times : []);
   const label = (at: number) =>
     data.unit === 'month' ? months.label(at) : dayLabel(texts, at);
-  const total = values.reduce((sum, value) => sum + value, 0);
   const empty = values.length === 0;
   return {
     id,
@@ -533,7 +564,7 @@ function columnsView(
           value: point.value,
         })),
         data.unit,
-        months.total(amountText(data.quantity, total)),
+        months.total(amountText(data.quantity, data.total)),
         bracketed(data.quantity),
         data.unit === 'month' &&
           !empty &&
@@ -689,13 +720,13 @@ export function generalValue(
     case 'general.ground':
       shown = {
         shown: `${number(texts, value)}\u00a0kg`,
-        said: words(texts, quantity('KILOGRAMS', value)),
+        said: words(texts, quantity('KILOGRAMS', asShown(value))),
       };
       break;
     case 'general.quantity':
       shown = {
         shown: `${number(texts, value)}\u00a0l`,
-        said: words(texts, quantity('LITRES', value)),
+        said: words(texts, quantity('LITRES', asShown(value))),
       };
       break;
     case 'general.money':
@@ -710,19 +741,22 @@ export function generalValue(
   return { id, label, ...shown };
 }
 
-/** The words of the chosen period: "2026", "since March 2019", "1 Nov to 30 Nov 2026". */
+/**
+ * The words of the chosen period: "2026", "since March 2019", "1 Nov to 30 Nov
+ * 2026"; all time since `since`, the start of the page (`allTimeStart`).
+ */
 export function rangeHint(
   texts: StatisticTexts,
   range: IStatisticDateRange,
   now: number,
-  firstBrewAt: number | undefined,
+  since: number | undefined,
 ): string {
   switch (range.mode) {
     case 'ALL':
-      return firstBrewAt === undefined
+      return since === undefined
         ? ''
         : texts.translate('STATISTIC_RANGE_SINCE', {
-            date: monthLabel(firstBrewAt),
+            date: monthLabel(since),
           });
     case 'THIS_MONTH':
       return monthLabel(now);

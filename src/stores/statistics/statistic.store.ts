@@ -8,12 +8,14 @@ import { BeanStore } from '../beans/bean.store';
 import { BrewStatsStore } from '../brews/brew-stats.store';
 import {
   addedInPeriod,
+  allTimeStart,
   BrewFact,
   BrewGroup,
   brewTotals,
   equipmentByUuid,
   equipmentName,
   factsInPeriod,
+  firstBeanAt,
   groupByPeriod,
   photosInPeriod,
   ratingsByBean,
@@ -53,6 +55,8 @@ export interface BarsData {
   readonly kind: 'bars';
   readonly category: CategoryKind;
   readonly rows: readonly ChartRow[];
+  /** The beans of the page without a value; of the charts of the beans only. */
+  readonly without?: number;
 }
 
 /** What a chart over time counts or adds up. */
@@ -64,6 +68,12 @@ export interface ColumnsData {
   readonly unit: 'month' | 'day';
   readonly quantity: SeriesQuantity;
   readonly points: readonly { readonly at: number; readonly value: number }[];
+  /**
+   * What the sentence says the period adds up to: of the months all of the
+   * period, also those of all time not shown, as General counts them; of the
+   * days those shown, as the sentence counts them.
+   */
+  readonly total: number;
 }
 
 /** Several small charts over time, one per grinder or preparation method. */
@@ -134,9 +144,12 @@ export class StatisticStore {
     },
   );
 
-  /** The time of the first brew, for "since March 2019"; undefined without one. */
-  public readonly firstBrewAt = computed(
-    () => this.brewStats.facts().find((fact) => Number.isFinite(fact.at))?.at,
+  /** Since when all time counts, for "since March 2019": see `allTimeStart`. */
+  public readonly since = computed(() =>
+    allTimeStart(
+      this.brewStats.facts().find((fact) => Number.isFinite(fact.at))?.at,
+      firstBeanAt(this.beans(), this.beanDateField()),
+    ),
   );
 
   public readonly brewsInRange = computed(() =>
@@ -230,7 +243,7 @@ export class StatisticStore {
   public readonly general: Readonly<Record<GeneralCardId, Signal<number>>> = {
     'general.mills': computed(() => this.millsAdded()),
     'general.preparations': computed(() => this.preparationsAdded()),
-    'general.ground': computed(() => this.totals().groundKg),
+    'general.ground': computed(() => this.totals().ground / 1000),
     'general.money': computed(() => spentOnBeans(this.beans(), this.range())),
     'general.cups': computed(() => this.totals().brews),
     'general.quantity': computed(() => this.totals().drunk),
@@ -253,18 +266,24 @@ export class StatisticStore {
 
   public readonly charts: Readonly<Record<ChartCardId, Signal<ChartData>>> = {
     'brews.total': computed(() =>
-      this.months('brews', (group) => group.facts.length),
+      this.months('brews', (facts) => facts.length),
     ),
-    'brews.perDay': computed((): ColumnsData => ({
-      kind: 'columns',
-      unit: 'day',
-      quantity: 'brews',
-      points: shownGroups(this.days(), this.range(), DAYS_OF_ALL_TIME).map(
-        (group) => ({ at: group.at, value: group.facts.length }),
-      ),
-    })),
+    'brews.perDay': computed((): ColumnsData => {
+      const points = shownGroups(
+        this.days(),
+        this.range(),
+        DAYS_OF_ALL_TIME,
+      ).map((group) => ({ at: group.at, value: group.facts.length }));
+      return {
+        kind: 'columns',
+        unit: 'day',
+        quantity: 'brews',
+        points,
+        total: points.reduce((sum, point) => sum + point.value, 0),
+      };
+    }),
     'brews.quantity': computed(() =>
-      this.months('litres', (group) => brewTotals(group.facts).drunk),
+      this.months('litres', (facts) => brewTotals(facts).drunk),
     ),
     'beans.country': computed(() =>
       this.bars(
@@ -289,7 +308,7 @@ export class StatisticStore {
       ),
     ),
     'beans.ratingByCountry': computed(() =>
-      this.bars('rating', this.ratingRows()),
+      this.bars('rating', { rows: this.ratingRows() }),
     ),
     'preps.usage': computed(() => this.preparationBars()),
     'preps.timeline': computed(() =>
@@ -298,7 +317,7 @@ export class StatisticStore {
       ),
     ),
     'mills.ground': computed(() =>
-      this.months('grams', (group) => brewTotals(group.facts).grindWeight),
+      this.months('grams', (facts) => brewTotals(facts).ground),
     ),
     'mills.timeline': computed(() =>
       this.history('mill', this.millsByUuid(), () => this.showArchivedMills()),
@@ -317,7 +336,7 @@ export class StatisticStore {
 
   private months(
     quantity: SeriesQuantity,
-    value: (group: BrewGroup) => number,
+    value: (facts: readonly BrewFact[]) => number,
   ): ColumnsData {
     return {
       kind: 'columns',
@@ -325,13 +344,17 @@ export class StatisticStore {
       quantity,
       points: this.shownMonths().map((group) => ({
         at: group.at,
-        value: value(group),
+        value: value(group.facts),
       })),
+      total: value(this.brewsInRange()),
     };
   }
 
-  private bars(category: CategoryKind, rows: readonly ChartRow[]): BarsData {
-    return { kind: 'bars', category, rows };
+  private bars(
+    category: CategoryKind,
+    counted: Pick<BarsData, 'rows' | 'without'>,
+  ): BarsData {
+    return { kind: 'bars', category, ...counted };
   }
 
   private ratingRows(): ChartRow[] {
@@ -355,15 +378,14 @@ export class StatisticStore {
     const ids = this.preparationsUsed();
     const counts = usageCounts(this.brewsInRange(), ids, 'preparation');
     const byUuid = this.preparationsByUuid();
-    return this.bars(
-      'preparation',
-      byValue(
+    return this.bars('preparation', {
+      rows: byValue(
         ids.map((id, index) => ({
           label: equipmentName(id, byUuid, ''),
           value: counts[index],
         })),
       ),
-    );
+    });
   }
 
   /** Every method or grinder with a brew in the shown months, over them. */

@@ -43,18 +43,21 @@ export const CHARTS: Record<ChartCardId, ChartData> = {
       { at: at('2026-02-05T10:00:00'), value: 2 },
       { at: at('2026-03-05T10:00:00'), value: 3 },
     ],
+    total: 5,
   },
   'brews.perDay': {
     kind: 'columns',
     unit: 'day',
     quantity: 'brews',
     points: [{ at: at('2026-03-05T10:00:00'), value: 3 }],
+    total: 3,
   },
   'brews.quantity': {
     kind: 'columns',
     unit: 'month',
     quantity: 'litres',
     points: [{ at: at('2026-03-05T10:00:00'), value: 0.7 }],
+    total: 0.7,
   },
   'beans.country': {
     kind: 'bars',
@@ -91,6 +94,7 @@ export const CHARTS: Record<ChartCardId, ChartData> = {
     unit: 'month',
     quantity: 'grams',
     points: [{ at: at('2026-03-05T10:00:00'), value: 49 }],
+    total: 49,
   },
   'mills.timeline': {
     kind: 'history',
@@ -150,7 +154,14 @@ export function fakeStatisticStore(settings: () => Settings) {
     ),
     beanDateField: computed(() => statistics().bean_date_field),
     cards,
-    firstBrewAt: signal(at('2019-03-02T10:00:00')),
+    since: signal({
+      overview: at('2019-03-02T10:00:00'),
+      general: at('2019-03-02T10:00:00'),
+      brews: at('2020-06-02T10:00:00'),
+      preps: at('2020-06-02T10:00:00'),
+      mills: at('2020-06-02T10:00:00'),
+      beans: at('2025-03-01T10:00:00'),
+    }),
     overview: computed(() => ({
       general: cards().general.filter((card) => card.on).length,
       brews: 995,

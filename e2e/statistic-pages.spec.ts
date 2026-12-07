@@ -114,10 +114,10 @@ test('the available beans replace the period on the page Beans and stay chosen',
   await expect
     .poll(() => cardSentences(beans))
     .toEqual([
-      '3 available beans from 3 countries, most from Kenya (1).',
+      '3 available beans from 3 countries.',
       '3 available beans with 2 processing methods, most Washed (2).',
       '3 available beans from 2 roasters, most from Roastery North (2).',
-      'Rated in 3 countries, best Kenya with 4 of 5 stars.',
+      'Rated in 3 countries, the best with 4 of 5 stars.',
     ]);
   await expect(liveAnnouncer(page)).toHaveText(
     'Available: 3 beans, 0.6 kilograms, not archived, not frozen. The period does not apply here.',

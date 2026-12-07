@@ -214,7 +214,7 @@ describe('StatisticStore', () => {
   it('works out the numbers of the page General', () => {
     thisYear();
     expect(store.general['general.cups']()).toBe(3);
-    expect(store.general['general.ground']()).toBe(0.04);
+    expect(store.general['general.ground']()).toBeCloseTo(0.035, 10);
     expect(store.general['general.time']()).toBe(0);
     expect(store.general['general.photos']()).toBe(0);
   });
@@ -243,14 +243,22 @@ describe('StatisticStore', () => {
     expect(countries()).toEqual([]);
   });
 
-  it('counts roasters and processings, the most first', () => {
-    expect((store.charts['beans.roaster']() as BarsData).rows).toEqual([
-      { label: 'North', value: 2 },
-      { label: 'South', value: 1 },
-    ]);
+  it('counts roasters and processings, the most first, and the beans without one', () => {
+    beans.set([...beans(), entry(new Bean(), 'blank', {})]);
+    expect(store.charts['beans.roaster']()).toEqual({
+      kind: 'bars',
+      category: 'roaster',
+      rows: [
+        { label: 'North', value: 2 },
+        { label: 'South', value: 1 },
+      ],
+      without: 1,
+    });
+    expect((store.charts['beans.country']() as BarsData).without).toBe(1);
     expect((store.charts['beans.processing']() as BarsData).rows).toEqual([
       { label: 'Washed', value: 3 },
     ]);
+    expect((store.charts['beans.processing']() as BarsData).without).toBe(1);
   });
 
   it('rates a country by its beans, without a rating by the brews; of the available beans by all brews', () => {
@@ -286,7 +294,14 @@ describe('StatisticStore', () => {
     );
   });
 
-  it('adds up the quantity and the ground weight per month', () => {
+  it('adds up the quantity and the beans ground per month, the weight put in where there is one, as General does', () => {
+    facts.set(
+      toBrewFacts([
+        brew('2026-02-10T10:00:00', { brew_quantity: 300 }),
+        brew('2026-03-10T10:00:00', { grind_weight: 18, bean_weight_in: 18.5 }),
+        brew('2026-03-10T18:00:00', { grind_weight: 17 }),
+      ]),
+    );
     thisYear();
     expect(
       (store.charts['brews.quantity']() as ColumnsData).points.map(
@@ -297,7 +312,69 @@ describe('StatisticStore', () => {
       (store.charts['mills.ground']() as ColumnsData).points.map(
         (point) => point.value,
       ),
-    ).toEqual([0, 35]);
+    ).toEqual([0, 35.5]);
+    expect(store.general['general.ground']()).toBeCloseTo(0.0355, 10);
+  });
+
+  it('says of all time the total of every month, of which it shows the last', () => {
+    const many = Array.from({ length: 14 }, (_, month) =>
+      brew(moment('2025-01-05T10:00:00').add(month, 'months').format(), {
+        brew_quantity: 100,
+        grind_weight: 10,
+        bean_weight_in: month === 0 ? 11 : 0,
+      }),
+    );
+    facts.set([...toBrewFacts(many)]);
+    const chart = (id: 'brews.total' | 'brews.quantity' | 'mills.ground') =>
+      store.charts[id]() as ColumnsData;
+
+    expect(chart('brews.total').points.length).toBe(12);
+    expect(chart('brews.total').total).toBe(store.general['general.cups']());
+    expect(chart('brews.total').total).toBe(14);
+    expect(chart('brews.quantity').total).toBeCloseTo(
+      store.general['general.quantity'](),
+      10,
+    );
+    expect(chart('brews.quantity').total).toBeCloseTo(1.4, 10);
+    expect(chart('mills.ground').total).toBeCloseTo(
+      store.general['general.ground']() * 1000,
+      10,
+    );
+    expect(chart('mills.ground').total).toBeCloseTo(141, 10);
+
+    // A period shows every month, its total is theirs.
+    range.set(resolveQuickRange('THIS_YEAR', at('2026-02-15T12:00:00')));
+    expect(chart('brews.total').total).toBe(2);
+  });
+
+  it('says of the brews per day the total of the days it shows', () => {
+    const many = Array.from({ length: 31 }, (_, day) =>
+      brew(moment('2026-01-01T10:00:00').add(day, 'days').format(), {}),
+    );
+    facts.set(toBrewFacts(many));
+    const perDay = store.charts['brews.perDay']() as ColumnsData;
+
+    expect(perDay.points.length).toBe(30);
+    expect(perDay.total).toBe(30);
+  });
+
+  it('adds the months up to the quantity of General, rounded only when shown', () => {
+    facts.set(
+      toBrewFacts(
+        [424.9, 524.9, 494.9].map((grams, month) =>
+          brew(moment('2026-01-10').add(month, 'months').format(), {
+            brew_quantity: grams,
+          }),
+        ),
+      ),
+    );
+    const months = (store.charts['brews.quantity']() as ColumnsData).points;
+
+    expect(store.general['general.quantity']()).toBeCloseTo(1.4447, 10);
+    expect(months.reduce((sum, point) => sum + point.value, 0)).toBeCloseTo(
+      store.general['general.quantity'](),
+      10,
+    );
   });
 
   it('counts the uses of each method, and leaves out the archived ones when they are not counted in', () => {
@@ -373,10 +450,42 @@ describe('StatisticStore', () => {
     expect(store.charts['beans.country']()).not.toBe(first);
   });
 
-  it('knows the first brew and the highest rating of a bean', () => {
-    expect(store.firstBrewAt()).toBe(at('2025-05-20T10:00:00'));
+  it('knows since when all time counts on each page, and the highest rating of a bean', () => {
+    expect(store.since()).toEqual(
+      jasmine.objectContaining({
+        overview: at('2025-05-01T10:00:00'),
+        general: at('2025-05-01T10:00:00'),
+        brews: at('2025-05-20T10:00:00'),
+        mills: at('2025-05-20T10:00:00'),
+        beans: at('2025-05-01T10:00:00'),
+      }),
+    );
+    beans.set(beans().filter((one) => one.config.uuid !== 'brazil'));
+    expect(store.since()).toEqual(
+      jasmine.objectContaining({
+        overview: at('2025-05-20T10:00:00'),
+        brews: at('2025-05-20T10:00:00'),
+        beans: at('2026-03-01T10:00:00'),
+      }),
+    );
+    changeStatistics({ bean_date_field: STATISTIC_BEAN_DATE_FIELD_ENUM.ROAST });
+    beans.set([
+      ...beans(),
+      bean('old', 'Peru', { roastingDate: '2024-11-02T10:00:00' }),
+    ]);
+    expect(store.since()).toEqual(
+      jasmine.objectContaining({
+        overview: at('2024-11-02T10:00:00'),
+        brews: at('2025-05-20T10:00:00'),
+        preps: at('2025-05-20T10:00:00'),
+        beans: at('2024-11-02T10:00:00'),
+      }),
+    );
     expect(store.beanRatingMax()).toBe(5);
     facts.set([]);
-    expect(store.firstBrewAt()).toBeUndefined();
+    beans.set([]);
+    expect(Object.values(store.since()).every((one) => one === undefined)).toBe(
+      true,
+    );
   });
 });

@@ -14,10 +14,10 @@
         </ion-item>
       </ion-list>
     } @else {
-      <app-statistic-range-row [extra]="byDate()" />
+      <app-statistic-range-row [extra]="byDate()" place="beans" />
     }
   } @else {
-    <app-statistic-range-row />
+    <app-statistic-range-row [place]="page()" />
   }
 }
 
