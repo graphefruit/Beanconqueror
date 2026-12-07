@@ -399,6 +399,16 @@ export async function toolChips(page: Page): Promise<string[]> {
     .map((chip) => (chip.pressed === 'true' ? `${chip.name} ✓` : chip.name));
 }
 
+/** The suggested accessories above the chips, as a screen reader names them. */
+export async function toolSuggestions(page: Page): Promise<string[]> {
+  return preparationForm(page)
+    .getByRole('group', { name: /^Suggestions for / })
+    .getByRole('button')
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute('aria-label') ?? ''),
+    );
+}
+
 /** Adds a new accessory in the form through its sheet. */
 export async function addToolInForm(page: Page, name: string): Promise<void> {
   await preparationForm(page)

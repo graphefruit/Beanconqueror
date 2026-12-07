@@ -2585,6 +2585,8 @@
     "PREPARATION_FORM_TOOLS_CHOSEN": "Chosen · {{count}}",
     "PREPARATION_FORM_TOOLS_RECENT": "Last used with this method",
     "PREPARATION_FORM_TOOLS_ALL": "All",
+    "PREPARATION_FORM_TOOLS_SUGGESTED": "Suggestions for {{name}}",
+    "PREPARATION_FORM_TOOLS_SUGGESTION_SAY": "Add {{name}}",
     "PREPARATION_FORM_CAPTURE_QUESTION": "What do you record?",
     "PREPARATION_FORM_PRESET_MINIMAL": "The essentials",
     "PREPARATION_FORM_PRESET_REPEAT": "To brew again",

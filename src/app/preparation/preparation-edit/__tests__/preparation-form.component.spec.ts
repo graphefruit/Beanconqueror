@@ -189,14 +189,49 @@ describe('PreparationFormComponent', () => {
       expect(form().draft().preset).toBe('minimal');
     });
 
-    it('offers the accessories of methods of the same style as chips after the add chip', () => {
+    it('suggests the accessories of methods of the same style above the add chip', () => {
+      show({ type: PREPARATION_TYPES.ORIGAMI });
+      const line = element().querySelector(
+        'app-multi-chip-group [aria-label^="Suggestions for "]',
+      );
+
+      expect(line?.getAttribute('aria-label')).toBe(
+        `Suggestions for ${form().draft().name}`,
+      );
+      expect(
+        [...(line?.querySelectorAll('button') ?? [])].map((button) =>
+          button.getAttribute('aria-label'),
+        ),
+      ).toEqual(['Add Paper', 'Add Melodrip']);
+      expect(
+        [
+          ...element().querySelectorAll(
+            'app-multi-chip-group [aria-label="Accessories"] button',
+          ),
+        ].map((chip) => chip.textContent?.trim()),
+      ).toEqual(['Add accessory']);
+    });
+
+    it('adds a suggested accessory as a chosen chip', async () => {
       show({ type: PREPARATION_TYPES.ORIGAMI });
 
+      await click('app-multi-chip-group [aria-label="Add Melodrip"]');
+
       expect(
-        [...element().querySelectorAll('app-multi-chip-group button')].map(
-          (chip) => chip.textContent?.trim(),
+        form()
+          .draft()
+          .tools.map((t) => t.name),
+      ).toEqual(['Melodrip']);
+      expect(
+        element()
+          .querySelector('app-multi-chip-group [data-chip="Melodrip"]')
+          ?.getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(
+        element().querySelector(
+          'app-multi-chip-group [aria-label="Add Melodrip"]',
         ),
-      ).toEqual(['Add accessory', 'Paper', 'Melodrip']);
+      ).toBeNull();
     });
 
     it('goes on with connecting a machine', () => {
@@ -248,7 +283,7 @@ describe('PreparationFormComponent', () => {
       show({ type: PREPARATION_TYPES.ORIGAMI });
       sheetAnswers({ chosen: ['Melodrip', 'Kettle'] });
 
-      await click('app-multi-chip-group button');
+      await click('app-multi-chip-group .add');
 
       expect(create.calls.mostRecent().args[0]).toEqual(
         jasmine.objectContaining({ component: ChoiceMultiSheetComponent }),
@@ -289,10 +324,12 @@ describe('PreparationFormComponent', () => {
       ]);
       expect(text('#preparation-form-fields .value')).toBe('As template');
       expect(
-        [...element().querySelectorAll('app-multi-chip-group button')].map(
-          (chip) => chip.getAttribute('aria-pressed'),
-        ),
-      ).toEqual([null, 'true', 'false', 'false']);
+        [
+          ...element().querySelectorAll(
+            'app-multi-chip-group [aria-label="Accessories"] button',
+          ),
+        ].map((chip) => chip.getAttribute('aria-pressed')),
+      ).toEqual([null, 'true', 'false']);
       expect(trackEvent).toHaveBeenCalledWith('PREPARATION', 'EDIT');
     });
 
