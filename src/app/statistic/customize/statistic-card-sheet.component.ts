@@ -111,13 +111,6 @@ export interface StatisticCardSheetHost {
     ion-toggle {
       hyphens: manual;
     }
-
-    /* Below the grip the title keeps at least 16 of air (V5 T11); the shared
-       room of the sheets (12) leaves 14 to the text. A title of large text no
-       longer stands in the middle of the bar, so its room grows with it. */
-    ion-header ion-toolbar.bq-head.bq-head--sheet.bq-head--handle-room {
-      --padding-top: calc(var(--bq-space-3) + 0.25rem);
-    }
   `,
 })
 export class StatisticCardSheetComponent {
