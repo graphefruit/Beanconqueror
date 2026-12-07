@@ -125,9 +125,12 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       return rows;
     }
     const byKey = new Map(rows.map((row) => [row.key, row]));
-    return order.flatMap((key) => byKey.get(key) ?? []);
+    return order.flatMap((key): ShownBrewField[] => {
+      const row = byKey.get(key);
+      return row ? [row] : [];
+    });
   });
-  /** "10 of 26 in the form". */
+  /** "10 of 25 in the form". */
   protected readonly count = computed(() =>
     this.t('PREPARATION_FORM_FIELDS_COUNT', {
       count: this.rows().filter((row) => row.inForm).length,

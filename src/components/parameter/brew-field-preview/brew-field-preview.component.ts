@@ -149,7 +149,7 @@ export class BrewFieldPreviewComponent {
       key === 'method_of_preparation'
         ? data.name
         : prefilled
-          ? this.example(key as BrewOrderField)
+          ? this.example(key)
           : '';
     return {
       key,
