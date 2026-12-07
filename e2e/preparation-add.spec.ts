@@ -49,24 +49,27 @@ test('the type sheet offers the known types, the machines and a custom method', 
 
   // Ionic puts the content of a dialog into it through a slot, so it is found by element.
   const types = page.locator('preparation-add ion-card');
-  await expect(types.first()).toBeVisible();
-  const names = (await types.allInnerTexts()).map((name) => name.trim());
-  expect(names[0]).toBe('Add custom method');
-  expect(names).toEqual(
-    expect.arrayContaining([
-      'Meticulous',
-      'Sanremo YOU',
-      'V60',
-      'Chemex',
-      'Espresso Machine',
-      'French Press',
-    ]),
-  );
+  const typeNames = async () =>
+    (await types.allInnerTexts()).map((name) => name.trim());
+  await expect(types.first()).toHaveText('Add custom method');
+  await expect
+    .poll(typeNames)
+    .toEqual(
+      expect.arrayContaining([
+        'Meticulous',
+        'Sanremo YOU',
+        'V60',
+        'Chemex',
+        'Espresso Machine',
+        'French Press',
+      ]),
+    );
+  const names = await typeNames();
   expect(names.length).toBe(new Set(names).size);
 
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await dialogsClosed(page);
-  expect(await storedPreparations(page)).toHaveLength(4);
+  await expect.poll(() => storedPreparations(page)).toHaveLength(4);
 });
 
 test('a known type is added with its name, style and tools', async ({
@@ -92,17 +95,14 @@ test('a known type is added with its name, style and tools', async ({
   await page.getByRole('button', { name: 'Add tool' }).click();
   await toolField(page).fill('Cloth');
   await page.getByRole('button', { name: 'Add tool' }).click();
-  expect(await toolChips(page, 'preparation-add-type')).toEqual([
-    'Paper',
-    'Metal',
-    'Cloth',
-  ]);
+  await expect
+    .poll(() => toolChips(page, 'preparation-add-type'))
+    .toEqual(['Paper', 'Metal', 'Cloth']);
   // A tap on a chip removes the tool.
   await page.getByRole('button', { name: 'Remove tool: Metal' }).click();
-  expect(await toolChips(page, 'preparation-add-type')).toEqual([
-    'Paper',
-    'Cloth',
-  ]);
+  await expect
+    .poll(() => toolChips(page, 'preparation-add-type'))
+    .toEqual(['Paper', 'Cloth']);
   await addName(page).fill('Chemex 6 cups');
   await page.getByRole('button', { name: 'Save' }).click();
 
@@ -110,14 +110,19 @@ test('a known type is added with its name, style and tools', async ({
     toast(page, 'Preparation method added successfully'),
   ).toBeVisible();
   await dialogsClosed(page);
-  expect(await preparationNames(page)).toEqual([
-    PREPARATIONS.v60,
-    PREPARATIONS.espresso,
-    PREPARATIONS.jebena,
-    'Chemex 6 cups',
-  ]);
+  await expect
+    .poll(() => preparationNames(page))
+    .toEqual([
+      PREPARATIONS.v60,
+      PREPARATIONS.espresso,
+      PREPARATIONS.jebena,
+      'Chemex 6 cups',
+    ]);
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
+  await expect
+    .poll(() => storedPreparations(page))
+    .toHaveLength(data.PREPARATION.length + 1);
   const stored = await storedPreparations(page);
   expect(stored.slice(0, -1)).toEqual(data.PREPARATION);
   const added = stored.at(-1)!;
@@ -176,6 +181,7 @@ test('an espresso method asks for the beverage instead of the water', async ({
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
 
+  await expect.poll(() => storedPreparations(page)).toHaveLength(5);
   const added = (await storedPreparations(page)).at(
     -1,
   ) as unknown as StoredParameters & { name: string; type: string };
@@ -200,7 +206,7 @@ test('a custom method needs a name; cancel adds nothing', async ({ page }) => {
   await expect(
     page.locator('preparation-add-type').getByText('Please enter a name.'),
   ).toBeVisible();
-  expect(await storedPreparations(page)).toEqual(data.PREPARATION);
+  await expect.poll(() => storedPreparations(page)).toEqual(data.PREPARATION);
 
   // Cancel goes back to the types.
   await page.getByRole('button', { name: 'Cancel' }).click();
@@ -213,6 +219,9 @@ test('a custom method needs a name; cancel adds nothing', async ({ page }) => {
   await addName(page).fill('Ibrik');
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
+  await expect
+    .poll(() => storedPreparations(page))
+    .toHaveLength(data.PREPARATION.length + 1);
   const added = (await storedPreparations(page)).at(-1)!;
   expect([added.name, added.type, added.style_type]).toEqual([
     'Ibrik',
