@@ -146,11 +146,7 @@ import {
 } from '../../../stores/settings/settings-view-rules';
 import { BrewBrewingComponent } from '../brew-brewing/brew-brewing.component';
 import type { Box, ChartAnnotation } from '../graph/brew-chart-port';
-import {
-  brewMarksIn,
-  firstDripReached,
-  webhookStopWeight,
-} from '../graph/brew-marks';
+import { brewMarksIn, firstDripReached } from '../graph/brew-marks';
 import { FlowProfileReader } from '../graph/flow-profile-reader.service';
 import { FlowSeriesBuffer } from '../graph/flow-series-buffer';
 import { GraphMarkButtonComponent } from '../graph/graph-mark-button/graph-mark-button.component';
@@ -963,11 +959,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const marks = brewMarksIn(this.translate, this.data, {
       machineConnected:
         !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected(),
-      programTarget: this.baristaModeTargetWeight,
-      webhookTarget: webhookStopWeight(
-        this.settings?.brew_by_weight_webhook,
-        this.webhookTargetWeight,
-      ),
+      programTarget: this.baristamode
+        ? this.baristaModeTargetWeight
+        : undefined,
+      webhookTarget: this.webhookTargetWeight,
       firstDripTappable: !!this.brewComponent?.brewFirstDripTime,
     });
     const key = JSON.stringify(marks);

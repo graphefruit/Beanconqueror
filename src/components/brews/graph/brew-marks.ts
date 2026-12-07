@@ -2,7 +2,6 @@ import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
-import type { BrewByWeightWebhookConfig } from '../../../interfaces/settings/iSettings';
 import { numberText } from '../../../stores/core/number-text';
 import type { Extent } from './axis-scale';
 import type { ChartAnnotation } from './brew-chart-port';
@@ -31,7 +30,7 @@ export interface MarkOptions {
   machineConnected?: boolean;
   /** The stop weight of the running barista program, 0 if it stops at none. */
   programTarget?: number;
-  /** The weight the brew-by-weight webhook fires at (webhookStopWeight). */
+  /** The weight the webhook fires at (webhookTarget), 0 if it takes no part. */
   webhookTarget?: number;
   /** The first drip can be changed by a tap on its mark (the brew form). */
   firstDripTappable?: boolean;
@@ -78,36 +77,20 @@ function machineStopWeight(
 }
 
 /**
- * The weight a brew stops at: the first of its machine (the running barista
- * program, else the stop weight the machine kept) and its webhook.
+ * The weight a brew stops at. A connected machine stops it itself, so the
+ * webhook counts only in the brew form without one; a saved brew kept only
+ * its machine's stop.
  */
 export function brewTargetWeight(
   device: MarkedBrew['preparationDeviceBrew'],
   options: Omit<MarkOptions, 'firstDripTappable'> = {},
 ): number | undefined {
-  const machine =
-    options.machineConnected === false
-      ? undefined
-      : options.programTarget !== undefined
-        ? positive(options.programTarget)
-        : machineStopWeight(device);
-  const webhook = positive(options.webhookTarget);
-  return machine !== undefined && webhook !== undefined
-    ? Math.min(machine, webhook)
-    : (machine ?? webhook);
-}
-
-/**
- * The weight the brew-by-weight webhook fires at, or none while it fires at
- * nothing: a beverage quantity alone stops no brew.
- */
-export function webhookStopWeight(
-  webhook: Pick<BrewByWeightWebhookConfig, 'active' | 'url'> | undefined,
-  target: number,
-): number | undefined {
-  return webhook?.active && webhook.url?.trim() && target > 0
-    ? target
-    : undefined;
+  if (options.machineConnected === false) {
+    return positive(options.webhookTarget);
+  }
+  return options.programTarget !== undefined
+    ? positive(options.programTarget)
+    : machineStopWeight(device);
 }
 
 /**

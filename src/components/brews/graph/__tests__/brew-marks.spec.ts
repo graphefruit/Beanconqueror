@@ -7,7 +7,6 @@ import {
   brewTargetWeight,
   firstDripReached,
   markExtent,
-  webhookStopWeight,
   type MarkedBrew,
 } from '../brew-marks';
 
@@ -85,17 +84,20 @@ describe('brew marks', () => {
   });
 
   it('marks the stop weight as a line on the weight axis, in the language, with one decimal', () => {
-    expect(brewMarks(brew(), ESPRESSO, t, 'de', { webhookTarget: 36 })).toEqual(
-      [
-        {
-          id: 'target',
-          kind: 'hline',
-          y: 36,
-          axisId: 'weight',
-          label: 'Stop at weight 36,0 g',
-        },
-      ],
-    );
+    expect(
+      brewMarks(brew(), ESPRESSO, t, 'de', {
+        machineConnected: false,
+        webhookTarget: 36,
+      }),
+    ).toEqual([
+      {
+        id: 'target',
+        kind: 'hline',
+        y: 36,
+        axisId: 'weight',
+        label: 'Stop at weight 36,0 g',
+      },
+    ]);
   });
 
   it('reads the method and language of the app', () => {
@@ -109,7 +111,7 @@ describe('brew marks', () => {
         ...brew({ coffee_blooming_time: 5 }),
         getPreparation: () => ({ style_type: ESPRESSO }),
       },
-      { webhookTarget: 36.5 },
+      { machineConnected: false, webhookTarget: 36.5 },
     );
     expect(marks.map((m) => m.kind)).toEqual(['range', 'hline']);
     expect(marks[1].label).toBe('Stop at weight 36.5 g');
@@ -150,7 +152,7 @@ describe('brew marks', () => {
       ESPRESSO,
       t,
       'en',
-      { webhookTarget: 36 },
+      { machineConnected: false, webhookTarget: 36 },
     );
     expect(marks.map((m) => m.id)).toEqual(['bloom', 'firstDrip', 'target']);
   });
@@ -236,13 +238,51 @@ describe('brew marks', () => {
       expect(brewTargetWeight(sanremo, { machineConnected: true })).toBe(36);
     });
 
-    it('is the first that stops, of the machine and the webhook', () => {
-      expect(brewTargetWeight(sanremo, { webhookTarget: 40 })).toBe(36);
-      expect(brewTargetWeight(sanremo, { webhookTarget: 30 })).toBe(30);
+    it('ignores the webhook while a machine the app controls is connected', () => {
+      const connected = { machineConnected: true, webhookTarget: 30 };
+      expect(brewTargetWeight(sanremo, connected)).toBe(36);
       expect(
-        brewTargetWeight(sanremo, { programTarget: 0, webhookTarget: 40 }),
+        brewTargetWeight(sanremo, { ...connected, programTarget: 38 }),
+      ).toBe(38);
+      expect(
+        brewTargetWeight(sanremo, { ...connected, programTarget: 0 }),
+      ).toBeUndefined();
+      expect(
+        brewTargetWeight(
+          {
+            type: PreparationDeviceType.XENIA,
+            params: {
+              scriptStartId: 2,
+              scriptAtWeightReachedId: 5,
+              scriptAtWeightReachedNumber: 40,
+            },
+          },
+          connected,
+        ),
+      ).toBeUndefined();
+    });
+
+    it('is the webhook weight without a connected machine, none where the webhook takes no part', () => {
+      expect(
+        brewTargetWeight(undefined, {
+          machineConnected: false,
+          webhookTarget: 40,
+        }),
       ).toBe(40);
-      expect(brewTargetWeight(undefined, { webhookTarget: 40 })).toBe(40);
+      expect(
+        brewTargetWeight(sanremo, {
+          machineConnected: false,
+          programTarget: 38,
+          webhookTarget: 0,
+        }),
+      ).toBeUndefined();
+    });
+
+    it('is only the machine stop on a saved brew, as the webhook weight is not kept', () => {
+      expect(brewTargetWeight(sanremo, { webhookTarget: 30 })).toBe(36);
+      expect(
+        brewTargetWeight(undefined, { webhookTarget: 40 }),
+      ).toBeUndefined();
     });
 
     it('is none without a machine weight or with zero', () => {
@@ -265,33 +305,13 @@ describe('brew marks', () => {
     });
   });
 
-  describe('webhook stop weight', () => {
-    const webhook = { active: true, url: 'https://example.org/stop' };
-
-    it('is the weight the brew started with while a webhook stops it', () => {
-      expect(webhookStopWeight(webhook, 40)).toBe(40);
-    });
-
-    it('is none for a beverage quantity alone, without a webhook that stops', () => {
-      expect(
-        webhookStopWeight({ ...webhook, active: false }, 40),
-      ).toBeUndefined();
-      expect(webhookStopWeight({ ...webhook, url: '  ' }, 40)).toBeUndefined();
-      expect(
-        webhookStopWeight({ ...webhook, url: undefined }, 40),
-      ).toBeUndefined();
-      expect(webhookStopWeight(undefined, 40)).toBeUndefined();
-      expect(webhookStopWeight(webhook, 0)).toBeUndefined();
-    });
-  });
-
   it('gives the extent of the lines on an axis, so the axis reaches them', () => {
     const marks = brewMarks(
       brew({ coffee_first_drip_time: 8 }),
       ESPRESSO,
       t,
       'en',
-      { webhookTarget: 36 },
+      { machineConnected: false, webhookTarget: 36 },
     );
     expect(markExtent(marks, 'weight')).toEqual({ min: 36, max: 36 });
     expect(markExtent(marks, 'pressure')).toBeNull();

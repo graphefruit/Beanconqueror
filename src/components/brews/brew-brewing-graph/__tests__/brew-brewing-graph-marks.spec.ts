@@ -59,6 +59,10 @@ describe('BrewBrewingGraphComponent marks', () => {
         firstDripButton: signal<string | null>(null),
         baristaModeTargetWeight: undefined,
         webhookTargetWeight: 0,
+        // A configured webhook, so every test shows where it does not count.
+        settings: {
+          brew_by_weight_webhook: { active: true, url: 'https://example.org' },
+        },
         translate: {
           instant: (key: string, params: Record<string, string> = {}) =>
             (TEXTS[key] ?? key).replace(/{{(\w+)}}/g, (_, n) => params[n]),
@@ -96,12 +100,7 @@ describe('BrewBrewingGraphComponent marks', () => {
 
   it('names the marks for screen readers and offers the first drip button', () => {
     data.coffee_first_drip_time = 7;
-    Object.assign(component, {
-      webhookTargetWeight: 36,
-      settings: {
-        brew_by_weight_webhook: { active: true, url: 'https://example.org' },
-      },
-    });
+    Object.assign(component, { webhookTargetWeight: 36 });
     component.ngDoCheck();
 
     expect(component.graphLabel()).toBe(
@@ -110,47 +109,33 @@ describe('BrewBrewingGraphComponent marks', () => {
     expect(component.firstDripButton()).toBe('First drip time 0:07, change');
   });
 
-  it('marks the stop weight of an active webhook', () => {
-    Object.assign(component, {
-      webhookTargetWeight: 40,
-      settings: {
-        brew_by_weight_webhook: { active: true, url: 'https://example.org' },
-      },
-    });
+  it('marks the webhook weight the brew started with, without a machine', () => {
+    Object.assign(component, { webhookTargetWeight: 40 });
     component.ngDoCheck();
     expect(form.marks[0][0]).toEqual(
       jasmine.objectContaining({ id: 'target', y: 40 }),
     );
   });
 
-  it('marks no stop weight for a beverage quantity that stops nothing', () => {
-    Object.assign(component, {
-      webhookTargetWeight: 40,
-      settings: {
-        brew_by_weight_webhook: { active: false, url: 'https://example.org' },
-      },
-    });
-    component.ngDoCheck();
-    expect(form.marks[0]).toEqual([]);
-  });
-
-  it('marks the stop weight of the barista program, earlier than the webhook', () => {
+  it('marks the barista program weight, never the webhook', () => {
     Object.assign(component.brewComponent, {
       brewBrewingPreparationDeviceEl: {
         preparationDeviceConnected: () => true,
       },
     });
     Object.assign(component, {
-      baristaModeTargetWeight: 36,
-      webhookTargetWeight: 40,
-      settings: {
-        brew_by_weight_webhook: { active: true, url: 'https://example.org' },
-      },
+      baristamode: true,
+      baristaModeTargetWeight: 38,
+      webhookTargetWeight: 30,
     });
     component.ngDoCheck();
-    expect(form.marks[0][0]).toEqual(
-      jasmine.objectContaining({ id: 'target', y: 36 }),
-    );
+    expect(form.marks[0]).toEqual([
+      jasmine.objectContaining({ id: 'target', y: 38 }),
+    ]);
+
+    Object.assign(component, { baristaModeTargetWeight: 0 });
+    component.ngDoCheck();
+    expect(form.marks[1]).toEqual([]);
   });
 
   describe('stop weight of the machine', () => {
@@ -184,45 +169,40 @@ describe('BrewBrewingGraphComponent marks', () => {
       expect(form.marks[0]).toEqual([]);
     });
 
-    it('gives way to an earlier webhook, the first stop that fires', () => {
-      Object.assign(component, {
-        webhookTargetWeight: 30,
-        settings: {
-          brew_by_weight_webhook: { active: true, url: 'https://example.org' },
-        },
-      });
+    it('ignores a webhook that would fire earlier, as the machine stops the brew', () => {
+      Object.assign(component, { webhookTargetWeight: 30 });
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
-        jasmine.objectContaining({ id: 'target', y: 30 }),
+        jasmine.objectContaining({ id: 'target', y: 36 }),
       ]);
     });
 
-    it('stays before a later webhook, as the machine stops first', () => {
+    it('is the stop weight chosen for a new brew, not a barista program weight', () => {
       Object.assign(component, {
-        webhookTargetWeight: 40,
-        settings: {
-          brew_by_weight_webhook: { active: true, url: 'https://example.org' },
-        },
+        baristamode: false,
+        baristaModeTargetWeight: 38,
       });
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
         jasmine.objectContaining({ id: 'target', y: 36 }),
       ]);
     });
-  });
 
-  it('marks the webhook under a barista program that stops at nothing', () => {
-    Object.assign(component, {
-      baristaModeTargetWeight: 0,
-      webhookTargetWeight: 40,
-      settings: {
-        brew_by_weight_webhook: { active: true, url: 'https://example.org' },
-      },
+    it('is none for a Xenia that runs a script of its own at weight', () => {
+      data.preparationDeviceBrew = {
+        type: PreparationDeviceType.XENIA,
+        params: {
+          scriptStartId: 2,
+          scriptAtWeightReachedId: 5,
+          scriptAtWeightReachedNumber: 40,
+        },
+      };
+      data.getPreparation().connectedPreparationDevice.type =
+        PreparationDeviceType.XENIA;
+      Object.assign(component, { webhookTargetWeight: 30 });
+      component.ngDoCheck();
+      expect(form.marks[0]).toEqual([]);
     });
-    component.ngDoCheck();
-    expect(form.marks[0]).toEqual([
-      jasmine.objectContaining({ id: 'target', y: 40 }),
-    ]);
   });
 
   it('offers no button where the first drip has no field to change it', () => {
@@ -273,11 +253,13 @@ describe('BrewBrewingGraphComponent marks', () => {
 
 /**
  * A first drip the form took over (repeat or last brew) or kept from the run
- * before a reset belongs to another shot; the scale finds it again.
+ * before a reset belongs to another shot; the scale finds it again. The start
+ * also arms the webhook, whose weight the graph marks.
  */
-describe('BrewBrewingGraphComponent first drip of a new timer run', () => {
+describe('BrewBrewingGraphComponent new timer run', () => {
   let component: BrewBrewingGraphComponent;
   let data: Brew;
+  let form: FakeRenderer;
   let setTime: jasmine.Spy;
   let scale: jasmine.SpyObj<{ tare(): void; setTimer(): void }>;
   let style: PREPARATION_STYLE_TYPE;
@@ -291,11 +273,22 @@ describe('BrewBrewingGraphComponent first drip of a new timer run', () => {
       Object.assign(new Preparation(), { style_type: style }),
     );
     scale = jasmine.createSpyObj('BluetoothScale', ['tare', 'setTimer']);
+    form = new FakeRenderer();
     setTime = jasmine.createSpy('setTime');
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
         data,
+        renderer: form,
+        maximizedRenderer: null,
+        marks: [],
+        marksKey: '',
+        graphLabel: signal(''),
+        firstDripButton: signal<string | null>(null),
+        translate: {
+          instant: (key: string) => key,
+          getCurrentLang: () => 'en',
+        },
         isEdit: false,
         baristamode: false,
         flowProfileShown: signal(false),
@@ -381,5 +374,69 @@ describe('BrewBrewingGraphComponent first drip of a new timer run', () => {
     await component.timerStarted(undefined);
     expect(drip()).withContext('no field').toEqual([8, 300]);
     expect(setTime).not.toHaveBeenCalled();
+  });
+
+  describe('stop weight of the webhook', () => {
+    const webhook = { active: true, url: 'https://example.org/stop' };
+
+    async function markedAfterStart(
+      values: Record<string, unknown>,
+    ): Promise<readonly ChartAnnotation[]> {
+      data.brew_beverage_quantity = 40;
+      Object.assign(component, values);
+      await component.timerStarted(undefined);
+      component.ngDoCheck();
+      return form.marks[0].filter((mark) => mark.id === 'target');
+    }
+
+    it('is the weight a new brew without a machine starts it with', async () => {
+      expect(
+        await markedAfterStart({
+          settings: {
+            bluetooth_command_delay: 0,
+            brew_by_weight_webhook: webhook,
+          },
+        }),
+      ).toEqual([jasmine.objectContaining({ y: 40 })]);
+    });
+
+    it('is none where the webhook takes no part', async () => {
+      for (const [name, values] of [
+        [
+          'switched off',
+          {
+            settings: {
+              bluetooth_command_delay: 0,
+              brew_by_weight_webhook: { ...webhook, active: false },
+            },
+          },
+        ],
+        [
+          'without address',
+          {
+            settings: {
+              bluetooth_command_delay: 0,
+              brew_by_weight_webhook: { ...webhook, url: ' ' },
+            },
+          },
+        ],
+        [
+          'barista mode',
+          {
+            baristamode: true,
+            settings: {
+              bluetooth_command_delay: 0,
+              brew_by_weight_webhook: webhook,
+            },
+          },
+        ],
+      ] as const) {
+        form.marks.length = 0;
+        Object.assign(component, { marksKey: 'none' });
+        expect(await markedAfterStart(values))
+          .withContext(name)
+          .toEqual([]);
+      }
+    });
   });
 });
