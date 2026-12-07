@@ -113,10 +113,13 @@ describe('PreparationCustomParametersComponent', () => {
   });
 
   it('shows the one list of fields or its preview', async () => {
-    const { fixture, tabs, dialog } = await render(storedMethod(true));
+    const { fixture, element, tabs, dialog } = await render(storedMethod(true));
     const shown = (type: unknown) =>
       fixture.debugElement.query(By.directive(type as never));
 
+    expect(
+      element.querySelector('ion-segment')?.getAttribute('aria-label'),
+    ).toBe(en.VIEW);
     expect(tabs()).toEqual([
       en.PREPARATION_FORM_FIELDS,
       en.PREPARATION_FIELDS_PREVIEW,

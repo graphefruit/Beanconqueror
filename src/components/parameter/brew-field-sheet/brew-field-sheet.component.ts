@@ -30,7 +30,6 @@ import {
   ReorderButtonsComponent,
   ReorderMove,
 } from '../../reorder-buttons/reorder-buttons.component';
-import { SheetCloseButtonComponent } from '../../sheet-close-button/sheet-close-button.component';
 import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.component';
 
 /**
@@ -41,7 +40,7 @@ import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.comp
  * field to its new place.
  */
 @Component({
-  selector: 'brew-field-sheet',
+  selector: 'app-brew-field-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
@@ -56,7 +55,6 @@ import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.comp
     IonItem,
     IonToggle,
     ReorderButtonsComponent,
-    SheetCloseButtonComponent,
   ],
   templateUrl: './brew-field-sheet.component.html',
   styleUrl: './brew-field-sheet.component.scss',

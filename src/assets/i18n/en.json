@@ -2596,6 +2596,7 @@
     "PREPARATION_FIELD_ON_CARD": "Show on the card",
     "PREPARATION_FIELD_ON_CARD_HINT": "In the list of brews",
     "PREPARATION_FIELD_REPEAT": "Take over when repeating",
+    "PREPARATION_FIELD_ORDER": "Order",
     "PREPARATION_FIELD_POSITION": "Position {{position}} of {{count}}",
     "PREPARATION_FIELDS_PREVIEW_TITLE": "Preview · {{name}}",
     "PREPARATION_FIELDS_PREVIEW_INTRO": "This is how “{{title}}” looks.",

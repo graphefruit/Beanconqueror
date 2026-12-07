@@ -106,12 +106,15 @@ describe('BrewFieldListComponent', () => {
     const inForm = Object.entries(new Preparation().manage_parameters).filter(
       ([key, on]) => on && key !== 'set_last_coffee_brew',
     ).length;
-    expect(element.querySelector('.list-count')?.textContent?.trim()).toBe(
-      `${inForm} von 25 im Formular`,
+    const head = element.querySelector('.list-head');
+    expect(head?.getAttribute('role')).toBe('heading');
+    expect(head?.getAttribute('aria-level')).toBe('2');
+    expect(head?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      `Felder ${inForm} von 25 im Formular`,
     );
     expect(
-      element.querySelector('ion-list.fields')?.getAttribute('aria-label'),
-    ).toBe(`Felder, ${inForm} von 25 im Formular`);
+      element.querySelector('ion-list.fields')?.getAttribute('aria-labelledby'),
+    ).toBe(head?.id);
   });
 
   it('shows "always" for the bean and a named switch for the others, the handle hidden', async () => {

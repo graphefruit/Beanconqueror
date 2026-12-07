@@ -153,9 +153,16 @@ describe('BrewFieldSheetComponent', () => {
     const group = (fixture.nativeElement as HTMLElement).querySelector(
       '[role="group"]',
     );
-    expect(group?.getAttribute('aria-labelledby')).toBe(
+    expect(group?.getAttribute('aria-label')).toBe('Reihenfolge');
+    expect(group?.getAttribute('aria-describedby')).toBe(
       'brew-field-sheet-position',
     );
+    // The cross of the head closes the sheet; there is no second button.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'app-sheet-close-button',
+      ),
+    ).toBeNull();
 
     (fixture.nativeElement as HTMLElement)
       .querySelector<HTMLElement>('.move-up')

@@ -91,7 +91,7 @@ interface PreviewField {
  * machine and devices at their place before the first measured field.
  */
 @Component({
-  selector: 'brew-field-preview',
+  selector: 'app-brew-field-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, NgTemplateOutlet],
   templateUrl: './brew-field-preview.component.html',

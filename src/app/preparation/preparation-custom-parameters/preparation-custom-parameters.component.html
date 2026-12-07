@@ -18,12 +18,12 @@
     @if (split()) {
       <!-- Tablet: the list and the form it gives side by side. -->
       <div class="side-by-side">
-        <div><brew-field-list [data]="data" (changed)="changed()" /></div>
-        <section aria-labelledby="brew-field-preview-title"><brew-field-preview [data]="data" [version]="version()" /></section>
+        <div><app-brew-field-list [data]="data" (changed)="changed()" /></div>
+        <section aria-labelledby="brew-field-preview-title"><app-brew-field-preview [data]="data" [version]="version()" /></section>
       </div>
     } @else {
       <div class="segment">
-        <ion-segment [ngModel]="segment()" (ngModelChange)="segment.set($event)">
+        <ion-segment [attr.aria-label]="'VIEW' | translate" [ngModel]="segment()" (ngModelChange)="segment.set($event)">
           <ion-segment-button value="fields">
             <ion-label>{{ 'PREPARATION_FORM_FIELDS' | translate }}</ion-label>
           </ion-segment-button>
@@ -34,9 +34,9 @@
       </div>
       <div appTabPanel>
         @if (segment() === 'fields') {
-          <brew-field-list [data]="data" (changed)="changed()" />
+          <app-brew-field-list [data]="data" (changed)="changed()" />
         } @else {
-          <brew-field-preview [data]="data" [version]="version()" />
+          <app-brew-field-preview [data]="data" [version]="version()" />
         }
       </div>
     }

@@ -76,7 +76,7 @@ export interface BrewFieldSheetHost {
  * moves without dragging. The switches for all fields follow the list.
  */
 @Component({
-  selector: 'brew-field-list',
+  selector: 'app-brew-field-list',
   templateUrl: './brew-field-list.component.html',
   styleUrl: './brew-field-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -133,9 +133,6 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       count: this.rows().filter((row) => row.inForm).length,
       total: this.rows().length,
     }),
-  );
-  protected readonly listName = computed(
-    () => `${this.t('PREPARATION_FORM_FIELDS')}, ${this.count()}`,
   );
   /** The switches for all fields, below the list. */
   protected readonly all = computed(() => {

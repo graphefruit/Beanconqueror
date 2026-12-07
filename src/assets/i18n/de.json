@@ -2596,6 +2596,7 @@
     "PREPARATION_FIELD_ON_CARD": "Auf der Karte zeigen",
     "PREPARATION_FIELD_ON_CARD_HINT": "in der Liste der Brühungen",
     "PREPARATION_FIELD_REPEAT": "Beim Wiederholen übernehmen",
+    "PREPARATION_FIELD_ORDER": "Reihenfolge",
     "PREPARATION_FIELD_POSITION": "Position {{position}} von {{count}}",
     "PREPARATION_FIELDS_PREVIEW_TITLE": "Vorschau · {{name}}",
     "PREPARATION_FIELDS_PREVIEW_INTRO": "So sieht „{{title}}“ aus.",

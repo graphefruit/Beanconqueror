@@ -1,9 +1,9 @@
-<div class="list-head" aria-hidden="true">
-  <span class="list-title">{{ 'PREPARATION_FORM_FIELDS' | translate }}</span>
-  <span class="list-count">{{ count() }}</span>
+<div class="list-head" id="brew-field-list-head" role="heading" aria-level="2">
+  <!-- The space keeps name and count two words for screen readers. -->
+  <span class="list-title">{{ 'PREPARATION_FORM_FIELDS' | translate }}</span>&ngsp;<span class="list-count">{{ count() }}</span>
 </div>
 <!-- One list in the order of the form; the handle drags, the sheet of a field moves it without dragging. -->
-<ion-list class="bq-rows fields" inset role="list" [attr.aria-label]="listName()">
+<ion-list class="bq-rows fields" inset role="list" aria-labelledby="brew-field-list-head">
   <ion-reorder-group [disabled]="false" (ionReorderEnd)="reorder($event)">
     @for (row of rows(); track row.key; let last = $last) {
       <ion-item role="listitem" [id]="'brew-field-' + row.key" [lines]="last ? 'none' : 'full'">
