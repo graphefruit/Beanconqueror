@@ -39,7 +39,7 @@ function method(
   } as IPreparation;
 }
 
-const none = (): boolean => false;
+const none = (): string => '';
 
 describe('device rules', () => {
   describe('deviceConnection', () => {
@@ -140,17 +140,63 @@ describe('device rules', () => {
       const overview = devicesOverview(
         settings({ scale_id: 'S1', pressure_id: 'P1' }),
         [],
-        (kind) => kind === BluetoothTypes.SCALE,
+        (kind) => (kind === BluetoothTypes.SCALE ? 'S1' : ''),
       );
 
       expect(
-        overview.bluetooth.map((row) => [row.kind, row.connection]),
+        overview.bluetooth.map((row) => [row.kind, row.connection, row.count]),
       ).toEqual([
-        [BluetoothTypes.SCALE, 'connected'],
-        [BluetoothTypes.PRESSURE, 'saved'],
-        [BluetoothTypes.TEMPERATURE, 'none'],
-        [BluetoothTypes.TDS, 'none'],
+        [BluetoothTypes.SCALE, 'connected', 1],
+        [BluetoothTypes.PRESSURE, 'saved', 1],
+        [BluetoothTypes.TEMPERATURE, 'none', 0],
+        [BluetoothTypes.TDS, 'none', 0],
       ]);
+    });
+
+    describe('with two scales', () => {
+      const scale = (id: string, name: string) => ({
+        kind: BluetoothTypes.SCALE as KnownDeviceKind,
+        type: ScaleType.LUNAR,
+        id,
+        name,
+        label: '',
+        last_connected: 1,
+        platform: '' as const,
+      });
+      const two = settings({
+        scale_id: 'S1',
+        scale_type: ScaleType.LUNAR,
+        scale_setups: [
+          { id: 'S1', role: 'all' },
+          { id: 'S2', role: 'espresso' },
+        ],
+        known_bluetooth_devices: [
+          scale('S1', 'LUNAR-1'),
+          scale('S2', 'LUNAR-2'),
+        ],
+      });
+      const scaleRow = (connectedId: string) =>
+        devicesOverview(two, [], (kind) =>
+          kind === BluetoothTypes.SCALE ? connectedId : '',
+        ).bluetooth[0];
+
+      it('names the connected scale, not the one for everything, and counts both', () => {
+        expect(scaleRow('s2')).toEqual({
+          kind: BluetoothTypes.SCALE,
+          connection: 'connected',
+          name: 'LUNAR-2',
+          count: 2,
+        });
+      });
+
+      it('names the scale for everything while none is connected', () => {
+        expect(scaleRow('')).toEqual({
+          kind: BluetoothTypes.SCALE,
+          connection: 'saved',
+          name: 'LUNAR-1',
+          count: 2,
+        });
+      });
     });
 
     it('lists the machines of the methods in use, the Move 2 as Bluetooth', () => {

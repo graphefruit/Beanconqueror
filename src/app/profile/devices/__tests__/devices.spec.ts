@@ -197,6 +197,34 @@ describe('devices group', () => {
       ]);
     });
 
+    it('names the connected one of two scales and says that there are two', async () => {
+      await show(DevicesOverviewComponent, {
+        scale_id: 'S1',
+        known_bluetooth_devices: [
+          known({}),
+          known({ id: 'S2', type: 'LUNAR', name: 'LUNAR-2' }),
+        ],
+        scale_setups: [
+          { id: 'S1', role: 'all' },
+          { id: 'S2', role: 'espresso' },
+        ],
+      });
+      expect(nameOf(item('Scale'))).toContain(
+        'Decent Scale saved, not connected',
+      );
+      expect(nameOf(item('Scale'))).toContain('2 scales');
+
+      TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
+      await harness.settle();
+
+      expect(nameOf(item('Scale')).replace(/\s+/g, ' ')).toContain(
+        'LUNAR-2 connected 2 scales',
+      );
+      expect(
+        item('Scale').querySelector('.state-dot.connected'),
+      ).not.toBeNull();
+    });
+
     it('links each kind to its page in the devices group', async () => {
       await show(DevicesOverviewComponent);
       const navigate = spyOn(

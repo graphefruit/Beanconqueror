@@ -3067,6 +3067,7 @@
         "NO_MACHINE": "No machine connected",
         "MACHINES_NOTE": "A machine is connected on its preparation, as before.",
         "KNOWN": "Known devices",
+        "SCALES_OTHER": "{{count}} scales",
         "KNOWN_STATE": "{{count}} saved · up to {{max}} per kind",
         "KNOWN_EMPTY": "No devices saved.",
         "KNOWN_NOTE": "Stays on this phone and is not synced. Forgetting disconnects the device; brews and values stay.",

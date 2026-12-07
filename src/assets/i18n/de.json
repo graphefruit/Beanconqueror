@@ -3067,6 +3067,7 @@
         "NO_MACHINE": "Keine Maschine verbunden",
         "MACHINES_NOTE": "Verbunden wird an der Zubereitung, wie bisher.",
         "KNOWN": "Bekannte Geräte",
+        "SCALES_OTHER": "{{count}} Waagen",
         "KNOWN_STATE": "{{count}} gespeichert · bis {{max}} je Art",
         "KNOWN_EMPTY": "Keine Geräte gespeichert.",
         "KNOWN_NOTE": "Bleibt auf diesem Gerät und wird nicht synchronisiert. Vergessen trennt das Gerät; Brühungen und Werte bleiben.",

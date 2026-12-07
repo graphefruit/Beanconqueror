@@ -72,7 +72,7 @@ export class DevicesOverviewComponent {
 
   private readonly overview = computed(() =>
     devicesOverview(this.settings(), this.preparations(), (kind) =>
-      this.deviceState.connected(kind),
+      this.deviceState.connectedId(kind),
     ),
   );
 
