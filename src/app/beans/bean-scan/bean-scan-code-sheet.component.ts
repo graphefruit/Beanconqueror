@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -9,7 +8,6 @@ import {
 import {
   IonButton,
   IonButtons,
-  IonContent,
   IonFooter,
   IonHeader,
   IonIcon,
@@ -23,7 +21,6 @@ import { closeOutline, copyOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { Announcer } from '../../../services/a11y/announcer.service';
 import { UILog } from '../../../services/uiLog';
 import { typedCodeLink } from '../../../stores/beans/bean-scan-rules';
 import { SCAN_PLUGINS } from './scan-plugins';
@@ -34,7 +31,8 @@ const LOADED = 'loaded';
 /**
  * "Enter code" over the camera of "Scan pack" (K12): a field "Code or link",
  * "Paste" and "Load". It closes with the link of the code; an error stays in
- * the sheet, below the field and spoken at once.
+ * the sheet, below the field, where Ionic marks the field invalid, describes
+ * it with the error and says it at once (role alert).
  */
 @Component({
   selector: 'app-bean-scan-code-sheet',
@@ -48,7 +46,6 @@ const LOADED = 'loaded';
     IonButton,
     IonIcon,
     IonTitle,
-    IonContent,
     IonInput,
     IonFooter,
   ],
@@ -75,16 +72,21 @@ const LOADED = 'loaded';
         </ion-title>
       </ion-toolbar>
     </ion-header>
-    <ion-content class="ion-padding">
+    <!-- No ion-content: Ionic would pad it by a guessed keyboard height when
+      the field takes focus, and the sheet, as high as its content, would grow
+      by that much. The web view makes room for the keyboard itself. -->
+    <div class="body">
       <div class="bq-field-group">
         <span class="bq-field-label" id="bean-scan-code-label">{{
           'SCAN_CODE_FIELD' | translate
         }}</span>
         <ion-input
           class="bq-field"
+          [class.ion-invalid]="error() !== undefined"
+          [class.ion-touched]="error() !== undefined"
           aria-labelledby="bean-scan-code-label"
-          [attr.aria-describedby]="describedBy()"
-          [attr.aria-invalid]="error() ? 'true' : null"
+          [helperText]="'SCAN_CODE_HINT' | translate"
+          [errorText]="error() ?? '' | translate"
           [value]="text()"
           (ionInput)="type($event.detail.value)"
           (keyup.enter)="load()"
@@ -94,20 +96,14 @@ const LOADED = 'loaded';
           enterkeyhint="go"
         />
       </div>
-      <p class="hint" id="bean-scan-code-hint">
-        {{ 'SCAN_CODE_HINT' | translate }}
-      </p>
-      @if (error(); as key) {
-        <p class="error" id="bean-scan-code-error">{{ key | translate }}</p>
-      }
-    </ion-content>
+    </div>
     <ion-footer>
       <div class="bq-btnline">
-        <ion-button class="bq-secondary" fill="outline" (click)="paste()">
+        <ion-button class="bq-secondary paste" fill="outline" (click)="paste()">
           <ion-icon slot="start" name="copy-outline" aria-hidden="true" />
           {{ 'SCAN_CODE_PASTE' | translate }}
         </ion-button>
-        <ion-button class="bq-primary" color="accent" (click)="load()">
+        <ion-button class="bq-primary load" color="accent" (click)="load()">
           {{ 'SCAN_CODE_LOAD' | translate }}
         </ion-button>
       </div>
@@ -116,8 +112,6 @@ const LOADED = 'loaded';
 })
 export class BeanScanCodeSheetComponent {
   private readonly plugins = inject(SCAN_PLUGINS);
-  private readonly announcer = inject(Announcer);
-  private readonly translate = inject(TranslateService);
   private readonly modalController = inject(ModalController);
   private readonly uiLog = inject(UILog);
 
@@ -126,11 +120,6 @@ export class BeanScanCodeSheetComponent {
   protected readonly text = signal('');
   /** Translation key of the error below the field. */
   protected readonly error = signal<string | undefined>(undefined);
-  protected readonly describedBy = computed(() =>
-    this.error()
-      ? 'bean-scan-code-hint bean-scan-code-error'
-      : 'bean-scan-code-hint',
-  );
 
   public constructor() {
     addIcons({ closeOutline, copyOutline });
@@ -194,6 +183,5 @@ export class BeanScanCodeSheetComponent {
 
   private fail(key: string): void {
     this.error.set(key);
-    this.announcer.announce(this.translate.instant(key) as string, 'assertive');
   }
 }

@@ -1,23 +1,23 @@
-// "Enter code": the field with its name, a line on what to type, the error
-// below it, and "Paste" beside "Load" in the foot.
-.hint,
-.error {
-  margin-block: var(--bq-space-2) 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-}
-
-.hint {
-  color: var(--bq-text-secondary);
-}
-
-.error {
-  color: var(--bq-text-accent);
-  font-weight: 600;
+// "Enter code": the field with its name and a line on what to type (Ionic's
+// helper and error text), "Paste" and then "Load", the main action, in the
+// foot. Large text puts both full width below each other.
+.body {
+  overflow-y: auto;
+  padding: var(--bq-space-4) var(--bq-gutter);
 }
 
 ion-footer .bq-btnline {
-  justify-content: flex-end;
   padding: var(--bq-space-2) var(--bq-gutter)
     calc(var(--bq-space-2) + var(--ion-safe-area-bottom));
+
+  // "Paste" keeps its width beside "Load"; alone on its line it fills it.
+  .paste {
+    flex: 1 0 auto;
+  }
+
+  // "Load" takes the rest of the line; once it does not fit beside "Paste"
+  // (large text), it goes below at full width.
+  .load {
+    flex: 999 1 8rem;
+  }
 }

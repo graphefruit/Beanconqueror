@@ -41,6 +41,9 @@ describe('BeanScanCodeSheetComponent', () => {
     fixture.autoDetectChanges();
   });
 
+  // As on a phone: Ionic has drawn the field before anyone types or taps.
+  beforeEach(() => field());
+
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
@@ -56,37 +59,60 @@ describe('BeanScanCodeSheetComponent', () => {
     input.dispatchEvent(new CustomEvent('ionInput', { detail: { value } }));
   }
 
-  async function error(): Promise<string> {
+  /** The native field once Ionic has drawn it and seen its classes. */
+  async function field(): Promise<HTMLInputElement> {
     await fixture.whenStable();
-    return element().querySelector('.error')?.textContent.trim() ?? '';
+    await customElements.whenDefined('ion-input');
+    const host = element().querySelector('ion-input');
+    // Ionic sees a changed class through a MutationObserver, then draws again.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return host.querySelector('input');
   }
 
-  it('names its field and describes what to type', () => {
-    const input = element().querySelector('ion-input');
+  /** What the screen reader reads after the name of the field. */
+  async function description(): Promise<string> {
+    const input = await field();
+    return (input.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => element().querySelector(`[id="${id}"]`)?.textContent ?? '')
+      .join(' ')
+      .trim();
+  }
+
+  async function error(): Promise<string> {
+    await field();
+    return element().querySelector('.error-text')?.textContent.trim() ?? '';
+  }
+
+  it('names its field and describes what to type', async () => {
+    const input = await field();
 
     expect(element().querySelector('#bean-scan-code-label').textContent).toBe(
       'Code or link',
     );
     expect(input.getAttribute('aria-labelledby')).toBe('bean-scan-code-label');
-    expect(input.getAttribute('aria-describedby')).toBe('bean-scan-code-hint');
+    expect(await description()).toBe(
+      '8 characters below the QR code (e.g. b41c 09f2) or a BeanConqueror link.',
+    );
+    expect(input.getAttribute('aria-invalid')).not.toBe('true');
   });
 
-  it('asks for a code when the field is empty, said at once', async () => {
+  it('asks for a code when the field is empty, on the field itself', async () => {
     button('Load').click();
 
     expect(await error()).toBe('Enter a code or link.');
-    expect(announce).toHaveBeenCalledOnceWith(
-      'Enter a code or link.',
-      'assertive',
-    );
-    expect(
-      element().querySelector('ion-input').getAttribute('aria-invalid'),
-    ).toBe('true');
+    const input = await field();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(await description()).toBe('Enter a code or link.');
+    // The error text of the field is an alert; a second announcement would repeat it.
+    expect(announce).not.toHaveBeenCalled();
     expect(dismiss).not.toHaveBeenCalled();
   });
 
   it('refuses text that is no code of the app until it is changed', async () => {
     type('hello');
+    // A tap comes frames after the last key, once Ionic has drawn the value.
+    await field();
     button('Load').click();
     expect(await error()).toBe(
       'This is not a BeanConqueror code. Check the link or the 8 characters.',
