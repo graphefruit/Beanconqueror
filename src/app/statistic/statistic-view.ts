@@ -10,6 +10,8 @@ import {
   ChartRow,
   chartSummary,
   DayCount,
+  historySummary,
+  markHeights,
   oneYear,
   perDayTable,
   restLine,
@@ -55,6 +57,8 @@ export interface ColumnView {
   readonly height: number;
   /** The value on the column: only the highest and the last. */
   readonly mark?: string;
+  /** Height in percent the value stands on, clear of its neighbours. */
+  readonly markAt?: number;
 }
 
 export interface SeriesView {
@@ -397,12 +401,20 @@ function columnsOf(
   max = Math.max(0, ...values),
 ): ColumnView[] {
   const highest = values.indexOf(Math.max(...values));
-  return values.map((value, index) => ({
-    height: max > 0 ? Math.round((value / max) * 100) : 0,
-    mark:
-      index === highest || index === values.length - 1
-        ? mark(value)
-        : undefined,
+  const heights = values.map((value) =>
+    max > 0 ? Math.round((value / max) * 100) : 0,
+  );
+  const marks = new Map(
+    [highest, values.length - 1].map((index) => [index, mark(values[index])]),
+  );
+  const markAt = markHeights(
+    heights,
+    [...marks].map(([index, text]) => ({ index, length: text.length })),
+  );
+  return values.map((_, index) => ({
+    height: heights[index],
+    mark: marks.get(index),
+    markAt: markAt[index],
   }));
 }
 
@@ -432,15 +444,47 @@ function axisOf(unit: 'month' | 'day', times: readonly number[]): AxisLabel[] {
   });
 }
 
+/** Grams from one kilogram on in kilograms, as General says them. */
+function amountOf(
+  kind: SeriesQuantity,
+  value: number,
+): { unit: Quantity; value: number; short: string } {
+  if (kind === 'grams' && value >= 1000) {
+    return { unit: 'KILOGRAMS', value: value / 1000, short: '\u00a0kg' };
+  }
+  return { unit: SERIES_QUANTITY[kind], value, short: SERIES_UNIT[kind] };
+}
+
+/** An amount in words with its unit, rounded as shown. */
+function amountText(kind: SeriesQuantity, value: number): TranslatedText {
+  const amount = amountOf(kind, value);
+  return quantity(amount.unit, Math.round(amount.value * 100) / 100);
+}
+
 function valueSaid(
   texts: StatisticTexts,
   value: number,
   kind: SeriesQuantity,
 ): Said {
-  const shown = number(texts, value) + SERIES_UNIT[kind];
+  const amount = amountOf(kind, value);
+  const shown = number(texts, amount.value) + amount.short;
   return kind === 'brews'
     ? { shown }
-    : { shown, said: words(texts, quantity(SERIES_QUANTITY[kind], value)) };
+    : { shown, said: words(texts, amountText(kind, value)) };
+}
+
+/** Brews in brackets as a bare count, as the sentences of the beans; amounts with their unit. */
+function bracketed(
+  kind: SeriesQuantity,
+): (value: number) => TranslatedText | number {
+  return kind === 'brews'
+    ? (value) => value
+    : (value) => amountText(kind, value);
+}
+
+/** Whether the time lies in the month that is still running. */
+function runningMonth(at: number, now: number): boolean {
+  return moment.unix(at).isSame(moment.unix(now), 'month');
 }
 
 function perDayTableView(context: ViewContext): TableView {
@@ -477,7 +521,6 @@ function columnsView(
   const label = (at: number) =>
     data.unit === 'month' ? months.label(at) : dayLabel(texts, at);
   const total = values.reduce((sum, value) => sum + value, 0);
-  const unit = SERIES_QUANTITY[data.quantity];
   const empty = values.length === 0;
   return {
     id,
@@ -490,8 +533,11 @@ function columnsView(
           value: point.value,
         })),
         data.unit,
-        months.total(quantity(unit, Math.round(total * 100) / 100)),
-        (value) => quantity(unit, value),
+        months.total(amountText(data.quantity, total)),
+        bracketed(data.quantity),
+        data.unit === 'month' &&
+          !empty &&
+          runningMonth(times[times.length - 1], context.now),
       ),
     ),
     columns: empty
@@ -529,6 +575,7 @@ function seriesViews(
   months: readonly string[],
   texts: StatisticTexts,
   total: (total: TranslatedText) => TranslatedText,
+  running: boolean,
 ): SeriesView[] {
   const max = Math.max(0, ...series.flatMap((one) => one.values));
   return series.map((one) => ({
@@ -539,7 +586,8 @@ function seriesViews(
         one.values.map((value, index) => ({ label: months[index], value })),
         'month',
         total(quantity('BREWS', one.total)),
-        (value) => quantity('BREWS', value),
+        (value) => value,
+        running,
       ),
     )}`,
     columns: columnsOf(one.values, (value) => number(texts, value), max),
@@ -563,23 +611,29 @@ function historyView(
   if (months.length === 0 || series.length === 0) {
     return { id, title, say: texts.translate('STATISTIC_SAY_EMPTY') };
   }
-  // The sentence counts those used in the months shown, as the overview does.
-  const totals = series
-    .filter((one) => one.total > 0)
-    .map((one) => ({ label: one.name, value: one.total }))
-    .sort((a, b) => b.value - a.value);
   return {
     id,
     title,
     say: words(
       texts,
-      chartSummary(
-        totals,
-        data.category,
-        categoryTotal(data.category, context, totals),
+      historySummary(
+        series.map((one) => ({ label: one.name, values: one.values })),
+        months,
+        ofMonths.total(
+          quantity(
+            data.category === 'mill' ? 'MILLS' : 'PREPARATIONS',
+            series.length,
+          ),
+        ),
       ),
     ),
-    series: seriesViews(series, months, texts, ofMonths.total),
+    series: seriesViews(
+      series,
+      months,
+      texts,
+      ofMonths.total,
+      runningMonth(data.at[data.at.length - 1], context.now),
+    ),
     axis: axisOf('month', data.at),
     table: {
       head: [ofMonths.head, ...series.map((one) => one.name)],
@@ -676,12 +730,31 @@ export function rangeHint(
       return monthLabel(moment.unix(now).subtract(1, 'month').unix());
     case 'THIS_YEAR':
       return moment.unix(now).format('YYYY');
-    default:
+    default: {
+      const from = range.start ?? now;
+      const to = range.end ?? now;
       return texts.translate('STATISTIC_RANGE_SPAN', {
-        from: dayLabel(texts, range.start ?? now),
-        to: dayLabel(texts, range.end ?? now),
+        from: moment
+          .unix(from)
+          .format(
+            oneYear([from, to])
+              ? withoutYear(texts.dateFormat)
+              : texts.dateFormat,
+          ),
+        to: dayLabel(texts, to),
       });
+    }
   }
+}
+
+/**
+ * A date format without a year at its end, "DD.MM." for "DD.MM.YYYY"; a
+ * format that starts with the year stays whole.
+ */
+function withoutYear(format: string): string {
+  return /Y+$/.test(format)
+    ? format.replace(/Y+$/, '').replace(/[^\w.]+$/, '')
+    : format;
 }
 
 /** The app word of each period. */

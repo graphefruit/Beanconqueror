@@ -58,7 +58,7 @@ describe('the period of the statistics', () => {
         'This month March 2026',
         'Last month February 2026',
         'This year 2026',
-        'Custom 01.03.2026 to 15.03.2026',
+        'Custom 01.03. to 15.03.2026',
       ]);
       expect(rows()[0].getAttribute('aria-checked')).toBe('true');
       expect(

@@ -205,16 +205,16 @@ describe('statistic views', () => {
       ],
     };
 
-    it('marks only the highest and the last value and says the series with its units', () => {
+    it('marks only the highest and the last value and says the series, the running month "so far"', () => {
       const view = chartView('brews.total', months, context());
       expect(view.say).toBe(
-        '175 brews of 2026 in 3 months, most in February (112 brews); last 2 brews in March.',
+        '175 brews of 2026, most in February (112); 2 so far in March.',
       );
       expect(view.dense).toBeFalse();
       expect(view.columns).toEqual([
-        { height: 54, mark: undefined },
-        { height: 100, mark: '112' },
-        { height: 2, mark: '2' },
+        { height: 54, mark: undefined, markAt: undefined },
+        { height: 100, mark: '112', markAt: 100 },
+        { height: 2, mark: '2', markAt: 2 },
       ]);
       expect(view.axis?.map((label) => label.text)).toEqual([
         'Jan',
@@ -241,7 +241,7 @@ describe('statistic views', () => {
         context(),
       );
       expect(view.say).toBe(
-        '5 brews in 2 months, most in December 2025 (4 brews); last 1 brew in January 2026.',
+        '5 brews, most in December 2025 (4); 1 in January 2026.',
       );
       expect(view.table?.head).toEqual(['Month', 'Count']);
     });
@@ -253,8 +253,54 @@ describe('statistic views', () => {
         context(),
       );
       expect(view.say).toBe(
-        '173 brews of 2026 in 2 months, most in February (112 brews), the last month.',
+        '173 brews of 2026, most in February (112), the last month.',
       );
+    });
+
+    it('sets the value of a column above the neighbours its label reaches over', () => {
+      const values = [
+        400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1376.5, 950, 416,
+      ];
+      const view = chartView(
+        'mills.ground',
+        {
+          ...months,
+          quantity: 'grams',
+          points: values.map((value, index) => ({
+            at: moment('2026-01-05T10:00:00').add(index, 'months').unix(),
+            value,
+          })),
+        },
+        context(),
+      );
+      const marked = view.columns?.filter((column) => column.mark);
+      expect(marked).toEqual([
+        { height: 100, mark: '1.38\u00a0kg', markAt: 100 },
+        { height: 30, mark: '416\u00a0g', markAt: 69 },
+      ]);
+    });
+
+    it('says grams from one kilogram on in kilograms, as General does', () => {
+      const view = chartView(
+        'mills.ground',
+        {
+          ...months,
+          quantity: 'grams',
+          points: [
+            { at: months.points[0].at, value: 416 },
+            { at: months.points[1].at, value: 1376.5 },
+          ],
+        },
+        context(),
+      );
+      expect(view.say).toBe(
+        '1.79 kilograms of 2026, most in February (1.38 kilograms), the last month.',
+      );
+      expect(view.columns?.[1].mark).toBe('1.38\u00a0kg');
+      expect(view.table?.rows.map((row) => row.cells[0])).toEqual([
+        { shown: '416\u00a0g', said: '416 grams' },
+        { shown: '1.38\u00a0kg', said: '1.38 kilograms' },
+      ]);
     });
 
     it('draws many columns without gaps, so the last one stays in the card', () => {
@@ -328,7 +374,7 @@ describe('statistic views', () => {
         context({ brewDays: () => days }),
       );
       expect(view.say).toBe(
-        '6 brews on 2 days, most on 01.12.2025 (4 brews); last 2 brews on 10.03.2026.',
+        '6 brews on 2 days, most on 01.12.2025 (4); last 2 on 10.03.2026.',
       );
       expect(view.table?.head).toEqual(['Month', 'Count', 'Mean per day']);
       expect(view.table?.rows[0]).toEqual({
@@ -371,7 +417,7 @@ describe('statistic views', () => {
     it('shows a small series per grinder on one scale, with a table of all', () => {
       const view = chartView('mills.timeline', history, context());
       expect(view.say).toBe(
-        '6 brews with 2 grinders, most with Comandante (5).',
+        '2 grinders of 2026, most with Comandante in February (3).',
       );
       expect(view.series?.map((one) => one.name)).toEqual([
         'Niche',
@@ -379,7 +425,7 @@ describe('statistic views', () => {
       ]);
       expect(view.series?.[0].columns[0].height).toBe(33);
       expect(view.series?.[1].say).toBe(
-        'Comandante: 5 brews of 2026 in 2 months, most in February (3 brews), the last month.',
+        'Comandante: 5 brews of 2026, most in February (3), the last month.',
       );
       expect(view.table?.head).toEqual(['Month 2026', 'Niche', 'Comandante']);
       expect(view.table?.rows[1]).toEqual({
@@ -388,19 +434,15 @@ describe('statistic views', () => {
       });
     });
 
-    it('counts only the grinders used in the months shown in its sentence, and still shows the others', () => {
+    it('says the month of one grinder by its name', () => {
       const view = chartView(
         'mills.timeline',
-        {
-          ...history,
-          series: [...history.series, { label: 'Ode', values: [0, 0] }],
-        },
+        { ...history, series: history.series.slice(1) },
         context(),
       );
       expect(view.say).toBe(
-        '6 brews with 2 grinders, most with Comandante (5).',
+        '1 grinder of 2026: Comandante, most in February (3).',
       );
-      expect(view.series?.length).toBe(3);
     });
 
     it('says that there is nothing without grinders', () => {
@@ -495,7 +537,39 @@ describe('statistic views', () => {
           now,
           undefined,
         ),
-      ).toBe('01.11.2026 to 30.11.2026');
+      ).toBe('01.11. to 30.11.2026');
+    });
+
+    it('names the year of a custom period once, unless it spans years or the format starts with it', () => {
+      const span = (from: string, to: string) => ({
+        mode: 'CUSTOM' as const,
+        start: at(from),
+        end: at(to),
+      });
+      expect(
+        rangeHint(
+          texts,
+          span('2025-12-01T00:00:00', '2026-01-05T23:59:59'),
+          now,
+          undefined,
+        ),
+      ).toBe('01.12.2025 to 05.01.2026');
+      expect(
+        rangeHint(
+          { ...texts, dateFormat: 'MM/DD/YYYY' },
+          span('2026-11-01T00:00:00', '2026-11-30T23:59:59'),
+          now,
+          undefined,
+        ),
+      ).toBe('11/01 to 11/30/2026');
+      expect(
+        rangeHint(
+          { ...texts, dateFormat: 'YYYY-MM-DD' },
+          span('2026-11-01T00:00:00', '2026-11-30T23:59:59'),
+          now,
+          undefined,
+        ),
+      ).toBe('2026-11-01 to 2026-11-30');
     });
   });
 

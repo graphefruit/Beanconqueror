@@ -175,6 +175,14 @@ export class StatisticStore {
       this.showArchivedPreparations(),
     ),
   );
+  /** The grinders with brews in the period, the one used last first. */
+  private readonly millsUsed = computed(() =>
+    shownEquipment(
+      usedNewestFirst(this.brewsInRange(), 'mill'),
+      this.millsByUuid(),
+      this.showArchivedMills(),
+    ),
+  );
 
   /**
    * The beans the page Beans counts: those of the period by the chosen date
@@ -190,8 +198,9 @@ export class StatisticStore {
 
   /**
    * The grinders and preparation methods added in the period, the archived
-   * ones only when they are counted in, as before the redesign. Whether to
-   * count the ones used instead is decided on its own.
+   * ones only when they are counted in: the numbers of General as before the
+   * redesign. Whether General counts the ones used instead is decided on its
+   * own.
    */
   private readonly millsAdded = computed(() =>
     addedInPeriod(this.mills(), this.range(), this.showArchivedMills()),
@@ -204,13 +213,17 @@ export class StatisticStore {
     ),
   );
 
-  /** The numbers the overview shows beside each page. */
+  /**
+   * The numbers the overview shows beside each page, as the page counts them:
+   * grinders and methods with brews in the period, without the brews that
+   * name none.
+   */
   public readonly overview = computed(() => ({
     general: this.cards().general.filter((card) => card.on).length,
     brews: this.brewsInRange().length,
     beans: this.scopedBeans().length,
-    preps: this.preparationsAdded(),
-    mills: this.millsAdded(),
+    preps: this.preparationsUsed().filter((id) => id !== '').length,
+    mills: this.millsUsed().filter((id) => id !== '').length,
   }));
 
   /** The numbers of the page General. */
@@ -353,7 +366,7 @@ export class StatisticStore {
     );
   }
 
-  /** Every method or grinder with a brew at all, over the shown months. */
+  /** Every method or grinder with a brew in the shown months, over them. */
   private history(
     category: 'preparation' | 'mill',
     byUuid: ReturnType<typeof equipmentByUuid>,
@@ -369,10 +382,12 @@ export class StatisticStore {
       kind: 'history',
       category,
       at: shown.map((group) => group.at),
-      series: usageHistory(shown, ids, category).map((usage) => ({
-        label: equipmentName(usage.id, byUuid, ''),
-        values: usage.counts,
-      })),
+      series: usageHistory(shown, ids, category)
+        .filter((usage) => usage.counts.some((count) => count > 0))
+        .map((usage) => ({
+          label: equipmentName(usage.id, byUuid, ''),
+          values: usage.counts,
+        })),
     };
   }
 }

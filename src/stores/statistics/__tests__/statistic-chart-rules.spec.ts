@@ -5,6 +5,8 @@ import {
   beanStock,
   chartSummary,
   countByValue,
+  historySummary,
+  markHeights,
   oneYear,
   perDayTable,
   ratingsByCountry,
@@ -205,6 +207,19 @@ describe('statistic chart rules', () => {
       ).toBe('1');
     });
 
+    it('says the last value "so far" when its month is still running', () => {
+      const points = [
+        { label: 'October', value: 112 },
+        { label: 'December', value: 2 },
+      ];
+      expect(seriesSummary(points, 'month', total, amount, true).key).toBe(
+        'STATISTIC_SAY_MONTHS_NOW',
+      );
+      expect(
+        seriesSummary(points.slice(0, 1), 'month', total, amount, true).key,
+      ).toBe('STATISTIC_SAY_MONTHS_ONE');
+    });
+
     it('says a single day or month in the singular and nothing as empty', () => {
       expect(
         seriesSummary([{ label: '10.03.2026', value: 2 }], 'day', total, amount)
@@ -213,6 +228,82 @@ describe('statistic chart rules', () => {
       expect(seriesSummary([], 'month', total, amount).key).toBe(
         'STATISTIC_SAY_EMPTY',
       );
+    });
+  });
+
+  describe('historySummary', () => {
+    const total = { key: 'STATISTIC_QTY_MILLS_OTHER', params: { count: 2 } };
+    const months = ['January', 'February', 'March'];
+
+    it('names the grinder and the month with the most brews', () => {
+      expect(
+        historySummary(
+          [
+            { label: 'Niche', values: [4, 1, 0] },
+            { label: 'Comandante', values: [2, 6, 6] },
+          ],
+          months,
+          total,
+        ),
+      ).toEqual({
+        key: 'STATISTIC_SAY_HISTORY_OTHER',
+        params: {
+          total,
+          count: 2,
+          top: 'Comandante',
+          month: 'February',
+          value: 6,
+        },
+      });
+    });
+
+    it('names a single one in the singular and nothing without brews', () => {
+      expect(
+        historySummary([{ label: 'V60', values: [0, 3, 1] }], months, total)
+          .key,
+      ).toBe('STATISTIC_SAY_HISTORY_ONE');
+      expect(historySummary([], months, total).key).toBe('STATISTIC_SAY_EMPTY');
+      expect(
+        historySummary([{ label: 'V60', values: [0, 0, 0] }], months, total)
+          .key,
+      ).toBe('STATISTIC_SAY_EMPTY');
+    });
+  });
+
+  describe('markHeights', () => {
+    const mark = (index: number, length: number) => ({ index, length });
+
+    it('sets a label above the columns it reaches over by its length', () => {
+      expect(
+        markHeights(
+          [5, 80, 90, 100, 20, 60, 70, 75, 10],
+          [mark(0, 7), mark(3, 3), mark(8, 7)],
+        ),
+      ).toEqual([
+        90,
+        undefined,
+        undefined,
+        100,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        75,
+      ]);
+    });
+
+    it('keeps a label on its column when it fits there', () => {
+      expect(markHeights([10, 100, 30], [mark(1, 3), mark(2, 5)])).toEqual([
+        undefined,
+        100,
+        30,
+      ]);
+      expect(markHeights([10, 20, 30], [mark(2, 9)])).toEqual([
+        undefined,
+        undefined,
+        30,
+      ]);
+      expect(markHeights([], [])).toEqual([]);
     });
   });
 

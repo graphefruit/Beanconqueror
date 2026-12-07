@@ -19,8 +19,9 @@ import {
  * is its text alternative. The data set is in `support/statistics.ts`; the clock stands at
  * 15 March 2026.
  *
- * Grinders, preparation methods and photos count by the day an entry was added, as before the
- * redesign; beans by their date field (the day they were added by default).
+ * On General grinders, preparation methods and photos count by the day an entry was added, as
+ * before the redesign; the overview counts the grinders and methods with brews in the period, as
+ * their pages chart them. Beans count by their date field (the day they were added by default).
  */
 
 interface Expected {
@@ -50,9 +51,9 @@ const EXPECTED: Partial<Record<StatisticRange, Expected>> = {
       'Photos taken 2',
     ],
     brews: [
-      '9 brews in 6 months, most in March 2026 (3 brews), the last month.',
-      '9 brews on 8 days, most on 10.03.2026 (2 brews), the last day.',
-      '2.35 litres in 6 months, most in March 2026 (0.7 litres), the last month.',
+      '9 brews, most in March 2026 (3), the last month.',
+      '9 brews on 8 days, most on 10.03.2026 (2), the last day.',
+      '2.35 litres, most in March 2026 (0.7 litres), the last month.',
     ],
     beans: [
       '4 beans from 4 countries, most from Indonesia (1).',
@@ -66,8 +67,8 @@ const EXPECTED: Partial<Record<StatisticRange, Expected>> = {
       'General 8 key figures',
       'Brews 3 brews',
       'Beans 1 bean',
-      'Preparations 1 preparation',
-      'Grinders 0 grinders',
+      'Preparations 2 preparations',
+      'Grinders 2 grinders',
     ],
     general: [
       'Grinders 0',
@@ -81,7 +82,7 @@ const EXPECTED: Partial<Record<StatisticRange, Expected>> = {
     ],
     brews: [
       '3 brews of 2026, all in March.',
-      '3 brews on 2 days, most on 10.03.2026 (2 brews), the last day.',
+      '3 brews on 2 days, most on 10.03.2026 (2), the last day.',
       '0.7 litres of 2026, all in March.',
     ],
     beans: [
@@ -96,8 +97,8 @@ const EXPECTED: Partial<Record<StatisticRange, Expected>> = {
       'General 8 key figures',
       'Brews 2 brews',
       'Beans 0 beans',
-      'Preparations 0 preparations',
-      'Grinders 1 grinder',
+      'Preparations 1 preparation',
+      'Grinders 2 grinders',
     ],
     general: [
       'Grinders 1',
@@ -111,7 +112,7 @@ const EXPECTED: Partial<Record<StatisticRange, Expected>> = {
     ],
     brews: [
       '2 brews of 2026, all in February.',
-      '2 brews on 2 days, most on 05.02.2026 (1 brew); last 1 brew on 20.02.2026.',
+      '2 brews on 2 days, most on 05.02.2026 (1); last 1 on 20.02.2026.',
       '0.62 litres of 2026, all in February.',
     ],
     // Beans go by the day they were added, and none was added in February.
@@ -127,8 +128,8 @@ const EXPECTED: Partial<Record<StatisticRange, Expected>> = {
       'General 8 key figures',
       'Brews 6 brews',
       'Beans 2 beans',
-      'Preparations 1 preparation',
-      'Grinders 1 grinder',
+      'Preparations 2 preparations',
+      'Grinders 2 grinders',
     ],
     general: [
       'Grinders 1',
@@ -141,9 +142,9 @@ const EXPECTED: Partial<Record<StatisticRange, Expected>> = {
       'Photos taken 2',
     ],
     brews: [
-      '6 brews of 2026 in 3 months, most in March (3 brews), the last month.',
-      '6 brews on 5 days, most on 10.03.2026 (2 brews), the last day.',
-      '1.6 litres of 2026 in 3 months, most in March (0.7 litres), the last month.',
+      '6 brews of 2026, most in March (3), the last month.',
+      '6 brews on 5 days, most on 10.03.2026 (2), the last day.',
+      '1.6 litres of 2026, most in March (0.7 litres), the last month.',
     ],
     beans: [
       '2 beans from 2 countries, most from Colombia (1).',
@@ -202,7 +203,7 @@ test('a custom period follows the chosen dates', async ({ page }) => {
   await expect(sheet).toHaveCount(0);
 
   await expect(rangeRow(statisticScreen(page, 'page'))).toHaveAccessibleName(
-    /Custom, 10\.02\.2026 to 15\.03\.2026/,
+    /Custom, 10\.02\. to 15\.03\.2026/,
   );
   // 10 February to 15 March.
   await expect

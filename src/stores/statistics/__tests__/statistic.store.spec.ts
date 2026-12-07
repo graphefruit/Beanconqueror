@@ -171,13 +171,12 @@ describe('StatisticStore', () => {
     });
   });
 
-  it('counts the grinders and methods added in the period as before, the archived ones only when counted in', () => {
+  it('counts the grinders and methods added in the period on General as before, the archived ones only when counted in', () => {
     mills.set([
       ...mills(),
       entry(new Mill(), 'm3', { name: 'Ode' }, '2024-01-01T10:00:00'),
     ]);
     expect(store.general['general.mills']()).toBe(3);
-    expect(store.overview().mills).toBe(3);
     thisYear();
     expect(store.general['general.mills']()).toBe(2);
     changeStatistics({
@@ -186,6 +185,28 @@ describe('StatisticStore', () => {
     });
     expect(store.general['general.mills']()).toBe(1);
     expect(store.general['general.preparations']()).toBe(1);
+  });
+
+  it('counts on the overview the grinders and methods its pages chart: those with brews in the period', () => {
+    mills.set([
+      ...mills(),
+      entry(new Mill(), 'm3', { name: 'Ode' }, '2026-03-01T10:00:00'),
+    ]);
+    facts.set([
+      ...facts(),
+      ...toBrewFacts([brew('2026-03-11T10:00:00', { bean: 'kenya' })]),
+    ]);
+    thisYear();
+    expect(store.overview().mills).toBe(2);
+    expect(store.overview().preps).toBe(2);
+    range.set(resolveQuickRange('THIS_MONTH', at('2026-03-15T12:00:00')));
+    expect(store.overview().mills).toBe(1);
+    expect(store.overview().preps).toBe(1);
+    thisYear();
+    changeStatistics({
+      show_archived_mills: false,
+      show_archived_preparations: false,
+    });
     expect(store.overview().mills).toBe(1);
     expect(store.overview().preps).toBe(1);
   });
@@ -290,14 +311,24 @@ describe('StatisticStore', () => {
     ]);
   });
 
-  it('keeps a history of every grinder and method with a brew at all', () => {
+  it('keeps a history of the grinders and methods with a brew in the months shown', () => {
+    // In time order, as the store of the facts keeps them.
+    facts.set(
+      [
+        ...facts(),
+        ...toBrewFacts([
+          brew('2025-06-01T10:00:00', { mill: 'm3', bean: 'brazil' }),
+        ]),
+      ].sort((a, b) => a.at - b.at),
+    );
+    mills.set([...mills(), entry(new Mill(), 'm3', { name: 'Ode' })]);
     thisYear();
-    const mills = store.charts['mills.timeline']() as HistoryData;
-    expect(mills.series).toEqual([
+    const mills2026 = store.charts['mills.timeline']() as HistoryData;
+    expect(mills2026.series).toEqual([
       { label: 'Comandante', values: [0, 2] },
       { label: 'Niche', values: [1, 0] },
     ]);
-    expect(mills.at.length).toBe(2);
+    expect(mills2026.at.length).toBe(2);
     changeStatistics({ show_archived_mills: false });
     expect(
       (store.charts['mills.timeline']() as HistoryData).series.map(

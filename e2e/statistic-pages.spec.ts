@@ -69,7 +69,7 @@ test('the overview lists five pages with their numbers, each page its cards', as
     .poll(() => cardSentences(preparations))
     .toEqual([
       '9 brews with 2 preparations, most with V60 (7).',
-      '9 brews with 2 preparations, most with V60 (7).',
+      '2 preparations, most with V60 in February 2026 (2).',
     ]);
 });
 
@@ -135,7 +135,7 @@ test('the arrow keys go through the periods without choosing one', async ({
     'This month March 2026',
     'Last month February 2026',
     'This year 2026',
-    'Custom 01.03.2026 to 15.03.2026',
+    'Custom 01.03. to 15.03.2026',
   ]);
 
   await page.keyboard.press('ArrowDown');

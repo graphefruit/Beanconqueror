@@ -131,14 +131,16 @@ export function chartSummary(
 
 /**
  * The sentence above a chart over time: the total, the highest and the last
- * value, each with its unit (`amount`); the last only once when it is the
- * highest. `points` are in time order, labelled as the sentence says them.
+ * value as `amount` says them; the last only once when it is the highest,
+ * and "so far" when its month or day is still `running`. `points` are in
+ * time order, labelled as the sentence says them.
  */
 export function seriesSummary(
   points: readonly ChartRow[],
   unit: 'month' | 'day',
   total: TranslatedText,
-  amount: (value: number) => TranslatedText,
+  amount: (value: number) => TranslatedText | number,
+  running = false,
 ): TranslatedText {
   if (points.length === 0) {
     return EMPTY;
@@ -159,9 +161,77 @@ export function seriesSummary(
     return { key: `${prefix}_LAST`, params: said };
   }
   return {
-    key: pluralKey(prefix, points.length),
+    key:
+      running && points.length > 1
+        ? `${prefix}_NOW`
+        : pluralKey(prefix, points.length),
     params: { ...said, last: last.label, lastValue: amount(last.value) },
   };
+}
+
+/**
+ * The sentence above the small series of the grinders or methods, over
+ * time: how many (`total`) and which one had the most brews in which month,
+ * the first of equal ones.
+ */
+export function historySummary(
+  series: readonly { label: string; values: readonly number[] }[],
+  months: readonly string[],
+  total: TranslatedText,
+): TranslatedText {
+  let top: { label: string; month: number; value: number } | undefined;
+  for (const one of series) {
+    one.values.forEach((value, month) => {
+      if (value > (top?.value ?? 0)) {
+        top = { label: one.label, month, value };
+      }
+    });
+  }
+  if (!top) {
+    return EMPTY;
+  }
+  return {
+    key: pluralKey('STATISTIC_SAY_HISTORY', series.length),
+    params: {
+      total,
+      count: series.length,
+      top: top.label,
+      month: months[top.month],
+      value: top.value,
+    },
+  };
+}
+
+/** About so many characters of the labels fit across a chart at 320 pt. */
+const CHART_LINE = 30;
+
+/**
+ * The height (in percent) the label of each `marked` column stands on: above
+ * the columns its label of `length` characters reaches over, so it never runs
+ * into a bar. The first and the last label reach inwards, the others to both
+ * sides.
+ */
+export function markHeights(
+  heights: readonly number[],
+  marked: readonly { readonly index: number; readonly length: number }[],
+): (number | undefined)[] {
+  const count = heights.length;
+  const result: (number | undefined)[] = heights.map(() => undefined);
+  for (const { index, length } of marked) {
+    const span = Math.max(1, Math.ceil((length * count) / CHART_LINE));
+    const half = Math.floor(span / 2);
+    let from = index - half;
+    let to = index + half;
+    if (index === 0) {
+      [from, to] = [0, span - 1];
+    } else if (index === count - 1) {
+      [from, to] = [count - span, count - 1];
+    }
+    result[index] = Math.max(
+      ...heights.slice(Math.max(0, from), Math.min(count, to + 1)),
+    );
+  }
+  return result;
 }
 
 /** The year all `times` lie in, to name it once; undefined across years. */
