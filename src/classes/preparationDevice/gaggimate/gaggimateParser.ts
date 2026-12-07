@@ -7,6 +7,14 @@ interface ShotSample {
   };
 }
 
+interface PhaseTransition {
+  sampleIndex: number;
+  phaseNumber: number;
+  phaseName: string;
+  transitionReason: number;
+  transitionReasonLabel: string;
+}
+
 export class GaggimateParser {
   readonly HEADER_SIZE_V4 = 128;
   readonly HEADER_SIZE_V5 = 512;
@@ -20,7 +28,7 @@ export class GaggimateParser {
 
   // Phase exit reason codes (must match PhaseExitReason in shot_log_format.h / profile.h).
   // 0 (unknown) is also what legacy files carry in the formerly-reserved byte.
-  readonly PHASE_EXIT_REASON_LABELS = {
+  readonly PHASE_EXIT_REASON_LABELS: Readonly<Record<number, string>> = {
     0: 'Unknown',
     1: 'Volumetric target',
     2: 'Pressure target',
@@ -280,7 +288,7 @@ export class GaggimateParser {
     const profileName = this.decodeCString(profileNameBytes);
 
     // Parse phase transitions for v5+
-    let phaseTransitions = [];
+    let phaseTransitions: PhaseTransition[] = [];
     let finalExitReason = 0;
     let brewDelay = 0;
     if (version >= 5) {
@@ -472,14 +480,11 @@ export class GaggimateParser {
   }
 
   // Parse phase transitions from v5+ headers
-  private parsePhaseTransitions(view: DataView, transitionCount: number) {
-    const transitions: {
-      sampleIndex: number;
-      phaseNumber: number;
-      phaseName: string;
-      transitionReason: number;
-      transitionReasonLabel: string;
-    }[] = [];
+  private parsePhaseTransitions(
+    view: DataView,
+    transitionCount: number,
+  ): PhaseTransition[] {
+    const transitions: PhaseTransition[] = [];
     const baseOffset = 110; // Offset after existing header fields
 
     for (let i = 0; i < transitionCount && i < 12; i++) {

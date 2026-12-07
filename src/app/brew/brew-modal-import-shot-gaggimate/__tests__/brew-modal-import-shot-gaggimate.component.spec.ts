@@ -52,17 +52,19 @@ describe('BrewModalImportShotGaggimateComponent', () => {
       importedShotTimestamp = 0,
       latestShotsToImport = 10,
       allShots = SHOTS,
+      recentShots = SHOTS,
       shotSlog = () => answer({ samples: [], version: 1 }),
     }: {
       importedShotTimestamp?: number;
       latestShotsToImport?: number;
       allShots?: typeof SHOTS;
+      recentShots?: typeof SHOTS;
       shotSlog?: () => Promise<{ samples: unknown[]; version: number }>;
     } = {},
   ): Promise<HTMLElement> {
     fixture = TestBed.createComponent(BrewModalImportShotGaggimateComponent);
     fixture.componentRef.setInput('gaggimateDevice', {
-      getRecentShots: () => answer(JSON.stringify(SHOTS)),
+      getRecentShots: () => answer(JSON.stringify(recentShots)),
       getLatestShotsToImport: () => latestShotsToImport,
       getShotSlog: shotSlog,
       getShotNotesFile: () => answer(null),
@@ -166,11 +168,23 @@ describe('BrewModalImportShotGaggimateComponent', () => {
     expect(fixture.componentInstance.radioSelection()).toBeUndefined();
   });
 
-  it('says that there are no shots when none of them can be read', async () => {
+  it('says that the shots could not be read when none of them can be read', async () => {
     spyOn(console, 'error');
     await open(0, {
-      shotSlog: () => Promise.reject(new Error('Unsupported shot')),
+      shotSlog: () => Promise.reject(new Error('Header size mismatch for v9')),
     });
+
+    expect(listed()).toEqual([]);
+    expect(showMessage).toHaveBeenCalledOnceWith(
+      'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOTS_UNREADABLE',
+      'CARE',
+      'OK',
+      true,
+    );
+  });
+
+  it('says only once that there are no shots when the GaggiMate lists none', async () => {
+    await open(0, { recentShots: [] });
 
     expect(listed()).toEqual([]);
     expect(showMessage).toHaveBeenCalledOnceWith(

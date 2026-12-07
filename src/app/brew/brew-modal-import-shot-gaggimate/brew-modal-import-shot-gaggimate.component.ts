@@ -134,6 +134,7 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
         'OK',
         true,
       );
+      return;
     } else {
       const shotsToFetch = recentShotsArray.slice(
         0,
@@ -211,7 +212,7 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
       }
     } else {
       await this.uiAlert.showMessage(
-        'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOT_LIST_EMPTY',
+        'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOTS_UNREADABLE',
         'CARE',
         'OK',
         true,

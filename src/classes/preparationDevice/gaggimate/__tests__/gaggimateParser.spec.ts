@@ -405,22 +405,8 @@ describe('GaggiMate shot files', () => {
     });
 
     describe('of format 8, as current GaggiMate firmware writes it', () => {
-      /** The fields of format 8: all but target flow, 28 bytes per sample. */
-      const v8Fields = [
-        BIT.T,
-        BIT.TT,
-        BIT.CT,
-        BIT.TP,
-        BIT.CP,
-        BIT.FL,
-        BIT.PF,
-        BIT.VF,
-        BIT.V,
-        BIT.EV,
-        BIT.PR,
-        BIT.SI,
-        BIT.WP,
-      ];
+      /** The firmware always records all 14 fields: 30 bytes per sample. */
+      const v8Fields = Object.values(BIT);
       const v8Shot = (systemInfo: number) =>
         parser.parseBinaryShot(
           shotFile({
@@ -434,6 +420,7 @@ describe('GaggiMate shot files', () => {
                 90,
                 92,
                 250,
+                120,
                 180,
                 150,
                 362,
@@ -459,6 +446,7 @@ describe('GaggiMate shot files', () => {
             tp: 9,
             cp: 9.2,
             fl: 2.5,
+            tf: 1.2,
             pf: 1.8,
             vf: 1.5,
             v: 36.2,
