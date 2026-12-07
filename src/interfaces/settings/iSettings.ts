@@ -27,6 +27,7 @@ import { IOrderBrewParameter } from '../parameter/iOrderBrewParameter';
 import { IPreparationPageSort } from '../preparation/iPreparationPageSort';
 import { IGraphColors } from './iGraphColors';
 import { IKnownBluetoothDevice } from './iKnownBluetoothDevice';
+import { IScaleSetup } from './iScaleSetup';
 import { IStatisticsSettings } from './iStatisticsSettings';
 import { IUserProfile } from './iUserProfile';
 
@@ -260,6 +261,11 @@ export interface ISettings {
 
   /** Devices found and connected before; the ones in use are the *_id fields. */
   known_bluetooth_devices: IKnownBluetoothDevice[];
+  /**
+   * The scales by what they are used for; missing in settings from before
+   * two scales, where the scale in use is the one for everything.
+   */
+  scale_setups?: IScaleSetup[];
 
   currency: string;
   brew_display_image_type: BREW_DISPLAY_IMAGE_TYPE;

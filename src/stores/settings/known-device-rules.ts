@@ -28,7 +28,8 @@ const ACTIVE_FIELDS = {
 type ActiveSettings = Pick<
   ISettings,
   (typeof ACTIVE_FIELDS)[KnownDeviceKind][number]
->;
+> &
+  Partial<Pick<ISettings, 'scale_setups'>>;
 
 const KINDS = Object.keys(ACTIVE_FIELDS) as KnownDeviceKind[];
 
@@ -188,7 +189,16 @@ export function withConnected(
   return withinLimit(next, device.kind, [
     device.id,
     activeId(settings, device.kind),
+    ...(device.kind === BluetoothTypes.SCALE ? setupIds(settings) : []),
   ]);
+}
+
+/** The scales with a role count as in use; read raw, as the list may come from any version. */
+function setupIds(settings: DeepReadonly<ActiveSettings>): string[] {
+  const setups: unknown = settings.scale_setups;
+  return Array.isArray(setups)
+    ? setups.map((setup: unknown) => (isObject(setup) ? text(setup.id) : ''))
+    : [];
 }
 
 /** Only the kind of the connected device can have grown. */

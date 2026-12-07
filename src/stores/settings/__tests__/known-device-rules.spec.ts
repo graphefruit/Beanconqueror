@@ -370,6 +370,31 @@ describe('known Bluetooth devices', () => {
       expect(ids).not.toContain(`S${MAX_KNOWN_DEVICES_PER_KIND - 2}`);
     });
 
+    it('never drops a scale with a role for the limit', () => {
+      const before = Array.from(
+        { length: MAX_KNOWN_DEVICES_PER_KIND },
+        (_, i) => known({ id: `S${i}`, last_connected: NOW - 1000 - i }),
+      );
+      const oldest = `S${MAX_KNOWN_DEVICES_PER_KIND - 1}`;
+      const second = `S${MAX_KNOWN_DEVICES_PER_KIND - 2}`;
+
+      const list = withConnected(before, connected({ id: 'NEW' }), NOW, {
+        ...NO_ACTIVE,
+        scale_id: oldest,
+        scale_setups: [
+          { id: oldest, role: 'all' },
+          { id: second.toLowerCase(), role: 'filter' },
+        ],
+      });
+
+      const ids = list.map((d) => d.id);
+      expect(ids.length).toBe(MAX_KNOWN_DEVICES_PER_KIND);
+      expect(ids).toContain(oldest);
+      expect(ids).toContain(second);
+      expect(ids).toContain('NEW');
+      expect(ids).not.toContain(`S${MAX_KNOWN_DEVICES_PER_KIND - 3}`);
+    });
+
     it('replaces an iOS device that came back with a new id', () => {
       const before = [
         known({ id: IOS_ID, platform: 'ios', label: 'Kitchen' }),
