@@ -48,6 +48,7 @@ describe('PreparationFormComponent', () => {
   let create: jasmine.Spy;
   let modalDismiss: jasmine.Spy;
   let trackEvent: jasmine.Spy;
+  let storedBrewsOf: jasmine.Spy;
   let entries: ReturnType<typeof signal<IPreparation[]>>;
 
   const element = () => fixture.nativeElement as HTMLElement;
@@ -98,6 +99,7 @@ describe('PreparationFormComponent', () => {
     create = jasmine.createSpy('create');
     modalDismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     trackEvent = jasmine.createSpy('trackEvent');
+    storedBrewsOf = jasmine.createSpy('storedBrewsOf').and.returnValue([]);
     entries = signal([
       storedPreparation('v60', {
         name: 'V60 02',
@@ -138,7 +140,7 @@ describe('PreparationFormComponent', () => {
           provide: SettingsStore,
           useValue: { settings: () => new Settings() },
         },
-        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: BrewUsageStore, useValue: { storedBrewsOf } },
         { provide: UIPreparationHelper, useValue: {} },
         { provide: UIImage, useValue: {} },
         { provide: UIToast, useValue: {} },
@@ -205,11 +207,32 @@ describe('PreparationFormComponent', () => {
       ).toEqual(['Add Paper', 'Add Melodrip']);
       expect(
         [
-          ...element().querySelectorAll(
-            'app-multi-chip-group [aria-label="Accessories"] button',
-          ),
+          ...element().querySelectorAll('app-multi-chip-group .chips button'),
         ].map((chip) => chip.textContent?.trim()),
       ).toEqual(['Add accessory']);
+    });
+
+    it('suggests the accessory brewed most with the other methods first', () => {
+      // Paper hangs first, Melodrip of the Kalita made more brews.
+      storedBrewsOf.and.callFake((_field: string, uuid: string) =>
+        uuid === 'kalita'
+          ? [
+              {
+                method_of_preparation: 'kalita',
+                method_of_preparation_tools: ['t3'],
+              },
+            ]
+          : [],
+      );
+      show({ type: PREPARATION_TYPES.ORIGAMI });
+
+      expect(
+        [
+          ...element().querySelectorAll(
+            'app-multi-chip-group [aria-label^="Suggestions for "] button',
+          ),
+        ].map((button) => button.getAttribute('aria-label')),
+      ).toEqual(['Add Melodrip', 'Add Paper']);
     });
 
     it('adds a suggested accessory as a chosen chip', async () => {
@@ -325,12 +348,36 @@ describe('PreparationFormComponent', () => {
       expect(text('#preparation-form-fields .value')).toBe('As template');
       expect(
         [
-          ...element().querySelectorAll(
-            'app-multi-chip-group [aria-label="Accessories"] button',
-          ),
+          ...element().querySelectorAll('app-multi-chip-group .chips button'),
         ].map((chip) => chip.getAttribute('aria-pressed')),
       ).toEqual([null, 'true', 'false']);
       expect(trackEvent).toHaveBeenCalledWith('PREPARATION', 'EDIT');
+    });
+
+    it('keeps the focus on the accessories when a taken suggestion makes them one row', async () => {
+      entries.update(([v60, ...rest]) => [
+        {
+          ...v60,
+          tools: ['Paper', 'Cloth', 'Kettle', 'Scale', 'Timer', 'Dripper'].map(
+            (name, index) => tool(name, `own${index}`),
+          ),
+        },
+        ...rest,
+      ]);
+      show({ preparation: entries()[0] });
+
+      await click('app-multi-chip-group [aria-label="Add Melodrip"]');
+      // Ionic renders the new row a few frames later.
+      for (
+        let frame = 0;
+        frame < 30 && document.activeElement?.id !== 'preparation-form-tools';
+        frame++
+      ) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+
+      expect(form().draft().tools.length).toBe(7);
+      expect(document.activeElement?.id).toBe('preparation-form-tools');
     });
 
     it('takes over what the page of accessories stored', async () => {

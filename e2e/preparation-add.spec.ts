@@ -10,6 +10,7 @@ import {
   preparationForm,
   preparationNames,
   PREPARATIONS,
+  seededPreparation,
   startWithPreparations,
   storedPreparations,
   toolChips,
@@ -97,6 +98,9 @@ test('a known type is added with its name, style, accessories and the fields of 
   page,
 }) => {
   const data = createPreparationDataSet();
+  // The metal filter hangs first on the V60, the paper filter made more brews.
+  const v60 = seededPreparation(data, PREPARATIONS.v60);
+  v60.tools = [...v60.tools].reverse();
   await startWithPreparations(page, data);
 
   await chooseType(page, 'Chemex');
