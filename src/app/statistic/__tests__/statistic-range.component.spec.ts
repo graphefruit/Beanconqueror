@@ -154,7 +154,7 @@ describe('the period of the statistics', () => {
   describe('StatisticRangeRowComponent', () => {
     it('names the period with what it means and opens the sheet', async () => {
       const present = jasmine.createSpy('present').and.resolveTo();
-      bed.modal.create.and.resolveTo({ present } as never);
+      bed.create.and.resolveTo({ present });
       TestBed.inject(StatisticRangeStore).set({
         mode: 'THIS_YEAR',
         start: at('2026-01-01T00:00:00'),
@@ -176,7 +176,7 @@ describe('the period of the statistics', () => {
 
       row?.dispatchEvent(new Event('click'));
       await fixture.whenStable();
-      expect(bed.modal.create).toHaveBeenCalledOnceWith(
+      expect(bed.create).toHaveBeenCalledOnceWith(
         jasmine.objectContaining({
           component: StatisticRangeSheetComponent,
           cssClass: 'bq-sheet',

@@ -19,6 +19,7 @@ import { GreenBeanStore } from '../../green-beans/green-bean.store';
 import { MillStore } from '../../mills/mill.store';
 import { PreparationStore } from '../../preparations/preparation.store';
 import { RoastingMachineStore } from '../../roasting-machines/roasting-machine.store';
+import { withPatch } from '../../settings/settings-rules';
 import { SettingsStore } from '../../settings/settings.store';
 import { StatisticRangeStore } from '../statistic-range.store';
 import {
@@ -143,13 +144,9 @@ describe('StatisticStore', () => {
   });
 
   function changeStatistics(fields: Partial<Settings['statistics']>): void {
-    const next = Object.assign(new Settings(), settings());
-    next.statistics = Object.assign(
-      Object.create(Object.getPrototypeOf(next.statistics) as object) as object,
-      settings().statistics,
-      fields,
-    ) as Settings['statistics'];
-    settings.set(next);
+    settings.set(
+      withPatch<Settings>(settings(), { statistics: fields }) as Settings,
+    );
   }
 
   function thisYear(): void {

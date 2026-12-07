@@ -2,6 +2,9 @@
 // 17/600, the sentence 14/400 below it, bars of 6 under their line, columns
 // of one colour, "As a table" a row of 48 at the end of the card.
 :host {
+  // Between the columns: thin, so a year of months fits at 320.
+  --bq-column-gap: calc(var(--bq-space-1) * 0.75);
+
   display: block;
   margin-block-start: var(--bq-space-3);
   container-type: inline-size;
@@ -93,7 +96,7 @@
 .columns {
   display: flex;
   align-items: flex-end;
-  gap: 3px;
+  gap: var(--bq-column-gap);
   height: 112px;
   margin: calc(var(--bq-space-3) + 1.4em) var(--bq-card-pad) 0;
 }
@@ -124,7 +127,7 @@
   position: absolute;
   inset-block-end: 100%;
   inset-inline-start: 50%;
-  padding-block-end: 2px;
+  padding-block-end: calc(var(--bq-space-1) / 2);
   font-size: var(--bq-type-caption);
   font-weight: 600;
   line-height: var(--bq-leading-caption);
@@ -154,7 +157,7 @@
 
 .axis {
   display: flex;
-  gap: 3px;
+  gap: var(--bq-column-gap);
   margin: var(--bq-space-1) var(--bq-card-pad) 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);

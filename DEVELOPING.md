@@ -406,7 +406,7 @@ statistics, start-up or backups.
 - Measured: start until the home screen is interactive, opening the brew list and scrolling it
   300 screen heights (time per screen height scrolled, slow frames, longest frame), search in the brew list, opening the bean list
   (also sorted by last use),
-  deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, export (from the tap until the app hands the ZIP to the
+  deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, the bean page of the statistics (in the period and the available beans) and the table of the brews per day over all time, export (from the tap until the app hands the ZIP to the
   browser; the test waits for the download at most 10 s beyond the budget) and import (from the moment the app gets the file until the success message).
 - Saving a new and an edited brew (from the tap on Save until the toast and a quiet main thread)
   is measured with every tier but has no budget yet; its `PERF` lines (`brew save`, `brew edit`)
@@ -505,7 +505,7 @@ Measure the same flows there:
      `TotalTime`.
    - Brews tab, then scroll down about 300 screens (the distance `pnpm e2e:perf` measures).
    - Search for `syrupy` in the brew list (the word occurs only in brew notes).
-   - Beans tab; Profile > Statistics, then the Brews segment.
+   - Beans tab; Profile > Statistics, then the page Brews.
    - Settings > Export.
 6. Read the long tasks (red corners in the Main track), the Frames track (dropped frames) and the
    time until the screen is complete. Note app version, data set and values together with the
@@ -1156,11 +1156,11 @@ they cover only the app's side. A release with data updates also follows
 
 Before a release in December, also check the year in review:
 
-| Point                                                                                               | Device          | Check                                                                                          |
-| --------------------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------- |
-| It appears in December and in January, both times with the data of the year that ends.              | iPhone, Android | Automatic: `src/app/dashboard/__tests__/dashboard.page.spec.ts`. Manual on the device          |
-| "Most expensive bean" compares the price per kg and counts the frozen portions of one bag together. | iPhone, Android | Automatic: `src/services/unwrapped/__tests__/unwrapped.service.spec.ts`. Manual with real data |
-| The country average in the statistics uses the bean rating and leaves unrated beans out.            | iPhone, Android | Automatic: `src/app/statistic/__tests__/statistic.page.spec.ts`. Manual with real data         |
+| Point                                                                                               | Device          | Check                                                                                             |
+| --------------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------- |
+| It appears in December and in January, both times with the data of the year that ends.              | iPhone, Android | Automatic: `src/app/dashboard/__tests__/dashboard.page.spec.ts`. Manual on the device             |
+| "Most expensive bean" compares the price per kg and counts the frozen portions of one bag together. | iPhone, Android | Automatic: `src/services/unwrapped/__tests__/unwrapped.service.spec.ts`. Manual with real data    |
+| The country average in the statistics uses the bean rating and leaves unrated beans out.            | iPhone, Android | Automatic: `src/stores/statistics/__tests__/statistic-chart-rules.spec.ts`. Manual with real data |
 
 ## Rolling out a major release
 

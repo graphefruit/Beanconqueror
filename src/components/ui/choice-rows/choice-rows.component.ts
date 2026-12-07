@@ -30,21 +30,17 @@ export interface ChoiceRowsOption<T> {
   selector: 'app-choice-rows',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div
-      class="rows"
-      role="radiogroup"
-      [attr.aria-labelledby]="labelledBy()"
-      (keydown)="key($event)"
-    >
+    <div class="rows" role="radiogroup" [attr.aria-labelledby]="labelledBy()">
       @for (option of options(); track $index; let index = $index) {
         <div
           #row
           class="row"
           role="radio"
           [attr.aria-checked]="index === chosenIndex()"
-          [attr.tabindex]="index === focusIndex() ? 0 : -1"
+          [tabindex]="index === focusIndex() ? 0 : -1"
           (focus)="focusIndex.set(index)"
           (click)="choose(index)"
+          (keydown)="key($event)"
         >
           <span class="mark" aria-hidden="true"></span>
           <span class="text">

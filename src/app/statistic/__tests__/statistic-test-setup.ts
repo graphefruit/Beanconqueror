@@ -100,6 +100,24 @@ export const CHARTS: Record<ChartCardId, ChartData> = {
   },
 };
 
+/** The numbers and charts, as spies that count how often they are read. */
+function valueSpies() {
+  return {
+    charts: Object.fromEntries(
+      Object.entries(CHARTS).map(([id, data]) => [
+        id,
+        jasmine.createSpy(id).and.callFake(() => data),
+      ]),
+    ) as Record<ChartCardId, jasmine.Spy<() => ChartData>>,
+    general: Object.fromEntries(
+      STATISTIC_CARDS.general.map((id, index) => [
+        id,
+        jasmine.createSpy(id).and.returnValue(index + 1),
+      ]),
+    ) as Record<GeneralCardId, jasmine.Spy<() => number>>,
+  };
+}
+
 /** A statistics store whose charts count how often they are worked out. */
 export function fakeStatisticStore(settings: () => Settings) {
   // Set to the range of the real range store once the test bed stands.
@@ -108,18 +126,7 @@ export function fakeStatisticStore(settings: () => Settings) {
     start: null,
     end: null,
   });
-  const charts = Object.fromEntries(
-    Object.entries(CHARTS).map(([id, data]) => [
-      id,
-      jasmine.createSpy(id).and.callFake(() => data),
-    ]),
-  ) as Record<ChartCardId, jasmine.Spy<() => ChartData>>;
-  const general = Object.fromEntries(
-    STATISTIC_CARDS.general.map((id, index) => [
-      id,
-      jasmine.createSpy(id).and.returnValue(index + 1),
-    ]),
-  ) as Record<GeneralCardId, jasmine.Spy<() => number>>;
+  const { charts, general } = valueSpies();
   const statistics = computed(() => settings().statistics);
   const cards = computed(() => {
     const saved = statistics().cards;
@@ -172,7 +179,8 @@ export interface StatisticTestBed {
   settings: ReturnType<typeof signal<Settings>>;
   change: jasmine.Spy;
   heard: string[];
-  modal: jasmine.SpyObj<ModalController>;
+  /** `ModalController.create`. */
+  create: jasmine.Spy;
   split: ReturnType<typeof signal<boolean>>;
 }
 
@@ -191,9 +199,7 @@ export function configureStatistics(
       settings.set(withPatch(settings(), patch) as Settings);
       return Promise.resolve(true);
     });
-  const modal = jasmine.createSpyObj<ModalController>('ModalController', [
-    'create',
-  ]);
+  const create = jasmine.createSpy('create');
   const split = signal(false);
   TestBed.configureTestingModule({
     imports: [TranslateModule.forRoot()],
@@ -210,7 +216,7 @@ export function configureStatistics(
         provide: CurrencyService,
         useValue: { getActualCurrencySymbol: () => '€' },
       },
-      { provide: ModalController, useValue: modal },
+      { provide: ModalController, useValue: { create } },
       {
         provide: TabletLayoutService,
         useValue: { tablet: split, split },
@@ -225,5 +231,5 @@ export function configureStatistics(
   moment.locale('en');
   // The real range store, so that the sheet and the store share the period.
   store.range = TestBed.inject(StatisticRangeStore).range;
-  return { store, settings, change, heard, modal, split };
+  return { store, settings, change, heard, create, split };
 }

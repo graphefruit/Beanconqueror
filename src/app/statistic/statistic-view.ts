@@ -259,6 +259,71 @@ function categoryTotal(
   return quantity(context.active ? 'ACTIVE_BEANS' : 'BEANS', context.beans());
 }
 
+/** The table of a chart of categories: every row, not only the top five. */
+function categoryTable(
+  kind: CategoryKind,
+  rows: readonly ChartRow[],
+  context: ViewContext,
+): TableView | undefined {
+  const { texts } = context;
+  if (rows.length === 0) {
+    return undefined;
+  }
+  return {
+    head: [
+      texts.translate(CATEGORY_COLUMN[kind]),
+      kind === 'rating'
+        ? texts.translate('STATISTIC_COLUMN_RATING', {
+            max: number(texts, context.ratingMax),
+          })
+        : texts.translate('STATISTIC_COLUMN_COUNT'),
+    ],
+    rows: rows.map((row) => ({
+      label: row.label,
+      cells: [{ shown: number(texts, row.value, 1) }],
+    })),
+  };
+}
+
+/** The bars of the top five and the line of the rest. */
+function barRows(
+  kind: CategoryKind,
+  rows: readonly ChartRow[],
+  context: ViewContext,
+): NonNullable<CardView['bars']> {
+  const { texts } = context;
+  const rating = kind === 'rating';
+  const { top, rest, max } = topRows(rows);
+  const unit: Quantity =
+    kind === 'preparation' || kind === 'mill' ? 'BREWS' : 'BEANS';
+  const said = (value: number) =>
+    rating
+      ? texts.translate('STATISTIC_RATING_SAY', {
+          value: number(texts, value, 1),
+          max: number(texts, context.ratingMax),
+        })
+      : words(texts, quantity(unit, value));
+  return {
+    rows: top.map((row, index) => ({
+      key: `${index}`,
+      label: row.label,
+      shown: number(texts, row.value, 1),
+      star: rating,
+      say: `, ${said(row.value)}`,
+      width: Math.max(
+        2,
+        Math.round((row.value / (rating ? context.ratingMax : max)) * 100),
+      ),
+    })),
+    rest:
+      rest &&
+      words(
+        texts,
+        restLine(kind, rest, rating ? undefined : quantity(unit, rest.sum)),
+      ),
+  };
+}
+
 function barsView(
   id: ChartCardId,
   data: BarsData,
@@ -266,23 +331,14 @@ function barsView(
 ): CardView {
   const { texts } = context;
   const kind = data.category;
-  const rating = kind === 'rating';
   const rows = data.rows.map((row) => ({
     label: named(texts, row.label),
-    value: rating ? Math.round(row.value * 10) / 10 : row.value,
+    value: kind === 'rating' ? Math.round(row.value * 10) / 10 : row.value,
   }));
-  const { top, rest, max } = topRows(rows);
-  const unit: Quantity =
-    kind === 'preparation' || kind === 'mill' ? 'BREWS' : 'BEANS';
-  const ratingSay = (value: number) =>
-    texts.translate('STATISTIC_RATING_SAY', {
-      value: number(texts, value, 1),
-      max: number(texts, context.ratingMax),
-    });
-  const title = texts.translate(CARD_TITLES[id]);
+  const all = TABLE_ALL[kind];
   return {
     id,
-    title,
+    title: texts.translate(CARD_TITLES[id]),
     say: words(
       texts,
       chartSummary(
@@ -292,46 +348,12 @@ function barsView(
         context.ratingMax,
       ),
     ),
-    bars: {
-      rows: top.map((row, index) => ({
-        key: `${index}`,
-        label: row.label,
-        shown: number(texts, row.value, 1),
-        star: rating,
-        say: `, ${rating ? ratingSay(row.value) : words(texts, quantity(unit, row.value))}`,
-        width: Math.max(
-          2,
-          Math.round((row.value / (rating ? context.ratingMax : max)) * 100),
-        ),
-      })),
-      rest:
-        rest &&
-        words(
-          texts,
-          restLine(kind, rest, rating ? undefined : quantity(unit, rest.sum)),
-        ),
-    },
+    bars: barRows(kind, rows, context),
     tableMore:
-      rows.length > 5 && TABLE_ALL[kind]
-        ? texts.translate(TABLE_ALL[kind], { count: rows.length })
+      rows.length > 5 && all
+        ? texts.translate(all, { count: rows.length })
         : undefined,
-    table:
-      rows.length === 0
-        ? undefined
-        : {
-            head: [
-              texts.translate(CATEGORY_COLUMN[kind]),
-              rating
-                ? texts.translate('STATISTIC_COLUMN_RATING', {
-                    max: number(texts, context.ratingMax),
-                  })
-                : texts.translate('STATISTIC_COLUMN_COUNT'),
-            ],
-            rows: rows.map((row) => ({
-              label: row.label,
-              cells: [{ shown: number(texts, row.value, 1) }],
-            })),
-          },
+    table: categoryTable(kind, rows, context),
   };
 }
 
@@ -449,6 +471,27 @@ function columnsView(
   };
 }
 
+/** The small series of each grinder or method, on one scale. */
+function seriesViews(
+  series: readonly { name: string; values: readonly number[]; total: number }[],
+  months: readonly string[],
+  texts: StatisticTexts,
+): SeriesView[] {
+  const max = Math.max(0, ...series.flatMap((one) => one.values));
+  return series.map((one) => ({
+    name: one.name,
+    say: `${one.name}: ${words(
+      texts,
+      seriesSummary(
+        one.values.map((value, index) => ({ label: months[index], value })),
+        'month',
+        quantity('BREWS', one.total),
+      ),
+    )}`,
+    columns: columnsOf(one.values, (value) => number(texts, value), max),
+  }));
+}
+
 function historyView(
   id: ChartCardId,
   data: HistoryData,
@@ -461,58 +504,38 @@ function historyView(
     values: one.values,
     total: one.values.reduce((sum, value) => sum + value, 0),
   }));
-  const max = Math.max(0, ...series.flatMap((one) => one.values));
-  const totals = [...series]
+  const title = texts.translate(CARD_TITLES[id]);
+  if (months.length === 0 || series.length === 0) {
+    return { id, title, say: texts.translate('STATISTIC_SAY_EMPTY') };
+  }
+  const totals = series
     .map((one) => ({ label: one.name, value: one.total }))
     .sort((a, b) => b.value - a.value);
-  const empty = months.length === 0 || series.length === 0;
   return {
     id,
-    title: texts.translate(CARD_TITLES[id]),
-    say: empty
-      ? texts.translate('STATISTIC_SAY_EMPTY')
-      : words(
-          texts,
-          chartSummary(
-            totals,
-            data.category,
-            categoryTotal(data.category, context, totals),
-          ),
-        ),
-    series: empty
-      ? undefined
-      : series.map((one) => ({
-          name: one.name,
-          say: `${one.name}: ${words(
-            texts,
-            seriesSummary(
-              one.values.map((value, index) => ({
-                label: months[index],
-                value,
-              })),
-              'month',
-              quantity('BREWS', one.total),
-            ),
-          )}`,
-          columns: columnsOf(one.values, (value) => number(texts, value), max),
+    title,
+    say: words(
+      texts,
+      chartSummary(
+        totals,
+        data.category,
+        categoryTotal(data.category, context, totals),
+      ),
+    ),
+    series: seriesViews(series, months, texts),
+    axis: axisOf(data.at.map((at) => axisLabel('month', at))),
+    table: {
+      head: [
+        texts.translate('STATISTIC_COLUMN_MONTH'),
+        ...series.map((one) => one.name),
+      ],
+      rows: months.map((month, index) => ({
+        label: month,
+        cells: series.map((one) => ({
+          shown: number(texts, one.values[index]),
         })),
-    axis: empty
-      ? undefined
-      : axisOf(data.at.map((at) => axisLabel('month', at))),
-    table: empty
-      ? undefined
-      : {
-          head: [
-            texts.translate('STATISTIC_COLUMN_MONTH'),
-            ...series.map((one) => one.name),
-          ],
-          rows: months.map((month, index) => ({
-            label: month,
-            cells: series.map((one) => ({
-              shown: number(texts, one.values[index]),
-            })),
-          })),
-        },
+      })),
+    },
   };
 }
 

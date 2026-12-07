@@ -11,7 +11,7 @@ ion-list.toggle-rows ion-item {
   flex: 1 1 auto;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: calc(var(--bq-space-1) / 2);
   min-width: 0;
   min-height: 52px;
   // No padding at its end: switch and "always" keep 8 before them, so a

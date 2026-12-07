@@ -78,7 +78,7 @@ describe('statistic card rules', () => {
             'beans.country': { pos: Number.NaN, on: false },
             'beans.roaster': { on: true },
             'beans.processing': { pos: 1, on: true },
-            'beans.ratingByCountry': null as never,
+            'beans.ratingByCountry': JSON.parse('null') as undefined,
           },
           BEANS,
         ),

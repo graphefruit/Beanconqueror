@@ -277,10 +277,10 @@ describe('statistic pages', () => {
     it('opens the sheet of a card and comes back to its row', async () => {
       await render('mills');
       const present = jasmine.createSpy('present').and.resolveTo();
-      bed.modal.create.and.resolveTo({
+      bed.create.and.resolveTo({
         present,
         onWillDismiss: () => Promise.resolve({}),
-      } as never);
+      });
 
       element()
         .querySelectorAll<HTMLElement>('app-toggle-list button.open')[1]
@@ -290,7 +290,7 @@ describe('statistic pages', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(bed.modal.create).toHaveBeenCalledOnceWith(
+      expect(bed.create).toHaveBeenCalledOnceWith(
         jasmine.objectContaining({
           component: StatisticCardSheetComponent,
           componentProps: {

@@ -29,8 +29,9 @@ const texts: StatisticTexts = {
         en,
       );
     return typeof text === 'string'
-      ? text.replace(/{{\s*(\w+)\s*}}/g, (_, name: string) =>
-          String(params[name]),
+      ? text.replace(
+          /{{\s*(\w+)\s*}}/g,
+          (_, name: string) => `${params[name] as string | number}`,
         )
       : key;
   },
