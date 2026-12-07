@@ -7,8 +7,8 @@ export interface GraphDeviceState<G> {
 /**
  * What the graph needs so its devices follow the form, whichever way the
  * method changed (chooser, repeated brew, template, edited method):
- * - 'connect': a graph that was not there before, e.g. because the previous
- *   method hid "While brewing", connects its devices as on opening the form.
+ * - 'connect': a graph that was not there before connects its devices as on
+ *   opening the form.
  * - 'switch': the same graph switches between espresso and filter, which
  *   attaches or ends the pressure sensor.
  */
