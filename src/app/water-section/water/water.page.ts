@@ -124,7 +124,7 @@ export class WaterPage extends EquipmentListPage<WaterEntry, WaterField> {
     gone: () => void,
   ): Promise<void> {
     // A copy opens where a new water does: beside the list on a tablet.
-    return role === WATER_ACTION.DUPLICATE
+    return (role as WATER_ACTION | undefined) === WATER_ACTION.DUPLICATE
       ? this.add(water)
       : this.menu.run(water, role, gone);
   }

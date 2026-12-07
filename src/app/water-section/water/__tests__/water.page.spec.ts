@@ -372,12 +372,12 @@ describe('WaterPage', () => {
       confirmLeave.and.resolveTo(false);
 
       await shown.more(water('A'));
-      expect(runner.archive).not.toHaveBeenCalled();
+      expect(runner.archive.calls.count()).toBe(0);
       expect(shown.pane().kind).toBe('edit');
 
       confirmLeave.and.resolveTo(true);
       await shown.more(water('A'));
-      expect(runner.archive).toHaveBeenCalledTimes(1);
+      expect(runner.archive.calls.count()).toBe(1);
       expect(shown.pane().kind).toBe('detail');
 
       // Showing the brews leaves the form as it is.
