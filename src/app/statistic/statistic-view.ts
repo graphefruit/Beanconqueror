@@ -165,8 +165,8 @@ const SERIES_QUANTITY: Readonly<Record<SeriesQuantity, Quantity>> = {
 
 const SERIES_UNIT: Readonly<Record<SeriesQuantity, string>> = {
   brews: '',
-  litres: ' l',
-  grams: ' g',
+  litres: '\u00a0l',
+  grams: '\u00a0g',
 };
 
 const TABLE_ALL: Partial<Record<CategoryKind, string>> = {
@@ -557,18 +557,18 @@ export function generalValue(
   switch (id) {
     case 'general.ground':
       shown = {
-        shown: `${number(texts, value)} kg`,
+        shown: `${number(texts, value)}\u00a0kg`,
         said: words(texts, quantity('KILOGRAMS', value)),
       };
       break;
     case 'general.quantity':
       shown = {
-        shown: `${number(texts, value)} l`,
+        shown: `${number(texts, value)}\u00a0l`,
         said: words(texts, quantity('LITRES', value)),
       };
       break;
     case 'general.money':
-      shown = { shown: `${number(texts, value)} ${currency}` };
+      shown = { shown: `${number(texts, value)}\u00a0${currency}` };
       break;
     case 'general.time':
       shown = duration(texts, value);

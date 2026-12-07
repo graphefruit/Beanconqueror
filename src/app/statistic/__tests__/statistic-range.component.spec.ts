@@ -1,0 +1,189 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { StatisticRangeStore } from '../../../stores/statistics/statistic-range.store';
+import { StatisticRangeRowComponent } from '../range/statistic-range-row.component';
+import { StatisticRangeSheetComponent } from '../range/statistic-range-sheet.component';
+import {
+  at,
+  configureStatistics,
+  StatisticTestBed,
+} from './statistic-test-setup';
+
+describe('the period of the statistics', () => {
+  let bed: StatisticTestBed;
+
+  beforeEach(() => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date('2026-03-15T12:00:00'));
+    bed = configureStatistics();
+  });
+
+  afterEach(() => jasmine.clock().uninstall());
+
+  describe('StatisticRangeSheetComponent', () => {
+    let fixture: ComponentFixture<StatisticRangeSheetComponent>;
+    let dismiss: jasmine.Spy;
+
+    function element(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function rows(): HTMLElement[] {
+      return [...element().querySelectorAll<HTMLElement>('[role=radio]')];
+    }
+
+    function press(row: HTMLElement, key: string): void {
+      row.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+    }
+
+    beforeEach(async () => {
+      // The sheet closes the modal it stands in.
+      const modal = document.createElement(
+        'ion-modal',
+      ) as unknown as HTMLElement & {
+        dismiss: jasmine.Spy;
+      };
+      dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+      modal.dismiss = dismiss;
+      document.body.appendChild(modal);
+      fixture = TestBed.createComponent(StatisticRangeSheetComponent);
+      modal.appendChild(fixture.nativeElement);
+      await fixture.whenStable();
+    });
+
+    afterEach(() => element().closest('ion-modal')?.remove());
+
+    it('names the five periods with what they mean today, the chosen one checked', () => {
+      expect(
+        rows().map((row) => row.textContent?.replace(/\s+/g, ' ').trim()),
+      ).toEqual([
+        'All time since March 2019',
+        'This month March 2026',
+        'Last month February 2026',
+        'This year 2026',
+        'Custom 01.03.2026 to 15.03.2026',
+      ]);
+      expect(rows()[0].getAttribute('aria-checked')).toBe('true');
+      expect(
+        element()
+          .querySelector('[role=radiogroup]')
+          ?.getAttribute('aria-labelledby'),
+      ).toBe('statistic-range-title');
+    });
+
+    it('does not choose a period with the arrow keys', async () => {
+      rows()[0].focus();
+      press(rows()[0], 'ArrowDown');
+      press(rows()[1], 'ArrowDown');
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(rows()[2]);
+      expect(TestBed.inject(StatisticRangeStore).range().mode).toBe('ALL');
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+
+    it('takes a period with Enter and closes', async () => {
+      rows()[0].focus();
+      press(rows()[0], 'End');
+      press(rows()[4], 'ArrowUp');
+      press(rows()[3], 'Enter');
+      await fixture.whenStable();
+
+      const range = TestBed.inject(StatisticRangeStore).range();
+      expect(range).toEqual({
+        mode: 'THIS_YEAR',
+        start: at('2026-01-01T00:00:00'),
+        end: at('2026-12-31T23:59:59'),
+      });
+      expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+    });
+
+    it('stays open for a custom period with From and To, from the first of the month to today', async () => {
+      rows()[4].click();
+      await fixture.whenStable();
+
+      expect(dismiss).not.toHaveBeenCalled();
+      expect(TestBed.inject(StatisticRangeStore).range()).toEqual({
+        mode: 'CUSTOM',
+        start: at('2026-03-01T00:00:00'),
+        end: at('2026-03-15T23:59:59'),
+      });
+      expect(
+        [...element().querySelectorAll('ion-list.custom ion-label')].map(
+          (label) => label.textContent?.trim(),
+        ),
+      ).toEqual(['From', 'To']);
+    });
+
+    it('takes the dates of a custom period, the earlier first, and closes after To', async () => {
+      rows()[4].click();
+      await fixture.whenStable();
+      const popover = { dismiss: jasmine.createSpy('dismiss') };
+      const component = fixture.componentInstance as unknown as {
+        changedStart(event: object, popover: object): void;
+        changedEnd(event: object, popover: object): void;
+      };
+
+      component.changedStart(
+        { detail: { value: '2026-03-20T10:00:00' } },
+        popover,
+      );
+      component.changedEnd(
+        { detail: { value: ['2026-02-10T10:00:00'] } },
+        popover,
+      );
+
+      expect(TestBed.inject(StatisticRangeStore).range()).toEqual({
+        mode: 'CUSTOM',
+        start: at('2026-02-10T00:00:00'),
+        end: at('2026-03-20T23:59:59'),
+      });
+      expect(popover.dismiss).toHaveBeenCalledTimes(2);
+      expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+    });
+
+    it('closes with ×', async () => {
+      element().querySelector<HTMLElement>('ion-buttons ion-button')?.click();
+      await fixture.whenStable();
+      expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+    });
+  });
+
+  describe('StatisticRangeRowComponent', () => {
+    it('names the period with what it means and opens the sheet', async () => {
+      const present = jasmine.createSpy('present').and.resolveTo();
+      bed.modal.create.and.resolveTo({ present } as never);
+      TestBed.inject(StatisticRangeStore).set({
+        mode: 'THIS_YEAR',
+        start: at('2026-01-01T00:00:00'),
+        end: at('2026-12-31T23:59:59'),
+      });
+      const fixture = TestBed.createComponent(StatisticRangeRowComponent);
+      fixture.componentRef.setInput('extra', 'by Roast date');
+      await fixture.whenStable();
+      const row = (fixture.nativeElement as HTMLElement).querySelector(
+        'ion-item',
+      );
+
+      expect(
+        [...(row?.querySelectorAll('p') ?? [])].map((line) =>
+          line.textContent?.trim(),
+        ),
+      ).toEqual(['This year · 2026', 'by Roast date']);
+      expect(row?.getAttribute('aria-haspopup')).toBe('dialog');
+
+      row?.dispatchEvent(new Event('click'));
+      await fixture.whenStable();
+      expect(bed.modal.create).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({
+          component: StatisticRangeSheetComponent,
+          cssClass: 'bq-sheet',
+          initialBreakpoint: 1,
+        }),
+      );
+      expect(present).toHaveBeenCalled();
+    });
+  });
+});

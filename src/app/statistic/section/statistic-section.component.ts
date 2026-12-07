@@ -145,7 +145,7 @@ export class StatisticSectionComponent {
     const { beans, grams } = this.store.stock();
     const kilos = Math.round(grams / 100) / 10;
     return {
-      shown: `${words(texts, quantity('BEANS', beans))} · ${number(texts, kilos, 1)} kg`,
+      shown: `${words(texts, quantity('BEANS', beans))} · ${number(texts, kilos, 1)}\u00a0kg`,
       said: `${words(texts, quantity('BEANS', beans))}, ${words(texts, quantity('KILOGRAMS', kilos))}`,
     };
   });

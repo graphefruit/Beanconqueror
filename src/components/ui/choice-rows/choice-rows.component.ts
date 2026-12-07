@@ -50,6 +50,7 @@ export interface ChoiceRowsOption<T> {
           <span class="text">
             <span class="label">{{ option.label }}</span>
             @if (option.hint) {
+              &ngsp;
               <span class="hint">{{ option.hint }}</span>
             }
           </span>

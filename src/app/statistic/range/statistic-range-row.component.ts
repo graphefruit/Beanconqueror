@@ -32,7 +32,6 @@ import { StatisticRangeSheetComponent } from './statistic-range-sheet.component'
         lines="none"
         class="range-row"
         aria-haspopup="dialog"
-        [attr.aria-label]="say()"
         (click)="choose()"
       >
         <ion-label>
@@ -74,15 +73,6 @@ export class StatisticRangeRowComponent {
     const word = texts.translate(RANGE_WORDS[range.mode]);
     return hint ? `${word} · ${hint}` : word;
   });
-  protected readonly say = computed(() =>
-    [
-      this.texts().translate('STATISTIC_RANGE'),
-      this.value().replace(' · ', ', '),
-      this.extra(),
-    ]
-      .filter((part) => part !== '')
-      .join(', '),
-  );
 
   protected async choose(): Promise<void> {
     const sheet = await this.modalController.create({

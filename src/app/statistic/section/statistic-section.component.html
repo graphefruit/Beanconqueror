@@ -26,7 +26,7 @@
       <ul>
         @for (value of values(); track value.id) {
           <li>
-            <span class="value-label">{{ value.label }}</span>
+            <span class="value-label">{{ value.label }}</span>&ngsp;
             @if (value.said) {
               <span class="value" aria-hidden="true">{{ value.shown }}</span><span class="visually-hidden">{{ value.said }}</span>
             } @else {
