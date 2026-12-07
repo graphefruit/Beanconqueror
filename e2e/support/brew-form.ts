@@ -42,12 +42,20 @@ export const WATER = /^Amount of water/;
 /** For espresso methods the ratio moves to "Beverage quantity". */
 export const BEVERAGE = /^Beverage quantity/;
 
-export async function openAddBrew(page: Page): Promise<void> {
-  // Every tab page has its own add button; use the one on screen.
-  await page
+/**
+ * Every tab page has its own "Add brew". While the router still leaves the
+ * previous tab, both are on screen; tap once only one is left.
+ */
+export async function tapAddBrew(page: Page): Promise<void> {
+  const add = page
     .getByRole('button', { name: 'Add brew' })
-    .filter({ visible: true })
-    .click();
+    .filter({ visible: true });
+  await expect(add).toHaveCount(1);
+  await add.click();
+}
+
+export async function openAddBrew(page: Page): Promise<void> {
+  await tapAddBrew(page);
   // A trial click waits until the modal has finished sliding in.
   await page.getByRole('button', { name: 'Save' }).click({ trial: true });
   await expect(brewField(page, 'Creation Date')).toBeVisible();
@@ -114,10 +122,7 @@ export async function openAddBrewWithoutTime(
   page: Page,
   answer: 'Not now' | 'Show time',
 ): Promise<void> {
-  await page
-    .getByRole('button', { name: 'Add brew' })
-    .filter({ visible: true })
-    .click();
+  await tapAddBrew(page);
   await timeParameterHint(page).getByRole('button', { name: answer }).click();
   await expect(timeParameterHint(page)).toHaveCount(0);
   await expect(brewField(page, 'Creation Date')).toBeVisible();

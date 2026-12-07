@@ -93,9 +93,8 @@ describe('cloud-model-list.service', () => {
           ],
         },
         expectedSortOrder: ['Alpha', 'Middle', 'Zebra'],
-        expectedUrl:
-          'https://generativelanguage.googleapis.com/v1beta/models?key=test-key',
-        expectedHeaders: {},
+        expectedUrl: 'https://generativelanguage.googleapis.com/v1beta/models',
+        expectedHeaders: { 'x-goog-api-key': 'test-key' },
       },
       {
         label: 'Mistral',

@@ -141,10 +141,7 @@
   },
   "e2e/brew-several-beans.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
-    },
-    "playwright/no-wait-for-timeout": {
-      "count": 1
+      "count": 5
     }
   },
   "e2e/brew-timer.spec.ts": {
@@ -1445,9 +1442,6 @@
   "src/classes/devices/common/logger.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
-    },
-    "no-constant-condition": {
-      "count": 1
     }
   },
   "src/classes/devices/decentScale.ts": {
@@ -2813,12 +2807,6 @@
   },
   "src/pipes/bean/beanFunction.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    },
-    "complexity": {
       "count": 1
     },
     "no-empty": {
@@ -2873,9 +2861,6 @@
   },
   "src/pipes/preparation/preparationFunction.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
       "count": 1
     },
     "no-empty": {
@@ -3533,10 +3518,10 @@
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 13
+      "count": 12
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "complexity": {
       "count": 2
@@ -3545,7 +3530,7 @@
       "count": 3
     },
     "no-async-promise-executor": {
-      "count": 2
+      "count": 1
     },
     "no-case-declarations": {
       "count": 17

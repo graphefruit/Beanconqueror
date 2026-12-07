@@ -114,4 +114,162 @@ describe('Pressure sensors', () => {
 
     expect(ble.written.length).toBe(2);
   });
+
+  it('sets a PRS to zero after connecting', async () => {
+    await connected(new PrsPressure(peripheral));
+
+    expect(ble.written.length).toBe(1);
+  });
+
+  describe('found in a scan', () => {
+    /**
+     * Advertising as Android reports it: packets of length, type and data,
+     * here the flags and then the manufacturer data (type 0xFF).
+     */
+    function android(...manufacturer: number[]): ArrayBuffer {
+      return new Uint8Array([
+        0x02,
+        0x01,
+        0x06,
+        manufacturer.length + 1,
+        0xff,
+        ...manufacturer,
+      ]).buffer;
+    }
+
+    /** Advertising as iOS reports it. */
+    function ios(...manufacturer: number[]) {
+      return {
+        kCBAdvDataManufacturerData: new Uint8Array(manufacturer).buffer,
+      };
+    }
+
+    function found(advertising: unknown) {
+      return { id: 'AA:BB', name: 'Sensor', rssi: -50, advertising } as never;
+    }
+
+    it('tells a Popsicle and a Transducer Direct by their manufacturer data', () => {
+      for (const seen of [android(0xea, 0xf0, 1), ios(0xea, 0xf0)]) {
+        expect(PopsiclePressure.test(found(seen))).toBeTrue();
+        expect(TransducerDirectPressure.test(found(seen))).toBeFalsy();
+      }
+      for (const seen of [android(0x0c, 0x01, 1), ios(0x0c, 0x01)]) {
+        expect(TransducerDirectPressure.test(found(seen))).toBeTrue();
+        expect(PopsiclePressure.test(found(seen))).toBeFalsy();
+      }
+    });
+
+    it('takes a device without their manufacturer data for neither', () => {
+      for (const seen of [android(0xea), new ArrayBuffer(0), {}, undefined]) {
+        expect(PopsiclePressure.test(found(seen))).toBeFalsy();
+        expect(TransducerDirectPressure.test(found(seen))).toBeFalsy();
+      }
+    });
+
+    it('tells a PRS by its name, in any case', () => {
+      expect(PrsPressure.test({ name: 'PRS-1234' })).toBeTrue();
+      expect(PrsPressure.test({ name: 'my prs' })).toBeTrue();
+      expect(PrsPressure.test({ name: 'Popsicle' })).toBeFalse();
+      expect(PrsPressure.test({ name: undefined })).toBeFalsy();
+      expect(PrsPressure.test(undefined)).toBeFalsy();
+    });
+  });
+
+  it('stops reading when disconnected', async () => {
+    const popsicle = new PopsiclePressure(peripheral);
+    const transducer = new TransducerDirectPressure(peripheral);
+    const prs = new PrsPressure(peripheral);
+    await settle();
+    prs.enableValueTransmission();
+
+    for (const device of [popsicle, transducer, prs]) {
+      device.disconnect();
+    }
+
+    expect(() => ble.notify([0x03, 0xe8])).toThrowError(
+      'The device listens to no notification',
+    );
+  });
+
+  it('stops reading a PRS when its value transmission is turned off', async () => {
+    const prs = await connected(new PrsPressure(peripheral));
+    prs.enableValueTransmission();
+
+    void prs.disableValueTransmission();
+
+    expect(() => ble.notify([0x03, 0xe8])).toThrowError(
+      'The device listens to no notification',
+    );
+  });
+
+  describe('when the sensor refuses a write', () => {
+    beforeEach(() => {
+      bleApi().writeWithoutResponse = (...args: unknown[]) =>
+        (args[5] as () => void)();
+    });
+
+    const sensors: [string, () => PressureDevice][] = [
+      ['Popsicle', () => new PopsiclePressure(peripheral)],
+      ['Transducer Direct', () => new TransducerDirectPressure(peripheral)],
+      ['PRS', () => new PrsPressure(peripheral)],
+    ];
+    for (const [name, make] of sensors) {
+      it(`connects a ${name} all the same and reports a failed zeroing`, async () => {
+        const sensor = await connected(make());
+
+        await expectAsync(sensor.updateZero()).toBeRejected();
+        expect(sensor.getPressure()).toBe(0);
+      });
+    }
+  });
+
+  describe('battery', () => {
+    type Read = (
+      ok: (data: ArrayBuffer) => void,
+      fail: (err: unknown) => void,
+    ) => void;
+
+    /** Lets the next battery reads end as `outcome` says. */
+    function readEnds(outcome: Read): jasmine.Spy {
+      const read = jasmine
+        .createSpy('read')
+        .and.callFake((...args: unknown[]) =>
+          outcome(
+            args[3] as (data: ArrayBuffer) => void,
+            args[4] as (err: unknown) => void,
+          ),
+        );
+      bleApi().read = read;
+      return read;
+    }
+
+    it('reads the level in percent from the battery service', async () => {
+      const prs = await connected(new PrsPressure(peripheral));
+      const read = readEnds((ok) => ok(new Uint8Array([87]).buffer));
+
+      expect(await prs.getBattery()).toBe(87);
+      expect(read.calls.mostRecent().args.slice(0, 3)).toEqual([
+        'AA:BB',
+        PressureDevice.BATTERY_SERVICE_UUID,
+        PressureDevice.BATTERY_CHAR_UUID,
+      ]);
+    });
+
+    it('passes on why it could not be read, always as an error', async () => {
+      const prs = await connected(new PrsPressure(peripheral));
+
+      readEnds((_ok, fail) => fail(new Error('Disconnected')));
+      await expectAsync(prs.getBattery()).toBeRejectedWithError('Disconnected');
+
+      readEnds((_ok, fail) => fail({ errorMessage: 'Timeout' }));
+      await expectAsync(prs.getBattery()).toBeRejectedWithError(
+        '{"errorMessage":"Timeout"}',
+      );
+    });
+  });
+
+  /** The installed plugin, to let single calls end differently. */
+  function bleApi(): Record<string, unknown> {
+    return (window as unknown as { ble: Record<string, unknown> }).ble;
+  }
 });

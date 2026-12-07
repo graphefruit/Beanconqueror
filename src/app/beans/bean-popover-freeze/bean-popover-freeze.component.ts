@@ -58,6 +58,7 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { parseBagGrams } from '../../../stores/beans/bean-form-rules';
 import {
   BeanUsage,
   BeanUsageStore,
@@ -578,12 +579,13 @@ export class BeanPopoverFreezeComponent implements OnInit {
   }
 
   public isAddingBagDisabled() {
-    if (this.freezePartialBagGrams <= 0) {
+    const grams = parseBagGrams(this.freezePartialBagGrams);
+    if (grams <= 0) {
       return true;
     }
     if (
       this.uiHelper.toFixedIfNecessary(
-        Number(this.freezePartialBagGrams) + this.getActualFreezingQuantity(),
+        grams + this.getActualFreezingQuantity(),
         1,
       ) > this.leftOverBeanBagWeight
     ) {
@@ -593,16 +595,17 @@ export class BeanPopoverFreezeComponent implements OnInit {
   }
 
   public addOnePartialBag() {
-    this.addedBags.push({
-      weight: Number(this.freezePartialBagGrams),
-      type: this.frozenStorage,
-    });
+    const grams = parseBagGrams(this.freezePartialBagGrams);
+    if (grams <= 0) {
+      return;
+    }
+    this.addedBags.push({ weight: grams, type: this.frozenStorage });
 
     const leftFreezingCount = this.uiHelper.toFixedIfNecessary(
       this.leftOverBeanBagWeight - this.getActualFreezingQuantity(),
       1,
     );
-    if (leftFreezingCount < this.freezePartialBagGrams) {
+    if (leftFreezingCount < grams) {
       this.freezePartialBagGrams = this.uiHelper.toFixedIfNecessary(
         leftFreezingCount,
         1,
@@ -611,17 +614,18 @@ export class BeanPopoverFreezeComponent implements OnInit {
   }
 
   public addMaxPartialBags() {
+    const grams = parseBagGrams(this.freezePartialBagGrams);
+    if (grams <= 0) {
+      return;
+    }
     while (true) {
-      this.addedBags.push({
-        weight: Number(this.freezePartialBagGrams),
-        type: this.frozenStorage,
-      });
+      this.addedBags.push({ weight: grams, type: this.frozenStorage });
 
       const leftFreezingCount = this.uiHelper.toFixedIfNecessary(
         this.leftOverBeanBagWeight - this.getActualFreezingQuantity(),
         1,
       );
-      if (leftFreezingCount < this.freezePartialBagGrams) {
+      if (leftFreezingCount < grams) {
         this.freezePartialBagGrams = this.uiHelper.toFixedIfNecessary(
           leftFreezingCount,
           1,

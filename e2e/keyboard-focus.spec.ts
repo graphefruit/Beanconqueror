@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { tabKey } from './support/keyboard';
 import { openFromProfile } from './support/profile';
-import { devicePage, openDevicePage } from './support/settings';
+import { devicePage, openDevicePage, storedSetting } from './support/settings';
 import { mainTabName } from './support/texts';
 
 /**
@@ -350,6 +350,12 @@ for (const theme of ['light', 'dark'] as const) {
     const water = page.getByRole('switch', { name: 'Water' });
     await water.click();
     await expect(water).toBeChecked();
+    // Switching water on saves every method behind a loading popup, which
+    // keeps the focus until it closes.
+    await expect.poll(storedSetting(page, 'show_water_section')).toBe(true);
+    await expect(
+      page.getByRole('dialog', { name: 'Please wait...' }),
+    ).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/home\/profile$/);
 
