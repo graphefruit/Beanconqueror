@@ -1,6 +1,8 @@
 import { DestroyRef, inject, Service } from '@angular/core';
 
 import { ToastButton, ToastController } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { closeOutline } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
@@ -201,11 +203,15 @@ export class UIToast {
     this.announcer.announce(this.translate.instant('UNDONE') as string);
   }
 
-  /** Shows "X"; screen readers say what it does, in the app language. */
+  /**
+   * Closes with the symbol of every other "✕" (V5 4 #13); screen readers
+   * say what it does, in the app language.
+   */
   private closeButton(): ToastButton {
+    addIcons({ closeOutline });
     return {
       side: 'end',
-      text: 'X',
+      icon: 'close-outline',
       role: 'cancel',
       htmlAttributes: { 'aria-label': this.translate.instant('CLOSE') },
     };

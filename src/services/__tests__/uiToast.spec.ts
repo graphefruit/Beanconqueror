@@ -199,7 +199,7 @@ describe('UIToast', () => {
     ]);
   });
 
-  it('names the close button of info toasts in the app language', async () => {
+  it('closes info toasts with a symbol named in the app language, not a letter X', async () => {
     const uiToast = createService();
 
     void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
@@ -209,7 +209,7 @@ describe('UIToast', () => {
     for (const toast of toasts) {
       expect(toast.buttons).toEqual([
         jasmine.objectContaining({
-          text: 'X',
+          icon: 'close-outline',
           role: 'cancel',
           htmlAttributes: { 'aria-label': 'Schließen' },
         }),
