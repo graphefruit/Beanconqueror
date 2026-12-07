@@ -240,9 +240,10 @@ test.describe(() => {
 
     await saveBrew(page);
     await brewAction(page, 'Details');
-    // A colon would end the YAML key of the snapshot, so \W stands for it.
-    await expect(topDialog(page)).toMatchAriaSnapshot(`
-    - heading "While brewing" [level=2]
+    // The details list their fields without sections. A colon would end the
+    // YAML key of the snapshot, so \W stands for it.
+    // eslint-disable-next-line playwright/no-raw-locators -- Ionic slots the dialog content
+    await expect(page.locator('brew-detail')).toMatchAriaSnapshot(`
     - text: /First drip time\\W+00\\W0${chosen}$/
   `);
   });
