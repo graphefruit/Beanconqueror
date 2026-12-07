@@ -12,8 +12,7 @@ import {
 const FONT_PX = 11;
 const PAD_X = 4;
 const LABEL_H = 15;
-const GAP = 4;
-const ROWS = 3;
+const GAP = 6;
 /** Edge and gap of the weight values (inset-axes.ts). */
 const AXIS_GAP = 10;
 /** Smallest tap target around a tappable label. */
@@ -68,7 +67,8 @@ export interface PlacedMark {
   x2: number;
   /** The line of an hline. */
   y: number;
-  label: LabelBox;
+  /** None where every place would cover a value or another label. */
+  label?: LabelBox;
   /** The vertical line: a moment, or the end of a range. */
   line?: number;
 }
@@ -77,10 +77,6 @@ function overlaps(a: LabelBox, b: LabelBox): boolean {
   return (
     a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
   );
-}
-
-function holds(box: LabelBox, x: number, y: number): boolean {
-  return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
 }
 
 /** What the labels placed so far take, while the next one is placed. */
@@ -131,17 +127,22 @@ function verticals(
 
 /**
  * The places of a label at line `to`, by preference: right of it, left of
- * it, a row lower, down to 60 % of the plot and at least ROWS rows.
+ * it, lower, down the whole plot: in rows, and just below a value, a label
+ * or the stop weight line, so a label also fits between values.
  */
 function spots(layout: Layout, to: number, w: number): LabelBox[] {
-  const { plot, right, k } = layout;
+  const { plot, right, k, avoid, taken, levels } = layout;
   const h = LABEL_H * k;
-  const lowest = Math.max(
-    plot.top + plot.height * 0.6,
-    plot.top + (2 + ROWS * (LABEL_H + 2)) * k,
-  );
+  const bottom = plot.top + plot.height;
+  const ys = [
+    ...[...avoid, ...taken].map((box) => box.y + box.h),
+    ...levels,
+  ].map((y) => y + 2 * k);
+  for (let y = plot.top + 2 * k; y + h <= bottom; y += (LABEL_H + 2) * k) {
+    ys.push(y);
+  }
   const boxes: LabelBox[] = [];
-  for (let y = plot.top + 2 * k; y + h <= lowest; y += (LABEL_H + 2) * k) {
+  for (const y of ys.filter((y) => y + h <= bottom).sort((a, b) => a - b)) {
     for (const x of [to + GAP * k, to - GAP * k - w]) {
       if (x >= plot.left && x + w <= right) {
         boxes.push({ x, y, w, h });
@@ -152,28 +153,29 @@ function spots(layout: Layout, to: number, w: number): LabelBox[] {
 }
 
 /**
- * The first place that covers no other label, no line of another mark or of
- * the stop weight and no value; else the first that covers no other label.
+ * The first place that covers no value, no other label and no line of
+ * another mark or of the stop weight; else the first that covers no value
+ * and no other label; else none.
  */
-function labelAt(layout: Layout, { mark, to }: Vertical, w: number): LabelBox {
-  const { taken, lines, levels, avoid, plot, k } = layout;
+function labelAt(
+  layout: Layout,
+  { mark, to }: Vertical,
+  w: number,
+): LabelBox | undefined {
+  const { taken, lines, levels, avoid } = layout;
   const grown = mark.tappable ? tapBox : (box: LabelBox): LabelBox => box;
   const free = (box: LabelBox): boolean =>
-    !taken.some((t) => overlaps(t, grown(box)));
+    !taken.some((t) => overlaps(t, grown(box))) &&
+    !avoid.some((a) => overlaps(a, box));
   const clear = (box: LabelBox): boolean =>
     !lines.some((x) => x !== to && x > box.x && x < box.x + box.w) &&
-    !levels.some((y) => y > box.y && y < box.y + box.h) &&
-    !avoid.some((a) => overlaps(a, box));
+    !levels.some((y) => y > box.y && y < box.y + box.h);
   const boxes = spots(layout, to, w);
-  const label = boxes.find((box) => free(box) && clear(box)) ??
-    boxes.find(free) ??
-    boxes[0] ?? {
-      x: Math.max(plot.left, to - GAP * k - w),
-      y: plot.top + 2 * k,
-      w,
-      h: LABEL_H * k,
-    };
-  taken.push(grown(label));
+  const label =
+    boxes.find((box) => free(box) && clear(box)) ?? boxes.find(free);
+  if (label) {
+    taken.push(grown(label));
+  }
   return label;
 }
 
@@ -181,11 +183,11 @@ function labelAt(layout: Layout, { mark, to }: Vertical, w: number): LabelBox {
  * Where the marks and their labels go, in CSS pixels. An hline's label stands
  * left above its line, right of the weight values. The label of a moment, or
  * of a range at the line that ends it, stands at the top right of its line,
- * else left of it, else a row lower: first where it covers no other label,
- * no line of another mark or of the stop weight and no value in `avoid`;
- * else where it covers no other label. A tappable label goes first and keeps
- * its whole tap target free of other labels. Marks outside the plot are left
- * out.
+ * else left of it, else lower: first where it covers no other label, no line
+ * of another mark or of the stop weight and no value in `avoid`; else where
+ * it covers no other label and no value. A label that finds no such place is
+ * left out, its line stays. A tappable label goes first and keeps its whole
+ * tap target free of other labels. Marks outside the plot are left out.
  */
 export function placeMarks(
   marks: readonly ChartAnnotation[],
@@ -222,8 +224,11 @@ export function placeMarks(
       w: width(mark),
       h,
     };
-    placed.push({ mark, x: plot.left, x2: right, y, label });
-    layout.taken.push(label);
+    const shown = !avoid.some((value) => overlaps(value, label));
+    placed.push({ mark, x: plot.left, x2: right, y, ...(shown && { label }) });
+    if (shown) {
+      layout.taken.push(label);
+    }
     layout.levels.push(y);
   }
   const vertical = verticals(marks, plot, toX);
@@ -237,27 +242,11 @@ export function placeMarks(
       x: Math.max(plot.left, v.from),
       x2: Math.min(right, v.to),
       y: plot.top,
-      label,
+      ...(label && { label }),
       ...(layout.lines.includes(v.to) ? { line: v.to } : {}),
     });
   }
   return placed;
-}
-
-/**
- * The tappable mark whose label, grown to TAP_SIZE, holds the point, unless
- * the point lies on the label of another mark.
- */
-export function hitMark(
-  placed: readonly PlacedMark[],
-  x: number,
-  y: number,
-): PlacedMark | null {
-  const hit =
-    placed.find((p) => p.mark.tappable && holds(tapBox(p.label), x, y)) ?? null;
-  return hit && placed.some((p) => p !== hit && holds(p.label, x, y))
-    ? null
-    : hit;
 }
 
 /** A label grown to at least TAP_SIZE around its middle. */
@@ -362,7 +351,7 @@ export class BrewMarksPlugin implements UplotOverlayPlugin {
     ctx.rect(bbox.left, bbox.top, bbox.width, bbox.height);
     ctx.clip();
     drawLines(u, placed, look);
-    drawLabels(ctx, placed, grounds(placed, valueBoxes(u)), look);
+    drawLabels(ctx, placed, look);
     ctx.restore();
   }
 }
@@ -415,36 +404,23 @@ function drawLines(u: uPlot, placed: readonly PlacedMark[], look: Look): void {
   }
 }
 
-/**
- * The grounds under the labels, and under the axis values a label covers in
- * part, which are then left out rather than cut.
- */
-export function grounds(
-  placed: readonly PlacedMark[],
-  values: readonly LabelBox[],
-): LabelBox[] {
-  const labels = placed.map((p) => p.label);
-  return [
-    ...labels,
-    ...values.filter((value) => labels.some((l) => overlaps(l, value))),
-  ];
-}
-
 /** Labels on a ground; a tappable one in the accent colour, semibold. */
 function drawLabels(
   ctx: CanvasRenderingContext2D,
   placed: readonly PlacedMark[],
-  ground: readonly LabelBox[],
   { k, r, colours }: Look,
 ): void {
+  const labelled = placed.filter(
+    (p): p is PlacedMark & { label: LabelBox } => !!p.label,
+  );
   ctx.fillStyle = colours.ground;
-  for (const box of ground) {
+  for (const { label: box } of labelled) {
     ctx.fillRect(box.x * r, box.y * r, box.w * r, box.h * r);
   }
   ctx.textBaseline = 'middle';
   // uPlot leaves the alignment of the last axis it drew on the context.
   ctx.textAlign = 'left';
-  for (const { mark, label } of placed) {
+  for (const { mark, label } of labelled) {
     ctx.font = font(!!mark.tappable, k * r);
     ctx.fillStyle = mark.tappable ? colours.accent : colours.line;
     ctx.fillText(
@@ -461,8 +437,8 @@ export function markTapBox(
   u: uPlot,
   id: MarkId,
 ): LabelBox | null {
-  const placed = plugin
+  const label = plugin
     .place(u)
-    .find((p) => p.mark.id === id && p.mark.tappable);
-  return placed ? tapBox(placed.label) : null;
+    .find((p) => p.mark.id === id && p.mark.tappable)?.label;
+  return label ? tapBox(label) : null;
 }

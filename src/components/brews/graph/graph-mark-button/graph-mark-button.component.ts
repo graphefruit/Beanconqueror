@@ -11,15 +11,8 @@ import {
 import type { Box } from '../brew-chart-port';
 
 /**
- * The button of a mark the canvas draws, for keyboard and screen reader: a
- * tap on the label reaches the graph, which hides its canvas from screen
- * readers. Until it has the focus it is not seen; with the focus it lies on
- * the label, so the focus ring shows which mark it is, and follows it.
- */
-/**
- * How often the focused button follows its label, which a live graph moves
- * as its time axis grows; often enough for a focus ring that stays on it,
- * far below the graph's own frame rate.
+ * How often the button follows its label, which a live graph moves as its
+ * time axis grows; far below the graph's own frame rate.
  */
 export const FOLLOW_MS = 500;
 
@@ -30,42 +23,38 @@ function sameBox(a: Box | null, b: Box | null): boolean {
   );
 }
 
+/**
+ * The button of a mark the canvas draws, which hides from screen readers: it
+ * lies clear on the label's tap box, so a tap on the label is a tap on it,
+ * and a screen reader frames the label and finds it by touch. Only the focus
+ * ring shows it.
+ */
 @Component({
   selector: 'app-graph-mark-button',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @let placed = box();
-    <button
-      type="button"
-      class="mark-button"
-      [class.placed]="placed"
-      [style.left.px]="placed?.x"
-      [style.top.px]="placed?.y"
-      [style.width.px]="placed?.w"
-      [style.height.px]="placed?.h"
-      [attr.aria-label]="name()"
-      (focus)="follow()"
-      (blur)="stop()"
-      (click)="pressed.emit($event)"
-    ></button>
+    @if (box(); as placed) {
+      <button
+        type="button"
+        class="mark-button"
+        [style.left.px]="placed.x"
+        [style.top.px]="placed.y"
+        [style.width.px]="placed.w"
+        [style.height.px]="placed.h"
+        [attr.aria-label]="name()"
+        (click)="pressed.emit($event)"
+      ></button>
+    }
   `,
   styles: `
     .mark-button {
       position: absolute;
-      left: 0;
-      top: 0;
-      width: 1px;
-      height: 1px;
       padding: 0;
       border: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
       background: transparent;
     }
 
-    /* Placed only while it has the focus; a tap never gives it the focus. */
-    .mark-button.placed {
-      clip-path: none;
+    .mark-button:focus-visible {
       outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
       outline-offset: 0;
     }
@@ -79,21 +68,9 @@ export class GraphMarkButtonComponent {
   public readonly pressed = output<Event>();
 
   protected readonly box = signal<Box | null>(null, { equal: sameBox });
-  private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.stop());
-  }
-
-  protected follow(): void {
-    this.box.set(this.locate()());
-    clearInterval(this.timer);
-    this.timer = setInterval(() => this.box.set(this.locate()()), FOLLOW_MS);
-  }
-
-  protected stop(): void {
-    clearInterval(this.timer);
-    this.timer = undefined;
-    this.box.set(null);
+    const timer = setInterval(() => this.box.set(this.locate()()), FOLLOW_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 }

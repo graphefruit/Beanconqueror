@@ -226,11 +226,11 @@ test.describe(() => {
     await expect(dripField).toHaveValue(drip);
 
     // A time chosen there lands in the field, on the mark and in the brew.
+    // The button lies on the mark's label, so a tap on the label reaches it.
     const chosen = seconds(drip) === 4 ? 5 : 4;
     await page
       .getByRole('button', { name: /^First drip time \d+:\d\d, change$/ })
-      .focus();
-    await page.keyboard.press('Enter');
+      .click();
     await timeInput(page, 'Minutes').fill('0');
     await timeInput(page, 'Seconds').fill(String(chosen));
     await page.getByRole('button', { name: 'Choose', exact: true }).click();

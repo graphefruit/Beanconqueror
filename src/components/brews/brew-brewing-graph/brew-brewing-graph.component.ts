@@ -1090,11 +1090,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         mode: 'live',
         axisSettings: this.liveAxisSettings(),
         style: this.getPreparation().style_type,
-        onMarkTap: (id, event) => {
-          if (id === 'firstDrip') {
-            this.correctFirstDrip(event);
-          }
-        },
       });
       return true;
     } catch (error) {

@@ -38,11 +38,7 @@ import type {
 import { markExtent } from './brew-marks';
 import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
-import {
-  BrewMarksPlugin,
-  hitMark,
-  markTapBox,
-} from './overlays/brew-marks-plugin';
+import { BrewMarksPlugin, markTapBox } from './overlays/brew-marks-plugin';
 import type {
   UplotOverlayPlugin,
   UplotOverlayState,
@@ -257,7 +253,6 @@ export class UplotRenderer implements BrewChartPort {
   /** The marks of the brew, under the other overlays (cursor, cut). */
   private readonly marks = new BrewMarksPlugin();
   private readonly plugins: readonly UplotOverlayPlugin[];
-  private readonly onTap = (event: MouseEvent): void => this.tapped(event);
 
   constructor(
     plugins: readonly UplotOverlayPlugin[] = [],
@@ -285,9 +280,6 @@ export class UplotRenderer implements BrewChartPort {
     this.lib = lib;
     this.el = el;
     this.opts = opts;
-    if (opts.onMarkTap) {
-      el.addEventListener('click', this.onTap);
-    }
     this.dark = opts.dark;
     this.structureDirty = true;
     this.scheduleFrame();
@@ -372,22 +364,6 @@ export class UplotRenderer implements BrewChartPort {
    */
   public markBox(id: MarkId): Box | null {
     return this.u ? markTapBox(this.marks, this.u, id) : null;
-  }
-
-  private tapped(event: MouseEvent): void {
-    const u = this.u;
-    if (!u) {
-      return;
-    }
-    const rect = u.ctx.canvas.getBoundingClientRect();
-    const hit = hitMark(
-      this.marks.place(u),
-      event.clientX - rect.left,
-      event.clientY - rect.top,
-    );
-    if (hit) {
-      this.opts?.onMarkTap?.(hit.mark.id, event);
-    }
   }
 
   public resize(width: number, height: number): void {
@@ -478,7 +454,6 @@ export class UplotRenderer implements BrewChartPort {
 
   public destroy(): void {
     this.destroyed = true;
-    this.el?.removeEventListener('click', this.onTap);
     this.unwatchBuffers();
     if (this.frameHandle !== null) {
       this.cancelFrame(this.frameHandle);

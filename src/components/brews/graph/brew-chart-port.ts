@@ -18,8 +18,6 @@ export interface MountOptions {
   axisSettings: AxisSettings;
   /** Picks the espresso or filter ranges and growth. */
   style?: PREPARATION_STYLE_TYPE;
-  /** A tap on the label of a tappable mark. */
-  onMarkTap?: (id: MarkId, event: MouseEvent) => void;
 }
 
 /** The visible time range. */

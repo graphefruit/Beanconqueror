@@ -1,10 +1,5 @@
 import type { ChartAnnotation } from '../../brew-chart-port';
-import {
-  grounds,
-  hitMark,
-  placeMarks,
-  type PlotArea,
-} from '../brew-marks-plugin';
+import { placeMarks, type PlotArea } from '../brew-marks-plugin';
 import type { UplotOverlayPlugin } from '../uplot-plugin';
 import { PluginChart } from './plugin-test-kit';
 
@@ -27,15 +22,15 @@ function vline(t: number, label = 'Drip'): ChartAnnotation {
 
 describe('brew marks plugin', () => {
   describe('placeMarks', () => {
-    it('puts the label of a moment right of its line, in the top row', () => {
+    it('puts the label of a moment 6 px right of its line, in the top row', () => {
       const [mark] = placeMarks([vline(5)], PLOT, toX, toY, width);
       expect(mark.x).toBe(60);
-      expect(mark.label).toEqual({ x: 64, y: 2, w: 32, h: 15 });
+      expect(mark.label).toEqual({ x: 66, y: 2, w: 32, h: 15 });
     });
 
     it('puts it left of its line near the right edge', () => {
       const [mark] = placeMarks([vline(19)], PLOT, toX, toY, width);
-      expect(mark.label.x).toBe(200 - 4 - 32);
+      expect(mark.label.x).toBe(200 - 6 - 32);
     });
 
     it('puts the label of a range at the line that ends it, and one that would cover it in the next row', () => {
@@ -53,8 +48,8 @@ describe('brew marks plugin', () => {
       expect(placed[0].x).toBe(10);
       expect(placed[0].x2).toBe(70);
       expect(placed[0].line).toBe(70);
-      expect(placed[0].label.x).toBe(74);
-      expect(placed[1].label.x).toBe(104);
+      expect(placed[0].label.x).toBe(76);
+      expect(placed[1].label.x).toBe(106);
     });
 
     it('keeps a label off the line of another mark', () => {
@@ -66,15 +61,54 @@ describe('brew marks plugin', () => {
         width,
       );
       // Right of its line it would cover the other line at 90.
-      expect(first.label).toEqual({ x: 24, y: 2, w: 32, h: 15 });
-      expect(second.label.x).toBe(94);
+      expect(first.label).toEqual({ x: 22, y: 2, w: 32, h: 15 });
+      expect(second.label.x).toBe(96);
     });
 
-    it('keeps a label off the values of the axes', () => {
+    it('keeps a label off the values of the axes, just below them', () => {
       const [mark] = placeMarks([vline(5)], PLOT, toX, toY, width, 1, [
         { x: 20, y: 0, w: 100, h: 15 },
       ]);
-      expect(mark.label).toEqual({ x: 64, y: 19, w: 32, h: 15 });
+      expect(mark.label).toEqual({ x: 66, y: 17, w: 32, h: 15 });
+    });
+
+    it('searches the whole height for a place clear of the values', () => {
+      const [mark] = placeMarks([vline(5)], PLOT, toX, toY, width, 1, [
+        { x: 10, y: 0, w: 200, h: 70 },
+      ]);
+      expect(mark.label).toEqual({ x: 66, y: 70, w: 32, h: 15 });
+    });
+
+    it('leaves a label out rather than cover a value, and keeps its line', () => {
+      const placed = placeMarks(
+        [
+          vline(5),
+          { id: 'target', kind: 'hline', y: 25, axisId: 'weight', label: 'S' },
+        ],
+        PLOT,
+        toX,
+        toY,
+        width,
+        1,
+        [{ x: 10, y: 0, w: 200, h: 100 }],
+      );
+      expect(placed.map((p) => [p.mark.id, p.label])).toEqual([
+        ['target', undefined],
+        ['firstDrip', undefined],
+      ]);
+      expect(placed[1].line).toBe(60);
+      expect(placed[0].y).toBe(50);
+    });
+
+    it('leaves out a label wider than the plot', () => {
+      const [mark] = placeMarks(
+        [vline(5, 'x'.repeat(40))],
+        PLOT,
+        toX,
+        toY,
+        width,
+      );
+      expect(mark.label).toBeUndefined();
     });
 
     it('keeps a label off the stop weight line', () => {
@@ -100,8 +134,8 @@ describe('brew marks plugin', () => {
         toY,
         width,
       );
-      // At 10 it runs through the top row.
-      expect(low.find((p) => p.mark.id === 'firstDrip').label.y).toBe(19);
+      // At 10 it runs through the top row; the label goes just below it.
+      expect(low.find((p) => p.mark.id === 'firstDrip').label.y).toBe(12);
     });
 
     it('stands next to its line, also over the inset of the weight values', () => {
@@ -112,7 +146,7 @@ describe('brew marks plugin', () => {
         toY,
         width,
       );
-      expect(mark.label.x).toBe(24);
+      expect(mark.label.x).toBe(26);
     });
 
     it('keeps other labels out of the tap target of a tappable one', () => {
@@ -128,9 +162,9 @@ describe('brew marks plugin', () => {
       );
       const drip = placed.find((p) => p.mark.id === 'firstDrip');
       const bloom = placed.find((p) => p.mark.id === 'bloom');
-      expect(drip.label).toEqual({ x: 64, y: 2, w: 32, h: 15 });
+      expect(drip.label).toEqual({ x: 66, y: 2, w: 32, h: 15 });
       // The tap target reaches from -12.5 to 31.5.
-      expect(bloom.label.y).toBe(36);
+      expect(bloom.label.y).toBe(33.5);
     });
 
     it('puts the stop weight label left above its line, first', () => {
@@ -153,9 +187,9 @@ describe('brew marks plugin', () => {
       const target = placed.find((p) => p.mark.id === 'target');
       expect(target.y).toBe(10);
       // Above the line, kept inside the plot.
-      expect(target.label).toEqual({ x: 14, y: 0, w: 32, h: 15 });
+      expect(target.label).toEqual({ x: 16, y: 0, w: 32, h: 15 });
       // The moment's label moves below it.
-      expect(placed.find((p) => p.mark.id === 'firstDrip').label.y).toBe(19);
+      expect(placed.find((p) => p.mark.id === 'firstDrip').label.y).toBe(17);
     });
 
     it('leaves out marks outside the plot and clips a range to it', () => {
@@ -182,51 +216,12 @@ describe('brew marks plugin', () => {
         toY,
         width,
       );
-      expect(mark.label.x).toBe(34);
+      expect(mark.label.x).toBe(36);
     });
 
     it('scales its sizes for a picture at another scale', () => {
       const [mark] = placeMarks([vline(5)], PLOT, toX, toY, width, 2);
-      expect(mark.label).toEqual({ x: 68, y: 4, w: 64, h: 30 });
-    });
-  });
-
-  it('grounds the labels and a value they partly cover, which is then left out', () => {
-    const [mark] = placeMarks([vline(5)], PLOT, toX, toY, width);
-    const covered = { x: 90, y: 5, w: 12, h: 11 };
-    expect(grounds([mark], [covered, { x: 150, y: 5, w: 12, h: 11 }])).toEqual([
-      mark.label,
-      covered,
-    ]);
-  });
-
-  describe('hitMark', () => {
-    const placed = placeMarks(
-      [{ ...vline(5), tappable: true }, vline(15, 'Other')],
-      PLOT,
-      toX,
-      toY,
-      width,
-    );
-
-    it('finds a tappable label within a target of 44 by 44', () => {
-      expect(hitMark(placed, 80, 9)?.mark.id).toBe('firstDrip');
-      // The label is 15 high; the target reaches 44 around its middle.
-      expect(hitMark(placed, 80, 30)?.mark.id).toBe('firstDrip');
-      expect(hitMark(placed, 80, 40)).toBeNull();
-    });
-
-    it('ignores labels that cannot be tapped', () => {
-      expect(hitMark(placed, 170, 9)).toBeNull();
-    });
-
-    it('leaves the label of another mark to that mark', () => {
-      const crowded = [
-        { ...placed[0] },
-        { ...placed[1], label: { x: 60, y: 20, w: 40, h: 15 } },
-      ];
-      expect(hitMark(crowded, 80, 25)).toBeNull();
-      expect(hitMark(crowded, 80, 9)?.mark.id).toBe('firstDrip');
+      expect(mark.label).toEqual({ x: 72, y: 4, w: 64, h: 30 });
     });
   });
 

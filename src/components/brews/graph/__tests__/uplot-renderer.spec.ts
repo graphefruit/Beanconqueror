@@ -567,47 +567,6 @@ describe('UplotRenderer', () => {
       expect(renderer.markBox('bloom')).toBeNull();
     });
 
-    it('reports a tap on a tappable label, not one elsewhere', async () => {
-      const taps: string[] = [];
-      probe = new Probe();
-      renderer = new UplotRenderer([probe], {
-        requestFrame: frames.request,
-        cancelFrame: frames.cancel,
-      });
-      await renderer.mount(host, {
-        width: 400,
-        height: 200,
-        dark: false,
-        mode: 'detail',
-        axisSettings: new Settings(),
-        onMarkTap: (id) => taps.push(id),
-      });
-      renderer.setSeries(defs('live', 'weight'));
-      renderer.attach(buffer);
-      feed(buffer, 0, 2);
-      renderer.setAnnotations([drip]);
-      await frames.run();
-
-      const box = renderer.markBox('firstDrip');
-      const at = (x: number, y: number) => {
-        const r = host.getBoundingClientRect();
-        host.dispatchEvent(
-          new MouseEvent('click', {
-            bubbles: true,
-            clientX: r.left + x,
-            clientY: r.top + y,
-          }),
-        );
-      };
-      at(box.x + box.w / 2, box.y + box.h / 2);
-      at(box.x + box.w / 2, 190);
-      expect(taps).toEqual(['firstDrip']);
-
-      renderer.destroy();
-      at(box.x + box.w / 2, box.y + box.h / 2);
-      expect(taps).toEqual(['firstDrip']);
-    });
-
     it('draws the marks of a picture at its scale', async () => {
       await mount('detail');
       feed(buffer, 0, 2);
