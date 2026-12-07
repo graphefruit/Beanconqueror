@@ -164,6 +164,29 @@ describe('UplotRenderer', () => {
     expect(plot().width).toBe(400);
   });
 
+  it('draws nothing while paused and the current state in one frame once resumed', async () => {
+    await mount();
+    feed(buffer, 0, 1);
+    await frames.run();
+    const draws = probe.draws;
+
+    renderer.setPaused(true);
+    feed(buffer, 1, 5);
+    renderer.resize(300, 200);
+    await frames.run();
+    expect(probe.draws).toBe(draws);
+    expect(frames.pending).toBe(0);
+
+    renderer.setPaused(false);
+    expect(frames.pending).toBe(1);
+    await frames.run();
+    expect(probe.draws).toBe(draws + 1);
+    expect(plot().width).toBe(300);
+    const weight = plot().data[1] as unknown as [Float64Array, Float64Array];
+    expect(weight[0].length).toBe(buffer.length('weight'));
+    expect(frames.pending).toBe(0);
+  });
+
   it('wakes up for a change of the reference buffer', async () => {
     await mount();
     const reference = new FlowSeriesBuffer();

@@ -108,6 +108,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     setViewport: jasmine.Spy;
     setDark: jasmine.Spy;
     resize: jasmine.Spy;
+    setPaused: jasmine.Spy;
     destroy: jasmine.Spy;
   };
   let timerRunning: boolean;
@@ -221,6 +222,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       setViewport: spyOn(UplotRenderer.prototype, 'setViewport'),
       setDark: spyOn(UplotRenderer.prototype, 'setDark'),
       resize: spyOn(UplotRenderer.prototype, 'resize'),
+      setPaused: spyOn(UplotRenderer.prototype, 'setPaused'),
       destroy: spyOn(UplotRenderer.prototype, 'destroy'),
     };
 
@@ -628,6 +630,43 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       expect(maximizedCalls(port.destroy)).toEqual([[]]);
       component.resizeMaximized(1000, 600);
       expect(port.resize).toHaveBeenCalledTimes(1);
+    });
+
+    /** The pauses and resumptions the renderer of the form got. */
+    function formPauses(): unknown[][] {
+      const form = port.mount.calls
+        .all()
+        .find((call) => call.args[0] === plot)?.object;
+      return port.setPaused.calls
+        .all()
+        .filter((call) => call.object === form)
+        .map((call) => call.args as unknown[]);
+    }
+
+    it('pauses the hidden graph of the form while maximized and resumes it when closed', async () => {
+      await draw();
+      await component.showMaximized(host, 800, 400);
+      expect(formPauses().at(-1)).toEqual([true]);
+
+      component.closeMaximized();
+      expect(formPauses().at(-1)).toEqual([false]);
+    });
+
+    it('keeps the graph of the form drawing when the maximized graph does not come', async () => {
+      await draw();
+      port.mount.and.rejectWith(new Error('offline'));
+      await component.showMaximized(host, 800, 400);
+      expect(formPauses()).not.toContain([true]);
+
+      let loaded: () => void = () => undefined;
+      port.mount.and.returnValue(
+        new Promise<void>((resolve) => (loaded = resolve)),
+      );
+      const shown = component.showMaximized(host, 800, 400);
+      component.closeMaximized();
+      loaded();
+      await shown;
+      expect(formPauses()).not.toContain([true]);
     });
 
     it('lets go of a graph closed before its library loaded', async () => {
