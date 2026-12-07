@@ -8,10 +8,14 @@ import {
   cafeOutline,
   copyOutline,
   flashOutline,
+  imagesOutline,
+  linkOutline,
   listOutline,
+  optionsOutline,
   pencilOutline,
   powerOutline,
   reorderThreeOutline,
+  settingsOutline,
   trashOutline,
 } from 'ionicons/icons';
 
@@ -30,6 +34,7 @@ import { MachineLink } from '../../services/machine-link.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
+import { UIImage } from '../../services/uiImage';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIToast } from '../../services/uiToast';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
@@ -82,6 +87,7 @@ export class PreparationMenu {
   private readonly runner = inject(PreparationActionRunner);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiBrewHelper = inject(UIBrewHelper);
+  private readonly uiImage = inject(UIImage);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiToast = inject(UIToast);
   private readonly machineLink = inject(MachineLink);
@@ -104,10 +110,14 @@ export class PreparationMenu {
       cafeOutline,
       copyOutline,
       flashOutline,
+      imagesOutline,
+      linkOutline,
       listOutline,
+      optionsOutline,
       pencilOutline,
       powerOutline,
       reorderThreeOutline,
+      settingsOutline,
       trashOutline,
     });
   }
@@ -237,6 +247,20 @@ export class PreparationMenu {
         await this.uiBrewHelper.addBrewWithPreparation(
           toLegacyPreparation(preparation),
         );
+        return true;
+      case PREPARATION_ACTION.CUSTOM_PARAMETERS:
+        await this.uiPreparationHelper.editCustomParameters(preparation);
+        return true;
+      case PREPARATION_ACTION.PHOTO_GALLERY:
+        this.uiAnalytics.trackEvent(
+          PREPARATION_TRACKING.TITLE,
+          PREPARATION_TRACKING.ACTIONS.PHOTO_VIEW,
+        );
+        await this.uiImage.viewPhotos(toLegacyPreparation(preparation));
+        return true;
+      case PREPARATION_ACTION.CONNECT_DEVICE:
+      case PREPARATION_ACTION.EDIT_DEVICE_CONNECTION:
+        await this.machineSettings(preparation);
         return true;
       case 'BARISTA':
         await this.navController.navigateForward(BARISTA_MODE.link, {

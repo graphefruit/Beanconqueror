@@ -94,7 +94,6 @@ export interface StatisticCardSheetHost {
         </ion-item>
       </ion-list>
       <app-move-group
-        idPrefix="statistic-card-sheet"
         [index]="index()"
         [count]="count()"
         [name]="row().name"

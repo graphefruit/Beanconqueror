@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   input,
   output,
 } from '@angular/core';
@@ -16,8 +15,10 @@ import {
 /**
  * The place of an entry in the sheet of a sortable list (V5 T9, T11):
  * "Position 2 of 4" above "Up" and "Down", the way to sort without dragging.
- * The position describes the group, and so says why a button at the start or
- * the end is off.
+ * The position stands before the buttons and says why one at the start or the
+ * end is off. It does not describe the group: at the start or end the focus
+ * goes to the other button and would read it again beside the announcement of
+ * the move.
  */
 @Component({
   selector: 'app-move-group',
@@ -28,9 +29,8 @@ import {
       class="move"
       role="group"
       [attr.aria-label]="'PREPARATION_FIELD_ORDER' | translate"
-      [attr.aria-describedby]="positionId()"
     >
-      <p class="position" [id]="positionId()">
+      <p class="position">
         {{
           'PREPARATION_FIELD_POSITION'
             | translate: { position: index() + 1, count: count() }
@@ -70,9 +70,5 @@ export class MoveGroupComponent {
   public readonly count = input.required<number>();
   /** Name of the entry, said with the buttons. */
   public readonly name = input.required<string>();
-  /** Unique on the page. */
-  public readonly idPrefix = input.required<string>();
   public readonly moved = output<ReorderMove>();
-
-  protected readonly positionId = computed(() => `${this.idPrefix()}-position`);
 }

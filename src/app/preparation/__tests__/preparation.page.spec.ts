@@ -361,21 +361,27 @@ describe('PreparationPage', () => {
     expect(helper.addPreparation.calls.count()).toBe(1);
   });
 
-  // It makes room, but Tab still reaches it after the search.
-  it('moves the "+" aside while the search is used, in reach of the keyboard', async () => {
+  it('moves the "+" out of every reach while the search is used', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     const search = element.querySelector('app-list-head ion-searchbar');
     const add = () => element.querySelector('app-add-button');
+    const settle = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
 
     search.dispatchEvent(new CustomEvent('ionFocus'));
-    fixture.detectChanges();
+    window.dispatchEvent(new Event('keyboardWillShow'));
+    await settle();
     expect(add().classList).toContain('away');
-    expect(add().hasAttribute('inert')).toBe(false);
+    expect(add().hasAttribute('inert')).toBe(true);
 
     search.dispatchEvent(new CustomEvent('ionBlur'));
-    fixture.detectChanges();
+    window.dispatchEvent(new Event('keyboardWillHide'));
+    await settle();
     expect(add().classList).not.toContain('away');
     expect(add().hasAttribute('inert')).toBe(false);
   });

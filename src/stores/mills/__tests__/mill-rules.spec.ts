@@ -291,16 +291,15 @@ describe('millRows', () => {
     ]);
   });
 
-  it('shows the archive under its head, counting what the search finds', () => {
+  it('shows the archive as its own list, titled by the page: no head that a message for no hits would stand above', () => {
     expect(millRows(lists, 'archive', '', true)).toEqual([
-      { kind: 'archiveHead', key: 'archive-head', count: 2 },
       card(lists.archive[0]),
       card(lists.archive[1]),
     ]);
     expect(millRows(lists, 'archive', 'zass', true)).toEqual([
-      { kind: 'archiveHead', key: 'archive-head', count: 1 },
       card(lists.archive[0]),
     ]);
+    expect(millRows(lists, 'archive', 'eur', true)).toEqual([]);
   });
 });
 

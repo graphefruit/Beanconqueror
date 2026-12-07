@@ -10,7 +10,6 @@ import { MoveGroupComponent } from '../move-group.component';
 @Component({
   imports: [MoveGroupComponent],
   template: `<app-move-group
-    idPrefix="card"
     name="By country"
     [index]="index()"
     [count]="4"
@@ -44,11 +43,12 @@ describe('MoveGroupComponent', () => {
     await fixture.whenStable();
   });
 
-  it('is a group described by the position of the entry', () => {
+  it('is a named group with the position before its buttons, not as its description', () => {
     const group = element().querySelector('[role=group]');
     expect(group?.getAttribute('aria-label')).toBe('Reihenfolge');
-    expect(group?.getAttribute('aria-describedby')).toBe('card-position');
-    expect(element().querySelector('#card-position')?.textContent?.trim()).toBe(
+    // Described by it, the group would be read again beside the announcement of a move.
+    expect(group?.hasAttribute('aria-describedby')).toBeFalse();
+    expect(group?.querySelector('.position')?.textContent?.trim()).toBe(
       'Position 2 von 4',
     );
   });

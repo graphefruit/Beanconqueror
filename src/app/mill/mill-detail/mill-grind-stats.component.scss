@@ -44,7 +44,6 @@ ion-label p {
   min-height: var(--bq-touch-target);
   padding: var(--bq-space-2) 0;
   border: 0;
-  border-bottom: 1px solid var(--bq-border-subtle);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -55,6 +54,11 @@ ion-label p {
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
     outline-offset: calc(-1 * var(--bq-focus-ring-width));
   }
+}
+
+// Lines only between rows: none below the last, nor above a burr heading.
+.line + .line {
+  border-top: 1px solid var(--bq-border-subtle);
 }
 
 .top,

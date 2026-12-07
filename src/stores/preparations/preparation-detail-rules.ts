@@ -276,8 +276,12 @@ export function detailMachine(
 export function connectsMachine(
   preparation: Pick<
     DeepReadonly<IPreparation>,
-    'connectedPreparationDevice' | 'finished' | 'type' | 'style_type'
-  >,
+    'finished' | 'type' | 'style_type'
+  > & {
+    readonly connectedPreparationDevice?: {
+      readonly type?: PreparationDeviceType;
+    };
+  },
 ): boolean {
   const type = preparation.connectedPreparationDevice?.type;
   return (

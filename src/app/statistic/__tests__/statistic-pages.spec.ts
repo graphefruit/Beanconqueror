@@ -345,9 +345,7 @@ describe('statistic pages', () => {
       expect(
         element.querySelectorAll('#statistic-card-sheet-title .bq-word').length,
       ).toBe(3);
-      expect(texts(element, '#statistic-card-sheet-position')).toEqual([
-        'Position 2 of 2',
-      ]);
+      expect(texts(element, '.position')).toEqual(['Position 2 of 2']);
       element
         .querySelector('ion-toggle')
         ?.dispatchEvent(

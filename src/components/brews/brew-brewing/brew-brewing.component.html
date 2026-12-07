@@ -1,3 +1,6 @@
+<!-- Without a device or a curve the graph hides itself; the timer then offers the maximized controls. -->
+@let graphHidden = graph()?.shallFlowProfileBeHidden() !== false;
+@let blocksHead = !graphHidden || flowProfileDownloadable();
 @if(choosenPreparation && baristamode === false) {
   <!-- One list of fields without sections. The machine and the devices with the graph are blocks, no fields: they stay at their
        place before the first measured field, so a new layout never creates them anew. -->
@@ -10,29 +13,31 @@
     </ion-card>
   }
   <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' />
-  <!-- Named without a heading: the form has no heading but its title. -->
-  <ion-card class="popover" role="group" [attr.aria-label]="'PREPARATION_MACHINE_DEVICES' | translate" style="display:flex; flex-direction: column;">
-    <ion-item lines="none">
-      @if(flowProfileDownloadable()) {
-        <ion-button (click)="downloadFlowProfile()"
-                    [attr.aria-label]="'A11Y.DOWNLOAD_FLOW_PROFILE' | translate"
-                    fill="clear" slot="end" style="margin-top: -4px;" tappable>
-          <ion-icon aria-hidden="true" name="download" slot="icon-only" />
-        </ion-button>
-      }
-      @if(brewBrewingGraphEl?.shallFlowProfileBeHidden()) {
-        <ion-button (click)="maximizeControlButtons()" [attr.aria-label]="'A11Y.MAXIMIZE_CONTROLS' | translate" fill="clear" slot="end" tappable>
-          <ion-icon aria-hidden="true" name="expand-outline" slot="icon-only" />
-        </ion-button>
-      } @else {
-        <ion-button (click)="chooseGraphToSetAsReference()" [attr.aria-label]="'A11Y.CHOOSE_REFERENCE_GRAPH' | translate" fill="clear" slot="end" tappable>
-          <ion-icon aria-hidden="true" name="analytics-outline" slot="icon-only" />
-        </ion-button>
-        <ion-button (click)="maximizeFlowGraph()" [attr.aria-label]="'A11Y.MAXIMIZE_FLOW_GRAPH' | translate" fill="clear" slot="end" tappable>
-          <ion-icon aria-hidden="true" name="expand-outline" slot="icon-only" />
-        </ion-button>
-      }
-    </ion-item>
+  <!-- Named without a heading: the form has no heading but its title. Named around the card: Ionic moves the
+       aria-label of an ion-card into its shadow root, where it names nothing. Hidden, not removed, while it shows
+       nothing: the graph keeps the devices. -->
+  <div role="group" [attr.aria-label]="'PREPARATION_MACHINE_DEVICES' | translate"
+       [hidden]="!blocksHead && brewTimeShown() && !graph()?.deviceSilenceHints()?.length">
+  <ion-card class="popover" style="display:flex; flex-direction: column;">
+    @if(blocksHead) {
+      <ion-item lines="none">
+        @if(flowProfileDownloadable()) {
+          <ion-button (click)="downloadFlowProfile()"
+                      [attr.aria-label]="'A11Y.DOWNLOAD_FLOW_PROFILE' | translate"
+                      fill="clear" slot="end" style="margin-top: -4px;" tappable>
+            <ion-icon aria-hidden="true" name="download" slot="icon-only" />
+          </ion-button>
+        }
+        @if(!graphHidden) {
+          <ion-button (click)="chooseGraphToSetAsReference()" [attr.aria-label]="'A11Y.CHOOSE_REFERENCE_GRAPH' | translate" fill="clear" slot="end" tappable>
+            <ion-icon aria-hidden="true" name="analytics-outline" slot="icon-only" />
+          </ion-button>
+          <ion-button (click)="maximizeFlowGraph()" [attr.aria-label]="'A11Y.MAXIMIZE_FLOW_GRAPH' | translate" fill="clear" slot="end" tappable>
+            <ion-icon aria-hidden="true" name="expand-outline" slot="icon-only" />
+          </ion-button>
+        }
+      </ion-item>
+    }
     <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' />
     <!-- The timer records the brew with the devices; without the field "Time" it stays here. -->
     @if(!brewTimeShown()) {
@@ -40,6 +45,7 @@
     }
     <div class="last-item"></div>
   </ion-card>
+  </div>
   @if(fields().after.length > 0) {
     <ion-card class="popover brew-fields" style="display:flex; flex-direction: column;">
       @for(field of fields().after; track field) {
@@ -180,7 +186,7 @@
       <ion-item
         [disabled]="!uiHasActivePreparationTools()" lines="inset">
         <ion-select label-placement="stacked" label='{{"BREW_DATA_PREPARATION_METHOD_TOOL" | translate}}' [(ngModel)]="data.method_of_preparation_tools"
-                    placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate}}" [showFinished]="true"
+                    placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD_TOOL' | translate}}" [showFinished]="true"
                     [multiple]="true" [preparationId]="data.method_of_preparation" appEntityPicker="preparation-tool" />
       </ion-item>
     }
@@ -437,6 +443,11 @@
                 [bloomTimerVisible]="bloomTimerShown()" [dripTimerVisible]="dripTimerShown()"
                 [startLabel]="preparationDeviceSection()?.sanremoStart()"
                 label="{{'BREW_DATA_TIME' | translate}}" />
+    @if(graphHidden) {
+      <ion-button (click)="maximizeControlButtons()" [attr.aria-label]="'A11Y.MAXIMIZE_CONTROLS' | translate" fill="clear" slot="end" tappable>
+        <ion-icon aria-hidden="true" name="expand-outline" slot="icon-only" />
+      </ion-button>
+    }
   </ion-item>
 </ng-template>
 <ng-template #beanParts>

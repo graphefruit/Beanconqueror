@@ -29,8 +29,6 @@ interface List {
   opens: (page: Page) => Locator;
   /** The search of the list, while it is used the button gives way (V5 T4). */
   search?: string;
-  /** The stops of Tab from the search to the button: 2 with "Sort and filter". */
-  tabsToAdd?: number;
 }
 
 const LISTS: List[] = [
@@ -69,7 +67,6 @@ const LISTS: List[] = [
     opens: (page) =>
       page.locator('ion-modal').getByText('V60', { exact: true }),
     search: 'Search preparations',
-    tabsToAdd: 2,
   },
   {
     name: 'water',
@@ -190,21 +187,24 @@ for (const list of LISTS.filter((one) => one.search)) {
   }) => {
     await startWithData(page);
     await list.open(page);
-    const add = addButton(page, list.add);
+    // An inert button has no role, so the host is found by its label.
     // eslint-disable-next-line playwright/no-raw-locators -- "away" is a state of the host, not of its role
-    const host = page.locator('app-add-button').filter({ has: add });
+    const host = page.locator('app-add-button').filter({
+      has: page.locator(`button[aria-label="${list.add}"]`),
+    });
     await expect(host).not.toHaveClass(/\baway\b/);
 
     const search = page.getByRole('searchbox', { name: list.search });
-    await search.focus();
+    await search.fill('a');
     await expect(host).toHaveClass(/\baway\b/);
+    // Hidden, it is out of reach of Tab and screen readers.
+    await expect(host).toHaveAttribute('inert', '');
 
-    // It stays in reach of Tab after the search (or its filter) and comes
-    // back as soon as the focus leaves the search.
-    for (let stop = 0; stop < (list.tabsToAdd ?? 1); stop++) {
-      await page.keyboard.press('Tab');
-    }
-    await expect(add).toBeFocused();
+    // Emptied without a keyboard open, it is back though the field keeps
+    // the focus.
+    await search.fill('');
+    await expect(search).toBeFocused();
     await expect(host).not.toHaveClass(/\baway\b/);
+    await expect(host).not.toHaveAttribute('inert');
   });
 }

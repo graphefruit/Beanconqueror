@@ -172,6 +172,32 @@ test('changing the scale of a grinder with brews asks whether it was rebuilt', a
   expect(stored.burrs.some((burr) => 'grind_scale' in burr)).toBe(false);
 });
 
+test('going back to free text asks nothing: the old settings stay as text', async ({
+  page,
+}) => {
+  const data = createMillDataSet();
+  const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
+  Object.assign(hand, {
+    grind_scale: { kind: 'clicks', step: 1, min: 0, max: 40, rc: false },
+  });
+  await startWithMills(page, data);
+
+  await millBarAction(page, MILLS.hand, 'Edit');
+  await page.getByRole('radio', { name: 'Free text' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(toast(page, 'Grinder has been edited')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Scale changed' })).toHaveCount(
+    0,
+  );
+  const stored = (await storedMill(page, MILLS.hand)) as unknown as {
+    grind_scale?: { kind: string };
+    burrs?: unknown[];
+  };
+  expect(stored.grind_scale?.kind ?? 'text').toBe('text');
+  expect(stored.burrs ?? []).toEqual([]);
+});
+
 test('the photo made the cover photo comes first once the grinder is saved', async ({
   page,
   baseURL,
