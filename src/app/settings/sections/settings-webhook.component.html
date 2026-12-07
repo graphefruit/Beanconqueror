@@ -35,7 +35,7 @@
   </ion-item>
   @if (lagChanged()) {
   <ion-item>
-    <ion-button class="bq-secondary" fill="clear" (click)="resetLag()">
+    <ion-button class="bq-text" fill="clear" (click)="resetLag()">
       {{ "PREPARATION_MACHINE_LAG_RESET" | translate: { seconds: resetSeconds() } }}
     </ion-button>
   </ion-item>

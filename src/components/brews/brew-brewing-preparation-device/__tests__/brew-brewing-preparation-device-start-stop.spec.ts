@@ -8,6 +8,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { PreparationDevice } from '../../../../classes/preparationDevice/preparationDevice';
+import { SanremoYOUParams } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { StorageClass } from '../../../../classes/storageClass';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { EventQueueService } from '../../../../services/queueService/queue-service.service';
@@ -48,6 +50,7 @@ interface Starting {
   instanceXeniaPreparationDevice(device: unknown): Promise<void>;
   chooseSanremoProgram(): Promise<void>;
   openSheet: () => Promise<unknown>;
+  device: { set(device: unknown): void };
 }
 
 describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
@@ -235,6 +238,66 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
     expect(weight()).toBe(50);
   });
 
+  it('starts like last time with the weight of the last brew with the machine when the program has none', async () => {
+    // A machine connected before keeps what the app did before: no 0 = off.
+    machine({});
+    stored = [];
+
+    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    expect(weight()).toBe(40);
+
+    starting.openSheet = () =>
+      Promise.resolve(SanremoYOUMode.PROFILE_P3_CONTROLLING);
+    await starting.chooseSanremoProgram();
+    expect(weight()).toBe(40);
+  });
+
+  it('starts like last time with the fixed value once it was set', async () => {
+    machine({ brewStopAtWeightP1: 0 });
+    stored = [];
+
+    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+
+    expect(weight()).toBe(0);
+  });
+
+  it('takes the stop of the bean chosen after the machine connected', async () => {
+    machine({ stopWeightStart: 'bean', brewStopAtWeightP1: 36 });
+    component.data.bean = '';
+    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    expect(weight()).toBe(36);
+
+    component.data.bean = 'kenia';
+    component.beanChanged();
+    expect(weight()).toBe(42);
+
+    component.data.bean = 'daterra';
+    component.beanChanged();
+    expect(weight()).toBe(38);
+  });
+
+  it('keeps a weight the user changed when the bean changes', async () => {
+    machine({ stopWeightStart: 'bean', brewStopAtWeightP1: 36 });
+    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    component.data.preparationDeviceBrew.params.stopAtWeight = 50;
+
+    component.data.bean = 'kenia';
+    component.beanChanged();
+
+    expect(weight()).toBe(50);
+  });
+
+  it('changes no stop of a repeated brew when the bean changes', async () => {
+    machine({ stopWeightStart: 'bean', brewStopAtWeightP1: 36 });
+    starting.startsStop = false;
+    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+
+    component.data.bean = 'kenia';
+    component.beanChanged();
+
+    expect(weight()).toBe(40);
+  });
+
   it('starts a Move 2 with its fixed value', async () => {
     machine({ stopWeightStart: 'fixed', brewStopAtWeight: 33 });
     lastBrews = [lastBrew(PreparationDeviceType.MOVE2, { stopAtWeight: 40 })];
@@ -265,5 +328,55 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
         brew_by_weight_active: true,
       }),
     );
+  });
+
+  describe('in the barista mode', () => {
+    let params: SanremoYOUParams;
+    let device: PreparationDevice;
+    let fresh: Preparation;
+
+    beforeEach(() => {
+      component.baristamode = true;
+      params = new SanremoYOUParams();
+      params.stopAtWeightP1 = 30;
+      params.stopAtWeightP2 = 40;
+      component.data.preparationDeviceBrew.type =
+        PreparationDeviceType.SANREMO_YOU;
+      component.data.preparationDeviceBrew.params = params;
+      device = new PreparationDevice(undefined as never, preparation);
+      starting.device.set(device);
+      // The machine page stored a new preparation meanwhile.
+      fresh = new Preparation();
+      fresh.config.uuid = 'm1';
+      fresh.connectedPreparationDevice.customParams = {
+        stopAtWeightP1: 36,
+        residualLagTimeP1: 0.9,
+      };
+      (component.data.getPreparation as jasmine.Spy).and.returnValue(fresh);
+    });
+
+    it('takes the weights of the machine page, a program without one stops at none', () => {
+      component.baristaWeightsFromMachine();
+
+      expect(params.stopAtWeightP1).toBe(36);
+      expect(params.stopAtWeightP2).toBe(0);
+      expect(params.stopAtWeightP3).toBe(0);
+      expect(params.stopAtWeightM).toBe(0);
+    });
+
+    it('lets the machine read the lags the page stored, e.g. after Reset', () => {
+      component.baristaWeightsFromMachine();
+
+      expect(device.getPreparation()).toBe(fresh);
+    });
+
+    it('changes nothing outside the barista mode', () => {
+      component.baristamode = false;
+
+      component.baristaWeightsFromMachine();
+
+      expect(params.stopAtWeightP1).toBe(30);
+      expect(device.getPreparation()).toBe(preparation);
+    });
   });
 });

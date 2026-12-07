@@ -37,8 +37,11 @@ import { MachineStops, ShownStop } from '../machine-stops';
     <h2 class="bq-section-title">
       {{ 'PREPARATION_MACHINE_STOP_AT_WEIGHT' | translate }}
     </h2>
+    @let apart = parts().length > 1;
     @for (part of parts(); track part.mode; let first = $first) {
-      <h3 class="m-part" [class.m-part-next]="!first">{{ part.title }}</h3>
+      @if (apart) {
+        <h3 class="m-part" [class.m-part-next]="!first">{{ part.title }}</h3>
+      }
       <div class="m-card">
         @if (part.mode === 'brew') {
           <button
@@ -49,7 +52,10 @@ import { MachineStops, ShownStop } from '../machine-stops';
           >
             <span class="m-texts">
               <span class="m-label">{{
-                'PREPARATION_MACHINE_STOP_START' | translate
+                (apart
+                  ? 'PREPARATION_MACHINE_STOP_START_SHORT'
+                  : 'PREPARATION_MACHINE_STOP_START'
+                ) | translate
               }}</span>
               <span class="m-value">{{ startKey() | translate }}</span>
             </span>
@@ -68,7 +74,13 @@ import { MachineStops, ShownStop } from '../machine-stops';
             (click)="open(stop)"
           >
             <span class="m-texts">
-              <span class="m-label">{{ stop.texts.label }}</span>
+              <span class="m-label"
+                >{{ stop.texts.label }}
+                @if (apart) {
+                  <!-- Both parts have the same programs: the name says which. -->
+                  <span class="visually-hidden">, {{ part.title }}</span>
+                }
+              </span>
               <span class="m-value">{{ stop.texts.value }}</span>
             </span>
             <ion-icon
@@ -79,22 +91,22 @@ import { MachineStops, ShownStop } from '../machine-stops';
           </button>
         }
       </div>
-    }
-    @if (statistics()) {
-      <div class="m-card m-gap">
-        <button type="button" class="m-navrow" (click)="openStatistics()">
-          <span class="m-texts">
-            <span class="m-label">{{
-              'BARISTAMODE_STATISTICS.TITLE' | translate
-            }}</span>
-          </span>
-          <ion-icon
-            [flipRtl]="true"
-            name="chevron-forward-outline"
-            aria-hidden="true"
-          />
-        </button>
-      </div>
+      @if (part.mode === 'barista' && statistics()) {
+        <div class="m-card m-gap">
+          <button type="button" class="m-navrow" (click)="openStatistics()">
+            <span class="m-texts">
+              <span class="m-label">{{
+                'BARISTAMODE_STATISTICS.TITLE' | translate
+              }}</span>
+            </span>
+            <ion-icon
+              [flipRtl]="true"
+              name="chevron-forward-outline"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      }
     }
   `,
 })
@@ -113,7 +125,7 @@ export class MachineStopSectionComponent implements OnInit {
       PreparationDeviceType.SANREMO_YOU,
   );
   protected readonly parts = computed(() =>
-    this.stops.parts(this.preparation()),
+    this.stops.parts(this.preparation(), this.doses()),
   );
   protected readonly startKey = computed(() =>
     this.stops.startKey(this.preparation()),

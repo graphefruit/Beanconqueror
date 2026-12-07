@@ -549,6 +549,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
   describe('learning the lag time of the brew by weight webhook', () => {
     let saveSettings: jasmine.Spy;
+    const flow = () => graph.flow_profile_raw;
 
     beforeEach(() => {
       saveSettings = jasmine
@@ -558,20 +559,27 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       settings.brew_by_weight_webhook.active = true;
       settings.brew_by_weight_webhook.predictiveMode = true;
       settings.brew_by_weight_webhook.learnedLagTime = 0.5;
+      // The webhook writes frames only until it fires; the cup is weighed
+      // by the scale after the drip.
       const flow = new BrewFlow();
       flow.brewbyweight = [
+        {
+          calc_exceeds_weight: false,
+          average_flow_rate: 2,
+          target_weight: 36,
+          actual_scale_weight: 33.8,
+        },
         {
           calc_exceeds_weight: true,
           average_flow_rate: 2,
           target_weight: 36,
           actual_scale_weight: 35,
         },
-        {
-          calc_exceeds_weight: false,
-          average_flow_rate: 0,
-          target_weight: 36,
-          actual_scale_weight: 37,
-        },
+      ] as never;
+      flow.weight = [
+        { actual_weight: 35 },
+        { actual_weight: 36.6 },
+        { actual_weight: 37 },
       ] as never;
       graph.flow_profile_raw = flow;
       // A new brew the webhook stopped: no machine the app stops itself.
@@ -589,6 +597,35 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
       expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.75);
       expect(saveSettings).toHaveBeenCalledWith(settings);
+    });
+
+    it('learns from what the scale weighed, not from the frame it fired at', async () => {
+      // On target in the cup: the lag stays, it must not shrink by itself.
+      flow().weight = [{ actual_weight: 35 }, { actual_weight: 36 }] as never;
+
+      await component.timerPaused(undefined);
+
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+      expect(saveSettings).not.toHaveBeenCalled();
+    });
+
+    it('learns nothing without a weight of the scale', async () => {
+      flow().weight = [];
+
+      await component.timerPaused(undefined);
+
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+    });
+
+    it('keeps a stored lag of 0 seconds as it was', async () => {
+      // A new installation stores 0; the stop always used it as 0 s.
+      settings.brew_by_weight_webhook.learnedLagTime = 0;
+      flow().weight = [{ actual_weight: 36 }] as never;
+
+      await component.timerPaused(undefined);
+
+      // From 0 s on target the learning only moves up to its minimum.
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.1);
     });
 
     it('starts learning from half a second when nothing was learned yet', async () => {

@@ -4,10 +4,12 @@ import {
   brewStopProgram,
   chosenStop,
   fixedStop,
+  keepsFormStop,
   programVolume,
   StartChoice,
   startStop,
   stopModes,
+  stopOffKind,
   stopPrograms,
   stopStart,
   stopWeight,
@@ -284,5 +286,44 @@ describe('programVolume and volumeTooSmall', () => {
     expect(volumeTooSmall(45, 40)).toBeFalse();
     expect(volumeTooSmall(38, 0)).toBeFalse();
     expect(volumeTooSmall(undefined, 40)).toBeFalse();
+  });
+});
+
+describe('keepsFormStop', () => {
+  it('keeps the weight the form took for a machine connected before', () => {
+    // "Like last time" never stored, no fixed value set: as the app did before.
+    expect(keepsFormStop({}, 'P3')).toBeTrue();
+    expect(keepsFormStop({}, 'single')).toBeTrue();
+  });
+
+  it('takes the fixed value once it was set, also 0 = off', () => {
+    expect(keepsFormStop({ brewStopAtWeightP3: 0 }, 'P3')).toBeFalse();
+    expect(keepsFormStop({ brewStopAtWeight: 33 }, 'single')).toBeFalse();
+  });
+
+  it('takes the fixed value when a start was chosen', () => {
+    expect(keepsFormStop({ stopWeightStart: 'bean' }, 'P1')).toBeFalse();
+    expect(keepsFormStop({ stopWeightStart: 'fixed' }, 'P1')).toBeFalse();
+    expect(keepsFormStop({ stopWeightStart: 'last' }, 'P1')).toBeTrue();
+  });
+});
+
+describe('stopOffKind', () => {
+  it('lets a Sanremo program run to its end, up to its volume when known', () => {
+    expect(stopOffKind(SANREMO, 'P1', 45)).toBe('volume');
+    expect(stopOffKind(SANREMO, 'P2', undefined)).toBe('program');
+  });
+
+  it('leaves the manual program and a Move 2 to be stopped by hand', () => {
+    expect(stopOffKind(SANREMO, 'M', undefined)).toBe('hand');
+    expect(stopOffKind(PreparationDeviceType.MOVE2, 'single', undefined)).toBe(
+      'hand',
+    );
+  });
+
+  it('lets a Xenia run its script as chosen', () => {
+    expect(stopOffKind(PreparationDeviceType.XENIA, 'single', undefined)).toBe(
+      'script',
+    );
   });
 });

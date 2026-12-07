@@ -274,9 +274,12 @@ describe('settings sections of the general tab', () => {
     let get: jasmine.Spy;
     const toast = jasmine.createSpyObj<UIToast>('UIToast', {
       showInfoToastBottom: Promise.resolve(),
+      showUndoToast: Promise.resolve(false),
+      announceUndone: undefined,
     });
 
     beforeEach(async () => {
+      toast.showUndoToast.and.resolveTo(false);
       harness = new SectionHarness(SettingsWebhookComponent, [
         { provide: UIToast, useValue: toast },
       ]);
@@ -366,17 +369,34 @@ describe('settings sections of the general tab', () => {
       expect((focus.calls.mostRecent().object as HTMLElement).tagName).toBe(
         'ION-LABEL',
       );
+      expect(toast.showUndoToast.calls.mostRecent().args).toEqual([
+        'PREPARATION_MACHINE_LAG_RESET_UNDO',
+        { seconds: '0.50\u00a0s' },
+      ]);
     });
 
-    it('shows the start lag while nothing was learned, without a reset', async () => {
-      // A new installation stores 0.
+    it('takes a reset of the learned lag back with Undo', async () => {
+      toast.showUndoToast.and.resolveTo(true);
+      await harness.field<SettingsEditor>('editor').change({
+        brew_by_weight_webhook: { predictiveMode: true, learnedLagTime: 0.65 },
+      });
+      await harness.settle();
+
+      await harness.call('resetLag');
+      await harness.settle();
+
+      expect(harness.stored().brew_by_weight_webhook.learnedLagTime).toBe(0.65);
+      expect(toast.announceUndone.calls.count()).toBeGreaterThan(0);
+    });
+
+    it('shows a stored lag of 0 s as the stop uses it', async () => {
+      // A new installation stores 0; the stop always read it as 0 s.
       await harness.field<SettingsEditor>('editor').change({
         brew_by_weight_webhook: { predictiveMode: true, learnedLagTime: 0 },
       });
       await harness.settle();
 
-      expect(harness.element.textContent).toContain('Lag 0.50\u00a0s');
-      expect(harness.element.textContent).not.toContain('Reset to');
+      expect(harness.element.textContent).toContain('Lag 0.00\u00a0s');
     });
 
     it('tests nothing without an address', async () => {

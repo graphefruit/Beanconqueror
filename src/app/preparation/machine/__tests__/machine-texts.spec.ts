@@ -54,9 +54,9 @@ describe('lagTexts', () => {
   });
 
   it('says one shot in the singular and counts at most ten', () => {
-    expect(lagTexts(entry({ misses: [0.6] }), translate, 'en').origin).toBe(
-      'PREPARATION_MACHINE_LAG_FROM_ONE {"count":1}',
-    );
+    expect(
+      lagTexts(entry({ misses: [0.6] }), translate, 'en').origin,
+    ).toContain('PREPARATION_MACHINE_LAG_FROM_ONE {"count":1}');
     const many = lagTexts(
       entry({ misses: Array.from({ length: 12 }, () => -0.6) }),
       translate,
@@ -67,25 +67,32 @@ describe('lagTexts', () => {
     );
   });
 
-  it('says how a learning lag gets on, from the last five shots', () => {
+  it('says the short state in the title and how a learning lag gets on below', () => {
     const texts = lagTexts(
       entry({ misses: [0.6, 0.7, 0.1, 0.6, 0.2] }),
       translate,
       'de',
     );
 
+    // The row says the same short state.
     expect(texts.title).toBe(
-      'PREPARATION_MACHINE_LAG_TITLE {"seconds":"0,90\u00a0s","state":"PREPARATION_MACHINE_LAG_LEARNING · PREPARATION_MACHINE_LAG_PROGRESS_OTHER {\\"within\\":2,\\"count\\":5}"}',
+      'PREPARATION_MACHINE_LAG_TITLE {"seconds":"0,90\u00a0s","state":"PREPARATION_MACHINE_LAG_LEARNING"}',
     );
-    expect(lagTexts(entry({ misses: [0.8] }), translate, 'en').title).toContain(
-      'PREPARATION_MACHINE_LAG_PROGRESS_ONE {\\"within\\":0,\\"count\\":1}',
+    expect(texts.origin).toBe(
+      'PREPARATION_MACHINE_LAG_FROM_OTHER {"count":5} · PREPARATION_MACHINE_LAG_PROGRESS_OTHER {"within":2,"count":5}',
+    );
+    expect(lagTexts(entry({ misses: [0.8] }), translate, 'en').origin).toBe(
+      'PREPARATION_MACHINE_LAG_FROM_ONE {"count":1} · PREPARATION_MACHINE_LAG_PROGRESS_ONE {"within":0,"count":1}',
     );
   });
 
-  it('says that a learned lag has no shot stopped by weight yet', () => {
-    expect(lagTexts(entry({}), translate, 'en').title).toBe(
-      'PREPARATION_MACHINE_LAG_TITLE {"seconds":"0.90\u00a0s","state":"PREPARATION_MACHINE_LAG_NO_SHOT"}',
+  it('says below the title that a learned lag has no shot stopped by weight yet', () => {
+    const texts = lagTexts(entry({}), translate, 'en');
+
+    expect(texts.title).toBe(
+      'PREPARATION_MACHINE_LAG_TITLE {"seconds":"0.90\u00a0s","state":"PREPARATION_MACHINE_LAG_LEARNING"}',
     );
+    expect(texts.origin).toBe('PREPARATION_MACHINE_LAG_NO_SHOT');
   });
 
   it('adds the hint to an unstable lag', () => {
@@ -100,7 +107,7 @@ describe('lagTexts', () => {
       translate,
       'en',
     );
-    expect(texts.label).toBe('PREPARATION_MACHINE_STOP_AT_WEIGHT');
+    expect(texts.label).toBe('PREPARATION_MACHINE_STOP_WEIGHT');
     expect(texts.title).toContain('PREPARATION_MACHINE_LAG_FIXED');
     expect(texts.origin).toBe('');
     expect(texts.alt).toBe('');
@@ -141,14 +148,23 @@ describe('stopTexts', () => {
       ),
     ).toEqual(
       jasmine.objectContaining({
-        label: 'PREPARATION_MACHINE_STOP_AT_WEIGHT',
+        label: 'PREPARATION_MACHINE_STOP_WEIGHT',
         value:
           '36.0\u00a0g · PREPARATION_MACHINE_LAG_SHORT {"seconds":"0.90\u00a0s"}',
       }),
     );
   });
 
-  it('says only "Off" for a program that does not stop', () => {
+  it('says when the programmed volume ends the shot before its weight', () => {
+    expect(stopTexts(stop({ weight: 40 }), translate, 'en', 38).value).toBe(
+      '40.0\u00a0g · PREPARATION_MACHINE_LAG_SHORT {"seconds":"0.90\u00a0s"} · PREPARATION_MACHINE_LAG_SETTLED · PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT',
+    );
+    expect(
+      stopTexts(stop({ weight: 40 }), translate, 'en', 45).value,
+    ).not.toContain('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT');
+  });
+
+  it('says only "off" for a program that does not stop', () => {
     expect(stopTexts(stop({ weight: 0 }), translate, 'en').value).toBe(
       'PREPARATION_MACHINE_STOP_OFF',
     );

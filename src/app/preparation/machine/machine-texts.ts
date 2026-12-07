@@ -1,10 +1,17 @@
-import { LagState, LagSummary } from '../../../stores/preparations/lag-rules';
+import {
+  lagDiffers,
+  LagState,
+  LagSummary,
+} from '../../../stores/preparations/lag-rules';
 import {
   LagEntry,
   secondsText,
   StopEntry,
 } from '../../../stores/preparations/machine-rules';
-import { StopProgram } from '../../../stores/preparations/stop-weight-rules';
+import {
+  StopProgram,
+  volumeTooSmall,
+} from '../../../stores/preparations/stop-weight-rules';
 
 /** Translates a key with its parameters, as TranslateService.instant does. */
 export type Translate = (
@@ -48,19 +55,26 @@ const LABEL_KEYS: Record<StopProgram, string> = {
   P2: 'PREPARATION_MACHINE_PROGRAM_P2',
   P3: 'PREPARATION_MACHINE_PROGRAM_P3',
   M: 'PREPARATION_MACHINE_PROGRAM_M',
-  single: 'PREPARATION_MACHINE_STOP_AT_WEIGHT',
+  single: 'PREPARATION_MACHINE_STOP_WEIGHT',
 };
 
 /**
- * The state of a lag; one still learning says how its last shots hit the
- * target, or that none was stopped by the weight yet.
+ * Where a learned lag stands, under its short state: the shots it learned
+ * from and, while learning, how the last ones hit the target; or that none
+ * was stopped by the weight yet.
  */
-function stateText(summary: LagSummary, translate: Translate): string {
-  if (summary.state !== 'learning') {
-    return translate(STATE_KEYS[summary.state]);
-  }
-  if (summary.recent === 0) {
+function originText(summary: LagSummary, translate: Translate): string {
+  if (summary.shots === 0) {
     return translate('PREPARATION_MACHINE_LAG_NO_SHOT');
+  }
+  const from = translate(
+    summary.shots === 1
+      ? 'PREPARATION_MACHINE_LAG_FROM_ONE'
+      : 'PREPARATION_MACHINE_LAG_FROM_OTHER',
+    { count: summary.shots },
+  );
+  if (summary.state !== 'learning') {
+    return from;
   }
   const progress = translate(
     summary.recent === 1
@@ -68,7 +82,7 @@ function stateText(summary: LagSummary, translate: Translate): string {
       : 'PREPARATION_MACHINE_LAG_PROGRESS_OTHER',
     { within: summary.recentWithin, count: summary.recent },
   );
-  return `${translate(STATE_KEYS.learning)} · ${progress}`;
+  return `${from} · ${progress}`;
 }
 
 /** What the page says about a lag, in the language of the app. */
@@ -83,19 +97,12 @@ export function lagTexts(
   return {
     label: translate(LABEL_KEYS[entry.key]),
     seconds,
+    // The row says the same short state (stopTexts).
     title: translate('PREPARATION_MACHINE_LAG_TITLE', {
       seconds,
-      state: stateText(summary, translate),
+      state: translate(STATE_KEYS[summary.state]),
     }),
-    origin:
-      entry.learned && summary.shots > 0
-        ? translate(
-            summary.shots === 1
-              ? 'PREPARATION_MACHINE_LAG_FROM_ONE'
-              : 'PREPARATION_MACHINE_LAG_FROM_OTHER',
-            { count: summary.shots },
-          )
-        : '',
+    origin: entry.learned ? originText(summary, translate) : '',
     alt:
       shown > 0
         ? translate(
@@ -114,12 +121,11 @@ export function lagTexts(
         ? translate('PREPARATION_MACHINE_LAG_UNSTABLE_HINT')
         : '',
     // Offered only where it changes something (V5 T7 point 2).
-    reset:
-      Math.round(entry.seconds * 100) !== Math.round(entry.reset * 100)
-        ? translate('PREPARATION_MACHINE_LAG_RESET', {
-            seconds: secondsText(entry.reset, language),
-          })
-        : '',
+    reset: lagDiffers(entry.seconds, entry.reset)
+      ? translate('PREPARATION_MACHINE_LAG_RESET', {
+          seconds: secondsText(entry.reset, language),
+        })
+      : '',
   };
 }
 
@@ -136,19 +142,21 @@ export function weightText(grams: number, language: string): string {
 export interface StopTexts {
   /** "Program 1", or "Stop at weight" for a machine without programs. */
   readonly label: string;
-  /** "36.0 g · Lag 0.90 s · settled", or "Off". */
+  /** "36.0 g · Lag 0.90 s · settled", or "off". */
   readonly value: string;
   readonly lag: LagTexts;
 }
 
 /**
  * What the page says about one program: the weight it stops at with its lag
- * and, when learned, how the lag is doing; only "Off" when it does not stop.
+ * and, when learned, how the lag is doing, or that the programmed `volume`
+ * (ml) ends the shot first; only "off" when it does not stop.
  */
 export function stopTexts(
   entry: StopEntry,
   translate: Translate,
   language: string,
+  volume?: number,
 ): StopTexts {
   const lag = lagTexts(entry.lag, translate, language);
   const parts =
@@ -158,6 +166,9 @@ export function stopTexts(
           translate('PREPARATION_MACHINE_LAG_SHORT', { seconds: lag.seconds }),
           ...(entry.lag.learned
             ? [translate(STATE_KEYS[entry.lag.summary.state])]
+            : []),
+          ...(volumeTooSmall(volume, entry.weight)
+            ? [translate('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT')]
             : []),
         ]
       : [translate('PREPARATION_MACHINE_STOP_OFF')];

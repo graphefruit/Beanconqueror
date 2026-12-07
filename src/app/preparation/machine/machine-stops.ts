@@ -14,6 +14,7 @@ import {
   StopEntry,
 } from '../../../stores/preparations/machine-rules';
 import {
+  programVolume,
   STOP_START_PARAM,
   STOP_STARTS,
   StopMode,
@@ -78,8 +79,11 @@ export class MachineStops {
   private readonly writes = inject(MachineWrites);
   private readonly choice = openChoice();
 
-  /** The parts of the machine of `preparation`; reads the stores' signals. */
-  public parts(preparation: Method): StopPart[] {
+  /**
+   * The parts of the machine of `preparation`; reads the stores' signals.
+   * `doses`: what a Sanremo YOU answered for its programs' volumes.
+   */
+  public parts(preparation: Method, doses: unknown = null): StopPart[] {
     const language = this.language();
     const shown = stopEntries(
       preparation.connectedPreparationDevice,
@@ -87,7 +91,12 @@ export class MachineStops {
       preparation.config.uuid,
     ).map((entry) => ({
       entry,
-      texts: stopTexts(entry, this.t, language),
+      texts: stopTexts(
+        entry,
+        this.t,
+        language,
+        programVolume(doses, entry.program),
+      ),
     }));
     return (['barista', 'brew'] as const)
       .map((mode) => ({
@@ -111,7 +120,7 @@ export class MachineStops {
       preparation.connectedPreparationDevice.customParams ?? {},
     );
     const chosen = await this.choice(
-      this.t('PREPARATION_MACHINE_STOP_START'),
+      this.t('PREPARATION_MACHINE_STOP_START_SHORT'),
       STOP_STARTS.map((value) => ({ value, ...START_KEYS[value] })),
       current,
     );
@@ -130,6 +139,8 @@ export class MachineStops {
     volume: number | undefined,
   ): Promise<void> {
     const { entry, texts } = stop;
+    const device = preparation.connectedPreparationDevice;
+    const start = stopStart(device.customParams ?? {});
     const answer = await openMachineSheet<StopAnswer>(
       this.modalController,
       this.tablet.tablet(),
@@ -141,6 +152,14 @@ export class MachineStops {
         lagTexts: texts.lag,
         volume,
         language: this.language(),
+        type: device.type,
+        // The fixed value is what a new brew falls back to otherwise.
+        startNote:
+          entry.mode === 'brew' && start !== 'fixed'
+            ? this.t('PREPARATION_MACHINE_STOP_START_NOTE', {
+                start: this.t(START_KEYS[start].label),
+              })
+            : '',
       },
       `${texts.label}, ${this.t(MODE_KEYS[entry.mode])}`,
     );

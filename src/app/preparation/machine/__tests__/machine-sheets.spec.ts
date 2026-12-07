@@ -120,7 +120,7 @@ describe('machine sheets', () => {
       expect(element.querySelector('[role=heading]')?.textContent).toBe(
         'Programm 2',
       );
-      expect(element.querySelector('ion-title')?.textContent).toContain(
+      expect(element.querySelector('.m-sheet-title')?.textContent).toContain(
         'Barista-Modus',
       );
       const plus = [...element.querySelectorAll('app-stepper button')].at(
@@ -213,18 +213,47 @@ describe('machine sheets', () => {
       expect(render(stop(), 45).element.querySelector('.warn')).toBeNull();
     });
 
-    it('gives a Xenia its "Brew by weight" switch', () => {
+    it('gives a Xenia its "Brew by weight" switch, with the lag only while it counts', () => {
       const { fixture, element } = render(
         stop({ program: 'single', brewByWeight: false }, false),
       );
+      fixture.componentRef.setInput('type', PreparationDeviceType.XENIA);
+      fixture.detectChanges();
+      expect(element.querySelectorAll('app-stepper').length).toBe(1);
 
       toggle(element, 1, true);
       fixture.detectChanges();
+      expect(element.querySelectorAll('app-stepper').length).toBe(2);
       buttonNamed(element, 'SAVE').click();
 
       expect(dismiss).toHaveBeenCalledWith(
         { weight: 40, lag: 0.85, brewByWeight: true },
         SHEET_DONE,
+      );
+    });
+
+    it('lets a Xenia without the stop run its script, without its switches', () => {
+      const { fixture, element } = render(
+        stop({ program: 'single', brewByWeight: true }, false),
+      );
+      fixture.componentRef.setInput('type', PreparationDeviceType.XENIA);
+      toggle(element, 0, false);
+      fixture.detectChanges();
+
+      expect(element.querySelector('.m-row .m-value')?.textContent).toBe(
+        'PREPARATION_MACHINE_STOP_OFF_SCRIPT',
+      );
+      expect(element.querySelectorAll('ion-toggle').length).toBe(1);
+      expect(element.querySelectorAll('app-stepper').length).toBe(0);
+    });
+
+    it('says under the weight of a new brew when it applies', () => {
+      const { fixture, element } = render(stop({}, false));
+      fixture.componentRef.setInput('startNote', 'Gilt nur, solange …');
+      fixture.detectChanges();
+
+      expect(element.querySelector('.stepper .note')?.textContent).toBe(
+        'Gilt nur, solange …',
       );
     });
 

@@ -277,3 +277,41 @@ export function volumeTooSmall(
 ): boolean {
   return volume !== undefined && weight > 0 && volume <= weight;
 }
+
+/**
+ * Whether a new brew without a brew to start from keeps the stop the form
+ * took from the last brew with the machine, as the app did before: "Like
+ * last time" while no fixed value was set on the machine page. Once one is
+ * set, also 0 = off, it applies.
+ */
+export function keepsFormStop(
+  params: Readonly<Record<string, unknown>>,
+  program: StopProgram,
+): boolean {
+  return (
+    stopStart(params) === 'last' &&
+    params[stopWeightParam('brew', program)] === undefined
+  );
+}
+
+/** What a shot does without "Stop at weight" (V5 T7 point 12). */
+export type StopOff = 'hand' | 'program' | 'volume' | 'script';
+
+/**
+ * What a shot does when its program does not stop at a weight: a Sanremo
+ * program runs to its end (up to its volume, when known), a Xenia runs its
+ * script; the manual program and a Move 2 are stopped by hand.
+ */
+export function stopOffKind(
+  type: PreparationDeviceType | undefined,
+  program: StopProgram,
+  volume: number | undefined,
+): StopOff {
+  if (type === PreparationDeviceType.XENIA) {
+    return 'script';
+  }
+  if (program === 'M' || program === 'single') {
+    return 'hand';
+  }
+  return volume ? 'volume' : 'program';
+}

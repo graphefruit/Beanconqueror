@@ -187,14 +187,15 @@ export function isPlainHttpUrl(url: string | undefined): boolean {
 export const WEBHOOK_LAG = 0.5;
 
 /**
- * The lag of the webhook's predictive stop: the learned value, the start
- * value while none was learned (a new installation stores 0).
+ * The lag of the webhook's predictive stop as stored; the start value only
+ * while none is. A new installation stores 0, which the stop always used as
+ * 0 s, so it stays that.
  */
 export function webhookLag(
   webhook: Pick<BrewByWeightWebhookConfig, 'learnedLagTime'> | undefined,
 ): number {
   const learned = webhook?.learnedLagTime;
-  return typeof learned === 'number' && Number.isFinite(learned) && learned > 0
+  return typeof learned === 'number' && Number.isFinite(learned) && learned >= 0
     ? learned
     : WEBHOOK_LAG;
 }
@@ -202,8 +203,9 @@ export function webhookLag(
 /**
  * Whether a finished shot teaches the webhook its lag: only a new brew whose
  * stop the webhook predicted, i.e. predictive mode on, no machine the app
- * stops itself, and frames of the prediction. The barista mode does not use
- * the webhook; its frames belong to the Sanremo.
+ * stops itself, and frames of the prediction. In the barista mode the frames
+ * belong to the Sanremo, so they teach the webhook nothing, although the
+ * webhook may still fire there at its target.
  */
 export function webhookLearns(shot: {
   readonly webhook:

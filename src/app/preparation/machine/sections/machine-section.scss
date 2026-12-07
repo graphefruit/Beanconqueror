@@ -61,14 +61,14 @@ app-lag-card {
 }
 
 // A part of a section, e.g. "Barista mode" and "New brew" under "Stop at
-// weight": in the text colour, so the two parts stand apart.
+// weight": one step below the section title, so its title stays on top.
 .m-part {
   margin: 0;
   padding: 0 var(--bq-gutter) var(--bq-head-gap);
-  font-size: var(--bq-type-body);
-  font-weight: 600;
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
   line-height: var(--bq-leading-caption);
-  color: var(--bq-text-primary);
+  color: var(--bq-text-secondary);
 }
 
 .m-part-next {

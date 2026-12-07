@@ -307,6 +307,28 @@ describe('machinePageSections', () => {
 });
 
 describe('lagEntries', () => {
+  it('offers no reset for a lag nobody changed, on every machine', () => {
+    for (const type of [
+      PreparationDeviceType.MOVE2,
+      PreparationDeviceType.XENIA,
+      PreparationDeviceType.SANREMO_YOU,
+    ]) {
+      const connection = connectionFor(
+        device(PreparationDeviceType.NONE, {}),
+        type,
+        {
+          bluetoothId: 'id',
+          url: 'http://machine',
+        },
+      );
+      for (const entry of lagEntries(connection, [], 'm1')) {
+        expect(entry.seconds)
+          .withContext(`${type} ${entry.key}`)
+          .toBe(entry.reset);
+      }
+    }
+  });
+
   it('reads every program of a Sanremo YOU from its barista shots', () => {
     const shots = [
       shot('P1', 36, 36.2, 1),

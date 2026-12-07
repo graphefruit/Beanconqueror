@@ -34,6 +34,7 @@ import { ControlDescriptionDirective } from '../../../directive/control-descript
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../enums/settings/webhookAuthType';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
+import { lagDiffers } from '../../../stores/preparations/lag-rules';
 import { secondsText } from '../../../stores/preparations/machine-rules';
 import {
   isPlainHttpUrl,
@@ -115,14 +116,30 @@ export class SettingsWebhookComponent {
   protected readonly resetSeconds = computed(() =>
     secondsText(WEBHOOK_LAG, this.language()),
   );
-  protected readonly lagChanged = computed(() => this.lag() !== WEBHOOK_LAG);
+  protected readonly lagChanged = computed(() =>
+    lagDiffers(this.lag(), WEBHOOK_LAG),
+  );
 
-  /** Starts learning the lag again; the focus stays with the lag. */
+  /**
+   * Starts learning the lag again, with Undo as on the machine page; the
+   * focus stays with the lag.
+   */
   protected async resetLag(): Promise<void> {
+    const before = this.settings().brew_by_weight_webhook.learnedLagTime;
     await this.editor.change({
       brew_by_weight_webhook: { learnedLagTime: WEBHOOK_LAG },
     });
     this.lagRow()?.nativeElement.focus();
+    const undo = await this.uiToast.showUndoToast(
+      'PREPARATION_MACHINE_LAG_RESET_UNDO',
+      { seconds: this.resetSeconds() },
+    );
+    if (undo) {
+      await this.editor.change({
+        brew_by_weight_webhook: { learnedLagTime: before },
+      });
+      this.uiToast.announceUndone();
+    }
   }
 
   private language(): string {

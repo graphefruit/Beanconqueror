@@ -61,7 +61,7 @@
               <ng-container [ngTemplateOutlet]="beanParts" />
             } @else {
               <ion-item lines="inset">
-                <ion-select #beanSelect label-placement="stacked" label='{{"BREW_DATA_BEAN_TYPE" | translate}}' [(ngModel)]="data.bean" appEntityPicker="bean" [showFinished]="false"
+                <ion-select #beanSelect label-placement="stacked" label='{{"BREW_DATA_BEAN_TYPE" | translate}}' [(ngModel)]="data.bean" (ngModelChange)="beanChosen()" appEntityPicker="bean" [showFinished]="false"
                             placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BEAN_TYPE' | translate}}" />
                 @if (anotherBeanUsable()) {
                   <ion-button (click)="useAnotherBean()" [attr.aria-label]="'A11Y.BREW_USE_ANOTHER_BEAN' | translate"

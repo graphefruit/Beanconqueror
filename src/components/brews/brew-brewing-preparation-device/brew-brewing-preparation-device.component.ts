@@ -121,7 +121,9 @@ import {
 } from '../../../stores/brews/sanremo-brew-rules';
 import {
   brewStopProgram,
+  ChosenStop,
   fixedStop,
+  keepsFormStop,
   startStop,
   stopStart,
   stopWeight,
@@ -425,8 +427,10 @@ export class BrewBrewingPreparationDeviceComponent
     if (!this.baristamode || !params) {
       return;
     }
-    // The page stored a new preparation; a later save here must not undo it.
+    // The page stored a new preparation; a later save here must not undo it,
+    // and the machine learns its lags on from what the page set (Reset).
     this.preparation = this.data.getPreparation() ?? this.preparation;
+    this.device()?.usePreparation(this.preparation);
     const stored = (this.preparation?.connectedPreparationDevice
       ?.customParams ?? {}) as Record<string, unknown>;
     params.stopAtWeightP1 = stopWeight(stored, 'barista', 'P1');
@@ -842,20 +846,45 @@ export class BrewBrewingPreparationDeviceComponent
       },
       fixedStop(params, deviceBrew.type, program),
     );
-    if (deviceBrew.type === PreparationDeviceType.XENIA) {
-      deviceBrew.params.scriptAtWeightReachedNumber = start.weight;
-      deviceBrew.params.brew_by_weight_active = start.brewByWeight === true;
-    } else {
-      deviceBrew.params.stopAtWeight = start.weight;
+    if (start.from === 'fixed' && keepsFormStop(params, program)) {
+      this.startedWeight = this.formWeight();
+      return;
     }
-    this.startedWeight = start.weight;
+    this.setStop(start);
+  }
+
+  /** Writes `stop` into the brew's machine settings. */
+  private setStop(stop: ChosenStop): void {
+    const deviceBrew = this.data.preparationDeviceBrew;
+    if (deviceBrew.type === PreparationDeviceType.XENIA) {
+      deviceBrew.params.scriptAtWeightReachedNumber = stop.weight;
+      deviceBrew.params.brew_by_weight_active = stop.brewByWeight === true;
+    } else {
+      deviceBrew.params.stopAtWeight = stop.weight;
+    }
+    this.startedWeight = stop.weight;
     this.publishTargets();
   }
 
-  /** Another program follows with its own start, unless the weight was changed. */
+  /** The weight the form stops this brew at now. */
+  private formWeight(): number | undefined {
+    const deviceBrew = this.data.preparationDeviceBrew;
+    return deviceBrew?.type === PreparationDeviceType.XENIA
+      ? (deviceBrew.params as XeniaParams).scriptAtWeightReachedNumber
+      : (deviceBrew?.params as SanremoYOUParams | undefined)?.stopAtWeight;
+  }
+
+  /** The bean of a new brew was chosen: "Per bean" starts from its last brew. */
+  public beanChanged(): void {
+    this.restartStop();
+  }
+
+  /**
+   * Another program or bean follows with its own start, unless the user
+   * changed the weight.
+   */
   private restartStop(): void {
-    const weight = (this.targets() as SanremoYOUParams | undefined)
-      ?.stopAtWeight;
+    const weight = this.formWeight();
     if (weight === this.startedWeight || weight === 0) {
       this.startStop();
     }

@@ -204,9 +204,16 @@ describe('machine sections', () => {
         }),
       );
 
+      // One part only: no heading of it, the start says it is for new brews.
+      expect(element.querySelectorAll('h3').length).toBe(0);
       expect(
-        [...element.querySelectorAll('h3')].map((title) => title.textContent),
-      ).toEqual(['PREPARATION_MACHINE_STOP_BREW']);
+        [...element.querySelectorAll('.m-label')].map((label) =>
+          label.textContent.trim(),
+        ),
+      ).toEqual([
+        'PREPARATION_MACHINE_STOP_START',
+        'PREPARATION_MACHINE_STOP_WEIGHT',
+      ]);
       const values = [...element.querySelectorAll('.m-value')].map(
         (value) => value.textContent,
       );
@@ -216,6 +223,53 @@ describe('machine sections', () => {
       ]);
       // No barista mode, no statistics of it.
       expect(element.textContent).not.toContain('BARISTAMODE_STATISTICS');
+    });
+
+    it('parts the barista mode and new brews of a Sanremo, its statistics under the barista mode', () => {
+      TestBed.overrideProvider(SanremoMachines, {
+        useValue: { use: () => undefined },
+      });
+      const { element } = stopSection(
+        method(PreparationDeviceType.SANREMO_YOU, { stopAtWeightP1: 36 }),
+      );
+
+      const order = [...element.querySelectorAll('h3, .m-navrow .m-label')].map(
+        (node) => node.textContent.trim().replace(/\s+/g, ' '),
+      );
+      expect(order.slice(0, 7)).toEqual([
+        'PREPARATION_MACHINE_STOP_BARISTA',
+        'PREPARATION_MACHINE_PROGRAM_P1 , PREPARATION_MACHINE_STOP_BARISTA',
+        'PREPARATION_MACHINE_PROGRAM_P2 , PREPARATION_MACHINE_STOP_BARISTA',
+        'PREPARATION_MACHINE_PROGRAM_P3 , PREPARATION_MACHINE_STOP_BARISTA',
+        'PREPARATION_MACHINE_PROGRAM_M , PREPARATION_MACHINE_STOP_BARISTA',
+        'BARISTAMODE_STATISTICS.TITLE',
+        'PREPARATION_MACHINE_STOP_BREW',
+      ]);
+      // The mode is part of each row's name, as both parts have the programs.
+      expect(order[7]).toBe('PREPARATION_MACHINE_STOP_START_SHORT');
+      expect(order[8]).toBe(
+        'PREPARATION_MACHINE_PROGRAM_P1 , PREPARATION_MACHINE_STOP_BREW',
+      );
+      expect(element.querySelector('.m-label .visually-hidden')).not.toBeNull();
+    });
+
+    it('warns in the row when the programmed volume ends the shot first', async () => {
+      TestBed.overrideProvider(SanremoMachines, {
+        useValue: {
+          use: () => ({
+            device: { getDoses: () => Promise.resolve({ key1: 30 }) },
+          }),
+        },
+      });
+      const { fixture, element } = stopSection(
+        method(PreparationDeviceType.SANREMO_YOU, { stopAtWeightP1: 36 }),
+      );
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(element.querySelector('.m-navrow .m-value').textContent).toContain(
+        'PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT',
+      );
     });
 
     it('opens a Sanremo program with the volume the machine is set to', async () => {

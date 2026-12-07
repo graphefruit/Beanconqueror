@@ -158,6 +158,12 @@ describe('MachineWrites and MachineStops', () => {
     const options = create.calls.mostRecent().args[0];
     expect(options.component).toBe(MachineStopSheetComponent);
     expect(options.componentProps.volume).toBe(45);
+    expect(options.componentProps.type).toBe(PreparationDeviceType.SANREMO_YOU);
+    // A machine connected before starts like last time: the weight is only
+    // what a new brew falls back to.
+    expect(options.componentProps.startNote).toBe(
+      'PREPARATION_MACHINE_STOP_START_NOTE',
+    );
     // A dialog on a tablet: no breakpoints of a sheet.
     expect(options.breakpoints).toBeUndefined();
     expect(stored().customParams).toEqual({
@@ -167,7 +173,14 @@ describe('MachineWrites and MachineStops', () => {
     });
     expect(showUndoToast).not.toHaveBeenCalled();
 
+    // The barista mode has no start value.
     sheet = { role: 'cancel' };
+    await stops.open(preparation, barista.stops[0], undefined);
+    expect(create.calls.mostRecent().args[0].componentProps.startNote).toBe('');
+    const fixed = method({ stopWeightStart: 'fixed' });
+    await stops.open(fixed, stops.parts(fixed)[1].stops[0], undefined);
+    expect(create.calls.mostRecent().args[0].componentProps.startNote).toBe('');
+
     const before = saveConnectedDevice.calls.count();
     await stops.open(preparation, brew.stops[1], undefined);
     expect(saveConnectedDevice.calls.count()).toBe(before);

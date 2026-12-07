@@ -329,11 +329,16 @@ describe('webhookLag', () => {
     expect(webhookLag({ learnedLagTime: 0.65 })).toBe(0.65);
   });
 
-  it('starts from half a second while nothing was learned', () => {
-    // A new installation stores 0, an old one gets 0.5 when it loads.
-    expect(webhookLag({ learnedLagTime: 0 })).toBe(0.5);
+  it('keeps a stored 0 as 0 s, as the stop always read it', () => {
+    // A new installation stores 0; the predictive stop must not move.
+    expect(webhookLag({ learnedLagTime: 0 })).toBe(0);
+  });
+
+  it('starts from half a second while nothing is stored', () => {
     expect(webhookLag(undefined)).toBe(0.5);
+    expect(webhookLag({ learnedLagTime: undefined })).toBe(0.5);
     expect(webhookLag({ learnedLagTime: Number.NaN })).toBe(0.5);
+    expect(webhookLag({ learnedLagTime: -1 })).toBe(0.5);
   });
 });
 

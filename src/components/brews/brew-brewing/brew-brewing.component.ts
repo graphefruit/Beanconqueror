@@ -1047,9 +1047,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     );
   }
 
+  /** A new brew on a machine starts "Per bean" from the bean's last brew. */
+  public beanChosen(): void {
+    this.brewBrewingPreparationDeviceEl?.beanChanged();
+  }
+
   /** The parts were changed: the bean and the totals follow at once. */
   public beanPartsChanged(_parts: IBrewBeanPart[]) {
     writeBrewBeans(this.data, formBeansOfParts(_parts));
+    this.beanChosen();
     if (!hasBeanParts(this.data)) {
       // Back to one bean: the focus goes where the parts were.
       this.beanPartToFocus = undefined;
@@ -1490,7 +1496,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /**
    * The webhook's predictive stop learns its lag from a new brew it stopped,
-   * by the rule the Sanremo learns with.
+   * by the rule the Sanremo learns with. Its frames end where it fired, so
+   * the cup is what the scale weighed last.
    */
   private async learnWebhookLag(): Promise<void> {
     const webhookCfg = this.settings.brew_by_weight_webhook;
@@ -1509,9 +1516,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     ) {
       return;
     }
+    const cup = flow.weight?.[flow.weight.length - 1]?.actual_weight;
+    if (typeof cup !== 'number') {
+      return;
+    }
     try {
       const currentLag = webhookLag(webhookCfg);
-      const newLag = this.calculateNextResidualLagTime(flow, currentLag);
+      const newLag = this.calculateNextResidualLagTime(flow, currentLag, cup);
       if (newLag !== currentLag) {
         this.uiLog.log(
           `[Webhook BBW] Auto-adjusting lag from ${currentLag}s to ${newLag}s`,
@@ -1524,9 +1535,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /** `finalWeight`: the cup; by default the last frame, which a machine writes after its stop too. */
   private calculateNextResidualLagTime(
     history: BrewFlow,
     currentLag: number,
+    finalWeight = history.brewbyweight[history.brewbyweight.length - 1]
+      .actual_scale_weight,
   ): number {
     const MIN_LAG = 0.1;
     const MAX_LAG = 2.0;
@@ -1547,10 +1561,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     // Ensure we parse numbers correctly
     const flowAtTrigger = triggerFrame.average_flow_rate;
     const targetWeight = triggerFrame.target_weight;
-
-    // Use the very last weight recorded as the final result
-    const finalFrame = history.brewbyweight[history.brewbyweight.length - 1];
-    const finalWeight: number = finalFrame.actual_scale_weight;
 
     // Safety: Invalid flow
     if (!flowAtTrigger || flowAtTrigger < 0.1) {

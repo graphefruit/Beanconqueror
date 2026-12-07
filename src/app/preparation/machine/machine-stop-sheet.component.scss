@@ -2,6 +2,17 @@ app-lag-card.m-gap {
   margin-top: var(--bq-space-3);
 }
 
+// The title beside ✕, wrapping instead of being cut (ion-title would cut it
+// at large text sizes), with the mode as the line below it.
+.m-sheet-title {
+  padding: var(--bq-space-2) var(--bq-space-3) var(--bq-space-2)
+    var(--bq-space-1);
+  font-size: var(--bq-type-subhead);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+  overflow-wrap: break-word;
+}
+
 // The mode under the title of the sheet, as the line under a page title.
 .mode {
   display: block;
@@ -23,5 +34,25 @@ app-lag-card.m-gap {
   ion-icon {
     vertical-align: text-bottom;
     color: var(--bq-warn);
+  }
+}
+
+// When the weight applies for new brews, under its stepper.
+.note {
+  margin: var(--bq-space-1) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// The volume beside its name, bold and on its first line (V5 T7 point 11);
+// only the hint below wraps.
+.m-row.volume {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+
+  .ml {
+    flex: none;
+    font-weight: 600;
   }
 }
