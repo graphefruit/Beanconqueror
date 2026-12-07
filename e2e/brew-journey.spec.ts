@@ -76,21 +76,41 @@ test('a new brew shows its entered values in the list and in the details', async
   ).toBeVisible();
 
   await brewAction(page, 'Details');
-  // Read in the default sort order, as shown on screen.
-  await expect(topDialog(page)).toMatchAriaSnapshot(`
-    - heading "Before brewing" [level=2]
+  // Read in the default sort order, as shown on screen: one list without
+  // sections.
+  const details = topDialog(page);
+  for (const name of ['Before brewing', 'While brewing', 'After brewing']) {
+    await expect(details.getByRole('heading', { name })).toHaveCount(0);
+  }
+  await expect(details).toMatchAriaSnapshot(`
     - 'button "Bean Type: Ethiopia Yirgacheffe Natural"'
-    - text: "Brew Ratio: 1 / 16.13 Ground Coffee (gr): 15.5"
     - 'button "Grinder: Comandante C40"'
-    - text: "Grind Setting: 14 clicks"
     - 'button "Preparation method: V60"'
-    - text: "Brew Temperature: 94"
-    - heading "While brewing" [level=2]
-    - text: "/^Time: 00:00:00 /"
-    - heading "After brewing" [level=2]
-    - text: "Amount of water: 250 (gr) Beverage quantity: 0 (gr) Rating: 3 Notes: Juicy, bright"
-    - text: Creation Date ${localDateTime(BREW_TEST_START)}
   `);
+  let previous = -1;
+  for (const label of [
+    'Bean Type:',
+    'Brew Ratio:',
+    'Ground Coffee (gr):',
+    'Grinder:',
+    'Grind Setting:',
+    'Preparation method:',
+    'Brew Temperature:',
+    'Time:',
+    'Amount of water:',
+    'Beverage quantity:',
+    'Rating:',
+    'Notes:',
+    'Creation Date',
+  ]) {
+    const box = await details.getByText(label, { exact: true }).boundingBox();
+    expect(box?.y, label).toBeGreaterThan(previous);
+    previous = box!.y;
+  }
+  await expect(details).toContainText(
+    /Ethiopia Yirgacheffe Natural[^]*1 \/ 16\.13[^]*15\.5[^]*14 clicks[^]*94[^]*00:00:00[^]*250 \(gr\)[^]*0 \(gr\)[^]*3[^]*Juicy, bright/,
+  );
+  await expect(details).toContainText(localDateTime(BREW_TEST_START));
 });
 
 test('editing a brew opens it with its values and saves the change', async ({

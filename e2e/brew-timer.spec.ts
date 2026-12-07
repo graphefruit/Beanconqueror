@@ -166,10 +166,9 @@ test.describe(() => {
 
     await saveBrew(page);
     await brewAction(page, 'Details');
-    // Details show the brew time with hours.
+    // Details show the brew time with hours, in the list without sections.
     await expect(topDialog(page)).toMatchAriaSnapshot(`
-    - heading "While brewing" [level=2]
-    - text: "Time: 00:${total} Bloom Time / Pre-infusion: ${bloom}"
+    - text: /Time: 00:${total} Bloom Time \\/ Pre-infusion: ${bloom}/
   `);
   });
 

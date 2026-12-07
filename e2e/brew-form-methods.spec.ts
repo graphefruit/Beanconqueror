@@ -23,7 +23,7 @@ import { startWithFirstBrew } from './support/first-brew';
 
 /**
  * Characterization of how the brew form follows the chosen preparation method as it works
- * today: which sections, fields, scale buttons, toolbar entries and device indicators a filter
+ * today: which fields, scale buttons, toolbar entries and device indicators a filter
  * method, an espresso method, a method connected to a machine and a method with parameters of
  * its own show, and how they switch when another method is chosen in the open form, on adding
  * and on editing a brew. The web build counts a scale, a pressure sensor and a thermometer as
@@ -57,18 +57,17 @@ async function top(locator: Locator): Promise<number> {
   return box!.y;
 }
 
-/** Expects the field to be laid out in the section below the heading. */
-async function expectInSection(
-  page: Page,
-  field: Locator,
-  section: 'Before brewing' | 'While brewing' | 'After brewing',
-): Promise<void> {
-  const order = ['Before brewing', 'While brewing', 'After brewing'];
-  const fieldTop = await top(field);
-  expect(fieldTop).toBeGreaterThan(await top(heading(page, section)));
-  const next = order[order.indexOf(section) + 1];
-  if (next && (await heading(page, next).count()) > 0) {
-    expect(fieldTop).toBeLessThan(await top(heading(page, next)));
+/** One list of fields: none of the former section headings is left. */
+async function expectNoSections(page: Page): Promise<void> {
+  for (const name of ['Before brewing', 'While brewing', 'After brewing']) {
+    await expect(heading(page, name), name).toHaveCount(0);
+  }
+}
+
+/** Expects the fields to be laid out one below the other, in this order. */
+async function expectAbove(page: Page, fields: Locator[]): Promise<void> {
+  for (let index = 1; index < fields.length; index++) {
+    expect(await top(fields[index - 1])).toBeLessThan(await top(fields[index]));
   }
 }
 
@@ -80,9 +79,7 @@ type Kind = 'filter' | 'espresso' | 'sanremo';
  */
 async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   const espresso = kind !== 'filter';
-  for (const section of ['Before brewing', 'While brewing', 'After brewing']) {
-    await expect(heading(page, section), section).toBeVisible();
-  }
+  await expectNoSections(page);
 
   // Espresso is brewed by the beverage quantity, with a first drip time and the brew time from
   // the first drip on.
@@ -108,7 +105,7 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   await expect(button(page, 'Brew options')).toBeVisible();
   await expect(button(page, 'Tare scale')).toHaveCount(0);
 
-  // A connected machine gets its own section between "Before brewing" and "While brewing"; the
+  // A connected machine is a block right after the last field of the recipe, before the time; the
   // toolbar shows its connection in the add and the edit form alike.
   const sanremo = kind === 'sanremo';
   await shown(heading(page, SANREMO_GROUP), sanremo);
@@ -118,12 +115,11 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
     await expect(
       page.getByRole('radio', { name: 'Record only' }),
     ).toBeChecked();
-    expect(await top(heading(page, SANREMO_GROUP))).toBeGreaterThan(
-      await top(heading(page, 'Before brewing')),
-    );
-    expect(await top(heading(page, SANREMO_GROUP))).toBeLessThan(
-      await top(heading(page, 'While brewing')),
-    );
+    await expectAbove(page, [
+      brewField(page, 'Brew Temperature'),
+      heading(page, SANREMO_GROUP),
+      brewField(page, 'Time'),
+    ]);
   }
   // The graph shows the water of a connected Sanremo YOU, also when it connects after the graph
   // was drawn, as on choosing it in the open form.
@@ -361,7 +357,7 @@ test('the Sanremo YOU starts a program, and with YOUmod a place 1–16 chosen in
   ).toBeVisible();
 });
 
-test('the parameters of a method hide its sections and suggestion fields until another method is chosen', async ({
+test('the parameters of a method hide its fields but keep graph and timer until another method is chosen', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
@@ -394,34 +390,25 @@ test('the parameters of a method hide its sections and suggestion fields until a
   });
 
   const expectOwnParameters = async () => {
-    await expect(heading(page, 'Before brewing')).toBeVisible();
-    await expect(heading(page, 'While brewing')).toHaveCount(0);
-    await expect(heading(page, 'After brewing')).toHaveCount(0);
     for (const name of ['Profile', 'Vessel name', 'Coffee Type']) {
       await expect(brewField(page, name), name).toHaveCount(0);
     }
-    // Without "While brewing" there is no graph and no timer.
-    await expect(button(page, 'Start timer')).toHaveCount(0);
-    await expect(button(page, 'Choose reference graph')).toHaveCount(0);
+    // Without any timed field the graph and the timer stay with the devices.
+    await expect(button(page, 'Start timer')).toBeVisible();
+    await expect(button(page, 'Choose reference graph')).toBeVisible();
     await expect(button(page, 'Brew options')).toBeVisible();
   };
   const expectGlobalParameters = async () => {
-    await expect(heading(page, 'While brewing')).toBeVisible();
-    await expect(heading(page, 'After brewing')).toBeVisible();
     await expect(button(page, 'Start timer')).toBeVisible();
-    // The suggestion fields: profile and vessel before brewing, coffee type after it.
-    await expectInSection(page, brewField(page, 'Profile'), 'Before brewing');
-    await expectInSection(
-      page,
+    // The suggestion fields in the stored order: profile and vessel of the
+    // recipe, the coffee type after the time.
+    await expectAbove(page, [
       brewField(page, 'Vessel name'),
-      'Before brewing',
-    );
-    await expect(brewField(page, 'Vessel weight')).toBeVisible();
-    await expectInSection(
-      page,
+      brewField(page, 'Profile'),
+      brewField(page, 'Time'),
       brewField(page, 'Coffee Type'),
-      'After brewing',
-    );
+    ]);
+    await expect(brewField(page, 'Vessel weight')).toBeVisible();
   };
 
   // Kalita Wave sorts before the V60, so a new brew opens with it.
@@ -444,7 +431,7 @@ test('the parameters of a method hide its sections and suggestion fields until a
   await expectGlobalParameters();
 });
 
-test('the profile alone shows "While brewing", though its field is laid out before brewing', async ({
+test('the profile alone shows its field with the graph, without the time', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
@@ -457,10 +444,10 @@ test('the profile alone shows "While brewing", though its field is laid out befo
 
   // Without the brew time a new brew asks once to show it.
   await openAddBrewWithoutTime(page, 'Not now');
-  await expect(heading(page, 'While brewing')).toBeVisible();
-  // The section has the graph only.
+  await expectNoSections(page);
+  // The graph and the timer stay with the devices.
   await expect(button(page, 'Choose reference graph')).toBeVisible();
-  await expect(button(page, 'Start timer')).toHaveCount(0);
+  await expect(button(page, 'Start timer')).toBeVisible();
   await expect(brewField(page, 'Bloom Time / Pre-infusion')).toHaveCount(0);
-  await expectInSection(page, brewField(page, 'Profile'), 'Before brewing');
+  await expect(brewField(page, 'Profile')).toBeVisible();
 });
