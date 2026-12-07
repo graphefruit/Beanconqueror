@@ -1134,7 +1134,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       //Maybe we got temperature threshold, bar threshold, and weight threshold, it could be three triggers. so we ignore that one
       return;
     }
-    this.measured.add('brew_time');
     this.brewBrewingGraphEl.timerStarted(_event);
     if (
       this.settings.haptic_feedback_active &&
@@ -1158,6 +1157,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public brewTimeTicked(_event): void {
+    // A machine starts the timer without telling, so its ticks say it runs.
+    if (this.timer?.isTimerRunning()) {
+      this.measured.add('brew_time');
+    }
     if (this.timer) {
       this.data.brew_time = this.timer.getSeconds();
       if (this.settings.brew_milliseconds) {
@@ -1327,7 +1330,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async timerResumed(_event) {
-    this.measured.add('brew_time');
     await this.brewBrewingGraphEl.timerResumed(_event);
   }
 

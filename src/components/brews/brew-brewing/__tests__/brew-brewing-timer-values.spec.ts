@@ -192,6 +192,28 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(data.coffee_first_drip_time).toBe(7);
       expect(data.coffee_first_drip_time_milliseconds).toBe(250);
     });
+
+    it('marks the brew time as measured whenever the running timer ticks, also when a machine started it without an event', () => {
+      component.timer = {
+        ...timerField(28, 0),
+        isTimerRunning: () => true,
+      } as unknown as BrewBrewingComponent['timer'];
+
+      component.brewTimeTicked(undefined);
+
+      expect(component.measured.has('brew_time')).toBeTrue();
+    });
+
+    it('does not mark the brew time when the standing timer shows a time', () => {
+      component.timer = timerField(
+        28,
+        0,
+      ) as unknown as BrewBrewingComponent['timer'];
+
+      component.brewTimeTicked(undefined);
+
+      expect(component.measured.has('brew_time')).toBeFalse();
+    });
   });
 
   describe('values from the scale', () => {
