@@ -1,23 +1,19 @@
-import { inject, Service, signal } from '@angular/core';
+import { inject, Service } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { storedOrReported } from '../../classes/storedOrReported';
 import MILL_TRACKING from '../../data/tracking/millTracking';
-import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIToast } from '../../services/uiToast';
 import { DeleteCommands } from '../delete-commands';
-import { DeleteChoice, deleteWithUndo, UndoableDeletion } from '../delete-flow';
-import { BackupCommands } from '../settings/backup-commands';
-import { SettingsCommands } from '../settings/settings-commands';
+import { DeleteChoice, UndoableDeletion } from '../delete-flow';
+import {
+  EquipmentActionRunner,
+  EquipmentRef,
+} from '../equipment-action-runner';
 import { MergePick, MillCommands } from './mill-commands';
 
 /** A grinder as the actions name it. */
-export interface MillRef {
-  readonly uuid: string;
-  readonly name: string;
-}
+export type MillRef = EquipmentRef;
 
 /**
  * How merging ended. On `backup` nothing was changed; on `failed` no brew
@@ -27,104 +23,59 @@ export interface MillRef {
 export type MergeResult = 'merged' | 'backup' | 'failed';
 
 /**
- * Archiving, restoring and deleting a grinder from its card, each with Undo,
- * and merging grinders and splitting burrs off, each after a backup. Opens
- * no screen: the sheet before deleting a grinder with brews is asked
- * through `ask`, which the page passes.
+ * Archiving, restoring and deleting a grinder from its card, each with Undo
+ * (`EquipmentActionRunner`), and merging grinders and splitting burrs off,
+ * each after a backup.
  */
 @Service()
-export class MillActionRunner {
+export class MillActionRunner extends EquipmentActionRunner {
   private readonly commands = inject(MillCommands);
   private readonly deletes = inject(DeleteCommands);
-  private readonly backup = inject(BackupCommands);
-  private readonly settings = inject(SettingsCommands);
-  private readonly toast = inject(UIToast);
-  private readonly alert = inject(UIAlert);
   private readonly analytics = inject(UIAnalytics);
   private readonly translate = inject(TranslateService);
 
-  private readonly hiding = signal<ReadonlySet<string>>(new Set());
-  /** Grinders hidden while Undo of their deletion is offered. */
-  public readonly hidden = this.hiding.asReadonly();
+  protected readonly undoTexts = {
+    archived: 'MILL_ARCHIVED_UNDO',
+    unarchived: 'MILL_UNARCHIVED_UNDO',
+    deleted: 'MILL_DELETED_UNDO',
+  };
 
-  /**
-   * Archives the grinder; resolves whether it was stored. Undo is offered
-   * afterwards, without waiting for it, so the page can move the focus.
-   */
-  public async archive(mill: MillRef): Promise<boolean> {
+  protected archiveEntry(uuid: string): Promise<boolean> {
+    return this.commands.archive(uuid);
+  }
+
+  protected unarchiveEntry(uuid: string): Promise<boolean> {
+    return this.commands.unarchive(uuid);
+  }
+
+  protected trackArchive(): void {
     this.analytics.trackEvent(
       MILL_TRACKING.TITLE,
       MILL_TRACKING.ACTIONS.ARCHIVE,
     );
-    if (!(await this.stored(() => this.commands.archive(mill.uuid)))) {
-      return false;
-    }
-    // The filters may name the grinder, which the lists no longer offer.
-    await this.settings.resetFilters();
-    void this.offerUndo('MILL_ARCHIVED_UNDO', mill, () =>
-      this.commands.unarchive(mill.uuid),
-    );
-    return true;
-  }
-
-  /** Brings an archived grinder back; Undo archives it again. */
-  public async unarchive(mill: MillRef): Promise<boolean> {
-    if (!(await this.stored(() => this.commands.unarchive(mill.uuid)))) {
-      return false;
-    }
-    void this.offerUndo('MILL_UNARCHIVED_UNDO', mill, () =>
-      this.commands.archive(mill.uuid),
-    );
-    return true;
   }
 
   /**
    * Deletes the grinder once Undo is gone; with brews only after `ask` and a
-   * backup of all data (`deleteWithUndo`). `hidden` is called once the
-   * grinder has left the lists, while Undo is offered.
+   * backup of all data. `hidden` is called once the grinder has left the
+   * lists, while Undo is offered.
    */
   public delete(
     mill: MillRef,
     ask: (brews: number) => Promise<DeleteChoice>,
     hidden: () => void = () => undefined,
   ): Promise<UndoableDeletion> {
-    const brews = this.deletes.brewCount('mill', mill.uuid);
-    return deleteWithUndo(
-      {
-        showMessage: (key, title, ok, translate) =>
-          this.alert.showMessage(key, title, ok, translate),
-        withLoadingSpinner: (action, message) =>
-          this.alert.withLoadingSpinner(action, message),
-        announceUndone: () => this.toast.announceUndone(),
-      },
-      {
-        dependents: brews,
-        dependentsNow: () => this.deletes.brewCount('mill', mill.uuid),
-        ask: () => ask(brews),
-        archiveInstead: async () => {
-          await this.archive(mill);
-        },
-        backup: () => this.backup.backupBeforeChange(),
-        hide: (hide) => {
-          this.hide(mill.uuid, hide);
-          if (hide) {
-            hidden();
-          }
-        },
-        offerUndo: () =>
-          this.toast.showUndoToast('MILL_DELETED_UNDO', { name: mill.name }),
-        run: () => this.deletes.deleteMill(mill.uuid),
-        track: () =>
-          this.analytics.trackEvent(
-            MILL_TRACKING.TITLE,
-            MILL_TRACKING.ACTIONS.DELETE,
-          ),
-        afterDeleted: async () => {
-          await this.settings.resetFilters();
-        },
-        spinner: 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
-      },
-    );
+    return this.remove(mill, {
+      brews: () => this.deletes.brewCount('mill', mill.uuid),
+      ask,
+      run: () => this.deletes.deleteMill(mill.uuid),
+      track: () =>
+        this.analytics.trackEvent(
+          MILL_TRACKING.TITLE,
+          MILL_TRACKING.ACTIONS.DELETE,
+        ),
+      hidden,
+    });
   }
 
   /**
@@ -181,34 +132,5 @@ export class MillActionRunner {
       false,
     );
     return true;
-  }
-
-  private async offerUndo(
-    message: string,
-    mill: MillRef,
-    undo: () => Promise<boolean>,
-  ): Promise<void> {
-    if (
-      (await this.toast.showUndoToast(message, { name: mill.name })) &&
-      (await this.stored(undo))
-    ) {
-      this.toast.announceUndone();
-    }
-  }
-
-  private stored(write: () => Promise<boolean>): Promise<boolean> {
-    return storedOrReported(this.alert, write);
-  }
-
-  private hide(uuid: string, hidden: boolean): void {
-    this.hiding.update((uuids) => {
-      const next = new Set(uuids);
-      if (hidden) {
-        next.add(uuid);
-      } else {
-        next.delete(uuid);
-      }
-      return next;
-    });
   }
 }
