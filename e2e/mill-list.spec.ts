@@ -54,7 +54,7 @@ test('the grinder page lists the current grinders by name with their last use', 
   );
 });
 
-test('an opened card shows the bar, and one card is open at a time', async ({
+test('an opened card shows the bar, and each card opens on its own', async ({
   page,
 }) => {
   await startWithMills(page);
@@ -79,11 +79,28 @@ test('an opened card shows the bar, and one card is open at a time', async ({
     bar.getByRole('button', { name: `More actions for ${MILLS.hand}` }),
   ).toHaveAttribute('aria-haspopup', 'dialog');
 
+  // A second card opens beside the first; tapping one closes only that one.
   await millCardButton(page, MILLS.electric).click();
-  await expect(hand.getByRole('group', { name: 'Actions' })).toHaveCount(0);
+  await expect(millCardButton(page, MILLS.electric)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(millCardButton(page, MILLS.hand)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(bar).toBeVisible();
+
+  await millCardButton(page, MILLS.hand).click();
   await expect(millCardButton(page, MILLS.hand)).toHaveAttribute(
     'aria-expanded',
     'false',
+  );
+  await expect(millCardButton(page, MILLS.hand)).toBeFocused();
+  await expect(bar).toHaveCount(0);
+  await expect(millCardButton(page, MILLS.electric)).toHaveAttribute(
+    'aria-expanded',
+    'true',
   );
 });
 

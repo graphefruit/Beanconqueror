@@ -234,14 +234,22 @@ describe('WaterPage', () => {
     expect(shown.rows().map((row) => row.kind)).toEqual(['card']);
   });
 
-  it('opens one card at a time', () => {
+  it('opens and closes each card on its own', () => {
     const shown = page();
     shown.toggle(water('A'));
-    expect(shown.open()).toBe('A');
     shown.toggle(water('B'));
-    expect(shown.open()).toBe('B');
+    expect([...shown.open()]).toEqual(['A', 'B']);
+    shown.toggle(water('A'));
+    expect([...shown.open()]).toEqual(['B']);
+  });
+
+  it('closes every card when the archive or the current waters are shown', () => {
+    entries.set([water('A'), water('B'), water('C', true)]);
+    const shown = page();
+    shown.toggle(water('A'));
     shown.toggle(water('B'));
-    expect(shown.open()).toBeNull();
+    shown.showArchive();
+    expect(shown.open().size).toBe(0);
   });
 
   it('adds and edits a water in dialogs and shows its page on a phone', async () => {
@@ -607,6 +615,20 @@ describe('WaterPage', () => {
       expect(runner.unarchive.calls.count()).toBe(1);
     });
 
+    it('keeps the other cards open once a card has left the list', async () => {
+      const shown = page();
+      shown.toggle(water('Hand'));
+      shown.toggle(water('Niche'));
+      pick.and.resolveTo('ARCHIVE');
+      await shown.more(water('Hand'));
+      expect([...shown.open()]).toEqual(['Niche']);
+
+      shown.toggle(water('Rest'));
+      pick.and.resolveTo('DELETE');
+      await shown.more(water('Niche'));
+      expect([...shown.open()]).toEqual(['Rest']);
+    });
+
     it('asks in a sheet before deleting a water with brews', async () => {
       await choose('DELETE');
       expect(runner.delete.calls.count()).toBe(1);
@@ -733,7 +755,7 @@ describe('WaterPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(shown.open()).toBe('Hand');
+    expect(shown.open().has('Hand')).toBeTrue();
   });
 
   it('heads the list with its title and searches what the head reports', async () => {

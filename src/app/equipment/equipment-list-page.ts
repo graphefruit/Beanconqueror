@@ -27,6 +27,7 @@ import {
   FilterSheetModel,
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
+import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SplitShown } from '../../components/ui/split-view/split-view.component';
 import { VirtualListComponent } from '../../components/virtual-list/virtual-list.component';
@@ -106,7 +107,7 @@ const KEEPS_FORM: ReadonlySet<string> = new Set(['SHOW_BREWS']);
  * An equipment list (V5 T10), such as the grinders and the waters: the
  * current entries, ending with the row of the archive while entries are
  * archived, or the archive, which Back leaves first; a search as soon as
- * there is an entry. On a phone one card is open at a time and Details
+ * there is an entry. On a phone each card opens on its own and Details
  * opens a page. On a wide tablet a card chooses the entry shown in the right
  * column, where it is edited and added, too; leaving changes there asks
  * first, in the list, by Back and by Android back (`mayLeave`). A page of
@@ -153,8 +154,8 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   /** By name, as always; the sheet changes it while the page is open. */
   private readonly order = signal<ListOrder>({ sort: 'name', reversed: false });
   public readonly query = signal('');
-  /** The uuid of the open card. */
-  public readonly open = signal<string | null>(null);
+  /** The uuids of the open cards. */
+  public readonly open = signal<ReadonlySet<string>>(new Set());
   /** The uuid of the card whose "…" menu is open. */
   public readonly menuFor = signal<string | null>(null);
   /** The search is used: the "+" makes room. */
@@ -372,7 +373,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       this.showSegment(chosen.show as ListSegment);
       return;
     }
-    this.open.set(null);
+    this.open.set(new Set());
     this.list()?.scrollToTop();
     afterNextRender(
       () =>
@@ -430,7 +431,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   private showSegment(segment: ListSegment): void {
     this.chosen.set(segment);
-    this.open.set(null);
+    this.open.set(new Set());
     this.list()?.scrollToTop();
     const first = this.shownEntries()[0];
     if (first) {
@@ -454,9 +455,8 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   public toggle(entry: E): void {
     const uuid = entry.config.uuid;
-    const opening = this.open() !== uuid;
-    this.open.set(opening ? uuid : null);
-    if (opening) {
+    this.open.update((open) => toggled(open, uuid));
+    if (this.open().has(uuid)) {
       afterNextRender(
         () =>
           void revealCard(
@@ -576,6 +576,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       if (this.split()) {
         this.chosenEntry.set(next ?? null);
       }
+      this.open.update((open) => without(open, entry.config.uuid));
       this.moveFocus(next);
     });
   }
@@ -592,7 +593,6 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
    * the archive row, else the add button.
    */
   private moveFocus(uuid: string | undefined): void {
-    this.open.set(null);
     this.leftFocus = uuid;
     afterNextRender(
       () => {

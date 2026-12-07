@@ -63,7 +63,7 @@ test('the water page lists the current waters by name with hardness, alkalinity 
   );
 });
 
-test('an opened card shows Edit, Details and "…", then its values, and one card is open at a time', async ({
+test('an opened card shows Edit, Details and "…", then its values, and each card opens on its own', async ({
   page,
 }) => {
   await startWithWaters(page);
@@ -87,10 +87,28 @@ test('an opened card shows Edit, Details and "…", then its values, and one car
     expect.stringMatching(/^Last used: \S/),
   ]);
 
+  // A second card opens beside the first; tapping one closes only that one.
   await waterCardButton(page, WATERS.bottled).click();
+  await expect(waterCardButton(page, WATERS.bottled)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(waterCardButton(page, WATERS.tap)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(bar).toBeVisible();
+
+  await waterCardButton(page, WATERS.tap).click();
   await expect(waterCardButton(page, WATERS.tap)).toHaveAttribute(
     'aria-expanded',
     'false',
+  );
+  await expect(waterCardButton(page, WATERS.tap)).toBeFocused();
+  await expect(bar).toHaveCount(0);
+  await expect(waterCardButton(page, WATERS.bottled)).toHaveAttribute(
+    'aria-expanded',
+    'true',
   );
 });
 

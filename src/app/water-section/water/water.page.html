@@ -47,7 +47,7 @@
               } @else {
                 <app-water-card
                   [water]="water"
-                  [expanded]="open() === water.config.uuid"
+                  [expanded]="open().has(water.config.uuid)"
                   [menuOpen]="menuFor() === water.config.uuid"
                   (toggled)="toggle(water)"
                   (action)="act(water, $event)"
