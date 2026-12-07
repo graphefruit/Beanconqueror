@@ -1102,7 +1102,6 @@
             "LATEST_SHOTS_DESCRIPTION": "選擇要從 GaggiMate 載入到匯入器的最後箤取數量。",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "最近箤取清單不可用，請檢查您的 GaggiMate 的韌體版本。",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "沒有箤取記錄",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "由於版本可能不匹配，暫無箤取表。支援的最高檔案版本：{{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "無法連線到 GaggiMate，請檢查您的網路連線、「裝置連線」設定中的 URL 以及 GaggiMate 韌體版本。",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "此箤取已被匯入，是否再次匯入?",
             "CONFIRM_DUPLICATE_IMPORT": "確認是否需要重覆匯入此箤取",

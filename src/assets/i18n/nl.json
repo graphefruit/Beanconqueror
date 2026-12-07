@@ -1102,7 +1102,6 @@
             "LATEST_SHOTS_DESCRIPTION": "Geef aan hoeveel recente bereidingen je vanuit GaggiMate naar de importer wilt laden",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "De lijst met recente bereidingen is niet beschikbaar. Controleer de firmwareversie van je GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Er zijn geen bereidingen beschikbaar",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Er zijn geen bereidingen beschikbaar vanwege een mogelijke versie-conflict. Maximaal ondersteunde bestandsversie: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Er kon geen verbinding worden gemaakt met GaggiMate. Controleer je netwerkverbinding, de URL in de instellingen voor \"apparaatverbinding\" en de firmwareversie van GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Deze bereiding is al geïmporteerd. Wil je hem nogmaals importeren?",
             "CONFIRM_DUPLICATE_IMPORT": "Bevestig of een reeds geïmporteerde bereiding opnieuw moet worden geïmporteerd",

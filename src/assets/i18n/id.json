@@ -1102,7 +1102,6 @@
             "LATEST_SHOTS_DESCRIPTION": "Pilih berapa banyak seduhan terbaru yang akan dimuat dari GaggiMate ke pengimpor",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Daftar seduhan espresso terbaru tidak tersedia, silakan periksa versi firmware GaggiMate Anda",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Tidak ada data seduhan espresso",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Tidak ada data seduhan espresso yang tersedia karena kemungkinan ketidaksesuaian versi. Versi file maksimum yang didukung: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Koneksi ke GaggiMate tidak dapat terjalin. Silakan periksa koneksi jaringan Anda, URL pada pengaturan \"koneksi perangkat\", dan versi firmware GaggiMate",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Seduhan espresso ini sudah diimpor, apakah Anda ingin mengulang lagi?",
             "CONFIRM_DUPLICATE_IMPORT": "Konfirmasikan apakah seduhan espresso yang sudah diimpor perlu diimpor lagi",

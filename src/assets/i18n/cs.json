@@ -1102,7 +1102,6 @@
             "LATEST_SHOTS_DESCRIPTION": "Vyberte, kolik nejnovějších shotů se má načíst z aplikace GaggiMate do importéru",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Seznam posledních shotů není k dispozici, zkontrolujte verzi firmwaru vašeho zařízení GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Žádné shoty nejsou k dispozici",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "K dispozici nejsou žádné shoty kvůli možnému nesouladu verzí. Maximální podporovaná verze souboru: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Nepodařilo se navázat spojení s GaggiMate. Zkontrolujte prosím připojení k síti, adresu URL v nastavení „připojení zařízení“ a verzi firmwaru GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Tento shot již byl importován. Chcete jej importovat znovu?",
             "CONFIRM_DUPLICATE_IMPORT": "Potvrďte, zda má být již importovaný shot importován znovu",

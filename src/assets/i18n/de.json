@@ -1085,7 +1085,6 @@
             "LATEST_SHOTS_DESCRIPTION": "Wählen aus, wie viele der neuesten Brühungen aus  der GaggiMate in den Importer geladen werden sollen",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Liste der letzten Brühungen nicht verfügbar. Überprüfen die Firmware-Version der GaggiMate.",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Keine Brühungen verfügbar",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Aufgrund möglicher Versionskonflikte sind keine Brühungen verfügbar. Maximal unterstützte Version: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zur GaggiMate konnte nicht hergestellt werden. Bitte überprüfe die Netzwerkverbindung, die URL in den Einstellungen unter „Geräteverbindung“ sowie die Firmware-Version der GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Dieses Brühung wurde bereits importiert. Soll Sie erneut importiert werden?",
             "CONFIRM_DUPLICATE_IMPORT": "Bestätige, wenn eine Brühung bereits importiert wurde und erneut Importiert wird",

@@ -1102,7 +1102,6 @@
             "LATEST_SHOTS_DESCRIPTION": "选择要从 GaggiMate 加载到导入器的最後沖泡数量",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "最近的沖泡列表不可用，请检查您的 GaggiMate 的固件版本。",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "沒有沖泡記錄",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "由于版本可能不匹配，暂无沖泡表。支持的最高文件版本：{{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "无法连接到 GaggiMate，请检查您的网络连接、“设备连接”设置中的 URL 以及 GaggiMate 固件版本。",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "此沖泡已经导入过了，是否次导入?",
             "CONFIRM_DUPLICATE_IMPORT": "确认是否需要重復导入此沖泡",

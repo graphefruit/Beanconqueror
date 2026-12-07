@@ -446,10 +446,6 @@ export class GaggimateDevice extends PreparationDevice {
     UILog.getInstance().error('Gaggimate device:', ...args);
   }
 
-  public get maxShotVersionSupported(): number {
-    return this.parser.MAX_SHOT_VERSION_SUPPORTED;
-  }
-
   public getLatestShotsToImport(): number {
     const customParams = this.getPreparation()?.connectedPreparationDevice
       ?.customParams as GaggimateParams;

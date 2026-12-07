@@ -1102,7 +1102,6 @@
             "LATEST_SHOTS_DESCRIPTION": "Selecione quantas extrações recentes devem ser carregadas do GaggiMate para o importador.",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "A lista de extrações recentes não está disponível. Verifique a versão do firmware da sua GaggiMate.",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Nenhuma extração disponível",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Nenhuma extração disponível devido a possível incompatibilidade de versão. Versão máxima do arquivo suportada: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Não foi possível estabelecer conexão com o GaggiMate. Verifique sua conexão de rede, o URL nas configurações de \"conexão do dispositivo\" e a versão do firmware do GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Esta extração já foi importada. Deseja importá-la novamente?",
             "CONFIRM_DUPLICATE_IMPORT": "Confirme se uma extraão já importada deve ser importada novamente.",
