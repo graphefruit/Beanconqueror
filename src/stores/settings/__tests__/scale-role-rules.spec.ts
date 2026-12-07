@@ -10,7 +10,9 @@ import {
   afterForget,
   assignRole,
   brandCommandDelay,
+  brewScaleStyle,
   differentRoles,
+  hasAcaiaValues,
   readSetups,
   replacedScalePatch,
   roleOfSetup,
@@ -297,12 +299,35 @@ describe('scale-role-rules', () => {
       expect(readSetups(settings)).toEqual([{ id: G, role: 'all' }]);
     });
 
-    it('keeps the setups when an older version emptied the scale in use', () => {
+    it('leaves out the scale an older version disconnected, the other one is for everything', () => {
+      // An older version only empties the scale in use, which was the one for everything.
+      expect(
+        readSetups(
+          settingsWith({ scale_id: '', scale_setups: [ALL_E, FILTER_SETUP] }),
+        ),
+      ).toEqual([{ id: F, role: 'all' }]);
+      // Without one for everything it was the one connected last.
+      expect(
+        readSetups(
+          settingsWith({
+            scale_id: '',
+            known_bluetooth_devices: [known(E, NOW - 10), known(F)],
+            scale_setups: [ESPRESSO_SETUP, FILTER_SETUP],
+          }),
+        ),
+      ).toEqual([{ id: E, role: 'all' }]);
+      expect(
+        readSetups(settingsWith({ scale_id: '', scale_setups: [ALL_E] })),
+      ).toEqual([]);
+    });
+
+    it('leaves out no other scale when the one disconnected was also forgotten', () => {
       const settings = settingsWith({
         scale_id: '',
+        known_bluetooth_devices: [known(F)],
         scale_setups: [ALL_E, FILTER_SETUP],
       });
-      expect(readSetups(settings)).toEqual([ALL_E, FILTER_SETUP]);
+      expect(readSetups(settings)).toEqual([{ id: F, role: 'all' }]);
     });
 
     it('settles a role held twice for the scale in use, then the most recently connected', () => {
@@ -321,12 +346,23 @@ describe('scale-role-rules', () => {
       });
       expect(readSetups(settings)).toEqual([{ id: F, role: 'all' }]);
 
-      const noneInUse = settingsWith({
-        scale_id: '',
-        known_bluetooth_devices: [known(E, NOW - 500), known(F, NOW)],
-        scale_setups: [ESPRESSO_SETUP, { id: F, role: 'espresso' }],
+      const otherInUse = settingsWith({
+        scale_id: G,
+        known_bluetooth_devices: [
+          known(E, NOW - 500),
+          known(F, NOW),
+          known(G, NOW - 900),
+        ],
+        scale_setups: [
+          ESPRESSO_SETUP,
+          { id: F, role: 'espresso' },
+          { id: G, role: 'all' },
+        ],
       });
-      expect(readSetups(noneInUse)).toEqual([{ id: F, role: 'all' }]);
+      expect(readSetups(otherInUse)).toEqual([
+        { id: F, role: 'espresso' },
+        { id: G, role: 'all' },
+      ]);
     });
 
     it('keeps at most two scales, the scale in use among them', () => {
@@ -417,6 +453,26 @@ describe('scale-role-rules', () => {
       });
       expect(setupValues(settings, '')).toEqual(setupValues(settings, E));
     });
+
+    it('reads the global values for the scale for everything, also when its entry holds own ones', () => {
+      const settings = settingsWith({
+        scale_id: F,
+        bluetooth_scale_stay_connected: true,
+        bluetooth_command_delay: 120,
+        scale_setups: [
+          { ...ESPRESSO_SETUP, command_delay: 300 },
+          // Left from a scale that became the one for everything in an older version.
+          { id: F, role: 'filter', stay_connected: false, command_delay: 300 },
+        ],
+        known_bluetooth_devices: [known(F)],
+      });
+      expect(setupValues(settings, F)).toEqual({
+        stayConnected: true,
+        commandDelay: 120,
+        acaiaMode: 'V2',
+        acaiaHeartbeat: 1000,
+      });
+    });
   });
 
   describe('which scale', () => {
@@ -505,10 +561,7 @@ describe('scale-role-rules', () => {
       expect(
         replacedScalePatch(settings, E, G, ScaleType.DIFLUIDMICROBALANCE),
       ).toEqual({
-        scale_setups: [
-          { id: G, role: 'all', command_delay: 300 },
-          FILTER_SETUP,
-        ],
+        scale_setups: [{ id: G, role: 'all' }, FILTER_SETUP],
         scale_id: G,
         scale_type: ScaleType.DIFLUIDMICROBALANCE,
         bluetooth_command_delay: 300,
@@ -558,7 +611,14 @@ describe('scale-role-rules', () => {
       });
       expect(rolePatch(settings, E, 'filter')).toEqual({
         scale_setups: [
-          { id: E, role: 'filter' },
+          {
+            id: E,
+            role: 'filter',
+            stay_connected: false,
+            command_delay: 50,
+            acaia_mode: 'V2',
+            acaia_heartbeat: 1000,
+          },
           { id: F, role: 'all' },
         ],
         scale_id: F,
@@ -566,7 +626,53 @@ describe('scale-role-rules', () => {
       });
     });
 
-    it('stores the values of a scale, those of the scale for everything also globally', () => {
+    it('keeps the values of each scale when they swap the role for everything', () => {
+      const settings = settingsWith({
+        scale_id: E,
+        bluetooth_scale_stay_connected: true,
+        bluetooth_command_delay: 120,
+        scale_setups: [
+          ALL_E,
+          { ...FILTER_SETUP, command_delay: 300, acaia_heartbeat: 500 },
+        ],
+      });
+      const patch = rolePatch(settings, F, 'all');
+      // The scale for everything has its values globally, the other one in its entry.
+      expect(patch).toEqual({
+        scale_setups: [
+          {
+            id: E,
+            role: 'filter',
+            stay_connected: true,
+            command_delay: 120,
+            acaia_mode: 'V2',
+            acaia_heartbeat: 1000,
+          },
+          { id: F, role: 'all' },
+        ],
+        scale_id: F,
+        scale_type: ScaleType.LUNAR,
+        bluetooth_command_delay: 300,
+        acaia_heartbeat_command_delay: 500,
+      });
+      const after = { ...settings, ...patch } as ScaleSetupSettings;
+      expect(setupValues(after, F)).toEqual({
+        stayConnected: true,
+        commandDelay: 300,
+        acaiaMode: 'V2',
+        acaiaHeartbeat: 500,
+      });
+      expect(setupValues(after, E)).toEqual(setupValues(settings, E));
+      // A value set for the new scale for everything leaves the other one alone.
+      const changed = {
+        ...after,
+        ...scaleValuesPatch(after, F, { command_delay: 400 }),
+      } as ScaleSetupSettings;
+      expect(setupValues(changed, E).commandDelay).toBe(120);
+      expect(setupValues(changed, F).commandDelay).toBe(400);
+    });
+
+    it('stores the values of a scale in its entry, those of the scale for everything globally', () => {
       const settings = settingsWith({
         scale_id: E,
         scale_setups: [ALL_E, FILTER_SETUP],
@@ -576,7 +682,6 @@ describe('scale-role-rules', () => {
       });
       expect(scaleValuesPatch(settings, E, { stay_connected: true })).toEqual({
         bluetooth_scale_stay_connected: true,
-        scale_setups: [{ ...ALL_E, stay_connected: true }, FILTER_SETUP],
       });
       // One scale: only the global settings, as before.
       expect(
@@ -605,6 +710,24 @@ describe('scale-role-rules', () => {
           scale_type: ScaleType.LUNAR,
         },
         promoted: F,
+      });
+    });
+
+    it('makes the own values of the scale left over the global ones', () => {
+      const settings = settingsWith({
+        scale_id: E,
+        scale_type: ScaleType.LUNAR,
+        scale_setups: [
+          ALL_E,
+          { ...FILTER_SETUP, stay_connected: true, acaia_mode: 'V1' },
+        ],
+      });
+      expect(withoutScaleSetup(settings, E).patch).toEqual({
+        scale_setups: [{ id: F, role: 'all' }],
+        scale_id: F,
+        scale_type: ScaleType.LUNAR,
+        bluetooth_scale_stay_connected: true,
+        bluetooth_scale_acaia_connection_mode: 'V1',
       });
     });
 
@@ -723,6 +846,36 @@ describe('scale-role-rules', () => {
 
     it('leaves settings that are no object alone', () => {
       expect(withDeviceScaleSetups(null, phone({}))).toBeNull();
+    });
+  });
+
+  describe('brewScaleStyle', () => {
+    const pourOver = PREPARATION_STYLE_TYPE.POUR_OVER;
+    const open = { baristamode: false, isEdit: false, recording: false };
+
+    it('is the style of the method, espresso in the barista mode', () => {
+      expect(brewScaleStyle(pourOver, open)).toBe(pourOver);
+      expect(brewScaleStyle(pourOver, { ...open, baristamode: true })).toBe(
+        PREPARATION_STYLE_TYPE.ESPRESSO,
+      );
+    });
+
+    it('looks for no scale without a method, while editing or during a recording', () => {
+      expect(brewScaleStyle(undefined, open)).toBeUndefined();
+      expect(
+        brewScaleStyle(pourOver, { ...open, isEdit: true }),
+      ).toBeUndefined();
+      expect(
+        brewScaleStyle(pourOver, { ...open, recording: true }),
+      ).toBeUndefined();
+    });
+  });
+
+  describe('hasAcaiaValues', () => {
+    it('is true for an Acaia scale and for a scale of unknown type', () => {
+      expect(hasAcaiaValues(ScaleType.LUNAR)).toBeTrue();
+      expect(hasAcaiaValues(null)).toBeTrue();
+      expect(hasAcaiaValues(ScaleType.BOKOOSCALE)).toBeFalse();
     });
   });
 

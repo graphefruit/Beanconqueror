@@ -27,6 +27,13 @@ export type ScaleSetupSettings = DeepReadonly<
 
 export const SCALE_ROLES: readonly ScaleRole[] = ['all', 'espresso', 'filter'];
 
+/** The name of a role, also as the word in a sentence. */
+export const ROLE_NAME_KEYS: Readonly<Record<ScaleRole, string>> = {
+  all: 'SCALE_ROLE.ALL',
+  espresso: 'BEAN_ROASTING_TYPE_ESPRESSO',
+  filter: 'BEAN_ROASTING_TYPE_FILTER',
+};
+
 /** At most one scale per role and at most two with a role. */
 export const MAX_SCALES_WITH_ROLE = 2;
 
@@ -202,6 +209,9 @@ export function afterForget(
  *   for everything.
  * - Scales no longer known (forgotten, or dropped by the limit of an older
  *   version) are left out.
+ * - Without a scale in use an older version disconnected the one it had in
+ *   use (the one for everything, else the most recently connected): it is
+ *   left out.
  * - A scale in use without a setup was chosen by an older version ("Switch
  *   device"): it takes the role of the scale it replaced, which is the one
  *   that was stored as in use, so the one for everything, else the most
@@ -218,14 +228,23 @@ export function readSetups(settings: ScaleSetupSettings): IScaleSetup[] {
   const known = knownScales(settings);
   const lastConnected = (id: string) =>
     known.find((entry) => sameId(entry.id, id))?.last_connected ?? 0;
-  let setups = sanitize(settings.scale_setups).filter((setup) =>
-    known.some((entry) => sameId(entry.id, setup.id)),
+  const byLastConnected = (list: Setups) =>
+    [...list].sort((a, b) => lastConnected(b.id) - lastConnected(a.id));
+  const stored = sanitize(settings.scale_setups);
+  // This version keeps a scale in use while a setup is left, so an empty one
+  // is an older version that disconnected the scale it had as in use.
+  const disconnected =
+    scaleId === ''
+      ? (holderOf(stored, 'all') ?? byLastConnected(stored)[0])
+      : undefined;
+  let setups = stored.filter(
+    (setup) =>
+      setup !== disconnected &&
+      known.some((entry) => sameId(entry.id, setup.id)),
   );
 
   if (scaleId !== '' && !setupOf(setups, scaleId)) {
-    const replaced =
-      holderOf(setups, 'all') ??
-      [...setups].sort((a, b) => lastConnected(b.id) - lastConnected(a.id))[0];
+    const replaced = holderOf(setups, 'all') ?? byLastConnected(setups)[0];
     setups = [
       ...(replaced
         ? setups.map((setup) =>
@@ -263,11 +282,17 @@ export interface ScaleSetupValues {
   readonly acaiaHeartbeat: number;
 }
 
+/**
+ * The scale for everything has its values in the global settings, which
+ * older versions and the search of the settings read; every other scale in
+ * its entry, a missing one being the global setting.
+ */
 export function setupValues(
   settings: ScaleSetupSettings,
   id: string,
 ): ScaleSetupValues {
-  const setup = setupOf(sanitize(settings.scale_setups), id);
+  const own = setupOf(readSetups(settings), id);
+  const setup = own?.role === 'all' ? undefined : own;
   return {
     stayConnected:
       setup?.stay_connected ?? settings.bluetooth_scale_stay_connected,
@@ -349,17 +374,84 @@ export function scaleTypeOf(
   return sameId(settings.scale_id ?? '', id) ? settings.scale_type : null;
 }
 
-/** The fields of the settings that store `setups`, the scale in use following them. */
+/** The values of a scale that differ by brand. */
+export type ScaleValues = Partial<
+  Pick<
+    IScaleSetup,
+    'stay_connected' | 'command_delay' | 'acaia_mode' | 'acaia_heartbeat'
+  >
+>;
+
+const GLOBAL_VALUE = {
+  stay_connected: 'bluetooth_scale_stay_connected',
+  command_delay: 'bluetooth_command_delay',
+  acaia_mode: 'bluetooth_scale_acaia_connection_mode',
+  acaia_heartbeat: 'acaia_heartbeat_command_delay',
+} as const satisfies Record<keyof ScaleValues, keyof ISettings>;
+
+type GlobalValueField = (typeof GLOBAL_VALUE)[keyof ScaleValues];
+
+const VALUE_KEYS = Object.keys(GLOBAL_VALUE) as (keyof ScaleValues)[];
+
+/** A setup with only its id and role. */
+export function withoutValues(setup: Setup): IScaleSetup {
+  return { id: setup.id, role: setup.role };
+}
+
+/** The global settings of `values`. */
+function globalPatch(values: ScaleValues): Partial<ISettings> {
+  const patch: Record<string, unknown> = {};
+  for (const key of VALUE_KEYS) {
+    if (values[key] !== undefined) {
+      patch[GLOBAL_VALUE[key]] = values[key];
+    }
+  }
+  return patch as Partial<ISettings>;
+}
+
+/** The global values as values of one scale. */
+function globalValues(settings: ScaleSetupSettings): Required<ScaleValues> {
+  return {
+    stay_connected: settings.bluetooth_scale_stay_connected,
+    command_delay: settings.bluetooth_command_delay,
+    acaia_mode: settings.bluetooth_scale_acaia_connection_mode,
+    acaia_heartbeat: settings.acaia_heartbeat_command_delay,
+  };
+}
+
+export type ScalePatch = Partial<
+  Pick<ISettings, 'scale_setups' | 'scale_id' | 'scale_type' | GlobalValueField>
+>;
+
+/**
+ * The fields of the settings that store `setups`, the scale in use following
+ * them. The values of the scale for everything stay the global ones: a scale
+ * that gives the role up keeps them in its entry, and the own values of the
+ * scale that takes it become the global ones.
+ */
 export function setupsPatch(
   settings: ScaleSetupSettings,
   setups: readonly IScaleSetup[],
   lastUsed: string = settings.scale_id ?? '',
-): Pick<ISettings, 'scale_setups' | 'scale_id' | 'scale_type'> {
+): ScalePatch {
   const scaleId = scaleIdToStore(setups, lastUsed);
+  const before = holderOf(readSetups(settings), 'all');
+  const after = holderOf(setups, 'all');
+  const handedOn = !!before && (!after || !sameId(before.id, after.id));
+  const taken = !!after && (!before || !sameId(before.id, after.id));
+  const values = taken ? globalPatch(after) : {};
   return {
-    scale_setups: [...setups],
+    scale_setups: setups.map((setup): IScaleSetup => {
+      if (setup.role === 'all') {
+        return withoutValues(setup);
+      }
+      return handedOn && sameId(setup.id, before.id)
+        ? { ...setup, ...globalValues(settings) }
+        : setup;
+    }),
     scale_id: scaleId,
     scale_type: scaleId === '' ? null : scaleTypeOf(settings, scaleId),
+    ...values,
   };
 }
 
@@ -374,13 +466,6 @@ export function brandCommandDelay(type: string): number | undefined {
   return BRAND_COMMAND_DELAY[type];
 }
 
-type ScalePatch = Partial<
-  Pick<
-    ISettings,
-    'scale_setups' | 'scale_id' | 'scale_type' | 'bluetooth_command_delay'
-  >
->;
-
 /** `setupsPatch` for a scale whose type the known devices may not hold yet. */
 function withNewScale(
   settings: ScaleSetupSettings,
@@ -389,14 +474,9 @@ function withNewScale(
   id: string,
   type: string,
 ): ScalePatch {
-  const patch: ScalePatch = setupsPatch(settings, setups, lastUsed);
+  const patch = setupsPatch(settings, setups, lastUsed);
   if (sameId(patch.scale_id ?? '', id)) {
     patch.scale_type = type as ScaleType;
-    const delay = brandCommandDelay(type);
-    // The scale for everything keeps the global value as before, for older versions.
-    if (delay !== undefined && setupOf(setups, id)?.role === 'all') {
-      patch.bluetooth_command_delay = delay;
-    }
   }
   return patch;
 }
@@ -469,25 +549,9 @@ export function rolePatch(
   return setupsPatch(settings, assignRole(readSetups(settings), id, role));
 }
 
-/** The values of a scale that differ by brand. */
-export type ScaleValues = Partial<
-  Pick<
-    IScaleSetup,
-    'stay_connected' | 'command_delay' | 'acaia_mode' | 'acaia_heartbeat'
-  >
->;
-
-const GLOBAL_VALUE: Record<keyof ScaleValues, keyof ISettings> = {
-  stay_connected: 'bluetooth_scale_stay_connected',
-  command_delay: 'bluetooth_command_delay',
-  acaia_mode: 'bluetooth_scale_acaia_connection_mode',
-  acaia_heartbeat: 'acaia_heartbeat_command_delay',
-};
-
 /**
- * The fields to store for values of the scale `id`. The scale for
- * everything also writes the global settings, which older versions and
- * scales without a value of their own read.
+ * The fields to store for values of the scale `id`: the global settings for
+ * the scale for everything (see setupValues), else its entry.
  */
 export function scaleValuesPatch(
   settings: ScaleSetupSettings,
@@ -496,20 +560,14 @@ export function scaleValuesPatch(
 ): Partial<ISettings> {
   const setups = readSetups(settings);
   const setup = setupOf(setups, id);
-  const patch: Partial<ISettings> = {};
-  if (!setup || setup.role === 'all') {
-    for (const [key, value] of Object.entries(values)) {
-      (patch as Record<string, unknown>)[
-        GLOBAL_VALUE[key as keyof ScaleValues]
-      ] = value;
-    }
+  if (!setup || setup.role === 'all' || !Array.isArray(settings.scale_setups)) {
+    return globalPatch(values);
   }
-  if (setup && Array.isArray(settings.scale_setups)) {
-    patch.scale_setups = setups.map((entry) =>
+  return {
+    scale_setups: setups.map((entry) =>
       entry === setup ? { ...entry, ...values } : entry,
-    );
-  }
-  return patch;
+    ),
+  };
 }
 
 /**
@@ -521,7 +579,7 @@ export function withoutScaleSetup(
   settings: ScaleSetupSettings,
   id: string,
 ): {
-  patch: Partial<Pick<ISettings, 'scale_setups' | 'scale_id' | 'scale_type'>>;
+  patch: ScalePatch;
   promoted: string | undefined;
 } {
   if (!Array.isArray(settings.scale_setups)) {
@@ -586,6 +644,42 @@ export function withDeviceScaleSetups<T>(imported: T, device: unknown): T {
     scale_type:
       scaleId === '' ? null : (scaleTypeOf(lookup, scaleId) ?? ownType),
   };
+}
+
+/** The setups with the values of each scale set back; undefined without setups. */
+export function setupsWithoutValues(
+  raw: unknown,
+): { setups: IScaleSetup[]; changed: number } | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const setups = sanitize(raw);
+  const changed = setups.reduce(
+    (count, setup) =>
+      count + VALUE_KEYS.filter((key) => setup[key] !== undefined).length,
+    0,
+  );
+  return { setups: setups.map(withoutValues), changed };
+}
+
+/**
+ * The style whose scale the brew form connects: the one of the method
+ * (`styleOf`), espresso in the barista mode. None without a method, while a
+ * brew is edited and while a recording runs (its scale stays until the reset).
+ */
+export function brewScaleStyle(
+  style: PREPARATION_STYLE_TYPE | undefined,
+  brew: { baristamode: boolean; isEdit: boolean; recording: boolean },
+): PREPARATION_STYLE_TYPE | undefined {
+  if (style === undefined || brew.isEdit || brew.recording) {
+    return undefined;
+  }
+  return brew.baristamode ? PREPARATION_STYLE_TYPE.ESPRESSO : style;
+}
+
+/** Only an Acaia scale has a connection mode and a heartbeat; a scale of unknown type may be one. */
+export function hasAcaiaValues(type: ScaleType | null): boolean {
+  return type === null || type === ScaleType.LUNAR;
 }
 
 function text(value: unknown): string {
