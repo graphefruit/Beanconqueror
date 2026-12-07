@@ -192,7 +192,6 @@ import {
   SCALE_BUTTON,
 } from '../brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
-import { firstDripDetected } from '../graph/brew-marks';
 
 declare var cordova;
 
@@ -419,14 +418,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * The first drip button, only where the app does not detect the drip
    * itself; a detected time is changed by a tap on its mark in the graph.
    */
-  protected readonly dripTimerShown = computed(
-    () =>
-      this.withLayout(dripTimerShown) &&
-      !firstDripDetected(
-        this.preparation()?.style_type,
-        this.weightDelivered(),
-      ),
-  );
+  protected readonly dripTimerShown = computed(() => {
+    const weightDelivered = this.weightDelivered();
+    return this.withLayout((preparation, settings) =>
+      dripTimerShown(preparation, settings, weightDelivered),
+    );
+  });
   protected readonly espresso = computed(
     () => this.preparation()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   );

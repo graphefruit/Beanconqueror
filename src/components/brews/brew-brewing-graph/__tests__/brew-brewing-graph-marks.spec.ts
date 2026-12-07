@@ -103,7 +103,7 @@ describe('BrewBrewingGraphComponent marks', () => {
     component.ngDoCheck();
 
     expect(component.graphLabel()).toBe(
-      'Flow profile graph. Marked: First drip time at 0:07, Stop at weight 36 grams.',
+      'Flow profile graph. Marked: First drip time at 0:07, Stop at weight 36.0 grams.',
     );
     expect(component.firstDripButton()).toBe('First drip time 0:07, change');
   });
@@ -159,5 +159,118 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
     (component as unknown as { setUIParams(): void }).setUIParams();
     expect(weightDelivered()).toBeTrue();
+  });
+});
+
+/**
+ * A first drip the form took over (repeat or last brew) or kept from the run
+ * before a reset belongs to another shot; the scale finds it again.
+ */
+describe('BrewBrewingGraphComponent first drip of a new timer run', () => {
+  let component: BrewBrewingGraphComponent;
+  let data: Brew;
+  let setTime: jasmine.Spy;
+  let scale: jasmine.SpyObj<{ tare(): void; setTimer(): void }>;
+  let style: PREPARATION_STYLE_TYPE;
+
+  beforeEach(() => {
+    style = PREPARATION_STYLE_TYPE.ESPRESSO;
+    data = new Brew();
+    data.coffee_first_drip_time = 8;
+    data.coffee_first_drip_time_milliseconds = 300;
+    spyOn(data, 'getPreparation').and.callFake(() =>
+      Object.assign(new Preparation(), { style_type: style }),
+    );
+    scale = jasmine.createSpyObj('BluetoothScale', ['tare', 'setTimer']);
+    setTime = jasmine.createSpy('setTime');
+    component = Object.assign(
+      Object.create(BrewBrewingGraphComponent.prototype),
+      {
+        data,
+        isEdit: false,
+        baristamode: false,
+        flowProfileShown: signal(false),
+        platform: { is: () => true },
+        settings: { bluetooth_command_delay: 0 },
+        textToSpeech: jasmine.createSpyObj('TextToSpeechService', [
+          'speakInFull',
+        ]),
+        uiAlert: jasmine.createSpyObj('UIAlert', {
+          showLoadingSpinner: Promise.resolve(),
+          hideLoadingSpinner: Promise.resolve(),
+        }),
+        bleManager: jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
+          getScale: scale,
+          getPressureDevice: null,
+          getTemperatureDevice: null,
+        }),
+        brewComponent: {
+          weightDelivered: signal(true),
+          brewFirstDripTime: { setTime },
+          maximizeFlowGraphIsShown: true,
+          timer: { isTimerRunning: () => false },
+        },
+      },
+    );
+    for (const method of [
+      'deattachToWeightChange',
+      'deattachToFlowChange',
+      'deattachToTextToSpeedChange',
+      'attachToScaleWeightChange',
+      'attachToFlowChange',
+      'attachToTextToSpeechChange',
+      'updateChart',
+      'redrawGraph',
+    ] as const) {
+      spyOn(component, method).and.stub();
+    }
+  });
+
+  function drip(): [number, number] {
+    return [
+      data.coffee_first_drip_time,
+      data.coffee_first_drip_time_milliseconds,
+    ];
+  }
+
+  it('clears the first drip of a repeated espresso when the timer starts', async () => {
+    await component.timerStarted(undefined);
+
+    expect(drip()).toEqual([0, 0]);
+    expect(setTime).toHaveBeenCalledOnceWith(0, 0);
+  });
+
+  it('clears the first drip of the run before a reset with a scale alone', async () => {
+    await component.timerReset(undefined);
+
+    expect(drip()).toEqual([0, 0]);
+    expect(setTime).toHaveBeenCalledOnceWith(0, 0);
+  });
+
+  it('keeps the first drip where the app does not find it itself', async () => {
+    style = PREPARATION_STYLE_TYPE.POUR_OVER;
+    await component.timerStarted(undefined);
+    expect(drip()).withContext('filter').toEqual([8, 300]);
+
+    style = PREPARATION_STYLE_TYPE.ESPRESSO;
+    component.brewComponent.weightDelivered.set(false);
+    await component.timerReset(undefined);
+    expect(drip()).withContext('no weight').toEqual([8, 300]);
+
+    component.brewComponent.weightDelivered.set(true);
+    Object.assign(component, { baristamode: true });
+    await component.timerStarted(undefined);
+    expect(drip()).withContext('barista page').toEqual([8, 300]);
+
+    Object.assign(component, {
+      baristamode: false,
+      brewComponent: {
+        ...component.brewComponent,
+        brewFirstDripTime: undefined,
+      },
+    });
+    await component.timerStarted(undefined);
+    expect(drip()).withContext('no field').toEqual([8, 300]);
+    expect(setTime).not.toHaveBeenCalled();
   });
 });

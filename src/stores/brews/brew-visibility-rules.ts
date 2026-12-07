@@ -97,15 +97,32 @@ export function bloomTimerShown(
 }
 
 /**
+ * Whether the app sets the first drip itself: an espresso whose weight a
+ * scale or machine delivers. Then the timer offers no button for it; the
+ * time is changed by a tap on its mark in the graph.
+ */
+export function firstDripDetected(
+  style: PREPARATION_STYLE_TYPE | undefined,
+  weightDelivered: boolean,
+): boolean {
+  return style === PREPARATION_STYLE_TYPE.ESPRESSO && weightDelivered;
+}
+
+/**
  * Whether the brew timer offers a button that takes the first drip: with an
- * espresso method, and whenever a method switches the first drip on itself.
+ * espresso method, and whenever a method switches the first drip on itself,
+ * unless the app sets the first drip itself.
  */
 export function dripTimerShown(
   _preparation: BrewPreparation & {
     readonly style_type: PREPARATION_STYLE_TYPE;
   },
   _settings: ManagesBrewParameters,
+  weightDelivered = false,
 ): boolean {
+  if (firstDripDetected(_preparation.style_type, weightDelivered)) {
+    return false;
+  }
   const ownFirstDrip = _preparation.manage_parameters.coffee_first_drip_time;
   return (
     (brewFieldVisible(

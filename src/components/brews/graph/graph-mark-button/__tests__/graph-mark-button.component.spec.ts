@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import type { Box } from '../../brew-chart-port';
-import { GraphMarkButtonComponent } from '../graph-mark-button.component';
+import {
+  FOLLOW_MS,
+  GraphMarkButtonComponent,
+} from '../graph-mark-button.component';
 
 describe('GraphMarkButtonComponent', () => {
   let fixture: ComponentFixture<GraphMarkButtonComponent>;
@@ -41,6 +44,35 @@ describe('GraphMarkButtonComponent', () => {
     button().dispatchEvent(new FocusEvent('blur'));
     fixture.detectChanges();
     expect(button().classList).not.toContain('placed');
+  });
+
+  describe('while the graph moves the label', () => {
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
+
+    it('follows it, a few times a second, as long as it has the focus', () => {
+      button().dispatchEvent(new FocusEvent('focus'));
+      box = { x: 10, y: 4, w: 120, h: 44 };
+      jasmine.clock().tick(FOLLOW_MS);
+      fixture.detectChanges();
+      expect(button().style.left).toBe('10px');
+
+      button().dispatchEvent(new FocusEvent('blur'));
+      box = { x: 0, y: 4, w: 120, h: 44 };
+      const locate = jasmine.createSpy('locate').and.returnValue(box);
+      fixture.componentRef.setInput('locate', locate);
+      jasmine.clock().tick(5 * FOLLOW_MS);
+      expect(locate).not.toHaveBeenCalled();
+    });
+
+    it('stops following once it is gone', () => {
+      button().dispatchEvent(new FocusEvent('focus'));
+      const locate = jasmine.createSpy('locate').and.returnValue(box);
+      fixture.componentRef.setInput('locate', locate);
+      fixture.destroy();
+      jasmine.clock().tick(5 * FOLLOW_MS);
+      expect(locate).not.toHaveBeenCalled();
+    });
   });
 
   it('stays hidden with the focus while the mark is not drawn', () => {

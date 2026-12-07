@@ -8,6 +8,7 @@ import {
   BrewSection,
   brewSectionShown,
   dripTimerShown,
+  firstDripDetected,
   hasActivePreparationTools,
   hasChoosableWater,
   hasPreparationDevice,
@@ -197,6 +198,18 @@ describe('brew visibility rules', () => {
       [method(true, ESPRESSO, 'coffee_first_drip_time'), settingsWith(), true],
       [method(true, ESPRESSO), settingsWith('coffee_first_drip_time'), false],
     ];
+    it('offers no first drip button where a scale finds the first drip of an espresso', () => {
+      const own = method(true, ESPRESSO, 'coffee_first_drip_time');
+      const filter = method(true, POUR_OVER, 'coffee_first_drip_time');
+      expect(dripTimerShown(own, settingsWith(), true)).toBeFalse();
+      expect(dripTimerShown(own, settingsWith(), false)).toBeTrue();
+      expect(dripTimerShown(filter, settingsWith(), true)).toBeTrue();
+      expect(firstDripDetected(ESPRESSO, true)).toBeTrue();
+      expect(firstDripDetected(ESPRESSO, false)).toBeFalse();
+      expect(firstDripDetected(POUR_OVER, true)).toBeFalse();
+      expect(firstDripDetected(undefined, true)).toBeFalse();
+    });
+
     for (const [preparation, settings, expected] of dripCases) {
       it(`first drip for ${preparation.style_type} custom=${preparation.use_custom_parameters} own=${preparation.manage_parameters.coffee_first_drip_time} global=${settings.manage_parameters.coffee_first_drip_time} -> ${expected}`, () => {
         expect(dripTimerShown(preparation, settings)).toBe(expected);

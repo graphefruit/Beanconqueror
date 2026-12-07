@@ -630,7 +630,7 @@ describe('UplotRenderer', () => {
         scale: 6,
       });
       fillText.and.callThrough();
-      const px = parseFloat(fonts[0]);
+      const px = parseFloat(/([\d.]+)px/.exec(fonts[0])?.[1] ?? '');
       expect(px).toBeCloseTo(11 * 6, 0);
     });
   });

@@ -4,7 +4,6 @@ import {
   brewMarks,
   brewMarksIn,
   brewTargetWeight,
-  firstDripDetected,
   firstDripReached,
   markExtent,
   type MarkedBrew,
@@ -83,14 +82,14 @@ describe('brew marks', () => {
     ]);
   });
 
-  it('marks the stop weight as a line on the weight axis, in the language', () => {
-    expect(brewMarks(brew(), ESPRESSO, t, 'de', { liveTarget: 36.5 })).toEqual([
+  it('marks the stop weight as a line on the weight axis, in the language, with one decimal', () => {
+    expect(brewMarks(brew(), ESPRESSO, t, 'de', { liveTarget: 36 })).toEqual([
       {
         id: 'target',
         kind: 'hline',
-        y: 36.5,
+        y: 36,
         axisId: 'weight',
-        label: 'Stop at weight 36,5 g',
+        label: 'Stop at weight 36,0 g',
       },
     ]);
   });
@@ -191,13 +190,6 @@ describe('brew marks', () => {
 });
 
 describe('first drip', () => {
-  it('is detected by the app for an espresso whose weight is delivered', () => {
-    expect(firstDripDetected(ESPRESSO, true)).toBeTrue();
-    expect(firstDripDetected(ESPRESSO, false)).toBeFalse();
-    expect(firstDripDetected(POUR_OVER, true)).toBeFalse();
-    expect(firstDripDetected(undefined, true)).toBeFalse();
-  });
-
   describe('reached', () => {
     const due = {
       style: ESPRESSO,

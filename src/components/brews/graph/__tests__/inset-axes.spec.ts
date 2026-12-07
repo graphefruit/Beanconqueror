@@ -7,6 +7,7 @@ import {
   insetRank,
   insetSide,
   labelY,
+  valueBoxes,
 } from '../inset-axes';
 
 interface Call {
@@ -250,5 +251,22 @@ describe('inset axes', () => {
     );
     expect(pressure.length).toBe(3);
     expect(pressure.every((c) => c.x === 372)).toBeTrue();
+  });
+
+  it('tells where its values stand in CSS pixels, so the marks keep clear of them', () => {
+    const { plugin, values } = pluginWith();
+    const { u } = fakeChart({});
+    values(u, [0, 50, 100], 1, 0, 0);
+    values(u, [0, 6, 12], 2, 0, 0);
+    values(u, [0, 5], 3, 0, 0);
+    expect(valueBoxes(u)).toEqual([]);
+    (plugin.hooks.draw as (u: uPlot) => void)(u);
+
+    const boxes = valueBoxes(u);
+    expect(boxes.length).toBe(8);
+    // '50' of the weight, left-aligned 8 canvas px in, 11 high around 60.
+    expect(boxes).toContain({ x: 14, y: 54.5, w: 6, h: 11 });
+    // '5' of the flow, right-aligned at the edge, kept inside the plot.
+    expect(boxes).toContain({ x: 183, y: 74, w: 3, h: 11 });
   });
 });

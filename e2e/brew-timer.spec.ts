@@ -15,6 +15,7 @@ import {
   topDialog,
 } from './support/brew-form';
 import { startWithFirstBrew, type FirstBrewData } from './support/first-brew';
+import { timeInput } from './support/overlays';
 import { openFromProfile } from './support/profile';
 import { choose } from './support/settings';
 import { readStoredValue } from './support/stored-values';
@@ -223,6 +224,30 @@ test.describe(() => {
     await page.keyboard.press('Escape');
     await expect(picker).toHaveCount(0);
     await expect(dripField).toHaveValue(drip);
+
+    // A time chosen there lands in the field, on the mark and in the brew.
+    const chosen = seconds(drip) === 4 ? 5 : 4;
+    await page
+      .getByRole('button', { name: /^First drip time \d+:\d\d, change$/ })
+      .focus();
+    await page.keyboard.press('Enter');
+    await timeInput(page, 'Minutes').fill('0');
+    await timeInput(page, 'Seconds').fill(String(chosen));
+    await page.getByRole('button', { name: 'Choose', exact: true }).click();
+    await expect(dripField).toHaveValue(`00:0${chosen}`);
+    await expect(
+      page.getByRole('button', {
+        name: `First drip time 0:0${chosen}, change`,
+      }),
+    ).toHaveCount(1);
+
+    await saveBrew(page);
+    await brewAction(page, 'Details');
+    // A colon would end the YAML key of the snapshot, so \W stands for it.
+    await expect(topDialog(page)).toMatchAriaSnapshot(`
+    - heading "While brewing" [level=2]
+    - text: /First drip time\\W+00\\W0${chosen}$/
+  `);
   });
 
   // Tapping the pressure tile zeroes the sensor; keyboard and screen reader

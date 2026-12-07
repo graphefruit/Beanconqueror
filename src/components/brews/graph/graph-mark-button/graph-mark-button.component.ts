@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  inject,
   input,
   output,
   signal,
@@ -12,8 +14,22 @@ import type { Box } from '../brew-chart-port';
  * The button of a mark the canvas draws, for keyboard and screen reader: a
  * tap on the label reaches the graph, which hides its canvas from screen
  * readers. Until it has the focus it is not seen; with the focus it lies on
- * the label, so the focus ring shows which mark it is.
+ * the label, so the focus ring shows which mark it is, and follows it.
  */
+/**
+ * How often the focused button follows its label, which a live graph moves
+ * as its time axis grows; often enough for a focus ring that stays on it,
+ * far below the graph's own frame rate.
+ */
+export const FOLLOW_MS = 500;
+
+function sameBox(a: Box | null, b: Box | null): boolean {
+  return (
+    a === b ||
+    (!!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h)
+  );
+}
+
 @Component({
   selector: 'app-graph-mark-button',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,8 +44,8 @@ import type { Box } from '../brew-chart-port';
       [style.width.px]="placed?.w"
       [style.height.px]="placed?.h"
       [attr.aria-label]="name()"
-      (focus)="box.set(locate()())"
-      (blur)="box.set(null)"
+      (focus)="follow()"
+      (blur)="stop()"
       (click)="pressed.emit($event)"
     ></button>
   `,
@@ -62,5 +78,22 @@ export class GraphMarkButtonComponent {
   public readonly locate = input.required<() => Box | null>();
   public readonly pressed = output<Event>();
 
-  protected readonly box = signal<Box | null>(null);
+  protected readonly box = signal<Box | null>(null, { equal: sameBox });
+  private timer: ReturnType<typeof setInterval> | undefined;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.stop());
+  }
+
+  protected follow(): void {
+    this.box.set(this.locate()());
+    clearInterval(this.timer);
+    this.timer = setInterval(() => this.box.set(this.locate()()), FOLLOW_MS);
+  }
+
+  protected stop(): void {
+    clearInterval(this.timer);
+    this.timer = undefined;
+    this.box.set(null);
+  }
 }

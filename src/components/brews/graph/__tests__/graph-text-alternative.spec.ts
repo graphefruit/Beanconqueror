@@ -137,16 +137,16 @@ describe('describeMarks', () => {
           {
             id: 'target',
             kind: 'hline',
-            y: 36.5,
+            y: 36,
             axisId: 'weight',
-            label: 'Stop at weight 36.5 g',
+            label: 'Stop at weight 36.0 g',
           },
         ],
         'de',
         t,
       ),
     ).toBe(
-      'Marked: Pre-infusion from 0:00 to 0:06, First drip at 0:07, Stop at weight 36,5 grams, dashed line.',
+      'Marked: Pre-infusion from 0:00 to 0:06, First drip at 0:07, Stop at weight 36,0 grams, dashed line.',
     );
   });
 

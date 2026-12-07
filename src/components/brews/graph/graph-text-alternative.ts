@@ -87,7 +87,7 @@ export function describeMarks(
         });
       case 'hline':
         return t('A11Y.GRAPH_MARK_STOP_AT_WEIGHT', {
-          weight: numberText(mark.y ?? 0, language, { max: 1 }),
+          weight: numberText(mark.y ?? 0, language, { min: 1, max: 1 }),
         });
       default:
         return t('A11Y.GRAPH_MARK_AT', {

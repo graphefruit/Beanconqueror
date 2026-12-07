@@ -117,6 +117,7 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { firstDripDetected } from '../../../stores/brews/brew-visibility-rules';
 import {
   hasShotEndedByPressure,
   hasShotEndedByWeight,
@@ -1023,6 +1024,27 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
+  /**
+   * A new timer run lets the scale find the first drip again: a time taken
+   * over from a repeated or the last brew, or kept from the run before a
+   * reset, belongs to another shot, and the timer offers no button for it.
+   */
+  private rearmFirstDrip(): void {
+    const form = this.brewComponent;
+    if (
+      !this.baristamode &&
+      form?.brewFirstDripTime &&
+      firstDripDetected(
+        this.data.getPreparation()?.style_type,
+        form.weightDelivered(),
+      )
+    ) {
+      this.data.coffee_first_drip_time = 0;
+      this.data.coffee_first_drip_time_milliseconds = 0;
+      form.brewFirstDripTime.setTime(0, 0);
+    }
+  }
+
   /** Opens the time input of the first drip, from a tap on its mark. */
   public correctFirstDrip(event: Event): void {
     void this.brewComponent?.brewFirstDripTime?.showTimeOverlay(event);
@@ -1495,6 +1517,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public async timerReset(_event) {
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
+    this.rearmFirstDrip();
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     const temperatureDevice: TemperatureDevice =
@@ -2187,6 +2210,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
+    this.rearmFirstDrip();
 
     // Reset webhook flag here (not in attachToScaleWeightChange) so a
     // scale reconnect mid-shot cannot re-arm the webhook.

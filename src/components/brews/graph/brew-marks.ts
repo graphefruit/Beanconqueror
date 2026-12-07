@@ -112,7 +112,7 @@ export function brewMarks(
       y: target,
       axisId: 'weight',
       label: t('GRAPH_MARK_STOP_AT_WEIGHT', {
-        weight: numberText(target, language, { max: 1 }),
+        weight: numberText(target, language, { min: 1, max: 1 }),
       }),
     });
   }
@@ -158,18 +158,6 @@ export function markExtent(
     }
   }
   return extent;
-}
-
-/**
- * Whether the app sets the first drip itself: an espresso whose weight a
- * scale or machine delivers. Then the timer offers no button for it; the
- * time is changed by a tap on its mark.
- */
-export function firstDripDetected(
-  style: PREPARATION_STYLE_TYPE | undefined,
-  weightDelivered: boolean,
-): boolean {
-  return style === PREPARATION_STYLE_TYPE.ESPRESSO && weightDelivered;
 }
 
 /**

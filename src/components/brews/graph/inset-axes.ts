@@ -6,6 +6,7 @@
  */
 import type uPlot from 'uplot';
 
+import type { Box } from './brew-chart-port';
 import { pixelRatio } from './overlays/uplot-plugin';
 import type { AxisId } from './series-def';
 
@@ -82,6 +83,14 @@ export function groundOf(el: Element | null): string | null {
   return null;
 }
 
+/** The boxes of the values each chart drew last, in CSS pixels. */
+const drawnValues = new WeakMap<uPlot, Box[]>();
+
+/** Where the values of `u` stand, in CSS pixels; none before it drew. */
+export function valueBoxes(u: uPlot): readonly Box[] {
+  return drawnValues.get(u) ?? [];
+}
+
 export interface InsetAxis {
   /** uPlot axis index; its scale is the axis id. */
   index: number;
@@ -123,6 +132,8 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
     const px = spec.k * pixelRatio(u);
     const { left, top, width, height } = u.bbox;
     const plot = { top, bottom: top + height };
+    const ratio = pixelRatio(u);
+    const boxes: Box[] = [];
     ctx.save();
     ctx.font = `${Math.round(FONT_PX * px)}px ${spec.font}`;
     ctx.lineJoin = 'round';
@@ -158,6 +169,13 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
       columns.forEach((column, i) => {
         ctx.fillStyle = column.colour;
         for (const label of column.labels) {
+          const w = ctx.measureText(label.text).width;
+          boxes.push({
+            x: (side === 'left' ? xs[i] : xs[i] - w) / ratio,
+            y: (label.y - (FONT_PX * px) / 2) / ratio,
+            w: w / ratio,
+            h: (FONT_PX * px) / ratio,
+          });
           if (spec.halo) {
             ctx.strokeText(label.text, xs[i], label.y);
           }
@@ -166,6 +184,7 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
       });
     }
     ctx.restore();
+    drawnValues.set(u, boxes);
   };
   // Under the lines, just outside the plot, so a line at zero stays visible.
   const drawAxes = (u: uPlot): void => {
