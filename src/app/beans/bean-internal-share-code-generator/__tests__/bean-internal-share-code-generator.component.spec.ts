@@ -22,6 +22,7 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
   let writeNFCData: jasmine.Spy;
   let copyToClipboard: jasmine.Spy;
   let shareImage: jasmine.Spy;
+  let showMessageWithDetails: jasmine.Spy;
   let fixture: ComponentFixture<BeanInternalShareCodeGeneratorComponent>;
 
   beforeEach(() => {
@@ -29,6 +30,9 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     writeNFCData = jasmine.createSpy('writeNFCData');
     copyToClipboard = jasmine.createSpy('copyToClipboard');
     shareImage = jasmine.createSpy('shareImage');
+    showMessageWithDetails = jasmine
+      .createSpy('showMessageWithDetails')
+      .and.resolveTo();
     TestBed.configureTestingModule({
       imports: [
         BeanInternalShareCodeGeneratorComponent,
@@ -41,6 +45,7 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
           provide: UIAlert,
           useValue: {
             withLoadingSpinner: <T>(action: () => Promise<T>) => action(),
+            showMessageWithDetails,
           },
         },
         { provide: NfcService, useValue: { writeNFCData } },
@@ -100,6 +105,24 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     await fixture.whenStable();
     image = await qrImage();
     expect(image.alt).toBe('QR code of Alpha Filter: Repeat last brew');
+  });
+
+  it('tells the user when the QR code cannot be drawn', async () => {
+    // More data than a QR code holds makes the encoder fail.
+    shareCode.and.resolveTo('X'.repeat(5000));
+
+    await open();
+    for (let i = 0; i < 50 && showMessageWithDetails.calls.count() === 0; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+      'ERROR_OCCURED',
+      jasmine.objectContaining({ message: jasmine.stringMatching(/too big/) }),
+    );
+    expect((fixture.nativeElement as HTMLElement).querySelector('img'))
+      .withContext('no image without a QR code')
+      .toBeNull();
   });
 
   it('shows nothing when the code could not be saved', async () => {
