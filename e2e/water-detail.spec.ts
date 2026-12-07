@@ -22,8 +22,9 @@ test('shows the values of the water, and a mineral opens the form at its value',
   await expect(
     page.getByRole('heading', { level: 1, name: WATERS.tap }),
   ).toBeVisible();
-  await expect(page.getByText('8.5 °dH')).toBeVisible();
-  await expect(page.getByText('150 ppm')).toBeVisible();
+  await expect(
+    page.locator('app-water-detail app-value-row .value'),
+  ).toHaveText(['8.5 °dH', '5 °dH', '150 ppm']);
   await expect(
     page.getByRole('heading', { level: 2, name: 'Minerals' }),
   ).toBeVisible();
@@ -54,8 +55,11 @@ test('"Brews with this water" lists its brews, and the sheet has no details', as
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
 
+  // The list stays in the stack below, with the opened card's "…".
   await page
     .getByRole('button', { name: `More actions for ${WATERS.bottled}` })
+    .filter({ visible: true })
+    .last()
     .click();
   const entries = page.getByRole('menuitem');
   await expect(entries.first()).toBeVisible();
@@ -67,9 +71,14 @@ test('"Brews with this water" lists its brews, and the sheet has no details', as
 test('archiving from the page goes back to the list', async ({ page }) => {
   await startWithWaters(page);
   await waterBarAction(page, WATERS.spring, 'Details');
+  await expect(
+    page.getByRole('heading', { level: 1, name: WATERS.spring }),
+  ).toBeVisible();
 
   await page
     .getByRole('button', { name: `More actions for ${WATERS.spring}` })
+    .filter({ visible: true })
+    .last()
     .click();
   await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
 

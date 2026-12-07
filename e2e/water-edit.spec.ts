@@ -102,6 +102,7 @@ test('closing asks before dropping changes, and closes at once without them', as
   await pressHardwareBack(page);
   const question = page.getByRole('alertdialog');
   await question.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(question).toHaveCount(0);
   await expect(waterField(page, 'Name')).toHaveValue('Dropped');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await question.getByRole('button', { name: 'Yes', exact: true }).click();
@@ -123,7 +124,9 @@ test('duplicating a water opens a copy without its photos, saved as a water of i
     page.getByRole('heading', { level: 1, name: 'New water' }),
   ).toBeVisible();
   await expect(waterField(page, 'Name')).toHaveValue(`Copy of ${WATERS.tap}`);
-  await expect(page.getByRole('group', { name: /^Photos/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Photo 1 of/ })).toHaveCount(
+    0,
+  );
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
 
