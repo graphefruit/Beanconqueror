@@ -1,5 +1,6 @@
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { CoveredText } from '../covered-text';
 
 describe('BrewBrewingGraphComponent pressure device on preparation change', () => {
   let component: BrewBrewingGraphComponent;
@@ -137,6 +138,7 @@ describe('BrewBrewingGraphComponent live tiles', () => {
       Object.create(BrewBrewingGraphComponent.prototype),
       {
         brewComponent: { maximizeFlowGraphIsShown: false },
+        formText: new CoveredText(),
         pressureEl: { nativeElement: pressure },
         temperatureEl: { nativeElement: temperature },
       },
