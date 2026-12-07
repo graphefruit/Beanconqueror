@@ -11,11 +11,12 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { lagState } from '../../../../stores/preparations/lag-rules';
+import { StopEntry } from '../../../../stores/preparations/machine-rules';
 import { MachineAddressSheetComponent } from '../machine-address-sheet.component';
 import { MachineDisconnectSheetComponent } from '../machine-disconnect-sheet.component';
-import { MachineLagSheetComponent } from '../machine-lag-sheet.component';
 import { MachineSearchSheetComponent } from '../machine-search-sheet.component';
 import { SHEET_DONE } from '../machine-sheet';
+import { MachineStopSheetComponent } from '../machine-stop-sheet.component';
 import { MachineTestSheetComponent } from '../machine-test-sheet.component';
 import { LagTexts } from '../machine-texts';
 
@@ -70,33 +71,58 @@ describe('machine sheets', () => {
     );
   }
 
-  describe('MachineLagSheetComponent', () => {
-    it('shows a learned lag as its card and answers a reset', () => {
-      const fixture = TestBed.createComponent(MachineLagSheetComponent);
-      fixture.componentRef.setInput('texts', TEXTS);
-      fixture.componentRef.setInput('misses', [0.2, -0.3]);
+  describe('MachineStopSheetComponent', () => {
+    function stop(fields: Partial<StopEntry> = {}, learned = true): StopEntry {
+      const misses = learned ? [0.2, -0.3] : [];
+      return {
+        mode: learned ? 'barista' : 'brew',
+        program: 'P2',
+        weightParam: 'stopAtWeightP2',
+        weight: 40,
+        lag: {
+          key: 'P2',
+          mode: learned ? 'barista' : 'brew',
+          param: 'residualLagTimeP2',
+          seconds: 0.85,
+          reset: 0.9,
+          min: 0,
+          learned,
+          misses,
+          summary: lagState(misses, !learned),
+        },
+        ...fields,
+      };
+    }
+
+    function render(entry: StopEntry, volume?: number) {
+      const fixture = TestBed.createComponent(MachineStopSheetComponent);
+      fixture.componentRef.setInput('title', 'Programm 2');
+      fixture.componentRef.setInput('mode', 'Barista-Modus');
+      fixture.componentRef.setInput('entry', entry);
+      fixture.componentRef.setInput('lagTexts', TEXTS);
+      fixture.componentRef.setInput('volume', volume);
+      fixture.componentRef.setInput('language', 'de');
       fixture.detectChanges();
-      const element = fixture.nativeElement as HTMLElement;
+      return { fixture, element: fixture.nativeElement as HTMLElement };
+    }
+
+    function toggle(element: HTMLElement, index: number, checked: boolean) {
+      element
+        .querySelectorAll('ion-toggle')
+        [index].dispatchEvent(
+          new CustomEvent('ionChange', { detail: { checked } }),
+        );
+    }
+
+    it('names program and mode and answers the weight on Save', () => {
+      const { fixture, element } = render(stop());
 
       expect(element.querySelector('[role=heading]')?.textContent).toBe(
         'Programm 2',
       );
-      expect(element.querySelector('app-stepper')).toBeNull();
-      buttonNamed(element, 'Zurücksetzen auf 0,90 s').click();
-
-      expect(dismiss).toHaveBeenCalledWith('reset', SHEET_DONE);
-    });
-
-    it('sets a lag by hand with a stepper and answers it on Save', () => {
-      const fixture = TestBed.createComponent(MachineLagSheetComponent);
-      fixture.componentRef.setInput('texts', TEXTS);
-      fixture.componentRef.setInput('stepper', true);
-      fixture.componentRef.setInput('seconds', 0.85);
-      fixture.componentRef.setInput('min', 0.1);
-      fixture.detectChanges();
-      const element = fixture.nativeElement as HTMLElement;
-
-      expect(element.querySelector('app-lag-card')).toBeNull();
+      expect(element.querySelector('ion-title')?.textContent).toContain(
+        'Barista-Modus',
+      );
       const plus = [...element.querySelectorAll('app-stepper button')].at(
         -1,
       ) as HTMLButtonElement;
@@ -104,16 +130,107 @@ describe('machine sheets', () => {
       fixture.detectChanges();
       buttonNamed(element, 'SAVE').click();
 
-      expect(dismiss).toHaveBeenCalledWith({ set: 0.9 }, SHEET_DONE);
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 40.5, lag: 0.85 },
+        SHEET_DONE,
+      );
+    });
+
+    it('shows a learned lag as its card and answers a reset', () => {
+      const { element } = render(stop());
+
+      expect(element.querySelectorAll('app-stepper').length).toBe(1);
+      buttonNamed(element, 'Zurücksetzen auf 0,90 s').click();
+
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 40, lag: 0.9, reset: true },
+        SHEET_DONE,
+      );
+    });
+
+    it('sets the lag of a new brew with a stepper and resets it in the sheet', () => {
+      const { fixture, element } = render(stop({}, false));
+      const focus = spyOn(HTMLElement.prototype, 'focus');
+
+      expect(element.querySelector('app-lag-card')).toBeNull();
+      buttonNamed(element, 'PREPARATION_MACHINE_LAG_RESET').click();
+      fixture.detectChanges();
+
+      expect(
+        buttonNamed(element, 'PREPARATION_MACHINE_LAG_RESET'),
+      ).toBeUndefined();
+      // The button goes; the focus moves to the lag instead of being lost.
+      expect(
+        (focus.calls.mostRecent().object as HTMLElement).classList,
+      ).toContain('stepper');
+      buttonNamed(element, 'SAVE').click();
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 40, lag: 0.9 },
+        SHEET_DONE,
+      );
+    });
+
+    it('switches the stop off with what then happens to the shot', () => {
+      const { fixture, element } = render(stop(), 60);
+
+      toggle(element, 0, false);
+      fixture.detectChanges();
+
+      expect(element.querySelector('.m-row .m-value')?.textContent).toBe(
+        'PREPARATION_MACHINE_STOP_OFF_VOLUME',
+      );
+      expect(element.querySelectorAll('app-stepper').length).toBe(0);
+      buttonNamed(element, 'SAVE').click();
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 0, lag: 0.85 },
+        SHEET_DONE,
+      );
+    });
+
+    it('switches on at a double espresso and says to stop manual by hand', () => {
+      const { fixture, element } = render(stop({ program: 'M', weight: 0 }));
+
+      expect(element.querySelector('.m-row .m-value')?.textContent).toBe(
+        'PREPARATION_MACHINE_STOP_OFF_HAND',
+      );
+      toggle(element, 0, true);
+      fixture.detectChanges();
+      buttonNamed(element, 'SAVE').click();
+
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 36, lag: 0.85 },
+        SHEET_DONE,
+      );
+    });
+
+    it('warns when the programmed volume ends the shot first', () => {
+      const { element } = render(stop(), 38);
+
+      expect(element.textContent).toContain('PREPARATION_MACHINE_STOP_VOLUME');
+      expect(element.querySelector('.warn')?.textContent).toContain(
+        'PREPARATION_MACHINE_STOP_VOLUME_SMALL',
+      );
+      expect(render(stop(), 45).element.querySelector('.warn')).toBeNull();
+    });
+
+    it('gives a Xenia its "Brew by weight" switch', () => {
+      const { fixture, element } = render(
+        stop({ program: 'single', brewByWeight: false }, false),
+      );
+
+      toggle(element, 1, true);
+      fixture.detectChanges();
+      buttonNamed(element, 'SAVE').click();
+
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 40, lag: 0.85, brewByWeight: true },
+        SHEET_DONE,
+      );
     });
 
     it('closes without an answer', () => {
-      const fixture = TestBed.createComponent(MachineLagSheetComponent);
-      fixture.componentRef.setInput('texts', TEXTS);
-      fixture.detectChanges();
-      (fixture.nativeElement as HTMLElement)
-        .querySelector<HTMLElement>('ion-buttons ion-button')
-        .click();
+      const { element } = render(stop());
+      element.querySelector<HTMLElement>('ion-buttons ion-button').click();
 
       expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
     });

@@ -219,8 +219,6 @@ export class BaristaPage implements OnInit, OnDestroy {
     }, 1000);
     setTimeout(() => {
       this.showLagTime();
-
-      this.checkIfHintShallBeShown();
     }, 5000);
 
     let updateSanremoYouTicker = 0;
@@ -562,34 +560,8 @@ export class BaristaPage implements OnInit, OnDestroy {
   public async showPreparationEdit() {
     const preparation: Preparation = this.data.getPreparation();
     await this.uiPreparationHelper.connectDevice(preparation);
-  }
-
-  private async checkIfHintShallBeShown() {
-    if (!this.isSanremoConnected()) {
-      return;
-    }
-
-    const device = this.brewBrewing?.brewBrewingPreparationDeviceEl
-      ?.preparationDevice as SanremoYOUDevice;
-    if (!device.showInformationHintForBrewByWeightMode()) {
-      //Nothing to do we already showed it
-      return;
-    }
-
-    //We got no scale, so ask user to connect one.
-    const choice = await this.uiAlert.showConfirmWithYesNoTranslation(
-      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.BREW_BY_WEIGHT_HINT',
-      'INFORMATION',
-      'DONT_SHOW_AGAIN',
-      'SKIP',
-      true,
-    );
-    if (choice !== 'YES') {
-      return;
-    }
-
-    //Barista pressed don't show again.
-    await this.brewBrewing?.brewBrewingPreparationDeviceEl.setBaristaHintHasBeenShown();
+    // The machine page sets the same weights per program.
+    this.brewBrewing?.brewBrewingPreparationDeviceEl?.baristaWeightsFromMachine();
   }
 
   private async checkIfScaleIsConnected() {

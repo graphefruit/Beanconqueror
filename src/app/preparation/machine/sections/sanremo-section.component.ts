@@ -74,7 +74,6 @@ import { openSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
 import { appLanguage } from '../../../sanremo/sr-text';
 import { SrValueSheetComponent } from '../../../sanremo/sr-value-sheet.component';
 import { openChoice } from '../../../settings/group/open-choice';
-import { MachineLags, ShownLag } from '../machine-lags';
 import { MachineWrites } from '../machine-writes';
 import { SanremoFirmwareComponent } from '../sanremo/sanremo-firmware.component';
 import {
@@ -119,7 +118,7 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
 /**
  * The Sanremo YOU part of the machine page (concept K9 V4, k9-sanremo and
  * k9-sr-*): what the machine reports, its firmware, temperatures and steam,
- * the scheduler, the profiles, the lag per program, and care and energy.
+ * the scheduler, the profiles, and care and energy.
  * Profiles, care and energy belong to custom; care and energy wait for the
  * machine to report YOUmod. Unlike k9-sr-weg, what the machine cannot answer
  * now stays in view greyed out, and fills in once it answers. Every command
@@ -239,31 +238,6 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
       </div>
     }
 
-    <h2 class="bq-section-title">
-      {{ 'PREPARATION_MACHINE_LAG_PER_PROGRAM' | translate }}
-    </h2>
-    <div class="m-card">
-      @for (lag of lagRows(); track lag.entry.key) {
-        <button
-          type="button"
-          class="m-navrow"
-          aria-haspopup="dialog"
-          (click)="open(lag)"
-        >
-          <span class="m-texts">
-            <span class="m-label">{{ lag.texts.label }}</span>
-            <span class="m-value">{{ lag.texts.title }}</span>
-          </span>
-          <ion-icon
-            [flipRtl]="true"
-            name="chevron-forward-outline"
-            aria-hidden="true"
-          />
-        </button>
-      }
-    </div>
-    <p class="m-intro">{{ 'PREPARATION_MACHINE_TARGET_HINT' | translate }}</p>
-
     @if (parts().care !== 'hidden') {
       <h2 class="bq-section-title">
         {{ 'SANREMO_MACHINE_CARE' | translate }}
@@ -294,7 +268,6 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
   `,
 })
 export class MachineSanremoSectionComponent {
-  private readonly lags = inject(MachineLags);
   private readonly library = inject(SanremoLibraryStore);
   private readonly profiles = inject(SanremoProfileStore);
   private readonly machines = inject(SanremoMachines);
@@ -377,7 +350,6 @@ export class MachineSanremoSectionComponent {
     return typeof percent === 'number' ? percent : SANREMO_DECK_LIGHT_DEFAULT;
   });
 
-  protected readonly lagRows = computed(() => this.lags.of(this.preparation()));
   protected readonly counts = computed(() =>
     profileCounts(this.library.profiles(), this.profiles.profiles().length),
   );
@@ -928,10 +900,6 @@ export class MachineSanremoSectionComponent {
       void this.toast.showInfoToast(sentKey);
     }
     return true;
-  }
-
-  protected open(lag: ShownLag): void {
-    void this.lags.open(this.preparation(), lag, !lag.entry.learned);
   }
 
   /** What the machine reports now, as text with its unit. */

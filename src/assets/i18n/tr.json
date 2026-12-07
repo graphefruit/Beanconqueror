@@ -1065,8 +1065,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Hedef demleme ağırlığını gram cinsinden girin",
             "LAST_SHOT": "Son doz",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode yalnızca tartı bağlantısı ile çalışır, lütfen bir tartı bağlayın.",
-            "WE_COULD_NOT_CONNECT": "Makineye bağlanamadık",
-            "BREW_BY_WEIGHT_HINT": "Hedef ağırlıkta demlemenin durabilmesi için programlanan hacim (mL), gram cinsinden hedef ağırlıktan yüksek olmalıdır. Durum böyle değilse, lütfen hacmi mL cinsinden ayarlayın."
+            "WE_COULD_NOT_CONNECT": "Makineye bağlanamadık"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"

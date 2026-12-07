@@ -1065,8 +1065,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Angi målvekt for brygging i gram",
             "LAST_SHOT": "Siste brygg",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode fungerer bare med en tilkoblet vekt, vennligst koble til en",
-            "WE_COULD_NOT_CONNECT": "Vi kunne ikke koble til maskinen",
-            "BREW_BY_WEIGHT_HINT": "Det programmerte volumet i ml må være høyere enn målvekten i gram for at brygget skal stoppe ved den angitte vekten. Hvis dette ikke er tilfellet, vennligst juster volumet i ml."
+            "WE_COULD_NOT_CONNECT": "Vi kunne ikke koble til maskinen"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"

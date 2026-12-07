@@ -2,7 +2,9 @@ import { LagState, LagSummary } from '../../../stores/preparations/lag-rules';
 import {
   LagEntry,
   secondsText,
+  StopEntry,
 } from '../../../stores/preparations/machine-rules';
+import { StopProgram } from '../../../stores/preparations/stop-weight-rules';
 
 /** Translates a key with its parameters, as TranslateService.instant does. */
 export type Translate = (
@@ -41,14 +43,12 @@ function gramsText(grams: number, language: string): string {
   return `${number}\u00a0g`;
 }
 
-const LABEL_KEYS: Record<LagEntry['key'], string> = {
+const LABEL_KEYS: Record<StopProgram, string> = {
   P1: 'PREPARATION_MACHINE_PROGRAM_P1',
   P2: 'PREPARATION_MACHINE_PROGRAM_P2',
   P3: 'PREPARATION_MACHINE_PROGRAM_P3',
   M: 'PREPARATION_MACHINE_PROGRAM_M',
-  brewing: 'PREPARATION_MACHINE_PROGRAM_BREWING',
-  single: 'PREPARATION_MACHINE_LAG',
-  preset: 'PREPARATION_MACHINE_PRESET',
+  single: 'PREPARATION_MACHINE_STOP_AT_WEIGHT',
 };
 
 /**
@@ -113,8 +113,57 @@ export function lagTexts(
       summary.state === 'unstable'
         ? translate('PREPARATION_MACHINE_LAG_UNSTABLE_HINT')
         : '',
-    reset: translate('PREPARATION_MACHINE_LAG_RESET', {
-      seconds: secondsText(entry.reset, language),
-    }),
+    // Offered only where it changes something (V5 T7 point 2).
+    reset:
+      Math.round(entry.seconds * 100) !== Math.round(entry.reset * 100)
+        ? translate('PREPARATION_MACHINE_LAG_RESET', {
+            seconds: secondsText(entry.reset, language),
+          })
+        : '',
+  };
+}
+
+/** Grams to one decimal with the unit, e.g. "36,0 g". */
+export function weightText(grams: number, language: string): string {
+  const number = new Intl.NumberFormat(language, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(grams);
+  return `${number}\u00a0g`;
+}
+
+/** The texts of a program in a mode, for its row and its sheet. */
+export interface StopTexts {
+  /** "Program 1", or "Stop at weight" for a machine without programs. */
+  readonly label: string;
+  /** "36.0 g · Lag 0.90 s · settled", or "Off". */
+  readonly value: string;
+  readonly lag: LagTexts;
+}
+
+/**
+ * What the page says about one program: the weight it stops at with its lag
+ * and, when learned, how the lag is doing; only "Off" when it does not stop.
+ */
+export function stopTexts(
+  entry: StopEntry,
+  translate: Translate,
+  language: string,
+): StopTexts {
+  const lag = lagTexts(entry.lag, translate, language);
+  const parts =
+    entry.weight > 0
+      ? [
+          weightText(entry.weight, language),
+          translate('PREPARATION_MACHINE_LAG_SHORT', { seconds: lag.seconds }),
+          ...(entry.lag.learned
+            ? [translate(STATE_KEYS[entry.lag.summary.state])]
+            : []),
+        ]
+      : [translate('PREPARATION_MACHINE_STOP_OFF')];
+  return {
+    label: translate(LABEL_KEYS[entry.program]),
+    value: parts.join(' · '),
+    lag,
   };
 }

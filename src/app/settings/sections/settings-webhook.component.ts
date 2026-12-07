@@ -2,7 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -32,8 +34,11 @@ import { ControlDescriptionDirective } from '../../../directive/control-descript
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../enums/settings/webhookAuthType';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
+import { secondsText } from '../../../stores/preparations/machine-rules';
 import {
   isPlainHttpUrl,
+  WEBHOOK_LAG,
+  webhookLag,
   webhookUrlWithScheme,
 } from '../../../stores/settings/settings-rules';
 import { openChoice } from '../group/open-choice';
@@ -98,6 +103,31 @@ export class SettingsWebhookComponent {
   protected readonly isPlainHttp = computed(() =>
     isPlainHttpUrl(this.settings().brew_by_weight_webhook?.url),
   );
+  private readonly lag = computed(() =>
+    webhookLag(this.settings().brew_by_weight_webhook),
+  );
+  private readonly lagRow = viewChild('lagRow', {
+    read: ElementRef<HTMLElement>,
+  });
+  protected readonly lagSeconds = computed(() =>
+    secondsText(this.lag(), this.language()),
+  );
+  protected readonly resetSeconds = computed(() =>
+    secondsText(WEBHOOK_LAG, this.language()),
+  );
+  protected readonly lagChanged = computed(() => this.lag() !== WEBHOOK_LAG);
+
+  /** Starts learning the lag again; the focus stays with the lag. */
+  protected async resetLag(): Promise<void> {
+    await this.editor.change({
+      brew_by_weight_webhook: { learnedLagTime: WEBHOOK_LAG },
+    });
+    this.lagRow()?.nativeElement.focus();
+  }
+
+  private language(): string {
+    return this.translate.currentLang || this.translate.defaultLang || 'en';
+  }
 
   protected async chooseAuthType(): Promise<void> {
     const current = this.settings().brew_by_weight_webhook.authType;

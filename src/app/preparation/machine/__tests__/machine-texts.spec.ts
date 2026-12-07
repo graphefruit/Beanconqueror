@@ -1,6 +1,9 @@
 import { lagState } from '../../../../stores/preparations/lag-rules';
-import { LagEntry } from '../../../../stores/preparations/machine-rules';
-import { lagTexts, Translate } from '../machine-texts';
+import {
+  LagEntry,
+  StopEntry,
+} from '../../../../stores/preparations/machine-rules';
+import { lagTexts, stopTexts, Translate, weightText } from '../machine-texts';
 
 /** Writes the key with its parameters, so a test sees both. */
 const translate: Translate = (key, params) =>
@@ -11,6 +14,7 @@ function entry(fields: Partial<LagEntry>): LagEntry {
   const learned = fields.learned ?? true;
   return {
     key: 'P1',
+    mode: 'barista',
     param: 'residualLagTimeP1',
     seconds: 0.9,
     reset: 0.9,
@@ -40,7 +44,11 @@ describe('lagTexts', () => {
       'PREPARATION_MACHINE_LAG_ALT_OTHER {"count":6,"within":6,"mean":"+0,1\u00a0g"}',
     );
     expect(texts.hint).toBe('');
-    expect(texts.reset).toBe(
+  });
+
+  it('offers to reset only a lag that is not at its start value', () => {
+    expect(lagTexts(entry({}), translate, 'de').reset).toBe('');
+    expect(lagTexts(entry({ seconds: 0.85 }), translate, 'de').reset).toBe(
       'PREPARATION_MACHINE_LAG_RESET {"seconds":"0,90\u00a0s"}',
     );
   });
@@ -88,13 +96,66 @@ describe('lagTexts', () => {
 
   it('has no origin and no chart for a value the user set without shots', () => {
     const texts = lagTexts(
-      entry({ key: 'brewing', learned: false }),
+      entry({ key: 'single', mode: 'brew', learned: false }),
       translate,
       'en',
     );
-    expect(texts.label).toBe('PREPARATION_MACHINE_PROGRAM_BREWING');
+    expect(texts.label).toBe('PREPARATION_MACHINE_STOP_AT_WEIGHT');
     expect(texts.title).toContain('PREPARATION_MACHINE_LAG_FIXED');
     expect(texts.origin).toBe('');
     expect(texts.alt).toBe('');
+  });
+});
+
+describe('stopTexts', () => {
+  function stop(
+    fields: Partial<StopEntry>,
+    lag: Partial<LagEntry> = {},
+  ): StopEntry {
+    return {
+      mode: 'barista',
+      program: 'P1',
+      weightParam: 'stopAtWeightP1',
+      weight: 36,
+      lag: entry({ misses: [0.1, 0, -0.1, 0.2, 0], ...lag }),
+      ...fields,
+    };
+  }
+
+  it('gives a program its weight, lag and how the lag is doing', () => {
+    expect(stopTexts(stop({}), translate, 'de')).toEqual(
+      jasmine.objectContaining({
+        label: 'PREPARATION_MACHINE_PROGRAM_P1',
+        value:
+          '36,0\u00a0g · PREPARATION_MACHINE_LAG_SHORT {"seconds":"0,90\u00a0s"} · PREPARATION_MACHINE_LAG_SETTLED',
+      }),
+    );
+  });
+
+  it('leaves the state out for a lag the user sets', () => {
+    expect(
+      stopTexts(
+        stop({ mode: 'brew', program: 'single' }, { learned: false }),
+        translate,
+        'en',
+      ),
+    ).toEqual(
+      jasmine.objectContaining({
+        label: 'PREPARATION_MACHINE_STOP_AT_WEIGHT',
+        value:
+          '36.0\u00a0g · PREPARATION_MACHINE_LAG_SHORT {"seconds":"0.90\u00a0s"}',
+      }),
+    );
+  });
+
+  it('says only "Off" for a program that does not stop', () => {
+    expect(stopTexts(stop({ weight: 0 }), translate, 'en').value).toBe(
+      'PREPARATION_MACHINE_STOP_OFF',
+    );
+  });
+
+  it('writes grams to one decimal in the language', () => {
+    expect(weightText(38, 'de')).toBe('38,0\u00a0g');
+    expect(weightText(36.46, 'en')).toBe('36.5\u00a0g');
   });
 });

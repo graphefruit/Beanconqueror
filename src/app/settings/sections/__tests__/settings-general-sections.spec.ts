@@ -345,6 +345,40 @@ describe('settings sections of the general tab', () => {
       ]);
     });
 
+    it('shows the learned lag of the predictive stop and resets it', async () => {
+      await harness.field<SettingsEditor>('editor').change({
+        brew_by_weight_webhook: { predictiveMode: true, learnedLagTime: 0.65 },
+      });
+      await harness.settle();
+      const reset = () =>
+        [...harness.element.querySelectorAll('ion-button')].find((button) =>
+          button.textContent.includes('0.50'),
+        );
+      expect(harness.element.textContent).toContain('Lag 0.65\u00a0s');
+      const focus = spyOn(HTMLElement.prototype, 'focus');
+
+      reset().click();
+      await harness.settle();
+
+      expect(harness.stored().brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+      expect(reset()).toBeUndefined();
+      // The button goes; the focus moves to the lag instead of being lost.
+      expect((focus.calls.mostRecent().object as HTMLElement).tagName).toBe(
+        'ION-LABEL',
+      );
+    });
+
+    it('shows the start lag while nothing was learned, without a reset', async () => {
+      // A new installation stores 0.
+      await harness.field<SettingsEditor>('editor').change({
+        brew_by_weight_webhook: { predictiveMode: true, learnedLagTime: 0 },
+      });
+      await harness.settle();
+
+      expect(harness.element.textContent).toContain('Lag 0.50\u00a0s');
+      expect(harness.element.textContent).not.toContain('Reset to');
+    });
+
     it('tests nothing without an address', async () => {
       await harness.field<SettingsEditor>('editor').change({
         brew_by_weight_webhook: { url: ' ' },

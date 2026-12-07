@@ -1065,8 +1065,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "目標抽出重量をグラムで入力",
             "LAST_SHOT": "最後のショット",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "バリスタモードはスケールが接続されている場合のみ動作します。スケールを接続してください。",
-            "WE_COULD_NOT_CONNECT": "マシンに接続できませんでした",
-            "BREW_BY_WEIGHT_HINT": "ショットを設定重量で停止するには、ml 単位のプログラムボリュームが目標重量（g）より大きくなければなりません。そうでない場合は ml 単位のボリュームを調整してください。"
+            "WE_COULD_NOT_CONNECT": "マシンに接続できませんでした"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"

@@ -4,7 +4,10 @@ import { DEFAULT_GRAPH_COLORS } from '../../data/defaultGraphColors';
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { VISUALIZER_SERVER_ENUM } from '../../enums/settings/visualizerServer';
 import { IGraphColors } from '../../interfaces/settings/iGraphColors';
-import { ISettings } from '../../interfaces/settings/iSettings';
+import {
+  BrewByWeightWebhookConfig,
+  ISettings,
+} from '../../interfaces/settings/iSettings';
 import { DeepReadonly, toPlainData } from '../core/read-only';
 
 /** Some fields of `T`; a nested object names only the fields that change. */
@@ -178,6 +181,44 @@ export function webhookUrlWithScheme(
 
 export function isPlainHttpUrl(url: string | undefined): boolean {
   return url?.trim().startsWith('http://') ?? false;
+}
+
+/** The lag the webhook starts with and "Reset" sets, in seconds. */
+export const WEBHOOK_LAG = 0.5;
+
+/**
+ * The lag of the webhook's predictive stop: the learned value, the start
+ * value while none was learned (a new installation stores 0).
+ */
+export function webhookLag(
+  webhook: Pick<BrewByWeightWebhookConfig, 'learnedLagTime'> | undefined,
+): number {
+  const learned = webhook?.learnedLagTime;
+  return typeof learned === 'number' && Number.isFinite(learned) && learned > 0
+    ? learned
+    : WEBHOOK_LAG;
+}
+
+/**
+ * Whether a finished shot teaches the webhook its lag: only a new brew whose
+ * stop the webhook predicted, i.e. predictive mode on, no machine the app
+ * stops itself, and frames of the prediction. The barista mode does not use
+ * the webhook; its frames belong to the Sanremo.
+ */
+export function webhookLearns(shot: {
+  readonly webhook:
+    Pick<BrewByWeightWebhookConfig, 'active' | 'predictiveMode'> | undefined;
+  readonly baristaMode: boolean;
+  readonly machineConnected: boolean;
+  readonly frames: number;
+}): boolean {
+  return (
+    shot.webhook?.active === true &&
+    shot.webhook.predictiveMode === true &&
+    !shot.baristaMode &&
+    !shot.machineConnected &&
+    shot.frames > 0
+  );
 }
 
 /** The default colors of one graph; all defaults when none were stored. */

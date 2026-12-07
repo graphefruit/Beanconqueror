@@ -20,6 +20,8 @@ import {
   rangePin,
   repairImportedSettings,
   visualizerServerChange,
+  webhookLag,
+  webhookLearns,
   webhookUrlWithScheme,
   withPatch,
 } from '../settings-rules';
@@ -319,5 +321,57 @@ describe('settings rules', () => {
       expect(settings.brew_rating_steps).toBe(0.5);
       expect(settings.bean_rating_steps).toBe(0.1);
     });
+  });
+});
+
+describe('webhookLag', () => {
+  it('uses the learned lag', () => {
+    expect(webhookLag({ learnedLagTime: 0.65 })).toBe(0.65);
+  });
+
+  it('starts from half a second while nothing was learned', () => {
+    // A new installation stores 0, an old one gets 0.5 when it loads.
+    expect(webhookLag({ learnedLagTime: 0 })).toBe(0.5);
+    expect(webhookLag(undefined)).toBe(0.5);
+    expect(webhookLag({ learnedLagTime: Number.NaN })).toBe(0.5);
+  });
+});
+
+describe('webhookLearns', () => {
+  const shot = {
+    webhook: { active: true, predictiveMode: true },
+    baristaMode: false,
+    machineConnected: false,
+    frames: 12,
+  };
+
+  it('learns from a new brew whose stop the webhook predicted', () => {
+    expect(webhookLearns(shot)).toBeTrue();
+  });
+
+  it('learns nothing in the barista mode, which does not use the webhook', () => {
+    expect(webhookLearns({ ...shot, baristaMode: true })).toBeFalse();
+  });
+
+  it('learns nothing when the app stops a machine itself', () => {
+    // Then the frames are those of the machine, not of the webhook.
+    expect(webhookLearns({ ...shot, machineConnected: true })).toBeFalse();
+  });
+
+  it('learns nothing without predictive mode, webhook or frames', () => {
+    expect(
+      webhookLearns({
+        ...shot,
+        webhook: { active: true, predictiveMode: false },
+      }),
+    ).toBeFalse();
+    expect(
+      webhookLearns({
+        ...shot,
+        webhook: { active: false, predictiveMode: true },
+      }),
+    ).toBeFalse();
+    expect(webhookLearns({ ...shot, webhook: undefined })).toBeFalse();
+    expect(webhookLearns({ ...shot, frames: 0 })).toBeFalse();
   });
 });

@@ -1065,8 +1065,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "以克为单位输入目标萃取量",
             "LAST_SHOT": "上一杯",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode is just working with connected scale, please connect one",
-            "WE_COULD_NOT_CONNECT": "我们无法连接到机器。",
-            "BREW_BY_WEIGHT_HINT": "The programmed volume in ml must be higher than the target weight in grams for the shot to stop at the set weight. If its not the case, please adjust the volume in ml."
+            "WE_COULD_NOT_CONNECT": "我们无法连接到机器。"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"

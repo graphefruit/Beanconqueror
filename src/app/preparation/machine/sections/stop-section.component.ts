@@ -1,0 +1,158 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  OnInit,
+  signal,
+} from '@angular/core';
+
+import { IonIcon, IonModalToken, NavController } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { chevronForwardOutline } from 'ionicons/icons';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { programVolume } from '../../../../stores/preparations/stop-weight-rules';
+import { SanremoMachines } from '../../../sanremo/sanremo-machines.service';
+import { MachineStops, ShownStop } from '../machine-stops';
+
+/**
+ * "Stop at weight" of a machine the app stops itself (V5 T7, Lars 07.12.):
+ * the barista mode and new brews apart, each program a row with its weight
+ * and lag that opens its sheet; for new brews also what they start from.
+ * A Sanremo YOU adds the way to the statistics of its barista mode.
+ */
+@Component({
+  selector: 'app-machine-stop-section',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TranslatePipe, IonIcon],
+  styleUrl: './machine-section.scss',
+  template: `
+    <h2 class="bq-section-title">
+      {{ 'PREPARATION_MACHINE_STOP_AT_WEIGHT' | translate }}
+    </h2>
+    @for (part of parts(); track part.mode; let first = $first) {
+      <h3 class="m-part" [class.m-part-next]="!first">{{ part.title }}</h3>
+      <div class="m-card">
+        @if (part.mode === 'brew') {
+          <button
+            type="button"
+            class="m-navrow"
+            aria-haspopup="dialog"
+            (click)="chooseStart()"
+          >
+            <span class="m-texts">
+              <span class="m-label">{{
+                'PREPARATION_MACHINE_STOP_START' | translate
+              }}</span>
+              <span class="m-value">{{ startKey() | translate }}</span>
+            </span>
+            <ion-icon
+              [flipRtl]="true"
+              name="chevron-forward-outline"
+              aria-hidden="true"
+            />
+          </button>
+        }
+        @for (stop of part.stops; track stop.entry.program) {
+          <button
+            type="button"
+            class="m-navrow"
+            aria-haspopup="dialog"
+            (click)="open(stop)"
+          >
+            <span class="m-texts">
+              <span class="m-label">{{ stop.texts.label }}</span>
+              <span class="m-value">{{ stop.texts.value }}</span>
+            </span>
+            <ion-icon
+              [flipRtl]="true"
+              name="chevron-forward-outline"
+              aria-hidden="true"
+            />
+          </button>
+        }
+      </div>
+    }
+    @if (statistics()) {
+      <div class="m-card m-gap">
+        <button type="button" class="m-navrow" (click)="openStatistics()">
+          <span class="m-texts">
+            <span class="m-label">{{
+              'BARISTAMODE_STATISTICS.TITLE' | translate
+            }}</span>
+          </span>
+          <ion-icon
+            [flipRtl]="true"
+            name="chevron-forward-outline"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    }
+  `,
+})
+export class MachineStopSectionComponent implements OnInit {
+  private readonly stops = inject(MachineStops);
+  private readonly machines = inject(SanremoMachines);
+  private readonly navController = inject(NavController);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly hostModal = inject(IonModalToken, { optional: true });
+
+  public readonly preparation = input.required<DeepReadonly<IPreparation>>();
+
+  private readonly sanremo = computed(
+    () =>
+      this.preparation().connectedPreparationDevice.type ===
+      PreparationDeviceType.SANREMO_YOU,
+  );
+  protected readonly parts = computed(() =>
+    this.stops.parts(this.preparation()),
+  );
+  protected readonly startKey = computed(() =>
+    this.stops.startKey(this.preparation()),
+  );
+  // Over the barista mode, its statistics are a tab of that mode already.
+  protected readonly statistics = computed(
+    () => this.sanremo() && !this.hostModal,
+  );
+  /** What the Sanremo YOU answered for its programs' volumes; null when not. */
+  private readonly doses = signal<unknown>(null);
+
+  public constructor() {
+    addIcons({ chevronForwardOutline });
+  }
+
+  public ngOnInit(): void {
+    if (!this.sanremo()) {
+      return;
+    }
+    const machine = this.machines.use(
+      this.preparation().config.uuid,
+      this.destroyRef,
+    );
+    // The device logs a failure and answers null; the sheet then has no volume.
+    void machine?.device.getDoses().then((doses) => this.doses.set(doses));
+  }
+
+  protected chooseStart(): void {
+    void this.stops.chooseStart(this.preparation());
+  }
+
+  protected open(stop: ShownStop): void {
+    const volume = this.sanremo()
+      ? programVolume(this.doses(), stop.entry.program)
+      : undefined;
+    void this.stops.open(this.preparation(), stop, volume);
+  }
+
+  protected openStatistics(): void {
+    void this.navController.navigateForward('/baristamode/statistics');
+  }
+}

@@ -25,6 +25,22 @@
       <p class="bq-state">{{ "BREW_BY_WEIGHT_WEBHOOK.PREDICTIVE_MODE_TOOLTIP" | translate }}</p>
     </ion-toggle>
   </ion-item>
+  @if (settings().brew_by_weight_webhook.predictiveMode) {
+  <!-- What the predictive stop learned so far (V5 T7 point 8). -->
+  <ion-item [lines]="lagChanged() ? 'none' : undefined">
+    <ion-label class="ion-text-wrap" #lagRow tabindex="-1">
+      <span class="field-label">{{ "PREPARATION_MACHINE_LAG_SHORT" | translate: { seconds: lagSeconds() } }}</span>
+      <p class="bq-state">{{ "BREW_BY_WEIGHT_WEBHOOK.LAG_HINT" | translate }}</p>
+    </ion-label>
+  </ion-item>
+  @if (lagChanged()) {
+  <ion-item>
+    <ion-button class="bq-secondary" fill="clear" (click)="resetLag()">
+      {{ "PREPARATION_MACHINE_LAG_RESET" | translate: { seconds: resetSeconds() } }}
+    </ion-button>
+  </ion-item>
+  }
+  }
   <ion-item>
     <ion-input id="webhook.url" labelPlacement="stacked" [label]="'BREW_BY_WEIGHT_WEBHOOK.URL' | translate" (ionBlur)="normalizeUrl()"
       [ngModel]="settings().brew_by_weight_webhook.url" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ brew_by_weight_webhook: { url: $event } })"

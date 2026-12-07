@@ -131,6 +131,9 @@ import {
   shotEndMinimumWeight,
 } from '../../../stores/brews/shot-end-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
+import { sanremoBrewLag } from '../../../stores/preparations/machine-rules';
+import { brewStopProgram } from '../../../stores/preparations/stop-weight-rules';
+import { webhookLag } from '../../../stores/settings/settings-rules';
 import {
   StartAxes,
   startAxes,
@@ -3217,7 +3220,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
             const prepSanremoDeviceCall: SanremoYOUDevice = this.brewComponent
               .brewBrewingPreparationDeviceEl
               .preparationDevice as SanremoYOUDevice;
-            residual_lag_time = prepSanremoDeviceCall.getResidualLagTime();
+            // New brews keep a lag per program (machine page); the barista
+            // mode reads its learned one per shot below.
+            residual_lag_time = sanremoBrewLag(
+              this.data.getPreparation().connectedPreparationDevice
+                .customParams ?? {},
+              brewStopProgram(
+                PreparationDeviceType.SANREMO_YOU,
+                this.data.preparationDeviceBrew.params.selectedMode,
+              ),
+            );
             targetWeight = this.data.preparationDeviceBrew.params.stopAtWeight;
             brewByWeightActive = true;
             break;
@@ -3379,7 +3391,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           if (cfg.predictiveMode && !prepDeviceConnected) {
             webhookThresholdHit = this.calculateBrewByWeight(
               _val.actual,
-              cfg.learnedLagTime ?? 0.5,
+              webhookLag(cfg),
               this.webhookTargetWeight,
               true,
               scale,

@@ -59,3 +59,18 @@ app-lag-card {
 .m-choice {
   font-weight: 600;
 }
+
+// A part of a section, e.g. "Barista mode" and "New brew" under "Stop at
+// weight": in the text colour, so the two parts stand apart.
+.m-part {
+  margin: 0;
+  padding: 0 var(--bq-gutter) var(--bq-head-gap);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-primary);
+}
+
+.m-part-next {
+  padding-top: var(--bq-space-4);
+}

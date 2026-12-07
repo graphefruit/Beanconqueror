@@ -1064,8 +1064,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Zadajte cieľovú hmotnosť nápoja v gramoch",
             "LAST_SHOT": "Posledný shot",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode pracuje len s pripojenou váhou, pripojte nejakú",
-            "WE_COULD_NOT_CONNECT": "Nepodarilo sa pripojiť k zariadeniu",
-            "BREW_BY_WEIGHT_HINT": "Naprogramovaný objem v ml musí byť vyšší ako cieľová hmotnosť v gramoch, aby sa shot zastavil na určenej hmotnosti. Ak to tak nie je, upravte objem v ml."
+            "WE_COULD_NOT_CONNECT": "Nepodarilo sa pripojiť k zariadeniu"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Stroj s Gaggiuinom"

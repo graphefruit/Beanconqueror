@@ -574,15 +574,12 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         },
       ] as never;
       graph.flow_profile_raw = flow;
+      // A new brew the webhook stopped: no machine the app stops itself.
       Object.assign(component, {
-        baristamode: true,
+        baristamode: false,
         uiSettingsStorage: { saveSettings },
-        lastShotInformation: { emit: () => undefined },
         brewBrewingPreparationDeviceEl: {
-          preparationDevice: {
-            lastRunnedProgramm: 1,
-            getActualShotData: () => undefined,
-          },
+          preparationDeviceConnected: () => false,
         },
       });
     });
@@ -600,6 +597,39 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       await component.timerPaused(undefined);
 
       expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.75);
+    });
+
+    it('learns nothing in the barista mode, which does not use the webhook', async () => {
+      Object.assign(component, {
+        baristamode: true,
+        lastShotInformation: { emit: () => undefined },
+        brewBrewingPreparationDeviceEl: {
+          preparationDeviceConnected: () => true,
+          preparationDevice: {
+            lastRunnedProgramm: 1,
+            getActualShotData: () => undefined,
+            getResidualLagTimeByProgram: () => 0.9,
+          },
+          setResidualLagTimeByProgram: () => Promise.resolve(),
+        },
+      });
+
+      await component.timerPaused(undefined);
+
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+      expect(saveSettings).not.toHaveBeenCalled();
+    });
+
+    it('learns nothing when the app stopped a machine itself', async () => {
+      Object.assign(component, {
+        brewBrewingPreparationDeviceEl: {
+          preparationDeviceConnected: () => true,
+        },
+      });
+
+      await component.timerPaused(undefined);
+
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
     });
 
     it('learns nothing without the predictive mode', async () => {

@@ -1065,8 +1065,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Insira o peso desejado da bebida em gramas",
             "LAST_SHOT": "Última extração",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "O Baristamode só funciona com balanças conectadas. Por favor, conecte uma.",
-            "WE_COULD_NOT_CONNECT": "Não conseguimos conectar à máquina.",
-            "BREW_BY_WEIGHT_HINT": "O volume programado em ml deve ser maior que o peso alvo em gramas para que a injeção pare no peso definido. Caso contrário, ajuste o volume em ml."
+            "WE_COULD_NOT_CONNECT": "Não conseguimos conectar à máquina."
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"

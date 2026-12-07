@@ -58,8 +58,8 @@ import {
 import { MachineWrites } from './machine-writes';
 import { MachineGaggimateSectionComponent } from './sections/gaggimate-section.component';
 import { MachineMeticulousSectionComponent } from './sections/meticulous-section.component';
-import { MachineMove2SectionComponent } from './sections/move2-section.component';
 import { MachineSanremoSectionComponent } from './sections/sanremo-section.component';
+import { MachineStopSectionComponent } from './sections/stop-section.component';
 import { MachineXeniaSectionComponent } from './sections/xenia-section.component';
 
 const LINK_KEYS = {
@@ -108,7 +108,7 @@ function testReading(type: PreparationDeviceType): TestReading {
     DeviceRowComponent,
     MachineProblemComponent,
     MachineSanremoSectionComponent,
-    MachineMove2SectionComponent,
+    MachineStopSectionComponent,
     MachineMeticulousSectionComponent,
     MachineXeniaSectionComponent,
     MachineGaggimateSectionComponent,

@@ -12,9 +12,9 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIToast } from '../../../../services/uiToast';
 import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
-import { MachineLagSheetComponent } from '../machine-lag-sheet.component';
-import { MachineLags } from '../machine-lags';
 import { SHEET_DONE } from '../machine-sheet';
+import { MachineStopSheetComponent } from '../machine-stop-sheet.component';
+import { MachineStops } from '../machine-stops';
 import { MachineWrites } from '../machine-writes';
 
 function method(customParams: Record<string, unknown>): IPreparation {
@@ -27,7 +27,7 @@ function method(customParams: Record<string, unknown>): IPreparation {
   return JSON.parse(JSON.stringify(preparation)) as IPreparation;
 }
 
-describe('MachineWrites and MachineLags', () => {
+describe('MachineWrites and MachineStops', () => {
   let saveConnectedDevice: jasmine.Spy;
   let showUndoToast: jasmine.Spy;
   let announceUndone: jasmine.Spy;
@@ -82,19 +82,17 @@ describe('MachineWrites and MachineLags', () => {
     expect(stored().customParams).toEqual({ apiVersion: 'V1', a: 1 });
   });
 
-  it('resets a lag and stores the value before on Undo', async () => {
+  it('stores a reset lag of a program and the value before on Undo', async () => {
     showUndoToast.and.resolveTo(true);
     spyOn(Date, 'now').and.returnValue(1_700_000_000_900);
-    const writes = TestBed.inject(MachineWrites);
+    const preparation = method({ residualLagTimeP1: 0.7, stopAtWeightP1: 36 });
+    const [p1] = TestBed.inject(MachineStops).parts(preparation)[0].stops;
 
-    await writes.resetLag(
-      method({ residualLagTimeP1: 0.7 }),
-      'residualLagTimeP1',
-      0.9,
-      {
-        key: 'UNDO_KEY',
-        params: { seconds: '0,90 s' },
-      },
+    await TestBed.inject(MachineWrites).stop(
+      preparation,
+      p1.entry,
+      { weight: 36, lag: 0.9 },
+      { key: 'UNDO_KEY', params: { seconds: '0,90 s' } },
     );
 
     expect(stored(0).customParams.residualLagTimeP1).toBe(0.9);
@@ -105,15 +103,17 @@ describe('MachineWrites and MachineLags', () => {
     expect(announceUndone).toHaveBeenCalled();
   });
 
-  it('offers no Undo for a reset that was not stored', async () => {
-    saveConnectedDevice.and.resolveTo(false);
+  it('stores nothing and offers no Undo when nothing changed or was stored', async () => {
+    const preparation = method({ stopAtWeightP1: 36 });
+    const [p1] = TestBed.inject(MachineStops).parts(preparation)[0].stops;
     const writes = TestBed.inject(MachineWrites);
+    const undo = { key: 'UNDO_KEY', params: {} };
 
-    await writes.resetLag(method({}), 'residualLagTimeP1', 0.9, {
-      key: 'UNDO_KEY',
-      params: {},
-    });
+    await writes.stop(preparation, p1.entry, { weight: 36, lag: 0.9 }, undo);
+    expect(saveConnectedDevice).not.toHaveBeenCalled();
 
+    saveConnectedDevice.and.resolveTo(false);
+    await writes.stop(preparation, p1.entry, { weight: 38, lag: 0.9 }, undo);
     expect(showUndoToast).not.toHaveBeenCalled();
   });
 
@@ -145,31 +145,55 @@ describe('MachineWrites and MachineLags', () => {
     expect(stored().type).toBe(PreparationDeviceType.NONE);
   });
 
-  it('reads the lags of a machine and stores what their sheet answers', async () => {
-    const lags = TestBed.inject(MachineLags);
-    const preparation = method({ residualLagTime: 0 });
-    const shown = lags.of(preparation);
-    expect(shown.length).toBe(5);
+  it('opens a program in its sheet and stores what it answers', async () => {
+    const stops = TestBed.inject(MachineStops);
+    const preparation = method({ residualLagTime: 1.1 });
+    const [barista, brew] = stops.parts(preparation);
+    expect(barista.stops.length).toBe(4);
+    expect(brew.stops.length).toBe(4);
 
-    sheet = { data: { set: 1.1 }, role: SHEET_DONE };
-    await lags.open(preparation, shown[4], true);
+    sheet = { data: { weight: 38, lag: 1.2 }, role: SHEET_DONE };
+    await stops.open(preparation, brew.stops[1], 45);
 
-    expect(create.calls.mostRecent().args[0].component).toBe(
-      MachineLagSheetComponent,
-    );
+    const options = create.calls.mostRecent().args[0];
+    expect(options.component).toBe(MachineStopSheetComponent);
+    expect(options.componentProps.volume).toBe(45);
     // A dialog on a tablet: no breakpoints of a sheet.
-    expect(create.calls.mostRecent().args[0].breakpoints).toBeUndefined();
-    expect(stored().customParams.residualLagTime).toBe(1.1);
-    expect(stored().customParams.residualLagTimeSetAt).toBeUndefined();
-
-    sheet = { data: 'reset', role: SHEET_DONE };
-    await lags.open(preparation, shown[1], false);
-    expect(stored().customParams.residualLagTimeP2).toBe(0.9);
+    expect(options.breakpoints).toBeUndefined();
+    expect(stored().customParams).toEqual({
+      residualLagTime: 1.1,
+      brewStopAtWeightP2: 38,
+      brewResidualLagTimeP2: 1.2,
+    });
+    expect(showUndoToast).not.toHaveBeenCalled();
 
     sheet = { role: 'cancel' };
     const before = saveConnectedDevice.calls.count();
-    await lags.open(preparation, shown[1], false);
+    await stops.open(preparation, brew.stops[1], undefined);
     expect(saveConnectedDevice.calls.count()).toBe(before);
+  });
+
+  it('asks what new brews start from and stores only a new answer', async () => {
+    const stops = TestBed.inject(MachineStops);
+    const preparation = method({ stopWeightStart: 'bean' });
+    expect(stops.startKey(preparation)).toBe(
+      'PREPARATION_MACHINE_STOP_START_BEAN',
+    );
+
+    sheet = { data: 'bean', role: 'choose' };
+    await stops.chooseStart(preparation);
+    expect(saveConnectedDevice).not.toHaveBeenCalled();
+
+    sheet = { data: 'fixed', role: 'choose' };
+    await stops.chooseStart(preparation);
+    expect(stored().customParams.stopWeightStart).toBe('fixed');
+    expect(
+      create.calls
+        .mostRecent()
+        .args[0].componentProps.options.map(
+          (option: { value: string }) => option.value,
+        ),
+    ).toEqual(['fixed', 'bean', 'last']);
   });
 
   it('reads the programs of a Sanremo YOU from the shots of the barista mode the weight stopped', () => {
@@ -188,10 +212,10 @@ describe('MachineWrites and MachineLags', () => {
       shot(6, 22, false),
     ];
 
-    const shown = TestBed.inject(MachineLags).of(method({}));
+    const shown = TestBed.inject(MachineStops).parts(method({}))[0].stops;
 
-    expect(shown[0].entry.misses).toEqual([0.2, 0.2, 0.2, 0.2, 0.2]);
-    expect(shown[0].entry.summary.state).toBe('settled');
-    expect(shown[1].entry.summary.state).toBe('learning');
+    expect(shown[0].entry.lag.misses).toEqual([0.2, 0.2, 0.2, 0.2, 0.2]);
+    expect(shown[0].entry.lag.summary.state).toBe('settled');
+    expect(shown[1].entry.lag.summary.state).toBe('learning');
   });
 });

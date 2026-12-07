@@ -1,0 +1,27 @@
+app-lag-card.m-gap {
+  margin-top: var(--bq-space-3);
+}
+
+// The mode under the title of the sheet, as the line under a page title.
+.mode {
+  display: block;
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.stepper:focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: calc(-1 * var(--bq-focus-ring-width));
+}
+
+// A warning in the text colour with its symbol (V5 T7 point 11), no box.
+.warn {
+  color: var(--bq-text-primary);
+
+  ion-icon {
+    vertical-align: text-bottom;
+    color: var(--bq-warn);
+  }
+}

@@ -105,6 +105,7 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   hasPreparationDevice,
   preparationDeviceConnected,
@@ -118,6 +119,13 @@ import {
   sanremoProgramOptions,
   sanremoStartLabel,
 } from '../../../stores/brews/sanremo-brew-rules';
+import {
+  brewStopProgram,
+  fixedStop,
+  startStop,
+  stopStart,
+  stopWeight,
+} from '../../../stores/preparations/stop-weight-rules';
 import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
 import { SanremoProfileStore } from '../../../stores/sanremo/sanremo-profile.store';
 import {
@@ -350,6 +358,10 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   private eventQueue = inject(EventQueueService);
+  /** Whether this brew takes its stop from the machine page (a new brew). */
+  private startsStop = false;
+  /** The weight it took, to tell whether the user changed it since. */
+  private startedWeight: number | undefined;
 
   constructor() {
     addIcons({ cloudDownloadOutline, informationCircleOutline });
@@ -402,9 +414,26 @@ export class BrewBrewingPreparationDeviceComponent
     await this.savePreparation();
   }
 
-  public async setBaristaHintHasBeenShown() {
-    this.preparation.connectedPreparationDevice.customParams.showHintForBaristaMode = false;
-    await this.savePreparation();
+  /**
+   * The barista mode takes the weight of each program from the machine page:
+   * when it connects and after the page was open over it. A program the page
+   * switched off stops at no weight.
+   */
+  public baristaWeightsFromMachine(): void {
+    const params = this.data.preparationDeviceBrew?.params as
+      SanremoYOUParams | undefined;
+    if (!this.baristamode || !params) {
+      return;
+    }
+    // The page stored a new preparation; a later save here must not undo it.
+    this.preparation = this.data.getPreparation() ?? this.preparation;
+    const stored = (this.preparation?.connectedPreparationDevice
+      ?.customParams ?? {}) as Record<string, unknown>;
+    params.stopAtWeightP1 = stopWeight(stored, 'barista', 'P1');
+    params.stopAtWeightP2 = stopWeight(stored, 'barista', 'P2');
+    params.stopAtWeightP3 = stopWeight(stored, 'barista', 'P3');
+    params.stopAtWeightM = stopWeight(stored, 'barista', 'M');
+    this.publishTargets();
   }
 
   private async savePreparation(): Promise<void> {
@@ -485,6 +514,7 @@ export class BrewBrewingPreparationDeviceComponent
     );
     this.publishTargets();
     this.sanremoSelectedModeChange();
+    this.restartStop();
   }
 
   protected async chooseSanremoProgram(): Promise<void> {
@@ -510,6 +540,7 @@ export class BrewBrewingPreparationDeviceComponent
     params.selectedMode = mode;
     this.publishTargets();
     this.sanremoSelectedModeChange();
+    this.restartStop();
   }
 
   protected async chooseSanremoPlace(): Promise<void> {
@@ -575,11 +606,18 @@ export class BrewBrewingPreparationDeviceComponent
     return this.preparation?.connectedPreparationDevice.type;
   }
 
-  public async instancePreparationDevice(_brew: Brew = null) {
+  /**
+   * Connects the machine of the method. `repeat`: `_brew` is repeated, so it
+   * keeps its stop; any other new brew starts with the stop of the machine
+   * page ("Start for new brews").
+   */
+  public async instancePreparationDevice(_brew: Brew = null, repeat = false) {
     /**
      * If we change the preparation device, we may have the previous device still connected, so disconnect it.
      */
     await this.disconnectCurrentDevice();
+    this.startsStop = !this.isEdit && !this.baristamode && !repeat;
+    this.startedWeight = undefined;
     this.preparation = this.data.getPreparation();
     // While its machine is checked, the new method shows it as not connected
     // rather than the state of the previous method's machine.
@@ -759,6 +797,7 @@ export class BrewBrewingPreparationDeviceComponent
             this.data.preparationDeviceBrew.params = new XeniaParams();
             // Atleast set xenia, reset is not needed
           }
+          this.startStop();
         }
       }
     } catch (ex) {
@@ -766,6 +805,60 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     await this.uiAlert.hideLoadingSpinner();
+  }
+
+  /**
+   * Sets the stop of a new brew from the machine page: its fixed value, or
+   * the stop of the last brew with the bean or of the last brew. Nothing for
+   * an edited or repeated brew, the barista mode, or a mode the app does not
+   * stop (listening, a place).
+   */
+  private startStop(): void {
+    const deviceBrew = this.data.preparationDeviceBrew;
+    const program = brewStopProgram(
+      deviceBrew?.type,
+      deviceBrew?.params?.selectedMode,
+    );
+    if (!this.startsStop || !program || !deviceBrew.params) {
+      return;
+    }
+    const preparation = this.data.getPreparation();
+    const uuid = preparation?.config?.uuid;
+    if (!uuid) {
+      return;
+    }
+    const params = (preparation.connectedPreparationDevice?.customParams ??
+      {}) as Record<string, unknown>;
+    const start = startStop(
+      this.injector
+        .get(BrewUsageStore)
+        .storedBrewsOf('method_of_preparation', uuid),
+      {
+        start: stopStart(params),
+        bean: this.data.bean ?? '',
+        preparation: uuid,
+        type: deviceBrew.type,
+        program,
+      },
+      fixedStop(params, deviceBrew.type, program),
+    );
+    if (deviceBrew.type === PreparationDeviceType.XENIA) {
+      deviceBrew.params.scriptAtWeightReachedNumber = start.weight;
+      deviceBrew.params.brew_by_weight_active = start.brewByWeight === true;
+    } else {
+      deviceBrew.params.stopAtWeight = start.weight;
+    }
+    this.startedWeight = start.weight;
+    this.publishTargets();
+  }
+
+  /** Another program follows with its own start, unless the weight was changed. */
+  private restartStop(): void {
+    const weight = (this.targets() as SanremoYOUParams | undefined)
+      ?.stopAtWeight;
+    if (weight === this.startedWeight || weight === 0) {
+      this.startStop();
+    }
   }
 
   /** The profile screens opened meanwhile use this machine, not a second connection. */
@@ -858,6 +951,7 @@ export class BrewBrewingPreparationDeviceComponent
             this.data.preparationDeviceBrew = lastDeviceBrew;
           }
         }
+        this.startStop();
       }
     }
 
@@ -1072,6 +1166,7 @@ export class BrewBrewingPreparationDeviceComponent
             this.data.preparationDeviceBrew = lastDeviceBrew;
           }
         }
+        this.startStop();
       }
     }
 
@@ -1110,33 +1205,7 @@ export class BrewBrewingPreparationDeviceComponent
           SanremoYOUMode.LISTENING_AND_CONTROLLING;
         this.sanremoYOUModeSelected();
 
-        if (
-          this.preparation.connectedPreparationDevice.customParams
-            .stopAtWeightP1
-        ) {
-          this.data.preparationDeviceBrew.params.stopAtWeightP1 =
-            this.preparation.connectedPreparationDevice.customParams.stopAtWeightP1;
-        }
-        if (
-          this.preparation.connectedPreparationDevice.customParams
-            .stopAtWeightP2
-        ) {
-          this.data.preparationDeviceBrew.params.stopAtWeightP2 =
-            this.preparation.connectedPreparationDevice.customParams.stopAtWeightP2;
-        }
-        if (
-          this.preparation.connectedPreparationDevice.customParams
-            .stopAtWeightP3
-        ) {
-          this.data.preparationDeviceBrew.params.stopAtWeightP3 =
-            this.preparation.connectedPreparationDevice.customParams.stopAtWeightP3;
-        }
-        if (
-          this.preparation.connectedPreparationDevice.customParams.stopAtWeightM
-        ) {
-          this.data.preparationDeviceBrew.params.stopAtWeightM =
-            this.preparation.connectedPreparationDevice.customParams.stopAtWeightM;
-        }
+        this.baristaWeightsFromMachine();
       }
     }
 
