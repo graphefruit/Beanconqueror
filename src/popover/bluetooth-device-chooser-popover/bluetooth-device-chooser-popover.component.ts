@@ -271,9 +271,9 @@ export class BluetoothDeviceChooserPopoverComponent
     return isKnownKind(type) ? type : undefined;
   });
 
-  private readonly activeConnected = computed(() => {
+  private readonly connectedId = computed(() => {
     const kind = this.kind();
-    return kind !== undefined && this.deviceState.connected(kind);
+    return kind === undefined ? '' : this.deviceState.connectedId(kind);
   });
 
   /** The known devices of the kind; none for a machine, which is not remembered. */
@@ -288,7 +288,7 @@ export class BluetoothDeviceChooserPopoverComponent
       kind,
       settings,
       {
-        activeConnected: this.activeConnected(),
+        connectedId: this.connectedId(),
         foundIds: this.foundDevices().map((device) => device.id),
         searching: this.searchRunning() === true,
         platform: phonePlatform(this.platform),

@@ -55,6 +55,20 @@ export class DeviceState {
     }
   }
 
+  /** The id of the connected device of the kind, '' for none. */
+  public connectedId(kind: KnownDeviceKind): string {
+    switch (kind) {
+      case BluetoothTypes.SCALE:
+        return this.scale()?.device_id ?? '';
+      case BluetoothTypes.PRESSURE:
+        return this.pressureDevice()?.device_id ?? '';
+      case BluetoothTypes.TEMPERATURE:
+        return this.temperatureDevice()?.device_id ?? '';
+      case BluetoothTypes.TDS:
+        return this.refractometerDevice()?.device_id ?? '';
+    }
+  }
+
   private readonly scaleSearchSource = signal<ScaleSearch | undefined>(
     undefined,
   );

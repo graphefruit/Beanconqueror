@@ -701,7 +701,7 @@ describe('known Bluetooth devices', () => {
 
   describe('knownDeviceRows', () => {
     const sighting = (fields: Partial<DeviceSighting>): DeviceSighting => ({
-      activeConnected: false,
+      connectedId: '',
       foundIds: [],
       searching: false,
       platform: 'android',
@@ -719,7 +719,7 @@ describe('known Bluetooth devices', () => {
         list,
         BluetoothTypes.SCALE,
         { ...NO_ACTIVE, scale_id: 'a1' },
-        sighting({ activeConnected: true, foundIds: ['A2'] }),
+        sighting({ connectedId: 'A1', foundIds: ['A2'] }),
       );
 
       expect(rows.map((row) => [row.id, row.status, row.active])).toEqual([
@@ -737,6 +737,28 @@ describe('known Bluetooth devices', () => {
         lastConnected: NOW - 60,
         active: false,
       });
+    });
+
+    it('says connected for the scale connected, not for the scale for everything beside it', () => {
+      const rows = knownDeviceRows(
+        list,
+        BluetoothTypes.SCALE,
+        {
+          ...NO_ACTIVE,
+          scale_id: 'A1',
+          scale_setups: [
+            { id: 'A1', role: 'all' },
+            { id: 'A2', role: 'espresso' },
+          ],
+        },
+        sighting({ connectedId: 'a2' }),
+      );
+
+      expect(rows.map((row) => [row.id, row.status, row.active])).toEqual([
+        ['A1', 'not-found', true],
+        ['A2', 'connected', false],
+        [IOS_ID, 'other-phone', false],
+      ]);
     });
 
     it('tells a device not seen yet while searching from one not found', () => {

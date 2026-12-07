@@ -81,7 +81,11 @@ const SEARCH_KEYS = {
 function knownScale(
   settings: ScaleSetupSettings,
   id: string,
-): KnownDeviceNames & { readonly last_connected: number } {
+  connected: boolean,
+): KnownDeviceNames & {
+  readonly connected: boolean;
+  readonly last_connected: number;
+} {
   const known = (settings.known_bluetooth_devices ?? []).find(
     (entry) => entry.id.toLowerCase() === id.toLowerCase(),
   );
@@ -92,7 +96,7 @@ function knownScale(
     label: known?.label ?? '',
     last_connected: known?.last_connected ?? 0,
     title: scaleTitle(settings, id),
-    active: true,
+    connected,
   };
 }
 
@@ -343,7 +347,7 @@ export class ScaleSetupComponent {
     }
     const connectedId = this.deviceState.scale()?.device_id ?? '';
     const connected = connectedId.toLowerCase() === setup.id.toLowerCase();
-    const known = knownScale(settings, setup.id);
+    const known = knownScale(settings, setup.id, connected);
     const search = connected
       ? undefined
       : scaleSearchNow(this.deviceState.scaleSearch(), connectedId);

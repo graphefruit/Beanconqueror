@@ -617,6 +617,33 @@ describe('devices group', () => {
         ).toEqual(['S1']);
       });
 
+      it('does not ask to disconnect a scale that is not connected when it is forgotten', async () => {
+        // The scale for everything (scale_id) is not connected, the other one is.
+        await showSetup(0);
+        TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
+        await harness.settle();
+        harness.showConfirm.and.resolveTo('NO');
+
+        item('Forget Decent Scale').click();
+        await harness.settle();
+        expect(harness.showConfirm.calls.mostRecent().args[0]).toBe(
+          'KNOWN_DEVICES.FORGET_QUESTION',
+        );
+      });
+
+      it('asks to disconnect the connected scale when it is forgotten', async () => {
+        await showSetup(1);
+        TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
+        await harness.settle();
+        harness.showConfirm.and.resolveTo('NO');
+
+        item('Forget LUNAR-2').click();
+        await harness.settle();
+        expect(harness.showConfirm.calls.mostRecent().args[0]).toBe(
+          'KNOWN_DEVICES.FORGET_ACTIVE_QUESTION',
+        );
+      });
+
       it('swaps the roles and offers to undo it', async () => {
         await showSetup(1);
         harness.modal.onWillDismiss.and.resolveTo({
