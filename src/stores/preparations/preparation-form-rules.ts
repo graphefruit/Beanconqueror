@@ -479,7 +479,7 @@ function presetParameters(
     visible_list_view_parameters: template.visible_list_view_parameters,
     repeat_coffee_parameters: template.repeat_coffee_parameters,
     brew_order: template.brew_order,
-  }) as Pick<IPreparation, keyof FieldTemplate>;
+  }) as unknown as Pick<IPreparation, keyof FieldTemplate>;
   const manage = sets.manage_parameters as unknown as Record<string, boolean>;
   const on = presetSet(preset, style);
   for (const key of [...FORM_FIELDS, ...ALWAYS]) {

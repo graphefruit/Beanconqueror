@@ -4,6 +4,7 @@ import { Settings } from '../classes/settings/settings';
 import { StorageClass } from '../classes/storageClass';
 import { EXPERIENCE_MODE_ENUM } from '../enums/settings/experienceMode';
 import { ISettings } from '../interfaces/settings/iSettings';
+import { newInstallBrewOrder } from '../stores/brews/brew-field-order-rules';
 import { NEW_INSTALL_SETTINGS } from '../stores/settings/settings-rules';
 
 @Service()
@@ -113,10 +114,12 @@ export class UISettingsStorage extends StorageClass {
   /**
    * Settings created now start with the values of a new installation. When
    * the app picks the advanced mode on its own, the note about the mode is
-   * still to be shown.
+   * still to be shown. The brew fields are sorted by topic; stored settings
+   * keep their order.
    */
   private async startNewSettings(): Promise<void> {
     Object.assign(this.settings, NEW_INSTALL_SETTINGS);
+    Object.assign(this.settings.brew_order, newInstallBrewOrder());
     const mode = await this.experienceModeForNewSettings();
     this.settings.user.experience_mode = mode;
     this.settings.user.mode_hint_pending =
