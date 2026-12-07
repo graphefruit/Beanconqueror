@@ -108,6 +108,11 @@ export function setupOf(setups: Setups, id: string): Setup | undefined {
   return id === '' ? undefined : setups.find((setup) => sameId(setup.id, id));
 }
 
+/** The role of a scale; undefined for a scale without one. */
+export function roleOfSetup(setups: Setups, id: string): ScaleRole | undefined {
+  return setupOf(setups, id)?.role;
+}
+
 function holderOf(setups: Setups, role: ScaleRole): Setup | undefined {
   return setups.find((setup) => setup.role === role);
 }
@@ -304,8 +309,26 @@ export function scaleForBeanWeighing(
   return setupOf(setups, connectedId) ?? scaleOnStart(setups, scaleId);
 }
 
+/**
+ * Whether a scale that connects joins the brew being recorded. `recording`
+ * is the scale the recording began with: undefined before the start, null
+ * for none. With two scales only that scale joins (it reconnects by itself),
+ * and a recording without a scale stays without one; with one scale every
+ * connection joins, as before.
+ */
+export function scaleJoinsRecording(
+  recording: string | null | undefined,
+  id: string,
+  twoScales: boolean,
+): boolean {
+  if (recording === undefined || !twoScales) {
+    return true;
+  }
+  return recording !== null && sameId(recording, id);
+}
+
 /** The type of a scale: from the known devices, else from the scale in use. */
-function scaleTypeOf(
+export function scaleTypeOf(
   settings: ScaleSetupSettings,
   id: string,
 ): ScaleType | null {

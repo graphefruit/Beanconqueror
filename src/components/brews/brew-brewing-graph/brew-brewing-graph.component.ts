@@ -47,7 +47,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment/moment';
 import regression from 'regression';
-import { Subscription } from 'rxjs';
+import { filter, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import {
@@ -131,6 +131,12 @@ import {
 import { DeviceState } from '../../../stores/devices/device-state';
 import { sanremoBrewLag } from '../../../stores/preparations/machine-rules';
 import { brewStopProgram } from '../../../stores/preparations/stop-weight-rules';
+import {
+  differentRoles,
+  readSetups,
+  scaleJoinsRecording,
+  setupValues,
+} from '../../../stores/settings/scale-role-rules';
 import {
   webhookLag,
   webhookTarget,
@@ -331,6 +337,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   private graphHeight = GRAPH_HEIGHT;
   /** From the start of the timer until its pause; the timer itself runs a moment later. */
   private recording = false;
+  /** The scale the recording began with until its reset: undefined before, null for none. */
+  private recordingScale: string | null | undefined = undefined;
   private graphSizes: ResizeObserver | null = null;
 
   private graphTimerTest: any = undefined;
@@ -498,6 +506,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
 
     this.bluetoothSubscription = this.bleManager
       .attachOnEvent()
+      .pipe(
+        filter(
+          (_type) =>
+            _type !== CoffeeBluetoothServiceEvent.CONNECTED_SCALE ||
+            this.scaleJoins(),
+        ),
+      )
       .subscribe((_type) => {
         let disconnectTriggered = false;
         let connectTriggered = false;
@@ -648,6 +663,33 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     }
     this.reference_profile_raw = flow;
     return true;
+  }
+
+  private scaleOfRecording(): string | null {
+    return this.bleManager.getScale()?.device_id ?? null;
+  }
+
+  /** See scaleJoinsRecording: with two scales a recording keeps the scale it began with. */
+  private scaleJoins(): boolean {
+    const joins = scaleJoinsRecording(
+      this.recordingScale,
+      this.bleManager.getScale()?.device_id ?? '',
+      differentRoles(readSetups(this.uiSettingsStorage.getSettings())),
+    );
+    if (!joins) {
+      this.uiLog.log(
+        'Brew - A scale other than the one of the recording connected, it is not used',
+      );
+    }
+    return joins;
+  }
+
+  /** The command delay of the connected scale, else the global one. */
+  private scaleCommandDelay(): number {
+    return setupValues(
+      this.settings,
+      this.bleManager.getScale()?.device_id ?? '',
+    ).commandDelay;
   }
 
   public smartScaleConnected() {
@@ -1174,21 +1216,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           if (scale) {
             scale.tare();
           }
-          await sleep(this.settings.bluetooth_command_delay);
+          await sleep(this.scaleCommandDelay());
         }
 
         if (this.settings.bluetooth_scale_stop_timer_on_brew === true) {
           if (scale) {
             scale.setTimer(SCALE_TIMER_COMMAND.STOP);
           }
-          await sleep(this.settings.bluetooth_command_delay);
+          await sleep(this.scaleCommandDelay());
         }
 
         if (this.settings.bluetooth_scale_reset_timer_on_brew === true) {
           if (scale) {
             scale.setTimer(SCALE_TIMER_COMMAND.RESET);
           }
-          await sleep(this.settings.bluetooth_command_delay);
+          await sleep(this.scaleCommandDelay());
         }
       }
       const brewRunning =
@@ -1374,6 +1416,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   public async timerReset(_event) {
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
+    this.recordingScale = undefined;
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     const temperatureDevice: TemperatureDevice =
@@ -1407,13 +1450,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       await this.uiAlert.showLoadingSpinner();
       if (scale) {
         scale.tare();
-        await sleep(this.settings.bluetooth_command_delay);
+        await sleep(this.scaleCommandDelay());
 
         scale.setTimer(SCALE_TIMER_COMMAND.STOP);
-        await sleep(this.settings.bluetooth_command_delay);
+        await sleep(this.scaleCommandDelay());
 
         scale.setTimer(SCALE_TIMER_COMMAND.RESET);
-        await sleep(this.settings.bluetooth_command_delay);
+        await sleep(this.scaleCommandDelay());
 
         this.deattachToWeightChange();
         this.deattachToFlowChange();
@@ -1614,6 +1657,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   public async timerResumed(_event) {
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
+    this.recordingScale = this.scaleOfRecording();
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     const temperatureDevice: TemperatureDevice =
@@ -2041,7 +2085,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
             await new Promise(async (resolve) => {
               await this.uiAlert.showLoadingSpinner();
               scale.tare();
-              await sleep(this.settings.bluetooth_command_delay);
+              await sleep(this.scaleCommandDelay());
               let minimumWeightNullReports = 0;
               let weightReports = 0;
               this.deattachToScaleStartTareListening();
@@ -2088,6 +2132,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     }
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
+    this.recordingScale = this.scaleOfRecording();
 
     const prepDeviceConnected =
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected();
@@ -2413,7 +2458,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
 
       if (scale.getScaleType() === ScaleType.VARIA_AKU) {
         //#878 When we start listening to the varia scale, somehow the tare is to slow/sensetive, and the timer directly starts when starting to listening.
-        await sleep(this.settings.bluetooth_command_delay + 500);
+        await sleep(this.scaleCommandDelay() + 500);
       }
 
       this.changeDetectorRef.markForCheck();
@@ -2713,7 +2758,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         const scale: BluetoothScale = this.bleManager.getScale();
         if (scale && scale.getWeight() !== 0) {
           scale.tare();
-          await sleep(this.settings.bluetooth_command_delay);
+          await sleep(this.scaleCommandDelay());
         }
       } catch (ex) {}
     }

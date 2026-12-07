@@ -48,6 +48,9 @@ function app(settings: Settings, platform = 'android') {
       },
     },
     bleManager: {
+      // With one scale the app wants the stored one.
+      scaleTarget: () => settings.scale_id,
+      useScale: () => undefined,
       autoConnectScale: autoConnect,
       autoConnectPressureDevice: autoConnect,
       autoConnectTemperatureDevice: autoConnect,

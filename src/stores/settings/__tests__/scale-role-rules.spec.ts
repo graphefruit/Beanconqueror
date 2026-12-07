@@ -10,9 +10,11 @@ import {
   assignRole,
   differentRoles,
   readSetups,
+  roleOfSetup,
   scaleFor,
   scaleForBeanWeighing,
   scaleIdToStore,
+  scaleJoinsRecording,
   scaleOnStart,
   ScaleSetupSettings,
   setupValues,
@@ -115,6 +117,15 @@ describe('scale-role-rules', () => {
         scaleFor(undefined, [ESPRESSO_SETUP, FILTER_SETUP]),
       ).toBeUndefined();
       expect(scaleFor(undefined, two)?.id).toBe(E);
+    });
+  });
+
+  describe('roleOfSetup', () => {
+    it('names the role of a scale set up, none for another', () => {
+      expect(roleOfSetup([ALL_E, FILTER_SETUP], F.toLowerCase())).toBe(
+        'filter',
+      );
+      expect(roleOfSetup([ALL_E], G)).toBeUndefined();
     });
   });
 
@@ -426,6 +437,26 @@ describe('scale-role-rules', () => {
         scaleForBeanWeighing([ESPRESSO_SETUP, FILTER_SETUP], '', '')?.id,
       ).toBe(E);
       expect(scaleForBeanWeighing([], '', '')).toBeUndefined();
+    });
+  });
+
+  describe('scaleJoinsRecording', () => {
+    it('takes any scale before the recording starts', () => {
+      expect(scaleJoinsRecording(undefined, E, true)).toBeTrue();
+    });
+
+    it('keeps the scale the recording began with, also after it reconnected', () => {
+      expect(scaleJoinsRecording(E, E.toLowerCase(), true)).toBeTrue();
+      expect(scaleJoinsRecording(E, F, true)).toBeFalse();
+    });
+
+    it('leaves a recording that began without a scale without one', () => {
+      expect(scaleJoinsRecording(null, E, true)).toBeFalse();
+    });
+
+    it('changes nothing with one scale', () => {
+      expect(scaleJoinsRecording(null, E, false)).toBeTrue();
+      expect(scaleJoinsRecording(E, F, false)).toBeTrue();
     });
   });
 

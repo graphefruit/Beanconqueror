@@ -32,6 +32,7 @@ import {
   BluetoothScanDisplacedError,
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
+  SCALE_SEARCH_MS,
 } from './coffee-bluetooth-devices.service';
 
 const DEVICE_ID = 'FE03A2F4-1B2C-4D5E-8F90-A1B2C3D4E5F6';
@@ -768,4 +769,362 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
       ).toBeTrue();
     });
   });
+});
+
+describe('CoffeeBluetoothDevicesService with two scales', () => {
+  const E = 'AA:BB:CC:DD:EE:0E';
+  const F = 'AA:BB:CC:DD:EE:0F';
+  const MOVE2 = 'AA:BB:CC:DD:EE:22';
+  type Found = (device: { id: string; name?: string }) => void;
+  interface Callbacks {
+    connected: (data: object) => void;
+    lost: () => void;
+  }
+  const globalScope = window as unknown as {
+    ble?: {
+      startScanWithOptions: jasmine.Spy;
+      connect: jasmine.Spy;
+      startNotification: jasmine.Spy;
+      stopNotification: jasmine.Spy;
+      withPromises: {
+        stopScan: jasmine.Spy;
+        disconnect: jasmine.Spy;
+        isEnabled: jasmine.Spy;
+      };
+    };
+  };
+  let service: CoffeeBluetoothDevicesService;
+  let deviceState: DeviceState;
+  let settings: Record<string, unknown>;
+  let scans: Found[];
+  let connections: Map<string, Callbacks[]>;
+  let scaleEvents: { type: CoffeeBluetoothServiceEvent; id: string }[];
+  let active: boolean;
+  let subscriptions: Subscription;
+
+  function known(id: string) {
+    return {
+      kind: BluetoothTypes.SCALE,
+      type: ScaleType.LUNAR,
+      id,
+      name: 'LUNAR-' + id.slice(-2),
+      label: '',
+      last_connected: 100,
+      platform: 'android',
+    };
+  }
+
+  function connectCalls(id: string): number {
+    return globalScope.ble.connect.calls
+      .allArgs()
+      .filter((args) => args[0] === id).length;
+  }
+
+  function last(id: string): Callbacks {
+    const list = connections.get(id) ?? [];
+    return list[list.length - 1];
+  }
+
+  /** The newest scan reports the device. */
+  function sight(id: string) {
+    scans[scans.length - 1]({ id, name: 'LUNAR-' + id.slice(-2) });
+  }
+
+  beforeEach(() => {
+    scans = [];
+    connections = new Map();
+    globalScope.ble = {
+      startScanWithOptions: jasmine
+        .createSpy('startScanWithOptions')
+        .and.callFake((_services: string[], _options: unknown, found: Found) =>
+          scans.push(found),
+        ),
+      connect: jasmine
+        .createSpy('connect')
+        .and.callFake(
+          (id: string, connected: (data: object) => void, lost: () => void) =>
+            connections.set(id, [
+              ...(connections.get(id) ?? []),
+              { connected, lost },
+            ]),
+        ),
+      startNotification: jasmine.createSpy('startNotification'),
+      stopNotification: jasmine.createSpy('stopNotification'),
+      withPromises: {
+        stopScan: jasmine.createSpy('stopScan').and.resolveTo(),
+        disconnect: jasmine.createSpy('disconnect').and.resolveTo(),
+        isEnabled: jasmine.createSpy('isEnabled').and.resolveTo(),
+      },
+    };
+    settings = {
+      scale_id: F,
+      scale_type: ScaleType.LUNAR,
+      known_bluetooth_devices: [known(E), known(F)],
+      scale_setups: [
+        { id: F, role: 'all' },
+        { id: E, role: 'espresso' },
+      ],
+      bluetooth_scale_stay_connected: false,
+      bluetooth_command_delay: 50,
+    };
+    scaleEvents = [];
+    active = true;
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        CoffeeBluetoothDevicesService,
+        {
+          provide: UISettingsStorage,
+          useValue: { getSettings: () => settings },
+        },
+        { provide: TranslateService, useValue: { instant: (k: string) => k } },
+        { provide: UIToast, useValue: { showInfoToast: () => undefined } },
+        {
+          provide: UIHelper,
+          useValue: { isActualAppStateActive: () => active },
+        },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+      ],
+    });
+    service = TestBed.inject(CoffeeBluetoothDevicesService);
+    deviceState = TestBed.inject(DeviceState);
+    subscriptions = service
+      .attachOnScaleEvent()
+      .subscribe((event) => scaleEvents.push(event));
+  });
+
+  afterEach(() => {
+    subscriptions.unsubscribe();
+    delete globalScope.ble;
+  });
+
+  /** Starts connecting the espresso scale up to `ble.connect`; resolves the connection to come. */
+  async function connectEspresso(): Promise<{ result: Promise<string> }> {
+    const result = service.connectScale(E, ScaleType.SMARTCHEF);
+    await advance(0);
+    sight(E);
+    await advance(500);
+    return { result };
+  }
+
+  it(
+    'searches the wanted scale, connects it and tells its id',
+    withMockClock(async () => {
+      const { result } = await connectEspresso();
+      expect(deviceState.scaleSearch()).toEqual({ id: E, state: 'searching' });
+      last(E).connected({ id: E, characteristics: [] });
+
+      expect(await result).toBe('connected');
+      expect(service.getScale()?.device_id).toBe(E);
+      expect(scaleEvents).toEqual([
+        { type: CoffeeBluetoothServiceEvent.CONNECTED_SCALE, id: E },
+      ]);
+      expect(deviceState.scaleSearch()).toEqual({ id: E, state: 'connected' });
+      expect(service.scaleTarget()).toBe(E);
+    }),
+  );
+
+  it(
+    'reconnects the espresso scale, which is not the stored scale, after it dropped',
+    withMockClock(async () => {
+      const { result } = await connectEspresso();
+      last(E).connected({ id: E, characteristics: [] });
+      await result;
+
+      last(E).lost();
+      await advance(2000);
+
+      expect(connectCalls(E)).toBe(2);
+      expect(scaleEvents.map((event) => event.type)).toEqual([
+        CoffeeBluetoothServiceEvent.CONNECTED_SCALE,
+        CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE,
+      ]);
+      expect(scaleEvents[1].id).toBe(E);
+    }),
+  );
+
+  it(
+    'ends the reconnecting of the scale left behind on a switch, also in the middle of a pass',
+    withMockClock(async () => {
+      spyOn(Capacitor, 'getPlatform').and.returnValue('android');
+      const { result } = await connectEspresso();
+      last(E).connected({ id: E, characteristics: [] });
+      await result;
+      last(E).lost();
+      // The reconnecting scans for the espresso scale for 6 s.
+      await advance(1000);
+
+      const switched = service.connectScale(F, ScaleType.SMARTCHEF);
+      await advance(0);
+      sight(F);
+      await advance(500);
+      last(F).connected({ id: F, characteristics: [] });
+      expect(await switched).toBe('connected');
+      await advance(20_000);
+
+      expect(connectCalls(E)).toBe(1);
+      expect(service.getScale()?.device_id).toBe(F);
+    }),
+  );
+
+  it(
+    'disconnects a late connection of the scale left behind and ends its open connecting',
+    withMockClock(async () => {
+      const { result: pending } = await connectEspresso();
+
+      const switched = service.connectScale(F, ScaleType.SMARTCHEF);
+      await advance(0);
+      expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledWith(E);
+      expect(await pending).toBe('stale');
+
+      last(E).connected({ id: E, characteristics: [] });
+      expect(service.getScale()).toBeNull();
+      expect(scaleEvents).toEqual([]);
+
+      sight(F);
+      await advance(500);
+      last(F).connected({ id: F, characteristics: [] });
+      expect(await switched).toBe('connected');
+    }),
+  );
+
+  it(
+    'reports not found once connecting took its time, also on iOS where it waits without end',
+    withMockClock(async () => {
+      spyOn(Capacitor, 'getPlatform').and.returnValue('ios');
+      const { result } = await connectEspresso();
+
+      await advance(29_000);
+      expect(deviceState.scaleSearch()?.state).toBe('searching');
+      await advance(1000);
+
+      expect(await result).toBe('not-found');
+      expect(deviceState.scaleSearch()).toEqual({ id: E, state: 'not-found' });
+      expect(globalScope.ble.withPromises.disconnect).toHaveBeenCalledWith(E);
+      // No reconnecting starts for a scale that was not found.
+      last(E).lost();
+      await advance(10_000);
+      expect(connectCalls(E)).toBe(1);
+    }),
+  );
+
+  it(
+    'reports not found after a search of its own that did not find the scale',
+    withMockClock(async () => {
+      const result = service.connectScale(E, ScaleType.SMARTCHEF);
+      await advance(10_000);
+
+      expect(await result).toBe('not-found');
+      expect(connectCalls(E)).toBe(0);
+    }),
+  );
+
+  it(
+    'reports not found when Bluetooth is off',
+    withMockClock(async () => {
+      globalScope.ble.withPromises.isEnabled.and.rejectWith(new Error('off'));
+      const result = service.connectScale(E, ScaleType.SMARTCHEF);
+      await advance(0);
+
+      expect(await result).toBe('not-found');
+      expect(scans.length).toBe(0);
+    }),
+  );
+
+  it(
+    'waits for the search of the Move 2, so both are found',
+    withMockClock(async () => {
+      let move2: boolean | undefined;
+      void service
+        .findDeviceWithDirectId(MOVE2, 6000)
+        .then((found) => (move2 = found));
+      await advance(1000);
+      expect(scans.length).toBe(1);
+
+      const result = service.connectScale(E, ScaleType.SMARTCHEF);
+      await advance(100);
+      // The scale search did not take the scan of the Move 2.
+      expect(scans.length).toBe(1);
+      sight(MOVE2);
+      await advance(0);
+      expect(move2).toBeTrue();
+
+      sight(E);
+      await advance(500);
+      last(E).connected({ id: E, characteristics: [] });
+      expect(await result).toBe('connected');
+    }),
+  );
+
+  it(
+    'searches again when another caller took the scan instead of reporting not found',
+    withMockClock(async () => {
+      const result = service.connectScale(E, ScaleType.SMARTCHEF);
+      await advance(1000);
+      const other = service
+        .scanForDevicesAndReport(BluetoothTypes.SCALE)
+        .subscribe({ error: () => undefined });
+      other.unsubscribe();
+      await advance(0);
+
+      sight(E);
+      await advance(500);
+      last(E).connected({ id: E, characteristics: [] });
+      expect(await result).toBe('connected');
+      // The displaced search still ends at its time.
+      await advance(SCALE_SEARCH_MS);
+    }),
+  );
+
+  it(
+    'keeps the connected scale when it is the wanted one',
+    withMockClock(async () => {
+      service.scale = new FakeScale(E);
+
+      expect(await service.connectScale(E, ScaleType.SMARTCHEF)).toBe(
+        'connected',
+      );
+      expect(scans.length).toBe(0);
+    }),
+  );
+
+  it('drops only its own scale on disconnect', async () => {
+    service.scale = new FakeScale(F);
+
+    await service.disconnect(E, false);
+
+    expect(service.getScale()?.device_id).toBe(F);
+  });
+
+  it('wants the stored scale until one is chosen, and only a scale set up', () => {
+    expect(service.scaleTarget()).toBe(F);
+    service.useScale(E);
+    expect(service.scaleTarget()).toBe(E);
+    service.useScale('AA:BB:CC:DD:EE:99');
+    expect(service.scaleTarget()).toBe(F);
+    service.useScale('AA:BB:CC:DD:EE:99', true);
+    expect(service.scaleTarget()).toBe('AA:BB:CC:DD:EE:99');
+  });
+
+  it(
+    'keeps reconnecting in the background by the setting of the scale',
+    withMockClock(async () => {
+      settings = {
+        ...settings,
+        scale_setups: [
+          { id: F, role: 'all' },
+          { id: E, role: 'espresso', stay_connected: true },
+        ],
+      };
+      const { result } = await connectEspresso();
+      last(E).connected({ id: E, characteristics: [] });
+      await result;
+      active = false;
+
+      last(E).lost();
+      await advance(2000);
+
+      expect(connectCalls(E)).toBe(2);
+    }),
+  );
 });
