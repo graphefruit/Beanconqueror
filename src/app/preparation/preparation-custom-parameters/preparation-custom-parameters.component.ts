@@ -66,6 +66,14 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
     .side-by-side > section {
       border-inline-start: 1px solid var(--bq-border-card);
     }
+
+    /* Each column keeps a readable width, in its middle. */
+    .side-by-side app-brew-field-list,
+    .side-by-side app-brew-field-preview {
+      display: block;
+      max-width: 480px;
+      margin-inline: auto;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
