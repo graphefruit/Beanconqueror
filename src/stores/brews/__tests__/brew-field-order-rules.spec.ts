@@ -7,7 +7,7 @@ import {
   brewBlocksPlace,
   BrewOrderField,
   DEFAULT_BREW_FIELD_ORDER,
-  hasFlatBrewOrder,
+  flatBrewOrderStored,
   movedBrewFields,
   newInstallBrewOrder,
   readBrewFieldOrder,
@@ -431,10 +431,13 @@ describe('brew field order rules', () => {
       expect(written.after.note).toBe(1);
     });
 
-    it('tells a stored flat list from none', () => {
-      expect(hasFlatBrewOrder(stored())).toBeFalse();
-      expect(hasFlatBrewOrder({ fields: 'note' })).toBeFalse();
-      expect(hasFlatBrewOrder(writtenBrewOrder(CLASS_ORDER))).toBeTrue();
+    it('tells whether any of the stored orders holds a flat list', () => {
+      expect(flatBrewOrderStored([stored(), {}])).toBeFalse();
+      expect(flatBrewOrderStored([{ fields: 'note' }])).toBeFalse();
+      expect(flatBrewOrderStored([])).toBeFalse();
+      expect(
+        flatBrewOrderStored([stored(), writtenBrewOrder(CLASS_ORDER)]),
+      ).toBeTrue();
     });
 
     it('moves a field to another place of the list', () => {

@@ -13,7 +13,6 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { UIAlert } from '../../services/uiAlert';
 import {
   BrewOrderField,
-  hasFlatBrewOrder,
   writtenBrewOrder,
 } from '../../stores/brews/brew-field-order-rules';
 import { DeepReadonly } from '../../stores/core/read-only';
@@ -72,7 +71,7 @@ export class CustomParameterEditor {
   // Only sorting needs the backup, with all it depends on.
   private readonly injector = inject(Injector);
   private writing = Promise.resolve(true);
-  /** Backed up in this tab already, so no other backup is due. */
+  /** Backed up in this tab, or none was due. */
   private backedUp = false;
 
   /** Resolves whether `key` of `section` was stored as `value`. */
@@ -93,9 +92,9 @@ export class CustomParameterEditor {
 
   /**
    * Resolves whether the fields were stored in this order, as one list and
-   * mirrored into the parts older versions read. Before the list is written
-   * the first time, all data is backed up; when that fails, nothing is
-   * written and the user is told. Moves are written one after the other.
+   * mirrored into the parts older versions read. Before the first list of the
+   * installation is written, all data is backed up; when that fails, nothing
+   * is written and the user is told. Moves are written one after the other.
    */
   public reorder(
     data: CustomParameters,
@@ -110,11 +109,7 @@ export class CustomParameterEditor {
     data: CustomParameters,
     fields: readonly BrewOrderField[],
   ): Promise<boolean> {
-    if (
-      !this.backedUp &&
-      !hasFlatBrewOrder(data.brew_order) &&
-      !(await this.backup())
-    ) {
+    if (!this.backedUp && !(await this.backup())) {
       return false;
     }
     const order = writtenBrewOrder(fields);
@@ -128,7 +123,7 @@ export class CustomParameterEditor {
   private async backup(): Promise<boolean> {
     this.backedUp = await this.injector
       .get(BackupCommands)
-      .backupBeforeChange();
+      .backupBeforeFirstFlatBrewOrder();
     if (!this.backedUp) {
       await this.uiAlert.showMessage(
         'BREW_ORDER_BACKUP_FAILED',

@@ -245,9 +245,14 @@ export function writtenBrewOrder(fields: readonly unknown[]): WrittenBrewOrder {
   return written;
 }
 
-/** Whether the flat list was stored already; before that a backup is due. */
-export function hasFlatBrewOrder(order: StoredBrewOrder): boolean {
-  return Array.isArray(order.fields);
+/**
+ * Whether one of the stored orders (the settings and every method) holds the
+ * flat list already. Until the first is written, a backup is due.
+ */
+export function flatBrewOrderStored(
+  orders: readonly StoredBrewOrder[],
+): boolean {
+  return orders.some((order) => Array.isArray(order?.fields));
 }
 
 /** `fields` with the field at `from` moved to `to`. */

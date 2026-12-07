@@ -19,11 +19,11 @@ import { RepeatParameterComponent } from '../repeat-parameter/repeat-parameter.c
 import { SortParameterComponent } from '../sort-parameter/sort-parameter.component';
 
 describe('brew parameter pages', () => {
-  let backupBeforeChange: jasmine.Spy;
+  let backupBeforeFirstFlatBrewOrder: jasmine.Spy;
 
   beforeEach(() => {
-    backupBeforeChange = jasmine
-      .createSpy('backupBeforeChange')
+    backupBeforeFirstFlatBrewOrder = jasmine
+      .createSpy('backupBeforeFirstFlatBrewOrder')
       .and.resolveTo(true);
   });
 
@@ -31,7 +31,7 @@ describe('brew parameter pages', () => {
     const harness = new SectionHarness<T>(page, [
       provideRouter([]),
       { provide: NavController, useValue: {} },
-      { provide: BackupCommands, useValue: { backupBeforeChange } },
+      { provide: BackupCommands, useValue: { backupBeforeFirstFlatBrewOrder } },
     ]);
     harness.configure();
     return harness;
@@ -188,7 +188,7 @@ describe('brew parameter pages', () => {
       await until(() => harness.stored().brew_order.fields !== undefined);
       await harness.settle();
 
-      expect(backupBeforeChange).toHaveBeenCalledTimes(1);
+      expect(backupBeforeFirstFlatBrewOrder).toHaveBeenCalledTimes(1);
       expect(harness.stored().brew_order.fields[0]).toBe(
         'brew_temperature_time',
       );

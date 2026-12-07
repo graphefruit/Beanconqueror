@@ -55,6 +55,7 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIUpdate } from '../../services/uiUpdate';
 import { UiVersionStorage } from '../../services/uiVersionStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
+import { flatBrewOrderStored } from '../brews/brew-field-order-rules';
 import { StoreHub } from '../core/store-hub';
 import { SanremoProfileStorage } from '../sanremo/sanremo-profile-storage';
 import {
@@ -212,6 +213,24 @@ export class BackupCommands {
    */
   public backupBeforeChange(): Promise<boolean> {
     return this.uiExportImportHelper.writeBackupBeforeChange();
+  }
+
+  /**
+   * Saves all data into a backup file before the order of the brew fields is
+   * stored as one list for the first time on this installation; false when
+   * that failed. Later lists need none, so sorting a 30,000-brew installation
+   * waits for a full export once.
+   */
+  public backupBeforeFirstFlatBrewOrder(): Promise<boolean> {
+    const stored = [
+      this.uiSettingsStorage.getSettings().brew_order,
+      ...this.uiPreparationStorage
+        .getAllEntries()
+        .map((preparation) => preparation.brew_order),
+    ];
+    return flatBrewOrderStored(stored)
+      ? Promise.resolve(true)
+      : this.backupBeforeChange();
   }
 
   /** What the device holds, compared with a file before an import. */

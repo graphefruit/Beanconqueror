@@ -43,15 +43,15 @@ const TABS: [string, Type<unknown>, string][] = [
 describe('the custom parameter tabs of a method', () => {
   let saveCustomParameters: jasmine.Spy;
   let showMessage: jasmine.Spy;
-  let backupBeforeChange: jasmine.Spy;
+  let backupBeforeFirstFlatBrewOrder: jasmine.Spy;
 
   beforeEach(() => {
     saveCustomParameters = jasmine
       .createSpy('saveCustomParameters')
       .and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
-    backupBeforeChange = jasmine
-      .createSpy('backupBeforeChange')
+    backupBeforeFirstFlatBrewOrder = jasmine
+      .createSpy('backupBeforeFirstFlatBrewOrder')
       .and.resolveTo(true);
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -59,7 +59,10 @@ describe('the custom parameter tabs of a method', () => {
         { provide: PreparationCommands, useValue: { saveCustomParameters } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
-        { provide: BackupCommands, useValue: { backupBeforeChange } },
+        {
+          provide: BackupCommands,
+          useValue: { backupBeforeFirstFlatBrewOrder },
+        },
       ],
     });
   });
@@ -196,7 +199,7 @@ describe('the custom parameter tabs of a method', () => {
     // The brew time to the top, before all fields of the bean.
     await tab.move({ from: 14, to: 0 });
 
-    expect(backupBeforeChange).toHaveBeenCalledTimes(1);
+    expect(backupBeforeFirstFlatBrewOrder).toHaveBeenCalledTimes(1);
     expect(preparation.brew_order.fields.slice(0, 2)).toEqual([
       'brew_time',
       'bean_type',
@@ -211,7 +214,7 @@ describe('the custom parameter tabs of a method', () => {
     expect(saveCustomParameters).toHaveBeenCalledOnceWith(preparation);
 
     await tab.move({ from: 0, to: 1 });
-    expect(backupBeforeChange).toHaveBeenCalledTimes(1);
+    expect(backupBeforeFirstFlatBrewOrder).toHaveBeenCalledTimes(1);
     expect(preparation.brew_order.fields.slice(0, 2)).toEqual([
       'bean_type',
       'brew_time',
@@ -219,7 +222,7 @@ describe('the custom parameter tabs of a method', () => {
   });
 
   it('write nothing and say so when the backup before the first move fails', async () => {
-    backupBeforeChange.and.resolveTo(false);
+    backupBeforeFirstFlatBrewOrder.and.resolveTo(false);
     const preparation = new Preparation();
     const parts = structuredClone({ ...preparation.brew_order });
     const tab = create(
@@ -241,18 +244,19 @@ describe('the custom parameter tabs of a method', () => {
     );
   });
 
-  it('need no backup for an order stored as one list already', async () => {
-    const preparation = new Preparation();
-    preparation.brew_order.fields = [];
-    const tab = create(
-      SortCustomParameterComponent,
-      preparation,
-    ) as unknown as SortTab;
+  it('leave it to the backup whether one is due, once per tab', async () => {
+    const tab = () =>
+      create(
+        SortCustomParameterComponent,
+        new Preparation(),
+      ) as unknown as SortTab;
 
-    await tab.move({ from: 0, to: 1 });
+    await tab().move({ from: 0, to: 1 });
+    // Another method, in a tab of its own.
+    await tab().move({ from: 0, to: 1 });
 
-    expect(backupBeforeChange).not.toHaveBeenCalled();
-    expect(saveCustomParameters).toHaveBeenCalledTimes(1);
+    expect(backupBeforeFirstFlatBrewOrder).toHaveBeenCalledTimes(2);
+    expect(saveCustomParameters).toHaveBeenCalledTimes(2);
   });
 
   it('need the editor of the settings page for the settings', () => {
