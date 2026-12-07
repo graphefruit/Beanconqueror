@@ -232,6 +232,23 @@ describe('CapacitorNfcAdapter', () => {
     expect(plugin.stops).toBe(1);
   });
 
+  it('ends the reader mode of an aborted write', async () => {
+    const abort = new AbortController();
+    const writing = adapter.writeUri(
+      'https://beanconqueror.com/app/nfc/#A/B',
+      'Hold',
+      abort.signal,
+    );
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+
+    abort.abort();
+    await writing;
+
+    expect(plugin.stops).toBe(1);
+  });
+
   it('opens the settings and reports when it cannot', async () => {
     expect(await adapter.openSettings()).toEqual({
       ok: true,

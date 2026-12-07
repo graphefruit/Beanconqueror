@@ -45,10 +45,14 @@ export interface NfcPort {
   ): Promise<PortResult<() => Promise<void>>>;
   /**
    * Writes `uri` as the only record of the next tag held to the phone (with `prompt` in the
-   * iPhone's sheet). Fails with `cancelled` when the sheet was closed and with `timeout` when no
-   * tag came.
+   * iPhone's sheet). Fails with `cancelled` when the sheet was closed or `signal` aborted, which
+   * ends the wait at once, and with `timeout` when no tag came.
    */
-  writeUri(uri: string, prompt: string): Promise<PortResult<void>>;
+  writeUri(
+    uri: string,
+    prompt: string,
+    signal?: AbortSignal,
+  ): Promise<PortResult<void>>;
   /** Opens the system's NFC settings (Android) or the app's settings (iOS). */
   openSettings(): Promise<PortResult<void>>;
 }

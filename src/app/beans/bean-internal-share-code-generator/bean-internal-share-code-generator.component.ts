@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -26,7 +27,7 @@ import {
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { clipboardOutline, download } from 'ionicons/icons';
+import { checkmarkCircle, clipboardOutline, download } from 'ionicons/icons';
 
 import { Device } from '@capacitor/device';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -112,9 +113,12 @@ export class BeanInternalShareCodeGeneratorComponent {
     { readonly ok: boolean; readonly text: string } | undefined
   >(undefined);
   protected readonly android = this.platform.is('android');
+  /** Ends the wait for a tag once the page closes, so no later tag gets this code. */
+  private write: AbortController | undefined;
 
   constructor() {
-    addIcons({ download, clipboardOutline });
+    addIcons({ download, clipboardOutline, checkmarkCircle });
+    inject(DestroyRef).onDestroy(() => this.write?.abort());
     void this.nfc.state().then((state) => this.nfcState.set(state));
     effect(() => {
       const data = this.qrData();
@@ -157,11 +161,16 @@ export class BeanInternalShareCodeGeneratorComponent {
     if (this.android) {
       this.say('NFC_WRITE_HOLD', 'polite');
     }
+    const write = (this.write = new AbortController());
     const result = await this.nfc.writeUri(
       nfcTagLink(this.code(), this.action()),
       this.translate.instant('NFC_WRITE_HOLD') as string,
+      write.signal,
     );
     this.writing.set(false);
+    if (write.signal.aborted) {
+      return;
+    }
     this.uiLog.log(result.ok ? 'NFC tag written' : 'NFC tag not written');
     // Without strictNullChecks only a comparison narrows the result.
     if (result.ok === false) {
@@ -174,12 +183,23 @@ export class BeanInternalShareCodeGeneratorComponent {
     }
     const model = this.android ? '' : (await Device.getInfo()).model;
     const text = nfcWrittenHint(this.android ? 'android' : 'ios', model);
+    if (write.signal.aborted) {
+      return;
+    }
     this.written.set({ ok: true, text });
-    this.say('NFC_WRITTEN', 'polite');
+    // How to use the tag is the point; it is said with the outcome.
+    this.announcer.announce(
+      `${this.text('NFC_WRITTEN')}. ${this.text(text)}`,
+      'polite',
+    );
   }
 
   private say(key: string, politeness: 'polite' | 'assertive'): void {
-    this.announcer.announce(this.translate.instant(key) as string, politeness);
+    this.announcer.announce(this.text(key), politeness);
+  }
+
+  private text(key: string): string {
+    return this.translate.instant(key) as string;
   }
 
   public copyNotesToClipboard() {
@@ -187,6 +207,7 @@ export class BeanInternalShareCodeGeneratorComponent {
   }
 
   public async dismiss(): Promise<void> {
+    this.write?.abort();
     await this.modalController.dismiss(
       undefined,
       undefined,

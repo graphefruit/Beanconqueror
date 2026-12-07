@@ -47,7 +47,10 @@
         @if (written(); as outcome) {
           <div class="nfc-result" [class.failed]="!outcome.ok">
             @if (outcome.ok) {
-              <p class="nfc-title">{{ 'NFC_WRITTEN' | translate }}</p>
+              <p class="nfc-title">
+                <ion-icon name="checkmark-circle" aria-hidden="true" />
+                {{ 'NFC_WRITTEN' | translate }}
+              </p>
             }
             <p>{{ outcome.text | translate }}</p>
             @if (outcome.ok) {

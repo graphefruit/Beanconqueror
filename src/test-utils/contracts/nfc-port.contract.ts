@@ -50,6 +50,7 @@ export function nfcPortContract(
     stateContract(() => driver);
     readContract(() => driver);
     writeContract(() => driver);
+    abortContract(() => driver);
   });
 }
 
@@ -163,5 +164,35 @@ function writeContract(current: () => NfcPortDriver): void {
     } finally {
       jasmine.clock().uninstall();
     }
+  });
+}
+
+function abortContract(current: () => NfcPortDriver): void {
+  it('stops a write that its caller aborts, so a later tag stays untouched', async () => {
+    const driver = current();
+    const abort = new AbortController();
+    const writing = driver.port.writeUri(LINK, 'Hold', abort.signal);
+    await settle();
+
+    abort.abort();
+    expect(await writing).toEqual({ ok: false, error: 'cancelled' });
+    driver.present(TAG);
+    await settle();
+
+    expect(driver.written()).toEqual([]);
+  });
+
+  it('does not start a write that was aborted before', async () => {
+    const driver = current();
+    const abort = new AbortController();
+    abort.abort();
+
+    expect(await driver.port.writeUri(LINK, 'Hold', abort.signal)).toEqual({
+      ok: false,
+      error: 'cancelled',
+    });
+    driver.present(TAG);
+    await settle();
+    expect(driver.written()).toEqual([]);
   });
 }

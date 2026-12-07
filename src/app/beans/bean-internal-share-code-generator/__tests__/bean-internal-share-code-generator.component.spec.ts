@@ -9,6 +9,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
 import { BEAN_CODE_ACTION } from '../../../../enums/beans/beanCodeAction';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { NFC_PORT } from '../../../../services/ports/nfc-port';
 import { ShareService } from '../../../../services/shareService/share-service.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -25,6 +26,8 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
   let android: boolean;
   let copyToClipboard: jasmine.Spy;
   let shareImage: jasmine.Spy;
+  let announce: jasmine.Spy;
+  let dismiss: jasmine.Spy;
   let fixture: ComponentFixture<BeanInternalShareCodeGeneratorComponent>;
 
   beforeEach(() => {
@@ -33,6 +36,8 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     android = true;
     copyToClipboard = jasmine.createSpy('copyToClipboard');
     shareImage = jasmine.createSpy('shareImage');
+    announce = jasmine.createSpy('announce').and.returnValue(true);
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     TestBed.configureTestingModule({
       imports: [
         BeanInternalShareCodeGeneratorComponent,
@@ -59,7 +64,8 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
           provide: UILog,
           useValue: { log: () => undefined, error: () => undefined },
         },
-        { provide: ModalController, useValue: { dismiss: () => undefined } },
+        { provide: ModalController, useValue: { dismiss } },
+        { provide: Announcer, useValue: { announce } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -152,6 +158,37 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     expect(outcome()).toBe(
       'NFC tag written | From now on the tin opens the app: hold your unlocked phone to the tag. | NTAG213/215 is enough; on metal tins use an on-metal tag.',
     );
+    expect(announce).toHaveBeenCalledWith(
+      'NFC tag written. From now on the tin opens the app: hold your unlocked phone to the tag.',
+      'polite',
+    );
+  });
+
+  it('stops waiting for a tag when the page closes, so no other tag is overwritten', async () => {
+    const component = await open();
+
+    void component.writeNFC();
+    await fixture.whenStable();
+    expect(nfc.reading).toBeTrue();
+    fixture.destroy();
+
+    expect(nfc.present({})).toBeFalse();
+    expect(nfc.written).toEqual([]);
+    expect(announce).not.toHaveBeenCalledWith(
+      jasmine.stringContaining('NFC tag written'),
+      jasmine.anything(),
+    );
+  });
+
+  it('stops waiting for a tag on "Cancel"', async () => {
+    const component = await open();
+
+    void component.writeNFC();
+    await fixture.whenStable();
+    await component.dismiss();
+
+    expect(nfc.reading).toBeFalse();
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
   it('sends older iPhones to "Scan pack" after writing', async () => {

@@ -31,8 +31,20 @@
     }
   }
 
+  // ✓ "NFC tag written" heads the outcome, like the frame of K12.
   .nfc-title {
-    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: var(--bq-space-2);
+    font-size: var(--bq-type-body);
+    font-weight: 700;
+
+    ion-icon {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      color: var(--ion-color-success);
+    }
   }
 
   .nfc-help {

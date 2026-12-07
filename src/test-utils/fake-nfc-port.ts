@@ -55,13 +55,20 @@ export class FakeNfcPort implements NfcPort {
     });
   }
 
-  public writeUri(uri: string, prompt: string): Promise<PortResult<void>> {
+  public writeUri(
+    uri: string,
+    prompt: string,
+    signal?: AbortSignal,
+  ): Promise<PortResult<void>> {
     this.prompts.push(prompt);
     if (this.startError !== undefined) {
       return Promise.resolve({ ok: false, error: this.startError });
     }
+    if (signal?.aborted) {
+      return Promise.resolve({ ok: false, error: 'cancelled' });
+    }
     return new Promise((resolve) => {
-      this.session = {
+      const session: NfcReading = {
         onTag: () => {
           this.session = undefined;
           if (this.writeError !== undefined) {
@@ -73,6 +80,17 @@ export class FakeNfcPort implements NfcPort {
         },
         onEnd: (reason) => resolve({ ok: false, error: reason }),
       };
+      this.session = session;
+      signal?.addEventListener(
+        'abort',
+        () => {
+          if (this.session === session) {
+            this.session = undefined;
+          }
+          resolve({ ok: false, error: 'cancelled' });
+        },
+        { once: true },
+      );
     });
   }
 

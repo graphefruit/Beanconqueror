@@ -30,6 +30,7 @@ const END_REASONS: Record<NfcSessionEndEvent['reason'], NfcReadEnd> = {
 };
 
 const DONE: PortResult<void> = { ok: true, value: undefined };
+const CANCELLED: PortResult<void> = { ok: false, error: 'cancelled' };
 
 function stateOf(status: NfcStatus): NfcState {
   if (status === 'NFC_DISABLED') {
@@ -99,8 +100,12 @@ export class CapacitorNfcAdapter implements NfcPort {
   public async writeUri(
     uri: string,
     prompt: string,
+    signal?: AbortSignal,
   ): Promise<PortResult<void>> {
     await this.listen();
+    if (signal?.aborted) {
+      return CANCELLED;
+    }
     return new Promise((resolve) => {
       let writing = false;
       let done = false;
@@ -110,9 +115,12 @@ export class CapacitorNfcAdapter implements NfcPort {
         }
         done = true;
         clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
         void this.stop(session);
         resolve(result);
       };
+      // The caller went away: no later tag may get this link.
+      const abort = () => finish(CANCELLED);
       const session: NfcReading = {
         // Android keeps handing over the tag while it stays in the field.
         onTag: () => {
@@ -132,6 +140,7 @@ export class CapacitorNfcAdapter implements NfcPort {
         () => finish({ ok: false, error: 'timeout' }),
         WRITE_TIMEOUT_MS,
       );
+      signal?.addEventListener('abort', abort, { once: true });
       this.session = session;
       this.plugin
         .startScanning({
