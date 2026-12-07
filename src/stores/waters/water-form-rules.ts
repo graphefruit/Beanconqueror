@@ -1,6 +1,11 @@
 import { IWater } from '../../interfaces/water/iWater';
 import { DeepReadonly } from '../core/read-only';
-import { WATER_HARDNESS, WATER_MINERALS, WaterField } from './water-card-rules';
+import {
+  parseAmount,
+  WATER_HARDNESS,
+  WATER_MINERALS,
+  WaterField,
+} from './water-card-rules';
 
 /** The values of a water that have a unit of their own. */
 export type UnitField = Exclude<WaterField, 'tds'>;
@@ -48,15 +53,6 @@ export function waterDraft(water: StoredWater | undefined): WaterDraft {
     draft[`${field}_type`] = typeof unit === 'string' ? unit : 'UNKNOWN';
   }
   return draft as WaterDraft;
-}
-
-/**
- * A typed value as a number: a decimal comma counts as a point; anything
- * that is no number, or below 0, is no value (0), as for a new water.
- */
-export function parseAmount(text: string): number {
-  const value = parseFloat(text.trim().replace(',', '.'));
-  return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 /**

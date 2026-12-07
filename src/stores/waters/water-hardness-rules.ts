@@ -1,4 +1,5 @@
-import { parseAmount, WaterDraft } from './water-form-rules';
+import { parseAmount } from './water-card-rules';
+import { WaterDraft } from './water-form-rules';
 
 /**
  * Total hardness in mmol/l from calcium and magnesium in mg/l, the formula of

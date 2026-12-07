@@ -17,6 +17,7 @@ const words: WaterWords = {
   kh: 'KH',
   amount: (value, unit) => (unit ? `${value}\u00a0${unit}` : String(value)),
   brews: (count) => `${count} brews`,
+  shareUnit: true,
 };
 
 describe('waterUnitKey', () => {
@@ -46,6 +47,25 @@ describe('waterAmount', () => {
       waterAmount(water({ tds: 'x' as unknown as number }), 'tds'),
     ).toBeUndefined();
   });
+
+  it('takes a value an older version stored as text as its number', () => {
+    const stored = water({
+      general_hardness: '150' as unknown as number,
+      general_hardness_type: 'PPM' as WATER_UNIT,
+      tds: '12,5' as unknown as number,
+      calcium: '0' as unknown as number,
+    });
+
+    expect(waterAmount(stored, 'general_hardness')).toEqual({
+      value: 150,
+      unit: 'PPM',
+    });
+    expect(waterAmount(stored, 'tds')).toEqual({ value: 12.5, unit: 'TDS' });
+    expect(waterAmount(stored, 'calcium')).toBeUndefined();
+    expect(waterCardValues(stored)).toEqual([
+      { field: 'tds', amount: { value: 12.5, unit: 'TDS' } },
+    ]);
+  });
 });
 
 describe('waterSubline', () => {
@@ -57,8 +77,23 @@ describe('waterSubline', () => {
       total_alkalinity_type: 'PPM' as WATER_UNIT,
     });
 
+    // One part, which wraps after "·" only: "GH 150" never stands alone.
     expect(waterSubline(stored, 13, words)).toEqual([
-      'GH 150',
+      'GH 150 · KH 125 PPM',
+      '13 brews',
+    ]);
+  });
+
+  it('says the unit at each value: said, "150" alone is no amount', () => {
+    const stored = water({
+      general_hardness: 150,
+      general_hardness_type: 'PPM' as WATER_UNIT,
+      total_alkalinity: 125,
+      total_alkalinity_type: 'PPM' as WATER_UNIT,
+    });
+
+    expect(waterSubline(stored, 13, { ...words, shareUnit: false })).toEqual([
+      'GH 150 PPM',
       'KH 125 PPM',
       '13 brews',
     ]);

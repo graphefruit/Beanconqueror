@@ -1,6 +1,7 @@
 import { Water } from '../../../classes/water/water';
 import { WATER_UNIT } from '../../../enums/water/waterUnit';
-import { parseAmount, savedWater, waterDraft } from '../water-form-rules';
+import { parseAmount } from '../water-card-rules';
+import { savedWater, waterDraft } from '../water-form-rules';
 
 function stored(values: Partial<Water> = {}): Water {
   return Object.assign(new Water(), { name: 'Tap water' }, values);

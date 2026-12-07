@@ -79,15 +79,31 @@ export function waterUnitKey(
 }
 
 /**
+ * A typed value as a number: a decimal comma counts as a point; anything
+ * that is no number, or below 0, is no value (0), as for a new water.
+ */
+export function parseAmount(text: string): number {
+  const value = parseFloat(text.trim().replace(',', '.'));
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+/**
  * The value of `field` when one was entered: a number above 0, as a new
- * water has 0 everywhere.
+ * water has 0 everywhere. Older versions stored some values as typed, as
+ * text ("120", "12,5"), which count as their number.
  */
 export function waterAmount(
   water: WaterValues,
   field: WaterField,
 ): WaterAmount | undefined {
-  const value = water[field] as unknown;
-  return typeof value === 'number' && Number.isFinite(value) && value > 0
+  const raw = water[field] as unknown;
+  const value =
+    typeof raw === 'number'
+      ? raw
+      : typeof raw === 'string'
+        ? parseAmount(raw)
+        : 0;
+  return Number.isFinite(value) && value > 0
     ? { value, unit: waterUnitKey(water, field) }
     : undefined;
 }
@@ -99,12 +115,19 @@ export interface WaterWords {
   /** "150 ppm", or "150" without a unit. */
   readonly amount: (value: number, unit: string | undefined) => string;
   readonly brews: (count: number) => string;
+  /**
+   * A unit shared by hardness and alkalinity is named once, at the end; as
+   * shown, not as said, where "150" alone would be no amount.
+   */
+  readonly shareUnit: boolean;
 }
 
 /**
  * The line below the name of a water card (V5 3.2): "GH 150 · KH 125 ppm ·
  * 13 brews", each part only when known. Hardness and alkalinity in the same
- * unit name it once, at the end; in different units each its own.
+ * unit name it once, at the end, in one part that wraps after "·" only, so
+ * "GH 150" never stands on a line without its unit; in different units each
+ * its own.
  */
 export function waterSubline(
   water: WaterValues,
@@ -113,12 +136,15 @@ export function waterSubline(
 ): string[] {
   const gh = waterAmount(water, 'general_hardness');
   const kh = waterAmount(water, 'total_alkalinity');
-  const shared = !!gh && !!kh && gh.unit === kh.unit;
+  const shared = words.shareUnit && !!gh && !!kh && gh.unit === kh.unit;
+  const ghText = gh
+    ? `${words.gh}\u00a0${words.amount(gh.value, shared ? undefined : gh.unit)}`
+    : '';
+  const khText = kh
+    ? `${words.kh}\u00a0${words.amount(kh.value, kh.unit)}`
+    : '';
   return [
-    gh
-      ? `${words.gh}\u00a0${words.amount(gh.value, shared ? undefined : gh.unit)}`
-      : '',
-    kh ? `${words.kh}\u00a0${words.amount(kh.value, kh.unit)}` : '',
+    ...(shared ? [`${ghText}\u00a0· ${khText}`] : [ghText, khText]),
     brews > 0 ? words.brews(brews) : '',
   ].filter((part) => part !== '');
 }
