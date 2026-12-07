@@ -157,13 +157,20 @@ test('without archived waters shown the list has no archive row', async ({
   await expect(waterArchiveRow(page)).toHaveCount(0);
 });
 
-test('an empty list says that no water was added', async ({ page }) => {
+test('an empty list says that no water was added and adds the first', async ({
+  page,
+}) => {
   const data = createWaterDataSet();
   await startWithWaters(page, { ...data, WATER: [] });
 
   await expect(waterCards(page)).toHaveCount(0);
-  await expect(page.getByText("You didn't add any water yet")).toBeVisible();
+  await expect(page.getByText('No water yet.')).toBeVisible();
   await expect(page.getByRole('searchbox')).toHaveCount(0);
+  // V4 C7: the first water is added right from the empty list.
+  await page.getByRole('button', { name: 'Add the first water' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'New water', level: 1 }),
+  ).toBeVisible();
 });
 
 test('the profile counts the current waters', async ({ page }) => {

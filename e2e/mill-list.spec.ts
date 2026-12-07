@@ -168,8 +168,9 @@ test('an empty list says that no grinder was added', async ({ page }) => {
   });
 
   await expect(millCards(page)).toHaveCount(0);
+  await expect(page.getByText('No grinder yet.')).toBeVisible();
   await expect(
-    page.getByText("You didn't add any grinders yet."),
+    page.getByRole('button', { name: 'Add the first grinder' }),
   ).toBeVisible();
   await archiveRow(page).click();
   await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
