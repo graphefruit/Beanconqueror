@@ -333,7 +333,16 @@ describe('devices group', () => {
   });
 
   describe('scale', () => {
+    /** Connecting and switching are pills below the card, as on the page of one of two scales. */
     function actions(): string[] {
+      return [
+        ...harness.element.querySelectorAll<HTMLElement>(
+          'app-device-connection .device-buttons ion-button.bq-secondary',
+        ),
+      ].map((each) => nameOf(each).trim());
+    }
+
+    function rowActions(): string[] {
       return [
         ...harness.element.querySelectorAll<HTMLElement>(
           'app-device-connection ion-item[button]',
@@ -353,7 +362,8 @@ describe('devices group', () => {
         known_bluetooth_devices: [known({})],
       });
 
-      expect(actions()).toEqual(['Connect', 'Add a second scale']);
+      expect(actions()).toEqual(['Connect']);
+      expect(rowActions()).toEqual(['Add a second scale']);
     });
 
     it('says under a saved scale when it last connected, not under a connected one', async () => {
@@ -387,11 +397,8 @@ describe('devices group', () => {
       TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
       await harness.settle();
 
-      expect(actions()).toEqual([
-        'Disconnect',
-        'Switch device',
-        'Add a second scale',
-      ]);
+      expect(actions()).toEqual(['Disconnect', 'Switch device']);
+      expect(rowActions()).toEqual(['Add a second scale']);
     });
 
     describe('two scales', () => {
@@ -542,6 +549,14 @@ describe('devices group', () => {
 
       it('says its state, what it is used for, and connects it now', async () => {
         await showSetup(1);
+        // The same pills below the card as on the page of one scale.
+        expect(
+          [
+            ...harness.element.querySelectorAll(
+              '.device-buttons ion-button.bq-secondary',
+            ),
+          ].map((each) => each.textContent.trim()),
+        ).toEqual(['Connect', 'Switch device']);
 
         expect(nameOf(item('LUNAR-2')).replace(/\s+/g, ' ').trim()).toContain(
           'LUNAR-2 saved, not connected',

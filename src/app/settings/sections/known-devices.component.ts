@@ -161,6 +161,7 @@ export class KnownDevicesComponent {
         );
         focusWhenShown(
           buttons[Math.min(index, buttons.length - 1)] ??
+            list?.querySelector<HTMLElement>('.device-connect') ??
             list?.querySelector<HTMLElement>(
               'ion-item[button], .known-rename, .known-empty',
             ) ??

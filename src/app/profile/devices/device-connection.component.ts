@@ -6,9 +6,7 @@ import {
   input,
 } from '@angular/core';
 
-import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { bluetoothOutline } from 'ionicons/icons';
+import { IonButton, IonItem, IonLabel, IonList } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -52,7 +50,7 @@ export const DEVICE_STATE_KEY = {
     IonList,
     IonItem,
     IonLabel,
-    IonIcon,
+    IonButton,
   ],
   template: `
     <ion-list class="bq-rows" inset>
@@ -87,44 +85,40 @@ export const DEVICE_STATE_KEY = {
           }
         </ion-label>
       </ion-item>
-      @if (connection() === 'connected') {
-        <ion-item
-          button
-          detail="false"
-          [id]="settingId()"
-          (click)="devices.disconnect(kind())"
-        >
-          <ion-label>{{ 'DISCONNECT' | translate }}</ion-label>
-          <ion-icon
-            slot="end"
-            name="beanconqueror-bluetooth-off"
-            aria-hidden="true"
-          />
-        </ion-item>
-        <ion-item
-          button
-          detail="false"
-          aria-haspopup="dialog"
-          (click)="devices.connect(kind())"
-        >
-          <ion-label>{{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}</ion-label>
-          <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
-        </ion-item>
-      } @else {
-        <ion-item
-          button
-          detail="false"
-          aria-haspopup="dialog"
-          [id]="settingId()"
-          (click)="devices.connect(kind())"
-        >
-          <ion-label>{{ 'CONNECT' | translate }}</ion-label>
-          <ion-icon slot="end" name="bluetooth-outline" aria-hidden="true" />
-        </ion-item>
-      }
       <!-- What else belongs to the connection, e.g. keeping it in the background. -->
       <ng-content />
     </ion-list>
+    <!-- Pills below the card, as on the page of one of two scales (V5 T12). -->
+    <div class="bq-btnline device-buttons">
+      @if (connection() === 'connected') {
+        <ion-button
+          class="bq-secondary device-connect"
+          fill="outline"
+          [id]="settingId()"
+          (click)="devices.disconnect(kind())"
+        >
+          {{ 'DISCONNECT' | translate }}
+        </ion-button>
+        <ion-button
+          class="bq-secondary"
+          fill="outline"
+          aria-haspopup="dialog"
+          (click)="devices.connect(kind())"
+        >
+          {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
+        </ion-button>
+      } @else {
+        <ion-button
+          class="bq-secondary device-connect"
+          fill="outline"
+          aria-haspopup="dialog"
+          [id]="settingId()"
+          (click)="devices.connect(kind())"
+        >
+          {{ 'CONNECT' | translate }}
+        </ion-button>
+      }
+    </div>
     <app-known-devices [kind]="kind()" />
   `,
 })
@@ -157,8 +151,4 @@ export class DeviceConnectionComponent {
   );
   /** A search hit for the device lands on its first action. */
   protected readonly settingId = computed(() => DEVICE_SETTING_ID[this.kind()]);
-
-  public constructor() {
-    addIcons({ bluetoothOutline });
-  }
 }

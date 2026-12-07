@@ -185,7 +185,7 @@ function knownScale(
           </ion-toggle>
         </ion-item>
       </ion-list>
-      <div class="bq-btnline scale-buttons">
+      <div class="bq-btnline device-buttons">
         @if (s.connected) {
           <ion-button
             class="bq-secondary"
