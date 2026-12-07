@@ -221,7 +221,12 @@ $bq-page: ':where(.bq-page):is(html *)';
   .bq-head-symbols {
     --ionicon-stroke-width: 37px;
 
+    // A target of 44 that does not grow with the text: Ionic pads a button
+    // of a symbol in em, which pushed the symbols apart at large text sizes.
     ion-button {
+      --padding-start: 0;
+      --padding-end: 0;
+      width: var(--bq-touch-target);
       min-width: var(--bq-touch-target);
       min-height: var(--bq-touch-target);
 

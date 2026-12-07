@@ -22,7 +22,7 @@ import {
 import { addIcons } from 'ionicons';
 import {
   closeOutline,
-  ellipsisHorizontalOutline,
+  ellipsisHorizontal,
   pencilOutline,
 } from 'ionicons/icons';
 
@@ -105,7 +105,7 @@ import { MillDetailComponent } from './mill-detail.component';
             >
               <ion-icon
                 slot="icon-only"
-                name="ellipsis-horizontal-outline"
+                name="ellipsis-horizontal"
                 aria-hidden="true"
               />
             </ion-button>
@@ -149,7 +149,7 @@ export class MillDetailPage {
   private shown = false;
 
   public constructor() {
-    addIcons({ closeOutline, ellipsisHorizontalOutline, pencilOutline });
+    addIcons({ closeOutline, ellipsisHorizontal, pencilOutline });
     // Deleted, here or on another device: nothing is left to show.
     effect(() => {
       if (this.mill()) {
