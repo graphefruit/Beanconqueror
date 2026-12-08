@@ -552,9 +552,13 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // Tablets: an input sheet is a centred dialog (W14). It opens without
   // breakpoints there, so it is no .modal-sheet.
+  // Over another modal (e.g. "Enter code" over "Scan pack") Ionic takes the
+  // dimming away; a dialog always dims what lies behind it. Its hairline keeps
+  // its edge where the scrim and the dialog are close (dark mode).
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
     --width: min(440px, calc(100% - 2 * var(--bq-content-gutter)));
     --max-height: 80%;
+    --backdrop-opacity: var(--ion-backdrop-opacity);
 
     &.bq-action-sheet {
       --width: min(480px, calc(100% - 2 * var(--bq-content-gutter)));
@@ -563,6 +567,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     // app.scss squares every modal on wide screens (--border-radius with
     // !important), so the dialog is rounded on its part.
     &::part(content) {
+      border: 1px solid var(--bq-overlay-border);
       border-radius: var(--bq-radius-card);
     }
   }

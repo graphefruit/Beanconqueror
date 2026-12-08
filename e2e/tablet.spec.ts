@@ -361,3 +361,31 @@ test('"Scan pack" dims the whole camera picture around the finder, not only the 
   expect(edge).toBeLessThan(100);
   expect(otherEdge).toBeLessThan(100);
 });
+
+test('"Enter code" over the camera dims it like any dialog and keeps its edge', async ({
+  page,
+  native,
+}) => {
+  await fakeCamera(native);
+  await fakeNfc(native, 'none');
+  await startWithSkippedFirstRun(page);
+  await openScan(page, 'Scan pack, camera');
+  await page.getByRole('button', { name: 'Enter code' }).click();
+  await expect(
+    page.getByRole('textbox', { name: 'Code or link', disabled: false }),
+  ).toBeFocused();
+  await waitForAnimations(page);
+
+  // Ionic drops the backdrop of a modal over another modal.
+  const dialog = await page.evaluate(() => {
+    const modal = document.querySelector('ion-modal#bean-scan-code-sheet')!;
+    const backdrop = modal.shadowRoot!.querySelector('ion-backdrop')!;
+    const content = modal.shadowRoot!.querySelector('[part~="content"]')!;
+    return {
+      dimming: Number(getComputedStyle(backdrop).opacity),
+      edge: getComputedStyle(content).borderTopWidth,
+    };
+  });
+  expect(dialog.dimming).toBeGreaterThan(0.3);
+  expect(dialog.edge).toBe('1px');
+});
