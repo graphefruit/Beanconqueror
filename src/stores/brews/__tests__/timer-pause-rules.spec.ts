@@ -1,4 +1,9 @@
-import { axisSeconds, cutPauses, readPauses } from '../timer-pause-rules';
+import {
+  axisSeconds,
+  cutPauses,
+  readPauses,
+  wholeSecondPauseStart,
+} from '../timer-pause-rules';
 
 describe('timer pause rules', () => {
   const pauses = [
@@ -11,6 +16,17 @@ describe('timer pause rules', () => {
     expect(axisSeconds(10, pauses)).toBe(10);
     expect(axisSeconds(12, pauses)).toBe(17);
     expect(axisSeconds(31, pauses)).toBe(38.5);
+  });
+
+  it('moves a whole-second mark in the second of the pause only when it came after', () => {
+    // Paused at 10.7 s, a drip at 10.9 s after the resume is stored as 10 as well.
+    const after = [{ start: wholeSecondPauseStart(10, []), duration: 30 }];
+    expect(axisSeconds(10, after)).toBe(40);
+    expect(axisSeconds(9, after)).toBe(9);
+    // A bloom at 10.2 s, before the pause, keeps its place.
+    const before = [{ start: wholeSecondPauseStart(10, [10]), duration: 30 }];
+    expect(axisSeconds(10, before)).toBe(10);
+    expect(axisSeconds(11, before)).toBe(41);
   });
 
   it('leaves a time as it is without pauses, as in older brews', () => {

@@ -48,3 +48,16 @@ export function cutPauses(
     ?.filter((pause) => pause.start >= shiftSeconds && pause.start <= upper)
     .map((pause) => ({ ...pause, start: pause.start - shiftSeconds }));
 }
+
+/**
+ * The start of a pause in whole timer seconds, as the marks are without
+ * milliseconds: a mark in the pause's second comes after the pause unless it
+ * was set before it, so the start lies just under that second unless such a
+ * mark already exists.
+ */
+export function wholeSecondPauseStart(
+  second: number,
+  marksBefore: readonly number[],
+): number {
+  return marksBefore.includes(second) ? second : second - 0.001;
+}

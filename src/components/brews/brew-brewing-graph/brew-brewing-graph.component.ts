@@ -132,6 +132,7 @@ import {
   scaleShowsShotEnd,
   shotEndMinimumWeight,
 } from '../../../stores/brews/shot-end-rules';
+import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { sanremoBrewLag } from '../../../stores/preparations/machine-rules';
 import { brewStopProgram } from '../../../stores/preparations/stop-weight-rules';
@@ -1621,12 +1622,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The timer pauses at the brew's current time; the graph's clock runs on. */
   private openTimerPause(): void {
+    const second = this.data?.brew_time || 0;
     this.openPause = {
-      start:
-        (this.data?.brew_time || 0) +
-        (this.settings?.brew_milliseconds
-          ? (this.data?.brew_time_milliseconds || 0) / 1000
-          : 0),
+      start: this.settings?.brew_milliseconds
+        ? second + (this.data?.brew_time_milliseconds || 0) / 1000
+        : wholeSecondPauseStart(second, [
+            this.data?.coffee_blooming_time,
+            this.data?.coffee_first_drip_time,
+          ]),
       at: Date.now(),
     };
   }

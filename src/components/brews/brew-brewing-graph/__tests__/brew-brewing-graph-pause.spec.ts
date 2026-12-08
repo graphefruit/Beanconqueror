@@ -5,7 +5,12 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 /** A paused timer: the graph's clock runs on, so the pause is kept with the brew. */
 describe('BrewBrewingGraphComponent timer pause', () => {
   let component: BrewBrewingGraphComponent;
-  let brew: { brew_time: number; brew_time_milliseconds: number };
+  let brew: {
+    brew_time: number;
+    brew_time_milliseconds: number;
+    coffee_blooming_time?: number;
+    coffee_first_drip_time?: number;
+  };
   let now: number;
 
   beforeEach(() => {
@@ -58,6 +63,19 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     Object.assign(component, { settings: { brew_milliseconds: false } });
     brew.brew_time = 12;
     brew.brew_time_milliseconds = 300;
+    await component.timerPaused('click');
+    now += 2000;
+    await component.timerResumed(undefined);
+    // A drip tapped in second 12 after the resume lies after the pause.
+    expect(component.flow_profile_raw.pauses).toEqual([
+      { start: 11.999, duration: 2 },
+    ]);
+  });
+
+  it('keeps a whole-second mark set before the pause in its second before it', async () => {
+    Object.assign(component, { settings: { brew_milliseconds: false } });
+    brew.brew_time = 12;
+    brew.coffee_first_drip_time = 12;
     await component.timerPaused('click');
     now += 2000;
     await component.timerResumed(undefined);
