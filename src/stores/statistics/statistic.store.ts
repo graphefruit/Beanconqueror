@@ -7,7 +7,6 @@ import { BeanUsageStore } from '../beans/bean-usage.store';
 import { BeanStore } from '../beans/bean.store';
 import { BrewStatsStore } from '../brews/brew-stats.store';
 import {
-  addedInPeriod,
   allTimeStart,
   BrewFact,
   BrewGroup,
@@ -210,39 +209,29 @@ export class StatisticStore {
   public readonly stock = computed(() => beanStock(this.beans(), this.usage()));
 
   /**
-   * The grinders and preparation methods added in the period, the archived
-   * ones only when they are counted in: the numbers of General as before the
-   * redesign. Whether General counts the ones used instead is decided on its
-   * own.
+   * The grinders and methods with brews in the period, without the brews that
+   * name none: counted alike by the overview and General.
    */
-  private readonly millsAdded = computed(() =>
-    addedInPeriod(this.mills(), this.range(), this.showArchivedMills()),
+  private readonly preparationCount = computed(
+    () => this.preparationsUsed().filter((id) => id !== '').length,
   );
-  private readonly preparationsAdded = computed(() =>
-    addedInPeriod(
-      this.preparations(),
-      this.range(),
-      this.showArchivedPreparations(),
-    ),
+  private readonly millCount = computed(
+    () => this.millsUsed().filter((id) => id !== '').length,
   );
 
-  /**
-   * The numbers the overview shows beside each page, as the page counts them:
-   * grinders and methods with brews in the period, without the brews that
-   * name none.
-   */
+  /** The numbers the overview shows beside each page, as the page counts them. */
   public readonly overview = computed(() => ({
     general: this.cards().general.filter((card) => card.on).length,
     brews: this.brewsInRange().length,
     beans: this.scopedBeans().length,
-    preps: this.preparationsUsed().filter((id) => id !== '').length,
-    mills: this.millsUsed().filter((id) => id !== '').length,
+    preps: this.preparationCount(),
+    mills: this.millCount(),
   }));
 
   /** The numbers of the page General. */
   public readonly general: Readonly<Record<GeneralCardId, Signal<number>>> = {
-    'general.mills': computed(() => this.millsAdded()),
-    'general.preparations': computed(() => this.preparationsAdded()),
+    'general.mills': this.millCount,
+    'general.preparations': this.preparationCount,
     'general.ground': computed(() => this.totals().ground / 1000),
     'general.money': computed(() => spentOnBeans(this.beans(), this.range())),
     'general.cups': computed(() => this.totals().brews),

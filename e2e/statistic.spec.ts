@@ -19,9 +19,9 @@ import {
  * is its text alternative. The data set is in `support/statistics.ts`; the clock stands at
  * 15 March 2026.
  *
- * On General grinders, preparation methods and photos count by the day an entry was added, as
- * before the redesign; the overview counts the grinders and methods with brews in the period, as
- * their pages chart them. Beans count by their date field (the day they were added by default).
+ * Grinders and preparation methods count, on General as on the overview, with brews in the period,
+ * as their pages chart them; photos count by the day an entry was added. Beans count by their date
+ * field (the day they were added by default).
  */
 
 interface Expected {
@@ -71,8 +71,8 @@ const EXPECTED: Partial<Record<StatisticRange, Expected>> = {
       'Grinders 2 grinders',
     ],
     general: [
-      'Grinders 0',
-      'Preparations 1',
+      'Grinders 2',
+      'Preparations 2',
       'Total beans ground 0.05 kilograms',
       'Money spent on beans 9.5 €',
       'Total number of brews 3',
@@ -101,8 +101,8 @@ const EXPECTED: Partial<Record<StatisticRange, Expected>> = {
       'Grinders 2 grinders',
     ],
     general: [
-      'Grinders 1',
-      'Preparations 0',
+      'Grinders 2',
+      'Preparations 1',
       'Total beans ground 0.04 kilograms',
       'Money spent on beans 15 €',
       'Total number of brews 2',
@@ -132,8 +132,8 @@ const EXPECTED: Partial<Record<StatisticRange, Expected>> = {
       'Grinders 2 grinders',
     ],
     general: [
-      'Grinders 1',
-      'Preparations 1',
+      'Grinders 2',
+      'Preparations 2',
       'Total beans ground 0.11 kilograms',
       'Money spent on beans 36.5 €',
       'Total number of brews 6',
@@ -209,8 +209,8 @@ test('a custom period follows the chosen dates', async ({ page }) => {
   await expect
     .poll(() => generalNumbers(page))
     .toEqual([
-      'Grinders 1',
-      'Preparations 1',
+      'Grinders 2',
+      'Preparations 2',
       'Total beans ground 0.07 kilograms',
       'Money spent on beans 9.5 €',
       'Total number of brews 4',
