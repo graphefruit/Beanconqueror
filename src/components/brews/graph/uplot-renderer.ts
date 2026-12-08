@@ -287,6 +287,7 @@ export class UplotRenderer implements BrewChartPort {
     this.el = el;
     this.opts = opts;
     this.dark = opts.dark;
+    document.addEventListener('resume', this.onResume);
     this.structureDirty = true;
     this.scheduleFrame();
   }
@@ -379,12 +380,25 @@ export class UplotRenderer implements BrewChartPort {
     }
     this.size = next;
     this.sizeDirty = true;
-    // A new text size lays the page out anew, so it comes with a resize.
-    if (this.el && measureTextScale(document) !== this.textScale) {
+    if (this.textScaleChanged()) {
       this.markStructure();
     } else {
       this.markState();
     }
+  }
+
+  /**
+   * A graph of fixed size gets no resize when the user changes the text size
+   * outside the app, so it looks again when the app comes back.
+   */
+  private readonly onResume = (): void => {
+    if (this.textScaleChanged()) {
+      this.markStructure();
+    }
+  };
+
+  private textScaleChanged(): boolean {
+    return !!this.el && measureTextScale(document) !== this.textScale;
   }
 
   /**
@@ -466,6 +480,7 @@ export class UplotRenderer implements BrewChartPort {
 
   public destroy(): void {
     this.destroyed = true;
+    document.removeEventListener('resume', this.onResume);
     this.unwatchBuffers();
     if (this.frameHandle !== null) {
       this.cancelFrame(this.frameHandle);

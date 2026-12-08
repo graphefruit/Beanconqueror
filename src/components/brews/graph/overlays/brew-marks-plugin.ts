@@ -444,8 +444,8 @@ function drawLines(u: uPlot, placed: readonly PlacedMark[], look: Look): void {
 }
 
 /**
- * Labels on a ground; a tappable one in the accent colour, semibold; a
- * symbol in the colour of the lines.
+ * Labels on a ground in the colour of the lines; a tappable one, text or
+ * symbol, in the accent colour, its text semibold.
  */
 function drawLabels(
   ctx: CanvasRenderingContext2D,
@@ -464,12 +464,12 @@ function drawLabels(
   // uPlot leaves the alignment of the last axis it drew on the context.
   ctx.textAlign = 'left';
   for (const { mark, label } of labelled) {
+    ctx.fillStyle = mark.tappable ? colours.accent : colours.line;
     if (!mark.label && mark.symbol) {
       drawDrop(ctx, label, look);
       continue;
     }
     ctx.font = font(!!mark.tappable, k * r);
-    ctx.fillStyle = mark.tappable ? colours.accent : colours.line;
     ctx.fillText(
       mark.label,
       (label.x + PAD_X * k) * r,
@@ -478,11 +478,11 @@ function drawLabels(
   }
 }
 
-/** The drop, as high as the text, in the middle of its label. */
+/** The drop, as high as the text, in the middle of its label, in the fill colour set. */
 function drawDrop(
   ctx: CanvasRenderingContext2D,
   box: LabelBox,
-  { text, r, colours }: Look,
+  { text, r }: Look,
 ): void {
   dropPath ??= new Path2D(DROP_PATH);
   const s = (FONT_PX * text * r) / 17;
@@ -492,7 +492,6 @@ function drawDrop(
     (box.y + box.h / 2) * r - 9.6 * s,
   );
   ctx.scale(s, s);
-  ctx.fillStyle = colours.line;
   ctx.fill(dropPath);
   ctx.restore();
 }

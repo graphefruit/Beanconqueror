@@ -47,15 +47,19 @@ export function nearestSample(
 }
 
 /**
- * Label centres (same order as `targets`) at least `minGap` apart, pushed
- * into [top, bottom] where possible.
+ * Label centres (same order as `targets`) at least `gap` apart, pushed
+ * into [top, bottom]; closer together where the plot is too small for that gap.
  */
 export function layoutLabels(
   targets: readonly number[],
   top: number,
   bottom: number,
-  minGap = LABEL_MIN_GAP,
+  gap = LABEL_MIN_GAP,
 ): number[] {
+  const minGap =
+    targets.length > 1
+      ? Math.min(gap, (bottom - top) / (targets.length - 1))
+      : gap;
   const order = targets
     .map((_, i) => i)
     .sort((a, b) => targets[a] - targets[b]);
@@ -133,7 +137,7 @@ export function timeAtPixel(
   return min + frac * (max - min);
 }
 
-/** "Weight: 36.0 g"; without a label only the value, as the box's colour names it. */
+/** "Weight: 36.0 g"; without a label only the value. */
 export function formatLabel(
   label: string,
   value: number,
@@ -141,6 +145,20 @@ export function formatLabel(
 ): string {
   const text = `${value.toFixed(1)}${unit ? ' ' + unit : ''}`;
   return label ? `${label}: ${text}` : text;
+}
+
+/**
+ * Which boxes name their series: all, or at a large text size only those whose
+ * unit is missing or shared, so no two boxes tell their series apart by colour alone.
+ */
+export function namedLabels(
+  units: readonly string[],
+  short: boolean,
+): boolean[] {
+  return units.map(
+    (unit) =>
+      !short || unit === '' || units.indexOf(unit) !== units.lastIndexOf(unit),
+  );
 }
 
 /** x of a box of width `w` anchored at `x` on `side`, kept inside [left, right]. */
@@ -316,7 +334,6 @@ export class CursorLabelsPlugin implements UplotOverlayPlugin {
     const candidates = this.candidates(u, t);
     const pointYs = candidates.map((c) => u.valToPos(c.y, c.scale, true));
     const fontPx = graphFontPx(this.state?.textScale);
-    const short = graphShortLabels(this.state?.textScale);
     const pad = PAD_PX * ratio;
     const boxH = fontPx * ratio + 2 * pad;
     const edge = Math.max(LABEL_EDGE * ratio, boxH / 2);
@@ -325,6 +342,10 @@ export class CursorLabelsPlugin implements UplotOverlayPlugin {
       top + edge,
       top + height - edge,
       Math.max(LABEL_MIN_GAP * ratio, boxH + 8 * ratio),
+    );
+    const named = namedLabels(
+      candidates.map((c) => this.state?.defAt(c.index)?.unit ?? ''),
+      graphShortLabels(this.state?.textScale),
     );
     const side = labelSide(cx, left, width);
     const dir = side === 'right' ? 1 : -1;
@@ -341,7 +362,7 @@ export class CursorLabelsPlugin implements UplotOverlayPlugin {
       const py = pointYs[i];
       const ly = labelYs[i];
       const text = formatLabel(
-        short ? '' : (def?.label ?? ''),
+        named[i] ? (def?.label ?? '') : '',
         c.y,
         def?.unit ?? '',
       );

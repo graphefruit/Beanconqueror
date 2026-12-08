@@ -317,12 +317,19 @@ describe('brew marks plugin', () => {
         },
       ];
       let fills: number;
+      let dropStyles: unknown[];
 
       async function draw(): Promise<void> {
         fills = 0;
-        spyOn(CanvasRenderingContext2D.prototype, 'fill').and.callFake(() => {
-          fills++;
-        });
+        dropStyles = [];
+        spyOn(CanvasRenderingContext2D.prototype, 'fill').and.callFake(
+          function (this: CanvasRenderingContext2D, path?: unknown) {
+            fills++;
+            if (path instanceof Path2D) {
+              dropStyles.push(this.fillStyle);
+            }
+          },
+        );
         document.documentElement.style.fontSize = '32px';
         try {
           await chart.mount('detail', [['live', 'weight']]);
@@ -346,6 +353,12 @@ describe('brew marks plugin', () => {
         // The range and the drop.
         expect(fills).toBe(2);
         expect(chart.renderer.markBox('firstDrip')).not.toBeNull();
+      });
+
+      it('draws the tappable drop in the accent colour', async () => {
+        await draw();
+
+        expect(dropStyles).toEqual(['#9e2d45']);
       });
 
       it('keeps the values of the axes free', async () => {

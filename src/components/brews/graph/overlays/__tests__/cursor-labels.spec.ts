@@ -5,6 +5,7 @@ import {
   formatLabel,
   labelSide,
   layoutLabels,
+  namedLabels,
   nearestSample,
   timeAtPixel,
 } from '../cursor-labels';
@@ -46,9 +47,11 @@ describe('cursor labels', () => {
       expect(layoutLabels([390, 395], 0, 380)).toEqual([352, 380]);
     });
 
-    it('keeps the top edge when the plot is too small for all labels', () => {
-      const ys = layoutLabels([10, 10, 10], 15, 50);
-      expect(ys).toEqual([15, 43, 71]);
+    it('moves labels closer together when the plot is too small for the gap', () => {
+      expect(layoutLabels([10, 10, 10], 15, 50)).toEqual([15, 32.5, 50]);
+      const ys = layoutLabels([0, 10, 20, 30, 40], 18, 150, 44);
+      expect(Math.min(...ys)).toBe(18);
+      expect(Math.max(...ys)).toBe(150);
     });
 
     it('handles no labels', () => {
@@ -80,6 +83,16 @@ describe('cursor labels', () => {
     expect(formatLabel('Weight', 18.26, 'g')).toBe('Weight: 18.3 g');
     expect(formatLabel('TDS', 1, '')).toBe('TDS: 1.0');
     expect(formatLabel('', 36, 'g')).toBe('36.0 g');
+  });
+
+  it('names the series at a large text size only where units leave them alike', () => {
+    expect(namedLabels(['g', 'g/s', 'bar'], false)).toEqual([true, true, true]);
+    expect(namedLabels(['g', 'g/s', 'g/s', ''], true)).toEqual([
+      false,
+      true,
+      true,
+      true,
+    ]);
   });
 
   it('keeps a label box inside the plot', () => {
