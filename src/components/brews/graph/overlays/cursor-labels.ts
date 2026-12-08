@@ -1,6 +1,7 @@
 import type uPlot from 'uplot';
 
 import { lowerBound } from '../flow-series-buffer';
+import { graphFontPx, graphShortLabels, TextWidths } from '../graph-text';
 import {
   facetOf,
   pixelRatio,
@@ -15,7 +16,6 @@ export const LABEL_EDGE = 15;
 export const LABEL_OFFSET = 55;
 export const FLIP_AT = 0.7;
 const CURSOR_COLOUR = '#ff3b30';
-const FONT_PX = 11;
 const PAD_PX = 4;
 
 /**
@@ -133,12 +133,26 @@ export function timeAtPixel(
   return min + frac * (max - min);
 }
 
+/** "Weight: 36.0 g"; without a label only the value, as the box's colour names it. */
 export function formatLabel(
   label: string,
   value: number,
   unit: string,
 ): string {
-  return `${label}: ${value.toFixed(1)}${unit ? ' ' + unit : ''}`;
+  const text = `${value.toFixed(1)}${unit ? ' ' + unit : ''}`;
+  return label ? `${label}: ${text}` : text;
+}
+
+/** x of a box of width `w` anchored at `x` on `side`, kept inside [left, right]. */
+export function boxLeft(
+  x: number,
+  w: number,
+  side: 'left' | 'right',
+  left: number,
+  right: number,
+): number {
+  const at = side === 'right' ? x : x - w;
+  return Math.max(left, Math.min(at, right - w));
 }
 
 export interface CursorLabelsOptions {
@@ -169,6 +183,7 @@ export class CursorLabelsPlugin implements UplotOverlayPlugin {
   private stateCursor: number | null = null;
   private cursor: number | null = null;
   private state: UplotOverlayState | null = null;
+  private readonly widths = new TextWidths();
 
   constructor(private readonly options: CursorLabelsOptions = {}) {}
 
@@ -300,18 +315,20 @@ export class CursorLabelsPlugin implements UplotOverlayPlugin {
 
     const candidates = this.candidates(u, t);
     const pointYs = candidates.map((c) => u.valToPos(c.y, c.scale, true));
-    const edge = LABEL_EDGE * ratio;
+    const fontPx = graphFontPx(this.state?.textScale);
+    const short = graphShortLabels(this.state?.textScale);
+    const pad = PAD_PX * ratio;
+    const boxH = fontPx * ratio + 2 * pad;
+    const edge = Math.max(LABEL_EDGE * ratio, boxH / 2);
     const labelYs = layoutLabels(
       pointYs,
       top + edge,
       top + height - edge,
-      LABEL_MIN_GAP * ratio,
+      Math.max(LABEL_MIN_GAP * ratio, boxH + 8 * ratio),
     );
     const side = labelSide(cx, left, width);
     const dir = side === 'right' ? 1 : -1;
-    const pad = PAD_PX * ratio;
-    const boxH = FONT_PX * ratio + 2 * pad;
-    ctx.font = `${FONT_PX * ratio}px Inter, sans-serif`;
+    ctx.font = `${fontPx * ratio}px Inter, sans-serif`;
     ctx.textBaseline = 'middle';
     // uPlot leaves the alignment of the last axis it drew on the context.
     ctx.textAlign = 'left';
@@ -323,10 +340,14 @@ export class CursorLabelsPlugin implements UplotOverlayPlugin {
       const px = u.valToPos(c.t, 'x', true);
       const py = pointYs[i];
       const ly = labelYs[i];
-      const text = formatLabel(def?.label ?? '', c.y, def?.unit ?? '');
-      const boxW = ctx.measureText(text).width + 2 * pad;
+      const text = formatLabel(
+        short ? '' : (def?.label ?? ''),
+        c.y,
+        def?.unit ?? '',
+      );
+      const boxW = this.widths.of(ctx, text) + 2 * pad;
       const anchorX = px + dir * LABEL_OFFSET * ratio;
-      const boxX = side === 'right' ? anchorX : anchorX - boxW;
+      const boxX = boxLeft(anchorX, boxW, side, left, left + width);
 
       ctx.strokeStyle = colour;
       ctx.fillStyle = colour;

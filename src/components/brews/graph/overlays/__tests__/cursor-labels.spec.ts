@@ -1,4 +1,5 @@
 import {
+  boxLeft,
   contrastText,
   CursorLabelsPlugin,
   formatLabel,
@@ -78,6 +79,14 @@ describe('cursor labels', () => {
   it('formats a label with the unit of its series', () => {
     expect(formatLabel('Weight', 18.26, 'g')).toBe('Weight: 18.3 g');
     expect(formatLabel('TDS', 1, '')).toBe('TDS: 1.0');
+    expect(formatLabel('', 36, 'g')).toBe('36.0 g');
+  });
+
+  it('keeps a label box inside the plot', () => {
+    expect(boxLeft(100, 40, 'right', 0, 300)).toBe(100);
+    expect(boxLeft(100, 40, 'left', 0, 300)).toBe(60);
+    expect(boxLeft(280, 40, 'right', 0, 300)).toBe(260);
+    expect(boxLeft(20, 40, 'left', 10, 300)).toBe(10);
   });
 
   describe('on a chart', () => {
@@ -121,6 +130,31 @@ describe('cursor labels', () => {
       await chart.frame();
 
       expect(texts).toContain('BREW_FLOW_WEIGHT: 18.0 g');
+    });
+
+    it('grows with the text size and then shows only the values', async () => {
+      const fonts: string[] = [];
+      (CanvasRenderingContext2D.prototype.fillText as jasmine.Spy).and.callFake(
+        function (this: CanvasRenderingContext2D, text: string) {
+          texts.push(text);
+          fonts.push(this.font);
+        },
+      );
+      document.documentElement.style.fontSize = '32px';
+      try {
+        await chart.mount('detail');
+        texts = [];
+        fonts.length = 0;
+        chart.renderer.setCursor(5);
+        await chart.frame();
+      } finally {
+        document.documentElement.style.fontSize = '';
+      }
+
+      expect(texts).toEqual(jasmine.arrayContaining(['10.0 g', '9.0 bar']));
+      expect(texts.some((t) => t.includes(': '))).toBeFalse();
+      const ratio = window.devicePixelRatio || 1;
+      expect(fonts[texts.indexOf('10.0 g')]).toContain(`${28 * ratio}px`);
     });
 
     it('draws nothing without a cursor or outside the time axis', async () => {

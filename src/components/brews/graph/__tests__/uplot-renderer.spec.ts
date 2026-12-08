@@ -6,6 +6,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { contrastRatio } from '../../../../services/graphHelper/line-contrast';
 import type { ChartMode } from '../brew-chart-port';
 import { FlowSeriesBuffer } from '../flow-series-buffer';
+import { GRAPH_FONT_PX } from '../graph-text';
 import type {
   UplotOverlayPlugin,
   UplotOverlayState,
@@ -590,8 +591,28 @@ describe('UplotRenderer', () => {
       });
       fillText.and.callThrough();
       const px = parseFloat(/([\d.]+)px/.exec(fonts[0])?.[1] ?? '');
-      expect(px).toBeCloseTo(11 * 6, 0);
+      expect(px).toBeCloseTo(GRAPH_FONT_PX * 6, 0);
     });
+  });
+
+  it('follows the text size: built with it, and anew when a resize brings another', async () => {
+    await mount();
+    feed(buffer, 0, 1);
+    await frames.run();
+    // uPlot keeps the font with its measured sizes.
+    const font = (): string => (plot().axes[0].font as unknown as string[])[0];
+    expect(font()).toContain(`${GRAPH_FONT_PX}px`);
+
+    document.documentElement.style.fontSize = '32px';
+    try {
+      const before = plot();
+      renderer.resize(300, 120);
+      await frames.run();
+      expect(plot()).not.toBe(before);
+      expect(font()).toContain(`${2 * GRAPH_FONT_PX}px`);
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
   });
 
   it('resizes on the next frame, once for several calls, and waits for a size', async () => {
@@ -990,7 +1011,7 @@ describe('UplotRenderer', () => {
 
     // Above the time axis only right value columns could be blue; four
     // columns in one ink could not be told apart.
-    const ink = pixels(image, 150, 0, 150, 150 - 28).filter(
+    const ink = pixels(image, 150, 0, 150, 150 - 17 - GRAPH_FONT_PX).filter(
       ([r, g, b, a]) => a > 0 && b > 180 && r < 90 && g < 90,
     );
     expect(ink.length).toBe(0);

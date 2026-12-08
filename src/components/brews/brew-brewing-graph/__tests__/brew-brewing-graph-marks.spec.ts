@@ -89,6 +89,7 @@ describe('BrewBrewingGraphComponent marks', () => {
         kind: 'vline',
         t: 7,
         label: 'First drip time',
+        symbol: 'drop',
         tappable: true,
       },
     ]);
