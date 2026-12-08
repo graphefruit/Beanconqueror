@@ -6,73 +6,319 @@ import {
   input,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonCard,
-  IonCheckbox,
-  IonCol,
-  IonContent,
-  IonFooter,
-  IonHeader,
-  IonItem,
-  IonLabel,
-  IonRow,
-  ModalController,
-} from '@ionic/angular';
+import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { informationCircleOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { HeaderDismissButtonComponent } from '../../../../components/header/header-dismiss-button.component';
-import { HeaderComponent } from '../../../../components/header/header.component';
+import { AsyncImageComponent } from '../../../../components/async-image/async-image.component';
+import {
+  ValuePair,
+  ValueRowComponent,
+} from '../../../../components/ui/value-row/value-row.component';
 import WATER_TRACKING from '../../../../data/tracking/waterTracking';
+import { WATER_TYPES } from '../../../../enums/water/waterTypes';
 import { IWater } from '../../../../interfaces/water/iWater';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIBrewHelper } from '../../../../services/uiBrewHelper';
+import { UIImage } from '../../../../services/uiImage';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
-import { tdsUnit } from '../../../../stores/waters/water-rules';
+import {
+  WATER_FIELD_LABELS,
+  WATER_HARDNESS,
+  WATER_MINERALS,
+  waterAmount,
+  WaterField,
+  waterUnitKey,
+} from '../../../../stores/waters/water-card-rules';
+import { khAgainstSca } from '../../../../stores/waters/water-hardness-rules';
+import { toLegacyWater } from '../../../../stores/waters/water.store';
+import { SectionTitleComponent } from '../../../settings/group/section-title.component';
+import { WaterWording } from '../water-wording';
 
+/** A value of a mineral, as shown and as said. */
+interface MineralRow {
+  readonly field: WaterField;
+  readonly label: string;
+  readonly value: string;
+  readonly said: string;
+}
+
+/**
+ * What the water detail shows below its head (V4 K3): the first photo,
+ * hardness, alkalinity and dissolved solids, where the alkalinity stands
+ * against the SCA recommendation, the minerals as values with their shared
+ * unit in the heading (changed through Edit), the brews with the water and
+ * the note. A page on a phone and the right column on a wide tablet give it
+ * its head.
+ */
 @Component({
   selector: 'app-water-detail',
-  templateUrl: './water-detail.component.html',
-  styleUrls: ['./water-detail.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    HeaderComponent,
-    HeaderDismissButtonComponent,
-    IonHeader,
-    IonButton,
-    IonContent,
-    IonCard,
+    SectionTitleComponent,
+    AsyncImageComponent,
+    ValueRowComponent,
+    IonIcon,
     IonItem,
     IonLabel,
-    IonCheckbox,
-    IonFooter,
-    IonRow,
-    IonCol,
+    IonList,
   ],
+  // The details of the equipment look alike.
+  styleUrl: '../../../equipment/equipment-detail.scss',
+  // The labels of hardness, alkalinity and dissolved solids stay on one line
+  // (V5 3.2): two columns where three would wrap them.
+  styles: `
+    .values {
+      --value-min: 9em;
+    }
+
+    /* A mineral 16/600 in ink, as in the opened card (V4 C3, V5 3.2); the
+       name of the row of brews, too. */
+    .minerals .field-value,
+    .use .field > :first-child {
+      font-size: var(--bq-type-body);
+      font-weight: 600;
+      color: var(--bq-text-primary);
+    }
+
+    .hint {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--bq-space-2);
+      margin: 0 var(--bq-gutter) var(--bq-space-2);
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+
+      ion-icon {
+        flex: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        color: var(--bq-text-secondary);
+      }
+    }
+  `,
+  template: `
+    @if (photo(); as path) {
+      <button
+        type="button"
+        class="photo bq-detail-photo"
+        [attr.aria-label]="photoSaid()"
+        (click)="showPhotos()"
+      >
+        <async-image class="cover" [filePath]="path" aria-hidden="true" />
+        @if (photoCount() > 1) {
+          <span class="count bq-detail-photo-count" aria-hidden="true"
+            >1 / {{ photoCount() }}</span
+          >
+        }
+      </button>
+    }
+    @if (titleId()) {
+      <h2 class="title" tabindex="-1" [id]="titleId()">{{ heading() }}</h2>
+    } @else if (heading()) {
+      <h1 class="title">{{ heading() }}</h1>
+    }
+    @if (meta()) {
+      <p class="meta">{{ meta() }}</p>
+    }
+    <app-value-row class="values" [values]="values()" />
+    @if (khHint()) {
+      <p class="hint">
+        <ion-icon name="information-circle-outline" aria-hidden="true" />
+        <span>{{ khHint() | translate }}</span>
+      </p>
+    }
+
+    <app-section-title
+      ><span aria-hidden="true">{{ mineralsTitle().shown }}</span
+      ><span class="visually-hidden">{{
+        mineralsTitle().said
+      }}</span></app-section-title
+    >
+    <ion-list class="bq-rows minerals" inset>
+      @for (row of minerals(); track row.field) {
+        <ion-item [attr.data-field]="row.field">
+          <ion-label>
+            <span class="visually-hidden">{{ row.said }}</span>
+            <span class="field" aria-hidden="true">
+              <span>{{ row.label }}</span>
+              <span class="field-value">{{ row.value }}</span>
+            </span>
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
+
+    @if (brews(); as use) {
+      <app-section-title>{{ 'WATER_USE' | translate }}</app-section-title>
+      <ion-list class="bq-rows use" inset>
+        <ion-item button detail="true" (click)="showBrews()">
+          <ion-label>
+            <span class="visually-hidden">{{ use.said }}</span>
+            <span class="field" aria-hidden="true">
+              <span>{{ 'WATER_BREWS_WITH' | translate }}</span>
+              <span class="field-value">{{ use.value }}</span>
+            </span>
+          </ion-label>
+        </ion-item>
+      </ion-list>
+    }
+
+    @if (water().note) {
+      <app-section-title>{{ 'NOTES' | translate }}</app-section-title>
+      <p class="note">{{ water().note }}</p>
+    }
+  `,
 })
 export class WaterDetailComponent {
-  private readonly modalController = inject(ModalController);
+  private readonly usage = inject(BrewUsageStore);
+  private readonly words = inject(WaterWording);
+  private readonly uiImage = inject(UIImage);
+  private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
 
-  public static readonly COMPONENT_ID: string = 'water-detail';
   public readonly water = input.required<DeepReadonly<IWater>>();
-  protected readonly tdsUnit = computed(() => tdsUnit(this.water()));
+  /** The name as the page title below the photo, where the head has none. */
+  public readonly heading = input('');
+  /** Beside the list: the name is the title of the column (h2) by this id. */
+  public readonly titleId = input('');
 
-  public ionViewWillEnter(): void {
-    this.uiAnalytics.trackEvent(
-      WATER_TRACKING.TITLE,
-      WATER_TRACKING.ACTIONS.DETAIL,
-    );
+  public constructor() {
+    addIcons({ informationCircleOutline });
   }
 
-  public dismiss(): void {
-    void this.modalController.dismiss(
-      {
-        dismissed: true,
-      },
-      undefined,
-      WaterDetailComponent.COMPONENT_ID,
+  protected readonly photoCount = computed(
+    () => this.water().attachments?.length ?? 0,
+  );
+  protected readonly photo = computed(() =>
+    this.photoCount() > 0 ? this.water().attachments[0] : undefined,
+  );
+  protected readonly photoSaid = computed(() =>
+    this.words.t('WATER_DETAIL_PHOTO_SAY', {
+      count: this.photoCount(),
+      name: this.water().name,
+    }),
+  );
+
+  /** The profile a water was made from; a custom water has none. */
+  protected readonly meta = computed(() => {
+    const type = this.water().type;
+    return type && type !== WATER_TYPES.CUSTOM_WATER
+      ? this.words.t(`WATER_TYPE_${type}`)
+      : '';
+  });
+
+  /** Hardness, alkalinity and dissolved solids, said with their units. */
+  protected readonly values = computed((): ValuePair[] =>
+    WATER_HARDNESS.map((field) => {
+      const amount = waterAmount(this.water(), field);
+      return {
+        label: WATER_FIELD_LABELS[field],
+        value: amount ? this.words.amount(amount) : '–',
+        said: amount
+          ? this.words.amountSaid(amount)
+          : this.words.t('WATER_NO_VALUE'),
+      };
+    }),
+  );
+
+  /** Only outside the SCA recommendation (V4 K3). */
+  protected readonly khHint = computed(() => {
+    const sca = khAgainstSca(waterAmount(this.water(), 'total_alkalinity'));
+    return sca === 'above'
+      ? 'WATER_KH_ABOVE_SCA'
+      : sca === 'below'
+        ? 'WATER_KH_BELOW_SCA'
+        : '';
+  });
+
+  /** The unit all minerals share, named once in the heading (V4 K3). */
+  private readonly mineralUnit = computed(() => {
+    const units = new Set(
+      WATER_MINERALS.map((field) => waterUnitKey(this.water(), field)),
+    );
+    const [unit] = units;
+    return units.size === 1 ? unit : undefined;
+  });
+
+  /** "Minerals · mg/L", said "Minerals in milligrams per litre". */
+  protected readonly mineralsTitle = computed(() => {
+    const title = this.words.t('WATER_MINERALS');
+    const unit = this.mineralUnit();
+    return unit
+      ? {
+          shown: `${title}\u00a0· ${this.words.unit(unit)}`,
+          said: this.words.t('WATER_MINERALS_IN', {
+            unit: this.words.t(`WATER_UNIT_SAY_${unit}`),
+          }),
+        }
+      : { shown: title, said: title };
+  });
+
+  /**
+   * Each mineral as a value; the unit stands at the value only where the
+   * minerals have different units.
+   */
+  protected readonly minerals = computed((): MineralRow[] => {
+    const shared = this.mineralUnit();
+    return WATER_MINERALS.map((field) => {
+      const amount = waterAmount(this.water(), field);
+      const label = this.words.t(WATER_FIELD_LABELS[field]);
+      return {
+        field,
+        label,
+        value: amount
+          ? shared
+            ? this.words.number(amount.value)
+            : this.words.amount(amount)
+          : '–',
+        said: `${label}, ${
+          amount
+            ? this.words.amountSaid(amount)
+            : this.words.t('WATER_NO_VALUE')
+        }`,
+      };
+    });
+  });
+
+  /** "13 · last today": its brews and the last use, where it has brews. */
+  protected readonly brews = computed(() => {
+    const use = this.usage.byWater().get(this.water().config.uuid);
+    if (!use || use.brews === 0) {
+      return undefined;
+    }
+    const count = this.words.number(use.brews);
+    const last = this.words.lastUsed(use.lastBrew);
+    return {
+      value: last
+        ? `${count} · ${this.words.t('MILL_CARD_SAY_LAST', { date: last.shown })}`
+        : count,
+      said: [
+        this.words.t('WATER_BREWS_WITH'),
+        this.words.brews(use.brews),
+        last ? this.words.t('MILL_CARD_SAY_LAST', { date: last.said }) : '',
+      ]
+        .filter((part) => part !== '')
+        .join(', '),
+    };
+  });
+
+  protected async showPhotos(): Promise<void> {
+    this.uiAnalytics.trackEvent(
+      WATER_TRACKING.TITLE,
+      WATER_TRACKING.ACTIONS.PHOTO_VIEW,
+    );
+    await this.uiImage.viewPhotos(toLegacyWater(this.water()));
+  }
+
+  protected async showBrews(): Promise<void> {
+    await this.uiBrewHelper.showAssociatedBrews(
+      this.water().config.uuid,
+      'water',
     );
   }
 }

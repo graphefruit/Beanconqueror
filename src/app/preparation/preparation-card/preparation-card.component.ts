@@ -20,9 +20,9 @@ import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { countKey } from '../../../stores/mills/mill-card-rules';
 import { preparationBar } from '../../../stores/preparations/preparation-action-rules';
 import {
   preparationCardFacts,

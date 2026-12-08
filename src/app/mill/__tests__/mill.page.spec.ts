@@ -26,6 +26,7 @@ import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MillDetailComponent } from '../mill-detail/mill-detail.component';
 import { MillFormComponent } from '../mill-form/mill-form.component';
+import { MillMenu } from '../mill-menu';
 import { MillPage } from '../mill.page';
 
 function mill(name: string, finished = false): DeepReadonly<IMill> {
@@ -123,7 +124,8 @@ describe('MillPage', () => {
     return TestBed.createComponent(MillPage).componentInstance;
   }
 
-  const names = (shown: MillPage) => shown.mills().map((entry) => entry.name);
+  const names = (shown: MillPage) =>
+    shown.shownEntries().map((entry) => entry.name);
 
   it('lists the current and the archived grinders by name, following the store', () => {
     const shown = page();
@@ -239,14 +241,13 @@ describe('MillPage', () => {
     expect(shown.rows().map((row) => row.kind)).toEqual(['card']);
   });
 
-  it('opens one card at a time', () => {
+  it('opens and closes each card on its own', () => {
     const shown = page();
     shown.toggle(mill('A'));
-    expect(shown.open()).toBe('A');
     shown.toggle(mill('B'));
-    expect(shown.open()).toBe('B');
-    shown.toggle(mill('B'));
-    expect(shown.open()).toBeNull();
+    expect([...shown.open()]).toEqual(['A', 'B']);
+    shown.toggle(mill('A'));
+    expect([...shown.open()]).toEqual(['B']);
   });
 
   it('adds and edits a grinder in dialogs and shows its page on a phone', async () => {
@@ -403,13 +404,19 @@ describe('MillPage', () => {
     });
   });
 
-  it('says that no grinder was added', () => {
+  it('says that no grinder was added and offers to add the first', () => {
     const fixture = TestBed.createComponent(MillPage);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.textContent).toContain('PAGE_MILL_LIST_NO_MILL_EXISTING');
+    expect(element.textContent).toContain('MILL_LIST_EMPTY');
     expect(element.querySelector('app-archive-row')).toBeNull();
     expect(element.querySelector('ion-searchbar')).toBeNull();
+    // V4 C7: the first one is added from the empty list, too.
+    const first = element.querySelector<HTMLElement>('app-empty-state button');
+    expect(first?.textContent?.trim()).toBe('MILL_LIST_EMPTY_ADD');
+    const add = spyOn(fixture.componentInstance, 'add').and.resolveTo();
+    first?.click();
+    expect(add).toHaveBeenCalledTimes(1);
   });
 
   describe('the menu of a card', () => {
@@ -465,6 +472,15 @@ describe('MillPage', () => {
         [{ uuid: 'Hand', name: 'Hand' }],
       ]);
       expect(runner.unarchive.calls.count()).toBe(1);
+    });
+
+    it('keeps the other cards open once a card has left the list', async () => {
+      const shown = page();
+      shown.toggle(mill('Hand'));
+      shown.toggle(mill('Niche'));
+      pick.and.resolveTo('ARCHIVE');
+      await shown.more(mill('Hand'));
+      expect([...shown.open()]).toEqual(['Niche']);
     });
 
     it('asks in a sheet before deleting a grinder with brews', async () => {
@@ -579,6 +595,55 @@ describe('MillPage', () => {
     });
   });
 
+  describe('merging', () => {
+    let merge: jasmine.Spy;
+
+    beforeEach(() => {
+      entries.set([mill('A'), mill('B')]);
+      merge = spyOn(TestBed.inject(MillMenu), 'merge').and.resolveTo('B');
+    });
+
+    it('opens from the "…" of the list head and shows the main grinder as its page', async () => {
+      const pick = spyOn(ActionSheetComponent, 'pick').and.resolveTo('MERGE');
+      const shown = page();
+      expect(shown.mergeOffered()).toBeTrue();
+
+      await shown.listMore();
+
+      expect(pick.calls.mostRecent().args[1].id).toBe('mill-list-actions');
+      expect(merge.calls.allArgs()).toEqual([[]]);
+      expect(navigateForward).toHaveBeenCalledOnceWith([
+        '/home/profile/mills',
+        'B',
+      ]);
+      expect(shown.listMenuOpen()).toBeFalse();
+    });
+
+    it('does nothing more when the merge or the sheet is closed', async () => {
+      const pick = spyOn(ActionSheetComponent, 'pick').and.resolveTo('MERGE');
+      merge.and.resolveTo(undefined);
+      const shown = page();
+      await shown.listMore();
+      pick.and.resolveTo(undefined);
+      await shown.listMore();
+
+      expect(merge.calls.count()).toBe(1);
+      expect(navigateForward).not.toHaveBeenCalled();
+    });
+
+    it('beside the list, shows the main grinder of a merge from a card in the right column', async () => {
+      split.set(true);
+      spyOn(ActionSheetComponent, 'pick').and.resolveTo('MERGE');
+      const shown = page();
+
+      await shown.more(mill('A'));
+
+      expect(merge.calls.allArgs()).toEqual([['A']]);
+      expect(shown.selected()?.name).toBe('B');
+      expect(navigateForward).not.toHaveBeenCalled();
+    });
+  });
+
   it('opens a card and scrolls it clear of the add button', async () => {
     entries.set([mill('Hand')]);
     const fixture = TestBed.createComponent(MillPage);
@@ -590,7 +655,7 @@ describe('MillPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(shown.open()).toBe('Hand');
+    expect(shown.open().has('Hand')).toBeTrue();
   });
 
   it('heads the list with its title and searches what the head reports', async () => {

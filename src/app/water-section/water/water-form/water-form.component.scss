@@ -1,0 +1,235 @@
+// A row for the unit of the group, then each value on a line of its own:
+// its name on the start side, a short field and its unit at the end (V4 K3).
+.amounts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-2);
+
+  // On a wide tablet name and field stay close to each other.
+  > * {
+    max-width: 480px;
+  }
+}
+
+.unit-row {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  width: 100%;
+  min-height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  ion-icon {
+    flex: none;
+    color: var(--bq-text-secondary);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+// Name and unit on one line while both fit; at large text sizes the unit
+// below the name, at its edge (V4 C2), the arrow at the end.
+.unit-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-2);
+  min-width: 0;
+}
+
+// Names are not hyphenated (V5 3.2).
+.unit-label {
+  flex: none;
+  hyphens: manual;
+}
+
+.unit-value {
+  min-width: 0;
+  color: var(--bq-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+// The field stays beside its name as long as both fit; at large text sizes
+// it moves below it, at the edge of the name (a line alone starts there).
+.amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-1) var(--bq-space-2);
+}
+
+.amount-label {
+  flex: 1 1 8em;
+  min-width: 0;
+  hyphens: manual;
+  overflow-wrap: anywhere;
+
+  small {
+    display: block;
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+}
+
+.amount-in {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--bq-space-1);
+
+  // A short field of 72 at 100 % (V4 K3), the number 600 at its end before
+  // the unit (V4 C2). Ionic's input takes text-align and weight from here.
+  ion-input {
+    width: 4.5em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+}
+
+// As wide as the longest unit, so the fields above each other end alike.
+.amount-unit {
+  min-width: 3.5em;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// The text button below the hardness.
+.calc {
+  align-self: flex-start;
+  min-height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-link);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+// Where the alkalinity stands against the SCA recommendation (V4 K3); words
+// are not hyphenated, the range never breaks.
+.hint {
+  display: flex;
+  hyphens: manual;
+  align-items: flex-start;
+  gap: var(--bq-space-2);
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-primary);
+
+  ion-icon {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--bq-text-secondary);
+  }
+}
+
+.range {
+  white-space: nowrap;
+}
+
+// The search of the lists (V4 C1): field colour, its edge, radius 12.
+.presets-search {
+  --background: var(--bq-surface-icon);
+  --border-radius: var(--bq-radius-tile);
+  padding-inline: var(--bq-gutter);
+}
+
+.presets-none {
+  margin: var(--bq-space-4) var(--bq-gutter);
+  color: var(--bq-text-secondary);
+}
+
+// The profiles to start from: a row each, picture, name and its values.
+.presets {
+  margin: 0 var(--bq-gutter);
+  overflow: hidden;
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+}
+
+.presets:first-child {
+  margin-top: var(--bq-space-2);
+}
+
+.preset {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bq-space-3);
+  width: 100%;
+  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  padding: var(--bq-space-2) var(--bq-space-3) var(--bq-space-2)
+    var(--bq-space-4);
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  > ion-icon {
+    flex: none;
+    align-self: center;
+    color: var(--bq-text-secondary);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+// A hairline between the rows from the text to the edge (V4 C1).
+.preset + .preset::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  // The padding, the picture of 40 and the gap after it.
+  inset-inline: calc(
+      var(--bq-space-4) + var(--bq-space-8) + var(--bq-space-2) +
+        var(--bq-space-3)
+    )
+    0;
+  border-block-start: 1px solid var(--bq-border-subtle);
+}
+
+.preset-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--bq-text-gap);
+  min-width: 0;
+}
+
+.preset-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.preset-line {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

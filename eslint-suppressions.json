@@ -266,7 +266,7 @@
   },
   "e2e/list-add-button.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/list-dialog-head.spec.ts": {
@@ -314,7 +314,7 @@
   },
   "e2e/perf/large-data.perf.ts": {
     "playwright/no-raw-locators": {
-      "count": 10
+      "count": 9
     }
   },
   "e2e/preparation-actions.spec.ts": {
@@ -431,11 +431,6 @@
   "e2e/screens/shared-overlays.screens.ts": {
     "playwright/no-raw-locators": {
       "count": 3
-    }
-  },
-  "e2e/screens/water.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 4
     }
   },
   "e2e/screens/zone-prep.screens.ts": {
@@ -556,11 +551,6 @@
       "count": 2
     }
   },
-  "e2e/support/waters.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/system-bars.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 3
@@ -583,22 +573,17 @@
   },
   "e2e/water-actions.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 1
     }
   },
   "e2e/water-add.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
-    }
-  },
-  "e2e/water-edit.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/water-list.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 1
     }
   },
   "e2e/water-select.spec.ts": {
@@ -1050,39 +1035,6 @@
   "src/app/roasting-section/roasting-machine/roasting-machine-edit/roasting-machine-edit.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
-    }
-  },
-  "src/app/water-section/water/water-add-type/water-add-type.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/app/water-section/water/water-add/water-add.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/await-thenable": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/water-section/water/water-edit/water-edit.component.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
     }
   },
   "src/assets/ts/sheetjs-index.d.ts": {
@@ -2620,11 +2572,6 @@
   "src/components/virtual-list/virtual-list.component.ts": {
     "max-lines-per-function": {
       "count": 2
-    }
-  },
-  "src/components/water-information-card/water-information-card.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
     }
   },
   "src/data/ai-import/__tests__/ai-field-prompts.spec.ts": {

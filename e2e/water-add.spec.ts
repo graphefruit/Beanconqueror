@@ -2,170 +2,195 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
-import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 import {
   createWaterDataSet,
   startWithWaters,
+  storedWater,
   storedWaters,
+  waterCard,
   waterField,
   waterNames,
   WATERS,
 } from './support/waters';
 
 /**
- * Characterization of adding a water as it works today: a dialog offers the recipes and a custom
- * water; a sheet asks for the name and stores the minerals of the recipe. Notes, minerals and
- * photos of a custom water come only with editing.
+ * Adding a water (V4 K3): the profiles come first, custom water on top, the
+ * profiles of Third Wave Water and the others with their pictures and
+ * values; a profile fills in the form, "Save" stores it. Closing with input
+ * asks first.
  */
 
-const typeCards = (page: Page) => page.locator('app-water-add ion-card');
-
 async function openAddWater(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Add water recipe' }).click();
-  await expect(page.getByRole('dialog', { name: 'Add water' })).toBeVisible();
-  await expect(typeCards(page)).toHaveCount(10);
+  await page.getByRole('button', { name: 'Add water', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'New water' })).toBeVisible();
 }
 
-/** Picks a card of the dialog and waits until the sheet has finished sliding in. */
-async function chooseType(page: Page, name: string): Promise<void> {
-  await typeCards(page).filter({ hasText: name }).click();
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-}
+test('the profiles come first, each with its picture and values', async ({
+  page,
+}) => {
+  await startWithWaters(page);
+  await openAddWater(page);
 
-test('the dialog offers a custom water and the known recipes', async ({
+  await expect(
+    page.getByRole('button', {
+      name: 'Custom water, Values from your supplier or the label',
+    }),
+  ).toBeVisible();
+  // Each group with its number; within it the profiles without the maker.
+  await expect(
+    page.getByRole('heading', {
+      level: 2,
+      name: 'Third Wave Water, 6 profiles',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      level: 2,
+      name: 'More water profiles, 3 profiles',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: /^Third Wave Water - Cold Brew Profile,/,
+    }),
+  ).toContainText('Cold Brew');
+  const glacial = page.getByRole('button', {
+    name: /^empirical water GLACIAL, General hardness 34\.6 milligrams per litre, Total alkalinity 29\.4 milligrams per litre, Total dissolved solids 70\.2 parts per million$/,
+  });
+  await expect(glacial).toBeVisible();
+  // The packing pictures of the profiles stay as they are.
+  await expect(glacial.locator('app-thumb img')).toHaveAttribute(
+    'src',
+    'assets/img/empirical_water_glacial.png',
+  );
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+
+  // From 9 profiles on they are found by a word of their name.
+  await page.getByRole('searchbox', { name: 'Search profiles' }).fill('glac');
+  await expect(glacial).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^Third Wave Water/ }),
+  ).toHaveCount(0);
+});
+
+test('a profile fills in the form and is stored with its minerals', async ({
   page,
 }) => {
   const data = createWaterDataSet();
   await startWithWaters(page, data);
-
   await openAddWater(page);
-  expect(
-    (await typeCards(page).allInnerTexts()).map((text) => text.trim()),
-  ).toEqual([
-    'Custom water',
+
+  await page
+    .getByRole('button', { name: /^Third Wave Water - Classic Light Roast/ })
+    .click();
+  await expect(waterField(page, 'Name')).toHaveValue(
     'Third Wave Water - Classic Light Roast Profile',
-    'Third Wave Water - Medium Roast Profile',
-    'Third Wave Water - Dark Roast Profile',
-    'Third Wave Water - Espresso Machine Profile',
-    'Third Wave Water -Cold Brew Profile',
-    'Third Wave Water - Low Acid Profile',
-    'Pure Coffee Water',
-    'empirical water SPRING',
-    'empirical water GLACIAL',
-  ]);
-
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await dialogsClosed(page);
-  expect(await storedWaters(page)).toEqual(data.WATER);
-});
-
-test('a recipe is added with its name and minerals', async ({ page }) => {
-  const data = createWaterDataSet();
-  await startWithWaters(page, data);
-
-  await openAddWater(page);
-  await chooseType(page, 'Pure Coffee Water');
-  // The sheet has neither a title nor a name; the recipe fills in the name.
-  await expect(waterField(page, 'Name*')).toHaveValue('Pure Coffee Water');
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(toast(page, 'Water added successfully')).toBeVisible();
-  // The sheet and the dialog of the recipes close together.
-  await dialogsClosed(page);
-  expect(await waterNames(page)).toEqual([
-    WATERS.bottled,
-    WATERS.spring,
-    'Pure Coffee Water',
-    WATERS.tap,
-  ]);
-
-  const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
-  const stored = await storedWaters(page);
-  expect(stored.slice(0, -1)).toEqual(data.WATER);
-  expect(stored.at(-1)).toEqual({
-    name: 'Pure Coffee Water',
-    note: 'https://www.purecoffeewater.com/',
-    finished: false,
-    attachments: [],
-    type: 'PURE_COFFEE_WATER',
-    general_hardness: 65,
-    general_hardness_type: 'MG_L',
-    total_alkalinity: 45,
-    total_alkalinity_type: 'MG_L',
-    calcium: 0,
-    calcium_type: 'MG_L',
-    magnesium: 16,
-    magnesium_type: 'MG_L',
-    sodium: 21,
-    sodium_type: 'MG_L',
-    potassium: 0,
-    potassium_type: 'MG_L',
-    chloride: 0,
-    chloride_type: 'UNKNOWN',
-    sulfate: 0,
-    sulfate_type: 'UNKNOWN',
-    tds: 110,
-    tds_type: 'PPM',
-    config: {
-      uuid: expect.any(String),
-      unix_timestamp: expect.any(Number),
-      created_at: expect.any(Number),
-      updated_at: expect.any(Number),
-      rev: 1,
-      updated_by: device?.device_id,
-    },
-  });
-});
-
-test('a custom water is added with its name only', async ({ page }) => {
-  const data = createWaterDataSet();
-  await startWithWaters(page, data);
-
-  await openAddWater(page);
-  await chooseType(page, 'Custom water');
-  await expect(waterField(page, 'Name*')).toHaveValue('');
-  await waterField(page, 'Name*').fill('Mineral water');
+  );
+  await expect(waterField(page, 'Calcium, milligrams per litre')).toHaveValue(
+    '45',
+  );
+  // The photo row of every form (Brain 2.x).
+  await expect(page.getByRole('button', { name: 'Add Photo' })).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Water added successfully')).toBeVisible();
   await dialogsClosed(page);
-  const added = (await storedWaters(page)).at(-1);
-  expect(added).toEqual(
+  await expect(
+    waterCard(page, 'Third Wave Water - Classic Light Roast Profile'),
+  ).toBeVisible();
+  expect(
+    await storedWater(page, 'Third Wave Water - Classic Light Roast Profile'),
+  ).toEqual(
     expect.objectContaining({
-      name: 'Mineral water',
-      note: '',
-      type: 'CUSTOM_WATER',
-      general_hardness: 0,
-      general_hardness_type: 'UNKNOWN',
-      tds: 0,
+      type: 'THIRD_WAVE_WATER_CLASSIC_LIGHT_ROAST_PROFILE',
+      general_hardness: 220,
+      total_alkalinity: 35,
+      calcium: 45,
+      magnesium: 95,
+      sodium: 10,
+      potassium: 0,
+      tds: 150,
+      general_hardness_type: 'MG_L',
+      chloride_type: 'UNKNOWN',
       tds_type: 'PPM',
+      note: 'https://thirdwavewater.com/',
+      finished: false,
+      attachments: [],
+    }),
+  );
+  expect(await storedWaters(page)).toHaveLength(data.WATER.length + 1);
+});
+
+test('a custom water starts with the units of the language, and one row sets the unit of a group', async ({
+  page,
+}) => {
+  await startWithWaters(page);
+  await openAddWater(page);
+  await page.getByRole('button', { name: /^Custom water,/ }).click();
+
+  // English: hardness in ppm as CaCO3, minerals in mg/l (V4 K3).
+  await expect(
+    page.getByRole('button', {
+      name: 'Unit of the hardness, parts per million as calcium carbonate',
+    }),
+  ).toBeVisible();
+  await waterField(page, 'Name').fill('Volvic');
+  await waterField(page, 'Calcium, milligrams per litre').fill('11,5');
+  await page
+    .getByRole('button', {
+      name: 'Unit of the minerals, milligrams per litre',
+    })
+    .click();
+  await page.getByRole('radio', { name: /^mmol\/L/ }).click();
+  await expect(waterField(page, 'Calcium, millimoles per litre')).toHaveValue(
+    '11,5',
+  );
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await dialogsClosed(page);
+  await expect.poll(() => waterNames(page)).toContain('Volvic');
+  expect(await storedWater(page, 'Volvic')).toEqual(
+    expect.objectContaining({
+      type: 'CUSTOM_WATER',
+      calcium: 11.5,
+      calcium_type: 'MMOL_L',
+      magnesium_type: 'MMOL_L',
+      general_hardness: 0,
+      general_hardness_type: 'PPM',
     }),
   );
 });
 
-test('a water without a name is not added, and cancelling returns to the recipes', async ({
+test('a water without a name is not added, and closing with input asks first', async ({
   page,
 }) => {
   const data = createWaterDataSet();
   await startWithWaters(page, data);
-
   await openAddWater(page);
-  await chooseType(page, 'Custom water');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: /^Custom water,/ }).click();
 
-  await expect(waterField(page, 'Name*')).toHaveAttribute(
+  await waterField(page, 'Total dissolved solids, parts per million').fill(
+    '120',
+  );
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(waterField(page, 'Name')).toHaveAttribute(
     'aria-invalid',
     'true',
   );
-  await expect(
-    page.locator('water-add-type').getByText('Please enter a name.'),
-  ).toBeVisible();
 
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.locator('water-add-type')).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: 'Add water' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(question).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'New water' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await question.getByRole('button', { name: 'Yes', exact: true }).click();
   await dialogsClosed(page);
   expect(await storedWaters(page)).toEqual(data.WATER);
+  expect(await waterNames(page)).toEqual([
+    WATERS.bottled,
+    WATERS.spring,
+    WATERS.tap,
+  ]);
 });

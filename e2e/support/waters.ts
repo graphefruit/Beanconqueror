@@ -2,6 +2,18 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { BEANS, createBeanDataSet, type BeanDataSet } from './bean-data';
 import { BEAN_TEST_NOW } from './beans';
+import {
+  cardAction,
+  cardBarAction,
+  cardFacts,
+  cardSubline,
+  listCard,
+  listCardButton,
+  listCards,
+  listNames,
+  openCardMenu,
+  openListCard,
+} from './list-cards';
 import { openFromProfile } from './profile';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
@@ -186,49 +198,25 @@ export async function startWithWaters(
 
 export async function openWaterPage(page: Page): Promise<void> {
   await openFromProfile(page, 'Water');
-  await expect(
-    page.getByRole('button', { name: 'Add water recipe' }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add water' })).toBeVisible();
 }
 
-/** The cards of the water page. A card has neither a role nor a name, so it is found by its element. */
-export function waterCards(page: Page): Locator {
-  return page.locator('water-information-card').filter({ visible: true });
-}
+/** The cards of the water page, as every equipment list has them. */
+export const waterCards = listCards;
+export const waterCard = listCard;
+export const waterCardButton = listCardButton;
+export const waterNames = listNames;
+export const waterSubline = cardSubline;
+export const openWaterCard = openListCard;
+export const openWaterMenu = openCardMenu;
+export const waterAction = cardAction;
+export const waterBarAction = cardBarAction;
 
-export function waterCard(page: Page, name: string): Locator {
-  return waterCards(page).filter({
-    has: page.getByRole('heading', { level: 2, name, exact: true }),
-  });
-}
+export const waterFacts = cardFacts;
 
-/** The names of the cards on screen, from top to bottom. */
-export async function waterNames(page: Page): Promise<string[]> {
-  return (await waterCards(page).getByRole('heading').allInnerTexts()).map(
-    (name) => name.trim(),
-  );
-}
-
-/** One of the tabs "Current" and "Archive" above the list. */
-export function waterSegment(page: Page, name: 'Current' | 'Archive'): Locator {
-  return page.locator('app-water').getByRole('tab', { name, exact: true });
-}
-
-/** Opens the menu of a water card. */
-export async function openWaterMenu(page: Page, name: string): Promise<void> {
-  await waterCard(page, name)
-    .getByRole('button', { name: `More actions for ${name}` })
-    .click();
-}
-
-/** Opens the menu of a water card and picks an entry. */
-export async function waterAction(
-  page: Page,
-  name: string,
-  action: string,
-): Promise<void> {
-  await openWaterMenu(page, name);
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
+/** The last row of the list, "Archive · 1 water", there only while waters are archived. */
+export function waterArchiveRow(page: Page): Locator {
+  return page.getByRole('button', { name: /^Archive, \d+ waters?$/ });
 }
 
 /** A text field of a water dialog; see `beanField` for the disabled copy. */
@@ -249,4 +237,10 @@ export async function storedWater(
   name: string,
 ): Promise<SyntheticWater | undefined> {
   return (await storedWaters(page)).find((water) => water.name === name);
+}
+
+/** The page of a water, not the list left open below it in the stack. */
+export function waterDetailPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-water-detail-page');
 }

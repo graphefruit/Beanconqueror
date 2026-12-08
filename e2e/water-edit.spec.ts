@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
-import { dialogsClosed, showTab } from './support/beans';
+import { dialogsClosed } from './support/beans';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 import {
@@ -10,94 +10,59 @@ import {
   storedWaters,
   TAP_NOTE,
   waterAction,
+  waterBarAction,
   waterCard,
   waterField,
-  waterNames,
   WATERS,
-  waterSegment,
 } from './support/waters';
 
 /**
- * Characterization of editing a water as it works today: what "Save" stores, archiving from the
- * dialog, and that leaving the dialog drops the changes without a question.
+ * Editing and duplicating a water (V4 K3): what "Save" stores, rewriting
+ * only the values that were changed, and the question before dropping
+ * changes.
  */
 
-const MINERALS = [
-  'General hardness (GH)',
-  'Total alkalinity (KH)',
-  'Calcium (Ca)',
-  'Magnesium (Mg)',
-  'Sodium (Na)',
-  'Potassium (K)',
-  'Sulfate (SO4)',
-  'Chloride (Cl)',
-  'Total dissolved solids (TDS)',
-];
-
-test('the dialog shows the water with its minerals and units', async ({
+test('saving an edited water stores only the changed values', async ({
   page,
 }) => {
-  await startWithWaters(page);
-
-  await waterAction(page, WATERS.tap, 'Edit');
-  await expect(page.getByRole('dialog', { name: 'Edit' })).toBeVisible();
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Edit' }),
-  ).toBeVisible();
-  for (const heading of ['General', 'Water information']) {
-    await expect(
-      page.getByRole('heading', { level: 2, name: heading }),
-    ).toBeVisible();
-  }
-  await expect(waterField(page, 'Name*')).toHaveValue(WATERS.tap);
-  await expect(waterField(page, 'Notes')).toHaveValue(TAP_NOTE);
-  await expect(
-    page.getByRole('checkbox', { name: 'Archived?' }),
-  ).not.toBeChecked();
-  // Read from top to bottom, chloride comes after sulfate.
-  const values = await Promise.all(
-    MINERALS.map((name) => waterField(page, name).inputValue()),
-  );
-  expect(values).toEqual(['8.5', '5', '40', '12', '6', '2', '30', '20', '150']);
-  // Ionic moves the aria-label from the select to its inner button.
-  const unitButton = (field: string) =>
-    page.getByRole('button', { name: `Unit of ${field},` });
-  const unit = (field: string) =>
-    page
-      .locator('app-water-edit ion-select')
-      .filter({ has: unitButton(field) });
-  await expect(unit('General hardness (GH)')).toHaveJSProperty('value', 'DH');
-  await expect(unit('Calcium (Ca)')).toHaveJSProperty('value', 'MG_L');
-  // TDS has only the one unit.
-  await expect(unitButton('Total dissolved solids (TDS)')).toBeDisabled();
-  await expect(
-    page.getByRole('button', { name: /^Unit of /, disabled: true }),
-  ).toHaveCount(1);
-});
-
-test('saving an edited water stores the dialog values', async ({ page }) => {
   const data = createWaterDataSet();
   await startWithWaters(page, data);
   const before = data.WATER.find((water) => water.name === WATERS.tap)!;
 
-  await waterAction(page, WATERS.tap, 'Edit');
-  await waterField(page, 'Name*').fill('Tap water 2');
-  await waterField(page, 'Notes').fill('Softened');
-  await waterField(page, 'Calcium (Ca)').fill('42');
+  await waterBarAction(page, WATERS.tap, 'Edit');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Edit water' }),
+  ).toBeVisible();
+  await expect(waterField(page, 'Name')).toHaveValue(WATERS.tap);
+  await expect(
+    waterField(page, 'General hardness, degrees of German hardness'),
+  ).toHaveValue('8.5');
+  await expect(waterField(page, 'Calcium, milligrams per litre')).toHaveValue(
+    '40',
+  );
+  await expect(waterField(page, 'Notes')).toHaveValue(TAP_NOTE);
+  // KH 5 °dH are 89 ppm: above the SCA recommendation, said with the field.
+  await expect(
+    waterField(page, 'Total alkalinity, degrees of German hardness'),
+  ).toHaveAccessibleDescription('KH above the SCA recommendation (40–75 ppm)');
+  // Archiving is in the sheet, not in the form.
+  await expect(page.getByRole('checkbox', { name: 'Archived?' })).toHaveCount(
+    0,
+  );
+
+  await waterField(page, 'Name').fill('Tap water 2');
+  await waterField(page, 'Magnesium, milligrams per litre').fill('14,5');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Water has been edited')).toBeVisible();
   await dialogsClosed(page);
   await expect(waterCard(page, 'Tap water 2')).toBeVisible();
-  await expect(waterCard(page, WATERS.tap)).toHaveCount(0);
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
   expect(await storedWater(page, 'Tap water 2')).toEqual({
     ...before,
     name: 'Tap water 2',
-    note: 'Softened',
-    // Leaving the field turns the typed text into a number.
-    calcium: 42,
+    magnesium: 14.5,
     config: {
       ...before.config,
       rev: 1,
@@ -105,7 +70,6 @@ test('saving an edited water stores the dialog values', async ({ page }) => {
       updated_by: device?.device_id,
     },
   });
-  // No other water was written.
   expect(
     (await storedWaters(page)).filter(
       (water) => water.config.uuid !== before.config.uuid,
@@ -117,78 +81,131 @@ test('a water without a name is not saved', async ({ page }) => {
   const data = createWaterDataSet();
   await startWithWaters(page, data);
 
-  await waterAction(page, WATERS.bottled, 'Edit');
-  await waterField(page, 'Name*').fill('');
+  await waterBarAction(page, WATERS.tap, 'Edit');
+  await waterField(page, 'Name').fill('  ');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await expect(waterField(page, 'Name*')).toHaveAttribute(
+  await expect(waterField(page, 'Name')).toHaveAttribute(
     'aria-invalid',
     'true',
   );
-  await expect(page.getByRole('dialog', { name: 'Edit' })).toBeVisible();
   expect(await storedWaters(page)).toEqual(data.WATER);
 });
 
-test('cancelling, the back key and the back button drop the changes without a question', async ({
+test('closing asks before dropping changes, and closes at once without them', async ({
   page,
 }) => {
   const data = createWaterDataSet();
   await startWithWaters(page, data);
-  const leave = [
-    () => page.getByRole('button', { name: 'Cancel' }).click(),
-    () => pressHardwareBack(page),
-    () => page.getByRole('button', { name: 'Back', exact: true }).click(),
-  ];
 
-  for (const way of leave) {
-    await waterAction(page, WATERS.bottled, 'Edit');
-    await waterField(page, 'Name*').fill('Dropped');
-    await way();
-    await expect(page.getByRole('alertdialog')).toHaveCount(0);
-    await dialogsClosed(page);
-    await expect(waterCard(page, WATERS.bottled)).toBeVisible();
-    await expect(waterCard(page, 'Dropped')).toHaveCount(0);
-  }
+  await waterBarAction(page, WATERS.bottled, 'Edit');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await dialogsClosed(page);
+
+  await waterBarAction(page, WATERS.bottled, 'Edit');
+  await waterField(page, 'Name').fill('Dropped');
+  await pressHardwareBack(page);
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: 'No', exact: true }).click();
+  await expect(question).toHaveCount(0);
+  await expect(waterField(page, 'Name')).toHaveValue('Dropped');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await question.getByRole('button', { name: 'Yes', exact: true }).click();
+  await dialogsClosed(page);
   expect(await storedWaters(page)).toEqual(data.WATER);
 });
 
-test('ticking "Archived?" in the dialog moves the water to the archive', async ({
+test('duplicating a water opens a copy without its photos, saved as a water of its own', async ({
   page,
+  baseURL,
 }) => {
-  await startWithWaters(page);
+  const data = createWaterDataSet();
+  const tap = data.WATER.find((water) => water.name === WATERS.tap)!;
+  tap.attachments = [`${baseURL}/assets/img/empirical_water_spring.png`];
+  await startWithWaters(page, data);
 
-  await waterAction(page, WATERS.spring, 'Edit');
-  await page.getByRole('checkbox', { name: 'Archived?' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(toast(page, 'Water has been edited')).toBeVisible();
-  await dialogsClosed(page);
-  expect(await waterNames(page)).toEqual([WATERS.bottled, WATERS.tap]);
-  expect((await storedWater(page, WATERS.spring))?.finished).toBe(true);
-  await showTab(waterSegment(page, 'Archive'));
-  expect(await waterNames(page)).toEqual([WATERS.spring, WATERS.archived]);
-
-  // Taken back the same way.
-  await waterAction(page, WATERS.spring, 'Edit');
-  await page.getByRole('checkbox', { name: 'Archived?' }).click();
+  await waterAction(page, WATERS.tap, 'Duplicate');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'New water' }),
+  ).toBeVisible();
+  await expect(waterField(page, 'Name')).toHaveValue(`Copy of ${WATERS.tap}`);
+  await expect(page.getByRole('button', { name: /^Photo 1 of/ })).toHaveCount(
+    0,
+  );
   await page.getByRole('button', { name: 'Save' }).click();
   await dialogsClosed(page);
-  expect(await waterNames(page)).toEqual([WATERS.archived]);
-  expect((await storedWater(page, WATERS.spring))?.finished).toBe(false);
+
+  const copy = await storedWater(page, `Copy of ${WATERS.tap}`);
+  expect(copy).toEqual(
+    expect.objectContaining({
+      calcium: 40,
+      general_hardness: 8.5,
+      general_hardness_type: 'DH',
+      note: TAP_NOTE,
+      attachments: [],
+      finished: false,
+    }),
+  );
+  expect(copy?.config.uuid).not.toBe(tap.config.uuid);
+  expect(await storedWater(page, WATERS.tap)).toEqual(tap);
 });
 
-test('a long press on a card opens the water for editing', async ({ page }) => {
-  await startWithWaters(page);
+test('the photo made the cover photo comes first once the water is saved', async ({
+  page,
+  baseURL,
+}) => {
+  const data = createWaterDataSet();
+  const photos = ['empirical_water_spring', 'empirical_water_glacial'].map(
+    (name) => `${baseURL}/assets/img/${name}.png`,
+  );
+  data.WATER.find((water) => water.name === WATERS.bottled)!.attachments = [
+    ...photos,
+  ];
+  await startWithWaters(page, data);
 
-  // The edit dialog opens while the finger is still down and hides the card
-  // from locators, so the touch ends on the element found before.
-  const card = await waterCard(page, WATERS.bottled)
-    .locator('ion-card')
-    .elementHandle();
-  await card.dispatchEvent('touchstart');
-  await page.clock.runFor(600);
-  await card.dispatchEvent('touchend');
+  await waterBarAction(page, WATERS.bottled, 'Edit');
+  await expect(page.getByRole('group', { name: 'Photos, 2' })).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Photo 2 of 2, open', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Make cover photo' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await dialogsClosed(page);
 
-  await expect(page.getByRole('dialog', { name: 'Edit' })).toBeVisible();
-  await expect(waterField(page, 'Name*')).toHaveValue(WATERS.bottled);
+  expect((await storedWater(page, WATERS.bottled))?.attachments).toEqual([
+    photos[1],
+    photos[0],
+  ]);
+});
+
+test('the hardness is taken from calcium and magnesium, only into its own field', async ({
+  page,
+}) => {
+  const data = createWaterDataSet();
+  await startWithWaters(page, data);
+  const before = data.WATER.find((water) => water.name === WATERS.tap)!;
+
+  await waterBarAction(page, WATERS.tap, 'Edit');
+  // Calcium 40 and magnesium 12 mg/l are 8.4 °dH (V4 K3).
+  await page
+    .getByRole('button', {
+      name: 'Calculate from calcium and magnesium, gives 8.4 degrees of German hardness',
+    })
+    .click();
+  await expect(
+    waterField(page, 'General hardness, degrees of German hardness'),
+  ).toHaveValue('8.4');
+  await expect(
+    toast(page, 'General hardness 8.4 °dH taken over'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await dialogsClosed(page);
+
+  const after = await storedWater(page, WATERS.tap);
+  expect(after).toEqual({
+    ...before,
+    general_hardness: 8.4,
+    config: expect.objectContaining({ uuid: before.config.uuid, rev: 1 }),
+  });
 });

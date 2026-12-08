@@ -29,17 +29,34 @@ describe('DeleteSheetComponent', () => {
     (modal as unknown as { dismiss: typeof dismiss }).dismiss = dismiss;
     modal.appendChild(element);
 
-    expect(element.querySelector('[role="heading"]').textContent.trim()).toBe(
+    expect(element.querySelector('h1').textContent.trim()).toBe(
       'Wird in 3 Brühungen verwendet',
     );
     expect(element.querySelector('p').textContent).toBe(
       'Löschen entfernt auch diese 3 Brühungen.',
     );
+    // The text right below the head (V4 B2), not 16 + 16 further down;
+    // copies on the page, as the modal does not draw what it holds here.
+    const [text, content] = ['p', 'ion-content'].map((selector) =>
+      document.body.appendChild(element.querySelector(selector).cloneNode()),
+    ) as HTMLElement[];
+    expect(getComputedStyle(text).marginTop).toBe('0px');
+    expect(getComputedStyle(content).getPropertyValue('--padding-top')).toBe(
+      '0',
+    );
+    text.remove();
+    content.remove();
     const [, archive, remove] = [
+      element.querySelector<HTMLElement>('app-sheet-head button.close'),
       ...element.querySelectorAll<HTMLElement>('ion-button'),
     ];
     expect(archive.textContent.trim()).toBe('Stattdessen archivieren');
     expect(remove.textContent.trim()).toBe('Mühle und 3 Brühungen löschen');
+    // V4 B2: the main answer over the full width, deleting with the bin.
+    expect(archive.getAttribute('expand')).toBe('block');
+    expect(remove.querySelector('ion-icon')?.getAttribute('name')).toBe(
+      'trash-outline',
+    );
 
     remove.click();
     await fixture.whenStable();
@@ -69,13 +86,13 @@ describe('DeleteSheetComponent', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('[role="heading"]').textContent.trim()).toBe(
+    expect(element.querySelector('h1').textContent.trim()).toBe(
       'Paper löschen?',
     );
     expect(element.querySelector('p').textContent).toBe(
       'Es steht in 1270 Brühungen; 8 s.',
     );
-    expect(element.querySelectorAll('ion-button')[2].textContent.trim()).toBe(
+    expect(element.querySelectorAll('ion-button')[1].textContent.trim()).toBe(
       'Aus 1270 Brühungen entfernen',
     );
   });

@@ -20,8 +20,8 @@
     opacity 0.2s ease-in;
 }
 
-// Material 3: a square of 56 with corners of 16, tonal, the "+" in the
-// accent.
+// V5 T4 and T1: a round button of 56, Coral as its surface (kept for "+"
+// and "Start"), the "+" in the colour on it.
 .add {
   display: grid;
   place-items: center;
@@ -29,10 +29,10 @@
   height: 56px;
   padding: 0;
   border: 0;
-  border-radius: 16px;
-  background: var(--bq-surface-fab);
+  border-radius: 50%;
+  background: var(--bq-action-primary);
   box-shadow: var(--bq-shadow-fab);
-  color: var(--bq-text-accent);
+  color: var(--bq-action-primary-contrast);
   cursor: pointer;
 
   ion-icon {

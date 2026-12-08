@@ -86,6 +86,11 @@ $bq-page: ':where(.bq-page):is(html *)';
       margin: 0;
       font-weight: 600;
       letter-spacing: normal;
+
+      // Its symbol in the colour of its word, e.g. the bin of "Delete" (T2).
+      ion-icon {
+        color: inherit;
+      }
     }
 
     // Buttons side by side; they wrap at large text sizes.
@@ -205,6 +210,19 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // The title of a form grows with the text and wraps instead of ending in
+  // an ellipsis (V5 3.2): in place of ion-title, which keeps one line.
+  ion-toolbar.bq-head .bq-form-title {
+    flex: 1;
+    min-width: 0;
+    padding: var(--bq-space-2);
+    font-size: var(--bq-type-lead);
+    font-weight: 700;
+    line-height: var(--bq-leading-heading);
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+
   // Back is a plain chevron in ink, not the filled circle of the legacy
   // screens.
   ion-toolbar.bq-head ion-back-button {
@@ -213,22 +231,46 @@ $bq-page: ':where(.bq-page):is(html *)';
     --icon-font-size: calc(var(--bq-space-4) + var(--bq-space-1));
   }
 
-  // The V4 lists name the page Back leads to: "‹ Profile" in the accent,
-  // as written, not in capitals.
+  // The V4 lists name the page Back leads to: "‹ Profile" in 17/400 in the
+  // ink, as written, not in capitals (V5 3.2). At large text sizes it stays
+  // below the title of the page.
   // The chevron (20) 4 from its edge, 2 before the word, 8 after it.
   ion-toolbar.bq-head ion-back-button.bq-backlink {
     // Inside a toolbar Ionic colours Back with the toolbar's colour.
-    --ion-toolbar-color: var(--bq-text-accent);
-    --color: var(--bq-text-accent);
+    --ion-toolbar-color: var(--bq-text-primary);
+    --color: var(--bq-text-primary);
     --padding-start: var(--bq-space-1);
     --padding-end: var(--bq-space-2);
     min-height: var(--bq-touch-target);
-    font-size: var(--bq-type-body);
+    font-size: var(--bq-type-backlink);
+  }
+
+  // The title of a list in its bar once it has scrolled away (V5 T3 point
+  // 1): 17/600 after Back, one line; it leads to the top.
+  ion-toolbar.bq-head .bq-bar-title {
+    min-width: 0;
+    min-height: var(--bq-touch-target);
+    padding: 0 var(--bq-space-2);
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--bq-radius-tile);
+    background: transparent;
+    color: var(--bq-text-primary);
+    font-size: var(--bq-type-backlink);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
   }
 
   ion-toolbar.bq-head ion-back-button.bq-backlink::part(text) {
     padding-inline: calc(var(--bq-space-1) / 2) 0;
-    font-weight: 600;
+    font-weight: 400;
     letter-spacing: normal;
     text-transform: none;
   }
@@ -729,6 +771,38 @@ $bq-page: ':where(.bq-page):is(html *)';
     color: var(--bq-text-primary);
     font-size: var(--bq-type-caption);
     font-variant-numeric: tabular-nums;
+  }
+
+  // ── Values of an opened card (V5 T1 point 4) ──────────────────────────────
+  // A list of terms: label at the start, value at the end of each line, at
+  // the edge of the buttons above; at large text sizes the value moves below.
+  .bq-facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bq-space-1);
+    margin: 0;
+
+    > div {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0 var(--bq-space-3);
+    }
+
+    dt {
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+
+    dd {
+      margin: 0;
+      margin-inline-start: auto;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+    }
   }
 
   // ── Field of the redesigned forms (V4 12.8) ───────────────────────────────

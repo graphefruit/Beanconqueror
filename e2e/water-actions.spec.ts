@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, showTab } from './support/beans';
+import { dialogsClosed } from './support/beans';
+import { sheetEntryNames } from './support/list-cards';
 import { localDateTime } from './support/local-time';
 import { readStoredValue } from './support/stored-values';
 import type { SyntheticBrew } from './support/synthetic-data';
@@ -13,113 +14,102 @@ import {
   storedWater,
   storedWaters,
   waterAction,
-  waterCard,
+  waterArchiveRow,
+  waterCardButton,
   waterNames,
   WATERS,
-  waterSegment,
 } from './support/waters';
 
 /**
- * Characterization of the menu of a water card as it works today: details, archiving, deleting
- * a water with and without brews, and the brews of a water.
+ * The sheet "More actions" of a water card (V5 T2): details, editing, the
+ * brews, duplicating, archiving and restoring with Undo, deleting a water
+ * without brews at once with Undo, and before deleting one with brews the
+ * sheet that offers to archive it instead (Brain 2: the brews stay).
  */
 
 async function menuEntries(page: Page, name: string): Promise<string[]> {
   await openWaterMenu(page, name);
-  const entries = page.getByRole('menuitem');
-  await expect(entries.first()).toBeVisible();
-  const texts = await entries.allInnerTexts();
+  const names = await sheetEntryNames(page);
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
-  return texts.map((entry) => entry.trim());
+  return names;
 }
 
 async function storedBrews(page: Page): Promise<SyntheticBrew[]> {
   return (await readStoredValue<SyntheticBrew[]>(page, 'BREWS')) ?? [];
 }
 
-test('the menu offers archiving only for a current water and the photos only with photos', async ({
+/** A button of the toast showing `message`; an earlier toast may still be there. */
+function toastButton(page: Page, message: string, name: 'Undo' | 'Close') {
+  return page
+    .locator('ion-toast')
+    .filter({ hasText: message })
+    .getByRole('button', { name, exact: true });
+}
+
+test('the sheet names the brews and offers duplicating, archiving or restoring, deleting last', async ({
   page,
-  baseURL,
 }) => {
-  const data = createWaterDataSet();
-  data.WATER[0].attachments = [
-    `${baseURL}/assets/img/empirical_water_spring.png`,
-  ];
-  await startWithWaters(page, data);
+  await startWithWaters(page);
 
   expect(await menuEntries(page, WATERS.bottled)).toEqual([
     'Details',
     'Edit',
+    'Show brews, 3',
+    'Duplicate',
     'Archive',
-    'Show brews',
     'Delete',
   ]);
-  expect(await menuEntries(page, WATERS.tap)).toEqual([
+  // Without brews there is nothing to show.
+  expect(await menuEntries(page, WATERS.spring)).toEqual([
     'Details',
     'Edit',
+    'Duplicate',
     'Archive',
-    'Show brews',
-    'Photo Gallery',
     'Delete',
   ]);
-  await showTab(waterSegment(page, 'Archive'));
+  await waterArchiveRow(page).click();
   expect(await menuEntries(page, WATERS.archived)).toEqual([
     'Details',
     'Edit',
-    'Show brews',
+    'Show brews, 1',
+    'Duplicate',
+    'Restore',
     'Delete',
   ]);
 });
 
-test('a tap on a card and "Details" show the water read-only', async ({
+test('the sheet is a dialog named after the water, and a long press opens it, too', async ({
   page,
 }) => {
   await startWithWaters(page);
-  const details = page.getByRole('dialog', { name: 'Details' });
-  const detail = page.locator('app-water-detail');
+  await openWaterMenu(page, WATERS.tap);
 
-  for (const open of [
-    () => waterCard(page, WATERS.tap).locator('ion-card').click(),
-    () => waterAction(page, WATERS.tap, 'Details'),
-  ]) {
-    await open();
-    await expect(details).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Details' }),
-    ).toBeVisible();
-    const fields = await detail
-      .locator('ion-label')
-      .evaluateAll((labels) =>
-        labels.map((label) => (label as HTMLElement).innerText.trim()),
-      );
-    // Chloride and sulfate are left out.
-    expect(fields).toEqual([
-      'Name:\nTap water',
-      'General hardness (GH):\n8.5 °dH',
-      'Total alkalinity (KH):\n5 °dH',
-      'Calcium (Ca):\n40 mg/L',
-      'Magnesium (Mg):\n12 mg/L',
-      'Sodium (Na):\n6 mg/L',
-      'Potassium (K):\n2 mg/L',
-      'Total dissolved solids (TDS):\n150 ppm',
-      'Notes?:\nFiltered\nat home',
-    ]);
-    const archived = page.getByRole('checkbox', { name: 'Archive?:' });
-    await expect(archived).not.toBeChecked();
-    await expect(archived).toBeDisabled();
-    await page.getByRole('button', { name: 'Cancel' }).click();
-    await dialogsClosed(page);
-  }
-
-  await showTab(waterSegment(page, 'Archive'));
-  await waterAction(page, WATERS.archived, 'Details');
-  await expect(page.getByRole('checkbox', { name: 'Archive?:' })).toBeChecked();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: WATERS.tap })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: WATERS.tap }),
+  ).toBeFocused();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
+  await expect(
+    page.getByRole('button', { name: `More actions for ${WATERS.tap}` }),
+  ).toBeFocused();
+
+  // The sheet opens while the finger is still down.
+  const card = await waterCardButton(page, WATERS.spring).elementHandle();
+  await card!.dispatchEvent('touchstart');
+  await page.clock.runFor(600);
+  await card!.dispatchEvent('touchend');
+  await expect(page.getByRole('dialog', { name: WATERS.spring })).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await dialogsClosed(page);
+  await expect(waterCardButton(page, WATERS.spring)).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
 });
 
-test('archiving a water moves it to the archive and keeps the brew filter', async ({
+test('archiving a water offers Undo, resets the brew filter and moves the focus on', async ({
   page,
 }) => {
   const data = createWaterDataSet();
@@ -148,47 +138,70 @@ test('archiving a water moves it to the archive and keeps the brew filter', asyn
 
   await waterAction(page, WATERS.bottled, 'Archive');
 
-  await expect(toast(page, 'Water has been archived')).toBeVisible();
-  await dialogsClosed(page);
+  await expect(toast(page, `“${WATERS.bottled}” archived`)).toBeVisible();
   expect(await waterNames(page)).toEqual([WATERS.spring, WATERS.tap]);
-  expect(await storedWater(page, WATERS.bottled)).toEqual({
-    ...bottled,
-    finished: true,
-    config: {
-      ...bottled.config,
-      rev: 1,
-      updated_at: expect.any(Number),
-      updated_by: expect.any(String),
-    },
-  });
-  const [settings] =
-    (await readStoredValue<
-      { brew_filter: Record<string, { water: string[] }> }[]
-    >(page, 'SETTINGS')) ?? [];
-  expect(settings.brew_filter.OPEN.water).toEqual([bottled.config.uuid]);
+  await expect(waterCardButton(page, WATERS.spring)).toBeFocused();
+  await expect
+    .poll(async () => (await storedWater(page, WATERS.bottled))?.finished)
+    .toBe(true);
+  // The filter of the brews no longer names a water the lists do not offer.
+  await expect
+    .poll(async () => {
+      const [settings] =
+        (await readStoredValue<
+          { brew_filter: { OPEN: { water: string[] } } }[]
+        >(page, 'SETTINGS')) ?? [];
+      return settings.brew_filter.OPEN.water;
+    })
+    .toEqual([]);
 
-  await showTab(waterSegment(page, 'Archive'));
-  expect(await waterNames(page)).toEqual([WATERS.bottled, WATERS.archived]);
+  await toastButton(page, `“${WATERS.bottled}” archived`, 'Undo').click();
+
+  await expect
+    .poll(() => waterNames(page))
+    .toEqual([WATERS.bottled, WATERS.spring, WATERS.tap]);
+  const stored = await storedWater(page, WATERS.bottled);
+  expect(stored?.finished).toBe(false);
+  expect(stored?.config.uuid).toBe(bottled.config.uuid);
 });
 
-test('a water without brews is deleted after a question', async ({ page }) => {
+test('restoring an archived water brings it back to the current ones', async ({
+  page,
+}) => {
+  await startWithWaters(page);
+  await waterArchiveRow(page).click();
+
+  await waterAction(page, WATERS.archived, 'Restore');
+
+  await expect(toast(page, `“${WATERS.archived}” restored`)).toBeVisible();
+  await expect(waterArchiveRow(page)).toHaveCount(0);
+  await expect.poll(() => waterNames(page)).toContain(WATERS.archived);
+  await expect
+    .poll(async () => (await storedWater(page, WATERS.archived))?.finished)
+    .toBe(false);
+});
+
+test('a water without brews is deleted without a question once Undo is gone', async ({
+  page,
+}) => {
   const data = createWaterDataSet();
   await startWithWaters(page, data);
   const spring = data.WATER.find((water) => water.name === WATERS.spring)!;
 
   await waterAction(page, WATERS.spring, 'Delete');
-  const question = page.getByRole('alertdialog');
-  await expect(question).toHaveAccessibleName(
-    'Are you sure? Delete water? All referenced brews will be updated and will not be deleted',
-  );
-  await question.getByRole('button', { name: 'Yes' }).click();
 
-  await expect(toast(page, 'Water has been deleted')).toBeVisible();
-  await dialogsClosed(page);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(toast(page, `“${WATERS.spring}” deleted`)).toBeVisible();
   expect(await waterNames(page)).toEqual([WATERS.bottled, WATERS.tap]);
-  expect(await storedWaters(page)).toEqual(
-    data.WATER.filter((water) => water !== spring),
-  );
+  await expect(waterCardButton(page, WATERS.tap)).toBeFocused();
+  // Nothing is deleted while Undo is offered.
+  expect(await storedWaters(page)).toEqual(data.WATER);
+
+  await toastButton(page, `“${WATERS.spring}” deleted`, 'Close').click();
+
+  await expect
+    .poll(() => storedWaters(page))
+    .toEqual(data.WATER.filter((water) => water !== spring));
   expect(await storedBrews(page)).toEqual(data.BREWS);
   await expect
     .poll(() => readStoredValue(page, 'DELETION_JOURNAL'))
@@ -200,7 +213,19 @@ test('a water without brews is deleted after a question', async ({ page }) => {
     ]);
 });
 
-test('deleting a water takes it out of its brews and keeps them', async ({
+test('Undo keeps a water that was to be deleted', async ({ page }) => {
+  const data = createWaterDataSet();
+  await startWithWaters(page, data);
+
+  await waterAction(page, WATERS.spring, 'Delete');
+  await toastButton(page, `“${WATERS.spring}” deleted`, 'Undo').click();
+
+  await expect.poll(() => waterNames(page)).toContain(WATERS.spring);
+  expect(await storedWaters(page)).toEqual(data.WATER);
+  expect(await readStoredValue(page, 'DELETION_JOURNAL')).toBeNull();
+});
+
+test('a water with brews is archived instead, or deleted, and its brews stay without it', async ({
   page,
 }) => {
   const data = createWaterDataSet();
@@ -208,47 +233,42 @@ test('deleting a water takes it out of its brews and keeps them', async ({
   const bottled = data.WATER.find((water) => water.name === WATERS.bottled)!;
 
   await waterAction(page, WATERS.bottled, 'Delete');
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Yes' })
-    .click();
+  await expect(
+    page.getByRole('dialog', { name: `Delete “${WATERS.bottled}”?` }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      'Used in 3 brews. They keep their values, only without this water.',
+      {
+        exact: false,
+      },
+    ),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Archive instead' }).click();
+  await expect(toast(page, `“${WATERS.bottled}” archived`)).toBeVisible();
+  await expect
+    .poll(async () => (await storedWater(page, WATERS.bottled))?.finished)
+    .toBe(true);
 
-  await expect(toast(page, 'Water has been deleted')).toBeVisible();
-  await dialogsClosed(page);
-  expect(await waterNames(page)).toEqual([WATERS.spring, WATERS.tap]);
-  expect(await storedWaters(page)).toEqual(
-    data.WATER.filter((water) => water !== bottled),
-  );
+  await waterArchiveRow(page).click();
+  await waterAction(page, WATERS.bottled, 'Delete');
+  await page.getByRole('button', { name: 'Delete anyway' }).click();
+  await expect(toast(page, `“${WATERS.bottled}” deleted`)).toBeVisible();
+  await toastButton(page, `“${WATERS.bottled}” deleted`, 'Close').click();
+
+  await expect
+    .poll(async () => (await storedWater(page, WATERS.bottled)) === undefined)
+    .toBe(true);
+  // Every brew stays; those made with the water lose only the water.
   const brews = await storedBrews(page);
-  expect(brews).toHaveLength(data.BREWS.length);
-  for (const seeded of data.BREWS) {
-    const brew = brews.find((b) => b.config.uuid === seeded.config.uuid)!;
-    if (seeded.water === bottled.config.uuid) {
-      expect(brew.water).toBe('');
-      expect(brew.config.rev).toBe(1);
-    } else {
-      expect(brew).toEqual(seeded);
-    }
-  }
-});
-
-test('cancelling the question keeps the water', async ({ page }) => {
-  const data = createWaterDataSet();
-  await startWithWaters(page, data);
-
-  await waterAction(page, WATERS.tap, 'Delete');
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'No' })
-    .click();
-
-  await dialogsClosed(page);
-  expect(await waterNames(page)).toEqual([
-    WATERS.bottled,
-    WATERS.spring,
-    WATERS.tap,
-  ]);
-  expect(await storedWaters(page)).toEqual(data.WATER);
+  const kept = (seeded: SyntheticBrew) =>
+    seeded.water === bottled.config.uuid
+      ? expect.objectContaining({
+          config: expect.objectContaining({ uuid: seeded.config.uuid }),
+          water: '',
+        })
+      : seeded;
+  expect(brews).toEqual(data.BREWS.map(kept));
 });
 
 test('"Show brews" lists the brews of the water, newest first', async ({
@@ -256,7 +276,8 @@ test('"Show brews" lists the brews of the water, newest first', async ({
 }) => {
   await startWithWaters(page);
 
-  await waterAction(page, WATERS.bottled, 'Show brews');
+  // The hidden comma before the count starts a word of its own.
+  await waterAction(page, WATERS.bottled, /^Show brews ?, 3$/);
 
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   // The water page behind the dialog is hidden, so these are the brews of the dialog.

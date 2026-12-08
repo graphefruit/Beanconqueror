@@ -11,6 +11,12 @@
           defaultHref="/home/profile"
         />
       }
+      <!-- The title once it has scrolled away; to the top (V5 T3 point 1). -->
+      @if (titleAway()) {
+        <button type="button" class="bq-bar-title" (click)="toTop()">
+          {{ listTitle() | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
+        </button>
+      }
     </ng-container>
     @if (mergeOffered()) {
       <ion-button
@@ -21,7 +27,7 @@
         [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: 'NAV_MILL' | translate }"
         (click)="listMore()"
       >
-        <ion-icon slot="icon-only" name="beanconqueror-dots" aria-hidden="true" />
+        <ion-icon slot="icon-only" name="ellipsis-horizontal-outline" aria-hidden="true" />
       </ion-button>
     }
   </app-header>
@@ -34,24 +40,20 @@
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
-        @if (mills().length === 0) {
-          <div class="empty">
-            <ion-icon name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
-            <p>
-              @if (searching()) {
-                {{ 'MILL_SEARCH_NONE' | translate: { query: query() } }}
-              } @else if (segment() === 'open') {
-                {{ 'PAGE_MILL_LIST_NO_MILL_EXISTING' | translate }}
-              } @else {
-                {{ 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING' | translate }}
-              }
-            </p>
-          </div>
+        @if (shownEntries().length === 0) {
+          <!-- V4 C7: the first one is added right here; nothing found is said. -->
+          <app-empty-state
+            icon="beanconqueror-pepper-mill"
+            [text]="(searching() ? 'MILL_SEARCH_NONE' : segment() === 'open' ? 'MILL_LIST_EMPTY' : 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING') | translate: { query: query() }"
+            [action]="searching() || segment() !== 'open' ? '' : ('MILL_LIST_EMPTY_ADD' | translate)"
+            [live]="searching()"
+            (acted)="add()"
+          />
         }
         <ng-template [appVirtualRow]="shown" let-row>
           @switch (row.kind) {
             @case ('card') {
-              @let mill = row.mill;
+              @let mill = row.entry;
               @if (split()) {
                 <app-mill-card
                   [mill]="mill"
@@ -63,7 +65,7 @@
               } @else {
                 <app-mill-card
                   [mill]="mill"
-                  [expanded]="open() === mill.config.uuid"
+                  [expanded]="open().has(mill.config.uuid)"
                   [menuOpen]="menuFor() === mill.config.uuid"
                   (toggled)="toggle(mill)"
                   (action)="act(mill, $event)"
@@ -134,8 +136,11 @@
     [searchName]="'MILL_SEARCH' | translate"
     [searchable]="showSearch()"
     [query]="query()"
+    [filterSay]="filterSay()"
+    (filter)="openFilter()"
     (searched)="query.set($event)"
     (typing)="typing.set($event)"
+    (titleAway)="titleAway.set($event)"
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list, not beside an open form nor in the archive. -->
     @if (!paneForming() && segment() !== 'archive') {

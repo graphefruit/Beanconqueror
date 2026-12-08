@@ -104,8 +104,7 @@ $bq-on-action-primary: #ffffff;
   // surface, without an edge (V5 T1).
   --bq-surface-card-open: var(--bq-surface-card);
   --bq-shadow-card-open: 0 10px 24px rgba(33, 25, 20, 0.16);
-  // The "+" of a list over its cards (V5 T4): tonal, with a soft shadow.
-  --bq-surface-fab: #f6d7da;
+  // The "+" of a list over its cards (V5 T4): a soft shadow.
   --bq-shadow-fab:
     0 1px 2px rgba(33, 25, 20, 0.14), 0 3px 8px rgba(33, 25, 20, 0.1);
   // Sheets and menus of the concept: between page and card, lighter than the
@@ -325,6 +324,8 @@ $bq-font-stack-base:
   --bq-type-screen-title: min(var(--bq-type-title), 28px);
   // Title of a sub page head (.bq-head), between a back button and actions.
   --bq-type-head-title: min(var(--bq-type-lead), 18px);
+  // Back of a list, "‹ Profile" (V5 3.2): 17 that grows, below the title.
+  --bq-type-backlink: min(1.0625rem, 22px);
   // Title of a sheet head (.bq-head--sheet), at the start beside Close.
   --bq-type-sheet-title: min(var(--bq-type-subhead), 20px);
   // Titles of a list (28) and of a detail (24) grow with the text size up to
@@ -423,7 +424,6 @@ brew-timer,
   --bq-card-edge: transparent;
   --bq-surface-card-open: #33291f;
   --bq-shadow-card-open: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --bq-surface-fab: #4e262d;
   --bq-shadow-fab: 0 0 transparent;
   --bq-focus-ring: var(--bq-palette-white);
   --bq-focus-ring-gap: var(--bq-palette-espresso-900);

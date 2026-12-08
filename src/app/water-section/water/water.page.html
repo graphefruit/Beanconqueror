@@ -1,48 +1,137 @@
 <ion-header>
-  <app-header [title]="'WATER_SECTION.NAV_WATER' | translate">
-    <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
-  </app-header>
-  <div class="list-head">
-    <ion-segment (ionChange)="segmentChanged()" [(ngModel)]="segment" class="ion-padding-vertical" style="padding-top:0px;">
-      <ion-segment-button value="open">
-        <ion-label>{{"CURRENT" | translate}}
-        </ion-label>
-      </ion-segment-button>
-      @if (showArchive()) {
-        <ion-segment-button value="archiv">
-          <ion-label>{{"TAB_ARCHIVE" | translate}}
-          </ion-label>
-        </ion-segment-button>
+  <app-header class="bq-list-bar" singleLine title="">
+    <!-- Ionic reads the name of Back once: a new target needs a new button. -->
+    <ng-container ngProjectAs="[header-slot=start]">
+      @for (target of [backTo()]; track target) {
+        <ion-back-button
+          class="bq-backlink"
+          icon="chevron-back-outline"
+          [text]="target | translate"
+          [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: target | translate }"
+          defaultHref="/home/profile"
+        />
       }
-    </ion-segment>
-  </div>
+      <!-- The title once it has scrolled away; to the top (V5 T3 point 1). -->
+      @if (titleAway()) {
+        <button type="button" class="bq-bar-title" (click)="toTop()">
+          {{ listTitle() | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
+        </button>
+      }
+    </ng-container>
+  </app-header>
 </ion-header>
 
-<ion-content>
-  @let shown = waters();
-  <app-virtual-list [items]="shown" [itemKey]="waterKey" [estimateSize]="165">
-    @if (shown.length === 0 && showsSegment()) {
-      <div class="ion-padding ion-text-center">
-        <div>
-          <ion-icon aria-hidden="true" color="inactive" name="water-outline" size="large" />
-        </div>
-        <div class="text-color-inactive ion-margin-top">
-          @if (segment() === 'open') {
-            {{"WATER_SECTION.YOU_GOT_NO_WATER" | translate}}
-          } @else {
-            {{"WATER_SECTION.YOU_GOT_NO_ARCHIVED_WATER" | translate}}
+<app-split-view [show]="layout()" [labelledBy]="paneForming() ? 'water-form-title' : 'water-pane-title'">
+  <div bqList class="column">
+    <ion-content>
+      <!-- Title and search scroll with the list; only the bar stays (V4 2.1). -->
+      <ng-container [ngTemplateOutlet]="listHead" />
+      @let shown = rows();
+      <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
+        @if (shownEntries().length === 0) {
+          <!-- V4 C7: the first one is added right here; nothing found is said. -->
+          <app-empty-state
+            icon="water-outline"
+            [text]="(searching() ? 'WATER_SEARCH_NONE' : segment() === 'open' ? 'WATER_LIST_EMPTY' : 'WATER_SECTION.YOU_GOT_NO_ARCHIVED_WATER') | translate: { query: query() }"
+            [action]="searching() || segment() !== 'open' ? '' : ('WATER_LIST_EMPTY_ADD' | translate)"
+            [live]="searching()"
+            (acted)="add()"
+          />
+        }
+        <ng-template [appVirtualRow]="shown" let-row>
+          @switch (row.kind) {
+            @case ('card') {
+              @let water = row.entry;
+              @if (split()) {
+                <app-water-card
+                  [water]="water"
+                  [current]="water.config.uuid === current()"
+                  [menuOpen]="menuFor() === water.config.uuid"
+                  (toggled)="choose(water)"
+                  (more)="more(water)"
+                />
+              } @else {
+                <app-water-card
+                  [water]="water"
+                  [expanded]="open().has(water.config.uuid)"
+                  [menuOpen]="menuFor() === water.config.uuid"
+                  (toggled)="toggle(water)"
+                  (action)="act(water, $event)"
+                  (more)="more(water)"
+                />
+              }
+            }
+            @case ('archiveHead') {
+              <app-group-head [label]="archiveTexts().head" [count]="row.count" [say]="archiveTexts().headSay" />
+            }
+            @case ('archiveRow') {
+              <app-archive-row [label]="archiveTexts().row" [say]="archiveTexts().rowSay" (opened)="showArchive()" />
+            }
           }
+        </ng-template>
+      </app-virtual-list>
+    </ion-content>
+  </div>
+  <!-- Projected content is built even where it is not shown: only with the column. -->
+  <div bqDetail class="column">
+    @if (layout() !== 'list') {
+      @if (paneForming()) {
+        <app-water-form class="ion-page" [water]="editing()" [copyOf]="copying()" (closed)="formClosed($event)" />
+      } @else if (selected(); as water) {
+        <div class="ion-page">
+          <ion-header>
+            <!-- Edit and "…" at the end; the name is the title below the photo (K10). -->
+            <div class="pane-head bq-head-symbols">
+              <ion-button fill="clear" class="pane-edit" [attr.aria-label]="'EDIT' | translate" (click)="edit(water)">
+                <ion-icon slot="icon-only" name="pencil-outline" aria-hidden="true" />
+              </ion-button>
+              <ion-button
+                fill="clear"
+                aria-haspopup="dialog"
+                [attr.aria-expanded]="menuFor() === water.config.uuid"
+                [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: water.name }"
+                (click)="more(water)"
+              >
+                <ion-icon slot="icon-only" name="ellipsis-horizontal" aria-hidden="true" />
+              </ion-button>
+            </div>
+          </ion-header>
+          <ion-content>
+            <app-water-detail
+              appSubordinateHeadings
+              titleId="water-pane-title"
+              [water]="water"
+              [heading]="water.name"
+            />
+          </ion-content>
         </div>
-      </div>
+      } @else {
+        <div class="pane-empty">
+          <h2 id="water-pane-title" class="pane-title">{{ 'WATER_PANE_EMPTY' | translate }}</h2>
+          <ion-button class="bq-primary pane-add" color="accent" (click)="add()">{{ 'ADD_WATER' | translate }}</ion-button>
+        </div>
+      }
     }
-    <ng-template [appVirtualRow]="shown" let-water>
-      <water-information-card [water]="water" />
-    </ng-template>
-  </app-virtual-list>
-  <!-- Last in the page: it floats over the bottom right corner of the list. -->
-  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-    <ion-fab-button color="accent" [attr.aria-label]="'ADD_WATER_RECIPE' | translate" (click)="add()">
-      <ion-icon name="add" aria-hidden="true" />
-    </ion-fab-button>
-  </ion-fab>
-</ion-content>
+  </div>
+</app-split-view>
+
+<ng-template #listHead>
+  <!-- The head of the V4 lists: the title, the search while there are waters. -->
+  <app-list-head
+    [title]="listTitle() | translate"
+    titleId="water-list-title"
+    [searchName]="'WATER_SEARCH' | translate"
+    [searchable]="showSearch()"
+    [query]="query()"
+    [filterSay]="filterSay()"
+    (filter)="openFilter()"
+    (searched)="query.set($event)"
+    (typing)="typing.set($event)"
+    (titleAway)="titleAway.set($event)"
+  >
+    <!-- After the search when tabbing; it floats over the bottom end of the list, not beside an open form nor in the archive. -->
+    @if (!paneForming() && segment() !== 'archive') {
+      <app-add-button [label]="'ADD_WATER' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
+    }
+  </app-list-head>
+</ng-template>

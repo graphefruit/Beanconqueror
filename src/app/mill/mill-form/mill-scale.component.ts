@@ -20,6 +20,7 @@ import { ChipGroupComponent } from '../../../components/ui/chip-group/chip-group
 import { ChoiceOption } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { GrindScaleKind, IGrindScale } from '../../../interfaces/mill/iMill';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import {
   formatGrind,
@@ -27,7 +28,6 @@ import {
   grindScaleOf,
   grindSteps,
 } from '../../../stores/mills/grind-scale';
-import { countKey } from '../../../stores/mills/mill-card-rules';
 import {
   SCALE_STEPS,
   scaleForKind,

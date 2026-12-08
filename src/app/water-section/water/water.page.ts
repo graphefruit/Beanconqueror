@@ -1,105 +1,135 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
-  signal,
   viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
   IonBackButton,
+  IonButton,
   IonContent,
-  IonFab,
-  IonFabButton,
   IonHeader,
   IonIcon,
-  IonLabel,
-  IonSegment,
-  IonSegmentButton,
+  ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, waterOutline } from 'ionicons/icons';
+import { waterOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
+import { AddButtonComponent } from '../../../components/ui/add-button/add-button.component';
+import { ArchiveRowComponent } from '../../../components/ui/archive-row/archive-row.component';
+import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
+import { GroupHeadComponent } from '../../../components/ui/group-head/group-head.component';
+import { ListHeadComponent } from '../../../components/ui/list-head/list-head.component';
+import { SplitViewComponent } from '../../../components/ui/split-view/split-view.component';
 import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../../components/virtual-list/virtual-list.component';
-import { WaterInformationCardComponent } from '../../../components/water-information-card/water-information-card.component';
+import { WATER_ACTION } from '../../../enums/water/waterActions';
 import { IWater } from '../../../interfaces/water/iWater';
-import { UIWaterHelper } from '../../../services/uiWaterHelper';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { waterLists, WaterSegment } from '../../../stores/waters/water-rules';
+import { WaterActionRunner } from '../../../stores/waters/water-action-runner';
+import { waterLists } from '../../../stores/waters/water-rules';
 import { WaterStore } from '../../../stores/waters/water.store';
+import {
+  EquipmentKind,
+  EquipmentListPage,
+} from '../../equipment/equipment-list-page';
+import { SubordinateHeadingsDirective } from '../../profile/subordinate-headings.directive';
+import { WaterCardComponent } from './water-card/water-card.component';
+import { WaterDetailComponent } from './water-detail/water-detail.component';
+import { WaterFormComponent } from './water-form/water-form.component';
+import { WaterMenu } from './water-menu';
 
 type WaterEntry = DeepReadonly<IWater>;
 
+/**
+ * The waters in the list pattern of the equipment (`EquipmentListPage`,
+ * V4 K3, V5 T10): the current ones, ending with the row of the archive, a
+ * search, the card of each water and on a wide tablet its detail beside the
+ * list.
+ */
 @Component({
   selector: 'app-water',
   templateUrl: './water.page.html',
-  styleUrls: ['./water.page.scss'],
+  // The equipment lists look alike.
+  styleUrl: '../../equipment/equipment-list.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page', '[class.bq-split-page]': 'columns()' },
   imports: [
-    FormsModule,
+    NgTemplateOutlet,
     VirtualListComponent,
     VirtualRowDirective,
-    WaterInformationCardComponent,
+    WaterCardComponent,
+    WaterDetailComponent,
+    WaterFormComponent,
+    SplitViewComponent,
+    SubordinateHeadingsDirective,
     TranslatePipe,
     HeaderComponent,
     IonHeader,
     IonBackButton,
+    IonButton,
     IonContent,
-    IonFab,
-    IonFabButton,
-    IonSegment,
-    IonSegmentButton,
-    IonLabel,
     IonIcon,
+    ListHeadComponent,
+    AddButtonComponent,
+    EmptyStateComponent,
+    ArchiveRowComponent,
+    GroupHeadComponent,
   ],
 })
-export class WaterPage {
-  private readonly waterStore = inject(WaterStore);
+export class WaterPage extends EquipmentListPage<WaterEntry, never> {
+  private readonly menu = inject(WaterMenu);
+  private readonly modalController = inject(ModalController);
   private readonly settings = inject(SettingsStore).settings;
-  private readonly uiWaterHelper = inject(UIWaterHelper);
 
-  private readonly list =
-    viewChild<VirtualListComponent<WaterEntry>>(VirtualListComponent);
-  public readonly waterKey = (water: WaterEntry): string => water.config.uuid;
-
-  public readonly segment = signal<WaterSegment>('open');
-  public readonly showArchive = computed(
-    () => this.settings().show_archived_waters,
-  );
-  /**
-   * Known gap kept from before: the archive tab lists its waters only while
-   * archived beans are shown.
-   */
-  public readonly showsSegment = computed(
-    () => this.segment() === 'open' || this.settings().show_archived_beans,
-  );
-  private readonly lists = computed(() =>
-    waterLists(this.waterStore.entries()),
-  );
-  /** The waters of the segment shown, by name. */
-  public readonly waters = computed(() =>
-    this.showsSegment() ? this.lists()[this.segment()] : [],
-  );
+  protected readonly kind: EquipmentKind<WaterEntry> = {
+    entries: inject(WaterStore).entries,
+    hidden: inject(WaterActionRunner).hidden,
+    lists: waterLists,
+    showArchive: computed(() => this.settings().show_archived_waters),
+    title: 'WATER_SECTION.NAV_WATER',
+    route: '/home/profile/water',
+    cardAttr: 'data-water',
+    texts: 'WATER_LIST',
+    usage: inject(BrewUsageStore).byWater,
+  };
+  protected readonly paneForm = viewChild(WaterFormComponent);
 
   public constructor() {
-    addIcons({ add, waterOutline });
+    super();
+    addIcons({ waterOutline });
   }
 
-  public segmentChanged(): void {
-    this.list()?.scrollToTop();
+  protected openForm(water?: WaterEntry, copyOf?: WaterEntry): Promise<void> {
+    return WaterFormComponent.open(this.modalController, { water, copyOf });
   }
 
-  public async add(): Promise<void> {
-    await this.uiWaterHelper.addWater();
+  protected pick(
+    water: WaterEntry,
+    inDetail: boolean,
+  ): Promise<string | undefined> {
+    return this.menu.pick(water, inDetail);
+  }
+
+  protected run(
+    water: WaterEntry,
+    role: string | undefined,
+    gone: () => void,
+  ): Promise<void> {
+    // A copy opens where a new water does: beside the list on a tablet.
+    return (role as WATER_ACTION | undefined) === WATER_ACTION.DUPLICATE
+      ? this.add(water)
+      : this.menu.run(water, role, gone);
   }
 }
 

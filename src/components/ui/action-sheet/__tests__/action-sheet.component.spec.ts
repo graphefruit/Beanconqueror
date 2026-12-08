@@ -92,9 +92,12 @@ describe('ActionSheetComponent', () => {
   it('shows the entries in their groups, deleting last as a danger', () => {
     const menu = element.querySelector('[role="menu"]');
     expect(menu.getAttribute('aria-label')).toBe('Comandante C40');
+    // The name of an entry: a pause between word and count, said only.
     const shown = [...element.querySelectorAll('[role="group"]')].map((group) =>
-      [...group.querySelectorAll('[role="menuitem"]')].map((entry) =>
-        entry.textContent.replace(/\s+/g, ' ').trim(),
+      [...group.querySelectorAll('[role="menuitem"]')].map(
+        (entry) =>
+          entry.getAttribute('aria-label') ??
+          entry.textContent.replace(/\s+/g, ' ').trim(),
       ),
     );
     expect(shown).toEqual([

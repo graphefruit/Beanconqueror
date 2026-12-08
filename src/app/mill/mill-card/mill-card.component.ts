@@ -21,12 +21,12 @@ import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { hasPhotos } from '../../../stores/beans/bean-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { mergedInto } from '../../../stores/mills/merge-rules';
 import { MILL_CARD_BAR } from '../../../stores/mills/mill-action-rules';
 import {
-  countKey,
   millCardFacts,
   millIllustration,
   millLead,
@@ -92,24 +92,27 @@ interface Fact {
           (more)="more.emit()"
         />
       }
-      <!-- The list row shows it only on an open card. -->
-      <dl bqExtra class="facts">
-        @for (fact of facts(); track fact.label) {
-          <div>
-            <dt>{{ fact.label }}</dt>
-            @if (fact.heard) {
-              <dd>
-                <span aria-hidden="true">{{ fact.value }}</span><span
-                  class="visually-hidden"
-                  >{{ fact.heard }}</span
-                >
-              </dd>
-            } @else {
-              <dd>{{ fact.value }}</dd>
-            }
-          </div>
-        }
-      </dl>
+      <!-- Projected content is built even where it is not shown: only on an
+           open card. -->
+      @if (expanded()) {
+        <dl bqExtra class="bq-facts">
+          @for (fact of facts(); track fact.label) {
+            <div>
+              <dt>{{ fact.label }}</dt>
+              @if (fact.heard) {
+                <dd>
+                  <span aria-hidden="true">{{ fact.value }}</span><span
+                    class="visually-hidden"
+                    >{{ fact.heard }}</span
+                  >
+                </dd>
+              } @else {
+                <dd>{{ fact.value }}</dd>
+              }
+            </div>
+          }
+        </dl>
+      }
     </app-list-row>
   `,
 })
@@ -186,11 +189,10 @@ export class MillCardComponent {
       : '';
   });
 
-  /** "Hand grinder · 1,312 brews · yesterday". */
+  /** "Hand grinder · 1,312 brews". */
   protected readonly subtitle = computed(() =>
     millSubline(
       this.cardFacts(),
-      this.lastUsed(),
       this.merged(),
       (key, params) => this.t(key, params),
       (brews) => this.brewsText(brews),
@@ -202,12 +204,9 @@ export class MillCardComponent {
     const heard = facts.lastGrindHeard
       ? this.t(facts.lastGrindHeard.key, facts.lastGrindHeard.params)
       : undefined;
+    const lastUsed = this.lastUsed();
+    const lastSaid = this.lastUsedSaid();
     return [
-      {
-        label: this.t('PREPARATION_LIST_SORT_BREWS'),
-        value: numberText(facts.brews, this.language(), { max: 0 }),
-        heard: undefined,
-      },
       {
         label: this.t('MILL_SCALE_KIND'),
         value: this.t(facts.scaleKey),
@@ -218,19 +217,22 @@ export class MillCardComponent {
         value: facts.lastGrind ?? '–',
         heard: heard !== facts.lastGrind ? heard : undefined,
       },
+      {
+        label: this.t('LAST_USE'),
+        value: lastUsed ?? '–',
+        heard: lastSaid !== lastUsed ? lastSaid : undefined,
+      },
     ];
   });
 
   /** What a screen reader says after the name: the line below it in words. */
   protected readonly said = computed(() => {
-    const lastUsed = this.lastUsedSaid();
     const brews = this.cardFacts().brews;
     return [
       millLead(this.cardFacts(), this.merged(), (key, params) =>
         this.t(key, params),
       ),
       brews > 0 ? this.brewsText(brews) : undefined,
-      lastUsed ? this.t('MILL_CARD_SAY_LAST', { date: lastUsed }) : undefined,
       this.mill().finished ? this.t('MILL_CARD_SAY_ARCHIVED') : undefined,
     ]
       .filter((part): part is string => !!part)

@@ -78,4 +78,24 @@ describe('ValueRowComponent', () => {
       expect(new Set(top('.value')).size).toBe(1);
     });
   }
+
+  it('says a value as it is given for a screen reader, the shown one hidden from it', async () => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent, TranslateModule.forRoot()],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.values.set([
+      { label: 'GH', value: '150 ppm', said: '150 ppm as calcium carbonate' },
+    ]);
+    fixture.detectChanges();
+    const value = (fixture.nativeElement as HTMLElement).querySelector(
+      '.value',
+    );
+    expect(value?.querySelector('[aria-hidden="true"]')?.textContent).toBe(
+      '150 ppm',
+    );
+    expect(value?.querySelector('.visually-hidden')?.textContent).toBe(
+      '150 ppm as calcium carbonate',
+    );
+  });
 });

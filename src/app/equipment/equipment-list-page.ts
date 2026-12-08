@@ -1,0 +1,645 @@
+import {
+  afterNextRender,
+  computed,
+  DestroyRef,
+  Directive,
+  ElementRef,
+  inject,
+  Injector,
+  Signal,
+  signal,
+  viewChild,
+} from '@angular/core';
+
+import { IonContent, ModalController, NavController } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import {
+  ellipsisHorizontal,
+  ellipsisHorizontalOutline,
+  pencilOutline,
+} from 'ionicons/icons';
+
+import { TranslateService } from '@ngx-translate/core';
+
+import { ScrollAway } from '../../components/ui/add-button/add-button.component';
+import {
+  FilterSheetComponent,
+  FilterSheetModel,
+  FilterState,
+} from '../../components/ui/filter-sheet/filter-sheet.component';
+import { toggled, without } from '../../components/ui/list-row/open-cards';
+import { revealCard } from '../../components/ui/list-row/reveal-card';
+import { SplitShown } from '../../components/ui/split-view/split-view.component';
+import { VirtualListComponent } from '../../components/virtual-list/virtual-list.component';
+import { FOCUS_LOST_EVENT } from '../../services/a11y/page-focus.service';
+import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
+import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
+import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
+import { EquipmentUsage } from '../../stores/brews/brew-usage.store';
+import { sortedByUse, UsageSort } from '../../stores/brews/usage-sort';
+import {
+  archiveListRows,
+  ListRow,
+  ListSegment,
+} from '../../stores/core/archive-list';
+import { countKey } from '../../stores/core/count-key';
+import { orderKey } from '../../stores/preparations/preparation-list-rules';
+import { focusControl, whenShown } from '../settings/group/focus-setting';
+
+/** An entry of an equipment list. */
+export interface ListEntry {
+  readonly name: string;
+  readonly finished: boolean;
+  readonly config: { readonly uuid: string };
+}
+
+/** What an equipment list is of. */
+export interface EquipmentKind<E> {
+  readonly entries: Signal<readonly E[]>;
+  /** Entries hidden while Undo of their deletion is offered. */
+  readonly hidden: Signal<ReadonlySet<string>>;
+  /** The current and the archived entries, each in the order of the list. */
+  readonly lists: (entries: readonly E[]) => Record<ListSegment, E[]>;
+  /** The settings show the archive. */
+  readonly showArchive: Signal<boolean>;
+  /** Translation key of the title, e.g. NAV_MILL. */
+  readonly title: string;
+  /** The route of the list; its entries' pages are below it. */
+  readonly route: string;
+  /** The attribute naming the uuid on a card, e.g. data-mill. */
+  readonly cardAttr: string;
+  /** Prefix of the count keys of the archive and the sheet, e.g. MILL_LIST. */
+  readonly texts: string;
+  /** The brews and the last use of each entry, by uuid. */
+  readonly usage: Signal<ReadonlyMap<string, EquipmentUsage>>;
+}
+
+/** The sorts of the sheet "Sort and filter" (V4 C6). */
+const SORTS: readonly UsageSort[] = ['name', 'lastUsed', 'brews'];
+
+/** The sort of the list and its direction. */
+interface ListOrder {
+  readonly sort: UsageSort;
+  readonly reversed: boolean;
+}
+
+/**
+ * What the right column of a wide tablet shows. The form edits the entry as
+ * it was when it opened: a copy the store hands later would reset it.
+ */
+type Pane<E, F> =
+  | { readonly kind: 'detail' }
+  | {
+      readonly kind: 'edit';
+      readonly entry: E;
+      readonly focus: F | undefined;
+    }
+  | {
+      readonly kind: 'new';
+      readonly before: ReadonlySet<string>;
+      readonly copyOf: E | undefined;
+    };
+
+/** Roles of the sheet that leave a form beside the list as it is. */
+const KEEPS_FORM: ReadonlySet<string> = new Set(['SHOW_BREWS']);
+
+/**
+ * An equipment list (V5 T10), such as the grinders and the waters: the
+ * current entries, ending with the row of the archive while entries are
+ * archived, or the archive, which Back leaves first; a search as soon as
+ * there is an entry. On a phone each card opens on its own and Details
+ * opens a page. On a wide tablet a card chooses the entry shown in the right
+ * column, where it is edited and added, too; leaving changes there asks
+ * first, in the list, by Back and by Android back (`mayLeave`). A page of
+ * its own gives the kind, the form and the menu.
+ */
+@Directive()
+export abstract class EquipmentListPage<E extends ListEntry, F> {
+  protected readonly navController = inject(NavController);
+  protected readonly translate = inject(TranslateService);
+  private readonly reducedMotion = inject(ReducedMotion);
+  protected readonly injector = inject(Injector);
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly modals = inject(ModalController);
+
+  /** What the list is of. */
+  protected abstract readonly kind: EquipmentKind<E>;
+  /** The form beside the list on a wide tablet, while there is one. */
+  protected abstract readonly paneForm: Signal<
+    { confirmLeave(): Promise<boolean> } | undefined
+  >;
+  /**
+   * On a phone: the form in a modal, for a new entry without `entry`, as a
+   * copy of `copyOf` where the kind has copies.
+   */
+  protected abstract openForm(entry?: E, copyOf?: E): Promise<void>;
+  /** The sheet "More actions"; the role picked. */
+  protected abstract pick(
+    entry: E,
+    inDetail: boolean,
+  ): Promise<string | undefined>;
+  /** Carries out `role`; `gone` once the entry has left the list. */
+  protected abstract run(
+    entry: E,
+    role: string | undefined,
+    gone: () => void,
+  ): Promise<void>;
+
+  private readonly list =
+    viewChild<VirtualListComponent<E>>(VirtualListComponent);
+  private readonly content = viewChild(IonContent);
+  public readonly rowKey = (row: ListRow<E>): string => row.key;
+
+  private readonly chosen = signal<ListSegment>('open');
+  /** By name, as always; the sheet changes it while the page is open. */
+  private readonly order = signal<ListOrder>({ sort: 'name', reversed: false });
+  public readonly query = signal('');
+  /** The uuids of the open cards. */
+  public readonly open = signal<ReadonlySet<string>>(new Set());
+  /** The uuid of the card whose "…" menu is open. */
+  public readonly menuFor = signal<string | null>(null);
+  /** The search is used: the "+" makes room. */
+  public readonly typing = signal(false);
+  /** The title of the list is scrolled away: the bar names the page. */
+  public readonly titleAway = signal(false);
+  private readonly scroll = new ScrollAway();
+  private readonly screenReader = inject(ScreenReaderState).on;
+  /** The "+" stays while a screen reader runs, which finds it by order. */
+  public readonly addAway = computed(
+    () => !this.screenReader() && this.scroll.away(),
+  );
+
+  private readonly tabletLayout = inject(TabletLayoutService);
+  /** List and detail side by side (TabletLayoutService.split). */
+  public readonly split = this.tabletLayout.split;
+  public readonly pane = signal<Pane<E, F>>({ kind: 'detail' });
+  protected readonly chosenEntry = signal<string | null>(null);
+  /** A form in the right column, kept when the tablet is turned. */
+  public readonly paneForming = computed(() => this.pane().kind !== 'detail');
+  /** The columns are there: beside each other, or the form alone. */
+  public readonly columns = computed(() => this.split() || this.paneForming());
+  public readonly layout = computed((): SplitShown =>
+    this.split() ? 'both' : this.paneForming() ? 'detail' : 'list',
+  );
+
+  protected readonly lists = computed((): Record<ListSegment, E[]> => {
+    const hidden = this.kind.hidden();
+    const lists = this.kind.lists(
+      this.kind.entries().filter((entry) => !hidden.has(entry.config.uuid)),
+    );
+    const { sort, reversed } = this.order();
+    // By name the kind sorts in the language; the brews of the entries are
+    // read only for a sort by use.
+    if (sort === 'name') {
+      return reversed
+        ? {
+            open: [...lists.open].reverse(),
+            archive: [...lists.archive].reverse(),
+          }
+        : lists;
+    }
+    const usage = this.kind.usage();
+    return {
+      open: sortedByUse(lists.open, usage, sort, reversed),
+      archive: sortedByUse(lists.archive, usage, sort, reversed),
+    };
+  });
+  public readonly archiveCount = computed(() => this.lists().archive.length);
+  private readonly archiveShown = computed(
+    () => this.kind.showArchive() && this.archiveCount() > 0,
+  );
+  /** The archive falls back to the current entries once it is empty. */
+  public readonly segment = computed((): ListSegment =>
+    this.archiveShown() ? this.chosen() : 'open',
+  );
+  /** The title of the list: "Archive" while the archive is shown. */
+  public readonly listTitle = computed(() =>
+    this.segment() === 'archive' ? 'TAB_ARCHIVE' : this.kind.title,
+  );
+  /** Where Back goes, which names it: from the archive to the current entries. */
+  public readonly backTo = computed(() =>
+    this.segment() === 'archive' ? this.kind.title : 'NAV_PROFILE',
+  );
+  /** The search is there as soon as there is a entry (V4 2.1). */
+  public readonly showSearch = computed(
+    () => this.lists().open.length + this.lists().archive.length > 0,
+  );
+  public readonly searching = computed(
+    () => this.showSearch() && this.query().trim() !== '',
+  );
+  /** The entries found with the way to the archive, or the archived hits. */
+  public readonly rows = computed(() =>
+    archiveListRows(
+      this.lists(),
+      this.segment(),
+      this.showSearch() ? this.query() : '',
+      this.archiveShown(),
+    ),
+  );
+  /**
+   * The name of the button "Sort and filter" with the sort ("…, sorted by
+   * A to Z"); none, and so no button, without an entry.
+   */
+  public readonly filterSay = computed(() => {
+    if (!this.showSearch()) {
+      return '';
+    }
+    const { sort, reversed } = this.order();
+    return this.translate.instant('LIST_FILTER_SAY', {
+      order: this.translate.instant(orderKey(sort, reversed)),
+    }) as string;
+  });
+  /** The entries shown, by name. */
+  public readonly shownEntries = computed(() =>
+    this.rows().flatMap((row) => (row.kind === 'card' ? [row.entry] : [])),
+  );
+  /**
+   * "Archive · 2 entries" with its name; the head of the archived hits with
+   * the number it shows.
+   */
+  public readonly archiveTexts = computed(() => {
+    const say = (prefix: string, count: number) => {
+      const text = countKey(prefix, count);
+      return this.translate.instant(text.key, text.params) as string;
+    };
+    const head = this.rows().find((row) => row.kind === 'archiveHead');
+    const shown = head?.kind === 'archiveHead' ? head.count : 0;
+    return {
+      row: say(`${this.kind.texts}_ARCHIVE_ROW`, this.archiveCount()),
+      rowSay: say(`${this.kind.texts}_ARCHIVE_ROW_SAY`, this.archiveCount()),
+      head: this.translate.instant('LIST_IN_ARCHIVE_HEAD') as string,
+      headSay: say(`${this.kind.texts}_IN_ARCHIVE_SAY`, shown),
+    };
+  });
+
+  /** The entry in the right column: the one chosen, else the first. */
+  public readonly selected = computed(() => {
+    const shown = this.shownEntries();
+    return (
+      shown.find((entry) => entry.config.uuid === this.chosenEntry()) ??
+      shown[0]
+    );
+  });
+  /** The entry edited in the right column. */
+  public readonly editing = computed(() => {
+    const pane = this.pane();
+    return pane.kind === 'edit' ? pane.entry : undefined;
+  });
+  /** The entry a new one in the right column is a copy of. */
+  public readonly copying = computed(() => {
+    const pane = this.pane();
+    return pane.kind === 'new' ? pane.copyOf : undefined;
+  });
+  /** The entry marked in the list: the one shown or edited on the right. */
+  public readonly current = computed(() => {
+    const pane = this.pane();
+    return pane.kind === 'edit'
+      ? pane.entry.config.uuid
+      : pane.kind === 'new'
+        ? undefined
+        : this.selected()?.config.uuid;
+  });
+  public readonly editFocus = computed(() => {
+    const pane = this.pane();
+    return pane.kind === 'edit' ? pane.focus : undefined;
+  });
+
+  /**
+   * Where focus goes once a card has left the list: the card `uuid`, or the
+   * fallbacks when undefined; null when nothing waits for it.
+   */
+  private leftFocus: string | undefined | null = null;
+
+  public constructor() {
+    // The "…" of a list head is the outline one (V5 3.2).
+    addIcons({ ellipsisHorizontal, ellipsisHorizontalOutline, pencilOutline });
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(
+      () => void this.scroll.followContent(this.content(), destroyRef),
+    );
+    // WebKit does not focus a tapped card, so the list cannot tell which row
+    // lost focus, and the menu that is still closing pulls focus back from
+    // the card focused before. Once it has closed and focus is lost, the
+    // card that took the place of the one that left gets it, not the title.
+    const document = this.host.nativeElement.ownerDocument;
+    const onFocusLost = (event: Event) => {
+      // A page hidden in the stack, e.g. below the detail, keeps its
+      // listener; the focus lost there is not the list's.
+      const shown =
+        this.host.nativeElement.getClientRects().length > 0 &&
+        !this.host.nativeElement.closest('.ion-page-hidden');
+      const target =
+        this.leftFocus === null || !shown
+          ? null
+          : this.afterLeaving(this.leftFocus);
+      this.leftFocus = null;
+      if (target) {
+        event.preventDefault();
+        target.focus();
+      }
+    };
+    document.addEventListener(FOCUS_LOST_EVENT, onFocusLost);
+    destroyRef.onDestroy(() =>
+      document.removeEventListener(FOCUS_LOST_EVENT, onFocusLost),
+    );
+  }
+
+  /**
+   * The sheet "Sort and filter" (V4 C6): the sort, its order and, while
+   * entries are archived and the settings show them, current or archived
+   * entries. Nothing changes before its button; the sort is kept while the
+   * page is open.
+   */
+  public async openFilter(): Promise<void> {
+    const { sort, reversed } = this.order();
+    const state: FilterState = {
+      sort,
+      reversed,
+      show: this.segment(),
+      picked: [],
+    };
+    const chosen = await FilterSheetComponent.open(
+      this.modals,
+      this.tabletLayout.tablet(),
+      this.filterModel(state),
+      state,
+    );
+    if (!chosen) {
+      return;
+    }
+    this.order.set({
+      sort: chosen.sort as UsageSort,
+      reversed: chosen.reversed,
+    });
+    if (chosen.show !== this.segment()) {
+      this.showSegment(chosen.show as ListSegment);
+      return;
+    }
+    this.open.set(new Set());
+    this.list()?.scrollToTop();
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('app-list-head .filter')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** The sections of the sheet in the words of the list. */
+  private filterModel(state: FilterState): FilterSheetModel {
+    const t = (key: string, params?: Record<string, unknown>) =>
+      this.translate.instant(key, params) as string;
+    const counts: Record<string, number> = {
+      open: this.lists().open.length,
+      archive: this.archiveCount(),
+    };
+    return {
+      sorts: SORTS.map((value) => ({
+        value,
+        label: t(`PREPARATION_LIST_SORT_${value.toUpperCase()}`),
+      })),
+      orders: (value) => [
+        t(orderKey(value as UsageSort, false)),
+        t(orderKey(value as UsageSort, true)),
+      ],
+      shows: this.archiveShown()
+        ? (['open', 'archive'] as const).map((value) => ({
+            value,
+            label: t(
+              value === 'open'
+                ? 'PREPARATION_LIST_SHOW_ACTIVE'
+                : 'PREPARATION_LIST_SHOW_ARCHIVE',
+            ),
+            count: counts[value],
+          }))
+        : [],
+      groups: [],
+      defaults: { ...state, show: 'open' },
+      result: (shown) => {
+        const text = countKey(
+          `${this.kind.texts}_COUNT`,
+          counts[shown.show] ?? counts['open'],
+        );
+        return t(text.key, text.params);
+      },
+    };
+  }
+
+  /** The title in the bar was chosen: to the top, on the title of the list. */
+  public toTop(): void {
+    this.list()?.scrollToTop();
+    this.host.nativeElement
+      .querySelector<HTMLElement>('app-list-head .title')
+      ?.focus({ preventScroll: true });
+  }
+
+  /** The archive instead of the current entries; focus on its first one. */
+  public showArchive(): void {
+    this.showSegment('archive');
+  }
+
+  private showSegment(segment: ListSegment): void {
+    this.chosen.set(segment);
+    this.open.set(new Set());
+    this.list()?.scrollToTop();
+    const first = this.shownEntries()[0];
+    if (first) {
+      this.focusCard(first.config.uuid);
+    }
+  }
+
+  /** A new entry, or a copy of `copyOf`: beside the list on a wide tablet. */
+  public async add(copyOf?: E): Promise<void> {
+    if (!this.split()) {
+      await this.openForm(undefined, copyOf);
+      return;
+    }
+    if (await this.mayLeave()) {
+      const before = new Set(
+        this.kind.entries().map((entry) => entry.config.uuid),
+      );
+      this.pane.set({ kind: 'new', before, copyOf });
+    }
+  }
+
+  public toggle(entry: E): void {
+    const uuid = entry.config.uuid;
+    this.open.update((open) => toggled(open, uuid));
+    if (this.open().has(uuid)) {
+      afterNextRender(
+        () =>
+          void revealCard(
+            this.content(),
+            this.host.nativeElement.querySelector(
+              `[${this.kind.cardAttr}="${CSS.escape(uuid)}"]`,
+            ),
+            !this.reducedMotion.on(),
+          ),
+        { injector: this.injector },
+      );
+    }
+  }
+
+  /**
+   * On a wide tablet: shows `entry` in the right column. Unsaved changes
+   * there are asked about first; after "discard" the focus is on the card.
+   */
+  public async choose(entry: E): Promise<void> {
+    const forming = this.paneForming();
+    if (!(await this.mayLeave())) {
+      return;
+    }
+    this.chosenEntry.set(entry.config.uuid);
+    this.pane.set({ kind: 'detail' });
+    if (forming) {
+      this.focusCard(entry.config.uuid);
+    }
+  }
+
+  /**
+   * A button of an opened card, or Edit or Details of its sheet: Edit opens
+   * in the right column beside the list.
+   */
+  public async act(entry: E, action: string): Promise<void> {
+    if (action === 'EDIT' && this.split()) {
+      this.edit(entry);
+    } else if (action === 'EDIT') {
+      await this.openForm(entry);
+    } else if (action === 'DETAIL') {
+      await this.navController.navigateForward([
+        this.kind.route,
+        entry.config.uuid,
+      ]);
+    }
+  }
+
+  /** Edit in the right column, at field `focus` if given. */
+  public edit(entry: E, focus?: F): void {
+    this.pane.set({ kind: 'edit', entry, focus });
+  }
+
+  /** The form in the right column closed; back to the detail. */
+  public formClosed(saved: boolean): void {
+    const pane = this.pane();
+    if (pane.kind === 'new' && saved) {
+      const added = this.kind
+        .entries()
+        .find((entry) => !pane.before.has(entry.config.uuid));
+      this.chosenEntry.set(added?.config.uuid ?? this.chosenEntry());
+    }
+    this.pane.set({ kind: 'detail' });
+    // After Save or ×, the focus is on Edit of the detail, or on
+    // Add while there is no entry to show.
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        const target =
+          root.querySelector<HTMLElement>('.pane-edit') ??
+          root.querySelector<HTMLElement>('.pane-add');
+        if (target) {
+          void focusControl(target);
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Whether the page may change what the right column shows or be left:
+   * at once without a form or without changes, else when they are
+   * discarded. Also the guard of the route (Back, Android back), where
+   * Back to the profile (`to`) leaves the archive first.
+   */
+  public mayLeave(to?: string): Promise<boolean> {
+    if (to === '/home/profile' && this.segment() === 'archive') {
+      this.showSegment('open');
+      return Promise.resolve(false);
+    }
+    const form = this.paneForm();
+    return form ? form.confirmLeave() : Promise.resolve(true);
+  }
+
+  /**
+   * "…" of a card or of the right column, or a long press on a card: the
+   * sheet "More actions". Beside the list the details show already. An
+   * action that would change the entry of a form there, or open another,
+   * asks about its changes first and closes it.
+   */
+  public async more(entry: E): Promise<void> {
+    this.leftFocus = null;
+    this.menuFor.set(entry.config.uuid);
+    const role = await this.pick(entry, this.split());
+    this.menuFor.set(null);
+    if (role !== undefined && !KEEPS_FORM.has(role) && this.paneForming()) {
+      if (!(await this.mayLeave())) {
+        return;
+      }
+      this.pane.set({ kind: 'detail' });
+    }
+    if (role === 'EDIT' || role === 'DETAIL') {
+      await this.act(entry, role);
+      return;
+    }
+    const next = this.neighbour(entry.config.uuid);
+    await this.run(entry, role, () => {
+      if (this.split()) {
+        this.chosenEntry.set(next ?? null);
+      }
+      this.open.update((open) => without(open, entry.config.uuid));
+      this.moveFocus(next);
+    });
+  }
+
+  /** The card after `uuid`, or the one before; focus goes there next. */
+  private neighbour(uuid: string): string | undefined {
+    const shown = this.shownEntries();
+    const at = shown.findIndex((one) => one.config.uuid === uuid);
+    return (shown[at + 1] ?? shown[at - 1])?.config.uuid;
+  }
+
+  /**
+   * Once a card has left the list, the focus goes to the card `uuid`, else
+   * the archive row, else the add button.
+   */
+  private moveFocus(uuid: string | undefined): void {
+    this.leftFocus = uuid;
+    afterNextRender(
+      () => {
+        const target = this.afterLeaving(uuid);
+        target?.focus();
+        if (target?.ownerDocument.activeElement === target) {
+          this.leftFocus = null;
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private afterLeaving(uuid: string | undefined): HTMLElement | null {
+    const root = this.host.nativeElement;
+    return (
+      (uuid && this.cardButton(uuid)) ||
+      root.querySelector<HTMLElement>('app-archive-row button') ||
+      root.querySelector<HTMLElement>('app-add-button button')
+    );
+  }
+
+  private focusCard(uuid: string): void {
+    afterNextRender(
+      () => {
+        const card = this.cardButton(uuid);
+        if (card) {
+          void whenShown(card).then(() => card.focus());
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private cardButton(uuid: string): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>(
+      `[${this.kind.cardAttr}="${CSS.escape(uuid)}"] button.head`,
+    );
+  }
+}

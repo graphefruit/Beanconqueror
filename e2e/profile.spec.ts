@@ -60,8 +60,8 @@ async function archiveGrinder(page: Page, name: string): Promise<void> {
 
 async function addWater(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: /^Water/ }).click();
-  await page.getByRole('button', { name: 'Add water recipe' }).click();
-  await page.getByText('Pure Coffee Water', { exact: true }).click();
+  await page.getByRole('button', { name: 'Add water', exact: true }).click();
+  await page.getByRole('button', { name: /^Pure Coffee Water,/ }).click();
   await page.getByRole('textbox', { name: /^Name/ }).fill(name);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -226,7 +226,7 @@ for (const { entry, url, shows, back } of [
   {
     entry: /^Water/,
     url: /\/home\/profile\/water$/,
-    shows: { role: 'button', name: 'Add water recipe' },
+    shows: { role: 'button', name: 'Add water' },
     back: 'history',
   },
   {

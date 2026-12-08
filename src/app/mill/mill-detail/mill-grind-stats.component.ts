@@ -23,6 +23,7 @@ import { IGrindScale, IMill } from '../../../interfaces/mill/iMill';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText, stepDecimals } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
@@ -36,7 +37,6 @@ import {
   GrindStatRow,
   millGrindStats,
 } from '../../../stores/mills/grind-stats';
-import { countKey } from '../../../stores/mills/mill-card-rules';
 import {
   preparationChips,
   StatSection,

@@ -206,8 +206,8 @@ for (const language of ['en', 'de'] as const) {
       for (const [route, screen] of [
         ['/home/beans', 'beans'],
         ['/home/brews', 'brew'],
-        // The grinder and method pages show their archive without segments.
-        ['/home/profile/water', 'app-water'],
+        // The grinder, method and water pages show their archive without
+        // segments.
         ['/home/profile/graph', 'app-graph'],
         ['/roasting-section/dashboard', 'app-green-beans'],
       ] as const) {

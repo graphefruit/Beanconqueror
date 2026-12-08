@@ -537,24 +537,20 @@ for (const tier of TIERS) {
 
       await tabBar(page).getByRole('tab', { name: 'Profile' }).click();
       await page.getByRole('button', { name: /^Water/ }).click();
-      const card = page
-        .locator('water-information-card')
-        .filter({ hasText: water.name });
-      // The options button of the card has no name of its own.
-      await card.locator('ion-button').click();
+      const card = page.getByRole('listitem').filter({ hasText: water.name });
+      await card.getByRole('button', { expanded: false }).first().click();
+      await card.getByRole('button', { name: /^More actions for / }).click();
       await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-      await page
-        .getByRole('alertdialog')
-        .getByRole('button', { name: 'Yes' })
-        .click();
-      // From the answer until the toast says that the water is deleted and the main thread is
-      // quiet.
-      const deleted = await waitUntilSettled(
-        page,
-        { selector: 'ion-toast' },
-        'input',
-      );
+      await page.getByRole('button', { name: 'Delete anyway' }).click();
       await expect(card).toHaveCount(0);
+      // Undo is offered first; closing the message deletes at once. From then until the spinner
+      // over the deletion is gone.
+      const started = Date.now();
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(page.locator('ion-loading')).toHaveCount(0, {
+        timeout: 120_000,
+      });
+      const deleted = { settled: Date.now() - started };
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'water delete', {
         changedBrews: brews,

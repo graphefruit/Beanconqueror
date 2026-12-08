@@ -1,0 +1,146 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    <ion-buttons slot="start">
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+    <!-- Not ion-title: the title grows with the text and may wrap (V5 3.2). -->
+    <div class="bq-form-title">
+      <span id="water-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ title() | translate }}</span>
+    </div>
+  </ion-toolbar>
+</ion-header>
+@if (picking()) {
+  <!-- A new water starts from a profile, which fills in its values (V4 K3). -->
+  <ion-content>
+    <div class="bq-rows presets">
+      <button type="button" class="preset" [attr.aria-label]="customSaid()" (click)="pick(null)">
+        <app-thumb icon="water-outline" />
+        <span class="preset-text">
+          <span class="preset-name">{{ 'WATER_TYPE_ADD_CUSTOM' | translate }}</span>
+          <span class="preset-line">{{ 'WATER_FORM_CUSTOM_HINT' | translate }}</span>
+        </span>
+        <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+      </button>
+    </div>
+    <ion-searchbar
+      class="presets-search bq-search"
+      [searchName]="'WATER_FORM_PROFILES_SEARCH' | translate"
+      [placeholder]="'WATER_FORM_PROFILES_SEARCH_COUNT' | translate: { count: presetCount }"
+      [value]="query()"
+      (ionInput)="search($event)"
+    />
+    @for (group of presetGroups(); track group.key) {
+      <h2 class="bq-section-title" [attr.aria-label]="group.said">{{ group.shown }}</h2>
+      <div class="bq-rows presets">
+        @for (row of group.rows; track row.type) {
+          <button type="button" class="preset" [attr.aria-label]="row.said" (click)="pick(row.type)">
+            <app-thumb [icon]="row.icon" [image]="row.image" />
+            <span class="preset-text">
+              <span class="preset-name">{{ row.name }}</span>
+              <span class="preset-line">{{ row.line }}</span>
+            </span>
+            <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+          </button>
+        }
+      </div>
+    } @empty {
+      <p class="presets-none" role="status">{{ 'WATER_FORM_PROFILES_NONE' | translate: { query: query() } }}</p>
+    }
+  </ion-content>
+} @else {
+  <ion-content>
+    <!-- Photos and name in one card, each field with its name above it. -->
+    <div class="bq-card top">
+      <photo-add [(data)]="photos" />
+      <div class="bq-field-group">
+        <span class="bq-field-label" id="water-form-name-label">{{ 'NAME' | translate }}</span>
+        <ion-input
+          class="bq-field"
+          id="water-form-name"
+          aria-labelledby="water-form-name-label"
+          [formField]="waterForm.name"
+          [placeholder]="'WATER_SECTION.WATER.PLACE_HOLDER.NAME' | translate"
+          [errorText]="'NAME_REQUIRED' | translate"
+          spellcheck="false"
+          autocapitalize="sentences"
+          required
+        />
+      </div>
+    </div>
+
+    @for (section of sections(); track section.key) {
+      <h2 class="bq-section-title">{{ section.title | translate }}</h2>
+      <div class="bq-card amounts">
+        <!-- One unit for the group (V4 K3), chosen in a sheet. -->
+        <button type="button" class="unit-row" aria-haspopup="dialog" [id]="section.unitId" [attr.aria-label]="section.unitSaid" (click)="chooseUnit(section)">
+          <span class="unit-text">
+            <span class="unit-label">{{ 'WATER_FORM_UNIT' | translate }}</span>
+            <span class="unit-value">{{ section.unit }}</span>
+          </span>
+          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+        </button>
+        <!-- A value: its name on the start side, a short field and its unit at the end. -->
+        @for (row of section.rows; track row.field) {
+          <div class="amount">
+            <span class="amount-label" aria-hidden="true">
+              {{ row.label }}
+              @if (row.short) {
+                <small>{{ row.short }}</small>
+              }
+            </span>
+            <span class="visually-hidden" [id]="row.nameId">{{ row.said }}</span>
+            <span class="amount-in">
+              <ion-input
+                class="bq-field"
+                inputmode="decimal"
+                [id]="row.id"
+                [attr.aria-labelledby]="row.nameId"
+                [attr.aria-describedby]="row.hintId"
+                [formField]="waterForm[row.field]"
+              />
+              <span class="amount-unit" aria-hidden="true">{{ row.unit }}</span>
+            </span>
+          </div>
+          <!-- The hardness where its numbers are (V4 K3): writes only this field. -->
+          @if (row.field === 'general_hardness' && calculated(); as calc) {
+            <button type="button" class="calc" [attr.aria-label]="calc.said" (click)="takeCalculated()">
+              {{ calc.shown }}
+            </button>
+          }
+          @if (row.hint; as hint) {
+            <p class="hint" [id]="row.hintId">
+              <ion-icon name="information-circle-outline" aria-hidden="true" />
+              <span
+                >{{ hint.text }}
+                @if (hint.range) {
+                  <span class="range">{{ hint.range }}</span>
+                }
+              </span>
+            </p>
+          }
+        }
+      </div>
+    }
+
+    <h2 class="bq-section-title">{{ 'NOTES' | translate }}</h2>
+    <div class="bq-card">
+      <ion-textarea
+        class="bq-field"
+        [attr.aria-label]="'NOTES' | translate"
+        [formField]="waterForm.note"
+        [placeholder]="'WATER_SECTION.WATER.PLACE_HOLDER.NOTES' | translate"
+        autocapitalize="sentences"
+        spellcheck="true"
+        [autoGrow]="true"
+        rows="3"
+      />
+    </div>
+  </ion-content>
+  <ion-footer class="ion-no-border">
+    <div class="bq-btnline">
+      <ion-button class="bq-primary" color="accent" (click)="save()">{{ 'SAVE' | translate }}</ion-button>
+    </div>
+  </ion-footer>
+}

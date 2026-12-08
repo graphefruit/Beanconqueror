@@ -1,13 +1,12 @@
 import { WATER_TYPES } from '../../enums/water/waterTypes';
 import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IWater } from '../../interfaces/water/iWater';
+import { ListSegment } from '../core/archive-list';
 import { DeepReadonly } from '../core/read-only';
 
 /** Rules about waters for new code, as pure functions of store data. */
 
 type WaterFields<K extends keyof IWater> = Pick<DeepReadonly<IWater>, K>;
-
-export type WaterSegment = 'open' | 'archiv';
 
 /** A copy of the waters by name in the order of the language. */
 export function watersByName<W extends WaterFields<'name'>>(
@@ -25,11 +24,11 @@ export function watersByName<W extends WaterFields<'name'>>(
  */
 export function waterLists<W extends WaterFields<'name' | 'finished'>>(
   waters: readonly W[],
-): Record<WaterSegment, W[]> {
+): Record<ListSegment, W[]> {
   const byName = watersByName(waters);
   return {
     open: byName.filter((water) => !water.finished),
-    archiv: byName.filter((water) => !!water.finished),
+    archive: byName.filter((water) => !!water.finished),
   };
 }
 

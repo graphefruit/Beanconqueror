@@ -1,3 +1,5 @@
+import { hardnessMmol } from '../../../stores/waters/water-hardness-rules';
+
 /** What a field holds: text while typing, a number after it lost focus. */
 export type MineralContent = number | string | null | undefined;
 
@@ -18,5 +20,5 @@ export function totalHardness(
   calcium: MineralContent,
   magnesium: MineralContent,
 ): string {
-  return (0.02495 * Number(calcium) + 0.04114 * Number(magnesium)).toFixed(2);
+  return hardnessMmol(Number(calcium), Number(magnesium)).toFixed(2);
 }

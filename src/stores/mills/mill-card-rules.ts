@@ -128,13 +128,12 @@ export function millLead(
 }
 
 /**
- * The line below the name in the grinder list (V5 T10): what the grinder is,
- * its brews (`count` words them) and when it was used last, each part that
- * is known.
+ * The line below the name in the grinder list (V5 T10, 3.2): what the
+ * grinder is and its brews (`count` words them), each part that is known;
+ * the last use is a value of the opened card, as for every equipment.
  */
 export function millSubline(
   facts: Pick<MillCardFacts, 'kind' | 'installed' | 'brews'>,
-  lastUsed: string | undefined,
   mergedName: string,
   t: Translate,
   count: (brews: number) => string,
@@ -142,7 +141,6 @@ export function millSubline(
   return [
     millLead(facts, mergedName, t),
     facts.brews > 0 ? count(facts.brews) : undefined,
-    lastUsed,
   ].filter((part): part is string => !!part);
 }
 
@@ -171,12 +169,4 @@ export function lastUsedText(
   return day.isSame(now.clone().subtract(1, 'day'), 'day')
     ? t('YESTERDAY')
     : day.format(dateFormat);
-}
-
-/** `prefix_ONE` or `prefix_OTHER` with the count, for texts with a number. */
-export function countKey(prefix: string, count: number): TranslatedText {
-  return {
-    key: `${prefix}_${count === 1 ? 'ONE' : 'OTHER'}`,
-    params: { count },
-  };
 }

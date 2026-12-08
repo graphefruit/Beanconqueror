@@ -32,6 +32,7 @@
         "src/app/settings/group/**/*.scss",
         "src/app/settings/sections/**/*.scss",
         "src/app/statistic/**/*.scss",
+        "src/app/water-section/water/water-form/**/*.scss",
         "src/components/ui/**/*.scss",
         "src/theme/_bq-blocks.scss"
       ],
