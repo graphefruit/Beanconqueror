@@ -12,9 +12,11 @@ import {
   CardActionsComponent,
 } from '../../../../components/ui/card-actions/card-actions.component';
 import { ListRowComponent } from '../../../../components/ui/list-row/list-row.component';
+import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
 import { LongPressDirective } from '../../../../directive/long-press.directive';
 import { IWater } from '../../../../interfaces/water/iWater';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { listPicture } from '../../../../stores/core/list-picture';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { WATER_CARD_BAR } from '../../../../stores/waters/water-action-rules';
 import {
@@ -23,6 +25,7 @@ import {
   waterPartText,
   waterSubline,
 } from '../../../../stores/waters/water-card-rules';
+import { waterPicture } from '../../../../stores/waters/water-rules';
 import { WaterWording } from '../water-wording';
 
 /** The buttons of an opened card before "…": edit and details. */
@@ -39,7 +42,8 @@ interface Fact {
 }
 
 /**
- * The row of a water (V5 T1, T10): no picture (V5-12 a), the name and below
+ * The row of a water (V5 T1, T10): its photo or the picture of its type
+ * (V5-12 b), the name and below
  * it hardness, alkalinity and its brews ("GH 150 · KH 125 ppm · 13 brews").
  * Opened, Edit · Details · "…" follow, then dissolved solids, calcium,
  * magnesium and the last use; a long press opens the sheet of "…" as well.
@@ -50,7 +54,12 @@ interface Fact {
   selector: 'app-water-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'water-card', '[attr.data-water]': 'water().config.uuid' },
-  imports: [ListRowComponent, CardActionsComponent, LongPressDirective],
+  imports: [
+    ListRowComponent,
+    CardActionsComponent,
+    LongPressDirective,
+    ThumbComponent,
+  ],
   styles: ':host { display: block; }',
   template: `
     <app-list-row
@@ -64,6 +73,12 @@ interface Fact {
       (long-press)="more.emit()"
       [long-press-delay]="450"
     >
+      <app-thumb
+        bqLead
+        [icon]="picture().icon"
+        [image]="picture().image"
+        [photo]="picture().photo"
+      />
       @if (expanded()) {
         <app-card-actions
           [actions]="bar"
@@ -114,6 +129,11 @@ export class WaterCardComponent {
     this.usageStore.byWater().get(this.water().config.uuid),
   );
   private readonly brews = computed(() => this.usage()?.brews ?? 0);
+
+  /** Its photo, else the picture of its profile, else a drop. */
+  protected readonly picture = computed(() =>
+    listPicture(waterPicture(this.water().type), this.water()),
+  );
 
   protected readonly panelId = computed(
     () => `water-${this.water().config.uuid}-actions`,

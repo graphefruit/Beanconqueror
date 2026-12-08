@@ -2,6 +2,7 @@ import { WATER_TYPES } from '../../enums/water/waterTypes';
 import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IWater } from '../../interfaces/water/iWater';
 import { ListSegment } from '../core/archive-list';
+import { TypePicture } from '../core/list-picture';
 import { DeepReadonly } from '../core/read-only';
 
 /** Rules about waters for new code, as pure functions of store data. */
@@ -54,25 +55,17 @@ export function waterIcon(type: WATER_TYPES | undefined): string {
   }
 }
 
-/** What the card shows of a water type beside its use. */
-export type WaterSymbol =
-  | { readonly kind: 'icon'; readonly name: string }
-  | { readonly kind: 'image'; readonly src: string };
-
 /**
- * The icon of a recipe or the picture of an empirical water for the card; a
- * custom water has none.
+ * The picture of a water type on its tile: the icon of a recipe, the
+ * packing of an empirical water over a drop, the drop for custom water.
  */
-export function waterSymbol(
-  type: WATER_TYPES | undefined,
-): WaterSymbol | undefined {
-  if (type === WATER_TYPES.CUSTOM_WATER) {
-    return undefined;
-  }
+export function waterPicture(type: WATER_TYPES | undefined): TypePicture {
+  const drop = 'beanconqueror-water-drop';
   if (type?.startsWith('EMPIRICAL')) {
-    return { kind: 'image', src: `assets/img/${type.toLowerCase()}.png` };
+    return { icon: drop, image: `assets/img/${type.toLowerCase()}.png` };
   }
-  return { kind: 'icon', name: waterIcon(type) };
+  const icon = waterIcon(type);
+  return { icon: icon === 'water-outline' ? drop : icon };
 }
 
 /** The unit of the TDS as the details show it, like "ppm". */

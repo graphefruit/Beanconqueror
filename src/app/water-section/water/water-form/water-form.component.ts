@@ -93,7 +93,7 @@ import {
   WATER_PRESETS,
   WaterPreset,
 } from '../../../../stores/waters/water-presets';
-import { waterSymbol } from '../../../../stores/waters/water-rules';
+import { waterPicture } from '../../../../stores/waters/water-rules';
 import { focusControl, whenShown } from '../../../settings/group/focus-setting';
 import { openChoice } from '../../../settings/group/open-choice';
 import { WaterWording } from '../water-wording';
@@ -185,7 +185,7 @@ interface PresetRow {
   /** Name and values in words, without "·" (Plan 2.19). */
   readonly said: string;
   readonly icon: string;
-  readonly image: string | undefined;
+  readonly image?: string;
 }
 
 /**
@@ -356,7 +356,6 @@ export class WaterFormComponent implements OnInit {
   private readonly presetRows = computed((): PresetRow[] =>
     WATER_PRESETS.map((preset) => {
       const fields = Object.assign(new Water(), presetFields(preset));
-      const symbol = waterSymbol(preset.type);
       const tds = { value: preset.tds, unit: 'TDS' };
       const name = this.words.t(`WATER_TYPE_${preset.type}`);
       return {
@@ -375,8 +374,7 @@ export class WaterFormComponent implements OnInit {
           ...waterSubline(fields, 0, this.words.said()).map(waterPartText),
           `${this.words.t(WATER_FIELD_LABELS.tds)} ${this.words.amountSaid(tds)}`,
         ].join(', '),
-        icon: symbol?.kind === 'icon' ? symbol.name : 'water-outline',
-        image: symbol?.kind === 'image' ? symbol.src : undefined,
+        ...waterPicture(preset.type),
       };
     }),
   );

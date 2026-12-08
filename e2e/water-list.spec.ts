@@ -50,8 +50,28 @@ test('the water page lists the current waters by name with hardness, alkalinity 
   ]);
   // Without values and brews there is no line below the name.
   expect(await subline(page, WATERS.spring)).toEqual([]);
-  // No picture: the picture of a water would always be the same (V5-12 a).
-  await expect(waterCards(page).locator('app-thumb')).toHaveCount(0);
+  // Every water has a tile (V5-12 b), hidden from screen readers: the icon
+  // of a recipe, the packing of an empirical water over a drop, the drop for
+  // a custom water.
+  const tiles = waterCards(page).locator('app-thumb');
+  await expect(tiles).toHaveCount(3);
+  expect(
+    await tiles.evaluateAll((thumbs) =>
+      thumbs.map((thumb) => [
+        thumb.getAttribute('aria-hidden'),
+        (thumb.querySelector('ion-icon') as unknown as { name: string }).name,
+        thumb.querySelector(':scope > img')?.getAttribute('src') ?? null,
+      ]),
+    ),
+  ).toEqual([
+    ['true', 'beanconqueror-pure-coffee-water', null],
+    [
+      'true',
+      'beanconqueror-water-drop',
+      'assets/img/empirical_water_spring.png',
+    ],
+    ['true', 'beanconqueror-water-drop', null],
+  ]);
 
   // A card is one button; its name says the line below the name in words,
   // with a no-break space before each value.

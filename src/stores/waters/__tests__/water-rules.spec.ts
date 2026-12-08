@@ -5,8 +5,8 @@ import {
   tdsUnit,
   waterIcon,
   waterLists,
+  waterPicture,
   watersByName,
-  waterSymbol,
 } from '../water-rules';
 
 describe('waterLists', () => {
@@ -96,16 +96,28 @@ describe('waterIcon', () => {
   });
 });
 
-describe('waterSymbol', () => {
-  it('shows nothing for custom water, a picture for an empirical one and the icon of a recipe', () => {
-    expect(waterSymbol(WATER_TYPES.CUSTOM_WATER)).toBeUndefined();
-    expect(waterSymbol(WATER_TYPES.EMPIRICAL_WATER_GLACIAL)).toEqual({
-      kind: 'image',
-      src: 'assets/img/empirical_water_glacial.png',
+describe('waterPicture', () => {
+  it('shows a drop for custom water, the packing of an empirical one and the icon of a recipe', () => {
+    expect(waterPicture(WATER_TYPES.CUSTOM_WATER)).toEqual({
+      icon: 'beanconqueror-water-drop',
     });
-    expect(waterSymbol(WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE)).toEqual({
-      kind: 'icon',
-      name: 'beanconqueror-third-wave-water-low-acid-profile',
+    expect(waterPicture(WATER_TYPES.EMPIRICAL_WATER_GLACIAL)).toEqual({
+      icon: 'beanconqueror-water-drop',
+      image: 'assets/img/empirical_water_glacial.png',
+    });
+    expect(waterPicture(WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE)).toEqual(
+      {
+        icon: 'beanconqueror-third-wave-water-low-acid-profile',
+      },
+    );
+  });
+
+  it('shows the drop for an unknown or missing type, as from a newer app', () => {
+    expect(waterPicture(undefined)).toEqual({
+      icon: 'beanconqueror-water-drop',
+    });
+    expect(waterPicture('NEW_WATER' as WATER_TYPES)).toEqual({
+      icon: 'beanconqueror-water-drop',
     });
   });
 });
