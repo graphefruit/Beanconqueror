@@ -216,8 +216,28 @@ describe('AiImportPhotoGalleryComponent', () => {
 
       await component.removePhoto(0);
       fixture.destroy();
-      await advance();
+      await advance(300);
 
+      expect(update).not.toHaveBeenCalled();
+      expect(slideTo).not.toHaveBeenCalled();
+    });
+
+    it('removes a photo quietly when the gallery closes while the file is deleted', async () => {
+      installFakeClock();
+      let deleted!: () => void;
+      mockUIFileHelper.deleteInternalFile.and.returnValue(
+        new Promise<void>((resolve) => (deleted = resolve)),
+      );
+      component.photoPaths.set(['a.jpg', 'b.jpg']);
+      withSwiper();
+
+      const removal = component.removePhoto(0);
+      await drainMicrotasks();
+      fixture.destroy();
+      deleted();
+
+      await expectAsync(removal).toBeResolved();
+      await advance(300);
       expect(update).not.toHaveBeenCalled();
       expect(slideTo).not.toHaveBeenCalled();
     });

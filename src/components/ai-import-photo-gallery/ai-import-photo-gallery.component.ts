@@ -340,6 +340,10 @@ export class AiImportPhotoGalleryComponent {
 
   /** Runs `step` after `ms`, unless the gallery is closed before. */
   private later(step: () => void, ms: number): void {
+    // A file operation can outlast the gallery, and a closed view takes no more listeners.
+    if (this.destroyRef.destroyed) {
+      return;
+    }
     const id = setTimeout(() => {
       unregister();
       step();
