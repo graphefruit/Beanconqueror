@@ -10,10 +10,9 @@ import {
   hasDeviceConnection,
   isPreparationTypeOffered,
   isSortActive,
-  offeredPreparationTypes,
   preparationChoices,
   preparationCounts,
-  preparationIcon,
+  preparationPicture,
   preparationsShowingTds,
   preparationView,
   toolChoices,
@@ -208,49 +207,66 @@ describe('hasDeviceConnection', () => {
   });
 });
 
-describe('preparationIcon', () => {
+describe('preparationPicture', () => {
+  const icon = (type: PREPARATION_TYPES) => preparationPicture(type).icon;
+
   it('names the icon of the type, the custom one for others', () => {
-    expect(preparationIcon(PREPARATION_TYPES.V60)).toBe(
-      'beanconqueror-preparation-v60',
-    );
-    expect(preparationIcon(PREPARATION_TYPES.CUSTOM_PREPARATION)).toBe(
+    expect(preparationPicture(PREPARATION_TYPES.V60)).toEqual({
+      icon: 'beanconqueror-preparation-v60',
+    });
+    expect(icon(PREPARATION_TYPES.CUSTOM_PREPARATION)).toBe(
       'beanconqueror-preparation-custom',
     );
   });
 
   it('draws Melitta and Clever Dripper as a dripper, the filter machine as a Moccamaster', () => {
-    expect(preparationIcon(PREPARATION_TYPES.MELITTA)).toBe(
+    expect(icon(PREPARATION_TYPES.MELITTA)).toBe(
       'beanconqueror-preparation-dripper',
     );
-    expect(preparationIcon(PREPARATION_TYPES.CLEVER_DRIPPER)).toBe(
+    expect(icon(PREPARATION_TYPES.CLEVER_DRIPPER)).toBe(
       'beanconqueror-preparation-dripper',
     );
-    expect(preparationIcon(PREPARATION_TYPES.FILTER_MACHINE)).toBe(
+    expect(icon(PREPARATION_TYPES.FILTER_MACHINE)).toBe(
       'beanconqueror-preparation-mocca-master',
     );
   });
 
   it('draws an unknown type, as from a newer app, as an own method', () => {
-    expect(preparationIcon('NEW_DRIPPER' as PREPARATION_TYPES)).toBe(
-      'beanconqueror-preparation-custom',
-    );
+    expect(preparationPicture('NEW_DRIPPER' as PREPARATION_TYPES)).toEqual({
+      icon: 'beanconqueror-preparation-custom',
+    });
   });
 
-  it('draws the machines with a photo as a portafilter, GaggiMate with its drawing', () => {
-    for (const type of [
-      PREPARATION_TYPES.SANREMO_YOU,
-      PREPARATION_TYPES.MOVE2,
-      PREPARATION_TYPES.METICULOUS,
-      PREPARATION_TYPES.XENIA,
-      PREPARATION_TYPES.GAGGIUINO,
+  it('shows the photo of a machine as a picture over a portafilter, GaggiMate with its drawing', () => {
+    expect(preparationPicture(PREPARATION_TYPES.SANREMO_YOU)).toEqual({
+      icon: 'beanconqueror-preparation-portafilter',
+      image:
+        'assets/custom-ion-icons/beanconqueror-preparation-sanremo-you.svg',
+    });
+    for (const [type, file] of [
+      [PREPARATION_TYPES.MOVE2, 'move2'],
+      [PREPARATION_TYPES.METICULOUS, 'meticulous'],
+      [PREPARATION_TYPES.XENIA, 'xenia'],
+      [PREPARATION_TYPES.GAGGIUINO, 'gaggiuino'],
     ]) {
-      expect(preparationIcon(type)).toBe(
-        'beanconqueror-preparation-portafilter',
-      );
+      expect(preparationPicture(type as PREPARATION_TYPES)).toEqual({
+        icon: 'beanconqueror-preparation-portafilter',
+        image: `assets/custom-ion-icons/beanconqueror-preparation-${file}.svg`,
+      });
     }
-    expect(preparationIcon(PREPARATION_TYPES.GAGGIMATE)).toBe(
-      'beanconqueror-preparation-gaggimate',
-    );
+    expect(preparationPicture(PREPARATION_TYPES.GAGGIMATE)).toEqual({
+      icon: 'beanconqueror-preparation-gaggimate',
+    });
+  });
+
+  it('finds the picture of every machine among the assets', async () => {
+    for (const type of Object.values(PREPARATION_TYPES)) {
+      const image = preparationPicture(type).image;
+      if (image) {
+        const response = await fetch(`/${image}`, { method: 'HEAD' });
+        expect(response.ok).withContext(image).toBeTrue();
+      }
+    }
   });
 });
 
@@ -346,21 +362,6 @@ describe('isPreparationTypeOffered', () => {
   });
 });
 
-describe('offeredPreparationTypes', () => {
-  it('lists the types in the order of the enum with their icons', () => {
-    const types = offeredPreparationTypes({ SANREMO_YOU: true });
-
-    expect(types.map((offered) => offered.type)).toEqual(
-      Object.values(PREPARATION_TYPES).filter(
-        (type) => type !== PREPARATION_TYPES.MOVE2,
-      ),
-    );
-    expect(
-      types.find((offered) => offered.type === PREPARATION_TYPES.V60)?.icon,
-    ).toBe(preparationIcon(PREPARATION_TYPES.V60));
-  });
-});
-
 describe('preparationChoices', () => {
   const choice = (
     name: string,
@@ -409,23 +410,23 @@ describe('preparationChoices', () => {
       choices.archive.map((archived) => archived.preparation.name),
     ).toEqual(['Chemex', 'Jebena']);
     expect(
-      choices.open.map(({ lastUsed, photos, icon, connected }) => ({
+      choices.open.map(({ lastUsed, photos, picture, connected }) => ({
         lastUsed,
         photos,
-        icon,
+        picture,
         connected,
       })),
     ).toEqual([
       {
         lastUsed: 1772280000,
         photos: true,
-        icon: preparationIcon(PREPARATION_TYPES.V60),
+        picture: { icon: 'beanconqueror-preparation-v60' },
         connected: true,
       },
       {
         lastUsed: 0,
         photos: false,
-        icon: preparationIcon(PREPARATION_TYPES.V60),
+        picture: { icon: 'beanconqueror-preparation-v60' },
         connected: false,
       },
     ]);

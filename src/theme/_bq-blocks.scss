@@ -660,7 +660,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // ── Picture of a preparation method (V4 2.12) ─────────────────────────────
-  // An ion-icon of the method on its tile: 56 by default, 40 in a row, 76 in
+  // An ion-icon or the photo of a machine on its tile: 56 by default, 40 in a row, 76 in
   // the type grid. It keeps its size at large text sizes and is never
   // mirrored; the name beside it says what it shows (aria-hidden).
   .bq-illu {
@@ -680,6 +680,13 @@ $bq-page: ':where(.bq-page):is(html *)';
         drop-shadow(-1px 0 0 var(--il-kante))
         drop-shadow(0 1px 0 var(--il-kante))
         drop-shadow(0 -1px 0 var(--il-kante));
+    }
+
+    // The photo of a machine, whole on its tile.
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
     }
   }
 

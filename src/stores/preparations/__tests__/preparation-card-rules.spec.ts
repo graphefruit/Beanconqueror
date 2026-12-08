@@ -49,7 +49,7 @@ describe('preparationCardFacts', () => {
     expect(
       preparationCardFacts(v60, usage(412, 1_800_000_000), 'checking'),
     ).toEqual({
-      icon: 'beanconqueror-preparation-v60',
+      picture: { icon: 'beanconqueror-preparation-v60' },
       styleKey: 'PREPARATION_STYLE_POUR_OVER',
       machine: undefined,
       machineState: undefined,
@@ -98,6 +98,28 @@ describe('preparationCardFacts', () => {
       PreparationDeviceType.MOVE2,
       undefined,
     ]);
+  });
+
+  it('shows the photo of a machine over a portafilter, an own photo before it', () => {
+    const sanremo = storedPreparation('p1', {
+      type: PREPARATION_TYPES.SANREMO_YOU,
+    });
+    const mine = storedPreparation('p2', {
+      type: PREPARATION_TYPES.SANREMO_YOU,
+      attachments: ['mine.jpg'],
+    });
+
+    expect(
+      preparationCardFacts(sanremo, undefined, 'checking').picture,
+    ).toEqual({
+      icon: 'beanconqueror-preparation-portafilter',
+      image:
+        'assets/custom-ion-icons/beanconqueror-preparation-sanremo-you.svg',
+    });
+    expect(preparationCardFacts(mine, undefined, 'checking').picture).toEqual({
+      icon: 'beanconqueror-preparation-portafilter',
+      photo: 'mine.jpg',
+    });
   });
 
   it('has no brews and no last use without usage, and knows the archive', () => {

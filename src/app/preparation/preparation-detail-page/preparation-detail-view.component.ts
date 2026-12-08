@@ -46,7 +46,7 @@ import {
 } from '../../../stores/preparations/preparation-detail-rules';
 import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
 import {
-  preparationIcon,
+  preparationPicture,
   toolUses,
 } from '../../../stores/preparations/preparation-rules';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
@@ -102,7 +102,13 @@ interface UseText {
       </button>
     }
     <div class="top">
-      <span class="illu" aria-hidden="true"><ion-icon [name]="icon()" /></span>
+      <span class="illu" aria-hidden="true">
+        @if (picture().image; as src) {
+          <img alt="" [src]="src" />
+        } @else {
+          <ion-icon [name]="picture().icon" />
+        }
+      </span>
       <div class="titles">
         @if (level() === 1) {
           <h1 class="title" tabindex="-1">{{ preparation().name }}</h1>
@@ -140,7 +146,7 @@ interface UseText {
         button covers the card and holds only its name. -->
       <div class="success">
         <span class="success-head" aria-hidden="true">
-          <ion-icon class="sil" [name]="icon()" />
+          <ion-icon class="sil" [name]="picture().icon" />
           <span class="success-titles">
             <span class="success-bean">{{ card.bean }}</span>
             <span class="success-when">{{ card.when }}</span>
@@ -350,8 +356,8 @@ export class PreparationDetailViewComponent {
     }),
   );
 
-  protected readonly icon = computed(() =>
-    preparationIcon(this.preparation().type),
+  protected readonly picture = computed(() =>
+    preparationPicture(this.preparation().type),
   );
   private readonly typeParts = computed(() => {
     const preparation = this.preparation();
