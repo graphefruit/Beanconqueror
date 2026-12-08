@@ -16,4 +16,45 @@
     margin-left: 16px;
     margin-right: 16px;
   }
+
+  // After "Write NFC tag": written with the sentence for this phone, or why not.
+  .nfc-result {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bq-space-2);
+    margin: var(--bq-space-2) var(--bq-space-4);
+
+    p {
+      margin: 0;
+      font-size: var(--bq-type-body);
+      line-height: var(--bq-leading-body);
+    }
+
+    &.failed p {
+      color: var(--bq-text-accent);
+      font-weight: 600;
+    }
+  }
+
+  // ✓ "NFC tag written" heads the outcome, like the frame of K12.
+  .nfc-title {
+    display: flex;
+    align-items: center;
+    gap: var(--bq-space-2);
+    font-size: var(--bq-type-body);
+    font-weight: 700;
+
+    ion-icon {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      color: var(--bq-text-primary);
+    }
+  }
+
+  .nfc-result .nfc-help {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
 }

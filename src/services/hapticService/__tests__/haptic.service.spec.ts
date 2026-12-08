@@ -26,4 +26,15 @@ describe('HapticService', () => {
 
     await expectAsync(TestBed.inject(HapticService).tick()).toBeResolved();
   });
+
+  it('gives the feel of a success, also where vibration is not supported', async () => {
+    const vibrate = spyOn(navigator, 'vibrate').and.returnValue(true);
+    const haptics = TestBed.inject(HapticService);
+
+    await haptics.success();
+    vibrate.and.throwError('not supported');
+
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    await expectAsync(haptics.success()).toBeResolved();
+  });
 });

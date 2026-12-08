@@ -1,6 +1,6 @@
 import { Service } from '@angular/core';
 
-import { Haptics } from '@capacitor/haptics';
+import { Haptics, NotificationType } from '@capacitor/haptics';
 
 @Service()
 export class HapticService {
@@ -16,6 +16,15 @@ export class HapticService {
       // Without a started selection the plugin's selectionChanged() does nothing on any platform.
       await Haptics.selectionStart();
       await Haptics.selectionChanged();
+    } catch {
+      // A device without haptics just stays still.
+    }
+  }
+
+  /** The feel of a success, e.g. a code recognised; nothing where it is not supported. */
+  public async success(): Promise<void> {
+    try {
+      await Haptics.notification({ type: NotificationType.Success });
     } catch {
       // A device without haptics just stays still.
     }

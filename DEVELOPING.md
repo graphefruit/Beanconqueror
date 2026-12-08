@@ -301,7 +301,7 @@ The app runs as the `web` platform, so Capacitor plugins use their web implement
 sits at the plugin boundary, below all app code; nothing of it is part of the app build.
 
 - Every test attaches a `native-calls` trace to the report: Capacitor plugin calls and reads of
-  Cordova plugin globals (`ble`, `NfcPlugin`, …).
+  Cordova plugin globals (`ble`, `TTS`, …).
 - Mock a Capacitor plugin only when a journey needs it, before `page.goto`, typed against the
   plugin's interface. Throw `NativeError` to simulate cancellation or a denied permission;
   `native.emit()` fires plugin events and `native.activeListeners()` checks listener cleanup.
@@ -321,22 +321,31 @@ sits at the plugin boundary, below all app code; nothing of it is part of the ap
   devices, native storage/SQLite, file system paths, OS permission dialogs, background timing or
   plugin behavior on Android/iOS; check those on a device for the relevant feature.
 
-#### Device ports for Cordova plugins
+#### Device ports
 
-Capacitor plugins need no port: unit tests replace them through a token like `THEME_PLUGINS`,
-and E2E tests through the `native` fixture above. Cordova plugins are globals, so each gets a
-port; today that is NFC (`src/services/ports/nfc-port.ts`), BLE follows with the brew session.
+Capacitor plugins mostly need no port: unit tests replace them through a token like
+`THEME_PLUGINS` or `SCAN_PLUGINS`, and E2E tests through the `native` fixture above. Cordova
+plugins are globals, so each gets a port; BLE follows with the brew session. NFC keeps its port
+although its plugin (`@capgo/capacitor-nfc`) is a Capacitor plugin: the adapter holds the rules
+of a reading session that every caller would otherwise repeat.
 
-- `NFC_PORT` is the app's only way to NFC. Its default, `CordovaNfcAdapter`, is the only code
-  that reads the `NfcPlugin` global, and it reads it at each call, so in the browser it simply
-  reports NFC as unavailable. Failures arrive as a `PortResult`; messages and explanations stay
-  in `NfcService`.
+- `NFC_PORT` (`src/services/ports/nfc-port.ts`) is the app's only way to NFC. Its default,
+  `CapacitorNfcAdapter`, is the only code that calls the plugin. The plugin keeps an event that
+  finds no listener and hands it to the next one, so the adapter keeps its listeners for the
+  lifetime of the app and passes events only to the reading or writing that runs. Failures
+  arrive as a `PortResult`; messages and explanations stay with the caller ("Scan pack", "Code
+  for the tin").
 - Unit tests provide `FakeNfcPort` (`src/test-utils/`, not part of the app build) for
   `NFC_PORT`. The contract in `src/test-utils/contracts/nfc-port.contract.ts` runs against the
   fake and against the adapter over a plugin stub, so both answer alike.
-- There is no separate E2E build and no fake in the app bundle. The `native` fixture records
-  reads of `NfcPlugin`; NFC flows sit behind `platform.is('capacitor')` and are checked on a
-  device (see [Device tests](#device-tests)).
+- E2E tests fake `CapacitorNfc` and `CameraPreview` with the `native` fixture and choose the
+  platform by the user agent (`e2e/bean-scan.spec.ts`). Reading real tags, the Android reader
+  mode beside the camera and opening the app from a tag are checked on a device (see
+  [Device tests](#device-tests)).
+- A tag of our `NDEF_DISCOVERED` filter (AndroidManifest) reaches the app also when "Scan pack"
+  is closed or the app was not running: `MainActivity.onNewIntent` turns it into a `VIEW`
+  intent, which the App plugin hands to `appUrlOpen` like any other link. On iOS the system
+  opens the tag's universal link.
 
 ### Synthetic test data
 
@@ -1147,7 +1156,7 @@ they cover only the app's side. A release with data updates also follows
 | Status bar and navigation bar take the page colour in light and dark mode, also when the app setting differs from the system.                                                                                | iPhone, Android | Automatic for the colour: `e2e/system-bars.spec.ts`. Manual for the native bars                                                                                                                                                                      |
 | Safe area: nothing lies under the notch, the camera cutout or the home indicator; tab bar and bottom buttons stay clear of them, upright and turned.                                                         | iPhone, Android | Manual                                                                                                                                                                                                                                               |
 | Bluetooth: pair a scale, its weight arrives during a brew, it connects again after a restart of the app.                                                                                                     | iPhone, Android | Manual                                                                                                                                                                                                                                               |
-| NFC: write a bean to a tag and open the bean by reading the tag.                                                                                                                                             | iPhone, Android | Automatic for the link: `src/services/nfcService/*.spec.ts`. Manual for the tag                                                                                                                                                                      |
+| NFC: write a bean to a tag and open the bean by reading the tag.                                                                                                                                             | iPhone, Android | Automatic for the link: `src/services/nfcService/*.spec.ts`, `e2e/bean-scan.spec.ts`. Manual for the tag                                                                                                                                             |
 | Backup and import: export, import the file again, counts match; a backup file is written before the import.                                                                                                  | iPhone, Android | Automatic: `e2e/import-backup.spec.ts`, `pnpm e2e:device` (export and import on Android, see [Device tests](#device-tests)). Manual on the iPhone and with a real backup                                                                             |
 | Update over the installed store version with real data, not a fresh install: all entries and photos are there, and the web view keeps its origin (`capacitor.config.ts`), else the stored data is not found. | iPhone, Android | Automatic for the data: `e2e/update-from-8-8.spec.ts`, `src/services/__tests__/dataUpdateFiles.spec.ts`. Automatic on Android for the update over the previous release: `pnpm e2e:device update`. Manual on the iPhone and with real data and photos |
 | Native functions: app shortcuts (quick actions) and NFC links open the app where they should. Add widgets and Live Activities here once the app has them.                                                    | iPhone, Android | Automatic for the app's reaction: `e2e/brew-quick-action.spec.ts`. Manual from the home screen                                                                                                                                                       |

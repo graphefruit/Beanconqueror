@@ -1,5 +1,7 @@
 package com.beanconqueror;
 
+import android.content.Intent;
+import android.nfc.NfcAdapter;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -24,6 +26,20 @@ public class MainActivity extends BridgeActivity {
     super.onCreate(savedInstanceState);
 
     resizeWebViewForKeyboard();
+  }
+
+  /**
+   * A tag of our NDEF_DISCOVERED filter (AndroidManifest) carries the app's link as its data. The
+   * NFC plugin reads tags only while "Scan pack" is open, so the link is handed on as a VIEW
+   * intent: the App plugin then opens it like any other link, also for the tag that started the
+   * app (BridgeActivity passes the start intent through here).
+   */
+  @Override
+  protected void onNewIntent(Intent intent) {
+    if (intent != null && NfcAdapter.ACTION_NDEF_DISCOVERED.equals(intent.getAction()) && intent.getData() != null) {
+      intent.setAction(Intent.ACTION_VIEW);
+    }
+    super.onNewIntent(intent);
   }
 
   /**

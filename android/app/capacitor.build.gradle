@@ -14,7 +14,6 @@ dependencies {
     implementation project(':capacitor-community-text-to-speech')
     implementation project(':capacitor-app')
     implementation project(':capacitor-app-launcher')
-    implementation project(':capacitor-barcode-scanner')
     implementation project(':capacitor-camera')
     implementation project(':capacitor-clipboard')
     implementation project(':capacitor-device')
@@ -30,6 +29,7 @@ dependencies {
     implementation project(':capawesome-capacitor-file-picker')
     implementation project(':capgo-camera-preview')
     implementation project(':capgo-capacitor-llm')
+    implementation project(':capgo-capacitor-nfc')
     implementation "androidx.annotation:annotation:*"
     implementation "com.android.support:support-annotations:+"
 }
