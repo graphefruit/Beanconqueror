@@ -1,6 +1,7 @@
 import moment from 'moment';
 
 import { BrewFlow, IBrewWeightFlow } from '../../classes/brew/brewFlow';
+import { cutPauses } from './timer-pause-rules';
 
 /** A brew's times that a cut moves along with the flow profile. */
 export interface FlowCutBrewTimes {
@@ -192,6 +193,10 @@ export function performFlowCut(
     newProfile.customMetrics[key] = processArray(val);
   }
   newProfile.customAxes = flowProfile.customAxes || [];
+  const pauses = cutPauses(flowProfile.pauses, shiftSeconds, upper);
+  if (pauses) {
+    newProfile.pauses = pauses;
+  }
 
   const lastWeight = newProfile.weight.length
     ? newProfile.weight

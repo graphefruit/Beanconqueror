@@ -35,7 +35,7 @@ import type {
   MountOptions,
   Viewport,
 } from './brew-chart-port';
-import { markExtent } from './brew-marks';
+import { markExtent, marksOnAxis } from './brew-marks';
 import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
 import { BrewMarksPlugin, markTapBox } from './overlays/brew-marks-plugin';
@@ -898,7 +898,7 @@ export class UplotRenderer implements BrewChartPort {
     return {
       cursor: this.cursor,
       cut: this.cut,
-      annotations: this.annotations,
+      annotations: marksOnAxis(this.annotations, this.live?.pauses ?? []),
       dark: this.dark,
       mode: this.opts?.mode ?? 'static',
       scaleOf: (axisId) =>
