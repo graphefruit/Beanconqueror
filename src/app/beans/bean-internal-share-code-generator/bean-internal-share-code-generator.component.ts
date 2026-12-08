@@ -31,7 +31,7 @@ import {
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmarkCircle, clipboardOutline, download } from 'ionicons/icons';
+import { checkmark, clipboardOutline, download } from 'ionicons/icons';
 
 import { Device } from '@capacitor/device';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -123,7 +123,7 @@ export class BeanInternalShareCodeGeneratorComponent {
   private write: AbortController | undefined;
 
   constructor() {
-    addIcons({ download, clipboardOutline, checkmarkCircle });
+    addIcons({ download, clipboardOutline, checkmark });
     inject(DestroyRef).onDestroy(() => this.write?.abort());
     void this.nfc.state().then((state) => this.nfcState.set(state));
     effect(() => {
@@ -153,7 +153,7 @@ export class BeanInternalShareCodeGeneratorComponent {
     void this.shareService.shareImage(this.imageSrc());
   }
 
-  /** Writes the link of the code to the next tag; the outcome stands below, in words. */
+  /** Writes the link of the code to the next tag; the outcome heads the sheet, in words. */
   public async writeNFC(): Promise<void> {
     if (this.writing()) {
       return;

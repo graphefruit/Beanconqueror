@@ -19,10 +19,15 @@
 
   // After "Write NFC tag": written with the sentence for this phone, or why not.
   .nfc-result {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bq-space-2);
     margin: var(--bq-space-2) var(--bq-space-4);
 
     p {
-      margin: 0 0 var(--bq-space-1);
+      margin: 0;
+      font-size: var(--bq-type-body);
+      line-height: var(--bq-leading-body);
     }
 
     &.failed p {
@@ -43,12 +48,13 @@
       flex: none;
       width: 20px;
       height: 20px;
-      color: var(--ion-color-success);
+      color: var(--bq-text-primary);
     }
   }
 
-  .nfc-help {
+  .nfc-result .nfc-help {
     font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
     color: var(--bq-text-secondary);
   }
 }

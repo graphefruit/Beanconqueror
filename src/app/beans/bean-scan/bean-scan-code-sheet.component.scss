@@ -17,6 +17,8 @@
 
 .hint {
   color: var(--bq-text-secondary);
+  // Keeps "BeanConqueror-Link" whole at large text.
+  hyphens: manual;
 }
 
 .error {
