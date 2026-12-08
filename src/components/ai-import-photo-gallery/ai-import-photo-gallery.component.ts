@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
+  DestroyRef,
   ElementRef,
   inject,
   signal,
@@ -86,6 +87,7 @@ export class AiImportPhotoGalleryComponent {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   public readonly photoPaths = signal<readonly string[]>([]);
   public readonly attachPhotos = signal(false);
@@ -296,7 +298,7 @@ export class AiImportPhotoGalleryComponent {
   private addPath(path: string): void {
     this.photoPaths.update((current) => [...current, path]);
     this.updateSlider();
-    setTimeout(() => {
+    this.later(() => {
       // Allow swiper update to complete
       this.photoSlides()?.nativeElement.swiper?.slideTo(
         this.photoPaths().length - 1,
@@ -315,7 +317,7 @@ export class AiImportPhotoGalleryComponent {
     if (wasLastPhoto) {
       return;
     }
-    setTimeout(() => {
+    this.later(() => {
       const newIndex = wasAtEnd ? removedIndex - 1 : removedIndex;
       const targetIndex = Math.max(
         0,
@@ -330,9 +332,18 @@ export class AiImportPhotoGalleryComponent {
    */
   private updateSlider(): void {
     if (this.photoSlides()) {
-      setTimeout(() => {
+      this.later(() => {
         this.photoSlides()?.nativeElement.swiper?.update();
       }, 250);
     }
+  }
+
+  /** Runs `step` after `ms`, unless the gallery is closed before. */
+  private later(step: () => void, ms: number): void {
+    const id = setTimeout(() => {
+      unregister();
+      step();
+    }, ms);
+    const unregister = this.destroyRef.onDestroy(() => clearTimeout(id));
   }
 }

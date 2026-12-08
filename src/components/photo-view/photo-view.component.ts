@@ -2,8 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
+  DestroyRef,
   DoCheck,
   ElementRef,
+  inject,
   model,
   OnInit,
   signal,
@@ -40,6 +42,7 @@ export class PhotoViewComponent implements OnInit, DoCheck {
   protected readonly attachments = signal(NO_PHOTOS);
   private readonly photoSlides =
     viewChild<ElementRef<SwiperElement>>('photoSlides');
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * The details refill the same object after an edit (initializeByObject), so the input does not
@@ -51,12 +54,10 @@ export class PhotoViewComponent implements OnInit, DoCheck {
 
   public ngOnInit(): void {
     // iOS lays the slider out wrongly until it is updated after the start.
-    setTimeout(() => {
-      if (this.photoSlides()) {
-        setTimeout(() => {
-          this.photoSlides()?.nativeElement.swiper?.update();
-        }, 250);
-      }
-    }, 250);
+    const update = setTimeout(
+      () => this.photoSlides()?.nativeElement.swiper?.update(),
+      500,
+    );
+    this.destroyRef.onDestroy(() => clearTimeout(update));
   }
 }

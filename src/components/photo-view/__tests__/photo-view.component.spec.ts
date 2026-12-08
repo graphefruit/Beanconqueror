@@ -3,6 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Bean } from '../../../classes/bean/bean';
 import { UIFileHelper } from '../../../services/uiFileHelper';
+import {
+  advance,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../../test-utils/fake-clock';
 import { PhotoViewComponent } from '../photo-view.component';
 
 /** The bean details bind the photos as they do. */
@@ -87,5 +92,13 @@ describe('PhotoViewComponent', () => {
     } finally {
       jasmine.clock().uninstall();
     }
+  });
+
+  it('leaves no timer behind once the details are closed', async () => {
+    installFakeClock();
+    start(['https://example.com/a.png']);
+    fixture.destroy();
+    await advance();
+    expect(() => uninstallFakeClock()).not.toThrow();
   });
 });
