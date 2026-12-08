@@ -1,12 +1,16 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -113,6 +117,8 @@ export class BeanInternalShareCodeGeneratorComponent {
     { readonly ok: boolean; readonly text: string } | undefined
   >(undefined);
   protected readonly android = this.platform.is('android');
+  private readonly outcome = viewChild<ElementRef<HTMLElement>>('outcome');
+  private readonly injector = inject(Injector);
   /** Ends the wait for a tag once the page closes, so no later tag gets this code. */
   private write: AbortController | undefined;
 
@@ -176,7 +182,7 @@ export class BeanInternalShareCodeGeneratorComponent {
     if (result.ok === false) {
       const problem = nfcWriteProblem(result.error);
       if (problem) {
-        this.written.set({ ok: false, text: problem });
+        this.show({ ok: false, text: problem });
         this.say(problem, 'assertive');
       }
       return;
@@ -186,11 +192,20 @@ export class BeanInternalShareCodeGeneratorComponent {
     if (write.signal.aborted) {
       return;
     }
-    this.written.set({ ok: true, text });
+    this.show({ ok: true, text });
     // How to use the tag is the point; it is said with the outcome.
     this.announcer.announce(
       `${this.text('NFC_WRITTEN')}. ${this.text(text)}`,
       'polite',
+    );
+  }
+
+  /** At 320 pt with large text the top of the sheet is scrolled away by then. */
+  private show(outcome: { readonly ok: boolean; readonly text: string }): void {
+    this.written.set(outcome);
+    afterNextRender(
+      () => this.outcome()?.nativeElement.scrollIntoView({ block: 'nearest' }),
+      { injector: this.injector },
     );
   }
 

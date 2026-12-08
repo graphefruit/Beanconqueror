@@ -164,6 +164,25 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     );
   });
 
+  // At 320 pt with large text the outcome below the QR code was off screen.
+  it('shows the outcome at the top of the sheet and scrolls it into view', async () => {
+    const scroll = spyOn(Element.prototype, 'scrollIntoView');
+    const component = await open();
+    await qrImage();
+
+    const writing = component.writeNFC();
+    nfc.present({});
+    await writing;
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const result = element.querySelector('.nfc-result');
+    expect(result.textContent).toContain('NFC tag written');
+    expect(element.querySelector('ion-card').firstElementChild).toBe(result);
+    expect(scroll).toHaveBeenCalledOnceWith({ block: 'nearest' });
+    expect(scroll.calls.mostRecent().object).toBe(result);
+  });
+
   it('stops waiting for a tag when the page closes, so no other tag is overwritten', async () => {
     const component = await open();
 
