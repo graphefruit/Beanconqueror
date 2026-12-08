@@ -6,8 +6,8 @@ import { PREPARATION_SORT_ORDER } from '../../enums/preparations/preparationSort
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
-import { hasPhotos } from '../beans/bean-rules';
 import { EquipmentUsage } from '../brews/brew-usage.store';
+import { ListPicture, listPicture, TypePicture } from '../core/list-picture';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 
@@ -104,8 +104,11 @@ export function hasDeviceConnection(
   );
 }
 
-/** Machines whose icon is a photo: drawn as a portafilter, like the other pictures. */
-const PHOTO_ICONS: readonly string[] = [
+/**
+ * Machines whose icon is a photo, too large to be drawn as an icon in a
+ * list: shown as a picture, over a portafilter.
+ */
+const PHOTO_TYPES: readonly string[] = [
   PREPARATION_TYPES.SANREMO_YOU,
   PREPARATION_TYPES.MOVE2,
   PREPARATION_TYPES.METICULOUS,
@@ -114,10 +117,14 @@ const PHOTO_ICONS: readonly string[] = [
 ];
 
 /** The picture of a type of method. */
-export function preparationIcon(type: PREPARATION_TYPES): string {
-  return new Preparation().getIcon(
-    PHOTO_ICONS.includes(type) ? PREPARATION_TYPES.PORTAFILTER : type,
-  );
+export function preparationPicture(type: PREPARATION_TYPES): TypePicture {
+  const preparation = new Preparation();
+  return PHOTO_TYPES.includes(type)
+    ? {
+        icon: preparation.getIcon(PREPARATION_TYPES.PORTAFILTER),
+        image: `assets/custom-ion-icons/${preparation.getIcon(type)}.svg`,
+      }
+    : { icon: preparation.getIcon(type) };
 }
 
 /**
@@ -186,22 +193,13 @@ export function isPreparationTypeOffered(
   return !SWITCHED_TYPES.includes(type) || features[type] === true;
 }
 
-/** The types the add dialog offers, in the order of the enum, with their icons. */
-export function offeredPreparationTypes(
-  features: Readonly<Record<string, boolean>>,
-): { readonly type: PREPARATION_TYPES; readonly icon: string }[] {
-  return Object.values(PREPARATION_TYPES)
-    .filter((type) => isPreparationTypeOffered(type, features))
-    .map((type) => ({ type, icon: preparationIcon(type) }));
-}
-
 /** A method in the preparation chooser with what it shows. */
 export interface PreparationChoice<P> {
   readonly preparation: P;
   /** Time of the last brew, undefined when the method has no brews. */
   readonly lastUsed: number | undefined;
-  readonly photos: boolean;
-  readonly icon: string;
+  /** Its first photo, else the picture of its type. */
+  readonly picture: ListPicture;
   readonly connected: boolean;
 }
 
@@ -236,8 +234,7 @@ export function preparationChoices<
     return {
       preparation,
       lastUsed: lastBrew ? (config?.unix_timestamp ?? 0) : undefined,
-      photos: hasPhotos(preparation),
-      icon: preparationIcon(preparation.type),
+      picture: listPicture(preparationPicture(preparation.type), preparation),
       connected: hasDeviceConnection(preparation),
     };
   };

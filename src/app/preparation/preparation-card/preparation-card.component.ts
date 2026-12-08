@@ -72,7 +72,12 @@ const MACHINE_STATE_KEYS = {
       (long-press)="more.emit()"
       [long-press-delay]="450"
     >
-      <app-thumb bqLead [icon]="facts().icon" />
+      <app-thumb
+        bqLead
+        [icon]="facts().picture.icon"
+        [image]="facts().picture.image"
+        [photo]="facts().picture.photo"
+      />
       @if (expanded()) {
         <app-card-actions
           [actions]="bar()"

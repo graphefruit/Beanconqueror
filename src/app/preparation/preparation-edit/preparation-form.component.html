@@ -215,7 +215,13 @@
         [attr.aria-label]="('PREPARATION_FORM_TYPE' | translate) + ', ' + typeName()"
         (click)="changeType()"
       >
-        <span class="bq-illu bq-illu--40" aria-hidden="true"><ion-icon [name]="icon()" /></span>
+        <span class="bq-illu bq-illu--40" aria-hidden="true">
+          @if (picture().image; as src) {
+            <img alt="" [src]="src" />
+          } @else {
+            <ion-icon [name]="picture().icon" />
+          }
+        </span>
         <span class="tt" aria-hidden="true">
           <span class="label">{{ 'PREPARATION_FORM_TYPE' | translate }}</span>
           <span class="value">{{ typeName() }}</span>

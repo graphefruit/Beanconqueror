@@ -10,4 +10,8 @@
     height: 100%;
     max-height: 60px !important;
   }
+  // The thumbnail covers its images; a machine is shown whole.
+  img.full-sized-icon {
+    object-fit: contain;
+  }
 }

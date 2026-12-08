@@ -21,9 +21,20 @@ ion-icon {
   height: 34px;
 }
 
+ion-icon.covered {
+  visibility: hidden;
+}
+
 async-image,
 img {
   position: absolute;
   inset: 0;
   display: block;
+}
+
+// Whole, as the photos of the machines are wider or taller than the tile.
+img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }

@@ -5,8 +5,8 @@ import {
   tdsUnit,
   waterIcon,
   waterLists,
+  waterPicture,
   watersByName,
-  waterSymbol,
 } from '../water-rules';
 
 describe('waterLists', () => {
@@ -69,7 +69,7 @@ describe('watersByName', () => {
 });
 
 describe('waterIcon', () => {
-  it('gives the icon of every water type, the drop for a custom or unknown one', () => {
+  it('gives the icon of every water type, the outline of a drop for a custom or unknown one', () => {
     const icons = Object.values(WATER_TYPES).map((type) => waterIcon(type));
 
     expect(icons).toEqual([
@@ -96,17 +96,47 @@ describe('waterIcon', () => {
   });
 });
 
-describe('waterSymbol', () => {
-  it('shows nothing for custom water, a picture for an empirical one and the icon of a recipe', () => {
-    expect(waterSymbol(WATER_TYPES.CUSTOM_WATER)).toBeUndefined();
-    expect(waterSymbol(WATER_TYPES.EMPIRICAL_WATER_GLACIAL)).toEqual({
-      kind: 'image',
-      src: 'assets/img/empirical_water_glacial.png',
+describe('waterPicture', () => {
+  const drawing = 'beanconqueror-water';
+
+  it('shows the drawing of water for custom water and the packing of a profile over it', () => {
+    expect(waterPicture(WATER_TYPES.CUSTOM_WATER)).toEqual({ icon: drawing });
+    expect(waterPicture(WATER_TYPES.EMPIRICAL_WATER_GLACIAL)).toEqual({
+      icon: drawing,
+      image: 'assets/img/empirical_water_glacial.png',
     });
-    expect(waterSymbol(WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE)).toEqual({
-      kind: 'icon',
-      name: 'beanconqueror-third-wave-water-low-acid-profile',
+    // The packings of the recipes embed photos of up to 1.4 MB: as an
+    // <img>, not drawn as an icon into every row.
+    expect(waterPicture(WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE)).toEqual(
+      {
+        icon: drawing,
+        image:
+          'assets/custom-ion-icons/beanconqueror-third-wave-water-low-acid-profile.svg',
+      },
+    );
+    expect(waterPicture(WATER_TYPES.PURE_COFFEE_WATER)).toEqual({
+      icon: drawing,
+      image: 'assets/custom-ion-icons/beanconqueror-pure-coffee-water.svg',
     });
+  });
+
+  it('shows the drawing for an unknown or missing type, as from a newer app', () => {
+    expect(waterPicture(undefined)).toEqual({ icon: drawing });
+    expect(waterPicture('NEW_WATER' as WATER_TYPES)).toEqual({
+      icon: drawing,
+    });
+  });
+
+  it('finds the picture of every water type among the assets', async () => {
+    for (const type of Object.values(WATER_TYPES)) {
+      const { icon, image } = waterPicture(type);
+      for (const file of [`assets/custom-ion-icons/${icon}.svg`, image]) {
+        if (file) {
+          const response = await fetch(`/${file}`, { method: 'HEAD' });
+          expect(response.ok).withContext(file).toBeTrue();
+        }
+      }
+    }
   });
 });
 

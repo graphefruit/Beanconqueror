@@ -34,7 +34,7 @@ $warn-dark: #f2b866;
   --bq-text-accent: #{$text-accent-dark};
 }
 
-// The roles of the drawings of methods and grinders (V4 2.12) on their sand
+// The roles of the drawings of methods, grinders and water (V4 2.12) on their sand
 // tile. The SVGs fill their areas with them (style="fill:var(--il-holz,…)").
 // A tile of a list keeps them in dark mode too (V5 T10): never a dark tile.
 // Metal deep and its shadow keep the outline of a grinder 3:1 off the sand.
@@ -50,4 +50,7 @@ $warn-dark: #f2b866;
   --il-akzent: var(--bq-action-primary);
   --il-tinte: #211914;
   --il-kante: #7a5f4a;
+  --il-wasser: #5b88a8;
+  --il-wasser-tief: #4a7390;
+  --il-wasser-hell: #c9dce8;
 }

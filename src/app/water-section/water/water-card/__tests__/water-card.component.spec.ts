@@ -5,8 +5,10 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Water } from '../../../../../classes/water/water';
+import { WATER_TYPES } from '../../../../../enums/water/waterTypes';
 import { WATER_UNIT } from '../../../../../enums/water/waterUnit';
 import { IWater } from '../../../../../interfaces/water/iWater';
+import { UIFileHelper } from '../../../../../services/uiFileHelper';
 import { BrewUsageStore } from '../../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../../stores/core/read-only';
 import { WaterWording } from '../../water-wording';
@@ -66,7 +68,13 @@ describe('WaterCardComponent', () => {
     usage.set(new Map());
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
-      providers: [{ provide: BrewUsageStore, useValue: { byWater: usage } }],
+      providers: [
+        { provide: BrewUsageStore, useValue: { byWater: usage } },
+        {
+          provide: UIFileHelper,
+          useValue: { getInternalFileSrc: () => Promise.resolve(undefined) },
+        },
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
@@ -100,7 +108,7 @@ describe('WaterCardComponent', () => {
     translate.use('de');
   });
 
-  it('has no picture and names hardness, alkalinity and brews below the name (V5 3.2, V5-12 a)', async () => {
+  it('names hardness, alkalinity and brews below the name (V5 3.2)', async () => {
     usage.set(new Map([['w1', { brews: 1312, lastBrew: {} }]]));
     await show(
       tap({
@@ -111,12 +119,56 @@ describe('WaterCardComponent', () => {
       }),
     );
 
-    expect(element().querySelector('app-thumb, img')).toBeNull();
     expect(sub()).toBe('GH 150 · KH 125 ppm · 1.312 Brühungen');
     expect(said()).toBe(
       'Leitungswasser, Gesamthärte 150 ppm als Calciumcarbonat, Karbonathärte 125 ppm als Calciumcarbonat, 1.312 Brühungen',
     );
     expect(element().getAttribute('data-water')).toBe('w1');
+  });
+
+  /** The tile before the name: drawing, picture of the app and photo. */
+  function tile(): { icon: string; image?: string; photo: boolean } {
+    const thumb = element().querySelector('app-thumb');
+    const image = thumb.querySelector('img')?.getAttribute('src');
+    return {
+      icon: thumb.querySelector('ion-icon').getAttribute('name'),
+      ...(image ? { image } : {}),
+      photo: thumb.querySelector('async-image') !== null,
+    };
+  }
+
+  it('always shows a tile, hidden from screen readers (V5-12 b)', async () => {
+    await show(tap({ type: WATER_TYPES.CUSTOM_WATER }));
+
+    expect(
+      element().querySelector('app-thumb').getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect(tile()).toEqual({ icon: 'beanconqueror-water', photo: false });
+  });
+
+  it('shows the picture of its profile, an own photo before it', async () => {
+    await show(tap({ type: WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE }));
+    expect(tile()).toEqual({
+      icon: 'beanconqueror-water',
+      image:
+        'assets/custom-ion-icons/beanconqueror-third-wave-water-low-acid-profile.svg',
+      photo: false,
+    });
+
+    await show(tap({ type: WATER_TYPES.EMPIRICAL_WATER_GLACIAL }));
+    expect(tile()).toEqual({
+      icon: 'beanconqueror-water',
+      image: 'assets/img/empirical_water_glacial.png',
+      photo: false,
+    });
+
+    await show(
+      tap({
+        type: WATER_TYPES.EMPIRICAL_WATER_GLACIAL,
+        attachments: ['water.jpg'],
+      }),
+    );
+    expect(tile()).toEqual({ icon: 'beanconqueror-water', photo: true });
   });
 
   it('shows only what is known, and says an archived water is archived', async () => {
