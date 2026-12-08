@@ -132,6 +132,7 @@ import {
   scaleShowsShotEnd,
   shotEndMinimumWeight,
 } from '../../../stores/brews/shot-end-rules';
+import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { sanremoBrewLag } from '../../../stores/preparations/machine-rules';
 import { brewStopProgram } from '../../../stores/preparations/stop-weight-rules';
@@ -357,6 +358,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private recording = false;
   /** The scale the recording began with until its reset: undefined before, null for none. */
   private recordingScale: string | null | undefined = undefined;
+  /** The timer seconds and the clock time of the running pause, kept once the timer runs again. */
+  private openPause: { start: number; at: number } | null = null;
   private graphSizes: ResizeObserver | null = null;
 
   private graphTimerTest: any = undefined;
@@ -1539,6 +1542,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public async timerReset(_event) {
+    this.dropTimerPauses();
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
     this.recordingScale = undefined;
@@ -1665,7 +1669,47 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /** The timer pauses at the brew's current time; the graph's clock runs on. */
+  private openTimerPause(): void {
+    const second = this.data?.brew_time || 0;
+    this.openPause = {
+      start: this.settings?.brew_milliseconds
+        ? second + (this.data?.brew_time_milliseconds || 0) / 1000
+        : wholeSecondPauseStart(second, [
+            this.data?.coffee_blooming_time,
+            this.data?.coffee_first_drip_time,
+          ]),
+      at: Date.now(),
+    };
+  }
+
+  /** Keeps the pause with the graph once the timer runs again. */
+  private closeTimerPause(): void {
+    if (!this.openPause || !this.flow_profile_raw) {
+      return;
+    }
+    const pause = {
+      start: this.openPause.start,
+      duration: (Date.now() - this.openPause.at) / 1000,
+    };
+    (this.flow_profile_raw.pauses ??= []).push(pause);
+    this.liveBuffer.addPause(pause);
+    this.openPause = null;
+  }
+
+  /** A graph without samples is kept on reset; its pauses belong to the run before. */
+  private dropTimerPauses(): void {
+    this.openPause = null;
+    if (this.flow_profile_raw?.pauses) {
+      delete this.flow_profile_raw.pauses;
+      this.liveBuffer.load(this.flow_profile_raw);
+    }
+  }
+
   public async timerPaused(_event) {
+    if (this.recording) {
+      this.openTimerPause();
+    }
     this.recording = false;
     this.speakBrewEnd();
     const scale: BluetoothScale = this.bleManager.getScale();
@@ -1782,6 +1826,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public async timerResumed(_event) {
+    this.closeTimerPause();
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
     // The scale of the recording stays, also when it dropped during the pause.

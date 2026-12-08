@@ -7,6 +7,7 @@ import {
   brewTargetWeight,
   firstDripReached,
   markExtent,
+  marksOnAxis,
   type MarkedBrew,
 } from '../brew-marks';
 
@@ -38,6 +39,23 @@ const ESPRESSO = PREPARATION_STYLE_TYPE.ESPRESSO;
 const POUR_OVER = PREPARATION_STYLE_TYPE.POUR_OVER;
 
 describe('brew marks', () => {
+  it('places blooming and first drip after a timer pause on the axis, the stop weight stays', () => {
+    const marks = brewMarks(
+      brew({ coffee_blooming_time: 30, coffee_first_drip_time: 8 }),
+      ESPRESSO,
+      t,
+      'en',
+      { programTarget: 36 },
+    );
+    const pauses = [{ start: 10, duration: 5 }];
+    expect(marksOnAxis(marks, pauses)).toEqual([
+      jasmine.objectContaining({ id: 'bloom', t: 0, t2: 35 }),
+      jasmine.objectContaining({ id: 'firstDrip', t: 8 }),
+      marks[2],
+    ]);
+    expect(marksOnAxis(marks, [])).toBe(marks);
+  });
+
   it('marks nothing on a brew without blooming, first drip and stop weight', () => {
     expect(brewMarks(brew(), ESPRESSO, t, 'en')).toEqual([]);
   });

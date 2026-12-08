@@ -50,6 +50,24 @@ describe('flow cut rules', () => {
     expect(flow.weight[1].brew_time).toBe('30.125');
   });
 
+  it('keeps the timer pauses inside the cut, moved with it', () => {
+    const flow = MeticulousDevice.returnBrewFlowForShotData(
+      [0, 2000, 10000, 20000].map((time) => ({
+        time,
+        shot: { weight: 1, pressure: 9, gravimetric_flow: 2 },
+      })),
+    );
+    flow.pauses = [
+      { start: 1, duration: 4 },
+      { start: 12, duration: 3 },
+    ];
+    const result = performFlowCut(flow, 2, 20);
+    expect(result.flowProfile.pauses).toEqual([{ start: 10, duration: 3 }]);
+    expect(performFlowCut(new BrewFlow(), 0, 1).flowProfile.pauses).toBe(
+      undefined,
+    );
+  });
+
   it('gives 0 as upper bound without a flow profile', () => {
     expect(calculateCutBounds(undefined)).toBe(0);
     expect(calculateCutBounds(new BrewFlow())).toBe(0);
