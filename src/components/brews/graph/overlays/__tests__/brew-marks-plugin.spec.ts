@@ -1,5 +1,11 @@
 import type { ChartAnnotation } from '../../brew-chart-port';
-import { placeMarks, type PlotArea } from '../brew-marks-plugin';
+import { valueBoxes } from '../../inset-axes';
+import {
+  BrewMarksPlugin,
+  placeMarks,
+  shortMarks,
+  type PlotArea,
+} from '../brew-marks-plugin';
 import type { UplotOverlayPlugin } from '../uplot-plugin';
 import { PluginChart } from './plugin-test-kit';
 
@@ -225,6 +231,22 @@ describe('brew marks plugin', () => {
     });
   });
 
+  it('takes the short forms at a large text size, a symbol without text', () => {
+    expect(
+      shortMarks([
+        { ...vline(5, 'First drip time'), symbol: 'drop' },
+        {
+          id: 'target',
+          kind: 'hline',
+          y: 36,
+          label: 'Stop at weight 36.0 g',
+          short: 'Stop 36.0 g',
+        },
+        { id: 'bloom', kind: 'vline', t: 2, label: 'Bloom' },
+      ]).map((m) => m.label),
+    ).toEqual(['', 'Stop 36.0 g', 'Bloom']);
+  });
+
   describe('on a chart', () => {
     let chart: PluginChart;
     let rects: number;
@@ -271,6 +293,97 @@ describe('brew marks plugin', () => {
       // The moment, the end of the range and three label grounds.
       expect(rects).toBe(5);
       expect(dashes.filter((d) => d.length > 0).length).toBe(1);
+    });
+
+    describe('at the largest text size on a 320 pt phone', () => {
+      const MARKS: ChartAnnotation[] = [
+        {
+          id: 'bloom',
+          kind: 'range',
+          t: 0,
+          // Its short form fits 288 pt only near an edge.
+          t2: 1,
+          label: 'Bloom Time / Pre-infusion',
+          short: 'Pre-infusion',
+        },
+        { ...vline(5, 'First drip time'), symbol: 'drop', tappable: true },
+        {
+          id: 'target',
+          kind: 'hline',
+          y: 15,
+          axisId: 'weight',
+          label: 'Stop at weight 15.0 g',
+          short: 'Stop 15.0 g',
+        },
+      ];
+      let fills: number;
+      let dropStyles: unknown[];
+
+      async function draw(): Promise<void> {
+        fills = 0;
+        dropStyles = [];
+        spyOn(CanvasRenderingContext2D.prototype, 'fill').and.callFake(
+          function (this: CanvasRenderingContext2D, path?: unknown) {
+            fills++;
+            if (path instanceof Path2D) {
+              dropStyles.push(this.fillStyle);
+            }
+          },
+        );
+        document.documentElement.style.fontSize = '32px';
+        try {
+          await chart.mount('detail', [['live', 'weight']]);
+          chart.renderer.resize(288, 200);
+          texts = [];
+          chart.renderer.setAnnotations(MARKS);
+          await chart.frame();
+        } finally {
+          document.documentElement.style.fontSize = '';
+        }
+      }
+
+      it('draws the short forms and the drop as a symbol', async () => {
+        await draw();
+
+        expect(texts).toEqual(
+          jasmine.arrayContaining(['Pre-infusion', 'Stop 15.0 g']),
+        );
+        expect(texts).not.toContain('First drip time');
+        expect(texts).not.toContain('Stop at weight 15.0 g');
+        // The range and the drop.
+        expect(fills).toBe(2);
+        expect(chart.renderer.markBox('firstDrip')).not.toBeNull();
+      });
+
+      it('draws the tappable drop in the accent colour', async () => {
+        await draw();
+
+        expect(dropStyles).toEqual(['#9e2d45']);
+      });
+
+      it('keeps the values of the axes free', async () => {
+        await draw();
+        // The renderer's own chart and marks, as it drew them.
+        const { u, marks } = chart.renderer as unknown as {
+          u: Parameters<typeof valueBoxes>[0];
+          marks: BrewMarksPlugin;
+        };
+        const placed = marks.place(u);
+        const labels = placed.flatMap((p) => (p.label ? [p.label] : []));
+        expect(labels.length).toBeGreaterThan(0);
+        for (const label of labels) {
+          for (const value of valueBoxes(u)) {
+            const apart =
+              label.x >= value.x + value.w ||
+              value.x >= label.x + label.w ||
+              label.y >= value.y + value.h ||
+              value.y >= label.y + label.h;
+            expect(apart)
+              .withContext(JSON.stringify([label, value]))
+              .toBeTrue();
+          }
+        }
+      });
     });
 
     it('draws nothing once the marks are gone', async () => {

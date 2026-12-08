@@ -25,7 +25,10 @@ function fakeChart(shown: Record<number, boolean>): {
   calls: Call[];
   lines: number[][][];
   images: { image: CanvasImageSource; area: number[] }[];
+  measured: string[];
+  ctx: { font: string };
 } {
+  const measured: string[] = [];
   const calls: Call[] = [];
   const lines: number[][][] = [];
   const images: { image: CanvasImageSource; area: number[] }[] = [];
@@ -41,7 +44,10 @@ function fakeChart(shown: Record<number, boolean>): {
     save: () => undefined,
     restore: () => undefined,
     // Every character 6 canvas px wide.
-    measureText: (text: string) => ({ width: text.length * 6 }),
+    measureText: (text: string) => {
+      measured.push(text);
+      return { width: text.length * 6 };
+    },
     beginPath: () => lines.push([]),
     moveTo: (x: number, y: number) => lines[lines.length - 1].push([x, y]),
     lineTo: (x: number, y: number) => lines[lines.length - 1].push([x, y]),
@@ -103,10 +109,10 @@ function fakeChart(shown: Record<number, boolean>): {
     // Value v of any scale at 170 - v canvas px.
     valToPos: (v: number) => 170 - v,
   } as unknown as uPlot;
-  return { u, calls, lines, images };
+  return { u, calls, lines, images, measured, ctx };
 }
 
-function pluginWith(halo: string | null = '#ffffff') {
+function pluginWith(halo: string | null = '#ffffff', fontPx = 11) {
   return insetAxesPlugin({
     axes: [
       { index: 1, axisId: 'weight', colour: () => '#aa0000' },
@@ -116,6 +122,7 @@ function pluginWith(halo: string | null = '#ffffff') {
     halo,
     baseline: '#767676',
     font: 'sans-serif',
+    fontPx,
     format: (v) => String(v),
     k: 1,
   });
@@ -159,9 +166,9 @@ describe('inset axes', () => {
 
   it('centres a value on its height, inside the plot', () => {
     const plot = { top: 10, bottom: 170 };
-    expect(labelY(100, plot, 1)).toBe(100);
-    expect(labelY(12, plot, 1)).toBe(15.5);
-    expect(labelY(170, plot, 2)).toBe(159);
+    expect(labelY(100, plot, 11)).toBe(100);
+    expect(labelY(12, plot, 11)).toBe(15.5);
+    expect(labelY(170, plot, 22)).toBe(159);
   });
 
   it('finds the first ground behind the chart', () => {
@@ -286,6 +293,34 @@ describe('inset axes', () => {
     expect(texts('stroke').length).toBe(3 * once.length);
   });
 
+  it('draws the values in the text size it is given', () => {
+    const { plugin, values } = pluginWith('#ffffff', 22);
+    const { u, calls, ctx } = fakeChart({});
+    values(u, [0, 50, 100], 1, 0, 0);
+    (plugin.hooks.draw as (u: uPlot) => void)(u);
+
+    // Ratio 2: 44 canvas px; the 0 stays half a line inside the plot.
+    expect(ctx.font).toBe('44px sans-serif');
+    expect(calls.find((c) => c.op === 'fill' && c.text === '0')?.y).toBe(
+      170 - 22,
+    );
+    expect(valueBoxes(u).map((b) => b.h)).toEqual([22, 22, 22]);
+  });
+
+  it('measures each text once, not in every frame', () => {
+    const { plugin, values } = pluginWith();
+    const { u, measured } = fakeChart({});
+    const draw = plugin.hooks.draw as (u: uPlot) => void;
+    for (let frame = 0; frame < 3; frame++) {
+      values(u, [0, 50, 100], 1, 0, 0);
+      values(u, [0, 6, 12], 2, 0, 0);
+      values(u, [0, 5], 3, 0, 0);
+      draw(u);
+    }
+
+    expect(measured.sort()).toEqual(['0', '100', '12', '5', '50', '6']);
+  });
+
   describe('many values that stay as they are', () => {
     const steps = (count: number, step: number) =>
       Array.from({ length: count }, (_, i) => i * step);
@@ -319,13 +354,12 @@ describe('inset axes', () => {
       frame(WEIGHT);
 
       expect(calls.slice(direct).every((c) => c.op === 'image')).toBeTrue();
-      // The picture measures its texts in the browser's font, 22 canvas px at
-      // ratio 2. Columns stand 8 px from the edge and 12 px apart; the halo
-      // takes 4 px past the innermost one. The strips span the canvas height.
-      const font = document.createElement('canvas').getContext('2d');
-      font.font = '22px sans-serif';
+      // The picture takes the widths measured in the first frame, in the same
+      // font (6 px a character). Columns stand 8 px from the edge and 12 px
+      // apart; the halo takes 4 px past the innermost one. The strips span the
+      // canvas height.
       const widest = (vs: number[]) =>
-        Math.max(...vs.map((v) => font.measureText(String(v)).width));
+        Math.max(...vs.map((v) => String(v).length * 6));
       const leftEnd = Math.ceil(20 + 8 + widest(WEIGHT) + 4);
       const rightStart = Math.floor(
         380 - (8 + widest(FLOW) + 12 + widest(PRESSURE) + 4),
