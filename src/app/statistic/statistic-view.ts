@@ -1,9 +1,9 @@
 import moment from 'moment';
 
 import { IStatisticDateRange } from '../../services/statistic/statistic-date-range';
+import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { TranslatedText } from '../../stores/delete-rules';
-import { countKey } from '../../stores/mills/mill-card-rules';
 import { StatisticPageId } from '../../stores/statistics/statistic-card-rules';
 import {
   CategoryKind,
