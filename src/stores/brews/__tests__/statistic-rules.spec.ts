@@ -10,7 +10,6 @@ import {
 } from '../../../services/statistic/statistic-date-range';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import {
-  addedInPeriod,
   allTimeStart,
   brewTotals,
   equipmentByUuid,
@@ -430,30 +429,9 @@ describe('statistic rules', () => {
   const period: IStatisticDateRange = { mode: 'CUSTOM', start: 100, end: 500 };
   const all: IStatisticDateRange = { mode: 'ALL', start: null, end: null };
 
-  function entryAt(at: number, fields: object = {}) {
-    return { config: { unix_timestamp: at }, finished: false, ...fields };
+  function entryAt(at: number) {
+    return { config: { unix_timestamp: at } };
   }
-
-  describe('addedInPeriod', () => {
-    const entries = [
-      entryAt(50),
-      entryAt(100),
-      entryAt(300, { finished: true }),
-      entryAt(500),
-      entryAt(501),
-      entryAt(undefined),
-    ];
-
-    it('counts the entries of the period, both bounds and undated ones included', () => {
-      expect(addedInPeriod(entries, period, true)).toBe(4);
-      expect(addedInPeriod(entries, all, true)).toBe(6);
-    });
-
-    it('leaves out the archived entries when they are not shown', () => {
-      expect(addedInPeriod(entries, period, false)).toBe(3);
-      expect(addedInPeriod(entries, all, false)).toBe(5);
-    });
-  });
 
   describe('photosInPeriod', () => {
     const withPhotos = (at: number, photos: number) => ({

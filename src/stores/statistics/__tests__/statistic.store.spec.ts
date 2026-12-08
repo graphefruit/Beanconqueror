@@ -171,20 +171,30 @@ describe('StatisticStore', () => {
     });
   });
 
-  it('counts the grinders and methods added in the period on General as before, the archived ones only when counted in', () => {
+  it('counts on General the grinders and methods with brews in the period, as the overview does', () => {
     mills.set([
       ...mills(),
-      entry(new Mill(), 'm3', { name: 'Ode' }, '2024-01-01T10:00:00'),
+      entry(new Mill(), 'm3', { name: 'Ode' }, '2026-03-01T10:00:00'),
     ]);
-    expect(store.general['general.mills']()).toBe(3);
+    const generalCounts = () => [
+      store.general['general.mills'](),
+      store.general['general.preparations'](),
+    ];
+    const overviewCounts = () => [
+      store.overview().mills,
+      store.overview().preps,
+    ];
+    expect(generalCounts()).toEqual([2, 2]);
+    range.set(resolveQuickRange('THIS_MONTH', at('2026-03-15T12:00:00')));
+    expect(generalCounts()).toEqual([1, 1]);
+    expect(generalCounts()).toEqual(overviewCounts());
     thisYear();
-    expect(store.general['general.mills']()).toBe(2);
     changeStatistics({
       show_archived_mills: false,
       show_archived_preparations: false,
     });
-    expect(store.general['general.mills']()).toBe(1);
-    expect(store.general['general.preparations']()).toBe(1);
+    expect(generalCounts()).toEqual([1, 1]);
+    expect(generalCounts()).toEqual(overviewCounts());
   });
 
   it('counts on the overview the grinders and methods its pages chart: those with brews in the period', () => {
