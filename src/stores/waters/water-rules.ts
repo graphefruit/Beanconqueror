@@ -33,39 +33,44 @@ export function waterLists<W extends WaterFields<'name' | 'finished'>>(
   };
 }
 
-/** The name of the icon of a water type; custom water has the drop. */
+/** The packings of the recipes of water, by type. */
+const RECIPE_ICONS: Partial<Record<WATER_TYPES, string>> = {
+  [WATER_TYPES.THIRD_WAVE_WATER_CLASSIC_LIGHT_ROAST_PROFILE]:
+    'beanconqueror-third-wave-water-classic-light-roast-profile',
+  [WATER_TYPES.THIRD_WAVE_WATER_MEDIUM_ROAST_PROFILE]:
+    'beanconqueror-third-wave-water-medium-roast-profile',
+  [WATER_TYPES.THIRD_WAVE_WATER_DARK_ROAST_PROFILE]:
+    'beanconqueror-third-wave-water-dark-roast-profile',
+  [WATER_TYPES.THIRD_WAVE_WATER_ESPRESSO_MACHINE_PROFILE]:
+    'beanconqueror-third-wave-water-espresso-machine-profile',
+  [WATER_TYPES.THIRD_WAVE_WATER_COLD_BREW_PROFILE]:
+    'beanconqueror-third-wave-water-cold-brew-profile',
+  [WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE]:
+    'beanconqueror-third-wave-water-low-acid-profile',
+  [WATER_TYPES.PURE_COFFEE_WATER]: 'beanconqueror-pure-coffee-water',
+};
+
+/** The icon of a water type in the old screens; others have a drop outline. */
 export function waterIcon(type: WATER_TYPES | undefined): string {
-  switch (type) {
-    case WATER_TYPES.THIRD_WAVE_WATER_CLASSIC_LIGHT_ROAST_PROFILE:
-      return 'beanconqueror-third-wave-water-classic-light-roast-profile';
-    case WATER_TYPES.THIRD_WAVE_WATER_MEDIUM_ROAST_PROFILE:
-      return 'beanconqueror-third-wave-water-medium-roast-profile';
-    case WATER_TYPES.THIRD_WAVE_WATER_DARK_ROAST_PROFILE:
-      return 'beanconqueror-third-wave-water-dark-roast-profile';
-    case WATER_TYPES.THIRD_WAVE_WATER_ESPRESSO_MACHINE_PROFILE:
-      return 'beanconqueror-third-wave-water-espresso-machine-profile';
-    case WATER_TYPES.THIRD_WAVE_WATER_COLD_BREW_PROFILE:
-      return 'beanconqueror-third-wave-water-cold-brew-profile';
-    case WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE:
-      return 'beanconqueror-third-wave-water-low-acid-profile';
-    case WATER_TYPES.PURE_COFFEE_WATER:
-      return 'beanconqueror-pure-coffee-water';
-    default:
-      return 'water-outline';
-  }
+  return (type && RECIPE_ICONS[type]) ?? 'water-outline';
 }
 
 /**
- * The picture of a water type on its tile: the icon of a recipe, the
- * packing of an empirical water over a drop, the drop for custom water.
+ * The picture of a water type on its tile, over the drawing of water: the
+ * packing of a recipe or of an empirical water. The packings of the recipes
+ * embed photos of up to 1.4 MB, so they are pictures, not icons, which would
+ * copy them into every row.
  */
 export function waterPicture(type: WATER_TYPES | undefined): TypePicture {
-  const drop = 'beanconqueror-water-drop';
-  if (type?.startsWith('EMPIRICAL')) {
-    return { icon: drop, image: `assets/img/${type.toLowerCase()}.png` };
+  const icon = 'beanconqueror-water';
+  const recipe = type && RECIPE_ICONS[type];
+  if (recipe) {
+    return { icon, image: `assets/custom-ion-icons/${recipe}.svg` };
   }
-  const icon = waterIcon(type);
-  return { icon: icon === 'water-outline' ? drop : icon };
+  if (type?.startsWith('EMPIRICAL')) {
+    return { icon, image: `assets/img/${type.toLowerCase()}.png` };
+  }
+  return { icon };
 }
 
 /** The unit of the TDS as the details show it, like "ppm". */

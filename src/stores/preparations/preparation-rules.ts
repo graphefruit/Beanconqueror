@@ -6,9 +6,8 @@ import { PREPARATION_SORT_ORDER } from '../../enums/preparations/preparationSort
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
-import { hasPhotos } from '../beans/bean-rules';
 import { EquipmentUsage } from '../brews/brew-usage.store';
-import { TypePicture } from '../core/list-picture';
+import { ListPicture, listPicture, TypePicture } from '../core/list-picture';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 
@@ -199,8 +198,8 @@ export interface PreparationChoice<P> {
   readonly preparation: P;
   /** Time of the last brew, undefined when the method has no brews. */
   readonly lastUsed: number | undefined;
-  readonly photos: boolean;
-  readonly picture: TypePicture;
+  /** Its first photo, else the picture of its type. */
+  readonly picture: ListPicture;
   readonly connected: boolean;
 }
 
@@ -235,8 +234,7 @@ export function preparationChoices<
     return {
       preparation,
       lastUsed: lastBrew ? (config?.unix_timestamp ?? 0) : undefined,
-      photos: hasPhotos(preparation),
-      picture: preparationPicture(preparation.type),
+      picture: listPicture(preparationPicture(preparation.type), preparation),
       connected: hasDeviceConnection(preparation),
     };
   };

@@ -410,22 +410,19 @@ describe('preparationChoices', () => {
       choices.archive.map((archived) => archived.preparation.name),
     ).toEqual(['Chemex', 'Jebena']);
     expect(
-      choices.open.map(({ lastUsed, photos, picture, connected }) => ({
+      choices.open.map(({ lastUsed, picture, connected }) => ({
         lastUsed,
-        photos,
         picture,
         connected,
       })),
     ).toEqual([
       {
         lastUsed: 1772280000,
-        photos: true,
-        picture: { icon: 'beanconqueror-preparation-v60' },
+        picture: { icon: 'beanconqueror-preparation-v60', photo: 'photo.jpg' },
         connected: true,
       },
       {
         lastUsed: 0,
-        photos: false,
         picture: { icon: 'beanconqueror-preparation-v60' },
         connected: false,
       },

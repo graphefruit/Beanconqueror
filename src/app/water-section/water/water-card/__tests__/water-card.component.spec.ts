@@ -143,19 +143,21 @@ describe('WaterCardComponent', () => {
     expect(
       element().querySelector('app-thumb').getAttribute('aria-hidden'),
     ).toBe('true');
-    expect(tile()).toEqual({ icon: 'beanconqueror-water-drop', photo: false });
+    expect(tile()).toEqual({ icon: 'beanconqueror-water', photo: false });
   });
 
   it('shows the picture of its profile, an own photo before it', async () => {
     await show(tap({ type: WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE }));
     expect(tile()).toEqual({
-      icon: 'beanconqueror-third-wave-water-low-acid-profile',
+      icon: 'beanconqueror-water',
+      image:
+        'assets/custom-ion-icons/beanconqueror-third-wave-water-low-acid-profile.svg',
       photo: false,
     });
 
     await show(tap({ type: WATER_TYPES.EMPIRICAL_WATER_GLACIAL }));
     expect(tile()).toEqual({
-      icon: 'beanconqueror-water-drop',
+      icon: 'beanconqueror-water',
       image: 'assets/img/empirical_water_glacial.png',
       photo: false,
     });
@@ -166,7 +168,7 @@ describe('WaterCardComponent', () => {
         attachments: ['water.jpg'],
       }),
     );
-    expect(tile()).toEqual({ icon: 'beanconqueror-water-drop', photo: true });
+    expect(tile()).toEqual({ icon: 'beanconqueror-water', photo: true });
   });
 
   it('shows only what is known, and says an archived water is archived', async () => {

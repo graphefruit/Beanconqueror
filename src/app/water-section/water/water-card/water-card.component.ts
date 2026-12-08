@@ -130,7 +130,7 @@ export class WaterCardComponent {
   );
   private readonly brews = computed(() => this.usage()?.brews ?? 0);
 
-  /** Its photo, else the picture of its profile, else a drop. */
+  /** Its photo, else the picture of its profile, over the drawing of water. */
   protected readonly picture = computed(() =>
     listPicture(waterPicture(this.water().type), this.water()),
   );
