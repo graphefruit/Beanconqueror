@@ -1,9 +1,28 @@
-// "Enter code": the field with its name and a line on what to type (Ionic's
-// helper and error text), "Paste" and then "Load", the main action, in the
+// "Enter code": the field with its name, below it a line on what to type and,
+// after Load, the error; "Paste" and then "Load", the main action, in the
 // foot. Large text puts both full width below each other.
 .body {
   overflow-y: auto;
   padding: var(--bq-space-4) var(--bq-gutter);
+}
+
+// 12 below the field and in line with its name, outside its frame (K12 2a);
+// the group adds its gap of 4.
+.hint,
+.error:not(:empty) {
+  margin: calc(var(--bq-space-3) - var(--bq-space-1)) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}
+
+.hint {
+  color: var(--bq-text-secondary);
+}
+
+.error {
+  margin: 0;
+  color: var(--bq-text-accent);
+  font-weight: 600;
 }
 
 ion-footer .bq-btnline {

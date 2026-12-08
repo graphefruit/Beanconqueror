@@ -74,15 +74,18 @@ describe('BeanScanCodeSheetComponent', () => {
     const input = await field();
     return (input.getAttribute('aria-describedby') ?? '')
       .split(' ')
-      .map((id) => element().querySelector(`[id="${id}"]`)?.textContent ?? '')
-      .join(' ')
-      .trim();
+      .map((id) => element().querySelector(`[id="${id}"]`)?.textContent.trim())
+      .filter(Boolean)
+      .join(' ');
   }
 
   async function error(): Promise<string> {
     await field();
-    return element().querySelector('.error-text')?.textContent.trim() ?? '';
+    return element().querySelector('#bean-scan-code-error').textContent.trim();
   }
+
+  const HINT =
+    '8 characters below the QR code (e.g. b41c 09f2) or a BeanConqueror link.';
 
   it('names its field and describes what to type', async () => {
     const input = await field();
@@ -91,10 +94,28 @@ describe('BeanScanCodeSheetComponent', () => {
       'Code or link',
     );
     expect(input.getAttribute('aria-labelledby')).toBe('bean-scan-code-label');
-    expect(await description()).toBe(
-      '8 characters below the QR code (e.g. b41c 09f2) or a BeanConqueror link.',
-    );
+    expect(await description()).toBe(HINT);
     expect(input.getAttribute('aria-invalid')).not.toBe('true');
+    // Without an error its line takes no room (:empty).
+    expect(
+      element().querySelector('#bean-scan-code-error').matches(':empty'),
+    ).toBeTrue();
+  });
+
+  // Ionic's own hint lies inside the frame of the field and gives way to the error.
+  it('keeps the hint below the field, outside its frame, and adds the error below it', async () => {
+    button('Load').click();
+    expect(await error()).toBe('Enter a code or link.');
+
+    const host = element().querySelector('ion-input');
+    const hint = element().querySelector('#bean-scan-code-hint');
+    expect(host.contains(hint)).toBeFalse();
+    expect(hint.textContent.trim()).toBe(HINT);
+    expect(
+      hint.compareDocumentPosition(
+        element().querySelector('#bean-scan-code-error'),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('asks for a code when the field is empty, on the field itself', async () => {
@@ -103,7 +124,10 @@ describe('BeanScanCodeSheetComponent', () => {
     expect(await error()).toBe('Enter a code or link.');
     const input = await field();
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(await description()).toBe('Enter a code or link.');
+    expect(await description()).toBe(`${HINT} Enter a code or link.`);
+    expect(
+      element().querySelector('#bean-scan-code-error').getAttribute('role'),
+    ).toBe('alert');
     // The error text of the field is an alert; a second announcement would repeat it.
     expect(announce).not.toHaveBeenCalled();
     expect(dismiss).not.toHaveBeenCalled();

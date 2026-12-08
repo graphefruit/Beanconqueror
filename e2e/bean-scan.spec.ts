@@ -142,7 +142,7 @@ test('without NFC and camera, "Enter code" still loads a code', async ({
   // As high as its content: the field, its hint, then the foot with the buttons.
   const gap = await page.evaluate(() => {
     const sheet = document.querySelector('ion-modal#bean-scan-code-sheet')!;
-    const hint = sheet.querySelector('ion-input .input-bottom')!;
+    const hint = sheet.querySelector('#bean-scan-code-hint')!;
     const foot = sheet.querySelector('ion-footer')!;
     return (
       foot.getBoundingClientRect().top - hint.getBoundingClientRect().bottom

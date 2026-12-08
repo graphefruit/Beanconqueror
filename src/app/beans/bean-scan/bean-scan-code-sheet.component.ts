@@ -29,10 +29,10 @@ import { SCAN_PLUGINS } from './scan-plugins';
 const LOADED = 'loaded';
 
 /**
- * "Enter code" over the camera of "Scan pack" (K12): a field "Code or link",
- * "Paste" and "Load". It closes with the link of the code; an error stays in
- * the sheet, below the field, where Ionic marks the field invalid, describes
- * it with the error and says it at once (role alert).
+ * "Enter code" over the camera of "Scan pack" (K12): a field "Code or link"
+ * with a hint below, "Paste" and "Load". It closes with the link of the code;
+ * an error stays in the sheet below the hint, marks the field invalid,
+ * describes it and is said at once (role alert).
  */
 @Component({
   selector: 'app-bean-scan-code-sheet',
@@ -80,8 +80,10 @@ const LOADED = 'loaded';
         <span class="bq-field-label" id="bean-scan-code-label">{{
           'SCAN_CODE_FIELD' | translate
         }}</span>
-        <!-- A frame after each blur, Ionic sets the field's ion- classes anew
-          from its ng- classes; the tap on Load is such a blur. -->
+        <!-- The invalid classes give the field aria-invalid. A frame after
+          each blur, Ionic sets its ion- classes anew from its ng- classes; the
+          tap on Load is such a blur. Ionic reads the aria attributes once, so
+          both lines below are always there. -->
         <ion-input
           class="bq-field"
           [class.ion-invalid]="error() !== undefined"
@@ -89,8 +91,7 @@ const LOADED = 'loaded';
           [class.ng-invalid]="error() !== undefined"
           [class.ng-touched]="error() !== undefined"
           aria-labelledby="bean-scan-code-label"
-          [helperText]="'SCAN_CODE_HINT' | translate"
-          [errorText]="error() ?? '' | translate"
+          aria-describedby="bean-scan-code-hint bean-scan-code-error"
           [value]="text()"
           (ionInput)="type($event.detail.value)"
           (keyup.enter)="load()"
@@ -99,6 +100,15 @@ const LOADED = 'loaded';
           spellcheck="false"
           enterkeyhint="go"
         />
+        <p class="hint" id="bean-scan-code-hint">
+          {{ 'SCAN_CODE_HINT' | translate }}
+        </p>
+        <!-- Always there, so the alert is said when its text comes. -->
+        <p class="error" id="bean-scan-code-error" role="alert">
+          @if (error(); as key) {
+            {{ key | translate }}
+          }
+        </p>
       </div>
     </div>
     <ion-footer>
