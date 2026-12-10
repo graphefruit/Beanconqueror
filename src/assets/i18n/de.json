@@ -2142,7 +2142,6 @@
     "WATER_FORM_PROFILES_NONE": "Keine Vorlage für „{{query}}“.",
     "WATER_FORM_UNIT": "Einheit",
     "WATER_FORM_UNIT_HARDNESS": "Einheit der Härte",
-    "WATER_FORM_UNIT_MINERALS": "Einheit der Mineralien",
     "WATER_FORM_UNIT_MIXED": "Je Wert verschieden",
     "WATER_KH_ABOVE_SCA": "KH über der SCA-Empfehlung (40–75\u00a0ppm)",
     "WATER_KH_BELOW_SCA": "KH unter der SCA-Empfehlung (40–75\u00a0ppm)",

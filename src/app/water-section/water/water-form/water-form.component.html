@@ -36,7 +36,8 @@
       <div class="bq-rows presets">
         @for (row of group.rows; track row.type) {
           <button type="button" class="preset" [attr.aria-label]="row.said" (click)="pick(row.type)">
-            <app-thumb [icon]="row.icon" [image]="row.image" />
+            <!-- The drop shows until the picture loads, and where it cannot. -->
+            <app-thumb icon="water-outline" [image]="row.image" />
             <span class="preset-text">
               <span class="preset-name">{{ row.name }}</span>
               <span class="preset-line">{{ row.line }}</span>
@@ -71,16 +72,18 @@
     </div>
 
     @for (section of sections(); track section.key) {
-      <h2 class="bq-section-title">{{ section.title | translate }}</h2>
+      <h2 class="bq-section-title" [attr.aria-label]="section.title.said">{{ section.title.shown }}</h2>
       <div class="bq-card amounts">
-        <!-- One unit for the group (V4 K3), chosen in a sheet. -->
-        <button type="button" class="unit-row" aria-haspopup="dialog" [id]="section.unitId" [attr.aria-label]="section.unitSaid" (click)="chooseUnit(section)">
-          <span class="unit-text">
-            <span class="unit-label">{{ 'WATER_FORM_UNIT' | translate }}</span>
-            <span class="unit-value">{{ section.unit }}</span>
-          </span>
-          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
-        </button>
+        <!-- One unit for the hardness (V4 K3), chosen in a sheet; the minerals stay in mg/l. -->
+        @if (section.unitChoice) {
+          <button type="button" class="unit-row" aria-haspopup="dialog" [id]="section.unitId" [attr.aria-label]="section.unitSaid" (click)="chooseUnit(section)">
+            <span class="unit-text">
+              <span class="unit-label">{{ 'WATER_FORM_UNIT' | translate }}</span>
+              <span class="unit-value">{{ section.unit }}</span>
+            </span>
+            <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+          </button>
+        }
         <!-- A value: its name on the start side, a short field and its unit at the end. -->
         @for (row of section.rows; track row.field) {
           <div class="amount">

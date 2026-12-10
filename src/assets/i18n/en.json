@@ -2142,7 +2142,6 @@
     "WATER_FORM_PROFILES_NONE": "No profile matches “{{query}}”.",
     "WATER_FORM_UNIT": "Unit",
     "WATER_FORM_UNIT_HARDNESS": "Unit of the hardness",
-    "WATER_FORM_UNIT_MINERALS": "Unit of the minerals",
     "WATER_FORM_UNIT_MIXED": "Differs per value",
     "WATER_KH_ABOVE_SCA": "KH above the SCA recommendation (40–75\u00a0ppm)",
     "WATER_KH_BELOW_SCA": "KH below the SCA recommendation (40–75\u00a0ppm)",

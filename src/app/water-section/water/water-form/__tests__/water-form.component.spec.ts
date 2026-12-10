@@ -47,6 +47,7 @@ interface FormView {
   sections(): {
     unit: string;
     unitSaid: string;
+    unitChoice: boolean;
     rows: {
       field: string;
       id: string;
@@ -169,7 +170,8 @@ describe('WaterFormComponent', () => {
       WATER_UNIT_SAY_DH: 'degrees of German hardness',
       WATER_UNIT_SAY_TDS: 'parts per million',
       WATER_FORM_UNIT_HARDNESS: 'Unit of the hardness',
-      WATER_FORM_UNIT_MINERALS: 'Unit of the minerals',
+      WATER_MINERALS: 'Minerals',
+      WATER_MINERALS_IN: 'Minerals in {{unit}}',
       WATER_FORM_UNIT_MIXED: 'Differs per value',
       WATER_KH_ABOVE_SCA: 'KH above the SCA recommendation (40–75\u00a0ppm)',
       WATER_FORM_HARDNESS_CALC:
@@ -219,9 +221,15 @@ describe('WaterFormComponent', () => {
       expect(groups).toEqual([1, 6, 3]);
       const glacial = element().querySelectorAll('button.preset')[9];
       expect(glacial.textContent).toContain('empirical water GLACIAL');
-      expect(glacial.textContent).toContain('TDS 70.2 ppm');
+      // Dissolved solids by their name, not "TDS" (V4 K3).
+      expect(glacial.textContent).toContain('Total dissolved solids 70.2 ppm');
+      expect(glacial.textContent).not.toContain('TDS');
       // The packing pictures stay: the empirical waters show theirs.
       expect(glacial.querySelector('app-thumb')).not.toBeNull();
+      // Small for lists (V4 K3: 96 px), not the packing photo itself.
+      expect(glacial.querySelector('app-thumb img')?.getAttribute('src')).toBe(
+        'assets/img/water-presets/empirical-water-glacial.png',
+      );
       expect(element().querySelector('ion-footer')).toBeNull();
       expect(trackEvent).toHaveBeenCalledWith('WATER', 'ADD');
     });
@@ -398,10 +406,13 @@ describe('WaterFormComponent', () => {
       expect(
         field?.closest('.amount')?.querySelector('.amount-unit')?.textContent,
       ).toBe('ppm');
-      // One unit row for each group, said with what it chooses.
+      // One unit row for the hardness, said with what it chooses; the
+      // minerals stay in their unit, named in their heading (V4 K3).
       expect(form().sections()[0].unitSaid).toBe(
         'Unit of the hardness, Unknown',
       );
+      expect(element().querySelectorAll('.unit-row').length).toBe(1);
+      expect(form().sections()[1].unitChoice).toBeFalse();
       expect(trackEvent).toHaveBeenCalledWith('WATER', 'EDIT');
       // The number 600 at the end of its short field (V4 C2).
       const short = element().querySelector<HTMLElement>(
@@ -528,6 +539,30 @@ describe('WaterFormComponent', () => {
       expect(form().sections()[0].rows[1].said).toBe(
         'Total alkalinity, degrees of German hardness',
       );
+    });
+
+    it('heads the minerals with their unit, "Minerals · mg/L", and offers no unit for them (V4 K3)', () => {
+      show({ water: entry('a') });
+      type({
+        calcium_type: 'MG_L',
+        magnesium_type: 'MG_L',
+        sodium_type: 'MG_L',
+        potassium_type: 'MG_L',
+        chloride_type: 'MG_L',
+        sulfate_type: 'MG_L',
+      });
+      fixture.detectChanges();
+      const heading = element().querySelectorAll('h2.bq-section-title')[1];
+      expect(heading.textContent?.trim()).toBe('Minerals · mg/L');
+      expect(heading.getAttribute('aria-label')).toBe(
+        'Minerals in milligrams per litre',
+      );
+
+      // A stored value in another unit keeps it, shown at its field.
+      type({ calcium_type: 'PPM' });
+      fixture.detectChanges();
+      expect(heading.textContent?.trim()).toBe('Minerals');
+      expect(form().sections()[1].rows[0].unit).toBe('ppm');
     });
 
     it('says where the units of a group differ, and keeps each until one is chosen', () => {

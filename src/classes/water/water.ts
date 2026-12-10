@@ -2,7 +2,6 @@ import { WATER_TYPES } from '../../enums/water/waterTypes';
 import { WATER_UNIT } from '../../enums/water/waterUnit';
 import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IWater } from '../../interfaces/water/iWater';
-import { waterIcon } from '../../stores/waters/water-rules';
 import { Config } from '../objectConfig/objectConfig';
 
 export class Water implements IWater {
@@ -74,9 +73,5 @@ export class Water implements IWater {
 
   public hasPhotos() {
     return this.attachments && this.attachments.length > 0;
-  }
-
-  public getIcon(_key?: WATER_TYPES): string {
-    return waterIcon(_key ?? this.type);
   }
 }

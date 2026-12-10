@@ -59,10 +59,14 @@ test('the profiles come first, each with its picture and values', async ({
     name: /^empirical water GLACIAL, General hardness 34\.6 milligrams per litre, Total alkalinity 29\.4 milligrams per litre, Total dissolved solids 70\.2 parts per million$/,
   });
   await expect(glacial).toBeVisible();
-  // The packing pictures of the profiles stay as they are.
+  // The packing pictures of the profiles stay, made small for the list.
   await expect(glacial.locator('app-thumb img')).toHaveAttribute(
     'src',
-    'assets/img/empirical_water_glacial.png',
+    'assets/img/water-presets/empirical-water-glacial.png',
+  );
+  // Dissolved solids by their name, not "TDS" (V4 K3).
+  await expect(glacial).toContainText(
+    'Total dissolved solids\u00a070.2\u00a0ppm',
   );
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
 
@@ -122,7 +126,7 @@ test('a profile fills in the form and is stored with its minerals', async ({
   expect(await storedWaters(page)).toHaveLength(data.WATER.length + 1);
 });
 
-test('a custom water starts with the units of the language, and one row sets the unit of a group', async ({
+test('a custom water starts with the units of the language, one row sets the unit of the hardness, the minerals stay in mg/l', async ({
   page,
 }) => {
   await startWithWaters(page);
@@ -135,17 +139,26 @@ test('a custom water starts with the units of the language, and one row sets the
       name: 'Unit of the hardness, parts per million as calcium carbonate',
     }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      level: 2,
+      name: 'Minerals in milligrams per litre',
+    }),
+  ).toHaveText('Minerals\u00a0· mg/L');
+  await expect(
+    page.getByRole('button', { name: /^Unit of the minerals/ }),
+  ).toHaveCount(0);
   await waterField(page, 'Name').fill('Volvic');
   await waterField(page, 'Calcium, milligrams per litre').fill('11,5');
   await page
     .getByRole('button', {
-      name: 'Unit of the minerals, milligrams per litre',
+      name: 'Unit of the hardness, parts per million as calcium carbonate',
     })
     .click();
-  await page.getByRole('radio', { name: /^mmol\/L/ }).click();
-  await expect(waterField(page, 'Calcium, millimoles per litre')).toHaveValue(
-    '11,5',
-  );
+  await page.getByRole('radio', { name: /^°dH/ }).click();
+  await expect(
+    waterField(page, 'General hardness, degrees of German hardness'),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();
 
   await dialogsClosed(page);
@@ -154,10 +167,10 @@ test('a custom water starts with the units of the language, and one row sets the
     expect.objectContaining({
       type: 'CUSTOM_WATER',
       calcium: 11.5,
-      calcium_type: 'MMOL_L',
-      magnesium_type: 'MMOL_L',
+      calcium_type: 'MG_L',
+      magnesium_type: 'MG_L',
       general_hardness: 0,
-      general_hardness_type: 'PPM',
+      general_hardness_type: 'DH',
     }),
   );
 });

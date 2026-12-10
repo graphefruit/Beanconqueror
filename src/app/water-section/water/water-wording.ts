@@ -12,6 +12,7 @@ import {
   spokenFormats,
 } from '../../../stores/preparations/preparation-card-rules';
 import {
+  WATER_UNIT_KEYS,
   WaterAmount,
   WaterWords,
 } from '../../../stores/waters/water-card-rules';
@@ -57,6 +58,25 @@ export class WaterWording {
     return amount.unit
       ? `${value} ${this.t(`WATER_UNIT_SAY_${amount.unit}`)}`
       : value;
+  }
+
+  /**
+   * "Minerals · mg/L", said "Minerals in milligrams per litre", with the unit
+   * all minerals share (V4 K3); "Minerals" while it is unknown or differs.
+   */
+  public mineralsTitle(unit: string | undefined): {
+    shown: string;
+    said: string;
+  } {
+    const title = this.t('WATER_MINERALS');
+    return unit !== undefined && WATER_UNIT_KEYS.includes(unit)
+      ? {
+          shown: `${title}\u00a0· ${this.unit(unit)}`,
+          said: this.t('WATER_MINERALS_IN', {
+            unit: this.t(`WATER_UNIT_SAY_${unit}`),
+          }),
+        }
+      : { shown: title, said: title };
   }
 
   /** "13 brews". */
