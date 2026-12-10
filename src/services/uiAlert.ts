@@ -452,8 +452,8 @@ export class UIAlert {
    * Ionic would otherwise move focus to its dialog once it has opened, and a
    * screen reader would speak the message there a second time after the
    * announcement. With `keyboardClose: false` Ionic leaves focus on the
-   * control that opened the popup and puts it back there should it have
-   * moved by the time the popup closes.
+   * control that opened the popup and only puts it back there if it has
+   * been lost to the page body by the time the popup closes.
    *
    * The dialog is named after its first message for whoever reaches it by
    * touch or swipe; Ionic moves the label from `htmlAttributes` to its
