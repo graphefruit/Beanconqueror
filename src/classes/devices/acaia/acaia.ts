@@ -34,6 +34,7 @@ export enum EventType {
   TIMER_RESET,
   TARE,
   SETTINGS,
+  BATTERY,
 }
 
 const log = (...args: any) => {

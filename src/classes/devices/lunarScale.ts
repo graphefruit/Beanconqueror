@@ -1,4 +1,10 @@
 import { AcaiaScale, EventType } from './acaia';
+import {
+  AcaiaOpenScale,
+  acaiaOpenTraits,
+  acaiaScaleName,
+} from './acaia/acaia-open';
+import { acaiaTraits } from './acaia/protocol';
 import { PeripheralData } from './ble.types';
 import { BluetoothScale, SCALE_TIMER_COMMAND, Weight } from './bluetoothDevice';
 import { ScaleType } from './types';
@@ -11,23 +17,32 @@ export class LunarScale extends BluetoothScale {
     oldSmoothed: 0,
     notMutatedWeight: 0,
   };
-  private scale: AcaiaScale;
+  private scale: AcaiaScale | AcaiaOpenScale;
 
   constructor(data: PeripheralData, type: ScaleType) {
     super(data, type);
 
-    this.scale = new AcaiaScale(data.id, data.characteristics);
+    const openTraits = acaiaOpenTraits(data);
+    this.blueToothParentlogger.log(
+      `Acaia ${acaiaScaleName(data)}: ${openTraits ? `open protocol, model ${openTraits.model}` : 'legacy protocol'}`,
+    );
+    this.scale = openTraits
+      ? new AcaiaOpenScale(data.id, data.characteristics, openTraits)
+      : new AcaiaScale(data.id, data.characteristics);
 
-    this.connect();
+    this.connect().catch((error: unknown) =>
+      this.blueToothParentlogger.error('Acaia connect failed', error),
+    );
   }
 
   public static test(device: any) {
     return (
       device &&
       device.name &&
-      ['ACAIA', 'LUNAR', 'PYXIS', 'PROCH', 'PEARL', 'CINCO'].includes(
+      (['ACAIA', 'LUNAR', 'PYXIS', 'PROCH', 'PEARL', 'CINCO'].includes(
         device.name.slice(0, 5),
-      )
+      ) ||
+        ['umbra', 'cosmo'].includes(acaiaTraits(acaiaScaleName(device)).model))
     );
   }
 
@@ -106,6 +121,9 @@ export class LunarScale extends BluetoothScale {
           command: SCALE_TIMER_COMMAND.RESET,
           data,
         });
+      case EventType.BATTERY:
+        this.batteryLevel = Math.min(data as number, 100);
+        return;
     }
   }
 }
