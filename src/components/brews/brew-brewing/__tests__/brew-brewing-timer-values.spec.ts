@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -85,6 +87,10 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       platform: { is: () => isCapacitor },
       timer: timerField(0, 0),
       brewTimerTickedSubject: { next: () => undefined },
+      graph: () => graph,
+      beverageNote: signal(''),
+      vesselWords: { t: (key: string) => key, grams: String },
+      announcer: { announce: () => true },
     });
     spyOn(component, 'checkChanges').and.stub();
   });

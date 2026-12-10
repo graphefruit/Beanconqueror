@@ -1,13 +1,15 @@
-import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, EventEmitter, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { IonModalToken, ModalController } from '@ionic/angular';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { IVessel } from '../../../../interfaces/vessel/iVessel';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { RequiredFields } from '../../../../services/a11y/required-fields.service';
+import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
@@ -29,7 +31,18 @@ interface FormView {
   };
   title(): string;
   applies(): string;
+  scaleShown: boolean;
+  weighable(): boolean;
+  scaleText(): string;
+  weigh(): void;
   save(): Promise<void>;
+}
+
+/** A connected scale as the form reads it. */
+interface FakeScale {
+  weight: number;
+  getWeight(): number;
+  weightChange: EventEmitter<{ actual: number }>;
 }
 
 describe('VesselFormComponent', () => {
@@ -39,6 +52,9 @@ describe('VesselFormComponent', () => {
   let showInfoToast: jasmine.Spy;
   let closed: jasmine.Spy;
   const usage = signal(new Map<string, object>());
+  let scale: FakeScale | undefined;
+  let announce: jasmine.Spy;
+  let modalDismiss: jasmine.Spy | undefined;
 
   const form = () => fixture.componentInstance as unknown as FormView;
   const element = () => fixture.nativeElement as HTMLElement;
@@ -51,8 +67,21 @@ describe('VesselFormComponent', () => {
     fixture.detectChanges();
   }
 
+  function connectScale(weight: number): FakeScale {
+    const connected: FakeScale = {
+      weight,
+      getWeight: () => connected.weight,
+      weightChange: new EventEmitter(),
+    };
+    scale = connected;
+    return connected;
+  }
+
   beforeEach(() => {
     usage.set(new Map());
+    scale = undefined;
+    modalDismiss = undefined;
+    announce = jasmine.createSpy('announce');
     commands = jasmine.createSpyObj<VesselCommands>('VesselCommands', [
       'add',
       'edit',
@@ -73,6 +102,18 @@ describe('VesselFormComponent', () => {
           useValue: { showMessage: () => Promise.resolve() },
         },
         { provide: ModalController, useValue: {} },
+        {
+          provide: CoffeeBluetoothDevicesService,
+          useValue: { getScale: () => scale },
+        },
+        { provide: Announcer, useValue: { announce } },
+        {
+          provide: IonModalToken,
+          useFactory: () =>
+            modalDismiss
+              ? { dismiss: modalDismiss, addEventListener: () => undefined }
+              : null,
+        },
       ],
     });
     TestBed.overrideComponent(VesselFormComponent, {
@@ -83,7 +124,10 @@ describe('VesselFormComponent', () => {
       VESSEL: {
         APPLIES_ONE: 'Applies to the 1 brew with this vessel.',
         APPLIES_OTHER: 'Applies to all {{count}} brews with this vessel.',
+        SCALE_NOW: 'Scale: {{value}}',
+        WEIGHED: '{{value}} taken as the empty weight',
       },
+      SETTINGS_STEPPER: { UNIT_GRAMS: 'grams' },
     });
     translate.use('en');
   });
@@ -150,5 +194,76 @@ describe('VesselFormComponent', () => {
     await form().save();
 
     expect(closed).not.toHaveBeenCalled();
+  });
+
+  it('offers no weighing without a connected scale', () => {
+    show();
+
+    expect(form().scaleShown).toBeFalse();
+    expect(element().querySelector('.weigh')).toBeNull();
+  });
+
+  it('takes the live weight of the scale as the empty weight', () => {
+    const connected = connectScale(0);
+    show();
+    expect(form().scaleShown).toBeTrue();
+    expect(form().weighable()).toBeFalse();
+    expect(element().querySelector('#vessel-form-weigh-why')).not.toBeNull();
+    form().weigh();
+    expect(form().draft().weight).toBe('');
+
+    connected.weightChange.emit({ actual: 412.44 });
+    fixture.detectChanges();
+
+    expect(form().weighable()).toBeTrue();
+    expect(form().scaleText()).toBe('Scale: 412.4\u00a0g');
+    expect(element().querySelector('#vessel-form-weigh-why')).toBeNull();
+    form().weigh();
+    expect(form().draft().weight).toBe('412.4');
+    expect(announce).toHaveBeenCalledOnceWith(
+      '412.4 grams taken as the empty weight',
+    );
+  });
+
+  it('starts with the weight the scale shows', () => {
+    connectScale(238.04);
+    show();
+
+    expect(form().weighable()).toBeTrue();
+    expect(form().scaleText()).toBe('Scale: 238\u00a0g');
+  });
+
+  it('closes its modal with the uuid of the saved vessel', async () => {
+    modalDismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    show();
+    form().draft.set({ name: 'Glass', weight: '' });
+
+    await form().save();
+
+    expect(modalDismiss).toHaveBeenCalledOnceWith('new', 'saved');
+  });
+
+  it('closes its modal with the uuid of the edited vessel', async () => {
+    modalDismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    show(carafe());
+
+    await form().save();
+
+    expect(modalDismiss).toHaveBeenCalledOnceWith('v1', 'saved');
+  });
+
+  it('resolves the uuid of the vessel saved in the modal', async () => {
+    let result = { data: 'new' as string | undefined, role: 'saved' };
+    const modal = {
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve(result),
+    };
+    const controller = {
+      create: jasmine.createSpy('create').and.resolveTo(modal),
+    } as unknown as ModalController;
+
+    expect(await VesselFormComponent.open(controller, {})).toBe('new');
+    result = { data: undefined, role: 'closed' };
+    expect(await VesselFormComponent.open(controller, {})).toBeUndefined();
   });
 });

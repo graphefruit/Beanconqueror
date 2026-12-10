@@ -113,8 +113,8 @@ export class VesselPage extends EquipmentListPage<VesselEntry, never> {
   };
   protected readonly paneForm = viewChild(VesselFormComponent);
 
-  protected openForm(vessel?: VesselEntry): Promise<void> {
-    return VesselFormComponent.open(this.modalController, { vessel });
+  protected async openForm(vessel?: VesselEntry): Promise<void> {
+    await VesselFormComponent.open(this.modalController, { vessel });
   }
 
   protected pick(

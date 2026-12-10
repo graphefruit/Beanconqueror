@@ -2795,7 +2795,19 @@
         "APPLIES_OTHER": "Applies to all {{count}} brews with this vessel.",
         "TOAST_ADDED": "Vessel added",
         "TOAST_EDITED": "Vessel saved",
-        "ORDER_TITLE": "Set sort order"
+        "ORDER_TITLE": "Set sort order",
+        "NEW_ROW": "New vessel …",
+        "EDIT_A11Y": "Edit {{name}}",
+        "RECENT": "Last used with this method",
+        "ALL": "All",
+        "NONE": "No vessel",
+        "WEIGH_EMPTY": "Weigh empty vessel",
+        "SCALE_NOW": "Scale: {{value}}",
+        "WEIGH_ZERO": "Scale shows 0 g – put the vessel on",
+        "WEIGHED": "{{value}} taken as the empty weight",
+        "BEV_SUBTRACTED": "Vessel {{value}} subtracted",
+        "BEV_TARED_START": "Tared at the start, vessel not subtracted",
+        "BEV_TARED": "Scale tared, vessel not subtracted"
     },
     "A11Y": {
         "BEAN_QR_CODE": "QR code of {{name}}: {{action}}",

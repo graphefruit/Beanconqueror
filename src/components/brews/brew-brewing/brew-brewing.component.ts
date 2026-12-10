@@ -65,6 +65,8 @@ import { BrewBrixCalculatorComponent } from '../../../app/brew/brew-brix-calcula
 import { BrewFlowComponent } from '../../../app/brew/brew-flow/brew-flow.component';
 import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-controls/brew-maximize-controls.component';
 import { BrewRatioCalculatorComponent } from '../../../app/brew/brew-ratio-calculator/brew-ratio-calculator.component';
+import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
+import { VesselWording } from '../../../app/vessel/vessel-wording';
 import {
   aroundBlocks,
   BREW_FORM_FIELDS,
@@ -186,6 +188,13 @@ import {
   webhookLearns,
 } from '../../../stores/settings/settings-rules';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
+import {
+  beverageFromScale,
+  BeverageNote,
+  recentVesselUuids,
+  vesselOfMethod,
+} from '../../../stores/vessels/vessel-choice-rules';
+import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
@@ -251,6 +260,7 @@ const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
     IonGrid,
     SuggestionListComponent,
     BrewBeanPartsComponent,
+    VesselFieldComponent,
   ],
 })
 export class BrewBrewingComponent implements OnInit, AfterViewInit {
@@ -282,6 +292,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly beanStore = inject(BeanStore);
+  private readonly vesselStore = inject(VesselStore);
+  private readonly vesselWords = inject(VesselWording);
+  /** The vessel was chosen in this form; the method no longer changes it. */
+  private vesselChosenByHand = false;
+  /** How the beverage quantity was taken from the scale, below its field. */
+  protected readonly beverageNote = signal('');
   /** The multiple of the speech interval the brew timer reached last. */
   private spokenTimeStep: number | undefined;
   private startPressedRunning = false;
@@ -805,6 +821,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       // The graph follows the method on its own, see followGraphDevices.
       this.setChoosenPreparation();
       this.resetPreparationTools();
+      if (!this.isEdit && !this.vesselChosenByHand && this.prefillsVessel()) {
+        this.data.vessel = this.vesselOfTheMethod();
+      }
       this.deattachToPreparationMethodFocused();
     });
   }
@@ -1072,14 +1091,79 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return weight > 0 ? weight : 0;
   }
 
+  /**
+   * The scale less the vessel, unless the scale was tared with the vessel
+   * on it (V5 T13); the line below the field says which.
+   */
   public bluetoothScaleSetBrewBeverageQuantityWeight() {
     const vesselWeight = this.vesselWeight();
+    const taken = beverageFromScale(
+      this.getActualBluetoothWeight(),
+      vesselWeight,
+      this.graph()?.scaleTaredWithLoad === true,
+    );
     this.measured.add('brew_beverage_quantity');
     this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
-      this.getActualBluetoothWeight() - vesselWeight,
+      taken.quantity,
       2,
     );
+    this.showBeverageNote(taken.note, vesselWeight);
     this.checkChanges();
+  }
+
+  private showBeverageNote(note: BeverageNote, vesselWeight: number): void {
+    const keys: Record<Exclude<BeverageNote, undefined>, string> = {
+      subtracted: 'VESSEL.BEV_SUBTRACTED',
+      tared_start: 'VESSEL.BEV_TARED_START',
+      tared: 'VESSEL.BEV_TARED',
+    };
+    const text = note
+      ? this.vesselWords.t(keys[note], {
+          value: this.vesselWords.grams(vesselWeight),
+        })
+      : '';
+    this.beverageNote.set(text);
+    if (text) {
+      this.announcer.announce(text);
+    }
+  }
+
+  /** A typed or calculated beverage quantity is no longer from the scale. */
+  protected beverageTyped(): void {
+    this.beverageNote.set('');
+  }
+
+  /** The vessel was chosen in the vessel field. */
+  protected vesselChosen(uuid: string): void {
+    this.data.vessel = uuid;
+    this.vesselChosenByHand = true;
+    this.checkChanges();
+  }
+
+  /** The current vessel used last with the method of the brew, else none. */
+  private vesselOfTheMethod(): string {
+    return vesselOfMethod(
+      recentVesselUuids(
+        this.brewUsage.storedBrewsOf(
+          'method_of_preparation',
+          this.data.method_of_preparation,
+        ),
+      ),
+      this.vesselStore.entries(),
+    );
+  }
+
+  /** Whether a new brew takes its vessel from the last brews (prefill). */
+  private prefillsVessel(): boolean {
+    const preparation = this.getPreparation();
+    const own =
+      preparation?.use_custom_parameters === true &&
+      preparation.manage_parameters.set_last_coffee_brew === true;
+    if (!own && !this.settings.manage_parameters.set_last_coffee_brew) {
+      return false;
+    }
+    return (own ? preparation : this.settings).default_last_coffee_parameters
+      .vessel;
   }
 
   public deattachToRefractometerChange() {
@@ -1559,7 +1643,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public async tareScale(_event) {
     const scale: BluetoothScale = this.bleManager.getScale();
     if (scale) {
-      scale.tare();
+      const graph = this.graph();
+      if (graph) {
+        graph.appTares(scale);
+      } else {
+        void scale.tare();
+      }
       this.beanScaleTakes = NO_BEAN_SCALE_TAKES;
       this.beanScaleHint = undefined;
       if (
@@ -1810,6 +1899,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         data.brew_beverage_quantity,
         1,
       );
+      this.beverageTyped();
       this.checkChanges();
     }
   }
@@ -2157,7 +2247,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         checkData.default_last_coffee_parameters.vessel) ||
       (_template === true && checkData.repeat_coffee_parameters.vessel)
     ) {
-      this.data.vessel = brew.vessel;
+      // Repeat takes the vessel of the brew; a new brew the one last used
+      // with its method (V5 T13).
+      this.data.vessel = _template ? brew.vessel : this.vesselOfTheMethod();
     }
     if (
       (_template === false &&

@@ -52,6 +52,7 @@ describe('BrewBrewingComponent with several beans', () => {
       modalController: {},
       bleManager: { getScale: () => scale },
       destroyRef: TestBed.inject(DestroyRef),
+      graph: () => undefined,
       beanScaleTakes: {
         grind_weight: NO_SCALE_TAKES,
         bean_weight_in: NO_SCALE_TAKES,

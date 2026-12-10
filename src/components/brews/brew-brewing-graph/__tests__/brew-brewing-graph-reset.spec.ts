@@ -35,7 +35,11 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     bleManager.getScale.and.returnValue(null);
     bleManager.getPressureDevice.and.returnValue(null);
     bleManager.getTemperatureDevice.and.returnValue(null);
-    scale = jasmine.createSpyObj('BluetoothScale', ['tare', 'setTimer']);
+    scale = jasmine.createSpyObj('BluetoothScale', [
+      'tare',
+      'setTimer',
+      'getWeight',
+    ]);
 
     flowProfileShown = signal(true);
     const data = new Brew();

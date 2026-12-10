@@ -3,12 +3,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   form,
   FormField,
@@ -36,10 +39,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
+import { Announcer } from '../../../services/a11y/announcer.service';
 import {
   isBlank,
   RequiredFields,
 } from '../../../services/a11y/required-fields.service';
+import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
@@ -64,11 +69,13 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
 }
 
 /**
- * New vessel and edit vessel in one form (V5 T13): its name and its empty
- * weight, in a modal on a phone and beside the list on a wide tablet: in a
- * modal it closes the modal, elsewhere it says `closed`. A change applies to
- * every brew with the vessel at once, which the form says; the beverage
- * quantities stay. Closing with changes asks first (DiscardGuard).
+ * New vessel and edit vessel in one form (V5 T13), in the profile and from
+ * the vessel chooser of the brew form: its name and its empty weight, which
+ * a connected scale can weigh. In a modal on a phone and beside the list on
+ * a wide tablet: in a modal it closes the modal, elsewhere it says `closed`.
+ * A change applies to every brew with the vessel at once, which the form
+ * says; the beverage quantities stay. Closing with changes asks first
+ * (DiscardGuard).
  */
 @Component({
   selector: 'app-vessel-form',
@@ -103,6 +110,20 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
       flex-direction: column;
       gap: var(--bq-space-3);
       margin-top: var(--bq-space-1);
+    }
+
+    .weigh {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--bq-space-1);
+    }
+
+    .weigh p {
+      margin: 0;
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
     }
 
     .applies {
@@ -166,6 +187,24 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
             type="text"
           />
         </div>
+        @if (scaleShown) {
+          <div class="weigh">
+            <p>{{ scaleText() }}</p>
+            <ion-button
+              fill="outline"
+              color="accent"
+              aria-describedby="vessel-form-weigh-why"
+              [disabled]="!weighable()"
+              (click)="weigh()"
+              >{{ 'VESSEL.WEIGH_EMPTY' | translate }}</ion-button
+            >
+            @if (!weighable()) {
+              <p id="vessel-form-weigh-why">
+                {{ 'VESSEL.WEIGH_ZERO' | translate }}
+              </p>
+            }
+          </div>
+        }
       </div>
       @if (applies(); as text) {
         <p class="applies">{{ text }}</p>
@@ -190,27 +229,43 @@ export class VesselFormComponent {
   private readonly commands = inject(VesselCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
+  private readonly announcer = inject(Announcer);
+  private readonly scale = inject(CoffeeBluetoothDevicesService).getScale();
 
   public static readonly COMPONENT_ID = 'vessel-form';
 
-  /** The form as a full screen modal, which guards its own closing. */
+  /**
+   * The form as a full screen modal, which guards its own closing. Resolves
+   * the uuid of the saved vessel, or undefined when nothing was saved.
+   */
   public static async open(
     modalController: ModalController,
     props: { vessel?: DeepReadonly<IVessel> },
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     const modal = await modalController.create({
       component: VesselFormComponent,
       id: VesselFormComponent.COMPONENT_ID,
       componentProps: props,
     });
     await modal.present();
-    await modal.onWillDismiss();
+    const { data, role } = await modal.onWillDismiss<string>();
+    return role === 'saved' ? data : undefined;
   }
 
   /** The vessel to edit; none for a new one. */
   public readonly vessel = input<DeepReadonly<IVessel> | undefined>(undefined);
   /** The form is done, `true` when it saved. */
   public readonly closed = output<boolean>();
+
+  /** "Weigh empty vessel" with a connected scale and its live weight. */
+  protected readonly scaleShown = !!this.scale;
+  private readonly scaleWeight = signal(roundedGrams(this.scale?.getWeight()));
+  protected readonly weighable = computed(() => this.scaleWeight() > 0);
+  protected readonly scaleText = computed(() =>
+    this.words.t('VESSEL.SCALE_NOW', {
+      value: this.words.grams(this.scaleWeight()),
+    }),
+  );
 
   /** Beside the list, below the title of the page. */
   protected readonly headingLevel = this.hostModal ? 1 : 2;
@@ -249,6 +304,9 @@ export class VesselFormComponent {
 
   public constructor() {
     addIcons({ closeOutline });
+    this.scale?.weightChange
+      .pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .subscribe((weight) => this.scaleWeight.set(roundedGrams(weight.actual)));
     // In a modal, Ionic moves the focus to the modal once it is presented;
     // beside the list nothing does, so the form is read from its title.
     afterNextRender(() => {
@@ -272,6 +330,18 @@ export class VesselFormComponent {
     return this.guard.confirmLeave();
   }
 
+  /** Takes the weight on the scale as the empty weight. */
+  protected weigh(): void {
+    const weight = this.scaleWeight();
+    if (weight <= 0) {
+      return;
+    }
+    this.draft.update((draft) => ({ ...draft, weight: String(weight) }));
+    this.announcer.announce(
+      this.words.t('VESSEL.WEIGHED', { value: this.words.gramsSaid(weight) }),
+    );
+  }
+
   protected async save(): Promise<void> {
     if (this.vesselForm.name().invalid()) {
       this.vesselForm.name().markAsTouched();
@@ -283,22 +353,32 @@ export class VesselFormComponent {
       weight: gramsOfText(this.draft().weight),
     };
     const stored = this.vessel();
-    const saved = await storedOrReported(this.uiAlert, async () =>
-      stored
-        ? this.commands.edit(stored.config.uuid, fields)
-        : (await this.commands.add(fields)) !== undefined,
-    );
+    let uuid: string | undefined;
+    const saved = await storedOrReported(this.uiAlert, async () => {
+      uuid = stored
+        ? (await this.commands.edit(stored.config.uuid, fields))
+          ? stored.config.uuid
+          : undefined
+        : await this.commands.add(fields);
+      return uuid !== undefined;
+    });
     if (!saved) {
       return;
     }
     void this.uiToast.showInfoToast(
       stored ? 'VESSEL.TOAST_EDITED' : 'VESSEL.TOAST_ADDED',
     );
-    await this.leave(true);
+    await this.leave(true, uuid);
   }
 
-  private async leave(saved: boolean): Promise<void> {
+  private async leave(saved: boolean, uuid?: string): Promise<void> {
     this.closed.emit(saved);
-    await this.hostModal?.dismiss(undefined, saved ? 'saved' : 'closed');
+    await this.hostModal?.dismiss(uuid, saved ? 'saved' : 'closed');
   }
+}
+
+/** A scale reading to a tenth of a gram; none or no number is 0. */
+function roundedGrams(weight: number | undefined): number {
+  const grams = Math.round(Number(weight) * 10) / 10;
+  return Number.isFinite(grams) ? grams : 0;
 }

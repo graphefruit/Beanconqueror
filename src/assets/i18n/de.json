@@ -2795,7 +2795,19 @@
         "APPLIES_OTHER": "Gilt für alle {{count}} Brühungen mit diesem Gefäß.",
         "TOAST_ADDED": "Gefäß hinzugefügt",
         "TOAST_EDITED": "Gefäß gespeichert",
-        "ORDER_TITLE": "Sortierung festlegen"
+        "ORDER_TITLE": "Sortierung festlegen",
+        "NEW_ROW": "Neues Gefäß …",
+        "EDIT_A11Y": "{{name}} bearbeiten",
+        "RECENT": "Zuletzt mit dieser Zubereitung",
+        "ALL": "Alle",
+        "NONE": "Ohne Gefäß",
+        "WEIGH_EMPTY": "Leeres Gefäß wiegen",
+        "SCALE_NOW": "Waage: {{value}}",
+        "WEIGH_ZERO": "Waage zeigt 0 g – Gefäß auflegen",
+        "WEIGHED": "{{value}} als Leergewicht übernommen",
+        "BEV_SUBTRACTED": "Gefäß {{value}} abgezogen",
+        "BEV_TARED_START": "Beim Start tariert, Gefäß nicht abgezogen",
+        "BEV_TARED": "Waage tariert, Gefäß nicht abgezogen"
     },
     "A11Y": {
         "BEAN_QR_CODE": "QR-Code von {{name}}: {{action}}",

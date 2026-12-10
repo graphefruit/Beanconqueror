@@ -80,6 +80,7 @@ import {
 } from '../../../../stores/brews/brew-field-order-rules';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { MillStore } from '../../../../stores/mills/mill.store';
+import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { TimerComponent } from '../../../timer/timer.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
@@ -241,6 +242,7 @@ describe('BrewBrewingComponent field order', () => {
           useValue: jasmine.createSpyObj('UIMillStorage', ['getAllEntries']),
         },
         { provide: MillStore, useValue: { entries: () => [] } },
+        { provide: VesselStore, useValue: { entries: () => [] } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         {
           provide: UIBeanStorage,
