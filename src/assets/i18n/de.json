@@ -2647,6 +2647,7 @@
     "PREPARATION_FIELDS_PREVIEW_SAMPLE_NOTE": "Süß, klar",
     "PREPARATION_FORM_FIELDS_SUMMARY": "{{count}} Felder · {{prefilled}} vorbelegt",
     "PREPARATION_FORM_FIELDS_SUMMARY_NONE": "{{count}} Felder · nichts vorbelegt",
+    "PREPARATION_FORM_FIELDS_OPENS": "Öffnet {{name}}",
     "PREPARATION_FORM_FIELDS_COUNT": "{{count}} von {{total}} im Formular",
     "PREPARATION_FORM_FIELDS_TEMPLATE": "Wie Vorlage",
     "PREPARATION_FORM_PHOTO": "Foto",

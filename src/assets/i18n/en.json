@@ -2647,6 +2647,7 @@
     "PREPARATION_FIELDS_PREVIEW_SAMPLE_NOTE": "Sweet, clean",
     "PREPARATION_FORM_FIELDS_SUMMARY": "{{count}} fields · {{prefilled}} preset",
     "PREPARATION_FORM_FIELDS_SUMMARY_NONE": "{{count}} fields · none preset",
+    "PREPARATION_FORM_FIELDS_OPENS": "Opens {{name}}",
     "PREPARATION_FORM_FIELDS_COUNT": "{{count}} of {{total}} in the form",
     "PREPARATION_FORM_FIELDS_TEMPLATE": "As template",
     "PREPARATION_FORM_PHOTO": "Photo",
