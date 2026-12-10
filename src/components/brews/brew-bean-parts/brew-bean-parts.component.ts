@@ -119,7 +119,6 @@ export class BrewBeanPartsComponent {
   public readonly scaleWeightRequested = output<BeanPartScaleRequest>();
   /** Given before the parts without it, so the form moves what it keeps per part. */
   public readonly partRemoved = output<number>();
-  public readonly ratioCalculatorRequested = output<void>();
 
   protected readonly panelId = 'brew-bean-parts-panel';
 

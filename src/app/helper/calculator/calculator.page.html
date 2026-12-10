@@ -1,0 +1,51 @@
+<ion-header>
+  <app-header singleLine [title]="calculator.title | translate">
+    <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/helper" />
+  </app-header>
+</ion-header>
+<ion-content>
+  <!-- The values: name on the start side, a short field and its unit at the end. -->
+  <div class="bq-card amounts">
+    @for (field of fields(); track field.id; let index = $index, last = $last) {
+      <div class="amount">
+        <span class="amount-label" aria-hidden="true">{{ field.label }}</span>
+        <span class="visually-hidden" [id]="field.id + '-name'">{{ field.said }}</span>
+        <span class="amount-in">
+          <ion-input
+            class="bq-field"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            [id]="field.id"
+            [attr.aria-labelledby]="field.id + '-name'"
+            [enterkeyhint]="last ? 'done' : 'next'"
+            [value]="entered()[index]"
+            (ionInput)="type(index, $event.detail.value)"
+            (ionBlur)="settle()"
+            (keyup.enter)="next(index)"
+          />
+          <span class="amount-unit" aria-hidden="true">{{ field.unit }}</span>
+        </span>
+      </div>
+    }
+  </div>
+
+  <!-- Said as a whole once typing rests or a field is left, not per digit. -->
+  <div class="result" role="status">
+    <ion-list class="bq-rows" inset role="list">
+      @for (result of results(); track $index) {
+        <ion-item [lines]="$last ? 'none' : 'full'">
+          <ion-label>
+            <span class="visually-hidden">{{ heard()[$index] }}</span>
+            <span class="field" aria-hidden="true">
+              <span>{{ result.label }}</span>
+              <span class="field-value" [class.none]="result.none">{{ result.shown }}</span>
+            </span>
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
+  </div>
+
+  <p class="bq-lead bq-measure">{{ calculator.hint | translate }}</p>
+</ion-content>

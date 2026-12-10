@@ -1,16 +1,17 @@
+<ion-header>
+  <app-header singleLine [title]="'NAV_HELPER' | translate">
+    <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
+  </app-header>
+</ion-header>
 <ion-content>
-  <ion-tabs>
-
-    <ion-tab-bar slot="bottom">
-      <ion-tab-button tab="brew-ratio" tappable>
-        <ion-icon aria-hidden="true" class="menu-icon" name="beanconqueror-percentage" />
-        <ion-label>{{"PAGE_HELPER_BREW_RATIO" | translate}}</ion-label>
-      </ion-tab-button>
-      <ion-tab-button tab="water-hardness" tappable>
-        <ion-icon aria-hidden="true" class="menu-icon" name="water-outline" />
-        <ion-label>{{"WATER_SECTION.NAV_WATER" | translate}}</ion-label>
-      </ion-tab-button>
-    </ion-tab-bar>
-
-  </ion-tabs>
+  <ion-list class="bq-rows" inset>
+    @for (row of rows; track row.link) {
+      <ion-item [rowLink]="row.link" detail="true" [lines]="$last ? 'none' : 'full'">
+        <ion-label>
+          {{ row.title | translate }}
+          <p>{{ row.description | translate }}</p>
+        </ion-label>
+      </ion-item>
+    }
+  </ion-list>
 </ion-content>

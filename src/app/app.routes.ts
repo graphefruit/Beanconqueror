@@ -44,7 +44,6 @@ export const routes: Routes = withAppReadyResolver([
   },
   {
     path: 'helper',
-    loadComponent: () => import('./helper/helper.page'),
     loadChildren: () => import('./helper/helper.routes'),
   },
   {

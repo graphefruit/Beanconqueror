@@ -65,7 +65,6 @@ import { BrewBeverageQuantityCalculatorComponent } from '../../../app/brew/brew-
 import { BrewBrixCalculatorComponent } from '../../../app/brew/brew-brix-calculator/brew-brix-calculator.component';
 import { BrewFlowComponent } from '../../../app/brew/brew-flow/brew-flow.component';
 import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-controls/brew-maximize-controls.component';
-import { BrewRatioCalculatorComponent } from '../../../app/brew/brew-ratio-calculator/brew-ratio-calculator.component';
 import {
   aroundBlocks,
   BREW_FORM_FIELDS,
@@ -1780,32 +1779,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public hasWaterEntries(): boolean {
     return hasChoosableWater(this.uiWaterStorage.getAllEntries(), this.isEdit);
-  }
-
-  public async brewRatioCalculator() {
-    let waterQuantity: number = 0;
-    if (this.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
-      waterQuantity = this.data.brew_beverage_quantity;
-    } else {
-      waterQuantity = this.data.brew_quantity;
-    }
-    const modal = await this.modalController.create({
-      component: BrewRatioCalculatorComponent,
-      cssClass: 'popover-actions',
-      breakpoints: [0, 0.75],
-      // One sheet size only: the drag handle cannot change anything, so it stays
-      // out of the tab order (Ionic 9 makes it a keyboard stop by default).
-      handleBehavior: 'none',
-      initialBreakpoint: 0.75,
-      id: BrewRatioCalculatorComponent.COMPONENT_ID,
-      componentProps: {
-        grindWeight: this.data.grind_weight,
-        waterQuantity: waterQuantity,
-      },
-    });
-    await modal.present();
-
-    const { data } = await modal.onWillDismiss();
   }
 
   public async calculateBrixToTds() {

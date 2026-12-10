@@ -244,11 +244,6 @@
       "count": 1
     }
   },
-  "e2e/helper.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/import-backup.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 3
@@ -430,7 +425,7 @@
   },
   "e2e/screens/shared-overlays.screens.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 2
     }
   },
   "e2e/screens/zone-prep.screens.ts": {
@@ -968,26 +963,6 @@
   },
   "src/app/brew/brew-rating/brew-rating.component.ts": {
     "@angular-eslint/prefer-signals": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/brew/brew-ratio-calculator/brew-ratio-calculator.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@angular-eslint/no-input-rename": {
-      "count": 2
-    },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-signals": {
-      "count": 2
-    },
-    "@typescript-eslint/no-empty-function": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {

@@ -236,7 +236,6 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/components/bean-information/': ['@bean'],
   'src/components/beans/': ['@bean'],
   'src/components/brew-information/': ['@brew'],
-  'src/components/brew-ratio-card/': ['@brew'],
   'src/components/brew-timer/': ['@brew'],
   'src/components/brews/': ['@brew'],
   'src/components/cloud-model-picker/': ['@overlay', '@settings'],

@@ -34,7 +34,6 @@ describe('BrewBeanPartsComponent', () => {
   let emitted: IBrewBeanPart[][];
   let requested: BeanPartScaleRequest[];
   let removed: number[];
-  let ratios: number;
   let chosen: string | undefined;
   let modalProps: Record<string, unknown> | undefined;
   const entries = signal<DeepReadonly<IBean>[]>([]);
@@ -51,7 +50,6 @@ describe('BrewBeanPartsComponent', () => {
     emitted = [];
     requested = [];
     removed = [];
-    ratios = 0;
     fixture.componentInstance.partsChange.subscribe((_p) => {
       emitted.push(_p);
       // As the form does: the parts it is given are the ones emitted.
@@ -62,9 +60,6 @@ describe('BrewBeanPartsComponent', () => {
     );
     fixture.componentInstance.partRemoved.subscribe((_i) =>
       removed.push(_i + emitted.length * 10),
-    );
-    fixture.componentInstance.ratioCalculatorRequested.subscribe(
-      () => ratios++,
     );
     // Attached, so that the focus can move and the tabs are laid out.
     document.body.appendChild(fixture.nativeElement as HTMLElement);
@@ -510,7 +505,7 @@ describe('BrewBeanPartsComponent', () => {
   });
 
   describe('totals', () => {
-    it('shows the ground coffee total with the ratio calculator', () => {
+    it('shows the ground coffee total', () => {
       const host = create([
         { bean: 'A', grind_weight: 9 },
         { bean: 'B', grind_weight: 8.5 },
@@ -520,10 +515,6 @@ describe('BrewBeanPartsComponent', () => {
       expect(total.textContent).toContain('BREW_DATA_GRIND_WEIGHT_TOTAL');
       expect(total.textContent).toContain('17.5');
       expect(total.textContent).not.toContain('BREW_DATA_BEAN_WEIGHT_IN_TOTAL');
-      total
-        .querySelector<HTMLElement>('[aria-label="A11Y.BREW_RATIO_CALCULATOR"]')
-        .click();
-      expect(ratios).toBe(1);
     });
 
     it('shows the bean weight total when the bean weight is shown', () => {
@@ -538,9 +529,6 @@ describe('BrewBeanPartsComponent', () => {
       expect(total.textContent).toContain('BREW_DATA_BEAN_WEIGHT_IN_TOTAL');
       expect(total.textContent).toContain('19');
       expect(total.textContent).not.toContain('BREW_DATA_GRIND_WEIGHT_TOTAL');
-      expect(
-        total.querySelector('[aria-label="A11Y.BREW_RATIO_CALCULATOR"]'),
-      ).toBeNull();
     });
 
     it('shows no totals when neither weight is shown', () => {

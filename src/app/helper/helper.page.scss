@@ -1,0 +1,28 @@
+// A narrow column on a tablet: the rows are short (V5 T14).
+:host {
+  --bq-content-max-width: var(--bq-pane-max-width);
+}
+
+// Name 16/600, the line below it 14/400 (V5 T14); at least 56 high, above
+// the 48 of the card rows (_bq-blocks.scss).
+.bq-rows ion-item {
+  --min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+}
+
+// 8 above and below the text on the label: Ionic gives the row's inner box
+// the minimum height, too, so a padding on the row would add to it.
+ion-label {
+  margin: var(--bq-space-2) 0;
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: var(--bq-leading-body);
+  white-space: normal;
+
+  p {
+    margin: var(--bq-text-gap) 0 0;
+    font-size: var(--bq-type-caption);
+    font-weight: 400;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+}

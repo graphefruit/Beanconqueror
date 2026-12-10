@@ -223,7 +223,6 @@ test('Tab reaches the buttons beside a field right after the field', async ({
   const controls = [
     page.getByRole('button', { name: /^Bean Type, / }),
     brewField(page, 'Ground Coffee (gr)'),
-    page.getByRole('button', { name: 'Brew ratio calculator' }),
     page.getByRole('button', { name: /^Grinder, / }),
     brewField(page, WATER),
     brewField(page, BEVERAGE),
@@ -247,5 +246,5 @@ test('Tab reaches the buttons beside a field right after the field', async ({
   expect(
     await tabOrder(page, controls, 80),
     'controls in the order Tab reaches them',
-  ).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  ).toEqual([0, 1, 2, 3, 4, 5]);
 });
