@@ -41,11 +41,11 @@
   }
 }
 
-// Below the title, on its gutter; at large text the parts go below each
+// Right below the title in the head; at large text the parts go below each
 // other instead of being cut.
 .subtitle {
   margin: 0;
-  padding: 0 var(--bq-gutter) var(--bq-space-2);
+  padding-block-end: var(--bq-space-1);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);

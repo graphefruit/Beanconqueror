@@ -106,20 +106,21 @@ export function moveInMenu(event: KeyboardEvent): void {
   imports: [TranslatePipe, IonIcon, SheetHeadComponent],
   styleUrl: './action-sheet.component.scss',
   template: `
-    <app-sheet-head [title]="title()" (closed)="close($event, 'cancel')" />
-    @if (subtitle().length > 0) {
-      <p class="subtitle" id="action-sheet-subtitle">
-        <span aria-hidden="true">
-          @for (part of subtitle(); track $index; let last = $last) {
-            <span class="part">{{ part }}</span>
-            @if (!last) {
-              <span class="dot"> · </span>
+    <app-sheet-head [title]="title()" (closed)="close($event, 'cancel')">
+      @if (subtitle().length > 0) {
+        <p class="subtitle">
+          <span aria-hidden="true">
+            @for (part of subtitle(); track $index; let last = $last) {
+              <span class="part">{{ part }}</span>
+              @if (!last) {
+                <span class="dot"> · </span>
+              }
             }
-          }
-        </span>
-        <span class="visually-hidden">{{ subtitleSaid() }}</span>
-      </p>
-    }
+          </span>
+          <span class="visually-hidden">{{ subtitleSaid() }}</span>
+        </p>
+      }
+    </app-sheet-head>
     <!-- A menu holds its entries only: the state of a group stands before
          it, and the group points to it. -->
     @for (group of shown(); track $index) {
@@ -205,14 +206,18 @@ export class ActionSheetComponent {
       },
       id: options.id,
       cssClass: ['bq-sheet', 'bq-action-sheet'],
-      htmlAttributes: {
-        'aria-label': options.title,
-        ...(described ? { 'aria-describedby': 'action-sheet-subtitle' } : {}),
-      },
+      htmlAttributes: { 'aria-label': options.title },
       ...(options.tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
     });
     await modal.present();
     hideSheetHandle(modal);
+    // The dialog role sits inside the shadow root of the modal, which no id
+    // of the line reaches; so the dialog carries the line as said.
+    if (described && options.subtitleSaid) {
+      modal.shadowRoot
+        ?.querySelector('[role="dialog"]')
+        ?.setAttribute('aria-description', options.subtitleSaid);
+    }
     modal.querySelector<HTMLElement>('h1')?.focus();
     const { role } = await modal.onWillDismiss();
     const roles = options

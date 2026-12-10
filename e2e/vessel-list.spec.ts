@@ -8,6 +8,7 @@ import {
   cardSubline,
   listCard,
   listNames,
+  openCardMenu,
 } from './support/list-cards';
 import { readStoredValue } from './support/stored-values';
 import { toast, toastButton } from './support/toast';
@@ -137,7 +138,12 @@ test('deleting a vessel with brews asks first: cancel, archive instead, or reset
     name: `Delete “${VESSELS.carafe}”?`,
   });
 
-  await cardAction(page, VESSELS.carafe, 'Delete');
+  await openCardMenu(page, VESSELS.carafe);
+  // The sheet is described by the line below its title, read in words.
+  await expect(
+    page.getByRole('dialog', { name: VESSELS.carafe }),
+  ).toHaveAccessibleDescription('238 grams, 3 brews');
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await expect(question).toBeVisible();
   await expect(
     page.getByText(

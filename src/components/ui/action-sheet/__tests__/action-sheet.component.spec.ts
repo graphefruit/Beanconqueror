@@ -97,7 +97,8 @@ describe('ActionSheetComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const line = element.querySelector('#action-sheet-subtitle');
+    // In the head, right below the title.
+    const line = element.querySelector('app-sheet-head h1 + .subtitle');
     expect(
       [...line.querySelectorAll('[aria-hidden="true"] .part')].map(
         (part) => part.textContent,
@@ -194,9 +195,16 @@ describe('ActionSheetComponent.pick', () => {
     heading.tabIndex = -1;
     element.appendChild(heading);
     document.body.appendChild(element);
+    // Ionic gives the role of the dialog to a wrapper in its shadow root.
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.appendChild(document.createElement('slot'));
+    element.attachShadow({ mode: 'open' }).appendChild(dialog);
     return {
       element,
       heading,
+      dialog,
+      shadowRoot: element.shadowRoot,
       present: jasmine.createSpy('present').and.resolveTo(),
       onWillDismiss: jasmine.createSpy('onWillDismiss').and.resolveTo({ role }),
       querySelector: (selector: string) => element.querySelector(selector),
@@ -234,6 +242,7 @@ describe('ActionSheetComponent.pick', () => {
     expect(options.breakpoints).toEqual([0, 1]);
     expect(options.initialBreakpoint).toBe(1);
     expect(options.htmlAttributes).toEqual({ 'aria-label': 'Niche Zero' });
+    expect(modal.dialog.hasAttribute('aria-description')).toBeFalse();
     expect(options.componentProps).toEqual({
       title: 'Niche Zero',
       groups: jasmine.anything(),
@@ -256,10 +265,10 @@ describe('ActionSheetComponent.pick', () => {
     });
 
     const options = modals.create.calls.mostRecent().args[0];
-    expect(options.htmlAttributes).toEqual({
-      'aria-label': 'Hario-Kanne',
-      'aria-describedby': 'action-sheet-subtitle',
-    });
+    expect(options.htmlAttributes).toEqual({ 'aria-label': 'Hario-Kanne' });
+    expect(modal.dialog.getAttribute('aria-description')).toBe(
+      '238 Gramm, 312 Brühungen',
+    );
     expect(options.componentProps).toEqual({
       title: 'Hario-Kanne',
       groups: jasmine.anything(),
