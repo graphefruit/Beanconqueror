@@ -1,9 +1,11 @@
 import { TranslatedText } from '../delete-rules';
+import { pluralKey } from './plural-key';
 
-/** `prefix_ONE` or `prefix_OTHER` with the count, for texts with a number. */
-export function countKey(prefix: string, count: number): TranslatedText {
-  return {
-    key: `${prefix}_${count === 1 ? 'ONE' : 'OTHER'}`,
-    params: { count },
-  };
+/** The plural form of `prefix` for `count` in `language`, with the count. */
+export function countKey(
+  prefix: string,
+  count: number,
+  language: string,
+): TranslatedText {
+  return { key: pluralKey(prefix, count, language), params: { count } };
 }

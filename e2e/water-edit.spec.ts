@@ -122,7 +122,9 @@ test('duplicating a water opens a copy without its photos, saved as a water of i
 }) => {
   const data = createWaterDataSet();
   const tap = data.WATER.find((water) => water.name === WATERS.tap)!;
-  tap.attachments = [`${baseURL}/assets/img/empirical_water_spring.png`];
+  tap.attachments = [
+    `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
+  ];
   await startWithWaters(page, data);
 
   await waterAction(page, WATERS.tap, 'Duplicate');
@@ -156,9 +158,10 @@ test('the photo made the cover photo comes first once the water is saved', async
   baseURL,
 }) => {
   const data = createWaterDataSet();
-  const photos = ['empirical_water_spring', 'empirical_water_glacial'].map(
-    (name) => `${baseURL}/assets/img/${name}.png`,
-  );
+  const photos = [
+    'water-presets/empirical-water-spring',
+    'water-presets/empirical-water-glacial',
+  ].map((name) => `${baseURL}/assets/img/${name}.png`);
   data.WATER.find((water) => water.name === WATERS.bottled)!.attachments = [
     ...photos,
   ];

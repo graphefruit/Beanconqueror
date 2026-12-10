@@ -32,11 +32,7 @@
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text">{{brewCount()}}</div>
             <div class="card-subtitle-text">
-              @if(brewCount() === 1) {
-              <span>{{"PAGE_HOME_TOTAL_BREW" | translate}}</span>
-              } @else {
-              <span>{{"PAGE_HOME_TOTAL_BREWS" | translate}}</span>
-              }
+              {{"DASHBOARD.BREWS" | pluralKey: brewCount() | translate}}
             </div>
           </ion-card-header>
         </ion-card>
@@ -46,7 +42,7 @@
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text">{{withoutCoffee().amount}}</div>
             <div class="card-subtitle-text">
-              {{withoutCoffee().unit | translate}} {{"WITHOUT_COFFEE" | translate}}
+              {{withoutCoffee().key | translate}}
             </div>
           </ion-card-header>
         </ion-card>
@@ -58,11 +54,7 @@
           <ion-card-header class="ion-no-padding ion-no-margin">
             <div class="card-title-text">{{beanCount()}}</div>
             <div class="card-subtitle-text">
-              @if(beanCount() === 1) {
-              <span>{{"PAGE_HOME_BEAN_EXPLORED" | translate}}</span>
-              } @else {
-              <span>{{"PAGE_HOME_BEANS_EXPLORED" | translate}}</span>
-              }
+              {{"DASHBOARD.BEANS_EXPLORED" | pluralKey: beanCount() | translate}}
             </div>
           </ion-card-header>
         </ion-card>

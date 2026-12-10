@@ -12,6 +12,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../../services/machine-link.service';
+import { pluralKey } from '../../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 
 type ProfilesState =
@@ -79,9 +80,11 @@ export class MachineMeticulousSectionComponent implements OnInit {
     if (count === 0) {
       return 'PREPARATION_MACHINE_PROFILES_NONE';
     }
-    return count === 1
-      ? 'PREPARATION_MACHINE_PROFILES_ONE'
-      : 'PREPARATION_MACHINE_PROFILES_OTHER';
+    return pluralKey(
+      'PREPARATION_MACHINE_PROFILES',
+      count,
+      this.translate.getCurrentLang() ?? 'en',
+    );
   });
   protected readonly noteKey = computed(() => {
     switch (this.state().kind) {

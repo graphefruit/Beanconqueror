@@ -118,7 +118,7 @@ export class UIStorage {
   private async displayIOSIndexedDBIssue() {
     const { UIAlert } = await import('./uiAlert');
     await UIAlert.getInstance()?.showIOSIndexedDBIssues(
-      'IOS_DATABASE_ISSUE_DESCRIPTION',
+      'IOS_DATABASE_ISSUE_RESTART_MESSAGE',
       'IOS_DATABASE_ISSUE_TITLE',
       true,
     );

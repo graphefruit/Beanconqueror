@@ -1,14 +1,23 @@
 import { WATER_ACTION } from '../../../enums/water/waterActions';
-import { WATER_CARD_BAR, waterMenu } from '../water-action-rules';
+import { waterCardBar, waterMenu } from '../water-action-rules';
 
 const A = WATER_ACTION;
 const roles = (entries: readonly { role: WATER_ACTION }[]) =>
   entries.map((entry) => entry.role);
 const groups = (entries: { role: WATER_ACTION }[][]) => entries.map(roles);
 
-describe('WATER_CARD_BAR', () => {
+describe('waterCardBar', () => {
   it('offers edit and details, the main action of a water (V5 T1), never deleting', () => {
-    expect(roles(WATER_CARD_BAR)).toEqual([A.EDIT, A.DETAIL]);
+    expect(roles(waterCardBar({ finished: false }))).toEqual([
+      A.EDIT,
+      A.DETAIL,
+    ]);
+  });
+
+  it('offers edit and restoring for an archived water (V4 K3)', () => {
+    const bar = waterCardBar({ finished: true });
+    expect(roles(bar)).toEqual([A.EDIT, A.UNARCHIVE]);
+    expect(bar[1].translationKey).toBe('WATER_UNARCHIVE');
   });
 });
 

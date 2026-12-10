@@ -21,6 +21,7 @@ import { waterOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
+import { ActiveChipsComponent } from '../../../components/ui/active-chips/active-chips.component';
 import { AddButtonComponent } from '../../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../../components/ui/archive-row/archive-row.component';
 import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
@@ -82,6 +83,7 @@ type WaterEntry = DeepReadonly<IWater>;
     IonIcon,
     ListHeadComponent,
     AddButtonComponent,
+    ActiveChipsComponent,
     EmptyStateComponent,
     ArchiveRowComponent,
     GroupHeadComponent,

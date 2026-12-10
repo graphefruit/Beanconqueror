@@ -34,7 +34,7 @@ import { DEVICE_LOG_OF_KIND } from './devices';
       (click)="pane?.open('logs', log().id)"
     >
       <ion-label class="ion-text-wrap">
-        {{ 'DEVICES.LOG' | translate }}
+        {{ 'DEVICES.THIS_DEVICE_LOG' | translate }}
         <p class="bq-state">{{ state() | translate }}</p>
       </ion-label>
     </ion-item>
@@ -49,6 +49,8 @@ export class DeviceLogLinkComponent {
   protected readonly logsPath = LOGS_PATH;
   protected readonly log = computed(() => DEVICE_LOG_OF_KIND[this.kind()]);
   protected readonly state = computed(() =>
-    this.settings()[this.log().field] ? 'DEVICES.LOG_ON' : 'DEVICES.LOG_OFF',
+    this.settings()[this.log().field]
+      ? 'DEVICES.THIS_DEVICE_LOG_STATE_ON'
+      : 'DEVICES.THIS_DEVICE_LOG_STATE_OFF',
   );
 }

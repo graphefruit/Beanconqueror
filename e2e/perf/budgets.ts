@@ -172,10 +172,14 @@ export const BUDGETS: Record<PerfTier, Budget> = {
  * so that sum jumps on a machine that is not idle.
  *
  * The maximized test starts its windows only after the graph is maximized, so both windows show
- * the maximized graph; the brew runs from before. Its late window still costs more than the early
- * one (frames of 42 to 43 ms against 24 to 26 ms, p95), so the maximized graph gets slower the
- * longer the brew runs. That growth is what the graph relief has to bring down; lower the budgets
- * then.
+ * the maximized graph; the brew runs from before. Its late window used to cost more than the early
+ * one (p95 frames of 42 to 49 ms against 24 to 31 ms): the brew form's graph went on drawing
+ * underneath, and the simulation threw pressure and temperature across the whole axis every
+ * 100 ms, so the software rasterizer of headless Chromium filled ever more zigzag lines. Since the
+ * form's graph pauses while maximized and the simulation wanders like a real reading, the
+ * maximized budgets come from three runs of the production build on the same machine
+ * (2026-12-07, machine 11 to 19 % busy): p95 frames 18 ms in both windows, no long task; before,
+ * in a run at 27 % busy, 27 / 45 ms and 712 ms of long tasks in the late window.
  */
 export interface LiveGraphBudget {
   /** 95th percentile of the frame intervals. */
@@ -196,10 +200,10 @@ export const LIVE_GRAPH_BUDGETS: Record<'form' | 'maximized', LiveGraphBudget> =
       longestPaintGap: 170, // 119
     },
     maximized: {
-      p95Frame: 56, // 43
-      longestFrame: 100, // 47
+      p95Frame: 24, // 18
+      longestFrame: 90, // 33
       longTasksTotal: 50, // 0
-      longestPaintGap: 180, // 130
+      longestPaintGap: 170, // 117
     },
   };
 

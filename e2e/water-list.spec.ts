@@ -4,7 +4,9 @@ import { expect, test } from './fixtures';
 import { expectScreenContract } from './support/a11y-contract';
 import {
   createWaterDataSet,
+  openWaterCard,
   startWithWaters,
+  storedWater,
   waterArchiveRow,
   waterCard,
   waterCardButton,
@@ -25,17 +27,22 @@ import {
 const subline = (page: Page, name: string) =>
   waterSubline(waterCard(page, name));
 
-test('the water page lists the current waters by name with hardness, alkalinity and brews', async ({
+test('the water page lists the current waters used last first with hardness, alkalinity and brews', async ({
   page,
 }) => {
   await startWithWaters(page);
 
-  // Sorted by the language: "Öko-Quelle" comes with the O.
+  // Used last first (V4 K3); the unused one last.
   expect(await waterNames(page)).toEqual([
+    WATERS.tap,
     WATERS.bottled,
     WATERS.spring,
-    WATERS.tap,
   ]);
+  await expect(
+    page.getByRole('button', {
+      name: 'Sort and filter, sorted by Used last first',
+    }),
+  ).toBeVisible();
   await expectScreenContract(page, { heading: 'Water' });
 
   // A unit shared by hardness and alkalinity is named once, at the end, in
@@ -122,13 +129,18 @@ test('the archive row counts the archived waters, shows them and Back leaves the
   await waterArchiveRow(page).click();
 
   await expect.poll(() => waterNames(page)).toEqual([WATERS.archived]);
-  // The page is the archive: its title, no "+".
+  // A state of the same list: its title, the chip "Archive ×" and the "+",
+  // which adds a current water (V4 K3).
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Archive' }),
+    page.getByRole('heading', { level: 1, name: 'Water' }),
   ).toBeVisible();
   await expect(
+    page.getByRole('button', { name: 'Archive, remove filter' }),
+  ).toBeVisible();
+  await expect(page.getByText('1 of 4 waters')).toBeVisible();
+  await expect(
     page.getByRole('button', { name: 'Add water', exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(waterCardButton(page, WATERS.archived)).toBeFocused();
   await expect(waterCardButton(page, WATERS.archived)).toHaveAccessibleName(
     /, 1 brew, archived$/,
@@ -138,8 +150,36 @@ test('the archive row counts the archived waters, shows them and Back leaves the
   await page.getByRole('button', { name: 'Back to Water' }).click();
   await expect
     .poll(() => waterNames(page))
-    .toEqual([WATERS.bottled, WATERS.spring, WATERS.tap]);
-  await expect(waterArchiveRow(page)).toBeVisible();
+    .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
+  // The focus lands on the way back to the archive (V4 2.1).
+  await expect(waterArchiveRow(page)).toBeFocused();
+
+  // The chip leaves the archive, too.
+  await waterArchiveRow(page).click();
+  await page.getByRole('button', { name: 'Archive, remove filter' }).click();
+  await expect
+    .poll(() => waterNames(page))
+    .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
+});
+
+test('an archived water is restored from the bar of its card', async ({
+  page,
+}) => {
+  await startWithWaters(page);
+  await waterArchiveRow(page).click();
+  await openWaterCard(page, WATERS.archived);
+
+  // Edit · Restore · "…" (V4 K3): Restore in place of Details.
+  const card = waterCard(page, WATERS.archived);
+  await expect(card.getByRole('button', { name: 'Details' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Restore', exact: true }).click();
+
+  await expect
+    .poll(async () => (await storedWater(page, WATERS.archived))?.finished)
+    .toBe(false);
+  // The archive is empty: the current waters show.
+  await expect.poll(() => waterNames(page)).toContain(WATERS.archived);
+  await expect(waterArchiveRow(page)).toHaveCount(0);
 });
 
 test('the search finds archived waters, too, under their own head', async ({
@@ -168,9 +208,9 @@ test('without archived waters shown the list has no archive row', async ({
   );
 
   expect(await waterNames(page)).toEqual([
+    WATERS.tap,
     WATERS.bottled,
     WATERS.spring,
-    WATERS.tap,
   ]);
   await expect(waterArchiveRow(page)).toHaveCount(0);
 });

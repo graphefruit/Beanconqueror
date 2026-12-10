@@ -52,6 +52,15 @@ describe('sortedByUse', () => {
     ]);
   });
 
+  it('takes an entry without a name, as stored data may have it, as named ""', () => {
+    const nameless = { config: { uuid: 'x' } } as unknown as ReturnType<
+      typeof entry
+    >;
+    expect(
+      sortedByUse([entry('Brita'), nameless], new Map(), 'lastUsed', false),
+    ).toEqual([nameless, entry('Brita')]);
+  });
+
   it('leaves the entries it was given as they were', () => {
     sortedByUse(entries, usage, 'brews', false);
     expect(names(entries)).toEqual(['Volvic', 'Brita', 'Tap']);

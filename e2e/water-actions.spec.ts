@@ -139,7 +139,7 @@ test('archiving a water offers Undo, resets the brew filter and moves the focus 
   await waterAction(page, WATERS.bottled, 'Archive');
 
   await expect(toast(page, `“${WATERS.bottled}” archived`)).toBeVisible();
-  expect(await waterNames(page)).toEqual([WATERS.spring, WATERS.tap]);
+  expect(await waterNames(page)).toEqual([WATERS.tap, WATERS.spring]);
   await expect(waterCardButton(page, WATERS.spring)).toBeFocused();
   await expect
     .poll(async () => (await storedWater(page, WATERS.bottled))?.finished)
@@ -159,7 +159,7 @@ test('archiving a water offers Undo, resets the brew filter and moves the focus 
 
   await expect
     .poll(() => waterNames(page))
-    .toEqual([WATERS.bottled, WATERS.spring, WATERS.tap]);
+    .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
   const stored = await storedWater(page, WATERS.bottled);
   expect(stored?.finished).toBe(false);
   expect(stored?.config.uuid).toBe(bottled.config.uuid);
@@ -192,8 +192,9 @@ test('a water without brews is deleted without a question once Undo is gone', as
 
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(toast(page, `“${WATERS.spring}” deleted`)).toBeVisible();
-  expect(await waterNames(page)).toEqual([WATERS.bottled, WATERS.tap]);
-  await expect(waterCardButton(page, WATERS.tap)).toBeFocused();
+  // The last card left: the focus goes to the one before it.
+  expect(await waterNames(page)).toEqual([WATERS.tap, WATERS.bottled]);
+  await expect(waterCardButton(page, WATERS.bottled)).toBeFocused();
   // Nothing is deleted while Undo is offered.
   expect(await storedWaters(page)).toEqual(data.WATER);
 

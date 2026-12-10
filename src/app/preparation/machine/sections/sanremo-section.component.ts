@@ -34,6 +34,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
+import { pluralKey } from '../../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { profileCounts } from '../../../../stores/sanremo/profile-list-rules';
 import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
@@ -944,9 +945,7 @@ export class MachineSanremoSectionComponent {
           : 'SANREMO_MACHINE_SCHEDULE_OFF',
       ),
       this.text(
-        windows.length === 1
-          ? 'SANREMO_MACHINE_WINDOWS_ONE'
-          : 'SANREMO_MACHINE_WINDOWS_OTHER',
+        pluralKey('SANREMO_MACHINE_WINDOWS', windows.length, this.language()),
         { count: windows.length },
       ),
     ];

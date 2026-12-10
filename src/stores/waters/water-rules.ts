@@ -32,47 +32,16 @@ export function waterLists<W extends WaterFields<'name' | 'finished'>>(
   };
 }
 
-/** The name of the icon of a water type; custom water has the drop. */
-export function waterIcon(type: WATER_TYPES | undefined): string {
-  switch (type) {
-    case WATER_TYPES.THIRD_WAVE_WATER_CLASSIC_LIGHT_ROAST_PROFILE:
-      return 'beanconqueror-third-wave-water-classic-light-roast-profile';
-    case WATER_TYPES.THIRD_WAVE_WATER_MEDIUM_ROAST_PROFILE:
-      return 'beanconqueror-third-wave-water-medium-roast-profile';
-    case WATER_TYPES.THIRD_WAVE_WATER_DARK_ROAST_PROFILE:
-      return 'beanconqueror-third-wave-water-dark-roast-profile';
-    case WATER_TYPES.THIRD_WAVE_WATER_ESPRESSO_MACHINE_PROFILE:
-      return 'beanconqueror-third-wave-water-espresso-machine-profile';
-    case WATER_TYPES.THIRD_WAVE_WATER_COLD_BREW_PROFILE:
-      return 'beanconqueror-third-wave-water-cold-brew-profile';
-    case WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE:
-      return 'beanconqueror-third-wave-water-low-acid-profile';
-    case WATER_TYPES.PURE_COFFEE_WATER:
-      return 'beanconqueror-pure-coffee-water';
-    default:
-      return 'water-outline';
-  }
-}
-
-/** What the card shows of a water type beside its use. */
-export type WaterSymbol =
-  | { readonly kind: 'icon'; readonly name: string }
-  | { readonly kind: 'image'; readonly src: string };
-
 /**
- * The icon of a recipe or the picture of an empirical water for the card; a
- * custom water has none.
+ * The picture of a profile in the list of profiles: its packing, made small
+ * for lists (V4 K3: 96 px); custom water has none and shows the drop.
  */
-export function waterSymbol(
+export function waterPicture(
   type: WATER_TYPES | undefined,
-): WaterSymbol | undefined {
-  if (type === WATER_TYPES.CUSTOM_WATER) {
-    return undefined;
-  }
-  if (type?.startsWith('EMPIRICAL')) {
-    return { kind: 'image', src: `assets/img/${type.toLowerCase()}.png` };
-  }
-  return { kind: 'icon', name: waterIcon(type) };
+): string | undefined {
+  return type === undefined || type === WATER_TYPES.CUSTOM_WATER
+    ? undefined
+    : `assets/img/water-presets/${type.toLowerCase().replaceAll('_', '-')}.png`;
 }
 
 /** The unit of the TDS as the details show it, like "ppm". */

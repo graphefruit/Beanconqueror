@@ -150,7 +150,7 @@ describe('brew share card rules', () => {
       ['BREW_DATA_PREPARATION_METHOD', 'V60'],
       ['BREW_DATA_MILL', 'Comandante'],
       ['BREW_DATA_IN_OUT_BR', '18gr / 300gr (1 / 16.67)'],
-      ['BREW_BEAN_SHARES', 'Yirgacheffe 9 g, Brazil 9 g'],
+      ['BREW_BEAN_PART_AMOUNTS', 'Yirgacheffe 9 g, Brazil 9 g'],
       ['BREW_DATA_TIME', '02:47'],
     ]);
   });

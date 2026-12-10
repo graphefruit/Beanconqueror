@@ -266,7 +266,7 @@ test('a photo that loads late moves the cards below it', async ({
   page,
   baseURL,
 }) => {
-  const photoUrl = `${baseURL}/assets/img/empirical_water_spring.png`;
+  const photoUrl = `${baseURL}/assets/img/water-presets/empirical-water-spring.png`;
   await page.route(photoUrl, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     await route.continue();

@@ -203,9 +203,10 @@ test('the photo made the cover photo comes first once the grinder is saved', asy
   baseURL,
 }) => {
   const data = createMillDataSet();
-  const photos = ['empirical_water_spring', 'empirical_water_glacial'].map(
-    (_name) => `${baseURL}/assets/img/${_name}.png`,
-  );
+  const photos = [
+    'water-presets/empirical-water-spring',
+    'water-presets/empirical-water-glacial',
+  ].map((_name) => `${baseURL}/assets/img/${_name}.png`);
   data.MILL.find((mill) => mill.name === MILLS.electric)!.attachments = [
     ...photos,
   ];

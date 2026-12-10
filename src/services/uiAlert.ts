@@ -272,7 +272,7 @@ export class UIAlert {
       backdropDismiss: false,
       buttons: [
         {
-          text: this.translate.instant('RELOAD_APP'),
+          text: this.translate.instant('IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON'),
           handler: () => {
             window.location.reload();
             return false;

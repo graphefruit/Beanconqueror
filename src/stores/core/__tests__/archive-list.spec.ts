@@ -10,7 +10,14 @@ describe('archiveListRows', () => {
   const lists = {
     open: [grinder('Comandante C40'), grinder('Niche Zero')],
     archive: [grinder('Zassenhaus'), grinder('Comandante MK3')],
+    all: [] as ReturnType<typeof grinder>[],
   };
+  lists.all = [
+    lists.open[0],
+    lists.archive[1],
+    lists.open[1],
+    lists.archive[0],
+  ];
 
   it('ends the current grinders with the row of the archive (V5 T10)', () => {
     expect(archiveListRows(lists, 'open', '', true)).toEqual([
@@ -47,7 +54,17 @@ describe('archiveListRows', () => {
     ]);
   });
 
-  it('shows the archive as its own list, titled by the page: no head that a message for no hits would stand above', () => {
+  it('shows current and archived grinders together in the order given, without the archive row (V4 C6 "All")', () => {
+    expect(archiveListRows(lists, 'all', '', true)).toEqual(
+      lists.all.map(card),
+    );
+    expect(archiveListRows(lists, 'all', 'coman', true)).toEqual([
+      card(lists.open[0]),
+      card(lists.archive[1]),
+    ]);
+  });
+
+  it('shows the archive as a state of the list: no head that a message for no hits would stand above', () => {
     expect(archiveListRows(lists, 'archive', '', true)).toEqual([
       card(lists.archive[0]),
       card(lists.archive[1]),

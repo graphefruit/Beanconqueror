@@ -31,6 +31,7 @@ import { BrewInformationComponent } from '../../components/brew-information/brew
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { environment } from '../../environments/environment';
+import { PluralKeyPipe } from '../../pipes/plural-key';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UnwrappedService } from '../../services/unwrapped/unwrapped.service';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
@@ -63,6 +64,7 @@ import { UnwrappedModalComponent } from '../unwrapped/unwrapped-modal.component'
     RouterLink,
     BrewInformationComponent,
     TranslatePipe,
+    PluralKeyPipe,
     HeaderComponent,
     HeaderButtonComponent,
     IonHeader,
@@ -106,7 +108,11 @@ export class DashboardPage {
 
   public readonly withoutCoffee = computed(() => {
     this.clock();
-    return timeSinceLastBrew(this.overview().lastBrewAt, moment().unix());
+    return timeSinceLastBrew(
+      this.overview().lastBrewAt,
+      moment().unix(),
+      this.settings().language,
+    );
   });
 
   public readonly beansLeft = computed(() =>

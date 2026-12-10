@@ -16,6 +16,17 @@
   </ion-toolbar>
 </ion-header>
 <ion-content>
+  @if (searchable()) {
+    <ion-searchbar
+      class="search bq-field"
+      [placeholder]="'PREPARATION_FORM_TOOLS_SEARCH' | translate"
+      [value]="query()"
+      (ionInput)="query.set($event.detail.value ?? '')"
+    />
+    @if (searchText() && found().length === 0) {
+      <p class="none">{{ 'PREPARATION_FORM_TOOLS_SEARCH_NONE' | translate: { query: searchText() } }}</p>
+    }
+  }
   <ion-list class="bq-rows" inset>
     <ion-item button detail="false" lines="full" class="add" (click)="addTool()">
       <ion-icon slot="start" name="add" aria-hidden="true" />
@@ -27,14 +38,21 @@
   </ion-list>
   @if (archived().length > 0) {
     <ion-list class="bq-rows archive" inset>
-      <ion-item button lines="full" [attr.aria-expanded]="archiveOpen()" (click)="archiveOpen.set(!archiveOpen())">
-        <ion-icon slot="start" name="archive-outline" aria-hidden="true" />
-        <span>{{
-          (archived().length === 1 ? 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE_ONE' : 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE')
-            | translate: { count: archived().length }
-        }}</span>
-      </ion-item>
-      @if (archiveOpen()) {
+      <!-- While searching the archived hits always show: the row is their title, no button. -->
+      @if (searchText()) {
+        <ion-item lines="full">
+          <ion-icon slot="start" name="archive-outline" aria-hidden="true" />
+          <h2 class="archive-title">
+            <ng-container [ngTemplateOutlet]="archiveTitle" />
+          </h2>
+        </ion-item>
+      } @else {
+        <ion-item button lines="full" [attr.aria-expanded]="archiveOpen()" (click)="archiveOpen.set(!archiveOpen())">
+          <ion-icon slot="start" name="archive-outline" aria-hidden="true" />
+          <span><ng-container [ngTemplateOutlet]="archiveTitle" /></span>
+        </ion-item>
+      }
+      @if (archiveShown()) {
         @for (row of archived(); track row.tool.config.uuid) {
           <ng-container *ngTemplateOutlet="toolRow; context: { $implicit: row }" />
         }
@@ -56,3 +74,8 @@
     </ion-button>
   </ion-item>
 </ng-template>
+
+<ng-template #archiveTitle>{{
+  'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE' | pluralKey: archived().length
+    | translate: { count: archived().length }
+}}</ng-template>

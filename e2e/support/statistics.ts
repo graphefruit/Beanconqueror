@@ -28,7 +28,7 @@ export const STATISTIC_MILLS = { hand: 'Hand grinder', electric: 'Electric' };
 export const STATISTIC_PREPARATIONS = { v60: 'V60', aeropress: 'AeroPress' };
 
 /** A same-origin picture, so that nothing leaves the app if a screen shows it. */
-const PHOTO = '/assets/img/empirical_water_spring.png';
+const PHOTO = '/assets/img/water-presets/empirical-water-spring.png';
 
 const unix = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);
 

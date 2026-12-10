@@ -98,11 +98,11 @@ export async function cardAction(
     .click();
 }
 
-/** Picks a place of the bar of an opened card: "Edit" or "Details". */
+/** Picks a place of the bar of an opened card: "Edit", "Details" or "Restore". */
 export async function cardBarAction(
   page: Page,
   name: string,
-  action: 'Edit' | 'Details',
+  action: 'Edit' | 'Details' | 'Restore',
 ): Promise<void> {
   await openListCard(page, name);
   await listCard(page, name)

@@ -26,6 +26,7 @@ import {
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { TEST_TYPE_ENUM } from '../../../enums/settings/refractometer';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { SettingsPatch } from '../../../stores/settings/settings-rules';
 import { openChoice } from '../../settings/group/open-choice';
@@ -54,6 +55,7 @@ const TEST_TYPES: readonly ChoiceOption<TEST_TYPE_ENUM>[] = [
     DeviceLogLinkComponent,
     DeviceResetComponent,
     ChoiceRowComponent,
+    PluralKeyPipe,
     TranslatePipe,
     RangeNameDirective,
     IonAccordion,
