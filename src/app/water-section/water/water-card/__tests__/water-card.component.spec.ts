@@ -96,6 +96,7 @@ describe('WaterCardComponent', () => {
       LAST_USE: 'Zuletzt benutzt',
       EDIT: 'Bearbeiten',
       DETAIL: 'Details',
+      WATER_UNARCHIVE: 'Zurückholen',
     });
     translate.use('de');
   });
@@ -188,5 +189,18 @@ describe('WaterCardComponent', () => {
     expect(action).toHaveBeenCalledOnceWith('DETAIL');
     expect(more).toHaveBeenCalledTimes(1);
     expect(toggled).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers restoring in place of the details on an archived card (V4 K3)', async () => {
+    await show(tap({ finished: true }), true);
+    const action = jasmine.createSpy('action');
+    fixture.componentInstance.action.subscribe(action);
+
+    const buttons = element().querySelectorAll<HTMLButtonElement>(
+      'app-card-actions button',
+    );
+    expect(buttons[1].textContent?.trim()).toBe('Zurückholen');
+    buttons[1].click();
+    expect(action).toHaveBeenCalledOnceWith('UNARCHIVE');
   });
 });

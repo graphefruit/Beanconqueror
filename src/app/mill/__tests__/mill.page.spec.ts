@@ -160,14 +160,16 @@ describe('MillPage', () => {
     expect(kinds()).toEqual(['card', 'archiveRow']);
     shown.showArchive();
     expect(shown.segment()).toBe('archive');
-    // The page is titled "Archive", so no head of its own above the cards.
+    // The same head with the chip "Archive ×", no head above the cards (V4 K10).
     expect(kinds()).toEqual(['card']);
-    expect(shown.listTitle()).toBe('TAB_ARCHIVE');
+    expect(shown.chips()).toEqual([
+      { key: 'show', label: 'PREPARATION_LIST_SHOW_ARCHIVE' },
+    ]);
 
     settings.set({ ...new Settings(), show_archived_mills: false });
     expect(shown.segment()).toBe('open');
     expect(kinds()).toEqual(['card']);
-    expect(shown.listTitle()).toBe('NAV_MILL');
+    expect(shown.chips()).toEqual([]);
   });
 
   it('leaves the archive first on Back to the profile', async () => {
@@ -340,7 +342,7 @@ describe('MillPage', () => {
       expect(element.querySelector('app-add-button button')).toBeNull();
     });
 
-    it('offers no "+" in the archive', async () => {
+    it('offers the "+" in the archive, too (V4 2.8)', async () => {
       TestBed.overrideComponent(MillPage, {
         remove: { imports: [MillDetailComponent, MillFormComponent] },
         add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
@@ -354,7 +356,7 @@ describe('MillPage', () => {
 
       fixture.componentInstance.showArchive();
       fixture.detectChanges();
-      expect(element.querySelector('app-add-button button')).toBeNull();
+      expect(element.querySelector('app-add-button button')).not.toBeNull();
     });
 
     it('edits in the right column from the sheet, which has no details there', async () => {

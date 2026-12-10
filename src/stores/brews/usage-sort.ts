@@ -17,7 +17,8 @@ export function usageComparator<P extends Named>(
   sort: UsageSort,
   usage: ReadonlyMap<string, EquipmentUsage>,
 ): (a: P, b: P) => number {
-  const byName = (a: P, b: P) => a.name.localeCompare(b.name);
+  // Stored data may lack a name.
+  const byName = (a: P, b: P) => (a.name ?? '').localeCompare(b.name ?? '');
   const number = (key: (item: P) => number) => (a: P, b: P) =>
     key(b) - key(a) || byName(a, b);
   switch (sort) {

@@ -189,8 +189,8 @@ test('a water without a name is not added, and closing with input asks first', a
   await dialogsClosed(page);
   expect(await storedWaters(page)).toEqual(data.WATER);
   expect(await waterNames(page)).toEqual([
+    WATERS.tap,
     WATERS.bottled,
     WATERS.spring,
-    WATERS.tap,
   ]);
 });

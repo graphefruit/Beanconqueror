@@ -151,16 +151,38 @@ describe('WaterPage', () => {
 
     entries.set([water('Hand water'), water('Zassenhaus', true)]);
     expect(kinds()).toEqual(['card', 'archiveRow']);
+    expect(shown.chips()).toEqual([]);
     shown.showArchive();
     expect(shown.segment()).toBe('archive');
-    // The page is titled "Archive", so no head of its own above the cards.
+    // The same head with the chip "Archive ×", no head above the cards (V4 K3).
     expect(kinds()).toEqual(['card']);
-    expect(shown.listTitle()).toBe('TAB_ARCHIVE');
+    expect(shown.chips()).toEqual([
+      { key: 'show', label: 'PREPARATION_LIST_SHOW_ARCHIVE' },
+    ]);
+    expect(shown.status()).toBe('WATER_LIST_STATUS_OTHER');
 
+    shown.removeChip();
+    expect(shown.segment()).toBe('open');
+    expect(shown.chips()).toEqual([]);
+
+    shown.showArchive();
     settings.set({ ...new Settings(), show_archived_waters: false });
     expect(shown.segment()).toBe('open');
     expect(kinds()).toEqual(['card']);
-    expect(shown.listTitle()).toBe('WATER_SECTION.NAV_WATER');
+    expect(shown.chips()).toEqual([]);
+  });
+
+  it('says how many waters the archive shows of all (V4 K3 "1 of 2 waters")', () => {
+    TestBed.inject(TranslateService).setTranslation('en', {
+      PREPARATION_LIST_SHOW_ARCHIVE: 'Archive',
+      WATER_LIST_STATUS_OTHER: '{{shown}} of {{total}} waters',
+    });
+    TestBed.inject(TranslateService).use('en');
+    const shown = page();
+    entries.set([water('Hand water'), water('Zassenhaus', true)]);
+    shown.showArchive();
+    expect(shown.chips()).toEqual([{ key: 'show', label: 'Archive' }]);
+    expect(shown.status()).toBe('1 of 2 waters');
   });
 
   it('leaves the archive first on Back to the profile', async () => {
@@ -252,6 +274,20 @@ describe('WaterPage', () => {
     expect(shown.open().size).toBe(0);
   });
 
+  it('restores an archived water from the bar of its card (V4 K3)', async () => {
+    const shown = page();
+    entries.set([water('A'), water('Z', true)]);
+    shown.showArchive();
+    shown.toggle(water('Z', true));
+
+    await shown.act(water('Z', true), 'UNARCHIVE');
+
+    expect(runner.unarchive.calls.allArgs()).toEqual([
+      [{ uuid: 'Z', name: 'Z' }],
+    ]);
+    expect(shown.open().has('Z')).toBeFalse();
+  });
+
   it('adds and edits a water in dialogs and shows its page on a phone', async () => {
     const shown = page();
     await shown.add();
@@ -266,6 +302,24 @@ describe('WaterPage', () => {
       '/home/profile/water',
       'A',
     ]);
+  });
+
+  it('shows the current waters once a water added from the archive is saved', async () => {
+    const shown = page();
+    entries.set([water('A'), water('Z', true)]);
+    shown.showArchive();
+    openForm.and.callFake(async () => {
+      entries.set([water('A'), water('B'), water('Z', true)]);
+    });
+    await shown.add();
+    expect(shown.segment()).toBe('open');
+    expect(names(shown)).toEqual(['A', 'B']);
+
+    // Closed without saving: the archive stays.
+    shown.showArchive();
+    openForm.and.resolveTo();
+    await shown.add();
+    expect(shown.segment()).toBe('archive');
   });
 
   describe('on a wide tablet', () => {
@@ -343,7 +397,7 @@ describe('WaterPage', () => {
       expect(element.querySelector('app-add-button button')).toBeNull();
     });
 
-    it('offers no "+" in the archive', async () => {
+    it('offers the "+" in the archive, too, which adds a current water (V4 K3 2.8)', async () => {
       TestBed.overrideComponent(WaterPage, {
         remove: { imports: [WaterDetailComponent, WaterFormComponent] },
         add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
@@ -357,7 +411,7 @@ describe('WaterPage', () => {
 
       fixture.componentInstance.showArchive();
       fixture.detectChanges();
-      expect(element.querySelector('app-add-button button')).toBeNull();
+      expect(element.querySelector('app-add-button button')).not.toBeNull();
     });
 
     it('edits in the right column from the sheet, which has no details there', async () => {
@@ -429,12 +483,21 @@ describe('WaterPage', () => {
       expect(shown.columns()).toBeFalse();
     });
 
-    it('shows a water just added once it is saved', async () => {
+    it('shows a water just added once it is saved, from the archive, too', async () => {
+      entries.set([water('A'), water('B'), water('C'), water('Z', true)]);
       const shown = withForm(page());
+      shown.showArchive();
       await shown.add();
-      entries.set([water('A'), water('B'), water('C'), water('D')]);
+      entries.set([
+        water('A'),
+        water('B'),
+        water('C'),
+        water('D'),
+        water('Z', true),
+      ]);
       shown.formClosed(true);
       expect(shown.pane().kind).toBe('detail');
+      expect(shown.segment()).toBe('open');
       expect(shown.selected()?.name).toBe('D');
     });
 
@@ -453,7 +516,7 @@ describe('WaterPage', () => {
   });
 
   describe('sort and filter (V4 C6)', () => {
-    it('sorts by brews, last use or name and shows the archive, as the sheet sets it', async () => {
+    it('sorts by last use first, then as the sheet sets it: by brews, by name, the archive or all (V4 K3)', async () => {
       usage.set(
         new Map([
           [
@@ -473,24 +536,29 @@ describe('WaterPage', () => {
         picked: [],
       });
       const shown = page();
-      expect(names(shown)).toEqual(['A', 'B']);
+      // Used last first; B has a brew.
+      expect(names(shown)).toEqual(['B', 'A']);
       expect(shown.filterSay()).toBe('LIST_FILTER_SAY');
 
       await shown.openFilter();
 
       const [, , model, state] = open.calls.mostRecent().args;
       expect(model.sorts.map((sort) => sort.value)).toEqual([
-        'name',
         'lastUsed',
+        'name',
         'brews',
       ]);
       expect(model.shows.map((show) => [show.value, show.count])).toEqual([
         ['open', 2],
         ['archive', 1],
+        ['all', 3],
       ]);
+      expect(model.result({ ...state, show: 'all' })).toBe(
+        'WATER_LIST_COUNT_OTHER',
+      );
       expect(model.groups).toEqual([]);
       expect(state).toEqual({
-        sort: 'name',
+        sort: 'lastUsed',
         reversed: false,
         show: 'open',
         picked: [],
@@ -516,6 +584,27 @@ describe('WaterPage', () => {
       });
       await shown.openFilter();
       expect(names(shown)).toEqual(['B', 'A']);
+
+      // All: current and archived waters in one order, with the chip "All ×".
+      open.and.resolveTo({
+        sort: 'name',
+        reversed: false,
+        show: 'all',
+        picked: [],
+      });
+      await shown.openFilter();
+      expect(shown.segment()).toBe('all');
+      expect(names(shown)).toEqual(['A', 'B', 'Z']);
+      expect(shown.rows().map((row) => row.kind)).toEqual([
+        'card',
+        'card',
+        'card',
+      ]);
+      expect(shown.chips()).toEqual([
+        { key: 'show', label: 'PREPARATION_LIST_SHOW_ALL' },
+      ]);
+      expect(await shown.mayLeave('/home/profile')).toBeFalse();
+      expect(shown.segment()).toBe('open');
     });
 
     it('keeps the list as it was when the sheet closes without its button', async () => {

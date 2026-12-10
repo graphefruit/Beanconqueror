@@ -6,6 +6,8 @@ import { nameMatches } from './name-match';
  */
 
 export type ListSegment = 'open' | 'archive';
+/** What the list shows (V4 C6 "Show"): current, archived or all entries. */
+export type ListShow = ListSegment | 'all';
 
 interface Named {
   readonly name?: string;
@@ -35,11 +37,12 @@ export function nameMatching<T extends { readonly name?: string }>(
  * The rows for the entries found by `query`: the current ones, ending with
  * the row of the archive while there is one and `archive` shows it; while
  * searching, the archived hits under their head instead, as the search finds
- * every entry (V5-11). The archive alone: the page is titled by it.
+ * every entry (V5-11). The archive or all entries alone: their chip under the
+ * search names them.
  */
 export function archiveListRows<T extends Named>(
-  lists: Readonly<Record<ListSegment, readonly T[]>>,
-  segment: ListSegment,
+  lists: Readonly<Record<ListShow, readonly T[]>>,
+  segment: ListShow,
   query: string,
   archive: boolean,
 ): ListRow<T>[] {
@@ -50,7 +53,7 @@ export function archiveListRows<T extends Named>(
       entry,
     }));
   const shown = nameMatching(lists[segment], query);
-  if (segment === 'archive' || !archive) {
+  if (segment !== 'open' || !archive) {
     return cards(shown);
   }
   if (query.trim() !== '') {

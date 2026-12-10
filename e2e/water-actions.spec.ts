@@ -139,7 +139,7 @@ test('archiving a water offers Undo, resets the brew filter and moves the focus 
   await waterAction(page, WATERS.bottled, 'Archive');
 
   await expect(toast(page, `“${WATERS.bottled}” archived`)).toBeVisible();
-  expect(await waterNames(page)).toEqual([WATERS.spring, WATERS.tap]);
+  expect(await waterNames(page)).toEqual([WATERS.tap, WATERS.spring]);
   await expect(waterCardButton(page, WATERS.spring)).toBeFocused();
   await expect
     .poll(async () => (await storedWater(page, WATERS.bottled))?.finished)
@@ -159,7 +159,7 @@ test('archiving a water offers Undo, resets the brew filter and moves the focus 
 
   await expect
     .poll(() => waterNames(page))
-    .toEqual([WATERS.bottled, WATERS.spring, WATERS.tap]);
+    .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
   const stored = await storedWater(page, WATERS.bottled);
   expect(stored?.finished).toBe(false);
   expect(stored?.config.uuid).toBe(bottled.config.uuid);
