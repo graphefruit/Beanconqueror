@@ -2,6 +2,15 @@ ion-content > ion-list.bq-rows:first-child {
   margin-top: var(--bq-space-3);
 }
 
+// From 9 accessories on, above the list, as in the sheet that picks them.
+ion-searchbar.search {
+  --background: var(--bq-surface-icon);
+  --border-radius: var(--bq-radius-tile);
+  --box-shadow: none;
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+}
+
 ion-list.archive {
   margin-top: var(--bq-space-3);
 }

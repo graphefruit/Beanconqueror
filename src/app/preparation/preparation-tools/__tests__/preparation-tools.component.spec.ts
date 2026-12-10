@@ -143,6 +143,35 @@ describe('PreparationToolsComponent', () => {
     expect(rows()).toContain('Old filter 0 brews');
   });
 
+  it('offers a search from 9 accessories on, archived ones included, which finds them in every state (V4 K9 §5)', async () => {
+    const tools = (count: number) =>
+      Array.from({ length: count }, (_, at) =>
+        tool(`Filter ${at + 1}`, `t${at + 1}`, at === 0),
+      );
+    entries.set([storedPreparation('p1', { tools: tools(8) })]);
+    fixture.detectChanges();
+    expect(element().querySelector('ion-searchbar')).toBeNull();
+
+    entries.set([
+      storedPreparation('p1', {
+        tools: [...tools(8), tool('Metal', 't9')],
+      }),
+    ]);
+    fixture.detectChanges();
+    const search =
+      element().querySelector<HTMLIonSearchbarElement>('ion-searchbar');
+    expect(search).not.toBeNull();
+    expect(search.placeholder).toBe('Search');
+
+    search.dispatchEvent(
+      new CustomEvent('ionInput', { detail: { value: 'filter 1' } }),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    // The archived "Filter 1" shows among the hits without opening the archive.
+    expect(rows()).toEqual(['Filter 1 1 brew']);
+  });
+
   it('opens the sheet of an accessory', () => {
     element().querySelector<HTMLElement>('.tool')?.click();
 

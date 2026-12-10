@@ -19,6 +19,7 @@ import {
   IonItem,
   IonList,
   IonModalToken,
+  IonSearchbar,
   IonTitle,
   IonToolbar,
   ModalController,
@@ -41,6 +42,7 @@ import {
   ActionSheetComponent,
   sheetGroupsOf,
 } from '../../../components/ui/action-sheet/action-sheet.component';
+import { SEARCH_FROM } from '../../../components/ui/choice-multi-sheet/choice-multi-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
@@ -56,7 +58,10 @@ import {
 } from '../../../stores/preparations/preparation-action-rules';
 import { PreparationActionRunner } from '../../../stores/preparations/preparation-action-runner';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
-import { toolUses } from '../../../stores/preparations/preparation-rules';
+import {
+  toolsMatching,
+  toolUses,
+} from '../../../stores/preparations/preparation-rules';
 import {
   PreparationStore,
   toLegacyPreparation,
@@ -67,7 +72,8 @@ type Tool = DeepReadonly<IPreparationTool>;
 
 /**
  * "Accessories" of a stored method (V4 K09): its accessories with their
- * brews, the archived ones behind a row, their order, and a new one. A row
+ * brews, the archived ones behind a row, their order, and a new one; from 9
+ * accessories on a search, which finds them in every state. A row
  * opens the sheet that renames its accessory; its "More" also archives,
  * brings back or deletes it, with Undo. All of it is stored at once.
  */
@@ -85,6 +91,7 @@ type Tool = DeepReadonly<IPreparationTool>;
     IonIcon,
     IonItem,
     IonList,
+    IonSearchbar,
     IonTitle,
     IonToolbar,
   ],
@@ -112,6 +119,7 @@ export class PreparationToolsComponent {
   public readonly uuid = input.required<string>();
 
   protected readonly archiveOpen = signal(false);
+  protected readonly query = signal('');
   private readonly preparation = computed(() =>
     this.preparations
       .entries()
@@ -139,6 +147,7 @@ export class PreparationToolsComponent {
         ) as string;
         return {
           tool,
+          name: tool.name,
           brews,
           say: this.translate.instant('PREPARATION_FORM_TOOLS_PAGE_ROW', {
             name: tool.name,
@@ -150,11 +159,24 @@ export class PreparationToolsComponent {
         };
       }),
   );
+  protected readonly searchable = computed(
+    () => this.rows().length >= SEARCH_FROM,
+  );
+  private readonly searchText = computed(() =>
+    this.searchable() ? this.query().trim() : '',
+  );
+  /** The rows found; while searching the archived hits show as well. */
+  private readonly found = computed(() =>
+    toolsMatching(this.rows(), this.searchText()),
+  );
+  protected readonly archiveShown = computed(
+    () => this.archiveOpen() || this.searchText() !== '',
+  );
   protected readonly current = computed(() =>
-    this.rows().filter((row) => !row.tool.archived),
+    this.found().filter((row) => !row.tool.archived),
   );
   protected readonly archived = computed(() =>
-    this.rows().filter((row) => row.tool.archived),
+    this.found().filter((row) => row.tool.archived),
   );
 
   public constructor() {

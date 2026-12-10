@@ -16,6 +16,14 @@
   </ion-toolbar>
 </ion-header>
 <ion-content>
+  @if (searchable()) {
+    <ion-searchbar
+      class="search bq-field"
+      [placeholder]="'PREPARATION_FORM_TOOLS_SEARCH' | translate"
+      [value]="query()"
+      (ionInput)="query.set($event.detail.value ?? '')"
+    />
+  }
   <ion-list class="bq-rows" inset>
     <ion-item button detail="false" lines="full" class="add" (click)="addTool()">
       <ion-icon slot="start" name="add" aria-hidden="true" />
@@ -27,14 +35,14 @@
   </ion-list>
   @if (archived().length > 0) {
     <ion-list class="bq-rows archive" inset>
-      <ion-item button lines="full" [attr.aria-expanded]="archiveOpen()" (click)="archiveOpen.set(!archiveOpen())">
+      <ion-item button lines="full" [attr.aria-expanded]="archiveShown()" (click)="archiveOpen.set(!archiveShown())">
         <ion-icon slot="start" name="archive-outline" aria-hidden="true" />
         <span>{{
           (archived().length === 1 ? 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE_ONE' : 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE')
             | translate: { count: archived().length }
         }}</span>
       </ion-item>
-      @if (archiveOpen()) {
+      @if (archiveShown()) {
         @for (row of archived(); track row.tool.config.uuid) {
           <ng-container *ngTemplateOutlet="toolRow; context: { $implicit: row }" />
         }
