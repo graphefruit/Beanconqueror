@@ -143,6 +143,7 @@ function knownScale(
               <span class="bq-oneline" [title]="s.name">{{ s.name }}</span>
               <span>{{ state[1] }}</span>
               @if (s.battery !== undefined) {
+                <span class="visually-hidden">, </span>
                 <span aria-hidden="true"> ·&nbsp;</span>
                 <span>{{
                   'DEVICES.STATE.BATTERY' | translate: { percent: s.battery }

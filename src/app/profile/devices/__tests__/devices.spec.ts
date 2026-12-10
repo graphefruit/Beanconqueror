@@ -742,17 +742,26 @@ describe('devices group', () => {
         const state = () => nameOf(item('LUNAR-2')).replace(/\s+/g, ' ').trim();
         expect(state()).toBe('LUNAR-2 connected');
 
+        // The text nodes as a screen reader joins them: no space is added
+        // between spans, so the pause before the battery must be in the text.
+        const spoken = () =>
+          [...harness.element.querySelectorAll('.scale-status span')]
+            .filter((each) => !each.closest('[aria-hidden="true"]'))
+            .map((each) => each.textContent)
+            .join('')
+            .replace(/\s+/g, ' ')
+            .trim();
         scale.reportBattery(80);
         await harness.settle();
-        expect(state()).toBe('LUNAR-2 connected Battery 80%');
-        const line = harness.element.querySelector('.scale-status');
-        expect(line.textContent.replace(/\s+/g, ' ').trim()).toBe(
-          'LUNAR-2 connected · Battery 80%',
-        );
+        expect(spoken()).toBe('LUNAR-2 connected, Battery 80%');
+        expect(
+          harness.element.querySelector('.scale-status [aria-hidden="true"]')
+            .textContent,
+        ).toBe(' ·\u00a0');
 
         scale.reportBattery(0);
         await harness.settle();
-        expect(state()).toBe('LUNAR-2 connected Battery 0%');
+        expect(spoken()).toBe('LUNAR-2 connected, Battery 0%');
 
         TestBed.inject(DeviceState).setScale(null);
         await harness.settle();

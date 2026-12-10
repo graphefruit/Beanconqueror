@@ -22,7 +22,7 @@ export class FakeScale extends BluetoothScale {
   }
 
   /** As a scale that reports its charge. */
-  public reportBattery(percent: number): void {
+  public reportBattery(percent: unknown): void {
     this.setBattery(percent);
   }
 }
