@@ -17,7 +17,7 @@
         @for (log of activeLogs(); track log) {
           {{ log | translate }}{{ $last ? '' : ', ' }}
         } @empty {
-          {{ 'INFO_HELP.LOGS_ALL_OFF' | translate }}
+          {{ 'INFO_HELP.ALL_LOGS_STATE_OFF' | translate }}
         }
       </p>
     </ion-label>

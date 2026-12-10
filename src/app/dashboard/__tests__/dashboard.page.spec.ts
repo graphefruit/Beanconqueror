@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
@@ -611,8 +611,8 @@ describe('DashboardPage - rendering', () => {
       ]),
     ).toEqual([['2', 'PAGE_HOME_LAST_BREWS']]);
     // The figures are shown, as text.
-    expect(content.textContent).toContain('PAGE_HOME_TOTAL_BREWS');
-    expect(content.textContent).toContain('PAGE_HOME_BEANS_EXPLORED');
+    expect(content.textContent).toContain('DASHBOARD.BREWS_OTHER');
+    expect(content.textContent).toContain('DASHBOARD.BEANS_EXPLORED_OTHER');
     expect(content.textContent).toContain('PAGE_BREWS_NO_ENTRIES');
   });
 
@@ -625,8 +625,19 @@ describe('DashboardPage - rendering', () => {
     t.fixture.detectChanges();
 
     expect(t.titles()).toEqual(['1', '0', '1', '250 g']);
-    expect(t.content.textContent).toMatch(/PAGE_HOME_TOTAL_BREW(?!S)/);
-    expect(t.content.textContent).toMatch(/PAGE_HOME_BEAN_EXPLORED(?!S)/);
+    expect(t.content.textContent).toContain('DASHBOARD.BREWS_ONE');
+    expect(t.content.textContent).toContain('DASHBOARD.BEANS_EXPLORED_ONE');
+  });
+
+  it('names brews and beans in the plural form of the app language', () => {
+    const t = render();
+    TestBed.inject(TranslateService).use('ru');
+    t.overview.set({ count: 2, lastBrewAt: undefined, recent: [] });
+    t.beans.set(['a', 'b', 'c', 'd', 'e'].map((id) => bean(id, 250)));
+    t.fixture.detectChanges();
+
+    expect(t.content.textContent).toContain('DASHBOARD.BREWS_FEW');
+    expect(t.content.textContent).toContain('DASHBOARD.BEANS_EXPLORED_MANY');
   });
 
   it('shows the frozen beans apart when freezing is on', () => {
