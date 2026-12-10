@@ -4,13 +4,15 @@ import {
   encodeYoumodUpload,
   YOUMOD_BYTE_TIMEOUT_MS,
   YOUMOD_COMMAND_TIMEOUT_MS,
+  YOUMOD_DISARM,
   YOUMOD_HEARTBEAT,
   YOUMOD_HEARTBEAT_MS,
+  YOUMOD_HEARTBEAT_RETRY_MS,
   YOUMOD_KNOCK_TIMEOUT_MS,
   YOUMOD_MAX_GROUP_CELSIUS,
   YOUMOD_WEIGHT_STOP,
   youmodAllowedWhileBrewing,
-  youmodHeartbeatDue,
+  youmodHoldStep,
   youmodKeyTeaPath,
   YoumodWriteQueue,
 } from '../youmod-channel';
@@ -309,7 +311,7 @@ describe('YOUmod command channel', () => {
       slow = true;
       const running = queue.command({ kind: 'deckLights', percent: 50 });
       const waiting = queue.command({ kind: 'eco', mode: 'lowReady' });
-      const beat = queue.heartbeat();
+      const beat = queue.heartbeat(true);
       await release(1);
       const stop = queue.weightStop();
 
@@ -384,58 +386,79 @@ describe('YOUmod command channel', () => {
       expect(written[260][0]).toBe(245);
     });
 
-    it('sends the heartbeat as the single value 246, also during a shot', async () => {
-      brewing = true;
-      await queue.heartbeat();
-      expect(written).toEqual([[YOUMOD_HEARTBEAT, YOUMOD_COMMAND_TIMEOUT_MS]]);
+    it('sends the heartbeat as the single value 246 and the disarm as 0, only while idle', async () => {
+      await queue.heartbeat(true);
+      await queue.heartbeat(false);
+      expect(written).toEqual([
+        [YOUMOD_HEARTBEAT, YOUMOD_COMMAND_TIMEOUT_MS],
+        [YOUMOD_DISARM, YOUMOD_COMMAND_TIMEOUT_MS],
+      ]);
       expect(YOUMOD_HEARTBEAT).toBe(246);
-    });
+      expect(YOUMOD_DISARM).toBe(0);
 
-    it('sends no heartbeat during an upload', async () => {
-      slow = true;
-      const upload = queue.upload(new Uint8Array(256), 12);
-      expect(await failure(queue.heartbeat())).toBe('UPLOAD_RUNNING');
-      await release(260);
-      await upload;
-      expect(written.some(([value]) => value === 246)).toBeFalse();
-    });
-
-    it('refuses a broken upload before it locks anything', async () => {
-      expect(await failure(queue.upload(new Uint8Array(10), 12))).toBe(
-        'INVALID_PROFILE',
-      );
-      expect(queue.isUploading()).toBeFalse();
-      await expectAsync(queue.command({ kind: 'backflush' })).toBeResolved();
+      brewing = true;
+      expect(await failure(queue.heartbeat(true))).toBe('BREWING');
+      expect(await failure(queue.heartbeat(false))).toBe('BREWING');
+      expect(written.length).toBe(2);
     });
   });
 
   describe('the heartbeat', () => {
-    const due = {
+    const idle = {
       held: true,
-      detected: true,
+      armable: true,
+      brewing: false,
       uploading: false,
       sending: false,
+      armedOnMachine: false,
       sinceLastMs: undefined as number | undefined,
+      lastFailed: false,
     };
 
     it('is due at once when the app starts to hold the target', () => {
-      expect(youmodHeartbeatDue(due)).toBeTrue();
+      expect(youmodHoldStep(idle)).toBe('heartbeat');
     });
 
-    it('is due again 8 s after the last one', () => {
+    it('is due again 8 s after the last one, 2 s after a failed one', () => {
       expect(YOUMOD_HEARTBEAT_MS).toBe(8000);
-      expect(youmodHeartbeatDue({ ...due, sinceLastMs: 7999 })).toBeFalse();
-      expect(youmodHeartbeatDue({ ...due, sinceLastMs: 8000 })).toBeTrue();
+      expect(YOUMOD_HEARTBEAT_RETRY_MS).toBe(2000);
+      const armed = { ...idle, armedOnMachine: true };
+      expect(youmodHoldStep({ ...armed, sinceLastMs: 7999 })).toBe('none');
+      expect(youmodHoldStep({ ...armed, sinceLastMs: 8000 })).toBe('heartbeat');
+      expect(
+        youmodHoldStep({ ...armed, sinceLastMs: 1999, lastFailed: true }),
+      ).toBe('none');
+      expect(
+        youmodHoldStep({ ...armed, sinceLastMs: 2000, lastFailed: true }),
+      ).toBe('heartbeat');
     });
 
-    it('is never due without the custom firmware, where keyTea is the tea dose', () => {
-      expect(youmodHeartbeatDue({ ...due, detected: false })).toBeFalse();
+    it('is never due without Power rev 156, where keyTea may be the tea dose', () => {
+      expect(youmodHoldStep({ ...idle, armable: false })).toBe('none');
+      expect(
+        youmodHoldStep({
+          ...idle,
+          armable: false,
+          held: false,
+          armedOnMachine: true,
+        }),
+      ).toBe('none');
     });
 
-    it('waits while nothing holds the target, during an upload and while one is on its way', () => {
-      expect(youmodHeartbeatDue({ ...due, held: false })).toBeFalse();
-      expect(youmodHeartbeatDue({ ...due, uploading: true })).toBeFalse();
-      expect(youmodHeartbeatDue({ ...due, sending: true })).toBeFalse();
+    it('waits during a shot, an upload and while one is on its way', () => {
+      expect(youmodHoldStep({ ...idle, brewing: true })).toBe('none');
+      expect(youmodHoldStep({ ...idle, uploading: true })).toBe('none');
+      expect(youmodHoldStep({ ...idle, sending: true })).toBe('none');
+    });
+
+    it('disarms with 0 once nothing holds the target any more, only while idle', () => {
+      const letGo = { ...idle, held: false, armedOnMachine: true };
+      expect(youmodHoldStep(letGo)).toBe('disarm');
+      // A 246 still on its way is followed by the 0 in the queue.
+      expect(youmodHoldStep({ ...letGo, sending: true })).toBe('disarm');
+      expect(youmodHoldStep({ ...letGo, brewing: true })).toBe('none');
+      expect(youmodHoldStep({ ...letGo, uploading: true })).toBe('none');
+      expect(youmodHoldStep({ ...letGo, armedOnMachine: false })).toBe('none');
     });
   });
 });

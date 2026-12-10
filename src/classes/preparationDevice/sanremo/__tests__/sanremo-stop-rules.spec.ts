@@ -150,6 +150,12 @@ describe('the shot a stop watches', () => {
     expect(isSanremoShotShown('youmodStop', 0, 0)).toBeFalse();
   });
 
+  it('counts a running phase for the Wi-Fi stop of YOUmod, which carries value 0 and never toggles', () => {
+    expect(isSanremoShotShown('youmodWsStop', 0, 3)).toBeTrue();
+    expect(isSanremoShotShown('youmodWsStop', 0, 0)).toBeFalse();
+    expect(isSanremoShotShown('youmodWsStop', 6, 2)).toBeFalse();
+  });
+
   it('counts a running phase for 245 like for cmd 3, as neither toggles', () => {
     expect(isSanremoShotShown('youmodWeightStop', 0, 3)).toBeTrue();
     expect(isSanremoShotShown('youmodWeightStop', 0, 0)).toBeFalse();

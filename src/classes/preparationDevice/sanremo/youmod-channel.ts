@@ -9,10 +9,11 @@ import { YoumodEcoMode } from './youmod-telemetry';
  * 250. A profile upload knocks with 241, 242, 243, sends the 256 bytes
  * (a byte from 240 as 240 and byte − 240) and commits a slot 0–15.
  *
- * Two single values need no escape: 245 stops any shot and counts as a weight
- * stop (idempotent, without effect when idle); 246 every ~8 s tells the
- * machine that the app holds the target weight, so it raises its volumetric
- * limit and keeps that as the fallback when the phone goes away.
+ * Single values need no escape (from Power rev 156): 245 stops any shot and
+ * counts as a weight stop (idempotent, without effect when idle); 246 every
+ * ~8 s while idle tells the machine that the app holds the target weight, so
+ * a shot starting within 20 s raises its volumetric limit and keeps that as
+ * the fallback; 0 clears it again.
  *
  * All writes go through one queue, so two sequences never mix; rapid writes
  * (100 or 500 ms apart) stall the Modbus queue of the module. During a shot
@@ -27,7 +28,10 @@ import { YoumodEcoMode } from './youmod-telemetry';
 export const YOUMOD_ESCAPE = 244;
 export const YOUMOD_WEIGHT_STOP = 245;
 export const YOUMOD_HEARTBEAT = 246;
+export const YOUMOD_DISARM = 0;
 export const YOUMOD_HEARTBEAT_MS = 8000;
+/** The machine looks 20 s back at the shot start, so a lost 246 is repeated soon. */
+export const YOUMOD_HEARTBEAT_RETRY_MS = 2000;
 /** 245 does not toggle, so a write without answer is sent once more. */
 const WEIGHT_STOP_ATTEMPTS = 2;
 /** A 2 s answer is what the YOUmod app waits per request. */
@@ -135,24 +139,40 @@ export function encodeYoumodUpload(image: Uint8Array, slot: number): number[] {
   return values;
 }
 
-/** The app holds the target on a detected YOUmod and the last heartbeat is 8 s old. */
-export function youmodHeartbeatDue(state: {
+export type YoumodHoldStep = 'none' | 'heartbeat' | 'disarm';
+
+/**
+ * 246 while idle and the app holds the target, every 8 s (2 s after a failed
+ * one); 0 once when it let go. Nothing during a shot, which keeps what the
+ * machine learned at its start, nor during an upload.
+ */
+export function youmodHoldStep(state: {
   readonly held: boolean;
-  readonly detected: boolean;
+  /** YOUmod from Power rev 156 on this connection. */
+  readonly armable: boolean;
+  readonly brewing: boolean;
   readonly uploading: boolean;
   /** A heartbeat is still on its way. */
   readonly sending: boolean;
+  /** A 246 went out since the last 0. */
+  readonly armedOnMachine: boolean;
   /** Undefined before the first heartbeat of this hold. */
   readonly sinceLastMs: number | undefined;
-}): boolean {
-  return (
-    state.held &&
-    state.detected &&
-    !state.uploading &&
-    !state.sending &&
-    (state.sinceLastMs === undefined ||
-      state.sinceLastMs >= YOUMOD_HEARTBEAT_MS)
-  );
+  readonly lastFailed: boolean;
+}): YoumodHoldStep {
+  if (!state.armable || state.brewing || state.uploading) {
+    return 'none';
+  }
+  if (!state.held) {
+    return state.armedOnMachine ? 'disarm' : 'none';
+  }
+  const interval = state.lastFailed
+    ? YOUMOD_HEARTBEAT_RETRY_MS
+    : YOUMOD_HEARTBEAT_MS;
+  return !state.sending &&
+    (state.sinceLastMs === undefined || state.sinceLastMs >= interval)
+    ? 'heartbeat'
+    : 'none';
 }
 
 export interface YoumodQueueHost {
@@ -218,14 +238,20 @@ export class YoumodWriteQueue {
     });
   }
 
-  /** 246, also during a shot; none during an upload. */
-  public async heartbeat(): Promise<void> {
+  /** 246 or 0, only while idle; none during an upload. */
+  public async heartbeat(armed: boolean): Promise<void> {
     if (this.uploading) {
       throw new SanremoApiError('UPLOAD_RUNNING');
     }
-    await this.enqueue(false, () =>
-      this.host.write(YOUMOD_HEARTBEAT, YOUMOD_COMMAND_TIMEOUT_MS),
-    );
+    await this.enqueue(false, async () => {
+      if (this.host.isBrewing()) {
+        throw new SanremoApiError('BREWING');
+      }
+      await this.host.write(
+        armed ? YOUMOD_HEARTBEAT : YOUMOD_DISARM,
+        YOUMOD_COMMAND_TIMEOUT_MS,
+      );
+    });
   }
 
   public async upload(
