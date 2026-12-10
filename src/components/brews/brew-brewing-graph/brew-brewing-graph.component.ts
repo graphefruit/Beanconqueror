@@ -1565,6 +1565,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       this.stopShotOnSanremoYOU(prepDeviceCall, false);
       this.stopFetchingDataFromSanremoYOU();
     }
+    this.sendSanremoFinalWeight();
 
     if (
       this.baristamode === true &&
@@ -1968,6 +1969,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     }
     this.releaseSanremoTarget?.();
     this.releaseSanremoTarget = undefined;
+  }
+
+  /** YOUmod learns the cup weight of a shot BeanConqueror ended, by weight or the pause button. */
+  private sendSanremoFinalWeight() {
+    const prepEl = this.brewComponent?.brewBrewingPreparationDeviceEl;
+    if (
+      this.machineStopScriptWasTriggered &&
+      prepEl?.preparationDeviceConnected() &&
+      prepEl.getPreparationDeviceType() === PreparationDeviceType.SANREMO_YOU &&
+      this.smartScaleConnected()
+    ) {
+      (prepEl.preparationDevice as SanremoYOUDevice).sendYoumodFinalWeight(
+        this.data.brew_beverage_quantity,
+      );
+    }
   }
 
   private sanremoWeightStopArmed(device: SanremoYOUDevice): boolean {
