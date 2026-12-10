@@ -285,7 +285,11 @@ describe('BrewBrewingGraphComponent new timer run', () => {
   let data: Brew;
   let form: FakeRenderer;
   let setTime: jasmine.Spy;
-  let scale: jasmine.SpyObj<{ tare(): void; setTimer(): void }>;
+  let scale: jasmine.SpyObj<{
+    tare(): void;
+    setTimer(): void;
+    getWeight(): number;
+  }>;
   let style: PREPARATION_STYLE_TYPE;
 
   beforeEach(() => {
@@ -296,7 +300,11 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     spyOn(data, 'getPreparation').and.callFake(() =>
       Object.assign(new Preparation(), { style_type: style }),
     );
-    scale = jasmine.createSpyObj('BluetoothScale', ['tare', 'setTimer']);
+    scale = jasmine.createSpyObj('BluetoothScale', {
+      tare: undefined,
+      setTimer: undefined,
+      getWeight: 0,
+    });
     form = new FakeRenderer();
     setTime = jasmine.createSpy('setTime');
     component = Object.assign(
