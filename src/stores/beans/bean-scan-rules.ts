@@ -2,8 +2,11 @@ import {
   appLinkFromNdefMessage,
   beanCodeLink,
   internalLinkFromNfcTagLink,
+  type IBeanCodeLink,
 } from '../../services/nfcService/nfc-tag-link';
 import type { NfcState, NfcTag } from '../../services/ports/nfc-port';
+import type { QuickActionType } from '../../services/quickAction/quick-action.service';
+import { isSanremoProfileLink } from '../sanremo/own-profile-rules';
 
 /** How the platform reads tags: Android along with the camera, iOS in a system sheet. */
 export type NfcPlatform = 'android' | 'ios';
@@ -97,7 +100,91 @@ export function cannotReadCodes(errors: ReadErrors): boolean {
   return errors.last - errors.since >= CANNOT_READ_AFTER_MS;
 }
 
-const ROASTER_LINK = /[?&]qr=|bean\.html/i;
+/** What a link of a code, a tag or another app asks the app to do. */
+export type AppCode =
+  | { readonly kind: 'sanremoProfile' }
+  | { readonly kind: 'roasterBean'; readonly id: string | null }
+  | { readonly kind: 'sharedBean' }
+  | { readonly kind: 'brews' }
+  | { readonly kind: 'brew' }
+  | { readonly kind: 'quickAction'; readonly action: QuickActionType }
+  | { readonly kind: 'visualizer'; readonly code: string }
+  /** A tin code; without `link` it names no action the app knows. */
+  | { readonly kind: 'beanCode'; readonly link: IBeanCodeLink | undefined }
+  | { readonly kind: 'unknown' };
+
+/** Each link opens the form or page of the same quick action. */
+const QUICK_ACTION_LINKS: readonly (readonly [string, QuickActionType])[] = [
+  ['START_BREW', 'Brew'],
+  ['NEW_BEAN', 'Bean'],
+  ['NEW_PREPARATION', 'Preparation'],
+  ['NEW_MILL', 'Mill'],
+  ['OPEN_BREWS', 'Brews'],
+];
+
+/** Whether `url` is the app link of `intent`, e.g. beanconqueror://ADD_BREW/?… */
+export function matchesIntent(url: string, intent: string): boolean {
+  return (
+    url.split('?')[0].replace(/\/$/, '').toLowerCase() ===
+    `beanconqueror://${intent}`.toLowerCase()
+  );
+}
+
+function startsWithIntent(url: string, intent: string): boolean {
+  return url
+    .toLowerCase()
+    .startsWith(`beanconqueror://${intent}`.toLowerCase());
+}
+
+/**
+ * What a link asks for; camera, tag, "Enter code" and links from outside all
+ * go through here. The order is the app's: a Sanremo profile can carry "?qr="
+ * in its data, so it comes first.
+ */
+export function classifyCode(text: string): AppCode {
+  const url = internalLinkFromNfcTagLink(text) ?? text;
+  if (isSanremoProfileLink(url)) {
+    return { kind: 'sanremoProfile' };
+  }
+  const params = new URLSearchParams(url.split('?')[1]);
+  if (url.includes('?qr=')) {
+    return { kind: 'roasterBean', id: params.get('qr') };
+  }
+  if (startsWithIntent(url, 'ADD_BEAN_ONLINE')) {
+    return { kind: 'roasterBean', id: params.get('id') };
+  }
+  if (
+    url.includes('?shareUserBean0=') ||
+    startsWithIntent(url, 'ADD_USER_BEAN')
+  ) {
+    return { kind: 'sharedBean' };
+  }
+  if (matchesIntent(url, 'ADD_BREWS')) {
+    return { kind: 'brews' };
+  }
+  if (matchesIntent(url, 'ADD_BREW')) {
+    return { kind: 'brew' };
+  }
+  const quickAction = QUICK_ACTION_LINKS.find(([intent]) =>
+    matchesIntent(url, intent),
+  )?.[1];
+  if (quickAction !== undefined) {
+    return { kind: 'quickAction', action: quickAction };
+  }
+  if (startsWithIntent(url, 'VISUALIZER_SHARE')) {
+    return { kind: 'visualizer', code: String(params.get('code')) };
+  }
+  if (url.includes('?visualizerShare=')) {
+    return { kind: 'visualizer', code: String(params.get('visualizerShare')) };
+  }
+  if (url.includes('bean.html')) {
+    return { kind: 'roasterBean', id: params.get('id') };
+  }
+  if (url.indexOf('int/') > 0) {
+    return { kind: 'beanCode', link: beanCodeLink(url) };
+  }
+  return { kind: 'unknown' };
+}
 
 /**
  * What is said once a code was recognised: that roaster data loads, the name
@@ -108,11 +195,14 @@ export function codeFound(
   link: string,
   beanName: (code: string) => string | undefined,
 ): { readonly key: string; readonly name?: string } {
-  if (ROASTER_LINK.test(link)) {
+  const code = classifyCode(link);
+  if (code.kind === 'roasterBean') {
     return { key: 'SCAN_CODE_FOUND_ROASTER' };
   }
-  const code = beanCodeLink(internalLinkFromNfcTagLink(link) ?? link)?.code;
-  const name = code === undefined ? undefined : beanName(code);
+  const name =
+    code.kind === 'beanCode' && code.link
+      ? beanName(code.link.code)
+      : undefined;
   return name
     ? { key: 'SCAN_CODE_FOUND_BEAN', name }
     : { key: 'SCAN_CODE_FOUND' };
@@ -145,8 +235,6 @@ export function tagOutcome(
 }
 
 const ROASTER_CODE = /^[0-9a-f]{8}$/i;
-const SCANNABLE_LINK =
-  /^(beanconqueror:\/\/|https:\/\/(www\.)?beanconqueror\.com[/?#])|[?&]qr=|bean\.html/i;
 
 /**
  * The link behind a typed code: a link the scan takes, or the 8 characters of a
@@ -163,7 +251,7 @@ export function typedCodeLink(
   if (ROASTER_CODE.test(code)) {
     return { link: `https://beanconqueror.com/?qr=${code}` };
   }
-  return SCANNABLE_LINK.test(typed)
+  return classifyCode(typed).kind !== 'unknown'
     ? { link: typed }
     : { error: 'SCAN_CODE_UNKNOWN' };
 }

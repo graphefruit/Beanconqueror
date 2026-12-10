@@ -1,6 +1,7 @@
 import {
   CANNOT_READ_AFTER_MS,
   cannotReadCodes,
+  classifyCode,
   codeFound,
   nfcRow,
   nfcWriteProblem,
@@ -23,6 +24,89 @@ function uriRecord(uri: string) {
 }
 
 describe('bean scan rules', () => {
+  describe('classifyCode', () => {
+    it('knows every link of the app, in the order the app tries them', () => {
+      const kinds = [
+        'https://beanconqueror.com/app/sanremo-you-profile/#v1?qr=1',
+        'https://beanconqueror.com/?qr=e7ada0a6',
+        'https://roaster.example/bean?qr=e7ada0a6',
+        'beanconqueror://ADD_BEAN_ONLINE?id=b41c09f2',
+        'https://beanconqueror.com/?shareUserBean0=abc',
+        'beanconqueror://ADD_USER_BEAN?shareUserBean0=abc',
+        'beanconqueror://ADD_BREWS?shareBrews0=abc',
+        'beanconqueror://ADD_BREW/?shareBrew0=abc',
+        'beanconqueror://NEW_MILL',
+        'beanconqueror://VISUALIZER_SHARE?code=JRKJ',
+        'https://beanconqueror.com/app/visualizer/importVisualizer.html?visualizerShare=JRKJ',
+        'https://beanconqueror.com/app/roaster/bean.html?id=e7ada0a6',
+        TAG_LINK,
+        'beanconqueror://int/bean/3E95E1/EDIT',
+        'https://example.com/shop',
+        'hello',
+      ].map((link) => classifyCode(link).kind);
+
+      expect(kinds).toEqual([
+        'sanremoProfile',
+        'roasterBean',
+        'roasterBean',
+        'roasterBean',
+        'sharedBean',
+        'sharedBean',
+        'brews',
+        'brew',
+        'quickAction',
+        'visualizer',
+        'visualizer',
+        'roasterBean',
+        'beanCode',
+        'beanCode',
+        'unknown',
+        'unknown',
+      ]);
+    });
+
+    it('takes the id of a roaster bean from each of its links', () => {
+      expect(classifyCode('https://beanconqueror.com/?qr=e7ada0a6')).toEqual({
+        kind: 'roasterBean',
+        id: 'e7ada0a6',
+      });
+      expect(
+        classifyCode('beanconqueror://ADD_BEAN_ONLINE?id=b41c09f2'),
+      ).toEqual({ kind: 'roasterBean', id: 'b41c09f2' });
+      expect(
+        classifyCode('https://beanconqueror.com/bean.html?id=e7ada0a6'),
+      ).toEqual({ kind: 'roasterBean', id: 'e7ada0a6' });
+    });
+
+    it('takes the code of a Visualizer shot', () => {
+      expect(
+        classifyCode('beanconqueror://VISUALIZER_SHARE?code=JRKJ'),
+      ).toEqual({ kind: 'visualizer', code: 'JRKJ' });
+      expect(
+        classifyCode('https://beanconqueror.com?visualizerShare=AB12'),
+      ).toEqual({ kind: 'visualizer', code: 'AB12' });
+    });
+
+    it('names the quick action of a link of the shortcuts', () => {
+      expect(classifyCode('beanconqueror://start_brew/')).toEqual({
+        kind: 'quickAction',
+        action: 'Brew',
+      });
+    });
+
+    it('reads code and action of a tin code, also of the tag page', () => {
+      expect(classifyCode(TAG_LINK)).toEqual({
+        kind: 'beanCode',
+        link: { code: '3E95E1', action: 'START_BREW' as never },
+      });
+      // An internal link with an action the app does not know: no bean to find.
+      expect(classifyCode('beanconqueror://int/bean/3E95E1/FLY')).toEqual({
+        kind: 'beanCode',
+        link: undefined,
+      });
+    });
+  });
+
   describe('scanButtonLabel', () => {
     it('names NFC only where the device can read tags', () => {
       expect(scanButtonLabel('none')).toBe('SCAN_PACK_CAMERA');
@@ -170,7 +254,13 @@ describe('bean scan rules', () => {
     });
 
     it('refuses anything else', () => {
-      for (const text of ['hello', 'b41c09f', 'https://example.com/shop']) {
+      for (const text of [
+        'hello',
+        'b41c09f',
+        'https://example.com/shop',
+        'beanconqueror://',
+        'https://beanconqueror.com/app/',
+      ]) {
         expect(typedCodeLink(text)).toEqual({ error: 'SCAN_CODE_UNKNOWN' });
       }
     });
