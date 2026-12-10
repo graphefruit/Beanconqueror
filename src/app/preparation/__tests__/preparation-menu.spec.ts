@@ -210,7 +210,7 @@ describe('PreparationMenu', () => {
     link.switchPower.and.resolveTo(false);
     await menu.run(sanremo, 'TURN_MACHINE_OFF', () => undefined);
     expect(toast.showInfoToast.calls.allArgs()).toContain([
-      'TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY',
+      'TOAST_PREPARATION_MACHINE_TURN_OFF_FAILED_NETWORK',
     ]);
     expect(menu.powers().get('p1')).toBe('on');
   });

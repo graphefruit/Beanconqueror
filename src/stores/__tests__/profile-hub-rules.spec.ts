@@ -62,17 +62,6 @@ describe('profile hub rules', () => {
         'ar',
       )[1],
     ).toEqual({ key: 'PROFILE_HUB.MACHINES_TWO', params: { count: 2 } });
-    expect(
-      infoState(
-        {
-          scale_log: true,
-          pressure_log: true,
-          temperature_log: true,
-          refractometer_log: false,
-        },
-        'cs',
-      ),
-    ).toEqual([{ key: 'PROFILE_HUB.LOGS_ON_FEW', params: { count: 3 } }]);
   });
 
   it('says yesterday for a backup a day old, and counts more days by language', () => {

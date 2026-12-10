@@ -280,7 +280,7 @@ export class ProfilePage {
       allgemein: generalState(settings),
       darstellung: appearanceState(settings, this.speechAvailable),
       datenschutz: privacyState(settings),
-      info: infoState(settings, settings.language),
+      info: infoState(settings),
     };
     return HUB_GROUPS.map((group) => ({
       group,

@@ -260,7 +260,7 @@ export class MillFormComponent implements OnInit {
   protected readonly modelName = computed(
     () =>
       modelPreset(this.draft().model)?.name ??
-      (this.translate.instant('MILL_MODEL_OTHER') as string),
+      (this.translate.instant('MILL_MODEL_OTHER_GRINDER') as string),
   );
   private readonly initial = computed(() => ({
     draft: JSON.stringify(millDraft(this.mill())),

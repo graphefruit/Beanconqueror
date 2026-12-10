@@ -115,7 +115,9 @@ const SEARCH_PROBLEM_KEYS = {
                 "
                 (click)="useOther()"
               >
-                {{ 'SCALE_ROLE.USE_OTHER' | translate: { name: r.other } }}
+                {{
+                  'SCALE_ROLE.USE_OTHER_SCALE' | translate: { name: r.other }
+                }}
               </button>
             }
           </div>

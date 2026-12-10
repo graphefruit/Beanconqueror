@@ -30,7 +30,7 @@
       <ion-item button lines="full" [attr.aria-expanded]="archiveOpen()" (click)="archiveOpen.set(!archiveOpen())">
         <ion-icon slot="start" name="archive-outline" aria-hidden="true" />
         <span>{{
-          (archived().length === 1 ? 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE_ONE' : 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE')
+          'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE' | pluralKey: archived().length
             | translate: { count: archived().length }
         }}</span>
       </ion-item>

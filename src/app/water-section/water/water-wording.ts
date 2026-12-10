@@ -61,7 +61,7 @@ export class WaterWording {
 
   /** "13 brews". */
   public brews(count: number): string {
-    const text = countKey('PREPARATION_LIST_BREWS', count);
+    const text = countKey('PREPARATION_LIST_BREWS', count, this.language());
     return this.t(text.key, {
       count: numberText(count, this.language(), { max: 0 }),
     });

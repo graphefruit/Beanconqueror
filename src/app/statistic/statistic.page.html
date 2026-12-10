@@ -41,7 +41,7 @@
           [attr.aria-current]="row.page === selected() ? 'true' : null" (click)="selected.set(row.page)">
           <ion-label>
             {{ row.title }}
-            <p>{{ row.count }}@if (row.page === selected()) {<span class="visually-hidden">, {{ 'PROFILE_HUB.CURRENT' | translate }}</span>}</p>
+            <p>{{ row.count }}@if (row.page === selected()) {<span class="visually-hidden">, {{ 'PROFILE_HUB.ROW_CURRENT_A11Y' | translate }}</span>}</p>
           </ion-label>
         </ion-item>
       } @else {

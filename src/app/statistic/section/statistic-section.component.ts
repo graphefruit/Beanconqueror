@@ -157,8 +157,8 @@ export class StatisticSectionComponent {
     const { beans, grams } = this.store.stock();
     const kilos = Math.round(grams / 100) / 10;
     return {
-      shown: `${words(texts, quantity('BEANS', beans))} · ${number(texts, kilos, 1)}\u00a0kg`,
-      said: `${words(texts, quantity('BEANS', beans))}, ${words(texts, quantity('KILOGRAMS', kilos))}`,
+      shown: `${words(texts, quantity('BEANS', beans, texts.language))} · ${number(texts, kilos, 1)}\u00a0kg`,
+      said: `${words(texts, quantity('BEANS', beans, texts.language))}, ${words(texts, quantity('KILOGRAMS', kilos, texts.language))}`,
     };
   });
 
@@ -205,7 +205,10 @@ export class StatisticSectionComponent {
     const range = this.store.range();
     return texts.translate('STATISTIC_SCOPE_SAY_RANGE', {
       scope: texts.translate('STATISTIC_BEANS_IN_RANGE'),
-      beans: words(texts, quantity('BEANS', this.store.scopedBeans().length)),
+      beans: words(
+        texts,
+        quantity('BEANS', this.store.scopedBeans().length, texts.language),
+      ),
       range: [
         texts.translate(RANGE_WORDS[range.mode]),
         rangeHint(

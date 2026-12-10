@@ -18,7 +18,7 @@
         <span>{{ state[1] }}</span>
       </p>
       @if (row.count > 1) {
-      <p class="bq-state">{{ "DEVICES.SCALES_OTHER" | translate: { count: row.count } }}</p>
+      <p class="bq-state">{{ "DEVICES.SCALES" | pluralKey: row.count | translate: { count: row.count } }}</p>
       }
     </ion-label>
   </ion-item>

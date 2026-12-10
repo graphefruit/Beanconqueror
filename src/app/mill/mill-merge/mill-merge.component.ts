@@ -329,7 +329,7 @@ export class MillMergeComponent {
   protected readonly baseLabel = computed(() => {
     const main = this.main();
     const brews = this.brewCount(main);
-    return this.say(countKey('MILL_MERGE_BASE_NAME', brews), {
+    return this.say(countKey('MILL_MERGE_BASE_NAME', brews, this.language()), {
       count: this.number(brews),
       name: main?.name ?? '',
     });
@@ -383,6 +383,7 @@ export class MillMergeComponent {
                 countKey(
                   'MILL_CARD_SAY_BREWS',
                   uses.get(burr.config.uuid)?.brews ?? 0,
+                  this.language(),
                 ),
                 { count: this.number(uses.get(burr.config.uuid)?.brews ?? 0) },
               ),
@@ -546,14 +547,17 @@ export class MillMergeComponent {
       name: mill.name,
       burrs,
       line: [
-        this.say(countKey('MILL_CARD_SAY_BREWS', brews), {
+        this.say(countKey('MILL_CARD_SAY_BREWS', brews, this.language()), {
           count: this.number(brews),
         }),
         last ? this.t('MILL_CARD_SAY_LAST', { date: last }) : '',
         burrs > 0
-          ? this.say(countKey('MILL_MERGE_BRINGS_BURRS', burrs), {
-              count: this.number(burrs),
-            })
+          ? this.say(
+              countKey('MILL_MERGE_BRINGS_BURRS', burrs, this.language()),
+              {
+                count: this.number(burrs),
+              },
+            )
           : this.t(scale.key, scale.params),
       ]
         .filter((part) => part !== '')
@@ -574,16 +578,19 @@ export class MillMergeComponent {
     );
     const names = { source: source.name, name: main.name };
     return [
-      this.say(countKey('MILL_MERGE_PREVIEW_BREWS', brews), {
+      this.say(countKey('MILL_MERGE_PREVIEW_BREWS', brews, this.language()), {
         ...names,
         count: this.number(brews),
       }),
       this.t('MILL_MERGE_PREVIEW_SOURCE', names),
       unfitting > 0
-        ? this.say(countKey('MILL_MERGE_PREVIEW_FIT', unfitting), {
-            ...names,
-            count: this.number(unfitting),
-          })
+        ? this.say(
+            countKey('MILL_MERGE_PREVIEW_FIT', unfitting, this.language()),
+            {
+              ...names,
+              count: this.number(unfitting),
+            },
+          )
         : '',
     ].filter((line) => line !== '');
   }

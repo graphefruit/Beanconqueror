@@ -90,7 +90,7 @@ export class StatisticPage {
       page,
       link: `${this.base}/${page}`,
       title: texts.translate(PAGE_TITLES[page]),
-      count: words(texts, quantity(...amounts[page])),
+      count: words(texts, quantity(...amounts[page], texts.language)),
     }));
   });
   protected readonly selectedTitle = computed(() =>
