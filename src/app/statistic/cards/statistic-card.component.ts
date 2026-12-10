@@ -8,7 +8,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronDownOutline } from 'ionicons/icons';
+import { chevronDownOutline, star } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -47,6 +47,6 @@ export class StatisticCardComponent {
   });
 
   public constructor() {
-    addIcons({ chevronDownOutline });
+    addIcons({ chevronDownOutline, star });
   }
 }

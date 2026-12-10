@@ -3,10 +3,12 @@ import moment from 'moment';
 import { IStatisticDateRange } from '../../../services/statistic/statistic-date-range';
 import {
   beanStock,
+  CHART_SCALES,
   chartSummary,
   countByValue,
   historySummary,
-  markHeights,
+  labelFits,
+  markPlaces,
   monthDaysSummary,
   oneYear,
   perDayTable,
@@ -390,14 +392,19 @@ describe('statistic chart rules', () => {
     });
   });
 
-  describe('markHeights', () => {
+  describe('markPlaces', () => {
     const mark = (index: number, length: number) => ({ index, length });
+    const heightsOf = (places: ReturnType<typeof markPlaces>) =>
+      places.map((place) => place?.at);
 
     it('sets a label above the columns it reaches over by its length', () => {
       expect(
-        markHeights(
-          [5, 80, 90, 100, 20, 60, 70, 75, 10],
-          [mark(0, 7), mark(3, 3), mark(8, 7)],
+        heightsOf(
+          markPlaces(
+            [5, 80, 90, 100, 20, 60, 70, 75, 10],
+            [mark(0, 7), mark(3, 3), mark(8, 7)],
+            CHART_SCALES.normal,
+          ),
         ),
       ).toEqual([
         90,
@@ -413,17 +420,67 @@ describe('statistic chart rules', () => {
     });
 
     it('keeps a label on its column when it fits there', () => {
-      expect(markHeights([10, 100, 30], [mark(1, 3), mark(2, 5)])).toEqual([
+      expect(
+        markPlaces(
+          [10, 100, 30],
+          [mark(1, 3), mark(2, 5)],
+          CHART_SCALES.normal,
+        ),
+      ).toEqual([
         undefined,
-        100,
-        30,
+        { at: 100, align: 'center', raised: false },
+        { at: 30, align: 'end', raised: false },
       ]);
-      expect(markHeights([10, 20, 30], [mark(2, 9)])).toEqual([
-        undefined,
-        undefined,
-        30,
-      ]);
-      expect(markHeights([], [])).toEqual([]);
+      expect(
+        heightsOf(markPlaces([10, 20, 30], [mark(2, 9)], CHART_SCALES.normal)),
+      ).toEqual([undefined, undefined, 30]);
+      expect(markPlaces([], [], CHART_SCALES.normal)).toEqual([]);
+    });
+
+    it('sets a value up to the end of its column where it would leave the chart', () => {
+      const heights = Array.from({ length: 72 }, (_, index) =>
+        index === 70 ? 100 : 50,
+      );
+      expect(
+        markPlaces(heights, [mark(70, 7)], CHART_SCALES.normal)[70],
+      ).toEqual({ at: 100, align: 'end', raised: false });
+    });
+
+    it('raises the last value above the highest where both would meet', () => {
+      const heights = Array.from({ length: 72 }, (_, index) =>
+        index === 70 ? 100 : index === 71 ? 22 : 50,
+      );
+      const places = markPlaces(
+        heights,
+        [mark(71, 2), mark(70, 2)],
+        CHART_SCALES.normal,
+      );
+      expect(places[70]).toEqual({ at: 100, align: 'end', raised: false });
+      expect(places[71]).toEqual({ at: 100, align: 'end', raised: true });
+    });
+
+    it('raises a value only where both stand at about one height, more of them at large text', () => {
+      const heights = [40, 50, 60, 70, 80, 90, 100, 90, 69, 30];
+      const marked = [mark(6, 10), mark(9, 5)];
+      expect(markPlaces(heights, marked, CHART_SCALES.normal)[9]).toEqual({
+        at: 69,
+        align: 'end',
+        raised: false,
+      });
+      expect(markPlaces(heights, marked, CHART_SCALES.large)[9]).toEqual({
+        at: 100,
+        align: 'end',
+        raised: true,
+      });
+    });
+  });
+
+  describe('labelFits', () => {
+    it('says whether a label stays in the chart, at normal and at large text', () => {
+      expect(labelFits(48, 9, 72, CHART_SCALES.normal)).toBeTrue();
+      expect(labelFits(60, 9, 72, CHART_SCALES.normal)).toBeFalse();
+      expect(labelFits(48, 9, 72, CHART_SCALES.large)).toBeFalse();
+      expect(labelFits(6, 4, 12, CHART_SCALES.large)).toBeTrue();
     });
   });
 

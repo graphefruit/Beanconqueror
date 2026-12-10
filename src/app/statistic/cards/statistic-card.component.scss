@@ -81,7 +81,10 @@
 }
 
 .star {
-  color: var(--bq-chart-bar);
+  width: 16px;
+  height: 16px;
+  vertical-align: -0.15em;
+  color: var(--bq-text-accent);
 }
 
 .track {
@@ -105,20 +108,30 @@
   color: var(--bq-text-secondary);
 }
 
-// The columns leave room above them for the value of the highest. A value
-// stands above the columns its label reaches over (`markAt`), so it never
-// runs into a neighbouring bar.
+// The columns leave room above them for the value of the highest, and for a
+// second line where the last value stands above it. A value stands above the
+// columns its label reaches over, so it never runs into a neighbouring bar.
 .columns {
+  --bq-mark-line: calc(var(--bq-type-caption) * var(--bq-leading-caption));
+
   display: flex;
   align-items: flex-end;
   gap: var(--bq-column-gap);
   height: 112px;
   margin: calc(var(--bq-space-3) + 1.4em) var(--bq-card-pad) 0;
+
+  &:has(.raised) {
+    margin-block-start: calc(var(--bq-space-3) + 1.4em + var(--bq-mark-line));
+  }
 }
 
 .columns.small {
   height: 48px;
   margin: calc(var(--bq-space-1) + 1.4em) 0 0;
+
+  &:has(.raised) {
+    margin-block-start: calc(var(--bq-space-1) + 1.4em + var(--bq-mark-line));
+  }
 }
 
 .column {
@@ -133,36 +146,28 @@
 .column-bar {
   display: block;
   width: 100%;
-  min-height: 1px;
   border-radius: 3px 3px 0 0;
   background: var(--bq-chart-bar);
 }
 
+// As wide as its column, so the value overflows it centred, from its start
+// or up to its end, in either direction of writing.
 .mark {
   position: absolute;
-  inset-block-end: var(--bq-mark-at, 100%);
-  inset-inline-start: 50%;
+  inset-inline: 0;
+  inset-block-end: var(--bq-mark-at);
+  display: flex;
+  justify-content: var(--bq-mark-align);
   padding-block-end: calc(var(--bq-space-1) / 2);
   font-size: var(--bq-type-caption);
   font-weight: 600;
   line-height: var(--bq-leading-caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  transform: translateX(-50%);
 }
 
-:host-context([dir='rtl']) .column:not(:first-child, :last-child) .mark {
-  transform: translateX(50%);
-}
-
-.column:first-child .mark {
-  inset-inline-start: 0;
-  transform: none;
-}
-
-.column:last-child .mark {
-  inset-inline: auto 0;
-  transform: none;
+.mark.raised {
+  padding-block-end: calc(var(--bq-space-1) / 2 + var(--bq-mark-line));
 }
 
 .series-name {
@@ -273,16 +278,44 @@ thead th:not(:first-child) {
   font-variant-numeric: tabular-nums;
 }
 
-// At large text the columns grow so their values keep room, and every
-// other label below them gives way so the others do not run into each other.
-@container (max-width: 20em) {
+// At large text (fewer than about 30 characters across the chart) the columns
+// grow so their values keep room, the values stand where they fit at that
+// size, and every other label below gives way so the others do not run into
+// each other.
+@container (max-width: 18.5em) {
   .columns {
     height: 132px;
+
+    &:has(.raised) {
+      margin-block-start: calc(var(--bq-space-3) + 1.4em);
+    }
+
+    &:has(.raised-large) {
+      margin-block-start: calc(var(--bq-space-3) + 1.4em + var(--bq-mark-line));
+    }
   }
 
-  // A label is then wider than the columns it was set above: on top of all.
+  .columns.small {
+    &:has(.raised) {
+      margin-block-start: calc(var(--bq-space-1) + 1.4em);
+    }
+
+    &:has(.raised-large) {
+      margin-block-start: calc(var(--bq-space-1) + 1.4em + var(--bq-mark-line));
+    }
+  }
+
   .mark {
-    inset-block-end: 100%;
+    inset-block-end: var(--bq-mark-at-large);
+    justify-content: var(--bq-mark-align-large);
+  }
+
+  .mark.raised {
+    padding-block-end: calc(var(--bq-space-1) / 2);
+  }
+
+  .mark.raised-large {
+    padding-block-end: calc(var(--bq-space-1) / 2 + var(--bq-mark-line));
   }
 
   .axis .spare {

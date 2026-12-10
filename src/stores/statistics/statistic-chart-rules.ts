@@ -225,34 +225,83 @@ export function historySummary(
   };
 }
 
-/** About so many characters of the labels fit across a chart at 320 pt. */
-const CHART_LINE = 30;
+/**
+ * How a chart is drawn at normal and at large text: about so many characters
+ * of its labels fit across it (at 320 pt and at twice the text size), and one
+ * line of a value takes so many percent of the height of its columns.
+ */
+export interface ChartScale {
+  readonly chars: number;
+  readonly line: number;
+}
+
+export const CHART_SCALES = {
+  normal: { chars: 28, line: 20 },
+  large: { chars: 14, line: 32 },
+  /** The small series of each grinder or method, 48 high. */
+  smallNormal: { chars: 28, line: 46 },
+  smallLarge: { chars: 14, line: 88 },
+} as const satisfies Record<string, ChartScale>;
+
+/** Where the value of a column stands. */
+export interface MarkPlace {
+  /** Height in percent the value stands on, above the columns it reaches over. */
+  readonly at: number;
+  /** Against its column: from its start, centred, or up to its end. */
+  readonly align: 'start' | 'center' | 'end';
+  /** One line higher, above the value before it, which it would run into. */
+  readonly raised: boolean;
+}
+
+/** Whether a label of `length` characters from column `index` on stays in the chart. */
+export function labelFits(
+  index: number,
+  length: number,
+  count: number,
+  scale: ChartScale,
+): boolean {
+  return index + (length * count) / scale.chars <= count;
+}
 
 /**
- * The height (in percent) the label of each `marked` column stands on: above
- * the columns its label of `length` characters reaches over, so it never runs
- * into a bar. The first and the last label reach inwards, the others to both
- * sides.
+ * Where the value of each `marked` column of `heights` stands: above the
+ * columns its `length` characters reach over, so it never runs into a bar;
+ * centred on its column, or towards it from the edge it would cross; and one
+ * line above the value before it where both would meet.
  */
-export function markHeights(
+export function markPlaces(
   heights: readonly number[],
   marked: readonly { readonly index: number; readonly length: number }[],
-): (number | undefined)[] {
+  scale: ChartScale,
+): (MarkPlace | undefined)[] {
   const count = heights.length;
-  const result: (number | undefined)[] = heights.map(() => undefined);
-  for (const { index, length } of marked) {
-    const span = Math.max(1, Math.ceil((length * count) / CHART_LINE));
-    const half = Math.floor(span / 2);
-    let from = index - half;
-    let to = index + half;
-    if (index === 0) {
-      [from, to] = [0, span - 1];
-    } else if (index === count - 1) {
-      [from, to] = [count - span, count - 1];
+  const gap = count / scale.chars;
+  const result: (MarkPlace | undefined)[] = heights.map(() => undefined);
+  let before: { readonly to: number; readonly at: number } | undefined;
+  for (const { index, length } of [...marked].sort(
+    (one, other) => one.index - other.index,
+  )) {
+    const width = (length * count) / scale.chars;
+    let from = index + (1 - width) / 2;
+    let align: MarkPlace['align'] = 'center';
+    if (index === 0 || from < 0) {
+      [from, align] = [index, 'start'];
+    } else if (index === count - 1 || from + width > count) {
+      [from, align] = [index + 1 - width, 'end'];
     }
-    result[index] = Math.max(
-      ...heights.slice(Math.max(0, from), Math.min(count, to + 1)),
+    const to = from + width;
+    let at = Math.max(
+      ...heights.slice(Math.max(0, Math.floor(from)), Math.ceil(to)),
     );
+    const raised =
+      before !== undefined &&
+      from < before.to + gap &&
+      Math.abs(at - before.at) < scale.line;
+    if (before && raised) {
+      at = Math.max(at, before.at);
+    }
+    result[index] = { at, align, raised };
+    before = { to, at };
   }
   return result;
 }

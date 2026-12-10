@@ -291,10 +291,18 @@ describe('statistic views', () => {
         '175 brews of 2026, most in February (112); 2 so far in March.',
       );
       expect(view.dense).toBeFalse();
-      expect(view.columns).toEqual([
-        { height: 54, mark: undefined, markAt: undefined },
-        { height: 100, mark: '112', markAt: 100 },
-        { height: 2, mark: '2', markAt: 2 },
+      expect(view.columns?.map((column) => column.height)).toEqual([
+        54, 100, 2,
+      ]);
+      expect(
+        view.columns?.map((column) => [
+          column.mark?.text,
+          column.mark?.normal.at,
+        ]),
+      ).toEqual([
+        [undefined, undefined],
+        ['112', 100],
+        ['2', 2],
       ]);
       expect(view.axis?.map((label) => label.text)).toEqual([
         'Jan',
@@ -375,9 +383,16 @@ describe('statistic views', () => {
         context(),
       );
       const marked = view.columns?.filter((column) => column.mark);
-      expect(marked).toEqual([
-        { height: 100, mark: '1.38\u00a0kg', markAt: 100 },
-        { height: 30, mark: '416\u00a0g', markAt: 69 },
+      expect(
+        marked?.map((column) => [
+          column.height,
+          column.mark?.text,
+          column.mark?.normal,
+        ]),
+      ).toEqual([
+        [100, '1.38\u00a0kg', { at: 100, align: 'center', raised: false }],
+        // It would run into the highest: one line above it.
+        [30, '416\u00a0g', { at: 100, align: 'end', raised: true }],
       ]);
     });
 
@@ -398,7 +413,7 @@ describe('statistic views', () => {
       expect(view.say).toBe(
         '1.79 kilograms of 2026, most in February (1.38 kilograms), the last month.',
       );
-      expect(view.columns?.[1].mark).toBe('1.38\u00a0kg');
+      expect(view.columns?.[1].mark?.text).toBe('1.38\u00a0kg');
       expect(view.table?.rows.map((row) => row.cells[0])).toEqual([
         { shown: '416\u00a0g', said: '416 grams' },
         { shown: '1.38\u00a0kg', said: '1.38 kilograms' },
@@ -419,7 +434,7 @@ describe('statistic views', () => {
       const view = chartView('brews.perDay', days, context());
       expect(view.dense).toBeTrue();
       expect(view.columns?.length).toBe(120);
-      expect(view.columns?.[119].mark).toBe('1');
+      expect(view.columns?.[119].mark?.text).toBe('1');
     });
 
     it('labels the days by their number and names the month where it changes, every other one spare', () => {
@@ -436,11 +451,40 @@ describe('statistic views', () => {
       const axis = chartView('brews.perDay', days, context()).axis ?? [];
       expect(axis.filter((label) => label.text !== '')).toEqual([
         { text: '27 Jan', spare: false },
-        { text: '29', spare: true },
-        { text: '31', spare: false },
-        { text: '2 Feb', spare: true },
-        { text: '4', spare: false },
+        { text: '30', spare: true },
+        { text: '2 Feb', spare: false },
+        { text: '5', spare: true },
       ]);
+    });
+
+    it('sets the months of several years as far apart as their labels need, none past the end', () => {
+      const values = Array.from({ length: 72 }, (_, month): number =>
+        month === 70 ? 300 : month % 10 === 0 ? 0 : month === 3 ? 1 : 100,
+      );
+      const view = chartView(
+        'brews.total',
+        {
+          ...months,
+          points: values.map((value, month) => ({
+            at: moment('2020-12-05T10:00:00').add(month, 'months').unix(),
+            value,
+          })),
+          total: values.reduce((sum, value) => sum + value, 0),
+        },
+        context(),
+      );
+      expect(
+        view.axis?.flatMap((label, index) =>
+          label.text === '' ? [] : [[index, label.text, label.spare]],
+        ),
+      ).toEqual([
+        [0, 'Dec 2020', false],
+        [24, 'Dec 2022', true],
+        [48, 'Dec 2024', true],
+      ]);
+      // An empty month has no column, the smallest one at least 2.
+      expect(view.columns?.[10].height).toBe(0);
+      expect(view.columns?.[3].height).toBe(2);
     });
 
     it('writes litres and grams out for screen readers', () => {
@@ -543,11 +587,11 @@ describe('statistic views', () => {
         'brews.total',
         {
           ...months,
-          points: Array.from({ length: 15 }, (_, month) => ({
+          points: Array.from({ length: 20 }, (_, month) => ({
             at: moment('2025-01-01T00:00:00').add(month, 'months').unix(),
             value: 1,
           })),
-          total: 15,
+          total: 20,
         },
         context(),
       );
@@ -555,7 +599,7 @@ describe('statistic views', () => {
         view.axis
           ?.filter((label) => label.text !== '')
           .map((label) => label.text),
-      ).toEqual(['Jan 2025', 'Apr', 'Jul', 'Oct', 'Jan 2026']);
+      ).toEqual(['Jan 2025', 'Aug', 'Mar 2026']);
     });
 
     it('has no picture without data', () => {
