@@ -74,4 +74,16 @@ describe('HapticService', () => {
       TestBed.tick();
     }).not.toThrow();
   });
+
+  it("looks Ionic's config up on the window when asked", () => {
+    const config = { set: jasmine.createSpy('set') };
+    const win = window as Window & { Ionic?: { config?: unknown } };
+    const before = win.Ionic;
+    win.Ionic = { config };
+    try {
+      expect(TestBed.inject(IONIC_HAPTICS_CONFIG)()).toBe(config);
+    } finally {
+      win.Ionic = before;
+    }
+  });
 });
