@@ -36,6 +36,7 @@ export interface BrewListRow {
   readonly method_of_preparation: unknown;
   readonly method_of_preparation_tools: readonly unknown[];
   readonly water: unknown;
+  readonly vessel: unknown;
   readonly pressure_profile: unknown;
   readonly favourite: unknown;
   readonly best_brew: unknown;
@@ -184,6 +185,7 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
       method_of_preparation: value('method_of_preparation'),
       method_of_preparation_tools: Array.isArray(tools) ? tools : [],
       water: value('water'),
+      vessel: value('vessel'),
       pressure_profile: value('pressure_profile'),
       favourite: value('favourite'),
       best_brew: value('best_brew'),
@@ -519,7 +521,8 @@ export function chooseSortOrder(
 }
 
 /** The field of a row that names its bean, grinder, method or water. */
-export type BrewRowRef = 'bean' | 'mill' | 'method_of_preparation' | 'water';
+export type BrewRowRef =
+  'bean' | 'mill' | 'method_of_preparation' | 'water' | 'vessel';
 
 /**
  * The brews of one bean, grinder, preparation method or water, the newest

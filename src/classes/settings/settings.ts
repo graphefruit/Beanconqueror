@@ -108,6 +108,7 @@ export class Settings implements ISettings {
   public show_archived_preparations: boolean;
   public show_archived_green_beans: boolean;
   public show_archived_waters: boolean;
+  public vessel_list_order: ISettings['vessel_list_order'];
   public show_archived_brews_on_dashboard: boolean;
   public show_archived_graphs: boolean;
   public brew_timer_start_delay_time: number;
@@ -408,6 +409,7 @@ export class Settings implements ISettings {
     this.show_archived_preparations = true;
     this.show_archived_green_beans = true;
     this.show_archived_waters = true;
+    this.vessel_list_order = { sort: 'name', reversed: false };
     this.show_archived_brews_on_dashboard = true;
     this.show_archived_graphs = true;
     this.brew_timer_start_delay_time = 1;

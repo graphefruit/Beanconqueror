@@ -49,6 +49,7 @@ import {
 import { cuppingChartValues } from '../stores/cupping/cupping-rules';
 import { MillStore } from '../stores/mills/mill.store';
 import { PreparationStore } from '../stores/preparations/preparation.store';
+import { VesselStore } from '../stores/vessels/vessel.store';
 import { WaterStore } from '../stores/waters/water.store';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from './uiAlert';
@@ -880,6 +881,8 @@ export class UIBrewHelper {
         return this.injector.get(MillStore).entries;
       case 'water':
         return this.injector.get(WaterStore).entries;
+      case 'vessel':
+        return this.injector.get(VesselStore).entries;
       default:
         return this.injector.get(BeanStore).entries;
     }

@@ -31,9 +31,12 @@ export interface EquipmentUsage {
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
-type EquipmentKey = 'mill' | 'method_of_preparation' | 'water';
+type EquipmentKey = 'mill' | 'method_of_preparation' | 'water' | 'vessel';
 
-/** The field of a stored brew that names its bean, grinder, method or water. */
+/**
+ * The field of a stored brew that names its bean, grinder, method, water or
+ * vessel.
+ */
 export type BrewRefKey = 'bean' | EquipmentKey;
 
 /**
@@ -169,6 +172,7 @@ export class BrewUsageStore {
   public readonly byMill = this.usageBy('mill');
   public readonly byPreparation = this.usageBy('method_of_preparation');
   public readonly byWater = this.usageBy('water');
+  public readonly byVessel = this.usageBy('vessel');
 
   private readonly brewsByRef: Record<
     BrewRefKey,
@@ -178,6 +182,7 @@ export class BrewUsageStore {
     mill: this.brewsBy('mill'),
     method_of_preparation: this.brewsBy('method_of_preparation'),
     water: this.brewsBy('water'),
+    vessel: this.brewsBy('vessel'),
   };
 
   /**
