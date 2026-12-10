@@ -12,7 +12,6 @@ import { bluetoothOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { BluetoothTypes } from '../../../classes/devices/types';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { AroundPipe, SLOT } from '../../../pipes/around';
 import { FormatDatePipe } from '../../../pipes/formatDate';
@@ -74,13 +73,6 @@ export const DEVICE_STATE_KEY = {
               <span class="bq-oneline" [title]="name()">{{ name() }}</span>
             }
             <span>{{ state[1] }}</span>
-            @let percent = battery();
-            @if (percent !== undefined) {
-              <span>
-                <span aria-hidden="true">·</span>
-                {{ 'DEVICES.STATE.BATTERY' | translate: { percent } }}</span
-              >
-            }
           </p>
           @if (connection() === 'saved' && lastConnected() > 0) {
             <p class="bq-state">
@@ -150,12 +142,6 @@ export class DeviceConnectionComponent {
       this.kind(),
       this.deviceState.connected(this.kind()),
     ),
-  );
-  /** The battery of a connected scale, once it has reported one. */
-  protected readonly battery = computed(() =>
-    this.kind() === BluetoothTypes.SCALE && this.connection() === 'connected'
-      ? this.deviceState.scale()?.battery()
-      : undefined,
   );
   protected readonly name = computed(() =>
     activeDeviceName(this.editor.settings(), this.kind()),
