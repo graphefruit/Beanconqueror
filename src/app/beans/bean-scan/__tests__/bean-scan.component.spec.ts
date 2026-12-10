@@ -8,10 +8,14 @@ import { Subject } from 'rxjs';
 
 import en from '../../../../assets/i18n/en.json';
 import { ActionsPopoverComponent } from '../../../../components/actions-popover/actions-popover.component';
+import type { ServerBean } from '../../../../models/bean/serverBean';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { HapticService } from '../../../../services/hapticService/haptic.service';
+import { IntentHandlerService } from '../../../../services/intentHandler/intent-handler.service';
 import { NFC_PORT } from '../../../../services/ports/nfc-port';
+import type { BeanLoad } from '../../../../services/serverCommunication/server-communication.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
+import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { FakeNfcPort } from '../../../../test-utils/fake-nfc-port';
@@ -25,6 +29,8 @@ import { SCAN_PLUGINS, ScanPlugins } from '../scan-plugins';
 
 const TAG_LINK = 'https://beanconqueror.com/app/nfc/#3E95E1/START_BREW';
 const ROASTER_LINK = 'https://beanconqueror.com/?qr=e7ada0a6';
+const UNKNOWN_BEAN_CODE = 'beanconqueror://int/bean/NOPE01/START_BREW';
+const ROASTER_BEAN = { name: 'Gesha', error: null } as unknown as ServerBean;
 
 function uriRecord(uri: string) {
   return {
@@ -83,6 +89,9 @@ describe('BeanScanComponent', () => {
   let dismiss: jasmine.Spy;
   let announce: jasmine.Spy;
   let success: jasmine.Spy;
+  let loadRoasterBean: jasmine.Spy<(id: string | null) => Promise<BeanLoad>>;
+  let showRoasterBeanError: jasmine.Spy;
+  let openExternalWebpage: jasmine.Spy;
   let fixture: ComponentFixture<BeanScanComponent>;
 
   beforeEach(() => {
@@ -93,6 +102,13 @@ describe('BeanScanComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     announce = jasmine.createSpy('announce').and.returnValue(true);
     success = jasmine.createSpy('success').and.resolveTo();
+    loadRoasterBean = jasmine
+      .createSpy('loadRoasterBean')
+      .and.resolveTo({ ok: true, bean: ROASTER_BEAN });
+    showRoasterBeanError = jasmine
+      .createSpy('showRoasterBeanError')
+      .and.resolveTo();
+    openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     TestBed.configureTestingModule({
       imports: [BeanScanComponent, TranslateModule.forRoot()],
       providers: [
@@ -112,6 +128,11 @@ describe('BeanScanComponent', () => {
         { provide: ModalController, useValue: { dismiss } },
         { provide: Announcer, useValue: { announce } },
         { provide: HapticService, useValue: { success } },
+        {
+          provide: IntentHandlerService,
+          useValue: { loadRoasterBean, showRoasterBeanError },
+        },
+        { provide: UIHelper, useValue: { openExternalWebpage } },
         { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
         {
           provide: BeanStore,
@@ -218,12 +239,12 @@ describe('BeanScanComponent', () => {
       expect(button('Read NFC')).toBeUndefined();
       expect(text('.aim')).toBe('Point the camera at the QR code on the pack.');
       expect(said()).toContain([
-        'Camera starting. Hold the pack about 20 centimetres in front of the phone.',
+        'Camera starting. Hold the pack about 20 centimetres in front of the phone, back facing you.',
         'polite',
       ]);
     });
 
-    it('closes with a recognised QR code and ends camera, NFC and the transparency', async () => {
+    it('closes with a recognised QR code, its roaster data loaded, and ends camera, NFC and the transparency', async () => {
       await open();
 
       camera.emit('barcodeScanned', {
@@ -236,8 +257,9 @@ describe('BeanScanComponent', () => {
         'Code found. Loading roaster data.',
         'assertive',
       ]);
+      expect(loadRoasterBean).toHaveBeenCalledOnceWith('e7ada0a6');
       expect(dismiss).toHaveBeenCalledOnceWith(
-        { kind: 'scanned', link: ROASTER_LINK },
+        { kind: 'scanned', link: ROASTER_LINK, bean: ROASTER_BEAN },
         undefined,
         BeanScanComponent.COMPONENT_ID,
       );
@@ -464,6 +486,7 @@ describe('BeanScanComponent', () => {
         'Hold the top of your iPhone near the tag.',
       ]);
       expect(text('.nfc-text')).toBe('Reading the tag …');
+      expect(text('.aim')).toBe('Camera paused while NFC is reading.');
 
       nfc.present({ ndefMessage: [uriRecord(TAG_LINK)] });
       await settle();
@@ -794,9 +817,9 @@ describe('BeanScanComponent', () => {
       await settle();
 
       expect(ask).toHaveBeenCalledTimes(1);
-      expect(camera.stopBarcodeScanner).toHaveBeenCalledTimes(1);
+      expect(camera.stopBarcodeScanner).toHaveBeenCalled();
       expect(dismiss).toHaveBeenCalledOnceWith(
-        { kind: 'typed', link: ROASTER_LINK },
+        { kind: 'typed', link: ROASTER_LINK, bean: ROASTER_BEAN },
         undefined,
         BeanScanComponent.COMPONENT_ID,
       );
@@ -818,7 +841,7 @@ describe('BeanScanComponent', () => {
       asked.resolve(ROASTER_LINK);
       await settle();
       expect(dismiss).toHaveBeenCalledOnceWith(
-        { kind: 'typed', link: ROASTER_LINK },
+        { kind: 'typed', link: ROASTER_LINK, bean: ROASTER_BEAN },
         undefined,
         BeanScanComponent.COMPONENT_ID,
       );
@@ -834,6 +857,182 @@ describe('BeanScanComponent', () => {
       expect(dismiss).not.toHaveBeenCalled();
       expect(camera.startBarcodeScanner).toHaveBeenCalledTimes(1);
       expect(nfc.reading).toBeTrue();
+    });
+  });
+
+  describe('loading the roaster data', () => {
+    function scan(value: string): void {
+      camera.emit('barcodeScanned', {
+        barcodes: [{ value, format: 'qr_code' }],
+      });
+    }
+
+    it('stays open while it loads, with the camera paused and "Cancel" focused', async () => {
+      const loaded = later<BeanLoad>();
+      loadRoasterBean.and.returnValue(loaded.promise);
+      await open();
+
+      scan(ROASTER_LINK);
+      await settle();
+
+      expect(dismiss).not.toHaveBeenCalled();
+      expect(text('[role="heading"]')).toBe('Loading');
+      expect(text('.aim')).toBe('Code found. Loading roaster data …');
+      expect(element().querySelector('.nfc')).toBeNull();
+      expect(button('Turn on light')).toBeUndefined();
+      expect(button('Cancel loading')).toBeDefined();
+      expect(nfc.reading).toBeFalse();
+      expect(camera.stopBarcodeScanner).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(button('Cancel'));
+
+      loaded.resolve({ ok: true, bean: ROASTER_BEAN });
+      await settle();
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        { kind: 'scanned', link: ROASTER_LINK, bean: ROASTER_BEAN },
+        undefined,
+        BeanScanComponent.COMPONENT_ID,
+      );
+    });
+
+    it('drops the answer once loading was cancelled', async () => {
+      const loaded = later<BeanLoad>();
+      loadRoasterBean.and.returnValue(loaded.promise);
+      await open();
+      scan(ROASTER_LINK);
+      await settle();
+
+      button('Cancel').click();
+      await settle();
+      loaded.resolve({ ok: true, bean: ROASTER_BEAN });
+      await settle();
+
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        undefined,
+        undefined,
+        BeanScanComponent.COMPONENT_ID,
+      );
+    });
+
+    it('offers to try again without a connection, and "Later" closes', async () => {
+      loadRoasterBean.and.resolveTo({ ok: false, reason: 'offline' });
+      await open();
+      scan(ROASTER_LINK);
+      await settle();
+
+      expect(dismiss).not.toHaveBeenCalled();
+      expect(text('[role="heading"]')).toBe('No connection');
+      expect(document.activeElement?.id).toBe('bean-scan-title');
+      expect(element().querySelector('.nfc')).toBeNull();
+
+      loadRoasterBean.and.resolveTo({ ok: true, bean: ROASTER_BEAN });
+      button('Try again').click();
+      await settle();
+      expect(loadRoasterBean).toHaveBeenCalledTimes(2);
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        { kind: 'scanned', link: ROASTER_LINK, bean: ROASTER_BEAN },
+        undefined,
+        BeanScanComponent.COMPONENT_ID,
+      );
+    });
+
+    it('closes with "Later" when there is no connection', async () => {
+      loadRoasterBean.and.resolveTo({ ok: false, reason: 'offline' });
+      await open();
+      scan(ROASTER_LINK);
+      await settle();
+
+      button('Later').click();
+      await settle();
+
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        undefined,
+        undefined,
+        BeanScanComponent.COMPONENT_ID,
+      );
+    });
+
+    it('closes and shows the error of the server when it fails otherwise', async () => {
+      loadRoasterBean.and.resolveTo({ ok: false, reason: 'failed' });
+      await open();
+      scan(ROASTER_LINK);
+      await settle();
+
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        undefined,
+        undefined,
+        BeanScanComponent.COMPONENT_ID,
+      );
+      expect(showRoasterBeanError).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('a code that loads no bean', () => {
+    function scan(value: string): void {
+      camera.emit('barcodeScanned', {
+        barcodes: [{ value, format: 'qr_code' }],
+      });
+    }
+
+    it('shows what a foreign code holds and the ways on', async () => {
+      await open();
+
+      scan('https://roaster.example/shop');
+      await settle();
+
+      expect(dismiss).not.toHaveBeenCalled();
+      expect(success).not.toHaveBeenCalled();
+      expect(text('[role="heading"]')).toBe('Not a BeanConqueror code');
+      expect(text('.problem p')).toBe(
+        'The code contains: https://roaster.example/shop. No bean can be loaded from it.',
+      );
+      expect(document.activeElement?.id).toBe('bean-scan-title');
+      expect(camera.stopBarcodeScanner).toHaveBeenCalledTimes(1);
+      expect(nfc.reading).toBeFalse();
+
+      button('Open link').click();
+      expect(openExternalWebpage).toHaveBeenCalledOnceWith(
+        'https://roaster.example/shop',
+      );
+
+      button('Scan again').click();
+      await settle();
+      expect(text('[role="heading"]')).toBe('Scan pack');
+      expect(camera.startBarcodeScanner).toHaveBeenCalledTimes(1);
+      expect(nfc.reading).toBeTrue();
+      expect(document.activeElement?.id).toBe('bean-scan-title');
+    });
+
+    it('opens no link where the code holds none, and adds a bean by hand', async () => {
+      await open();
+
+      scan('hello');
+      await settle();
+
+      expect(button('Open link')).toBeUndefined();
+      button('Add by hand').click();
+      await settle();
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        { kind: 'manual' },
+        undefined,
+        BeanScanComponent.COMPONENT_ID,
+      );
+    });
+
+    it('tells when a tin code points to no bean on this device', async () => {
+      await open();
+
+      scan(UNKNOWN_BEAN_CODE);
+      await settle();
+
+      expect(dismiss).not.toHaveBeenCalled();
+      expect(text('[role="heading"]')).toBe('Bean not found');
+      button('Close').click();
+      await settle();
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        undefined,
+        undefined,
+        BeanScanComponent.COMPONENT_ID,
+      );
     });
   });
 

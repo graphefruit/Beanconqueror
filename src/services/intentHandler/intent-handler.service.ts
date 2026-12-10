@@ -31,7 +31,10 @@ import {
   type IBeanCodeLink,
 } from '../nfcService/nfc-tag-link';
 import { QuickActionService } from '../quickAction/quick-action.service';
-import { ServerCommunicationService } from '../serverCommunication/server-communication.service';
+import {
+  ServerCommunicationService,
+  type BeanLoad,
+} from '../serverCommunication/server-communication.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIBeanHelper } from '../uiBeanHelper';
@@ -249,7 +252,9 @@ export class IntentHandlerService {
         IntentHandlerTracking.ACTIONS.INTERNAL_CALL,
         link?.action,
       );
-    } catch (ex) {}
+    } catch {
+      // Tracking never stops the code.
+    }
     // An old chip or code can point to a bean deleted since or created on another device.
     if (
       !link ||
@@ -1309,32 +1314,57 @@ export class IntentHandlerService {
     );
     this.visualizerService.importShotWithSharedCode(_shareCode);
   }
-  public async addBeanFromServer(_qrCodeId: string) {
-    this.uiLog.log('Load bean information from server: ' + _qrCodeId);
-
-    try {
-      await this.uiAlert.showLoadingSpinner();
-      this.uiAnalytics.trackEvent(
-        IntentHandlerTracking.TITLE,
-        IntentHandlerTracking.ACTIONS.IMPORT_ROASTER_BEAN,
-        _qrCodeId,
-      );
-      const beanData: ServerBean =
-        await this.serverCommunicationService.getBeanInformation(_qrCodeId);
-      await this.uiBeanHelper.addScannedQRBean(beanData);
-    } catch (ex) {
-      this.uiAnalytics.trackEvent(
-        QR_TRACKING.TITLE,
-        QR_TRACKING.ACTIONS.SCAN_FAILED,
-      );
-      await this.uiAlert.hideLoadingSpinner();
-      this.uiAlert.showMessage(
-        'QR.SERVER.ERROR_OCCURED',
-        'ERROR_OCCURED',
-        undefined,
-        true,
-      );
+  public async addBeanFromServer(qrCodeId: string | null): Promise<void> {
+    this.uiLog.log('Load bean information from server: ' + qrCodeId);
+    await this.uiAlert.showLoadingSpinner();
+    const loaded = await this.loadRoasterBean(qrCodeId);
+    if (loaded.ok) {
+      await this.addRoasterBean(loaded.bean);
+    } else {
+      await this.showRoasterBeanError();
     }
+  }
+
+  /** Loads the bean of a roaster's code; a failure is tracked. */
+  public async loadRoasterBean(qrCodeId: string | null): Promise<BeanLoad> {
+    this.uiAnalytics.trackEvent(
+      IntentHandlerTracking.TITLE,
+      IntentHandlerTracking.ACTIONS.IMPORT_ROASTER_BEAN,
+      qrCodeId,
+    );
+    const loaded =
+      await this.serverCommunicationService.getBeanInformation(qrCodeId);
+    if (!loaded.ok) {
+      this.trackScanFailed();
+    }
+    return loaded;
+  }
+
+  /** Opens a loaded roaster's bean to be added. */
+  public async addRoasterBean(bean: ServerBean): Promise<void> {
+    try {
+      await this.uiBeanHelper.addScannedQRBean(bean);
+    } catch {
+      this.trackScanFailed();
+      await this.showRoasterBeanError();
+    }
+  }
+
+  public async showRoasterBeanError(): Promise<void> {
+    await this.uiAlert.hideLoadingSpinner();
+    void this.uiAlert.showMessage(
+      'QR.SERVER.ERROR_OCCURED',
+      'ERROR_OCCURED',
+      undefined,
+      true,
+    );
+  }
+
+  private trackScanFailed(): void {
+    this.uiAnalytics.trackEvent(
+      QR_TRACKING.TITLE,
+      QR_TRACKING.ACTIONS.SCAN_FAILED,
+    );
   }
 
   public async addBeanFromUser(_userBeanJSON: string) {

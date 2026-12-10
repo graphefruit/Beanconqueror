@@ -25,6 +25,7 @@ import { BeanGroup } from '../../../interfaces/bean/beanGroup';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../../interfaces/bean/iBeanPageSort';
+import type { ServerBean } from '../../../models/bean/serverBean';
 import { AppleIntelligenceAIBeanImportService } from '../../../services/aiBeanImport/apple-intelligence-ai-bean-import.service';
 import { CloudAIBeanImportService } from '../../../services/aiBeanImport/cloud-ai-bean-import.service';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
@@ -116,7 +117,11 @@ describe('BeansPage', () => {
   let saveSettings: jasmine.Spy;
   let nfc: FakeNfcPort;
   let trackEvent: jasmine.Spy;
-  let intentHandler: { handleQRCodeLink: jasmine.Spy; openLink: jasmine.Spy };
+  let intentHandler: {
+    handleQRCodeLink: jasmine.Spy;
+    openLink: jasmine.Spy;
+    addRoasterBean: jasmine.Spy;
+  };
 
   beforeEach(() => {
     nfc = new FakeNfcPort();
@@ -125,6 +130,7 @@ describe('BeansPage', () => {
     intentHandler = {
       handleQRCodeLink: jasmine.createSpy('handleQRCodeLink').and.resolveTo(),
       openLink: jasmine.createSpy('openLink'),
+      addRoasterBean: jasmine.createSpy('addRoasterBean').and.resolveTo(),
     };
     settings = new Settings();
     entries = signal<IBean[]>([]);
@@ -665,6 +671,36 @@ describe('BeansPage', () => {
 
       expect(intentHandler.openLink).toHaveBeenCalledOnceWith(tagLink);
       expect(trackEvent).toHaveBeenCalledWith('BEAN', 'NFC_SCAN');
+      expect(intentHandler.handleQRCodeLink).not.toHaveBeenCalled();
+    });
+
+    it('opens the roaster bean the page loaded, tracked as before', async () => {
+      const bean = { error: null } as unknown as ServerBean;
+
+      await scanEnding({ kind: 'scanned', link: LINK, bean });
+
+      expect(trackEvent).toHaveBeenCalledWith('QR', 'SCANNED_LINK', LINK);
+      expect(intentHandler.addRoasterBean).toHaveBeenCalledOnceWith(bean);
+      expect(intentHandler.handleQRCodeLink).not.toHaveBeenCalled();
+    });
+
+    it('opens the roaster bean of a tag the page loaded', async () => {
+      const bean = { error: null } as unknown as ServerBean;
+
+      await scanEnding({ kind: 'tag', link: LINK, bean });
+
+      expect(trackEvent).toHaveBeenCalledWith('BEAN', 'NFC_SCAN');
+      expect(intentHandler.addRoasterBean).toHaveBeenCalledOnceWith(bean);
+      expect(intentHandler.openLink).not.toHaveBeenCalled();
+    });
+
+    it('adds a bean by hand from a code that loads none', async () => {
+      const addBean = jasmine.createSpy('addBean').and.resolveTo();
+      Object.assign(TestBed.inject(UIBeanHelper), { addBean });
+
+      await scanEnding({ kind: 'manual' });
+
+      expect(addBean).toHaveBeenCalledTimes(1);
       expect(intentHandler.handleQRCodeLink).not.toHaveBeenCalled();
     });
 

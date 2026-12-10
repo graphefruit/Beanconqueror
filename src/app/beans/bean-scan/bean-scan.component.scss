@@ -229,3 +229,47 @@ ion-footer {
   gap: var(--bq-space-2);
   padding: var(--bq-space-3) var(--bq-gutter) var(--bq-space-6);
 }
+
+// Loading, or the iPhone reading NFC in its sheet: the finder dims, the
+// spinner sits in it.
+.finder.dim {
+  display: grid;
+  place-items: center;
+  opacity: 0.5;
+
+  ion-spinner {
+    color: var(--bq-text-primary);
+  }
+}
+
+// A code that does not go on (V4 errHTML): icon, sentence, ways on.
+.problem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--bq-space-3);
+  padding: var(--bq-space-6) var(--bq-gutter);
+  text-align: center;
+
+  > ion-icon {
+    width: 28px;
+    height: 28px;
+    --beanconqueror-icon-color: currentColor;
+  }
+
+  p {
+    max-width: 32rem;
+    margin: 0;
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+    overflow-wrap: anywhere;
+  }
+}
+
+.ways {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--bq-space-2);
+  width: min(100%, 20rem);
+}

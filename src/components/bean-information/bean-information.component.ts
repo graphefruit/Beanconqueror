@@ -56,7 +56,6 @@ import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { BeanGroup } from '../../interfaces/bean/beanGroup';
 import { IBean } from '../../interfaces/bean/iBean';
 import { BeanMapper } from '../../mapper/bean/beanMapper';
-import { ServerBean } from '../../models/bean/serverBean';
 import { BeanFieldVisiblePipe } from '../../pipes/bean/beanFieldVisible';
 import { FormatDatePipe } from '../../pipes/formatDate';
 import { ToFixedPipe } from '../../pipes/toFixed';
@@ -562,13 +561,12 @@ export class BeanInformationComponent {
     await this.uiAlert.showLoadingSpinner();
     let errorOccured = false;
     try {
-      const _scannedQRBean: ServerBean =
-        await this.serverCommunicationService.getBeanInformation(
-          this.actionBean.qr_code,
-        );
-      if (_scannedQRBean.error === null) {
+      const loaded = await this.serverCommunicationService.getBeanInformation(
+        this.actionBean.qr_code,
+      );
+      if (loaded.ok && loaded.bean.error === null) {
         const fromCode: Bean = await new BeanMapper().mapServerToClientBean(
-          _scannedQRBean,
+          loaded.bean,
         );
         if (
           await this.beanCommands.refreshFromQrCode(

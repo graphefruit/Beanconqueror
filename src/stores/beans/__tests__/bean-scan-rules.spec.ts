@@ -1,4 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { TimeoutError } from 'rxjs';
+
 import {
+  beanLoadProblem,
   CANNOT_READ_AFTER_MS,
   cannotReadCodes,
   classifyCode,
@@ -9,6 +14,7 @@ import {
   noCodeHint,
   readErrorsAt,
   scanButtonLabel,
+  scanProblemView,
   tagOutcome,
   typedCodeLink,
 } from '../bean-scan-rules';
@@ -24,6 +30,58 @@ function uriRecord(uri: string) {
 }
 
 describe('bean scan rules', () => {
+  describe('beanLoadProblem', () => {
+    it('calls a request without an answer a missing connection', () => {
+      expect(beanLoadProblem(new TimeoutError())).toBe('offline');
+      expect(beanLoadProblem(new HttpErrorResponse({ status: 0 }))).toBe(
+        'offline',
+      );
+    });
+
+    it('calls any answer of the server with an error a failure', () => {
+      for (const status of [404, 500]) {
+        expect(beanLoadProblem(new HttpErrorResponse({ status }))).toBe(
+          'failed',
+        );
+      }
+      expect(beanLoadProblem(new Error('parse'))).toBe('failed');
+    });
+  });
+
+  describe('scanProblemView', () => {
+    it('offers to try again or later without a connection', () => {
+      expect(scanProblemView({ kind: 'offline' })).toEqual({
+        title: 'SCAN_OFFLINE_TITLE',
+        text: 'SCAN_OFFLINE',
+        icon: 'cloud-offline-outline',
+        actions: ['retry', 'later'],
+      });
+    });
+
+    it('opens a foreign code only when it is a web link', () => {
+      expect(
+        scanProblemView({ kind: 'unknown', content: 'https://shop.example' })
+          .actions,
+      ).toEqual(['rescan', 'openLink', 'manual']);
+      expect(
+        scanProblemView({ kind: 'unknown', content: 'javascript:alert(1)' })
+          .actions,
+      ).toEqual(['rescan', 'manual']);
+      expect(scanProblemView({ kind: 'unknown', content: 'hello' }).title).toBe(
+        'SCAN_UNKNOWN_TITLE',
+      );
+    });
+
+    it('only closes for a tin code of a bean not on this device', () => {
+      expect(scanProblemView({ kind: 'gone' })).toEqual({
+        title: 'BEAN_CODE_NOT_FOUND_TITLE',
+        text: 'BEAN_CODE_NOT_FOUND_DESCRIPTION',
+        icon: 'beanconqueror-bean',
+        actions: ['close'],
+      });
+    });
+  });
+
   describe('classifyCode', () => {
     it('knows every link of the app, in the order the app tries them', () => {
       const kinds = [

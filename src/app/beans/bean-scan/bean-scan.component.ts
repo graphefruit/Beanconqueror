@@ -20,6 +20,7 @@ import {
   IonFooter,
   IonHeader,
   IonIcon,
+  IonSpinner,
   IonTitle,
   IonToolbar,
   ModalController,
@@ -29,8 +30,10 @@ import { addIcons } from 'ionicons';
 import {
   cameraOutline,
   closeOutline,
+  cloudOfflineOutline,
   flash,
   flashOutline,
+  qrCodeOutline,
 } from 'ionicons/icons';
 
 import type { PluginListenerHandle } from '@capacitor/core';
@@ -40,13 +43,17 @@ import {
   ActionsPopoverComponent,
   popoverAction,
 } from '../../../components/actions-popover/actions-popover.component';
+import { ServerBean } from '../../../models/bean/serverBean';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { HapticService } from '../../../services/hapticService/haptic.service';
+import { IntentHandlerService } from '../../../services/intentHandler/intent-handler.service';
 import { NFC_PORT, NfcState, NfcTag } from '../../../services/ports/nfc-port';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import {
   cannotReadCodes,
+  classifyCode,
   codeFound,
   NfcPlatform,
   NfcReaderEvent,
@@ -54,6 +61,9 @@ import {
   noCodeHint,
   ReadErrors,
   readErrorsAt,
+  ScanProblem,
+  ScanProblemAction,
+  scanProblemView,
   tagOutcome,
 } from '../../../stores/beans/bean-scan-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
@@ -62,8 +72,24 @@ import { SCAN_PLUGINS } from './scan-plugins';
 
 /** What "Scan pack" ended with; the caller carries it on as before. */
 export type BeanScanResult =
-  | { readonly kind: 'scanned' | 'typed' | 'tag'; readonly link: string }
-  | { readonly kind: 'ai' | 'aiMulti' };
+  | {
+      readonly kind: 'scanned' | 'typed' | 'tag';
+      readonly link: string;
+      /** The roaster's bean, loaded already. */
+      readonly bean?: ServerBean;
+    }
+  | { readonly kind: 'ai' | 'aiMulti' | 'manual' };
+
+type RecognisedCode = Extract<BeanScanResult, { link: string }>;
+
+const ACTION_LABELS: Record<ScanProblemAction, string> = {
+  retry: 'SCAN_RETRY',
+  later: 'SCAN_LATER',
+  rescan: 'SCAN_RESCAN',
+  openLink: 'SCAN_OPEN_LINK',
+  manual: 'SCAN_MANUAL',
+  close: 'CLOSE',
+};
 
 /** The camera behind the page: starting, showing, refused or failed. */
 type CameraState = 'starting' | 'running' | 'denied' | 'failed';
@@ -92,6 +118,7 @@ const LARGE_TEXT_PX = 24;
     IonButtons,
     IonButton,
     IonIcon,
+    IonSpinner,
     IonTitle,
     IonContent,
     IonFooter,
@@ -114,6 +141,8 @@ export class BeanScanComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly beans = inject(BeanStore);
+  private readonly intents = inject(IntentHandlerService);
+  private readonly uiHelper = inject(UIHelper);
 
   public static readonly COMPONENT_ID = 'bean-scan';
 
@@ -131,6 +160,34 @@ export class BeanScanComponent {
   protected readonly torch = signal(false);
   protected readonly torchOn = signal(false);
   protected readonly noCode = signal(false);
+  /** The roaster data of a code are loading; camera and NFC pause. */
+  protected readonly loading = signal(false);
+  /** A code that does not go on; it takes the place of the camera. */
+  protected readonly problem = signal<ScanProblem | undefined>(undefined);
+  protected readonly problemView = computed(() => {
+    const problem = this.problem();
+    if (problem === undefined) {
+      return undefined;
+    }
+    const view = scanProblemView(problem);
+    return {
+      ...view,
+      content: problem.kind === 'unknown' ? problem.content : undefined,
+      actions: view.actions.map((action) => ({
+        action,
+        label: ACTION_LABELS[action],
+      })),
+    };
+  });
+  protected readonly title = computed(() =>
+    this.loading()
+      ? 'SCAN_LOAD_TITLE'
+      : (this.problemView()?.title ?? 'SCAN_PACK'),
+  );
+  /** The iPhone reads NFC in its system sheet and the camera waits. */
+  protected readonly paused = computed(
+    () => this.nfcPlatform === 'ios' && this.nfcEvent() === 'reading',
+  );
   protected readonly large =
     Number.parseFloat(
       this.document.defaultView?.getComputedStyle(this.document.documentElement)
@@ -147,12 +204,20 @@ export class BeanScanComponent {
   protected readonly finderShown = computed(
     () => !(this.cannotRead() || (this.large && this.noCode())),
   );
+  /** Loading or the sheet of the iPhone: the finder dims and its sentence says why. */
+  protected readonly dimmed = computed(() => this.loading() || this.paused());
   /** A warning replaced the sentence on aiming. */
   protected readonly warned = computed(
     () => this.cannotRead() || this.noCode(),
   );
   /** The sentence below the finder; one element, so the screen reader keeps its place when it changes. */
   protected readonly guide = computed(() => {
+    if (this.loading()) {
+      return 'SCAN_LOADING';
+    }
+    if (this.paused()) {
+      return 'SCAN_CAMERA_PAUSED';
+    }
     if (this.cannotRead()) {
       return 'SCAN_CAMERA_CANNOT_READ';
     }
@@ -160,7 +225,7 @@ export class BeanScanComponent {
   });
   /** Large text shows the short hint; the whole one stays for the screen reader. */
   protected readonly shortGuide = computed(() =>
-    this.large && this.noCode() && !this.cannotRead()
+    this.large && this.warned() && !this.cannotRead() && !this.dimmed()
       ? 'SCAN_NO_CODE_SHORT'
       : undefined,
   );
@@ -179,9 +244,19 @@ export class BeanScanComponent {
   private readErrors: ReadErrors | undefined;
   private sheetOpen = false;
   private finished = false;
+  /** The code whose roaster data load, kept for "Try again". */
+  private loadingCode:
+    { readonly result: RecognisedCode; readonly id: string | null } | undefined;
 
   public constructor() {
-    addIcons({ closeOutline, cameraOutline, flash, flashOutline });
+    addIcons({
+      closeOutline,
+      cameraOutline,
+      cloudOfflineOutline,
+      flash,
+      flashOutline,
+      qrCodeOutline,
+    });
     this.document.documentElement.classList.add(SCAN_OPEN_CLASS);
     this.destroyRef.onDestroy(() => void this.shutDown());
     const stopWatching = this.nfc.onStateChange((state) =>
@@ -259,10 +334,40 @@ export class BeanScanComponent {
     );
     this.sheetOpen = false;
     if (link !== undefined) {
-      void this.finish({ kind: 'typed', link });
+      this.recognised({ kind: 'typed', link });
       return;
     }
     await this.resumeReading();
+  }
+
+  /** A way on from a code that does not go on. */
+  protected async onProblem(action: ScanProblemAction): Promise<void> {
+    const problem = this.problem();
+    switch (action) {
+      case 'retry':
+        if (this.loadingCode) {
+          await this.load(this.loadingCode.result, this.loadingCode.id);
+        }
+        return;
+      case 'rescan':
+        this.problem.set(undefined);
+        this.noCode.set(false);
+        this.focusAfterRender(() =>
+          this.host.nativeElement.querySelector('#bean-scan-title'),
+        );
+        await this.resumeReading();
+        return;
+      case 'openLink':
+        if (problem?.kind === 'unknown') {
+          this.uiHelper.openExternalWebpage(problem.content);
+        }
+        return;
+      case 'manual':
+        await this.finish({ kind: 'manual' });
+        return;
+      default:
+        await this.finish(undefined);
+    }
   }
 
   protected async toggleTorch(): Promise<void> {
@@ -438,7 +543,7 @@ export class BeanScanComponent {
     }
     this.noCodeTimer = setTimeout(() => {
       if (
-        this.sheetOpen ||
+        this.away() ||
         this.finished ||
         this.camera() !== 'running' ||
         this.nfcEvent() === 'reading'
@@ -531,24 +636,76 @@ export class BeanScanComponent {
     }
     if (state !== 'on') {
       void this.stopNfc();
-    } else if (!this.sheetOpen) {
-      // With a sheet open, resumeReading starts it once the sheet closes.
+    } else if (!this.away()) {
+      // With a sheet, loading or a problem, resumeReading starts it afterwards.
       void this.startReading();
     }
   }
 
-  private recognised(result: Extract<BeanScanResult, { link: string }>): void {
+  /** A code was read: it goes on, loads its roaster data first, or shows why it cannot. */
+  private recognised(result: RecognisedCode): void {
     // A sheet above the page owns the moment; what is read meanwhile is left.
-    if (this.finished || this.sheetOpen) {
+    if (this.finished || this.away()) {
+      return;
+    }
+    const code = classifyCode(result.link);
+    if (code.kind === 'unknown') {
+      void this.showProblem({ kind: 'unknown', content: result.link });
+      return;
+    }
+    if (
+      code.kind === 'beanCode' &&
+      (code.link === undefined || this.beanName(code.link.code) === undefined)
+    ) {
+      void this.showProblem({ kind: 'gone' });
       return;
     }
     void this.haptics.success();
-    const found = codeFound(result.link, (code) => this.beanName(code));
+    const found = codeFound(result.link, (id) => this.beanName(id));
     this.announcer.announce(
       this.translate.instant(found.key, { name: found.name }) as string,
       'assertive',
     );
+    if (code.kind === 'roasterBean') {
+      void this.load(result, code.id);
+      return;
+    }
     void this.finish(result);
+  }
+
+  /** Loads the roaster data on the page; it closes with them, or offers to try again. */
+  private async load(result: RecognisedCode, id: string | null): Promise<void> {
+    this.loadingCode = { result, id };
+    this.problem.set(undefined);
+    this.loading.set(true);
+    this.focusAfterRender(() => this.footButton());
+    await this.pauseReading();
+    const loaded = await this.intents.loadRoasterBean(id);
+    if (this.finished) {
+      // Cancelled meanwhile: the answer is dropped.
+      return;
+    }
+    this.loading.set(false);
+    if (loaded.ok === false) {
+      if (loaded.reason === 'offline') {
+        await this.showProblem({ kind: 'offline' });
+      } else {
+        await this.finish(undefined);
+        await this.intents.showRoasterBeanError();
+      }
+      return;
+    }
+    await this.finish({ ...result, bean: loaded.bean });
+  }
+
+  /** The problem takes the place of the camera; reading pauses and focus goes to its title. */
+  private async showProblem(problem: ScanProblem): Promise<void> {
+    clearTimeout(this.noCodeTimer);
+    this.problem.set(problem);
+    this.focusAfterRender(() =>
+      this.host.nativeElement.querySelector('#bean-scan-title'),
+    );
+    await this.pauseReading();
   }
 
   private beanName(code: string): string | undefined {
@@ -576,7 +733,7 @@ export class BeanScanComponent {
   }
 
   private async startBarcodes(): Promise<void> {
-    if (this.camera() !== 'running' || this.finished) {
+    if (this.camera() !== 'running' || this.finished || this.away()) {
       return;
     }
     await this.plugins.camera
@@ -653,11 +810,19 @@ export class BeanScanComponent {
     );
   }
 
-  /** "Read NFC" of the row, where Ionic's button takes focus. */
+  /** A sheet, loading or a problem holds the page; camera and NFC do not read. */
+  private away(): boolean {
+    return this.sheetOpen || this.loading() || this.problem() !== undefined;
+  }
+
+  /** The first button of the foot, "Cancel" while loading. */
+  private footButton(): HTMLElement | null {
+    return this.host.nativeElement.querySelector('.foot ion-button');
+  }
+
+  /** "Read NFC" of the row. */
   private nfcButton(): HTMLElement | null {
-    const button =
-      this.host.nativeElement.querySelector<HTMLElement>('.nfc .read');
-    return button?.shadowRoot?.querySelector('button') ?? button;
+    return this.host.nativeElement.querySelector('.nfc .read');
   }
 
   /** Focuses `target` once drawn, if the focused button went away with the change. */
@@ -666,17 +831,26 @@ export class BeanScanComponent {
   }
 
   private focusAfterRender(target: () => Element | null, onlyWhenLost = false) {
-    afterNextRender(
-      () => {
-        const active = this.document.activeElement;
-        const lost =
-          !active || active === this.document.body || !active.isConnected;
-        if (!this.finished && (!onlyWhenLost || lost)) {
-          (target() as HTMLElement | null)?.focus();
-        }
-      },
-      { injector: this.injector },
-    );
+    afterNextRender(() => void this.focusDrawn(target, onlyWhenLost), {
+      injector: this.injector,
+    });
+  }
+
+  private async focusDrawn(
+    target: () => Element | null,
+    onlyWhenLost: boolean,
+  ): Promise<void> {
+    const active = this.document.activeElement;
+    const lost =
+      !active || active === this.document.body || !active.isConnected;
+    if (this.finished || (onlyWhenLost && !lost)) {
+      return;
+    }
+    // A new ion-button takes focus on the button in its shadow root, once drawn.
+    const element = target() as
+      (HTMLElement & { componentOnReady?: () => Promise<unknown> }) | null;
+    await element?.componentOnReady?.();
+    (element?.shadowRoot?.querySelector('button') ?? element)?.focus();
   }
 
   private sayRow(): void {

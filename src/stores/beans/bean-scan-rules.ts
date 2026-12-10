@@ -1,3 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { TimeoutError } from 'rxjs';
+
 import {
   appLinkFromNdefMessage,
   beanCodeLink,
@@ -206,6 +210,64 @@ export function codeFound(
   return name
     ? { key: 'SCAN_CODE_FOUND_BEAN', name }
     : { key: 'SCAN_CODE_FOUND' };
+}
+
+/** Why a roaster's bean did not load: no answer, or an answer with an error. */
+export type BeanLoadProblem = 'offline' | 'failed';
+
+export function beanLoadProblem(error: unknown): BeanLoadProblem {
+  const noAnswer =
+    error instanceof TimeoutError ||
+    (error instanceof HttpErrorResponse && error.status === 0);
+  return noAnswer ? 'offline' : 'failed';
+}
+
+/** What keeps "Scan pack" from going on with a code. */
+export type ScanProblem =
+  | { readonly kind: 'offline' }
+  | { readonly kind: 'unknown'; readonly content: string }
+  | { readonly kind: 'gone' };
+
+export type ScanProblemAction =
+  'retry' | 'later' | 'rescan' | 'openLink' | 'manual' | 'close';
+
+/** Title, sentence, icon and the ways on of a problem, the first one leading. */
+export interface ScanProblemView {
+  readonly title: string;
+  readonly text: string;
+  readonly icon: string;
+  readonly actions: readonly ScanProblemAction[];
+}
+
+const WEB_LINK = /^https?:\/\//i;
+
+export function scanProblemView(problem: ScanProblem): ScanProblemView {
+  switch (problem.kind) {
+    case 'offline':
+      return {
+        title: 'SCAN_OFFLINE_TITLE',
+        text: 'SCAN_OFFLINE',
+        icon: 'cloud-offline-outline',
+        actions: ['retry', 'later'],
+      };
+    case 'unknown':
+      return {
+        title: 'SCAN_UNKNOWN_TITLE',
+        text: 'SCAN_UNKNOWN',
+        icon: 'qr-code-outline',
+        actions: WEB_LINK.test(problem.content)
+          ? ['rescan', 'openLink', 'manual']
+          : ['rescan', 'manual'],
+      };
+    default:
+      // "Reassign" waits for the successor rule of tin codes.
+      return {
+        title: 'BEAN_CODE_NOT_FOUND_TITLE',
+        text: 'BEAN_CODE_NOT_FOUND_DESCRIPTION',
+        icon: 'beanconqueror-bean',
+        actions: ['close'],
+      };
+  }
 }
 
 /** The polite hint after 10 s without a code: the ways out this device has. */

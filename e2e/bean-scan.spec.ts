@@ -6,9 +6,8 @@ import { fakeCamera, fakeNfc, openScan, uri } from './support/scan';
 
 /**
  * "Scan pack" (K12) in the browser: the camera and the NFC plugin are faked
- * at the plugin boundary, the platform comes from the user agent. What a code
- * then does is the app's own flow; an unknown bean code ends in "Bean not
- * found".
+ * at the plugin boundary, the platform comes from the user agent. A code that
+ * loads no bean stays on the page with its own text and ways on.
  */
 
 const UNKNOWN_BEAN_CODE = 'beanconqueror://int/bean/NOPE01/START_BREW';
@@ -16,7 +15,7 @@ const UNKNOWN_BEAN_CODE = 'beanconqueror://int/bean/NOPE01/START_BREW';
 test.describe('on Android', () => {
   test.use({ userAgent: devices['Pixel 7'].userAgent });
 
-  test('the camera and NFC read side by side, and a code goes on as before', async ({
+  test('the camera and NFC read side by side, and a code that loads no bean says why', async ({
     page,
     native,
   }) => {
@@ -38,14 +37,35 @@ test.describe('on Android', () => {
     });
     await expect(page.getByText('Not a BeanConqueror tag')).toBeVisible();
 
+    // A code of another app: its content, and the camera reads on after "Scan again".
+    await native.emit('CameraPreview', 'barcodeScanned', {
+      barcodes: [{ value: 'https://example.com/shop', format: 'qr_code' }],
+    });
+    await expect(
+      page.getByRole('heading', { name: 'Not a BeanConqueror code' }),
+    ).toBeFocused();
+    await expect(
+      page.getByText('The code contains: https://example.com/shop.', {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open link' })).toBeVisible();
+    await page.getByRole('button', { name: 'Scan again' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Scan pack' }),
+    ).toBeVisible();
+
     await native.emit('CameraPreview', 'barcodeScanned', {
       barcodes: [{ value: UNKNOWN_BEAN_CODE, format: 'qr_code' }],
     });
-
-    await expect(page.getByText('Bean not found')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Scan pack' })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole('heading', { name: 'Bean not found' }),
+    ).toBeVisible();
+    // The way on below the sentence; the × in the head closes too.
+    await page.getByRole('button', { name: 'Close' }).last().click();
+    await expect(
+      page.getByRole('heading', { name: 'Bean not found' }),
+    ).toHaveCount(0);
     const calls = (await native.calls()).map(
       (call) => `${call.plugin}.${call.method}`,
     );
@@ -93,6 +113,9 @@ test.describe('on the iPhone', () => {
     const readNfc = page.getByRole('button', { name: 'Read NFC' });
     await readNfc.click();
     await expect(page.getByText('Reading the tag …')).toBeVisible();
+    await expect(
+      page.getByText('Camera paused while NFC is reading.'),
+    ).toBeVisible();
     // The button stays while the system sheet reads, and has focus after it.
     await expect(readNfc).toBeVisible();
     await native.emit('CapacitorNfc', 'nfcSessionEnd', {
@@ -114,52 +137,70 @@ test.describe('on the iPhone', () => {
   });
 });
 
-test('without NFC and camera, "Enter code" still loads a code', async ({
-  page,
-  native,
-}) => {
-  await fakeCamera(native, 'denied');
-  await fakeNfc(native, 'none');
-  await startWithSkippedFirstRun(page);
-
-  await openScan(page, 'Scan pack, camera');
-  await expect(page.getByText('Camera not allowed.')).toBeVisible();
-  // Screen readers hear which part the settings are for.
-  await expect(
-    page.getByRole('button', { name: 'Open settings, camera', exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText('NFC: hold your phone to the tin')).toHaveCount(
-    0,
-  );
-
-  await page.getByRole('button', { name: 'Enter code' }).click();
-  const field = page.getByRole('textbox', {
-    name: 'Code or link',
-    // Ionic clones the field while it scrolls it into view.
-    disabled: false,
+test.describe('without NFC and camera', () => {
+  // The browser logs the request that finds no connection.
+  test.use({
+    allowedConsoleErrors: [
+      /^Failed to load resource: net::ERR_INTERNET_DISCONNECTED/,
+    ],
   });
-  await expect(field).toBeFocused();
-  // As high as its content: the field, its hint, then the foot with the buttons.
-  const gap = await page.evaluate(() => {
-    const sheet = document.querySelector('ion-modal#bean-scan-code-sheet')!;
-    const hint = sheet.querySelector('#bean-scan-code-hint')!;
-    const foot = sheet.querySelector('ion-footer')!;
-    return (
-      foot.getBoundingClientRect().top - hint.getBoundingClientRect().bottom
+
+  test('"Enter code" still loads a code, and tells when there is no connection', async ({
+    page,
+    native,
+  }) => {
+    await fakeCamera(native, 'denied');
+    await fakeNfc(native, 'none');
+    await startWithSkippedFirstRun(page);
+
+    await openScan(page, 'Scan pack, camera');
+    await expect(page.getByText('Camera not allowed.')).toBeVisible();
+    // Screen readers hear which part the settings are for.
+    await expect(
+      page.getByRole('button', { name: 'Open settings, camera', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('NFC: hold your phone to the tin')).toHaveCount(
+      0,
     );
+
+    await page.getByRole('button', { name: 'Enter code' }).click();
+    const field = page.getByRole('textbox', {
+      name: 'Code or link',
+      // Ionic clones the field while it scrolls it into view.
+      disabled: false,
+    });
+    await expect(field).toBeFocused();
+    // As high as its content: the field, its hint, then the foot with the buttons.
+    const gap = await page.evaluate(() => {
+      const sheet = document.querySelector('ion-modal#bean-scan-code-sheet')!;
+      const hint = sheet.querySelector('#bean-scan-code-hint')!;
+      const foot = sheet.querySelector('ion-footer')!;
+      return (
+        foot.getBoundingClientRect().top - hint.getBoundingClientRect().bottom
+      );
+    });
+    expect(gap).toBeLessThan(48);
+    await field.fill('hello');
+    await page.getByRole('button', { name: 'Load' }).click();
+    await expect(
+      page.getByText(
+        'This is not a BeanConqueror code. Check the link or the 8 characters.',
+      ),
+    ).toBeVisible();
+
+    await page.route('**/Roaster/GetBeanFromQrCodeId**', (route) =>
+      route.abort('internetdisconnected'),
+    );
+    await field.fill('b41c 09f2');
+    await field.press('Enter');
+
+    await expect(
+      page.getByRole('heading', { name: 'No connection' }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await page.getByRole('button', { name: 'Later' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'No connection' }),
+    ).toHaveCount(0);
   });
-  expect(gap).toBeLessThan(48);
-  await field.fill('hello');
-  await page.getByRole('button', { name: 'Load' }).click();
-  await expect(
-    page.getByText(
-      'This is not a BeanConqueror code. Check the link or the 8 characters.',
-    ),
-  ).toBeVisible();
-
-  await field.fill(UNKNOWN_BEAN_CODE);
-  await field.press('Enter');
-
-  await expect(page.getByText('Bean not found')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Scan pack' })).toHaveCount(0);
 });
