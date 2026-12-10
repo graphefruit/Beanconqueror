@@ -55,14 +55,14 @@ test('lists the vessels by name with empty weight and brews, and adds one', asyn
   // A name already in the list is named, with the way to it.
   await vesselField(page, 'Name').fill(VESSELS.carafe.toLowerCase());
   // Name and weight are joined by no-break spaces.
-  await expect(page.locator('app-vessel-form .duplicate p')).toHaveText(
+  await expect(page.getByText(/^Already in the list:/)).toHaveText(
     new RegExp(`Already in the list: ${VESSELS.carafe}\\s·\\s238\\sg`),
   );
   await expect(
     page.getByRole('button', { name: `Choose ${VESSELS.carafe}` }),
   ).toBeVisible();
   await vesselField(page, 'Name').fill('Glass');
-  await expect(page.locator('app-vessel-form .duplicate p')).toHaveCount(0);
+  await expect(page.getByText(/^Already in the list:/)).toHaveCount(0);
   // A weight with a thousands separator is refused at its field.
   const weight = vesselField(page, 'Empty weight (g)');
   await weight.fill('1.020');
