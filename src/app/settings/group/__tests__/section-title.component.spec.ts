@@ -47,7 +47,7 @@ class Host {}
     </ion-accordion-group>
   `,
 })
-class AccordionHost {}
+class AccordionHostComponent {}
 
 function configure(offset?: number): void {
   TestBed.configureTestingModule({
@@ -74,7 +74,7 @@ async function titles(offset?: number): Promise<string[][]> {
 /** Role and level of each accordion header, read where Ionic puts them. */
 async function accordionHeadings(offset?: number): Promise<string[][]> {
   configure(offset);
-  const fixture = TestBed.createComponent(AccordionHost);
+  const fixture = TestBed.createComponent(AccordionHostComponent);
   await fixture.whenStable();
   const accordions = [
     ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-accordion'),
