@@ -14,6 +14,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
   let params: { selectedMode: SanremoYOUMode };
 
   beforeEach(() => {
+    jasmine.clock().install();
     stopActualShot = jasmine
       .createSpy('stopActualShot')
       .and.resolveTo('confirmed');
@@ -57,8 +58,28 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
     ) as unknown as typeof component;
   });
 
+  afterEach(() => jasmine.clock().uninstall());
+
+  /** The scale handler that paused the timer records its weight afterwards. */
+  async function pause(event: string | undefined) {
+    await component.timerPaused(event);
+    jasmine.clock().tick(0);
+  }
+
+  it('hands over the weight the scale handler that stopped the shot records after the pause', async () => {
+    component.machineStopScriptWasTriggered = true;
+    const paused = component.timerPaused('sanremo_you');
+    (
+      component as unknown as { data: { brew_beverage_quantity: number } }
+    ).data.brew_beverage_quantity = 38.1;
+    await paused;
+    expect(sendYoumodFinalWeight).not.toHaveBeenCalled();
+    jasmine.clock().tick(0);
+    expect(sendYoumodFinalWeight).toHaveBeenCalledOnceWith(38.1);
+  });
+
   it('hands over the recorded weight when the pause button stopped the shot', async () => {
-    await component.timerPaused(undefined);
+    await pause(undefined);
     expect(stopActualShot).toHaveBeenCalled();
     expect(sendYoumodFinalWeight).toHaveBeenCalledOnceWith(36.2);
   });
@@ -66,25 +87,25 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
   for (const event of ['sanremo_you', 'shot_ended']) {
     it(`hands over the recorded weight when the weight stop ended the shot (${event})`, async () => {
       component.machineStopScriptWasTriggered = true;
-      await component.timerPaused(event);
+      await pause(event);
       expect(sendYoumodFinalWeight).toHaveBeenCalledOnceWith(36.2);
     });
 
     it(`hands over nothing when the machine ended the shot itself (${event})`, async () => {
-      await component.timerPaused(event);
+      await pause(event);
       expect(sendYoumodFinalWeight).not.toHaveBeenCalled();
     });
   }
 
   it('hands over nothing while the app only listens', async () => {
     params.selectedMode = SanremoYOUMode.LISTENING;
-    await component.timerPaused(undefined);
+    await pause(undefined);
     expect(sendYoumodFinalWeight).not.toHaveBeenCalled();
   });
 
   it('hands over nothing without a scale', async () => {
     scale = undefined;
-    await component.timerPaused(undefined);
+    await pause(undefined);
     expect(stopActualShot).toHaveBeenCalled();
     expect(sendYoumodFinalWeight).not.toHaveBeenCalled();
   });

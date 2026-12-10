@@ -60,6 +60,8 @@ import { SanremoShotData } from './sanremoShotData';
 import {
   encodeYoumodFinalWeight,
   parseYoumodWrite,
+  YOUMOD_ARM_WINDOW_MS,
+  YOUMOD_COMMAND_TIMEOUT_MS,
   YOUMOD_UPLOAD_SLOTS,
   YoumodCommand,
   youmodFinalWeightStep,
@@ -132,15 +134,26 @@ export class SanremoYOUDevice extends PreparationDevice {
   private shotReference: SanremoShotReference = { kind: 'unknown' };
   private shotSeenAt: number | undefined;
   private shotEndedAt: number | undefined;
-  /** While a brew holds the target weight (sanremoWeightStopArmed), YOUmod gets 246. */
+  /**
+   * While a brew holds the target weight (sanremoWeightStopArmed), YOUmod
+   * gets 246; a released hold lives on until the machine took the 0.
+   */
   private heartbeat:
-    { armed: () => boolean; timer: ReturnType<typeof setInterval> } | undefined;
+    | {
+        armed: () => boolean;
+        released: boolean;
+        timer: ReturnType<typeof setInterval>;
+      }
+    | undefined;
   /** Kept over a new hold, so a brew that holds again at once sends no second 246 right away. */
   private lastHeartbeatAt: number | undefined;
-  private heartbeatSending = false;
+  /** The 246 or 0 on its way; a start waits for it. */
+  private heartbeatWrite: Promise<void> | undefined;
   private heartbeatFailed = false;
-  /** A 246 went out since the last 0. */
-  private youmodArmed = false;
+  /** The last 246 since the machine took a 0. */
+  private armedSince: { at: number } | undefined;
+  /** BeanConqueror sent a stop for the shot shown last, so its cup weight goes back. */
+  private appStoppedShot = false;
   /** The cup weight of the shot BeanConqueror ended, sent once that shot shows its end. */
   private finalWeight:
     | { grams: number; requestedAt: number; shotSeenAt: number | undefined }
@@ -348,6 +361,7 @@ export class SanremoYOUDevice extends PreparationDevice {
 
   /** Rejects when the machine cannot be reached or refuses, so the brew can say so. */
   public async startShot(_mode: SanremoYOUMode): Promise<void> {
+    await this.afterHeartbeat();
     await this.api(
       this.getApiEndpointForMode(_mode, 'start'),
       parseSanremoAction,
@@ -677,6 +691,7 @@ export class SanremoYOUDevice extends PreparationDevice {
     const result = new Promise<SanremoStopResult>((_resolve) => {
       resolve = _resolve;
     });
+    this.appStoppedShot = true;
     this.stopRequest = {
       requestedAt: Date.now(),
       timer: setInterval(() => this.checkStop(), SANREMO_STOP_CHECK_MS),
@@ -897,6 +912,9 @@ export class SanremoYOUDevice extends PreparationDevice {
     }
     clearInterval(request.timer);
     this.stopRequest = undefined;
+    if (result === 'not_running' || result === 'not_connected') {
+      this.appStoppedShot = false;
+    }
     request.resolve(result);
   }
 
@@ -1065,6 +1083,7 @@ export class SanremoYOUDevice extends PreparationDevice {
       return;
     }
     this.shotSeenAt = Date.now();
+    this.appStoppedShot = false;
     this.shotReference = sanremoShotReference({
       startedSlot: this.startedSlot,
       groupStatus: frame.groupStatus,
@@ -1090,13 +1109,16 @@ export class SanremoYOUDevice extends PreparationDevice {
   /**
    * Tells YOUmod (Power rev 156+) with 246 that the app holds the target
    * weight: at once, then every 8 s while idle and `armed` says so; a 0 when
-   * it lets go while idle. Ends with the returned release or the disconnect;
-   * a failed write is only logged.
+   * it lets go, once idle, until the machine took it or forgot the 246. Ends
+   * with the disconnect; a failed write is only logged.
    */
   public holdWeightStop(armed: () => boolean): () => void {
     this.endHeartbeat();
+    // A new hold queues its 246 behind a 0 still on its way.
+    this.heartbeatWrite = undefined;
     const heartbeat = {
       armed,
+      released: false,
       timer: setInterval(() => this.beat(), YOUMOD_HEARTBEAT_CHECK_MS),
     };
     this.heartbeat = heartbeat;
@@ -1104,44 +1126,62 @@ export class SanremoYOUDevice extends PreparationDevice {
     return () => {
       if (this.heartbeat === heartbeat) {
         heartbeat.armed = () => false;
+        heartbeat.released = true;
         this.beat();
-        this.endHeartbeat();
       }
     };
   }
 
   private beat() {
-    const held = this.heartbeat.armed();
+    const hold = this.heartbeat;
+    const held = hold.armed();
     if (!held) {
       // The next hold starts with a heartbeat at once; a reconnect keeps the 8 s.
       this.lastHeartbeatAt = undefined;
+    }
+    if (
+      this.armedSince &&
+      Date.now() - this.armedSince.at >= YOUMOD_ARM_WINDOW_MS
+    ) {
+      this.armedSince = undefined;
+    }
+    if (hold.released && !this.armedSince) {
+      this.endHeartbeat();
+      return;
     }
     const step = youmodHoldStep({
       held,
       armable: youmodRevAtLeast(this.youmod(), YOUMOD_REV_WIFI_STOP),
       brewing: this.isBrewing(),
       uploading: this.youmodQueue.isUploading(),
-      sending: this.heartbeatSending,
-      armedOnMachine: this.youmodArmed,
+      sending: this.heartbeatWrite !== undefined,
+      armedOnMachine: this.armedSince !== undefined,
       sinceLastMs:
         this.lastHeartbeatAt === undefined
           ? undefined
           : Date.now() - this.lastHeartbeatAt,
       lastFailed: this.heartbeatFailed,
     });
-    if (step === 'none') {
-      return;
+    if (step !== 'none') {
+      this.sendHeartbeat(step === 'heartbeat');
     }
-    const arming = step === 'heartbeat';
+  }
+
+  private sendHeartbeat(arming: boolean) {
     if (arming) {
       this.lastHeartbeatAt = Date.now();
+      this.armedSince = { at: this.lastHeartbeatAt };
     }
-    this.youmodArmed = arming;
-    this.heartbeatSending = true;
-    this.youmodQueue
+    const disarming = this.armedSince;
+    const write = this.youmodQueue
       .heartbeat(arming)
       .then(
-        () => (this.heartbeatFailed = false),
+        () => {
+          this.heartbeatFailed = false;
+          if (!arming && this.armedSince === disarming) {
+            this.armedSince = undefined;
+          }
+        },
         (error: unknown) => {
           this.heartbeatFailed = arming;
           this.logError(
@@ -1152,7 +1192,24 @@ export class SanremoYOUDevice extends PreparationDevice {
           );
         },
       )
-      .finally(() => (this.heartbeatSending = false));
+      .finally(() => {
+        if (this.heartbeatWrite === write) {
+          this.heartbeatWrite = undefined;
+        }
+      });
+    this.heartbeatWrite = write;
+  }
+
+  /** The machine arms only for a shot that starts after the 246; a hanging one holds the start 2 s at most. */
+  private async afterHeartbeat(): Promise<void> {
+    let timer: ReturnType<typeof setTimeout>;
+    await Promise.race([
+      this.heartbeatWrite,
+      new Promise<void>(
+        (resolve) => (timer = setTimeout(resolve, YOUMOD_COMMAND_TIMEOUT_MS)),
+      ),
+    ]);
+    clearTimeout(timer);
   }
 
   private endHeartbeat() {
@@ -1170,7 +1227,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   public sendYoumodFinalWeight(grams: number): void {
     const sentForShot =
       this.shotSeenAt !== undefined && this.finalWeightShot === this.shotSeenAt;
-    if (!this.youmod().detected || sentForShot) {
+    if (!this.youmod().detected || !this.appStoppedShot || sentForShot) {
       return;
     }
     try {
@@ -1208,8 +1265,11 @@ export class SanremoYOUDevice extends PreparationDevice {
       return;
     }
     this.finalWeight = undefined;
-    if (step !== 'send') {
-      this.logInfo(`Final weight not sent: ${step}`);
+    if (step !== 'send' || !this.appStoppedShot) {
+      // A stop that waited for a reconnect may have found the shot already ended.
+      this.logInfo(
+        `Final weight not sent: ${this.appStoppedShot ? step : 'notStopped'}`,
+      );
       return;
     }
     this.youmodQueue.finalWeight(pending.grams).then(

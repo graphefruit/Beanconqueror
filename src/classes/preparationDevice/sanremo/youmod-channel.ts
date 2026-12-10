@@ -34,6 +34,8 @@ export const YOUMOD_DISARM = 0;
 export const YOUMOD_HEARTBEAT_MS = 8000;
 /** The machine looks 20 s back at the shot start, so a lost 246 is repeated soon. */
 export const YOUMOD_HEARTBEAT_RETRY_MS = 2000;
+/** A 246 counts for a shot starting within this time; after it no 0 is needed. */
+export const YOUMOD_ARM_WINDOW_MS = 20000;
 /** The firmware wants the six values of the final weight 400–550 ms apart. */
 export const YOUMOD_FINAL_WEIGHT_STEP_MS = 450;
 export const YOUMOD_FINAL_WEIGHT_TIMEOUT_MS = 1500;
@@ -190,8 +192,9 @@ export type YoumodHoldStep = 'none' | 'heartbeat' | 'disarm';
 
 /**
  * 246 while idle and the app holds the target, every 8 s (2 s after a failed
- * one); 0 once when it let go. Nothing during a shot, which keeps what the
- * machine learned at its start, nor during an upload.
+ * one); 0 when it let go, after the write on its way, until the machine took
+ * it. Nothing during a shot, which keeps what the machine learned at its
+ * start, nor during an upload.
  */
 export function youmodHoldStep(state: {
   readonly held: boolean;
@@ -211,7 +214,7 @@ export function youmodHoldStep(state: {
     return 'none';
   }
   if (!state.held) {
-    return state.armedOnMachine ? 'disarm' : 'none';
+    return state.armedOnMachine && !state.sending ? 'disarm' : 'none';
   }
   const interval = state.lastFailed
     ? YOUMOD_HEARTBEAT_RETRY_MS
@@ -308,10 +311,11 @@ export class YoumodWriteQueue {
     }
     const values = encodeYoumodFinalWeight(grams);
     await this.enqueue(false, async () => {
-      if (this.host.isBrewing()) {
-        throw new SanremoApiError('BREWING');
-      }
       for (let i = 0; i < values.length; i++) {
+        // A new shot may start during the ~2.3 s; it gets no half command.
+        if (this.host.isBrewing()) {
+          throw new SanremoApiError('BREWING');
+        }
         const startedAt = Date.now();
         await this.host.write(values[i], YOUMOD_FINAL_WEIGHT_TIMEOUT_MS);
         if (i < values.length - 1) {

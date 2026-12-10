@@ -1,3 +1,4 @@
+import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { UILog } from '../../../../services/uiLog';
 import { sanremoTestProfile } from '../../../../stores/sanremo/__tests__/sanremo-test-profiles';
 import { Preparation } from '../../../preparation/preparation';
@@ -172,12 +173,18 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
       expect(logged()).toContain('Stop acknowledged');
     });
 
-    it('sends 245 once when the shot still runs 3 s after the Wi-Fi stop, then nothing more', async () => {
+    it('sends 245 once when the shot still runs 1 s after the Wi-Fi stop, then nothing more', async () => {
       detectYoumod(156);
       frame(1, 1);
       stop();
       await flush();
-      for (let t = 0; t < 3000; t += 300) {
+      for (let t = 0; t < 900; t += 300) {
+        jasmine.clock().tick(300);
+        frame(1, 1);
+      }
+      await flush();
+      expect(keyTeaValues()).toEqual([]);
+      for (let t = 900; t < 1200; t += 300) {
         jasmine.clock().tick(300);
         frame(1, 1);
       }
@@ -345,6 +352,78 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
       expect(keyTeaValues()).toEqual([246]);
     });
 
+    it('disarms after the shot when the brew let go during it, so a shot started by hand gets no raised limit', async () => {
+      detectYoumod(156);
+      hold();
+      await flush();
+      await tick(6000);
+      frame(1, 1);
+      await tick(4000);
+      release();
+      await tick(3000);
+      expect(keyTeaValues()).toEqual([246]);
+      frame(0, 0);
+      await tick(1000);
+      expect(keyTeaValues()).toEqual([246, 0]);
+      await tick(30000);
+      expect(keyTeaValues()).toEqual([246, 0]);
+    });
+
+    it('sends no 0 after the shot once the 246 is older than the 20 s the machine looks back', async () => {
+      detectYoumod(156);
+      hold();
+      await flush();
+      frame(1, 1);
+      release();
+      await tick(21000);
+      frame(0, 0);
+      await tick(5000);
+      expect(keyTeaValues()).toEqual([246]);
+    });
+
+    it('tries a lost 0 again until the machine took it', async () => {
+      detectYoumod(156);
+      hold();
+      await flush();
+      fetch.and.rejectWith(new Error('unreachable'));
+      release();
+      await flush();
+      expect(logged()).toContain('Disarm (0) could not be sent');
+      fetch.and.callFake(() =>
+        Promise.resolve(Response.json({ result: true })),
+      );
+      await tick(1000);
+      expect(keyTeaValues()).toEqual([246, 0, 0]);
+      await tick(30000);
+      expect(keyTeaValues()).toEqual([246, 0, 0]);
+    });
+
+    it('starts a program only after the 246 on its way, so the machine arms for that shot', async () => {
+      detectYoumod(156);
+      const answer = hanging();
+      hold();
+      const started = device.startShot(SanremoYOUMode.MANUAL_CONTROLLING);
+      await flush();
+      expect(fetch.calls.count()).toBe(1);
+      expect(keyTeaValues()).toEqual([246]);
+      answer();
+      await started;
+      expect(String(fetch.calls.mostRecent().args[0])).not.toContain('keyTea');
+    });
+
+    it('starts at the latest 2 s after a 246 that hangs', async () => {
+      detectYoumod(156);
+      hanging();
+      hold();
+      const started = device.startShot(SanremoYOUMode.MANUAL_CONTROLLING);
+      await flush();
+      expect(fetch.calls.count()).toBe(1);
+      jasmine.clock().tick(2000);
+      await flush();
+      expect(fetch.calls.count()).toBe(2);
+      void started.catch(() => undefined);
+    });
+
     it('pauses during a profile upload and goes on afterwards', async () => {
       detectYoumod(156);
       hold();
@@ -407,8 +486,9 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
     it('sends the cup weight once the shot BeanConqueror ended shows its end, on rev 158', async () => {
       detectYoumod(158);
       frame(1, 1);
+      stop();
       device.sendYoumodFinalWeight(36);
-      await tick(2000);
+      await tick(900);
       expect(keyTeaValues()).toEqual([]);
 
       frame(0, 0);
@@ -421,6 +501,7 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
     it('sends at once when the machine already stands, once per shot', async () => {
       detectYoumod(158);
       frame(1, 1);
+      stop();
       frame(0, 0);
       device.sendYoumodFinalWeight(42.04);
       device.sendYoumodFinalWeight(43);
@@ -431,6 +512,7 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
     it('sends nothing to rev 156 and says why in the log', async () => {
       detectYoumod(156);
       frame(1, 1);
+      stop();
       frame(0, 0);
       device.sendYoumodFinalWeight(36);
       await tick(5000);
@@ -440,6 +522,8 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
 
     it('sends nothing on the standard firmware', async () => {
       frame(1, 1);
+      stop();
+      fetch.calls.reset();
       frame(0, 0);
       device.sendYoumodFinalWeight(36);
       await tick(5000);
@@ -448,6 +532,9 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
 
     it('logs a weight out of range instead of sending it', async () => {
       detectYoumod(158);
+      frame(1, 1);
+      stop();
+      frame(0, 0);
       device.sendYoumodFinalWeight(3);
       await tick(5000);
       expect(keyTeaValues()).toEqual([]);
@@ -457,6 +544,9 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
     it('waits for the revision, but drops the weight once a new shot runs', async () => {
       detectYoumod();
       frame(1, 1);
+      stop();
+      await flush();
+      fetch.calls.reset();
       device.sendYoumodFinalWeight(36);
       frame(0, 0);
       await tick(2000);
@@ -470,6 +560,9 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
     it('drops the weight more than 25 s after the shot ended', async () => {
       detectYoumod();
       frame(1, 1);
+      stop();
+      await flush();
+      fetch.calls.reset();
       device.sendYoumodFinalWeight(36);
       frame(0, 0);
       await tick(26000);
@@ -482,6 +575,7 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
     it('only logs a value the machine did not take', async () => {
       detectYoumod(158);
       frame(1, 1);
+      stop();
       frame(0, 0);
       fetch.and.rejectWith(new Error('unreachable'));
       device.sendYoumodFinalWeight(36);
@@ -491,9 +585,22 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final we
       expect(logged()).not.toContain('192.168');
     });
 
+    it('sends nothing for a shot the machine had already ended when the app tried to stop it', async () => {
+      detectYoumod(158);
+      frame(1, 1);
+      frame(0, 0);
+      stop();
+      await flush();
+      expect(result).toBe('not_running');
+      device.sendYoumodFinalWeight(36);
+      await tick(6000);
+      expect(keyTeaValues()).toEqual([]);
+    });
+
     it('is dropped with the connection', async () => {
       detectYoumod(158);
       frame(1, 1);
+      stop();
       device.sendYoumodFinalWeight(36);
       device.disconnectSocket();
       void device.connectToSocket();

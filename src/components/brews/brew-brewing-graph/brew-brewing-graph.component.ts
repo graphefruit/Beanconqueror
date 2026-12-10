@@ -1980,8 +1980,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       prepEl.getPreparationDeviceType() === PreparationDeviceType.SANREMO_YOU &&
       this.smartScaleConnected()
     ) {
-      (prepEl.preparationDevice as SanremoYOUDevice).sendYoumodFinalWeight(
-        this.data.brew_beverage_quantity,
+      const device = prepEl.preparationDevice as SanremoYOUDevice;
+      // The scale handler that paused the timer records its weight only after this.
+      setTimeout(
+        () => device.sendYoumodFinalWeight(this.data.brew_beverage_quantity),
+        0,
       );
     }
   }

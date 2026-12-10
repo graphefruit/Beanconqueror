@@ -519,6 +519,19 @@ describe('YOUmod command channel', () => {
         ]);
       });
 
+      it('stops before the next value once a new shot runs, so no half command goes out during it', async () => {
+        const written: number[] = [];
+        const queue = new YoumodWriteQueue({
+          write: (value) => {
+            written.push(value);
+            return Promise.resolve();
+          },
+          isBrewing: () => written.length >= 3,
+        });
+        expect(await run(queue.finalWeight(36))).toBe('BREWING');
+        expect(written).toEqual([244, 13, 4]);
+      });
+
       it('stops at the first value the machine did not take', async () => {
         const written: number[] = [];
         const queue = new YoumodWriteQueue({
@@ -625,8 +638,8 @@ describe('YOUmod command channel', () => {
     it('disarms with 0 once nothing holds the target any more, only while idle', () => {
       const letGo = { ...idle, held: false, armedOnMachine: true };
       expect(youmodHoldStep(letGo)).toBe('disarm');
-      // A 246 still on its way is followed by the 0 in the queue.
-      expect(youmodHoldStep({ ...letGo, sending: true })).toBe('disarm');
+      // After the write on its way, so a 0 that failed is tried again without piling up.
+      expect(youmodHoldStep({ ...letGo, sending: true })).toBe('none');
       expect(youmodHoldStep({ ...letGo, brewing: true })).toBe('none');
       expect(youmodHoldStep({ ...letGo, uploading: true })).toBe('none');
       expect(youmodHoldStep({ ...letGo, armedOnMachine: false })).toBe('none');
