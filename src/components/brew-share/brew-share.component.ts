@@ -238,6 +238,7 @@ export class BrewShareComponent implements OnInit {
         : { bean: brew.getBean() }),
       preparation: brew.getPreparation(),
       millName: text(() => brew.getMill().name),
+      vessel: brew.getVessel(),
       burrName: text(() => shownBurrName(brew.getMill(), brew)),
       listParameters: settings.visible_list_view_parameters,
       customRating: !ratingAsStars(

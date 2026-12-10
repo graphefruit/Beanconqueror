@@ -54,6 +54,7 @@ const REF_OF_TYPE: Readonly<Record<string, BrewRowRef>> = {
   preparation: 'method_of_preparation',
   mill: 'mill',
   water: 'water',
+  vessel: 'vessel',
 };
 
 @Component({
@@ -88,7 +89,7 @@ export class AssociatedBrewsComponent {
   public static readonly COMPONENT_ID = 'associated-brews';
 
   public readonly uuid = input.required<string>();
-  /** Whose brews: `bean`, `mill`, `preparation` or `water`. */
+  /** Whose brews: `bean`, `mill`, `preparation`, `water` or `vessel`. */
   public readonly type = input.required<string>();
 
   /**

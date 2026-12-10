@@ -1,0 +1,229 @@
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
+import { dialogsClosed } from './support/beans';
+import {
+  cardAction,
+  cardBarAction,
+  cardSubline,
+  listCard,
+  listNames,
+  openCardMenu,
+} from './support/list-cards';
+import { readStoredValue } from './support/stored-values';
+import { toast, toastButton } from './support/toast';
+import {
+  createVesselDataSet,
+  startWithVessels,
+  storedBrewVessels,
+  storedVessel,
+  storedVessels,
+  VESSELS,
+} from './support/vessels';
+
+/**
+ * The vessels in the profile (V5 T13): a list like the waters, adding and
+ * editing in a form whose change every brew with the vessel shows at once,
+ * deleting one with brews only after the question that names them, or
+ * archiving it instead, and merging a typo into the vessel it means.
+ */
+
+function vesselField(page: Page, name: string) {
+  return page.getByRole('textbox', { name, exact: true, disabled: false });
+}
+
+test('lists the vessels by name with empty weight and brews, and adds one', async ({
+  page,
+}) => {
+  await startWithVessels(page);
+
+  expect(await listNames(page)).toEqual([
+    VESSELS.carafe,
+    VESSELS.typo,
+    VESSELS.mug,
+  ]);
+  expect(
+    (await cardSubline(listCard(page, VESSELS.carafe))).slice(0, 2),
+  ).toEqual(['238 g', '3 brews']);
+  expect(await cardSubline(listCard(page, VESSELS.mug))).toEqual(['310.5 g']);
+  await expect(
+    page.getByRole('button', { name: /^Archive, 1 vessel$/ }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add vessel', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'New vessel' });
+  await expect(form).toBeVisible();
+  // A name already in the list is named, with the way to it.
+  await vesselField(page, 'Name').fill(VESSELS.carafe.toLowerCase());
+  // Name and weight are joined by no-break spaces.
+  await expect(page.getByText(/^Already in the list:/)).toHaveText(
+    new RegExp(`Already in the list: ${VESSELS.carafe}\\s·\\s238\\sg`),
+  );
+  await expect(
+    page.getByRole('button', { name: `Choose ${VESSELS.carafe}` }),
+  ).toBeVisible();
+  await vesselField(page, 'Name').fill('Glass');
+  await expect(page.getByText(/^Already in the list:/)).toHaveCount(0);
+  // A weight with a thousands separator is refused at its field.
+  const weight = vesselField(page, 'Empty weight (g)');
+  await weight.fill('1.020');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(weight).toHaveAttribute('aria-invalid', 'true');
+  await expect(weight).toHaveAccessibleDescription(
+    'Weight in grams, e.g. 238 or 238.5',
+  );
+  await expect(form).toBeVisible();
+  await weight.fill('182,5');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await dialogsClosed(page);
+
+  await expect.poll(() => listNames(page)).toContain('Glass');
+  const glass = await storedVessel(page, 'Glass');
+  expect([glass?.weight, glass?.finished, glass?.sort_index]).toEqual([
+    182.5,
+    false,
+    4,
+  ]);
+});
+
+test('an edited vessel is the vessel of its brews at once; their quantities stay', async ({
+  page,
+}) => {
+  const base = createVesselDataSet();
+  // The brew cards show the vessel.
+  const data = {
+    ...base,
+    SETTINGS: [
+      {
+        ...base.SETTINGS[0],
+        visible_list_view_parameters: { vessel: true, bean_type: true },
+      },
+    ],
+  };
+  await startWithVessels(page, data);
+
+  await cardBarAction(page, VESSELS.carafe, 'Edit');
+  await expect(page.getByRole('dialog', { name: 'Edit vessel' })).toBeVisible();
+  await expect(
+    page.getByText('Applies to all 3 brews with this vessel.'),
+  ).toBeVisible();
+  await vesselField(page, 'Name').fill('Hario jug');
+  await vesselField(page, 'Empty weight (g)').fill('240');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await dialogsClosed(page);
+
+  await expect
+    .poll(async () => (await storedVessel(page, 'Hario jug'))?.weight)
+    .toBe(240);
+  // The brews point at the vessel: nothing in them was written.
+  expect(await readStoredValue(page, 'BREWS')).toEqual(data.BREWS);
+  expect((await cardSubline(listCard(page, 'Hario jug'))).slice(0, 2)).toEqual([
+    '240 g',
+    '3 brews',
+  ]);
+
+  // Its brews show the vessel as it is now.
+  await cardAction(page, 'Hario jug', /^Show brews ?, 3$/);
+  await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
+  await expect(page.getByText('Hario jug · 240 g')).toHaveCount(3);
+});
+
+test('deleting a vessel with brews asks first: cancel, archive instead, or reset it in its brews', async ({
+  page,
+}) => {
+  const data = createVesselDataSet();
+  const carafe = data.VESSEL[0];
+  await startWithVessels(page, data);
+  const question = page.getByRole('dialog', {
+    name: `Delete “${VESSELS.carafe}”?`,
+  });
+
+  await openCardMenu(page, VESSELS.carafe);
+  // The sheet is described by the line below its title, read in words.
+  await expect(
+    page.getByRole('dialog', { name: VESSELS.carafe }),
+  ).toHaveAccessibleDescription('238 grams, 3 brews');
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await expect(question).toBeVisible();
+  await expect(
+    page.getByText(
+      'Are you sure? The vessel will be reset to none in 3 brews.',
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await dialogsClosed(page);
+  expect(await storedVessels(page)).toEqual(data.VESSEL);
+
+  await cardAction(page, VESSELS.carafe, 'Delete');
+  await page.getByRole('button', { name: 'Archive instead' }).click();
+  await expect(toast(page, `“${VESSELS.carafe}” archived`)).toBeVisible();
+  await expect
+    .poll(async () => (await storedVessel(page, VESSELS.carafe))?.finished)
+    .toBe(true);
+  expect(await listNames(page)).toEqual([VESSELS.typo, VESSELS.mug]);
+
+  await page.getByRole('button', { name: /^Archive, 2 vessels$/ }).click();
+  await cardAction(page, VESSELS.carafe, 'Delete');
+  await page.getByRole('button', { name: 'Delete anyway' }).click();
+  await expect(toast(page, `“${VESSELS.carafe}” deleted`)).toBeVisible();
+  await toastButton(page, `“${VESSELS.carafe}” deleted`, 'Close').click();
+
+  await expect
+    .poll(async () => (await storedVessel(page, VESSELS.carafe)) === undefined)
+    .toBe(true);
+  // Every brew stays; those with the vessel are left without one.
+  expect(await storedBrewVessels(page)).not.toContain(carafe.config.uuid);
+});
+
+test('a vessel without brews is deleted with Undo, without a question', async ({
+  page,
+}) => {
+  await startWithVessels(page);
+
+  await cardAction(page, VESSELS.mug, 'Delete');
+  await expect(toast(page, `“${VESSELS.mug}” deleted`)).toBeVisible();
+  expect(await listNames(page)).toEqual([VESSELS.carafe, VESSELS.typo]);
+  await toastButton(page, `“${VESSELS.mug}” deleted`, 'Undo').click();
+
+  await expect.poll(() => listNames(page)).toContain(VESSELS.mug);
+  expect(await storedVessel(page, VESSELS.mug)).toBeDefined();
+});
+
+test('merging a typo in one sheet moves its brews to this vessel and archives it', async ({
+  page,
+}) => {
+  const data = createVesselDataSet();
+  const [carafe, typo] = data.VESSEL;
+  await startWithVessels(page, data);
+
+  await cardAction(page, VESSELS.carafe, 'Merge vessels');
+  // The content of an Ionic sheet is slotted, not inside its dialog
+  // element: found on the page, as in the delete sheet above.
+  await expect(
+    page.getByRole('dialog', { name: 'Merge vessels' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Merge vessels' }),
+  ).toBeFocused();
+  const go = page.getByRole('button', { name: 'Merge', exact: true });
+  await expect(go).toBeDisabled();
+  await page
+    .getByRole('group', { name: `Which vessels go into “${VESSELS.carafe}”?` })
+    .getByRole('checkbox', { name: new RegExp(`^${VESSELS.typo}`) })
+    .click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'brew then has' }),
+  ).toHaveText(`1 brew then has the vessel “${VESSELS.carafe}”.`);
+  await go.click();
+  await dialogsClosed(page);
+
+  await expect(toast(page, `Merged into “${VESSELS.carafe}”.`)).toBeVisible();
+  await expect
+    .poll(async () => (await storedVessel(page, VESSELS.typo))?.finished)
+    .toBe(true);
+  const brews = await storedBrewVessels(page);
+  expect(brews.filter((uuid) => uuid === carafe.config.uuid)).toHaveLength(4);
+  expect(brews).not.toContain(typo.config.uuid);
+  expect(await listNames(page)).toEqual([VESSELS.carafe, VESSELS.mug]);
+});

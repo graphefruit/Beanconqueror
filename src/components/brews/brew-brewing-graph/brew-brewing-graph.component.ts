@@ -275,6 +275,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   // Set before the first check, so the machine signal below is tracked.
   @Input() public brewComponent: BrewBrewingComponent;
+  /**
+   * The app tared the scale in this brew while it showed more than 0 g, so a
+   * vessel on it no longer weighs in (V5 T13).
+   */
+  public scaleTaredWithLoad = false;
 
   @Input() public data: Brew;
   @Output() public dataChange = new EventEmitter<Brew>();
@@ -1342,7 +1347,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (_firstStart) {
         if (this.settings.bluetooth_scale_tare_on_brew === true) {
           if (scale) {
-            scale.tare();
+            this.appTares(scale);
           }
           await sleep(this.scaleCommandDelay());
         }
@@ -1580,7 +1585,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (scale || pressureDevice || temperatureDevice) {
       await this.uiAlert.showLoadingSpinner();
       if (scale) {
-        scale.tare();
+        this.appTares(scale);
         await sleep(this.scaleCommandDelay());
 
         scale.setTimer(SCALE_TIMER_COMMAND.STOP);
@@ -1931,7 +1936,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                 const scale: BluetoothScale = this.bleManager.getScale();
                 if (scale.getWeight() !== 0) {
                   //Just tare if the scale is not zero yet.
-                  scale.tare();
+                  this.appTares(scale);
                 }
               }
             }
@@ -2259,7 +2264,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           if (scale && scale.getWeight() !== 0) {
             await new Promise(async (resolve) => {
               await this.uiAlert.showLoadingSpinner();
-              scale.tare();
+              this.appTares(scale);
               await sleep(this.scaleCommandDelay());
               let minimumWeightNullReports = 0;
               let weightReports = 0;
@@ -2694,6 +2699,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /** Every tare of the app, so the brew knows what was on the scale. */
+  public appTares(scale: BluetoothScale): void {
+    if (scale.getWeight() > 0) {
+      this.scaleTaredWithLoad = true;
+    }
+    void scale.tare();
+  }
+
   public deattachToWeightChange() {
     if (this.scaleFlowSubscription) {
       this.scaleFlowSubscription.unsubscribe();
@@ -2892,7 +2905,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                   if (scale) {
                     if (scale.getWeight() !== 0) {
                       //Just tare if the scale is not zero yet.
-                      scale.tare();
+                      this.appTares(scale);
                     }
                   }
                 } catch (ex) {}
@@ -2939,7 +2952,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       try {
         const scale: BluetoothScale = this.bleManager.getScale();
         if (scale && scale.getWeight() !== 0) {
-          scale.tare();
+          this.appTares(scale);
           await sleep(this.scaleCommandDelay());
         }
       } catch (ex) {}

@@ -98,6 +98,7 @@ import {
 import { averageFlow, peakFlow } from '../../../stores/brews/flow-stats-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { VesselTextPipe } from '../../vessel/vessel-text.pipe';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
 
@@ -144,6 +145,7 @@ let noPreparation: Preparation | undefined;
     IonPopover,
     IonList,
     IonFooter,
+    VesselTextPipe,
   ],
 })
 export class BrewDetailComponent {

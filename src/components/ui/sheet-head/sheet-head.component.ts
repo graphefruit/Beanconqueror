@@ -32,7 +32,10 @@ export function hideSheetHandle(modal: HTMLElement): void {
   imports: [TranslatePipe, IonIcon],
   styleUrl: './sheet-head.component.scss',
   template: `
-    <h1 class="title" tabindex="-1">{{ title() }}</h1>
+    <div class="text">
+      <h1 class="title" tabindex="-1">{{ title() }}</h1>
+      <ng-content />
+    </div>
     <button
       type="button"
       class="close"

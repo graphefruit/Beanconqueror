@@ -17,6 +17,7 @@ import { UIMillStorage } from '../services/uiMillStorage';
 import { UIPreparationStorage } from '../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../services/uiRoastingMachineStorage';
 import { UIStorage } from '../services/uiStorage';
+import { UIVesselStorage } from '../services/uiVesselStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
 import {
   beansRoastedFrom,
@@ -60,9 +61,9 @@ const PENDING_DELETION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
  * Deletes an entry together with the entries that depend on it, with one
  * save per collection: the dependent entries first, so an entry never
  * disappears while others still point to it, then the entry. A roasting
- * machine and a water take no entries along: the beans roasted on the
- * machine and the brews made with the water are kept without them, and a
- * brew has nothing depending on it.
+ * machine, a water and a vessel take no entries along: the beans roasted on
+ * the machine and the brews made with the water or the vessel are kept
+ * without them, and a brew has nothing depending on it.
  *
  * Every command resolves what became of it and never rejects: `deleted`
  * only when all of it is gone. Nothing is deleted when the entry is unknown,
@@ -80,6 +81,7 @@ export class DeleteCommands {
   private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
   private readonly uiStorage = inject(UIStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
+  private readonly uiVesselStorage = inject(UIVesselStorage);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
   private readonly uiLog = inject(UILog);
 
@@ -89,6 +91,12 @@ export class DeleteCommands {
     [this.uiMillStorage, 'mill'],
     [this.uiPreparationStorage, 'preparation'],
     [this.uiGreenBeanStorage, 'greenBean'],
+  ]);
+
+  /** The collections whose brews are kept without the entry, by its field. */
+  private readonly keptWithout = new Map<StorageClass, 'water' | 'vessel'>([
+    [this.uiWaterStorage, 'water'],
+    [this.uiVesselStorage, 'vessel'],
   ]);
 
   /** The number of brews that deleting the entry now would take along. */
@@ -141,6 +149,11 @@ export class DeleteCommands {
     return this.delete(this.uiWaterStorage, _uuid);
   }
 
+  /** The vessel; the brews made with it are kept without one. */
+  public deleteVessel(_uuid: string): Promise<Deletion> {
+    return this.delete(this.uiVesselStorage, _uuid);
+  }
+
   /** The brew; nothing depends on it. */
   public deleteBrew(_uuid: string): Promise<Deletion> {
     return this.delete(this.uiBrewStorage, _uuid);
@@ -178,6 +191,7 @@ export class DeleteCommands {
         ...this.owners.keys(),
         this.uiRoastingMachineStorage,
         this.uiWaterStorage,
+        this.uiVesselStorage,
         this.uiBrewStorage,
       ].find((_storage) => _storage.DB_PATH === collection);
       if (
@@ -240,15 +254,16 @@ export class DeleteCommands {
       );
       return [[this.uiBeanStorage, { update: beans }]];
     }
-    if (_storage === this.uiWaterStorage) {
+    const brewField = this.keptWithout.get(_storage);
+    if (brewField) {
       // Copies: the brews in memory stay as they are when the save fails.
       const brews = this.uiBrewStorage
         .getAllEntries()
-        .filter((_brew) => _brew.water === _uuid)
+        .filter((_brew) => _brew[brewField] === _uuid)
         .map((_brew) => {
           const changed = new Brew();
           changed.initializeByObject(_brew);
-          changed.water = '';
+          changed[brewField] = '';
           return changed;
         });
       return [[this.uiBrewStorage, { update: brews }]];

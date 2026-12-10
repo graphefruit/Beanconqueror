@@ -207,8 +207,8 @@ export interface SyntheticBrew {
   favourite: boolean;
   best_brew: boolean;
   water: string;
-  vessel_name: string;
-  vessel_weight: number;
+  /** The uuid of the vessel; '' without one. */
+  vessel: string;
   flow_profile: string;
   reference_flow_profile: { type: 'NONE'; uuid: string };
   preparationDeviceBrew: { type: 'NONE'; params?: undefined };
@@ -273,6 +273,16 @@ export interface SyntheticMill {
   attachments: string[];
   has_adjustable_speed: boolean;
   has_timer: boolean;
+}
+
+/** `src/classes/vessel/vessel.ts`. */
+export interface SyntheticVessel {
+  name: string;
+  /** The empty weight in grams. */
+  weight: number;
+  finished: boolean;
+  sort_index: number;
+  config: EntryConfig;
 }
 
 /** `src/classes/water/water.ts`. */
@@ -349,6 +359,7 @@ export interface SyntheticDataSet {
   WATER: SyntheticWater[];
   SETTINGS: SyntheticSettings[];
   VERSION: SyntheticVersion[];
+  VESSEL: SyntheticVessel[];
   GREEN_BEANS: never[];
   ROASTING_MACHINES: never[];
   GRAPH: never[];
@@ -361,7 +372,7 @@ export interface SyntheticDataSet {
  * app gets a migration that is missing here.
  */
 export const APPLIED_DATA_VERSIONS = Array.from(
-  { length: 19 },
+  { length: 20 },
   (_, i) => `UPDATE_${i + 1}`,
 );
 
@@ -467,6 +478,7 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
         updatedDataVersions: [...APPLIED_DATA_VERSIONS],
       },
     ],
+    VESSEL: [],
     GREEN_BEANS: [],
     ROASTING_MACHINES: [],
     GRAPH: [],
@@ -579,25 +591,38 @@ export const UPDATES_SINCE_8_8 = [
   'UPDATE_17',
   'UPDATE_18',
   'UPDATE_19',
+  'UPDATE_20',
 ];
 
 type WithoutChangeInfo<T> = T extends { config: TrackedEntryConfig }
   ? Omit<T, 'config'> & { config: EntryConfig }
   : T;
 
+/** A brew as 8.8 stores it: its vessel as name and weight of its own. */
+export type EightEightBrew = Omit<
+  WithoutChangeInfo<SyntheticBrew>,
+  'vessel'
+> & {
+  vessel_name: string;
+  vessel_weight: number;
+};
+
 /** The data set as 8.8 stores it, see `asEightEightData`. */
 export type EightEightDataSet = {
-  [K in keyof SyntheticDataSet]: K extends 'SETTINGS'
+  [K in Exclude<keyof SyntheticDataSet, 'VESSEL'>]: K extends 'SETTINGS'
     ? Omit<SyntheticSettings, 'user'>[]
-    : WithoutChangeInfo<SyntheticDataSet[K][number]>[];
+    : K extends 'BREWS'
+      ? EightEightBrew[]
+      : WithoutChangeInfo<SyntheticDataSet[K][number]>[];
 };
 
 /**
  * The data as 8.8 left it, so that a start runs the updates of the relaunch on it: those are
  * open, the entries carry no change info and the settings no user profile, the first bean and
- * the two oldest brews are stored twice under their uuid, and the brews have the empty grinder
- * of `withBrewsLeftWithoutStandardMill`. Once the updates have run, the collections equal that
- * data set again.
+ * the two oldest brews are stored twice under their uuid, the brews have the empty grinder
+ * of `withBrewsLeftWithoutStandardMill` and an empty vessel name and weight of their own, and
+ * there is no list of vessels. Once the updates have run, the collections equal that data set
+ * again.
  */
 export function asEightEightData(data: SyntheticDataSet): EightEightDataSet {
   const left = withBrewsLeftWithoutStandardMill(data);
@@ -610,10 +635,17 @@ export function asEightEightData(data: SyntheticDataSet): EightEightDataSet {
       },
     }));
   const [version] = left.VERSION;
+  const { VESSEL: _vessels, ...collections } = left;
   return {
-    ...left,
+    ...collections,
     BEANS: untracked([...left.BEANS, left.BEANS[0]]),
-    BREWS: untracked([...left.BREWS, left.BREWS[0], left.BREWS[1]]),
+    BREWS: untracked([...left.BREWS, left.BREWS[0], left.BREWS[1]]).map(
+      ({ vessel: _vessel, ...brew }) => ({
+        ...brew,
+        vessel_name: '',
+        vessel_weight: 0,
+      }),
+    ),
     PREPARATION: untracked(left.PREPARATION),
     MILL: untracked(left.MILL),
     WATER: untracked(left.WATER),
@@ -1362,8 +1394,7 @@ function createBrews(
       favourite: random.chance(0.02),
       best_brew: random.chance(0.005),
       water: water ? water.entry.config.uuid : '',
-      vessel_name: '',
-      vessel_weight: 0,
+      vessel: '',
       flow_profile:
         equipment.fileReferences && style === 'espresso' && random.chance(0.25)
           ? `brews/${uuid}_flow_profile.json`

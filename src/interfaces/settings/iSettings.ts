@@ -92,6 +92,11 @@ export interface ISettings {
   show_archived_preparations: boolean;
   show_archived_green_beans: boolean;
   show_archived_waters: boolean;
+  /** The sort of the vessel list, which the vessel chooser follows. */
+  vessel_list_order: {
+    sort: 'name' | 'lastUsed' | 'brews' | 'own';
+    reversed: boolean;
+  };
   show_archived_graphs: boolean;
 
   freeze_coffee_beans: boolean;

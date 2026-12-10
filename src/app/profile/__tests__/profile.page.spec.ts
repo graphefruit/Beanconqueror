@@ -45,6 +45,7 @@ import {
   Translations,
 } from '../../../stores/settings/settings-search';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { WaterStore } from '../../../stores/waters/water.store';
 import { accessibleName } from '../../../test-utils';
 import { until } from '../../../test-utils/settings-section-harness';
@@ -142,6 +143,7 @@ describe('ProfilePage', () => {
     preparations: signal<readonly DeepReadonly<IPreparation>[]>([]),
     mills: signal<readonly DeepReadonly<IMill>[]>([]),
     waters: signal<readonly DeepReadonly<IWater>[]>([]),
+    vessels: signal<readonly { finished: boolean }[]>([]),
   };
 
   /** What the stores hold after the entries above were saved. */
@@ -179,6 +181,7 @@ describe('ProfilePage', () => {
         },
         { provide: MillStore, useValue: { entries: stored.mills } },
         { provide: WaterStore, useValue: { entries: stored.waters } },
+        { provide: VesselStore, useValue: { entries: stored.vessels } },
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: { attachOnEvent: () => NEVER, getScale: () => undefined },
@@ -424,6 +427,25 @@ describe('ProfilePage', () => {
     settings.show_water_section = false;
     saved();
     expect(page.waterSectionVisible()).toBeFalse();
+  });
+
+  it('lists the vessels once there is one or a current method has their field on', () => {
+    const page = open().componentInstance;
+    expect(page.vesselsVisible()).toBeFalse();
+
+    const method = new Preparation();
+    method.use_custom_parameters = true;
+    method.manage_parameters.vessel = true;
+    preparations = [method];
+    saved();
+    expect(page.vesselsVisible()).toBeTrue();
+
+    preparations = [];
+    saved();
+    stored.vessels.set([{ finished: true }, { finished: false }]);
+    expect(page.vesselsVisible()).toBeTrue();
+    expect(page.vessels()?.params.count).toBe(1);
+    stored.vessels.set([]);
   });
 
   function sanremoYou(): Preparation {

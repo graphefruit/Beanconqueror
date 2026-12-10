@@ -37,6 +37,11 @@ export async function fillBrewField(
   await field.blur();
 }
 
+/** The vessel of the brew: one row, "Vessel, <name>, <weight>", that opens its chooser. */
+export function vesselField(page: Page): Locator {
+  return page.getByRole('button', { name: /^Vessel, / });
+}
+
 /** "Amount of water" carries the live brew ratio in its accessible name. */
 export const WATER = /^Amount of water/;
 /** For espresso methods the ratio moves to "Beverage quantity". */

@@ -992,12 +992,12 @@ describe('UIUpdate standard grinder', () => {
   });
 });
 
-describe('UIUpdate backup before the data updates 16 to 19', () => {
+describe('UIUpdate backup before the data updates 16 to 20', () => {
   let version: Version;
   let dataState: 'data' | 'empty' | 'unknown';
   let saveVersion: jasmine.Spy;
   let uiUpdate: UIUpdate;
-  /** The backup and the four updates, in the order they were called. */
+  /** The backup and the updates, in the order they were called. */
   let calls: string[];
   let backedUp: boolean;
   let backup: jasmine.Spy;
@@ -1048,6 +1048,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
           useValue: {
             removeForeignTools: step('UPDATE_18', () => true),
             repairStandardMill: step('UPDATE_19', () => true),
+            moveVesselsIntoList: step('UPDATE_20', () => true),
           },
         },
         {
@@ -1116,14 +1117,8 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
 
     await uiUpdate.checkUpdate();
 
-    expect(calls).toEqual([
-      'backup',
-      'UPDATE_16',
-      'UPDATE_17',
-      'UPDATE_18',
-      'UPDATE_19',
-    ]);
-    expect(version.checkIfDataVersionWasUpdated('UPDATE_19')).toBeTrue();
+    expect(calls).toEqual(['backup', ...UPDATES]);
+    expect(version.checkIfDataVersionWasUpdated('UPDATE_20')).toBeTrue();
   });
 
   it('writes the backup before the first one still open', async () => {
@@ -1131,7 +1126,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
 
     await uiUpdate.checkUpdate();
 
-    expect(calls).toEqual(['backup', 'UPDATE_19']);
+    expect(calls).toEqual(['backup', 'UPDATE_19', 'UPDATE_20']);
     expect(backup).toHaveBeenCalledOnceWith('UPDATE_19', true);
   });
 
@@ -1170,7 +1165,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
   });
 
   it('writes no backup when they are all done', async () => {
-    markDone(19);
+    markDone(20);
 
     await uiUpdate.checkUpdate();
 
@@ -1213,6 +1208,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
       Promise.resolve(true),
       Promise.resolve(true),
       Promise.resolve(true),
+      Promise.resolve(true),
     );
 
     expect(await uiUpdate.checkUpdate()).toBe('done');
@@ -1233,7 +1229,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
   });
 
   it('reports nothing when no update was open, the data is empty or cannot be read', async () => {
-    markDone(19);
+    markDone(20);
     expect(await uiUpdate.checkUpdate()).toBeUndefined();
 
     version = new Version();
@@ -1247,12 +1243,12 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
     expect(await uiUpdate.checkUpdate()).toBeUndefined();
   });
 
-  it('writes no backup for UPDATE_18 opened again by an import', async () => {
-    markDone(19);
+  it('writes no backup for UPDATE_18 and UPDATE_20 opened again by an import', async () => {
+    markDone(20);
 
     await uiUpdate.checkUpdate(true);
 
-    expect(calls).toEqual(['UPDATE_18']);
+    expect(calls).toEqual(['UPDATE_18', 'UPDATE_20']);
   });
 
   it('writes one backup after an import of data with updates still open', async () => {
@@ -1260,7 +1256,13 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
 
     await uiUpdate.checkUpdate(true);
 
-    expect(calls).toEqual(['backup', 'UPDATE_17', 'UPDATE_18', 'UPDATE_19']);
+    expect(calls).toEqual([
+      'backup',
+      'UPDATE_17',
+      'UPDATE_18',
+      'UPDATE_19',
+      'UPDATE_20',
+    ]);
   });
 
   it('writes a new backup after an import, a kept one holds other data', async () => {
@@ -1380,7 +1382,13 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
   });
 });
 
-const UPDATES = ['UPDATE_16', 'UPDATE_17', 'UPDATE_18', 'UPDATE_19'];
+const UPDATES = [
+  'UPDATE_16',
+  'UPDATE_17',
+  'UPDATE_18',
+  'UPDATE_19',
+  'UPDATE_20',
+];
 
 describe('UIUpdate update screen at the start', () => {
   let version: Version;

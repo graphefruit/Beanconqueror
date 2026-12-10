@@ -180,8 +180,7 @@ describe('brew share card rules', () => {
       pressure_profile: 'Flat 9 bar',
       bean_weight_in: 18.2,
       mill_timer: 6,
-      vessel_name: 'Cup',
-      vessel_weight: 180,
+      vessel: 'vessel-1',
       brew_temperature_time: 30,
       coffee_blooming_time: 40,
       coffee_first_drip_time: 8,
@@ -193,6 +192,7 @@ describe('brew share card rules', () => {
     });
 
     const all = source({
+      vessel: { name: 'Cup', weight: 180 },
       texts: { ...TEXTS, flavors: ['Peach', 'Jasmine'] },
     });
 
@@ -207,7 +207,7 @@ describe('brew share card rules', () => {
       'BREW_DATA_PRESSURE_PROFILE',
       'BREW_DATA_BEAN_WEIGHT_IN',
       'BREW_DATA_MILL_TIMER',
-      'BREW_DATA_VESSEL_NAME_WEIGHT',
+      'BREW_DATA_VESSEL',
       'BREW_DATA_TEMPERATURE_TIME',
       'BREW_DATA_COFFEE_BLOOMING_TIME',
       'BREW_DATA_COFFEE_FIRST_DRIP_TIME',
@@ -223,7 +223,7 @@ describe('brew share card rules', () => {
       card.rows.find((row) => row.labelKey === label);
     expect(value('BREW_DATA_GRIND_SIZE').value).toBe('15 @ 800');
     expect(value('BREW_DATA_TDS_EY').value).toBe('1.4, %20.1');
-    expect(value('BREW_DATA_VESSEL_NAME_WEIGHT').value).toBe('Cup / 180');
+    expect(value('BREW_DATA_VESSEL').value).toBe('Cup\u00a0· 180\u00a0g');
     expect(value('BREW_DATA_PREPARATION_METHOD_TOOL')).toEqual({
       labelKey: 'BREW_DATA_PREPARATION_METHOD_TOOL',
       value: 'Paper filter',
@@ -232,6 +232,23 @@ describe('brew share card rules', () => {
     expect(value('BREW_DATA_FLAVOR').value).toBe('Peach, Jasmine');
     expect(card.note).toBe('Sweet');
     expect(card.noteShown).toBeTrue();
+  });
+
+  it('shows the vessel as its field does: weight with "g", either part alone', () => {
+    showEveryField();
+    const vessel = (name: string, weight: number) =>
+      rows(
+        brewShareCard(
+          source({
+            vessel: { name, weight },
+            formatNumber: (value) => String(value).replace('.', ','),
+          }),
+        ),
+      ).find(([label]) => label === 'BREW_DATA_VESSEL')?.[1];
+
+    expect(vessel('Carafe', 238.5)).toBe('Carafe\u00a0· 238,5\u00a0g');
+    expect(vessel('182 g', 182)).toBe('182\u00a0g');
+    expect(vessel('Only name', 0)).toBe('Only name');
   });
 
   it('shows the mill speed alone when the grind setting is empty', () => {

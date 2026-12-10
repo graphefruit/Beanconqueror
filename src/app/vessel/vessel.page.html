@@ -1,0 +1,136 @@
+<ion-header>
+  <app-header class="bq-list-bar" singleLine title="">
+    <!-- Ionic reads the name of Back once: a new target needs a new button. -->
+    <ng-container ngProjectAs="[header-slot=start]">
+      @for (target of [backTo()]; track target) {
+        <ion-back-button
+          class="bq-backlink"
+          icon="chevron-back-outline"
+          [text]="target | translate"
+          [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: target | translate }"
+          defaultHref="/home/profile"
+        />
+      }
+      <!-- The title once it has scrolled away; to the top (V5 T3 point 1). -->
+      @if (titleAway()) {
+        <button type="button" class="bq-bar-title" (click)="toTop()">
+          {{ kind.title | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
+        </button>
+      }
+    </ng-container>
+  </app-header>
+</ion-header>
+
+<app-split-view [show]="layout()" [labelledBy]="paneForming() ? 'vessel-form-title' : 'vessel-pane-title'">
+  <div bqList class="column">
+    <ion-content>
+      <!-- Title and search scroll with the list; only the bar stays (V4 2.1). -->
+      <ng-container [ngTemplateOutlet]="listHead" />
+      @let shown = rows();
+      <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
+        @if (shownEntries().length === 0) {
+          <!-- V4 C7: the first one is added right here; nothing found is said. -->
+          <app-empty-state
+            icon="beanconqueror-cup"
+            [text]="(searching() ? 'VESSEL.SEARCH_NONE' : segment() === 'open' ? 'VESSEL.LIST_EMPTY' : 'VESSEL.NO_ARCHIVED') | translate: { query: query() }"
+            [action]="searching() || segment() !== 'open' ? '' : ('VESSEL.LIST_EMPTY_ADD' | translate)"
+            [live]="searching()"
+            (acted)="add()"
+          />
+        }
+        <ng-template [appVirtualRow]="shown" let-row>
+          @switch (row.kind) {
+            @case ('card') {
+              @let vessel = row.entry;
+              @if (split()) {
+                <app-vessel-card
+                  [vessel]="vessel"
+                  [current]="vessel.config.uuid === current()"
+                  [menuOpen]="menuFor() === vessel.config.uuid"
+                  (toggled)="choose(vessel)"
+                  (more)="more(vessel)"
+                />
+              } @else {
+                <app-vessel-card
+                  [vessel]="vessel"
+                  [expanded]="open().has(vessel.config.uuid)"
+                  [menuOpen]="menuFor() === vessel.config.uuid"
+                  (toggled)="toggle(vessel)"
+                  (action)="act(vessel, $event)"
+                  (more)="more(vessel)"
+                />
+              }
+            }
+            @case ('archiveHead') {
+              <app-group-head [label]="archiveTexts().head" [count]="row.count" [say]="archiveTexts().headSay" />
+            }
+            @case ('archiveRow') {
+              <app-archive-row [label]="archiveTexts().row" [say]="archiveTexts().rowSay" (opened)="showArchive()" />
+            }
+          }
+        </ng-template>
+      </app-virtual-list>
+    </ion-content>
+  </div>
+  <!-- Projected content is built even where it is not shown: only with the column. -->
+  <div bqDetail class="column">
+    @if (layout() !== 'list') {
+      @if (paneForming()) {
+        <app-vessel-form class="ion-page" [vessel]="editing()" (closed)="formClosed($event)" (picked)="showPicked($event)" />
+      } @else if (selected(); as vessel) {
+        <div class="ion-page">
+          <ion-header>
+            <!-- Edit and "…" at the end; the name is the title below the photo (K10). -->
+            <div class="pane-head bq-head-symbols">
+              <ion-button fill="clear" class="pane-edit" [attr.aria-label]="'EDIT' | translate" (click)="edit(vessel)">
+                <ion-icon slot="icon-only" name="pencil-outline" aria-hidden="true" />
+              </ion-button>
+              <ion-button
+                fill="clear"
+                aria-haspopup="dialog"
+                [attr.aria-expanded]="menuFor() === vessel.config.uuid"
+                [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: vessel.name }"
+                (click)="more(vessel)"
+              >
+                <ion-icon slot="icon-only" name="ellipsis-horizontal" aria-hidden="true" />
+              </ion-button>
+            </div>
+          </ion-header>
+          <ion-content>
+            <app-vessel-detail
+              appSubordinateHeadings
+              titleId="vessel-pane-title"
+              [vessel]="vessel"
+            />
+          </ion-content>
+        </div>
+      } @else {
+        <div class="pane-empty">
+          <h2 id="vessel-pane-title" class="pane-title">{{ 'VESSEL.PANE_EMPTY' | translate }}</h2>
+          <ion-button class="bq-primary pane-add" color="accent" (click)="add()">{{ 'VESSEL.ADD' | translate }}</ion-button>
+        </div>
+      }
+    }
+  </div>
+</app-split-view>
+
+<ng-template #listHead>
+  <!-- The head of the V4 lists: the title, the search while there are vessels. -->
+  <app-list-head
+    [title]="kind.title | translate"
+    titleId="vessel-list-title"
+    [searchName]="'VESSEL.SEARCH' | translate"
+    [searchable]="showSearch()"
+    [query]="query()"
+    [filterSay]="filterSay()"
+    (filter)="openFilter()"
+    (searched)="query.set($event)"
+    (typing)="typing.set($event)"
+    (titleAway)="titleAway.set($event)"
+  >
+    <!-- After the search when tabbing; it floats over the bottom end of the list, not beside an open form nor in the archive. -->
+    @if (!paneForming() && segment() !== 'archive') {
+      <app-add-button [label]="'VESSEL.ADD' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
+    }
+  </app-list-head>
+</ng-template>

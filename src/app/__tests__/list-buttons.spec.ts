@@ -36,6 +36,7 @@ import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationActionRunner } from '../../stores/preparations/preparation-action-runner';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { VesselStore } from '../../stores/vessels/vessel.store';
 import { WaterActionRunner } from '../../stores/waters/water-action-runner';
 import { WaterStore } from '../../stores/waters/water.store';
 import { BeansPage } from '../beans/beans.page';
@@ -145,6 +146,7 @@ function providers() {
       useValue: { hidden: signal(new Set()) },
     },
     { provide: WaterStore, useValue: { entries: signal([]) } },
+    { provide: VesselStore, useValue: { entries: signal([]) } },
     { provide: WaterActionRunner, useValue: { hidden: signal(new Set()) } },
     { provide: SettingsStore, useValue: { settings: signal(settings) } },
     {

@@ -5,7 +5,9 @@ import { expectNoAxeViolations } from './support/axe';
 import { createBackupZip } from './support/backup-file';
 import { startWithFirstBrew } from './support/first-brew';
 import { importSheet } from './support/import-sheet';
+import { cardSubline, listCard } from './support/list-cards';
 import { openAutomaticBackups } from './support/overlays';
+import { openFromProfile } from './support/profile';
 import { openSettings, settingSwitch } from './support/settings';
 import { readStoredValue } from './support/stored-values';
 
@@ -202,6 +204,53 @@ test('an import runs the data updates that a backup of an older version has not 
   expect(version.updatedDataVersions).toEqual(
     expect.arrayContaining(updates(19)),
   );
+});
+
+test('an import points old and moved brews of a backup at one vessel each, also when the backup says the update is done', async ({
+  page,
+}) => {
+  const carafe = {
+    name: 'Carafe',
+    weight: 300,
+    finished: false,
+    sort_index: 0,
+    config: { uuid: 'vessel-00-4000-8000-000000000001', unix_timestamp: 1 },
+  };
+  const { zip } = await backupOfStoredData(page, (_data) => {
+    const [brew] = _data.BREWS as (StoredEntry & Record<string, unknown>)[];
+    // One brew moved already, a copy of it from an older app.
+    const old: Record<string, unknown> = {
+      ...structuredClone(brew),
+      config: { ...brew.config, uuid: 'brew-00-4000-8000-000000000002' },
+      vessel_name: 'Carafe ',
+      vessel_weight: '300',
+    };
+    delete old.vessel;
+    brew.vessel = carafe.config.uuid;
+    _data.BREWS.push(old);
+    _data.VESSEL = [carafe];
+  });
+
+  await chooseFileToImport(page, zip);
+  await confirmImport(page);
+
+  const brews =
+    (await readStoredValue<Record<string, unknown>[]>(page, 'BREWS')) ?? [];
+  expect(brews.map((_brew) => _brew.vessel)).toEqual([
+    carafe.config.uuid,
+    carafe.config.uuid,
+  ]);
+  expect(brews.filter((_brew) => 'vessel_name' in _brew)).toEqual([]);
+  expect(
+    (await readStoredValue<{ name: string }[]>(page, 'VESSEL'))?.map(
+      (_vessel) => _vessel.name,
+    ),
+  ).toEqual(['Carafe']);
+  // The list shows both brews with it.
+  await openFromProfile(page, 'Vessels');
+  await expect
+    .poll(async () => (await cardSubline(listCard(page, 'Carafe'))).slice(0, 2))
+    .toEqual(['300 g', '2 brews']);
 });
 
 test('the open settings show the imported settings at once', async ({

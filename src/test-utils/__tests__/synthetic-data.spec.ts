@@ -62,6 +62,7 @@ import {
   toListRows,
 } from '../../stores/brews/brew-list-rules';
 import { brewsAfterDeletedBeans, StoredEntry } from '../../stores/delete-rules';
+import { assignVessels } from '../../stores/vessels/vessel-migration-rules';
 
 /**
  * The update check the app runs at every start (`UIUpdate`), with the data set's version entry.
@@ -1015,8 +1016,10 @@ describe('synthetic data set', () => {
       const eight = asEightEightData(small());
       const collections: Record<string, { config: object }[]> = { ...eight };
 
+      // 8.8 had no list of vessels.
+      expect('VESSEL' in eight).toBeFalse();
       for (const collection of CHANGE_TRACKED_COLLECTIONS) {
-        for (const entry of collections[collection]) {
+        for (const entry of collections[collection] ?? []) {
           expect(Object.keys(entry.config).sort()).toEqual([
             'unix_timestamp',
             'uuid',
@@ -1046,6 +1049,8 @@ describe('synthetic data set', () => {
       const data = small();
       const eight = structuredClone(asEightEightData(data));
       const left = withBrewsLeftWithoutStandardMill(data);
+      // What the update of the vessels does with them.
+      expect(assignVessels(eight.BREWS, [])).toBe(eight.BREWS.length);
 
       for (const collection of [
         'BEANS',

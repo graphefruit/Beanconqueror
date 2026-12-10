@@ -9,6 +9,7 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import type { IHandoffEnvelope } from '../../../interfaces/brew/IHandoff';
+import { hasLegacyVessel } from '../../../stores/vessels/vessel-migration-rules';
 import { decodeHandoffPayload } from '../../intentHandler/brew-handoff.decoder';
 import { UIAlert } from '../../uiAlert';
 import { UIBeanStorage } from '../../uiBeanStorage';
@@ -377,6 +378,13 @@ describe('BrewImportService', () => {
     expect(result.brew.coffee_blooming_time).toBe(35);
     expect(result.brew.note).toBe('A completed brew');
     expect(result.brew.config.unix_timestamp).toBe(1789907696);
+  });
+
+  it('gives the brew no vessel: a shared brew carries none', () => {
+    const { brew } = service.build(envelope());
+
+    expect(brew.vessel).toBe('');
+    expect(hasLegacyVessel(JSON.parse(JSON.stringify(brew)))).toBeFalse();
   });
 
   it('carries a rating across and leaves an unrated brew at zero', () => {

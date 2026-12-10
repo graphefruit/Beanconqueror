@@ -17,6 +17,7 @@ import { UIMillStorage } from '../uiMillStorage';
 import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../uiRoastingMachineStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
+import { UIVesselStorage } from '../uiVesselStorage';
 import { UIWaterStorage } from '../uiWaterStorage';
 
 interface CollectionResult {
@@ -51,6 +52,7 @@ export class DuplicateEntriesMigrationService {
     inject(UIMillStorage),
     inject(UIPreparationStorage),
     inject(UIWaterStorage),
+    inject(UIVesselStorage),
     inject(UIGreenBeanStorage),
     inject(UIRoastingMachineStorage),
     inject(UIGraphStorage),

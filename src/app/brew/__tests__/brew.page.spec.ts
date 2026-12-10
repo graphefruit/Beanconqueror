@@ -31,6 +31,7 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
+import { UIVesselStorage } from '../../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { toPlainData } from '../../../stores/core/read-only';
@@ -100,6 +101,7 @@ describe('BrewPage', () => {
   let addBrew: jasmine.Spy;
   let modalCtrl: jasmine.SpyObj<ModalController>;
   let waters: FakeStoreSource;
+  let vessels: FakeStoreSource;
 
   beforeEach(async () => {
     brews = new FakeBrews();
@@ -107,6 +109,7 @@ describe('BrewPage', () => {
     const mills = new FakeStoreSource();
     const preparations = new FakeStoreSource();
     waters = new FakeStoreSource();
+    vessels = new FakeStoreSource();
     settings = signal(toPlainData(new Settings()) as ISettings);
     saved = true;
     showSort = jasmine.createSpy('showSort');
@@ -127,6 +130,7 @@ describe('BrewPage', () => {
         { provide: UIMillStorage, useValue: mills },
         { provide: UIPreparationStorage, useValue: preparations },
         { provide: UIWaterStorage, useValue: waters },
+        { provide: UIVesselStorage, useValue: vessels },
         {
           provide: SettingsStore,
           useValue: {
@@ -156,6 +160,7 @@ describe('BrewPage', () => {
     await mills.load([{ name: 'Mill', config: { uuid: 'mill' } }]);
     await preparations.load([{ name: 'V60', config: { uuid: 'prep' } }]);
     await waters.load([{ name: 'Tap', config: { uuid: 'water' } }]);
+    await vessels.load([{ name: 'Carafe', config: { uuid: 'vessel' } }]);
   });
 
   function useLanguage(language: 'en' | 'de'): void {
@@ -279,6 +284,11 @@ describe('BrewPage', () => {
 
     waters.change([{ name: 'Spring', config: { uuid: 'water' } }]);
     expect(shown.shownWith()).not.toBe(second);
+    const third = shown.shownWith();
+
+    // A vessel edited elsewhere shows at once on every card.
+    vessels.change([{ name: 'Jug', config: { uuid: 'vessel' } }]);
+    expect(shown.shownWith()).not.toBe(third);
   });
 
   it('stops listening when the page is destroyed', () => {

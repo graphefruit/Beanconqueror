@@ -24,6 +24,29 @@ export interface ChoiceOption<T> {
   readonly hint?: string;
 }
 
+/**
+ * Whether a change of a radio group chooses: Ionic checks the next radio on
+ * an arrow key, and closing then would leave a keyboard only the neighbour
+ * of the chosen value. Keys choose with `radioChosenByKey`.
+ */
+export function chosenByPointer(
+  event: RadioGroupCustomEvent<unknown>,
+): boolean {
+  return !(event.detail.event instanceof KeyboardEvent);
+}
+
+/** The radio chosen with Enter or Space, which then does nothing else. */
+export function radioChosenByKey(
+  event: KeyboardEvent,
+): HTMLIonRadioElement | undefined {
+  const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
+  if (!radio || (event.key !== 'Enter' && event.key !== ' ')) {
+    return undefined;
+  }
+  event.preventDefault();
+  return radio;
+}
+
 /** Role the sheet closes with when a value was chosen. */
 export const CHOSEN_ROLE = 'choose';
 
@@ -122,18 +145,14 @@ export class ChoiceSheetComponent<T> {
   public readonly value = input<T>();
 
   protected choose(event: RadioGroupCustomEvent<T>): void {
-    // Ionic checks the next radio on an arrow key; closing then would leave
-    // a keyboard only the neighbour of the chosen value. Keys choose below.
-    if (event.detail.event instanceof KeyboardEvent) {
-      return;
+    if (chosenByPointer(event)) {
+      void this.close(event.target, event.detail.value, CHOSEN_ROLE);
     }
-    void this.close(event.target, event.detail.value, CHOSEN_ROLE);
   }
 
   protected chooseByKey(event: KeyboardEvent): void {
-    const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
-    if (radio && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
+    const radio = radioChosenByKey(event);
+    if (radio) {
       void this.close(radio, radio.value as T, CHOSEN_ROLE);
     }
   }

@@ -49,6 +49,7 @@ import {
 import { cuppingChartValues } from '../stores/cupping/cupping-rules';
 import { MillStore } from '../stores/mills/mill.store';
 import { PreparationStore } from '../stores/preparations/preparation.store';
+import { VesselStore } from '../stores/vessels/vessel.store';
 import { WaterStore } from '../stores/waters/water.store';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from './uiAlert';
@@ -345,8 +346,7 @@ export class UIBrewHelper {
       _brewToCopy.brew_beverage_quantity_type;
     repeatBrew.water = _brewToCopy.water;
     repeatBrew.bean_weight_in = _brewToCopy.bean_weight_in;
-    repeatBrew.vessel_weight = _brewToCopy.vessel_weight;
-    repeatBrew.vessel_name = _brewToCopy.vessel_name;
+    repeatBrew.vessel = _brewToCopy.vessel;
     repeatBrew.flow_profile = '';
 
     if (beans?.parts) {
@@ -510,8 +510,7 @@ export class UIBrewHelper {
       brew.bean_weight_in = 0;
     }
     if (!parameters.vessel) {
-      brew.vessel_name = '';
-      brew.vessel_weight = 0;
+      brew.vessel = '';
     }
     writeBeansToSave(brew);
   }
@@ -882,6 +881,8 @@ export class UIBrewHelper {
         return this.injector.get(MillStore).entries;
       case 'water':
         return this.injector.get(WaterStore).entries;
+      case 'vessel':
+        return this.injector.get(VesselStore).entries;
       default:
         return this.injector.get(BeanStore).entries;
     }

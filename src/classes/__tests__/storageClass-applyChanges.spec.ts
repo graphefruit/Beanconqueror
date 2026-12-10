@@ -440,7 +440,7 @@ describe('StorageClass writing several entries with one save', () => {
         grind_weight: '18,5' as unknown as number,
         note: 'changed',
       };
-      delete change.vessel_name;
+      delete change.vessel;
       now = T0 + 1000;
 
       const result = await brews.applyChanges({ updateStored: [change] });
@@ -449,7 +449,7 @@ describe('StorageClass writing several entries with one save', () => {
       const storedBrew = (db.values.get('BREWS') as Brew[])[0];
       expect(storedBrew).toEqual(brews.getRawEntries()[0] as Brew);
       expect(storedBrew.grind_weight as unknown).toBe('18,5');
-      expect('vessel_name' in storedBrew).toBeFalse();
+      expect('vessel' in storedBrew).toBeFalse();
       expect(storedBrew.note).toBe('changed');
       expect(storedBrew.config).toEqual({
         ...before.config,

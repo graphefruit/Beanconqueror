@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -21,6 +23,7 @@ describe('BrewBrewingComponent calculators', () => {
       data: new Brew(),
       modalController: { create: () => Promise.resolve(modal) },
       uiHelper: { toFixedIfNecessary: (value: number) => value },
+      beverageNote: signal('from the scale'),
     });
     checkChanges = spyOn(component, 'checkChanges').and.stub();
   });
@@ -56,6 +59,10 @@ describe('BrewBrewingComponent calculators', () => {
     await component.calculateBrewBeverageQuantity();
 
     expect(component.data.brew_beverage_quantity).toBe(36.4);
+    // A calculated quantity is no longer the one from the scale.
+    expect(
+      (component as unknown as { beverageNote: () => string }).beverageNote(),
+    ).toBe('');
     expect(checkChanges).toHaveBeenCalled();
   });
 

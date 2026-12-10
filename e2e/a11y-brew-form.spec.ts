@@ -1,13 +1,10 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import {
-  backToBrews,
   BREW_TEST_START,
   brewField,
   openAddBrew,
-  openBrewParameterPage,
-  setParameter,
   WATER,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
@@ -175,55 +172,4 @@ test('a screen reader stops once on each field of the brew form', async ({
   await expect(
     form.getByRole('img', { name: 'Rating: 0 of 5 stars' }),
   ).toBeAttached();
-});
-
-/**
- * The outer edges of the focus ring around a field: the outline sits outside
- * the field at the ring offset.
- */
-async function ringEdges(
-  field: Locator,
-): Promise<{ left: number; right: number; drawn: boolean }> {
-  return field.evaluate((host) => {
-    const style = getComputedStyle(host);
-    const reach =
-      parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
-    const box = host.getBoundingClientRect();
-    return {
-      left: box.left - reach,
-      right: box.right + reach,
-      drawn:
-        style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0,
-    };
-  });
-}
-
-test('the focus ring of a vessel field leaves the field next to it uncovered', async ({
-  page,
-}) => {
-  await startWithBrew(page);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Vessel', true);
-  await backToBrews(page);
-  await openAddBrew(page);
-
-  // The ion-input hosts: on focus, Ionic's scroll assist adds a second,
-  // cloned text field inside the same host.
-  const fieldHost = (name: string) =>
-    page.locator('ion-input', { has: brewField(page, name) });
-  const name = fieldHost('Vessel name');
-  const weight = fieldHost('Vessel weight');
-
-  await brewField(page, 'Vessel name').focus();
-  await expect.poll(async () => (await ringEdges(name)).drawn).toBe(true);
-  expect((await ringEdges(name)).right).toBeLessThanOrEqual(
-    (await weight.boundingBox())!.x + 0.5,
-  );
-
-  await brewField(page, 'Vessel weight').focus();
-  await expect.poll(async () => (await ringEdges(weight)).drawn).toBe(true);
-  const nameBox = (await name.boundingBox())!;
-  expect((await ringEdges(weight)).left).toBeGreaterThanOrEqual(
-    nameBox.x + nameBox.width - 0.5,
-  );
 });

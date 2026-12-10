@@ -41,6 +41,20 @@
   }
 }
 
+// Right below the title in the head; at large text the parts go below each
+// other instead of being cut.
+.subtitle {
+  margin: 0;
+  padding-block-end: var(--bq-space-1);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.part {
+  white-space: nowrap;
+}
+
 .status {
   margin-block: 0;
   padding: var(--bq-space-2) var(--bq-gutter);
