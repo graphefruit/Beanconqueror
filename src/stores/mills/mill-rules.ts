@@ -1,8 +1,10 @@
+import { SEARCH_FROM } from '../../data/search';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { hasPhotos } from '../beans/bean-rules';
 import { EquipmentUsage } from '../brews/brew-usage.store';
 import { ListSegment } from '../core/archive-list';
+import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { parseGrind } from './grind-scale';
@@ -16,7 +18,7 @@ export type MillSegment = ListSegment;
 /**
  * The current and the archived grinders of the grinder page, each by name in
  * the order of the language. A grinder whose `finished` is neither true nor
- * false is in neither list.
+ * false, e.g. from an old backup, is current: it never disappears.
  */
 export function millLists<M extends MillFields>(
   mills: readonly M[],
@@ -25,7 +27,7 @@ export function millLists<M extends MillFields>(
     (a.name ?? '').localeCompare(b.name ?? ''),
   );
   return {
-    open: byName.filter((mill) => mill.finished === false),
+    open: byName.filter((mill) => mill.finished !== true),
     archive: byName.filter((mill) => mill.finished === true),
   };
 }
@@ -49,10 +51,21 @@ export interface MillChoice<M> {
   readonly photos: boolean;
 }
 
+/** The last used first, unused ones by name in the order of the language. */
+function byLastUse(
+  a: { readonly mill: { readonly name?: string }; readonly lastUsed?: number },
+  b: { readonly mill: { readonly name?: string }; readonly lastUsed?: number },
+): number {
+  return (
+    (b.lastUsed ?? -1) - (a.lastUsed ?? -1) ||
+    (a.mill.name ?? '').localeCompare(b.mill.name ?? '')
+  );
+}
+
 /**
- * The current and the archived grinders of the grinder chooser, each by the
- * character codes of the upper-case name, as the chooser has always sorted
- * them (unlike the grinder page). `usage` is keyed by grinder uuid.
+ * The current and the archived grinders of the grinder chooser, each by use:
+ * the last used first, unused ones by name in the order of the language
+ * (V4 K10 frame 16). `usage` is keyed by grinder uuid.
  */
 export function millChoices<
   M extends MillFields &
@@ -63,12 +76,7 @@ export function millChoices<
   mills: readonly M[],
   usage: ReadonlyMap<string, Pick<EquipmentUsage, 'lastBrew'>>,
 ): Record<MillSegment, MillChoice<M>[]> {
-  const byName = [...mills].sort((a, b) => {
-    const nameA = (a.name ?? '').toUpperCase();
-    const nameB = (b.name ?? '').toUpperCase();
-    return nameA < nameB ? -1 : nameA > nameB ? 1 : 0;
-  });
-  const choices = byName.map((mill): MillChoice<M> => {
+  const choices = mills.map((mill): MillChoice<M> => {
     const lastBrew = usage.get(mill.config.uuid)?.lastBrew;
     const photos = hasPhotos(mill);
     if (!lastBrew) {
@@ -87,9 +95,106 @@ export function millChoices<
       photos,
     };
   });
+  const byUse = choices.sort(byLastUse);
   return {
-    open: choices.filter((choice) => !choice.mill.finished),
-    archive: choices.filter((choice) => !!choice.mill.finished),
+    open: byUse.filter((choice) => !choice.mill.finished),
+    archive: byUse.filter((choice) => !!choice.mill.finished),
+  };
+}
+
+/**
+ * The grinders of `storedBrews`, e.g. those of a method, each with the time
+ * of its last brew among them.
+ */
+export function millsUsedWith(
+  storedBrews: readonly unknown[],
+): Map<string, number> {
+  const used = new Map<string, number>();
+  for (const brew of storedBrews) {
+    if (!isStoredObject(brew)) {
+      continue;
+    }
+    const mill = field(brew, 'mill', '');
+    const config = field(brew, 'config', null) as {
+      unix_timestamp?: number;
+    } | null;
+    const at = config?.unix_timestamp ?? 0;
+    if (
+      typeof mill === 'string' &&
+      mill !== '' &&
+      at >= (used.get(mill) ?? at)
+    ) {
+      used.set(mill, at);
+    }
+  }
+  return used;
+}
+
+/** The sections of the grinder chooser, each in the order of `millChoices`. */
+export interface MillPickSections<C> {
+  /** Last used with the method, the last first. */
+  readonly recent: C[];
+  /** All others. */
+  readonly all: C[];
+  /** The archived grinders, when several can be chosen and they are offered. */
+  readonly archive: C[];
+  /** From 9 grinders on, the chooser searches. */
+  readonly searchable: boolean;
+}
+
+/**
+ * The grinder chooser (V4 K10 frame 16): on top the grinders last used with
+ * the method (`recent`, uuid to time), below all others by use, no tabs
+ * (X29). A single choice offers an archived grinder only when it is chosen
+ * already, at its place; several choices offer the archive as a section of
+ * its own when `showArchive`. From 9 grinders on, `query` narrows every
+ * section to the names with a word starting with it.
+ */
+export function millPickSections<
+  C extends {
+    readonly mill: Pick<DeepReadonly<IMill>, 'name'> & {
+      readonly config: { readonly uuid: string };
+    };
+    readonly lastUsed: number | undefined;
+  },
+>(
+  choices: Readonly<Record<MillSegment, readonly C[]>>,
+  recent: ReadonlyMap<string, number>,
+  options: {
+    readonly multiple: boolean;
+    readonly showArchive: boolean;
+    readonly selected: readonly string[];
+    readonly query: string;
+  },
+): MillPickSections<C> {
+  const uuid = (choice: C) => choice.mill.config.uuid;
+  const selected = new Set(options.selected);
+  const archive = options.multiple
+    ? options.showArchive
+      ? [...choices.archive]
+      : []
+    : [];
+  const kept = options.multiple
+    ? []
+    : choices.archive.filter((choice) => selected.has(uuid(choice)));
+  const offered = [...choices.open, ...kept].sort(byLastUse);
+  const searchable = offered.length + archive.length >= SEARCH_FROM;
+  const query = searchable ? options.query : '';
+  const found = (list: C[]) =>
+    query.trim() === ''
+      ? list
+      : list.filter((choice) => nameMatches(choice.mill.name ?? '', query));
+  return {
+    recent: found(
+      offered
+        .filter((choice) => recent.has(uuid(choice)))
+        .sort(
+          (a, b) => (recent.get(uuid(b)) ?? 0) - (recent.get(uuid(a)) ?? 0),
+        ),
+    ),
+    all: found(offered.filter((choice) => !recent.has(uuid(choice)))),
+    archive: found(archive),
+    searchable,
   };
 }
 
@@ -113,6 +218,32 @@ export function millFieldStates(
   };
 }
 
+/** The grind size of a stored brew as text, trimmed; '' without one. */
+function grindText(brew: unknown): string {
+  if (!isStoredObject(brew)) {
+    return '';
+  }
+  const raw = field(brew, 'grind_size', '');
+  return typeof raw === 'string'
+    ? raw.trim()
+    : typeof raw === 'number'
+      ? String(raw)
+      : '';
+}
+
+/**
+ * Whether the grind size of a stored brew fits `scale`; undefined without
+ * one, as an empty grind size is neither.
+ */
+export function grindFits(
+  brew: unknown,
+  scale: IGrindScale,
+): boolean | undefined {
+  return isStoredObject(brew) && grindText(brew) !== ''
+    ? parseGrind(field(brew, 'grind_size', ''), scale) !== undefined
+    : undefined;
+}
+
 /** How the stored grind sizes of a grinder fit a scale it may get. */
 export interface ScaleFit {
   readonly fitting: number;
@@ -134,23 +265,12 @@ export function scaleFit(
   let unfitting = 0;
   const misses = new Map<string, number>();
   for (const brew of storedBrews) {
-    if (!isStoredObject(brew)) {
-      continue;
-    }
-    const raw = field(brew, 'grind_size', '');
-    const text =
-      typeof raw === 'string'
-        ? raw.trim()
-        : typeof raw === 'number'
-          ? String(raw)
-          : '';
-    if (text === '') {
-      continue;
-    }
-    if (parseGrind(raw, scale) !== undefined) {
+    const fits = grindFits(brew, scale);
+    if (fits === true) {
       fitting++;
-    } else {
+    } else if (fits === false) {
       unfitting++;
+      const text = grindText(brew);
       misses.set(text, (misses.get(text) ?? 0) + 1);
     }
   }

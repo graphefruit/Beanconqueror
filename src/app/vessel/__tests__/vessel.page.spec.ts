@@ -177,8 +177,8 @@ describe('VesselPage', () => {
 
       const [, , model] = open.calls.mostRecent().args;
       expect(model.sorts.map((sort) => sort.value)).toEqual([
-        'name',
         'lastUsed',
+        'name',
         'brews',
         'own',
       ]);

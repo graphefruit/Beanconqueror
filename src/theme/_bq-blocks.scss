@@ -833,6 +833,16 @@ $bq-page: ':where(.bq-page):is(html *)';
     display: none;
   }
 
+  // The search above the rows of a chooser or an equipment page, from 9
+  // entries on: filled like the redesigned fields.
+  ion-searchbar.bq-field.search {
+    --background: var(--bq-surface-icon);
+    --border-radius: var(--bq-radius-tile);
+    --box-shadow: none;
+    min-height: var(--bq-touch-target);
+    padding: var(--bq-space-2) var(--bq-gutter) 0;
+  }
+
   ion-searchbar.bq-field .searchbar-input {
     box-sizing: border-box;
     min-height: calc(var(--bq-touch-target) + 2 * var(--bq-field-border-width));

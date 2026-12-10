@@ -3,8 +3,10 @@ import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
+import { IGrindScale } from '../../interfaces/mill/iMill';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
+import { grindFits } from '../mills/mill-rules';
 import {
   beansArchiveMark,
   beanUuidsOfBrew,
@@ -548,13 +550,15 @@ export function rowsOf(
 
 /**
  * Narrows the brews of a grinder to one bean, preparation and set of burrs
- * (a row of the grind statistics opens them). A part left out does
- * not narrow; `burrOf` names the burrs of a row.
+ * (a row of the grind statistics opens them), or to those whose grind size
+ * does not fit a scale (`unfitting`, the grinder form shows them). A part
+ * left out does not narrow; `burrOf` names the burrs of a row.
  */
 export interface BrewNarrowing {
   readonly bean?: string;
   readonly preparation?: string;
   readonly burr?: string;
+  readonly unfitting?: IGrindScale;
 }
 
 export function narrowRows(
@@ -562,12 +566,13 @@ export function narrowRows(
   narrowing: BrewNarrowing,
   burrOf: (row: BrewListRow) => string,
 ): BrewListRow[] {
-  const { bean, preparation, burr } = narrowing;
+  const { bean, preparation, burr, unfitting } = narrowing;
   return rows.filter(
     (row) =>
       (bean === undefined || row.bean === bean) &&
       (preparation === undefined ||
         row.method_of_preparation === preparation) &&
-      (burr === undefined || burrOf(row) === burr),
+      (burr === undefined || burrOf(row) === burr) &&
+      (unfitting === undefined || grindFits(row.raw, unfitting) === false),
   );
 }

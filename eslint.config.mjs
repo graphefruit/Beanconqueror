@@ -29,6 +29,29 @@ const REDESIGN_IMPORTS = [
     group: ['@angular/animations', '@angular/animations/**'],
     message: 'Motion is CSS on transform and opacity (R12).',
   },
+  // Libraries that leave with the redesign. Anchored, so a local file such as './regression'
+  // stays allowed. A <swiper-container> in a template is not caught here.
+  {
+    regex: '^lodash(/|$)',
+    message: 'Use native Array and Object methods or structuredClone.',
+  },
+  {
+    regex: '^ngx-stars$',
+    message:
+      'Show and edit a rating with a building block in src/components/ui.',
+  },
+  {
+    regex: '^swiper(/|$)',
+    message: 'Page through content with CSS scroll snapping.',
+  },
+  {
+    regex: '^regression$',
+    message: 'Fit a trend line with a tested pure function next to the graph.',
+  },
+  {
+    regex: '^javascript-color-gradient$',
+    message: 'Colours come from the tokens in src/theme/bq-tokens.scss (R11).',
+  },
 ];
 
 /** Code the redesigned screens and building blocks do without. */

@@ -558,7 +558,7 @@ export class PreparationDetailViewComponent {
   }
 
   private count(key: string, value: number): string {
-    const text = countKey(key, value);
+    const text = countKey(key, value, this.language());
     return this.t(text.key, { count: this.number(value, 0) });
   }
 

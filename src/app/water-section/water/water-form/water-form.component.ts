@@ -134,12 +134,16 @@ function apartRange(text: string): {
 }
 
 /**
- * The values whose unit one row chooses (V4 K3): hardness and alkalinity,
- * listed with the dissolved solids, which are always ppm; or the minerals.
+ * A group of values (V4 K3): hardness and alkalinity, whose unit one row
+ * chooses, listed with the dissolved solids, which are always ppm; or the
+ * minerals, which stay in their unit, mg/l, named in the heading.
  */
 interface UnitGroup {
   readonly key: 'hardness' | 'minerals';
-  readonly title: string;
+  /** The heading as shown and as said: "Minerals · mg/L". */
+  readonly title: { readonly shown: string; readonly said: string };
+  /** Whether a row chooses the unit of the group. */
+  readonly unitChoice: boolean;
   readonly fields: readonly UnitField[];
   readonly unitTitle: string;
   readonly unitId: string;
@@ -162,7 +166,8 @@ const GROUPS = [
   {
     key: 'minerals',
     title: 'WATER_MINERALS',
-    unitTitle: 'WATER_FORM_UNIT_MINERALS',
+    // In mg/l: no unit to choose (V4 K3).
+    unitTitle: '',
     rows: WATER_MINERALS,
     fields: WATER_MINERALS as readonly UnitField[],
   },
@@ -367,7 +372,7 @@ export class WaterFormComponent implements OnInit {
             : name,
         line: [
           ...waterSubline(fields, 0, this.words.shown()).map(waterPartText),
-          `TDS\u00a0${this.words.amount(tds)}`,
+          `${this.words.t(WATER_FIELD_LABELS.tds)}\u00a0${this.words.amount(tds)}`,
         ].join(' · '),
         said: [
           name,
@@ -461,14 +466,12 @@ export class WaterFormComponent implements OnInit {
 
   /** The general hardness from calcium and magnesium, as the button names it. */
   protected readonly calculated = computed(() => {
-    const value = hardnessFromIons(this.draft());
-    if (value === undefined) {
+    const amount = hardnessFromIons(this.draft(), this.base()?.type);
+    if (!amount) {
       return undefined;
     }
-    const unit = this.draft().general_hardness_type;
-    const amount = { value, unit };
     return {
-      value,
+      ...amount,
       shown: this.words.t('WATER_FORM_HARDNESS_CALC', {
         value: this.words.amount(amount),
       }),
@@ -478,14 +481,19 @@ export class WaterFormComponent implements OnInit {
     };
   });
 
-  /** Hardness and dissolved solids, then the minerals (V4 K3). */
+  /** Hardness and dissolved solids, then the minerals in mg/l (V4 K3). */
   protected readonly sections = computed((): UnitGroup[] =>
     GROUPS.map((group) => {
       const unit = sharedUnit(this.draft(), group.fields);
       const mixed = this.words.t('WATER_FORM_UNIT_MIXED');
+      const title = this.words.t(group.title);
       return {
         key: group.key,
-        title: group.title,
+        title:
+          group.key === 'minerals'
+            ? this.words.mineralsTitle(unit)
+            : { shown: title, said: title },
+        unitChoice: group.unitTitle !== '',
         fields: group.fields,
         unitTitle: group.unitTitle,
         unitId: `${this.uid}-${group.key}-unit`,
@@ -493,9 +501,11 @@ export class WaterFormComponent implements OnInit {
           unit === undefined
             ? mixed
             : this.words.t(`WATER_SECTION.WATER.WATER_UNIT.${unit}`),
-        unitSaid: `${this.words.t(group.unitTitle)}, ${
-          unit === undefined ? mixed : this.unitHeard(unit)
-        }`,
+        unitSaid: group.unitTitle
+          ? `${this.words.t(group.unitTitle)}, ${
+              unit === undefined ? mixed : this.unitHeard(unit)
+            }`
+          : '',
         rows: group.rows.map((field) => this.amountRow(field)),
       };
     }),
@@ -583,16 +593,20 @@ export class WaterFormComponent implements OnInit {
 
   /**
    * Writes the calculated general hardness into its field, the only one it
-   * changes, and offers to take it back.
+   * changes, with mg/l where it had no unit, and offers to take both back.
    */
   protected async takeCalculated(): Promise<void> {
     const calc = this.calculated();
     if (!calc) {
       return;
     }
-    const before = this.draft().general_hardness;
+    const { general_hardness, general_hardness_type } = this.draft();
     const written = String(calc.value);
-    this.draft.update((draft) => ({ ...draft, general_hardness: written }));
+    this.draft.update((draft) => ({
+      ...draft,
+      general_hardness: written,
+      general_hardness_type: calc.unit,
+    }));
     // The button is gone; the field it wrote keeps the focus.
     afterNextRender(
       () => {
@@ -608,10 +622,7 @@ export class WaterFormComponent implements OnInit {
     const undone = await this.uiToast.showUndoToast(
       'WATER_FORM_HARDNESS_TAKEN',
       {
-        value: this.words.amount({
-          value: calc.value,
-          unit: this.draft().general_hardness_type,
-        }),
+        value: this.words.amount(calc),
       },
       {
         until: this.destroyRef,
@@ -621,8 +632,16 @@ export class WaterFormComponent implements OnInit {
           undefined,
       },
     );
-    if (undone && this.draft().general_hardness === written) {
-      this.draft.update((draft) => ({ ...draft, general_hardness: before }));
+    if (
+      undone &&
+      this.draft().general_hardness === written &&
+      this.draft().general_hardness_type === calc.unit
+    ) {
+      this.draft.update((draft) => ({
+        ...draft,
+        general_hardness,
+        general_hardness_type,
+      }));
       this.uiToast.announceUndone();
     }
   }

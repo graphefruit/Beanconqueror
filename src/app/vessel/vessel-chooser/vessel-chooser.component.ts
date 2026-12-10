@@ -27,7 +27,6 @@ import { addOutline, pencilOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { SEARCH_FROM } from '../../../components/ui/choice-multi-sheet/choice-multi-sheet.component';
 import {
   CHOSEN_ROLE,
   chosenByPointer,
@@ -37,6 +36,7 @@ import {
   hideSheetHandle,
   SheetHeadComponent,
 } from '../../../components/ui/sheet-head/sheet-head.component';
+import { SEARCH_FROM } from '../../../data/search';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';

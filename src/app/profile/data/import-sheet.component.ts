@@ -26,6 +26,7 @@ import { closeOutline, refreshOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { describeError } from '../../../services/describe-error';
 import { ImportOutcome } from '../../../stores/settings/backup-commands';
@@ -71,11 +72,11 @@ const STEP_KEYS: Readonly<Record<ImportStep, string>> = {
 };
 
 export const STATE_KEYS: Readonly<Record<StepState, string>> = {
-  waiting: 'DATA_BACKUP.STATE.waiting',
-  running: 'DATA_BACKUP.STATE.running',
-  done: 'DATA_BACKUP.STATE.done',
-  failed: 'DATA_BACKUP.STATE.failed',
-  notRun: 'DATA_BACKUP.STATE.notRun',
+  waiting: 'DATA_BACKUP.IMPORT_STEP_STATE_WAITING',
+  running: 'DATA_BACKUP.IMPORT_STEP_STATE_RUNNING',
+  done: 'DATA_BACKUP.IMPORT_STEP_STATE_DONE',
+  failed: 'DATA_BACKUP.IMPORT_STEP_STATE_FAILED',
+  notRun: 'DATA_BACKUP.IMPORT_STEP_STATE_NOT_RUN',
 };
 
 /** Days said by name in the comparison; other days show their date. */
@@ -108,6 +109,7 @@ export const FAILURE_AFTER_FOCUS_MS = 600;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    PluralKeyPipe,
     TranslatePipe,
     IonHeader,
     IonToolbar,
@@ -287,10 +289,10 @@ export class ImportSheetComponent {
     const nextLabel: string = this.translate.instant(STEP_KEYS[next]);
     this.announcer.announce(
       previous === undefined
-        ? this.translate.instant('DATA_BACKUP.STEP_STARTED', {
+        ? this.translate.instant('DATA_BACKUP.IMPORT_STEP_STARTED_A11Y', {
             next: nextLabel,
           })
-        : this.translate.instant('DATA_BACKUP.STEP_DONE_NEXT', {
+        : this.translate.instant('DATA_BACKUP.IMPORT_STEP_DONE_NEXT_A11Y', {
             done: this.translate.instant(STEP_KEYS[previous]),
             next: nextLabel,
           }),
@@ -317,7 +319,7 @@ export class ImportSheetComponent {
     this.announcer.announce(
       current === undefined
         ? reason
-        : `${this.translate.instant('DATA_BACKUP.STEP_FAILED', {
+        : `${this.translate.instant('DATA_BACKUP.IMPORT_STEP_FAILED_A11Y', {
             step: this.translate.instant(STEP_KEYS[current]),
           })} ${reason}`,
     );

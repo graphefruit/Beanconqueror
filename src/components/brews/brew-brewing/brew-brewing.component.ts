@@ -806,6 +806,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
     await modal.present();
     await modal.onWillDismiss();
+    // Also when the automatic save closes the view by its id: the form shows through its leave animation.
+    this.brewBrewingGraphEl?.closeMaximized();
     this.maximizeFlowGraphIsShown = false;
   }
 

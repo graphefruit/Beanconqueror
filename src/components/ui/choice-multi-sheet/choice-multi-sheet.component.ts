@@ -29,6 +29,7 @@ import { add, closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SEARCH_FROM } from '../../../data/search';
 import { CHOSEN_ROLE } from '../choice-sheet/choice-sheet.component';
 
 /** A value in the sheet; `count` is shown at the end of its row. */
@@ -48,9 +49,6 @@ export interface MultiChoiceSection {
 export interface MultiChoiceResult {
   readonly chosen: string[];
 }
-
-/** From this many values the sheet offers a search. */
-export const SEARCH_FROM = 9;
 
 /**
  * Several values of a choice as boxes in sections of a sheet (a centred

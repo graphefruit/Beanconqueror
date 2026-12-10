@@ -102,7 +102,7 @@ test('archiving from the page goes back to the list', async ({ page }) => {
 test('the first photo is shown above the name', async ({ page, baseURL }) => {
   const data = createWaterDataSet();
   data.WATER.find((water) => water.name === WATERS.tap)!.attachments = [
-    `${baseURL}/assets/img/empirical_water_spring.png`,
+    `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
   ];
   await startWithWaters(page, data);
   await waterBarAction(page, WATERS.tap, 'Details');

@@ -107,8 +107,8 @@ describe('SuggestionListComponent', () => {
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
-      SUGGESTIONS: 'Suggestions',
-      SUGGESTIONS_COUNT_ONE: '1 suggestion',
+      SUGGESTIONS_LIST_A11Y: 'Suggestions',
+      SUGGESTIONS_COUNT_ONE: '{{count}} suggestion',
       SUGGESTIONS_COUNT_OTHER: '{{count}} suggestions',
     });
     translate.use('en');

@@ -91,10 +91,10 @@ export class MillMenu {
   }
 
   /**
-   * The wizard "Merge grinders", with `target` as main grinder if given.
-   * Resolves the main grinder once merged; a toast names the way back.
+   * The wizard "Merge grinders", with `target` as main grinder. Resolves
+   * the main grinder once merged; a toast names the way back.
    */
-  public async merge(target?: string): Promise<string | undefined> {
+  private async merge(target: string): Promise<string | undefined> {
     const merged = await MillMergeComponent.open(
       this.modalController,
       this.tabletLayout.tablet(),
@@ -105,7 +105,11 @@ export class MillMenu {
       .find((entry) => entry.config.uuid === merged);
     if (mill) {
       const burrs = mill.burrs?.filter((burr) => !burr.archived).length ?? 0;
-      const text = countKey('MILL_MERGE_DONE', burrs);
+      const text = countKey(
+        'MILL_MERGE_DONE',
+        burrs,
+        this.translate.getCurrentLang() ?? 'en',
+      );
       void this.toast.showInfoToast(
         this.translate.instant(text.key, {
           name: mill.name,
@@ -290,6 +294,7 @@ export class MillMenu {
     const text = countKey(
       back ? 'MILL_SPLIT_TEXT_BACK' : 'MILL_SPLIT_TEXT_NEW',
       brews,
+      this.translate.getCurrentLang() ?? 'en',
     );
     const answer = await this.alert.showConfirmWithYesNoTranslation(
       text.key,
@@ -304,7 +309,11 @@ export class MillMenu {
 
   /** "12 brews · back to …" or "… · becomes the new grinder …". */
   private splitHint(name: string, brews: number, back?: string): string {
-    const count = countKey('MILL_CARD_SAY_BREWS', brews);
+    const count = countKey(
+      'MILL_CARD_SAY_BREWS',
+      brews,
+      this.translate.getCurrentLang() ?? 'en',
+    );
     return [
       this.t(count.key, count.params),
       back

@@ -18,7 +18,7 @@ import { IWater } from '../../../../interfaces/water/iWater';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { listPicture } from '../../../../stores/core/list-picture';
 import { DeepReadonly } from '../../../../stores/core/read-only';
-import { WATER_CARD_BAR } from '../../../../stores/waters/water-action-rules';
+import { waterCardBar } from '../../../../stores/waters/water-action-rules';
 import {
   WATER_FIELD_LABELS,
   waterCardValues,
@@ -27,12 +27,6 @@ import {
 } from '../../../../stores/waters/water-card-rules';
 import { waterPicture } from '../../../../stores/waters/water-rules';
 import { WaterWording } from '../water-wording';
-
-/** The buttons of an opened card before "…": edit and details. */
-const BAR: readonly CardAction[] = WATER_CARD_BAR.map((entry) => ({
-  id: entry.role,
-  label: entry.translationKey,
-}));
 
 /** A value of an opened card, as shown and as said. */
 interface Fact {
@@ -45,7 +39,8 @@ interface Fact {
  * The row of a water (V5 T1, T10): its photo or the picture of its type
  * (V5-12 b), the name and below
  * it hardness, alkalinity and its brews ("GH 150 · KH 125 ppm · 13 brews").
- * Opened, Edit · Details · "…" follow, then dissolved solids, calcium,
+ * Opened, Edit · Details · "…" follow (Restore in place of Details when
+ * archived), then dissolved solids, calcium,
  * magnesium and the last use; a long press opens the sheet of "…" as well.
  * Screen readers reach the sheet by "…" only: a web view gives an element no
  * named actions. The page carries out the actions.
@@ -81,7 +76,7 @@ interface Fact {
       />
       @if (expanded()) {
         <app-card-actions
-          [actions]="bar"
+          [actions]="bar()"
           [name]="water().name"
           [menuOpen]="menuOpen()"
           (action)="action.emit($event)"
@@ -118,12 +113,18 @@ export class WaterCardComponent {
   public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);
   public readonly toggled = output<void>();
-  /** A place of the bar: WATER_ACTION.EDIT or DETAIL. */
+  /** A place of the bar: WATER_ACTION.EDIT, DETAIL or UNARCHIVE. */
   public readonly action = output<string>();
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
 
-  protected readonly bar = BAR;
+  /** The buttons before "…": edit and details, or restore when archived. */
+  protected readonly bar = computed((): CardAction[] =>
+    waterCardBar(this.water()).map((entry) => ({
+      id: entry.role,
+      label: entry.translationKey,
+    })),
+  );
 
   private readonly usage = computed(() =>
     this.usageStore.byWater().get(this.water().config.uuid),

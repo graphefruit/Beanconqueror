@@ -9,6 +9,7 @@ import { Water } from '../../../../../classes/water/water';
 import { PhotoAddComponent } from '../../../../../components/photo-add/photo-add.component';
 import { CHOSEN_ROLE } from '../../../../../components/ui/choice-sheet/choice-sheet.component';
 import { WATER_TYPES } from '../../../../../enums/water/waterTypes';
+import { WATER_UNIT } from '../../../../../enums/water/waterUnit';
 import { IWater } from '../../../../../interfaces/water/iWater';
 import { RequiredFields } from '../../../../../services/a11y/required-fields.service';
 import { TabletLayoutService } from '../../../../../services/tabletLayout/tablet-layout.service';
@@ -19,9 +20,13 @@ import { UIToast } from '../../../../../services/uiToast';
 import { UIWaterStorage } from '../../../../../services/uiWaterStorage';
 import { DeepReadonly } from '../../../../../stores/core/read-only';
 import { WaterDraft } from '../../../../../stores/waters/water-form-rules';
+import { WATER_PRESETS } from '../../../../../stores/waters/water-presets';
 import { WaterStore } from '../../../../../stores/waters/water.store';
 import { MemoryDatabase } from '../../../../../test-utils/memory-database';
 import { WaterFormComponent } from '../water-form.component';
+
+/** The key the app stores for mg/l, not the value of the enum. */
+const MG_L = 'MG_L' as WATER_UNIT;
 
 function storedWater(uuid: string, fields: Partial<IWater> = {}): IWater {
   const water = new Water();
@@ -42,6 +47,7 @@ interface FormView {
   sections(): {
     unit: string;
     unitSaid: string;
+    unitChoice: boolean;
     rows: {
       field: string;
       id: string;
@@ -164,7 +170,8 @@ describe('WaterFormComponent', () => {
       WATER_UNIT_SAY_DH: 'degrees of German hardness',
       WATER_UNIT_SAY_TDS: 'parts per million',
       WATER_FORM_UNIT_HARDNESS: 'Unit of the hardness',
-      WATER_FORM_UNIT_MINERALS: 'Unit of the minerals',
+      WATER_MINERALS: 'Minerals',
+      WATER_MINERALS_IN: 'Minerals in {{unit}}',
       WATER_FORM_UNIT_MIXED: 'Differs per value',
       WATER_KH_ABOVE_SCA: 'KH above the SCA recommendation (40–75\u00a0ppm)',
       WATER_FORM_HARDNESS_CALC:
@@ -214,9 +221,15 @@ describe('WaterFormComponent', () => {
       expect(groups).toEqual([1, 6, 3]);
       const glacial = element().querySelectorAll('button.preset')[9];
       expect(glacial.textContent).toContain('empirical water GLACIAL');
-      expect(glacial.textContent).toContain('TDS 70.2 ppm');
+      // Dissolved solids by their name, not "TDS" (V4 K3).
+      expect(glacial.textContent).toContain('Total dissolved solids 70.2 ppm');
+      expect(glacial.textContent).not.toContain('TDS');
       // The packing pictures stay: the empirical waters show theirs.
       expect(glacial.querySelector('app-thumb')).not.toBeNull();
+      // Small for lists (V4 K3: 96 px), not the packing photo itself.
+      expect(glacial.querySelector('app-thumb img')?.getAttribute('src')).toBe(
+        'assets/img/water-presets/empirical-water-glacial.png',
+      );
       expect(element().querySelector('ion-footer')).toBeNull();
       expect(trackEvent).toHaveBeenCalledWith('WATER', 'ADD');
     });
@@ -381,7 +394,8 @@ describe('WaterFormComponent', () => {
       expect(rows[2].unit).toBe('ppm');
       // Each field is named with its unit in words (V4 K3).
       expect(rows[2].said).toBe('Total dissolved solids, parts per million');
-      expect(rows[3].said).toBe('Calcium');
+      // Stored without a unit, as 8.x did: in mg/l (V4 K3).
+      expect(rows[3].said).toBe('Calcium, milligrams per litre');
       // Named by an element whose text follows the unit: Ionic takes the
       // names of a field once.
       const tds = element().querySelector<HTMLElement>(`#${rows[2].nameId}`);
@@ -393,10 +407,13 @@ describe('WaterFormComponent', () => {
       expect(
         field?.closest('.amount')?.querySelector('.amount-unit')?.textContent,
       ).toBe('ppm');
-      // One unit row for each group, said with what it chooses.
+      // One unit row for the hardness, said with what it chooses; the
+      // minerals stay in their unit, named in their heading (V4 K3).
       expect(form().sections()[0].unitSaid).toBe(
         'Unit of the hardness, Unknown',
       );
+      expect(element().querySelectorAll('.unit-row').length).toBe(1);
+      expect(form().sections()[1].unitChoice).toBeFalse();
       expect(trackEvent).toHaveBeenCalledWith('WATER', 'EDIT');
       // The number 600 at the end of its short field (V4 C2).
       const short = element().querySelector<HTMLElement>(
@@ -518,11 +535,54 @@ describe('WaterFormComponent', () => {
       );
       expect(form().draft().general_hardness_type).toBe('DH');
       expect(form().draft().total_alkalinity_type).toBe('DH');
-      expect(form().draft().calcium_type).toBe('UNKNOWN');
+      expect(form().draft().calcium_type).toBe('MG_L');
       expect(form().sections()[0].unit).toBe('°dH');
       expect(form().sections()[0].rows[1].said).toBe(
         'Total alkalinity, degrees of German hardness',
       );
+    });
+
+    it('heads the minerals with their unit, "Minerals · mg/L", and offers no unit for them (V4 K3)', () => {
+      show({ water: entry('a') });
+      type({
+        calcium_type: 'MG_L',
+        magnesium_type: 'MG_L',
+        sodium_type: 'MG_L',
+        potassium_type: 'MG_L',
+        chloride_type: 'MG_L',
+        sulfate_type: 'MG_L',
+      });
+      fixture.detectChanges();
+      const heading = element().querySelectorAll('h2.bq-section-title')[1];
+      expect(heading.textContent?.trim()).toBe('Minerals · mg/L');
+      expect(heading.getAttribute('aria-label')).toBe(
+        'Minerals in milligrams per litre',
+      );
+
+      // A stored value in another unit keeps it, shown at its field.
+      type({ calcium_type: 'PPM' });
+      fixture.detectChanges();
+      expect(heading.textContent?.trim()).toBe('Minerals');
+      expect(form().sections()[1].rows[0].unit).toBe('ppm');
+    });
+
+    it('reads minerals stored without a unit in mg/l: heading, calculator and the unit a changed one is saved in', async () => {
+      // As 8.x stored every water: each mineral unit "UNKNOWN".
+      expect(stored()[0].calcium_type as string).toBe('UNKNOWN');
+      show({ water: entry('a') });
+      type({ magnesium: '12', general_hardness_type: 'PPM' });
+      fixture.detectChanges();
+      const heading = element().querySelectorAll('h2.bq-section-title')[1];
+      expect(heading.textContent?.trim()).toBe('Minerals\u00a0· mg/L');
+      expect(form().sections()[1].rows[0].unit).toBe('mg/L');
+      expect(element().querySelector('button.calc')).not.toBeNull();
+
+      await form().save();
+
+      const water = stored()[0];
+      expect(water.magnesium_type as string).toBe('MG_L');
+      // Unchanged, the stored unit stays as it was (K3-08).
+      expect(water.calcium_type as string).toBe('UNKNOWN');
     });
 
     it('says where the units of a group differ, and keeps each until one is chosen', () => {
@@ -617,6 +677,75 @@ describe('WaterFormComponent', () => {
 
       expect(form().draft().general_hardness).toBe('149');
       expect(form().draft().calcium).toBe('40');
+      expect(button()).toBeNull();
+    });
+
+    it('calculates a hardness in mg/l like ppm and names the unit', () => {
+      type({ general_hardness_type: 'MG_L' });
+      fixture.detectChanges();
+
+      expect(button()?.textContent?.trim()).toBe(
+        'Calculate from calcium and magnesium (=\u00a0149\u00a0mg/L)',
+      );
+      expect(button()?.getAttribute('aria-label')).toBe(
+        'Calculate from calcium and magnesium, gives 149 milligrams per litre',
+      );
+    });
+
+    it('takes a hardness without a unit in mg/l, and Undo restores value and unit', async () => {
+      show({
+        water: storedWater('c', {
+          name: 'Old',
+          general_hardness: 150,
+          calcium: 40,
+          calcium_type: MG_L,
+          magnesium: 12,
+          magnesium_type: MG_L,
+        }),
+      });
+      expect(form().draft().general_hardness_type).toBe('UNKNOWN');
+      expect(button()?.getAttribute('aria-label')).toBe(
+        'Calculate from calcium and magnesium, gives 149 milligrams per litre',
+      );
+      let written: string[] = [];
+      showUndoToast.and.callFake(() => {
+        const draft = form().draft();
+        written = [draft.general_hardness, draft.general_hardness_type];
+        return Promise.resolve(true);
+      });
+
+      await form().takeCalculated();
+
+      expect(written).toEqual(['149', 'MG_L']);
+      expect(showUndoToast.calls.mostRecent().args[1]).toEqual({
+        value: '149\u00a0mg/L',
+      });
+      expect([
+        form().draft().general_hardness,
+        form().draft().general_hardness_type,
+      ]).toEqual(['150', 'UNKNOWN']);
+    });
+
+    it('is not offered for any profile of a maker, whose hardness is given', () => {
+      for (const preset of WATER_PRESETS) {
+        show();
+        form().pick(preset.type);
+        type({ general_hardness: '1' });
+        fixture.detectChanges();
+        expect(button()).withContext(preset.type).toBeNull();
+      }
+      show({
+        water: storedWater('tww', {
+          name: 'TWW',
+          type: WATER_TYPES.THIRD_WAVE_WATER_CLASSIC_LIGHT_ROAST_PROFILE,
+          general_hardness: 220,
+          calcium: 45,
+          calcium_type: MG_L,
+          magnesium: 95,
+          magnesium_type: MG_L,
+          general_hardness_type: MG_L,
+        }),
+      });
       expect(button()).toBeNull();
     });
   });

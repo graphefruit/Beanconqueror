@@ -246,18 +246,9 @@ export class WaterDetailComponent {
   });
 
   /** "Minerals · mg/L", said "Minerals in milligrams per litre". */
-  protected readonly mineralsTitle = computed(() => {
-    const title = this.words.t('WATER_MINERALS');
-    const unit = this.mineralUnit();
-    return unit
-      ? {
-          shown: `${title}\u00a0· ${this.words.unit(unit)}`,
-          said: this.words.t('WATER_MINERALS_IN', {
-            unit: this.words.t(`WATER_UNIT_SAY_${unit}`),
-          }),
-        }
-      : { shown: title, said: title };
-  });
+  protected readonly mineralsTitle = computed(() =>
+    this.words.mineralsTitle(this.mineralUnit()),
+  );
 
   /**
    * Each mineral as a value; the unit stands at the value only where the

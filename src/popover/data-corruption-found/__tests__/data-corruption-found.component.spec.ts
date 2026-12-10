@@ -94,9 +94,9 @@ describe('DataCorruptionFoundComponent', () => {
     );
     expect(rows).toEqual([
       [
-        en.DATA_CORRUPTION_FOUND.ENTRIES,
-        en.DATA_CORRUPTION_FOUND.DEVICE,
-        en.DATA_CORRUPTION_FOUND.BACKUP,
+        en.DATA_CORRUPTION_FOUND.COLUMN_ENTRIES,
+        en.DATA_CORRUPTION_FOUND.COLUMN_DEVICE,
+        en.DATA_CORRUPTION_FOUND.COLUMN_BACKUP,
       ],
       [en.NAV_BEANS, '1', '1'],
       [en.NAV_BREWS, '2', '5'],

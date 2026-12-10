@@ -48,6 +48,7 @@ import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { VesselCommands } from '../../../stores/vessels/vessel-commands';
@@ -384,9 +385,12 @@ export class VesselFormComponent {
       ? (this.usage.byVessel().get(vessel.config.uuid)?.brews ?? 0)
       : 0;
     return brews > 0
-      ? this.words.t(`VESSEL.APPLIES_${brews === 1 ? 'ONE' : 'OTHER'}`, {
-          count: this.words.number(brews),
-        })
+      ? this.words.t(
+          pluralKey('VESSEL.APPLIES', brews, this.words.language()),
+          {
+            count: this.words.number(brews),
+          },
+        )
       : '';
   });
 

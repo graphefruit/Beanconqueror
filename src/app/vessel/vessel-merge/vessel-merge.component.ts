@@ -35,6 +35,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { VesselActionRunner } from '../../../stores/vessels/vessel-action-runner';
 import {
@@ -291,7 +292,11 @@ export class VesselMergeComponent {
         ...(brews > 0
           ? [
               this.words.t(
-                `VESSEL.MERGE_PREVIEW_BREWS_${brews === 1 ? 'ONE' : 'OTHER'}`,
+                pluralKey(
+                  'VESSEL.MERGE_PREVIEW_BREWS',
+                  brews,
+                  this.words.language(),
+                ),
                 { ...names, count: this.words.number(brews) },
               ),
             ]

@@ -255,10 +255,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-pause.svg',
   },
   {
-    name: 'beanconqueror-pepper-mill',
-    path: 'beanconqueror-pepper-mill.svg',
-  },
-  {
     name: 'beanconqueror-percentage',
     path: 'beanconqueror-percentage.svg',
   },
@@ -475,10 +471,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-pressure.svg',
   },
   {
-    name: 'beanconqueror-pure-coffee-water',
-    path: 'beanconqueror-pure-coffee-water.svg',
-  },
-  {
     name: 'beanconqueror-qr-code-button',
     path: 'beanconqueror-qr-code-button.svg',
   },
@@ -551,32 +543,8 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-sort-parameter.svg',
   },
   {
-    name: 'beanconqueror-third-wave-water-classic-light-roast-profile',
-    path: 'beanconqueror-third-wave-water-classic-light-roast-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-cold-brew-profile',
-    path: 'beanconqueror-third-wave-water-cold-brew-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-dark-roast-profile',
-    path: 'beanconqueror-third-wave-water-dark-roast-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-espresso-machine-profile',
-    path: 'beanconqueror-third-wave-water-espresso-machine-profile.svg',
-  },
-  {
     name: 'beanconqueror-third-wave-water-logo',
     path: 'beanconqueror-third-wave-water-logo.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-low-acid-profile',
-    path: 'beanconqueror-third-wave-water-low-acid-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-medium-roast-profile',
-    path: 'beanconqueror-third-wave-water-medium-roast-profile.svg',
   },
   {
     name: 'beanconqueror-unfinish',

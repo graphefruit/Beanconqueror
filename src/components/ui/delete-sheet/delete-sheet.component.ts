@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  Injector,
   input,
 } from '@angular/core';
 
@@ -16,6 +17,7 @@ import { trashOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import {
   hideSheetHandle,
   SheetHeadComponent,
@@ -23,18 +25,6 @@ import {
 
 /** The answer chosen; undefined when the sheet was closed. */
 type DeleteChoice = 'archive' | 'delete' | undefined;
-
-/** `<prefix>_ONE` or `<prefix>_OTHER` with the count and `params`. */
-function countKey(
-  prefix: string,
-  count: number,
-  params: Readonly<Record<string, unknown>> = {},
-) {
-  return {
-    key: `${prefix}_${count === 1 ? 'ONE' : 'OTHER'}`,
-    params: { ...params, count },
-  };
-}
 
 /** What the sheet says; the title and text default to deleting brews along. */
 interface DeleteSheetTexts {
@@ -61,7 +51,14 @@ const CHOSEN = 'chosen';
   selector: 'app-delete-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [TranslatePipe, IonButton, IonIcon, IonContent, SheetHeadComponent],
+  imports: [
+    TranslatePipe,
+    PluralKeyPipe,
+    IonButton,
+    IonIcon,
+    IonContent,
+    SheetHeadComponent,
+  ],
   styles: `
     .answers {
       display: flex;
@@ -91,11 +88,12 @@ const CHOSEN = 'chosen';
   `,
   template: `
     <app-sheet-head
-      [title]="title().key | translate: title().params"
+      [title]="titlePlural() | pluralKey: brews() | translate: counted()"
       (closed)="close($event, undefined)"
     />
     <ion-content class="ion-padding">
-      <p class="bq-measure text">{{ text().key | translate: text().params }}</p>
+      @let text = textPlural() | pluralKey: brews() | translate: counted();
+      <p class="bq-measure text">{{ text }}</p>
       <div class="answers">
         <ion-button
           class="bq-primary"
@@ -111,7 +109,7 @@ const CHOSEN = 'chosen';
           (click)="close($event.target, 'delete')"
         >
           <ion-icon slot="start" name="trash-outline" aria-hidden="true" />
-          {{ remove().key | translate: remove().params }}
+          {{ deletePlural() | pluralKey: brews() | translate: counted() }}
         </ion-button>
         @if (cancel()) {
           <ion-button
@@ -138,15 +136,10 @@ export class DeleteSheetComponent {
   public readonly params = input<Readonly<Record<string, unknown>>>({});
   public readonly cancel = input(false);
 
-  protected readonly title = computed(() =>
-    countKey(this.titlePlural(), this.brews(), this.params()),
-  );
-  protected readonly text = computed(() =>
-    countKey(this.textPlural(), this.brews(), this.params()),
-  );
-  protected readonly remove = computed(() =>
-    countKey(this.deletePlural(), this.brews(), this.params()),
-  );
+  protected readonly counted = computed(() => ({
+    ...this.params(),
+    count: this.brews(),
+  }));
 
   public constructor() {
     addIcons({ trashOutline });
@@ -159,10 +152,16 @@ export class DeleteSheetComponent {
     tablet: boolean,
     props: DeleteSheetTexts,
   ): Promise<DeleteChoice> {
-    const title = countKey(
+    // ask() is static, so the pipe that picks the plural form is made here.
+    const plural = Injector.create({
+      providers: [
+        { provide: TranslateService, useValue: translate },
+        PluralKeyPipe,
+      ],
+    }).get(PluralKeyPipe);
+    const title = plural.transform(
       props.titlePlural ?? 'DELETE_SHEET_TITLE',
       props.brews,
-      props.params,
     );
     const modal = await modalController.create({
       component: DeleteSheetComponent,
@@ -171,7 +170,10 @@ export class DeleteSheetComponent {
       componentProps: props,
       // The title in the head is a heading, not the dialog's name.
       htmlAttributes: {
-        'aria-label': translate.instant(title.key, title.params) as string,
+        'aria-label': translate.instant(title, {
+          ...props.params,
+          count: props.brews,
+        }) as string,
       },
     });
     await modal.present();

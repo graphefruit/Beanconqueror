@@ -385,10 +385,13 @@ export class PreparationFormComponent implements OnInit {
       .map((key) => this.t(FIELD_LABELS.getLabel(key)))
       .join(', ');
     const title = this.t('PREPARATION_DETAIL_FIELDS_SECTION');
+    const opens = this.t('PREPARATION_FORM_FIELDS_OPENS', { name: title });
     return {
       counts,
       names,
-      say: names ? `${title}, ${counts}: ${names}` : `${title}, ${counts}`,
+      say: names
+        ? `${title}, ${counts}: ${names}. ${opens}`
+        : `${title}, ${counts}. ${opens}`,
     };
   });
 

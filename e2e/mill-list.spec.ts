@@ -113,14 +113,19 @@ test('the archive row counts the archived grinders, shows them and Back leaves t
   await archiveRow(page).click();
 
   await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
-  // The page is the archive: its title, no head of its own, no "+".
+  // A state of the same list: its title, the chip "Archive ×", no head of
+  // its own, and the "+" (V4 K10).
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Archive' }),
+    page.getByRole('heading', { level: 1, name: 'Grinders' }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Archive, remove filter' }),
+  ).toBeVisible();
+  await expect(page.getByText('1 of 4 grinders')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Add grinder', exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(millCardButton(page, MILLS.archived)).toBeFocused();
   await expect(millCardButton(page, MILLS.archived)).toHaveAccessibleName(
     /, archived$/,
@@ -244,7 +249,7 @@ test('a search of the archive that finds nothing says so below its title', async
 
   await page.getByRole('searchbox', { name: 'Search grinders' }).fill('xyz');
 
-  const title = page.getByRole('heading', { level: 1, name: 'Archive' });
+  const title = page.getByRole('heading', { level: 1, name: 'Grinders' });
   const none = page.getByText('No grinder matches “xyz”.');
   await expect(none).toBeVisible();
   expect((await none.boundingBox())!.y).toBeGreaterThan(

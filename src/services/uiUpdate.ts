@@ -5,7 +5,6 @@ import { ModalController, Platform } from '@ionic/angular';
 import { App } from '@capacitor/app';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { TranslateService } from '@ngx-translate/core';
-import { keys, maxBy } from 'lodash';
 
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
@@ -26,6 +25,7 @@ import {
   DATA_UPDATES,
   DataUpdateSignal,
   dataUpdateSignal,
+  highestOrderPosition,
   keepsEarlierMigrationBackup,
   nextFailedDataUpdate,
   showsFailedDataUpdateHint,
@@ -317,11 +317,7 @@ export class UIUpdate {
               settings.brew_order.after.tds === undefined
             ) {
               const settingsAfter = settings.brew_order.after;
-              const maxKey = maxBy(
-                keys(settingsAfter),
-                (o) => settingsAfter[o],
-              );
-              const highestNumber = settingsAfter[maxKey];
+              const highestNumber = highestOrderPosition(settingsAfter);
               settings.brew_order.after.tds = highestNumber + 1;
               this.__stored(
                 await this.uiSettingsStorage.saveSettings(settings),
@@ -332,11 +328,7 @@ export class UIUpdate {
               settings.brew_order.after.brew_beverage_quantity === undefined
             ) {
               const settingsAfter = settings.brew_order.after;
-              const maxKey = maxBy(
-                keys(settingsAfter),
-                (o) => settingsAfter[o],
-              );
-              const highestNumber = settingsAfter[maxKey];
+              const highestNumber = highestOrderPosition(settingsAfter);
               settings.brew_order.after.brew_beverage_quantity =
                 highestNumber + 1;
               this.__stored(
@@ -350,11 +342,7 @@ export class UIUpdate {
                 undefined
             ) {
               const settingsBefore = settings.brew_order.before;
-              const maxKey = maxBy(
-                keys(settingsBefore),
-                (o) => settingsBefore[o],
-              );
-              const highestNumber = settingsBefore[maxKey];
+              const highestNumber = highestOrderPosition(settingsBefore);
               settings.brew_order.before.method_of_preparation_tool =
                 highestNumber + 1;
 
@@ -547,11 +535,7 @@ export class UIUpdate {
               settings_v5.brew_order.before.water === undefined
             ) {
               const settings_v5Before = settings_v5.brew_order.before;
-              const maxKey = maxBy(
-                keys(settings_v5Before),
-                (o) => settings_v5Before[o],
-              );
-              const highestNumber = settings_v5Before[maxKey];
+              const highestNumber = highestOrderPosition(settings_v5Before);
 
               settings_v5.brew_order.before.water = highestNumber + 1;
               settings_v5.brew_order.before.bean_weight_in = highestNumber + 2;

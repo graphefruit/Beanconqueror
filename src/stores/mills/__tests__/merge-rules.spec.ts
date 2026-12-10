@@ -491,6 +491,23 @@ describe('merge rules', () => {
       expect(mergedMillByName(mills, 'DF64 Gen 2', same)).toBeUndefined();
     });
 
+    it('takes a target stored without finished as current', () => {
+      const old = mill('old', {
+        finished: true,
+        burrs: [burr('old'), burr('ssp')],
+      });
+      const target = {
+        ...mill('df64', { burrs: [burr('df64'), burr('ssp')] }),
+        finished: null as unknown as boolean,
+      };
+      const archived = mill('ssp', { name: 'DF64 SSP', finished: true });
+
+      expect(mergedInto([old, target, archived], 'ssp')).toBe(target);
+      expect(
+        mergedMillByName([old, target, archived], 'DF64 SSP', same),
+      ).toEqual({ mill: 'df64', burr: 'ssp' });
+    });
+
     it('takes no archived grinder that was not merged, and none of two', () => {
       const archived = mill('ssp', { name: 'DF64 SSP', finished: true });
       expect(

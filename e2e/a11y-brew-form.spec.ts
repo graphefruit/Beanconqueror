@@ -124,7 +124,10 @@ test('the choosers of the brew form open from a tap and from a screen reader', a
       await waitForAnimations(page);
       await activate();
       await expect(radio).toBeVisible();
-      await page.getByRole('button', { name: 'Cancel' }).click();
+      // The grinder is chosen by its row, so its chooser closes by "×".
+      await page
+        .getByRole('button', { name: label === 'Grinder' ? 'Close' : 'Cancel' })
+        .click();
       await expect(radio).toHaveCount(0);
       await expect(select).toBeVisible();
     }

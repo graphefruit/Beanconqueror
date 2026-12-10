@@ -21,6 +21,7 @@ import {
   Announcer,
   ProgressAnnouncement,
 } from '../../services/a11y/announcer.service';
+import { pluralKey } from '../../stores/core/plural-key';
 
 /** The most suggestions shown at once. */
 export const SUGGESTION_LIMIT = 8;
@@ -286,9 +287,11 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
       return;
     }
     const message = this.translate.instant(
-      results.length === 1
-        ? 'SUGGESTIONS_COUNT_ONE'
-        : 'SUGGESTIONS_COUNT_OTHER',
+      pluralKey(
+        'SUGGESTIONS_COUNT',
+        results.length,
+        this.translate.getCurrentLang() ?? 'en',
+      ),
       { count: results.length },
     );
     if (this.announcement) {

@@ -3,7 +3,9 @@ import {
   clampGrind,
   formatGrind,
   grindAt,
+  grindExample,
   grindIndex,
+  grindRangeEnds,
   grindScaleOf,
   grindSteps,
   hearGrind,
@@ -185,6 +187,21 @@ describe('formatGrind', () => {
   });
 });
 
+describe('grindRangeEnds', () => {
+  it('gives both ends of a range as shown', () => {
+    expect(grindRangeEnds(14, 22, CLICKS)).toEqual(['14', '22']);
+    expect(grindRangeEnds(12, 12.5, NICHE, 'de')).toEqual(['12', '12,5']);
+    expect(grindRangeEnds(227, 230, J_MAX)).toEqual(['2.4.7', '2.5.0']);
+  });
+
+  it('gives one end when both show the same setting', () => {
+    expect(grindRangeEnds(14, 14, CLICKS)).toEqual(['14']);
+    // Shown with the digits of the step, two settings can read alike.
+    expect(grindRangeEnds(12.01, 12.02, NICHE)).toEqual(['12']);
+    expect(grindRangeEnds(227, 227, J_MAX)).toEqual(['2.4.7']);
+  });
+});
+
 describe('stepGrind and clampGrind', () => {
   it('goes finer with negative steps and coarser with positive ones', () => {
     expect(stepGrind(24, CLICKS, -1)).toBe(23);
@@ -227,6 +244,35 @@ describe('hearGrind', () => {
       key: 'MILL_GRIND_SAY_MICRON',
       params: { value: '420' },
     });
+  });
+});
+
+describe('grindExample', () => {
+  it('explains a setting in the way of its scale (V4 K10 VL-83)', () => {
+    expect(grindExample(227, J_MAX)).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_TURNS',
+      params: { value: '2.4.7', turn: 2, number: 4, tick: 7 },
+    });
+    expect(grindExample(24, CLICKS)).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_CLICKS',
+      params: { value: '24' },
+    });
+    expect(grindExample(24, { ...CLICKS, rc: true })).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_RED_CLIX',
+      params: { value: '24' },
+    });
+    expect(grindExample(420, MOTTO)).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_MICRON',
+      params: { value: '420' },
+    });
+    expect(grindExample(12.5, NICHE, 'de')).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_NUMBER',
+      params: { value: '12,5' },
+    });
+  });
+
+  it('has no example for free text', () => {
+    expect(grindExample(0, TEXT_SCALE)).toBeUndefined();
   });
 });
 

@@ -250,7 +250,7 @@ export class ProfilePage {
     ),
   );
   public readonly vessels = computed(() =>
-    countLine('VESSEL.PROFILE', this.vesselEntries()),
+    countLine('VESSEL.PROFILE', this.vesselEntries(), this.settings().language),
   );
   public readonly roasting = computed(() => roastingEntries(this.settings()));
   /** Listed while an active Sanremo YOU preparation method exists. */
@@ -266,13 +266,17 @@ export class ProfilePage {
    * entry concerned says why.
    */
   public readonly preparations = computed(() =>
-    countLine('PROFILE_PREPARATIONS', this.preparationEntries()),
+    countLine(
+      'PROFILE_PREPARATIONS',
+      this.preparationEntries(),
+      this.settings().language,
+    ),
   );
   public readonly mills = computed(() =>
-    countLine('PROFILE_MILLS', this.millEntries()),
+    countLine('PROFILE_MILLS', this.millEntries(), this.settings().language),
   );
   public readonly waters = computed(() =>
-    countLine('PROFILE_WATERS', this.waterEntries()),
+    countLine('PROFILE_WATERS', this.waterEntries(), this.settings().language),
   );
 
   public readonly groupRows = computed<GroupRow[]>(() => {
@@ -282,14 +286,15 @@ export class ProfilePage {
         devicesOverview(settings, this.preparationEntries(), (kind) =>
           this.deviceState.connected(kind),
         ),
+        settings.language,
       ),
       bruehen: brewingState(settings),
       bohnen: beansState(settings),
-      daten: backupState(this.backupAt(), this.now()),
+      daten: backupState(this.backupAt(), this.now(), settings.language),
       allgemein: generalState(settings),
       darstellung: appearanceState(settings, this.speechAvailable),
       datenschutz: privacyState(settings),
-      info: infoState(settings),
+      info: infoState(settings, settings.language),
     };
     return HUB_GROUPS.map((group) => ({
       group,

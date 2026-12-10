@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   linkedSignal,
@@ -19,15 +20,14 @@ import {
   IonHeader,
   IonIcon,
   IonItem,
-  IonLabel,
   IonList,
   IonRadio,
   IonRadioGroup,
-  IonSegment,
-  IonSegmentButton,
+  IonSearchbar,
   IonTitle,
   IonToolbar,
   ModalController,
+  RadioGroupCustomEvent,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
@@ -35,8 +35,8 @@ import { closeOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
-import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { FormatDatePipe } from '../../../pipes/formatDate';
+import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   burrChoices,
@@ -44,10 +44,21 @@ import {
   burrLabel,
   BurrMill,
 } from '../../../stores/mills/burr-rules';
-import { millChoices, MillSegment } from '../../../stores/mills/mill-rules';
+import {
+  MillChoice,
+  millChoices,
+  millPickSections,
+  millsUsedWith,
+} from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
+/**
+ * "Choose grinder" (V4 K10 frame 16): the grinders last used with the method
+ * on top, below all others by use, a search from 9 grinders on, no tabs. One
+ * grinder is chosen by its row, in the brew form one row per active burrs;
+ * several are ticked and chosen with "Choose", the archive as a section.
+ */
 @Component({
   selector: 'mill-modal-select',
   templateUrl: './mill-modal-select.component.html',
@@ -55,7 +66,6 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
-    TabPanelDirective,
     FormsModule,
     NgTemplateOutlet,
     AsyncImageComponent,
@@ -67,9 +77,7 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
     IonTitle,
     IonIcon,
     IonContent,
-    IonSegment,
-    IonSegmentButton,
-    IonLabel,
+    IonSearchbar,
     IonRadioGroup,
     IonList,
     IonItem,
@@ -85,6 +93,7 @@ export class MillModalSelectComponent {
   private readonly millStore = inject(MillStore);
   private readonly brewUsageStore = inject(BrewUsageStore);
   private readonly settings = inject(SettingsStore).settings;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   public static COMPONENT_ID = 'mill-modal-select';
 
@@ -97,8 +106,10 @@ export class MillModalSelectComponent {
   public readonly selectedBurr = input<string | undefined>(undefined);
   /** An edited brew: its burrs stay offered and chosen, even when archived. */
   public readonly keepsBurr = input<boolean>(false);
+  /** The brew form: the method, whose grinders are offered first. */
+  public readonly preparationId = input<string | undefined>(undefined);
 
-  public readonly segment = signal<MillSegment>('open');
+  public readonly query = signal('');
   /** The ticked grinders by uuid, when several can be chosen. */
   public readonly multipleSelection = linkedSignal<Record<string, boolean>>(
     () => Object.fromEntries(this.selectedValues().map((uuid) => [uuid, true])),
@@ -114,8 +125,56 @@ export class MillModalSelectComponent {
   private readonly choices = computed(() =>
     millChoices(this.millStore.entries(), this.brewUsageStore.byMill()),
   );
-  public readonly openMills = computed(() =>
-    this.choices().open.map((choice) => ({
+  /** The grinders of the brews of the method, with their last use there. */
+  private readonly recent = computed(() => {
+    const preparation = this.preparationId();
+    return preparation
+      ? millsUsedWith(
+          this.brewUsageStore.storedBrewsOf(
+            'method_of_preparation',
+            preparation,
+          ),
+        )
+      : new Map<string, number>();
+  });
+  public readonly sections = computed(() =>
+    millPickSections(this.choices(), this.recent(), {
+      multiple: this.multiple(),
+      showArchive: this.showFinished(),
+      selected: this.selectedValues(),
+      query: this.query(),
+    }),
+  );
+  /** The sections shown, titled once there are two. */
+  public readonly groups = computed(() => {
+    const { recent, all, archive } = this.sections();
+    const groups = [
+      { title: 'PREPARATION_FORM_TOOLS_RECENT', choices: recent },
+      { title: 'PREPARATION_FORM_TOOLS_ALL', choices: all },
+      { title: 'TAB_ARCHIVE', choices: archive },
+    ]
+      .filter((group) => group.choices.length > 0)
+      .map((group) => ({
+        title: group.title,
+        choices: group.choices.map((choice) => this.burrRows(choice)),
+      }));
+    return groups.length > 1
+      ? groups
+      : groups.map((group) => ({ ...group, title: '' }));
+  });
+  private readonly offered = computed(() =>
+    this.groups().flatMap((group) => group.choices),
+  );
+  protected readonly dateFormat = computed(() => this.settings().date_format);
+  protected readonly searching = computed(
+    () => this.sections().searchable && this.query().trim() !== '',
+  );
+
+  /** The rows of the burrs of a grinder, in the brew form from two on. */
+  private burrRows<C extends MillChoice<BurrMill & { readonly name: string }>>(
+    choice: C,
+  ) {
+    return {
       ...choice,
       burrs:
         this.withBurrs() && !this.multiple()
@@ -130,19 +189,14 @@ export class MillModalSelectComponent {
               ...burr,
               key: `${choice.mill.config.uuid}|${burr.burr}`,
               label: burr.archived
-                ? this.translate.instant('MILL_BURR_ARCHIVED_ROW', {
+                ? (this.translate.instant('MILL_BURR_ARCHIVED_ROW', {
                     label: burrLabel(choice.mill.name, burr.name),
-                  })
+                  }) as string)
                 : burrLabel(choice.mill.name, burr.name),
             }))
           : [],
-    })),
-  );
-  public readonly archivedMills = computed(() => this.choices().archive);
-  public readonly showArchive = computed(
-    () => this.showFinished() === true && this.archivedMills().length > 0,
-  );
-  protected readonly dateFormat = computed(() => this.settings().date_format);
+    };
+  }
 
   private keptBurr(mill: BurrMill): string | undefined {
     return this.keepsBurr() && this.selectedValues()[0] === mill.config.uuid
@@ -152,8 +206,8 @@ export class MillModalSelectComponent {
 
   private startRow(): string | undefined {
     const uuid = this.selectedValues()[0];
-    const choice = this.openMills().find(
-      (open) => open.mill.config.uuid === uuid,
+    const choice = this.offered().find(
+      (offered) => offered.mill.config.uuid === uuid,
     );
     if (!choice || choice.burrs.length === 0) {
       return uuid;
@@ -170,6 +224,26 @@ export class MillModalSelectComponent {
 
   public constructor() {
     addIcons({ closeOutline });
+    announceHits(
+      () => this.query(),
+      () => {
+        if (!this.searching()) {
+          return undefined;
+        }
+        const count = this.offered().length;
+        const query = this.query().trim();
+        return count === 0
+          ? (this.translate.instant('MILL_SEARCH_NONE', { query }) as string)
+          : hitsText(this.translate, count);
+      },
+    );
+  }
+
+  /** Ionic calls it once the sheet is shown: the chosen row is in sight. */
+  public ionViewDidEnter(): void {
+    this.host.nativeElement
+      .querySelector('ion-item.chosen')
+      ?.scrollIntoView({ block: 'nearest' });
   }
 
   public tick(uuid: string, ticked: boolean): void {
@@ -195,7 +269,7 @@ export class MillModalSelectComponent {
       if (chosen.length === 0) {
         return;
       }
-      const burr = this.openMills()
+      const burr = this.offered()
         .find((choice) => choice.mill.config.uuid === uuid)
         ?.burrs.find((row) => row.burr === burrUuid);
       if (burr) {
@@ -219,6 +293,34 @@ export class MillModalSelectComponent {
       undefined,
       MillModalSelectComponent.COMPONENT_ID,
     );
+  }
+
+  /** A tapped row chooses; an arrow key only moves the focus (V5 6.15). */
+  protected pick(event: RadioGroupCustomEvent<string>): void {
+    if (event.detail.event instanceof KeyboardEvent) {
+      return;
+    }
+    this.radioSelection.set(event.detail.value);
+    this.choose();
+  }
+
+  /**
+   * A tap on the row chosen already changes nothing, so the group reports
+   * no change; it chooses all the same. Runs before the group takes a tap.
+   */
+  protected retap(value: string): void {
+    if (value === this.radioSelection()) {
+      this.choose();
+    }
+  }
+
+  protected pickByKey(event: KeyboardEvent): void {
+    const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
+    if (radio && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      this.radioSelection.set(radio.value as string);
+      this.choose();
+    }
   }
 
   public dismiss(): void {

@@ -86,13 +86,13 @@ describe('ThumbComponent', () => {
     expect(thumb().querySelector('img')).toBeNull();
 
     fixture.componentInstance.image.set(
-      'assets/img/empirical_water_spring.png',
+      'assets/img/water-presets/empirical-water-spring.png',
     );
     await settle();
 
     const image = thumb().querySelector('img');
     expect(image.getAttribute('src')).toBe(
-      'assets/img/empirical_water_spring.png',
+      'assets/img/water-presets/empirical-water-spring.png',
     );
     expect(image.alt).toBe('');
     expect(getComputedStyle(image).position).toBe('absolute');

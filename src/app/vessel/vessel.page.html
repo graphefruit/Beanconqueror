@@ -14,7 +14,7 @@
       <!-- The title once it has scrolled away; to the top (V5 T3 point 1). -->
       @if (titleAway()) {
         <button type="button" class="bq-bar-title" (click)="toTop()">
-          {{ listTitle() | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
+          {{ kind.title | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
         </button>
       }
     </ng-container>
@@ -117,7 +117,7 @@
 <ng-template #listHead>
   <!-- The head of the V4 lists: the title, the search while there are vessels. -->
   <app-list-head
-    [title]="listTitle() | translate"
+    [title]="kind.title | translate"
     titleId="vessel-list-title"
     [searchName]="'VESSEL.SEARCH' | translate"
     [searchable]="showSearch()"
