@@ -723,6 +723,27 @@ export function hasAcaiaValues(type: ScaleType | null): boolean {
   return type === null || type === ScaleType.LUNAR;
 }
 
+/**
+ * Whether a global value of a scale has a control, so the search may lead to
+ * it: while no scale is set up on the scale page, else on the page of the
+ * scale for everything, a value of Acaia (`acaia`) only for an Acaia. With
+ * two scales of their own roles the global values belong to neither.
+ */
+export function globalScaleValueShown(
+  settings: ScaleSetupSettings,
+  acaia: boolean,
+): boolean {
+  const setups = readSetups(settings);
+  if (setups.length === 0) {
+    return true;
+  }
+  const all = holderOf(setups, 'all');
+  return (
+    all !== undefined &&
+    (!acaia || hasAcaiaValues(scaleTypeOf(settings, all.id)))
+  );
+}
+
 function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }

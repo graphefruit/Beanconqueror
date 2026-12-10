@@ -3,6 +3,7 @@ import { TEST_TYPE_ENUM } from '../../enums/settings/refractometer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../enums/settings/webhookAuthType';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
+import { globalScaleValueShown } from './scale-role-rules';
 import { scaleTimerOnOpen } from './settings-view-rules';
 
 /** The groups of the settings in the profile hub. */
@@ -120,6 +121,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'scale.stayConnected',
       kind: 'toggle',
+      visible: (s) => globalScaleValueShown(s, false),
+      parent: 'devices.scale',
       field: 'bluetooth_scale_stay_connected',
       labelKey: 'SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE',
     },
@@ -215,6 +218,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'scale.commandDelay',
       kind: 'number',
+      visible: (s) => globalScaleValueShown(s, false),
+      parent: 'devices.scale',
       field: 'bluetooth_command_delay',
       labelKey: 'SMART_SCALE_COMMAND_DELAY',
       descKey: 'SMART_SCALE_COMMAND_DELAY_TOOLTIP',
@@ -223,6 +228,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       id: 'scale.acaiaConnectionMode',
       requires: 'ios',
       kind: 'select',
+      visible: (s) => globalScaleValueShown(s, true),
+      parent: 'devices.scale',
       field: 'bluetooth_scale_acaia_connection_mode',
       labelKey: 'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE',
       descKey: 'SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION',
@@ -230,6 +237,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'scale.acaiaHeartbeat',
       kind: 'number',
+      visible: (s) => globalScaleValueShown(s, true),
+      parent: 'devices.scale',
       field: 'acaia_heartbeat_command_delay',
       labelKey: 'SMART_SCALE_ACAIA_HEARTBEAT_TIMER',
       descKey: 'SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP',

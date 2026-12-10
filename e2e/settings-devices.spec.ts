@@ -348,12 +348,12 @@ test('a saved scale offers Connect, not Disconnect, and is forgotten on its page
     .getByRole('button', { name: 'Yes' })
     .click();
   await dialogsClosed(page);
-  // Back on the scale page, which offers to connect a scale again.
-  await expect(page).toHaveURL(/\/geraete\/waage$/);
+  // Back on the scale page, which offers to connect a scale again, with focus on it.
+  await expect(page).toHaveURL(/\/geraete\/waage(\?|$)/);
   await expect(devicePage(page)).toHaveCount(1);
   await expect(
     devicePage(page).getByRole('button', { name: 'Connect', exact: true }),
-  ).toBeVisible();
+  ).toBeFocused();
   await expect
     .poll(async () => {
       const settings = await storedSettings(page);

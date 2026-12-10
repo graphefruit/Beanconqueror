@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 
-import { NavController } from '@ionic/angular';
+import { AlertController, NavController } from '@ionic/angular';
 
 import { BluetoothTypes } from '../../../../classes/devices';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -420,7 +420,7 @@ describe('devices group', () => {
         ].map((each) => each.textContent.trim());
       }
 
-      it('says when it last connected, not once connected, and offers no role: one scale is for everything', async () => {
+      it('says when it last connected, not once connected, and shows its role "Everything" without a choice', async () => {
         await showOne({
           date_format: 'YYYY-MM-DD',
           known_bluetooth_devices: [
@@ -436,9 +436,13 @@ describe('devices group', () => {
           'Decent Scale saved, not connected last connected on 2025-11-24',
         );
         expect(pills()).toEqual(['Connect', 'Switch device']);
-        expect(items().some((each) => nameOf(each).includes('Use for'))).toBe(
-          false,
+        // Its role shows as in the concept, as a value: there is nothing to choose.
+        const role = item('Use for');
+        expect(role.textContent.replace(/\s+/g, ' ').trim()).toBe(
+          'Use for Everything',
         );
+        expect(role.hasAttribute('button')).toBeFalse();
+        expect(role.getAttribute('aria-haspopup')).toBeNull();
 
         TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
         await harness.settle();
@@ -461,6 +465,35 @@ describe('devices group', () => {
         expect(harness.stored().scale_id).toBe('S1');
         expect(harness.stored().scale_setups).toBeUndefined();
         expect(item('Forget Decent Scale')).toBeDefined();
+      });
+
+      it('renames the scale in use that older versions did not list, by its type', async () => {
+        await showOne({ scale_type: 'LUNAR', known_bluetooth_devices: [] });
+        const create = spyOn(
+          TestBed.inject(AlertController),
+          'create',
+        ).and.resolveTo({
+          present: () => Promise.resolve(),
+          onDidDismiss: () =>
+            Promise.resolve({
+              role: 'confirm',
+              data: { values: { label: ' Pearl ' } },
+            }),
+        } as unknown as HTMLIonAlertElement);
+
+        item('Rename').click();
+        await harness.settle();
+        await harness.fixture.whenStable();
+
+        expect(create.calls.mostRecent().args[0].message).toContain('LUNAR');
+        expect(harness.stored().known_bluetooth_devices).toEqual([
+          jasmine.objectContaining({
+            kind: BluetoothTypes.SCALE,
+            id: 'S1',
+            type: 'LUNAR',
+            label: 'Pearl',
+          }),
+        ]);
       });
 
       it('keeps its values in the global settings, as before two scales', async () => {
@@ -745,6 +778,40 @@ describe('devices group', () => {
         expect(
           harness.bluetooth.connectScale.calls.allArgs().map((args) => args[0]),
         ).toEqual(['S1']);
+      });
+
+      /** Forgets the first scale on a phone; the arguments of going back. */
+      async function forgetOnPhone(
+        settings: Record<string, unknown>,
+      ): Promise<unknown[]> {
+        await show(ScaleSetupComponent, settings, { inputs: { index: 0 } });
+        const navigateBack = jasmine
+          .createSpy('navigateBack')
+          .and.resolveTo(true);
+        Object.assign(TestBed.inject(NavController), { navigateBack });
+        item('Forget Decent Scale').click();
+        await harness.settle();
+        await harness.fixture.whenStable();
+        return navigateBack.calls.mostRecent().args as unknown[];
+      }
+
+      it('on a phone goes back to the scale page with focus on the offer of a second scale while the other is left', async () => {
+        expect(await forgetOnPhone(two)).toEqual([
+          '/home/profile/settings/geraete/waage',
+          { queryParams: { focus: 'scale.addSecond' } },
+        ]);
+      });
+
+      it('on a phone goes back to the scale page with focus on Connect once no scale is left', async () => {
+        expect(
+          await forgetOnPhone({
+            scale_id: 'S1',
+            known_bluetooth_devices: [known({})],
+          }),
+        ).toEqual([
+          '/home/profile/settings/geraete/waage',
+          { queryParams: { focus: 'devices.scale' } },
+        ]);
       });
 
       it('does not ask to disconnect a scale that is not connected when it is forgotten', async () => {

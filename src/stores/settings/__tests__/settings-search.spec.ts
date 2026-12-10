@@ -169,6 +169,57 @@ describe('settings search', () => {
     expect(hit(phone, 'speech.pitch')).toBeUndefined();
   });
 
+  it('finds a value of the scale only where a page shows it', () => {
+    const scale = (type: string) => ({
+      kind: 'SCALE',
+      type,
+      id: 'S1',
+      name: 'S1',
+      label: '',
+      last_connected: 0,
+      platform: '' as const,
+    });
+    const heartbeat = (fields: Partial<ISettings>) =>
+      hit(
+        searchSettings('heartbeat', en, en, settings(fields)),
+        'scale.acaiaHeartbeat',
+      );
+
+    expect(heartbeat({})).toBeDefined();
+    expect(
+      heartbeat({
+        scale_id: 'S1',
+        known_bluetooth_devices: [scale('LUNAR')],
+      } as Partial<ISettings>),
+    ).toBeDefined();
+    // One scale that is no Acaia has no value of Acaia on its page.
+    expect(
+      heartbeat({
+        scale_id: 'S1',
+        known_bluetooth_devices: [scale('BOOKOOSCALE')],
+      } as Partial<ISettings>),
+    ).toBeUndefined();
+    // Two scales with roles of their own: the global values belong to neither.
+    const two = {
+      scale_id: 'S1',
+      known_bluetooth_devices: [
+        scale('LUNAR'),
+        { ...scale('LUNAR'), id: 'S2' },
+      ],
+      scale_setups: [
+        { id: 'S1', role: 'espresso' },
+        { id: 'S2', role: 'filter' },
+      ],
+    } as Partial<ISettings>;
+    expect(heartbeat(two)).toBeUndefined();
+    expect(
+      hit(
+        searchSettings('command delay', en, en, settings(two)),
+        'scale.commandDelay',
+      ),
+    ).toBeUndefined();
+  });
+
   it('sorts by score, best first', () => {
     const hits = searchSettings('scale', en, en, defaults);
     const scores = hits.map((found) => found.score);

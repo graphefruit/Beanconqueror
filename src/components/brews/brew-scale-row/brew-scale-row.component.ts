@@ -45,8 +45,40 @@ const STATE_KEYS = {
   permission: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
 } as const;
 
-/** What can take focus after the row. */
-const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]';
+/** What can take focus after the row; Ionic hosts keep their control in a shadow root. */
+const FOCUSABLE = [
+  'a[href]',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'ion-button',
+  'ion-checkbox',
+  'ion-toggle',
+  'ion-item[button]',
+  '[tabindex]',
+]
+  .map((selector) => `${selector}:not([tabindex="-1"])`)
+  .join(', ');
+
+/** Shown and enabled, so the focus can rest on it. */
+function reachable(element: HTMLElement): boolean {
+  return (
+    !element.matches(':disabled, [disabled], [aria-disabled="true"]') &&
+    element.checkVisibility({ visibilityProperty: true })
+  );
+}
+
+/** Whether the focus now rests on the element or on its inner control. */
+function holdsFocus(element: HTMLElement): boolean {
+  const active = document.activeElement;
+  return (
+    !!active &&
+    (active === element ||
+      element.contains(active) ||
+      !!element.shadowRoot?.contains(active))
+  );
+}
 
 /** Why the scale could not be searched, with what to do. */
 const SEARCH_PROBLEM_KEYS = {
@@ -256,7 +288,6 @@ export class BrewScaleRowComponent {
     const said = hint === '' ? state : `${state}, ${hint}`;
     return {
       name,
-      role: roleText,
       state,
       hint,
       said,
@@ -307,24 +338,43 @@ export class BrewScaleRowComponent {
     this.keepFocus();
   }
 
-  /** Focus within the row goes to the next control after it, before the row is gone. */
+  /**
+   * Focus within the row goes to the next control after it that can take it,
+   * before the row is gone; without one, to the block that follows the row,
+   * so the focus never falls back to the top of the page.
+   */
   private handFocusOn(): void {
     const group = this.group()?.nativeElement;
     if (!group?.contains(document.activeElement)) {
       return;
     }
     const host = this.host.nativeElement;
-    const next = [
-      ...(host.parentElement?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []),
-    ].find(
-      (element) =>
-        !host.contains(element) &&
-        !!(
-          host.compareDocumentPosition(element) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-        ),
-    );
-    next?.focus();
+    const scope = host.closest('ion-content') ?? document.body;
+    const following = (element: Element): boolean =>
+      !host.contains(element) &&
+      !!(
+        host.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    for (const element of scope.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+      if (following(element) && reachable(element)) {
+        // Ionic hosts do not delegate focus: their control in the shadow root takes it.
+        element.focus();
+        element.shadowRoot?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+        if (holdsFocus(element)) {
+          return;
+        }
+      }
+    }
+    let block = host.nextElementSibling;
+    while (block instanceof HTMLElement && !reachable(block)) {
+      block = block.nextElementSibling;
+    }
+    if (block instanceof HTMLElement) {
+      if (!block.hasAttribute('tabindex')) {
+        block.tabIndex = -1;
+      }
+      block.focus();
+    }
   }
 
   /** The buttons go while searching; the focus stays on the row, never on the top of the page. */
