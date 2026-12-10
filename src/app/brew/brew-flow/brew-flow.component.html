@@ -80,7 +80,7 @@
               size="{{graphIconColSize()}}" style="padding-right:5px;">
               <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series?.realtime_flow?.color || '#09485d'">
                 <ion-card-header>
-                  <span class="visually-hidden">{{ 'A11Y.FLOW' | translate }}</span>
+                  <span class="visually-hidden">{{ 'A11Y.FLOW_RATE_TILE' | translate }}</span>
                   <div class='information-tile-no-overflow'><span #smartScaleWeightPerSecondDetail>?</span> g/s</div>
                   <div class='information-tile-no-overflow'><span #smartScaleAvgFlowPerSecondDetail>?</span> g/s</div>
                   @if(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnectedSupportsTwoWeights) {

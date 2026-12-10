@@ -44,6 +44,7 @@ import { UIExcel } from '../../../services/uiExcel';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import {
   BackupCommands,
@@ -176,15 +177,10 @@ export class DataBackupComponent {
       return undefined;
     }
     const { BREWS, BEANS } = this.lastBackup.value().held;
+    const language = this.settings().language;
     return [
-      {
-        key: `DATA_BACKUP.BREWS_${BREWS === 1 ? 'ONE' : 'OTHER'}`,
-        count: BREWS,
-      },
-      {
-        key: `DATA_BACKUP.BEANS_${BEANS === 1 ? 'ONE' : 'OTHER'}`,
-        count: BEANS,
-      },
+      { key: pluralKey('DATA_BACKUP.BREWS', BREWS, language), count: BREWS },
+      { key: pluralKey('DATA_BACKUP.BEANS', BEANS, language), count: BEANS },
     ];
   });
 

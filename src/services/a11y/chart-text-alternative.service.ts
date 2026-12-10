@@ -4,6 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Chart, type Plugin } from 'chart.js';
 
 import { numberText } from '../../stores/core/number-text';
+import { pluralKey } from '../../stores/core/plural-key';
 
 /** The part of a Chart.js data set a text alternative needs. */
 export interface ChartSeries {
@@ -91,7 +92,7 @@ export function describeChart(
     } else {
       const highest = points.reduce((a, b) => (b.value > a.value ? b : a));
       const lowest = points.reduce((a, b) => (b.value < a.value ? b : a));
-      values = t('A11Y.CHART_RANGE', {
+      values = t(pluralKey('A11Y.CHART_RANGE', points.length, language), {
         count: String(points.length),
         first: points[0].label,
         last: points[points.length - 1].label,

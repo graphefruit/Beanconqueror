@@ -45,6 +45,8 @@ export class DeviceLogLinkComponent {
   /** The registry id of the switch, the jump target. */
   protected readonly logSwitch = 'logs.bluetooth';
   protected readonly state = computed(() =>
-    this.settings().bluetooth_log ? 'DEVICES.LOG_ON' : 'DEVICES.LOG_OFF',
+    this.settings().bluetooth_log
+      ? 'DEVICES.THIS_DEVICE_LOG_STATE_ON'
+      : 'DEVICES.THIS_DEVICE_LOG_STATE_OFF',
   );
 }

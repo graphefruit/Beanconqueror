@@ -128,7 +128,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       kind: 'toggle',
       field: 'bluetooth_scale_tare_on_brew',
       labelKey: 'SMART_SCALE_TARE_ON_BREW',
-      searchKey: 'SETTINGS_SEARCH.TARE',
+      searchKey: 'SETTINGS_SEARCH.TARE_SYNONYMS',
     },
     {
       id: 'scale.timerOnOpen',
@@ -144,7 +144,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       kind: 'toggle',
       field: 'bluetooth_scale_tare_on_start_timer',
       labelKey: 'SMART_SCALE_TARE_ON_START_TIMER',
-      searchKey: 'SETTINGS_SEARCH.TARE',
+      searchKey: 'SETTINGS_SEARCH.TARE_SYNONYMS',
     },
     {
       id: 'scale.startAtWeight',
@@ -570,7 +570,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       field: 'use_numeric_keyboard_for_grind_size',
       labelKey: 'PAGE_SETTINGS_USE_NUERMIC_KEYBOARD_FOR_GRIND_SIZE',
       descKey: 'PAGE_SETTINGS_USE_NUERMIC_KEYBOARD_FOR_GRIND_SIZE_DESCRIPTION',
-      searchKey: 'SETTINGS_SEARCH.NUMERIC_KEYBOARD',
+      searchKey: 'SETTINGS_SEARCH.NUMERIC_KEYBOARD_SYNONYMS',
     },
   ]),
   ...rows('bruehen', 'rating', [

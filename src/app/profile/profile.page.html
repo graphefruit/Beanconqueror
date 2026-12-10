@@ -155,6 +155,6 @@
   </span>
   <ion-label>
     {{ row.title | translate }}
-    <p>@for (part of row.state; track $index) {@if (!$first) {<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>}<span>{{ part.key | translate: part.params }}</span>}@if (current) {<span class="visually-hidden">, {{ "PROFILE_HUB.CURRENT" | translate }}</span>}</p>
+    <p>@for (part of row.state; track $index) {@if (!$first) {<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>}<span>{{ part.key | translate: part.params }}</span>}@if (current) {<span class="visually-hidden">, {{ "PROFILE_HUB.ROW_CURRENT_A11Y" | translate }}</span>}</p>
   </ion-label>
 </ng-template>

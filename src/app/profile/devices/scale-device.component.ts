@@ -35,6 +35,7 @@ import {
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -84,6 +85,7 @@ const ACAIA_MODES: readonly ChoiceOption<string>[] = [
     ChoiceRowComponent,
     StepperComponent,
     RowLinkDirective,
+    PluralKeyPipe,
     TranslatePipe,
     ToFixedPipe,
     RangeNameDirective,

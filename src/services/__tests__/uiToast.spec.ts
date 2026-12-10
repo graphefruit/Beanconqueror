@@ -40,8 +40,8 @@ const TRANSLATIONS: Record<string, string> = {
   CANCEL: 'Cancel',
   SAVE_NOW: 'Save now',
   CLOSE: 'Schließen',
-  UNDO: 'Undo',
-  UNDONE: 'Undone',
+  TOAST_UNDO_BUTTON: 'Undo',
+  TOAST_UNDONE_A11Y: 'Undone',
   RESET_DONE: 'Reset: {{name}}',
 };
 

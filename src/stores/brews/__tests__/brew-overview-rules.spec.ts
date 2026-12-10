@@ -103,31 +103,38 @@ describe('timeSinceLastBrew', () => {
   const ago = (amount: number, unit: 'days' | 'hours' | 'minutes') =>
     moment.unix(now).subtract(amount, unit).unix();
 
-  for (const [at, amount, unit] of [
-    [undefined, 0, 'DAYS'],
-    [ago(1, 'days'), 1, 'ONE_DAY'],
-    [ago(1, 'days') - 3600, 1, 'ONE_DAY'],
-    [ago(12, 'days'), 12, 'DAYS'],
-    [ago(1, 'hours'), 1, 'ONE_HOUR'],
-    [ago(23, 'hours'), 23, 'HOURS'],
-    [ago(1, 'minutes'), 1, 'ONE_MINUTE'],
-    [ago(59, 'minutes'), 59, 'MINUTES'],
-    [now - 30, 0, 'MINUTES'],
+  for (const [at, amount, key] of [
+    [undefined, 0, 'DASHBOARD.WITHOUT_COFFEE_DAYS_OTHER'],
+    [ago(1, 'days'), 1, 'DASHBOARD.WITHOUT_COFFEE_DAYS_ONE'],
+    [ago(1, 'days') - 3600, 1, 'DASHBOARD.WITHOUT_COFFEE_DAYS_ONE'],
+    [ago(12, 'days'), 12, 'DASHBOARD.WITHOUT_COFFEE_DAYS_OTHER'],
+    [ago(1, 'hours'), 1, 'DASHBOARD.WITHOUT_COFFEE_HOURS_ONE'],
+    [ago(23, 'hours'), 23, 'DASHBOARD.WITHOUT_COFFEE_HOURS_OTHER'],
+    [ago(1, 'minutes'), 1, 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE'],
+    [ago(59, 'minutes'), 59, 'DASHBOARD.WITHOUT_COFFEE_MINUTES_OTHER'],
+    [now - 30, 0, 'DASHBOARD.WITHOUT_COFFEE_MINUTES_OTHER'],
     // A brew in the future, as after a clock change on the device.
-    [now + 600, -10, 'MINUTES'],
+    [now + 600, -10, 'DASHBOARD.WITHOUT_COFFEE_MINUTES_OTHER'],
   ] as const) {
-    it(`is ${amount} ${unit} for ${at === undefined ? 'no brew' : now - at + ' s ago'}`, () => {
-      expect(timeSinceLastBrew(at, now)).toEqual({ amount, unit });
+    it(`is ${amount} with ${key} for ${at === undefined ? 'no brew' : now - at + ' s ago'}`, () => {
+      expect(timeSinceLastBrew(at, now, 'en')).toEqual({ amount, key });
     });
   }
+
+  it('chooses the whole line in the plural form of the language', () => {
+    expect(timeSinceLastBrew(ago(2, 'days'), now, 'ru')).toEqual({
+      amount: 2,
+      key: 'DASHBOARD.WITHOUT_COFFEE_DAYS_FEW',
+    });
+  });
 
   it('counts calendar days across a change to summer time', () => {
     const afterChange = moment('2026-03-30T12:00:00').unix();
     const beforeChange = moment('2026-03-28T12:00:00').unix();
 
-    expect(timeSinceLastBrew(beforeChange, afterChange)).toEqual({
+    expect(timeSinceLastBrew(beforeChange, afterChange, 'en')).toEqual({
       amount: 2,
-      unit: 'DAYS',
+      key: 'DASHBOARD.WITHOUT_COFFEE_DAYS_OTHER',
     });
   });
 });

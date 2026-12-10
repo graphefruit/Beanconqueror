@@ -52,7 +52,7 @@
   <ion-item detail="true" data-pane-page="bekannte-geraete" [rowLink]="pane ? null : knownLink" (click)="pane?.open('bekannte-geraete')">
     <ion-label class="ion-text-wrap">
       {{ "DEVICES.KNOWN" | translate }}
-      <p class="bq-state">{{ "DEVICES.KNOWN_STATE" | translate: { count: knownCount(), max: maxKnown } }}</p>
+      <p class="bq-state">{{ "DEVICES.KNOWN_STATE" | pluralKey: knownCount() | translate: { count: knownCount(), max: maxKnown } }}</p>
     </ion-label>
   </ion-item>
   <ion-item detail="true" data-pane-page="live-graph" [rowLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">

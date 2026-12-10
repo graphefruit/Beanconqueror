@@ -234,7 +234,7 @@ describe('SettingsGeneralComponent', () => {
       await harness.render();
 
       const field = harness.stepper(harness.t('SETTINGS_STEPPER.START_DELAY'));
-      expect(field?.value).toBe(harness.t('STEPPER.OFF'));
+      expect(field?.value).toBe(harness.t('STEPPER.VALUE_OFF'));
       expect(field?.id).toBe('brew.startDelay');
     });
 
