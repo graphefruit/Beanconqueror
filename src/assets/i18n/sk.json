@@ -214,8 +214,6 @@
     "PAGE_MILL_INFORMATION_BREWS_DONE": "Pripravených s týmto mlynčekom",
     "PAGE_MILL_INFORMATION_GRIND_WEIGHT": "Hmotnosť namletého zrna",
     "PAGE_HELPER_WATER_HARDNESS": "Tvrdosť vody",
-    "PAGE_HELPER_WATER_HARDNESS_CA_CONTENTS": "Obsah vápnika mg\/l",
-    "PAGE_HELPER_WATER_HARDNESS_MG_CONTENTS": "Obsah horčíka mg\/l",
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "Tvrdosť v nemeckých stupňoch",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "Celková tvrdosť",
     "PAGE_HELPER_BREW_RATIO": "Pomer",

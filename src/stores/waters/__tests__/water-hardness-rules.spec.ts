@@ -1,6 +1,6 @@
-import { totalHardness } from '../../../app/helper/helper-water-hardness/water-hardness';
 import { waterDraft } from '../water-form-rules';
 import {
+  calculatedHardness,
   hardnessFromIons,
   hardnessMmol,
   khAgainstSca,
@@ -19,7 +19,6 @@ const draft = (fields: Record<string, string>) => ({
 describe('hardnessMmol', () => {
   it('is the formula of the water hardness calculator', () => {
     expect(hardnessMmol(40, 12)).toBeCloseTo(1.49168, 5);
-    expect(totalHardness(40, 12)).toBe('1.49');
   });
 });
 
@@ -52,6 +51,34 @@ describe('hardnessFromIons', () => {
       hardnessFromIons(draft({ general_hardness: '149' })),
     ).toBeUndefined();
     expect(hardnessFromIons(draft({ general_hardness: '150' }))).toBe(149);
+  });
+});
+
+describe('calculatedHardness', () => {
+  it('gives °dH, mmol/l and ppm as CaCO₃, rounded as shown (V5 T14)', () => {
+    expect(calculatedHardness('12', '8')).toEqual([
+      { value: 3.5, unit: 'DH' },
+      { value: 0.63, unit: 'MMOL_L' },
+      { value: 63, unit: 'PPM' },
+    ]);
+    expect(calculatedHardness('23', '23')).toEqual([
+      { value: 8.5, unit: 'DH' },
+      { value: 1.52, unit: 'MMOL_L' },
+      { value: 152, unit: 'PPM' },
+    ]);
+  });
+
+  it('counts a missing mineral as nothing and reads a decimal comma', () => {
+    expect(calculatedHardness('40,0', '')).toEqual([
+      { value: 5.6, unit: 'DH' },
+      { value: 1, unit: 'MMOL_L' },
+      { value: 100, unit: 'PPM' },
+    ]);
+  });
+
+  it('gives nothing while neither mineral is entered', () => {
+    expect(calculatedHardness('', '')).toBeUndefined();
+    expect(calculatedHardness('0', 'abc')).toBeUndefined();
   });
 });
 

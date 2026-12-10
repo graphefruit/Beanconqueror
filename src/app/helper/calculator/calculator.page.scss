@@ -1,0 +1,59 @@
+@use '../../../theme/amount-row';
+
+// A narrow column on a tablet: name and number stay close (V5 T14).
+:host {
+  --bq-content-max-width: var(--bq-pane-max-width);
+}
+
+// 16 below the head; the lines 8 apart, more at large text sizes, where the
+// field moves below its name.
+.amounts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: var(--bq-space-4);
+}
+
+// Both fields have the same unit, so they line up without a wide column.
+.amount-unit {
+  min-width: 0;
+}
+
+.result {
+  margin-top: var(--bq-space-3);
+}
+
+ion-label {
+  margin: 0;
+  white-space: normal;
+}
+
+// Name and value on a line while both fit; at large text sizes the value
+// moves below the name.
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-2);
+}
+
+// The result a step larger than the fields above it (V5 T14).
+.field-value {
+  margin-inline-start: auto;
+  font-size: var(--bq-type-subhead);
+  font-weight: 600;
+  line-height: var(--bq-leading-subhead);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.field-value.none {
+  font-weight: 400;
+  color: var(--bq-text-secondary);
+}
+
+// The sentence at the edge of the cards, 24 above the end of the page.
+.bq-lead {
+  padding-bottom: var(--bq-space-6);
+}

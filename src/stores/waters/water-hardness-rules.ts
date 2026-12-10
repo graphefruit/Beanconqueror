@@ -18,6 +18,18 @@ const PER_MMOL: Readonly<
   MMOL_L: { factor: 1, digits: 2 },
 };
 
+/** The hardness of calcium and magnesium (mg/l) in `unit`, rounded as shown. */
+function hardnessIn(
+  unit: { readonly factor: number; readonly digits: number },
+  calcium: number,
+  magnesium: number,
+): number {
+  const scale = 10 ** unit.digits;
+  return (
+    Math.round(hardnessMmol(calcium, magnesium) * unit.factor * scale) / scale
+  );
+}
+
 /**
  * The general hardness the form can take from calcium and magnesium (V4 K3):
  * in the unit of the hardness field, rounded as it is shown. Undefined when
@@ -47,10 +59,31 @@ export function hardnessFromIons(
   ) {
     return undefined;
   }
-  const scale = 10 ** unit.digits;
-  const value =
-    Math.round(hardnessMmol(calcium, magnesium) * unit.factor * scale) / scale;
+  const value = hardnessIn(unit, calcium, magnesium);
   return value === parseAmount(draft.general_hardness) ? undefined : value;
+}
+
+/** The units the calculator gives the hardness in, in its order (V5 T14). */
+const CALCULATOR_UNITS = ['DH', 'MMOL_L', 'PPM'] as const;
+
+/**
+ * The hardness the calculator gives for calcium and magnesium in mg/l as
+ * typed (V5 T14), in °dH, mmol/l and ppm as CaCO₃, rounded as shown. A
+ * missing mineral counts as nothing; undefined while neither is entered.
+ */
+export function calculatedHardness(
+  calcium: string,
+  magnesium: string,
+): readonly WaterAmount[] | undefined {
+  const ca = parseAmount(calcium);
+  const mg = parseAmount(magnesium);
+  if (ca === 0 && mg === 0) {
+    return undefined;
+  }
+  return CALCULATOR_UNITS.map((unit) => ({
+    value: hardnessIn(PER_MMOL[unit], ca, mg),
+    unit,
+  }));
 }
 
 /** The recommendation of the SCA for alkalinity, in ppm as CaCO₃. */

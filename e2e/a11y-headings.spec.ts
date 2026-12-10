@@ -99,6 +99,7 @@ const SCREENS: {
     routes: [
       '/roasting-section/dashboard',
       '/roasting-section/roasting-machine',
+      '/helper',
       '/helper/brew-ratio',
       '/helper/water-hardness',
       '/baristamode/barista',

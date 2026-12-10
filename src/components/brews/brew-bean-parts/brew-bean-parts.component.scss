@@ -160,6 +160,8 @@
   flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
+  // The values keep the same inset as the labels.
+  margin-right: var(--bq-space-4);
 }
 
 .bean-parts-sum {
@@ -171,9 +173,4 @@
 .bean-parts-sum-value {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-// Without the ratio button the values keep the same inset as the labels.
-.bean-parts-sums:last-child {
-  margin-right: var(--bq-space-4);
 }

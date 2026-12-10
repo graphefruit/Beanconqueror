@@ -89,12 +89,6 @@
           </div>
         }
       </div>
-      @if (grindWeightShown()) {
-        <ion-button (click)="ratioCalculatorRequested.emit()" [attr.aria-label]="'A11Y.BREW_RATIO_CALCULATOR' | translate"
-                    class="big-icon-only" fill="clear" tappable>
-          <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-brew-ratio" slot="icon-only" />
-        </ion-button>
-      }
     </div>
   }
 </div>

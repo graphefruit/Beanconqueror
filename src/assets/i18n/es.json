@@ -214,8 +214,6 @@
     "PAGE_MILL_INFORMATION_BREWS_DONE": "Preparaciones con este molino",
     "PAGE_MILL_INFORMATION_GRIND_WEIGHT": "Peso de los cafés consumidos",
     "PAGE_HELPER_WATER_HARDNESS": "Dureza del agua",
-    "PAGE_HELPER_WATER_HARDNESS_CA_CONTENTS": "Contenido de calcio mg\/l",
-    "PAGE_HELPER_WATER_HARDNESS_MG_CONTENTS": "Contenido de magnesio mg\/l",
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "°dH (medida alemana de la dureza del agua)",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "Dureza total",
     "PAGE_HELPER_BREW_RATIO": "Proporción (ratio)",
