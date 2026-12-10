@@ -623,6 +623,7 @@ export const FIRST_BREW_DATA = {
       show_archived_preparations: true,
       show_archived_green_beans: true,
       show_archived_waters: true,
+      vessel_list_order: { sort: 'name', reversed: false },
       show_archived_brews_on_dashboard: true,
       show_archived_graphs: true,
       brew_timer_start_delay_time: 1,
