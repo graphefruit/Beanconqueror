@@ -130,9 +130,13 @@ test('the brew form chooser offers the grinders of the method first, then all ot
     'All',
   ]);
   // The grinder of the last brew first, the one never used last.
-  const labels = chooser.locator('.choice-label');
-  await expect(labels.first()).toHaveText(MILLS.electric);
-  await expect(labels.last()).toHaveText(MILLS.unused);
+  const radios = chooser.getByRole('radio');
+  await expect(radios.first()).toHaveAccessibleName(
+    new RegExp(`^${MILLS.electric}`),
+  );
+  await expect(radios.last()).toHaveAccessibleName(
+    new RegExp(`^${MILLS.unused}`),
+  );
 });
 
 test('the brew filter chooses several grinders', async ({ page }) => {

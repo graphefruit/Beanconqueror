@@ -146,7 +146,7 @@ describe('MillFormComponent', () => {
       ...MILL,
       model: 'bookoo-motto-80',
       grind_scale: { kind: 'micron', step: 1, min: 0, max: 1000 },
-    } as IMill);
+    });
     const scale = fixture.debugElement.query(
       (node) => node.name === 'app-mill-scale',
     );

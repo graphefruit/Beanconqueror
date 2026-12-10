@@ -269,7 +269,9 @@ describe('MillPage', () => {
 
     await shown.act(mill('A', true), 'UNARCHIVE');
 
-    expect(runner.unarchive).toHaveBeenCalledOnceWith({ uuid: 'A', name: 'A' });
+    expect(runner.unarchive.calls.allArgs()).toEqual([
+      [{ uuid: 'A', name: 'A' }],
+    ]);
     expect(shown.open()).toBeNull();
   });
 

@@ -102,7 +102,7 @@ describe('millMenu', () => {
       groups(millMenu({ finished: undefined }, { brews: 0, merge: true })),
     ).toEqual([[A.DETAIL, A.EDIT], [A.MERGE], [A.ARCHIVE, A.DELETE]]);
     expect(
-      groups(millMenu({ finished: null as never }, { brews: 0, merge: true })),
+      groups(millMenu({ finished: null }, { brews: 0, merge: true })),
     ).toEqual([[A.DETAIL, A.EDIT], [A.MERGE], [A.ARCHIVE, A.DELETE]]);
   });
 
