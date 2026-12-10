@@ -356,12 +356,18 @@ export function scaleJoinsRecording(
   return recording !== null && sameId(recording, id);
 }
 
-/** The name the user knows a scale by (see deviceTitle); its id when it is not known. */
+/**
+ * The name the user knows a scale by (see deviceTitle); the scale in use not
+ * yet among the known devices by its type, as on the device page; else its id.
+ */
 export function scaleTitle(settings: ScaleSetupSettings, id: string): string {
   const entry = (settings.known_bluetooth_devices ?? []).find(
     (device) => device.kind === BluetoothTypes.SCALE && sameId(device.id, id),
   );
-  return entry ? deviceTitle(entry) : id;
+  if (entry) {
+    return deviceTitle(entry);
+  }
+  return (sameId(settings.scale_id ?? '', id) && settings.scale_type) || id;
 }
 
 /** The type of a scale: from the known devices, else from the scale in use. */

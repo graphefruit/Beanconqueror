@@ -342,63 +342,150 @@ describe('devices group', () => {
       ].map((each) => nameOf(each).trim());
     }
 
-    function rowActions(): string[] {
+    /** The rows of the scales set up, each opening the page of its scale. */
+    function scaleRows(): HTMLElement[] {
       return [
         ...harness.element.querySelectorAll<HTMLElement>(
-          'app-device-connection ion-item[button]',
+          'ion-item[data-pane-page^="waage-"]',
         ),
-      ].map((each) => nameOf(each).trim());
+      ];
     }
 
-    it('offers to connect a scale that is not set up', async () => {
-      await show(ScaleDeviceComponent);
+    /** Ionic hands the name of a row on to the control in its shadow root. */
+    function rowName(row: HTMLElement): string | null | undefined {
+      return row.shadowRoot
+        ?.querySelector('a, button')
+        ?.getAttribute('aria-label');
+    }
 
-      expect(actions()).toEqual(['Connect']);
-    });
-
-    it('offers to connect a saved scale that is not connected, not to disconnect it', async () => {
+    it('lists one saved scale as the one for everything, with the offer of a second one below it', async () => {
       await show(ScaleDeviceComponent, {
         scale_id: 'S1',
         known_bluetooth_devices: [known({})],
       });
 
-      expect(actions()).toEqual(['Connect']);
-      expect(rowActions()).toEqual(['Add a second scale']);
-    });
-
-    it('says under a saved scale when it last connected, not under a connected one', async () => {
-      await show(ScaleDeviceComponent, {
-        scale_id: 'S1',
-        date_format: 'YYYY-MM-DD',
-        known_bluetooth_devices: [
-          known({
-            last_connected: new Date(2025, 10, 24, 12).getTime() / 1000,
-          }),
-        ],
-      });
-      const state = () =>
-        nameOf(item('Decent Scale')).replace(/\s+/g, ' ').trim();
-
-      expect(state()).toBe(
-        'Decent Scale saved, not connected last connected on 2025-11-24',
+      expect(harness.element.querySelector('app-device-connection')).toBeNull();
+      const rows = scaleRows();
+      expect(
+        rows.map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
+      ).toEqual(['Decent Scale for everything · not connected']);
+      expect(rowName(rows[0])).toBe(
+        'Decent Scale, for everything, not connected',
+      );
+      const add = item('Add a second scale');
+      expect(add.closest('ion-list')).toBe(rows[0].closest('ion-list'));
+      // Its values are on its own page, as with two scales.
+      for (const id of ['stayConnected', 'commandDelay', 'acaiaHeartbeat']) {
+        expect(harness.element.querySelector(`[id="scale.${id}"]`))
+          .withContext(id)
+          .toBeNull();
+      }
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '2 rarely used',
       );
 
-      TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
-      await harness.settle();
-
-      expect(state()).toBe('Decent Scale connected');
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+        true,
+      );
+      rows[0].click();
+      expect(navigate.calls.mostRecent().args[0]).toEqual([
+        '/home/profile/settings/geraete/waage-1',
+      ]);
     });
 
-    it('offers to disconnect a connected scale or switch to another', async () => {
-      await show(ScaleDeviceComponent, {
-        scale_id: 'S1',
-        known_bluetooth_devices: [known({})],
-      });
+    it('names the one scale connected in its row', async () => {
+      await show(ScaleDeviceComponent, { scale_id: 'S1' });
       TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
       await harness.settle();
 
-      expect(actions()).toEqual(['Disconnect', 'Switch device']);
-      expect(rowActions()).toEqual(['Add a second scale']);
+      expect(rowName(scaleRows()[0])).toBe('S1, for everything, connected');
+    });
+
+    describe('the page of the one scale', () => {
+      const one = { scale_id: 'S1', known_bluetooth_devices: [known({})] };
+
+      async function showOne(extra: object = {}, platforms: string[] = []) {
+        await show(
+          ScaleSetupComponent,
+          { ...one, ...extra },
+          { inputs: { index: 0 }, platforms },
+        );
+      }
+
+      function pills(): string[] {
+        return [
+          ...harness.element.querySelectorAll<HTMLElement>(
+            '.device-buttons ion-button.bq-secondary',
+          ),
+        ].map((each) => each.textContent.trim());
+      }
+
+      it('says when it last connected, not once connected, and offers no role: one scale is for everything', async () => {
+        await showOne({
+          date_format: 'YYYY-MM-DD',
+          known_bluetooth_devices: [
+            known({
+              last_connected: new Date(2025, 10, 24, 12).getTime() / 1000,
+            }),
+          ],
+        });
+        const state = () =>
+          nameOf(item('Decent Scale')).replace(/\s+/g, ' ').trim();
+
+        expect(state()).toBe(
+          'Decent Scale saved, not connected last connected on 2025-11-24',
+        );
+        expect(pills()).toEqual(['Connect', 'Switch device']);
+        expect(items().some((each) => nameOf(each).includes('Use for'))).toBe(
+          false,
+        );
+
+        TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
+        await harness.settle();
+
+        expect(state()).toBe('Decent Scale connected');
+      });
+
+      it('disconnects it and keeps it saved; forgetting is its own row', async () => {
+        await showOne();
+        TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
+        await harness.settle();
+
+        expect(pills()).toEqual(['Disconnect', 'Switch device']);
+        [...harness.element.querySelectorAll<HTMLElement>('ion-button')]
+          .find((each) => each.textContent.includes('Disconnect'))
+          .click();
+        await harness.settle();
+
+        expect(harness.bluetooth.leaveScale.calls.allArgs()).toContain(['S1']);
+        expect(harness.stored().scale_id).toBe('S1');
+        expect(harness.stored().scale_setups).toBeUndefined();
+        expect(item('Forget Decent Scale')).toBeDefined();
+      });
+
+      it('keeps its values in the global settings, as before two scales', async () => {
+        await showOne({ known_bluetooth_devices: [known({ type: 'LUNAR' })] }, [
+          'ios',
+        ]);
+
+        toggle('Keep scale connected').dispatchEvent(
+          new CustomEvent('ionChange', { detail: { checked: true } }),
+        );
+        await harness.settle();
+
+        expect(harness.stored().bluetooth_scale_stay_connected).toBeTrue();
+        expect(harness.stored().scale_setups).toBeUndefined();
+        // An Acaia shows its values on its page as well.
+        for (const id of [
+          'commandDelay',
+          'acaiaConnectionMode',
+          'acaiaHeartbeat',
+        ]) {
+          expect(harness.element.querySelector(`[id="scale.setup.${id}"]`))
+            .withContext(id)
+            .not.toBeNull();
+        }
+      });
     });
 
     describe('two scales', () => {
@@ -772,8 +859,8 @@ describe('devices group', () => {
         .getAttribute('role');
     }
 
-    it('shows the live weight in a card below the pills, as on the page of one of two scales', async () => {
-      await show(ScaleDeviceComponent, { scale_id: 'S1' });
+    it('shows the live weight in a card below the pills while no scale is set up', async () => {
+      await show(ScaleDeviceComponent);
       const buttons = harness.element.querySelector(
         'app-device-connection .device-buttons',
       );
@@ -948,12 +1035,17 @@ describe('devices group', () => {
     });
 
     it('shows the weight without a live region and announces each mark once', async () => {
-      await show(ScaleDeviceComponent, {
-        scale_id: 'S1',
-        bluetooth_scale_first_drip_threshold: 0.2,
-        bluetooth_scale_listening_threshold_active: true,
-        bluetooth_scale_listening_threshold_start: 1,
-      });
+      // On the page of the scale, once it is set up.
+      await show(
+        ScaleSetupComponent,
+        {
+          scale_id: 'S1',
+          bluetooth_scale_first_drip_threshold: 0.2,
+          bluetooth_scale_listening_threshold_active: true,
+          bluetooth_scale_listening_threshold_start: 1,
+        },
+        { inputs: { index: 0 } },
+      );
       const scale = new FakeScale('S1');
       TestBed.inject(DeviceState).setScale(scale);
       await harness.settle();
@@ -1004,9 +1096,9 @@ describe('devices group', () => {
 
     it('shows the weight in the language of the app and says it in that of the device', async () => {
       await show(
-        ScaleDeviceComponent,
+        ScaleSetupComponent,
         { scale_id: 'S1', bluetooth_scale_first_drip_threshold: 0.2 },
-        { language: 'de' },
+        { language: 'de', inputs: { index: 0 } },
       );
       const scale = new FakeScale('S1');
       TestBed.inject(DeviceState).setScale(scale);
@@ -1029,7 +1121,11 @@ describe('devices group', () => {
     });
 
     it('tares the scale and reports when that fails', async () => {
-      await show(ScaleDeviceComponent, { scale_id: 'S1' });
+      await show(
+        ScaleSetupComponent,
+        { scale_id: 'S1' },
+        { inputs: { index: 0 } },
+      );
       const scale = new FakeScale('S1');
       const tare = spyOn(scale, 'tare').and.rejectWith(new Error('gone'));
       TestBed.inject(DeviceState).setScale(scale);

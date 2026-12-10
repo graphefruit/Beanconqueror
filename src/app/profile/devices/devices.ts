@@ -79,6 +79,31 @@ export const DEVICE_KIND_ICON: Readonly<Record<KnownDeviceKind, string>> = {
 /** The page of each of two scales, in the order they are set up. */
 export const SCALE_SETUP_PAGES: readonly DevicePage[] = ['waage-1', 'waage-2'];
 
+/** The settings that are values of the scale for everything, by their control on its page. */
+const SCALE_SETUP_CONTROLS: Readonly<Record<string, string>> = {
+  'scale.stayConnected': 'scale.setup.stayConnected',
+  'scale.commandDelay': 'scale.setup.commandDelay',
+  'scale.acaiaConnectionMode': 'scale.setup.acaiaConnectionMode',
+  'scale.acaiaHeartbeat': 'scale.setup.acaiaHeartbeat',
+};
+
+/**
+ * Where a search hit for setting `id` opens once a scale is set up: a value
+ * of the scale for everything (stored in the global settings the search
+ * reads) on the page of that scale. Undefined for every other setting and
+ * while no scale is for everything; those stay where the registry says.
+ */
+export function scaleSettingTarget(
+  id: string,
+  settings: ScaleSetupSettings,
+): { page: DevicePage; control: string } | undefined {
+  const control = SCALE_SETUP_CONTROLS[id];
+  const index = control
+    ? readSetups(settings).findIndex((setup) => setup.role === 'all')
+    : -1;
+  return index < 0 ? undefined : { page: SCALE_SETUP_PAGES[index], control };
+}
+
 /** The title of a page: a translation key, for a page of one scale its name. */
 export function devicePageTitle(
   page: DevicePage,

@@ -68,7 +68,11 @@ const ACAIA_MODES: readonly ChoiceOption<string>[] = [
   { value: 'V1', label: 'SMART_SCALE_ACAIA_CONNECTION_MODE_V1' },
 ];
 
-/** The scale: connection and live weight, then its values by the moment they act. */
+/**
+ * The scale: the scales set up, each opening its own page (with none, the
+ * connection and live weight), then the values for all scales by the moment
+ * they act.
+ */
 @Component({
   selector: 'app-scale-device',
   templateUrl: './scale-device.component.html',
@@ -128,13 +132,13 @@ export class ScaleDeviceComponent {
   );
   protected readonly timerOnOpenPatch = scaleTimerOnOpenPatch;
   /**
-   * The rows behind Troubleshooting: command delay, heartbeat, log and reset;
-   * the connection mode only on iOS, the two scale timer switches only while
-   * they differ.
+   * The rows behind Troubleshooting: log and reset; until a scale is set up
+   * also command delay and heartbeat, the connection mode only on iOS; the two
+   * scale timer switches only while they differ.
    */
   protected readonly expertCount = computed(
     () =>
-      (this.scaleRows().length > 1 ? 2 : this.isIos ? 5 : 4) +
+      (this.scaleRows().length ? 2 : this.isIos ? 5 : 4) +
       (this.timerOnOpen() === 'mixed' ? 2 : 0),
   );
   /**
@@ -206,7 +210,7 @@ export class ScaleDeviceComponent {
     }
   }
 
-  /** The row of a scale after the page turned into the list; Ionic gives it a moment. */
+  /** The row of the new scale in the list; Ionic gives it a moment. */
   private focusScale(id: string): void {
     afterNextRender(
       () => {

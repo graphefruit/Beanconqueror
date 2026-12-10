@@ -101,7 +101,8 @@ function knownScale(
 }
 
 /**
- * One of two scales (V5 T12): its state as words, what it is used for,
+ * The page of a scale (V5 T12): its state as words, what it is used for (only
+ * beside a second one),
  * keeping it connected in the background, connecting or disconnecting it now
  * (it keeps its role) and "Switch device" (the new one takes the role), the
  * live weight, the values that differ by brand (those of Acaia only for an
@@ -157,21 +158,28 @@ function knownScale(
             }
           </ion-label>
         </ion-item>
-        <ion-item
-          button
-          detail="true"
-          id="scale.useFor"
-          aria-haspopup="dialog"
-          [attr.aria-label]="
-            ('SCALE_ROLE.USE_FOR' | translate) + ', ' + (s.roleKey | translate)
-          "
-          (click)="chooseRole()"
-        >
-          <ion-label class="ion-text-wrap">
-            {{ 'SCALE_ROLE.USE_FOR' | translate }}
-            <p class="bq-state bq-state--value">{{ s.roleKey | translate }}</p>
-          </ion-label>
-        </ion-item>
+        <!-- A scale alone is for everything; there is nothing to choose. -->
+        @if (!s.alone) {
+          <ion-item
+            button
+            detail="true"
+            id="scale.useFor"
+            aria-haspopup="dialog"
+            [attr.aria-label]="
+              ('SCALE_ROLE.USE_FOR' | translate) +
+              ', ' +
+              (s.roleKey | translate)
+            "
+            (click)="chooseRole()"
+          >
+            <ion-label class="ion-text-wrap">
+              {{ 'SCALE_ROLE.USE_FOR' | translate }}
+              <p class="bq-state bq-state--value">
+                {{ s.roleKey | translate }}
+              </p>
+            </ion-label>
+          </ion-item>
+        }
         <ion-item>
           <ion-toggle
             id="scale.setup.stayConnected"
@@ -361,6 +369,7 @@ export class ScaleSetupComponent {
       role: setup.role,
       name: known.title,
       roleKey: ROLE_NAME_KEYS[setup.role],
+      alone: this.setups().length === 1,
       connected,
       searching: searchState === 'searching',
       searchKey: searchState && SEARCH_KEYS[searchState],

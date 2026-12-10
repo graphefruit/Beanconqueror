@@ -46,7 +46,8 @@ interface Screen {
 
 // A name without spaces, longer than a line at 320 px and 200 % text (B21 device test).
 const LONG_NAME = 'DIFLUIDMIRCROBALANCETI';
-const DEVICE_NAMES = '.bq-status .bq-oneline, .known-name';
+const DEVICE_NAMES =
+  '.bq-status .bq-oneline, .scale-status .bq-oneline, .known-name';
 
 const withLongScaleName = (data: FirstBrewData) => {
   const settings: StoredSettings = data.SETTINGS[0];
@@ -72,6 +73,20 @@ const fromDevices = (pane: string) => async (page: Page) => {
     .click();
   // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
   await expect(page.locator('app-device-page ion-content')).toBeVisible();
+};
+
+/** The page of the first scale, from the list of the scales. */
+const fromScaleList = async (page: Page) => {
+  await fromDevices('waage')(page);
+  // eslint-disable-next-line playwright/no-raw-locators -- the row is named by the scale, which the seed sets
+  const row = page.locator(
+    'app-device-page:not(.ion-page-hidden) [data-pane-page="waage-1"]',
+  );
+  await row.click();
+  await expect(
+    // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
+    page.locator('app-device-page:not(.ion-page-hidden) app-scale-setup'),
+  ).toBeVisible();
 };
 
 const CARD_MENU =
@@ -199,6 +214,16 @@ const SCREENS: Screen[] = [
     name: 'scale',
     open: fromDevices('waage'),
     rows: true,
+    seed: withLongScaleName,
+  },
+  {
+    name: 'page of a scale',
+    open: fromScaleList,
+    rows: true,
+    known: {
+      overflow:
+        'the head title, the name of the scale as one long word, reaches past the screen edge; Ionic ends it in "…"',
+    },
     seed: withLongScaleName,
     oneLine: DEVICE_NAMES,
   },

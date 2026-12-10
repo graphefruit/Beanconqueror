@@ -525,7 +525,7 @@ describe('scale-role-rules', () => {
   });
 
   describe('scaleTitle and scaleTypeOf', () => {
-    it('names a scale by its label or name, else by its id', () => {
+    it('names a scale by its label or name, the scale in use not yet listed by its type, else by its id', () => {
       const settings = settingsWith({
         scale_id: G,
         scale_type: ScaleType.DECENT,
@@ -533,7 +533,9 @@ describe('scale-role-rules', () => {
       });
       expect(scaleTitle(settings, E.toLowerCase())).toBe('Kitchen');
       expect(scaleTitle(settings, F)).toBe('Scale 0F');
-      expect(scaleTitle(settings, G)).toBe(G);
+      // As on the device page before: an older scale in use, not yet among the known devices.
+      expect(scaleTitle(settings, G)).toBe('DECENT');
+      expect(scaleTitle(settings, 'other')).toBe('other');
       expect(scaleTypeOf(settings, F)).toBe(ScaleType.LUNAR);
       expect(scaleTypeOf(settings, G)).toBe(ScaleType.DECENT);
       expect(scaleTypeOf(settings, 'other')).toBeNull();
