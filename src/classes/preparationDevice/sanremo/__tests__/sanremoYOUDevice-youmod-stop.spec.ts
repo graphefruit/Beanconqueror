@@ -460,4 +460,18 @@ describe('SanremoYOUDevice external stop of YOUmod (245) and its heartbeat (246)
       expect(keyTeaValues()).toEqual([246, 246]);
     });
   });
+
+  it('tells the machine nothing over key 221, which starves its Modbus queue', async () => {
+    socket.onopen({});
+    detectYoumod();
+    await tick(5000);
+    expect(
+      socket.send.calls
+        .allArgs()
+        .some(
+          ([data]) =>
+            (JSON.parse(String(data)) as { key?: number }).key === 221,
+        ),
+    ).toBeFalse();
+  });
 });

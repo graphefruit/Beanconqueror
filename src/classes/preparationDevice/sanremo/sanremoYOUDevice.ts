@@ -103,10 +103,6 @@ export class SanremoYOUDevice extends PreparationDevice {
   private _isConnected: boolean = false;
   private connectionURL: string = '';
   private websocketURL: string = '';
-  /**
-   * This timestamp makes sure that we just send all 250ms the weight and flow data to the machine
-   */
-  public sendingWeightAndFlowTimestamp = 0;
   public receivingDataFromWebsocketTimestamp = 0;
   public reconnectTries = 0;
   public keepAliveInterval = undefined;
@@ -505,10 +501,6 @@ export class SanremoYOUDevice extends PreparationDevice {
 
           // Every close cleared the detection; one from the runtime since then is kept, as the tags pause during a shot.
           this._isConnected = true;
-
-          setTimeout(() => {
-            this.sendJustAppConnectionToMachine();
-          }, 1000);
 
           this.clearKeepAliveInterval();
           this.keepAliveInterval = setInterval(() => {
@@ -944,63 +936,6 @@ export class SanremoYOUDevice extends PreparationDevice {
     }
   }
 
-  public sendJustAppConnectionToMachine() {
-    try {
-      /**Sending data to the WIFI module currently makes issues, so we disable it for now **/
-      //return;
-      if (this.isConnected()) {
-        /**
-         * We wait one second, because we want to give the machine some short delay, after initial connecting
-         */
-        const sendData = {
-          key: 221,
-          appScaleConnection: 1,
-          recipeWeightSetPoint: 0,
-          cupWeightFromExtScale: 0,
-          realTimeFlowCalcByTheScale: 0,
-        };
-        this.socket.send(JSON.stringify(sendData));
-      }
-    } catch (ex) {}
-  }
-
-  public sendActualWeightAndFlowDataToMachine(
-    _weight: number,
-    _flow: number,
-    _targetBrewByWeight: number,
-  ) {
-    /**Sending data to the WIFI module currently makes issues, so we disable it for now **/
-    //return;
-    if (Date.now() - this.sendingWeightAndFlowTimestamp < 200) {
-      return;
-    } else {
-    }
-    this.sendingWeightAndFlowTimestamp = Date.now();
-
-    if (this.isConnected()) {
-      if (this.sanremoShotData?.statusPhase !== 0) {
-        //this.logInfo('Sending weight data to machine:', sendData);
-        //When we try to reconnect could be that we send in the sequence while disconnected and get an error.
-        try {
-          if (this.socket) {
-            /**
-             * This data shall just be sent to the machine, when the brew-by-weight is active, else use the sendJustAppConnectionToMachine
-             */
-            const sendData = {
-              key: 221,
-              appScaleConnection: 2,
-              recipeWeightSetPoint: _targetBrewByWeight,
-              cupWeightFromExtScale: _weight,
-              realTimeFlowCalcByTheScale: _flow,
-            };
-            this.socket.send(JSON.stringify(sendData));
-          }
-        } catch (ex) {}
-      } else {
-        this.sendJustAppConnectionToMachine();
-      }
-    }
-  }
   public isConnected(): boolean {
     if (this.socket) {
       if (this.socket.readyState === 0 || this.socket.readyState === 1) {

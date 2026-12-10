@@ -6,7 +6,6 @@ import {
 import {
   hasShotEndedByPressure,
   hasShotEndedByWeight,
-  latestWeightAndFlow,
   machineFlow,
   scaleShowsShotEnd,
   ShotEndByWeight,
@@ -198,22 +197,6 @@ describe('shot end rules', () => {
 
     it('keeps running with 40 weights or fewer', () => {
       expect(scaleShowsShotEnd(weights(...repeat(20, 39), 0))).toBeFalse();
-    });
-  });
-
-  describe('latestWeightAndFlow', () => {
-    it('takes the newest values', () => {
-      expect(latestWeightAndFlow(weights(1, 2), flows(3, 4))).toEqual({
-        weight: 2,
-        flow: 4,
-      });
-    });
-
-    it('has no values before the first reading', () => {
-      expect(latestWeightAndFlow([], [])).toEqual({
-        weight: undefined,
-        flow: undefined,
-      });
     });
   });
 

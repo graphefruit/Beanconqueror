@@ -123,7 +123,6 @@ import {
 import {
   hasShotEndedByPressure,
   hasShotEndedByWeight,
-  latestWeightAndFlow,
   machineFlow,
   scaleShowsShotEnd,
   shotEndMinimumWeight,
@@ -3370,22 +3369,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
             };
             this.__setFlowProfile(passVal);
           }
-        }
-        if (this.baristamode) {
-          //sendActualWeightAndFlowDataToMachine
-
-          const { weight, flow } = latestWeightAndFlow(
-            this.flow_profile_raw.weight,
-            this.flow_profile_raw.realtimeFlow,
-          );
-          (
-            this.brewComponent.brewBrewingPreparationDeviceEl
-              .preparationDevice as SanremoYOUDevice
-          ).sendActualWeightAndFlowDataToMachine(
-            weight,
-            flow,
-            this.baristaModeTargetWeight,
-          );
         }
       });
 

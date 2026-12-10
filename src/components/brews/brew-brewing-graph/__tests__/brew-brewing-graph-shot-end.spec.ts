@@ -317,7 +317,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
       getShotReference: () => { kind: 'unknown' };
       getResidualLagTime: () => number;
       getResidualLagTimeByProgram: () => number;
-      sendActualWeightAndFlowDataToMachine: jasmine.Spy;
       connectToSocket: () => Promise<boolean>;
       holdWeightStop: () => () => void;
     };
@@ -331,9 +330,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         getShotReference: () => ({ kind: 'unknown' }),
         getResidualLagTime: () => 1,
         getResidualLagTimeByProgram: () => 1,
-        sendActualWeightAndFlowDataToMachine: jasmine.createSpy(
-          'sendActualWeightAndFlowDataToMachine',
-        ),
         connectToSocket: () => Promise.resolve(true),
         holdWeightStop: () => () => undefined,
       };
@@ -388,25 +384,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
       expect(component.baristaModeTargetWeight).toBeUndefined();
       expect(shotEnded()).toBeTrue();
-    });
-
-    it('sends the latest weight and flow with the program weight', () => {
-      weigh(...repeat(0, 60), ...rise(0, 10));
-
-      const raw = internals().flow_profile_raw;
-      expect(
-        machine.sendActualWeightAndFlowDataToMachine,
-      ).toHaveBeenCalledTimes(raw.weight.length);
-      expect(
-        machine.sendActualWeightAndFlowDataToMachine.calls.mostRecent().args,
-      ).toEqual([
-        raw.weight[raw.weight.length - 1].actual_weight,
-        raw.realtimeFlow[raw.realtimeFlow.length - 1].flow_value,
-        36,
-      ]);
-      expect(
-        machine.sendActualWeightAndFlowDataToMachine.calls.mostRecent().args[1],
-      ).toBeGreaterThan(1);
     });
 
     describe('when the machine finishes', () => {
@@ -465,18 +442,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         expect(pausedBySanremo()).toBeFalse();
       });
     });
-  });
-
-  it('does not send weights to the machine outside barista mode', () => {
-    const send = jasmine.createSpy('sendActualWeightAndFlowDataToMachine');
-    prepDeviceEl.preparationDevice = {
-      sendActualWeightAndFlowDataToMachine: send,
-    };
-    component.attachToScaleWeightChange();
-
-    weigh(...rise(0, 4));
-
-    expect(send).not.toHaveBeenCalled();
   });
 
   describe('by pressure without a scale', () => {
