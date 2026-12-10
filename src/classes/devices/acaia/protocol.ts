@@ -99,7 +99,7 @@ export function acaiaTraits(name: string): AcaiaTraits {
   return {
     model,
     heartbeat: match?.[0] === HEARTBEAT_PREFIX,
-    hasTimer: model !== 'umbra' && model !== 'other',
+    hasTimer: model !== null && model !== 'umbra' && model !== 'other',
     timerItemLength: model === 'onyx' ? 4 : 3,
     unitOffset,
     decimalsFromStatus: model === 'cinco' || model === 'pyxis',
@@ -157,7 +157,7 @@ export type AssemblerResult =
 
 export const STATUS_MESSAGE = 0x08;
 export const EVENT_MESSAGE = 0x0c;
-export const TIMER_MESSAGE = 0x0d;
+const TIMER_MESSAGE = 0x0d;
 
 /** Finds the frames in the stream of notification values (section 3.2). */
 export class FrameAssembler {
@@ -250,7 +250,7 @@ export interface WeightItem {
   negative: boolean;
 }
 
-export type TimerState = 'ready' | 'running' | 'stopped';
+type TimerState = 'ready' | 'running' | 'stopped';
 
 export type EventItem =
   | WeightItem
