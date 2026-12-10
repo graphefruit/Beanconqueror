@@ -434,7 +434,7 @@ export class AcaiaScale {
         this.units = msg.units;
         this.auto_off = msg.autoOff;
         this.beep_on = msg.beepOn;
-        this.callback(EventType.SETTINGS);
+        this.callback(EventType.SETTINGS, this.battery);
       } else if (msg.type === MessageType.MESSAGE) {
         if (msg.msgType === ScaleMessageType.WEIGHT) {
           this.weight = msg.weight;

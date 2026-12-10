@@ -121,6 +121,7 @@ export class LunarScale extends BluetoothScale {
           command: SCALE_TIMER_COMMAND.RESET,
           data,
         });
+      case EventType.SETTINGS:
       case EventType.BATTERY:
         this.batteryLevel = Math.min(data as number, 100);
         return;
