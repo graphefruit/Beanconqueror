@@ -69,6 +69,18 @@ ion-button.button-solid.ion-color-accent ion-icon,
 ion-fab-button ion-icon {
   color: var(--bq-action-primary-contrast);
 }
+// The "+" of a list keeps 16 from the edges (V5 T4) like the redesigned
+// lists, not Ionic's 10.
+ion-fab.fab-vertical-bottom:not(.fab-edge) {
+  bottom: var(--bq-space-4);
+}
+ion-fab.fab-horizontal-end {
+  right: calc(var(--bq-space-4) + var(--ion-safe-area-right, 0px));
+}
+[dir='rtl'] ion-fab.fab-horizontal-end {
+  left: calc(var(--bq-space-4) + var(--ion-safe-area-left, 0px));
+  right: unset;
+}
 .ion-page {
   padding-bottom: constant(safe-area-inset-bottom);
   padding-bottom: env(safe-area-inset-bottom);
