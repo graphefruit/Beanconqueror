@@ -115,4 +115,32 @@ describe('ThumbComponent', () => {
     expect(getComputedStyle(image).position).toBe('absolute');
     expect(thumb().querySelector('ion-icon')).not.toBeNull();
   });
+
+  it('shows a picture of the app whole on the tile, and the drawing only until it has loaded', async () => {
+    fixture.componentInstance.image.set(
+      'assets/custom-ion-icons/beanconqueror-preparation-xenia.svg',
+    );
+    await settle();
+
+    const image = thumb().querySelector('img');
+    const style = getComputedStyle(image);
+    expect([style.width, style.height, style.objectFit]).toEqual([
+      '40px',
+      '40px',
+      'contain',
+    ]);
+    // A photo of a machine is cut out: the drawing would show through it.
+    const drawing = thumb().querySelector('ion-icon');
+    expect(getComputedStyle(drawing).visibility).toBe('visible');
+    image.dispatchEvent(new Event('load'));
+    await settle();
+    expect(getComputedStyle(drawing).visibility).toBe('hidden');
+
+    // Another picture shows the drawing again until it has loaded.
+    fixture.componentInstance.image.set(
+      'assets/custom-ion-icons/beanconqueror-preparation-move2.svg',
+    );
+    await settle();
+    expect(getComputedStyle(drawing).visibility).toBe('visible');
+  });
 });

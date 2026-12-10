@@ -2,6 +2,7 @@ import { WATER_TYPES } from '../../enums/water/waterTypes';
 import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IWater } from '../../interfaces/water/iWater';
 import { ListSegment } from '../core/archive-list';
+import { TypePicture } from '../core/list-picture';
 import { DeepReadonly } from '../core/read-only';
 
 /** Rules about waters for new code, as pure functions of store data. */
@@ -33,15 +34,22 @@ export function waterLists<W extends WaterFields<'name' | 'finished'>>(
 }
 
 /**
- * The picture of a profile in the list of profiles: its packing, made small
- * for lists (V4 K3: 96 px); custom water has none and shows the drop.
+ * The picture of a profile on its tile, over the drawing of water: its
+ * packing, made small for lists (V4 K3: 96 px); custom water has none and
+ * shows the drawing alone.
  */
-export function waterPicture(
-  type: WATER_TYPES | undefined,
-): string | undefined {
-  return type === undefined || type === WATER_TYPES.CUSTOM_WATER
-    ? undefined
-    : `assets/img/water-presets/${type.toLowerCase().replaceAll('_', '-')}.png`;
+export function waterPicture(type: WATER_TYPES | undefined): TypePicture {
+  const icon = 'beanconqueror-water';
+  const profile = Object.values(WATER_TYPES).find(
+    (known) => known === type && known !== WATER_TYPES.CUSTOM_WATER,
+  );
+  if (!profile) {
+    return { icon };
+  }
+  return {
+    icon,
+    image: `assets/img/water-presets/${profile.toLowerCase().replaceAll('_', '-')}.png`,
+  };
 }
 
 /** The unit of the TDS as the details show it, like "ppm". */

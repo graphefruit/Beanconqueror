@@ -190,7 +190,8 @@ interface PresetRow {
   readonly line: string;
   /** Name and values in words, without "·" (Plan 2.19). */
   readonly said: string;
-  readonly image: string | undefined;
+  readonly icon: string;
+  readonly image?: string;
 }
 
 /**
@@ -379,7 +380,7 @@ export class WaterFormComponent implements OnInit {
           ...waterSubline(fields, 0, this.words.said()).map(waterPartText),
           `${this.words.t(WATER_FIELD_LABELS.tds)} ${this.words.amountSaid(tds)}`,
         ].join(', '),
-        image: waterPicture(preset.type),
+        ...waterPicture(preset.type),
       };
     }),
   );

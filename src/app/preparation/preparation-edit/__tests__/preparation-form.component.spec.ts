@@ -400,6 +400,30 @@ describe('PreparationFormComponent', () => {
       expect(form().draft().style_type).toBe(PREPARATION_STYLE_TYPE.ESPRESSO);
     });
 
+    it('shows the drawing of the type, the photo of a machine in its place', async () => {
+      show({ type: PREPARATION_TYPES.V60 });
+      const picture = () => [
+        // Angular sets the name as a property, not as an attribute.
+        (
+          element().querySelector(
+            '#preparation-form-type .bq-illu ion-icon',
+          ) as { name?: string } | null
+        )?.name,
+        element()
+          .querySelector('#preparation-form-type .bq-illu img')
+          ?.getAttribute('src'),
+      ];
+      expect(picture()).toEqual(['beanconqueror-preparation-v60', undefined]);
+
+      sheetAnswers(PREPARATION_TYPES.SANREMO_YOU);
+      await click('#preparation-form-type');
+
+      expect(picture()).toEqual([
+        undefined,
+        'assets/custom-ion-icons/beanconqueror-preparation-sanremo-you.svg',
+      ]);
+    });
+
     it('keeps a style chosen in its sheet when the type changes', async () => {
       show({ type: PREPARATION_TYPES.V60 });
       sheetAnswers(PREPARATION_STYLE_TYPE.FULL_IMMERSION);

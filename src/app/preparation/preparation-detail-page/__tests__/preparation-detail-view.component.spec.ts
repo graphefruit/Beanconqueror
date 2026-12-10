@@ -170,6 +170,25 @@ describe('PreparationDetailViewComponent', () => {
     );
   });
 
+  it('shows the drawing of the type in the head, the photo of a machine in its place', async () => {
+    let root = (await render(v60())).nativeElement as HTMLElement;
+    expect(root.querySelector('.illu ion-icon')?.getAttribute('name')).toBe(
+      'beanconqueror-preparation-v60',
+    );
+    expect(root.querySelector('.illu img')).toBeNull();
+
+    root = (await render(v60({ type: PREPARATION_TYPES.XENIA })))
+      .nativeElement as HTMLElement;
+    expect(root.querySelector('.illu ion-icon')).toBeNull();
+    expect(root.querySelector('.illu img')?.getAttribute('src')).toBe(
+      'assets/custom-ion-icons/beanconqueror-preparation-xenia.svg',
+    );
+    // The small card of the last success keeps the drawing.
+    expect(root.querySelector('.success .sil')?.getAttribute('name')).toBe(
+      'beanconqueror-preparation-portafilter',
+    );
+  });
+
   it('shows no photo area without a photo', async () => {
     const root = (await render(v60())).nativeElement as HTMLElement;
 
