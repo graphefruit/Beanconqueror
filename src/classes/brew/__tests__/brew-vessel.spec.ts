@@ -1,6 +1,7 @@
 import { Subject } from 'rxjs';
 
 import { UIVesselStorage } from '../../../services/uiVesselStorage';
+import { hasLegacyVessel } from '../../../stores/vessels/vessel-migration-rules';
 import type { StorageClass } from '../../storageClass';
 import { Brew, BrewInstanceHelper } from '../brew';
 
@@ -45,6 +46,15 @@ describe('Brew.getVessel', () => {
 
     expect(vessel?.name).toBe('Carafe');
     expect(vessel?.weight).toBe(300);
+  });
+
+  it('holds its vessel as a uuid only, so no new brew needs the data update', () => {
+    // Every brew made in the app (form, repeat, shared link, shot or
+    // Visualizer import) starts as a new Brew.
+    const brew = JSON.parse(JSON.stringify(new Brew()));
+
+    expect(brew.vessel).toBe('');
+    expect(hasLegacyVessel(brew)).toBeFalse();
   });
 
   it('has none without a vessel or when it is gone', () => {

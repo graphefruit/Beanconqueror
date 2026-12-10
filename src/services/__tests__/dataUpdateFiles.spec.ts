@@ -8,6 +8,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { FAILED_DATA_UPDATE_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
 import { StorageClass } from '../../classes/storageClass';
+import { hasLegacyVessel } from '../../stores/vessels/vessel-migration-rules';
 import {
   createLegacyBackup,
   createLegacyData,
@@ -263,6 +264,109 @@ describe('The data updates after an import of an 8.x backup', () => {
       }[]
     ).find((_brew) => _brew.config.uuid === LEGACY_OLD_FORMS_BREW_UUID);
     expect(stored?.vessel).toBe(vessels[0].config.uuid);
+  });
+});
+
+describe('The vessels of the brews of a backup', () => {
+  beforeEach(() => {
+    spyOn(
+      StorageClass.prototype as unknown as {
+        showAlertSafely: () => Promise<void>;
+      },
+      'showAlertSafely',
+    ).and.resolveTo();
+  });
+
+  type StoredBrew = Record<string, unknown> & { config: { uuid: string } };
+  interface StoredVessel {
+    name: string;
+    weight: number;
+    config: { uuid: string };
+  }
+
+  function brewsOf(_device: Installation): StoredBrew[] {
+    return _device.data.get('BREWS') as StoredBrew[];
+  }
+
+  it('get their vessel from the list at the start after an 8.x backup was restored', async () => {
+    // A restore at the start stores the backup before the collections are
+    // read; its VERSION entry leaves UPDATE_20 open.
+    const device = await startInstallation(
+      createLegacyBackup(),
+      jasmine.createSpy('backup').and.resolveTo(true),
+    );
+
+    await TestBed.inject(UIUpdate).checkUpdate();
+
+    const [carafe] = device.data.get('VESSEL') as StoredVessel[];
+    expect(carafe).toEqual(
+      jasmine.objectContaining({ name: 'Carafe', weight: 300.5 }),
+    );
+    const brew = brewsOf(device).find(
+      (_brew) => _brew.config.uuid === LEGACY_OLD_FORMS_BREW_UUID,
+    );
+    expect(brew?.vessel).toBe(carafe.config.uuid);
+    expect(brewsOf(device).filter(hasLegacyVessel)).toEqual([]);
+  });
+
+  it('get one vessel each when the backup holds moved and old brews and says the update is done', async () => {
+    const backup = createLegacyData({
+      brews: 4,
+      beans: 1,
+      dataUpdatesDone: 20,
+    });
+    Object.assign(backup.VESSEL[0], { name: 'Carafe', weight: 300.5 });
+    const [moved, oldCarafe, oldMug, otherMug] = backup.BREWS as StoredBrew[];
+    moved.vessel = 'vessel-0';
+    delete oldCarafe.vessel;
+    Object.assign(oldCarafe, {
+      vessel_name: 'Carafe ',
+      vessel_weight: '300,5',
+    });
+    Object.assign(oldMug, { vessel_name: 'Mug', vessel_weight: 250 });
+    Object.assign(otherMug, { vessel_name: 'Mug', vessel_weight: '250' });
+    // The device holds other data, a vessel of the same name among it.
+    const onDevice = createLegacyData({
+      brews: 2,
+      beans: 1,
+      dataUpdatesDone: 20,
+    });
+    onDevice.VESSEL = [
+      {
+        ...onDevice.VESSEL[0],
+        name: 'Mug',
+        weight: 250,
+        config: { uuid: 'device-mug', unix_timestamp: 1 },
+      },
+    ];
+    const device = await startInstallation(
+      onDevice,
+      jasmine.createSpy('backup').and.resolveTo(true),
+    );
+
+    // As the import of the settings does it: store, read anew, update.
+    const result = await TestBed.inject(UIStorage).import(backup);
+    for (const type of STORAGES) {
+      await TestBed.inject<StorageClass>(type).reinitializeStorage();
+    }
+    await TestBed.inject(UIUpdate).checkUpdate(true);
+
+    expect(result).toEqual({ BACKUP: false });
+    const vessels = device.data.get('VESSEL') as StoredVessel[];
+    expect(vessels.map(({ name, weight }) => `${name} ${weight}`)).toEqual([
+      'Carafe 300.5',
+      ' 0',
+      'Mug 250',
+    ]);
+    const mug = vessels[2].config.uuid;
+    expect(mug).not.toBe('device-mug');
+    const vesselOf = (_uuid: string) =>
+      brewsOf(device).find((_brew) => _brew.config.uuid === _uuid)?.vessel;
+    expect(vesselOf(moved.config.uuid)).toBe('vessel-0');
+    expect(vesselOf(oldCarafe.config.uuid)).toBe('vessel-0');
+    expect(vesselOf(oldMug.config.uuid)).toBe(mug);
+    expect(vesselOf(otherMug.config.uuid)).toBe(mug);
+    expect(brewsOf(device).filter(hasLegacyVessel)).toEqual([]);
   });
 });
 
