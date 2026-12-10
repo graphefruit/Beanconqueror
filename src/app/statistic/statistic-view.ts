@@ -14,6 +14,7 @@ import {
   markHeights,
   oneYear,
   perDayTable,
+  ratingHasStar,
   restLine,
   seriesSummary,
   topRows,
@@ -339,22 +340,24 @@ function barRows(
 ): NonNullable<CardView['bars']> {
   const { texts } = context;
   const rating = kind === 'rating';
+  const star = rating && ratingHasStar(context.ratingMax);
+  const scale = number(texts, context.ratingMax);
   const { top, rest, max } = topRows(rows);
   const unit: Quantity =
     kind === 'preparation' || kind === 'mill' ? 'BREWS' : 'BEANS';
   const said = (value: number) =>
     rating
-      ? texts.translate('STATISTIC_RATING_SAY', {
-          value: number(texts, value, 1),
-          max: number(texts, context.ratingMax),
-        })
+      ? texts.translate(
+          star ? 'STATISTIC_RATING_SAY' : 'STATISTIC_RATING_SAY_POINTS',
+          { value: number(texts, value, 1), max: scale },
+        )
       : words(texts, quantity(unit, value));
   return {
     rows: top.map((row, index) => ({
       key: `${index}`,
       label: row.label,
-      shown: number(texts, row.value, 1),
-      star: rating,
+      shown: number(texts, row.value, 1) + (rating && !star ? `/${scale}` : ''),
+      star,
       say: `, ${said(row.value)}`,
       width: Math.max(
         2,

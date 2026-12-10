@@ -191,6 +191,31 @@ describe('statistic views', () => {
     expect(view.table?.head).toEqual(['Country', 'Rating (of 5)']);
   });
 
+  it('shows a rating of a scale above 5 as points without a star', () => {
+    const view = chartView(
+      'beans.ratingByCountry',
+      {
+        kind: 'bars',
+        category: 'rating',
+        rows: [
+          { label: 'Kenya', value: 8.54 },
+          { label: 'Peru', value: 6 },
+        ],
+      },
+      context({ ratingMax: 10 }),
+    );
+    expect(view.say).toBe('Rated in 2 countries, best Kenya with 8.5 of 10.');
+    expect(view.bars?.rows[0]).toEqual(
+      jasmine.objectContaining({
+        shown: '8.5/10',
+        star: false,
+        say: ', 8.5 of 10',
+        width: 85,
+      }),
+    );
+    expect(view.table?.head).toEqual(['Country', 'Rating (of 10)']);
+  });
+
   it('gathers more than five rated countries without a sum', () => {
     const view = chartView(
       'beans.ratingByCountry',

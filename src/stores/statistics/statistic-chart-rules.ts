@@ -40,6 +40,14 @@ const REST: Readonly<Record<CategoryKind, string>> = {
 const EMPTY: TranslatedText = { key: 'STATISTIC_SAY_EMPTY', params: {} };
 
 /**
+ * Whether a rating of a scale up to `max` stands as a star and its number;
+ * above 5 it stands as points ("8.5/10"), as stars do not work there.
+ */
+export function ratingHasStar(max: number): boolean {
+  return max <= 5;
+}
+
+/**
  * How many of `items` have each value, an item once per value; the most
  * first, of equal counts the one seen first. Blank values are left out;
  * `without` counts the items that have none but blank ones.
@@ -129,8 +137,12 @@ export function chartSummary(
     return EMPTY;
   }
   const tie = rows.length > 1 && rows[1].value === rows[0].value;
+  const say =
+    kind === 'rating' && max !== undefined && !ratingHasStar(max)
+      ? `${SAY[kind]}_POINTS`
+      : SAY[kind];
   return {
-    key: tie ? `${SAY[kind]}_TIE` : pluralKey(SAY[kind], rows.length),
+    key: tie ? `${say}_TIE` : pluralKey(say, rows.length),
     params: {
       total,
       count: rows.length,
