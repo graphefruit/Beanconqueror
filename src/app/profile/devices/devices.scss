@@ -80,12 +80,12 @@ ion-accordion {
   }
 }
 
-/* "· connected" stays together, so no line ends on the separator. */
-.bq-nowrap {
-  white-space: nowrap;
+// "+ Add a second scale": the sign close to its text and the row a little
+// higher than the rows of a setting, as in the concept (52).
+ion-list.bq-rows ion-item.add-second {
+  --min-height: calc(var(--bq-space-12) + var(--bq-space-1));
 }
 
-// "+ Add a second scale": the sign close to its text, as in the concept.
 .add-second ion-icon[slot='start'] {
   margin-inline-end: var(--bq-space-2);
 }

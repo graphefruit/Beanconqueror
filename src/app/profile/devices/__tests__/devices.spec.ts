@@ -369,6 +369,11 @@ describe('devices group', () => {
       expect(
         rows.map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
       ).toEqual(['Decent Scale for everything · not connected']);
+      // The separator sticks to the state, whose words may still wrap: a
+      // state kept in one line would run out of the row at 200 %.
+      expect(rows[0].querySelector('.bq-state')?.textContent).toBe(
+        'for everything · not connected',
+      );
       expect(rowName(rows[0])).toBe(
         'Decent Scale, for everything, not connected',
       );
