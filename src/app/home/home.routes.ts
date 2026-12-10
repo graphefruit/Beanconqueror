@@ -163,6 +163,21 @@ export const routes: Routes = [
       import('../water-section/water/water-detail/water-detail.page'),
   },
   {
+    path: 'profile/vessels',
+    loadComponent: () => import('../vessel/vessel.page'),
+    // As the waters: a form beside the list asks first, Back leaves the
+    // archive first.
+    canDeactivate: [backLeavesArchiveFirst],
+  },
+  {
+    path: 'profile/vessels/order',
+    loadComponent: () => import('../vessel/vessel-order/vessel-order.page'),
+  },
+  {
+    path: 'profile/vessels/:uuid',
+    loadComponent: () => import('../vessel/vessel-detail/vessel-detail.page'),
+  },
+  {
     path: 'profile/graph',
     loadComponent: () => import('../graph-section/graph/graph.page'),
   },

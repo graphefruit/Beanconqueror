@@ -43,6 +43,8 @@ interface DeleteSheetTexts {
   titlePlural?: string;
   textPlural?: string;
   params?: Readonly<Record<string, unknown>>;
+  /** A button "Cancel" below deleting, besides × in the head. */
+  cancel?: boolean;
 }
 
 /** The role the sheet closes with when one of its answers was chosen. */
@@ -106,6 +108,15 @@ const CHOSEN = 'chosen';
           <ion-icon slot="start" name="trash-outline" aria-hidden="true" />
           {{ remove().key | translate: remove().params }}
         </ion-button>
+        @if (cancel()) {
+          <ion-button
+            class="bq-text cancel"
+            fill="clear"
+            (click)="close($event.target, undefined)"
+          >
+            {{ 'CANCEL' | translate }}
+          </ion-button>
+        }
       </div>
     </ion-content>
   `,
@@ -120,6 +131,7 @@ export class DeleteSheetComponent {
   public readonly textPlural = input('DELETE_SHEET_TEXT');
   /** Further parameters of the texts, such as the name. */
   public readonly params = input<Readonly<Record<string, unknown>>>({});
+  public readonly cancel = input(false);
 
   protected readonly title = computed(() =>
     countKey(this.titlePlural(), this.brews(), this.params()),

@@ -26,18 +26,27 @@
       </ion-radio-group>
     </ion-list>
   </fieldset>
-  <fieldset class="order">
-    <legend class="legend">{{ 'LIST_FILTER_ORDER' | translate }}</legend>
-    <ion-list class="bq-rows">
-      <ion-radio-group [value]="order()" (ionChange)="chooseOrder($event.detail.value)">
-        @for (label of orders(); track $index) {
-          <ion-item lines="full">
-            <ion-radio [value]="'' + $index" justify="start" labelPlacement="end">{{ label }}</ion-radio>
-          </ion-item>
-        }
-      </ion-radio-group>
+  @if (arranging()) {
+    <!-- The custom sort has no order; it is set on a page of its own (V5 T13). -->
+    <ion-list class="bq-rows order">
+      <ion-item lines="full" button detail="true" class="arrange" (click)="close($event.target, true, true)">
+        {{ model().arrange?.label }}
+      </ion-item>
     </ion-list>
-  </fieldset>
+  } @else {
+    <fieldset class="order">
+      <legend class="legend">{{ 'LIST_FILTER_ORDER' | translate }}</legend>
+      <ion-list class="bq-rows">
+        <ion-radio-group [value]="order()" (ionChange)="chooseOrder($event.detail.value)">
+          @for (label of orders(); track $index) {
+            <ion-item lines="full">
+              <ion-radio [value]="'' + $index" justify="start" labelPlacement="end">{{ label }}</ion-radio>
+            </ion-item>
+          }
+        </ion-radio-group>
+      </ion-list>
+    </fieldset>
+  }
   @if (model().shows.length > 0) {
     <fieldset class="apart">
       <legend class="legend">{{ 'LIST_FILTER_SHOW' | translate }}</legend>

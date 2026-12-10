@@ -96,4 +96,33 @@ describe('DeleteSheetComponent', () => {
       'Aus 1270 Brühungen entfernen',
     );
   });
+
+  it('offers "Cancel" as its last answer only where asked, which closes without one', async () => {
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+    });
+    const fixture = TestBed.createComponent(DeleteSheetComponent);
+    fixture.componentRef.setInput('brews', 2);
+    fixture.componentRef.setInput('deletePlural', 'VESSEL_DELETE');
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('ion-button.cancel')).toBeNull();
+
+    fixture.componentRef.setInput('cancel', true);
+    fixture.detectChanges();
+    const modal = document.createElement('ion-modal');
+    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    (modal as unknown as { dismiss: typeof dismiss }).dismiss = dismiss;
+    modal.appendChild(element);
+    const buttons = [...element.querySelectorAll<HTMLElement>('ion-button')];
+
+    expect(buttons.map((button) => button.textContent.trim())).toEqual([
+      'DELETE_SHEET_ARCHIVE',
+      'VESSEL_DELETE_OTHER',
+      'CANCEL',
+    ]);
+    buttons[2].click();
+    await fixture.whenStable();
+    expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+  });
 });

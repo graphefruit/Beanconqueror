@@ -72,15 +72,30 @@ export interface EquipmentKind<E> {
   readonly texts: string;
   /** The brews and the last use of each entry, by uuid. */
   readonly usage: Signal<ReadonlyMap<string, EquipmentUsage>>;
+  /**
+   * A list with a custom sort as well (V5 T13): its sort is kept in the
+   * settings, "Custom sort" orders by `sorted`, and "Set sort order" in the
+   * sheet opens the page of `arrange`.
+   */
+  readonly ownOrder?: OwnOrder<E>;
 }
 
-/** The sorts of the sheet "Sort and filter" (V4 C6). */
+/** The sorts of the sheet "Sort and filter" (V4 C6), and the custom one. */
 const SORTS: readonly UsageSort[] = ['name', 'lastUsed', 'brews'];
+export type EquipmentSort = UsageSort | 'own';
 
-/** The sort of the list and its direction. */
-interface ListOrder {
-  readonly sort: UsageSort;
+/** The sort of the list and its direction; the custom sort has none. */
+export interface ListOrder {
+  readonly sort: EquipmentSort;
   readonly reversed: boolean;
+}
+
+/** How a list with a custom sort keeps and shows it. */
+export interface OwnOrder<E> {
+  readonly order: Signal<ListOrder>;
+  save(order: ListOrder): void;
+  sorted(entries: readonly E[]): E[];
+  arrange(): Promise<void>;
 }
 
 /**
@@ -152,7 +167,13 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   private readonly chosen = signal<ListSegment>('open');
   /** By name, as always; the sheet changes it while the page is open. */
-  private readonly order = signal<ListOrder>({ sort: 'name', reversed: false });
+  private readonly localOrder = signal<ListOrder>({
+    sort: 'name',
+    reversed: false,
+  });
+  private readonly order = computed(
+    () => this.kind.ownOrder?.order() ?? this.localOrder(),
+  );
   public readonly query = signal('');
   /** The uuids of the open cards. */
   public readonly open = signal<ReadonlySet<string>>(new Set());
@@ -188,6 +209,12 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       this.kind.entries().filter((entry) => !hidden.has(entry.config.uuid)),
     );
     const { sort, reversed } = this.order();
+    const own = this.kind.ownOrder;
+    if (sort === 'own') {
+      return own
+        ? { open: own.sorted(lists.open), archive: own.sorted(lists.archive) }
+        : lists;
+    }
     // By name the kind sorts in the language; the brews of the entries are
     // read only for a sort by use.
     if (sort === 'name') {
@@ -246,7 +273,9 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     }
     const { sort, reversed } = this.order();
     return this.translate.instant('LIST_FILTER_SAY', {
-      order: this.translate.instant(orderKey(sort, reversed)),
+      order: this.translate.instant(
+        sort === 'own' ? 'LIST_SORT_OWN' : orderKey(sort, reversed),
+      ),
     }) as string;
   });
   /** The entries shown, by name. */
@@ -367,10 +396,19 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     if (!chosen) {
       return;
     }
-    this.order.set({
-      sort: chosen.sort as UsageSort,
-      reversed: chosen.reversed,
-    });
+    const order = {
+      sort: chosen.sort as EquipmentSort,
+      reversed: chosen.sort === 'own' ? false : chosen.reversed,
+    };
+    if (this.kind.ownOrder) {
+      this.kind.ownOrder.save(order);
+    } else {
+      this.localOrder.set(order);
+    }
+    if (chosen.arrange) {
+      await this.kind.ownOrder?.arrange();
+      return;
+    }
     if (chosen.show !== this.segment()) {
       this.showSegment(chosen.show as ListSegment);
       return;
@@ -394,15 +432,27 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       open: this.lists().open.length,
       archive: this.archiveCount(),
     };
+    const own = this.kind.ownOrder
+      ? [{ value: 'own', label: t('LIST_SORT_OWN') }]
+      : [];
     return {
-      sorts: SORTS.map((value) => ({
-        value,
-        label: t(`PREPARATION_LIST_SORT_${value.toUpperCase()}`),
-      })),
-      orders: (value) => [
-        t(orderKey(value as UsageSort, false)),
-        t(orderKey(value as UsageSort, true)),
+      sorts: [
+        ...SORTS.map((value) => ({
+          value,
+          label: t(`PREPARATION_LIST_SORT_${value.toUpperCase()}`),
+        })),
+        ...own,
       ],
+      orders: (value) =>
+        value === 'own'
+          ? ['', '']
+          : [
+              t(orderKey(value as UsageSort, false)),
+              t(orderKey(value as UsageSort, true)),
+            ],
+      arrange: this.kind.ownOrder
+        ? { sort: 'own', label: t('LIST_SORT_SET') }
+        : undefined,
       shows: this.archiveShown()
         ? (['open', 'archive'] as const).map((value) => ({
             value,

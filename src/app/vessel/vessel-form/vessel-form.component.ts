@@ -1,0 +1,304 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
+import {
+  form,
+  FormField,
+  provideSignalFormsConfig,
+  requiredError,
+  validate,
+} from '@angular/forms/signals';
+
+import {
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonFooter,
+  IonHeader,
+  IonIcon,
+  IonInput,
+  IonModalToken,
+  IonToolbar,
+  ModalController,
+} from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { closeOutline } from 'ionicons/icons';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { storedOrReported } from '../../../classes/storedOrReported';
+import { IVessel } from '../../../interfaces/vessel/iVessel';
+import {
+  isBlank,
+  RequiredFields,
+} from '../../../services/a11y/required-fields.service';
+import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIToast } from '../../../services/uiToast';
+import { gramsOfText } from '../../../stores/brews/brew-bean-form-rules';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import { VesselCommands } from '../../../stores/vessels/vessel-commands';
+import { whenShown } from '../../settings/group/focus-setting';
+import { VesselWording } from '../vessel-wording';
+
+/** What the form edits: the name and the empty weight as typed. */
+interface VesselDraft {
+  name: string;
+  weight: string;
+}
+
+function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
+  return {
+    name: vessel?.name ?? '',
+    weight: vessel && vessel.weight > 0 ? String(vessel.weight) : '',
+  };
+}
+
+/**
+ * New vessel and edit vessel in one form (V5 T13): its name and its empty
+ * weight, in a modal on a phone and beside the list on a wide tablet: in a
+ * modal it closes the modal, elsewhere it says `closed`. A change applies to
+ * every brew with the vessel at once, which the form says; the beverage
+ * quantities stay. Closing with changes asks first (DiscardGuard).
+ */
+@Component({
+  selector: 'app-vessel-form',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
+  providers: [
+    // Ionic copies the ng- classes of a field into the ion- classes that show
+    // its error text.
+    provideSignalFormsConfig({
+      classes: {
+        'ng-invalid': (field) => field.state().invalid(),
+        'ng-touched': (field) => field.state().touched(),
+      },
+    }),
+  ],
+  imports: [
+    TranslatePipe,
+    FormField,
+    IonButton,
+    IonButtons,
+    IonContent,
+    IonFooter,
+    IonHeader,
+    IonIcon,
+    IonInput,
+    IonToolbar,
+  ],
+  styleUrl: '../../equipment/equipment-form.scss',
+  styles: `
+    .bq-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--bq-space-3);
+      margin-top: var(--bq-space-1);
+    }
+
+    .applies {
+      margin: var(--bq-space-2) var(--bq-gutter) 0;
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+  `,
+  template: `
+    <ion-header>
+      <ion-toolbar class="bq-head">
+        <ion-buttons slot="start">
+          <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+            <ion-icon
+              slot="icon-only"
+              name="close-outline"
+              aria-hidden="true"
+            />
+          </ion-button>
+        </ion-buttons>
+        <!-- Not ion-title: the title grows with the text and may wrap (V5 3.2). -->
+        <div class="bq-form-title">
+          <span
+            id="vessel-form-title"
+            role="heading"
+            tabindex="-1"
+            [attr.aria-level]="headingLevel"
+            >{{ title() | translate }}</span
+          >
+        </div>
+      </ion-toolbar>
+    </ion-header>
+    <ion-content>
+      <div class="bq-card">
+        <div class="bq-field-group">
+          <span class="bq-field-label" id="vessel-form-name-label">{{
+            'NAME' | translate
+          }}</span>
+          <ion-input
+            class="bq-field"
+            id="vessel-form-name"
+            aria-labelledby="vessel-form-name-label"
+            [formField]="vesselForm.name"
+            [errorText]="'NAME_REQUIRED' | translate"
+            spellcheck="false"
+            autocapitalize="sentences"
+            required
+          />
+        </div>
+        <div class="bq-field-group">
+          <span class="bq-field-label" id="vessel-form-weight-label">{{
+            'VESSEL.EMPTY_WEIGHT_GRAMS' | translate
+          }}</span>
+          <ion-input
+            class="bq-field"
+            id="vessel-form-weight"
+            aria-labelledby="vessel-form-weight-label"
+            [formField]="vesselForm.weight"
+            inputmode="decimal"
+            type="text"
+          />
+        </div>
+      </div>
+      @if (applies(); as text) {
+        <p class="applies">{{ text }}</p>
+      }
+    </ion-content>
+    <ion-footer class="ion-no-border">
+      <div class="bq-btnline">
+        <ion-button class="bq-primary" color="accent" (click)="save()">{{
+          'SAVE' | translate
+        }}</ion-button>
+      </div>
+    </ion-footer>
+  `,
+})
+export class VesselFormComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  // Not `modal`: Ionic reserves that name on the component of a modal.
+  private readonly hostModal = inject(IonModalToken, { optional: true });
+  private readonly words = inject(VesselWording);
+  private readonly usage = inject(BrewUsageStore);
+  private readonly requiredFields = inject(RequiredFields);
+  private readonly commands = inject(VesselCommands);
+  private readonly uiToast = inject(UIToast);
+  private readonly uiAlert = inject(UIAlert);
+
+  public static readonly COMPONENT_ID = 'vessel-form';
+
+  /** The form as a full screen modal, which guards its own closing. */
+  public static async open(
+    modalController: ModalController,
+    props: { vessel?: DeepReadonly<IVessel> },
+  ): Promise<void> {
+    const modal = await modalController.create({
+      component: VesselFormComponent,
+      id: VesselFormComponent.COMPONENT_ID,
+      componentProps: props,
+    });
+    await modal.present();
+    await modal.onWillDismiss();
+  }
+
+  /** The vessel to edit; none for a new one. */
+  public readonly vessel = input<DeepReadonly<IVessel> | undefined>(undefined);
+  /** The form is done, `true` when it saved. */
+  public readonly closed = output<boolean>();
+
+  /** Beside the list, below the title of the page. */
+  protected readonly headingLevel = this.hostModal ? 1 : 2;
+  protected readonly title = computed(() =>
+    this.vessel() ? 'VESSEL.FORM_EDIT' : 'VESSEL.FORM_NEW',
+  );
+
+  private readonly initialDraft = computed(() => draftOf(this.vessel()));
+  protected readonly draft = linkedSignal(() => this.initialDraft());
+  protected readonly vesselForm = form(this.draft, (path) => {
+    // Only spaces are no name either.
+    validate(path.name, ({ value }) =>
+      isBlank(value()) ? requiredError() : undefined,
+    );
+  });
+
+  /** "Applies to all 312 brews with this vessel", when editing one with brews. */
+  protected readonly applies = computed(() => {
+    const vessel = this.vessel();
+    const brews = vessel
+      ? (this.usage.byVessel().get(vessel.config.uuid)?.brews ?? 0)
+      : 0;
+    return brews > 0
+      ? this.words.t(`VESSEL.APPLIES_${brews === 1 ? 'ONE' : 'OTHER'}`, {
+          count: this.words.number(brews),
+        })
+      : '';
+  });
+
+  private readonly guard = injectDiscardGuard({
+    question: 'VESSEL.FORM_DISCARD_CONFIRM',
+    changed: () =>
+      JSON.stringify(this.draft()) !== JSON.stringify(this.initialDraft()),
+    close: () => this.leave(false),
+  });
+
+  public constructor() {
+    addIcons({ closeOutline });
+    // In a modal, Ionic moves the focus to the modal once it is presented;
+    // beside the list nothing does, so the form is read from its title.
+    afterNextRender(() => {
+      const title =
+        this.host.nativeElement.querySelector<HTMLElement>(
+          '#vessel-form-title',
+        );
+      if (!this.hostModal && title) {
+        void whenShown(title).then(() => title.focus());
+      }
+    });
+  }
+
+  /** "×", Android back and Escape: asks first when something changed. */
+  public close(): Promise<void> {
+    return this.guard.confirmDismiss();
+  }
+
+  /** Beside the list: whether another vessel may replace the form. */
+  public confirmLeave(): Promise<boolean> {
+    return this.guard.confirmLeave();
+  }
+
+  protected async save(): Promise<void> {
+    if (this.vesselForm.name().invalid()) {
+      this.vesselForm.name().markAsTouched();
+      await this.requiredFields.report(this.host.nativeElement);
+      return;
+    }
+    const fields = {
+      name: this.draft().name.trim(),
+      weight: gramsOfText(this.draft().weight),
+    };
+    const stored = this.vessel();
+    const saved = await storedOrReported(this.uiAlert, async () =>
+      stored
+        ? this.commands.edit(stored.config.uuid, fields)
+        : (await this.commands.add(fields)) !== undefined,
+    );
+    if (!saved) {
+      return;
+    }
+    void this.uiToast.showInfoToast(
+      stored ? 'VESSEL.TOAST_EDITED' : 'VESSEL.TOAST_ADDED',
+    );
+    await this.leave(true);
+  }
+
+  private async leave(saved: boolean): Promise<void> {
+    this.closed.emit(saved);
+    await this.hostModal?.dismiss(undefined, saved ? 'saved' : 'closed');
+  }
+}
