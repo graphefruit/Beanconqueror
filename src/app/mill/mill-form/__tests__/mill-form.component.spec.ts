@@ -154,7 +154,10 @@ describe('MillFormComponent', () => {
     expect(scale.properties['model']?.scale.kind).toBe('micron');
 
     scale.triggerEventHandler('showUnfit');
-    await fixture.whenStable();
+    // The brew helper is loaded on demand.
+    for (let tick = 0; tick < 100 && !showAssociatedBrews.calls.any(); tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     expect(showAssociatedBrews).toHaveBeenCalledOnceWith('c40', 'mill', {
       narrowing: {
         unfitting: { kind: 'micron', step: 1, min: 0, max: 1000 },

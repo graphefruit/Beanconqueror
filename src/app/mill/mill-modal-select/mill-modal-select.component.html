@@ -52,7 +52,7 @@
           @for (choice of group.choices; track choice.mill.config.uuid) {
             @for (burr of choice.burrs; track burr.burr) {
               <ion-item tappable>
-                <ion-radio justify="start" label-placement="end" [value]="burr.key">
+                <ion-radio justify="start" label-placement="end" [value]="burr.key" (click)="retap(burr.key)">
                   <div class="choice-label">{{ burr.label }}</div>
                   <p>
                     {{ "LAST_USED_GRIND_SIZE_SETTING" | translate }}:
@@ -63,7 +63,12 @@
               </ion-item>
             } @empty {
               <ion-item tappable>
-                <ion-radio justify="start" label-placement="end" [value]="choice.mill.config.uuid">
+                <ion-radio
+                  justify="start"
+                  label-placement="end"
+                  [value]="choice.mill.config.uuid"
+                  (click)="retap(choice.mill.config.uuid)"
+                >
                   <ng-container [ngTemplateOutlet]="millInformationCard" [ngTemplateOutletContext]="{ choice }" />
                 </ion-radio>
                 <ng-container [ngTemplateOutlet]="millThumbnailCard" [ngTemplateOutletContext]="{ choice }" />

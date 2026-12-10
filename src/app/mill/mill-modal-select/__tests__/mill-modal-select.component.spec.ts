@@ -157,6 +157,20 @@ describe('MillModalSelectComponent', () => {
     );
   });
 
+  it('chooses the grinder chosen already with a tap on its row, too', async () => {
+    const fixture = await render({ selectedValues: ['hand'] });
+    const element = fixture.nativeElement as HTMLElement;
+    const radios = [...element.querySelectorAll<HTMLElement>('ion-radio')];
+
+    radios[0].click();
+    await fixture.whenStable();
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      { selected_values: ['hand'], selected_text: 'Hand' },
+      undefined,
+      MillModalSelectComponent.COMPONENT_ID,
+    );
+  });
+
   it('searches from 9 grinders on', async () => {
     entries.set(
       Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)).concat(

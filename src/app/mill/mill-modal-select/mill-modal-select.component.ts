@@ -278,6 +278,16 @@ export class MillModalSelectComponent {
     this.choose();
   }
 
+  /**
+   * A tap on the row chosen already changes nothing, so the group reports
+   * no change; it chooses all the same. Runs before the group takes a tap.
+   */
+  protected retap(value: string): void {
+    if (value === this.radioSelection()) {
+      this.choose();
+    }
+  }
+
   protected pickByKey(event: KeyboardEvent): void {
     const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
     if (radio && (event.key === 'Enter' || event.key === ' ')) {

@@ -61,7 +61,6 @@ import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -167,7 +166,6 @@ export class MillFormComponent implements OnInit {
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly uiBrewHelper = inject(UIBrewHelper);
   protected readonly announce = announceStep();
 
   public static readonly COMPONENT_ID = 'mill-form';
@@ -388,10 +386,15 @@ export class MillFormComponent implements OnInit {
     if (!mill) {
       return;
     }
-    await this.uiBrewHelper.showAssociatedBrews(mill.config.uuid, 'mill', {
-      narrowing: { unfitting: this.draft().grind_scale },
-      label: `${mill.name} · ${this.translate.instant('MILL_SCALE_UNFIT_FILTER') as string}`,
-    });
+    // Loaded here: the brew helper leads back to this form through the brew
+    // form, a cycle a static import would close at start.
+    const { UIBrewHelper } = await import('../../../services/uiBrewHelper');
+    await this.injector
+      .get(UIBrewHelper)
+      .showAssociatedBrews(mill.config.uuid, 'mill', {
+        narrowing: { unfitting: this.draft().grind_scale },
+        label: `${mill.name} · ${this.translate.instant('MILL_SCALE_UNFIT_FILTER') as string}`,
+      });
   }
 
   protected async chooseModel(): Promise<void> {
