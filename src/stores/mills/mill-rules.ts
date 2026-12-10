@@ -179,6 +179,32 @@ export function millFieldStates(
   };
 }
 
+/** The grind size of a stored brew as text, trimmed; '' without one. */
+function grindText(brew: unknown): string {
+  if (!isStoredObject(brew)) {
+    return '';
+  }
+  const raw = field(brew, 'grind_size', '');
+  return typeof raw === 'string'
+    ? raw.trim()
+    : typeof raw === 'number'
+      ? String(raw)
+      : '';
+}
+
+/**
+ * Whether the grind size of a stored brew fits `scale`; undefined without
+ * one, as an empty grind size is neither.
+ */
+export function grindFits(
+  brew: unknown,
+  scale: IGrindScale,
+): boolean | undefined {
+  return isStoredObject(brew) && grindText(brew) !== ''
+    ? parseGrind(field(brew, 'grind_size', ''), scale) !== undefined
+    : undefined;
+}
+
 /** How the stored grind sizes of a grinder fit a scale it may get. */
 export interface ScaleFit {
   readonly fitting: number;
@@ -200,23 +226,12 @@ export function scaleFit(
   let unfitting = 0;
   const misses = new Map<string, number>();
   for (const brew of storedBrews) {
-    if (!isStoredObject(brew)) {
-      continue;
-    }
-    const raw = field(brew, 'grind_size', '');
-    const text =
-      typeof raw === 'string'
-        ? raw.trim()
-        : typeof raw === 'number'
-          ? String(raw)
-          : '';
-    if (text === '') {
-      continue;
-    }
-    if (parseGrind(raw, scale) !== undefined) {
+    const fits = grindFits(brew, scale);
+    if (fits === true) {
       fitting++;
-    } else {
+    } else if (fits === false) {
       unfitting++;
+      const text = grindText(brew);
       misses.set(text, (misses.get(text) ?? 0) + 1);
     }
   }

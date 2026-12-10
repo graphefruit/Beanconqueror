@@ -61,6 +61,7 @@ import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
+import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -166,6 +167,7 @@ export class MillFormComponent implements OnInit {
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
+  private readonly uiBrewHelper = inject(UIBrewHelper);
   protected readonly announce = announceStep();
 
   public static readonly COMPONENT_ID = 'mill-form';
@@ -259,6 +261,17 @@ export class MillFormComponent implements OnInit {
   protected readonly showBurrs = computed(
     () => this.draft().burrs.length > 0 || this.moreShown(),
   );
+  /** The model of the grinder with its scale, for the scale section. */
+  protected readonly model = computed(() => {
+    const preset = modelPreset(this.draft().model);
+    return preset
+      ? { name: preset.name, scale: preset.grind_scale }
+      : undefined;
+  });
+  protected readonly storedKind = computed(() => {
+    const mill = this.mill();
+    return mill ? grindScaleOf(mill).kind : undefined;
+  });
   protected readonly modelName = computed(
     () =>
       modelPreset(this.draft().model)?.name ??
@@ -363,6 +376,22 @@ export class MillFormComponent implements OnInit {
 
   protected setBurrs(burrs: IMillBurr[]): void {
     this.draft.update((draft) => ({ ...draft, burrs }));
+  }
+
+  /**
+   * The brews whose grind size does not fit the scale being set, over the
+   * form, which stays with its changes; they are changed one by one there
+   * (V4 K10 §4).
+   */
+  protected async showUnfit(): Promise<void> {
+    const mill = this.mill();
+    if (!mill) {
+      return;
+    }
+    await this.uiBrewHelper.showAssociatedBrews(mill.config.uuid, 'mill', {
+      narrowing: { unfitting: this.draft().grind_scale },
+      label: `${mill.name} · ${this.translate.instant('MILL_SCALE_UNFIT_FILTER') as string}`,
+    });
   }
 
   protected async chooseModel(): Promise<void> {

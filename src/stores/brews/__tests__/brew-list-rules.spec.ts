@@ -554,4 +554,22 @@ describe('narrowRows', () => {
   it('keeps every row without a narrowing', () => {
     expect(narrowRows(rows, {}, burrOf)).toEqual(rows);
   });
+
+  it('keeps the rows whose grind size does not fit a scale, as the form counts them', () => {
+    const grinds = toListRows([
+      stored('fits', { grind_size: '24' }),
+      stored('text', { grind_size: '24 fein' }),
+      stored('empty', { grind_size: '' }),
+      stored('range', { grind_size: '23-24' }),
+    ]);
+    expect(
+      uuids(
+        narrowRows(
+          grinds,
+          { unfitting: { kind: 'clicks', step: 1, min: 0, max: 40 } },
+          burrOf,
+        ),
+      ),
+    ).toEqual(['text', 'range']);
+  });
 });
