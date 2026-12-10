@@ -3,7 +3,7 @@ import { sanremoTestProfile } from '../../../../stores/sanremo/__tests__/sanremo
 import { Preparation } from '../../../preparation/preparation';
 import { SanremoStopResult, SanremoYOUDevice } from '../sanremoYOUDevice';
 
-describe('SanremoYOUDevice with YOUmod: Wi-Fi stop and heartbeat (246)', () => {
+describe('SanremoYOUDevice with YOUmod: Wi-Fi stop, heartbeat (246) and final weight', () => {
   let device: SanremoYOUDevice;
   let fetch: jasmine.Spy;
   let log: jasmine.SpyObj<UILog>;
@@ -400,6 +400,107 @@ describe('SanremoYOUDevice with YOUmod: Wi-Fi stop and heartbeat (246)', () => {
       first();
       await tick(8000);
       expect(keyTeaValues()).toEqual([246, 246]);
+    });
+  });
+
+  describe('the final weight', () => {
+    it('sends the cup weight once the shot BeanConqueror ended shows its end, on rev 158', async () => {
+      detectYoumod(158);
+      frame(1, 1);
+      device.sendYoumodFinalWeight(36);
+      await tick(2000);
+      expect(keyTeaValues()).toEqual([]);
+
+      frame(0, 0);
+      await tick(6000);
+      expect(keyTeaValues()).toEqual([244, 13, 4, 244, 14, 61]);
+      await tick(30000);
+      expect(keyTeaValues()).toEqual([244, 13, 4, 244, 14, 61]);
+    });
+
+    it('sends at once when the machine already stands, once per shot', async () => {
+      detectYoumod(158);
+      frame(1, 1);
+      frame(0, 0);
+      device.sendYoumodFinalWeight(42.04);
+      device.sendYoumodFinalWeight(43);
+      await tick(6000);
+      expect(keyTeaValues()).toEqual([244, 13, 5, 244, 14, 21]);
+    });
+
+    it('sends nothing to rev 156 and says why in the log', async () => {
+      detectYoumod(156);
+      frame(1, 1);
+      frame(0, 0);
+      device.sendYoumodFinalWeight(36);
+      await tick(5000);
+      expect(keyTeaValues()).toEqual([]);
+      expect(logged()).toContain('Final weight not sent');
+    });
+
+    it('sends nothing on the standard firmware', async () => {
+      frame(1, 1);
+      frame(0, 0);
+      device.sendYoumodFinalWeight(36);
+      await tick(5000);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('logs a weight out of range instead of sending it', async () => {
+      detectYoumod(158);
+      device.sendYoumodFinalWeight(3);
+      await tick(5000);
+      expect(keyTeaValues()).toEqual([]);
+      expect(logged()).toContain('Final weight not sent');
+    });
+
+    it('waits for the revision, but drops the weight once a new shot runs', async () => {
+      detectYoumod();
+      frame(1, 1);
+      device.sendYoumodFinalWeight(36);
+      frame(0, 0);
+      await tick(2000);
+      frame(2, 1);
+      frame(0, 0, 32158);
+      await tick(5000);
+      expect(keyTeaValues()).toEqual([]);
+      expect(logged()).toContain('Final weight not sent');
+    });
+
+    it('drops the weight more than 25 s after the shot ended', async () => {
+      detectYoumod();
+      frame(1, 1);
+      device.sendYoumodFinalWeight(36);
+      frame(0, 0);
+      await tick(26000);
+      frame(0, 0, 32158);
+      await tick(5000);
+      expect(keyTeaValues()).toEqual([]);
+      expect(logged()).toContain('Final weight not sent');
+    });
+
+    it('only logs a value the machine did not take', async () => {
+      detectYoumod(158);
+      frame(1, 1);
+      frame(0, 0);
+      fetch.and.rejectWith(new Error('unreachable'));
+      device.sendYoumodFinalWeight(36);
+      await tick(3000);
+      expect(keyTeaValues()).toEqual([244]);
+      expect(logged()).toContain('Final weight could not be sent');
+      expect(logged()).not.toContain('192.168');
+    });
+
+    it('is dropped with the connection', async () => {
+      detectYoumod(158);
+      frame(1, 1);
+      device.sendYoumodFinalWeight(36);
+      device.disconnectSocket();
+      void device.connectToSocket();
+      socket.onopen({});
+      detectYoumod(158);
+      await tick(6000);
+      expect(keyTeaValues()).toEqual([]);
     });
   });
 

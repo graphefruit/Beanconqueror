@@ -1,6 +1,7 @@
 import { SANREMO_PROFILE_SIZE } from '../../../stores/sanremo/profile-codec';
+import { sleep } from '../../devices/common/util';
 import { SanremoApiError } from './sanremo-api';
-import { YoumodEcoMode } from './youmod-telemetry';
+import { YOUMOD_REV_FINAL_WEIGHT, YoumodEcoMode } from './youmod-telemetry';
 
 /**
  * Commands of the custom firmware YOUmod over the standard tea dose
@@ -13,7 +14,8 @@ import { YoumodEcoMode } from './youmod-telemetry';
  * counts as a weight stop (idempotent, without effect when idle); 246 every
  * ~8 s while idle tells the machine that the app holds the target weight, so
  * a shot starting within 20 s raises its volumetric limit and keeps that as
- * the fallback; 0 clears it again.
+ * the fallback; 0 clears it again. From rev 158 the cup weight of a shot the
+ * app ended goes back as cmd 13 and 14 for the history of the machine.
  *
  * All writes go through one queue, so two sequences never mix; rapid writes
  * (100 or 500 ms apart) stall the Modbus queue of the module. During a shot
@@ -32,6 +34,11 @@ export const YOUMOD_DISARM = 0;
 export const YOUMOD_HEARTBEAT_MS = 8000;
 /** The machine looks 20 s back at the shot start, so a lost 246 is repeated soon. */
 export const YOUMOD_HEARTBEAT_RETRY_MS = 2000;
+/** The firmware wants the six values of the final weight 400–550 ms apart. */
+export const YOUMOD_FINAL_WEIGHT_STEP_MS = 450;
+export const YOUMOD_FINAL_WEIGHT_TIMEOUT_MS = 1500;
+/** The firmware takes it up to 30 s after the shot end. */
+export const YOUMOD_FINAL_WEIGHT_LATEST_MS = 25000;
 /** 245 does not toggle, so a write without answer is sent once more. */
 const WEIGHT_STOP_ATTEMPTS = 2;
 /** A 2 s answer is what the YOUmod app waits per request. */
@@ -137,6 +144,46 @@ export function encodeYoumodUpload(image: Uint8Array, slot: number): number[] {
   );
   values.push(slot);
   return values;
+}
+
+/**
+ * The cup weight in tenths, 50–1999, as cmd 13 (hundreds) and cmd 14 (the
+ * rest), each + 1.
+ */
+export function encodeYoumodFinalWeight(grams: number): number[] {
+  const tenths = scaled(grams, 0, 0.1, 50, 1999);
+  return [
+    YOUMOD_ESCAPE,
+    13,
+    1 + Math.trunc(tenths / 100),
+    YOUMOD_ESCAPE,
+    14,
+    1 + (tenths % 100),
+  ];
+}
+
+export type YoumodFinalWeightStep =
+  'wait' | 'send' | 'oldFirmware' | 'newShot' | 'tooLate';
+
+/** After the shot ends, while no new one runs and the machine still takes it. */
+export function youmodFinalWeightStep(state: {
+  /** Undefined until the tag came; it pauses during a shot. */
+  readonly powerRev: number | undefined;
+  readonly brewing: boolean;
+  readonly newShot: boolean;
+  /** Since the shot end, or since the request while no end was seen. */
+  readonly sinceEndMs: number;
+}): YoumodFinalWeightStep {
+  if (state.newShot) {
+    return 'newShot';
+  }
+  if (state.sinceEndMs > YOUMOD_FINAL_WEIGHT_LATEST_MS) {
+    return 'tooLate';
+  }
+  if (state.brewing || state.powerRev === undefined) {
+    return 'wait';
+  }
+  return state.powerRev >= YOUMOD_REV_FINAL_WEIGHT ? 'send' : 'oldFirmware';
 }
 
 export type YoumodHoldStep = 'none' | 'heartbeat' | 'disarm';
@@ -251,6 +298,26 @@ export class YoumodWriteQueue {
         armed ? YOUMOD_HEARTBEAT : YOUMOD_DISARM,
         YOUMOD_COMMAND_TIMEOUT_MS,
       );
+    });
+  }
+
+  /** The six values as one job, paced; none during a shot or an upload. */
+  public async finalWeight(grams: number): Promise<void> {
+    if (this.uploading) {
+      throw new SanremoApiError('UPLOAD_RUNNING');
+    }
+    const values = encodeYoumodFinalWeight(grams);
+    await this.enqueue(false, async () => {
+      if (this.host.isBrewing()) {
+        throw new SanremoApiError('BREWING');
+      }
+      for (let i = 0; i < values.length; i++) {
+        const startedAt = Date.now();
+        await this.host.write(values[i], YOUMOD_FINAL_WEIGHT_TIMEOUT_MS);
+        if (i < values.length - 1) {
+          await sleep(YOUMOD_FINAL_WEIGHT_STEP_MS - (Date.now() - startedAt));
+        }
+      }
     });
   }
 

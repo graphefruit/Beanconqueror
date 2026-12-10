@@ -58,9 +58,11 @@ import {
 } from './sanremo-stop-rules';
 import { SanremoShotData } from './sanremoShotData';
 import {
+  encodeYoumodFinalWeight,
   parseYoumodWrite,
   YOUMOD_UPLOAD_SLOTS,
   YoumodCommand,
+  youmodFinalWeightStep,
   youmodHoldStep,
   youmodKeyTeaPath,
   YoumodUploadOptions,
@@ -129,6 +131,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   private startedSlot: { slot: number; at: number } | undefined;
   private shotReference: SanremoShotReference = { kind: 'unknown' };
   private shotSeenAt: number | undefined;
+  private shotEndedAt: number | undefined;
   /** While a brew holds the target weight (sanremoWeightStopArmed), YOUmod gets 246. */
   private heartbeat:
     { armed: () => boolean; timer: ReturnType<typeof setInterval> } | undefined;
@@ -138,6 +141,11 @@ export class SanremoYOUDevice extends PreparationDevice {
   private heartbeatFailed = false;
   /** A 246 went out since the last 0. */
   private youmodArmed = false;
+  /** The cup weight of the shot BeanConqueror ended, sent once that shot shows its end. */
+  private finalWeight:
+    | { grams: number; requestedAt: number; shotSeenAt: number | undefined }
+    | undefined;
+  private finalWeightShot: number | undefined;
   private stopRequest:
     | {
         requestedAt: number;
@@ -369,6 +377,7 @@ export class SanremoYOUDevice extends PreparationDevice {
     clearTimeout(this.reconnectTimer);
     this.endStop('aborted');
     this.endHeartbeat();
+    this.finalWeight = undefined;
     this.closeSocket();
   }
 
@@ -594,6 +603,7 @@ export class SanremoYOUDevice extends PreparationDevice {
               this.sanremoShotData.counterVol,
               this.sanremoShotData.statusPhase,
             );
+            this.flushFinalWeight();
           } else if (responseJSON.key === 220) {
             this.noteStopAnswer(responseJSON.success === true);
           }
@@ -1046,8 +1056,11 @@ export class SanremoYOUDevice extends PreparationDevice {
     return this.shotReference;
   }
 
-  /** A shot shows with the first running phase after one without. */
+  /** A shot shows with the first running phase after one without, and ends with the first without. */
   private noteShotStart(previousPhase: number, frame: SanremoShotData) {
+    if (previousPhase && !frame.statusPhase) {
+      this.shotEndedAt = Date.now();
+    }
     if (previousPhase || !frame.statusPhase) {
       return;
     }
@@ -1147,6 +1160,66 @@ export class SanremoYOUDevice extends PreparationDevice {
       clearInterval(this.heartbeat.timer);
       this.heartbeat = undefined;
     }
+  }
+
+  /**
+   * The cup weight of a shot BeanConqueror ended goes to YOUmod (Power rev
+   * 158+) once the machine shows the end, at most once per shot; problems
+   * are only logged.
+   */
+  public sendYoumodFinalWeight(grams: number): void {
+    const sentForShot =
+      this.shotSeenAt !== undefined && this.finalWeightShot === this.shotSeenAt;
+    if (!this.youmod().detected || sentForShot) {
+      return;
+    }
+    try {
+      encodeYoumodFinalWeight(grams);
+    } catch {
+      this.logInfo(`Final weight not sent: ${grams} g is out of range`);
+      return;
+    }
+    this.finalWeightShot = this.shotSeenAt;
+    this.finalWeight = {
+      grams,
+      requestedAt: Date.now(),
+      shotSeenAt: this.shotSeenAt,
+    };
+    this.flushFinalWeight();
+  }
+
+  private flushFinalWeight() {
+    const pending = this.finalWeight;
+    if (!pending) {
+      return;
+    }
+    const endedAt =
+      this.shotEndedAt !== undefined &&
+      this.shotEndedAt >= (pending.shotSeenAt ?? 0)
+        ? this.shotEndedAt
+        : pending.requestedAt;
+    const step = youmodFinalWeightStep({
+      powerRev: this.youmod().powerRev,
+      brewing: this.isBrewing(),
+      newShot: this.shotSeenAt !== pending.shotSeenAt,
+      sinceEndMs: Date.now() - endedAt,
+    });
+    if (step === 'wait') {
+      return;
+    }
+    this.finalWeight = undefined;
+    if (step !== 'send') {
+      this.logInfo(`Final weight not sent: ${step}`);
+      return;
+    }
+    this.youmodQueue.finalWeight(pending.grams).then(
+      () => this.logInfo(`Final weight ${pending.grams} g sent`),
+      (error: unknown) =>
+        this.logError(
+          'Final weight could not be sent',
+          error instanceof Error ? error.message : typeof error,
+        ),
+    );
   }
 
   /** On the standard firmware keyTea is the hot water dose, so nothing is written before detection. */

@@ -1,10 +1,14 @@
 import { SanremoApiError } from '../sanremo-api';
 import {
   encodeYoumodCommand,
+  encodeYoumodFinalWeight,
   encodeYoumodUpload,
   YOUMOD_BYTE_TIMEOUT_MS,
   YOUMOD_COMMAND_TIMEOUT_MS,
   YOUMOD_DISARM,
+  YOUMOD_FINAL_WEIGHT_LATEST_MS,
+  YOUMOD_FINAL_WEIGHT_STEP_MS,
+  YOUMOD_FINAL_WEIGHT_TIMEOUT_MS,
   YOUMOD_HEARTBEAT,
   YOUMOD_HEARTBEAT_MS,
   YOUMOD_HEARTBEAT_RETRY_MS,
@@ -12,6 +16,7 @@ import {
   YOUMOD_MAX_GROUP_CELSIUS,
   YOUMOD_WEIGHT_STOP,
   youmodAllowedWhileBrewing,
+  youmodFinalWeightStep,
   youmodHoldStep,
   youmodKeyTeaPath,
   YoumodWriteQueue,
@@ -400,6 +405,172 @@ describe('YOUmod command channel', () => {
       expect(await failure(queue.heartbeat(true))).toBe('BREWING');
       expect(await failure(queue.heartbeat(false))).toBe('BREWING');
       expect(written.length).toBe(2);
+    });
+
+    it('sends no final weight during a shot, checked when it is sent', async () => {
+      brewing = true;
+      expect(await failure(queue.finalWeight(36))).toBe('BREWING');
+      expect(written).toEqual([]);
+    });
+
+    it('sends no final weight during an upload and none out of range', async () => {
+      expect(await failure(queue.finalWeight(4.9))).toBe('OUT_OF_RANGE');
+      slow = true;
+      const upload = queue.upload(new Uint8Array(256), 12);
+      expect(await failure(queue.finalWeight(36))).toBe('UPLOAD_RUNNING');
+      await release(260);
+      await upload;
+      expect(written.some(([value]) => value === 13)).toBeFalse();
+    });
+  });
+
+  describe('the final weight', () => {
+    it('sends 244, 13, hundreds of tenths + 1, then 244, 14, the rest + 1', () => {
+      expect(encodeYoumodFinalWeight(36)).toEqual([244, 13, 4, 244, 14, 61]);
+      expect(encodeYoumodFinalWeight(5)).toEqual([244, 13, 1, 244, 14, 51]);
+      expect(encodeYoumodFinalWeight(199.9)).toEqual([
+        244, 13, 20, 244, 14, 100,
+      ]);
+      expect(encodeYoumodFinalWeight(42.04)).toEqual([244, 13, 5, 244, 14, 21]);
+      expect(encodeYoumodFinalWeight(4.96)).toEqual([244, 13, 1, 244, 14, 51]);
+    });
+
+    it('refuses a cup weight outside 5.0 to 199.9 g', () => {
+      for (const grams of [4.9, 4.94, 199.96, 250, -1, NaN, Infinity]) {
+        let code = 'NONE';
+        try {
+          encodeYoumodFinalWeight(grams);
+        } catch (error) {
+          code = (error as SanremoApiError).code;
+        }
+        expect(code).withContext(String(grams)).toBe('OUT_OF_RANGE');
+      }
+    });
+
+    describe('paced', () => {
+      beforeEach(() => {
+        jasmine.clock().install();
+        jasmine.clock().mockDate(new Date(2026, 11, 10, 8, 0, 0));
+      });
+      afterEach(() => jasmine.clock().uninstall());
+
+      async function settle() {
+        for (let i = 0; i < 10; i++) {
+          await Promise.resolve();
+        }
+      }
+
+      it('leaves 450 ms between the starts of two values', async () => {
+        expect(YOUMOD_FINAL_WEIGHT_STEP_MS).toBe(450);
+        expect(YOUMOD_FINAL_WEIGHT_TIMEOUT_MS).toBe(1500);
+        const at: number[] = [];
+        const queue = new YoumodWriteQueue({
+          write: () => {
+            at.push(Date.now());
+            return Promise.resolve();
+          },
+          isBrewing: () => false,
+        });
+        let done = false;
+        void queue.finalWeight(36).then(() => (done = true));
+        for (let i = 0; i < 6; i++) {
+          await settle();
+          jasmine.clock().tick(YOUMOD_FINAL_WEIGHT_STEP_MS);
+        }
+        await settle();
+        expect(done).toBeTrue();
+        expect(at.length).toBe(6);
+        expect(at.slice(1).map((t, i) => t - at[i])).toEqual(
+          Array(5).fill(YOUMOD_FINAL_WEIGHT_STEP_MS),
+        );
+      });
+
+      async function run(job: Promise<void>) {
+        let failed = 'NONE';
+        const done = failure(job).then((code) => (failed = code));
+        for (let i = 0; i < 8; i++) {
+          await settle();
+          jasmine.clock().tick(YOUMOD_FINAL_WEIGHT_STEP_MS);
+        }
+        await done;
+        return failed;
+      }
+
+      it('sends the six values as one job, a heartbeat asked meanwhile only afterwards', async () => {
+        const written: [number, number][] = [];
+        const queue = new YoumodWriteQueue({
+          write: (value, timeoutMs) => {
+            written.push([value, timeoutMs]);
+            return Promise.resolve();
+          },
+          isBrewing: () => false,
+        });
+        const job = queue.finalWeight(36);
+        await settle();
+        const heartbeat = queue.heartbeat(true);
+        expect(await run(job)).toBe('NONE');
+        await heartbeat;
+        expect(written).toEqual([
+          ...[244, 13, 4, 244, 14, 61].map(
+            (value) =>
+              [value, YOUMOD_FINAL_WEIGHT_TIMEOUT_MS] as [number, number],
+          ),
+          [246, YOUMOD_COMMAND_TIMEOUT_MS],
+        ]);
+      });
+
+      it('stops at the first value the machine did not take', async () => {
+        const written: number[] = [];
+        const queue = new YoumodWriteQueue({
+          write: (value) => {
+            written.push(value);
+            return value === 13
+              ? Promise.reject(new Error('timeout'))
+              : Promise.resolve();
+          },
+          isBrewing: () => false,
+        });
+        expect(await run(queue.finalWeight(36))).toBe('Error: timeout');
+        expect(written).toEqual([244, 13]);
+      });
+    });
+
+    it('is sent once the shot BeanConqueror ended shows its end, on Power rev 158 and newer', () => {
+      const ended = {
+        powerRev: 158,
+        brewing: false,
+        newShot: false,
+        sinceEndMs: 300,
+      };
+      expect(youmodFinalWeightStep(ended)).toBe('send');
+      expect(youmodFinalWeightStep({ ...ended, brewing: true })).toBe('wait');
+      // Revision not reported yet: the tags come back once the machine is idle.
+      expect(youmodFinalWeightStep({ ...ended, powerRev: undefined })).toBe(
+        'wait',
+      );
+      expect(youmodFinalWeightStep({ ...ended, powerRev: 157 })).toBe(
+        'oldFirmware',
+      );
+    });
+
+    it('is dropped when a new shot runs or the shot ended more than 25 s ago', () => {
+      expect(YOUMOD_FINAL_WEIGHT_LATEST_MS).toBe(25000);
+      const ended = {
+        powerRev: 158,
+        brewing: false,
+        newShot: false,
+        sinceEndMs: 25000,
+      };
+      expect(youmodFinalWeightStep(ended)).toBe('send');
+      expect(youmodFinalWeightStep({ ...ended, sinceEndMs: 25001 })).toBe(
+        'tooLate',
+      );
+      expect(
+        youmodFinalWeightStep({ ...ended, sinceEndMs: 25001, brewing: true }),
+      ).toBe('tooLate');
+      expect(
+        youmodFinalWeightStep({ ...ended, newShot: true, brewing: true }),
+      ).toBe('newShot');
     });
   });
 
