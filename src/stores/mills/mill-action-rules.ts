@@ -100,10 +100,10 @@ export function millMenu(
     shown([
       [brews, context.brews > 0],
       [SPLIT, context.split === true],
-      [MERGE, mill.finished === false && context.merge === true],
+      [MERGE, mill.finished !== true && context.merge === true],
     ]),
     shown([
-      [ARCHIVE, mill.finished === false],
+      [ARCHIVE, mill.finished !== true],
       [UNARCHIVE, mill.finished === true && context.merged !== true],
       [DELETE, true],
     ]),

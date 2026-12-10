@@ -37,14 +37,24 @@ describe('millLists', () => {
     expect(stored[0].name).toBe('Zassenhaus');
   });
 
-  it('keeps the stored order of equal names and leaves out a grinder that is neither', () => {
+  it('keeps the stored order of equal names', () => {
     const first = mill('Same', false);
     const second = mill('Same', false);
 
-    const lists = millLists([first, mill('Odd', undefined), second]);
+    const lists = millLists([first, second]);
 
     expect(lists.open[0]).toBe(first);
     expect(lists.open[1]).toBe(second);
+    expect(lists.archive).toEqual([]);
+  });
+
+  it('lists a grinder whose archive mark is damaged as current, so it never disappears', () => {
+    const odd = mill('Odd', undefined);
+    const empty = mill('Empty', null);
+
+    const lists = millLists([odd, empty]);
+
+    expect(lists.open).toEqual([empty, odd]);
     expect(lists.archive).toEqual([]);
   });
 

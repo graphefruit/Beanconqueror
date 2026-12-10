@@ -16,7 +16,7 @@ export type MillSegment = 'open' | 'archive';
 /**
  * The current and the archived grinders of the grinder page, each by name in
  * the order of the language. A grinder whose `finished` is neither true nor
- * false is in neither list.
+ * false, e.g. from an old backup, is current: it never disappears.
  */
 export function millLists<M extends MillFields>(
   mills: readonly M[],
@@ -25,7 +25,7 @@ export function millLists<M extends MillFields>(
     (a.name ?? '').localeCompare(b.name ?? ''),
   );
   return {
-    open: byName.filter((mill) => mill.finished === false),
+    open: byName.filter((mill) => mill.finished !== true),
     archive: byName.filter((mill) => mill.finished === true),
   };
 }

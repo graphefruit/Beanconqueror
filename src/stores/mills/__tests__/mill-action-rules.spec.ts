@@ -72,11 +72,13 @@ describe('millMenu', () => {
     ]);
   });
 
-  it('offers neither archiving nor restoring for a damaged archive mark', () => {
-    expect(groups(millMenu({ finished: undefined }, { brews: 0 }))).toEqual([
-      [A.DETAIL, A.EDIT],
-      [A.DELETE],
-    ]);
+  it('treats a damaged archive mark as current, as the list shows it', () => {
+    expect(
+      groups(millMenu({ finished: undefined }, { brews: 0, merge: true })),
+    ).toEqual([[A.DETAIL, A.EDIT], [A.MERGE], [A.ARCHIVE, A.DELETE]]);
+    expect(
+      groups(millMenu({ finished: null as never }, { brews: 0, merge: true })),
+    ).toEqual([[A.DETAIL, A.EDIT], [A.MERGE], [A.ARCHIVE, A.DELETE]]);
   });
 
   it('offers splitting burrs off and merging after the brews, in that order', () => {
