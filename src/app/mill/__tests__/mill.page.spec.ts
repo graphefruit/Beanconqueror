@@ -436,6 +436,34 @@ describe('MillPage', () => {
     expect(element.querySelector('ion-searchbar')).toBeNull();
   });
 
+  it('shows the neutral grinder drawing when no grinder was added (V5 T10)', () => {
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.empty ion-icon').getAttribute('name')).toBe(
+      'beanconqueror-mill',
+    );
+  });
+
+  it('beside an empty list offers adding as an outline button, the list only its title (V4 K10 frame 35)', async () => {
+    TestBed.overrideComponent(MillPage, {
+      remove: { imports: [MillDetailComponent, MillFormComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    split.set(true);
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const add = element.querySelector('.pane-add');
+    expect(add.getAttribute('fill')).toBe('outline');
+    expect(add.classList).not.toContain('bq-primary');
+    expect(add.hasAttribute('color')).toBeFalse();
+    expect(element.querySelector('.empty')).toBeNull();
+    expect(element.querySelector('app-add-button button')).not.toBeNull();
+  });
+
   describe('the menu of a card', () => {
     let pick: jasmine.Spy;
 

@@ -22,9 +22,10 @@
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
-        @if (mills().length === 0) {
+        <!-- Beside the right column, which offers adding, the list has only its title (V4 K10 frame 35). -->
+        @if (mills().length === 0 && (searching() || segment() !== 'open' || !split())) {
           <div class="empty">
-            <ion-icon name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
+            <ion-icon name="beanconqueror-mill" size="large" aria-hidden="true" />
             <p>
               @if (searching()) {
                 {{ 'MILL_SEARCH_NONE' | translate: { query: query() } }}
@@ -107,7 +108,7 @@
       } @else {
         <div class="pane-empty">
           <h2 id="mill-pane-title" class="pane-title">{{ 'MILL_PANE_EMPTY' | translate }}</h2>
-          <ion-button class="bq-primary pane-add" color="accent" (click)="add()">{{ 'ADD_MILL' | translate }}</ion-button>
+          <ion-button class="bq-secondary pane-add" fill="outline" (click)="add()">{{ 'ADD_MILL' | translate }}</ion-button>
         </div>
       }
     }
