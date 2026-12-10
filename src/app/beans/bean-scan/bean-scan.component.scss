@@ -3,12 +3,10 @@
 // "Scan pack" (K12) stays dark like the system camera, in light mode too. The
 // camera lies behind the page (toBack); the page dims it around the finder,
 // which stays clear. Head, NFC row and foot keep their place; only the middle
-// scrolls at large text sizes.
+// scrolls at large text sizes. A problem takes the place of the camera and
+// follows the mode like any page (V4 errHTML).
 :host {
-  @include mode.dark;
   --bq-warn: #{mode.$warn-dark};
-  --bq-focus-ring: #{mode.$white};
-  --bq-focus-ring-gap: #{mode.$espresso-900};
   // Dark enough that the amber hint keeps 4.5:1 over a white pack.
   --scan-dim: #{rgba(mode.$espresso-1100, 0.8)};
   --scan-bar: #{mode.$espresso-900};
@@ -21,9 +19,15 @@
   color: var(--bq-text-primary);
 }
 
+:host(:not(.scan-problem)) {
+  @include mode.dark;
+  --bq-focus-ring: #{mode.$white};
+  --bq-focus-ring-gap: #{mode.$espresso-900};
+}
+
 // A dark bar like the system camera: white on the picture would not be readable.
 ion-header {
-  background: #{mode.$espresso-1100};
+  background: var(--bq-surface-page);
 }
 
 ion-toolbar {
@@ -40,6 +44,12 @@ ion-toolbar {
   }
 }
 
+// The camera's title stands beside × (V4 camhd); a problem's is centred.
+:host(:not(.scan-problem)) ion-title {
+  padding-inline-start: var(--bq-space-1);
+  text-align: start;
+}
+
 // "Turn on light" while it is on: a light disc with a dark, filled flash, so
 // the state shows without aria-pressed too.
 ion-button.light.on {
@@ -54,9 +64,9 @@ ion-content {
   --color: var(--bq-text-primary);
 }
 
-// No camera picture: refused or failed.
+// No camera picture: refused, failed or a problem.
 ion-content.covered {
-  --background: #{mode.$espresso-1100};
+  --background: var(--bq-surface-page);
 }
 
 .stage {
@@ -164,8 +174,12 @@ ion-content:not(.covered):has(.stage:not(:has(.finder))) {
 
 ion-footer {
   padding-block-end: var(--ion-safe-area-bottom);
-  border-block-start: 1px solid var(--scan-line);
   background: var(--scan-bar);
+}
+
+// Light outlines on the camera (V4 camfoot): not as heavy as the ink default.
+ion-footer ion-button.bq-secondary {
+  --border-color: #{rgba(mode.$cream-200, 0.6)};
 }
 
 // The NFC row (bqCameraNfcRow): 56 high, the icon, the sentence and its
@@ -178,6 +192,7 @@ ion-footer {
   box-sizing: border-box;
   min-height: 56px;
   padding: var(--bq-space-2) var(--bq-gutter);
+  border-block-start: 1px solid var(--scan-line);
 
   > ion-icon {
     flex: none;
@@ -228,4 +243,65 @@ ion-footer {
   justify-content: center;
   gap: var(--bq-space-2);
   padding: var(--bq-space-3) var(--bq-gutter) var(--bq-space-6);
+}
+
+// Loading, or the iPhone reading NFC in its sheet: the finder dims, the
+// spinner sits in it.
+.finder.dim {
+  display: grid;
+  place-items: center;
+  opacity: 0.45;
+
+  ion-spinner {
+    color: var(--bq-text-primary);
+  }
+}
+
+// A code that does not go on (V4 errHTML): icon on a round tile, sentence,
+// the ways on below each other, as wide as their words.
+.problem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--bq-space-3);
+  padding: var(--bq-space-6) calc(var(--bq-gutter) + var(--bq-space-3))
+    var(--bq-space-2);
+  text-align: center;
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(var(--bq-space-12) + var(--bq-space-4));
+  height: calc(var(--bq-space-12) + var(--bq-space-4));
+  border: 1px solid var(--bq-card-edge);
+  border-radius: 50%;
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+
+  ion-icon {
+    width: 28px;
+    height: 28px;
+    --beanconqueror-icon-color: currentColor;
+  }
+}
+
+.problem p {
+  max-width: 32rem;
+  margin: 0;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+  // A link in it is never hyphenated; it breaks anywhere when it must.
+  hyphens: manual;
+  overflow-wrap: anywhere;
+}
+
+.ways {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--bq-space-1);
+  max-width: 100%;
+  margin-block-start: var(--bq-space-2);
 }

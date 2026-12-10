@@ -435,13 +435,19 @@ export class BeansPage {
       case 'aiMulti':
         await this.aiImportBeanMulti();
         return;
+      case 'manual':
+        await this.uiBeanHelper.addBean();
+        return;
       case 'tag':
         this.uiAnalytics.trackEvent(
           BEAN_TRACKING.TITLE,
           BEAN_TRACKING.ACTIONS.NFC_SCAN,
         );
-        this.intenthandler.openLink(result.link);
-        return;
+        if (result.bean === undefined) {
+          this.intenthandler.openLink(result.link);
+          return;
+        }
+        break;
       case 'scanned':
         this.uiAnalytics.trackEvent(
           QR_TRACKING.TITLE,
@@ -449,6 +455,10 @@ export class BeansPage {
           result.link,
         );
         break;
+    }
+    if (result.bean !== undefined) {
+      await this.intenthandler.addRoasterBean(result.bean);
+      return;
     }
     try {
       await this.intenthandler.handleQRCodeLink(result.link);

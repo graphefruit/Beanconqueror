@@ -1,14 +1,21 @@
 <ion-header class="ion-no-border">
   <ion-toolbar class="bq-head">
     <ion-buttons slot="start">
-      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
-        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-      </ion-button>
+      <!-- Ionic takes aria-label over once; each name gets its own button. -->
+      @if (loading()) {
+        <ion-button [attr.aria-label]="'SCAN_CANCEL_LOADING' | translate" (click)="close()">
+          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+        </ion-button>
+      } @else {
+        <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+        </ion-button>
+      }
     </ion-buttons>
     <ion-title>
-      <span id="bean-scan-title" role="heading" aria-level="1" tabindex="-1">{{ 'SCAN_PACK' | translate }}</span>
+      <span id="bean-scan-title" role="heading" aria-level="1" tabindex="-1">{{ title() | translate }}</span>
     </ion-title>
-    @if (torch()) {
+    @if (torch() && !loading() && !problem()) {
       <ion-buttons slot="end">
         <ion-button class="light" [class.on]="torchOn()" [attr.aria-label]="'SCAN_LIGHT' | translate" [attr.aria-pressed]="torchOn()" (click)="toggleTorch()">
           <ion-icon slot="icon-only" [name]="torchOn() ? 'flash' : 'flash-outline'" aria-hidden="true" />
@@ -17,65 +24,90 @@
     }
   </ion-toolbar>
 </ion-header>
-<ion-content [class.covered]="camera() !== 'running'">
-  <div class="stage">
-    @switch (camera()) {
-      @case ('denied') {
-        <div class="blocked">
-          <ion-icon name="camera-outline" aria-hidden="true" />
-          <p>{{ 'SCAN_CAMERA_DENIED' | translate }}</p>
-          <!-- Each "Open settings" names its part. Ionic hands aria-label on to the
-            button in its shadow root; an ID reference would not reach it. -->
-          <ion-button class="bq-text" fill="clear" [attr.aria-label]="'SCAN_OPEN_SETTINGS_CAMERA' | translate" (click)="allowCamera()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
-        </div>
-      }
-      @case ('failed') {
-        <div class="blocked">
-          <ion-icon name="camera-outline" aria-hidden="true" />
-          <p>{{ 'SCAN_CAMERA_FAILED' | translate }}</p>
-        </div>
-      }
-      @default {
-        @if (finderShown()) {
-          <!-- The finder is a picture: it keeps its size and is not read. -->
-          <div class="finder" [class.small]="large" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<ion-content [class.covered]="camera() !== 'running' || problem()">
+  @if (problemView(); as view) {
+    <div class="problem">
+      <span class="tile" aria-hidden="true"><ion-icon [name]="view.icon" /></span>
+      <p>{{ view.text | translate: { content: view.content } }}</p>
+      <div class="ways">
+        @for (way of view.actions; track way.action; let first = $first) {
+          <ion-button [class.bq-primary]="first" [class.bq-text]="!first" [color]="first ? 'accent' : undefined" [fill]="first ? 'solid' : 'clear'" (click)="onProblem(way.action)">{{ way.label | translate }}</ion-button>
         }
-        <!-- One sentence that changes in place, so a screen reader on it keeps its place.
-          Large text shows the short hint; the screen reader reads the whole one. -->
-        <p class="aim" [class.hint]="warned()" [class.visually-hidden]="large && !warned()">
-          <span [class.visually-hidden]="shortGuide() !== undefined">{{ guide() | translate }}</span>
-          @if (shortGuide(); as short) {
-            <span aria-hidden="true">{{ short | translate }}</span>
+      </div>
+    </div>
+  } @else {
+    <div class="stage">
+      @switch (camera()) {
+        @case ('denied') {
+          <div class="blocked">
+            <ion-icon name="camera-outline" aria-hidden="true" />
+            <p>{{ 'SCAN_CAMERA_DENIED' | translate }}</p>
+            <!-- Each "Open settings" names its part. Ionic hands aria-label on to the
+              button in its shadow root; an ID reference would not reach it. -->
+            <ion-button class="bq-text" fill="clear" [attr.aria-label]="'SCAN_OPEN_SETTINGS_CAMERA' | translate" (click)="allowCamera()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
+          </div>
+        }
+        @case ('failed') {
+          <div class="blocked">
+            <ion-icon name="camera-outline" aria-hidden="true" />
+            <p>{{ 'SCAN_CAMERA_FAILED' | translate }}</p>
+          </div>
+        }
+        @default {
+          @if (finderShown()) {
+            <!-- The finder is a picture: it keeps its size and is not read. -->
+            <div class="finder" [class.small]="large" [class.dim]="dimmed()" aria-hidden="true">
+              <i></i><i></i><i></i><i></i>
+              @if (loading()) {
+                <ion-spinner name="crescent" />
+              }
+            </div>
           }
-        </p>
-      }
-    }
-  </div>
-</ion-content>
-<ion-footer>
-  @if (row(); as nfc) {
-    <div class="nfc" [class.warn]="nfc.warn">
-      <ion-icon name="beanconqueror-nfc-logo" aria-hidden="true" />
-      <p class="nfc-text" tabindex="-1">
-        <span>{{ nfc.text | translate }}</span>
-        @if (nfc.detail) {
-          <span class="nfc-detail">{{ nfc.detail | translate }}</span>
-        }
-      </p>
-      @switch (nfc.action) {
-        @case ('read') {
-          <ion-button class="bq-secondary read" fill="outline" (click)="readNfc()">{{ 'SCAN_NFC_READ' | translate }}</ion-button>
-        }
-        @case ('settings') {
-          <ion-button class="bq-text" fill="clear" [attr.aria-label]="'SCAN_OPEN_SETTINGS_NFC' | translate" (click)="openNfcSettings()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
+          <!-- One sentence that changes in place, so a screen reader on it keeps its place.
+            Large text shows the short hint; the screen reader reads the whole one. -->
+          <p class="aim" [class.hint]="warned() && !dimmed()" [class.visually-hidden]="large && !warned() && !dimmed()">
+            <span [class.visually-hidden]="shortGuide() !== undefined">{{ guide() | translate }}</span>
+            @if (shortGuide(); as short) {
+              <span aria-hidden="true">{{ short | translate }}</span>
+            }
+          </p>
         }
       }
     </div>
   }
-  <div class="foot">
-    <ion-button class="bq-secondary" fill="outline" (click)="enterCode()">{{ 'SCAN_ENTER_CODE' | translate }}</ion-button>
-    @if (aiImport()) {
-      <ion-button class="bq-text" fill="clear" (click)="chooseAi($event)">{{ 'AI_BEAN_IMPORT' | translate }}</ion-button>
+</ion-content>
+@if (!problem()) {
+  <ion-footer>
+    @if (loading()) {
+      <div class="foot">
+        <ion-button class="bq-secondary" fill="outline" (click)="close()">{{ 'CANCEL' | translate }}</ion-button>
+      </div>
+    } @else {
+      @if (row(); as nfc) {
+        <div class="nfc" [class.warn]="nfc.warn">
+          <ion-icon name="beanconqueror-nfc-logo" aria-hidden="true" />
+          <p class="nfc-text" tabindex="-1">
+            <span>{{ nfc.text | translate }}</span>
+            @if (nfc.detail) {
+              <span class="nfc-detail">{{ nfc.detail | translate }}</span>
+            }
+          </p>
+          @switch (nfc.action) {
+            @case ('read') {
+              <ion-button class="bq-secondary read" fill="outline" (click)="readNfc()">{{ 'SCAN_NFC_READ' | translate }}</ion-button>
+            }
+            @case ('settings') {
+              <ion-button class="bq-text" fill="clear" [attr.aria-label]="'SCAN_OPEN_SETTINGS_NFC' | translate" (click)="openNfcSettings()">{{ 'SCAN_OPEN_SETTINGS' | translate }}</ion-button>
+            }
+          }
+        </div>
+      }
+      <div class="foot">
+        <ion-button class="bq-secondary" fill="outline" (click)="enterCode()">{{ 'SCAN_ENTER_CODE' | translate }}</ion-button>
+        @if (aiImport()) {
+          <ion-button class="bq-text" fill="clear" (click)="chooseAi($event)">{{ 'AI_BEAN_IMPORT' | translate }}</ion-button>
+        }
+      </div>
     }
-  </div>
-</ion-footer>
+  </ion-footer>
+}

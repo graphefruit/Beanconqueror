@@ -3093,22 +3093,16 @@
       "count": 2
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 11
-    },
-    "@typescript-eslint/prefer-string-starts-ends-with": {
-      "count": 9
+      "count": 10
     },
     "complexity": {
-      "count": 3
+      "count": 2
     },
     "max-lines-per-function": {
-      "count": 6
-    },
-    "no-empty": {
-      "count": 2
+      "count": 4
     },
     "no-useless-escape": {
-      "count": 2
+      "count": 1
     }
   },
   "src/services/iosPlatform/ios-platform.service.ts": {
@@ -3126,7 +3120,7 @@
       "count": 2
     },
     "@typescript-eslint/prefer-promise-reject-errors": {
-      "count": 8
+      "count": 5
     }
   },
   "src/services/shareService/share-service.service.ts": {

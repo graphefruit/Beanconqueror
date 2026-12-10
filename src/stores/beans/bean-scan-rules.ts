@@ -1,9 +1,18 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { TimeoutError } from 'rxjs';
+
+import type { ServerBean } from '../../models/bean/serverBean';
 import {
   appLinkFromNdefMessage,
   beanCodeLink,
   internalLinkFromNfcTagLink,
+  isAppLink,
+  type IBeanCodeLink,
 } from '../../services/nfcService/nfc-tag-link';
 import type { NfcState, NfcTag } from '../../services/ports/nfc-port';
+import type { QuickActionType } from '../../services/quickAction/quick-action.service';
+import { isSanremoProfileLink } from '../sanremo/own-profile-rules';
 
 /** How the platform reads tags: Android along with the camera, iOS in a system sheet. */
 export type NfcPlatform = 'android' | 'ios';
@@ -44,8 +53,8 @@ export function nfcRow(
   const readButton = platform === 'ios' ? 'read' : undefined;
   switch (event) {
     case 'reading':
-      // The button stays, so focus has its place when the system sheet closes.
-      return row('SCAN_NFC_READING', 'polite', false, readButton);
+      // The system sheet covers the page; "Read NFC" comes back with focus after it.
+      return row('SCAN_NFC_READING', 'polite', false, undefined);
     case 'foreign':
       return row('SCAN_NFC_FOREIGN', 'assertive', true, readButton);
     case 'notRead':
@@ -97,7 +106,97 @@ export function cannotReadCodes(errors: ReadErrors): boolean {
   return errors.last - errors.since >= CANNOT_READ_AFTER_MS;
 }
 
-const ROASTER_LINK = /[?&]qr=|bean\.html/i;
+/** What a link of a code, a tag or another app asks the app to do. */
+export type AppCode =
+  | { readonly kind: 'sanremoProfile' }
+  | { readonly kind: 'roasterBean'; readonly id: string | null }
+  | { readonly kind: 'sharedBean' }
+  | { readonly kind: 'brews' }
+  | { readonly kind: 'brew' }
+  | { readonly kind: 'quickAction'; readonly action: QuickActionType }
+  | { readonly kind: 'visualizer'; readonly code: string }
+  /** A tin code; without `link` it names no action the app knows. */
+  | { readonly kind: 'beanCode'; readonly link: IBeanCodeLink | undefined }
+  | { readonly kind: 'unknown' };
+
+/** Each link opens the form or page of the same quick action. */
+const QUICK_ACTION_LINKS: readonly (readonly [string, QuickActionType])[] = [
+  ['START_BREW', 'Brew'],
+  ['NEW_BEAN', 'Bean'],
+  ['NEW_PREPARATION', 'Preparation'],
+  ['NEW_MILL', 'Mill'],
+  ['OPEN_BREWS', 'Brews'],
+];
+
+/** Whether `url` is the app link of `intent`, e.g. beanconqueror://ADD_BREW/?… */
+export function matchesIntent(url: string, intent: string): boolean {
+  return (
+    url.split('?')[0].replace(/\/$/, '').toLowerCase() ===
+    `beanconqueror://${intent}`.toLowerCase()
+  );
+}
+
+function startsWithIntent(url: string, intent: string): boolean {
+  return url
+    .toLowerCase()
+    .startsWith(`beanconqueror://${intent}`.toLowerCase());
+}
+
+/**
+ * What a link asks for; camera, tag, "Enter code" and links from outside all
+ * go through here. The order is the app's: a Sanremo profile can carry "?qr="
+ * in its data, so it comes first.
+ */
+export function classifyCode(text: string): AppCode {
+  const url = internalLinkFromNfcTagLink(text) ?? text;
+  if (isSanremoProfileLink(url)) {
+    return { kind: 'sanremoProfile' };
+  }
+  const params = new URLSearchParams(url.split('?')[1]);
+  if (url.includes('?qr=')) {
+    return { kind: 'roasterBean', id: params.get('qr') };
+  }
+  if (startsWithIntent(url, 'ADD_BEAN_ONLINE')) {
+    return { kind: 'roasterBean', id: params.get('id') };
+  }
+  if (
+    url.includes('?shareUserBean0=') ||
+    startsWithIntent(url, 'ADD_USER_BEAN')
+  ) {
+    return { kind: 'sharedBean' };
+  }
+  if (matchesIntent(url, 'ADD_BREWS')) {
+    return { kind: 'brews' };
+  }
+  if (matchesIntent(url, 'ADD_BREW')) {
+    return { kind: 'brew' };
+  }
+  const quickAction = QUICK_ACTION_LINKS.find(([intent]) =>
+    matchesIntent(url, intent),
+  )?.[1];
+  if (quickAction !== undefined) {
+    return { kind: 'quickAction', action: quickAction };
+  }
+  if (startsWithIntent(url, 'VISUALIZER_SHARE')) {
+    return { kind: 'visualizer', code: String(params.get('code')) };
+  }
+  if (url.includes('?visualizerShare=')) {
+    return { kind: 'visualizer', code: String(params.get('visualizerShare')) };
+  }
+  // A shop's own pages (…/print/…, …/bean.html) are no code of the app.
+  return isAppLink(url) ? ownPageCode(url, params) : { kind: 'unknown' };
+}
+
+/** The roaster page and tin codes, known only on the app's own links. */
+function ownPageCode(url: string, params: URLSearchParams): AppCode {
+  if (url.includes('bean.html')) {
+    return { kind: 'roasterBean', id: params.get('id') };
+  }
+  if (url.includes('int/')) {
+    return { kind: 'beanCode', link: beanCodeLink(url) };
+  }
+  return { kind: 'unknown' };
+}
 
 /**
  * What is said once a code was recognised: that roaster data loads, the name
@@ -108,14 +207,105 @@ export function codeFound(
   link: string,
   beanName: (code: string) => string | undefined,
 ): { readonly key: string; readonly name?: string } {
-  if (ROASTER_LINK.test(link)) {
+  const code = classifyCode(link);
+  if (code.kind === 'roasterBean') {
     return { key: 'SCAN_CODE_FOUND_ROASTER' };
   }
-  const code = beanCodeLink(internalLinkFromNfcTagLink(link) ?? link)?.code;
-  const name = code === undefined ? undefined : beanName(code);
+  const name =
+    code.kind === 'beanCode' && code.link
+      ? beanName(code.link.code)
+      : undefined;
   return name
     ? { key: 'SCAN_CODE_FOUND_BEAN', name }
     : { key: 'SCAN_CODE_FOUND' };
+}
+
+/** Why a roaster's bean did not load: no answer, not approved, or another error. */
+export type BeanLoadProblem = 'offline' | 'notApproved' | 'failed';
+
+export function beanLoadProblem(error: unknown): BeanLoadProblem {
+  const noAnswer =
+    error instanceof TimeoutError ||
+    (error instanceof HttpErrorResponse && error.status === 0);
+  return noAnswer ? 'offline' : 'failed';
+}
+
+/** The server answers an unknown or unapproved bean with an error in the body. */
+export function loadedBeanProblem(
+  bean: Pick<ServerBean, 'error'> | null,
+): BeanLoadProblem | undefined {
+  if (!bean) {
+    return 'failed';
+  }
+  if (!bean.error) {
+    return undefined;
+  }
+  return bean.error.errorCode === 'beannotapproved' ? 'notApproved' : 'failed';
+}
+
+/** What keeps "Scan pack" from going on with a code. */
+export type ScanProblem =
+  | { readonly kind: BeanLoadProblem }
+  | { readonly kind: 'unknown'; readonly content: string }
+  | { readonly kind: 'gone' };
+
+export type ScanProblemAction =
+  'retry' | 'later' | 'rescan' | 'openLink' | 'manual' | 'close';
+
+/** Title, sentence, icon and the ways on of a problem, the first one leading. */
+export interface ScanProblemView {
+  readonly title: string;
+  readonly text: string;
+  /** What a foreign code holds, a web link without its scheme. */
+  readonly content?: string;
+  readonly icon: string;
+  readonly actions: readonly ScanProblemAction[];
+}
+
+const WEB_LINK = /^https?:\/\//i;
+
+export function scanProblemView(problem: ScanProblem): ScanProblemView {
+  switch (problem.kind) {
+    case 'offline':
+      return {
+        title: 'SCAN_OFFLINE_TITLE',
+        text: 'SCAN_OFFLINE',
+        icon: 'cloud-offline-outline',
+        actions: ['retry', 'later'],
+      };
+    case 'notApproved':
+      return {
+        title: 'SCAN_NOT_APPROVED_TITLE',
+        text: 'SCAN_NOT_APPROVED',
+        icon: 'lock-closed-outline',
+        actions: ['manual', 'close'],
+      };
+    case 'failed':
+      return {
+        title: 'SCAN_FAILED_TITLE',
+        text: 'SCAN_FAILED',
+        icon: 'alert-circle-outline',
+        actions: ['retry', 'manual'],
+      };
+    case 'unknown': {
+      const link = WEB_LINK.test(problem.content);
+      return {
+        title: 'SCAN_UNKNOWN_TITLE',
+        text: link ? 'SCAN_UNKNOWN_LINK' : 'SCAN_UNKNOWN',
+        content: link ? problem.content.replace(WEB_LINK, '') : problem.content,
+        icon: 'qr-code-outline',
+        actions: link ? ['rescan', 'openLink', 'manual'] : ['rescan', 'manual'],
+      };
+    }
+    default:
+      // "Reassign" waits for the successor rule of tin codes.
+      return {
+        title: 'BEAN_CODE_NOT_FOUND_TITLE',
+        text: 'SCAN_GONE',
+        icon: 'beanconqueror-bean',
+        actions: ['close'],
+      };
+  }
 }
 
 /** The polite hint after 10 s without a code: the ways out this device has. */
@@ -145,8 +335,6 @@ export function tagOutcome(
 }
 
 const ROASTER_CODE = /^[0-9a-f]{8}$/i;
-const SCANNABLE_LINK =
-  /^(beanconqueror:\/\/|https:\/\/(www\.)?beanconqueror\.com[/?#])|[?&]qr=|bean\.html/i;
 
 /**
  * The link behind a typed code: a link the scan takes, or the 8 characters of a
@@ -163,7 +351,7 @@ export function typedCodeLink(
   if (ROASTER_CODE.test(code)) {
     return { link: `https://beanconqueror.com/?qr=${code}` };
   }
-  return SCANNABLE_LINK.test(typed)
+  return classifyCode(typed).kind !== 'unknown'
     ? { link: typed }
     : { error: 'SCAN_CODE_UNKNOWN' };
 }

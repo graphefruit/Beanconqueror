@@ -17,6 +17,11 @@ import QR_TRACKING from '../../data/tracking/qrTracking';
 import { BEAN_CODE_ACTION } from '../../enums/beans/beanCodeAction';
 import type { IHandoffEnvelope } from '../../interfaces/brew/IHandoff';
 import { ServerBean } from '../../models/bean/serverBean';
+import {
+  classifyCode,
+  matchesIntent,
+  type BeanLoadProblem,
+} from '../../stores/beans/bean-scan-rules';
 import { pluralKey } from '../../stores/core/plural-key';
 import { isSanremoProfileLink } from '../../stores/sanremo/own-profile-rules';
 import {
@@ -24,14 +29,14 @@ import {
   BrewImportService,
 } from '../brewImport/brew-import.service';
 import {
-  beanCodeLink,
   internalLinkFromNfcTagLink,
+  type IBeanCodeLink,
 } from '../nfcService/nfc-tag-link';
+import { QuickActionService } from '../quickAction/quick-action.service';
 import {
-  QuickActionService,
-  type QuickActionType,
-} from '../quickAction/quick-action.service';
-import { ServerCommunicationService } from '../serverCommunication/server-communication.service';
+  ServerCommunicationService,
+  type BeanLoad,
+} from '../serverCommunication/server-communication.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIBeanHelper } from '../uiBeanHelper';
@@ -47,15 +52,6 @@ import {
   decodeHandoffBatchPayload,
   decodeHandoffPayload,
 } from './brew-handoff.decoder';
-
-/** Each link opens the form or page of the same quick action. */
-const QUICK_ACTION_LINKS: readonly (readonly [string, QuickActionType])[] = [
-  ['START_BREW', 'Brew'],
-  ['NEW_BEAN', 'Bean'],
-  ['NEW_PREPARATION', 'Preparation'],
-  ['NEW_MILL', 'Mill'],
-  ['OPEN_BREWS', 'Brews'],
-];
 
 // The OS hands every link below /app/ to the app, also the website pages
 // themselves; without query or fragment there is nothing to import.
@@ -196,163 +192,39 @@ export class IntentHandlerService {
           } else {
             this.uiLog.log('Handle deeplink: ' + url);
           }
-          // Before the other links: its data can hold "?qr=", "int/" or "bean.html".
-          if (isSanremoProfileLink(url)) {
-            await this.openSanremoProfile(url);
-            return;
-          }
-          const urlParams = new URLSearchParams(url.split('?')[1]);
-          const quickAction = this.quickActionOfLink(url);
-          if (
-            url.indexOf('https://beanconqueror.com/?qr=') === 0 ||
-            url.indexOf('https://beanconqueror.com?qr=') === 0 ||
-            url.indexOf('?qr=') >= 0
-          ) {
-            const qrCodeId: string = urlParams.get('qr');
-            await this.addBeanFromServer(qrCodeId);
-          } else if (
-            url
-              .toLowerCase()
-              .indexOf('beanconqueror://ADD_BEAN_ONLINE'.toLowerCase()) === 0
-          ) {
-            const qrCodeId: string = urlParams.get('id');
-            await this.addBeanFromServer(qrCodeId);
-          } else if (
-            url.indexOf('https://beanconqueror.com/?shareUserBean0=') === 0 ||
-            url.indexOf('https://beanconqueror.com?shareUserBean0=') === 0 ||
-            url.indexOf('?shareUserBean0=') >= 0
-          ) {
-            let userBeanJSON: string = '';
-
-            const regex = /((shareUserBean)[0-9]+(?=\=))/gi;
-            const foundJSONParams = url.match(regex);
-            try {
-              for (const param of foundJSONParams) {
-                userBeanJSON += String(urlParams.get(param));
-              }
-            } catch (ex) {}
-            this.uiLog.log(`Found shared bean (${userBeanJSON.length} chars)`);
-            if (userBeanJSON) {
-              /*
-               * Android import is replacing the "+" with spaces when using the params, therefore we need to revert it.
-               */
-              userBeanJSON = userBeanJSON.replace(/ /g, '+');
-              await this.addBeanFromUser(userBeanJSON);
-            }
-          } else if (
-            url
-              .toLowerCase()
-              .indexOf('beanconqueror://ADD_USER_BEAN'.toLowerCase()) === 0
-          ) {
-            let userBeanJSON: string = '';
-
-            const regex = /((shareUserBean)[0-9]+(?=\=))/gi;
-            const foundJSONParams = url.match(regex);
-            for (const param of foundJSONParams) {
-              userBeanJSON += String(urlParams.get(param));
-            }
-            if (userBeanJSON) {
-              /*
-               * Android import is replacing the "+" with spaces when using the params, therefore we need to revert it.
-               */
-              userBeanJSON = userBeanJSON.replace(/ /g, '+');
-              await this.addBeanFromUser(userBeanJSON);
-            }
-          } else if (this.matchesIntent(url, 'ADD_BREWS')) {
-            await this.addBrewsFromHandoff(url);
-          } else if (this.matchesIntent(url, 'ADD_BREW')) {
-            await this.addBrewFromHandoff(url);
-          } else if (quickAction !== undefined) {
-            await this.quickActions.open(quickAction);
-          } else if (
-            url
-              .toLowerCase()
-              .indexOf('beanconqueror://VISUALIZER_SHARE'.toLowerCase()) === 0
-          ) {
-            const visualizerShareCode = String(urlParams.get('code'));
-
-            this.importVisualizerShot(visualizerShareCode);
-          } else if (
-            url.indexOf('https://beanconqueror.com/?visualizerShare=') === 0 ||
-            url.indexOf('https://beanconqueror.com?visualizerShare=') === 0 ||
-            url.indexOf('?visualizerShare=') >= 0
-          ) {
-            /*e.g: "https://beanconqueror.com/app/visualizer/importVisualizer.html?visualizerShare=JRKJ"*/
-            const visualizerShareCode = String(
-              urlParams.get('visualizerShare'),
-            );
-
-            this.importVisualizerShot(visualizerShareCode);
-          } else if (url.indexOf('bean.html') >= 0) {
-            /**
-             * On Android the whole path is directly resolved, therefore its the new url used**/
-            const qrCodeId: string = urlParams.get('id');
-            await this.addBeanFromServer(qrCodeId);
-          } else if (url.indexOf('int/') > 0) {
-            const link = beanCodeLink(url);
-            try {
-              this.uiAnalytics.trackEvent(
-                IntentHandlerTracking.TITLE,
-                IntentHandlerTracking.ACTIONS.INTERNAL_CALL,
-                link?.action,
-              );
-            } catch (ex) {}
-            // An old chip or code can point to a bean deleted since or created on another device.
-            if (
-              !link ||
-              !this.beanStorage
-                .getAllEntries()
-                .some((bean) => bean.internal_share_code === link.code)
-            ) {
-              void this.uiAlert.showMessage(
-                'BEAN_CODE_NOT_FOUND_DESCRIPTION',
-                'BEAN_CODE_NOT_FOUND_TITLE',
+          const code = classifyCode(url);
+          switch (code.kind) {
+            case 'sanremoProfile':
+              await this.openSanremoProfile(url);
+              return;
+            case 'roasterBean':
+              await this.addBeanFromServer(code.id);
+              return;
+            case 'sharedBean':
+              await this.addBeanFromSharedLink(url);
+              return;
+            case 'brews':
+              await this.addBrewsFromHandoff(url);
+              return;
+            case 'brew':
+              await this.addBrewFromHandoff(url);
+              return;
+            case 'quickAction':
+              await this.quickActions.open(code.action);
+              return;
+            case 'visualizer':
+              this.importVisualizerShot(code.code);
+              return;
+            case 'beanCode':
+              await this.openBeanCode(code.link);
+              return;
+            default:
+              this.uiAlert.showMessage(
+                'QR.WRONG_QRCODE_DESCRIPTION',
+                'QR.WRONG_QRCODE_TITLE',
                 undefined,
                 true,
               );
-            } else {
-              const id = link.code;
-              let action: string = link.action;
-              if (
-                (action as BEAN_CODE_ACTION) === BEAN_CODE_ACTION.CHOOSE_ACTION
-              ) {
-                //We overwrite action here :)
-                action = await this.uiBeanHelper.chooseNFCTagAction();
-              }
-
-              if ((action as BEAN_CODE_ACTION) === BEAN_CODE_ACTION.DETAIL) {
-                await this.uiBeanHelper.detailBeanByInternalShareCode(id);
-              } else if (
-                (action as BEAN_CODE_ACTION) === BEAN_CODE_ACTION.EDIT
-              ) {
-                await this.uiBeanHelper.editBeanByInternalShareCode(id);
-              } else if (
-                (action as BEAN_CODE_ACTION) === BEAN_CODE_ACTION.START_BREW
-              ) {
-                await this.uiBrewHelper.startBrewForBeanByInternalShareCode(id);
-              } else if (
-                (action as BEAN_CODE_ACTION) ===
-                BEAN_CODE_ACTION.START_BREW_CHOOSE_PREPARATION
-              ) {
-                await this.uiBrewHelper.startBrewAndChoosePreparationMethodForBeanByInternalShareCode(
-                  id,
-                );
-              } else if (
-                (action as BEAN_CODE_ACTION) ===
-                BEAN_CODE_ACTION.REPEAT_LAST_BREW
-              ) {
-                await this.uiBrewHelper.repeatLastBrewForBeanByInternalShareCode(
-                  id,
-                );
-              }
-            }
-          } else {
-            this.uiAlert.showMessage(
-              'QR.WRONG_QRCODE_DESCRIPTION',
-              'QR.WRONG_QRCODE_TITLE',
-              undefined,
-              true,
-            );
           }
         });
       }
@@ -364,18 +236,68 @@ export class IntentHandlerService {
     }
   }
 
-  /** The links of the Android shortcuts and of the widget. */
-  private quickActionOfLink(url: string): QuickActionType | undefined {
-    return QUICK_ACTION_LINKS.find(([intent]) =>
-      this.matchesIntent(url, intent),
-    )?.[1];
+  private async addBeanFromSharedLink(url: string): Promise<void> {
+    const urlParams = new URLSearchParams(url.split('?')[1]);
+    let userBeanJSON = '';
+    for (const param of url.match(/((shareUserBean)[0-9]+(?=\=))/gi) ?? []) {
+      userBeanJSON += String(urlParams.get(param));
+    }
+    this.uiLog.log(`Found shared bean (${userBeanJSON.length} chars)`);
+    if (userBeanJSON) {
+      // Android turns "+" into spaces when it reads the parameters.
+      await this.addBeanFromUser(userBeanJSON.replace(/ /g, '+'));
+    }
   }
 
-  private matchesIntent(url: string, intent: string): boolean {
-    return (
-      url.split('?')[0].replace(/\/$/, '').toLowerCase() ===
-      `beanconqueror://${intent}`.toLowerCase()
-    );
+  private async openBeanCode(link: IBeanCodeLink | undefined): Promise<void> {
+    try {
+      this.uiAnalytics.trackEvent(
+        IntentHandlerTracking.TITLE,
+        IntentHandlerTracking.ACTIONS.INTERNAL_CALL,
+        link?.action,
+      );
+    } catch {
+      // Tracking never stops the code.
+    }
+    // An old chip or code can point to a bean deleted since or created on another device.
+    if (
+      !link ||
+      !this.beanStorage
+        .getAllEntries()
+        .some((bean) => bean.internal_share_code === link.code)
+    ) {
+      void this.uiAlert.showMessage(
+        'BEAN_CODE_NOT_FOUND_DESCRIPTION',
+        'BEAN_CODE_NOT_FOUND_TITLE',
+        undefined,
+        true,
+      );
+      return;
+    }
+    const id = link.code;
+    let action: string = link.action;
+    if ((action as BEAN_CODE_ACTION) === BEAN_CODE_ACTION.CHOOSE_ACTION) {
+      action = await this.uiBeanHelper.chooseNFCTagAction();
+    }
+    switch (action as BEAN_CODE_ACTION) {
+      case BEAN_CODE_ACTION.DETAIL:
+        await this.uiBeanHelper.detailBeanByInternalShareCode(id);
+        break;
+      case BEAN_CODE_ACTION.EDIT:
+        await this.uiBeanHelper.editBeanByInternalShareCode(id);
+        break;
+      case BEAN_CODE_ACTION.START_BREW:
+        await this.uiBrewHelper.startBrewForBeanByInternalShareCode(id);
+        break;
+      case BEAN_CODE_ACTION.START_BREW_CHOOSE_PREPARATION:
+        await this.uiBrewHelper.startBrewAndChoosePreparationMethodForBeanByInternalShareCode(
+          id,
+        );
+        break;
+      case BEAN_CODE_ACTION.REPEAT_LAST_BREW:
+        await this.uiBrewHelper.repeatLastBrewForBeanByInternalShareCode(id);
+        break;
+    }
   }
 
   /**
@@ -517,14 +439,10 @@ export class IntentHandlerService {
     if (isSanremoProfileLink(url)) {
       return 'SANREMO_PROFILE';
     }
-    if (
-      this.matchesIntent(url, IntentHandlerService.SUPPORTED_INTENTS.ADD_BREWS)
-    ) {
+    if (matchesIntent(url, IntentHandlerService.SUPPORTED_INTENTS.ADD_BREWS)) {
       return IntentHandlerService.SUPPORTED_INTENTS.ADD_BREWS;
     }
-    if (
-      this.matchesIntent(url, IntentHandlerService.SUPPORTED_INTENTS.ADD_BREW)
-    ) {
+    if (matchesIntent(url, IntentHandlerService.SUPPORTED_INTENTS.ADD_BREW)) {
       return IntentHandlerService.SUPPORTED_INTENTS.ADD_BREW;
     }
     // A shared bean carries the whole bean, encoded, in its parameters.
@@ -1409,32 +1327,61 @@ export class IntentHandlerService {
     );
     this.visualizerService.importShotWithSharedCode(_shareCode);
   }
-  public async addBeanFromServer(_qrCodeId: string) {
-    this.uiLog.log('Load bean information from server: ' + _qrCodeId);
-
-    try {
-      await this.uiAlert.showLoadingSpinner();
-      this.uiAnalytics.trackEvent(
-        IntentHandlerTracking.TITLE,
-        IntentHandlerTracking.ACTIONS.IMPORT_ROASTER_BEAN,
-        _qrCodeId,
-      );
-      const beanData: ServerBean =
-        await this.serverCommunicationService.getBeanInformation(_qrCodeId);
-      await this.uiBeanHelper.addScannedQRBean(beanData);
-    } catch (ex) {
-      this.uiAnalytics.trackEvent(
-        QR_TRACKING.TITLE,
-        QR_TRACKING.ACTIONS.SCAN_FAILED,
-      );
-      await this.uiAlert.hideLoadingSpinner();
-      this.uiAlert.showMessage(
-        'QR.SERVER.ERROR_OCCURED',
-        'ERROR_OCCURED',
-        undefined,
-        true,
-      );
+  public async addBeanFromServer(qrCodeId: string | null): Promise<void> {
+    this.uiLog.log('Load bean information from server: ' + qrCodeId);
+    await this.uiAlert.showLoadingSpinner();
+    const loaded = await this.loadRoasterBean(qrCodeId);
+    if (loaded.ok === false) {
+      await this.showRoasterBeanError(loaded.reason);
+    } else {
+      await this.addRoasterBean(loaded.bean);
     }
+  }
+
+  /** Loads the bean of a roaster's code; a failure is tracked. */
+  public async loadRoasterBean(qrCodeId: string | null): Promise<BeanLoad> {
+    this.uiAnalytics.trackEvent(
+      IntentHandlerTracking.TITLE,
+      IntentHandlerTracking.ACTIONS.IMPORT_ROASTER_BEAN,
+      qrCodeId,
+    );
+    const loaded =
+      await this.serverCommunicationService.getBeanInformation(qrCodeId);
+    if (!loaded.ok) {
+      this.trackScanFailed();
+    }
+    return loaded;
+  }
+
+  /** Opens a loaded roaster's bean to be added. */
+  public async addRoasterBean(bean: ServerBean): Promise<void> {
+    try {
+      await this.uiBeanHelper.addScannedQRBean(bean);
+    } catch {
+      this.trackScanFailed();
+      await this.showRoasterBeanError();
+    }
+  }
+
+  public async showRoasterBeanError(
+    reason: BeanLoadProblem = 'failed',
+  ): Promise<void> {
+    await this.uiAlert.hideLoadingSpinner();
+    void this.uiAlert.showMessage(
+      reason === 'notApproved'
+        ? 'QR.SERVER.BEAN_NOT_APPROVED'
+        : 'QR.SERVER.ERROR_OCCURED',
+      'ERROR_OCCURED',
+      undefined,
+      true,
+    );
+  }
+
+  private trackScanFailed(): void {
+    this.uiAnalytics.trackEvent(
+      QR_TRACKING.TITLE,
+      QR_TRACKING.ACTIONS.SCAN_FAILED,
+    );
   }
 
   public async addBeanFromUser(_userBeanJSON: string) {

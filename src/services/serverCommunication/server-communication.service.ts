@@ -1,13 +1,22 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 
-import { of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { catchError, timeout } from 'rxjs/operators';
 
 import { ServerBrew } from '../../classes/server/brew/brew';
 import { environment } from '../../environments/environment';
 import { ServerBean } from '../../models/bean/serverBean';
+import {
+  beanLoadProblem,
+  loadedBeanProblem,
+  type BeanLoadProblem,
+} from '../../stores/beans/bean-scan-rules';
 import { UILog } from '../uiLog';
+
+export type BeanLoad =
+  | { readonly ok: true; readonly bean: ServerBean }
+  | { readonly ok: false; readonly reason: BeanLoadProblem };
 
 @Service()
 export class ServerCommunicationService {
@@ -47,40 +56,25 @@ export class ServerCommunicationService {
     });
     return promise;
   }
-  public getBeanInformation(_qrCodeId: string): Promise<ServerBean> {
-    const promise = new Promise<ServerBean>((resolve, reject) => {
-      this.http
-        .get<ServerBean>(
-          environment.API_URL + 'Roaster/GetBeanFromQrCodeId?id=' + _qrCodeId,
-          {},
-        )
-        .pipe(
-          timeout(10000),
-          catchError((e) => {
-            return of(null);
-          }),
-        )
-        .toPromise()
-        .then(
-          (data: ServerBean) => {
-            if (data === null) {
-              // Timeout was triggered.
-              reject();
-            } else {
-              this.uiLog.log(`getBeanInformation - data received`, data);
-              resolve(data);
-            }
-          },
-          (error) => {
-            this.uiLog.log(`getBeanInformation - error received`, error);
-            reject();
-          },
-        )
-        .catch((error) => {
-          reject();
-        });
-    });
-    return promise;
+  /** The bean of a roaster's code, or why it did not load. */
+  public async getBeanInformation(qrCodeId: string | null): Promise<BeanLoad> {
+    try {
+      const bean = await firstValueFrom(
+        this.http
+          .get<ServerBean | null>(
+            environment.API_URL + 'Roaster/GetBeanFromQrCodeId?id=' + qrCodeId,
+          )
+          .pipe(timeout(10000)),
+      );
+      this.uiLog.log(`getBeanInformation - data received`, bean);
+      const problem = loadedBeanProblem(bean);
+      return bean && !problem
+        ? { ok: true, bean }
+        : { ok: false, reason: problem ?? 'failed' };
+    } catch (error) {
+      this.uiLog.log(`getBeanInformation - error received`, error);
+      return { ok: false, reason: beanLoadProblem(error) };
+    }
   }
 
   public trackBrew(brew: ServerBrew) {

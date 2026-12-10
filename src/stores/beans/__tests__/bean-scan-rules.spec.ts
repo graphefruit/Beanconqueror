@@ -1,13 +1,21 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { TimeoutError } from 'rxjs';
+
 import {
+  beanLoadProblem,
   CANNOT_READ_AFTER_MS,
   cannotReadCodes,
+  classifyCode,
   codeFound,
+  loadedBeanProblem,
   nfcRow,
   nfcWriteProblem,
   nfcWrittenHint,
   noCodeHint,
   readErrorsAt,
   scanButtonLabel,
+  scanProblemView,
   tagOutcome,
   typedCodeLink,
 } from '../bean-scan-rules';
@@ -23,6 +31,193 @@ function uriRecord(uri: string) {
 }
 
 describe('bean scan rules', () => {
+  describe('beanLoadProblem', () => {
+    it('calls a request without an answer a missing connection', () => {
+      expect(beanLoadProblem(new TimeoutError())).toBe('offline');
+      expect(beanLoadProblem(new HttpErrorResponse({ status: 0 }))).toBe(
+        'offline',
+      );
+    });
+
+    it('calls any answer of the server with an error a failure', () => {
+      for (const status of [404, 500]) {
+        expect(beanLoadProblem(new HttpErrorResponse({ status }))).toBe(
+          'failed',
+        );
+      }
+      expect(beanLoadProblem(new Error('parse'))).toBe('failed');
+    });
+  });
+
+  describe('loadedBeanProblem', () => {
+    it('reads the error the server answers in the body', () => {
+      expect(loadedBeanProblem({ error: null })).toBeUndefined();
+      expect(
+        loadedBeanProblem({
+          error: { errorCode: 'beannotapproved' } as never,
+        }),
+      ).toBe('notApproved');
+      expect(
+        loadedBeanProblem({ error: { errorCode: 'beannotfound' } as never }),
+      ).toBe('failed');
+      expect(loadedBeanProblem(null)).toBe('failed');
+    });
+  });
+
+  describe('scanProblemView', () => {
+    it('offers to add a bean by hand while the roaster has not approved it', () => {
+      expect(scanProblemView({ kind: 'notApproved' })).toEqual({
+        title: 'SCAN_NOT_APPROVED_TITLE',
+        text: 'SCAN_NOT_APPROVED',
+        icon: 'lock-closed-outline',
+        actions: ['manual', 'close'],
+      });
+    });
+
+    it('offers to try again or add by hand when the server fails', () => {
+      expect(scanProblemView({ kind: 'failed' })).toEqual({
+        title: 'SCAN_FAILED_TITLE',
+        text: 'SCAN_FAILED',
+        icon: 'alert-circle-outline',
+        actions: ['retry', 'manual'],
+      });
+    });
+
+    it('offers to try again or later without a connection', () => {
+      expect(scanProblemView({ kind: 'offline' })).toEqual({
+        title: 'SCAN_OFFLINE_TITLE',
+        text: 'SCAN_OFFLINE',
+        icon: 'cloud-offline-outline',
+        actions: ['retry', 'later'],
+      });
+    });
+
+    it('opens a foreign code only when it is a web link', () => {
+      expect(
+        scanProblemView({ kind: 'unknown', content: 'https://shop.example' })
+          .actions,
+      ).toEqual(['rescan', 'openLink', 'manual']);
+      expect(
+        scanProblemView({ kind: 'unknown', content: 'javascript:alert(1)' })
+          .actions,
+      ).toEqual(['rescan', 'manual']);
+      expect(scanProblemView({ kind: 'unknown', content: 'hello' }).title).toBe(
+        'SCAN_UNKNOWN_TITLE',
+      );
+    });
+
+    it('names a web link without its scheme and other content as it is', () => {
+      const link = scanProblemView({
+        kind: 'unknown',
+        content: 'https://shop.example/beans',
+      });
+      expect([link.text, link.content]).toEqual([
+        'SCAN_UNKNOWN_LINK',
+        'shop.example/beans',
+      ]);
+      const other = scanProblemView({ kind: 'unknown', content: 'hello' });
+      expect([other.text, other.content]).toEqual(['SCAN_UNKNOWN', 'hello']);
+    });
+
+    it('only closes for a tin code of a bean not on this device', () => {
+      expect(scanProblemView({ kind: 'gone' })).toEqual({
+        title: 'BEAN_CODE_NOT_FOUND_TITLE',
+        text: 'SCAN_GONE',
+        icon: 'beanconqueror-bean',
+        actions: ['close'],
+      });
+    });
+  });
+
+  describe('classifyCode', () => {
+    it('knows every link of the app, in the order the app tries them', () => {
+      const kinds = [
+        'https://beanconqueror.com/app/sanremo-you-profile/#v1?qr=1',
+        'https://beanconqueror.com/?qr=e7ada0a6',
+        'https://roaster.example/bean?qr=e7ada0a6',
+        'beanconqueror://ADD_BEAN_ONLINE?id=b41c09f2',
+        'https://beanconqueror.com/?shareUserBean0=abc',
+        'beanconqueror://ADD_USER_BEAN?shareUserBean0=abc',
+        'beanconqueror://ADD_BREWS?shareBrews0=abc',
+        'beanconqueror://ADD_BREW/?shareBrew0=abc',
+        'beanconqueror://NEW_MILL',
+        'beanconqueror://VISUALIZER_SHARE?code=JRKJ',
+        'https://beanconqueror.com/app/visualizer/importVisualizer.html?visualizerShare=JRKJ',
+        'https://beanconqueror.com/app/roaster/bean.html?id=e7ada0a6',
+        TAG_LINK,
+        'beanconqueror://int/bean/3E95E1/EDIT',
+        'https://example.com/shop',
+        'https://shop.example/print/x',
+        'https://shop.example/blueprint/bean.html?id=1',
+        'https://shop.example/x/int/bean/3E95E1/EDIT',
+        'hello',
+      ].map((link) => classifyCode(link).kind);
+
+      expect(kinds).toEqual([
+        'sanremoProfile',
+        'roasterBean',
+        'roasterBean',
+        'roasterBean',
+        'sharedBean',
+        'sharedBean',
+        'brews',
+        'brew',
+        'quickAction',
+        'visualizer',
+        'visualizer',
+        'roasterBean',
+        'beanCode',
+        'beanCode',
+        'unknown',
+        'unknown',
+        'unknown',
+        'unknown',
+        'unknown',
+      ]);
+    });
+
+    it('takes the id of a roaster bean from each of its links', () => {
+      expect(classifyCode('https://beanconqueror.com/?qr=e7ada0a6')).toEqual({
+        kind: 'roasterBean',
+        id: 'e7ada0a6',
+      });
+      expect(
+        classifyCode('beanconqueror://ADD_BEAN_ONLINE?id=b41c09f2'),
+      ).toEqual({ kind: 'roasterBean', id: 'b41c09f2' });
+      expect(
+        classifyCode('https://beanconqueror.com/bean.html?id=e7ada0a6'),
+      ).toEqual({ kind: 'roasterBean', id: 'e7ada0a6' });
+    });
+
+    it('takes the code of a Visualizer shot', () => {
+      expect(
+        classifyCode('beanconqueror://VISUALIZER_SHARE?code=JRKJ'),
+      ).toEqual({ kind: 'visualizer', code: 'JRKJ' });
+      expect(
+        classifyCode('https://beanconqueror.com?visualizerShare=AB12'),
+      ).toEqual({ kind: 'visualizer', code: 'AB12' });
+    });
+
+    it('names the quick action of a link of the shortcuts', () => {
+      expect(classifyCode('beanconqueror://start_brew/')).toEqual({
+        kind: 'quickAction',
+        action: 'Brew',
+      });
+    });
+
+    it('reads code and action of a tin code, also of the tag page', () => {
+      expect(classifyCode(TAG_LINK)).toEqual({
+        kind: 'beanCode',
+        link: { code: '3E95E1', action: 'START_BREW' as never },
+      });
+      // An internal link with an action the app does not know: no bean to find.
+      expect(classifyCode('beanconqueror://int/bean/3E95E1/FLY')).toEqual({
+        kind: 'beanCode',
+        link: undefined,
+      });
+    });
+  });
+
   describe('scanButtonLabel', () => {
     it('names NFC only where the device can read tags', () => {
       expect(scanButtonLabel('none')).toBe('SCAN_PACK_CAMERA');
@@ -57,13 +252,13 @@ describe('bean scan rules', () => {
       });
     });
 
-    it('keeps "Read NFC" while the system sheet of the iPhone reads, so focus has a place', () => {
+    it('hides "Read NFC" while the system sheet of the iPhone reads', () => {
       expect(nfcRow('on', 'ios', 'reading')).toEqual({
         text: 'SCAN_NFC_READING',
         detail: undefined,
         politeness: 'polite',
         warn: false,
-        action: 'read',
+        action: undefined,
       });
     });
 
@@ -170,7 +365,14 @@ describe('bean scan rules', () => {
     });
 
     it('refuses anything else', () => {
-      for (const text of ['hello', 'b41c09f', 'https://example.com/shop']) {
+      for (const text of [
+        'hello',
+        'b41c09f',
+        'https://example.com/shop',
+        'https://shop.example/print/flyer',
+        'beanconqueror://',
+        'https://beanconqueror.com/app/',
+      ]) {
         expect(typedCodeLink(text)).toEqual({ error: 'SCAN_CODE_UNKNOWN' });
       }
     });
