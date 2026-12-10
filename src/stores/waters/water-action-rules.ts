@@ -22,12 +22,18 @@ const entry = (
 
 const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
 const DETAIL = entry(A.DETAIL, 'DETAIL', 'list-outline');
+const UNARCHIVE = entry(A.UNARCHIVE, 'WATER_UNARCHIVE', 'arrow-undo-outline');
 
 /**
- * The buttons of an opened water card before its "…": edit and details, the
- * main action of a water (V5 T1). Deleting never has a fixed place.
+ * The buttons of an opened water card before its "…": edit and the main
+ * action, details for a current water (V5 T1), restoring for an archived one
+ * (V4 K3). Deleting never has a fixed place.
  */
-export const WATER_CARD_BAR: readonly WaterActionEntry[] = [EDIT, DETAIL];
+export function waterCardBar(
+  water: Pick<DeepReadonly<IWater>, 'finished'>,
+): WaterActionEntry[] {
+  return [EDIT, water.finished ? UNARCHIVE : DETAIL];
+}
 
 /** What the menu of a water depends on besides the water. */
 export interface WaterMenuContext {
@@ -61,7 +67,7 @@ export function waterMenu(
         ]
       : [];
   const keep = water.finished
-    ? entry(A.UNARCHIVE, 'WATER_UNARCHIVE', 'arrow-undo-outline')
+    ? UNARCHIVE
     : entry(A.ARCHIVE, 'ARCHIVE', 'archive-outline');
   return [
     top,

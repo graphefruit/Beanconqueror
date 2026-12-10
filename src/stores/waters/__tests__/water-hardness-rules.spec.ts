@@ -1,10 +1,12 @@
 import { totalHardness } from '../../../app/helper/helper-water-hardness/water-hardness';
+import { WATER_TYPES } from '../../../enums/water/waterTypes';
 import { waterDraft } from '../water-form-rules';
 import {
   hardnessFromIons,
   hardnessMmol,
   khAgainstSca,
 } from '../water-hardness-rules';
+import { WATER_PRESETS } from '../water-presets';
 
 const draft = (fields: Record<string, string>) => ({
   ...waterDraft(undefined),
@@ -25,33 +27,60 @@ describe('hardnessMmol', () => {
 
 describe('hardnessFromIons', () => {
   it('gives the hardness in the unit of the field, rounded as shown (V4 K3)', () => {
-    expect(hardnessFromIons(draft({}))).toBe(149);
-    expect(hardnessFromIons(draft({ general_hardness_type: 'DH' }))).toBe(8.4);
-    expect(hardnessFromIons(draft({ general_hardness_type: 'MMOL_L' }))).toBe(
-      1.49,
-    );
+    expect(hardnessFromIons(draft({}))).toEqual({ value: 149, unit: 'PPM' });
+    expect(hardnessFromIons(draft({ general_hardness_type: 'DH' }))).toEqual({
+      value: 8.4,
+      unit: 'DH',
+    });
+    expect(
+      hardnessFromIons(draft({ general_hardness_type: 'MMOL_L' })),
+    ).toEqual({ value: 1.49, unit: 'MMOL_L' });
+  });
+
+  it('gives mg/l as calcium carbonate like ppm', () => {
+    expect(hardnessFromIons(draft({ general_hardness_type: 'MG_L' }))).toEqual({
+      value: 149,
+      unit: 'MG_L',
+    });
+  });
+
+  it('gives a hardness without a unit in mg/l', () => {
+    for (const unit of ['UNKNOWN', '']) {
+      expect(hardnessFromIons(draft({ general_hardness_type: unit }))).toEqual({
+        value: 149,
+        unit: 'MG_L',
+      });
+    }
   });
 
   it('reads a decimal comma', () => {
-    expect(hardnessFromIons(draft({ calcium: '40,0' }))).toBe(149);
+    expect(hardnessFromIons(draft({ calcium: '40,0' }))?.value).toBe(149);
   });
 
-  it('offers nothing without both minerals in mg/l or without a unit of hardness', () => {
+  it('offers nothing without both minerals in mg/l', () => {
     expect(hardnessFromIons(draft({ magnesium: '' }))).toBeUndefined();
     expect(hardnessFromIons(draft({ calcium_type: 'PPM' }))).toBeUndefined();
-    expect(
-      hardnessFromIons(draft({ general_hardness_type: 'UNKNOWN' })),
-    ).toBeUndefined();
-    expect(
-      hardnessFromIons(draft({ general_hardness_type: 'MG_L' })),
-    ).toBeUndefined();
   });
 
   it('offers nothing when the field holds the value already', () => {
     expect(
       hardnessFromIons(draft({ general_hardness: '149' })),
     ).toBeUndefined();
-    expect(hardnessFromIons(draft({ general_hardness: '150' }))).toBe(149);
+    expect(hardnessFromIons(draft({ general_hardness: '150' }))?.value).toBe(
+      149,
+    );
+  });
+
+  it('offers nothing for a profile of a maker, whose hardness is given', () => {
+    // Third Wave Water gives 220 mg/l; the formula would give 503.
+    for (const preset of WATER_PRESETS) {
+      expect(hardnessFromIons(draft({}), preset.type))
+        .withContext(preset.type)
+        .toBeUndefined();
+    }
+    expect(hardnessFromIons(draft({}), WATER_TYPES.CUSTOM_WATER)?.value).toBe(
+      149,
+    );
   });
 });
 

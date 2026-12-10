@@ -14,7 +14,7 @@
       <!-- The title once it has scrolled away; to the top (V5 T3 point 1). -->
       @if (titleAway()) {
         <button type="button" class="bq-bar-title" (click)="toTop()">
-          {{ listTitle() | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
+          {{ kind.title | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
         </button>
       }
     </ng-container>
@@ -28,6 +28,9 @@
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
+        @if (chips().length > 0) {
+          <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip()" />
+        }
         @if (shownEntries().length === 0) {
           <!-- V4 C7: the first one is added right here; nothing found is said. -->
           <app-empty-state
@@ -118,7 +121,7 @@
 <ng-template #listHead>
   <!-- The head of the V4 lists: the title, the search while there are waters. -->
   <app-list-head
-    [title]="listTitle() | translate"
+    [title]="kind.title | translate"
     titleId="water-list-title"
     [searchName]="'WATER_SEARCH' | translate"
     [searchable]="showSearch()"
@@ -129,8 +132,8 @@
     (typing)="typing.set($event)"
     (titleAway)="titleAway.set($event)"
   >
-    <!-- After the search when tabbing; it floats over the bottom end of the list, not beside an open form nor in the archive. -->
-    @if (!paneForming() && segment() !== 'archive') {
+    <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too (V4 2.8), not beside an open form. -->
+    @if (!paneForming()) {
       <app-add-button [label]="'ADD_WATER' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
     }
   </app-list-head>

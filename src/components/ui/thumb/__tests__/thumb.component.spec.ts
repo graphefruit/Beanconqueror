@@ -66,6 +66,23 @@ describe('ThumbComponent', () => {
     }
   });
 
+  it('draws an outline in ink on the sand, also where the icons around it are light', () => {
+    // As app.scss colours every icon, with the light icons of dark mode.
+    const style = document.createElement('style');
+    style.textContent = 'ion-icon { color: var(--beanconqueror-icon-color); }';
+    document.head.append(style);
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.setProperty('--beanconqueror-icon-color', 'rgb(234, 217, 196)');
+    host.style.color = 'rgb(255, 255, 255)';
+    try {
+      expect(getComputedStyle(thumb().querySelector('ion-icon')).color).toBe(
+        'rgb(33, 25, 20)',
+      );
+    } finally {
+      style.remove();
+    }
+  });
+
   it('shows the drawing, and the photo over it when there is one', async () => {
     expect(thumb().querySelector('ion-icon').getAttribute('name')).toBe(
       'beanconqueror-mill-hand',
@@ -86,13 +103,13 @@ describe('ThumbComponent', () => {
     expect(thumb().querySelector('img')).toBeNull();
 
     fixture.componentInstance.image.set(
-      'assets/img/empirical_water_spring.png',
+      'assets/img/water-presets/empirical-water-spring.png',
     );
     await settle();
 
     const image = thumb().querySelector('img');
     expect(image.getAttribute('src')).toBe(
-      'assets/img/empirical_water_spring.png',
+      'assets/img/water-presets/empirical-water-spring.png',
     );
     expect(image.alt).toBe('');
     expect(getComputedStyle(image).position).toBe('absolute');

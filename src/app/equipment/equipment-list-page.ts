@@ -3,6 +3,7 @@ import {
   computed,
   DestroyRef,
   Directive,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -21,6 +22,7 @@ import {
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { ActiveChip } from '../../components/ui/active-chips/active-chips.component';
 import { ScrollAway } from '../../components/ui/add-button/add-button.component';
 import {
   FilterSheetComponent,
@@ -31,6 +33,7 @@ import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SplitShown } from '../../components/ui/split-view/split-view.component';
 import { VirtualListComponent } from '../../components/virtual-list/virtual-list.component';
+import { Announcer } from '../../services/a11y/announcer.service';
 import { FOCUS_LOST_EVENT } from '../../services/a11y/page-focus.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
@@ -38,9 +41,11 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { EquipmentUsage } from '../../stores/brews/brew-usage.store';
 import { sortedByUse, UsageSort } from '../../stores/brews/usage-sort';
 import {
+  ARCHIVE_ROW_KEY,
   archiveListRows,
   ListRow,
   ListSegment,
+  ListShow,
 } from '../../stores/core/archive-list';
 import { countKey } from '../../stores/core/count-key';
 import { orderKey } from '../../stores/preparations/preparation-list-rules';
@@ -74,8 +79,20 @@ export interface EquipmentKind<E> {
   readonly usage: Signal<ReadonlyMap<string, EquipmentUsage>>;
 }
 
-/** The sorts of the sheet "Sort and filter" (V4 C6). */
-const SORTS: readonly UsageSort[] = ['name', 'lastUsed', 'brews'];
+/** The sorts of the sheet "Sort and filter" (V4 C6, K3). */
+const SORTS: readonly UsageSort[] = ['lastUsed', 'name', 'brews'];
+
+/** What the list shows, in the words of the sheet and of its chip. */
+const SHOW_KEYS: Record<ListShow, string> = {
+  open: 'PREPARATION_LIST_SHOW_ACTIVE',
+  archive: 'PREPARATION_LIST_SHOW_ARCHIVE',
+  all: 'PREPARATION_LIST_SHOW_ALL',
+};
+
+/** The count of the narrowed list is said once it rests. */
+const STATUS_PAUSE_MS = 600;
+/** Frames to wait for the archive row the list scrolls to (about a second). */
+const ROW_WITHIN_FRAMES = 60;
 
 /** The sort of the list and its direction. */
 interface ListOrder {
@@ -106,7 +123,8 @@ const KEEPS_FORM: ReadonlySet<string> = new Set(['SHOW_BREWS']);
 /**
  * An equipment list (V5 T10), such as the grinders and the waters: the
  * current entries, ending with the row of the archive while entries are
- * archived, or the archive, which Back leaves first; a search as soon as
+ * archived, or the archive or all entries under the same head with their
+ * chip ("Archive ×", V4 K3), which Back leaves first; a search as soon as
  * there is an entry. On a phone each card opens on its own and Details
  * opens a page. On a wide tablet a card chooses the entry shown in the right
  * column, where it is edited and added, too; leaving changes there asks
@@ -150,9 +168,13 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   private readonly content = viewChild(IonContent);
   public readonly rowKey = (row: ListRow<E>): string => row.key;
 
-  private readonly chosen = signal<ListSegment>('open');
-  /** By name, as always; the sheet changes it while the page is open. */
-  private readonly order = signal<ListOrder>({ sort: 'name', reversed: false });
+  private readonly announcer = inject(Announcer);
+  private readonly chosen = signal<ListShow>('open');
+  /** Used last first (V4 K3); the sheet changes it while the page is open. */
+  private readonly order = signal<ListOrder>({
+    sort: 'lastUsed',
+    reversed: false,
+  });
   public readonly query = signal('');
   /** The uuids of the open cards. */
   public readonly open = signal<ReadonlySet<string>>(new Set());
@@ -182,44 +204,55 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     this.split() ? 'both' : this.paneForming() ? 'detail' : 'list',
   );
 
-  protected readonly lists = computed((): Record<ListSegment, E[]> => {
+  protected readonly lists = computed((): Record<ListShow, E[]> => {
     const hidden = this.kind.hidden();
-    const lists = this.kind.lists(
+    const lists: Record<ListSegment, E[]> = this.kind.lists(
       this.kind.entries().filter((entry) => !hidden.has(entry.config.uuid)),
     );
     const { sort, reversed } = this.order();
     // By name the kind sorts in the language; the brews of the entries are
     // read only for a sort by use.
-    if (sort === 'name') {
-      return reversed
-        ? {
-            open: [...lists.open].reverse(),
-            archive: [...lists.archive].reverse(),
-          }
-        : lists;
-    }
-    const usage = this.kind.usage();
+    const usage: ReadonlyMap<string, EquipmentUsage> =
+      sort === 'name' ? new Map() : this.kind.usage();
+    const sorted = (entries: E[]) =>
+      sort === 'name' && !reversed
+        ? entries
+        : sort === 'name'
+          ? [...entries].reverse()
+          : sortedByUse(entries, usage, sort, reversed);
     return {
-      open: sortedByUse(lists.open, usage, sort, reversed),
-      archive: sortedByUse(lists.archive, usage, sort, reversed),
+      open: sorted(lists.open),
+      archive: sorted(lists.archive),
+      all: sortedByUse(
+        [...lists.open, ...lists.archive],
+        usage,
+        sort,
+        reversed,
+      ),
     };
   });
   public readonly archiveCount = computed(() => this.lists().archive.length);
   private readonly archiveShown = computed(
     () => this.kind.showArchive() && this.archiveCount() > 0,
   );
-  /** The archive falls back to the current entries once it is empty. */
-  public readonly segment = computed((): ListSegment =>
+  /** The archive and all fall back to the current entries once it is empty. */
+  public readonly segment = computed((): ListShow =>
     this.archiveShown() ? this.chosen() : 'open',
   );
-  /** The title of the list: "Archive" while the archive is shown. */
-  public readonly listTitle = computed(() =>
-    this.segment() === 'archive' ? 'TAB_ARCHIVE' : this.kind.title,
-  );
-  /** Where Back goes, which names it: from the archive to the current entries. */
+  /**
+   * Where Back goes, which names it: from the archive or all entries to the
+   * current ones.
+   */
   public readonly backTo = computed(() =>
-    this.segment() === 'archive' ? this.kind.title : 'NAV_PROFILE',
+    this.segment() === 'open' ? 'NAV_PROFILE' : this.kind.title,
   );
+  /** The chip of the archive or of all entries under the search ("Archive ×"). */
+  public readonly chips = computed((): ActiveChip[] => {
+    const segment = this.segment();
+    return segment === 'open'
+      ? []
+      : [{ key: 'show', label: this.translate.instant(SHOW_KEYS[segment]) }];
+  });
   /** The search is there as soon as there is a entry (V4 2.1). */
   public readonly showSearch = computed(
     () => this.lists().open.length + this.lists().archive.length > 0,
@@ -253,6 +286,19 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   public readonly shownEntries = computed(() =>
     this.rows().flatMap((row) => (row.kind === 'card' ? [row.entry] : [])),
   );
+  /** "2 of 6 grinders", beside the chip. */
+  public readonly status = computed(() => {
+    const total = this.lists().all.length;
+    const text = countKey(
+      `${this.kind.texts}_STATUS`,
+      total,
+      this.translate.getCurrentLang() ?? 'en',
+    );
+    return this.translate.instant(text.key, {
+      shown: this.shownEntries().length,
+      total,
+    }) as string;
+  });
   /**
    * "Archive · 2 entries" with its name; the head of the archived hits with
    * the number it shows.
@@ -346,12 +392,29 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     destroyRef.onDestroy(() =>
       document.removeEventListener(FOCUS_LOST_EVENT, onFocusLost),
     );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    effect(() => {
+      const status = this.chips().length > 0 ? this.status() : '';
+      clearTimeout(timer);
+      if (status) {
+        timer = setTimeout(
+          () =>
+            this.announcer.announce(
+              status,
+              'polite',
+              `${this.kind.texts}-status`,
+            ),
+          STATUS_PAUSE_MS,
+        );
+      }
+    });
+    destroyRef.onDestroy(() => clearTimeout(timer));
   }
 
   /**
    * The sheet "Sort and filter" (V4 C6): the sort, its order and, while
-   * entries are archived and the settings show them, current or archived
-   * entries. Nothing changes before its button; the sort is kept while the
+   * entries are archived and the settings show them, current, archived or
+   * all entries. Nothing changes before its button; the sort is kept while the
    * page is open.
    */
   public async openFilter(): Promise<void> {
@@ -376,7 +439,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       reversed: chosen.reversed,
     });
     if (chosen.show !== this.segment()) {
-      this.showSegment(chosen.show as ListSegment);
+      this.showSegment(chosen.show as ListShow);
       return;
     }
     this.open.set(new Set());
@@ -397,6 +460,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     const counts: Record<string, number> = {
       open: this.lists().open.length,
       archive: this.archiveCount(),
+      all: this.lists().all.length,
     };
     return {
       sorts: SORTS.map((value) => ({
@@ -408,13 +472,9 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
         t(orderKey(value as UsageSort, true)),
       ],
       shows: this.archiveShown()
-        ? (['open', 'archive'] as const).map((value) => ({
+        ? (['open', 'archive', 'all'] as const).map((value) => ({
             value,
-            label: t(
-              value === 'open'
-                ? 'PREPARATION_LIST_SHOW_ACTIVE'
-                : 'PREPARATION_LIST_SHOW_ARCHIVE',
-            ),
+            label: t(SHOW_KEYS[value]),
             count: counts[value],
           }))
         : [],
@@ -444,27 +504,86 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     this.showSegment('archive');
   }
 
-  private showSegment(segment: ListSegment): void {
-    this.chosen.set(segment);
-    this.open.set(new Set());
-    this.list()?.scrollToTop();
+  /** The chip "Archive ×": the current entries again, focus on the filter. */
+  public removeChip(): void {
+    this.toSegment('open');
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('app-list-head .filter')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  private showSegment(segment: ListShow): void {
+    this.toSegment(segment);
     const first = this.shownEntries()[0];
     if (first) {
       this.focusCard(first.config.uuid);
     }
   }
 
-  /** A new entry, or a copy of `copyOf`: beside the list on a wide tablet. */
+  /** `segment` from its top, every card closed. */
+  private toSegment(segment: ListShow): void {
+    this.chosen.set(segment);
+    this.open.set(new Set());
+    this.list()?.scrollToTop();
+  }
+
+  /**
+   * Back from the archive or all entries: the current ones, with the focus
+   * on the archive row that leads back (V4 2.1).
+   */
+  private backToOpen(): void {
+    this.chosen.set('open');
+    this.open.set(new Set());
+    this.list()?.scrollToKey(ARCHIVE_ROW_KEY);
+    afterNextRender(() => void this.focusArchiveRow(), {
+      injector: this.injector,
+    });
+  }
+
+  /** The list draws the archive row once it has scrolled there. */
+  private async focusArchiveRow(): Promise<void> {
+    for (let frame = 0; frame < ROW_WITHIN_FRAMES; frame++) {
+      const row = this.host.nativeElement.querySelector<HTMLElement>(
+        'app-archive-row button',
+      );
+      if (row) {
+        await whenShown(row);
+        row.focus();
+        return;
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }
+
+  /**
+   * A new entry, or a copy of `copyOf`: beside the list on a wide tablet.
+   * Added from the archive, it is current: the current entries show once it
+   * is saved (V4 K3).
+   */
   public async add(copyOf?: E): Promise<void> {
+    const before = new Set(
+      this.kind.entries().map((entry) => entry.config.uuid),
+    );
     if (!this.split()) {
       await this.openForm(undefined, copyOf);
+      if (this.kind.entries().some((entry) => !before.has(entry.config.uuid))) {
+        this.leaveArchive();
+      }
       return;
     }
     if (await this.mayLeave()) {
-      const before = new Set(
-        this.kind.entries().map((entry) => entry.config.uuid),
-      );
       this.pane.set({ kind: 'new', before, copyOf });
+    }
+  }
+
+  private leaveArchive(): void {
+    if (this.segment() === 'archive') {
+      this.chosen.set('open');
+      this.open.set(new Set());
     }
   }
 
@@ -504,7 +623,8 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   /**
    * A button of an opened card, or Edit or Details of its sheet: Edit opens
-   * in the right column beside the list.
+   * in the right column beside the list. Any other, such as Restore of an
+   * archived card, is carried out as in the sheet.
    */
   public async act(entry: E, action: string): Promise<void> {
     if (action === 'EDIT' && this.split()) {
@@ -516,6 +636,8 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
         this.kind.route,
         entry.config.uuid,
       ]);
+    } else {
+      await this.runRole(entry, action);
     }
   }
 
@@ -532,6 +654,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
         .entries()
         .find((entry) => !pane.before.has(entry.config.uuid));
       this.chosenEntry.set(added?.config.uuid ?? this.chosenEntry());
+      this.leaveArchive();
     }
     this.pane.set({ kind: 'detail' });
     // After Save or ×, the focus is on Edit of the detail, or on
@@ -554,11 +677,11 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
    * Whether the page may change what the right column shows or be left:
    * at once without a form or without changes, else when they are
    * discarded. Also the guard of the route (Back, Android back), where
-   * Back to the profile (`to`) leaves the archive first.
+   * Back to the profile (`to`) leaves the archive or all entries first.
    */
   public mayLeave(to?: string): Promise<boolean> {
-    if (to === '/home/profile' && this.segment() === 'archive') {
-      this.showSegment('open');
+    if (to === '/home/profile' && this.segment() !== 'open') {
+      this.backToOpen();
       return Promise.resolve(false);
     }
     const form = this.paneForm();
@@ -586,6 +709,11 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       await this.act(entry, role);
       return;
     }
+    await this.runRole(entry, role);
+  }
+
+  /** Carries out `role`; once the entry has left, focus moves on. */
+  private async runRole(entry: E, role: string | undefined): Promise<void> {
     const next = this.neighbour(entry.config.uuid);
     await this.run(entry, role, () => {
       if (this.split()) {

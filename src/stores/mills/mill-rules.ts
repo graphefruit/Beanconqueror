@@ -4,6 +4,7 @@ import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { hasPhotos } from '../beans/bean-rules';
 import { EquipmentUsage } from '../brews/brew-usage.store';
 import { ListSegment } from '../core/archive-list';
+import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { parseGrind } from './grind-scale';

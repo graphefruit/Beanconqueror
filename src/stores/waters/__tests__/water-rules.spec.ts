@@ -3,7 +3,6 @@ import { WATER_TYPES } from '../../../enums/water/waterTypes';
 import { WATER_UNIT_TDS } from '../../../enums/water/waterUnitTds';
 import {
   tdsUnit,
-  waterIcon,
   waterLists,
   waterPicture,
   watersByName,
@@ -68,56 +67,27 @@ describe('watersByName', () => {
   });
 });
 
-describe('waterIcon', () => {
-  it('gives the icon of every water type, the outline of a drop for a custom or unknown one', () => {
-    const icons = Object.values(WATER_TYPES).map((type) => waterIcon(type));
-
-    expect(icons).toEqual([
-      'water-outline',
-      'beanconqueror-third-wave-water-classic-light-roast-profile',
-      'beanconqueror-third-wave-water-medium-roast-profile',
-      'beanconqueror-third-wave-water-dark-roast-profile',
-      'beanconqueror-third-wave-water-espresso-machine-profile',
-      'beanconqueror-third-wave-water-cold-brew-profile',
-      'beanconqueror-third-wave-water-low-acid-profile',
-      'beanconqueror-pure-coffee-water',
-      'water-outline',
-      'water-outline',
-    ]);
-    expect(waterIcon(undefined)).toBe('water-outline');
-  });
-
-  it('is what a Water gives for its own type and for another one', () => {
-    const water = new Water();
-    water.type = WATER_TYPES.PURE_COFFEE_WATER;
-
-    expect(water.getIcon()).toBe('beanconqueror-pure-coffee-water');
-    expect(water.getIcon(WATER_TYPES.CUSTOM_WATER)).toBe('water-outline');
-  });
-});
-
 describe('waterPicture', () => {
   const drawing = 'beanconqueror-water';
 
-  it('shows the drawing of water for custom water and the packing of a profile over it', () => {
-    expect(waterPicture(WATER_TYPES.CUSTOM_WATER)).toEqual({ icon: drawing });
-    expect(waterPicture(WATER_TYPES.EMPIRICAL_WATER_GLACIAL)).toEqual({
-      icon: drawing,
-      image: 'assets/img/empirical_water_glacial.png',
-    });
-    // The packings of the recipes embed photos of up to 1.4 MB: as an
-    // <img>, not drawn as an icon into every row.
-    expect(waterPicture(WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE)).toEqual(
-      {
-        icon: drawing,
-        image:
-          'assets/custom-ion-icons/beanconqueror-third-wave-water-low-acid-profile.svg',
-      },
+  it('shows the small packing of every profile over the drawing, the drawing alone for custom water (V4 K3: 96 px for lists)', () => {
+    const pictures = Object.values(WATER_TYPES).map(
+      (type) => waterPicture(type).image,
     );
-    expect(waterPicture(WATER_TYPES.PURE_COFFEE_WATER)).toEqual({
-      icon: drawing,
-      image: 'assets/custom-ion-icons/beanconqueror-pure-coffee-water.svg',
-    });
+
+    expect(pictures).toEqual([
+      undefined,
+      'assets/img/water-presets/third-wave-water-classic-light-roast-profile.png',
+      'assets/img/water-presets/third-wave-water-medium-roast-profile.png',
+      'assets/img/water-presets/third-wave-water-dark-roast-profile.png',
+      'assets/img/water-presets/third-wave-water-espresso-machine-profile.png',
+      'assets/img/water-presets/third-wave-water-cold-brew-profile.png',
+      'assets/img/water-presets/third-wave-water-low-acid-profile.png',
+      'assets/img/water-presets/pure-coffee-water.png',
+      'assets/img/water-presets/empirical-water-spring.png',
+      'assets/img/water-presets/empirical-water-glacial.png',
+    ]);
+    expect(waterPicture(WATER_TYPES.CUSTOM_WATER)).toEqual({ icon: drawing });
   });
 
   it('shows the drawing for an unknown or missing type, as from a newer app', () => {

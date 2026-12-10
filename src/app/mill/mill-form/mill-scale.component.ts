@@ -341,7 +341,7 @@ export class MillScaleComponent {
     const unfitting = this.fit()?.unfitting ?? 0;
     return unfitting > 0
       ? (this.translate.instant(
-          countKey('MILL_SCALE_SHOW_BREWS', unfitting).key,
+          countKey('MILL_SCALE_SHOW_BREWS', unfitting, this.language).key,
           { count: numberText(unfitting, this.language, { max: 0 }) },
         ) as string)
       : '';

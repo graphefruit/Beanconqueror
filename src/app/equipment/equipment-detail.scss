@@ -1,15 +1,12 @@
-@use '../../../theme/bq-mode-colours' as mode;
+@use '../../theme/bq-mode-colours' as mode;
 
 :host {
   display: block;
   padding-bottom: var(--bq-space-6);
 }
 
-// Below the photo, so a long name wraps instead of ending in "…" in the head;
-// 8 below the head (V5 T10). Every edge on the gutter, the meta line right
-// below the title (K10).
-// The drawing in place of the photo: on the gutter, in the light colours
-// of the drawings in both modes (V5 T10).
+// The drawing of a grinder in place of its photo: on the gutter, in the
+// light colours of the drawings in both modes (V5 T10).
 .art {
   @include mode.illustration-light;
 
@@ -18,6 +15,9 @@
   border-radius: var(--bq-radius-card);
 }
 
+// Below the photo, so a long name wraps instead of ending in "…" in the head;
+// 8 below the head (V5 T10). Every edge on the gutter, the meta line right
+// below the title (K10).
 .title {
   margin: var(--bq-space-2) var(--bq-gutter) 0;
   font-size: var(--bq-type-detail-title);

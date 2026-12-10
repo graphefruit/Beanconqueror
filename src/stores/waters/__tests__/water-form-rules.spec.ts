@@ -30,14 +30,41 @@ describe('waterDraft', () => {
     expect(draft.general_hardness_type).toBe('DH');
     expect(draft.tds).toBe('150');
     expect(draft.calcium).toBe('');
-    expect(draft.calcium_type).toBe('UNKNOWN');
+    expect(draft.calcium_type).toBe('MG_L');
+  });
+
+  it('reads minerals without a unit, as 8.x stored them, in mg/l, and keeps every other unit (V4 K3)', () => {
+    const draft = waterDraft(
+      stored({
+        calcium_type: 'UNKNOWN' as WATER_UNIT,
+        magnesium_type: '' as WATER_UNIT,
+        sodium_type: 'PPM' as WATER_UNIT,
+      }),
+    );
+    expect(draft.calcium_type).toBe('MG_L');
+    expect(draft.magnesium_type).toBe('MG_L');
+    expect(draft.sodium_type).toBe('PPM');
+    expect(draft.general_hardness_type).toBe('UNKNOWN');
+  });
+
+  it('shows a stored value with the decimal sign of the language, without grouping', () => {
+    const draft = waterDraft(
+      stored({ general_hardness: 8.5, tds: 1250 }),
+      'de',
+    );
+    expect(draft.general_hardness).toBe('8,5');
+    expect(draft.tds).toBe('1250');
+    expect(
+      waterDraft(stored({ general_hardness: 8.5 }), 'en').general_hardness,
+    ).toBe('8.5');
   });
 
   it('starts a new water empty', () => {
     const draft = waterDraft(undefined);
     expect(draft.name).toBe('');
     expect(draft.sulfate).toBe('');
-    expect(draft.sulfate_type).toBe('UNKNOWN');
+    expect(draft.sulfate_type).toBe('MG_L');
+    expect(draft.general_hardness_type).toBe('UNKNOWN');
   });
 });
 
@@ -52,6 +79,12 @@ describe('parseAmount', () => {
 });
 
 describe('savedWater', () => {
+  it('keeps a value shown with a decimal comma exactly as stored when it was not changed', () => {
+    const water = stored({ general_hardness: 8.5 });
+    const fields = savedWater(waterDraft(water, 'de'), water, 'de');
+    expect(fields.general_hardness).toBe(8.5);
+  });
+
   it('writes what was changed and keeps an unchanged value exactly as stored', () => {
     // A value stored as text by an old version stays as it is.
     const water = stored({
@@ -77,6 +110,20 @@ describe('savedWater', () => {
     expect(fields.tds).toBe(0);
     expect('tds_type' in fields).toBeFalse();
     expect('config' in fields).toBeFalse();
+  });
+
+  it('writes a changed mineral without a unit in mg/l and keeps the unit of an unchanged one', () => {
+    const water = stored({
+      calcium: 40,
+      calcium_type: 'UNKNOWN' as WATER_UNIT,
+      magnesium: 12,
+      magnesium_type: 'UNKNOWN' as WATER_UNIT,
+    });
+    const fields = savedWater({ ...waterDraft(water), calcium: '42' }, water);
+    expect(fields.calcium).toBe(42);
+    expect(fields.calcium_type as string).toBe('MG_L');
+    expect(fields.magnesium as unknown).toBe(12);
+    expect(fields.magnesium_type as string).toBe('UNKNOWN');
   });
 
   it('keeps a damaged unit that was not touched', () => {
