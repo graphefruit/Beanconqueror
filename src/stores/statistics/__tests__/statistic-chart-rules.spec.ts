@@ -265,6 +265,33 @@ describe('statistic chart rules', () => {
       ).toBe('STATISTIC_SAY_MONTHS_ONE');
     });
 
+    it('counts only the months with a value, so one among empty ones has all', () => {
+      const points = [
+        { label: 'January', value: 0 },
+        { label: 'February', value: 5 },
+        { label: 'March', value: 0 },
+      ];
+      expect(seriesSummary(points, 'month', total, amount, true)).toEqual({
+        key: 'STATISTIC_SAY_MONTHS_ONE',
+        params: {
+          total,
+          count: 1,
+          top: 'February',
+          value: amount(5),
+          last: 'March',
+          lastValue: amount(0),
+        },
+      });
+      expect(
+        seriesSummary(
+          points.map((point) => ({ ...point, value: 0 })),
+          'month',
+          total,
+          amount,
+        ).key,
+      ).toBe('STATISTIC_SAY_EMPTY');
+    });
+
     it('says a single day or month in the singular and nothing as empty', () => {
       expect(
         seriesSummary([{ label: '10.03.2026', value: 2 }], 'day', total, amount)

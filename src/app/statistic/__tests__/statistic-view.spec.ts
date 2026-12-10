@@ -497,6 +497,52 @@ describe('statistic views', () => {
       expect(short.table?.rows[0].label).toBe('10.03.2026');
     });
 
+    it('says the brews per day of the whole period, not only of the days drawn', () => {
+      const days = [
+        { at: at('2025-06-01T10:00:00'), count: 5 },
+        { at: at('2026-03-10T10:00:00'), count: 2 },
+      ];
+      const view = chartView(
+        'brews.perDay',
+        {
+          kind: 'columns',
+          unit: 'day',
+          quantity: 'brews',
+          points: [
+            { at: at('2026-03-09T00:00:00'), value: 0 },
+            { at: at('2026-03-10T10:00:00'), value: 2 },
+            { at: at('2026-03-11T00:00:00'), value: 0 },
+          ],
+          total: 7,
+        },
+        context({ brewDays: () => days }),
+      );
+      expect(view.say).toBe(
+        '7 brews on 2 days, most on 01.06.2025 (5); last 2 on 10.03.2026.',
+      );
+      expect(view.columns?.length).toBe(3);
+    });
+
+    it('names the year below the months where it changes, across years', () => {
+      const view = chartView(
+        'brews.total',
+        {
+          ...months,
+          points: Array.from({ length: 15 }, (_, month) => ({
+            at: moment('2025-01-01T00:00:00').add(month, 'months').unix(),
+            value: 1,
+          })),
+          total: 15,
+        },
+        context(),
+      );
+      expect(
+        view.axis
+          ?.filter((label) => label.text !== '')
+          .map((label) => label.text),
+      ).toEqual(['Jan 2025', 'Apr', 'Jul', 'Oct', 'Jan 2026']);
+    });
+
     it('has no picture without data', () => {
       const view = chartView(
         'mills.ground',

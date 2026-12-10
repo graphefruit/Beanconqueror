@@ -157,7 +157,8 @@ export function chartSummary(
  * The sentence above a chart over time: the total, the highest and the last
  * value as `amount` says them; the last only once when it is the highest,
  * and "so far" when its month or day is still `running`. `points` are in
- * time order, labelled as the sentence says them.
+ * time order, labelled as the sentence says them; it counts those with a
+ * value, so of one among empty ones it says that it has all.
  */
 export function seriesSummary(
   points: readonly ChartRow[],
@@ -166,7 +167,8 @@ export function seriesSummary(
   amount: (value: number) => TranslatedText | number,
   running = false,
 ): TranslatedText {
-  if (points.length === 0) {
+  const count = points.filter((point) => point.value > 0).length;
+  if (count === 0) {
     return EMPTY;
   }
   const top = points.reduce((best, point) =>
@@ -177,18 +179,15 @@ export function seriesSummary(
     unit === 'month' ? 'STATISTIC_SAY_MONTHS' : 'STATISTIC_SAY_DAYS';
   const said = {
     total,
-    count: points.length,
+    count,
     top: top.label,
     value: amount(top.value),
   };
-  if (points.length > 1 && top === last) {
+  if (count > 1 && top === last) {
     return { key: `${prefix}_LAST`, params: said };
   }
   return {
-    key:
-      running && points.length > 1
-        ? `${prefix}_NOW`
-        : pluralKey(prefix, points.length),
+    key: running && count > 1 ? `${prefix}_NOW` : pluralKey(prefix, count),
     params: { ...said, last: last.label, lastValue: amount(last.value) },
   };
 }

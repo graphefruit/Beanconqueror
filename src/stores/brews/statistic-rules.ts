@@ -198,13 +198,53 @@ export function groupByPeriod(
   return groups;
 }
 
-/** The groups a chart shows: of all time the last `count`, else all. */
-export function shownGroups(
+/**
+ * The groups of every calendar month or day a chart shows, those without a
+ * brew empty, so its columns follow the calendar. They start with the period,
+ * not before `since` (the first brew of all time) nor, of all time with
+ * `last`, before the last `last` months or days; they end with the period,
+ * not after today or the last group, whichever is later. `groups` have a
+ * time and come oldest first.
+ */
+export function calendarGroups(
   groups: readonly BrewGroup[],
+  unit: 'month' | 'day',
   range: IStatisticDateRange,
-  count: number,
-): readonly BrewGroup[] {
-  return range.mode === 'ALL' ? groups.slice(-count) : groups;
+  now: number,
+  options: { readonly since?: number; readonly last?: number } = {},
+): BrewGroup[] {
+  if (groups.length === 0) {
+    return [];
+  }
+  const end = moment.unix(
+    Math.min(
+      range.end ?? Infinity,
+      Math.max(now, groups[groups.length - 1].at),
+    ),
+  );
+  let start = moment
+    .unix(Math.max(range.start ?? groups[0].at, options.since ?? -Infinity))
+    .startOf(unit);
+  if (options.last !== undefined && range.mode === 'ALL') {
+    start = moment.max(
+      start,
+      end
+        .clone()
+        .startOf(unit)
+        .subtract(options.last - 1, unit),
+    );
+  }
+  const byStart = new Map(
+    groups.map((group) => [
+      moment.unix(group.at).startOf(unit).valueOf(),
+      group,
+    ]),
+  );
+  const filled: BrewGroup[] = [];
+  for (const at = start.clone(); !at.isAfter(end); at.add(1, unit)) {
+    filled.push(byStart.get(at.valueOf()) ?? { at: at.unix(), facts: [] });
+  }
+  return filled;
 }
 
 type UsageKey = 'mill' | 'preparation';

@@ -453,23 +453,25 @@ const DENSE_COLUMNS = 60;
 
 /**
  * At most about five labels below the columns, every other one spare. Days
- * show their number, with the month where it changes.
+ * show their number, with the month where it changes; months across years
+ * show the year where it changes.
  */
 function axisOf(unit: 'month' | 'day', times: readonly number[]): AxisLabel[] {
   const step = Math.max(1, Math.ceil(times.length / 5));
+  const years = !oneYear(times);
   let shown = 0;
-  let month = '';
+  let last = '';
   return times.map((at, index) => {
     if (index % step !== 0) {
       return { text: '', spare: false };
     }
     const date = moment.unix(at);
-    let text = date.format('MMM');
-    if (unit === 'day') {
-      text =
-        date.format('MMM') === month ? date.format('D') : date.format('D MMM');
-      month = date.format('MMM');
-    }
+    const [short, whole, changes] =
+      unit === 'day'
+        ? ['D', 'D MMM', date.format('MMM')]
+        : ['MMM', years ? 'MMM YYYY' : 'MMM', date.format('YYYY')];
+    const text = date.format(changes === last ? short : whole);
+    last = changes;
     return { text, spare: shown++ % 2 === 1 };
   });
 }
@@ -556,16 +558,19 @@ function columnsView(
   const label = (at: number) =>
     data.unit === 'month' ? months.label(at) : dayLabel(texts, at);
   const empty = values.length === 0;
+  // The days drawn are the last ones of all time; the sentence counts all.
+  const said = (
+    data.unit === 'day'
+      ? context.brewDays().map((day) => ({ at: day.at, value: day.count }))
+      : data.points
+  ).map((point) => ({ label: label(point.at), value: point.value }));
   return {
     id,
     title: texts.translate(CARD_TITLES[id]),
     say: words(
       texts,
       seriesSummary(
-        data.points.map((point) => ({
-          label: label(point.at),
-          value: point.value,
-        })),
+        said,
         data.unit,
         months.total(amountText(data.quantity, data.total)),
         bracketed(data.quantity),
