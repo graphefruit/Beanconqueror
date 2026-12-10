@@ -6,7 +6,9 @@
       "name": "one_frame_one_chunk",
       "source": "capture",
       "device": "Onyx, firmware 1.0.5",
-      "chunks": ["EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"],
+      "chunks": [
+        "EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
       "results": [
         {
           "type": "0C",
@@ -86,7 +88,10 @@
       "source": "capture",
       "device": "Onyx, firmware 1.0.5",
       "note": "Captured frame; the split point is synthetic.",
-      "chunks": ["EF", "DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"],
+      "chunks": [
+        "EF",
+        "DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
       "results": [
         {
           "type": "0C",
@@ -99,7 +104,9 @@
       "source": "capture",
       "device": "Onyx, firmware 1.0.5",
       "note": "A 0xEF data byte followed by a byte other than 0x00.",
-      "chunks": ["EF DD 0C 0D 05 EF 04 00 00 01 0D 07 00 00 00 00 04 16"],
+      "chunks": [
+        "EF DD 0C 0D 05 EF 04 00 00 01 0D 07 00 00 00 00 04 16"
+      ],
       "results": [
         {
           "type": "0C",
@@ -184,7 +191,9 @@
     {
       "name": "incomplete_frame_yields_nothing",
       "source": "derived",
-      "chunks": ["EF DD 0C 0D 05 1A 00 00 00 01"],
+      "chunks": [
+        "EF DD 0C 0D 05 1A 00 00 00 01"
+      ],
       "results": []
     },
     {
@@ -206,7 +215,9 @@
     {
       "name": "extra_ef_before_header",
       "source": "derived",
-      "chunks": ["EF EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"],
+      "chunks": [
+        "EF EF DD 0C 0D 05 1A 00 00 00 01 0C 07 00 00 00 00 2F 11"
+      ],
       "results": [
         {
           "type": "0C",
@@ -339,7 +350,9 @@
     {
       "name": "length_one_event_message",
       "source": "derived",
-      "chunks": ["EF DD 0C 01 01 00"],
+      "chunks": [
+        "EF DD 0C 01 01 00"
+      ],
       "results": [
         {
           "type": "0C",
@@ -350,7 +363,9 @@
     {
       "name": "timer_message",
       "source": "derived",
-      "chunks": ["EF DD 0D 00 02 00 02"],
+      "chunks": [
+        "EF DD 0D 00 02 00 02"
+      ],
       "results": [
         {
           "type": "0D",
@@ -382,7 +397,10 @@
     {
       "name": "timer_message_split_across_chunks",
       "source": "derived",
-      "chunks": ["EF DD 0D 00", "01 00 01"],
+      "chunks": [
+        "EF DD 0D 00",
+        "01 00 01"
+      ],
       "results": [
         {
           "type": "0D",
