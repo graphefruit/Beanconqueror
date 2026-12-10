@@ -348,7 +348,7 @@ describe('devices group', () => {
       expect(state()).toBe('Decent Scale connected');
     });
 
-    it('shows the battery of a connected scale once it reports one, also 0 %', async () => {
+    it('adds the battery to the state of a connected scale once it reports one, also 0 %', async () => {
       await show(ScaleDeviceComponent, {
         scale_id: 'S1',
         known_bluetooth_devices: [known({})],

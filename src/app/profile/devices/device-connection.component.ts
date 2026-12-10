@@ -74,13 +74,14 @@ export const DEVICE_STATE_KEY = {
               <span class="bq-oneline" [title]="name()">{{ name() }}</span>
             }
             <span>{{ state[1] }}</span>
+            @let percent = battery();
+            @if (percent !== undefined) {
+              <span>
+                <span aria-hidden="true">·</span>
+                {{ 'DEVICES.STATE.BATTERY' | translate: { percent } }}</span
+              >
+            }
           </p>
-          @let percent = battery();
-          @if (percent !== undefined) {
-            <p class="bq-state">
-              {{ 'DEVICES.STATE.BATTERY' | translate: { percent } }}
-            </p>
-          }
           @if (connection() === 'saved' && lastConnected() > 0) {
             <p class="bq-state">
               {{
