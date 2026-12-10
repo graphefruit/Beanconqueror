@@ -605,6 +605,12 @@ $bq-page: ':where(.bq-page):is(html *)';
     --bq-content-inset: 0px;
   }
 
+  // A page of two columns (bq-page--wide) keeps the tablet margin instead:
+  // each column has its own readable width.
+  &.bq-tablet .ion-page.bq-page--wide {
+    --bq-content-inset: 2.5%;
+  }
+
   // ── A name without spaces, e.g. of a device with its serial number ───────
   // One line ending in "…" instead of breaking inside the word. The full name
   // stays the text (screen readers) and the title.
