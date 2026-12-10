@@ -66,6 +66,7 @@ describe('MillModalSelectComponent', () => {
     withBurrs?: boolean;
     selectedBurr?: string;
     keepsBurr?: boolean;
+    preparationId?: string;
   }) {
     const fixture = TestBed.createComponent(MillModalSelectComponent);
     for (const [name, value] of Object.entries(inputs)) {
@@ -80,7 +81,7 @@ describe('MillModalSelectComponent', () => {
       label.textContent?.trim(),
     );
 
-  it('lists the current grinders by name with their last use, following the store', async () => {
+  it('lists the current grinders by use with their last use, following the store', async () => {
     byMill.set(
       new Map([
         [
@@ -110,27 +111,87 @@ describe('MillModalSelectComponent', () => {
     ]);
     expect(fixture.componentInstance.radioSelection()).toBe('hand');
 
-    entries.set([mill('Hand'), mill('Comandante')]);
+    entries.set([mill('Zassenhaus'), mill('Hand'), mill('Comandante')]);
     await fixture.whenStable();
-    expect(labels(element)).toEqual(['Comandante', 'Hand']);
+    expect(labels(element)).toEqual(['Hand', 'Comandante', 'Zassenhaus']);
   });
 
-  it('offers the archive only when asked for and when there are archived grinders', async () => {
-    const tabs = (element: HTMLElement) =>
-      element.querySelectorAll('ion-segment-button').length;
-
-    expect(tabs((await render({})).nativeElement as HTMLElement)).toBe(1);
-    const fixture = await render({ showFinished: true });
+  it('offers the grinders last used with the method on top, under titles (V4 K10 frame 16)', async () => {
+    storedBrews = [
+      { mill: 'zassenhaus', config: { uuid: 'b1', unix_timestamp: 3 } },
+    ];
+    const fixture = await render({ withBurrs: true, preparationId: 'v60' });
     const element = fixture.nativeElement as HTMLElement;
-    expect(tabs(element)).toBe(2);
 
-    fixture.componentInstance.segment.set('archive');
-    await fixture.whenStable();
-    expect(labels(element)).toEqual(['Old']);
+    expect(labels(element)).toEqual(['Zassenhaus', 'Hand']);
+    expect(
+      [...element.querySelectorAll('h2')].map((title) =>
+        title.textContent?.trim(),
+      ),
+    ).toEqual(['Last used with this preparation', 'All']);
+    expect(element.querySelector('ion-segment')).toBeNull();
+  });
 
-    entries.set([mill('Hand')]);
+  it('chooses one grinder with a tap, never with an arrow key, and has no Choose', async () => {
+    const fixture = await render({ selectedValues: ['zassenhaus'] });
+    const element = fixture.nativeElement as HTMLElement;
+    const group = element.querySelector('ion-radio-group');
+    expect(element.querySelector('ion-footer')).toBeNull();
+
+    group.dispatchEvent(
+      new CustomEvent('ionChange', {
+        detail: { value: 'hand', event: new KeyboardEvent('keydown') },
+      }),
+    );
+    expect(dismiss).not.toHaveBeenCalled();
+
+    group.dispatchEvent(
+      new CustomEvent('ionChange', {
+        detail: { value: 'hand', event: new MouseEvent('click') },
+      }),
+    );
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      { selected_values: ['hand'], selected_text: 'Hand' },
+      undefined,
+      MillModalSelectComponent.COMPONENT_ID,
+    );
+  });
+
+  it('searches from 9 grinders on', async () => {
+    entries.set(
+      Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)).concat(
+        mill('Comandante'),
+      ),
+    );
+    const fixture = await render({});
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('ion-searchbar')).not.toBeNull();
+
+    fixture.componentInstance.query.set('coman');
     await fixture.whenStable();
-    expect(tabs(element)).toBe(1);
+    expect(labels(element)).toEqual(['Comandante']);
+  });
+
+  it('offers an archived grinder only when chosen already, or as a section when several are chosen', async () => {
+    expect(labels((await render({})).nativeElement as HTMLElement)).toEqual([
+      'Hand',
+      'Zassenhaus',
+    ]);
+    expect(
+      labels(
+        (await render({ selectedValues: ['old'] }))
+          .nativeElement as HTMLElement,
+      ),
+    ).toEqual(['Hand', 'Old', 'Zassenhaus']);
+
+    const fixture = await render({ multiple: true, showFinished: true });
+    const element = fixture.nativeElement as HTMLElement;
+    expect(labels(element)).toEqual(['Hand', 'Zassenhaus', 'Old']);
+    expect(
+      [...element.querySelectorAll('h2')].map((title) =>
+        title.textContent?.trim(),
+      ),
+    ).toEqual(['All', 'Archive']);
   });
 
   it('chooses one grinder by its uuid and name', async () => {

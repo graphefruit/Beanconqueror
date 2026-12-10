@@ -11,93 +11,79 @@
   </ion-toolbar>
 </ion-header>
 <ion-content>
-  <ion-segment [(ngModel)]="segment">
-    <ion-segment-button value="open">
-      <ion-label>{{ "CURRENT" | translate }}</ion-label>
-    </ion-segment-button>
-    @if (showArchive()) {
-      <ion-segment-button value="archive">
-        <ion-label>{{ "TAB_ARCHIVE" | translate }}</ion-label>
-      </ion-segment-button>
-    }
-  </ion-segment>
-  <div appTabPanel>
-    @switch (segment()) {
-      @case ('open') {
-        @if (openMills().length > 0) {
-          <ion-radio-group [(ngModel)]="radioSelection">
-            <ion-list class="bq-rows" inset>
-              @for (choice of openMills(); track choice.mill.config.uuid) {
-                @for (burr of choice.burrs; track burr.burr) {
-                  <ion-item tappable>
-                    <ion-radio justify="start" label-placement="end" [value]="burr.key">
-                      <div class="choice-label">{{ burr.label }}</div>
-                      <p>
-                        {{ "LAST_USED_GRIND_SIZE_SETTING" | translate }}:
-                        <span>{{ burr.lastGrind || '-' }}</span>
-                      </p>
-                    </ion-radio>
-                    <ng-container [ngTemplateOutlet]="millThumbnailCard" [ngTemplateOutletContext]="{ choice }" />
-                  </ion-item>
-                } @empty {
-                  <ion-item tappable>
-                    @if (multiple()) {
-                      <ion-checkbox
-                        justify="start"
-                        label-placement="end"
-                        [ngModel]="multipleSelection()[choice.mill.config.uuid]"
-                        (ngModelChange)="tick(choice.mill.config.uuid, $event)"
-                      >
-                        <ng-container [ngTemplateOutlet]="millInformationCard" [ngTemplateOutletContext]="{ choice }" />
-                      </ion-checkbox>
-                    } @else {
-                      <ion-radio justify="start" label-placement="end" [value]="choice.mill.config.uuid">
-                        <ng-container [ngTemplateOutlet]="millInformationCard" [ngTemplateOutletContext]="{ choice }" />
-                      </ion-radio>
-                    }
-                    <ng-container [ngTemplateOutlet]="millThumbnailCard" [ngTemplateOutletContext]="{ choice }" />
-                  </ion-item>
-                }
-              }
-            </ion-list>
-          </ion-radio-group>
-        }
+  <!-- No tabs: the archive is a section, or an archived grinder stands at its place when it is chosen (V4 K10 frame 16). -->
+  @if (sections().searchable) {
+    <ion-searchbar
+      class="search bq-field"
+      [placeholder]="'MILL_SEARCH' | translate"
+      [value]="query()"
+      (ionInput)="query.set($event.detail.value ?? '')"
+    />
+  }
+  @if (multiple()) {
+    @for (group of groups(); track group.title) {
+      @if (group.title) {
+        <h2 class="bq-section-title">{{ group.title | translate }}</h2>
       }
-      @case ('archive') {
-        <ion-radio-group [(ngModel)]="radioSelection">
-          <ion-list class="bq-rows" inset>
-            @for (choice of archivedMills(); track choice.mill.config.uuid) {
+      <ion-list class="bq-rows" inset>
+        @for (choice of group.choices; track choice.mill.config.uuid) {
+          <ion-item tappable>
+            <ion-checkbox
+              justify="start"
+              label-placement="end"
+              [ngModel]="multipleSelection()[choice.mill.config.uuid]"
+              (ngModelChange)="tick(choice.mill.config.uuid, $event)"
+            >
+              <ng-container [ngTemplateOutlet]="millInformationCard" [ngTemplateOutletContext]="{ choice }" />
+            </ion-checkbox>
+            <ng-container [ngTemplateOutlet]="millThumbnailCard" [ngTemplateOutletContext]="{ choice }" />
+          </ion-item>
+        }
+      </ion-list>
+    }
+  } @else {
+    <!-- A tap, Enter or Space chooses; the arrow keys only move the focus. -->
+    <ion-radio-group [value]="radioSelection()" (ionChange)="pick($event)" (keydown)="pickByKey($event)">
+      @for (group of groups(); track group.title) {
+        @if (group.title) {
+          <h2 class="bq-section-title">{{ group.title | translate }}</h2>
+        }
+        <ion-list class="bq-rows" inset>
+          @for (choice of group.choices; track choice.mill.config.uuid) {
+            @for (burr of choice.burrs; track burr.burr) {
               <ion-item tappable>
-                @if (multiple()) {
-                  <ion-checkbox
-                    justify="start"
-                    label-placement="end"
-                    [ngModel]="multipleSelection()[choice.mill.config.uuid]"
-                    (ngModelChange)="tick(choice.mill.config.uuid, $event)"
-                  >
-                    <ng-container [ngTemplateOutlet]="millInformationCard" [ngTemplateOutletContext]="{ choice }" />
-                  </ion-checkbox>
-                } @else {
-                  <ion-radio justify="start" label-placement="end" [value]="choice.mill.config.uuid">
-                    <ng-container [ngTemplateOutlet]="millInformationCard" [ngTemplateOutletContext]="{ choice }" />
-                  </ion-radio>
-                }
+                <ion-radio justify="start" label-placement="end" [value]="burr.key">
+                  <div class="choice-label">{{ burr.label }}</div>
+                  <p>
+                    {{ "LAST_USED_GRIND_SIZE_SETTING" | translate }}:
+                    <span>{{ burr.lastGrind || '-' }}</span>
+                  </p>
+                </ion-radio>
+                <ng-container [ngTemplateOutlet]="millThumbnailCard" [ngTemplateOutletContext]="{ choice }" />
+              </ion-item>
+            } @empty {
+              <ion-item tappable>
+                <ion-radio justify="start" label-placement="end" [value]="choice.mill.config.uuid">
+                  <ng-container [ngTemplateOutlet]="millInformationCard" [ngTemplateOutletContext]="{ choice }" />
+                </ion-radio>
                 <ng-container [ngTemplateOutlet]="millThumbnailCard" [ngTemplateOutletContext]="{ choice }" />
               </ion-item>
             }
-          </ion-list>
-        </ion-radio-group>
+          }
+        </ion-list>
       }
-    }
-  </div>
+    </ion-radio-group>
+  }
 </ion-content>
-<!-- Cancel as wide as its word, Choose takes the rest. -->
-<ion-footer class="ion-no-border">
-  <div class="bq-btnline">
-    <ion-button class="bq-text" fill="clear" (click)="dismiss()">{{ "CANCEL" | translate }}</ion-button>
-    <ion-button class="bq-primary" color="accent" type="submit" (click)="choose()">{{ "CHOOSE" | translate }}</ion-button>
-  </div>
-</ion-footer>
+<!-- Several grinders are chosen at once; one is chosen by its row. Cancel as wide as its word, Choose takes the rest. -->
+@if (multiple()) {
+  <ion-footer class="ion-no-border">
+    <div class="bq-btnline">
+      <ion-button class="bq-text" fill="clear" (click)="dismiss()">{{ "CANCEL" | translate }}</ion-button>
+      <ion-button class="bq-primary" color="accent" type="submit" (click)="choose()">{{ "CHOOSE" | translate }}</ion-button>
+    </div>
+  </ion-footer>
+}
 <ng-template #millInformationCard let-choice="choice">
   <div class="choice-label">{{ choice.mill.name }}</div>
   <p>

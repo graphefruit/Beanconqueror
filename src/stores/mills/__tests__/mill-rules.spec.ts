@@ -5,7 +5,9 @@ import {
   millFieldStates,
   millLists,
   millMatches,
+  millPickSections,
   millRows,
+  millsUsedWith,
   scaleFit,
 } from '../mill-rules';
 
@@ -92,7 +94,7 @@ describe('millChoices', () => {
       config: { uuid: string };
     };
 
-  it('sorts by character code of the upper-case name, not by language', () => {
+  it('sorts by use, the last used first, unused ones by name in the order of the language', () => {
     const stored = [
       mill('Zassenhaus', false),
       mill('Öl-Mühle', false),
@@ -101,13 +103,17 @@ describe('millChoices', () => {
       mill('Archived', 1),
       mill(undefined, false),
     ];
+    const usage = new Map([
+      ['Zassenhaus', { lastBrew: { config: { unix_timestamp: 5 } } }],
+      ['comandante', { lastBrew: { config: { unix_timestamp: 9 } } }],
+    ]);
 
-    const choices = millChoices(stored, new Map());
+    const choices = millChoices(stored, usage);
 
     expect(choices.open.map((choice) => choice.mill.name)).toEqual([
-      undefined,
       'comandante',
       'Zassenhaus',
+      undefined,
       'Öl-Mühle',
     ]);
     // Anything truthy is archived, as in the chooser before.
@@ -120,7 +126,7 @@ describe('millChoices', () => {
 
   it('keeps the stored order of equal names', () => {
     const first = mill('Same', false);
-    const second = mill('same', false);
+    const second = mill('Same', false);
 
     const choices = millChoices([first, second], new Map());
 
@@ -172,6 +178,101 @@ describe('millChoices', () => {
         photos: false,
       },
     ] as never);
+  });
+});
+
+describe('millsUsedWith', () => {
+  it('names the grinders of the brews with the time of their last one', () => {
+    expect(
+      millsUsedWith([
+        { mill: 'a', config: { unix_timestamp: 3 } },
+        { mill: 'b', config: { unix_timestamp: 7 } },
+        { mill: 'a', config: { unix_timestamp: 9 } },
+        { mill: '', config: { unix_timestamp: 10 } },
+        { config: { unix_timestamp: 11 } },
+        null,
+      ]),
+    ).toEqual(
+      new Map([
+        ['a', 9],
+        ['b', 7],
+      ]),
+    );
+  });
+});
+
+describe('millPickSections', () => {
+  const choice = (name: string, finished = false, lastUsed?: number) => ({
+    mill: { name, finished, config: { uuid: name } },
+    lastUsed,
+  });
+  const names = (choices: readonly { mill: { name: string } }[]) =>
+    choices.map((one) => one.mill.name);
+  const open = [choice('C', false, 9), choice('A', false, 5), choice('B')];
+  const archive = [choice('Old', true, 1), choice('Older', true)];
+  const options = {
+    multiple: false,
+    showArchive: false,
+    selected: [] as string[],
+    query: '',
+  };
+
+  it('puts the grinders last used with the method on top, the rest below by use (V4 K10 frame 16)', () => {
+    const sections = millPickSections(
+      { open, archive },
+      new Map([
+        ['B', 4],
+        ['A', 8],
+      ]),
+      options,
+    );
+    expect(names(sections.recent)).toEqual(['A', 'B']);
+    expect(names(sections.all)).toEqual(['C']);
+    expect(sections.archive).toEqual([]);
+    expect(sections.searchable).toBeFalse();
+  });
+
+  it('offers an archived grinder only when it is chosen already, at its place', () => {
+    const sections = millPickSections({ open, archive }, new Map(), {
+      ...options,
+      selected: ['Old'],
+    });
+    expect(names(sections.all)).toEqual(['C', 'A', 'Old', 'B']);
+    expect(sections.archive).toEqual([]);
+  });
+
+  it('offers the archive as a section of its own when several can be chosen', () => {
+    const sections = millPickSections({ open, archive }, new Map(), {
+      ...options,
+      multiple: true,
+      showArchive: true,
+    });
+    expect(names(sections.all)).toEqual(['C', 'A', 'B']);
+    expect(names(sections.archive)).toEqual(['Old', 'Older']);
+  });
+
+  it('searches from 9 grinders on, in every section', () => {
+    const many = Array.from({ length: 9 }, (_, at) => choice(`Niche ${at}`));
+    expect(
+      millPickSections({ open: many, archive: [] }, new Map(), options)
+        .searchable,
+    ).toBeTrue();
+    const found = millPickSections(
+      { open: [...many, choice('Comandante')], archive: [] },
+      new Map([['Niche 3', 1]]),
+      { ...options, query: 'comand' },
+    );
+    expect(names(found.recent)).toEqual([]);
+    expect(names(found.all)).toEqual(['Comandante']);
+    // Fewer than 9: no search, the query is ignored.
+    expect(
+      names(
+        millPickSections({ open, archive }, new Map(), {
+          ...options,
+          query: 'zzz',
+        }).all,
+      ),
+    ).toEqual(['C', 'A', 'B']);
   });
 });
 
