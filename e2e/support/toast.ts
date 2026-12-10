@@ -17,3 +17,16 @@ const LIVE_ANNOUNCER = '.cdk-live-announcer-element';
 export function liveAnnouncer(page: Page): Locator {
   return page.locator(LIVE_ANNOUNCER);
 }
+
+/** A button of the toast showing `message`; an earlier toast may still be there. */
+export function toastButton(
+  page: Page,
+  message: string,
+  name: 'Undo' | 'Close',
+): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const toasts = page.locator('ion-toast');
+  return toasts
+    .filter({ hasText: message })
+    .getByRole('button', { name, exact: true });
+}

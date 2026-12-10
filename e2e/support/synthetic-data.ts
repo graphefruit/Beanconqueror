@@ -275,6 +275,16 @@ export interface SyntheticMill {
   has_timer: boolean;
 }
 
+/** `src/classes/vessel/vessel.ts`. */
+export interface SyntheticVessel {
+  name: string;
+  /** The empty weight in grams. */
+  weight: number;
+  finished: boolean;
+  sort_index: number;
+  config: EntryConfig;
+}
+
 /** `src/classes/water/water.ts`. */
 export interface SyntheticWater {
   name: string;
@@ -349,7 +359,7 @@ export interface SyntheticDataSet {
   WATER: SyntheticWater[];
   SETTINGS: SyntheticSettings[];
   VERSION: SyntheticVersion[];
-  VESSEL: never[];
+  VESSEL: SyntheticVessel[];
   GREEN_BEANS: never[];
   ROASTING_MACHINES: never[];
   GRAPH: never[];
