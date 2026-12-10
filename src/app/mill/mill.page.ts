@@ -4,7 +4,6 @@ import {
   Component,
   computed,
   inject,
-  signal,
   viewChild,
 } from '@angular/core';
 
@@ -14,13 +13,12 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
-  ModalController,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
-import { ActionSheetComponent } from '../../components/ui/action-sheet/action-sheet.component';
+import { ActiveChipsComponent } from '../../components/ui/active-chips/active-chips.component';
 import { AddButtonComponent } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
@@ -31,9 +29,7 @@ import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
-import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
-import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIMillHelper } from '../../services/uiMillHelper';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
@@ -58,8 +54,7 @@ type MillEntry = DeepReadonly<IMill>;
 
 /**
  * The grinders in the list pattern of the equipment (`EquipmentListPage`,
- * V5 T10), with merging grinders from the "…" of the list head from two
- * current grinders on.
+ * V5 T10); merging starts in a grinder's menu.
  */
 @Component({
   selector: 'mill',
@@ -86,6 +81,7 @@ type MillEntry = DeepReadonly<IMill>;
     IonIcon,
     ListHeadComponent,
     AddButtonComponent,
+    ActiveChipsComponent,
     EmptyStateComponent,
     ArchiveRowComponent,
     GroupHeadComponent,
@@ -95,8 +91,6 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
   private readonly settings = inject(SettingsStore).settings;
   private readonly uiMillHelper = inject(UIMillHelper);
   private readonly menu = inject(MillMenu);
-  private readonly modalController = inject(ModalController);
-  private readonly tablet = inject(TabletLayoutService).tablet;
 
   protected readonly kind: EquipmentKind<MillEntry> = {
     entries: inject(MillStore).entries,
@@ -110,11 +104,6 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
     usage: inject(BrewUsageStore).byMill,
   };
   protected readonly paneForm = viewChild(MillFormComponent);
-
-  public readonly openCount = computed(() => this.lists().open.length);
-  /** The head offers merging from two current grinders on. */
-  public readonly mergeOffered = computed(() => this.openCount() >= 2);
-  public readonly listMenuOpen = signal(false);
 
   protected async openForm(mill?: MillEntry): Promise<void> {
     if (mill) {
@@ -142,34 +131,6 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
       gone,
       (target) => void this.showMerged(target),
     );
-  }
-
-  /** The "…" of the list head: merging grinders. */
-  public async listMore(): Promise<void> {
-    this.listMenuOpen.set(true);
-    const role = await ActionSheetComponent.pick(this.modalController, {
-      id: 'mill-list-actions',
-      title: this.translate.instant('NAV_MILL') as string,
-      groups: signal([
-        {
-          actions: [
-            {
-              role: MILL_ACTION.MERGE,
-              translationKey: 'MILL_MERGE',
-              icon: 'git-merge-outline',
-            },
-          ],
-        },
-      ]),
-      tablet: this.tablet(),
-    });
-    this.listMenuOpen.set(false);
-    if ((role as MILL_ACTION | undefined) === MILL_ACTION.MERGE) {
-      const target = await this.menu.merge();
-      if (target) {
-        await this.showMerged(target);
-      }
-    }
   }
 
   /** After merging: the main grinder, beside the list or as its page. */

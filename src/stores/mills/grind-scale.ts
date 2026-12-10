@@ -254,6 +254,45 @@ export function hearGrind(
 }
 
 /**
+ * A setting explained in the way of its scale, the example below the scale
+ * of the grinder form (V4 K10): "“2.4.7” = 2 turns, number 4, mark 7",
+ * "“24 clicks”, counted from finest". Undefined for free text.
+ */
+export function grindExample(
+  value: number,
+  scale: IGrindScale,
+  language = 'en',
+): TranslatedText | undefined {
+  switch (scale.kind) {
+    case 'text':
+      return undefined;
+    case 'turns':
+      return {
+        key: 'MILL_SCALE_EXAMPLE_TURNS',
+        params: {
+          value: formatGrind(value, scale),
+          ...turnParts(value, scale),
+        },
+      };
+    case 'clicks':
+      return {
+        key: scale.rc
+          ? 'MILL_SCALE_EXAMPLE_RED_CLIX'
+          : 'MILL_SCALE_EXAMPLE_CLICKS',
+        params: { value: decimalText(value, scale, language) },
+      };
+    default:
+      return {
+        key:
+          scale.kind === 'micron'
+            ? 'MILL_SCALE_EXAMPLE_MICRON'
+            : 'MILL_SCALE_EXAMPLE_NUMBER',
+        params: { value: decimalText(value, scale, language) },
+      };
+  }
+}
+
+/**
  * What a screen reader says for the short form "12 @ 900" of `grindSetting`:
  * "Grind size 12, speed 900 revolutions per minute".
  */

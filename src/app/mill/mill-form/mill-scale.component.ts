@@ -6,13 +6,18 @@ import {
   input,
   linkedSignal,
   model,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
 
-import { IonIcon, IonToggle } from '@ionic/angular';
+import { IonButton, IonIcon, IonToggle } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { informationCircleOutline } from 'ionicons/icons';
+import {
+  chevronDownOutline,
+  chevronUpOutline,
+  informationCircleOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -30,32 +35,37 @@ import {
 } from '../../../stores/mills/grind-scale';
 import {
   SCALE_STEPS,
+  scaleExample,
   scaleForKind,
+  scaleKinds,
 } from '../../../stores/mills/mill-form-rules';
 import { ScaleFit } from '../../../stores/mills/mill-rules';
 import { announceStep } from '../../settings/group/open-choice';
 import { GrindDialComponent } from '../grind-dial/grind-dial.component';
 
-const KINDS: readonly ChoiceOption<GrindScaleKind>[] = [
-  { value: 'number', label: 'MILL_SCALE_KIND_NUMBER' },
-  { value: 'clicks', label: 'MILL_SCALE_KIND_CLICKS' },
-  { value: 'turns', label: 'MILL_SCALE_KIND_TURNS' },
-  { value: 'micron', label: 'MILL_SCALE_KIND_MICRON' },
-  { value: 'text', label: 'MILL_SCALE_KIND_TEXT' },
-];
+const kindOptions = (
+  kinds: readonly GrindScaleKind[],
+): ChoiceOption<GrindScaleKind>[] =>
+  kinds.map((kind) => ({
+    value: kind,
+    label: `MILL_SCALE_KIND_${kind.toUpperCase()}`,
+  }));
 
 let nextId = 0;
 
 /**
- * The scale of a grinder: the kind as chips and its settings in a card of
- * fixed height, then, with `fit`, how many old grind sizes fit (they are
- * only read), and the grind size card as a live preview.
+ * The scale of a grinder: the kind as chips, µm under "More scales" unless
+ * the model or the grinder has it, and its settings with an example in a
+ * card of fixed height, then, with `fit`, how many old grind sizes fit
+ * (they are only read) with the way to those that do not, and the grind
+ * size card as a live preview.
  */
 @Component({
   selector: 'app-mill-scale',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
+    IonButton,
     IonIcon,
     IonToggle,
     ChipGroupComponent,
@@ -83,10 +93,42 @@ let nextId = 0;
       </p>
       <app-chip-group
         [label]="'MILL_SCALE_KIND' | translate"
-        [options]="kinds"
+        [options]="kinds().main"
         [value]="scale().kind"
         (valueChange)="chooseKind($event)"
       />
+      @if (kinds().more.length > 0) {
+        <div>
+          <!-- While µm is chosen it stays in sight; a button could not close it. -->
+          @if (!moreChosen()) {
+            <button
+              type="button"
+              class="more"
+              [attr.aria-expanded]="moreShown()"
+              [attr.aria-controls]="moreId"
+              (click)="moreShown.set(!moreShown())"
+            >
+              {{ 'MILL_SCALE_MORE' | translate }}
+              <ion-icon
+                [name]="
+                  moreShown() ? 'chevron-up-outline' : 'chevron-down-outline'
+                "
+                aria-hidden="true"
+              />
+            </button>
+          }
+          @if (moreOpen()) {
+            <app-chip-group
+              class="more-kinds"
+              [id]="moreId"
+              [label]="'MILL_SCALE_MORE' | translate"
+              [options]="kinds().more"
+              [value]="scale().kind"
+              (valueChange)="chooseKind($event)"
+            />
+          }
+        </div>
+      }
       <div class="params">
         @switch (scale().kind) {
           @case ('text') {
@@ -156,11 +198,22 @@ let nextId = 0;
             }
           }
         }
+        @if (example(); as text) {
+          <p class="note example">{{ text }}</p>
+        }
       </div>
     </div>
     @if (fitText(); as text) {
       <h2 class="bq-section-title">{{ oldValues() }}</h2>
       <p class="bq-card fit" role="status">{{ text }}</p>
+      @if (unfitText(); as show) {
+        <ion-button
+          class="bq-text unfit"
+          fill="clear"
+          (click)="showUnfit.emit()"
+          >{{ show }}</ion-button
+        >
+      }
     }
     <h2 class="bq-section-title">{{ 'MILL_SCALE_PREVIEW' | translate }}</h2>
     <app-grind-dial
@@ -180,9 +233,30 @@ export class MillScaleComponent {
   public readonly fit = input<ScaleFit | null>(null);
   /** Grinder and burrs, the head of the preview card. */
   public readonly dialLabel = input('');
+  /** The model of the grinder, for the kinds and the example. */
+  public readonly model = input<
+    { readonly name: string; readonly scale: IGrindScale } | undefined
+  >(undefined);
+  /** The kind of scale the grinder has stored. */
+  public readonly storedKind = input<GrindScaleKind | undefined>(undefined);
+  /** "Show n brews": the brews whose grind size does not fit. */
+  public readonly showUnfit = output<void>();
 
-  protected readonly kinds = KINDS;
+  protected readonly kinds = computed(() => {
+    const kinds = scaleKinds(this.model()?.scale.kind, this.storedKind());
+    return { main: kindOptions(kinds.main), more: kindOptions(kinds.more) };
+  });
+  protected readonly moreShown = signal(false);
+  /** A kind of "More scales" is chosen, so they show without a button. */
+  protected readonly moreChosen = computed(() =>
+    this.kinds().more.some((kind) => kind.value === this.scale().kind),
+  );
+  /** "More scales" is open when asked, and while its kind is chosen. */
+  protected readonly moreOpen = computed(
+    () => this.moreShown() || this.moreChosen(),
+  );
   protected readonly infoId = `mill-scale-info-${nextId++}`;
+  protected readonly moreId = `mill-scale-more-${nextId++}`;
   protected readonly info = signal(false);
   protected readonly turnParts = [
     { key: 'turns', label: 'MILL_SCALE_TURNS', max: 20 },
@@ -200,6 +274,20 @@ export class MillScaleComponent {
           label: numberText(step, this.language, { max: 2, grouping: false }),
         }))
       : [];
+  });
+  /** "Example: “2.4.7” = 2 turns, number 4, mark 7". */
+  protected readonly example = computed(() => {
+    const model = this.model();
+    const example = scaleExample(this.scale(), model?.scale, this.language);
+    return example
+      ? (this.translate.instant(example.key, {
+          model: model?.name,
+          example: this.translate.instant(
+            example.example.key,
+            example.example.params,
+          ) as string,
+        }) as string)
+      : '';
   });
   protected readonly maxSetting = computed(() =>
     this.scale().kind === 'clicks' ? 300 : 2000,
@@ -248,8 +336,23 @@ export class MillScaleComponent {
     return `${text} ${this.translate.instant('MILL_SCALE_UNFIT', { examples })}`;
   });
 
+  /** "Show 10 brews" while some old grind sizes do not fit. */
+  protected readonly unfitText = computed(() => {
+    const unfitting = this.fit()?.unfitting ?? 0;
+    return unfitting > 0
+      ? (this.translate.instant(
+          countKey('MILL_SCALE_SHOW_BREWS', unfitting).key,
+          { count: numberText(unfitting, this.language, { max: 0 }) },
+        ) as string)
+      : '';
+  });
+
   public constructor() {
-    addIcons({ informationCircleOutline });
+    addIcons({
+      chevronDownOutline,
+      chevronUpOutline,
+      informationCircleOutline,
+    });
   }
 
   /** Puts the focus on the chosen kind, e.g. after "Rebuilt?" was cancelled. */
