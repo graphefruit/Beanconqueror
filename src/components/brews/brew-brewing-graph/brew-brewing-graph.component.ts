@@ -154,6 +154,7 @@ import {
   type Translate,
 } from '../graph/series-def';
 import { UplotRenderer } from '../graph/uplot-renderer';
+import { CoveredText } from './covered-text';
 import {
   awaitedLiveSeries,
   initiallyHidden,
@@ -320,6 +321,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
   private renderer: UplotRenderer | null = null;
   /** The same graph again in the maximized view, drawn from the same buffers. */
   private maximizedRenderer: UplotRenderer | null = null;
+  /** The value tiles of the form, which the maximized view covers. */
+  private readonly formText = new CoveredText();
   private readonly seriesDefs = signal<readonly SeriesDef[]>([]);
   private readonly hiddenSeries = signal<ReadonlySet<SeriesId>>(new Set());
   private awaitedSeries: ReadonlySet<SeriesId> = new Set();
@@ -1008,6 +1011,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       return;
     }
     this.showSeriesIn(renderer);
+    // The form's graph and tiles lie hidden underneath; drawing them too costs the visible one frames.
+    this.renderer?.setPaused(true);
+    this.formText.setCovered(true);
     this.updateChart();
   }
 
@@ -1015,10 +1021,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     this.maximizedRenderer?.resize(width, height);
   }
 
-  /** Lets go of the graph of the maximized view. */
+  /** Lets go of the graph of the maximized view; the form's graph draws again. */
   public closeMaximized(): void {
     this.maximizedRenderer?.destroy();
     this.maximizedRenderer = null;
+    this.renderer?.setPaused(false);
+    this.formText.setCovered(false);
   }
 
   /** Redraws the live graph at the given size, e.g. on the barista page. */
@@ -1238,11 +1246,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       });
     }
 
-    try {
-      const temperatureEl = this.temperatureEl.nativeElement;
-
-      temperatureEl.textContent = _temperature + ' °C';
-    } catch (ex) {}
+    this.formText.write(
+      this.temperatureEl?.nativeElement,
+      _temperature + ' °C',
+    );
   }
 
   public setActualPressureInformation(_pressure) {
@@ -1252,11 +1259,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       });
     }
 
-    try {
-      const pressureEl = this.pressureEl.nativeElement;
-
-      pressureEl.textContent = _pressure + ' bar';
-    } catch (ex) {}
+    this.formText.write(this.pressureEl?.nativeElement, _pressure + ' bar');
   }
 
   public getActualScaleWeight() {
@@ -1302,24 +1305,27 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       });
     }
 
-    try {
-      const weightEl = this.smartScaleWeightEl.nativeElement;
-      const flowEl = this.smartScaleWeightPerSecondEl.nativeElement;
-      const avgFlowEl = this.smartScaleAvgFlowPerSecondEl.nativeElement;
-
-      weightEl.textContent = actualScaleWeight + ' g';
-      flowEl.textContent = actualSmoothedWeightPerSecond + ' g/s';
-      avgFlowEl.textContent = 'Ø ' + avgFlow + ' g/s';
-      const ratioEl = this.smartScaleBrewRatio?.nativeElement;
-      if (ratioEl) {
-        const grindWeight = this.data.grind_weight;
-        let ratioText = '1 / ?';
-        if (actualScaleWeight > 0 && grindWeight > 0) {
-          ratioText = '1 / ' + (actualScaleWeight / grindWeight).toFixed(2);
-        }
-        ratioEl.textContent = '(' + ratioText + ')';
-      }
-    } catch (ex) {}
+    this.formText.write(
+      this.smartScaleWeightEl?.nativeElement,
+      actualScaleWeight + ' g',
+    );
+    this.formText.write(
+      this.smartScaleWeightPerSecondEl?.nativeElement,
+      actualSmoothedWeightPerSecond + ' g/s',
+    );
+    this.formText.write(
+      this.smartScaleAvgFlowPerSecondEl?.nativeElement,
+      'Ø ' + avgFlow + ' g/s',
+    );
+    const grindWeight = this.data?.grind_weight;
+    let ratioText = '1 / ?';
+    if (actualScaleWeight > 0 && grindWeight > 0) {
+      ratioText = '1 / ' + (actualScaleWeight / grindWeight).toFixed(2);
+    }
+    this.formText.write(
+      this.smartScaleBrewRatio?.nativeElement,
+      '(' + ratioText + ')',
+    );
   }
 
   public setActualSmartSecondInformation(_weight: number = null) {
@@ -1337,12 +1343,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       });
     }
 
-    try {
-      const weightEl = this.smartScaleSecondWeightEl.nativeElement;
-      weightEl.textContent = actualScaleWeight + ' g';
-      const flowEl = this.smartScaleWeightSecondPerSecondEl.nativeElement;
-      flowEl.textContent = actualSmoothedWeightPerSecond + ' g/s';
-    } catch (ex) {}
+    this.formText.write(
+      this.smartScaleSecondWeightEl?.nativeElement,
+      actualScaleWeight + ' g',
+    );
+    this.formText.write(
+      this.smartScaleWeightSecondPerSecondEl?.nativeElement,
+      actualSmoothedWeightPerSecond + ' g/s',
+    );
   }
 
   /**
@@ -2128,6 +2136,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         const power = Math.pow(10, decimalPlaces);
         return Math.floor(rand * power) / power;
       };
+      // Pressure and temperature wander like a real reading instead of jumping
+      // across the whole axis every 100 ms.
+      const wander = (value: number, max: number): number => {
+        const step =
+          (crypto.getRandomValues(new Uint8Array(1))[0] / 255 - 0.5) * 0.6;
+        return Math.min(max, Math.max(0, value + step));
+      };
+      pressure = genRand(0, 16, 2);
+      temperature = genRand(0, 90, 2);
       this.graphTimerTest = setInterval(() => {
         flow = Math.floor(
           (crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8)) * 11,
@@ -2136,12 +2153,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           (crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8)) * 11,
         );
         weight = weight + genRand(0.1, 2, 2);
-        pressure = Math.floor(
-          (crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8)) * 16,
-        );
-        temperature = Math.floor(
-          (crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8)) * 90,
-        );
+        pressure = wander(pressure, 16);
+        temperature = wander(temperature, 90);
         if (spokenBrewValues(this.settings).weight) {
           this.textToSpeech.speak(weight.toString());
         }

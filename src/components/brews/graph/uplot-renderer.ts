@@ -218,6 +218,7 @@ export class UplotRenderer implements BrewChartPort {
   private u: uPlot | null = null;
   private frameHandle: number | null = null;
   private destroyed = false;
+  private paused = false;
 
   private dark = false;
   private layout: Layout = { drawn: [], axes: [] };
@@ -358,6 +359,20 @@ export class UplotRenderer implements BrewChartPort {
     this.markState();
   }
 
+  /**
+   * A paused graph draws nothing, e.g. the brew form's graph while the
+   * maximized view covers it; on resuming, one frame draws what came meanwhile.
+   */
+  public setPaused(paused: boolean): void {
+    if (paused === this.paused) {
+      return;
+    }
+    this.paused = paused;
+    if (!paused) {
+      this.scheduleFrame();
+    }
+  }
+
   public async exportImage(options: ExportImageOptions): Promise<string> {
     const lib = this.lib;
     if (!lib || this.layout.drawn.length === 0) {
@@ -468,12 +483,20 @@ export class UplotRenderer implements BrewChartPort {
 
   /** Requests a frame for the next change; collects several into one. */
   private scheduleFrame(): void {
-    if (this.destroyed || this.frameHandle !== null || !this.lib) {
+    if (
+      this.destroyed ||
+      this.paused ||
+      this.frameHandle !== null ||
+      !this.lib
+    ) {
       return;
     }
     this.frameHandle = this.requestFrame(() => {
       this.frameHandle = null;
-      this.tick();
+      // A frame requested before the pause draws nothing.
+      if (!this.paused) {
+        this.tick();
+      }
     });
   }
 

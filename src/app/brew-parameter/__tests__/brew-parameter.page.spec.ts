@@ -154,7 +154,7 @@ describe('the parameter pages, as read', () => {
       BrewParameterPage,
       [
         'BREW_PARAMETER_CUSTOMIZE_TITLE',
-        'BREW_PARAMETER_CUSTOMIZE_DESCRIPTION',
+        'BREW_PARAMETER_CUSTOMIZE_PER_METHOD_HINT',
       ],
       [
         'NAV_MANAGE_PARAMETERS',

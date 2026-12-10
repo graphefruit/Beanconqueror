@@ -13,6 +13,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { AroundPipe, SLOT } from '../../../pipes/around';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
@@ -45,6 +46,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     SectionTitleComponent,
+    PluralKeyPipe,
     TranslatePipe,
     AroundPipe,
     RowLinkDirective,

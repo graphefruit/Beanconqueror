@@ -316,7 +316,7 @@ export class BrewAddComponent implements OnDestroy {
           this.textToSpeech.speakInFull(
             this.translate.instant(
               action === 'start'
-                ? 'TEXT_TO_SPEECH.MAGIC_TAP_STARTED'
+                ? 'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'
                 : 'TEXT_TO_SPEECH.MAGIC_TAP_RESET_AND_STARTED',
             ),
           );

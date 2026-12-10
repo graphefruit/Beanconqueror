@@ -1,5 +1,6 @@
 import {
   dataUpdateSignal,
+  highestOrderPosition,
   keepsEarlierMigrationBackup,
   nextFailedDataUpdate,
   showsFailedDataUpdateHint,
@@ -78,5 +79,25 @@ describe('Data update rules', () => {
   it('reports nothing for a start without an open update', () => {
     expect(dataUpdateSignal(false, true, undefined)).toBeUndefined();
     expect(dataUpdateSignal(false, true, 'UPDATE_18')).toBeUndefined();
+  });
+
+  describe('highest brew order position', () => {
+    it('is the highest position', () => {
+      expect(highestOrderPosition({ a: 3, b: 12, c: -1, d: 7 })).toBe(12);
+    });
+
+    it('skips positions that are null, undefined or NaN', () => {
+      expect(
+        highestOrderPosition({ a: null, b: 4, c: undefined, d: NaN, e: 2 }),
+      ).toBe(4);
+      expect(highestOrderPosition({ a: NaN, b: 1 })).toBe(1);
+    });
+
+    it('is undefined without a position', () => {
+      expect(highestOrderPosition({})).toBeUndefined();
+      expect(
+        highestOrderPosition({ a: null, b: undefined, c: NaN }),
+      ).toBeUndefined();
+    });
   });
 });

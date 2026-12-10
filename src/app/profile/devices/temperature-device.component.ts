@@ -13,6 +13,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { BluetoothTypes } from '../../../classes/devices/types';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import {
   offStepperPatch,
   offStepperStates,
@@ -36,6 +37,7 @@ import { DeviceResetComponent } from './device-reset.component';
     DeviceLogLinkComponent,
     DeviceResetComponent,
     StepperComponent,
+    PluralKeyPipe,
     TranslatePipe,
     IonAccordion,
     IonAccordionGroup,
