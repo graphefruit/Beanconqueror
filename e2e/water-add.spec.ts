@@ -116,7 +116,9 @@ test('a profile fills in the form and is stored with its minerals', async ({
       potassium: 0,
       tds: 150,
       general_hardness_type: 'MG_L',
-      chloride_type: 'UNKNOWN',
+      // Minerals are in mg/l, also those a maker gives no number for (V4 K3).
+      chloride_type: 'MG_L',
+      sulfate_type: 'MG_L',
       tds_type: 'PPM',
       note: 'https://thirdwavewater.com/',
       finished: false,
