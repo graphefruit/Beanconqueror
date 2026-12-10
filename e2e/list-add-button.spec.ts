@@ -98,7 +98,7 @@ function addButton(page: Page, name: string) {
 }
 
 for (const list of LISTS) {
-  test(`${list.name}: the add button floats at the bottom right`, async ({
+  test(`${list.name}: the add button floats 16 from the bottom right`, async ({
     page,
   }) => {
     await startWithData(page);
@@ -112,9 +112,9 @@ for (const list of LISTS) {
       const bar = (await tabBar(page).boundingBox())!;
       expect(button.width).toBeGreaterThanOrEqual(44);
       expect(button.height).toBeGreaterThanOrEqual(44);
-      expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
-      expect(button.x).toBeGreaterThan(viewport.width / 2);
-      expect(button.x + button.width).toBeLessThanOrEqual(viewport.width);
+      // 16 from the end edge and above the tab bar, as on every list (V5 T4).
+      expect(bar.y - (button.y + button.height)).toBeCloseTo(16, 0);
+      expect(viewport.width - (button.x + button.width)).toBeCloseTo(16, 0);
     }).toPass();
 
     await addButton(page, list.add).click();
