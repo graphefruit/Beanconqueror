@@ -289,7 +289,11 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   /** "2 of 6 grinders", beside the chip. */
   public readonly status = computed(() => {
     const total = this.lists().all.length;
-    const text = countKey(`${this.kind.texts}_STATUS`, total);
+    const text = countKey(
+      `${this.kind.texts}_STATUS`,
+      total,
+      this.translate.getCurrentLang() ?? 'en',
+    );
     return this.translate.instant(text.key, {
       shown: this.shownEntries().length,
       total,
@@ -301,7 +305,11 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
    */
   public readonly archiveTexts = computed(() => {
     const say = (prefix: string, count: number) => {
-      const text = countKey(prefix, count);
+      const text = countKey(
+        prefix,
+        count,
+        this.translate.getCurrentLang() ?? 'en',
+      );
       return this.translate.instant(text.key, text.params) as string;
     };
     const head = this.rows().find((row) => row.kind === 'archiveHead');
@@ -476,6 +484,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
         const text = countKey(
           `${this.kind.texts}_COUNT`,
           counts[shown.show] ?? counts['open'],
+          this.translate.getCurrentLang() ?? 'en',
         );
         return t(text.key, text.params);
       },

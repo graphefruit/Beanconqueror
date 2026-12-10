@@ -46,12 +46,14 @@ import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete
 import { SEARCH_FROM } from '../../../data/search';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   PreparationRole,
@@ -85,6 +87,7 @@ type Tool = DeepReadonly<IPreparationTool>;
   imports: [
     NgTemplateOutlet,
     TranslatePipe,
+    PluralKeyPipe,
     IonButton,
     IonButtons,
     IonContent,
@@ -141,9 +144,11 @@ export class PreparationToolsComponent {
       .map((tool) => {
         const count = this.uses().get(tool.config.uuid) ?? 0;
         const brews = this.translate.instant(
-          count === 1
-            ? 'PREPARATION_FORM_TOOLS_PAGE_BREWS_ONE'
-            : 'PREPARATION_FORM_TOOLS_PAGE_BREWS',
+          pluralKey(
+            'PREPARATION_FORM_TOOLS_PAGE_BREWS',
+            count,
+            this.translate.getCurrentLang() ?? 'en',
+          ),
           { count },
         ) as string;
         return {

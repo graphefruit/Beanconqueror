@@ -302,6 +302,7 @@ export class MillBurrsComponent {
     const brews = countKey(
       'MILL_CARD_SAY_BREWS',
       this.uses().get(uuid)?.brews ?? 0,
+      this.translate.getCurrentLang() ?? 'en',
     );
     const name = burr.name.trim() || t('MILL_BURR_UNNAMED');
     const tags = [

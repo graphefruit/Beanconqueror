@@ -202,6 +202,7 @@ const KEY_COMPOSERS: Readonly<Record<string, readonly string[]>> = {
   deleteQuestion: ['_NONE', ...PLURAL_FORMS],
   deleteBeanQuestion: ['_NONE', ...PLURAL_FORMS],
   countLine: PLURAL_FORMS.map((form) => `_COUNT${form}`),
+  countKey: PLURAL_FORMS,
 };
 
 /**
