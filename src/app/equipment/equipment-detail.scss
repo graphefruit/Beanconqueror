@@ -1,6 +1,18 @@
+@use '../../theme/bq-mode-colours' as mode;
+
 :host {
   display: block;
   padding-bottom: var(--bq-space-6);
+}
+
+// The drawing of a grinder in place of its photo: on the gutter, in the
+// light colours of the drawings in both modes (V5 T10).
+.art {
+  @include mode.illustration-light;
+
+  display: grid;
+  margin: var(--bq-space-1) var(--bq-gutter) 0;
+  border-radius: var(--bq-radius-card);
 }
 
 // Below the photo, so a long name wraps instead of ending in "…" in the head;

@@ -255,10 +255,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-pause.svg',
   },
   {
-    name: 'beanconqueror-pepper-mill',
-    path: 'beanconqueror-pepper-mill.svg',
-  },
-  {
     name: 'beanconqueror-percentage',
     path: 'beanconqueror-percentage.svg',
   },

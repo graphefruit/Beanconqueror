@@ -212,7 +212,7 @@ describe('PreparationFormComponent', () => {
         previous()?.querySelector<HTMLIonRadioElement>('ion-radio')?.value,
       ).toBe('minimal');
       expect(overview().getAttribute('aria-label')).toBe(
-        'Fields and hints, 10 fields · 7 preset: Bean Type, Ground Coffee (gr), Grinder, Grind Setting, Brew Temperature, Time, Amount of water',
+        'Fields and hints, 10 fields · 7 preset: Bean Type, Ground Coffee (gr), Grinder, Grind Setting, Brew Temperature, Time, Amount of water. Opens Fields and hints',
       );
       expect(overview().getAttribute('aria-haspopup')).toBe('dialog');
 

@@ -47,7 +47,8 @@ interface Fact {
 
 /**
  * The row of a grinder (V5 T10): its photo or drawing, the name and below
- * it what it is and when it was used last. Opened, Edit · Details · "…"
+ * it what it is and when it was used last. Opened, Edit · Details (Restore
+ * when archived) · "…"
  * follow, then brews, kind of scale and the last grind size; a long press
  * opens the sheet of "…" as well. Screen readers reach the sheet by "…"
  * only: a web view gives an element no named actions. The page carries out
@@ -174,23 +175,21 @@ export class MillCardComponent {
   );
 
   /** The grinder an archived one was merged into. */
-  private readonly mergedTarget = computed(() => {
+  private readonly into = computed(() => {
     const mill = this.mill();
     return mill.finished
       ? mergedInto(this.millStore.entries(), mill.config.uuid)
       : undefined;
   });
   /** Name of the grinder an archived one was merged into; else empty. */
-  private readonly merged = computed(() => this.mergedTarget()?.name ?? '');
+  private readonly merged = computed(() => this.into()?.name ?? '');
 
-  /** The buttons before "…": edit and details, or restore when archived. */
+  /** The buttons before "…": edit, then details or restoring. */
   protected readonly bar = computed((): CardAction[] =>
-    millCardBar(this.mill(), this.mergedTarget() !== undefined).map(
-      (entry) => ({
-        id: entry.role,
-        label: entry.translationKey,
-      }),
-    ),
+    millCardBar(this.mill(), this.into() !== undefined).map((entry) => ({
+      id: entry.role,
+      label: entry.translationKey,
+    })),
   );
 
   /** "Hand grinder · 1,312 brews". */

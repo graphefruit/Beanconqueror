@@ -64,16 +64,16 @@ const UNARCHIVE: MillActionEntry = {
   icon: 'arrow-undo-outline',
 };
 /**
- * The buttons of an opened grinder card before its "…": edit and details,
- * the main action of a grinder, or restoring for an archived one (V4 K10).
- * A grinder merged into another comes back by splitting only, from the
- * menu. Deleting never has a fixed place.
+ * The buttons of an opened grinder card before its "…": edit and the main
+ * action, details, or restoring for an archived grinder (V4 2d) – but not
+ * for one that was `merged`, which comes back by splitting only. Deleting
+ * never has a fixed place.
  */
 export function millCardBar(
   mill: Pick<DeepReadonly<IMill>, 'finished'>,
   merged: boolean,
 ): MillActionEntry[] {
-  return [EDIT, mill.finished && !merged ? UNARCHIVE : DETAIL];
+  return [EDIT, mill.finished === true && !merged ? UNARCHIVE : DETAIL];
 }
 
 const DELETE: MillActionEntry = {
@@ -107,10 +107,10 @@ export function millMenu(
     shown([
       [brews, context.brews > 0],
       [SPLIT, context.split === true],
-      [MERGE, mill.finished === false && context.merge === true],
+      [MERGE, mill.finished !== true && context.merge === true],
     ]),
     shown([
-      [ARCHIVE, mill.finished === false],
+      [ARCHIVE, mill.finished !== true],
       [UNARCHIVE, mill.finished === true && context.merged !== true],
       [DELETE, true],
     ]),

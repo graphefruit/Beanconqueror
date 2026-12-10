@@ -18,18 +18,6 @@
         </button>
       }
     </ng-container>
-    @if (mergeOffered()) {
-      <ion-button
-        header-slot="end"
-        class="list-more"
-        aria-haspopup="dialog"
-        [attr.aria-expanded]="listMenuOpen()"
-        [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: 'NAV_MILL' | translate }"
-        (click)="listMore()"
-      >
-        <ion-icon slot="icon-only" name="ellipsis-horizontal-outline" aria-hidden="true" />
-      </ion-button>
-    }
   </app-header>
 </ion-header>
 
@@ -43,10 +31,10 @@
         @if (chips().length > 0) {
           <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip()" />
         }
-        @if (shownEntries().length === 0) {
-          <!-- V4 C7: the first one is added right here; nothing found is said. -->
+        <!-- V4 C7: the first one is added right here; nothing found is said. Beside the right column, which offers adding, the list has only its title (V4 K10 frame 35). -->
+        @if (shownEntries().length === 0 && (searching() || segment() !== 'open' || !split())) {
           <app-empty-state
-            icon="beanconqueror-pepper-mill"
+            icon="beanconqueror-mill"
             [text]="(searching() ? 'MILL_SEARCH_NONE' : segment() === 'open' ? 'MILL_LIST_EMPTY' : 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING') | translate: { query: query() }"
             [action]="searching() || segment() !== 'open' ? '' : ('MILL_LIST_EMPTY_ADD' | translate)"
             [live]="searching()"
@@ -124,7 +112,7 @@
       } @else {
         <div class="pane-empty">
           <h2 id="mill-pane-title" class="pane-title">{{ 'MILL_PANE_EMPTY' | translate }}</h2>
-          <ion-button class="bq-primary pane-add" color="accent" (click)="add()">{{ 'ADD_MILL' | translate }}</ion-button>
+          <ion-button class="bq-secondary pane-add" fill="outline" (click)="add()">{{ 'ADD_MILL' | translate }}</ion-button>
         </div>
       }
     }

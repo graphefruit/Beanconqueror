@@ -89,6 +89,7 @@ describe('MillCardComponent', () => {
       LAST_USE: 'Zuletzt verwendet',
       EDIT: 'Bearbeiten',
       DETAIL: 'Details',
+      MILL_UNARCHIVE: 'Zurückholen',
     });
     translate.use('de');
   });
@@ -255,15 +256,11 @@ describe('MillCardComponent', () => {
     expect(more).toBe(1);
   });
 
-  it('offers restoring in place of the details on an archived card (V4 K10)', async () => {
-    TestBed.inject(TranslateService).setTranslation(
-      'de',
-      { MILL_UNARCHIVE: 'Zurückholen' },
-      true,
-    );
+  it('offers Restore instead of Details on an archived card (V4 2d)', async () => {
     await show(niche({ finished: true }), true);
     const chosen: string[] = [];
     fixture.componentInstance.action.subscribe((id) => chosen.push(id));
+
     const places = [
       ...element().querySelectorAll<HTMLButtonElement>(
         'app-card-actions button',

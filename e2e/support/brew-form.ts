@@ -92,7 +92,11 @@ export async function chooseInBrewSelect(
     await expect(radio).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 20_000 });
   await radio.click();
-  await page.getByRole('button', { name: 'Choose', exact: true }).click();
+  // The grinder chooser takes a row at once; the others wait for "Choose".
+  const choose = page.getByRole('button', { name: 'Choose', exact: true });
+  if (await choose.isVisible()) {
+    await choose.click();
+  }
   await expect(
     page.getByRole('button', { name: `${label}, ${option}` }),
   ).toBeVisible();
