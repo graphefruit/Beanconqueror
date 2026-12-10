@@ -29,7 +29,10 @@ import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { VesselActionRunner } from '../../../stores/vessels/vessel-action-runner';
+import {
+  VesselActionRunner,
+  VesselMergeResult,
+} from '../../../stores/vessels/vessel-action-runner';
 import {
   vesselLists,
   vesselSubline,
@@ -149,11 +152,16 @@ interface Row {
     </ion-content>
     <ion-footer class="ion-no-border">
       <div class="bq-btnline">
-        <p class="lead">{{ 'VESSEL.MERGE_NOTE' | translate }}</p>
+        <!-- Said with the button: Ionic moves an id reference into its
+             shadow root, where it finds nothing. -->
+        <p class="lead" aria-hidden="true">
+          {{ 'VESSEL.MERGE_NOTE' | translate }}
+        </p>
         <ion-button
           class="bq-primary"
           color="accent"
           expand="block"
+          [attr.aria-description]="'VESSEL.MERGE_NOTE' | translate"
           [disabled]="picked().size === 0 || busy()"
           (click)="merge()"
           >{{ goLabel() | translate }}</ion-button
@@ -288,8 +296,15 @@ export class VesselMergeComponent {
     const target = this.target();
     this.busy.set(true);
     this.failure.set(undefined);
-    const result = await this.runner.merge(target, [...this.picked()]);
-    this.busy.set(false);
+    // Closed mid-way, the merge would go on with nobody told how it ended.
+    this.setDismissible(false);
+    let result: VesselMergeResult;
+    try {
+      result = await this.runner.merge(target, [...this.picked()]);
+    } finally {
+      this.busy.set(false);
+      this.setDismissible(true);
+    }
     if (result === 'merged') {
       await this.dialog()?.dismiss(target, MERGED_ROLE);
       return;
@@ -300,7 +315,18 @@ export class VesselMergeComponent {
   }
 
   protected async close(): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
     await this.dialog()?.dismiss(undefined, 'cancel');
+  }
+
+  private setDismissible(dismissible: boolean): void {
+    const modal = this.dialog();
+    if (modal) {
+      modal.canDismiss = dismissible;
+      modal.backdropDismiss = dismissible;
+    }
   }
 
   private dialog(): HTMLIonModalElement | null {

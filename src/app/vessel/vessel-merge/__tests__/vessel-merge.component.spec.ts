@@ -217,6 +217,47 @@ describe('VesselMergeComponent', () => {
     await render();
   });
 
+  it('cannot be closed while merging, so the outcome is always told', async () => {
+    let finish: (result: 'failed') => void = () => undefined;
+    merge.and.returnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const dialog = modal as unknown as HTMLIonModalElement;
+    await show();
+    await tick(0);
+    goButton().click();
+    fixture.detectChanges();
+
+    expect(dialog.canDismiss).toBeFalse();
+    expect(dialog.backdropDismiss).toBeFalse();
+    element()
+      .querySelector('app-sheet-head button.close')
+      ?.dispatchEvent(new Event('click'));
+    await fixture.whenStable();
+    expect(modal.dismiss).not.toHaveBeenCalled();
+
+    finish('failed');
+    await render();
+    expect(dialog.canDismiss).toBeTrue();
+    expect(dialog.backdropDismiss).toBeTrue();
+    expect(text('[role="alert"]')).toBe('VESSEL.MERGE_FAILED');
+  });
+
+  it('reads the backup note as the description of the merge button', async () => {
+    await show();
+
+    // Ionic hands it on to the button inside its shadow root.
+    const said = (attribute: string) =>
+      goButton().getAttribute(attribute) ??
+      goButton().shadowRoot?.querySelector('button')?.getAttribute(attribute);
+    expect(said('aria-description')).toBe('VESSEL.MERGE_NOTE');
+    expect(
+      element().querySelector('ion-footer p.lead')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+  });
+
   it('closes without merging', async () => {
     await show();
     element()
