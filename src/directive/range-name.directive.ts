@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
+import type { RangeValue } from '@ionic/angular';
+
 import { TranslateService } from '@ngx-translate/core';
 
 import { Announcer } from '../services/a11y/announcer.service';
@@ -23,9 +25,6 @@ type RangeElement = HTMLElement & {
   max?: number | string;
   componentOnReady?: () => Promise<unknown>;
 };
-
-/** The value of an ion-range: a number, or both ends with two knobs. */
-export type RangeValue = number | { lower: number; upper: number };
 
 /** Keys that move a knob by key steps, and by how many. */
 const KEY_STEPS: Readonly<Record<string, number>> = {

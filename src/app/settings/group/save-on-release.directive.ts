@@ -8,8 +8,7 @@ import {
   output,
 } from '@angular/core';
 
-/** The value of an ion-range: one number, or two with dualKnobs. */
-export type RangeValue = number | { lower: number; upper: number };
+import type { RangeValue } from '@ionic/angular';
 
 /**
  * A slider that reports its value once per release or keyboard step
