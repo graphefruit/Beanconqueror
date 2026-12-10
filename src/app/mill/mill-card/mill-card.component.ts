@@ -25,7 +25,7 @@ import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { mergedInto } from '../../../stores/mills/merge-rules';
-import { MILL_CARD_BAR } from '../../../stores/mills/mill-action-rules';
+import { millCardBar } from '../../../stores/mills/mill-action-rules';
 import {
   millCardFacts,
   millIllustration,
@@ -37,12 +37,6 @@ import {
   preparationLastUsed,
   spokenFormats,
 } from '../../../stores/preparations/preparation-card-rules';
-
-/** The buttons of an opened card before "…": edit and details. */
-const BAR: readonly CardAction[] = MILL_CARD_BAR.map((entry) => ({
-  id: entry.role,
-  label: entry.translationKey,
-}));
 
 /** A value of an opened card, as shown and, where it differs, as said. */
 interface Fact {
@@ -85,7 +79,7 @@ interface Fact {
       <app-thumb bqLead [icon]="illustration()" [photo]="photo()" />
       @if (expanded()) {
         <app-card-actions
-          [actions]="bar"
+          [actions]="bar()"
           [name]="mill().name"
           [menuOpen]="menuOpen()"
           (action)="action.emit($event)"
@@ -127,12 +121,10 @@ export class MillCardComponent {
   public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);
   public readonly toggled = output<void>();
-  /** A place of the bar: MILL_ACTION.EDIT or DETAIL. */
+  /** A place of the bar: MILL_ACTION.EDIT, DETAIL or UNARCHIVE. */
   public readonly action = output<string>();
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
-
-  protected readonly bar = BAR;
 
   private readonly language = toSignal(
     this.translate.onLangChange.pipe(map((change) => change.lang)),
@@ -181,13 +173,25 @@ export class MillCardComponent {
     ),
   );
 
-  /** Name of the grinder an archived one was merged into; else empty. */
-  private readonly merged = computed(() => {
+  /** The grinder an archived one was merged into. */
+  private readonly mergedTarget = computed(() => {
     const mill = this.mill();
     return mill.finished
-      ? (mergedInto(this.millStore.entries(), mill.config.uuid)?.name ?? '')
-      : '';
+      ? mergedInto(this.millStore.entries(), mill.config.uuid)
+      : undefined;
   });
+  /** Name of the grinder an archived one was merged into; else empty. */
+  private readonly merged = computed(() => this.mergedTarget()?.name ?? '');
+
+  /** The buttons before "…": edit and details, or restore when archived. */
+  protected readonly bar = computed((): CardAction[] =>
+    millCardBar(this.mill(), this.mergedTarget() !== undefined).map(
+      (entry) => ({
+        id: entry.role,
+        label: entry.translationKey,
+      }),
+    ),
+  );
 
   /** "Hand grinder · 1,312 brews". */
   protected readonly subtitle = computed(() =>

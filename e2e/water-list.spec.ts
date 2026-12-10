@@ -151,7 +151,8 @@ test('the archive row counts the archived waters, shows them and Back leaves the
   await expect
     .poll(() => waterNames(page))
     .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
-  await expect(waterArchiveRow(page)).toBeVisible();
+  // The focus lands on the way back to the archive (V4 2.1).
+  await expect(waterArchiveRow(page)).toBeFocused();
 
   // The chip leaves the archive, too.
   await waterArchiveRow(page).click();

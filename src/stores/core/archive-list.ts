@@ -9,6 +9,9 @@ export type ListSegment = 'open' | 'archive';
 /** What the list shows (V4 C6 "Show"): current, archived or all entries. */
 export type ListShow = ListSegment | 'all';
 
+/** The key of the row that leads to the archive. */
+export const ARCHIVE_ROW_KEY = 'archive-row';
+
 interface Named {
   readonly name?: string;
   readonly config: { readonly uuid: string };
@@ -68,6 +71,6 @@ export function archiveListRows<T extends Named>(
   }
   const count = lists.archive.length;
   return count > 0
-    ? [...cards(shown), { kind: 'archiveRow', key: 'archive-row', count }]
+    ? [...cards(shown), { kind: 'archiveRow', key: ARCHIVE_ROW_KEY, count }]
     : cards(shown);
 }

@@ -39,7 +39,11 @@ function typed(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** The draft of `water`; of a new one with nothing in it. */
+/**
+ * The draft of `water`; of a new one with nothing in it. Minerals without a
+ * unit, as 8.x stored every one, read as mg/l: the form offers no other
+ * unit for them (V4 K3).
+ */
 export function waterDraft(water: StoredWater | undefined): WaterDraft {
   const draft: Record<string, string> = {
     name: water?.name ?? '',
@@ -50,14 +54,19 @@ export function waterDraft(water: StoredWater | undefined): WaterDraft {
   }
   for (const field of UNIT_FIELDS) {
     const unit = water?.[`${field}_type`] as unknown;
-    draft[`${field}_type`] = typeof unit === 'string' ? unit : 'UNKNOWN';
+    const text = typeof unit === 'string' ? unit : 'UNKNOWN';
+    draft[`${field}_type`] =
+      WATER_MINERALS.includes(field) && ['', 'UNKNOWN'].includes(text)
+        ? 'MG_L'
+        : text;
   }
   return draft as WaterDraft;
 }
 
 /**
- * The fields "Save" writes. A value whose text was not changed keeps what is
- * stored, so a value is only rewritten when it was changed (K3-08).
+ * The fields "Save" writes. A value whose text and unit were not changed
+ * keeps what is stored, so a value is only rewritten when it was changed
+ * (K3-08); a changed one is written with the unit it was typed in.
  */
 export function savedWater(
   draft: WaterDraft,
@@ -77,7 +86,9 @@ export function savedWater(
   for (const field of UNIT_FIELDS) {
     const key = `${field}_type` as const;
     fields[key] =
-      stored && draft[key] === before[key] ? stored[key] : draft[key];
+      stored && draft[key] === before[key] && draft[field] === before[field]
+        ? stored[key]
+        : draft[key];
   }
   return fields;
 }

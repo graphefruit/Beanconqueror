@@ -394,7 +394,8 @@ describe('WaterFormComponent', () => {
       expect(rows[2].unit).toBe('ppm');
       // Each field is named with its unit in words (V4 K3).
       expect(rows[2].said).toBe('Total dissolved solids, parts per million');
-      expect(rows[3].said).toBe('Calcium');
+      // Stored without a unit, as 8.x did: in mg/l (V4 K3).
+      expect(rows[3].said).toBe('Calcium, milligrams per litre');
       // Named by an element whose text follows the unit: Ionic takes the
       // names of a field once.
       const tds = element().querySelector<HTMLElement>(`#${rows[2].nameId}`);
@@ -534,7 +535,7 @@ describe('WaterFormComponent', () => {
       );
       expect(form().draft().general_hardness_type).toBe('DH');
       expect(form().draft().total_alkalinity_type).toBe('DH');
-      expect(form().draft().calcium_type).toBe('UNKNOWN');
+      expect(form().draft().calcium_type).toBe('MG_L');
       expect(form().sections()[0].unit).toBe('°dH');
       expect(form().sections()[0].rows[1].said).toBe(
         'Total alkalinity, degrees of German hardness',
@@ -563,6 +564,25 @@ describe('WaterFormComponent', () => {
       fixture.detectChanges();
       expect(heading.textContent?.trim()).toBe('Minerals');
       expect(form().sections()[1].rows[0].unit).toBe('ppm');
+    });
+
+    it('reads minerals stored without a unit in mg/l: heading, calculator and the unit a changed one is saved in', async () => {
+      // As 8.x stored every water: each mineral unit "UNKNOWN".
+      expect(stored()[0].calcium_type as string).toBe('UNKNOWN');
+      show({ water: entry('a') });
+      type({ magnesium: '12', general_hardness_type: 'PPM' });
+      fixture.detectChanges();
+      const heading = element().querySelectorAll('h2.bq-section-title')[1];
+      expect(heading.textContent?.trim()).toBe('Minerals\u00a0· mg/L');
+      expect(form().sections()[1].rows[0].unit).toBe('mg/L');
+      expect(element().querySelector('button.calc')).not.toBeNull();
+
+      await form().save();
+
+      const water = stored()[0];
+      expect(water.magnesium_type as string).toBe('MG_L');
+      // Unchanged, the stored unit stays as it was (K3-08).
+      expect(water.calcium_type as string).toBe('UNKNOWN');
     });
 
     it('says where the units of a group differ, and keeps each until one is chosen', () => {

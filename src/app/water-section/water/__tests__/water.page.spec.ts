@@ -12,8 +12,10 @@ import {
   ActionSheetOptions,
 } from '../../../../components/ui/action-sheet/action-sheet.component';
 import { FilterSheetComponent } from '../../../../components/ui/filter-sheet/filter-sheet.component';
+import { VirtualListComponent } from '../../../../components/virtual-list/virtual-list.component';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { IWater } from '../../../../interfaces/water/iWater';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { FOCUS_LOST_EVENT } from '../../../../services/a11y/page-focus.service';
 import { ReducedMotion } from '../../../../services/a11y/reduced-motion.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -27,6 +29,11 @@ import { DeepReadonly } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { WaterActionRunner } from '../../../../stores/waters/water-action-runner';
 import { WaterStore } from '../../../../stores/waters/water.store';
+import {
+  advance,
+  discardPendingTimers,
+  withMockClock,
+} from '../../../../test-utils/fake-clock';
 import { WaterDetailComponent } from '../water-detail/water-detail.component';
 import { WaterFormComponent } from '../water-form/water-form.component';
 import { WaterPage } from '../water.page';
@@ -183,6 +190,91 @@ describe('WaterPage', () => {
     shown.showArchive();
     expect(shown.chips()).toEqual([{ key: 'show', label: 'Archive' }]);
     expect(shown.status()).toBe('1 of 2 waters');
+  });
+
+  it(
+    'says the status of the archive politely once the list has settled, and nothing without a chip (V4 2.1)',
+    withMockClock(async () => {
+      TestBed.inject(TranslateService).setTranslation('en', {
+        WATER_LIST_STATUS_OTHER: '{{shown}} of {{total}} waters',
+      });
+      TestBed.inject(TranslateService).use('en');
+      const announce = spyOn(TestBed.inject(Announcer), 'announce');
+      entries.set([water('Hand water'), water('Zassenhaus', true)]);
+      const fixture = TestBed.createComponent(WaterPage);
+      fixture.detectChanges();
+      await advance(600);
+      expect(announce).not.toHaveBeenCalled();
+
+      fixture.componentInstance.showArchive();
+      fixture.detectChanges();
+      await advance(599);
+      expect(announce).not.toHaveBeenCalled();
+      await advance(1);
+      expect(announce).toHaveBeenCalledOnceWith(
+        '1 of 2 waters',
+        'polite',
+        'WATER_LIST-status',
+      );
+
+      // What changes within the pause is said once, as it ends.
+      announce.calls.reset();
+      fixture.componentInstance.query.set('q');
+      fixture.detectChanges();
+      await advance(300);
+      fixture.componentInstance.query.set('');
+      fixture.detectChanges();
+      await advance(599);
+      expect(announce).not.toHaveBeenCalled();
+      await advance(1);
+      expect(announce).toHaveBeenCalledOnceWith(
+        '1 of 2 waters',
+        'polite',
+        'WATER_LIST-status',
+      );
+
+      announce.calls.reset();
+      fixture.componentInstance.removeChip();
+      fixture.detectChanges();
+      await advance(600);
+      expect(announce).not.toHaveBeenCalled();
+
+      // Leaving the page drops a status still waiting.
+      fixture.componentInstance.showArchive();
+      fixture.detectChanges();
+      fixture.destroy();
+      await advance(600);
+      expect(announce).not.toHaveBeenCalled();
+      discardPendingTimers();
+    }),
+  );
+
+  it('shows the current waters from their top once the chip is removed', async () => {
+    entries.set([water('Hand water'), water('Zassenhaus', true)]);
+    const fixture = TestBed.createComponent(WaterPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.showArchive();
+    const toTop = spyOn(VirtualListComponent.prototype, 'scrollToTop');
+
+    fixture.componentInstance.removeChip();
+
+    expect(toTop).toHaveBeenCalledTimes(1);
+  });
+
+  it('brings the archive row on the screen on Back from the archive, where the focus goes (V4 2.1)', async () => {
+    entries.set([water('Hand water'), water('Zassenhaus', true)]);
+    const fixture = TestBed.createComponent(WaterPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.showArchive();
+    const toRow = spyOn(VirtualListComponent.prototype, 'scrollToKey');
+    const toTop = spyOn(VirtualListComponent.prototype, 'scrollToTop');
+
+    await fixture.componentInstance.mayLeave('/home/profile');
+
+    expect(toRow).toHaveBeenCalledOnceWith('archive-row');
+    expect(toTop).not.toHaveBeenCalled();
   });
 
   it('leaves the archive first on Back to the profile', async () => {

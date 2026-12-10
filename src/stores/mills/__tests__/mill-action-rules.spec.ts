@@ -1,13 +1,29 @@
 import { MILL_ACTION } from '../../../enums/mills/millActions';
-import { MILL_CARD_BAR, millMenu } from '../mill-action-rules';
+import { millCardBar, millMenu } from '../mill-action-rules';
 
 const A = MILL_ACTION;
 const roles = (entries: { role: MILL_ACTION }[]) =>
   entries.map((entry) => entry.role);
 
-describe('MILL_CARD_BAR', () => {
-  it('offers edit and details on every opened card, never deleting', () => {
-    expect(roles([...MILL_CARD_BAR])).toEqual([A.EDIT, A.DETAIL]);
+describe('millCardBar', () => {
+  it('offers edit and details on a current card, never deleting', () => {
+    expect(roles(millCardBar({ finished: false }, false))).toEqual([
+      A.EDIT,
+      A.DETAIL,
+    ]);
+  });
+
+  it('offers edit and restoring for an archived grinder (V4 K10)', () => {
+    const bar = millCardBar({ finished: true }, false);
+    expect(roles(bar)).toEqual([A.EDIT, A.UNARCHIVE]);
+    expect(bar[1].translationKey).toBe('MILL_UNARCHIVE');
+  });
+
+  it('keeps details for a grinder merged into another, which comes back by splitting only', () => {
+    expect(roles(millCardBar({ finished: true }, true))).toEqual([
+      A.EDIT,
+      A.DETAIL,
+    ]);
   });
 });
 

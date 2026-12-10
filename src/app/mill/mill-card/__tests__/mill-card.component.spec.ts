@@ -255,6 +255,29 @@ describe('MillCardComponent', () => {
     expect(more).toBe(1);
   });
 
+  it('offers restoring in place of the details on an archived card (V4 K10)', async () => {
+    TestBed.inject(TranslateService).setTranslation(
+      'de',
+      { MILL_UNARCHIVE: 'Zurückholen' },
+      true,
+    );
+    await show(niche({ finished: true }), true);
+    const chosen: string[] = [];
+    fixture.componentInstance.action.subscribe((id) => chosen.push(id));
+    const places = [
+      ...element().querySelectorAll<HTMLButtonElement>(
+        'app-card-actions button',
+      ),
+    ];
+    expect(places.map((place) => place.textContent.trim())).toEqual([
+      'Bearbeiten',
+      'Zurückholen',
+      '',
+    ]);
+    places[1].click();
+    expect(chosen).toEqual(['UNARCHIVE']);
+  });
+
   it('opens the sheet of "…" on a long press', async () => {
     await show(niche());
     let more = 0;

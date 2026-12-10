@@ -41,6 +41,7 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { EquipmentUsage } from '../../stores/brews/brew-usage.store';
 import { sortedByUse, UsageSort } from '../../stores/brews/usage-sort';
 import {
+  ARCHIVE_ROW_KEY,
   archiveListRows,
   ListRow,
   ListSegment,
@@ -90,6 +91,8 @@ const SHOW_KEYS: Record<ListShow, string> = {
 
 /** The count of the narrowed list is said once it rests. */
 const STATUS_PAUSE_MS = 600;
+/** Frames to wait for the archive row the list scrolls to (about a second). */
+const ROW_WITHIN_FRAMES = 60;
 
 /** The sort of the list and its direction. */
 interface ListOrder {
@@ -494,8 +497,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   /** The chip "Archive ×": the current entries again, focus on the filter. */
   public removeChip(): void {
-    this.chosen.set('open');
-    this.open.set(new Set());
+    this.toSegment('open');
     afterNextRender(
       () =>
         this.host.nativeElement
@@ -506,12 +508,45 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   }
 
   private showSegment(segment: ListShow): void {
-    this.chosen.set(segment);
-    this.open.set(new Set());
-    this.list()?.scrollToTop();
+    this.toSegment(segment);
     const first = this.shownEntries()[0];
     if (first) {
       this.focusCard(first.config.uuid);
+    }
+  }
+
+  /** `segment` from its top, every card closed. */
+  private toSegment(segment: ListShow): void {
+    this.chosen.set(segment);
+    this.open.set(new Set());
+    this.list()?.scrollToTop();
+  }
+
+  /**
+   * Back from the archive or all entries: the current ones, with the focus
+   * on the archive row that leads back (V4 2.1).
+   */
+  private backToOpen(): void {
+    this.chosen.set('open');
+    this.open.set(new Set());
+    this.list()?.scrollToKey(ARCHIVE_ROW_KEY);
+    afterNextRender(() => void this.focusArchiveRow(), {
+      injector: this.injector,
+    });
+  }
+
+  /** The list draws the archive row once it has scrolled there. */
+  private async focusArchiveRow(): Promise<void> {
+    for (let frame = 0; frame < ROW_WITHIN_FRAMES; frame++) {
+      const row = this.host.nativeElement.querySelector<HTMLElement>(
+        'app-archive-row button',
+      );
+      if (row) {
+        await whenShown(row);
+        row.focus();
+        return;
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
     }
   }
 
@@ -637,7 +672,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
    */
   public mayLeave(to?: string): Promise<boolean> {
     if (to === '/home/profile' && this.segment() !== 'open') {
-      this.showSegment('open');
+      this.backToOpen();
       return Promise.resolve(false);
     }
     const form = this.paneForm();
