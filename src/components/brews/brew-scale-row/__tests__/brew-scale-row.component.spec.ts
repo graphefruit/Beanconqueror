@@ -104,15 +104,34 @@ describe('BrewScaleRowComponent', () => {
     expect(element.querySelectorAll('button').length).toBe(0);
   });
 
-  it('shows the scale as connected once it is, the separator tied to the state', async () => {
+  it('shows no row of its own once the scale is connected, and says so at the end of the search', async () => {
     deviceState.setScaleSearch({ id: F, state: 'searching' });
-    deviceState.setScale({ device_id: F } as BluetoothScale);
-    const { element } = await render();
+    const { fixture, element } = await render();
+    expect(group(element)).not.toBeNull();
 
-    expect(group(element)?.getAttribute('aria-label')).toBe(
-      'Acaia Pearl S, Scale for everything, connected',
-    );
-    expect(text(element.querySelector('.state .nowrap'))).toBe('· connected');
+    deviceState.setScale({ device_id: F } as BluetoothScale);
+    await fixture.whenStable();
+
+    expect(group(element)).toBeNull();
+    expect(text(element)).toBe('');
+    expect(announce).toHaveBeenCalledOnceWith('Acaia Pearl S, connected');
+  });
+
+  it('hands the focus on to what follows when its row goes', async () => {
+    deviceState.setScaleSearch({ id: F, state: 'not-found' });
+    const { fixture, element } = await render();
+    const next = document.createElement('button');
+    element.after(next);
+    group(element)?.focus();
+
+    deviceState.setScaleSearch({ id: F, state: 'searching' });
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(group(element));
+    deviceState.setScale({ device_id: F } as BluetoothScale);
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(next);
+    next.remove();
   });
 
   it('offers to try again or to use the other scale when not found', async () => {

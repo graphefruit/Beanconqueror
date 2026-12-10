@@ -45,6 +45,9 @@ const STATE_KEYS = {
   permission: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
 } as const;
 
+/** What can take focus after the row. */
+const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]';
+
 /** Why the scale could not be searched, with what to do. */
 const SEARCH_PROBLEM_KEYS = {
   'bluetooth-off': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.BLUETOOTH_OFF',
@@ -53,10 +56,11 @@ const SEARCH_PROBLEM_KEYS = {
 
 /**
  * The scale of the brew in the devices of the form, once two scales are set
- * up by brewing style (V5 T12), as a field: its state above its name ("Scale
- * for filter · connected", "searching …", "⚠ not found", below the name why
+ * up by brewing style (V5 T12), as a field only while it needs something: its
+ * state above its name ("searching …", "⚠ not found", below the name why
  * when Bluetooth is off or not allowed), and with "not found" the buttons
- * "Try again" and "Use {{other}}" (for this brew only).
+ * "Try again" and "Use {{other}}" (for this brew only). A connected scale
+ * has no row of its own; the end of its search is still announced.
  * Once the brew started both buttons go; the brew runs without a scale then.
  * A screen reader hears the group as "name, scale for filter, state"; only
  * the end of a search is announced.
@@ -66,7 +70,7 @@ const SEARCH_PROBLEM_KEYS = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon, TranslatePipe],
   template: `
-    @if (row(); as r) {
+    @if (shown(); as r) {
       <div
         #group
         class="scale"
@@ -79,11 +83,7 @@ const SEARCH_PROBLEM_KEYS = {
             @if (r.notFound) {
               <ion-icon name="warning-outline" />
             }
-            @if (r.connected) {
-              {{ r.role }} <span class="nowrap">· {{ r.state }}</span>
-            } @else {
-              {{ r.state }}
-            }
+            {{ r.state }}
           </span>
           <span class="name">{{ r.name }}</span>
           @if (r.hint) {
@@ -162,11 +162,6 @@ const SEARCH_PROBLEM_KEYS = {
       }
     }
 
-    /* "· connected" stays together, so no line ends on the separator. */
-    .nowrap {
-      white-space: nowrap;
-    }
-
     .name {
       font-size: var(--bq-type-body);
       line-height: var(--bq-leading-body);
@@ -219,6 +214,7 @@ export class BrewScaleRowComponent {
   private readonly translate = inject(TranslateService);
   private readonly announcer = inject(Announcer);
   private readonly group = viewChild<ElementRef<HTMLElement>>('group');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly title = (id: string): string =>
     scaleTitle(this.settings(), id);
@@ -271,6 +267,12 @@ export class BrewScaleRowComponent {
     };
   });
 
+  /** The row on show: none for a connected scale. */
+  protected readonly shown = computed(() => {
+    const row = this.row();
+    return row?.connected ? undefined : row;
+  });
+
   public constructor() {
     addIcons({ warningOutline });
     let before: string | undefined;
@@ -278,6 +280,10 @@ export class BrewScaleRowComponent {
       const current = this.state();
       const row = this.row();
       untracked(() => {
+        // The row goes once connected; focus on it moves on to what follows.
+        if (current?.state === 'connected') {
+          this.handFocusOn();
+        }
         // Only the end of a search is spoken, not each change of the method.
         if (
           before === 'searching' &&
@@ -299,6 +305,26 @@ export class BrewScaleRowComponent {
   protected useOther(): void {
     this.scaleSwitch.useOther();
     this.keepFocus();
+  }
+
+  /** Focus within the row goes to the next control after it, before the row is gone. */
+  private handFocusOn(): void {
+    const group = this.group()?.nativeElement;
+    if (!group?.contains(document.activeElement)) {
+      return;
+    }
+    const host = this.host.nativeElement;
+    const next = [
+      ...(host.parentElement?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []),
+    ].find(
+      (element) =>
+        !host.contains(element) &&
+        !!(
+          host.compareDocumentPosition(element) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+    );
+    next?.focus();
   }
 
   /** The buttons go while searching; the focus stays on the row, never on the top of the page. */
