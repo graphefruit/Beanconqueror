@@ -997,3 +997,16 @@ $bq-page: ':where(.bq-page):is(html *)';
     --backdrop-opacity: 0;
   }
 }
+
+// The "+" of a list keeps 16 from the edges (V5 T4) on the legacy lists, too,
+// not Ionic's 10.
+:root ion-fab.fab-vertical-bottom:not(.fab-edge) {
+  bottom: var(--bq-space-4);
+}
+:root ion-fab.fab-horizontal-end {
+  right: calc(var(--bq-space-4) + var(--ion-safe-area-right, 0px));
+}
+:root[dir='rtl'] ion-fab.fab-horizontal-end {
+  left: calc(var(--bq-space-4) + var(--ion-safe-area-left, 0px));
+  right: unset;
+}
