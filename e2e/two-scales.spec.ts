@@ -185,13 +185,25 @@ test('a scale from before two scales is the one for everything, and nothing is w
   );
   await openDevicePage(page, 'Scale');
 
-  // The page of one scale stays as before, with the offer of a second one.
+  // Listed as the one for everything, with the offer of a second one below it.
+  await expect(scaleRows(page)).toHaveCount(1);
+  await expect(scaleRows(page).first()).toHaveAccessibleName(
+    'Decent Scale, for everything, not connected',
+  );
+  await expect(
+    devicePage(page).getByRole('button', { name: 'Add a second scale' }),
+  ).toBeVisible();
+  // Its values are on its page, without a role to choose.
+  await scaleRows(page).first().click();
   await expect(
     devicePage(page).getByText('Decent Scale saved, not connected'),
   ).toBeVisible();
   await expect(
-    devicePage(page).getByRole('button', { name: 'Add a second scale' }),
+    devicePage(page).getByRole('slider', { name: /command delay/i }),
   ).toBeVisible();
+  await expect(
+    devicePage(page).getByRole('button', { name: /^Use for/ }),
+  ).toHaveCount(0);
   // After the start connection (3 s, then its search) nothing was stored for the roles.
   await page.clock.fastForward(15_000);
   expect(await storedSetting(page, 'scale_setups')()).toBeUndefined();

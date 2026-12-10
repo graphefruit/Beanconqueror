@@ -123,8 +123,11 @@ test('the devices group lists the devices by kind and opens a page per device', 
   ).not.toBeChecked();
   await expectNoAxeViolations(page);
 
-  // Saved, not connected: there is nothing to disconnect, only to connect.
+  // The scale is listed; saved, not connected, its page offers only to connect it.
   await openDevicePage(page, 'Scale');
+  await devicePage(page)
+    .getByRole('button', { name: 'DECENT, for everything, not connected' })
+    .click();
   await expect(
     devicePage(page).getByRole('button', { name: 'Connect', exact: true }),
   ).toBeVisible();
@@ -132,6 +135,10 @@ test('the devices group lists the devices by kind and opens a page per device', 
     devicePage(page).getByRole('button', { name: 'Disconnect', exact: true }),
   ).toHaveCount(0);
   await expectNoAxeViolations(page);
+  await devicePage(page)
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/geraete\/waage$/);
   // The one Bluetooth log is switched on the logs page, with focus on it.
   await devicePage(page)
     .getByRole('button', { name: /^Troubleshooting & expert/ })
@@ -319,29 +326,33 @@ test('connecting a scale in the browser ends in a search that finds nothing', as
   ).toBeVisible();
 });
 
-test('a saved scale offers Connect, not Disconnect, and is forgotten in the known devices, the pressure device stays', async ({
+test('a saved scale offers Connect, not Disconnect, and is forgotten on its page, the pressure device stays', async ({
   page,
 }) => {
   await startOnSettings(page, withScaleAndPressureDevice, 'Devices');
   await openDevicePage(page, 'Scale');
-  const scale = devicePage(page);
-  for (const name of ['Disconnect', 'Switch device']) {
-    await expect(scale.getByRole('button', { name, exact: true })).toHaveCount(
-      0,
-    );
-  }
-
-  await scale
-    .getByRole('list', { name: 'Known devices' })
-    .getByRole('button', { name: /^Forget / })
+  await devicePage(page)
+    .getByRole('button', { name: 'DECENT, for everything, not connected' })
     .click();
+  const scale = devicePage(page);
+  await expect(
+    scale.getByRole('button', { name: 'Connect', exact: true }),
+  ).toBeVisible();
+  await expect(
+    scale.getByRole('button', { name: 'Disconnect', exact: true }),
+  ).toHaveCount(0);
+
+  await scale.getByRole('button', { name: 'Forget DECENT' }).click();
   await page
     .getByRole('alertdialog', { name: 'Forget device?' })
     .getByRole('button', { name: 'Yes' })
     .click();
   await dialogsClosed(page);
+  // Back on the scale page, which offers to connect a scale again, with focus on it.
+  await expect(page).toHaveURL(/\/geraete\/waage(\?|$)/);
+  await expect(devicePage(page)).toHaveCount(1);
   await expect(
-    scale.getByRole('button', { name: 'Connect', exact: true }),
+    devicePage(page).getByRole('button', { name: 'Connect', exact: true }),
   ).toBeFocused();
   await expect
     .poll(async () => {
@@ -490,8 +501,12 @@ test('the known scales come first, picking one only selects it, and one not foun
   await bluetoothOnFindingNothing(page);
   await startOnSettings(page, withKnownScales, 'Devices');
   await openDevicePage(page, 'Scale');
+  // The chooser opens from the page of the scale in use, to switch it.
   await devicePage(page)
-    .getByRole('button', { name: 'Connect', exact: true })
+    .getByRole('button', { name: /^Decent Scale, for everything/ })
+    .click();
+  await devicePage(page)
+    .getByRole('button', { name: 'Switch device', exact: true })
     .click();
 
   const chooser = page.getByRole('dialog', {

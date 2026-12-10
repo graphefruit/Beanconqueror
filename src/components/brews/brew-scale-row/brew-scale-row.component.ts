@@ -45,6 +45,41 @@ const STATE_KEYS = {
   permission: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
 } as const;
 
+/** What can take focus after the row; Ionic hosts keep their control in a shadow root. */
+const FOCUSABLE = [
+  'a[href]',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'ion-button',
+  'ion-checkbox',
+  'ion-toggle',
+  'ion-item[button]',
+  '[tabindex]',
+]
+  .map((selector) => `${selector}:not([tabindex="-1"])`)
+  .join(', ');
+
+/** Shown and enabled, so the focus can rest on it. */
+function reachable(element: HTMLElement): boolean {
+  return (
+    !element.matches(':disabled, [disabled], [aria-disabled="true"]') &&
+    element.checkVisibility({ visibilityProperty: true })
+  );
+}
+
+/** Whether the focus now rests on the element or on its inner control. */
+function holdsFocus(element: HTMLElement): boolean {
+  const active = document.activeElement;
+  return (
+    !!active &&
+    (active === element ||
+      element.contains(active) ||
+      !!element.shadowRoot?.contains(active))
+  );
+}
+
 /** Why the scale could not be searched, with what to do. */
 const SEARCH_PROBLEM_KEYS = {
   'bluetooth-off': 'BLUETOOTH_DEVICE_CHOOSER.PROBLEM.BLUETOOTH_OFF',
@@ -53,10 +88,11 @@ const SEARCH_PROBLEM_KEYS = {
 
 /**
  * The scale of the brew in the devices of the form, once two scales are set
- * up by brewing style (V5 T12), as a field: its state above its name ("Scale
- * for filter · connected", "searching …", "⚠ not found", below the name why
+ * up by brewing style (V5 T12), as a field only while it needs something: its
+ * state above its name ("searching …", "⚠ not found", below the name why
  * when Bluetooth is off or not allowed), and with "not found" the buttons
- * "Try again" and "Use {{other}}" (for this brew only).
+ * "Try again" and "Use {{other}}" (for this brew only). A connected scale
+ * has no row of its own; the end of its search is still announced.
  * Once the brew started both buttons go; the brew runs without a scale then.
  * A screen reader hears the group as "name, scale for filter, state"; only
  * the end of a search is announced.
@@ -66,7 +102,7 @@ const SEARCH_PROBLEM_KEYS = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon, TranslatePipe],
   template: `
-    @if (row(); as r) {
+    @if (shown(); as r) {
       <div
         #group
         class="scale"
@@ -79,11 +115,7 @@ const SEARCH_PROBLEM_KEYS = {
             @if (r.notFound) {
               <ion-icon name="warning-outline" />
             }
-            @if (r.connected) {
-              {{ r.role }} <span class="nowrap">· {{ r.state }}</span>
-            } @else {
-              {{ r.state }}
-            }
+            {{ r.state }}
           </span>
           <span class="name">{{ r.name }}</span>
           @if (r.hint) {
@@ -164,11 +196,6 @@ const SEARCH_PROBLEM_KEYS = {
       }
     }
 
-    /* "· connected" stays together, so no line ends on the separator. */
-    .nowrap {
-      white-space: nowrap;
-    }
-
     .name {
       font-size: var(--bq-type-body);
       line-height: var(--bq-leading-body);
@@ -221,6 +248,7 @@ export class BrewScaleRowComponent {
   private readonly translate = inject(TranslateService);
   private readonly announcer = inject(Announcer);
   private readonly group = viewChild<ElementRef<HTMLElement>>('group');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly title = (id: string): string =>
     scaleTitle(this.settings(), id);
@@ -262,7 +290,6 @@ export class BrewScaleRowComponent {
     const said = hint === '' ? state : `${state}, ${hint}`;
     return {
       name,
-      role: roleText,
       state,
       hint,
       said,
@@ -273,6 +300,12 @@ export class BrewScaleRowComponent {
     };
   });
 
+  /** The row on show: none for a connected scale. */
+  protected readonly shown = computed(() => {
+    const row = this.row();
+    return row?.connected ? undefined : row;
+  });
+
   public constructor() {
     addIcons({ warningOutline });
     let before: string | undefined;
@@ -280,6 +313,10 @@ export class BrewScaleRowComponent {
       const current = this.state();
       const row = this.row();
       untracked(() => {
+        // The row goes once connected; focus on it moves on to what follows.
+        if (current?.state === 'connected') {
+          this.handFocusOn();
+        }
         // Only the end of a search is spoken, not each change of the method.
         if (
           before === 'searching' &&
@@ -301,6 +338,45 @@ export class BrewScaleRowComponent {
   protected useOther(): void {
     this.scaleSwitch.useOther();
     this.keepFocus();
+  }
+
+  /**
+   * Focus within the row goes to the next control after it that can take it,
+   * before the row is gone; without one, to the block that follows the row,
+   * so the focus never falls back to the top of the page.
+   */
+  private handFocusOn(): void {
+    const group = this.group()?.nativeElement;
+    if (!group?.contains(document.activeElement)) {
+      return;
+    }
+    const host = this.host.nativeElement;
+    const scope = host.closest('ion-content') ?? document.body;
+    const following = (element: Element): boolean =>
+      !host.contains(element) &&
+      !!(
+        host.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    for (const element of scope.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+      if (following(element) && reachable(element)) {
+        // Ionic hosts do not delegate focus: their control in the shadow root takes it.
+        element.focus();
+        element.shadowRoot?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+        if (holdsFocus(element)) {
+          return;
+        }
+      }
+    }
+    let block = host.nextElementSibling;
+    while (block instanceof HTMLElement && !reachable(block)) {
+      block = block.nextElementSibling;
+    }
+    if (block instanceof HTMLElement) {
+      if (!block.hasAttribute('tabindex')) {
+        block.tabIndex = -1;
+      }
+      block.focus();
+    }
   }
 
   /** The buttons go while searching; the focus stays on the row, never on the top of the page. */

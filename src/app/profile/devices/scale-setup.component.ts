@@ -60,7 +60,7 @@ import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { DEVICE_STATE_KEY } from './device-connection.component';
-import { DEVICES_PATH } from './devices';
+import { DEVICE_SETTING_ID, DEVICES_PATH } from './devices';
 import { LiveWeightComponent } from './live-weight.component';
 import { openScaleRoleSheet } from './scale-role-sheet.component';
 
@@ -92,7 +92,8 @@ function knownScale(
   return {
     id,
     name: known?.name ?? '',
-    type: known?.type ?? '',
+    // The scale in use that older versions did not list has its type in the settings.
+    type: known?.type || (scaleTypeOf(settings, id) ?? ''),
     label: known?.label ?? '',
     last_connected: known?.last_connected ?? 0,
     title: scaleTitle(settings, id),
@@ -101,8 +102,8 @@ function knownScale(
 }
 
 /**
- * One of two scales (V5 T12): its state as words, what it is used for,
- * keeping it connected in the background, connecting or disconnecting it now
+ * The page of a scale (V5 T12): its state as words, what it is used for (to
+ * choose only beside a second one), keeping it connected in the background, connecting or disconnecting it now
  * (it keeps its role) and "Switch device" (the new one takes the role), the
  * live weight, the values that differ by brand (those of Acaia only for an
  * Acaia), then renaming and forgetting it. A search started here shows as
@@ -157,21 +158,37 @@ function knownScale(
             }
           </ion-label>
         </ion-item>
-        <ion-item
-          button
-          detail="true"
-          id="scale.useFor"
-          aria-haspopup="dialog"
-          [attr.aria-label]="
-            ('SCALE_ROLE.USE_FOR' | translate) + ', ' + (s.roleKey | translate)
-          "
-          (click)="chooseRole()"
-        >
-          <ion-label class="ion-text-wrap">
-            {{ 'SCALE_ROLE.USE_FOR' | translate }}
-            <p class="bq-state bq-state--value">{{ s.roleKey | translate }}</p>
-          </ion-label>
-        </ion-item>
+        <!-- A scale alone is for everything: its role shows, but there is nothing to choose. -->
+        @if (s.alone) {
+          <ion-item id="scale.useFor">
+            <ion-label class="ion-text-wrap">
+              {{ 'SCALE_ROLE.USE_FOR' | translate }}
+              <p class="bq-state bq-state--value">
+                {{ s.roleKey | translate }}
+              </p>
+            </ion-label>
+          </ion-item>
+        } @else {
+          <ion-item
+            button
+            detail="true"
+            id="scale.useFor"
+            aria-haspopup="dialog"
+            [attr.aria-label]="
+              ('SCALE_ROLE.USE_FOR' | translate) +
+              ', ' +
+              (s.roleKey | translate)
+            "
+            (click)="chooseRole()"
+          >
+            <ion-label class="ion-text-wrap">
+              {{ 'SCALE_ROLE.USE_FOR' | translate }}
+              <p class="bq-state bq-state--value">
+                {{ s.roleKey | translate }}
+              </p>
+            </ion-label>
+          </ion-item>
+        }
         <ion-item>
           <ion-toggle
             id="scale.setup.stayConnected"
@@ -361,6 +378,7 @@ export class ScaleSetupComponent {
       role: setup.role,
       name: known.title,
       roleKey: ROLE_NAME_KEYS[setup.role],
+      alone: this.setups().length === 1,
       connected,
       searching: searchState === 'searching',
       searchKey: searchState && SEARCH_KEYS[searchState],
@@ -475,15 +493,25 @@ export class ScaleSetupComponent {
     }
   }
 
-  /** Once forgotten, back to the scale page: this page is gone. */
+  /**
+   * Once forgotten, back to the scale page: this page is gone. On a phone the
+   * focus goes to what the scale page offers then: with the other scale
+   * left, adding a second one; else connecting one.
+   */
   protected async forget(): Promise<void> {
     const scale = this.scale();
     if (scale) {
+      const focus =
+        this.setups().length > 1
+          ? 'scale.addSecond'
+          : DEVICE_SETTING_ID[BluetoothTypes.SCALE];
       await this.actions.forget(BluetoothTypes.SCALE, scale.known, () => {
         if (this.pane) {
           this.pane.back();
         } else {
-          void this.navCtrl.navigateBack(`${DEVICES_PATH}/waage`);
+          void this.navCtrl.navigateBack(`${DEVICES_PATH}/waage`, {
+            queryParams: { focus },
+          });
         }
       });
     }

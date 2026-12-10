@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
+
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
@@ -104,15 +106,87 @@ describe('BrewScaleRowComponent', () => {
     expect(element.querySelectorAll('button').length).toBe(0);
   });
 
-  it('shows the scale as connected once it is, the separator tied to the state', async () => {
+  it('shows no row of its own once the scale is connected, and says so at the end of the search', async () => {
     deviceState.setScaleSearch({ id: F, state: 'searching' });
-    deviceState.setScale({ device_id: F } as BluetoothScale);
-    const { element } = await render();
+    const { fixture, element } = await render();
+    expect(group(element)).not.toBeNull();
 
-    expect(group(element)?.getAttribute('aria-label')).toBe(
-      'Acaia Pearl S, Scale for everything, connected',
+    deviceState.setScale({ device_id: F } as BluetoothScale);
+    await fixture.whenStable();
+
+    expect(group(element)).toBeNull();
+    expect(text(element)).toBe('');
+    expect(announce).toHaveBeenCalledOnceWith('Acaia Pearl S, connected');
+  });
+
+  /** Renders a lost scale with the focus on its row, followed by `after`. */
+  async function focusedRowBefore(after: string) {
+    deviceState.setScaleSearch({ id: F, state: 'not-found' });
+    const { fixture, element } = await render();
+    const rest = document.createElement('div');
+    rest.innerHTML = after;
+    element.after(rest);
+    group(element)?.focus();
+    return { fixture, element, rest };
+  }
+
+  async function connect(
+    fixture: Awaited<ReturnType<typeof render>>['fixture'],
+  ) {
+    deviceState.setScale({ device_id: F } as BluetoothScale);
+    await fixture.whenStable();
+  }
+
+  it('hands the focus on to what follows when its row goes', async () => {
+    const { fixture, element, rest } = await focusedRowBefore(
+      '<button>Next</button>',
     );
-    expect(text(element.querySelector('.state .nowrap'))).toBe('· connected');
+
+    deviceState.setScaleSearch({ id: F, state: 'searching' });
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(group(element));
+    await connect(fixture);
+
+    expect(document.activeElement).toBe(rest.querySelector('button'));
+    rest.remove();
+  });
+
+  it('skips what is hidden, disabled or out of the tab order, and takes an Ionic button', async () => {
+    const { fixture, rest } = await focusedRowBefore(`
+      <div style="display:none"><input></div>
+      <button disabled>Off</button>
+      <span tabindex="-1">Out</span>
+      <ion-button>Next</ion-button>`);
+    // Ionic keeps the native button in a shadow root that does not delegate focus.
+    defineButton();
+    const ionButton = rest.querySelector<HTMLElement>('ion-button');
+    for (
+      let frame = 0;
+      frame < 60 && !ionButton.shadowRoot?.querySelector('button');
+      frame++
+    ) {
+      await new Promise(requestAnimationFrame);
+    }
+
+    await connect(fixture);
+
+    expect(document.activeElement).toBe(ionButton);
+    expect(ionButton.shadowRoot?.activeElement?.tagName).toBe('BUTTON');
+    rest.remove();
+  });
+
+  it('falls back to the block after the row when nothing after it takes the focus, as in barista mode', async () => {
+    const { fixture, rest } = await focusedRowBefore(`
+      <div class="graph"><canvas></canvas></div>
+      <div style="display:none"><input></div>`);
+    // The block after the row is the one that follows its host.
+    const graph = rest;
+
+    await connect(fixture);
+
+    expect(document.activeElement).toBe(graph);
+    expect(graph.getAttribute('tabindex')).toBe('-1');
+    rest.remove();
   });
 
   it('offers to try again or to use the other scale when not found', async () => {

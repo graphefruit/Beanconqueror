@@ -12,6 +12,7 @@ import {
   brandCommandDelay,
   brewScaleStyle,
   differentRoles,
+  globalScaleValueShown,
   hasAcaiaValues,
   readSetups,
   replacedScalePatch,
@@ -525,7 +526,7 @@ describe('scale-role-rules', () => {
   });
 
   describe('scaleTitle and scaleTypeOf', () => {
-    it('names a scale by its label or name, else by its id', () => {
+    it('names a scale by its label or name, the scale in use not yet listed by its type, else by its id', () => {
       const settings = settingsWith({
         scale_id: G,
         scale_type: ScaleType.DECENT,
@@ -533,7 +534,9 @@ describe('scale-role-rules', () => {
       });
       expect(scaleTitle(settings, E.toLowerCase())).toBe('Kitchen');
       expect(scaleTitle(settings, F)).toBe('Scale 0F');
-      expect(scaleTitle(settings, G)).toBe(G);
+      // As on the device page before: an older scale in use, not yet among the known devices.
+      expect(scaleTitle(settings, G)).toBe('DECENT');
+      expect(scaleTitle(settings, 'other')).toBe('other');
       expect(scaleTypeOf(settings, F)).toBe(ScaleType.LUNAR);
       expect(scaleTypeOf(settings, G)).toBe(ScaleType.DECENT);
       expect(scaleTypeOf(settings, 'other')).toBeNull();
@@ -925,6 +928,40 @@ describe('scale-role-rules', () => {
       expect(hasAcaiaValues(ScaleType.LUNAR)).toBeTrue();
       expect(hasAcaiaValues(null)).toBeTrue();
       expect(hasAcaiaValues(ScaleType.BOKOOSCALE)).toBeFalse();
+    });
+  });
+
+  describe('globalScaleValueShown', () => {
+    const bookoo = (id: string): IKnownBluetoothDevice => ({
+      ...known(id),
+      type: ScaleType.BOKOOSCALE,
+    });
+
+    it('shows every global value while no scale is set up', () => {
+      const none = settingsWith({ known_bluetooth_devices: [] });
+      expect(globalScaleValueShown(none, false)).toBeTrue();
+      expect(globalScaleValueShown(none, true)).toBeTrue();
+    });
+
+    it('shows those of Acaia only when the scale for everything is an Acaia', () => {
+      const acaia = settingsWith({ scale_id: E });
+      expect(globalScaleValueShown(acaia, true)).toBeTrue();
+
+      const other = settingsWith({
+        scale_id: E,
+        known_bluetooth_devices: [bookoo(E)],
+      });
+      expect(globalScaleValueShown(other, false)).toBeTrue();
+      expect(globalScaleValueShown(other, true)).toBeFalse();
+    });
+
+    it('shows none while two scales have roles of their own', () => {
+      const two = settingsWith({
+        scale_id: E,
+        scale_setups: [ESPRESSO_SETUP, FILTER_SETUP],
+      });
+      expect(globalScaleValueShown(two, false)).toBeFalse();
+      expect(globalScaleValueShown(two, true)).toBeFalse();
     });
   });
 

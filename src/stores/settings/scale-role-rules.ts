@@ -356,12 +356,18 @@ export function scaleJoinsRecording(
   return recording !== null && sameId(recording, id);
 }
 
-/** The name the user knows a scale by (see deviceTitle); its id when it is not known. */
+/**
+ * The name the user knows a scale by (see deviceTitle); the scale in use not
+ * yet among the known devices by its type, as on the device page; else its id.
+ */
 export function scaleTitle(settings: ScaleSetupSettings, id: string): string {
   const entry = (settings.known_bluetooth_devices ?? []).find(
     (device) => device.kind === BluetoothTypes.SCALE && sameId(device.id, id),
   );
-  return entry ? deviceTitle(entry) : id;
+  if (entry) {
+    return deviceTitle(entry);
+  }
+  return (sameId(settings.scale_id ?? '', id) && settings.scale_type) || id;
 }
 
 /** The type of a scale: from the known devices, else from the scale in use. */
@@ -715,6 +721,27 @@ export function scaleSearchNow(
 /** Only an Acaia scale has a connection mode and a heartbeat; a scale of unknown type may be one. */
 export function hasAcaiaValues(type: ScaleType | null): boolean {
   return type === null || type === ScaleType.LUNAR;
+}
+
+/**
+ * Whether a global value of a scale has a control, so the search may lead to
+ * it: while no scale is set up on the scale page, else on the page of the
+ * scale for everything, a value of Acaia (`acaia`) only for an Acaia. With
+ * two scales of their own roles the global values belong to neither.
+ */
+export function globalScaleValueShown(
+  settings: ScaleSetupSettings,
+  acaia: boolean,
+): boolean {
+  const setups = readSetups(settings);
+  if (setups.length === 0) {
+    return true;
+  }
+  const all = holderOf(setups, 'all');
+  return (
+    all !== undefined &&
+    (!acaia || hasAcaiaValues(scaleTypeOf(settings, all.id)))
+  );
 }
 
 function text(value: unknown): string {

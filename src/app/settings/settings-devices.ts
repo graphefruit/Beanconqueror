@@ -273,11 +273,17 @@ export class SettingsDevices {
   }
 
   /** Stores the user's name of a known device; blank removes it. */
+  /** The device in use that older versions did not list is listed with its name. */
   public rename(type: DeviceType, id: string, label: string): Promise<boolean> {
+    const list = this.editor.settings().known_bluetooth_devices ?? [];
+    const device = { kind: type, id };
+    const unlisted = list.some((entry) => sameDevice(entry, device))
+      ? undefined
+      : this.known(type, id);
     return this.editor.change({
       known_bluetooth_devices: withLabel(
-        this.editor.settings().known_bluetooth_devices ?? [],
-        { kind: type, id },
+        unlisted ? [...list, unlisted] : list,
+        device,
         label,
       ) as IKnownBluetoothDevice[],
     });
