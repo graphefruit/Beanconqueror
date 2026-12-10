@@ -192,8 +192,9 @@ test('a water without brews is deleted without a question once Undo is gone', as
 
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(toast(page, `“${WATERS.spring}” deleted`)).toBeVisible();
-  expect(await waterNames(page)).toEqual([WATERS.bottled, WATERS.tap]);
-  await expect(waterCardButton(page, WATERS.tap)).toBeFocused();
+  // The last card left: the focus goes to the one before it.
+  expect(await waterNames(page)).toEqual([WATERS.tap, WATERS.bottled]);
+  await expect(waterCardButton(page, WATERS.bottled)).toBeFocused();
   // Nothing is deleted while Undo is offered.
   expect(await storedWaters(page)).toEqual(data.WATER);
 
