@@ -109,6 +109,27 @@ describe('LunarScale', () => {
       );
     });
 
+    it('reads the battery of a legacy scale from its status message', async () => {
+      await connect('ACAIAL1279B', SHORT_1820_CHARACTERISTICS);
+
+      ble.notify(frame(0x08, [0x05, 0xda, 0x02, 0x00, 0x01]));
+      await settle(100);
+
+      expect(scale.batteryLevel).toBe(90);
+    });
+
+    it('reads the battery of a legacy scale from its battery item, at most 100', async () => {
+      await connect('LUNAR-1A2B', SHORT_1820_CHARACTERISTICS);
+
+      ble.notify(frame(0x0c, [0x03, 0x06, 0x37]));
+      await settle(100);
+      expect(scale.batteryLevel).toBe(55);
+
+      ble.notify(frame(0x08, [0x05, 0x7f, 0x02, 0x00, 0x01]));
+      await settle(100);
+      expect(scale.batteryLevel).toBe(100);
+    });
+
     it('reads the battery of a scale on the open protocol', async () => {
       await connect('UMBRA-1A2B', FE40_CHARACTERISTICS);
 
