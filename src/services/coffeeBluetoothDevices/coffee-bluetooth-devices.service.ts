@@ -602,6 +602,15 @@ export class CoffeeBluetoothDevicesService {
   ): Promise<boolean> {
     return new Promise<boolean>(async (resolve, reject) => {
       try {
+        // Detach notifications before dropping the connection, so the device
+        // object does not leave subscriptions behind.
+        if (this.temperatureDevice?.device_id === deviceId) {
+          try {
+            this.temperatureDevice.disconnect();
+          } catch (ex) {
+            this.logger.log('Could not detach temperature device: ' + ex);
+          }
+        }
         await ble.withPromises.disconnect(deviceId);
         this.temperatureDevice = null;
         if (show_toast) {
@@ -1455,11 +1464,44 @@ export class CoffeeBluetoothDevicesService {
   ) {
     // wait for full data
     if (!this.temperatureDevice || 'characteristics' in data) {
+      // Release a previously connected, different device first. Without this
+      // the old peripheral stays connected at the GATT level while the app
+      // points at the new one, and because these thermometers accept only one
+      // central at a time the old device can then no longer be reconnected
+      // until Bluetooth is reset (#1219).
+      this.releasePreviousTemperatureDevice(data.id);
+
       this.temperatureDevice = makeTemperatureDevice(temperatureType, data);
       this.logger.log('Temperature Connected successfully');
       // this.uiToast.showInfoToast('PRESSURE.CONNECTED_SUCCESSFULLY');
       this.__sendEvent(CoffeeBluetoothServiceEvent.CONNECTED_TEMPERATURE);
     }
+  }
+
+  /**
+   * Detaches notifications from, and disconnects, the temperature device we
+   * currently hold when it is not the one now connecting.
+   */
+  private releasePreviousTemperatureDevice(newDeviceId: string): void {
+    const previous = this.temperatureDevice;
+    if (!previous || previous.device_id === newDeviceId) {
+      return;
+    }
+
+    this.logger.log(
+      'Releasing previously connected temperature device ' + previous.device_id,
+    );
+    try {
+      previous.disconnect();
+    } catch (ex) {
+      this.logger.log('Could not detach previous temperature device: ' + ex);
+    }
+    ble.disconnect(
+      previous.device_id,
+      () => {},
+      () => {},
+    );
+    this.temperatureDevice = null;
   }
 
   private disconnectTemperatureCallback() {
