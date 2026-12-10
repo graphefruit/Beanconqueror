@@ -30,7 +30,10 @@ import {
 } from '../../../stores/settings/settings-view-rules';
 import { announceStep } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import {
+  SectionHeadingsDirective,
+  SectionTitleComponent,
+} from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { DeviceConnectionComponent } from './device-connection.component';
@@ -47,6 +50,7 @@ import { DEVICES_PATH, liveGraphStateKey } from './devices';
   imports: [
     SaveOnReleaseDirective,
     SectionTitleComponent,
+    SectionHeadingsDirective,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,
     DeviceResetComponent,

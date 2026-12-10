@@ -30,7 +30,10 @@ import { DeviceState } from '../../../stores/devices/device-state';
 import { SettingsPatch } from '../../../stores/settings/settings-rules';
 import { openChoice } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import {
+  SectionHeadingsDirective,
+  SectionTitleComponent,
+} from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DeviceConnectionComponent } from './device-connection.component';
 import { DeviceLogLinkComponent } from './device-log-link.component';
@@ -50,6 +53,7 @@ const TEST_TYPES: readonly ChoiceOption<TEST_TYPE_ENUM>[] = [
   imports: [
     SaveOnReleaseDirective,
     SectionTitleComponent,
+    SectionHeadingsDirective,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,
     DeviceResetComponent,
