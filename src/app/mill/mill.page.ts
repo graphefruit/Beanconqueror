@@ -365,7 +365,7 @@ export class MillPage {
 
   /**
    * A button of an opened card, or Edit or Details of its sheet: Edit opens
-   * in the right column beside the list.
+   * in the right column beside the list; Restore leaves the archive.
    */
   public async act(mill: MillEntry, action: string): Promise<void> {
     const chosen = action as MILL_ACTION;
@@ -378,6 +378,8 @@ export class MillPage {
         '/home/profile/mills',
         mill.config.uuid,
       ]);
+    } else {
+      await this.run(mill, chosen);
     }
   }
 
@@ -441,6 +443,11 @@ export class MillPage {
       await this.act(mill, chosen);
       return;
     }
+    await this.run(mill, role);
+  }
+
+  /** Carries out `role` of the menu; focus moves on when the card leaves. */
+  private async run(mill: MillEntry, role: string | undefined): Promise<void> {
     const next = this.neighbour(mill.config.uuid);
     await this.menu.run(
       mill,

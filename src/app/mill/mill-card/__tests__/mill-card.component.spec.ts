@@ -88,6 +88,7 @@ describe('MillCardComponent', () => {
       LAST_USED_GRIND_SIZE_SETTING: 'Letzter Mahlgrad',
       EDIT: 'Bearbeiten',
       DETAIL: 'Details',
+      MILL_UNARCHIVE: 'Zurückholen',
     });
     translate.use('de');
   });
@@ -247,6 +248,25 @@ describe('MillCardComponent', () => {
     places[2].click();
     expect(chosen).toEqual(['DETAIL']);
     expect(more).toBe(1);
+  });
+
+  it('offers Restore instead of Details on an archived card (V4 2d)', async () => {
+    await show(niche({ finished: true }), true);
+    const chosen: string[] = [];
+    fixture.componentInstance.action.subscribe((id) => chosen.push(id));
+
+    const places = [
+      ...element().querySelectorAll<HTMLButtonElement>(
+        'app-card-actions button',
+      ),
+    ];
+    expect(places.map((place) => place.textContent.trim())).toEqual([
+      'Bearbeiten',
+      'Zurückholen',
+      '',
+    ]);
+    places[1].click();
+    expect(chosen).toEqual(['UNARCHIVE']);
   });
 
   it('opens the sheet of "…" on a long press', async () => {

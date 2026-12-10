@@ -263,6 +263,16 @@ describe('MillPage', () => {
     ]);
   });
 
+  it('restores an archived grinder from the button of its card', async () => {
+    const shown = page();
+    entries.set([mill('A', true)]);
+
+    await shown.act(mill('A', true), 'UNARCHIVE');
+
+    expect(runner.unarchive).toHaveBeenCalledOnceWith({ uuid: 'A', name: 'A' });
+    expect(shown.open()).toBeNull();
+  });
+
   describe('on a wide tablet', () => {
     let confirmLeave: jasmine.Spy;
 

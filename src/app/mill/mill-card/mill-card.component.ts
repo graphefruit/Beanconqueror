@@ -24,7 +24,7 @@ import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { mergedInto } from '../../../stores/mills/merge-rules';
-import { MILL_CARD_BAR } from '../../../stores/mills/mill-action-rules';
+import { millCardBar } from '../../../stores/mills/mill-action-rules';
 import {
   countKey,
   millCardFacts,
@@ -38,12 +38,6 @@ import {
   spokenFormats,
 } from '../../../stores/preparations/preparation-card-rules';
 
-/** The buttons of an opened card before "…": edit and details. */
-const BAR: readonly CardAction[] = MILL_CARD_BAR.map((entry) => ({
-  id: entry.role,
-  label: entry.translationKey,
-}));
-
 /** A value of an opened card, as shown and, where it differs, as said. */
 interface Fact {
   readonly label: string;
@@ -53,7 +47,8 @@ interface Fact {
 
 /**
  * The row of a grinder (V5 T10): its photo or drawing, the name and below
- * it what it is and when it was used last. Opened, Edit · Details · "…"
+ * it what it is and when it was used last. Opened, Edit · Details (Restore
+ * when archived) · "…"
  * follow, then brews, kind of scale and the last grind size; a long press
  * opens the sheet of "…" as well. Screen readers reach the sheet by "…"
  * only: a web view gives an element no named actions. The page carries out
@@ -85,7 +80,7 @@ interface Fact {
       <app-thumb bqLead [icon]="illustration()" [photo]="photo()" />
       @if (expanded()) {
         <app-card-actions
-          [actions]="bar"
+          [actions]="bar()"
           [name]="mill().name"
           [menuOpen]="menuOpen()"
           (action)="action.emit($event)"
@@ -124,12 +119,10 @@ export class MillCardComponent {
   public readonly current = input<boolean | undefined>(undefined);
   public readonly menuOpen = input(false);
   public readonly toggled = output<void>();
-  /** A place of the bar: MILL_ACTION.EDIT or DETAIL. */
+  /** A place of the bar: MILL_ACTION.EDIT, DETAIL or UNARCHIVE. */
   public readonly action = output<string>();
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
-
-  protected readonly bar = BAR;
 
   private readonly language = toSignal(
     this.translate.onLangChange.pipe(map((change) => change.lang)),
@@ -178,13 +171,23 @@ export class MillCardComponent {
     ),
   );
 
-  /** Name of the grinder an archived one was merged into; else empty. */
-  private readonly merged = computed(() => {
+  /** The grinder an archived one was merged into. */
+  private readonly into = computed(() => {
     const mill = this.mill();
     return mill.finished
-      ? (mergedInto(this.millStore.entries(), mill.config.uuid)?.name ?? '')
-      : '';
+      ? mergedInto(this.millStore.entries(), mill.config.uuid)
+      : undefined;
   });
+  /** Name of the grinder an archived one was merged into; else empty. */
+  private readonly merged = computed(() => this.into()?.name ?? '');
+
+  /** The buttons before "…": edit, then details or restoring. */
+  protected readonly bar = computed((): CardAction[] =>
+    millCardBar(this.mill(), this.into() !== undefined).map((entry) => ({
+      id: entry.role,
+      label: entry.translationKey,
+    })),
+  );
 
   /** "Hand grinder · 1,312 brews · yesterday". */
   protected readonly subtitle = computed(() =>
