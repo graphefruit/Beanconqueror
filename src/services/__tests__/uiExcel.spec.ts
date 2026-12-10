@@ -302,7 +302,10 @@ describe('UIExcel', () => {
         'BREW_DATA_PREPARATION_METHOD',
         'BREW_DATA_BEAN_TYPE',
       ]);
-      expect(header.slice(-2)).toEqual(['BREW_DATA_WATER', 'BREW_BEAN_SHARES']);
+      expect(header.slice(-2)).toEqual([
+        'BREW_DATA_WATER',
+        'BREW_BEAN_PART_AMOUNTS',
+      ]);
       expect(single[1].length).toBe(header.length);
       expect(single[1].at(-1)).toBe('');
       expect(mixed[1].slice(0, -1)).toEqual(single[1].slice(0, -1));
@@ -1603,7 +1606,7 @@ describe('UIExcel', () => {
       expect(header[0]).toBe('BREW_DATA_GRIND_SIZE');
       expect(header[28]).toBe('EXCEL.GRINDER.ID');
       // New columns come last, so the ones before stay where they were.
-      expect(header[29]).toBe('BREW_BEAN_SHARES');
+      expect(header[29]).toBe('BREW_BEAN_PART_AMOUNTS');
       expect(row).toEqual([
         '22',
         15,
@@ -1685,7 +1688,7 @@ describe('UIExcel', () => {
       expect(withoutWater[0]).not.toContain('BREW_DATA_WATER');
       expect(withoutWater[0].length).toBe(30);
       expect(withWater[0][29]).toBe('BREW_DATA_WATER');
-      expect(withWater[0][30]).toBe('BREW_BEAN_SHARES');
+      expect(withWater[0][30]).toBe('BREW_BEAN_PART_AMOUNTS');
       expect(withWater[1][29]).toBe('Soft water');
       // A brew without water gets an empty cell.
       expect(withWater[2][29]).toBe('');

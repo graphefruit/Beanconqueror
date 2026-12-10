@@ -23,7 +23,7 @@ import {
 import { addIcons } from 'ionicons';
 import { wifiOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { PreparationCustomParametersComponent } from '../../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
@@ -80,11 +80,11 @@ const MACHINE_ANSWER_MS = 5000;
 const MACHINE_SWITCH_TOASTS = {
   on: [
     'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
-    'TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY',
+    'TOAST_PREPARATION_MACHINE_TURN_ON_FAILED_NETWORK',
   ],
   off: [
     'TOAST_PREPARATION_MACHINE_TURNED_OFF_SUCCESSFULLY',
-    'TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY',
+    'TOAST_PREPARATION_MACHINE_TURN_OFF_FAILED_NETWORK',
   ],
 } as const;
 
@@ -119,6 +119,7 @@ export class PreparationInformationCardComponent {
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly uiImage = inject(UIImage);
   private readonly uiLog = inject(UILog);
+  private readonly translate = inject(TranslateService);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiHelper = inject(UIHelper);
   private readonly brewUsageStore = inject(BrewUsageStore);
@@ -449,7 +450,11 @@ export class PreparationInformationCardComponent {
       {
         question: [
           {
-            key: deleteQuestion('DELETE_PREPARATION_METHOD_QUESTION', brews),
+            key: deleteQuestion(
+              'DELETE_PREPARATION_METHOD_QUESTION',
+              brews,
+              this.translate.getCurrentLang() ?? 'en',
+            ),
             params: { count: brews },
           },
         ],

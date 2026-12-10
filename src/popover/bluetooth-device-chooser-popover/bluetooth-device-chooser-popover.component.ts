@@ -446,7 +446,7 @@ export class BluetoothDeviceChooserPopoverComponent
         tap({
           complete: () => {
             if (this.newDevices().length === 0) {
-              this.announce('NO_DEVICES_FOUND_PLEASE_TRY_AGAIN');
+              this.announce('BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT');
             }
           },
         }),

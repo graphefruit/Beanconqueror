@@ -22,6 +22,7 @@ import { BluetoothTypes } from '../../../classes/devices/types';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { rangePin } from '../../../stores/settings/settings-rules';
 import {
@@ -52,6 +53,7 @@ import { DEVICES_PATH, liveGraphStateKey } from './devices';
     DeviceResetComponent,
     StepperComponent,
     RowLinkDirective,
+    PluralKeyPipe,
     TranslatePipe,
     ToFixedPipe,
     RangeNameDirective,

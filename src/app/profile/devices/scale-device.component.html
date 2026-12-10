@@ -111,7 +111,7 @@
     <ion-item slot="header">
       <ion-label class="ion-text-wrap">
         {{ "DEVICES.SECTION.EXPERT" | translate }}
-        <p class="bq-state">{{ "DEVICES.EXPERT_COUNT_OTHER" | translate: { count: expertCount() } }}</p>
+        <p class="bq-state">{{ "DEVICES.EXPERT_SETTINGS_COUNT" | pluralKey: expertCount() | translate: { count: expertCount() } }}</p>
       </ion-label>
     </ion-item>
     <ion-list slot="content" class="bq-rows" inset>
