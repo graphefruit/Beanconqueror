@@ -463,14 +463,12 @@ export class WaterFormComponent implements OnInit {
 
   /** The general hardness from calcium and magnesium, as the button names it. */
   protected readonly calculated = computed(() => {
-    const value = hardnessFromIons(this.draft());
-    if (value === undefined) {
+    const amount = hardnessFromIons(this.draft(), this.base()?.type);
+    if (!amount) {
       return undefined;
     }
-    const unit = this.draft().general_hardness_type;
-    const amount = { value, unit };
     return {
-      value,
+      ...amount,
       shown: this.words.t('WATER_FORM_HARDNESS_CALC', {
         value: this.words.amount(amount),
       }),
@@ -585,16 +583,20 @@ export class WaterFormComponent implements OnInit {
 
   /**
    * Writes the calculated general hardness into its field, the only one it
-   * changes, and offers to take it back.
+   * changes, with mg/l where it had no unit, and offers to take both back.
    */
   protected async takeCalculated(): Promise<void> {
     const calc = this.calculated();
     if (!calc) {
       return;
     }
-    const before = this.draft().general_hardness;
+    const { general_hardness, general_hardness_type } = this.draft();
     const written = String(calc.value);
-    this.draft.update((draft) => ({ ...draft, general_hardness: written }));
+    this.draft.update((draft) => ({
+      ...draft,
+      general_hardness: written,
+      general_hardness_type: calc.unit,
+    }));
     // The button is gone; the field it wrote keeps the focus.
     afterNextRender(
       () => {
@@ -610,10 +612,7 @@ export class WaterFormComponent implements OnInit {
     const undone = await this.uiToast.showUndoToast(
       'WATER_FORM_HARDNESS_TAKEN',
       {
-        value: this.words.amount({
-          value: calc.value,
-          unit: this.draft().general_hardness_type,
-        }),
+        value: this.words.amount(calc),
       },
       {
         until: this.destroyRef,
@@ -623,8 +622,16 @@ export class WaterFormComponent implements OnInit {
           undefined,
       },
     );
-    if (undone && this.draft().general_hardness === written) {
-      this.draft.update((draft) => ({ ...draft, general_hardness: before }));
+    if (
+      undone &&
+      this.draft().general_hardness === written &&
+      this.draft().general_hardness_type === calc.unit
+    ) {
+      this.draft.update((draft) => ({
+        ...draft,
+        general_hardness,
+        general_hardness_type,
+      }));
       this.uiToast.announceUndone();
     }
   }

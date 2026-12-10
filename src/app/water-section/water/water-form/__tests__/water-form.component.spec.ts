@@ -9,6 +9,7 @@ import { Water } from '../../../../../classes/water/water';
 import { PhotoAddComponent } from '../../../../../components/photo-add/photo-add.component';
 import { CHOSEN_ROLE } from '../../../../../components/ui/choice-sheet/choice-sheet.component';
 import { WATER_TYPES } from '../../../../../enums/water/waterTypes';
+import { WATER_UNIT } from '../../../../../enums/water/waterUnit';
 import { IWater } from '../../../../../interfaces/water/iWater';
 import { RequiredFields } from '../../../../../services/a11y/required-fields.service';
 import { TabletLayoutService } from '../../../../../services/tabletLayout/tablet-layout.service';
@@ -19,9 +20,13 @@ import { UIToast } from '../../../../../services/uiToast';
 import { UIWaterStorage } from '../../../../../services/uiWaterStorage';
 import { DeepReadonly } from '../../../../../stores/core/read-only';
 import { WaterDraft } from '../../../../../stores/waters/water-form-rules';
+import { WATER_PRESETS } from '../../../../../stores/waters/water-presets';
 import { WaterStore } from '../../../../../stores/waters/water.store';
 import { MemoryDatabase } from '../../../../../test-utils/memory-database';
 import { WaterFormComponent } from '../water-form.component';
+
+/** The key the app stores for mg/l, not the value of the enum. */
+const MG_L = 'MG_L' as WATER_UNIT;
 
 function storedWater(uuid: string, fields: Partial<IWater> = {}): IWater {
   const water = new Water();
@@ -617,6 +622,75 @@ describe('WaterFormComponent', () => {
 
       expect(form().draft().general_hardness).toBe('149');
       expect(form().draft().calcium).toBe('40');
+      expect(button()).toBeNull();
+    });
+
+    it('calculates a hardness in mg/l like ppm and names the unit', () => {
+      type({ general_hardness_type: 'MG_L' });
+      fixture.detectChanges();
+
+      expect(button()?.textContent?.trim()).toBe(
+        'Calculate from calcium and magnesium (=\u00a0149\u00a0mg/L)',
+      );
+      expect(button()?.getAttribute('aria-label')).toBe(
+        'Calculate from calcium and magnesium, gives 149 milligrams per litre',
+      );
+    });
+
+    it('takes a hardness without a unit in mg/l, and Undo restores value and unit', async () => {
+      show({
+        water: storedWater('c', {
+          name: 'Old',
+          general_hardness: 150,
+          calcium: 40,
+          calcium_type: MG_L,
+          magnesium: 12,
+          magnesium_type: MG_L,
+        }),
+      });
+      expect(form().draft().general_hardness_type).toBe('UNKNOWN');
+      expect(button()?.getAttribute('aria-label')).toBe(
+        'Calculate from calcium and magnesium, gives 149 milligrams per litre',
+      );
+      let written: string[] = [];
+      showUndoToast.and.callFake(() => {
+        const draft = form().draft();
+        written = [draft.general_hardness, draft.general_hardness_type];
+        return Promise.resolve(true);
+      });
+
+      await form().takeCalculated();
+
+      expect(written).toEqual(['149', 'MG_L']);
+      expect(showUndoToast.calls.mostRecent().args[1]).toEqual({
+        value: '149\u00a0mg/L',
+      });
+      expect([
+        form().draft().general_hardness,
+        form().draft().general_hardness_type,
+      ]).toEqual(['150', 'UNKNOWN']);
+    });
+
+    it('is not offered for any profile of a maker, whose hardness is given', () => {
+      for (const preset of WATER_PRESETS) {
+        show();
+        form().pick(preset.type);
+        type({ general_hardness: '1' });
+        fixture.detectChanges();
+        expect(button()).withContext(preset.type).toBeNull();
+      }
+      show({
+        water: storedWater('tww', {
+          name: 'TWW',
+          type: WATER_TYPES.THIRD_WAVE_WATER_CLASSIC_LIGHT_ROAST_PROFILE,
+          general_hardness: 220,
+          calcium: 45,
+          calcium_type: MG_L,
+          magnesium: 95,
+          magnesium_type: MG_L,
+          general_hardness_type: MG_L,
+        }),
+      });
       expect(button()).toBeNull();
     });
   });

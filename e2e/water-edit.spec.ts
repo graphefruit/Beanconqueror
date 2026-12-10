@@ -209,3 +209,35 @@ test('the hardness is taken from calcium and magnesium, only into its own field'
     config: expect.objectContaining({ uuid: before.config.uuid, rev: 1 }),
   });
 });
+
+test('a hardness without a unit is calculated in mg/l and stored with it', async ({
+  page,
+}) => {
+  const data = createWaterDataSet();
+  const before = data.WATER.find((water) => water.name === WATERS.tap)!;
+  before.general_hardness_type = 'UNKNOWN';
+  await startWithWaters(page, data);
+
+  await waterBarAction(page, WATERS.tap, 'Edit');
+  // Calcium 40 and magnesium 12 mg/l are 149 mg/l as calcium carbonate.
+  await page
+    .getByRole('button', {
+      name: 'Calculate from calcium and magnesium, gives 149 milligrams per litre',
+    })
+    .click();
+  await expect(
+    waterField(page, 'General hardness, milligrams per litre'),
+  ).toHaveValue('149');
+  await expect(
+    toast(page, 'General hardness 149 mg/L taken over'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await dialogsClosed(page);
+
+  expect(await storedWater(page, WATERS.tap)).toEqual({
+    ...before,
+    general_hardness: 149,
+    general_hardness_type: 'MG_L',
+    config: expect.objectContaining({ uuid: before.config.uuid, rev: 1 }),
+  });
+});
