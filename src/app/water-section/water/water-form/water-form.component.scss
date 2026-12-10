@@ -1,16 +1,29 @@
 @use '../../../../theme/amount-row';
 
 // A row for the unit of the group, then each value on a line of its own:
-// its name on the start side, a short field and its unit at the end (V4 K3).
+// its name on the start side, a short field and its unit at the end, the
+// rows apart by a hairline (V4 K3 C2).
 .amounts {
   display: flex;
   flex-direction: column;
-  gap: var(--bq-space-2);
+  padding: 0;
+}
 
-  // On a wide tablet name and field stay close to each other.
-  > * {
-    max-width: 480px;
-  }
+// On a wide tablet name and field stay close to each other, within 480 at
+// 100 % text; the hairline spans the card.
+.unit-row,
+.amount {
+  padding: var(--bq-space-2) max(var(--bq-card-pad), calc(100% - 30rem))
+    var(--bq-space-2) var(--bq-card-pad);
+}
+
+:is(.unit-row, .amount) + .amount {
+  border-block-start: 1px solid var(--bq-border-subtle);
+}
+
+.hint {
+  max-width: 480px;
+  padding: 0 var(--bq-card-pad) var(--bq-space-2);
 }
 
 .unit-row {
@@ -19,7 +32,6 @@
   gap: var(--bq-space-2);
   width: 100%;
   min-height: var(--bq-touch-target);
-  padding: 0;
   border: 0;
   background: transparent;
   color: var(--bq-text-primary);
@@ -32,31 +44,32 @@
     color: var(--bq-text-secondary);
   }
 
+  // Inside the card, which clips it.
   &:focus-visible {
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: var(--bq-focus-ring-offset);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
   }
 }
 
-// Name and unit on one line while both fit; at large text sizes the unit
-// below the name, at its edge (V4 C2), the arrow at the end.
+// The name, the unit below it, the arrow at the end (V4 C2).
 .unit-text {
   display: flex;
   flex: 1;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 var(--bq-space-2);
+  flex-direction: column;
+  gap: var(--bq-text-gap);
   min-width: 0;
 }
 
 // Names are not hyphenated (V5 3.2).
 .unit-label {
-  flex: none;
+  font-weight: 600;
+  line-height: var(--bq-leading-heading);
   hyphens: manual;
 }
 
 .unit-value {
-  min-width: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
   overflow-wrap: anywhere;
 }
@@ -65,12 +78,16 @@
 .calc {
   align-self: flex-start;
   min-height: var(--bq-touch-target);
+  margin: 0 var(--bq-card-pad) var(--bq-space-2);
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--bq-text-link);
   font: inherit;
+  // A text button, as ion-button.bq-text (V4 C2), its words not hyphenated.
+  font-weight: 600;
   text-align: start;
+  hyphens: manual;
   cursor: pointer;
 
   &:focus-visible {
@@ -130,7 +147,8 @@
 .preset {
   position: relative;
   display: flex;
-  align-items: flex-start;
+  // The picture on the middle of the block (V4 C1).
+  align-items: center;
   gap: var(--bq-space-3);
   width: 100%;
   min-height: calc(var(--bq-space-12) + var(--bq-space-2));
@@ -145,7 +163,6 @@
 
   > ion-icon {
     flex: none;
-    align-self: center;
     color: var(--bq-text-secondary);
   }
 

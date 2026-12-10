@@ -555,6 +555,10 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-water-drop.svg',
   },
   {
+    name: 'beanconqueror-water',
+    path: 'beanconqueror-water.svg',
+  },
+  {
     name: 'beanconqueror-website',
     path: 'beanconqueror-website.svg',
   },

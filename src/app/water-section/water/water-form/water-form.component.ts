@@ -77,6 +77,7 @@ import {
 } from '../../../../stores/waters/water-card-rules';
 import { WaterCommands } from '../../../../stores/waters/water-commands';
 import {
+  amountTyped,
   newWaterUnits,
   savedWater,
   sharedUnit,
@@ -189,7 +190,8 @@ interface PresetRow {
   readonly line: string;
   /** Name and values in words, without "·" (Plan 2.19). */
   readonly said: string;
-  readonly image: string | undefined;
+  readonly icon: string;
+  readonly image?: string;
 }
 
 /**
@@ -318,7 +320,7 @@ export class WaterFormComponent implements OnInit {
   private readonly initialDraft = computed(() => {
     const base = this.base();
     return base
-      ? waterDraft(base)
+      ? waterDraft(base, this.words.language())
       : { ...waterDraft(undefined), ...newWaterUnits(this.words.language()) };
   });
   protected readonly draft = linkedSignal(() => this.initialDraft());
@@ -378,7 +380,7 @@ export class WaterFormComponent implements OnInit {
           ...waterSubline(fields, 0, this.words.said()).map(waterPartText),
           `${this.words.t(WATER_FIELD_LABELS.tds)} ${this.words.amountSaid(tds)}`,
         ].join(', '),
-        image: waterPicture(preset.type),
+        ...waterPicture(preset.type),
       };
     }),
   );
@@ -600,7 +602,7 @@ export class WaterFormComponent implements OnInit {
       return;
     }
     const { general_hardness, general_hardness_type } = this.draft();
-    const written = String(calc.value);
+    const written = amountTyped(calc.value, this.words.language());
     this.draft.update((draft) => ({
       ...draft,
       general_hardness: written,
@@ -652,7 +654,7 @@ export class WaterFormComponent implements OnInit {
       return;
     }
     const stored = this.water();
-    const fields = savedWater(this.draft(), stored);
+    const fields = savedWater(this.draft(), stored, this.words.language());
     const attachments = [...this.photos().attachments];
     const saved = await storedOrReported(this.uiAlert, () =>
       stored

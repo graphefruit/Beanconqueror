@@ -68,9 +68,11 @@ describe('watersByName', () => {
 });
 
 describe('waterPicture', () => {
-  it('gives the small picture of every profile, none for custom water (V4 K3: 96 px for lists)', () => {
-    const pictures = Object.values(WATER_TYPES).map((type) =>
-      waterPicture(type),
+  const drawing = 'beanconqueror-water';
+
+  it('shows the small packing of every profile over the drawing, the drawing alone for custom water (V4 K3: 96 px for lists)', () => {
+    const pictures = Object.values(WATER_TYPES).map(
+      (type) => waterPicture(type).image,
     );
 
     expect(pictures).toEqual([
@@ -85,7 +87,26 @@ describe('waterPicture', () => {
       'assets/img/water-presets/empirical-water-spring.png',
       'assets/img/water-presets/empirical-water-glacial.png',
     ]);
-    expect(waterPicture(undefined)).toBeUndefined();
+    expect(waterPicture(WATER_TYPES.CUSTOM_WATER)).toEqual({ icon: drawing });
+  });
+
+  it('shows the drawing for an unknown or missing type, as from a newer app', () => {
+    expect(waterPicture(undefined)).toEqual({ icon: drawing });
+    expect(waterPicture('NEW_WATER' as WATER_TYPES)).toEqual({
+      icon: drawing,
+    });
+  });
+
+  it('finds the picture of every water type among the assets', async () => {
+    for (const type of Object.values(WATER_TYPES)) {
+      const { icon, image } = waterPicture(type);
+      for (const file of [`assets/custom-ion-icons/${icon}.svg`, image]) {
+        if (file) {
+          const response = await fetch(`/${file}`, { method: 'HEAD' });
+          expect(response.ok).withContext(file).toBeTrue();
+        }
+      }
+    }
   });
 });
 

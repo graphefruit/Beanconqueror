@@ -11,7 +11,9 @@ import moment from 'moment';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { UIFileHelper } from '../../../../services/uiFileHelper';
 import {
   BrewUsageStore,
   EquipmentUsage,
@@ -71,6 +73,10 @@ describe('PreparationCardComponent', () => {
       providers: [
         { provide: BrewUsageStore, useValue: { byPreparation: usage } },
         { provide: PreparationMenu, useValue: { powers } },
+        {
+          provide: UIFileHelper,
+          useValue: { getInternalFileSrc: () => Promise.resolve(undefined) },
+        },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -97,6 +103,35 @@ describe('PreparationCardComponent', () => {
     expect(thumb.querySelector('ion-icon').getAttribute('name')).toMatch(
       /^beanconqueror-preparation/,
     );
+  });
+
+  it('shows the photo of a machine over a portafilter, and an own photo before it', async () => {
+    fixture.componentRef.setInput(
+      'preparation',
+      method({ type: PREPARATION_TYPES.SANREMO_YOU }),
+    );
+    await settle();
+    let thumb = element().querySelector('app-thumb');
+    // Angular sets the name as a property, not as an attribute.
+    expect((thumb.querySelector('ion-icon') as { name?: string }).name).toBe(
+      'beanconqueror-preparation-portafilter',
+    );
+    expect(thumb.querySelector(':scope > img').getAttribute('src')).toBe(
+      'assets/custom-ion-icons/beanconqueror-preparation-sanremo-you.svg',
+    );
+    expect(thumb.querySelector('async-image')).toBeNull();
+
+    fixture.componentRef.setInput(
+      'preparation',
+      method({
+        type: PREPARATION_TYPES.SANREMO_YOU,
+        attachments: ['mine.jpg'],
+      }),
+    );
+    await settle();
+    thumb = element().querySelector('app-thumb');
+    expect(thumb.querySelector('async-image')).not.toBeNull();
+    expect(thumb.querySelector(':scope > img')).toBeNull();
   });
 
   // V5 T10: one line beside the tile, no sentence of its own below it.

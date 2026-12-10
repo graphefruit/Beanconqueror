@@ -66,6 +66,23 @@ describe('ThumbComponent', () => {
     }
   });
 
+  it('draws an outline in ink on the sand, also where the icons around it are light', () => {
+    // As app.scss colours every icon, with the light icons of dark mode.
+    const style = document.createElement('style');
+    style.textContent = 'ion-icon { color: var(--beanconqueror-icon-color); }';
+    document.head.append(style);
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.setProperty('--beanconqueror-icon-color', 'rgb(234, 217, 196)');
+    host.style.color = 'rgb(255, 255, 255)';
+    try {
+      expect(getComputedStyle(thumb().querySelector('ion-icon')).color).toBe(
+        'rgb(33, 25, 20)',
+      );
+    } finally {
+      style.remove();
+    }
+  });
+
   it('shows the drawing, and the photo over it when there is one', async () => {
     expect(thumb().querySelector('ion-icon').getAttribute('name')).toBe(
       'beanconqueror-mill-hand',
@@ -97,5 +114,33 @@ describe('ThumbComponent', () => {
     expect(image.alt).toBe('');
     expect(getComputedStyle(image).position).toBe('absolute');
     expect(thumb().querySelector('ion-icon')).not.toBeNull();
+  });
+
+  it('shows a picture of the app whole on the tile, and the drawing only until it has loaded', async () => {
+    fixture.componentInstance.image.set(
+      'assets/custom-ion-icons/beanconqueror-preparation-xenia.svg',
+    );
+    await settle();
+
+    const image = thumb().querySelector('img');
+    const style = getComputedStyle(image);
+    expect([style.width, style.height, style.objectFit]).toEqual([
+      '40px',
+      '40px',
+      'contain',
+    ]);
+    // A photo of a machine is cut out: the drawing would show through it.
+    const drawing = thumb().querySelector('ion-icon');
+    expect(getComputedStyle(drawing).visibility).toBe('visible');
+    image.dispatchEvent(new Event('load'));
+    await settle();
+    expect(getComputedStyle(drawing).visibility).toBe('hidden');
+
+    // Another picture shows the drawing again until it has loaded.
+    fixture.componentInstance.image.set(
+      'assets/custom-ion-icons/beanconqueror-preparation-move2.svg',
+    );
+    await settle();
+    expect(getComputedStyle(drawing).visibility).toBe('visible');
   });
 });

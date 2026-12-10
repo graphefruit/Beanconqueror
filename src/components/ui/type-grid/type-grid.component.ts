@@ -15,6 +15,8 @@ export interface TypeTile {
   /** e.g. "Machine · Wi-Fi". */
   readonly sub?: string;
   readonly icon: string;
+  /** Shown in place of the icon, e.g. the photo of a machine. */
+  readonly image?: string;
 }
 
 /** A group of the grid under its heading. */
@@ -45,9 +47,13 @@ export interface TypeGridGroup {
             [attr.aria-pressed]="tile.pressed"
             (click)="chosen.emit(tile.value)"
           >
-            <span class="bq-illu bq-illu--76" aria-hidden="true"
-              ><ion-icon [name]="tile.icon"
-            /></span>
+            <span class="bq-illu bq-illu--76" aria-hidden="true">
+              @if (tile.image) {
+                <img alt="" [src]="tile.image" />
+              } @else {
+                <ion-icon [name]="tile.icon" />
+              }
+            </span>
             <span class="text" aria-hidden="true">
               <span class="name">{{ tile.name }}</span>
               @if (tile.sub) {
