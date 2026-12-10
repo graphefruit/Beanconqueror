@@ -124,6 +124,21 @@ describe('MillDetailComponent', () => {
     expect(texts(element, 'h2')).not.toContain('Burrs');
   });
 
+  it('shows the drawing of the grinder on sand without a photo, hidden from screen readers (V5 T10)', async () => {
+    let element = (
+      await render(entry({ name: 'Niche Zero', model: 'niche-zero' }))
+    ).nativeElement as HTMLElement;
+    const art = element.querySelector('.art');
+    expect(art?.getAttribute('aria-hidden')).toBe('true');
+    expect(art?.querySelector('ion-icon')?.getAttribute('name')).toBe(
+      'beanconqueror-mill-electric',
+    );
+
+    element = (await render(entry({ name: 'DF64', attachments: ['a.jpg'] })))
+      .nativeElement as HTMLElement;
+    expect(element.querySelector('.art')).toBeNull();
+  });
+
   it('says below the name what the grinder is, not its scale (V5 T10)', async () => {
     let fixture = await render(
       entry({ name: 'Niche Zero', model: 'niche-zero' }),
