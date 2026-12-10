@@ -45,7 +45,7 @@ test.describe('on Android', () => {
       page.getByRole('heading', { name: 'Not a BeanConqueror code' }),
     ).toBeFocused();
     await expect(
-      page.getByText('The code contains: https://example.com/shop.', {
+      page.getByText('The code contains a link: example.com/shop.', {
         exact: false,
       }),
     ).toBeVisible();
@@ -116,8 +116,8 @@ test.describe('on the iPhone', () => {
     await expect(
       page.getByText('Camera paused while NFC is reading.'),
     ).toBeVisible();
-    // The button stays while the system sheet reads, and has focus after it.
-    await expect(readNfc).toBeVisible();
+    // The system sheet covers the button; it comes back with focus after it.
+    await expect(readNfc).toHaveCount(0);
     await native.emit('CapacitorNfc', 'nfcSessionEnd', {
       reason: 'userCancelled',
     });

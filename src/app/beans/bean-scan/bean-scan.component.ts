@@ -112,7 +112,7 @@ const LARGE_TEXT_PX = 24;
 @Component({
   selector: 'app-bean-scan',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.scan-problem]': 'problem() !== undefined' },
   imports: [
     TranslatePipe,
     IonHeader,
@@ -174,7 +174,6 @@ export class BeanScanComponent {
     const view = scanProblemView(problem);
     return {
       ...view,
-      content: problem.kind === 'unknown' ? problem.content : undefined,
       actions: view.actions.map((action) => ({
         action,
         label: ACTION_LABELS[action],
@@ -604,6 +603,8 @@ export class BeanScanComponent {
       this.nfcEvent.set('idle');
       this.nfcState.set(await this.nfc.state());
       void this.startBarcodes();
+      // "Read NFC" left while the sheet was asked for.
+      this.focusWhenLost(() => this.nfcButton());
       return;
     }
     this.stopReading = read.value;

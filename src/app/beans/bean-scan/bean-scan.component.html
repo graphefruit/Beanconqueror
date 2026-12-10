@@ -27,11 +27,11 @@
 <ion-content [class.covered]="camera() !== 'running' || problem()">
   @if (problemView(); as view) {
     <div class="problem">
-      <ion-icon [name]="view.icon" aria-hidden="true" />
+      <span class="tile" aria-hidden="true"><ion-icon [name]="view.icon" /></span>
       <p>{{ view.text | translate: { content: view.content } }}</p>
       <div class="ways">
         @for (way of view.actions; track way.action; let first = $first) {
-          <ion-button [class.bq-primary]="first" [class.bq-text]="!first" [fill]="first ? 'solid' : 'clear'" (click)="onProblem(way.action)">{{ way.label | translate }}</ion-button>
+          <ion-button [class.bq-primary]="first" [class.bq-text]="!first" [color]="first ? 'accent' : undefined" [fill]="first ? 'solid' : 'clear'" (click)="onProblem(way.action)">{{ way.label | translate }}</ion-button>
         }
       </div>
     </div>

@@ -106,10 +106,23 @@ describe('bean scan rules', () => {
       );
     });
 
+    it('names a web link without its scheme and other content as it is', () => {
+      const link = scanProblemView({
+        kind: 'unknown',
+        content: 'https://shop.example/beans',
+      });
+      expect([link.text, link.content]).toEqual([
+        'SCAN_UNKNOWN_LINK',
+        'shop.example/beans',
+      ]);
+      const other = scanProblemView({ kind: 'unknown', content: 'hello' });
+      expect([other.text, other.content]).toEqual(['SCAN_UNKNOWN', 'hello']);
+    });
+
     it('only closes for a tin code of a bean not on this device', () => {
       expect(scanProblemView({ kind: 'gone' })).toEqual({
         title: 'BEAN_CODE_NOT_FOUND_TITLE',
-        text: 'BEAN_CODE_NOT_FOUND_DESCRIPTION',
+        text: 'SCAN_GONE',
         icon: 'beanconqueror-bean',
         actions: ['close'],
       });
@@ -239,13 +252,13 @@ describe('bean scan rules', () => {
       });
     });
 
-    it('keeps "Read NFC" while the system sheet of the iPhone reads, so focus has a place', () => {
+    it('hides "Read NFC" while the system sheet of the iPhone reads', () => {
       expect(nfcRow('on', 'ios', 'reading')).toEqual({
         text: 'SCAN_NFC_READING',
         detail: undefined,
         politeness: 'polite',
         warn: false,
-        action: 'read',
+        action: undefined,
       });
     });
 

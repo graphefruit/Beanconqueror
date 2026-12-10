@@ -505,18 +505,18 @@ describe('BeanScanComponent', () => {
       expect(camera.startBarcodeScanner).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps "Read NFC" while the sheet reads and gives it focus after', async () => {
+    it('hides "Read NFC" while the sheet reads and gives it focus after', async () => {
       await open();
       const read = button('Read NFC');
       focus(read);
       read.click();
       await settle();
-      expect(button('Read NFC')).toBe(read);
+      expect(button('Read NFC')).toBeUndefined();
 
       nfc.end('cancelled');
       await settle();
 
-      expect(document.activeElement).toBe(read);
+      expect(document.activeElement).toBe(button('Read NFC'));
     });
 
     it('gives focus back to "Read NFC" after a foreign tag', async () => {
@@ -567,6 +567,22 @@ describe('BeanScanComponent', () => {
 
       expect(text('.nfc-text')).toBe('NFC: hold your phone to the tin');
       expect(camera.startBarcodeScanner).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives focus back to "Read NFC" when the sheet fails to open late', async () => {
+      await open();
+      const started = later<{ ok: false; error: string }>();
+      spyOn(nfc, 'read').and.returnValue(started.promise);
+      const read = button('Read NFC');
+      focus(read);
+      read.click();
+      await settle();
+      expect(button('Read NFC')).toBeUndefined();
+
+      started.resolve({ ok: false, error: 'busy' });
+      await settle();
+
+      expect(document.activeElement).toBe(button('Read NFC'));
     });
   });
 
@@ -1016,7 +1032,7 @@ describe('BeanScanComponent', () => {
       expect(success).not.toHaveBeenCalled();
       expect(text('[role="heading"]')).toBe('Not a BeanConqueror code');
       expect(text('.problem p')).toBe(
-        'The code contains: https://roaster.example/shop. No bean can be loaded from it.',
+        'The code contains a link: roaster.example/shop. No bean can be loaded from it.',
       );
       expect(document.activeElement?.id).toBe('bean-scan-title');
       expect(camera.stopBarcodeScanner).toHaveBeenCalledTimes(1);
@@ -1074,6 +1090,11 @@ describe('BeanScanComponent', () => {
 
       expect(dismiss).not.toHaveBeenCalled();
       expect(text('[role="heading"]')).toBe('Bean not found');
+      // The problem follows the mode; only the camera stays dark.
+      expect(element().classList).toContain('scan-problem');
+      expect(text('.problem p')).toBe(
+        'This tin code points to a bean that is no longer on this device.',
+      );
       button('Close').click();
       await settle();
       expect(dismiss).toHaveBeenCalledOnceWith(

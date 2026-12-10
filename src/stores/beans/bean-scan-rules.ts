@@ -53,8 +53,8 @@ export function nfcRow(
   const readButton = platform === 'ios' ? 'read' : undefined;
   switch (event) {
     case 'reading':
-      // The button stays, so focus has its place when the system sheet closes.
-      return row('SCAN_NFC_READING', 'polite', false, readButton);
+      // The system sheet covers the page; "Read NFC" comes back with focus after it.
+      return row('SCAN_NFC_READING', 'polite', false, undefined);
     case 'foreign':
       return row('SCAN_NFC_FOREIGN', 'assertive', true, readButton);
     case 'notRead':
@@ -256,6 +256,8 @@ export type ScanProblemAction =
 export interface ScanProblemView {
   readonly title: string;
   readonly text: string;
+  /** What a foreign code holds, a web link without its scheme. */
+  readonly content?: string;
   readonly icon: string;
   readonly actions: readonly ScanProblemAction[];
 }
@@ -285,20 +287,21 @@ export function scanProblemView(problem: ScanProblem): ScanProblemView {
         icon: 'alert-circle-outline',
         actions: ['retry', 'manual'],
       };
-    case 'unknown':
+    case 'unknown': {
+      const link = WEB_LINK.test(problem.content);
       return {
         title: 'SCAN_UNKNOWN_TITLE',
-        text: 'SCAN_UNKNOWN',
+        text: link ? 'SCAN_UNKNOWN_LINK' : 'SCAN_UNKNOWN',
+        content: link ? problem.content.replace(WEB_LINK, '') : problem.content,
         icon: 'qr-code-outline',
-        actions: WEB_LINK.test(problem.content)
-          ? ['rescan', 'openLink', 'manual']
-          : ['rescan', 'manual'],
+        actions: link ? ['rescan', 'openLink', 'manual'] : ['rescan', 'manual'],
       };
+    }
     default:
       // "Reassign" waits for the successor rule of tin codes.
       return {
         title: 'BEAN_CODE_NOT_FOUND_TITLE',
-        text: 'BEAN_CODE_NOT_FOUND_DESCRIPTION',
+        text: 'SCAN_GONE',
         icon: 'beanconqueror-bean',
         actions: ['close'],
       };
