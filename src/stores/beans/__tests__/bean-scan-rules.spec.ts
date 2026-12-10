@@ -8,6 +8,7 @@ import {
   cannotReadCodes,
   classifyCode,
   codeFound,
+  loadedBeanProblem,
   nfcRow,
   nfcWriteProblem,
   nfcWrittenHint,
@@ -48,7 +49,40 @@ describe('bean scan rules', () => {
     });
   });
 
+  describe('loadedBeanProblem', () => {
+    it('reads the error the server answers in the body', () => {
+      expect(loadedBeanProblem({ error: null })).toBeUndefined();
+      expect(
+        loadedBeanProblem({
+          error: { errorCode: 'beannotapproved' } as never,
+        }),
+      ).toBe('notApproved');
+      expect(
+        loadedBeanProblem({ error: { errorCode: 'beannotfound' } as never }),
+      ).toBe('failed');
+      expect(loadedBeanProblem(null)).toBe('failed');
+    });
+  });
+
   describe('scanProblemView', () => {
+    it('offers to add a bean by hand while the roaster has not approved it', () => {
+      expect(scanProblemView({ kind: 'notApproved' })).toEqual({
+        title: 'SCAN_NOT_APPROVED_TITLE',
+        text: 'SCAN_NOT_APPROVED',
+        icon: 'lock-closed-outline',
+        actions: ['manual', 'close'],
+      });
+    });
+
+    it('offers to try again or add by hand when the server fails', () => {
+      expect(scanProblemView({ kind: 'failed' })).toEqual({
+        title: 'SCAN_FAILED_TITLE',
+        text: 'SCAN_FAILED',
+        icon: 'alert-circle-outline',
+        actions: ['retry', 'manual'],
+      });
+    });
+
     it('offers to try again or later without a connection', () => {
       expect(scanProblemView({ kind: 'offline' })).toEqual({
         title: 'SCAN_OFFLINE_TITLE',
@@ -100,6 +134,9 @@ describe('bean scan rules', () => {
         TAG_LINK,
         'beanconqueror://int/bean/3E95E1/EDIT',
         'https://example.com/shop',
+        'https://shop.example/print/x',
+        'https://shop.example/blueprint/bean.html?id=1',
+        'https://shop.example/x/int/bean/3E95E1/EDIT',
         'hello',
       ].map((link) => classifyCode(link).kind);
 
@@ -118,6 +155,9 @@ describe('bean scan rules', () => {
         'roasterBean',
         'beanCode',
         'beanCode',
+        'unknown',
+        'unknown',
+        'unknown',
         'unknown',
         'unknown',
       ]);
@@ -316,6 +356,7 @@ describe('bean scan rules', () => {
         'hello',
         'b41c09f',
         'https://example.com/shop',
+        'https://shop.example/print/flyer',
         'beanconqueror://',
         'https://beanconqueror.com/app/',
       ]) {

@@ -20,6 +20,7 @@ import { ServerBean } from '../../models/bean/serverBean';
 import {
   classifyCode,
   matchesIntent,
+  type BeanLoadProblem,
 } from '../../stores/beans/bean-scan-rules';
 import { isSanremoProfileLink } from '../../stores/sanremo/own-profile-rules';
 import {
@@ -51,6 +52,8 @@ import {
   decodeHandoffPayload,
 } from './brew-handoff.decoder';
 
+// The OS hands every link below /app/ to the app, also the website pages
+// themselves; without query or fragment there is nothing to import.
 const WEBSITE_PAGE_WITHOUT_DATA =
   /^https:\/\/(?:www\.)?beanconqueror\.com\/app\/[^?#]*$/i;
 
@@ -1318,10 +1321,10 @@ export class IntentHandlerService {
     this.uiLog.log('Load bean information from server: ' + qrCodeId);
     await this.uiAlert.showLoadingSpinner();
     const loaded = await this.loadRoasterBean(qrCodeId);
-    if (loaded.ok) {
-      await this.addRoasterBean(loaded.bean);
+    if (loaded.ok === false) {
+      await this.showRoasterBeanError(loaded.reason);
     } else {
-      await this.showRoasterBeanError();
+      await this.addRoasterBean(loaded.bean);
     }
   }
 
@@ -1350,10 +1353,14 @@ export class IntentHandlerService {
     }
   }
 
-  public async showRoasterBeanError(): Promise<void> {
+  public async showRoasterBeanError(
+    reason: BeanLoadProblem = 'failed',
+  ): Promise<void> {
     await this.uiAlert.hideLoadingSpinner();
     void this.uiAlert.showMessage(
-      'QR.SERVER.ERROR_OCCURED',
+      reason === 'notApproved'
+        ? 'QR.SERVER.BEAN_NOT_APPROVED'
+        : 'QR.SERVER.ERROR_OCCURED',
       'ERROR_OCCURED',
       undefined,
       true,

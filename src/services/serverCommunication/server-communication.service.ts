@@ -9,6 +9,7 @@ import { environment } from '../../environments/environment';
 import { ServerBean } from '../../models/bean/serverBean';
 import {
   beanLoadProblem,
+  loadedBeanProblem,
   type BeanLoadProblem,
 } from '../../stores/beans/bean-scan-rules';
 import { UILog } from '../uiLog';
@@ -65,11 +66,11 @@ export class ServerCommunicationService {
           )
           .pipe(timeout(10000)),
       );
-      if (bean) {
-        this.uiLog.log(`getBeanInformation - data received`, bean);
-        return { ok: true, bean };
-      }
-      return { ok: false, reason: 'failed' };
+      this.uiLog.log(`getBeanInformation - data received`, bean);
+      const problem = loadedBeanProblem(bean);
+      return bean && !problem
+        ? { ok: true, bean }
+        : { ok: false, reason: problem ?? 'failed' };
     } catch (error) {
       this.uiLog.log(`getBeanInformation - error received`, error);
       return { ok: false, reason: beanLoadProblem(error) };

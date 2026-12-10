@@ -90,7 +90,6 @@ describe('BeanScanComponent', () => {
   let announce: jasmine.Spy;
   let success: jasmine.Spy;
   let loadRoasterBean: jasmine.Spy<(id: string | null) => Promise<BeanLoad>>;
-  let showRoasterBeanError: jasmine.Spy;
   let openExternalWebpage: jasmine.Spy;
   let fixture: ComponentFixture<BeanScanComponent>;
 
@@ -105,9 +104,6 @@ describe('BeanScanComponent', () => {
     loadRoasterBean = jasmine
       .createSpy('loadRoasterBean')
       .and.resolveTo({ ok: true, bean: ROASTER_BEAN });
-    showRoasterBeanError = jasmine
-      .createSpy('showRoasterBeanError')
-      .and.resolveTo();
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     TestBed.configureTestingModule({
       imports: [BeanScanComponent, TranslateModule.forRoot()],
@@ -130,7 +126,7 @@ describe('BeanScanComponent', () => {
         { provide: HapticService, useValue: { success } },
         {
           provide: IntentHandlerService,
-          useValue: { loadRoasterBean, showRoasterBeanError },
+          useValue: { loadRoasterBean },
         },
         { provide: UIHelper, useValue: { openExternalWebpage } },
         { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
@@ -951,18 +947,55 @@ describe('BeanScanComponent', () => {
       );
     });
 
-    it('closes and shows the error of the server when it fails otherwise', async () => {
+    it('offers to try again or add by hand when the server fails', async () => {
       loadRoasterBean.and.resolveTo({ ok: false, reason: 'failed' });
       await open();
       scan(ROASTER_LINK);
       await settle();
 
+      expect(dismiss).not.toHaveBeenCalled();
+      expect(text('[role="heading"]')).toBe('Could not load');
+      expect(document.activeElement?.id).toBe('bean-scan-title');
+
+      loadRoasterBean.and.resolveTo({ ok: true, bean: ROASTER_BEAN });
+      button('Try again').click();
+      await settle();
       expect(dismiss).toHaveBeenCalledOnceWith(
-        undefined,
+        { kind: 'scanned', link: ROASTER_LINK, bean: ROASTER_BEAN },
         undefined,
         BeanScanComponent.COMPONENT_ID,
       );
-      expect(showRoasterBeanError).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells when the roaster has not approved the bean yet', async () => {
+      loadRoasterBean.and.resolveTo({ ok: false, reason: 'notApproved' });
+      await open();
+      scan(ROASTER_LINK);
+      await settle();
+
+      expect(dismiss).not.toHaveBeenCalled();
+      expect(text('[role="heading"]')).toBe('Not approved yet');
+      button('Add by hand').click();
+      await settle();
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        { kind: 'manual' },
+        undefined,
+        BeanScanComponent.COMPONENT_ID,
+      );
+    });
+
+    it('switches the light off while it loads', async () => {
+      loadRoasterBean.and.returnValue(later<BeanLoad>().promise);
+      await open();
+      button('Turn on light').click();
+      await settle();
+
+      scan(ROASTER_LINK);
+      await settle();
+
+      expect(camera.setFlashMode.calls.mostRecent().args).toEqual([
+        { flashMode: 'off' },
+      ]);
     });
   });
 
@@ -1000,6 +1033,21 @@ describe('BeanScanComponent', () => {
       expect(camera.startBarcodeScanner).toHaveBeenCalledTimes(1);
       expect(nfc.reading).toBeTrue();
       expect(document.activeElement?.id).toBe('bean-scan-title');
+    });
+
+    it('calls a shop page a foreign code, also with "int/" in its path', async () => {
+      await open();
+      button('Turn on light').click();
+      await settle();
+
+      scan('https://roaster.example/print/flyer');
+      await settle();
+
+      expect(text('[role="heading"]')).toBe('Not a BeanConqueror code');
+      expect(button('Open link')).toBeDefined();
+      expect(camera.setFlashMode.calls.mostRecent().args).toEqual([
+        { flashMode: 'off' },
+      ]);
     });
 
     it('opens no link where the code holds none, and adds a bean by hand', async () => {

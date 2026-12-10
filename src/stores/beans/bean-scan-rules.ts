@@ -2,10 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { TimeoutError } from 'rxjs';
 
+import type { ServerBean } from '../../models/bean/serverBean';
 import {
   appLinkFromNdefMessage,
   beanCodeLink,
   internalLinkFromNfcTagLink,
+  isAppLink,
   type IBeanCodeLink,
 } from '../../services/nfcService/nfc-tag-link';
 import type { NfcState, NfcTag } from '../../services/ports/nfc-port';
@@ -181,10 +183,16 @@ export function classifyCode(text: string): AppCode {
   if (url.includes('?visualizerShare=')) {
     return { kind: 'visualizer', code: String(params.get('visualizerShare')) };
   }
+  // A shop's own pages (…/print/…, …/bean.html) are no code of the app.
+  return isAppLink(url) ? ownPageCode(url, params) : { kind: 'unknown' };
+}
+
+/** The roaster page and tin codes, known only on the app's own links. */
+function ownPageCode(url: string, params: URLSearchParams): AppCode {
   if (url.includes('bean.html')) {
     return { kind: 'roasterBean', id: params.get('id') };
   }
-  if (url.indexOf('int/') > 0) {
+  if (url.includes('int/')) {
     return { kind: 'beanCode', link: beanCodeLink(url) };
   }
   return { kind: 'unknown' };
@@ -212,8 +220,8 @@ export function codeFound(
     : { key: 'SCAN_CODE_FOUND' };
 }
 
-/** Why a roaster's bean did not load: no answer, or an answer with an error. */
-export type BeanLoadProblem = 'offline' | 'failed';
+/** Why a roaster's bean did not load: no answer, not approved, or another error. */
+export type BeanLoadProblem = 'offline' | 'notApproved' | 'failed';
 
 export function beanLoadProblem(error: unknown): BeanLoadProblem {
   const noAnswer =
@@ -222,9 +230,22 @@ export function beanLoadProblem(error: unknown): BeanLoadProblem {
   return noAnswer ? 'offline' : 'failed';
 }
 
+/** The server answers an unknown or unapproved bean with an error in the body. */
+export function loadedBeanProblem(
+  bean: Pick<ServerBean, 'error'> | null,
+): BeanLoadProblem | undefined {
+  if (!bean) {
+    return 'failed';
+  }
+  if (!bean.error) {
+    return undefined;
+  }
+  return bean.error.errorCode === 'beannotapproved' ? 'notApproved' : 'failed';
+}
+
 /** What keeps "Scan pack" from going on with a code. */
 export type ScanProblem =
-  | { readonly kind: 'offline' }
+  | { readonly kind: BeanLoadProblem }
   | { readonly kind: 'unknown'; readonly content: string }
   | { readonly kind: 'gone' };
 
@@ -249,6 +270,20 @@ export function scanProblemView(problem: ScanProblem): ScanProblemView {
         text: 'SCAN_OFFLINE',
         icon: 'cloud-offline-outline',
         actions: ['retry', 'later'],
+      };
+    case 'notApproved':
+      return {
+        title: 'SCAN_NOT_APPROVED_TITLE',
+        text: 'SCAN_NOT_APPROVED',
+        icon: 'lock-closed-outline',
+        actions: ['manual', 'close'],
+      };
+    case 'failed':
+      return {
+        title: 'SCAN_FAILED_TITLE',
+        text: 'SCAN_FAILED',
+        icon: 'alert-circle-outline',
+        actions: ['retry', 'manual'],
       };
     case 'unknown':
       return {

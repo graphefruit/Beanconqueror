@@ -53,6 +53,18 @@ describe('ServerCommunicationService', () => {
       expect(await failed).toEqual({ ok: false, reason: 'failed' });
     });
 
+    it('tells an unapproved bean from another error in the answer', async () => {
+      const notApproved = service.getBeanInformation('e7ada0a6');
+      http
+        .expectOne(URL)
+        .flush({ name: '', error: { errorCode: 'beannotapproved' } });
+      expect(await notApproved).toEqual({ ok: false, reason: 'notApproved' });
+
+      const notFound = service.getBeanInformation('e7ada0a6');
+      http.expectOne(URL).flush({ name: '', error: { errorCode: 'other' } });
+      expect(await notFound).toEqual({ ok: false, reason: 'failed' });
+    });
+
     it('calls an empty answer a failure', async () => {
       const loaded = service.getBeanInformation('e7ada0a6');
       http.expectOne(URL).flush(null);

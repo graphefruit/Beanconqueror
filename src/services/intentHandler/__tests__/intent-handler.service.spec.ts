@@ -713,6 +713,19 @@ describe('IntentHandlerService', () => {
       ]);
     });
 
+    it('tells when the roaster has not approved the bean yet', async () => {
+      serverCommunicationService.getBeanInformation.and.resolveTo({
+        ok: false,
+        reason: 'notApproved',
+      });
+
+      await service.addBeanFromServer('ROASTER1');
+
+      expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+        ['QR.SERVER.BEAN_NOT_APPROVED', 'ERROR_OCCURED', undefined, true],
+      ]);
+    });
+
     it('tells when the loaded bean cannot be opened', async () => {
       serverCommunicationService.getBeanInformation.and.resolveTo({
         ok: true,

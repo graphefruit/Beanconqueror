@@ -28,11 +28,13 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  alertCircleOutline,
   cameraOutline,
   closeOutline,
   cloudOfflineOutline,
   flash,
   flashOutline,
+  lockClosedOutline,
   qrCodeOutline,
 } from 'ionicons/icons';
 
@@ -250,11 +252,13 @@ export class BeanScanComponent {
 
   public constructor() {
     addIcons({
+      alertCircleOutline,
       closeOutline,
       cameraOutline,
       cloudOfflineOutline,
       flash,
       flashOutline,
+      lockClosedOutline,
       qrCodeOutline,
     });
     this.document.documentElement.classList.add(SCAN_OPEN_CLASS);
@@ -368,6 +372,19 @@ export class BeanScanComponent {
       default:
         await this.finish(undefined);
     }
+  }
+
+  /** Loading and problems hide the light's button; the light goes off with it. */
+  private async lightOff(): Promise<void> {
+    if (!this.torchOn()) {
+      return;
+    }
+    this.torchOn.set(false);
+    await this.plugins.camera
+      .setFlashMode({ flashMode: 'off' })
+      .catch((error: unknown) =>
+        this.uiLog.warn('Torch could not be switched', error),
+      );
   }
 
   protected async toggleTorch(): Promise<void> {
@@ -679,6 +696,7 @@ export class BeanScanComponent {
     this.problem.set(undefined);
     this.loading.set(true);
     this.focusAfterRender(() => this.footButton());
+    await this.lightOff();
     await this.pauseReading();
     const loaded = await this.intents.loadRoasterBean(id);
     if (this.finished) {
@@ -687,12 +705,7 @@ export class BeanScanComponent {
     }
     this.loading.set(false);
     if (loaded.ok === false) {
-      if (loaded.reason === 'offline') {
-        await this.showProblem({ kind: 'offline' });
-      } else {
-        await this.finish(undefined);
-        await this.intents.showRoasterBeanError();
-      }
+      await this.showProblem({ kind: loaded.reason });
       return;
     }
     await this.finish({ ...result, bean: loaded.bean });
@@ -705,6 +718,7 @@ export class BeanScanComponent {
     this.focusAfterRender(() =>
       this.host.nativeElement.querySelector('#bean-scan-title'),
     );
+    await this.lightOff();
     await this.pauseReading();
   }
 
