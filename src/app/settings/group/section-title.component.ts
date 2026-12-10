@@ -4,6 +4,8 @@ import {
   Component,
   computed,
   Directive,
+  effect,
+  ElementRef,
   inject,
   InjectionToken,
   input,
@@ -71,12 +73,16 @@ export class SectionTitleComponent {
  * wrapper inside the accordion's shadow root, out of reach of
  * SubordinateHeadingsDirective, so the level is given here.
  */
-@Directive({
-  selector: 'ion-accordion-group[appSectionHeadings]',
-  host: { '[headingLevel]': 'shownLevel()' },
-})
+@Directive({ selector: 'ion-accordion-group[appSectionHeadings]' })
 export class SectionHeadingsDirective {
   /** The level on a page of its own. */
   public readonly level = input<2 | 3>(2);
-  protected readonly shownLevel = shownLevel(this.level);
+
+  public constructor() {
+    const group =
+      inject<ElementRef<{ headingLevel?: number }>>(ElementRef).nativeElement;
+    const level = shownLevel(this.level);
+    // A property of Ionic's element, not of a known DOM element, so no host binding.
+    effect(() => (group.headingLevel = level()));
+  }
 }
