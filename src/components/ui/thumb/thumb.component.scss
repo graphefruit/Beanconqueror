@@ -14,6 +14,9 @@
   overflow: hidden;
   border-radius: 10px;
   background: var(--il-kachel);
+  // An outline drawn in the colour of the icons, as the drop, in ink: the
+  // light icons of dark mode would vanish on the sand.
+  --beanconqueror-icon-color: var(--il-tinte);
 }
 
 ion-icon {

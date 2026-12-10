@@ -1,4 +1,5 @@
 import { IWater } from '../../interfaces/water/iWater';
+import { numberText } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import {
   parseAmount,
@@ -31,10 +32,20 @@ type StoredWater = Pick<
   'name' | 'note' | WaterField | UnitKey
 >;
 
+/**
+ * A number as a field shows it, with the decimal sign of `language` and no
+ * grouping, which `parseAmount` would read as a decimal sign.
+ */
+export function amountTyped(value: number, language: string): string {
+  return numberText(value, language, { max: 10, grouping: false });
+}
+
 /** A stored value as the form shows it: empty for none, as typed otherwise. */
-function typed(value: unknown): string {
+function typed(value: unknown, language: string): string {
   if (typeof value === 'number') {
-    return Number.isFinite(value) && value !== 0 ? String(value) : '';
+    return Number.isFinite(value) && value !== 0
+      ? amountTyped(value, language)
+      : '';
   }
   return typeof value === 'string' ? value : '';
 }
@@ -44,13 +55,16 @@ function typed(value: unknown): string {
  * unit, as 8.x stored every one, read as mg/l: the form offers no other
  * unit for them (V4 K3).
  */
-export function waterDraft(water: StoredWater | undefined): WaterDraft {
+export function waterDraft(
+  water: StoredWater | undefined,
+  language = 'en',
+): WaterDraft {
   const draft: Record<string, string> = {
     name: water?.name ?? '',
     note: water?.note ?? '',
   };
   for (const field of FIELDS) {
-    draft[field] = typed(water?.[field]);
+    draft[field] = typed(water?.[field], language);
   }
   for (const field of UNIT_FIELDS) {
     const unit = water?.[`${field}_type`] as unknown;
@@ -71,8 +85,9 @@ export function waterDraft(water: StoredWater | undefined): WaterDraft {
 export function savedWater(
   draft: WaterDraft,
   stored: StoredWater | undefined,
+  language = 'en',
 ): Partial<IWater> {
-  const before = waterDraft(stored);
+  const before = waterDraft(stored, language);
   const fields: Record<string, unknown> = {
     name: draft.name.trim(),
     note: draft.note,
