@@ -116,4 +116,19 @@ describe('VesselDetailPage', () => {
     await fixture.whenStable();
     expect(navigateBack).toHaveBeenCalledTimes(1);
   });
+
+  it('does nothing for a vessel that is not there', async () => {
+    entries.set([vessel('a')]);
+    const fixture = TestBed.createComponent(VesselDetailPage);
+    const page = view(fixture.componentInstance);
+    await fixture.whenStable();
+
+    await page.edit();
+    await page.more();
+
+    expect(open).not.toHaveBeenCalled();
+    expect(menu.pick.calls.count()).toBe(0);
+    // Never shown, so nothing to leave.
+    expect(navigateBack).not.toHaveBeenCalled();
+  });
 });

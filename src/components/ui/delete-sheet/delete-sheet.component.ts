@@ -75,6 +75,11 @@ const CHOSEN = 'chosen';
       margin: 0;
     }
 
+    /* Only deleting is red; "Cancel" is no second danger (V5 T13). */
+    .answers ion-button.cancel {
+      --color: var(--bq-text-primary);
+    }
+
     /* The text right below the head: 8 to 12 under the title (V4 B2). */
     ion-content {
       --padding-top: 0;

@@ -41,6 +41,7 @@ describe('BrewBrewingComponent vessel', () => {
   let methodBrews: unknown[];
   let vessels: { finished: boolean; config: { uuid: string } }[];
   let preparationChanged: Subject<unknown>;
+  let nativeInput: HTMLInputElement;
 
   const brewAt = (vessel: string, at: number) => ({
     vessel,
@@ -64,6 +65,7 @@ describe('BrewBrewingComponent vessel', () => {
     methodBrews = [];
     vessels = [];
     preparationChanged = new Subject();
+    nativeInput = document.createElement('input');
 
     const data = new Brew();
     data.method_of_preparation = 'v60';
@@ -76,6 +78,9 @@ describe('BrewBrewingComponent vessel', () => {
       choosenPreparation: preparation,
       beverageNote: signal(''),
       measured: new Set(),
+      beverageInput: () => ({
+        nativeElement: { getInputElement: () => Promise.resolve(nativeInput) },
+      }),
       graph: () => ({ scaleTaredWithLoad: taredWithLoad }),
       getActualBluetoothWeight: () => scaleWeight,
       uiHelper: { toFixedIfNecessary: (value: number) => value },
@@ -161,6 +166,23 @@ describe('BrewBrewingComponent vessel', () => {
       view().beverageTyped();
       expect(note()).toBe('');
     });
+  });
+
+  it('links the note to the field while it is shown', async () => {
+    withVessel(238);
+    scaleWeight = 459.5;
+
+    component.bluetoothScaleSetBrewBeverageQuantityWeight();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(nativeInput.getAttribute('aria-describedby')).toBe(
+      'brew-beverage-note',
+    );
+
+    view().beverageTyped();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(nativeInput.hasAttribute('aria-describedby')).toBeFalse();
   });
 
   describe('the vessel of a new brew', () => {

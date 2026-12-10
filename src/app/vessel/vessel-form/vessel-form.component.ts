@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -11,7 +10,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
   form,
   FormField,
@@ -36,6 +35,7 @@ import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
+import { auditTime, map, of, startWith, switchMap } from 'rxjs';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
@@ -44,13 +44,13 @@ import {
   isBlank,
   RequiredFields,
 } from '../../../services/a11y/required-fields.service';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { gramsOfText } from '../../../stores/brews/brew-bean-form-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { DeviceState } from '../../../stores/devices/device-state';
 import { VesselCommands } from '../../../stores/vessels/vessel-commands';
 import { whenShown } from '../../settings/group/focus-setting';
 import { VesselWording } from '../vessel-wording';
@@ -187,7 +187,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
             type="text"
           />
         </div>
-        @if (scaleShown) {
+        @if (scaleShown()) {
           <div class="weigh">
             <p>{{ scaleText() }}</p>
             <ion-button
@@ -230,7 +230,7 @@ export class VesselFormComponent {
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly announcer = inject(Announcer);
-  private readonly scale = inject(CoffeeBluetoothDevicesService).getScale();
+  private readonly deviceState = inject(DeviceState);
 
   public static readonly COMPONENT_ID = 'vessel-form';
 
@@ -258,8 +258,8 @@ export class VesselFormComponent {
   public readonly closed = output<boolean>();
 
   /** "Weigh empty vessel" with a connected scale and its live weight. */
-  protected readonly scaleShown = !!this.scale;
-  private readonly scaleWeight = signal(roundedGrams(this.scale?.getWeight()));
+  protected readonly scaleShown = this.deviceState.scaleConnected;
+  private readonly scaleWeight = signal(0);
   protected readonly weighable = computed(() => this.scaleWeight() > 0);
   protected readonly scaleText = computed(() =>
     this.words.t('VESSEL.SCALE_NOW', {
@@ -304,9 +304,22 @@ export class VesselFormComponent {
 
   public constructor() {
     addIcons({ closeOutline });
-    this.scale?.weightChange
-      .pipe(takeUntilDestroyed(inject(DestroyRef)))
-      .subscribe((weight) => this.scaleWeight.set(roundedGrams(weight.actual)));
+    // A scale that goes away weighs nothing, so no old reading is taken.
+    // The live weight is shown five times a second at most.
+    toObservable(this.deviceState.scale)
+      .pipe(
+        switchMap((scale) =>
+          scale
+            ? scale.weightChange.pipe(
+                map((weight) => weight.actual),
+                auditTime(200),
+                startWith(scale.getWeight()),
+              )
+            : of(0),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((weight) => this.scaleWeight.set(roundedGrams(weight)));
     // In a modal, Ionic moves the focus to the modal once it is presented;
     // beside the list nothing does, so the form is read from its title.
     afterNextRender(() => {

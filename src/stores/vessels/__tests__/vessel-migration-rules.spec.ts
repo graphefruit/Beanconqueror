@@ -1,6 +1,7 @@
 import {
   assignVessels,
   hasLegacyVessel,
+  isUnreadableWeight,
   legacyVesselOf,
   vesselsToAdd,
 } from '../vessel-migration-rules';
@@ -80,6 +81,19 @@ describe('legacyVesselOf', () => {
       legacyVesselOf({ vessel_name: null, vessel_weight: null }),
     ).toBeUndefined();
     expect(legacyVesselOf({ vessel_weight: -3 })).toBeUndefined();
+  });
+});
+
+describe('isUnreadableWeight', () => {
+  it('knows a typed weight that is no number of grams', () => {
+    expect(isUnreadableWeight('ca. 300')).toBeTrue();
+    expect(isUnreadableWeight(-3)).toBeTrue();
+    expect(isUnreadableWeight('238,5')).toBeFalse();
+    expect(isUnreadableWeight(0)).toBeFalse();
+    expect(isUnreadableWeight('0,0')).toBeFalse();
+    expect(isUnreadableWeight(' ')).toBeFalse();
+    expect(isUnreadableWeight(null)).toBeFalse();
+    expect(isUnreadableWeight(undefined)).toBeFalse();
   });
 });
 
@@ -222,6 +236,25 @@ describe('assignVessels', () => {
     expect(migrate(brews, vessels)).toBe(0);
 
     expect({ brews, vessels }).toEqual(before);
+  });
+
+  it('keeps a weight that is no number of grams, so nothing typed is lost', () => {
+    const brews: Brew[] = [
+      { vessel_name: 'Cup', vessel_weight: 'ca. 300' },
+      { vessel_name: '', vessel_weight: -3 },
+    ];
+    const vessels: Vessel[] = [];
+
+    expect(migrate(brews, vessels)).toBe(2);
+
+    expect(vessels.map(({ name, weight }) => [name, weight])).toEqual([
+      ['Cup', 0],
+    ]);
+    expect(brews).toEqual([
+      { vessel: 'new-0', vessel_weight: 'ca. 300' },
+      { vessel: '', vessel_weight: -3 },
+    ]);
+    expect(migrate(brews, vessels)).toBe(0);
   });
 
   it('adds no copies for imported brews of vessels that are stored', () => {

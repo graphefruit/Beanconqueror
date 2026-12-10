@@ -4,6 +4,7 @@ import {
   movedSortIndexes,
   nextSortIndex,
   preparationCounts,
+  vesselGrams,
   vesselLists,
   vesselsSectionShown,
   vesselSubline,
@@ -156,20 +157,38 @@ describe('brewsWithVesselChanged', () => {
 });
 
 describe('preparationCounts', () => {
-  it('counts the brews of each method, most first, without brews of none', () => {
+  it('counts the brews of each known method with its name, most first', () => {
     expect(
-      preparationCounts([
-        { method_of_preparation: 'v60' },
-        { method_of_preparation: 'kalita' },
-        { method_of_preparation: 'kalita' },
-        { method_of_preparation: '' },
-        {},
-        'damaged',
-      ]),
+      preparationCounts(
+        [
+          { method_of_preparation: 'v60' },
+          { method_of_preparation: 'kalita' },
+          { method_of_preparation: 'kalita' },
+          { method_of_preparation: 'gone' },
+          { method_of_preparation: '' },
+          {},
+          'damaged',
+        ],
+        [
+          { config: { uuid: 'v60' }, name: 'V60 02' },
+          { config: { uuid: 'kalita' }, name: 'Kalita Wave 185' },
+        ],
+      ),
     ).toEqual([
-      { uuid: 'kalita', brews: 2 },
-      { uuid: 'v60', brews: 1 },
+      { uuid: 'kalita', name: 'Kalita Wave 185', brews: 2 },
+      { uuid: 'v60', name: 'V60 02', brews: 1 },
     ]);
+  });
+});
+
+describe('vesselGrams', () => {
+  it('is the empty weight above 0, else 0', () => {
+    expect(vesselGrams({ weight: 238.5 })).toBe(238.5);
+    expect(vesselGrams({ weight: 0 })).toBe(0);
+    expect(vesselGrams({ weight: -3 })).toBe(0);
+    expect(vesselGrams({ weight: Number.NaN })).toBe(0);
+    expect(vesselGrams({})).toBe(0);
+    expect(vesselGrams(undefined)).toBe(0);
   });
 });
 

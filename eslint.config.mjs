@@ -176,6 +176,7 @@ export default defineConfig(
       'src/app/mill/**/*.ts',
       'src/app/equipment/**/*.ts',
       'src/app/water-section/water/**/*.ts',
+      'src/app/vessel/**/*.ts',
       'src/app/preparation/preparation-add/**/*.ts',
       'src/app/preparation/preparation-edit/**/*.ts',
       'src/app/preparation/preparation-tools/**/*.ts',

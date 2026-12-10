@@ -110,6 +110,7 @@ describe('VesselMergeComponent', () => {
       'VESSEL.MERGE_Q_SOURCES': 'Which go into {{name}}?',
       'VESSEL.MERGE_PREVIEW_BREWS_OTHER':
         '{{count}} brews of {{source}} get {{name}}.',
+      'VESSEL.MERGE_PREVIEW_BREWS_ONE': '1 brew of {{source}} gets {{name}}.',
       'VESSEL.MERGE_PREVIEW_SOURCE': '{{source}} is archived.',
     });
     translate.use('en');
@@ -202,5 +203,91 @@ describe('VesselMergeComponent', () => {
 
     expect(labels('ion-checkbox')).toEqual(['Carafe', 'Crafe', 'Old jug']);
     expect(nextButton().disabled).toBeTrue();
+  });
+
+  it('says when merging failed, and going back clears it', async () => {
+    merge.and.resolveTo('failed');
+    await show('kept');
+    await next();
+    await tick(0);
+    await next();
+    await next();
+
+    expect(text('[role="alert"]')).toBe('VESSEL.MERGE_FAILED');
+    element()
+      .querySelector('ion-footer ion-button')
+      ?.dispatchEvent(new Event('click'));
+    await render();
+    expect(element().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('previews each vessel by its brews and leaves out one ticked off again', async () => {
+    await show('kept');
+    await next();
+    // Crafe, Cup, Old jug.
+    await tick(0);
+    await tick(1);
+    await tick(2);
+    await tick(0, false);
+    await next();
+
+    expect(
+      [...element().querySelectorAll('.preview li')].map((li) =>
+        li.textContent?.trim(),
+      ),
+    ).toEqual([
+      'Cup is archived.',
+      '1 brew of Old jug gets Carafe.',
+      'Old jug is archived.',
+    ]);
+
+    await next();
+    expect(merge).toHaveBeenCalledWith('kept', ['cup', 'old']);
+  });
+
+  it('keeps the ticks when the same vessel is chosen again', async () => {
+    await show('kept');
+    await next();
+    await tick(0);
+    element()
+      .querySelector('ion-footer ion-button')
+      ?.dispatchEvent(new Event('click'));
+    await render();
+    element()
+      .querySelector('ion-radio-group')
+      ?.dispatchEvent(
+        new CustomEvent('ionChange', { detail: { value: 'kept' } }),
+      );
+    await render();
+    await next();
+
+    expect(nextButton().disabled).toBeFalse();
+  });
+
+  it('closes without merging', async () => {
+    await show('kept');
+    element()
+      .querySelector('ion-header ion-button')
+      ?.dispatchEvent(new Event('click'));
+    await render();
+
+    expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+    expect(merge).not.toHaveBeenCalled();
+  });
+
+  it('works outside a dialog, where closing has nothing to dismiss', async () => {
+    fixture = TestBed.createComponent(VesselMergeComponent);
+    fixture.componentRef.setInput('target', 'kept');
+    document.body.append(element());
+    await render();
+
+    const question = element().querySelector<HTMLElement>('.question');
+    expect(question?.tabIndex).toBe(-1);
+    element()
+      .querySelector('ion-header ion-button')
+      ?.dispatchEvent(new Event('click'));
+    await render();
+    expect(modal.dismiss).not.toHaveBeenCalled();
+    element().remove();
   });
 });

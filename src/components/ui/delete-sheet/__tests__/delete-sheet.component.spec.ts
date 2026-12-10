@@ -110,6 +110,13 @@ describe('DeleteSheetComponent', () => {
 
     fixture.componentRef.setInput('cancel', true);
     fixture.detectChanges();
+    // In ink, not in the red of "Delete": no second danger.
+    const styles = (
+      DeleteSheetComponent as unknown as { ɵcmp: { styles: string[] } }
+    ).ɵcmp.styles.join('');
+    expect(styles).toMatch(
+      /\.answers[^{]*ion-button\.cancel[^{]*\{\s*--(%NS%)?color:\s*var\(--(%NS%)?bq-text-primary\)/,
+    );
     const modal = document.createElement('ion-modal');
     const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     (modal as unknown as { dismiss: typeof dismiss }).dismiss = dismiss;

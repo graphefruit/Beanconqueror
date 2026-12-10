@@ -130,25 +130,44 @@ export function brewsWithVesselChanged(
 
 /**
  * The preparation methods of `storedBrews` (the brews with one vessel) with
- * the number of brews of each, most first; equal ones in the order of their
- * first brew. Brews without a method are not counted.
+ * their name and the number of brews of each, most first; equal ones in the
+ * order of their first brew. Brews without a method, or with one that is
+ * not in `preparations`, are not counted.
  */
 export function preparationCounts(
   storedBrews: readonly unknown[],
-): { readonly uuid: string; readonly brews: number }[] {
+  preparations: readonly {
+    readonly config: { readonly uuid: string };
+    readonly name: string;
+  }[],
+): { readonly uuid: string; readonly name: string; readonly brews: number }[] {
+  const names = new Map(
+    preparations.map((preparation) => [
+      preparation.config.uuid,
+      preparation.name,
+    ]),
+  );
   const counts = new Map<string, number>();
   for (const brew of storedBrews) {
     if (!isStoredObject(brew)) {
       continue;
     }
     const uuid = field(brew, 'method_of_preparation', '');
-    if (typeof uuid === 'string' && uuid !== '') {
+    if (typeof uuid === 'string' && names.has(uuid)) {
       counts.set(uuid, (counts.get(uuid) ?? 0) + 1);
     }
   }
   return [...counts]
-    .map(([uuid, brews]) => ({ uuid, brews }))
+    .map(([uuid, brews]) => ({ uuid, name: names.get(uuid) ?? '', brews }))
     .sort((a, b) => b.brews - a.brews);
+}
+
+/** The empty weight of a vessel in grams; none, or no weight above 0, is 0. */
+export function vesselGrams(
+  vessel: { readonly weight?: unknown } | undefined,
+): number {
+  const weight = Number(vessel?.weight);
+  return Number.isFinite(weight) && weight > 0 ? weight : 0;
 }
 
 /** How the parts of the line below a vessel's name are worded. */
@@ -168,9 +187,9 @@ export function vesselSubline(
   lastUsed: string | undefined,
   words: VesselWords,
 ): string[] {
-  const weight = Number(vessel.weight);
+  const weight = vesselGrams(vessel);
   return [
-    Number.isFinite(weight) && weight > 0 ? words.grams(weight) : '',
+    weight > 0 ? words.grams(weight) : '',
     brews > 0 ? words.brews(brews) : '',
     lastUsed ?? '',
   ].filter((part) => part !== '');

@@ -21,11 +21,15 @@ import {
   RadioGroupCustomEvent,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { addOutline, createOutline } from 'ionicons/icons';
+import { addOutline, pencilOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import {
+  CHOSEN_ROLE,
+  chosenByPointer,
+  radioChosenByKey,
+} from '../../../components/ui/choice-sheet/choice-sheet.component';
 import {
   hideSheetHandle,
   SheetHeadComponent,
@@ -38,6 +42,7 @@ import {
   recentVesselUuids,
   vesselChoices,
 } from '../../../stores/vessels/vessel-choice-rules';
+import { vesselGrams } from '../../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { VesselFormComponent } from '../vessel-form/vessel-form.component';
 import { VesselWording } from '../vessel-wording';
@@ -98,6 +103,11 @@ interface VesselRow {
       margin-inline-end: var(--bq-space-3);
     }
 
+    /* 20 from the card above, as tight as the frame (V5 T13). */
+    h2.bq-section-title {
+      padding-top: var(--bq-space-4);
+    }
+
     ion-list.bq-rows:last-child {
       margin-bottom: var(--bq-space-4);
     }
@@ -124,7 +134,7 @@ interface VesselRow {
             [attr.aria-label]="editName()"
             (click)="edit(vessel)"
           >
-            <ion-icon name="create-outline" aria-hidden="true" />
+            <ion-icon name="pencil-outline" aria-hidden="true" />
             <ion-label>
               <span class="name">{{ 'EDIT' | translate }}</span>
               <span class="sub">{{ vessel.name }}</span>
@@ -232,7 +242,7 @@ export class VesselChooserComponent {
   );
 
   public constructor() {
-    addIcons({ addOutline, createOutline });
+    addIcons({ addOutline, pencilOutline });
     // The chosen row stays at its place, so a long list opens at it.
     afterNextRender(() => {
       const modal = this.host.nativeElement.closest('ion-modal');
@@ -246,17 +256,14 @@ export class VesselChooserComponent {
   }
 
   protected choose(event: RadioGroupCustomEvent<string>): void {
-    // Ionic checks the next radio on an arrow key; keys choose below.
-    if (event.detail.event instanceof KeyboardEvent) {
-      return;
+    if (chosenByPointer(event)) {
+      void this.close(event.detail.value, CHOSEN_ROLE);
     }
-    void this.close(event.detail.value, CHOSEN_ROLE);
   }
 
   protected chooseByKey(event: KeyboardEvent): void {
-    const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
-    if (radio && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
+    const radio = radioChosenByKey(event);
+    if (radio) {
       void this.close(radio.value as string, CHOSEN_ROLE);
     }
   }
@@ -284,8 +291,8 @@ export class VesselChooserComponent {
   }
 
   private row(vessel: DeepReadonly<IVessel>): VesselRow {
-    const weight = Number(vessel.weight);
-    const weighed = Number.isFinite(weight) && weight > 0;
+    const weight = vesselGrams(vessel);
+    const weighed = weight > 0;
     return {
       uuid: vessel.config.uuid,
       name: vessel.name,

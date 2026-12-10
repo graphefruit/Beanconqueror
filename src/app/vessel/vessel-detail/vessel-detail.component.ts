@@ -146,26 +146,15 @@ export class VesselDetailComponent {
     if ((this.usage()?.brews ?? 0) === 0) {
       return [];
     }
-    const names = new Map(
-      this.preparationStore
-        .entries()
-        .map((preparation) => [preparation.config.uuid, preparation.name]),
-    );
     return preparationCounts(
       this.usageStore.storedBrewsOf('vessel', this.vessel().config.uuid),
-    ).flatMap((one) => {
-      const name = names.get(one.uuid);
-      return name === undefined
-        ? []
-        : [
-            {
-              uuid: one.uuid,
-              name,
-              value: this.words.number(one.brews),
-              said: `${name}, ${this.words.brews(one.brews)}`,
-            },
-          ];
-    });
+      this.preparationStore.entries(),
+    ).map((one) => ({
+      uuid: one.uuid,
+      name: one.name,
+      value: this.words.number(one.brews),
+      said: `${one.name}, ${this.words.brews(one.brews)}`,
+    }));
   });
 
   /** "312 · last today": its brews and the last use, where it has brews. */

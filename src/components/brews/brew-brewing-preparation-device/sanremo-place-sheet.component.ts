@@ -29,7 +29,11 @@ import {
   SanremoPlaceRow,
 } from '../../../stores/brews/sanremo-brew-rules';
 import { SanremoSlotRecord } from '../../../stores/sanremo/slot-journal-rules';
-import { CHOSEN_ROLE } from '../../ui/choice-sheet/choice-sheet.component';
+import {
+  CHOSEN_ROLE,
+  chosenByPointer,
+  radioChosenByKey,
+} from '../../ui/choice-sheet/choice-sheet.component';
 
 /**
  * "Choose a place": the places of the custom firmware in two groups, the
@@ -207,17 +211,14 @@ export class SanremoPlaceSheetComponent {
   }
 
   protected choose(event: RadioGroupCustomEvent<number>): void {
-    // An arrow key checks the neighbour; only Enter and Space choose.
-    if (event.detail.event instanceof KeyboardEvent) {
-      return;
+    if (chosenByPointer(event)) {
+      void this.close(event.target, event.detail.value, CHOSEN_ROLE);
     }
-    void this.close(event.target, event.detail.value, CHOSEN_ROLE);
   }
 
   protected chooseByKey(event: KeyboardEvent): void {
-    const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
-    if (radio && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
+    const radio = radioChosenByKey(event);
+    if (radio) {
       void this.close(radio, radio.value as number, CHOSEN_ROLE);
     }
   }

@@ -28,7 +28,10 @@ import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import {
+  CHOSEN_ROLE,
+  radioChosenByKey,
+} from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { countKey } from '../../../stores/core/count-key';
@@ -236,9 +239,8 @@ export class MillModelSheetComponent {
   }
 
   protected chooseByKey(event: KeyboardEvent): void {
-    const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
-    if (radio && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
+    const radio = radioChosenByKey(event);
+    if (radio) {
       void this.close(radio, radio.value as string, CHOSEN_ROLE);
     }
   }

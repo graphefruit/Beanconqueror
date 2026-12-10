@@ -15,6 +15,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { openChosen } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { vesselGrams } from '../../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { VesselChooserComponent } from '../vessel-chooser/vessel-chooser.component';
 import { VesselWording } from '../vessel-wording';
@@ -127,10 +128,7 @@ export class VesselFieldComponent {
   protected readonly name = computed(
     () => this.current()?.name ?? this.words.t('VESSEL.NONE'),
   );
-  private readonly grams = computed(() => {
-    const weight = Number(this.current()?.weight);
-    return Number.isFinite(weight) && weight > 0 ? weight : 0;
-  });
+  private readonly grams = computed(() => vesselGrams(this.current()));
   protected readonly weight = computed(() =>
     this.grams() > 0 ? this.words.grams(this.grams()) : '',
   );

@@ -13,6 +13,33 @@ type ChoosableVessel = Pick<
   'name' | 'finished' | 'sort_index'
 > & { readonly config: { readonly uuid: string } };
 
+/** What decides the prefill of a brew: the own fields of a method, else the general ones. */
+interface PrefillFields {
+  readonly manage_parameters: { readonly set_last_coffee_brew: boolean };
+  readonly default_last_coffee_parameters: { readonly vessel: boolean };
+}
+
+/**
+ * Whether a new brew takes its vessel from the last brews: the method's own
+ * prefill when it uses its own fields and prefills, else the general one.
+ */
+export function prefillsVessel(
+  preparation:
+    (PrefillFields & { readonly use_custom_parameters: boolean }) | undefined,
+  settings: PrefillFields,
+): boolean {
+  const own =
+    preparation?.use_custom_parameters === true &&
+    preparation.manage_parameters.set_last_coffee_brew === true;
+  if (!own && !settings.manage_parameters.set_last_coffee_brew) {
+    return false;
+  }
+  return (
+    (own ? preparation : settings).default_last_coffee_parameters.vessel ===
+    true
+  );
+}
+
 /** How many vessels "Last used with this method" offers. */
 export const RECENT_VESSELS = 3;
 

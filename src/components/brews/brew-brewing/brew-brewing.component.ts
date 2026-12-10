@@ -191,9 +191,11 @@ import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import {
   beverageFromScale,
   BeverageNote,
+  prefillsVessel,
   recentVesselUuids,
   vesselOfMethod,
 } from '../../../stores/vessels/vessel-choice-rules';
+import { vesselGrams } from '../../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
@@ -486,6 +488,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     read: ElementRef,
   });
   private readonly beanWeightInInput = viewChild('beanWeightInInput', {
+    read: ElementRef,
+  });
+  private readonly beverageInput = viewChild('beverageInput', {
     read: ElementRef,
   });
   /** The fields before and after the blocks of machine and graph. */
@@ -821,7 +826,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       // The graph follows the method on its own, see followGraphDevices.
       this.setChoosenPreparation();
       this.resetPreparationTools();
-      if (!this.isEdit && !this.vesselChosenByHand && this.prefillsVessel()) {
+      if (
+        !this.isEdit &&
+        !this.vesselChosenByHand &&
+        prefillsVessel(this.getPreparation(), this.settings)
+      ) {
         this.data.vessel = this.vesselOfTheMethod();
       }
       this.deattachToPreparationMethodFocused();
@@ -1087,8 +1096,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /** The empty weight of the vessel of the brew, 0 without one. */
   private vesselWeight(): number {
-    const weight = this.data.getVessel()?.weight ?? 0;
-    return weight > 0 ? weight : 0;
+    return vesselGrams(this.data.getVessel());
   }
 
   /**
@@ -1123,6 +1131,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         })
       : '';
     this.beverageNote.set(text);
+    void this.describeBeverage(text !== '');
     if (text) {
       this.announcer.announce(text);
     }
@@ -1131,6 +1140,26 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** A typed or calculated beverage quantity is no longer from the scale. */
   protected beverageTyped(): void {
     this.beverageNote.set('');
+    void this.describeBeverage(false);
+  }
+
+  /**
+   * Links the note to the field, so it is read when the field is focused
+   * later. ion-input copies ARIA only once, so on its native field.
+   */
+  private async describeBeverage(described: boolean): Promise<void> {
+    try {
+      const field = this.beverageInput()?.nativeElement as
+        HTMLIonInputElement | undefined;
+      const input = await field?.getInputElement?.();
+      if (described) {
+        input?.setAttribute('aria-describedby', 'brew-beverage-note');
+      } else {
+        input?.removeAttribute('aria-describedby');
+      }
+    } catch {
+      // Without its native field the note is still shown and announced.
+    }
   }
 
   /** The vessel was chosen in the vessel field. */
@@ -1151,19 +1180,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       ),
       this.vesselStore.entries(),
     );
-  }
-
-  /** Whether a new brew takes its vessel from the last brews (prefill). */
-  private prefillsVessel(): boolean {
-    const preparation = this.getPreparation();
-    const own =
-      preparation?.use_custom_parameters === true &&
-      preparation.manage_parameters.set_last_coffee_brew === true;
-    if (!own && !this.settings.manage_parameters.set_last_coffee_brew) {
-      return false;
-    }
-    return (own ? preparation : this.settings).default_last_coffee_parameters
-      .vessel;
   }
 
   public deattachToRefractometerChange() {

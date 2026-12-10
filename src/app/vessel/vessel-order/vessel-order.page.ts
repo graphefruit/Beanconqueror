@@ -26,6 +26,7 @@ import {
   ReorderButtonsComponent,
   ReorderMove,
 } from '../../../components/reorder-buttons/reorder-buttons.component';
+import { ListHeadComponent } from '../../../components/ui/list-head/list-head.component';
 import { UIAlert } from '../../../services/uiAlert';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { VesselActionRunner } from '../../../stores/vessels/vessel-action-runner';
@@ -53,6 +54,7 @@ import { VesselWording } from '../vessel-wording';
   imports: [
     TranslatePipe,
     HeaderComponent,
+    ListHeadComponent,
     ReorderButtonsComponent,
     IonBackButton,
     IonContent,
@@ -65,14 +67,20 @@ import { VesselWording } from '../vessel-wording';
   ],
   styles: `
     ion-item {
-      --min-height: 52px;
+      --min-height: var(--bq-touch-target);
+    }
+
+    .sub {
+      margin: calc(-1 * var(--bq-space-2)) var(--bq-gutter) var(--bq-space-4);
+      font-size: var(--bq-type-body);
+      color: var(--bq-text-secondary);
     }
 
     .text {
       display: flex;
       flex: 1 1 auto;
       flex-direction: column;
-      gap: 2px;
+      gap: var(--bq-space-1);
       min-width: 0;
       padding-block: var(--bq-space-2);
       overflow-wrap: anywhere;
@@ -86,24 +94,34 @@ import { VesselWording } from '../vessel-wording';
   `,
   template: `
     <ion-header>
-      <app-header
-        [title]="'VESSEL.ORDER_TITLE' | translate"
-        [subtitle]="'VESSEL.NAV' | translate"
-      >
+      <!-- The bar of the list it opens from: "‹ Vessels" (V5 T13). -->
+      <app-header class="bq-list-bar" singleLine title="">
         <ion-back-button
           header-slot="start"
-          icon="beanconqueror-back"
-          [attr.aria-label]="'BACK' | translate"
+          class="bq-backlink"
+          icon="chevron-back-outline"
+          [text]="'VESSEL.NAV' | translate"
+          [attr.aria-label]="
+            'LIST_HEAD_BACK_TO' | translate: { name: 'VESSEL.NAV' | translate }
+          "
           [defaultHref]="back"
         />
       </app-header>
     </ion-header>
-    <ion-content class="ion-padding-top">
+    <ion-content>
+      <app-list-head
+        titleId="vessel-order-title"
+        searchName=""
+        [title]="'VESSEL.ORDER_TITLE' | translate"
+        [searchable]="false"
+      >
+        <p class="sub">{{ 'VESSEL.NAV' | translate }}</p>
+      </app-list-head>
       <ion-list
         class="bq-rows"
         inset
         role="list"
-        [attr.aria-label]="'VESSEL.ORDER_TITLE' | translate"
+        aria-labelledby="vessel-order-title"
       >
         <ion-reorder-group [disabled]="false" (ionReorderEnd)="dropped($event)">
           @for (

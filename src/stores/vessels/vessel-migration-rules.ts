@@ -144,8 +144,8 @@ export function vesselsToAdd(
  * Points each brew with a vessel of its own at the stored vessel of that
  * name and weight and takes its own fields away; a brew that points at a
  * stored vessel keeps it, one without a vessel gets the empty uuid of a new
- * brew. A brew whose vessel is not stored stays as it is,
- * so nothing of it is lost. Changes the brews in place and returns how many
+ * brew. A brew whose vessel is not stored stays as it is, and one whose
+ * weight is no number keeps it, so nothing of it is lost. Changes the brews in place and returns how many
  * changed.
  */
 export function assignVessels(
@@ -159,6 +159,7 @@ export function assignVessels(
     if (!hasLegacyVessel(brew)) {
       continue;
     }
+    const before = brew.vessel;
     if (!uuids.has(brew.vessel)) {
       const vessel = legacyVesselOf(brew);
       if (vessel !== undefined) {
@@ -171,9 +172,35 @@ export function assignVessels(
         brew.vessel = '';
       }
     }
+    const keepsWeight = isUnreadableWeight(brew.vessel_weight);
+    if (
+      brew.vessel === before &&
+      !Object.hasOwn(brew, 'vessel_name') &&
+      keepsWeight
+    ) {
+      continue;
+    }
     delete brew.vessel_name;
-    delete brew.vessel_weight;
+    if (!keepsWeight) {
+      delete brew.vessel_weight;
+    }
     changed++;
   }
   return changed;
+}
+
+/**
+ * A weight typed that is no number of grams, 'ca. 300' or -3. The vessel
+ * takes 0 g for it, so the brew keeps what was typed (no silent loss).
+ */
+export function isUnreadableWeight(weight: unknown): boolean {
+  if (typeof weight !== 'string' && typeof weight !== 'number') {
+    return false;
+  }
+  const text = String(weight).trim();
+  return (
+    text !== '' &&
+    gramsOfText(text) === 0 &&
+    Number(text.replace(/,/g, '.')) !== 0
+  );
 }

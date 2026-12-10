@@ -141,23 +141,16 @@ export class VesselCardComponent {
     if (!this.expanded() || this.brews() === 0) {
       return undefined;
     }
-    const names = new Map(
-      this.preparationStore
-        .entries()
-        .map((preparation) => [preparation.config.uuid, preparation.name]),
-    );
     const counts = preparationCounts(
       this.usageStore.storedBrewsOf('vessel', this.vessel().config.uuid),
-    ).filter((one) => names.has(one.uuid));
+      this.preparationStore.entries(),
+    );
     return counts.length === 0
       ? undefined
       : {
           label: this.words.t('VESSEL.PREPARATIONS'),
           value: counts
-            .map(
-              (one) =>
-                `${names.get(one.uuid)}\u00a0(${this.words.number(one.brews)})`,
-            )
+            .map((one) => `${one.name}\u00a0(${this.words.number(one.brews)})`)
             .join(', '),
         };
   });
