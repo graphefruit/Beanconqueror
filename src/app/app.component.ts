@@ -68,6 +68,7 @@ import { DataUpdateSignal } from '../services/dataUpdates/data-update-rules';
 import { DeletionJournalService } from '../services/deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../services/deviceIdentity/device-identity.service';
 import { DocumentLanguageService } from '../services/documentLanguage/document-language.service';
+import { HapticService } from '../services/hapticService/haptic.service';
 import { IntentHandlerService } from '../services/intentHandler/intent-handler.service';
 import { IosPlatformService } from '../services/iosPlatform/ios-platform.service';
 import { NfcService } from '../services/nfcService/nfc-service.service';
@@ -164,6 +165,8 @@ export class AppComponent implements AfterViewInit {
   private readonly nfcService = inject(NfcService);
   // Created at start so the first page change already heeds "reduce motion".
   private readonly reducedMotion = inject(ReducedMotion);
+  // Created at start so Ionic's own haptics follow the app's setting.
+  private readonly haptics = inject(HapticService);
 
   @ViewChild(IonRouterOutlet, { static: false })
   public routerOutlet: IonRouterOutlet;

@@ -50,6 +50,7 @@ bootstrapApplication(AppComponent, {
       swipeBackEnabled: true,
       animated: true,
       rippleEffect: false,
+      haptics: false, // HapticService turns them on with the app's haptic setting
       useSetInputAPI: true, // required for modern signal-based input() in modals. See https://github.com/ionic-team/ionic-framework/issues/28876
     }),
   ],
