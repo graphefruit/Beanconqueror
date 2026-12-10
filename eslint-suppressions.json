@@ -1,7 +1,7 @@
 {
   "e2e/a11y-brew-form.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 2
     }
   },
   "e2e/a11y-forms.spec.ts": {
@@ -480,7 +480,7 @@
   },
   "e2e/suggestion-list.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/support/baristamode.ts": {

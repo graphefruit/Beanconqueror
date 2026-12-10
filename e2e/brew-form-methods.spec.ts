@@ -406,7 +406,7 @@ test('the parameters of a method hide its fields but keep graph and timer until 
   });
 
   const expectOwnParameters = async () => {
-    for (const name of ['Profile', 'Vessel name', 'Coffee Type']) {
+    for (const name of ['Profile', 'Vessel', 'Coffee Type']) {
       await expect(brewField(page, name), name).toHaveCount(0);
     }
     // Without any timed field the graph and the timer stay with the devices.
@@ -419,12 +419,11 @@ test('the parameters of a method hide its fields but keep graph and timer until 
     // The suggestion fields in the stored order: profile and vessel of the
     // recipe, the coffee type after the time.
     await expectAbove(page, [
-      brewField(page, 'Vessel name'),
+      brewField(page, 'Vessel'),
       brewField(page, 'Profile'),
       brewField(page, 'Time'),
       brewField(page, 'Coffee Type'),
     ]);
-    await expect(brewField(page, 'Vessel weight')).toBeVisible();
   };
 
   // Kalita Wave sorts before the V60, so a new brew opens with it.

@@ -345,8 +345,7 @@ export class UIBrewHelper {
       _brewToCopy.brew_beverage_quantity_type;
     repeatBrew.water = _brewToCopy.water;
     repeatBrew.bean_weight_in = _brewToCopy.bean_weight_in;
-    repeatBrew.vessel_weight = _brewToCopy.vessel_weight;
-    repeatBrew.vessel_name = _brewToCopy.vessel_name;
+    repeatBrew.vessel = _brewToCopy.vessel;
     repeatBrew.flow_profile = '';
 
     if (beans?.parts) {
@@ -510,8 +509,7 @@ export class UIBrewHelper {
       brew.bean_weight_in = 0;
     }
     if (!parameters.vessel) {
-      brew.vessel_name = '';
-      brew.vessel_weight = 0;
+      brew.vessel = '';
     }
     writeBeansToSave(brew);
   }

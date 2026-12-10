@@ -160,8 +160,8 @@ export interface IBrew {
 
   best_brew: boolean;
 
-  vessel_weight: number;
-  vessel_name: string;
+  // UUID
+  vessel: string;
 
   cupped_flavor: IFlavor;
 

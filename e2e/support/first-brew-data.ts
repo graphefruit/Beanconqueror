@@ -152,8 +152,7 @@ export const FIRST_BREW_DATA = {
       favourite: false,
       best_brew: false,
       water: '',
-      vessel_name: '',
-      vessel_weight: 0,
+      vessel: '',
       flow_profile: '',
       reference_flow_profile: {
         type: 'NONE',
@@ -1089,6 +1088,7 @@ export const FIRST_BREW_DATA = {
         'UPDATE_17',
         'UPDATE_18',
         'UPDATE_19',
+        'UPDATE_20',
       ],
       config: {
         uuid: 'b98f1bfb-a21e-483e-bf36-a2d95d01bf31',

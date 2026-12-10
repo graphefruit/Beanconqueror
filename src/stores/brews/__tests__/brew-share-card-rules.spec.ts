@@ -180,8 +180,7 @@ describe('brew share card rules', () => {
       pressure_profile: 'Flat 9 bar',
       bean_weight_in: 18.2,
       mill_timer: 6,
-      vessel_name: 'Cup',
-      vessel_weight: 180,
+      vessel: 'vessel-1',
       brew_temperature_time: 30,
       coffee_blooming_time: 40,
       coffee_first_drip_time: 8,
@@ -193,6 +192,7 @@ describe('brew share card rules', () => {
     });
 
     const all = source({
+      vessel: { name: 'Cup', weight: 180 },
       texts: { ...TEXTS, flavors: ['Peach', 'Jasmine'] },
     });
 

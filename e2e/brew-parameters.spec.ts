@@ -64,7 +64,7 @@ const HIDDEN_BY_DEFAULT = [
   'Grind Time',
   'Grind Speed (rpm)',
   'Profile',
-  'Vessel name',
+  'Vessel',
   'Temperature Time',
   'First drip time',
   'Coffee Type',
@@ -178,11 +178,10 @@ test('managed parameters hide and show fields in the brew form', async ({
     await expect(page.getByRole('heading', { name })).toHaveCount(0);
   }
   await expectVisualOrder([
-    brewField(page, 'Vessel name'),
+    brewField(page, 'Vessel'),
     brewField(page, 'Profile'),
     brewField(page, 'Coffee Type'),
   ]);
-  await expect(brewField(page, 'Vessel weight')).toBeVisible();
   await expect(brewField(page, 'Total dissolved solids %')).toBeVisible();
   // Grind time additionally needs a grinder that has a timer; this one has none.
   await expect(brewField(page, 'Grind Time')).toHaveCount(0);

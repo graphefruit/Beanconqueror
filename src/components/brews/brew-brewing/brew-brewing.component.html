@@ -217,23 +217,11 @@
       }
     }
     @case ('vessel') {
-      <suggestion-list (picked)="data.vessel_name = $event.name; data.vessel_weight = $event.weight"
-                       [candidates]="storedVessels" [label]="vesselLabel">
-        <ion-item lines="inset">
-          <ion-row style="width:100%" class="ion-no-padding">
-            <ion-col class="ion-no-padding vessel-name" size="7">
-              <ion-input label-placement="stacked" label='{{"BREW_DATA_VESSEL_NAME" | translate}}'
-                         [(ngModel)]="data.vessel_name"
-                         placeholder="{{'BREW_DATA_VESSEL_NAME' | translate}}" type="text" />
-            </ion-col>
-            <ion-col class="ion-no-padding" size="5">
-              <ion-input label-placement="stacked" label='{{"BREW_DATA_VESSEL_WEIGHT" | translate}}' [(ngModel)]="data.vessel_weight" inputmode="decimal"
-                         placeholder="{{'BREW_DATA_VESSEL_WEIGHT' | translate}}" prevent-characters remove-empty-number
-                         type="text" />
-            </ion-col>
-          </ion-row>
-        </ion-item>
-      </suggestion-list>
+      @let vessel = data.getVessel();
+      <ion-item lines="inset">
+        <ion-input label-placement="stacked" label='{{"BREW_DATA_VESSEL" | translate}}' readonly
+                   [value]="vessel ? vessel.name + ' · ' + vessel.weight + ' g' : ''" type="text" />
+      </ion-item>
     }
     @case ('brew_temperature_time') {
       <ion-item lines="inset">

@@ -44,6 +44,12 @@ import { UISettingsStorage } from './uiSettingsStorage';
 import { UIStorage } from './uiStorage';
 import { UiVersionStorage } from './uiVersionStorage';
 
+/**
+ * The updates that run on every imported backup, also when its VERSION
+ * entry lists them as done: brews of an older app can be in it.
+ */
+const REOPENED_AFTER_IMPORT = ['UPDATE_18', 'UPDATE_20'];
+
 @Service()
 export class UIUpdate {
   private readonly uiBrewStorage = inject(UIBrewStorage);
@@ -78,14 +84,14 @@ export class UIUpdate {
   /**
    * `_afterImport`: the stored data was just replaced by a backup chosen
    * in the settings. Its VERSION entry tells which updates the installation
-   * it comes from had run, but UPDATE_18 runs on each of these backups. A
-   * backup restored at the start goes by its VERSION entry alone.
+   * it comes from had run, but UPDATE_18 and UPDATE_20 run on each of these
+   * backups. A backup restored at the start goes by its VERSION entry alone.
    *
    * Before the first open update the current data is written into a backup
    * file, once; whether one of an earlier start is kept, see
    * keepsEarlierMigrationBackup(), after an import never. When it cannot be
    * written, none of them runs and the next start tries again. Not for an
-   * empty database, and not for UPDATE_18 opened again by an import: the
+   * empty database, and not for the updates opened again by an import: the
    * imported file holds that data, and the data before the import was
    * backed up already.
    *
@@ -116,7 +122,9 @@ export class UIUpdate {
     try {
       let backupPending = openAtStart;
       if (_afterImport) {
-        await this.__reopenDataVersion('UPDATE_18');
+        for (const update of REOPENED_AFTER_IMPORT) {
+          await this.__reopenDataVersion(update);
+        }
       }
       const version: Version = this.uiVersionStorage.getVersion();
       const _silentUpdate = hasData;
@@ -798,6 +806,14 @@ export class UIUpdate {
             // Points the brews that the grinder "Standard" was added for at
             // it; up to now they were stored with an empty grinder.
             if (!(await this.brewReferences.repairStandardMill())) {
+              resolve(false);
+              return;
+            }
+            break;
+          case 'UPDATE_20':
+            // Moves the vessels the brews kept as name and weight of their
+            // own into the list of vessels.
+            if (!(await this.brewReferences.moveVesselsIntoList())) {
               resolve(false);
               return;
             }

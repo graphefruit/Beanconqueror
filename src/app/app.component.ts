@@ -96,6 +96,7 @@ import { UISettingsStorage } from '../services/uiSettingsStorage';
 import { UIStorage } from '../services/uiStorage';
 import { UIUpdate } from '../services/uiUpdate';
 import { UiVersionStorage } from '../services/uiVersionStorage';
+import { UIVesselStorage } from '../services/uiVesselStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
 import { startupTarget } from '../stores/baristamode/barista-rules';
 import { DeleteCommands } from '../stores/delete-commands';
@@ -147,6 +148,7 @@ export class AppComponent implements AfterViewInit {
   private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
   private readonly intentHandlerService = inject(IntentHandlerService);
   private readonly uiWaterStorage = inject(UIWaterStorage);
+  private readonly uiVesselStorage = inject(UIVesselStorage);
   private readonly quickActions = inject(QuickActionService);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
@@ -328,6 +330,7 @@ export class AppComponent implements AfterViewInit {
         await this.uiGreenBeanStorage.initializeStorage();
         await this.uiRoastingMachineStorage.initializeStorage();
         await this.uiWaterStorage.initializeStorage();
+        await this.uiVesselStorage.initializeStorage();
         await this.uiGraphStorage.initializeStorage();
         await this.uiBaristamodeBrewStorage.initializeStorage();
 
@@ -346,6 +349,7 @@ export class AppComponent implements AfterViewInit {
         const roastingMachineStorageCallback =
           this.uiRoastingMachineStorage.storageReady();
         const waterStorageCallback = this.uiWaterStorage.storageReady();
+        const vesselStorageCallback = this.uiVesselStorage.storageReady();
         const graphStorageCallback = this.uiGraphStorage.storageReady();
         const baristamodeBrewStorageCallback =
           this.uiBaristamodeBrewStorage.storageReady();
@@ -360,6 +364,7 @@ export class AppComponent implements AfterViewInit {
           greenBeanStorageCallback,
           roastingMachineStorageCallback,
           waterStorageCallback,
+          vesselStorageCallback,
           graphStorageCallback,
           baristamodeBrewStorageCallback,
         ]).then(
@@ -638,6 +643,7 @@ export class AppComponent implements AfterViewInit {
       mills: this.uiMillStorage,
       preparations: this.uiPreparationStorage,
       waters: this.uiWaterStorage,
+      vessels: this.uiVesselStorage,
     });
 
     await this.initialDataTrackings();

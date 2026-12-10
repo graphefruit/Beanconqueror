@@ -11,6 +11,7 @@ import { StorageClass } from '../../classes/storageClass';
 import {
   createLegacyBackup,
   createLegacyData,
+  LEGACY_OLD_FORMS_BREW_UUID,
   lostEntryFields,
 } from '../../test-utils/legacy-data-fixture';
 import { createMockTranslateService } from '../../test-utils/mock-services';
@@ -34,6 +35,7 @@ import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIStorage } from '../uiStorage';
 import { UIUpdate } from '../uiUpdate';
 import { UiVersionStorage } from '../uiVersionStorage';
+import { UIVesselStorage } from '../uiVesselStorage';
 import { UIWaterStorage } from '../uiWaterStorage';
 
 /** The methods of UIFileHelper that change or remove files. */
@@ -85,6 +87,7 @@ const STORAGES = [
   UIMillStorage,
   UIPreparationStorage,
   UIWaterStorage,
+  UIVesselStorage,
   UIGreenBeanStorage,
   UIRoastingMachineStorage,
   UIGraphStorage,
@@ -206,6 +209,7 @@ describe('The data updates of 9.0', () => {
         'UPDATE_17',
         'UPDATE_18',
         'UPDATE_19',
+        'UPDATE_20',
       ]),
     );
     for (const method of FILE_CHANGES) {
@@ -239,9 +243,26 @@ describe('The data updates after an import of an 8.x backup', () => {
         ),
       ]),
     );
+    // The vessel moved into the list of vessels.
+    const brew = `BREWS[${LEGACY_OLD_FORMS_BREW_UUID}]`;
     expect(
       lostEntryFields(withoutConfig, Object.fromEntries(device.data)),
-    ).toEqual([]);
+    ).toEqual([`${brew}.vessel_name`, `${brew}.vessel_weight`]);
+    const vessels = device.data.get('VESSEL') as {
+      name: string;
+      weight: number;
+      config: { uuid: string };
+    }[];
+    expect(vessels.map(({ name, weight }) => ({ name, weight }))).toEqual([
+      { name: 'Carafe', weight: 300.5 },
+    ]);
+    const stored = (
+      device.data.get('BREWS') as {
+        vessel?: string;
+        config: { uuid: string };
+      }[]
+    ).find((_brew) => _brew.config.uuid === LEGACY_OLD_FORMS_BREW_UUID);
+    expect(stored?.vessel).toBe(vessels[0].config.uuid);
   });
 });
 

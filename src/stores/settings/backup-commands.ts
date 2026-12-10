@@ -54,6 +54,7 @@ import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorag
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIUpdate } from '../../services/uiUpdate';
 import { UiVersionStorage } from '../../services/uiVersionStorage';
+import { UIVesselStorage } from '../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { flatBrewOrderStored } from '../brews/brew-field-order-rules';
 import { StoreHub } from '../core/store-hub';
@@ -176,6 +177,7 @@ export class BackupCommands {
   private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
   private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
+  private readonly uiVesselStorage = inject(UIVesselStorage);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiVersionStorage = inject(UiVersionStorage);
   private readonly uiUpdate = inject(UIUpdate);
@@ -327,6 +329,7 @@ export class BackupCommands {
             this.uiRoastingMachineStorage,
             this.uiGreenBeanStorage,
             this.uiWaterStorage,
+            this.uiVesselStorage,
             this.uiVersionStorage,
             this.uiGraphStorage,
             this.uiMillStorage,
@@ -878,6 +881,7 @@ export class BackupCommands {
       this.uiGreenBeanStorage,
       this.uiRoastingMachineStorage,
       this.uiWaterStorage,
+      this.uiVesselStorage,
       this.uiGraphStorage,
       this.uiBaristamodeBrewStorage,
       this.sanremoProfileStorage,

@@ -3,6 +3,7 @@ import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
+import { Vessel } from '../../../../classes/vessel/vessel';
 import { AppEventType } from '../../../../enums/appEvent/appEvent';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
@@ -216,6 +217,15 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
   });
 
+  /** The brew points at a vessel of this empty weight; none for undefined. */
+  function withVessel(_weight: number | undefined): void {
+    spyOn(data, 'getVessel').and.returnValue(
+      _weight === undefined
+        ? undefined
+        : Object.assign(new Vessel(), { name: 'Carafe', weight: _weight }),
+    );
+  }
+
   describe('values from the scale', () => {
     beforeEach(() => {
       settings.text_to_speech_active = false;
@@ -226,7 +236,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('takes the beverage quantity as the scale weight minus the vessel weight', () => {
-      data.vessel_weight = 320;
+      withVessel(320);
 
       component.bluetoothScaleSetBrewBeverageQuantityWeight();
 
@@ -234,7 +244,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('takes the whole scale weight as beverage quantity without a vessel weight', () => {
-      data.vessel_weight = 0;
+      withVessel(0);
 
       component.bluetoothScaleSetBrewBeverageQuantityWeight();
 
@@ -242,7 +252,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('takes the amount of water as the scale weight, without subtracting the vessel', () => {
-      data.vessel_weight = 320;
+      withVessel(320);
 
       component.bluetoothScaleSetBrewQuantityWeight();
 
@@ -273,7 +283,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       ).componentProps.vesselWeight;
 
     it('starts with the vessel weight of the brew', async () => {
-      data.vessel_weight = 320;
+      withVessel(320);
       await component.calculateBrewBeverageQuantity();
 
       expect(create.calls.mostRecent().args[0].component).toBe(
@@ -283,7 +293,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('starts without a vessel weight when the brew has none', async () => {
-      data.vessel_weight = undefined;
+      withVessel(undefined);
       await component.calculateBrewBeverageQuantity();
 
       expect(vesselGiven()).toBe(0);

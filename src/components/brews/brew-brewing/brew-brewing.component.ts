@@ -71,12 +71,7 @@ import {
   brewFieldLayout,
   EMPTY_BREW_FIELD_LAYOUT,
 } from '../../../brew-session/rules/brewFieldLayout';
-import {
-  storedBrewTexts,
-  StoredVessel,
-  storedVessels,
-  vesselLabel,
-} from '../../../brew-session/rules/brewSuggestions';
+import { storedBrewTexts } from '../../../brew-session/rules/brewSuggestions';
 import {
   GraphDeviceState,
   graphDeviceStep,
@@ -375,9 +370,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     storedBrewTexts(this.uiBrewStorage.getAllEntries(), 'pressure_profile');
   public readonly storedCoffeeTypes = (): string[] =>
     storedBrewTexts(this.uiBrewStorage.getAllEntries(), 'coffee_type');
-  public readonly storedVessels = (): StoredVessel[] =>
-    storedVessels(this.uiBrewStorage.getAllEntries());
-  public readonly vesselLabel = vesselLabel;
 
   protected readonly MILL_FUNCTION_PIPE_ENUM = MILL_FUNCTION_PIPE_ENUM;
 
@@ -1074,11 +1066,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.checkChanges();
   }
 
+  /** The empty weight of the vessel of the brew, 0 without one. */
+  private vesselWeight(): number {
+    const weight = this.data.getVessel()?.weight ?? 0;
+    return weight > 0 ? weight : 0;
+  }
+
   public bluetoothScaleSetBrewBeverageQuantityWeight() {
-    let vesselWeight: number = 0;
-    if (this.data.vessel_weight > 0) {
-      vesselWeight = this.data.vessel_weight;
-    }
+    const vesselWeight = this.vesselWeight();
     this.measured.add('brew_beverage_quantity');
     this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
       this.getActualBluetoothWeight() - vesselWeight,
@@ -1797,17 +1792,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async calculateBrewBeverageQuantity() {
-    let vesselWeight: number = 0;
-    if (this.data.vessel_weight > 0) {
-      vesselWeight = this.data.vessel_weight;
-    }
     const modal = await this.modalController.create({
       component: BrewBeverageQuantityCalculatorComponent,
       cssClass: 'popover-actions',
       breakpoints: [0, 0.5, 1],
       initialBreakpoint: 0.5,
       componentProps: {
-        vesselWeight: vesselWeight,
+        vesselWeight: this.vesselWeight(),
       },
       id: BrewBeverageQuantityCalculatorComponent.COMPONENT_ID,
     });
@@ -2166,8 +2157,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         checkData.default_last_coffee_parameters.vessel) ||
       (_template === true && checkData.repeat_coffee_parameters.vessel)
     ) {
-      this.data.vessel_name = brew.vessel_name;
-      this.data.vessel_weight = brew.vessel_weight;
+      this.data.vessel = brew.vessel;
     }
     if (
       (_template === false &&

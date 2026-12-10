@@ -36,6 +36,8 @@ export interface BrewShareSource {
     | 'visible_list_view_parameters'
   >;
   readonly millName: string;
+  /** The vessel of the brew, when it has one that is stored. */
+  readonly vessel?: { readonly name: string; readonly weight: number };
   /** The burrs beside the grind size, '' where the brew shows none. */
   readonly burrName?: string;
   /**
@@ -175,8 +177,8 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   );
   add(
     'BREW_DATA_VESSEL_NAME_WEIGHT',
-    brew.vessel_name !== '' && visible('vessel'),
-    brew.vessel_name ? `${brew.vessel_name} / ${brew.vessel_weight}` : '',
+    source.vessel !== undefined && visible('vessel'),
+    source.vessel ? `${source.vessel.name} / ${source.vessel.weight}` : '',
   );
   add(
     'BREW_DATA_TEMPERATURE_TIME',
