@@ -7,6 +7,7 @@ import {
   brewAction,
   brewField,
   openAddBrew,
+  vesselField,
   WATER,
 } from './support/brew-form';
 import {
@@ -406,9 +407,10 @@ test('the parameters of a method hide its fields but keep graph and timer until 
   });
 
   const expectOwnParameters = async () => {
-    for (const name of ['Profile', 'Vessel', 'Coffee Type']) {
+    for (const name of ['Profile', 'Coffee Type']) {
       await expect(brewField(page, name), name).toHaveCount(0);
     }
+    await expect(vesselField(page)).toHaveCount(0);
     // Without any timed field the graph and the timer stay with the devices.
     await expect(button(page, 'Start timer')).toBeVisible();
     await expect(button(page, 'Choose reference graph')).toBeVisible();
@@ -419,7 +421,7 @@ test('the parameters of a method hide its fields but keep graph and timer until 
     // The suggestion fields in the stored order: profile and vessel of the
     // recipe, the coffee type after the time.
     await expectAbove(page, [
-      brewField(page, 'Vessel'),
+      vesselField(page),
       brewField(page, 'Profile'),
       brewField(page, 'Time'),
       brewField(page, 'Coffee Type'),
