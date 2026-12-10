@@ -72,7 +72,7 @@ export class StatisticRangeRowComponent {
     const hint = rangeHint(
       texts,
       range,
-      Math.floor(Date.now() / 1000),
+      this.store.now(),
       this.store.since()[this.place()],
     );
     const word = texts.translate(RANGE_WORDS[range.mode]);

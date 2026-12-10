@@ -257,6 +257,31 @@ export function markHeights(
   return result;
 }
 
+/**
+ * The sentence above the brews per day of one month, `values` its days up to
+ * today: "November 2026, the last full month: on average 2.8 brews a day, at
+ * most 5." `when` says whether it is the last full month or still running.
+ */
+export function monthDaysSummary(
+  values: readonly number[],
+  month: string,
+  when: 'last' | 'running' | 'other',
+): TranslatedText {
+  const max = Math.max(0, ...values);
+  if (max === 0) {
+    return EMPTY;
+  }
+  const sum = values.reduce((all, value) => all + value, 0);
+  return {
+    key: {
+      last: 'STATISTIC_SAY_DAY_MEAN_LAST',
+      running: 'STATISTIC_SAY_DAY_MEAN_NOW',
+      other: 'STATISTIC_SAY_DAY_MEAN',
+    }[when],
+    params: { month, mean: Math.round((sum / values.length) * 10) / 10, max },
+  };
+}
+
 /** The year all `times` lie in, to name it once; undefined across years. */
 export function oneYear(times: readonly number[]): string | undefined {
   const years = new Set(times.map((time) => moment.unix(time).format('YYYY')));

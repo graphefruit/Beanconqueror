@@ -12,6 +12,7 @@ import {
   DayCount,
   historySummary,
   markHeights,
+  monthDaysSummary,
   oneYear,
   perDayTable,
   ratingHasStar,
@@ -524,6 +525,16 @@ function runningMonth(at: number, now: number): boolean {
   return moment.unix(at).isSame(moment.unix(now), 'month');
 }
 
+/** Whether the month of `at` is still running, the last full one or older. */
+function monthWhen(at: number, now: number): 'running' | 'last' | 'other' {
+  if (runningMonth(at, now)) {
+    return 'running';
+  }
+  return runningMonth(moment.unix(at).add(1, 'month').unix(), now)
+    ? 'last'
+    : 'other';
+}
+
 function perDayTableView(context: ViewContext): TableView {
   const { texts } = context;
   const rows = perDayTable(context.brewDays(), context.range, context.now);
@@ -546,6 +557,40 @@ function perDayTableView(context: ViewContext): TableView {
   };
 }
 
+/**
+ * Of all time the days drawn are one month, and the sentence says it; of a
+ * period it says the days with brews.
+ */
+function columnsSay(
+  data: ColumnsData,
+  context: ViewContext,
+  months: ReturnType<typeof monthsOf>,
+  label: (at: number) => string,
+): TranslatedText {
+  const values = data.points.map((point) => point.value);
+  const times = data.points.map((point) => point.at);
+  const empty = values.length === 0;
+  if (data.unit === 'day' && context.range.mode === 'ALL' && !empty) {
+    return monthDaysSummary(
+      values,
+      monthLabel(times[0]),
+      monthWhen(times[0], context.now),
+    );
+  }
+  return seriesSummary(
+    (data.unit === 'day'
+      ? context.brewDays().map((day) => ({ at: day.at, value: day.count }))
+      : data.points
+    ).map((point) => ({ label: label(point.at), value: point.value })),
+    data.unit,
+    months.total(amountText(data.quantity, data.total)),
+    bracketed(data.quantity),
+    data.unit === 'month' &&
+      !empty &&
+      runningMonth(times[times.length - 1], context.now),
+  );
+}
+
 function columnsView(
   id: ChartCardId,
   data: ColumnsData,
@@ -558,27 +603,10 @@ function columnsView(
   const label = (at: number) =>
     data.unit === 'month' ? months.label(at) : dayLabel(texts, at);
   const empty = values.length === 0;
-  // The days drawn are the last ones of all time; the sentence counts all.
-  const said = (
-    data.unit === 'day'
-      ? context.brewDays().map((day) => ({ at: day.at, value: day.count }))
-      : data.points
-  ).map((point) => ({ label: label(point.at), value: point.value }));
   return {
     id,
     title: texts.translate(CARD_TITLES[id]),
-    say: words(
-      texts,
-      seriesSummary(
-        said,
-        data.unit,
-        months.total(amountText(data.quantity, data.total)),
-        bracketed(data.quantity),
-        data.unit === 'month' &&
-          !empty &&
-          runningMonth(times[times.length - 1], context.now),
-      ),
-    ),
+    say: words(texts, columnsSay(data, context, months, label)),
     columns: empty
       ? undefined
       : columnsOf(

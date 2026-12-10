@@ -15,6 +15,24 @@ describe('StatisticRangeStore', () => {
     expect(store.range()).toEqual({ mode: 'LAST_MONTH', start: 1, end: 2 });
   });
 
+  it('takes today anew with each period and each entering of a page', () => {
+    jasmine.clock().install().mockDate(new Date('2026-03-31T23:59:00'));
+    try {
+      const store = TestBed.inject(StatisticRangeStore);
+      const march = store.now();
+      jasmine.clock().tick(2 * 60 * 1000);
+      expect(store.now()).toBe(march);
+
+      store.enter('/home/profile/statistic/brews');
+      expect(store.now()).toBe(march + 120);
+      jasmine.clock().tick(60 * 1000);
+      store.set({ mode: 'ALL', start: null, end: null });
+      expect(store.now()).toBe(march + 180);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
   it('goes back to all time when the statistics are entered from outside', () => {
     const store = TestBed.inject(StatisticRangeStore);
     store.set({ mode: 'LAST_MONTH', start: 1, end: 2 });

@@ -7,8 +7,10 @@ import {
   countByValue,
   historySummary,
   markHeights,
+  monthDaysSummary,
   oneYear,
   perDayTable,
+  ratingHasStar,
   ratingsByCountry,
   restLine,
   seriesSummary,
@@ -103,6 +105,26 @@ describe('statistic chart rules', () => {
     });
   });
 
+  describe('monthDaysSummary', () => {
+    it('says the mean per day and the highest day of the month drawn', () => {
+      expect(
+        monthDaysSummary([3, 2, 4, 0, 5, 3], 'November 2026', 'last'),
+      ).toEqual({
+        key: 'STATISTIC_SAY_DAY_MEAN_LAST',
+        params: { month: 'November 2026', mean: 2.8, max: 5 },
+      });
+      expect(monthDaysSummary([1, 0, 0], 'December 2026', 'running').key).toBe(
+        'STATISTIC_SAY_DAY_MEAN_NOW',
+      );
+      expect(monthDaysSummary([1, 1], 'May 2025', 'other').key).toBe(
+        'STATISTIC_SAY_DAY_MEAN',
+      );
+      expect(monthDaysSummary([0, 0], 'May 2025', 'other').key).toBe(
+        'STATISTIC_SAY_EMPTY',
+      );
+    });
+  });
+
   describe('chartSummary', () => {
     const total = { key: 'STATISTIC_QTY_BEANS_OTHER', params: { count: 41 } };
 
@@ -156,6 +178,32 @@ describe('statistic chart rules', () => {
           5,
         ).key,
       ).toBe('STATISTIC_SAY_RATING_TIE');
+    });
+
+    it('says a rating above a scale of 5 in points, of one country and of a tie too', () => {
+      expect(ratingHasStar(5)).toBeTrue();
+      expect(ratingHasStar(6)).toBeFalse();
+      const rating = (rows: { label: string; value: number }[], max: number) =>
+        chartSummary(rows, 'rating', undefined, max).key;
+
+      expect(rating([{ label: 'Kenya', value: 8.5 }], 10)).toBe(
+        'STATISTIC_SAY_RATING_POINTS_ONE',
+      );
+      expect(
+        rating(
+          [
+            { label: 'Kenya', value: 8.5 },
+            { label: 'Peru', value: 8.5 },
+          ],
+          10,
+        ),
+      ).toBe('STATISTIC_SAY_RATING_POINTS_TIE');
+      expect(rating([{ label: 'Kenya', value: 4 }], 5)).toBe(
+        'STATISTIC_SAY_RATING_ONE',
+      );
+      expect(rating([{ label: 'Kenya', value: 5.5 }], 6)).toBe(
+        'STATISTIC_SAY_RATING_POINTS_ONE',
+      );
     });
 
     it('says that there is nothing without rows', () => {

@@ -479,9 +479,6 @@ describe('statistic views', () => {
         perDay,
         context({ brewDays: () => days }),
       );
-      expect(view.say).toBe(
-        '6 brews on 2 days, most on 01.12.2025 (4); last 2 on 10.03.2026.',
-      );
       expect(view.table?.head).toEqual(['Month', 'Count', 'Mean per day']);
       expect(view.table?.rows[0]).toEqual({
         label: 'December 2025',
@@ -497,30 +494,48 @@ describe('statistic views', () => {
       expect(short.table?.rows[0].label).toBe('10.03.2026');
     });
 
-    it('says the brews per day of the whole period, not only of the days drawn', () => {
+    it('says of all time the mean and the highest day of the month drawn, of a period its days with brews', () => {
       const days = [
         { at: at('2025-06-01T10:00:00'), count: 5 },
-        { at: at('2026-03-10T10:00:00'), count: 2 },
+        { at: at('2026-02-10T10:00:00'), count: 2 },
       ];
-      const view = chartView(
-        'brews.perDay',
-        {
-          kind: 'columns',
-          unit: 'day',
-          quantity: 'brews',
-          points: [
-            { at: at('2026-03-09T00:00:00'), value: 0 },
-            { at: at('2026-03-10T10:00:00'), value: 2 },
-            { at: at('2026-03-11T00:00:00'), value: 0 },
-          ],
-          total: 7,
-        },
-        context({ brewDays: () => days }),
+      const february = (start: string, length: number): ColumnsData => ({
+        kind: 'columns',
+        unit: 'day',
+        quantity: 'brews',
+        points: Array.from({ length }, (_, day) => ({
+          at: moment(start).add(day, 'days').unix(),
+          value: day === 9 ? 2 : day === 10 ? 1 : 0,
+        })),
+        total: 7,
+      });
+      const say = (data: ColumnsData, fields: Partial<ViewContext> = {}) =>
+        chartView(
+          'brews.perDay',
+          data,
+          context({ brewDays: () => days, ...fields }),
+        ).say;
+
+      expect(say(february('2026-02-01T00:00:00', 28))).toBe(
+        'February 2026, the last full month: on average 0.1 brews a day, at most 2.',
       );
-      expect(view.say).toBe(
-        '7 brews on 2 days, most on 01.06.2025 (5); last 2 on 10.03.2026.',
+      expect(say(february('2026-03-01T00:00:00', 15))).toBe(
+        'March 2026 so far: on average 0.2 brews a day, at most 2.',
       );
-      expect(view.columns?.length).toBe(3);
+      expect(say(february('2026-01-01T00:00:00', 31))).toBe(
+        'January 2026: on average 0.1 brews a day, at most 2.',
+      );
+      expect(
+        say(february('2026-02-01T00:00:00', 28), {
+          range: {
+            mode: 'CUSTOM',
+            start: at('2025-06-01T00:00:00'),
+            end: null,
+          },
+        }),
+      ).toBe(
+        '7 brews on 2 days, most on 01.06.2025 (5); last 2 on 10.02.2026.',
+      );
     });
 
     it('names the year below the months where it changes, across years', () => {

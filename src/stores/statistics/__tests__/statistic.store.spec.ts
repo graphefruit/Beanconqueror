@@ -291,16 +291,16 @@ describe('StatisticStore', () => {
     ]);
   });
 
-  it('counts the brews of every month up to today, those without a brew as 0, and of the last 30 days', () => {
+  it('counts the brews of every month up to today, those without a brew as 0, and of all time the days of the last full month', () => {
     const total = store.charts['brews.total']() as ColumnsData;
     expect(total.points.map((point) => point.value)).toEqual([
       1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2,
     ]);
     expect(total.unit).toBe('month');
     const perDay = store.charts['brews.perDay']() as ColumnsData;
-    expect(perDay.points.length).toBe(30);
+    expect(perDay.points.length).toBe(28);
     expect(perDay.points.filter((point) => point.value > 0)).toEqual([
-      { at: at('2026-03-10T10:00:00'), value: 2 },
+      { at: at('2026-02-10T10:00:00'), value: 1 },
     ]);
     expect(store.brewDays().map((day) => day.count)).toEqual([1, 1, 2]);
 
@@ -373,9 +373,35 @@ describe('StatisticStore', () => {
     facts.set(toBrewFacts(many));
     const perDay = store.charts['brews.perDay']() as ColumnsData;
 
-    expect(perDay.points.length).toBe(30);
+    // February, the last full month.
+    expect(perDay.points.length).toBe(28);
     expect(perDay.total).toBe(31);
     expect(perDay.total).toBe(store.general['general.cups']());
+  });
+
+  it('charts of all time from the first brew since 2015 to today, a time of legacy data in milliseconds or 0 only in the sums', () => {
+    const legacy = (unix: number) => {
+      const entry = new Brew();
+      entry.config.unix_timestamp = unix;
+      return entry;
+    };
+    facts.set(
+      toBrewFacts([
+        legacy(0),
+        brew('2026-01-10T10:00:00', {}),
+        legacy(at('2026-02-10T10:00:00') * 1000),
+      ]),
+    );
+    const total = store.charts['brews.total']() as ColumnsData;
+
+    expect(
+      total.points.map((point) => moment.unix(point.at).format('YYYY-MM')),
+    ).toEqual(['2026-01', '2026-02', '2026-03']);
+    expect(total.total).toBe(3);
+    expect(store.since().brews).toBe(at('2026-01-10T10:00:00'));
+    expect(store.brewDays().map((day) => day.at)).toEqual([
+      at('2026-01-10T10:00:00'),
+    ]);
   });
 
   it('adds the months up to the quantity of General, rounded only when shown', () => {

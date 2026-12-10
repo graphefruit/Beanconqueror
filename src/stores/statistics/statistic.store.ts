@@ -9,9 +9,10 @@ import { BrewStatsStore } from '../brews/brew-stats.store';
 import {
   allTimeStart,
   BrewFact,
-  BrewGroup,
   brewTotals,
   calendarGroups,
+  chartable,
+  dayChartMonth,
   equipmentByUuid,
   equipmentName,
   factsInPeriod,
@@ -88,13 +89,6 @@ export type ChartData = BarsData | ColumnsData | HistoryData;
 export type GeneralCardId = (typeof STATISTIC_CARDS.general)[number];
 export type ChartCardId = Exclude<StatisticCardId, GeneralCardId>;
 
-/** The days of all time drawn; the table and the sentence count all. */
-const DAYS_OF_ALL_TIME = 30;
-
-function finite(groups: readonly BrewGroup[]): readonly BrewGroup[] {
-  return groups.filter((group) => Number.isFinite(group.at));
-}
-
 /**
  * The numbers and charts of the statistics pages for the chosen period. Each
  * number and chart is its own computed and is worked out only when a page
@@ -112,6 +106,8 @@ export class StatisticStore {
   private readonly usage = inject(BeanUsageStore).usage;
   private readonly settings = inject(SettingsStore).settings;
   public readonly range = inject(StatisticRangeStore).range;
+  /** Today, as the pages take it. */
+  public readonly now = inject(StatisticRangeStore).now;
 
   private readonly statistics = computed(() => this.settings().statistics);
   public readonly beanScope = computed((): StatisticBeanScope =>
@@ -140,7 +136,7 @@ export class StatisticStore {
   /** Since when all time counts, for "since March 2019": see `allTimeStart`. */
   public readonly since = computed(() =>
     allTimeStart(
-      this.brewStats.facts().find((fact) => Number.isFinite(fact.at))?.at,
+      this.brewStats.facts().find((fact) => chartable(fact.at, this.now()))?.at,
       firstBeanAt(this.beans(), this.beanDateField()),
     ),
   );
@@ -152,15 +148,18 @@ export class StatisticStore {
   /** Every month of the period, also those without a brew. */
   private readonly shownMonths = computed(() =>
     calendarGroups(
-      finite(groupByPeriod(this.brewsInRange(), 'month')),
+      groupByPeriod(this.brewsInRange(), 'month'),
       'month',
       this.range(),
-      Math.floor(Date.now() / 1000),
-      { since: this.since().brews },
+      this.now(),
+      this.since().brews,
     ),
   );
+  /** The days with brews of the period that can stand in a chart. */
   private readonly days = computed(() =>
-    finite(groupByPeriod(this.brewsInRange(), 'day')),
+    groupByPeriod(this.brewsInRange(), 'day').filter((group) =>
+      chartable(group.at, this.now()),
+    ),
   );
 
   private readonly millsByUuid = computed(() => equipmentByUuid(this.mills()));
@@ -256,12 +255,15 @@ export class StatisticStore {
       kind: 'columns',
       unit: 'day',
       quantity: 'brews',
+      // Of all time one month, as a period with all its days is too long.
       points: calendarGroups(
         this.days(),
         'day',
-        this.range(),
-        Math.floor(Date.now() / 1000),
-        { since: this.since().brews, last: DAYS_OF_ALL_TIME },
+        this.range().mode === 'ALL'
+          ? (dayChartMonth(this.days(), this.now()) ?? this.range())
+          : this.range(),
+        this.now(),
+        this.since().brews,
       ).map((group) => ({ at: group.at, value: group.facts.length })),
       total: this.totals().brews,
     })),
