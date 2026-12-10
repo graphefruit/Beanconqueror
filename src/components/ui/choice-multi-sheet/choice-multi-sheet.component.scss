@@ -1,9 +1,5 @@
-ion-searchbar.search {
-  --background: var(--bq-surface-icon);
-  --border-radius: var(--bq-radius-tile);
-  --box-shadow: none;
-  min-height: var(--bq-touch-target);
-  padding: var(--bq-space-2) var(--bq-gutter);
+ion-searchbar.bq-field.search {
+  padding-bottom: var(--bq-space-2);
 }
 
 // The first card sits right under the head, as in the concept's sheets.

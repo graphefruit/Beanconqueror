@@ -1,3 +1,5 @@
+import { isEqual } from 'lodash';
+
 import {
   GrindScaleKind,
   IGrindScale,
@@ -125,7 +127,8 @@ export function scaleKinds(
 /**
  * The example below the scale: its middle setting, where the preview
  * starts, explained; from the model (`model`, its scale) while the scale is
- * of its kind. Undefined for free text.
+ * still the model's, since a changed scale shows values the model never has.
+ * Undefined for free text.
  */
 export function scaleExample(
   scale: IGrindScale,
@@ -140,7 +143,11 @@ export function scaleExample(
   return example
     ? {
         key:
-          model?.kind === scale.kind
+          model &&
+          isEqual(
+            grindScaleOf({ grind_scale: model }),
+            grindScaleOf({ grind_scale: scale }),
+          )
             ? 'MILL_SCALE_EXAMPLE_MODEL'
             : 'MILL_SCALE_EXAMPLE',
         example,

@@ -1,3 +1,4 @@
+import { SEARCH_FROM } from '../../data/search';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { hasPhotos } from '../beans/bean-rules';
@@ -205,9 +206,6 @@ export interface MillPickSections<C> {
   /** From 9 grinders on, the chooser searches. */
   readonly searchable: boolean;
 }
-
-/** From this many grinders on, the chooser offers a search (V4 K10). */
-const SEARCH_FROM = 9;
 
 /**
  * The grinder chooser (V4 K10 frame 16): on top the grinders last used with

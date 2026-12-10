@@ -188,6 +188,16 @@ describe('MillScaleComponent', () => {
     expect(element().textContent).not.toContain('More scales');
   });
 
+  it('keeps µm in sight without a "More scales" button that cannot close while it is chosen', () => {
+    show({ kind: 'micron', step: 10, min: 0, max: 1000 });
+    expect(
+      [...element().querySelectorAll('button')].some(
+        (one) => one.textContent?.trim() === 'More scales',
+      ),
+    ).toBeFalse();
+    expect(radio('µm').getAttribute('aria-checked')).toBe('true');
+  });
+
   it('explains the middle setting below the settings, from the model when it has this kind', () => {
     expect(element().querySelector('.example')?.textContent?.trim()).toBe(
       'Example: “25”, smaller is finer',

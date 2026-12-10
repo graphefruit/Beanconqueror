@@ -2067,6 +2067,8 @@
     "MILL_GRIND_COARSER": "Gröber",
     "MILL_SEARCH": "Mühlen durchsuchen",
     "MILL_SEARCH_NONE": "Keine Mühle zu „{{query}}“.",
+    "SEARCH_HITS_ONE": "{{count}} Treffer",
+    "SEARCH_HITS_OTHER": "{{count}} Treffer",
     "MILL_UNARCHIVE": "Zurückholen",
     "MILL_ARCHIVED_UNDO": "„{{name}}“ archiviert",
     "MILL_UNARCHIVED_UNDO": "„{{name}}“ zurückgeholt",
@@ -2608,6 +2610,7 @@
     "PREPARATION_FORM_TOOLS_SUMMARY": "{{chosen}} von {{offered}}: {{names}}",
     "PREPARATION_FORM_TOOLS_DONE": "Fertig",
     "PREPARATION_FORM_TOOLS_SEARCH": "Suchen",
+    "PREPARATION_FORM_TOOLS_SEARCH_NONE": "Kein Zubehör zu „{{query}}“.",
     "PREPARATION_FORM_TOOLS_CHOSEN": "Gewählt · {{count}}",
     "PREPARATION_FORM_TOOLS_RECENT": "Zuletzt mit dieser Zubereitung",
     "PREPARATION_FORM_TOOLS_ALL": "Alle",
@@ -2987,8 +2990,6 @@
         "ALSO": "auch: {{word}}",
         "OPEN_IN_SETTINGS": "{{name}} in den Einstellungen öffnen",
         "NO_HITS": "Keine Einstellung passt zu „{{query}}“.",
-        "HITS_ONE": "{{count}} Treffer",
-        "HITS_OTHER": "{{count}} Treffer",
         "CURRENT": "aktuell"
     },
     "SETTINGS_SECTION": {

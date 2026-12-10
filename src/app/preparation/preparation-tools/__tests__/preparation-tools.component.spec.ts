@@ -21,6 +21,8 @@ import {
 } from '../../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../../components/ui/delete-sheet/delete-sheet.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { HITS_ANNOUNCE_DELAY_MS } from '../../../../services/a11y/announce-hits';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
@@ -53,6 +55,7 @@ describe('PreparationToolsComponent', () => {
   let dismiss: jasmine.Spy;
   let runner: jasmine.SpyObj<PreparationActionRunner>;
   let hidden: ReturnType<typeof signal<ReadonlySet<string>>>;
+  let announce: jasmine.Spy;
 
   const element = () => fixture.nativeElement as HTMLElement;
   const rows = () =>
@@ -61,6 +64,7 @@ describe('PreparationToolsComponent', () => {
     );
 
   beforeEach(() => {
+    announce = jasmine.createSpy('announce');
     entries = signal([
       storedPreparation('p1', {
         tools: [
@@ -116,6 +120,7 @@ describe('PreparationToolsComponent', () => {
         { provide: PopoverController, useValue: {} },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         { provide: UIToast, useValue: { undoSeconds: () => 8 } },
+        { provide: Announcer, useValue: { announce } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -170,6 +175,26 @@ describe('PreparationToolsComponent', () => {
     fixture.detectChanges();
     // The archived "Filter 1" shows among the hits without opening the archive.
     expect(rows()).toEqual(['Filter 1 1 brew']);
+    // Its row is then only their title: no button that would not close.
+    expect(
+      element().querySelector('.archive ion-item[aria-expanded]'),
+    ).toBeNull();
+    expect(element().querySelector('.archive h2')?.textContent?.trim()).toBe(
+      'Archive · 1 accessory',
+    );
+    await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
+    expect(announce).toHaveBeenCalledWith('1 result');
+
+    search.dispatchEvent(
+      new CustomEvent('ionInput', { detail: { value: 'grinder' } }),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element().querySelector('.none')?.textContent?.trim()).toBe(
+      'No accessory matches “grinder”.',
+    );
+    await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
+    expect(announce).toHaveBeenCalledWith('No accessory matches “grinder”.');
   });
 
   it('opens the sheet of an accessory', () => {

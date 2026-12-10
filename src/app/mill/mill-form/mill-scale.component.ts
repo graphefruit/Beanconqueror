@@ -99,21 +99,24 @@ let nextId = 0;
       />
       @if (kinds().more.length > 0) {
         <div>
-          <button
-            type="button"
-            class="more"
-            [attr.aria-expanded]="moreOpen()"
-            [attr.aria-controls]="moreId"
-            (click)="moreShown.set(!moreOpen())"
-          >
-            {{ 'MILL_SCALE_MORE' | translate }}
-            <ion-icon
-              [name]="
-                moreOpen() ? 'chevron-up-outline' : 'chevron-down-outline'
-              "
-              aria-hidden="true"
-            />
-          </button>
+          <!-- While µm is chosen it stays in sight; a button could not close it. -->
+          @if (!moreChosen()) {
+            <button
+              type="button"
+              class="more"
+              [attr.aria-expanded]="moreShown()"
+              [attr.aria-controls]="moreId"
+              (click)="moreShown.set(!moreShown())"
+            >
+              {{ 'MILL_SCALE_MORE' | translate }}
+              <ion-icon
+                [name]="
+                  moreShown() ? 'chevron-up-outline' : 'chevron-down-outline'
+                "
+                aria-hidden="true"
+              />
+            </button>
+          }
           @if (moreOpen()) {
             <app-chip-group
               class="more-kinds"
@@ -244,9 +247,13 @@ export class MillScaleComponent {
     return { main: kindOptions(kinds.main), more: kindOptions(kinds.more) };
   });
   protected readonly moreShown = signal(false);
+  /** A kind of "More scales" is chosen, so they show without a button. */
+  protected readonly moreChosen = computed(() =>
+    this.kinds().more.some((kind) => kind.value === this.scale().kind),
+  );
   /** "More scales" is open when asked, and while its kind is chosen. */
   protected readonly moreOpen = computed(
-    () => this.moreShown() || this.scale().kind === 'micron',
+    () => this.moreShown() || this.moreChosen(),
   );
   protected readonly infoId = `mill-scale-info-${nextId++}`;
   protected readonly moreId = `mill-scale-more-${nextId++}`;

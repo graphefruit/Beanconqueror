@@ -42,10 +42,11 @@ import {
   ActionSheetComponent,
   sheetGroupsOf,
 } from '../../../components/ui/action-sheet/action-sheet.component';
-import { SEARCH_FROM } from '../../../components/ui/choice-multi-sheet/choice-multi-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
+import { SEARCH_FROM } from '../../../data/search';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
+import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
@@ -162,11 +163,11 @@ export class PreparationToolsComponent {
   protected readonly searchable = computed(
     () => this.rows().length >= SEARCH_FROM,
   );
-  private readonly searchText = computed(() =>
+  protected readonly searchText = computed(() =>
     this.searchable() ? this.query().trim() : '',
   );
   /** The rows found; while searching the archived hits show as well. */
-  private readonly found = computed(() =>
+  protected readonly found = computed(() =>
     toolsMatching(this.rows(), this.searchText()),
   );
   protected readonly archiveShown = computed(
@@ -189,6 +190,21 @@ export class PreparationToolsComponent {
       pencilOutline,
       trashOutline,
     });
+    announceHits(
+      () => this.query(),
+      () => {
+        const query = this.searchText();
+        if (query === '') {
+          return undefined;
+        }
+        const count = this.found().length;
+        return count === 0
+          ? (this.translate.instant('PREPARATION_FORM_TOOLS_SEARCH_NONE', {
+              query,
+            }) as string)
+          : hitsText(this.translate, count);
+      },
+    );
   }
 
   protected async back(): Promise<void> {

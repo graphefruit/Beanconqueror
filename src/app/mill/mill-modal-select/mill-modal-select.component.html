@@ -19,6 +19,9 @@
       [value]="query()"
       (ionInput)="query.set($event.detail.value ?? '')"
     />
+    @if (searching() && groups().length === 0) {
+      <p class="none">{{ 'MILL_SEARCH_NONE' | translate: { query: query().trim() } }}</p>
+    }
   }
   @if (multiple()) {
     @for (group of groups(); track group.title) {
@@ -27,7 +30,7 @@
       }
       <ion-list class="bq-rows" inset>
         @for (choice of group.choices; track choice.mill.config.uuid) {
-          <ion-item tappable>
+          <ion-item tappable [class.chosen]="multipleSelection()[choice.mill.config.uuid]">
             <ion-checkbox
               justify="start"
               label-placement="end"
@@ -51,7 +54,7 @@
         <ion-list class="bq-rows" inset>
           @for (choice of group.choices; track choice.mill.config.uuid) {
             @for (burr of choice.burrs; track burr.burr) {
-              <ion-item tappable>
+              <ion-item tappable [class.chosen]="burr.key === radioSelection()">
                 <ion-radio justify="start" label-placement="end" [value]="burr.key" (click)="retap(burr.key)">
                   <div class="choice-label">{{ burr.label }}</div>
                   <p>
@@ -62,7 +65,7 @@
                 <ng-container [ngTemplateOutlet]="millThumbnailCard" [ngTemplateOutletContext]="{ choice }" />
               </ion-item>
             } @empty {
-              <ion-item tappable>
+              <ion-item tappable [class.chosen]="choice.mill.config.uuid === radioSelection()">
                 <ion-radio
                   justify="start"
                   label-placement="end"

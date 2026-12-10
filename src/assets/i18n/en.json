@@ -2067,6 +2067,8 @@
     "MILL_GRIND_COARSER": "Coarser",
     "MILL_SEARCH": "Search grinders",
     "MILL_SEARCH_NONE": "No grinder matches “{{query}}”.",
+    "SEARCH_HITS_ONE": "{{count}} result",
+    "SEARCH_HITS_OTHER": "{{count}} results",
     "MILL_UNARCHIVE": "Restore",
     "MILL_ARCHIVED_UNDO": "“{{name}}” archived",
     "MILL_UNARCHIVED_UNDO": "“{{name}}” restored",
@@ -2608,6 +2610,7 @@
     "PREPARATION_FORM_TOOLS_SUMMARY": "{{chosen}} of {{offered}}: {{names}}",
     "PREPARATION_FORM_TOOLS_DONE": "Done",
     "PREPARATION_FORM_TOOLS_SEARCH": "Search",
+    "PREPARATION_FORM_TOOLS_SEARCH_NONE": "No accessory matches “{{query}}”.",
     "PREPARATION_FORM_TOOLS_CHOSEN": "Chosen · {{count}}",
     "PREPARATION_FORM_TOOLS_RECENT": "Last used with this preparation",
     "PREPARATION_FORM_TOOLS_ALL": "All",
@@ -2987,8 +2990,6 @@
         "ALSO": "also: {{word}}",
         "OPEN_IN_SETTINGS": "Open {{name}} in the settings",
         "NO_HITS": "No setting matches “{{query}}”.",
-        "HITS_ONE": "{{count}} result",
-        "HITS_OTHER": "{{count}} results",
         "CURRENT": "current"
     },
     "SETTINGS_SECTION": {

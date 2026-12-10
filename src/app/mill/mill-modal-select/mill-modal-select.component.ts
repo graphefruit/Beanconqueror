@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   linkedSignal,
@@ -35,6 +36,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
 import { FormatDatePipe } from '../../../pipes/formatDate';
+import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   burrChoices,
@@ -91,6 +93,7 @@ export class MillModalSelectComponent {
   private readonly millStore = inject(MillStore);
   private readonly brewUsageStore = inject(BrewUsageStore);
   private readonly settings = inject(SettingsStore).settings;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   public static COMPONENT_ID = 'mill-modal-select';
 
@@ -163,6 +166,9 @@ export class MillModalSelectComponent {
     this.groups().flatMap((group) => group.choices),
   );
   protected readonly dateFormat = computed(() => this.settings().date_format);
+  protected readonly searching = computed(
+    () => this.sections().searchable && this.query().trim() !== '',
+  );
 
   /** The rows of the burrs of a grinder, in the brew form from two on. */
   private burrRows<C extends MillChoice<BurrMill & { readonly name: string }>>(
@@ -218,6 +224,26 @@ export class MillModalSelectComponent {
 
   public constructor() {
     addIcons({ closeOutline });
+    announceHits(
+      () => this.query(),
+      () => {
+        if (!this.searching()) {
+          return undefined;
+        }
+        const count = this.offered().length;
+        const query = this.query().trim();
+        return count === 0
+          ? (this.translate.instant('MILL_SEARCH_NONE', { query }) as string)
+          : hitsText(this.translate, count);
+      },
+    );
+  }
+
+  /** Ionic calls it once the sheet is shown: the chosen row is in sight. */
+  public ionViewDidEnter(): void {
+    this.host.nativeElement
+      .querySelector('ion-item.chosen')
+      ?.scrollIntoView({ block: 'nearest' });
   }
 
   public tick(uuid: string, ticked: boolean): void {

@@ -201,7 +201,7 @@ describe('mill form rules', () => {
       });
     });
 
-    it('names the model while the scale is of its kind', () => {
+    it("names the model only while the scale is the model's", () => {
       expect(scaleExample(J_MAX, J_MAX, 'en')).toEqual({
         key: 'MILL_SCALE_EXAMPLE_MODEL',
         example: {
@@ -210,6 +210,9 @@ describe('mill form rules', () => {
         },
       });
       expect(scaleExample(CLICKS, J_MAX, 'en')?.key).toBe('MILL_SCALE_EXAMPLE');
+      expect(scaleExample({ ...J_MAX, turns: 4 }, J_MAX, 'en')?.key).toBe(
+        'MILL_SCALE_EXAMPLE',
+      );
     });
 
     it('has none for free text', () => {
