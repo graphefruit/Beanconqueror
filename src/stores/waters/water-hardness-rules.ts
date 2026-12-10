@@ -1,5 +1,7 @@
+import { WATER_TYPES } from '../../enums/water/waterTypes';
 import { parseAmount, WaterAmount } from './water-card-rules';
 import { WaterDraft } from './water-form-rules';
+import { WATER_PRESETS } from './water-presets';
 
 /**
  * Total hardness in mmol/l from calcium and magnesium in mg/l, the formula of
@@ -20,9 +22,11 @@ const PER_MMOL: Readonly<
 
 /**
  * The general hardness the form can take from calcium and magnesium (V4 K3):
- * in the unit of the hardness field, rounded as it is shown. Undefined when
- * calcium or magnesium is missing or not in mg/l, when the hardness has no
- * unit of hardness, or when the field holds that value already.
+ * in the unit of the hardness field, rounded as it is shown; mg/l of calcium
+ * carbonate are ppm, and a hardness without a unit is given in mg/l.
+ * Undefined when calcium or magnesium is missing or not in mg/l, when the
+ * field holds that value already, or for a profile of a maker, whose given
+ * hardness holds (Third Wave Water gives 220 mg/l, the formula 503).
  */
 export function hardnessFromIons(
   draft: Pick<
@@ -34,12 +38,16 @@ export function hardnessFromIons(
     | 'general_hardness'
     | 'general_hardness_type'
   >,
-): number | undefined {
-  const unit = PER_MMOL[draft.general_hardness_type];
+  type?: WATER_TYPES,
+): { value: number; unit: string } | undefined {
+  const typed = draft.general_hardness_type;
+  const unit = ['UNKNOWN', ''].includes(typed) ? 'MG_L' : typed;
+  const per = PER_MMOL[unit === 'MG_L' ? 'PPM' : unit];
   const calcium = parseAmount(draft.calcium);
   const magnesium = parseAmount(draft.magnesium);
   if (
-    !unit ||
+    !per ||
+    WATER_PRESETS.some((preset) => preset.type === type) ||
     draft.calcium_type !== 'MG_L' ||
     draft.magnesium_type !== 'MG_L' ||
     calcium === 0 ||
@@ -47,10 +55,12 @@ export function hardnessFromIons(
   ) {
     return undefined;
   }
-  const scale = 10 ** unit.digits;
+  const scale = 10 ** per.digits;
   const value =
-    Math.round(hardnessMmol(calcium, magnesium) * unit.factor * scale) / scale;
-  return value === parseAmount(draft.general_hardness) ? undefined : value;
+    Math.round(hardnessMmol(calcium, magnesium) * per.factor * scale) / scale;
+  return value === parseAmount(draft.general_hardness)
+    ? undefined
+    : { value, unit };
 }
 
 /** The recommendation of the SCA for alkalinity, in ppm as CaCO₃. */
