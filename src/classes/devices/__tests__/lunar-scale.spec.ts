@@ -1,3 +1,4 @@
+import { FakeScale } from '../../../stores/devices/__tests__/fake-devices';
 import { FakeBle, settle } from '../../../test-utils/fake-ble';
 import { Characteristic, PeripheralData } from '../ble.types';
 import { LunarScale } from '../lunarScale';
@@ -124,10 +125,12 @@ describe('LunarScale', () => {
       ble.notify(frame(0x0c, [0x03, 0x06, 0x37]));
       await settle(100);
       expect(scale.batteryLevel).toBe(55);
+      expect(scale.battery()).toBe(55);
 
       ble.notify(frame(0x08, [0x05, 0x7f, 0x02, 0x00, 0x01]));
       await settle(100);
       expect(scale.batteryLevel).toBe(100);
+      expect(scale.battery()).toBe(100);
     });
 
     it('reads the battery of a scale on the open protocol', async () => {
@@ -137,6 +140,27 @@ describe('LunarScale', () => {
       await settle(100);
 
       expect(scale.batteryLevel).toBe(80);
+      expect(scale.battery()).toBe(80);
     });
+  });
+});
+
+describe('The battery of a scale', () => {
+  it('is unknown until reported, then kept between 0 and 100', () => {
+    const scale = new FakeScale();
+    expect(scale.battery()).toBeUndefined();
+
+    scale.reportBattery(0);
+    expect(scale.battery()).toBe(0);
+    scale.reportBattery(120);
+    expect(scale.battery()).toBe(100);
+    expect(scale.batteryLevel).toBe(100);
+  });
+
+  it('ignores what is no number', () => {
+    const scale = new FakeScale();
+    scale.reportBattery(Number.NaN);
+    scale.reportBattery(undefined);
+    expect(scale.battery()).toBeUndefined();
   });
 });

@@ -634,6 +634,37 @@ describe('devices group', () => {
         ]);
       });
 
+      it('adds the battery to the row of the connected scale once it reported it, 0 % too', async () => {
+        await show(ScaleDeviceComponent, two);
+        const scale = new FakeScale('s2');
+        TestBed.inject(DeviceState).setScale(scale);
+        await harness.settle();
+        const texts = () =>
+          scaleRows().map((row) => row.textContent.replace(/\s+/g, ' ').trim());
+        expect(texts()[1]).toBe('LUNAR-2 for Filter · connected');
+
+        scale.reportBattery(80);
+        await harness.settle();
+        expect(texts()).toEqual([
+          'Decent Scale for everything · not connected',
+          'LUNAR-2 for Filter · connected · Battery 80%',
+        ]);
+        expect(rowName(scaleRows()[1])).toBe(
+          'LUNAR-2, for Filter, connected, Battery 80%',
+        );
+        expect(rowName(scaleRows()[0])).toBe(
+          'Decent Scale, for everything, not connected',
+        );
+
+        scale.reportBattery(0);
+        await harness.settle();
+        expect(texts()[1]).toBe('LUNAR-2 for Filter · connected · Battery 0%');
+
+        TestBed.inject(DeviceState).setScale(null);
+        await harness.settle();
+        expect(texts()[1]).toBe('LUNAR-2 for Filter · not connected');
+      });
+
       it('names the page of a scale after the scale and shows its setup', async () => {
         await show(DevicePageComponent, two, { page: 'waage-2' });
 
@@ -701,6 +732,58 @@ describe('devices group', () => {
         expect(harness.stored().scale_setups).toEqual(
           two.scale_setups as never,
         );
+      });
+
+      it('says the battery with its state while connected, once reported, 0 % too', async () => {
+        await showSetup(1);
+        const scale = new FakeScale('S2');
+        TestBed.inject(DeviceState).setScale(scale);
+        await harness.settle();
+        const state = () => nameOf(item('LUNAR-2')).replace(/\s+/g, ' ').trim();
+        expect(state()).toBe('LUNAR-2 connected');
+
+        scale.reportBattery(80);
+        await harness.settle();
+        expect(state()).toBe('LUNAR-2 connected Battery 80%');
+        const line = harness.element.querySelector('.scale-status');
+        expect(line.textContent.replace(/\s+/g, ' ').trim()).toBe(
+          'LUNAR-2 connected · Battery 80%',
+        );
+
+        scale.reportBattery(0);
+        await harness.settle();
+        expect(state()).toBe('LUNAR-2 connected Battery 0%');
+
+        TestBed.inject(DeviceState).setScale(null);
+        await harness.settle();
+        expect(state()).not.toContain('Battery');
+      });
+
+      it('says no battery on the page of the scale that is not connected', async () => {
+        await showSetup(0);
+        const other = new FakeScale('S2');
+        TestBed.inject(DeviceState).setScale(other);
+        other.reportBattery(80);
+        await harness.settle();
+
+        expect(
+          harness.element.querySelector('.scale-status').textContent,
+        ).not.toContain('Battery');
+      });
+
+      it('says the battery in German with a space before the percent sign', async () => {
+        await show(ScaleSetupComponent, two, {
+          inputs: { index: 1 },
+          language: 'de',
+        });
+        const scale = new FakeScale('S2');
+        TestBed.inject(DeviceState).setScale(scale);
+        scale.reportBattery(80);
+        await harness.settle();
+
+        expect(
+          harness.element.querySelector('.scale-status').textContent,
+        ).toContain('Akku 80\u00a0%');
       });
 
       it('shows its search, says how it ended and starts no second one meanwhile', async () => {
