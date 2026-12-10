@@ -187,8 +187,14 @@ test('a chart opens its values as a table', async ({ page }) => {
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   const table = card.getByRole('table', { name: 'Total brews' });
   await expect(table.getByRole('columnheader')).toHaveText(['Month', 'Count']);
+  // Every month of all time, those without a brew with 0.
   await expect(table.getByRole('rowheader')).toHaveText([
     'May 2025',
+    'June 2025',
+    'July 2025',
+    'August 2025',
+    'September 2025',
+    'October 2025',
     'November 2025',
     'December 2025',
     'January 2026',
@@ -197,6 +203,11 @@ test('a chart opens its values as a table', async ({ page }) => {
   ]);
   await expect(table.getByRole('cell')).toHaveText([
     '1',
+    '0',
+    '0',
+    '0',
+    '0',
+    '0',
     '1',
     '1',
     '1',

@@ -180,6 +180,7 @@ export function fakeStatisticStore(settings: () => Settings) {
     stock: signal({ beans: 23, grams: 3400 }),
     brewDays: signal([{ at: at('2026-03-05T10:00:00'), count: 3 }]),
     beanRatingMax: signal(5),
+    now: signal(Math.floor(Date.now() / 1000)),
   };
 }
 

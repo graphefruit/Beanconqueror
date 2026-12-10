@@ -12,8 +12,10 @@ import {
   DayCount,
   historySummary,
   markHeights,
+  monthDaysSummary,
   oneYear,
   perDayTable,
+  ratingHasStar,
   restLine,
   seriesSummary,
   topRows,
@@ -348,22 +350,24 @@ function barRows(
 ): NonNullable<CardView['bars']> {
   const { texts } = context;
   const rating = kind === 'rating';
+  const star = rating && ratingHasStar(context.ratingMax);
+  const scale = number(texts, context.ratingMax);
   const { top, rest, max } = topRows(rows);
   const unit: Quantity =
     kind === 'preparation' || kind === 'mill' ? 'BREWS' : 'BEANS';
   const said = (value: number) =>
     rating
-      ? texts.translate('STATISTIC_RATING_SAY', {
-          value: number(texts, value, 1),
-          max: number(texts, context.ratingMax),
-        })
+      ? texts.translate(
+          star ? 'STATISTIC_RATING_SAY' : 'STATISTIC_RATING_SAY_POINTS',
+          { value: number(texts, value, 1), max: scale },
+        )
       : words(texts, quantity(unit, value, texts.language));
   return {
     rows: top.map((row, index) => ({
       key: `${index}`,
       label: row.label,
-      shown: number(texts, row.value, 1),
-      star: rating,
+      shown: number(texts, row.value, 1) + (rating && !star ? `/${scale}` : ''),
+      star,
       say: `, ${said(row.value)}`,
       width: Math.max(
         2,
@@ -465,23 +469,25 @@ const DENSE_COLUMNS = 60;
 
 /**
  * At most about five labels below the columns, every other one spare. Days
- * show their number, with the month where it changes.
+ * show their number, with the month where it changes; months across years
+ * show the year where it changes.
  */
 function axisOf(unit: 'month' | 'day', times: readonly number[]): AxisLabel[] {
   const step = Math.max(1, Math.ceil(times.length / 5));
+  const years = !oneYear(times);
   let shown = 0;
-  let month = '';
+  let last = '';
   return times.map((at, index) => {
     if (index % step !== 0) {
       return { text: '', spare: false };
     }
     const date = moment.unix(at);
-    let text = date.format('MMM');
-    if (unit === 'day') {
-      text =
-        date.format('MMM') === month ? date.format('D') : date.format('D MMM');
-      month = date.format('MMM');
-    }
+    const [short, whole, changes] =
+      unit === 'day'
+        ? ['D', 'D MMM', date.format('MMM')]
+        : ['MMM', years ? 'MMM YYYY' : 'MMM', date.format('YYYY')];
+    const text = date.format(changes === last ? short : whole);
+    last = changes;
     return { text, spare: shown++ % 2 === 1 };
   });
 }
@@ -539,6 +545,16 @@ function runningMonth(at: number, now: number): boolean {
   return moment.unix(at).isSame(moment.unix(now), 'month');
 }
 
+/** Whether the month of `at` is still running, the last full one or older. */
+function monthWhen(at: number, now: number): 'running' | 'last' | 'other' {
+  if (runningMonth(at, now)) {
+    return 'running';
+  }
+  return runningMonth(moment.unix(at).add(1, 'month').unix(), now)
+    ? 'last'
+    : 'other';
+}
+
 function perDayTableView(context: ViewContext): TableView {
   const { texts } = context;
   const rows = perDayTable(context.brewDays(), context.range, context.now);
@@ -561,6 +577,41 @@ function perDayTableView(context: ViewContext): TableView {
   };
 }
 
+/**
+ * Of all time the days drawn are one month, and the sentence says it; of a
+ * period it says the days with brews.
+ */
+function columnsSay(
+  data: ColumnsData,
+  context: ViewContext,
+  months: ReturnType<typeof monthsOf>,
+  label: (at: number) => string,
+): TranslatedText {
+  const values = data.points.map((point) => point.value);
+  const times = data.points.map((point) => point.at);
+  const empty = values.length === 0;
+  if (data.unit === 'day' && context.range.mode === 'ALL' && !empty) {
+    return monthDaysSummary(
+      values,
+      monthLabel(times[0]),
+      monthWhen(times[0], context.now),
+    );
+  }
+  return seriesSummary(
+    (data.unit === 'day'
+      ? context.brewDays().map((day) => ({ at: day.at, value: day.count }))
+      : data.points
+    ).map((point) => ({ label: label(point.at), value: point.value })),
+    data.unit,
+    months.total(amountText(data.quantity, data.total, context.texts.language)),
+    bracketed(data.quantity, context.texts.language),
+    context.texts.language,
+    data.unit === 'month' &&
+      !empty &&
+      runningMonth(times[times.length - 1], context.now),
+  );
+}
+
 function columnsView(
   id: ChartCardId,
   data: ColumnsData,
@@ -576,22 +627,7 @@ function columnsView(
   return {
     id,
     title: texts.translate(CARD_TITLES[id]),
-    say: words(
-      texts,
-      seriesSummary(
-        data.points.map((point) => ({
-          label: label(point.at),
-          value: point.value,
-        })),
-        data.unit,
-        months.total(amountText(data.quantity, data.total, texts.language)),
-        bracketed(data.quantity, texts.language),
-        texts.language,
-        data.unit === 'month' &&
-          !empty &&
-          runningMonth(times[times.length - 1], context.now),
-      ),
-    ),
+    say: words(texts, columnsSay(data, context, months, label)),
     columns: empty
       ? undefined
       : columnsOf(

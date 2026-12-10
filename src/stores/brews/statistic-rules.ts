@@ -198,13 +198,80 @@ export function groupByPeriod(
   return groups;
 }
 
-/** The groups a chart shows: of all time the last `count`, else all. */
-export function shownGroups(
+/** Before this no brew was made with the app: 0, the time of a brew without one. */
+const FIRST_BREW_AT = 1420070400; // 2015-01-01
+/** How far after today a brew still has its column, for a clock set wrong. */
+const AHEAD = 31 * 24 * 60 * 60;
+
+/**
+ * Whether a time can stand in a chart over time: not before 2015 nor more
+ * than a month after today, so a time of legacy data in milliseconds or 0
+ * does not stretch the calendar over centuries. Such a brew counts in the
+ * sums, without a column.
+ */
+export function chartable(at: number, now: number): boolean {
+  return at >= FIRST_BREW_AT && at <= now + AHEAD;
+}
+
+/**
+ * The groups of every calendar month or day a chart shows, those without a
+ * brew empty, so its columns follow the calendar. They start with the period,
+ * not before `since` (the first brew of all time); they end with the period,
+ * not after today or the last group, whichever is later. Groups that are not
+ * `chartable` are left out; `groups` come oldest first.
+ */
+export function calendarGroups(
   groups: readonly BrewGroup[],
+  unit: 'month' | 'day',
   range: IStatisticDateRange,
-  count: number,
-): readonly BrewGroup[] {
-  return range.mode === 'ALL' ? groups.slice(-count) : groups;
+  now: number,
+  since?: number,
+): BrewGroup[] {
+  const dated = groups.filter((group) => chartable(group.at, now));
+  if (dated.length === 0) {
+    return [];
+  }
+  const end = moment.unix(
+    Math.min(range.end ?? Infinity, Math.max(now, dated[dated.length - 1].at)),
+  );
+  const start = moment
+    .unix(Math.max(range.start ?? dated[0].at, since ?? -Infinity))
+    .startOf(unit);
+  const byStart = new Map(
+    dated.map((group) => [
+      moment.unix(group.at).startOf(unit).valueOf(),
+      group,
+    ]),
+  );
+  const filled: BrewGroup[] = [];
+  for (const at = start.clone(); !at.isAfter(end); at.add(1, unit)) {
+    filled.push(byStart.get(at.valueOf()) ?? { at: at.unix(), facts: [] });
+  }
+  return filled;
+}
+
+/**
+ * The month the brews per day of all time draw, from its first to its last
+ * moment: the last full month with brews, without one the running month.
+ * `days` are chartable and come oldest first.
+ */
+export function dayChartMonth(
+  days: readonly BrewGroup[],
+  now: number,
+): IStatisticDateRange | undefined {
+  if (days.length === 0) {
+    return undefined;
+  }
+  const running = moment.unix(now).startOf('month').unix();
+  const full = days.filter((day) => day.at < running);
+  const month = moment
+    .unix(full.length === 0 ? now : full[full.length - 1].at)
+    .startOf('month');
+  return {
+    mode: 'CUSTOM',
+    start: month.unix(),
+    end: month.clone().endOf('month').unix(),
+  };
 }
 
 type UsageKey = 'mill' | 'preparation';

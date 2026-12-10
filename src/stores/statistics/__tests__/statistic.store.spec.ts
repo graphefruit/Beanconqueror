@@ -73,6 +73,8 @@ describe('StatisticStore', () => {
   let range: StatisticRangeStore;
 
   beforeEach(() => {
+    // The charts follow the calendar up to today.
+    jasmine.clock().install().mockDate(new Date('2026-03-15T12:00:00'));
     mills = signal([
       entry(new Mill(), 'm1', { name: 'Comandante' }),
       entry(new Mill(), 'm2', { name: 'Niche', finished: true }),
@@ -142,6 +144,8 @@ describe('StatisticStore', () => {
     store = TestBed.inject(StatisticStore);
     range = TestBed.inject(StatisticRangeStore);
   });
+
+  afterEach(() => jasmine.clock().uninstall());
 
   function changeStatistics(fields: Partial<Settings['statistics']>): void {
     settings.set(
@@ -287,21 +291,25 @@ describe('StatisticStore', () => {
     ]);
   });
 
-  it('counts the brews per month and per day, of all time the last ones', () => {
+  it('counts the brews of every month up to today, those without a brew as 0, and of all time the days of the last full month', () => {
     const total = store.charts['brews.total']() as ColumnsData;
-    expect(total.points.map((point) => point.value)).toEqual([1, 1, 2]);
+    expect(total.points.map((point) => point.value)).toEqual([
+      1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2,
+    ]);
     expect(total.unit).toBe('month');
     const perDay = store.charts['brews.perDay']() as ColumnsData;
-    expect(perDay.points.map((point) => point.value)).toEqual([1, 1, 2]);
+    expect(perDay.points.length).toBe(28);
+    expect(perDay.points.filter((point) => point.value > 0)).toEqual([
+      { at: at('2026-02-10T10:00:00'), value: 1 },
+    ]);
     expect(store.brewDays().map((day) => day.count)).toEqual([1, 1, 2]);
 
-    const many = Array.from({ length: 14 }, (_, month) =>
-      brew(moment('2023-01-05T10:00:00').add(month, 'months').format(), {}),
-    );
-    facts.set(toBrewFacts(many));
-    expect((store.charts['brews.total']() as ColumnsData).points.length).toBe(
-      12,
-    );
+    thisYear();
+    expect(
+      (store.charts['brews.total']() as ColumnsData).points.map(
+        (point) => point.value,
+      ),
+    ).toEqual([0, 1, 2]);
   });
 
   it('adds up the quantity and the beans ground per month, the weight put in where there is one, as General does', () => {
@@ -326,7 +334,7 @@ describe('StatisticStore', () => {
     expect(store.general['general.ground']()).toBeCloseTo(0.0355, 10);
   });
 
-  it('says of all time the total of every month, of which it shows the last', () => {
+  it('shows and says of all time every month, as General counts them', () => {
     const many = Array.from({ length: 14 }, (_, month) =>
       brew(moment('2025-01-05T10:00:00').add(month, 'months').format(), {
         brew_quantity: 100,
@@ -338,7 +346,8 @@ describe('StatisticStore', () => {
     const chart = (id: 'brews.total' | 'brews.quantity' | 'mills.ground') =>
       store.charts[id]() as ColumnsData;
 
-    expect(chart('brews.total').points.length).toBe(12);
+    // 14 months with brews and the one up to today.
+    expect(chart('brews.total').points.length).toBe(15);
     expect(chart('brews.total').total).toBe(store.general['general.cups']());
     expect(chart('brews.total').total).toBe(14);
     expect(chart('brews.quantity').total).toBeCloseTo(
@@ -357,15 +366,42 @@ describe('StatisticStore', () => {
     expect(chart('brews.total').total).toBe(2);
   });
 
-  it('says of the brews per day the total of the days it shows', () => {
+  it('says of the brews per day the total of the period, as General counts them', () => {
     const many = Array.from({ length: 31 }, (_, day) =>
-      brew(moment('2026-01-01T10:00:00').add(day, 'days').format(), {}),
+      brew(moment('2026-02-01T10:00:00').add(day, 'days').format(), {}),
     );
     facts.set(toBrewFacts(many));
     const perDay = store.charts['brews.perDay']() as ColumnsData;
 
-    expect(perDay.points.length).toBe(30);
-    expect(perDay.total).toBe(30);
+    // February, the last full month.
+    expect(perDay.points.length).toBe(28);
+    expect(perDay.total).toBe(31);
+    expect(perDay.total).toBe(store.general['general.cups']());
+  });
+
+  it('charts of all time from the first brew since 2015 to today, a time of legacy data in milliseconds or 0 only in the sums', () => {
+    const legacy = (unix: number) => {
+      const entry = new Brew();
+      entry.config.unix_timestamp = unix;
+      return entry;
+    };
+    facts.set(
+      toBrewFacts([
+        legacy(0),
+        brew('2026-01-10T10:00:00', {}),
+        legacy(at('2026-02-10T10:00:00') * 1000),
+      ]),
+    );
+    const total = store.charts['brews.total']() as ColumnsData;
+
+    expect(
+      total.points.map((point) => moment.unix(point.at).format('YYYY-MM')),
+    ).toEqual(['2026-01', '2026-02', '2026-03']);
+    expect(total.total).toBe(3);
+    expect(store.since().brews).toBe(at('2026-01-10T10:00:00'));
+    expect(store.brewDays().map((day) => day.at)).toEqual([
+      at('2026-01-10T10:00:00'),
+    ]);
   });
 
   it('adds the months up to the quantity of General, rounded only when shown', () => {
@@ -412,10 +448,10 @@ describe('StatisticStore', () => {
     thisYear();
     const mills2026 = store.charts['mills.timeline']() as HistoryData;
     expect(mills2026.series).toEqual([
-      { label: 'Comandante', values: [0, 2] },
-      { label: 'Niche', values: [1, 0] },
+      { label: 'Comandante', values: [0, 0, 2] },
+      { label: 'Niche', values: [0, 1, 0] },
     ]);
-    expect(mills2026.at.length).toBe(2);
+    expect(mills2026.at.length).toBe(3);
     changeStatistics({ show_archived_mills: false });
     expect(
       (store.charts['mills.timeline']() as HistoryData).series.map(

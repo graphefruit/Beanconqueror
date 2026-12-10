@@ -36,6 +36,14 @@ const REST: Readonly<Record<CategoryKind, string>> = {
 const EMPTY: TranslatedText = { key: 'STATISTIC_SAY_EMPTY', params: {} };
 
 /**
+ * Whether a rating of a scale up to `max` stands as a star and its number;
+ * above 5 it stands as points ("8.5/10"), as stars do not work there.
+ */
+export function ratingHasStar(max: number): boolean {
+  return max <= 5;
+}
+
+/**
  * How many of `items` have each value, an item once per value; the most
  * first, of equal counts the one seen first. Blank values are left out;
  * `without` counts the items that have none but blank ones.
@@ -127,8 +135,12 @@ export function chartSummary(
     return EMPTY;
   }
   const tie = rows.length > 1 && rows[1].value === rows[0].value;
+  const say =
+    kind === 'rating' && max !== undefined && !ratingHasStar(max)
+      ? `${SAY[kind]}_POINTS`
+      : SAY[kind];
   return {
-    key: tie ? `${SAY[kind]}_TIE` : pluralKey(SAY[kind], rows.length, language),
+    key: tie ? `${say}_TIE` : pluralKey(say, rows.length, language),
     params: {
       total,
       count: rows.length,
@@ -143,7 +155,8 @@ export function chartSummary(
  * The sentence above a chart over time: the total, the highest and the last
  * value as `amount` says them; the last only once when it is the highest,
  * and "so far" when its month or day is still `running`. `points` are in
- * time order, labelled as the sentence says them.
+ * time order, labelled as the sentence says them; it counts those with a
+ * value, so of one among empty ones it says that it has all.
  */
 export function seriesSummary(
   points: readonly ChartRow[],
@@ -153,7 +166,8 @@ export function seriesSummary(
   language: string,
   running = false,
 ): TranslatedText {
-  if (points.length === 0) {
+  const count = points.filter((point) => point.value > 0).length;
+  if (count === 0) {
     return EMPTY;
   }
   const top = points.reduce((best, point) =>
@@ -164,18 +178,18 @@ export function seriesSummary(
     unit === 'month' ? 'STATISTIC_SAY_MONTHS' : 'STATISTIC_SAY_DAYS';
   const said = {
     total,
-    count: points.length,
+    count,
     top: top.label,
     value: amount(top.value),
   };
-  if (points.length > 1 && top === last) {
+  if (count > 1 && top === last) {
     return { key: `${prefix}_LAST`, params: said };
   }
   return {
     key:
-      running && points.length > 1
+      running && count > 1
         ? `${prefix}_NOW`
-        : pluralKey(prefix, points.length, language),
+        : pluralKey(prefix, count, language),
     params: { ...said, last: last.label, lastValue: amount(last.value) },
   };
 }
@@ -244,6 +258,31 @@ export function markHeights(
     );
   }
   return result;
+}
+
+/**
+ * The sentence above the brews per day of one month, `values` its days up to
+ * today: "November 2026, the last full month: on average 2.8 brews a day, at
+ * most 5." `when` says whether it is the last full month or still running.
+ */
+export function monthDaysSummary(
+  values: readonly number[],
+  month: string,
+  when: 'last' | 'running' | 'other',
+): TranslatedText {
+  const max = Math.max(0, ...values);
+  if (max === 0) {
+    return EMPTY;
+  }
+  const sum = values.reduce((all, value) => all + value, 0);
+  return {
+    key: {
+      last: 'STATISTIC_SAY_DAY_MEAN_LAST',
+      running: 'STATISTIC_SAY_DAY_MEAN_NOW',
+      other: 'STATISTIC_SAY_DAY_MEAN',
+    }[when],
+    params: { month, mean: Math.round((sum / values.length) * 10) / 10, max },
+  };
 }
 
 /** The year all `times` lie in, to name it once; undefined across years. */

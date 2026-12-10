@@ -12,6 +12,9 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import {
   allTimeStart,
   brewTotals,
+  calendarGroups,
+  chartable,
+  dayChartMonth,
   equipmentByUuid,
   equipmentName,
   factsInPeriod,
@@ -20,7 +23,6 @@ import {
   photosInPeriod,
   ratingsByBean,
   shownEquipment,
-  shownGroups,
   spentOnBeans,
   toBrewFacts,
   usageCounts,
@@ -366,17 +368,163 @@ describe('statistic rules', () => {
       expect(groups.map((group) => group.facts.length)).toEqual([2, 1]);
     });
 
-    it('shows the last groups of all time and all groups of a period', () => {
-      const groups = groupByPeriod(toBrewFacts(stored), 'month');
+    describe('calendarGroups', () => {
+      const day = (date: string) => moment(date).unix();
+      const groupsOf = (dates: readonly string[], unit: 'month' | 'day') =>
+        groupByPeriod(
+          toBrewFacts(dates.map((date) => storedBrew(day(date)))),
+          unit,
+        );
+      const counts = (groups: readonly { facts: readonly unknown[] }[]) =>
+        groups.map((group) => group.facts.length);
       const all: IStatisticDateRange = { mode: 'ALL', start: null, end: null };
-      const year: IStatisticDateRange = {
-        mode: 'THIS_YEAR',
-        start: null,
-        end: null,
-      };
+      const now = day('2026-03-15T12:00:00');
 
-      expect(shownGroups(groups, all, 2)).toEqual(groups.slice(1));
-      expect(shownGroups(groups, year, 2)).toBe(groups);
+      it('fills the months without a brew with empty ones, up to today', () => {
+        const groups = groupsOf(
+          ['2025-11-03T10:00:00', '2025-11-20T10:00:00', '2026-01-10T10:00:00'],
+          'month',
+        );
+        const filled = calendarGroups(groups, 'month', all, now);
+
+        expect(counts(filled)).toEqual([2, 0, 1, 0, 0]);
+        expect(
+          filled.map((group) => moment.unix(group.at).format('YYYY-MM')),
+        ).toEqual(['2025-11', '2025-12', '2026-01', '2026-02', '2026-03']);
+        expect(filled[0]).toBe(groups[0]);
+      });
+
+      it('shows of all time every month', () => {
+        const dates = Array.from({ length: 14 }, (_, month) =>
+          moment('2025-01-05T10:00:00').add(month, 'months').format(),
+        );
+        expect(
+          calendarGroups(groupsOf(dates, 'month'), 'month', all, now).length,
+        ).toBe(15);
+      });
+
+      it('leaves out a time in milliseconds or 0 of legacy data, so the series stays between 2015 and today', () => {
+        const groups = groupByPeriod(
+          toBrewFacts([
+            storedBrew(0),
+            storedBrew(day('2026-02-10T10:00:00')),
+            storedBrew(day('2026-02-10T10:00:00') * 1000),
+          ]),
+          'month',
+        );
+        const filled = calendarGroups(groups, 'month', all, now);
+
+        expect(
+          filled.map((group) => moment.unix(group.at).format('YYYY-MM')),
+        ).toEqual(['2026-02', '2026-03']);
+        expect(counts(filled)).toEqual([1, 0]);
+        expect(
+          calendarGroups(
+            groupsOf(['1970-01-02T10:00:00'], 'day'),
+            'day',
+            all,
+            now,
+          ),
+        ).toEqual([]);
+      });
+
+      it('charts a time from 2015 to a month after today', () => {
+        expect(chartable(day('2015-01-01T12:00:00'), now)).toBeTrue();
+        expect(chartable(day('2014-12-30T12:00:00'), now)).toBeFalse();
+        expect(chartable(day('2026-04-14T12:00:00'), now)).toBeTrue();
+        expect(chartable(day('2026-04-16T12:00:00'), now)).toBeFalse();
+        expect(chartable(NaN, now)).toBeFalse();
+      });
+
+      it('draws of the days of all time the last full month with brews, without one the running month', () => {
+        const month = (dates: readonly string[]) => {
+          const range = dayChartMonth(groupsOf(dates, 'day'), now);
+          return (
+            range &&
+            [range.start, range.end].map((at) =>
+              moment.unix(at ?? 0).format('YYYY-MM-DD HH:mm'),
+            )
+          );
+        };
+        expect(
+          month([
+            '2025-12-24T10:00:00',
+            '2026-01-20T10:00:00',
+            '2026-03-02T10:00:00',
+          ]),
+        ).toEqual(['2026-01-01 00:00', '2026-01-31 23:59']);
+        expect(month(['2026-03-02T10:00:00'])).toEqual([
+          '2026-03-01 00:00',
+          '2026-03-31 23:59',
+        ]);
+        expect(dayChartMonth([], now)).toBeUndefined();
+
+        const days = calendarGroups(
+          groupsOf(['2026-01-20T10:00:00', '2026-03-02T10:00:00'], 'day'),
+          'day',
+          dayChartMonth(
+            groupsOf(['2026-01-20T10:00:00', '2026-03-02T10:00:00'], 'day'),
+            now,
+          ) ?? all,
+          now,
+        );
+        expect(days.length).toBe(31);
+        expect(counts(days).filter((count) => count > 0)).toEqual([1]);
+      });
+
+      it('fills a period from its start, but not before the first brew, to its end, but not after today', () => {
+        const year: IStatisticDateRange = {
+          mode: 'THIS_YEAR',
+          start: day('2026-01-01T00:00:00'),
+          end: day('2026-12-31T23:59:59'),
+        };
+        const groups = groupsOf(['2026-02-10T10:00:00'], 'month');
+
+        expect(counts(calendarGroups(groups, 'month', year, now))).toEqual([
+          0, 1, 0,
+        ]);
+        expect(
+          counts(
+            calendarGroups(
+              groups,
+              'month',
+              year,
+              now,
+              day('2026-02-10T10:00:00'),
+            ),
+          ),
+        ).toEqual([1, 0]);
+
+        const lastMonth: IStatisticDateRange = {
+          mode: 'LAST_MONTH',
+          start: day('2026-02-01T00:00:00'),
+          end: day('2026-02-28T23:59:59'),
+        };
+        const days = calendarGroups(
+          groupsOf(['2026-02-10T10:00:00'], 'day'),
+          'day',
+          lastMonth,
+          now,
+        );
+        expect(days.length).toBe(28);
+        expect(days[9].facts.length).toBe(1);
+      });
+
+      it('reaches a brew after today and has nothing without brews', () => {
+        const groups = groupsOf(['2026-04-02T10:00:00'], 'month');
+        expect(counts(calendarGroups(groups, 'month', all, now))).toEqual([1]);
+        expect(calendarGroups([], 'month', all, now)).toEqual([]);
+      });
+
+      it('keeps days whole across a change of the clock', () => {
+        const days = calendarGroups(
+          groupsOf(['2026-03-28T10:00:00', '2026-03-30T10:00:00'], 'day'),
+          'day',
+          all,
+          day('2026-03-30T12:00:00'),
+        );
+        expect(counts(days)).toEqual([1, 0, 1]);
+      });
     });
   });
 

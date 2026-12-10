@@ -52,7 +52,7 @@ const EXPECTED: Partial<Record<StatisticRange, Expected>> = {
     ],
     brews: [
       '9 brews, most in March 2026 (3), the last month.',
-      '9 brews on 8 days, most on 10.03.2026 (2), the last day.',
+      'February 2026, the last full month: on average 0.1 brews a day, at most 1.',
       '2.35 litres, most in March 2026 (0.7 litres), the last month.',
     ],
     beans: [

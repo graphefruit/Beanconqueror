@@ -116,7 +116,7 @@ export class StatisticSectionComponent {
     beans: () => this.store.scopedBeans().length,
     ratingMax: this.store.beanRatingMax(),
     brewDays: () => this.store.brewDays(),
-    now: Math.floor(Date.now() / 1000),
+    now: this.store.now(),
   }));
   private readonly views = new Map<ChartCardId, Signal<CardView>>();
   /** The chart cards shown, each worked out on its own. */
@@ -211,12 +211,7 @@ export class StatisticSectionComponent {
       ),
       range: [
         texts.translate(RANGE_WORDS[range.mode]),
-        rangeHint(
-          texts,
-          range,
-          Math.floor(Date.now() / 1000),
-          this.store.since().beans,
-        ),
+        rangeHint(texts, range, this.store.now(), this.store.since().beans),
       ]
         .filter((part) => part !== '')
         .join(', '),
