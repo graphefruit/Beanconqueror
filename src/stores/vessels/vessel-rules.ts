@@ -237,21 +237,18 @@ export function vesselText(
 
 /**
  * The empty weight typed into the vessel form (V5 T13), in grams with a
- * decimal comma or point, spaces left out; an empty field is no weight (0).
- * A separator before exactly three digits stands for thousands ("1.020"),
- * which is as unclear as no number: undefined, so the form says so instead
- * of storing 1.02 or 0. Not rounded, so saving a vessel keeps its weight.
+ * decimal comma or point and at most one decimal, spaces left out; an empty
+ * field is no weight (0). Anything else is undefined, so the form says so
+ * instead of storing a guess: "1.020" may mean thousands, "238,46" is finer
+ * than a scale weighs.
  */
 export function parseVesselWeight(text: string): number | undefined {
   const typed = text.replace(/\s/g, '');
   if (typed === '') {
     return 0;
   }
-  const parts = /^(\d+)(?:[.,](\d+))?$/.exec(typed);
-  if (!parts || parts[2]?.length === 3) {
-    return undefined;
-  }
-  return Number(`${parts[1]}.${parts[2] ?? '0'}`);
+  const parts = /^(\d+)(?:[.,](\d))?$/.exec(typed);
+  return parts ? Number(`${parts[1]}.${parts[2] ?? '0'}`) : undefined;
 }
 
 /**

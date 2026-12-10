@@ -192,7 +192,7 @@ describe('VesselFormComponent', () => {
     expect(closed).not.toHaveBeenCalled();
   });
 
-  for (const typed of ['1.020', '1,020', 'abc']) {
+  for (const typed of ['1.020', '1,020', 'abc', '238,46']) {
     it(`saves nothing for the weight "${typed}" and says so at the field`, async () => {
       show(carafe());
       form().draft.set({ name: 'Carafe', weight: typed });
@@ -215,6 +215,17 @@ describe('VesselFormComponent', () => {
       );
     });
   }
+
+  it('keeps a weight with more decimals from old brews while it is not retyped', async () => {
+    show(carafe(238.46));
+    form().draft.set({ name: 'Hario jug', weight: '238.46' });
+
+    await form().save();
+
+    expect(commands.edit.calls.allArgs()).toEqual([
+      ['v1', { name: 'Hario jug', weight: 238.46 }],
+    ]);
+  });
 
   it('saves no weight for an empty field', async () => {
     show(carafe());
@@ -241,9 +252,10 @@ describe('VesselFormComponent', () => {
     form().draft.set({ name: 'hario jug ', weight: '' });
     fixture.detectChanges();
 
-    expect(element().querySelector('.duplicate p')?.textContent).toBe(
-      'Already in the list: Hario jug\u00a0· 238\u00a0g',
-    );
+    // Right below the name field.
+    expect(
+      element().querySelector('#vessel-form-name + .duplicate p')?.textContent,
+    ).toBe('Already in the list: Hario jug\u00a0· 238\u00a0g');
     expect(
       element()
         .querySelector('.duplicate ion-button')

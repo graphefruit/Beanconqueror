@@ -140,15 +140,28 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
       color: var(--bq-text-secondary);
     }
 
+    /* 6 below the name field; "Choose" beside the text while both fit, below
+       it at the start otherwise (V5 T13). */
     .duplicate:not(:empty) {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0 var(--bq-space-2);
+      gap: var(--bq-space-1) var(--bq-space-3);
+      margin-top: calc(var(--bq-space-1) / 2);
+    }
+
+    /* Out of the gaps of the field while empty, still a live region. */
+    .duplicate:empty {
+      position: absolute;
+    }
+
+    .duplicate ion-button {
+      --padding-start: 0;
+      --padding-end: 0;
+      min-height: var(--bq-touch-target);
     }
 
     .duplicate p {
-      flex: 1 1 12rem;
       margin: 0;
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
@@ -203,6 +216,19 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
             autocapitalize="sentences"
             required
           />
+          <!-- Said when it appears; the field stays as typed. -->
+          <div class="duplicate" aria-live="polite">
+            @if (duplicate(); as twin) {
+              <p>{{ twin.text }}</p>
+              <ion-button
+                fill="clear"
+                class="bq-text"
+                [attr.aria-label]="twin.pick"
+                (click)="pick(twin.uuid)"
+                >{{ 'VESSEL.PICK' | translate }}</ion-button
+              >
+            }
+          </div>
         </div>
         <div class="bq-field-group">
           <span class="bq-field-label" id="vessel-form-weight-label">{{
@@ -236,19 +262,6 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
             }
           </div>
         }
-        <!-- Said when it appears; the field stays as typed. -->
-        <div class="duplicate" aria-live="polite">
-          @if (duplicate(); as twin) {
-            <p>{{ twin.text }}</p>
-            <ion-button
-              fill="clear"
-              class="bq-text"
-              [attr.aria-label]="twin.pick"
-              (click)="pick(twin.uuid)"
-              >{{ 'VESSEL.PICK' | translate }}</ion-button
-            >
-          }
-        </div>
       </div>
       @if (applies(); as text) {
         <p class="applies">{{ text }}</p>
@@ -324,13 +337,23 @@ export class VesselFormComponent {
 
   private readonly initialDraft = computed(() => draftOf(this.vessel()));
   protected readonly draft = linkedSignal(() => this.initialDraft());
+  /** The weight to save; undefined while it is no clear number of grams. */
+  private readonly weight = computed(() => {
+    const typed = this.draft().weight;
+    const stored = this.vessel();
+    // A weight taken over from old brews may have more decimals than can be
+    // typed; it stays as it is while its field is not changed.
+    return stored && typed === this.initialDraft().weight
+      ? stored.weight
+      : parseVesselWeight(typed);
+  });
   protected readonly vesselForm = form(this.draft, (path) => {
     // Only spaces are no name either.
     validate(path.name, ({ value }) =>
       isBlank(value()) ? requiredError() : undefined,
     );
-    validate(path.weight, ({ value }) =>
-      parseVesselWeight(value()) === undefined ? { kind: 'weight' } : undefined,
+    validate(path.weight, () =>
+      this.weight() === undefined ? { kind: 'weight' } : undefined,
     );
   });
 
@@ -433,7 +456,7 @@ export class VesselFormComponent {
       await this.requiredFields.report(this.host.nativeElement);
       return;
     }
-    const weight = parseVesselWeight(this.draft().weight);
+    const weight = this.weight();
     if (weight === undefined) {
       this.reportWeight();
       return;

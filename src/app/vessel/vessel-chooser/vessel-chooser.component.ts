@@ -122,6 +122,18 @@ interface VesselRow {
     ion-searchbar {
       padding: var(--bq-space-3) var(--bq-gutter) 0;
     }
+
+    /* Kept while empty, so what it says later is announced. */
+    .none:not(:empty) {
+      margin: var(--bq-space-3) var(--bq-gutter) 0;
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+
+    .none:empty {
+      margin: 0;
+    }
   `,
   template: `
     <app-sheet-head
@@ -161,6 +173,11 @@ interface VesselRow {
           [value]="query()"
           (ionInput)="query.set($event.detail.value ?? '')"
         />
+        <p class="none" role="status">
+          @if (nothingFound()) {
+            {{ 'VESSEL.SEARCH_NONE' | translate: { query: query().trim() } }}
+          }
+        </p>
       }
       @if (recentRows().length > 0) {
         <h2 class="bq-section-title" id="vessel-chooser-recent">
@@ -264,6 +281,11 @@ export class VesselChooserComponent {
   );
   protected readonly allRows = computed(() =>
     this.choices().all.map((vessel) => this.row(vessel)),
+  );
+  protected readonly nothingFound = computed(
+    () =>
+      this.query().trim() !== '' &&
+      this.choices().recent.length + this.choices().all.length === 0,
   );
   protected readonly editable = computed(() =>
     this.vessels().find((vessel) => vessel.config.uuid === this.chosen()),

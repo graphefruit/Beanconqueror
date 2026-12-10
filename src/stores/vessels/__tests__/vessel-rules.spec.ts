@@ -269,8 +269,9 @@ describe('parseVesselWeight', () => {
     expect(parseVesselWeight('   ')).toBe(0);
   });
 
-  it('keeps the decimals typed, so a stored weight stays as it is', () => {
-    expect(parseVesselWeight('238,46')).toBe(238.46);
+  it('takes at most one decimal', () => {
+    expect(parseVesselWeight('238,46')).toBeUndefined();
+    expect(parseVesselWeight('238.46')).toBeUndefined();
     expect(parseVesselWeight('0')).toBe(0);
   });
 

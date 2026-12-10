@@ -122,6 +122,7 @@ describe('VesselChooserComponent', () => {
         NONE: 'No vessel',
         EDIT_A11Y: 'Edit {{name}}',
         SEARCH: 'Search vessels',
+        SEARCH_NONE: 'No vessel matches “{{query}}”.',
       },
       SETTINGS_STEPPER: { UNIT_GRAMS: 'grams' },
     });
@@ -207,6 +208,15 @@ describe('VesselChooserComponent', () => {
 
     expect(texts('h2')).toEqual(['All']);
     expect(texts('ion-radio')).toEqual(['Mug', 'No vessel']);
+    expect(texts('.none')).toEqual(['']);
+
+    search.dispatchEvent(
+      new CustomEvent('ionInput', { detail: { value: ' cup ' } }),
+    );
+    fixture.detectChanges();
+
+    expect(texts('.none')).toEqual(['No vessel matches “cup”.']);
+    expect(texts('ion-radio')).toEqual(['No vessel']);
   });
 
   it('chooses the vessel already in the list that the form picks', async () => {
