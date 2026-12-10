@@ -198,20 +198,23 @@ test('merging a typo in one sheet moves its brews to this vessel and archives it
   await startWithVessels(page, data);
 
   await cardAction(page, VESSELS.carafe, 'Merge vessels');
-  const merge = page.getByRole('dialog', { name: 'Merge vessels' });
-  await expect(merge).toBeVisible();
+  // The content of an Ionic sheet is slotted, not inside its dialog
+  // element: found on the page, as in the delete sheet above.
   await expect(
-    merge.getByRole('heading', { level: 1, name: 'Merge vessels' }),
+    page.getByRole('dialog', { name: 'Merge vessels' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Merge vessels' }),
   ).toBeFocused();
-  const go = merge.getByRole('button', { name: 'Merge', exact: true });
+  const go = page.getByRole('button', { name: 'Merge', exact: true });
   await expect(go).toBeDisabled();
-  await merge
+  await page
     .getByRole('group', { name: `Which vessels go into “${VESSELS.carafe}”?` })
     .getByRole('checkbox', { name: new RegExp(`^${VESSELS.typo}`) })
     .click();
-  await expect(merge.getByRole('status')).toHaveText(
-    `1 brew then has the vessel “${VESSELS.carafe}”.`,
-  );
+  await expect(
+    page.getByRole('status').filter({ hasText: 'brew then has' }),
+  ).toHaveText(`1 brew then has the vessel “${VESSELS.carafe}”.`);
   await go.click();
   await dialogsClosed(page);
 
