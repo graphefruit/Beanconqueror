@@ -434,7 +434,7 @@ describe('settings sections of the general tab', () => {
 
       await harness.typeInto(
         harness.stepper(harness.t('SETTINGS_STEPPER.SPEAK_WEIGHT')),
-        harness.t('STEPPER.OFF'),
+        harness.t('STEPPER.VALUE_OFF'),
       );
       expect(harness.stored().text_to_speech_weight).toBeFalse();
       expect(harness.switch(harness.t('TEXT_TO_SPEECH.WHOLE_GRAMS'))).toBe(

@@ -106,7 +106,11 @@ export class DashboardPage {
 
   public readonly withoutCoffee = computed(() => {
     this.clock();
-    return timeSinceLastBrew(this.overview().lastBrewAt, moment().unix());
+    return timeSinceLastBrew(
+      this.overview().lastBrewAt,
+      moment().unix(),
+      this.settings().language,
+    );
   });
 
   public readonly beansLeft = computed(() =>

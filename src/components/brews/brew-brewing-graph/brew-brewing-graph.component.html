@@ -90,7 +90,7 @@
         <ion-col size="6" size-md="3" >
           <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series.realtime_flow?.color || '#09485d'">
             <ion-card-header>
-              <span class="visually-hidden">{{ 'A11Y.FLOW' | translate }}</span>
+              <span class="visually-hidden">{{ 'A11Y.FLOW_RATE_TILE' | translate }}</span>
               <div><ion-icon aria-hidden="true" name="water-outline" /><span #smartScaleAvgFlowPerSecondBarista>? g/s</span></div>
             </ion-card-header>
           </ion-card>
@@ -152,7 +152,7 @@
           style="padding-right:5px;">
           <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series.realtime_flow?.color || '#09485d'">
             <ion-card-header>
-              <span class="visually-hidden">{{ 'A11Y.FLOW' | translate }}</span>
+              <span class="visually-hidden">{{ 'A11Y.FLOW_RATE_TILE' | translate }}</span>
               <div class='information-tile-no-overflow' #smartScaleWeightPerSecond>? g/s</div>
               <div class='information-tile-no-overflow' #smartScaleAvgFlowPerSecond>? g/s</div>
               @if (uiSmartScaleConnectedSupportsTwoWeights) {

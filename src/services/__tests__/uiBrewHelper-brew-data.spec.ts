@@ -871,7 +871,7 @@ describe('UIBrewHelper brew data', () => {
       expect(presentCustomPopover).toHaveBeenCalledTimes(3);
       expect(presentCustomPopover).toHaveBeenCalledWith(
         'CANT_START_NEW_BREW_TITLE',
-        'CANT_START_NEW_BREW_DESCRIPTION',
+        'CANT_START_NEW_BREW_WHERE_TO_ADD_MESSAGE',
         'UNDERSTOOD',
       );
     });

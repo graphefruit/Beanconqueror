@@ -30,6 +30,7 @@ import { environment } from '../../../environments/environment';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIHealthKit } from '../../../services/uiHealthKit';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
   SettingCapability,
@@ -145,7 +146,7 @@ export class HubSearchComponent {
         const count = this.hitCount();
         this.announcer.announce(
           this.translate.instant(
-            count === 1 ? 'PROFILE_HUB.HITS_ONE' : 'PROFILE_HUB.HITS_OTHER',
+            pluralKey('PROFILE_HUB.HITS', count, this.lang() ?? 'en'),
             { count },
           ),
         );

@@ -98,7 +98,7 @@ function documentLanguage(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe],
   template: `
-    @let offWord = 'STEPPER.OFF' | translate;
+    @let offWord = 'STEPPER.VALUE_OFF' | translate;
     @let offSaid = 'A11Y.STEPPER_OFF_SAID' | translate: { name: label() };
     <button
       type="button"

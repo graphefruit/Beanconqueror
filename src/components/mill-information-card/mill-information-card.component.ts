@@ -207,7 +207,11 @@ export class MillInformationCardComponent {
       {
         question: [
           {
-            key: deleteQuestion('DELETE_MILL_QUESTION', brews),
+            key: deleteQuestion(
+              'DELETE_MILL_QUESTION',
+              brews,
+              this.settings().language,
+            ),
             params: { count: brews },
           },
         ],

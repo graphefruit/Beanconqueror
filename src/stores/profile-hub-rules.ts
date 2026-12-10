@@ -4,6 +4,7 @@ import { AI_PROVIDER_ENUM } from '../enums/settings/aiProvider';
 import { STARTUP_VIEW_ENUM } from '../enums/settings/startupView';
 import { THEME_MODE_ENUM } from '../enums/settings/themeMode';
 import { ISettings } from '../interfaces/settings/iSettings';
+import { pluralKey } from './core/plural-key';
 import { DeepReadonly } from './core/read-only';
 import { DevicesOverview } from './settings/device-rules';
 import { calendarDaysSince } from './settings/import-sheet-rules';
@@ -99,11 +100,8 @@ const THEME_KEYS: Readonly<Record<THEME_MODE_ENUM, string>> = {
   [THEME_MODE_ENUM.DEVICE]: 'PAGE_SETTINGS_THEME_MODE_DEVICE',
 };
 
-function plural(prefix: string, count: number): CountLine {
-  return {
-    key: `${prefix}_${count === 1 ? 'ONE' : 'OTHER'}`,
-    params: { count },
-  };
+function plural(prefix: string, count: number, language: string): CountLine {
+  return { key: pluralKey(prefix, count, language), params: { count } };
 }
 
 /**
@@ -113,9 +111,10 @@ function plural(prefix: string, count: number): CountLine {
 export function countLine(
   prefix: string,
   entries: readonly { readonly finished: boolean }[],
+  language: string,
 ): CountLine | undefined {
   const count = entries.filter((entry) => entry.finished === false).length;
-  return count === 0 ? undefined : plural(`${prefix}_COUNT`, count);
+  return count === 0 ? undefined : plural(`${prefix}_COUNT`, count, language);
 }
 
 export const BARISTA_MODE: HubEntry = {
@@ -209,6 +208,7 @@ export function sectionSwitch(field: SectionField, on: boolean): SettingsPatch {
 /** Devices: the scale and how many methods are linked to a machine. */
 export function devicesState(
   overview: Pick<DevicesOverview, 'bluetooth' | 'machines'>,
+  language: string,
 ): StateLine {
   const scale = overview.bluetooth.find(
     (row) => row.kind === BluetoothTypes.SCALE,
@@ -226,7 +226,7 @@ export function devicesState(
   const machines = overview.machines.length;
   return machines === 0
     ? [scalePart]
-    : [scalePart, plural('PROFILE_HUB.MACHINES', machines)];
+    : [scalePart, plural('PROFILE_HUB.MACHINES', machines, language)];
 }
 
 function ratingPart(max: number): StatePart {
@@ -270,14 +270,23 @@ export function beansState(
 export function backupState(
   backupAt: number | undefined,
   now: number,
+  language: string,
 ): StateLine {
   if (backupAt === undefined) {
     return [{ key: 'PROFILE_HUB.BACKUP_NONE' }];
   }
   const days = calendarDaysSince(backupAt, now);
-  return days === 0
-    ? [{ key: 'PROFILE_HUB.BACKUP_TODAY' }]
-    : [plural('PROFILE_HUB.BACKUP_DAYS', days)];
+  if (days <= 1) {
+    return [
+      {
+        key:
+          days === 0
+            ? 'PROFILE_HUB.BACKUP_TODAY'
+            : 'PROFILE_HUB.BACKUP_YESTERDAY',
+      },
+    ];
+  }
+  return [plural('PROFILE_HUB.BACKUP_DAYS', days, language)];
 }
 
 /** General: the language and the screen the app starts with. */
@@ -333,9 +342,10 @@ export function privacyState(
 /** Info: how many device logs are switched on. */
 export function infoState(
   settings: Parameters<typeof activeDeviceLogs>[0],
+  language: string,
 ): StateLine {
   const on = activeDeviceLogs(settings).length;
   return on === 0
     ? [{ key: 'PROFILE_HUB.LOGS_OFF' }]
-    : [plural('PROFILE_HUB.LOGS_ON', on)];
+    : [plural('PROFILE_HUB.LOGS_ON', on, language)];
 }

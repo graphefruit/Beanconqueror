@@ -28,7 +28,7 @@
             <ion-icon [attr.aria-label]="'A11Y.SCANNED' | translate" name="qr-code-outline" />
             }
             @if (bean.shared) {
-            <ion-icon [attr.aria-label]="'A11Y.SHARED' | translate" name="share-social-outline" />
+            <ion-icon [attr.aria-label]="'A11Y.BEAN_SHARED' | translate" name="share-social-outline" />
             }
             @if (bean.favourite) {
             <ion-icon [attr.aria-label]="'POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE' | translate" name="heart" />
@@ -220,12 +220,8 @@
                 <ion-text>
                   -
                 </ion-text>
-                } @else if (ageInDays() === 1) {
-                <ion-text>{{ageInDays()}}&nbsp;{{"DAY_OLD" |
-                  translate}}</ion-text>
                 } @else {
-                <ion-text>{{ageInDays()}}&nbsp;{{"DAYS_OLD" |
-                  translate}}</ion-text>
+                <ion-text>{{"BEAN_AGE.DAYS_OLD" | pluralKey: ageInDays() | translate: { count: ageInDays() } }}</ion-text>
                 }
               </ion-col>
               }

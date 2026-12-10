@@ -605,7 +605,7 @@ export class UIExcel {
       header.push(this.translate.instant('BREW_DATA_WATER'));
     }
     // Last, so that the columns before stay where they were.
-    header.push(this.translate.instant('BREW_BEAN_SHARES'));
+    header.push(this.translate.instant('BREW_BEAN_PART_AMOUNTS'));
 
     const millisecondsEnabled: boolean =
       this.uiSettingsStorage.getSettings().brew_milliseconds;

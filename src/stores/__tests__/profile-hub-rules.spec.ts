@@ -34,15 +34,68 @@ const method = (type: PREPARATION_TYPES, finished = false) => ({
   finished,
 });
 
+const machine = (type: PreparationDeviceType): MachineRow => ({
+  preparationUuid: type,
+  preparationName: type,
+  type,
+  bluetooth: type === PreparationDeviceType.MOVE2,
+});
+
 describe('profile hub rules', () => {
+  it('chooses the plural form of the language', () => {
+    expect(
+      countLine(
+        'PROFILE_MILLS',
+        Array.from({ length: 21 }, () => entry()),
+        'ru',
+      ),
+    ).toEqual({ key: 'PROFILE_MILLS_COUNT_ONE', params: { count: 21 } });
+    expect(
+      devicesState(
+        {
+          bluetooth: [],
+          machines: [
+            machine(PreparationDeviceType.XENIA),
+            machine(PreparationDeviceType.MOVE2),
+          ],
+        },
+        'ar',
+      )[1],
+    ).toEqual({ key: 'PROFILE_HUB.MACHINES_TWO', params: { count: 2 } });
+    expect(
+      infoState(
+        {
+          scale_log: true,
+          pressure_log: true,
+          temperature_log: true,
+          refractometer_log: false,
+        },
+        'cs',
+      ),
+    ).toEqual([{ key: 'PROFILE_HUB.LOGS_ON_FEW', params: { count: 3 } }]);
+  });
+
+  it('says yesterday for a backup a day old, and counts more days by language', () => {
+    const now = Date.UTC(2026, 11, 3, 12);
+    const days = (count: number) => now - count * 24 * 60 * 60 * 1000;
+    expect(backupState(days(1), now, 'en')).toEqual([
+      { key: 'PROFILE_HUB.BACKUP_YESTERDAY' },
+    ]);
+    expect(backupState(days(21), now, 'ru')).toEqual([
+      { key: 'PROFILE_HUB.BACKUP_DAYS_ONE', params: { count: 21 } },
+    ]);
+  });
+
   it('counts only active entries, with no line when there are none', () => {
-    expect(countLine('PROFILE_MILLS', [])).toBeUndefined();
-    expect(countLine('PROFILE_MILLS', [entry(true)])).toBeUndefined();
-    expect(countLine('PROFILE_MILLS', [entry(), entry(true)])).toEqual({
+    expect(countLine('PROFILE_MILLS', [], 'en')).toBeUndefined();
+    expect(countLine('PROFILE_MILLS', [entry(true)], 'en')).toBeUndefined();
+    expect(countLine('PROFILE_MILLS', [entry(), entry(true)], 'en')).toEqual({
       key: 'PROFILE_MILLS_COUNT_ONE',
       params: { count: 1 },
     });
-    expect(countLine('PROFILE_WATERS', [entry(), entry(), entry()])).toEqual({
+    expect(
+      countLine('PROFILE_WATERS', [entry(), entry(), entry()], 'en'),
+    ).toEqual({
       key: 'PROFILE_WATERS_COUNT_OTHER',
       params: { count: 3 },
     });
@@ -101,38 +154,42 @@ describe('profile hub rules', () => {
       connection: DeviceConnection,
       name = '',
     ): BluetoothDeviceRow => ({ kind: BluetoothTypes.SCALE, connection, name });
-    const machine = (type: PreparationDeviceType): MachineRow => ({
-      preparationUuid: type,
-      preparationName: type,
-      type,
-      bluetooth: type === PreparationDeviceType.MOVE2,
-    });
-    expect(devicesState({ bluetooth: [], machines: [] })).toEqual([
-      { key: 'PROFILE_HUB.NO_SCALE' },
-    ]);
-    expect(devicesState({ bluetooth: [scale('none')], machines: [] })).toEqual([
+    expect(devicesState({ bluetooth: [], machines: [] }, 'en')).toEqual([
       { key: 'PROFILE_HUB.NO_SCALE' },
     ]);
     expect(
-      devicesState({
-        bluetooth: [scale('connected', 'Acaia Pearl S')],
-        machines: [machine(PreparationDeviceType.SANREMO_YOU)],
-      }),
+      devicesState({ bluetooth: [scale('none')], machines: [] }, 'en'),
+    ).toEqual([{ key: 'PROFILE_HUB.NO_SCALE' }]);
+    expect(
+      devicesState(
+        {
+          bluetooth: [scale('connected', 'Acaia Pearl S')],
+          machines: [machine(PreparationDeviceType.SANREMO_YOU)],
+        },
+        'en',
+      ),
     ).toEqual([
       { key: 'PROFILE_HUB.SCALE_CONNECTED', params: { name: 'Acaia Pearl S' } },
       { key: 'PROFILE_HUB.MACHINES_ONE', params: { count: 1 } },
     ]);
     expect(
-      devicesState({
-        bluetooth: [
-          { kind: BluetoothTypes.PRESSURE, connection: 'connected', name: 'P' },
-          scale('saved', 'Decent'),
-        ],
-        machines: [
-          machine(PreparationDeviceType.XENIA),
-          machine(PreparationDeviceType.MOVE2),
-        ],
-      }),
+      devicesState(
+        {
+          bluetooth: [
+            {
+              kind: BluetoothTypes.PRESSURE,
+              connection: 'connected',
+              name: 'P',
+            },
+            scale('saved', 'Decent'),
+          ],
+          machines: [
+            machine(PreparationDeviceType.XENIA),
+            machine(PreparationDeviceType.MOVE2),
+          ],
+        },
+        'en',
+      ),
     ).toEqual([
       { key: 'PROFILE_HUB.SCALE_SAVED', params: { name: 'Decent' } },
       { key: 'PROFILE_HUB.MACHINES_OTHER', params: { count: 2 } },
@@ -166,25 +223,25 @@ describe('profile hub rules', () => {
   it('counts the days since the automatic backup', () => {
     const now = Date.UTC(2026, 11, 3, 12);
     const hours = (count: number) => now - count * 60 * 60 * 1000;
-    expect(backupState(undefined, now)).toEqual([
+    expect(backupState(undefined, now, 'en')).toEqual([
       { key: 'PROFILE_HUB.BACKUP_NONE' },
     ]);
-    expect(backupState(hours(5), now)).toEqual([
+    expect(backupState(hours(5), now, 'en')).toEqual([
       { key: 'PROFILE_HUB.BACKUP_TODAY' },
     ]);
     // A clock set back counts as today, never as days ahead.
-    expect(backupState(hours(-5), now)).toEqual([
+    expect(backupState(hours(-5), now, 'en')).toEqual([
       { key: 'PROFILE_HUB.BACKUP_TODAY' },
     ]);
-    expect(backupState(hours(30), now)).toEqual([
-      { key: 'PROFILE_HUB.BACKUP_DAYS_ONE', params: { count: 1 } },
+    expect(backupState(hours(30), now, 'en')).toEqual([
+      { key: 'PROFILE_HUB.BACKUP_YESTERDAY' },
     ]);
     // Calendar days: a backup late yesterday is a day old.
     const midnight = new Date(now).setHours(0, 0, 0, 0);
-    expect(backupState(midnight - 60_000, now)).toEqual([
-      { key: 'PROFILE_HUB.BACKUP_DAYS_ONE', params: { count: 1 } },
+    expect(backupState(midnight - 60_000, now, 'en')).toEqual([
+      { key: 'PROFILE_HUB.BACKUP_YESTERDAY' },
     ]);
-    expect(backupState(hours(14 * 24), now)).toEqual([
+    expect(backupState(hours(14 * 24), now, 'en')).toEqual([
       { key: 'PROFILE_HUB.BACKUP_DAYS_OTHER', params: { count: 14 } },
     ]);
   });
@@ -258,12 +315,12 @@ describe('profile hub rules', () => {
       temperature_log: false,
       refractometer_log: false,
     };
-    expect(infoState(logs)).toEqual([{ key: 'PROFILE_HUB.LOGS_OFF' }]);
-    expect(infoState({ ...logs, scale_log: true })).toEqual([
+    expect(infoState(logs, 'en')).toEqual([{ key: 'PROFILE_HUB.LOGS_OFF' }]);
+    expect(infoState({ ...logs, scale_log: true }, 'en')).toEqual([
       { key: 'PROFILE_HUB.LOGS_ON_ONE', params: { count: 1 } },
     ]);
     expect(
-      infoState({ ...logs, scale_log: true, refractometer_log: true }),
+      infoState({ ...logs, scale_log: true, refractometer_log: true }, 'en'),
     ).toEqual([{ key: 'PROFILE_HUB.LOGS_ON_OTHER', params: { count: 2 } }]);
   });
 
