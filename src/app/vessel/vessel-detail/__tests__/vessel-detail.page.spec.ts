@@ -37,11 +37,13 @@ function view(page: VesselDetailPage): PageView {
 describe('VesselDetailPage', () => {
   const entries = signal<readonly DeepReadonly<IVessel>[]>([]);
   let navigateBack: jasmine.Spy;
+  let navigateForward: jasmine.Spy;
   let menu: jasmine.SpyObj<VesselMenu>;
   let open: jasmine.Spy;
 
   beforeEach(() => {
     navigateBack = jasmine.createSpy('navigateBack').and.resolveTo(true);
+    navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     menu = jasmine.createSpyObj<VesselMenu>('VesselMenu', ['pick', 'run']);
     menu.pick.and.resolveTo('ARCHIVE');
     menu.run.and.callFake((_vessel, _role, gone) => {
@@ -55,7 +57,10 @@ describe('VesselDetailPage', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: VesselStore, useValue: { entries } },
-        { provide: NavController, useValue: { navigateBack } },
+        {
+          provide: NavController,
+          useValue: { navigateBack, navigateForward },
+        },
         { provide: VesselMenu, useValue: menu },
         { provide: ModalController, useValue: {} },
         {
@@ -87,6 +92,20 @@ describe('VesselDetailPage', () => {
     await page.edit();
     expect(open.calls.allArgs().map((args): unknown => args[1])).toEqual([
       { vessel: entries()[1] },
+    ]);
+  });
+
+  it('opens the detail of the vessel chosen in the form as already in the list', async () => {
+    const page = view(
+      TestBed.createComponent(VesselDetailPage).componentInstance,
+    );
+    open.and.resolveTo({ uuid: 'a', picked: true });
+    await page.edit();
+    open.and.resolveTo({ uuid: 'b', picked: false });
+    await page.edit();
+
+    expect(navigateForward.calls.allArgs()).toEqual([
+      [['/home/profile/vessels', 'a']],
     ]);
   });
 

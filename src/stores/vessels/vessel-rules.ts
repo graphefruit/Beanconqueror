@@ -179,18 +179,101 @@ export interface VesselWords {
 
 /**
  * The line below the name of a vessel card (V5 T13): "238 g · 312 brews ·
- * today", each part only when known; no empty weight is no part.
+ * today", each part only when known; no empty weight is no part, nor one
+ * the vessel is shown by already (`vesselLabel`).
  */
 export function vesselSubline(
-  vessel: VesselFields<'weight'>,
+  vessel: VesselFields<'name' | 'weight'>,
   brews: number,
   lastUsed: string | undefined,
   words: VesselWords,
 ): string[] {
-  const weight = vesselGrams(vessel);
   return [
-    weight > 0 ? words.grams(weight) : '',
+    vesselLabel(vessel, words.grams).weight,
     brews > 0 ? words.brews(brews) : '',
     lastUsed ?? '',
   ].filter((part) => part !== '');
+}
+
+/** The name the data update gives a vessel with a weight only: "238.5 g". */
+export function weightOnlyName(grams: number): string {
+  return `${grams} g`;
+}
+
+/** A vessel as it is shown: its name, and its empty weight with "g" or ''. */
+export interface VesselLabel {
+  readonly name: string;
+  readonly weight: string;
+}
+
+/**
+ * A vessel as its field, chooser, list and brews show it (V5-26 a): the
+ * name and the empty weight with "g" (`grams`, in the language of the app).
+ * A vessel without a name, or named by its weight in the data update,
+ * shows its weight only, once; one without a weight its name only.
+ */
+export function vesselLabel(
+  vessel: { readonly name?: unknown; readonly weight?: unknown },
+  grams: (value: number) => string,
+): VesselLabel {
+  const weight = vesselGrams(vessel);
+  const name = typeof vessel.name === 'string' ? vessel.name.trim() : '';
+  if (weight > 0 && (name === '' || name === weightOnlyName(weight))) {
+    return { name: grams(weight), weight: '' };
+  }
+  return { name, weight: weight > 0 ? grams(weight) : '' };
+}
+
+/** A vessel in one line: "Hario jug · 238 g", "182 g" or "Hario jug". */
+export function vesselText(
+  vessel: { readonly name?: unknown; readonly weight?: unknown },
+  grams: (value: number) => string,
+): string {
+  const label = vesselLabel(vessel, grams);
+  return label.weight === ''
+    ? label.name
+    : `${label.name}\u00a0· ${label.weight}`;
+}
+
+/**
+ * The empty weight typed into the vessel form (V5 T13), in grams with a
+ * decimal comma or point, spaces left out; an empty field is no weight (0).
+ * A separator before exactly three digits stands for thousands ("1.020"),
+ * which is as unclear as no number: undefined, so the form says so instead
+ * of storing 1.02 or 0. Not rounded, so saving a vessel keeps its weight.
+ */
+export function parseVesselWeight(text: string): number | undefined {
+  const typed = text.replace(/\s/g, '');
+  if (typed === '') {
+    return 0;
+  }
+  const parts = /^(\d+)(?:[.,](\d+))?$/.exec(typed);
+  if (!parts || parts[2]?.length === 3) {
+    return undefined;
+  }
+  return Number(`${parts[1]}.${parts[2] ?? '0'}`);
+}
+
+/**
+ * The current vessel named as `name` is typed, without the spaces around
+ * it and upper or lower case; none for an empty name. `except`: the uuid of
+ * the vessel being edited, which is not one "already in the list".
+ */
+export function vesselNamed<
+  V extends VesselFields<'name' | 'finished'> & {
+    readonly config: { readonly uuid: string };
+  },
+>(vessels: readonly V[], name: string, except?: string): V | undefined {
+  const wanted = name.trim();
+  if (wanted === '') {
+    return undefined;
+  }
+  return vessels.find(
+    (vessel) =>
+      !vessel.finished &&
+      vessel.config.uuid !== except &&
+      vessel.name.trim().localeCompare(wanted, undefined, {
+        sensitivity: 'accent',
+      }) === 0,
+  );
 }

@@ -15,14 +15,13 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { openChosen } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
-import { vesselGrams } from '../../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { VesselChooserComponent } from '../vessel-chooser/vessel-chooser.component';
 import { VesselWording } from '../vessel-wording';
 
 /**
  * The field "Vessel" of the brew form (V5 T13): one row with the name over
- * the empty weight, read from the list, so an edit of the vessel shows at
+ * the empty weight (vesselLabel), read from the list, so an edit of the vessel shows at
  * once. A tap opens the vessel chooser; its choice is `vessel` ('' for
  * none), and the focus comes back to the field, whose name says the choice.
  */
@@ -125,23 +124,22 @@ export class VesselFieldComponent {
   protected readonly current = computed(() =>
     this.vessels().find((vessel) => vessel.config.uuid === this.vessel()),
   );
+  private readonly label = computed(() => {
+    const vessel = this.current();
+    return vessel ? this.words.label(vessel) : undefined;
+  });
   protected readonly name = computed(
-    () => this.current()?.name ?? this.words.t('VESSEL.NONE'),
+    () => this.label()?.name ?? this.words.t('VESSEL.NONE'),
   );
-  private readonly grams = computed(() => vesselGrams(this.current()));
-  protected readonly weight = computed(() =>
-    this.grams() > 0 ? this.words.grams(this.grams()) : '',
-  );
+  protected readonly weight = computed(() => this.label()?.weight ?? '');
   /** "Vessel, Hario jug, 238 grams". */
-  protected readonly said = computed(() =>
-    [
+  protected readonly said = computed(() => {
+    const vessel = this.current();
+    return [
       this.words.t('BREW_DATA_VESSEL'),
-      this.name(),
-      this.grams() > 0 ? this.words.gramsSaid(this.grams()) : '',
-    ]
-      .filter((part) => part !== '')
-      .join(', '),
-  );
+      vessel ? this.words.labelSaid(vessel) : this.name(),
+    ].join(', ');
+  });
 
   protected async open(): Promise<void> {
     const chosen = await openChosen<string>(

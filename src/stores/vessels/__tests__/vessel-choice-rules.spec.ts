@@ -4,6 +4,7 @@ import {
   prefillsVessel,
   recentVesselUuids,
   vesselChoices,
+  vesselChoicesMatching,
   vesselOfMethod,
   vesselsInListOrder,
 } from '../vessel-choice-rules';
@@ -132,6 +133,28 @@ describe('vesselChoices', () => {
       'Pot',
       'Jug',
     ]);
+  });
+});
+
+describe('vesselChoicesMatching', () => {
+  const choices = {
+    recent: [vessel('Hario jug')],
+    all: [vessel('Glass carafe'), vessel('Espresso cup'), vessel('Jug, old')],
+  };
+
+  it('keeps the sections without a search', () => {
+    expect(vesselChoicesMatching(choices, '  ')).toBe(choices);
+  });
+
+  it('lists the vessels whose name has a word starting so, under "All"', () => {
+    expect(vesselChoicesMatching(choices, 'jug')).toEqual({
+      recent: [],
+      all: [vessel('Hario jug'), vessel('Jug, old')],
+    });
+    expect(vesselChoicesMatching(choices, 'xyz')).toEqual({
+      recent: [],
+      all: [],
+    });
   });
 });
 

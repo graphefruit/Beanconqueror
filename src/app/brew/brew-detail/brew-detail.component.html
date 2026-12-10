@@ -274,12 +274,8 @@
       @let vessel = data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_VESSEL;
       <ion-item>
         <ion-label>
-          <div class="field-label">{{"BREW_DATA_VESSEL_NAME" | translate}}:</div>
-          <div class="field-value">{{ vessel ? vessel.name : '-' }}</div>
-        </ion-label>
-        <ion-label>
-          <div class="field-label">{{"BREW_DATA_VESSEL_WEIGHT" | translate}}:</div>
-          <div class="field-value">{{ vessel ? vessel.weight : 0 }}</div>
+          <div class="field-label">{{"BREW_DATA_VESSEL" | translate}}:</div>
+          <div class="field-value">{{ vessel ? (vessel | vesselText) : '-' }}</div>
         </ion-label>
       </ion-item>
     }

@@ -26,7 +26,7 @@ import { HeaderComponent } from '../../../components/header/header.component';
 import { VESSEL_ACTION } from '../../../enums/vessel/vesselActions';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { VesselFormComponent } from '../vessel-form/vessel-form.component';
-import { VesselMenu } from '../vessel-menu';
+import { VesselMenu, VESSELS_ROUTE } from '../vessel-menu';
 import { VesselDetailComponent } from './vessel-detail.component';
 
 /**
@@ -90,7 +90,7 @@ import { VesselDetailComponent } from './vessel-detail.component';
     </ion-header>
     <ion-content>
       @if (vessel(); as shown) {
-        <app-vessel-detail [vessel]="shown" [heading]="shown.name" />
+        <app-vessel-detail [vessel]="shown" />
       }
     </ion-content>
   `,
@@ -123,8 +123,12 @@ export class VesselDetailPage {
 
   protected async edit(): Promise<void> {
     const vessel = this.vessel();
-    if (vessel) {
-      await VesselFormComponent.open(this.modalController, { vessel });
+    const done = vessel
+      ? await VesselFormComponent.open(this.modalController, { vessel })
+      : undefined;
+    // "Choose" of "Already in the list": the detail of that vessel.
+    if (done?.picked) {
+      await this.navController.navigateForward([VESSELS_ROUTE, done.uuid]);
     }
   }
 

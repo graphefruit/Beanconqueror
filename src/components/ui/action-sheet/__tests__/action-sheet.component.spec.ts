@@ -89,6 +89,25 @@ describe('ActionSheetComponent', () => {
     );
   });
 
+  it('shows no line below the title unless it is given', async () => {
+    expect(element.querySelector('.subtitle')).toBeNull();
+
+    fixture.componentRef.setInput('subtitle', ['238 g', '312 Brühungen']);
+    fixture.componentRef.setInput('subtitleSaid', '238 Gramm, 312 Brühungen');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const line = element.querySelector('#action-sheet-subtitle');
+    expect(
+      [...line.querySelectorAll('[aria-hidden="true"] .part')].map(
+        (part) => part.textContent,
+      ),
+    ).toEqual(['238 g', '312 Brühungen']);
+    expect(line.querySelector('.visually-hidden').textContent).toBe(
+      '238 Gramm, 312 Brühungen',
+    );
+  });
+
   it('shows the entries in their groups, deleting last as a danger', () => {
     const menu = element.querySelector('[role="menu"]');
     expect(menu.getAttribute('aria-label')).toBe('Comandante C40');
@@ -218,6 +237,34 @@ describe('ActionSheetComponent.pick', () => {
     expect(options.componentProps).toEqual({
       title: 'Niche Zero',
       groups: jasmine.anything(),
+    });
+  });
+
+  it('names the dialog by its title and describes it by the line below', async () => {
+    const modal = fakeModal('EDIT');
+    const modals = jasmine.createSpyObj<ModalController>('ModalController', {
+      create: Promise.resolve(modal as unknown as HTMLIonModalElement),
+    });
+
+    await ActionSheetComponent.pick(modals, {
+      id: 'vessel-actions',
+      title: 'Hario-Kanne',
+      subtitle: ['238 g', '312 Brühungen'],
+      subtitleSaid: '238 Gramm, 312 Brühungen',
+      groups: signal(GROUPS),
+      tablet: false,
+    });
+
+    const options = modals.create.calls.mostRecent().args[0];
+    expect(options.htmlAttributes).toEqual({
+      'aria-label': 'Hario-Kanne',
+      'aria-describedby': 'action-sheet-subtitle',
+    });
+    expect(options.componentProps).toEqual({
+      title: 'Hario-Kanne',
+      groups: jasmine.anything(),
+      subtitle: ['238 g', '312 Brühungen'],
+      subtitleSaid: '238 Gramm, 312 Brühungen',
     });
   });
 

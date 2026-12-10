@@ -47,11 +47,16 @@ import {
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
-import { gramsOfText } from '../../../stores/brews/brew-bean-form-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { VesselCommands } from '../../../stores/vessels/vessel-commands';
+import {
+  parseVesselWeight,
+  vesselNamed,
+  vesselText,
+} from '../../../stores/vessels/vessel-rules';
+import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { whenShown } from '../../settings/group/focus-setting';
 import { VesselWording } from '../vessel-wording';
 
@@ -59,6 +64,13 @@ import { VesselWording } from '../vessel-wording';
 interface VesselDraft {
   name: string;
   weight: string;
+}
+
+/** How the form closed with a vessel: saved, or one in the list chosen instead. */
+export interface VesselFormDone {
+  readonly uuid: string;
+  /** "Choose" of "Already in the list": nothing was saved. */
+  readonly picked: boolean;
 }
 
 function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
@@ -75,7 +87,9 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
  * a wide tablet: in a modal it closes the modal, elsewhere it says `closed`.
  * A change applies to every brew with the vessel at once, which the form
  * says; the beverage quantities stay. Closing with changes asks first
- * (DiscardGuard).
+ * (DiscardGuard). A name already in the list is named with "Choose", which
+ * takes that vessel instead (`picked`); adding a second one stays possible.
+ * A weight that is no clear number of grams is refused at its field.
  */
 @Component({
   selector: 'app-vessel-form',
@@ -124,6 +138,22 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
+    }
+
+    .duplicate:not(:empty) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 var(--bq-space-2);
+    }
+
+    .duplicate p {
+      flex: 1 1 12rem;
+      margin: 0;
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+      overflow-wrap: anywhere;
     }
 
     .applies {
@@ -183,6 +213,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
             id="vessel-form-weight"
             aria-labelledby="vessel-form-weight-label"
             [formField]="vesselForm.weight"
+            [errorText]="'VESSEL.WEIGHT_INVALID' | translate"
             inputmode="decimal"
             type="text"
           />
@@ -205,6 +236,19 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
             }
           </div>
         }
+        <!-- Said when it appears; the field stays as typed. -->
+        <div class="duplicate" aria-live="polite">
+          @if (duplicate(); as twin) {
+            <p>{{ twin.text }}</p>
+            <ion-button
+              fill="clear"
+              class="bq-text"
+              [attr.aria-label]="twin.pick"
+              (click)="pick(twin.uuid)"
+              >{{ 'VESSEL.PICK' | translate }}</ion-button
+            >
+          }
+        </div>
       </div>
       @if (applies(); as text) {
         <p class="applies">{{ text }}</p>
@@ -231,17 +275,18 @@ export class VesselFormComponent {
   private readonly uiAlert = inject(UIAlert);
   private readonly announcer = inject(Announcer);
   private readonly deviceState = inject(DeviceState);
+  private readonly vessels = inject(VesselStore).entries;
 
   public static readonly COMPONENT_ID = 'vessel-form';
 
   /**
    * The form as a full screen modal, which guards its own closing. Resolves
-   * the uuid of the saved vessel, or undefined when nothing was saved.
+   * the vessel saved or chosen instead, undefined when the form was closed.
    */
   public static async open(
     modalController: ModalController,
     props: { vessel?: DeepReadonly<IVessel> },
-  ): Promise<string | undefined> {
+  ): Promise<VesselFormDone | undefined> {
     const modal = await modalController.create({
       component: VesselFormComponent,
       id: VesselFormComponent.COMPONENT_ID,
@@ -249,13 +294,17 @@ export class VesselFormComponent {
     });
     await modal.present();
     const { data, role } = await modal.onWillDismiss<string>();
-    return role === 'saved' ? data : undefined;
+    return (role === 'saved' || role === 'picked') && data !== undefined
+      ? { uuid: data, picked: role === 'picked' }
+      : undefined;
   }
 
   /** The vessel to edit; none for a new one. */
   public readonly vessel = input<DeepReadonly<IVessel> | undefined>(undefined);
   /** The form is done, `true` when it saved. */
   public readonly closed = output<boolean>();
+  /** "Choose" beside the list: the uuid of the vessel already in it. */
+  public readonly picked = output<string>();
 
   /** "Weigh empty vessel" with a connected scale and its live weight. */
   protected readonly scaleShown = this.deviceState.scaleConnected;
@@ -280,6 +329,29 @@ export class VesselFormComponent {
     validate(path.name, ({ value }) =>
       isBlank(value()) ? requiredError() : undefined,
     );
+    validate(path.weight, ({ value }) =>
+      parseVesselWeight(value()) === undefined ? { kind: 'weight' } : undefined,
+    );
+  });
+
+  /** "Already in the list: Carafe · 238 g", for the name typed. */
+  protected readonly duplicate = computed(() => {
+    const twin = vesselNamed(
+      this.vessels(),
+      this.draft().name,
+      this.vessel()?.config.uuid,
+    );
+    return twin
+      ? {
+          uuid: twin.config.uuid,
+          text: this.words.t('VESSEL.DUPLICATE', {
+            vessel: vesselText(twin, (value) => this.words.grams(value)),
+          }),
+          pick: this.words.t('VESSEL.PICK_A11Y', {
+            name: this.words.label(twin).name,
+          }),
+        }
+      : undefined;
   });
 
   /** "Applies to all 312 brews with this vessel", when editing one with brews. */
@@ -361,10 +433,12 @@ export class VesselFormComponent {
       await this.requiredFields.report(this.host.nativeElement);
       return;
     }
-    const fields = {
-      name: this.draft().name.trim(),
-      weight: gramsOfText(this.draft().weight),
-    };
+    const weight = parseVesselWeight(this.draft().weight);
+    if (weight === undefined) {
+      this.reportWeight();
+      return;
+    }
+    const fields = { name: this.draft().name.trim(), weight };
     const stored = this.vessel();
     let uuid: string | undefined;
     const saved = await storedOrReported(this.uiAlert, async () => {
@@ -382,6 +456,25 @@ export class VesselFormComponent {
       stored ? 'VESSEL.TOAST_EDITED' : 'VESSEL.TOAST_ADDED',
     );
     await this.leave(true, uuid);
+  }
+
+  /** "Choose": the vessel already in the list instead of this one. */
+  protected async pick(uuid: string): Promise<void> {
+    this.picked.emit(uuid);
+    await this.hostModal?.dismiss(uuid, 'picked');
+  }
+
+  /** The weight is no clear number: its error shows, the field takes the focus. */
+  private reportWeight(): void {
+    this.vesselForm.weight().markAsTouched();
+    const field = this.host.nativeElement.querySelector<
+      HTMLElement & { setFocus?: () => Promise<void> }
+    >('#vessel-form-weight');
+    // Ionic makes its error text a second live region; the announcement is
+    // the one that is spoken.
+    field?.querySelector('.error-text')?.removeAttribute('role');
+    void field?.setFocus?.();
+    this.announcer.announce(this.words.t('VESSEL.WEIGHT_INVALID'));
   }
 
   private async leave(saved: boolean, uuid?: string): Promise<void> {

@@ -45,7 +45,7 @@ const BAR: readonly CardAction[] = VESSEL_CARD_BAR.map((entry) => ({
   styles: ':host { display: block; }',
   template: `
     <app-list-row
-      [title]="vessel().name"
+      [title]="title()"
       [subtitle]="subtitle()"
       [said]="said()"
       [expanded]="expanded()"
@@ -58,7 +58,7 @@ const BAR: readonly CardAction[] = VESSEL_CARD_BAR.map((entry) => ({
       @if (expanded()) {
         <app-card-actions
           [actions]="bar"
-          [name]="vessel().name"
+          [name]="title()"
           [menuOpen]="menuOpen()"
           (action)="action.emit($event)"
           (more)="more.emit()"
@@ -105,6 +105,11 @@ export class VesselCardComponent {
 
   protected readonly panelId = computed(
     () => `vessel-${this.vessel().config.uuid}-actions`,
+  );
+
+  /** The name, or the weight of a vessel named by it (vesselLabel). */
+  protected readonly title = computed(
+    () => this.words.label(this.vessel()).name,
   );
 
   /** "238 g · 312 brews · today". */

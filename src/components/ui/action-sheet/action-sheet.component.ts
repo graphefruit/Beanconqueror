@@ -61,6 +61,10 @@ export interface ActionSheetOptions {
   readonly id: string;
   /** The name of the object: the title and the name of the dialog. */
   readonly title: string;
+  /** A line below the title, its parts apart at large text: "238 g · 312 brews". */
+  readonly subtitle?: readonly string[];
+  /** The line as said, which describes the dialog. */
+  readonly subtitleSaid?: string;
   readonly groups: Signal<readonly SheetGroup[]>;
   /** A tablet shows the sheet as a dialog in the middle. */
   readonly tablet: boolean;
@@ -103,6 +107,19 @@ export function moveInMenu(event: KeyboardEvent): void {
   styleUrl: './action-sheet.component.scss',
   template: `
     <app-sheet-head [title]="title()" (closed)="close($event, 'cancel')" />
+    @if (subtitle().length > 0) {
+      <p class="subtitle" id="action-sheet-subtitle">
+        <span aria-hidden="true">
+          @for (part of subtitle(); track $index; let last = $last) {
+            <span class="part">{{ part }}</span>
+            @if (!last) {
+              <span class="dot"> · </span>
+            }
+          }
+        </span>
+        <span class="visually-hidden">{{ subtitleSaid() }}</span>
+      </p>
+    }
     <!-- A menu holds its entries only: the state of a group stands before
          it, and the group points to it. -->
     @for (group of shown(); track $index) {
@@ -159,6 +176,8 @@ export function moveInMenu(event: KeyboardEvent): void {
 })
 export class ActionSheetComponent {
   public readonly title = input.required<string>();
+  public readonly subtitle = input<readonly string[]>([]);
+  public readonly subtitleSaid = input('');
   /** A signal, so a state that arrives while the sheet is open shows. */
   public readonly groups = input.required<Signal<readonly SheetGroup[]>>();
 
@@ -174,12 +193,22 @@ export class ActionSheetComponent {
     modalController: ModalController,
     options: ActionSheetOptions,
   ): Promise<string | undefined> {
+    const described = (options.subtitle?.length ?? 0) > 0;
     const modal = await modalController.create({
       component: ActionSheetComponent,
-      componentProps: { title: options.title, groups: options.groups },
+      componentProps: {
+        title: options.title,
+        groups: options.groups,
+        ...(described
+          ? { subtitle: options.subtitle, subtitleSaid: options.subtitleSaid }
+          : {}),
+      },
       id: options.id,
       cssClass: ['bq-sheet', 'bq-action-sheet'],
-      htmlAttributes: { 'aria-label': options.title },
+      htmlAttributes: {
+        'aria-label': options.title,
+        ...(described ? { 'aria-describedby': 'action-sheet-subtitle' } : {}),
+      },
       ...(options.tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
     });
     await modal.present();

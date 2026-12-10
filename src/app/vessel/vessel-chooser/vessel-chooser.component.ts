@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  signal,
 } from '@angular/core';
 
 import {
@@ -17,6 +18,7 @@ import {
   IonList,
   IonRadio,
   IonRadioGroup,
+  IonSearchbar,
   ModalController,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
@@ -25,6 +27,7 @@ import { addOutline, pencilOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SEARCH_FROM } from '../../../components/ui/choice-multi-sheet/choice-multi-sheet.component';
 import {
   CHOSEN_ROLE,
   chosenByPointer,
@@ -34,6 +37,7 @@ import {
   hideSheetHandle,
   SheetHeadComponent,
 } from '../../../components/ui/sheet-head/sheet-head.component';
+import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -41,8 +45,8 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
   recentVesselUuids,
   vesselChoices,
+  vesselChoicesMatching,
 } from '../../../stores/vessels/vessel-choice-rules';
-import { vesselGrams } from '../../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { VesselFormComponent } from '../vessel-form/vessel-form.component';
 import { VesselWording } from '../vessel-wording';
@@ -58,8 +62,9 @@ interface VesselRow {
 
 /**
  * The vessel of a brew (V5 T13), opened from its field in the brew form:
- * "New vessel …", "Edit" for the chosen one, then "Last used with this
- * method" and "All" in the sort of the list, ending with "No vessel". Each
+ * "New vessel …", "Edit" for the chosen one, from nine vessels a search,
+ * then "Last used with this method" and "All" in the sort of the list,
+ * ending with "No vessel". Each
  * section is a radio group named by its heading; a tap, Space or Enter
  * chooses and closes the sheet with the uuid ('' for none, role `choose`),
  * arrow keys only move. New and Edit open the form of the profile; saving
@@ -79,6 +84,8 @@ interface VesselRow {
     IonList,
     IonRadio,
     IonRadioGroup,
+    IonSearchbar,
+    SearchbarNameDirective,
   ],
   styles: `
     ion-radio::part(label),
@@ -111,6 +118,10 @@ interface VesselRow {
     ion-list.bq-rows:last-child {
       margin-bottom: var(--bq-space-4);
     }
+
+    ion-searchbar {
+      padding: var(--bq-space-3) var(--bq-gutter) 0;
+    }
   `,
   template: `
     <app-sheet-head
@@ -142,6 +153,15 @@ interface VesselRow {
           </ion-item>
         </ion-list>
       }
+      @if (searchable()) {
+        <ion-searchbar
+          class="bq-field"
+          [placeholder]="'VESSEL.SEARCH' | translate"
+          [searchName]="'VESSEL.SEARCH' | translate"
+          [value]="query()"
+          (ionInput)="query.set($event.detail.value ?? '')"
+        />
+      }
       @if (recentRows().length > 0) {
         <h2 class="bq-section-title" id="vessel-chooser-recent">
           {{ 'VESSEL.RECENT' | translate }}
@@ -153,10 +173,10 @@ interface VesselRow {
             (ionChange)="choose($event)"
             (keydown)="chooseByKey($event)"
           >
-            @for (row of recentRows(); track row.uuid) {
+            @for (row of recentRows(); track row.uuid; let last = $last) {
               <ng-container
                 [ngTemplateOutlet]="radioRow"
-                [ngTemplateOutletContext]="{ row }"
+                [ngTemplateOutletContext]="{ row, last }"
               />
             }
           </ion-radio-group>
@@ -178,7 +198,7 @@ interface VesselRow {
               [ngTemplateOutletContext]="{ row }"
             />
           }
-          <ion-item [attr.data-chosen]="chosen() === '' || null">
+          <ion-item lines="none" [attr.data-chosen]="chosen() === '' || null">
             <ion-radio value="" justify="start" label-placement="end">
               <span class="name">{{ 'VESSEL.NONE' | translate }}</span>
             </ion-radio>
@@ -186,8 +206,12 @@ interface VesselRow {
         </ion-radio-group>
       </ion-list>
     </ion-content>
-    <ng-template #radioRow let-row="row">
-      <ion-item [attr.data-chosen]="row.chosen || null">
+    <!-- The last row of a section has no hairline below it. -->
+    <ng-template #radioRow let-row="row" let-last="last">
+      <ion-item
+        [lines]="last ? 'none' : undefined"
+        [attr.data-chosen]="row.chosen || null"
+      >
         <!-- Named "Carafe, 238 grams", the unit in words. -->
         <ion-radio
           [value]="row.uuid"
@@ -217,7 +241,8 @@ export class VesselChooserComponent {
   /** The method of the brew, whose last vessels come first. */
   public readonly preparationId = input<string>('');
 
-  private readonly choices = computed(() =>
+  protected readonly query = signal('');
+  private readonly listed = computed(() =>
     vesselChoices(
       this.vessels(),
       recentVesselUuids(
@@ -227,6 +252,12 @@ export class VesselChooserComponent {
       this.usage.byVessel(),
       this.settings().vessel_list_order,
     ),
+  );
+  protected readonly searchable = computed(
+    () => this.listed().recent.length + this.listed().all.length >= SEARCH_FROM,
+  );
+  private readonly choices = computed(() =>
+    vesselChoicesMatching(this.listed(), this.query()),
   );
   protected readonly recentRows = computed(() =>
     this.choices().recent.map((vessel) => this.row(vessel)),
@@ -270,19 +301,19 @@ export class VesselChooserComponent {
 
   /** "New vessel …": the form of the profile; saving chooses the new one. */
   protected async add(): Promise<void> {
-    const uuid = await VesselFormComponent.open(this.modalController, {});
-    if (uuid !== undefined) {
-      await this.close(uuid, CHOSEN_ROLE);
+    const done = await VesselFormComponent.open(this.modalController, {});
+    if (done) {
+      await this.close(done.uuid, CHOSEN_ROLE);
     }
   }
 
   /** Edits the chosen vessel for all its brews, then keeps it chosen. */
   protected async edit(vessel: DeepReadonly<IVessel>): Promise<void> {
-    const uuid = await VesselFormComponent.open(this.modalController, {
+    const done = await VesselFormComponent.open(this.modalController, {
       vessel,
     });
-    if (uuid !== undefined) {
-      await this.close(uuid, CHOSEN_ROLE);
+    if (done) {
+      await this.close(done.uuid, CHOSEN_ROLE);
     }
   }
 
@@ -291,15 +322,12 @@ export class VesselChooserComponent {
   }
 
   private row(vessel: DeepReadonly<IVessel>): VesselRow {
-    const weight = vesselGrams(vessel);
-    const weighed = weight > 0;
+    const label = this.words.label(vessel);
     return {
       uuid: vessel.config.uuid,
-      name: vessel.name,
-      weight: weighed ? this.words.grams(weight) : '',
-      said: weighed
-        ? `${vessel.name}, ${this.words.gramsSaid(weight)}`
-        : vessel.name,
+      name: label.name,
+      weight: label.weight,
+      said: this.words.labelSaid(vessel),
       chosen: vessel.config.uuid === this.chosen(),
     };
   }

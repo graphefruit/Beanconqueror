@@ -138,6 +138,30 @@ describe('VesselPage', () => {
     ]);
   });
 
+  it('opens the detail of the vessel chosen as already in the list', async () => {
+    (VesselFormComponent.open as jasmine.Spy).and.resolveTo({
+      uuid: 'Carafe',
+      picked: true,
+    });
+    await page().add();
+
+    expect(navigateForward).toHaveBeenCalledOnceWith([
+      '/home/profile/vessels',
+      'Carafe',
+    ]);
+  });
+
+  it('shows the vessel chosen as already in the list beside it', () => {
+    entries.set([vessel('Carafe'), vessel('Mug')]);
+    const shown = page();
+    shown.edit(vessel('Carafe'));
+
+    (shown as unknown as { showPicked(uuid: string): void }).showPicked('Mug');
+
+    expect(shown.pane()).toEqual({ kind: 'detail' });
+    expect(shown.selected()?.name).toBe('Mug');
+  });
+
   describe('sort', () => {
     it('offers the custom sort, keeps the sort in the settings and follows the own order', async () => {
       entries.set([vessel('Carafe', 2), vessel('Mug', 0), vessel('Cup', 1)]);
@@ -211,6 +235,24 @@ describe('VesselPage', () => {
         .groups()
         .flatMap((group) => group.actions.map((entry) => entry.role));
       expect(roles).toEqual(['DETAIL', 'EDIT', 'MERGE', 'ARCHIVE', 'DELETE']);
+    });
+
+    it('names the empty weight and the brews below the name', async () => {
+      usage.set(
+        new Map([['Carafe', { brews: 312 } as unknown as EquipmentUsage]]),
+      );
+      pick.and.resolveTo(undefined);
+      await page().more({ ...vessel('Carafe'), weight: 238 });
+
+      const options = pick.calls.mostRecent().args[1] as ActionSheetOptions;
+      expect(options.title).toBe('Carafe');
+      expect(options.subtitle).toEqual([
+        '238\u00a0g',
+        'PREPARATION_LIST_BREWS_OTHER',
+      ]);
+      expect(options.subtitleSaid).toBe(
+        '238 SETTINGS_STEPPER.UNIT_GRAMS, PREPARATION_LIST_BREWS_OTHER',
+      );
     });
 
     it('opens "Merge vessels" with the vessel to keep', async () => {

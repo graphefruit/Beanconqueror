@@ -43,7 +43,6 @@ describe('VesselDetailComponent', () => {
   async function show(vessel: DeepReadonly<IVessel>, titleId = '') {
     fixture = TestBed.createComponent(VesselDetailComponent);
     fixture.componentRef.setInput('vessel', vessel);
-    fixture.componentRef.setInput('heading', vessel.name);
     fixture.componentRef.setInput('titleId', titleId);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -99,6 +98,12 @@ describe('VesselDetailComponent', () => {
       'LAST_USE: –',
     ]);
     expect(element().querySelectorAll('ion-item').length).toBe(0);
+  });
+
+  it('is titled by the weight a vessel is named by, in the language', async () => {
+    await show({ ...carafe(), name: '238 g' });
+
+    expect(element().querySelector('h1').textContent).toBe('238\u00a0g');
   });
 
   it('lists the methods of its brews and opens its brews', async () => {

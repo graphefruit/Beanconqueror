@@ -32,7 +32,8 @@ interface PreparationRow {
 }
 
 /**
- * What the vessel detail shows below its head (V5 T13): empty weight,
+ * What the vessel detail shows below its head (V5 T13): its name as the
+ * title of the page, or of the column by `titleId`, then empty weight,
  * brews and last use, the preparation methods with their brews, and the
  * way to its brews. A page on a phone and the right column on a wide
  * tablet give it its head.
@@ -59,9 +60,9 @@ interface PreparationRow {
   `,
   template: `
     @if (titleId()) {
-      <h2 class="title" tabindex="-1" [id]="titleId()">{{ heading() }}</h2>
-    } @else if (heading()) {
-      <h1 class="title">{{ heading() }}</h1>
+      <h2 class="title" tabindex="-1" [id]="titleId()">{{ title() }}</h2>
+    } @else {
+      <h1 class="title">{{ title() }}</h1>
     }
     <app-value-row class="values" [values]="values()" />
 
@@ -107,10 +108,13 @@ export class VesselDetailComponent {
   private readonly uiBrewHelper = inject(UIBrewHelper);
 
   public readonly vessel = input.required<DeepReadonly<IVessel>>();
-  /** The name as the page title, where the head has none. */
-  public readonly heading = input('');
   /** Beside the list: the name is the title of the column (h2) by this id. */
   public readonly titleId = input('');
+
+  /** The name, or the weight of a vessel named by it (vesselLabel). */
+  protected readonly title = computed(
+    () => this.words.label(this.vessel()).name,
+  );
 
   private readonly usage = computed(() =>
     this.usageStore.byVessel().get(this.vessel().config.uuid),

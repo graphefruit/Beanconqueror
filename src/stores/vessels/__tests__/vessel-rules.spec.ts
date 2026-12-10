@@ -3,11 +3,15 @@ import {
   inOwnOrder,
   movedSortIndexes,
   nextSortIndex,
+  parseVesselWeight,
   preparationCounts,
   vesselGrams,
+  vesselLabel,
   vesselLists,
+  vesselNamed,
   vesselsSectionShown,
   vesselSubline,
+  vesselText,
 } from '../vessel-rules';
 
 const vessel = (
@@ -199,11 +203,99 @@ describe('vesselSubline', () => {
   };
 
   it('names weight, brews and the last use, each when known', () => {
-    expect(vesselSubline({ weight: 238.5 }, 312, 'today', words)).toEqual([
-      '238.5 g',
-      '312 brews',
-      'today',
-    ]);
-    expect(vesselSubline({ weight: 0 }, 0, undefined, words)).toEqual([]);
+    expect(
+      vesselSubline({ name: 'Jug', weight: 238.5 }, 312, 'today', words),
+    ).toEqual(['238.5 g', '312 brews', 'today']);
+    expect(
+      vesselSubline({ name: 'Jug', weight: 0 }, 0, undefined, words),
+    ).toEqual([]);
+  });
+
+  it('leaves out the weight a vessel is named by', () => {
+    expect(
+      vesselSubline({ name: '182 g', weight: 182 }, 1, undefined, words),
+    ).toEqual(['1 brews']);
+  });
+});
+
+describe('vesselLabel and vesselText', () => {
+  // The weight in the language of the app, as the wording passes it.
+  const grams = (value: number) => `${String(value).replace('.', ',')} g`;
+
+  it('shows name and empty weight with "g"', () => {
+    expect(vesselLabel({ name: 'Hario jug', weight: 238 }, grams)).toEqual({
+      name: 'Hario jug',
+      weight: '238 g',
+    });
+    expect(vesselText({ name: 'Hario jug', weight: 238 }, grams)).toBe(
+      'Hario jug\u00a0· 238 g',
+    );
+  });
+
+  it('shows a vessel with a weight only by its weight, once', () => {
+    // As the data update names it, in any language of the app.
+    expect(vesselLabel({ name: '238.5 g', weight: 238.5 }, grams)).toEqual({
+      name: '238,5 g',
+      weight: '',
+    });
+    expect(vesselText({ name: '182 g', weight: 182 }, grams)).toBe('182 g');
+    expect(vesselText({ name: '  ', weight: 182 }, grams)).toBe('182 g');
+  });
+
+  it('shows a vessel without a weight by its name only', () => {
+    expect(vesselText({ name: 'Only name', weight: 0 }, grams)).toBe(
+      'Only name',
+    );
+    expect(vesselText({ name: '0 g', weight: 0 }, grams)).toBe('0 g');
+  });
+
+  it('keeps a name that is another weight', () => {
+    expect(vesselText({ name: '300 g', weight: 182 }, grams)).toBe(
+      '300 g\u00a0· 182 g',
+    );
+  });
+});
+
+describe('parseVesselWeight', () => {
+  it('reads grams with a decimal comma or point', () => {
+    expect(parseVesselWeight('238,5')).toBe(238.5);
+    expect(parseVesselWeight('238.5')).toBe(238.5);
+    expect(parseVesselWeight(' 238 ')).toBe(238);
+    expect(parseVesselWeight('1 020')).toBe(1020);
+  });
+
+  it('is no weight for an empty field, not an error', () => {
+    expect(parseVesselWeight('')).toBe(0);
+    expect(parseVesselWeight('   ')).toBe(0);
+  });
+
+  it('keeps the decimals typed, so a stored weight stays as it is', () => {
+    expect(parseVesselWeight('238,46')).toBe(238.46);
+    expect(parseVesselWeight('0')).toBe(0);
+  });
+
+  it('refuses a thousands separator and what is no weight', () => {
+    expect(parseVesselWeight('1.020')).toBeUndefined();
+    expect(parseVesselWeight('1,020')).toBeUndefined();
+    expect(parseVesselWeight('abc')).toBeUndefined();
+    expect(parseVesselWeight('-3')).toBeUndefined();
+    expect(parseVesselWeight('12g')).toBeUndefined();
+    expect(parseVesselWeight('1,2,3')).toBeUndefined();
+  });
+});
+
+describe('vesselNamed', () => {
+  const jug = { ...vessel('Hario jug'), weight: 238 };
+  const cup = vessel('Cup', 1, true);
+
+  it('finds a current vessel of the name typed, without case and spaces', () => {
+    expect(vesselNamed([cup, jug], ' hario JUG ')).toBe(jug);
+  });
+
+  it('finds none for an empty name, an archived one or the one edited', () => {
+    expect(vesselNamed([jug], '  ')).toBeUndefined();
+    expect(vesselNamed([cup], 'Cup')).toBeUndefined();
+    expect(vesselNamed([jug], 'Hario jug', 'Hario jug')).toBeUndefined();
+    expect(vesselNamed([jug], 'Hario')).toBeUndefined();
   });
 });

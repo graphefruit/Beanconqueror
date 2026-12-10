@@ -383,9 +383,9 @@
             $safeNavigationMigration(preparation?.visible_list_view_parameters.vessel),
             $safeNavigationMigration(preparation?.use_custom_parameters)])) {
             <ion-col size='6'>
-              <ion-label class='card-headline'>{{ "BREW_DATA_VESSEL_NAME_WEIGHT" | translate }}</ion-label>
+              <ion-label class='card-headline'>{{ "BREW_DATA_VESSEL" | translate }}</ion-label>
               <br />
-              <ion-text>{{ vessel.name }} / {{ vessel.weight }}</ion-text>
+              <ion-text>{{ vessel | vesselText }}</ion-text>
             </ion-col>
           }
           @if (brew?.brew_temperature_time > 0 && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.brew_temperature_time,

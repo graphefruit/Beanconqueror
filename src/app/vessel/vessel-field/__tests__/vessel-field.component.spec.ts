@@ -91,6 +91,14 @@ describe('VesselFieldComponent', () => {
     expect(shown()).toBe('VesselMug');
   });
 
+  it('shows a vessel with a weight only by its weight, once', () => {
+    vessels.set([vessel('old', '182 g', 182)]);
+    show('old');
+
+    expect(shown()).toBe('Vessel182 g');
+    expect(button().getAttribute('aria-label')).toBe('Vessel, 182 grams');
+  });
+
   it('shows a change of the vessel in the list at once', () => {
     show('carafe');
 

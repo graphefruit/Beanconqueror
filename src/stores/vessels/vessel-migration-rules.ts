@@ -1,4 +1,5 @@
 import { gramsOfText } from '../brews/brew-bean-form-rules';
+import { weightOnlyName } from './vessel-rules';
 
 /**
  * Brews up to now kept their vessel as name and weight of their own. The
@@ -33,7 +34,8 @@ export interface NewVessel {
 /**
  * The vessel a brew kept as its own name and weight; undefined when both
  * are empty. A weight typed as text, '238,5' or '238.5', is a number; a
- * vessel with a weight only is named by it, '238.5 g'.
+ * vessel with a weight only is named by it, '238.5 g' in every language,
+ * and shown by its weight only, in the language of the app (vesselLabel).
  */
 export function legacyVesselOf(
   brew: VesselBrew,
@@ -47,7 +49,7 @@ export function legacyVesselOf(
   if (name === '' && weight === 0) {
     return undefined;
   }
-  return { name: name === '' ? `${weight} g` : name, weight };
+  return { name: name === '' ? weightOnlyName(weight) : name, weight };
 }
 
 /** Whether the brew still has the fields of the vessel from before. */

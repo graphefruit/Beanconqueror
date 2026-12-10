@@ -121,6 +121,7 @@ describe('VesselChooserComponent', () => {
         ALL: 'All',
         NONE: 'No vessel',
         EDIT_A11Y: 'Edit {{name}}',
+        SEARCH: 'Search vessels',
       },
       SETTINGS_STEPPER: { UNIT_GRAMS: 'grams' },
     });
@@ -155,6 +156,66 @@ describe('VesselChooserComponent', () => {
     ).toEqual(['Mug', 'Carafe, 238 grams', 'Cup, 182.5 grams', null]);
     // The chosen row is marked, so the sheet opens at it.
     expect(texts('[data-chosen] ion-radio')).toEqual(['Mug']);
+  });
+
+  it('draws no hairline below the last row of a section', () => {
+    show('mug');
+
+    const lines = (group: Element) =>
+      Array.from(group.querySelectorAll('ion-item')).map(
+        (item) => (item as HTMLElement & { lines?: string }).lines,
+      );
+    const [recent, all] = Array.from(
+      element().querySelectorAll('ion-radio-group'),
+    );
+    expect(lines(recent)).toEqual(['none']);
+    expect(lines(all)).toEqual([undefined, undefined, 'none']);
+  });
+
+  it('shows a vessel with a weight only by its weight, once', () => {
+    vessels.set([vessel('old', '182 g', 182)]);
+    show('old');
+
+    expect(texts('ion-radio')).toEqual(['182 g', 'No vessel']);
+    expect(
+      element().querySelector('ion-radio')?.getAttribute('aria-label'),
+    ).toBe('182 grams');
+  });
+
+  it('offers a search from nine vessels, which lists the vessels found', () => {
+    vessels.set(
+      Array.from({ length: 8 }, (_, index) =>
+        vessel(`v${index}`, `Glass ${index}`, 0),
+      ),
+    );
+    show('');
+    expect(element().querySelector('ion-searchbar')).toBeNull();
+    fixture.destroy();
+    element().closest('ion-modal')?.remove();
+
+    vessels.update((list) => [...list, vessel('mug', 'Mug', 0)]);
+    show('');
+    const search = element().querySelector('ion-searchbar') as HTMLElement & {
+      placeholder?: string;
+    };
+    expect(search.placeholder).toBe('Search vessels');
+
+    search.dispatchEvent(
+      new CustomEvent('ionInput', { detail: { value: 'mu' } }),
+    );
+    fixture.detectChanges();
+
+    expect(texts('h2')).toEqual(['All']);
+    expect(texts('ion-radio')).toEqual(['Mug', 'No vessel']);
+  });
+
+  it('chooses the vessel already in the list that the form picks', async () => {
+    show('mug');
+    formResult = { data: 'carafe', role: 'picked' };
+
+    await chooser().add();
+
+    expect(dismiss).toHaveBeenCalledOnceWith('carafe', 'choose');
   });
 
   it('offers editing the chosen vessel, and nothing to edit without one', () => {

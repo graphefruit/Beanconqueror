@@ -76,7 +76,7 @@
   <div bqDetail class="column">
     @if (layout() !== 'list') {
       @if (paneForming()) {
-        <app-vessel-form class="ion-page" [vessel]="editing()" (closed)="formClosed($event)" />
+        <app-vessel-form class="ion-page" [vessel]="editing()" (closed)="formClosed($event)" (picked)="showPicked($event)" />
       } @else if (selected(); as vessel) {
         <div class="ion-page">
           <ion-header>
@@ -101,7 +101,6 @@
               appSubordinateHeadings
               titleId="vessel-pane-title"
               [vessel]="vessel"
-              [heading]="vessel.name"
             />
           </ion-content>
         </div>

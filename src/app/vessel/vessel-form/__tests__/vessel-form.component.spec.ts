@@ -16,6 +16,7 @@ import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { VesselCommands } from '../../../../stores/vessels/vessel-commands';
+import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { advance, withMockClock } from '../../../../test-utils/fake-clock';
 import { VesselFormComponent } from '../vessel-form.component';
 
@@ -38,6 +39,7 @@ interface FormView {
   scaleText(): string;
   weigh(): void;
   save(): Promise<void>;
+  pick(uuid: string): Promise<void>;
 }
 
 /** A connected scale as the form reads it. */
@@ -54,6 +56,7 @@ describe('VesselFormComponent', () => {
   let showInfoToast: jasmine.Spy;
   let closed: jasmine.Spy;
   const usage = signal(new Map<string, object>());
+  const vessels = signal<DeepReadonly<IVessel>[]>([]);
   let announce: jasmine.Spy;
   let modalDismiss: jasmine.Spy | undefined;
 
@@ -82,6 +85,7 @@ describe('VesselFormComponent', () => {
 
   beforeEach(() => {
     usage.set(new Map());
+    vessels.set([]);
     modalDismiss = undefined;
     announce = jasmine.createSpy('announce');
     commands = jasmine.createSpyObj<VesselCommands>('VesselCommands', [
@@ -97,6 +101,7 @@ describe('VesselFormComponent', () => {
       providers: [
         { provide: VesselCommands, useValue: commands },
         { provide: BrewUsageStore, useValue: { byVessel: usage } },
+        { provide: VesselStore, useValue: { entries: vessels } },
         { provide: RequiredFields, useValue: { report } },
         { provide: UIToast, useValue: { showInfoToast } },
         {
@@ -123,6 +128,9 @@ describe('VesselFormComponent', () => {
         APPLIES_ONE: 'Applies to the 1 brew with this vessel.',
         APPLIES_OTHER: 'Applies to all {{count}} brews with this vessel.',
         SCALE_NOW: 'Scale: {{value}}',
+        DUPLICATE: 'Already in the list: {{vessel}}',
+        PICK_A11Y: 'Choose {{name}}',
+        WEIGHT_INVALID: 'Weight in grams, e.g. 238 or 238.5',
         WEIGHED: '{{value}} taken as the empty weight',
       },
       SETTINGS_STEPPER: { UNIT_GRAMS: 'grams' },
@@ -155,12 +163,12 @@ describe('VesselFormComponent', () => {
     expect(element().querySelector('.applies')?.textContent).toBe(
       'Applies to all 312 brews with this vessel.',
     );
-    form().draft.set({ name: 'Carafe', weight: 'no number' });
+    form().draft.set({ name: 'Carafe', weight: '240' });
 
     await form().save();
 
     expect(commands.edit.calls.allArgs()).toEqual([
-      ['v1', { name: 'Carafe', weight: 0 }],
+      ['v1', { name: 'Carafe', weight: 240 }],
     ]);
     expect(showInfoToast).toHaveBeenCalledOnceWith('VESSEL.TOAST_EDITED');
   });
@@ -182,6 +190,85 @@ describe('VesselFormComponent', () => {
     expect(report).toHaveBeenCalledTimes(1);
     expect(commands.add.calls.count()).toBe(0);
     expect(closed).not.toHaveBeenCalled();
+  });
+
+  for (const typed of ['1.020', '1,020', 'abc']) {
+    it(`saves nothing for the weight "${typed}" and says so at the field`, async () => {
+      show(carafe());
+      form().draft.set({ name: 'Carafe', weight: typed });
+      fixture.detectChanges();
+
+      await form().save();
+      fixture.detectChanges();
+
+      expect(commands.edit.calls.count()).toBe(0);
+      expect(closed).not.toHaveBeenCalled();
+      const field = element().querySelector<
+        HTMLElement & { errorText?: string }
+      >('#vessel-form-weight');
+      // Ionic links the error text and marks the field from these classes.
+      expect(field?.errorText).toBe('Weight in grams, e.g. 238 or 238.5');
+      expect(field?.classList).toContain('ng-invalid');
+      expect(field?.classList).toContain('ng-touched');
+      expect(announce).toHaveBeenCalledOnceWith(
+        'Weight in grams, e.g. 238 or 238.5',
+      );
+    });
+  }
+
+  it('saves no weight for an empty field', async () => {
+    show(carafe());
+    form().draft.set({ name: 'Carafe', weight: ' ' });
+
+    await form().save();
+
+    expect(commands.edit.calls.allArgs()).toEqual([
+      ['v1', { name: 'Carafe', weight: 0 }],
+    ]);
+  });
+
+  it('names a current vessel of the name typed, which can be chosen instead', async () => {
+    const jug = { ...carafe(), name: 'Hario jug' } as DeepReadonly<IVessel>;
+    const other = JSON.parse(JSON.stringify(jug)) as IVessel;
+    other.config.uuid = 'v2';
+    vessels.set([jug, { ...other, name: 'Glass', finished: true }]);
+    modalDismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    show();
+    const picked = jasmine.createSpy('picked');
+    fixture.componentInstance.picked.subscribe(picked);
+    expect(element().querySelector('.duplicate p')).toBeNull();
+
+    form().draft.set({ name: 'hario jug ', weight: '' });
+    fixture.detectChanges();
+
+    expect(element().querySelector('.duplicate p')?.textContent).toBe(
+      'Already in the list: Hario jug\u00a0· 238\u00a0g',
+    );
+    expect(
+      element()
+        .querySelector('.duplicate ion-button')
+        ?.getAttribute('aria-label'),
+    ).toBe('Choose Hario jug');
+    // An archived one is not offered; saving a second one stays possible.
+    form().draft.set({ name: 'Glass', weight: '' });
+    fixture.detectChanges();
+    expect(element().querySelector('.duplicate p')).toBeNull();
+
+    form().draft.set({ name: 'Hario jug', weight: '' });
+    fixture.detectChanges();
+    element().querySelector<HTMLElement>('.duplicate ion-button').click();
+    await fixture.whenStable();
+
+    expect(picked).toHaveBeenCalledOnceWith('v1');
+    expect(modalDismiss).toHaveBeenCalledOnceWith('v1', 'picked');
+    expect(commands.add.calls.count()).toBe(0);
+  });
+
+  it('does not name the vessel being edited as already in the list', () => {
+    vessels.set([carafe()]);
+    show(carafe());
+
+    expect(element().querySelector('.duplicate p')).toBeNull();
   });
 
   it('stays open when the vessel could not be saved', async () => {
@@ -273,7 +360,7 @@ describe('VesselFormComponent', () => {
     expect(modalDismiss).toHaveBeenCalledOnceWith('v1', 'saved');
   });
 
-  it('resolves the uuid of the vessel saved in the modal', async () => {
+  it('resolves the uuid of the vessel saved or chosen in the modal', async () => {
     let result = { data: 'new' as string | undefined, role: 'saved' };
     const modal = {
       present: () => Promise.resolve(),
@@ -283,7 +370,15 @@ describe('VesselFormComponent', () => {
       create: jasmine.createSpy('create').and.resolveTo(modal),
     } as unknown as ModalController;
 
-    expect(await VesselFormComponent.open(controller, {})).toBe('new');
+    expect(await VesselFormComponent.open(controller, {})).toEqual({
+      uuid: 'new',
+      picked: false,
+    });
+    result = { data: 'v1', role: 'picked' };
+    expect(await VesselFormComponent.open(controller, {})).toEqual({
+      uuid: 'v1',
+      picked: true,
+    });
     result = { data: undefined, role: 'closed' };
     expect(await VesselFormComponent.open(controller, {})).toBeUndefined();
   });

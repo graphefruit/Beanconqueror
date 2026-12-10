@@ -114,7 +114,19 @@ export class VesselPage extends EquipmentListPage<VesselEntry, never> {
   protected readonly paneForm = viewChild(VesselFormComponent);
 
   protected async openForm(vessel?: VesselEntry): Promise<void> {
-    await VesselFormComponent.open(this.modalController, { vessel });
+    const done = await VesselFormComponent.open(this.modalController, {
+      vessel,
+    });
+    // "Choose" of "Already in the list": the detail of that vessel.
+    if (done?.picked) {
+      await this.navController.navigateForward([VESSELS_ROUTE, done.uuid]);
+    }
+  }
+
+  /** "Choose" in the form beside the list: that vessel in the column. */
+  protected showPicked(uuid: string): void {
+    this.chosenEntry.set(uuid);
+    this.formClosed(false);
   }
 
   protected pick(

@@ -2,6 +2,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { IVessel } from '../../interfaces/vessel/iVessel';
 import { EquipmentUsage } from '../brews/brew-usage.store';
 import { sortedByUse } from '../brews/usage-sort';
+import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { inOwnOrder, vesselLists } from './vessel-rules';
@@ -168,4 +169,24 @@ export function beverageFromScale(
     return { quantity: shown, note: 'tared' };
   }
   return { quantity: scale - vesselWeight, note: 'subtracted' };
+}
+
+/**
+ * The sections of the chooser while searching: every vessel with a word of
+ * its name starting with `query` under "All", in the order of the sections;
+ * without a query the sections as they are.
+ */
+export function vesselChoicesMatching<V extends ChoosableVessel>(
+  choices: VesselChoices<V>,
+  query: string,
+): VesselChoices<V> {
+  if (query.trim() === '') {
+    return choices;
+  }
+  return {
+    recent: [],
+    all: [...choices.recent, ...choices.all].filter((vessel) =>
+      nameMatches(vessel.name, query),
+    ),
+  };
 }

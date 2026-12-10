@@ -97,6 +97,14 @@ describe('VesselCardComponent', () => {
     expect(facts()).toEqual([]);
   });
 
+  it('shows a vessel named by its weight by the weight, once, in the language', async () => {
+    await show(carafe({ name: '238.5 g' }));
+
+    expect(said()).toMatch(/^238,5 g/);
+    expect(sub()).toBe('');
+    expect(said()).not.toContain('Gramm');
+  });
+
   it('adds its brews, and says that it is archived', async () => {
     usage.set(new Map([['v1', { brews: 4, lastBrew: BREWS[3] }]]));
     await show(carafe({ finished: true, weight: 0 }));

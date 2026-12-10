@@ -5,6 +5,7 @@ import type { Preparation } from '../../classes/preparation/preparation';
 import { brewQuantityTypeName } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { buildBrewImportProvenanceChip } from '../../services/brewImport/brew-import-provenance';
+import { vesselText } from '../vessels/vessel-rules';
 
 /** Texts the brew only knows with the settings and the other stores. */
 export interface BrewShareTexts {
@@ -176,9 +177,14 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
     brew.mill_timer,
   );
   add(
-    'BREW_DATA_VESSEL_NAME_WEIGHT',
+    'BREW_DATA_VESSEL',
     source.vessel !== undefined && visible('vessel'),
-    source.vessel ? `${source.vessel.name} / ${source.vessel.weight}` : '',
+    source.vessel
+      ? vesselText(
+          source.vessel,
+          (grams) => `${source.formatNumber(grams)}\u00a0g`,
+        )
+      : '',
   );
   add(
     'BREW_DATA_TEMPERATURE_TIME',

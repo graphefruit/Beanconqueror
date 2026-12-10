@@ -30,9 +30,10 @@ import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteChoice } from '../../stores/delete-flow';
 import { vesselMenu } from '../../stores/vessels/vessel-action-rules';
 import { VesselActionRunner } from '../../stores/vessels/vessel-action-runner';
-import { vesselLists } from '../../stores/vessels/vessel-rules';
+import { vesselLists, vesselSubline } from '../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../stores/vessels/vessel.store';
 import { VesselMergeComponent } from './vessel-merge/vessel-merge.component';
+import { VesselWording } from './vessel-wording';
 
 /** The list of vessels in the profile; its vessels and pages are below it. */
 export const VESSELS_ROUTE = '/home/profile/vessels';
@@ -51,6 +52,7 @@ export class VesselMenu {
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
   private readonly toast = inject(UIToast);
+  private readonly words = inject(VesselWording);
 
   public constructor() {
     // The icons of the sheet (vessel-action-rules).
@@ -76,8 +78,9 @@ export class VesselMenu {
   }
 
   /**
-   * Shows the sheet "More actions" of `vessel`; the role of the entry
-   * picked. `inDetail`: opened where the details show already.
+   * Shows the sheet "More actions" of `vessel`, below its name "238 g ·
+   * 312 brews"; the role of the entry picked. `inDetail`: opened where the
+   * details show already.
    */
   public pick(
     vessel: DeepReadonly<IVessel>,
@@ -87,7 +90,19 @@ export class VesselMenu {
     const language = this.translate.getCurrentLang() ?? 'en';
     return ActionSheetComponent.pick(this.modalController, {
       id: 'vessel-actions',
-      title: vessel.name,
+      title: this.words.label(vessel).name,
+      subtitle: vesselSubline(
+        vessel,
+        brews,
+        undefined,
+        this.words.shownWords(),
+      ),
+      subtitleSaid: vesselSubline(
+        vessel,
+        brews,
+        undefined,
+        this.words.saidWords(),
+      ).join(', '),
       groups: signal(
         sheetGroupsOf(
           vesselMenu(vessel, { brews, merge: this.canMerge(), inDetail }),

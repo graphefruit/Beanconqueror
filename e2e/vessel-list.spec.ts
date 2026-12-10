@@ -50,9 +50,29 @@ test('lists the vessels by name with empty weight and brews, and adds one', asyn
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Add vessel', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'New vessel' })).toBeVisible();
+  const form = page.getByRole('dialog', { name: 'New vessel' });
+  await expect(form).toBeVisible();
+  // A name already in the list is named, with the way to it.
+  await vesselField(page, 'Name').fill(VESSELS.carafe.toLowerCase());
+  // Name and weight are joined by no-break spaces.
+  await expect(page.locator('app-vessel-form .duplicate p')).toHaveText(
+    new RegExp(`Already in the list: ${VESSELS.carafe}\\s·\\s238\\sg`),
+  );
+  await expect(
+    page.getByRole('button', { name: `Choose ${VESSELS.carafe}` }),
+  ).toBeVisible();
   await vesselField(page, 'Name').fill('Glass');
-  await vesselField(page, 'Empty weight (g)').fill('182,5');
+  await expect(page.locator('app-vessel-form .duplicate p')).toHaveCount(0);
+  // A weight with a thousands separator is refused at its field.
+  const weight = vesselField(page, 'Empty weight (g)');
+  await weight.fill('1.020');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(weight).toHaveAttribute('aria-invalid', 'true');
+  await expect(weight).toHaveAccessibleDescription(
+    'Weight in grams, e.g. 238 or 238.5',
+  );
+  await expect(form).toBeVisible();
+  await weight.fill('182,5');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await dialogsClosed(page);
 
@@ -104,7 +124,7 @@ test('an edited vessel is the vessel of its brews at once; their quantities stay
   // Its brews show the vessel as it is now.
   await cardAction(page, 'Hario jug', /^Show brews ?, 3$/);
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
-  await expect(page.getByText('Hario jug / 240')).toHaveCount(3);
+  await expect(page.getByText('Hario jug · 240 g')).toHaveCount(3);
 });
 
 test('deleting a vessel with brews asks first: cancel, archive instead, or reset it in its brews', async ({
