@@ -18,7 +18,6 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
-  ModalController,
   NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -27,7 +26,6 @@ import { ellipsisHorizontal, pencilOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
-import { ActionSheetComponent } from '../../components/ui/action-sheet/action-sheet.component';
 import {
   AddButtonComponent,
   ScrollAway,
@@ -127,7 +125,6 @@ export class MillPage {
   private readonly runner = inject(MillActionRunner);
   private readonly menu = inject(MillMenu);
   private readonly navController = inject(NavController);
-  private readonly modalController = inject(ModalController);
   private readonly translate = inject(TranslateService);
   private readonly reducedMotion = inject(ReducedMotion);
   private readonly injector = inject(Injector);
@@ -155,7 +152,6 @@ export class MillPage {
   );
 
   private readonly tabletLayout = inject(TabletLayoutService);
-  private readonly tablet = this.tabletLayout.tablet;
   /** List and detail side by side (TabletLayoutService.split). */
   public readonly split = this.tabletLayout.split;
   public readonly pane = signal<Pane>({ kind: 'detail' });
@@ -175,10 +171,6 @@ export class MillPage {
     );
   });
   public readonly archiveCount = computed(() => this.lists().archive.length);
-  public readonly openCount = computed(() => this.lists().open.length);
-  /** The head offers merging from two current grinders on. */
-  public readonly mergeOffered = computed(() => this.openCount() >= 2);
-  public readonly listMenuOpen = signal(false);
   private readonly archiveShown = computed(
     () => this.settings().show_archived_mills && this.archiveCount() > 0,
   );
@@ -460,34 +452,6 @@ export class MillPage {
       },
       (target) => void this.showMerged(target),
     );
-  }
-
-  /** The "…" of the list head: merging grinders. */
-  public async listMore(): Promise<void> {
-    this.listMenuOpen.set(true);
-    const role = await ActionSheetComponent.pick(this.modalController, {
-      id: 'mill-list-actions',
-      title: this.translate.instant('NAV_MILL') as string,
-      groups: signal([
-        {
-          actions: [
-            {
-              role: MILL_ACTION.MERGE,
-              translationKey: 'MILL_MERGE',
-              icon: 'git-merge-outline',
-            },
-          ],
-        },
-      ]),
-      tablet: this.tablet(),
-    });
-    this.listMenuOpen.set(false);
-    if ((role as MILL_ACTION | undefined) === MILL_ACTION.MERGE) {
-      const target = await this.menu.merge();
-      if (target) {
-        await this.showMerged(target);
-      }
-    }
   }
 
   /** After merging: the main grinder, beside the list or as its page. */

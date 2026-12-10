@@ -12,18 +12,6 @@
         />
       }
     </ng-container>
-    @if (mergeOffered()) {
-      <ion-button
-        header-slot="end"
-        class="list-more"
-        aria-haspopup="dialog"
-        [attr.aria-expanded]="listMenuOpen()"
-        [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: 'NAV_MILL' | translate }"
-        (click)="listMore()"
-      >
-        <ion-icon slot="icon-only" name="beanconqueror-dots" aria-hidden="true" />
-      </ion-button>
-    }
   </app-header>
 </ion-header>
 

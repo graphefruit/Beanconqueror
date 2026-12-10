@@ -91,10 +91,10 @@ export class MillMenu {
   }
 
   /**
-   * The wizard "Merge grinders", with `target` as main grinder if given.
-   * Resolves the main grinder once merged; a toast names the way back.
+   * The wizard "Merge grinders", with `target` as main grinder. Resolves
+   * the main grinder once merged; a toast names the way back.
    */
-  public async merge(target?: string): Promise<string | undefined> {
+  private async merge(target: string): Promise<string | undefined> {
     const merged = await MillMergeComponent.open(
       this.modalController,
       this.tabletLayout.tablet(),

@@ -413,6 +413,20 @@ describe('MillPage', () => {
     });
   });
 
+  it('has no "…" in the head; merging is in the menu of a grinder (V4 K10)', async () => {
+    TestBed.overrideComponent(MillPage, {
+      remove: { imports: [MillDetailComponent, MillFormComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    entries.set([mill('A'), mill('B')]);
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-header ion-button')).toBeNull();
+  });
+
   it('says that no grinder was added', () => {
     const fixture = TestBed.createComponent(MillPage);
     fixture.detectChanges();
