@@ -449,11 +449,11 @@ export class UIAlert {
   /**
    * The loading spinner popup is a status message (WCAG 4.1.3): its message is
    * announced through the live region, and the popup does not take focus.
-   * Ionic would move focus to the popup's host element once it has opened.
-   * That element has neither role nor name, so screen readers have no dialog
-   * to land on, and one that reads the content there would speak the message
-   * a second time after the announcement. Ionic takes focus off the control
-   * that opened the popup either way and puts it back when the popup closes.
+   * Ionic would otherwise move focus to its dialog once it has opened, and a
+   * screen reader would speak the message there a second time after the
+   * announcement. With `keyboardClose: false` Ionic leaves focus on the
+   * control that opened the popup and puts it back there should it have
+   * moved by the time the popup closes.
    *
    * The dialog is named after its first message for whoever reaches it by
    * touch or swipe; Ionic moves the label from `htmlAttributes` to its
