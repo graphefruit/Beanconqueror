@@ -71,13 +71,17 @@ test('the water page lists the current waters used last first with hardness, alk
       ]),
     ),
   ).toEqual([
+    ['true', 'beanconqueror-water', null],
     [
       'true',
       'beanconqueror-water',
-      'assets/custom-ion-icons/beanconqueror-pure-coffee-water.svg',
+      'assets/img/water-presets/pure-coffee-water.png',
     ],
-    ['true', 'beanconqueror-water', 'assets/img/empirical_water_spring.png'],
-    ['true', 'beanconqueror-water', null],
+    [
+      'true',
+      'beanconqueror-water',
+      'assets/img/water-presets/empirical-water-spring.png',
+    ],
   ]);
 
   // A card is one button; its name says the line below the name in words,
