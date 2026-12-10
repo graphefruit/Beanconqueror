@@ -52,7 +52,10 @@ import {
 } from '../../../stores/settings/settings-view-rules';
 import { announceStep, openChoice } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import {
+  SectionHeadingsDirective,
+  SectionTitleComponent,
+} from '../../settings/group/section-title.component';
 import { focusWhenShown } from '../../settings/sections/known-devices.component';
 import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
@@ -78,6 +81,7 @@ const ACAIA_MODES: readonly ChoiceOption<string>[] = [
   imports: [
     SaveOnReleaseDirective,
     SectionTitleComponent,
+    SectionHeadingsDirective,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,
     DeviceResetComponent,

@@ -3084,11 +3084,6 @@
       "count": 2
     }
   },
-  "src/services/hapticService/haptic.service.ts": {
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
   "src/services/instanceClass.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1

@@ -17,7 +17,7 @@
       <ion-item>
         <ion-label id="statisticRangeFromLabel">{{ 'STATISTIC_RANGE_FROM' | translate }}</ion-label>
         <ion-datetime-button class="from" slot="end" datetime="statisticRangeStart" datetimeLabel="statisticRangeFromLabel" />
-        <ion-popover #startPopover [keepContentsMounted]="true" side="bottom" alignment="end">
+        <ion-popover #startPopover [attr.aria-label]="'STATISTIC_RANGE_FROM' | translate" [keepContentsMounted]="true" side="bottom" alignment="end">
           <ng-template>
             <ion-datetime id="statisticRangeStart" presentation="date" [ngModel]="customStart()" (ionChange)="changedStart($event, startPopover)" />
           </ng-template>
@@ -26,7 +26,7 @@
       <ion-item lines="none">
         <ion-label id="statisticRangeToLabel">{{ 'STATISTIC_RANGE_TO' | translate }}</ion-label>
         <ion-datetime-button slot="end" datetime="statisticRangeEnd" datetimeLabel="statisticRangeToLabel" />
-        <ion-popover #endPopover [keepContentsMounted]="true" side="bottom" alignment="end">
+        <ion-popover #endPopover [attr.aria-label]="'STATISTIC_RANGE_TO' | translate" [keepContentsMounted]="true" side="bottom" alignment="end">
           <ng-template>
             <ion-datetime id="statisticRangeEnd" presentation="date" [ngModel]="customEnd()" (ionChange)="changedEnd($event, endPopover)" />
           </ng-template>

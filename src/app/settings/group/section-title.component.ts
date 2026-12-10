@@ -3,9 +3,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  Directive,
+  effect,
+  ElementRef,
   inject,
   InjectionToken,
   input,
+  Signal,
 } from '@angular/core';
 
 /**
@@ -14,6 +18,12 @@ import {
  * a page of its own (0).
  */
 export const HEADING_OFFSET = new InjectionToken<number>('HEADING_OFFSET');
+
+/** The level a heading of `level` on a page of its own is shown at here. */
+function shownLevel(level: Signal<number>): Signal<number> {
+  const offset = inject(HEADING_OFFSET, { optional: true }) ?? 0;
+  return computed(() => level() + offset);
+}
 
 /**
  * The title of a section of a settings page: h2 on a page of its own, one
@@ -54,6 +64,25 @@ export const HEADING_OFFSET = new InjectionToken<number>('HEADING_OFFSET');
 export class SectionTitleComponent {
   /** The level on a page of its own. */
   public readonly level = input<2 | 3>(2);
-  private readonly offset = inject(HEADING_OFFSET, { optional: true }) ?? 0;
-  protected readonly shownLevel = computed(() => this.level() + this.offset);
+  protected readonly shownLevel = shownLevel(this.level);
+}
+
+/**
+ * The headers of an accordion group as headings of `level`, following
+ * HEADING_OFFSET like app-section-title. Ionic puts the heading role on a
+ * wrapper inside the accordion's shadow root, out of reach of
+ * SubordinateHeadingsDirective, so the level is given here.
+ */
+@Directive({ selector: 'ion-accordion-group[appSectionHeadings]' })
+export class SectionHeadingsDirective {
+  /** The level on a page of its own. */
+  public readonly level = input<2 | 3>(2);
+
+  public constructor() {
+    const group =
+      inject<ElementRef<{ headingLevel?: number }>>(ElementRef).nativeElement;
+    const level = shownLevel(this.level);
+    // A property of Ionic's element, not of a known DOM element, so no host binding.
+    effect(() => (group.headingLevel = level()));
+  }
 }

@@ -1,5 +1,5 @@
 <app-section-title>{{ "GRAPH_COLORS" | translate }}</app-section-title>
-<ion-accordion-group class="graph-colors">
+<ion-accordion-group class="graph-colors" appSectionHeadings [level]="3">
   @for (graph of graphs; track graph.key) {
   <ion-accordion [attr.value]="graph.key">
     <!-- The header is a button itself; a button inside it would be nested (axe nested-interactive). -->

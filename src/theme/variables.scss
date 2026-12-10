@@ -152,7 +152,9 @@
   }
 
   // Inside these shadow roots Ionic stops the motion only for the system
-  // setting; the custom properties their transitions read reach in.
+  // setting (ion-fab-button reads its config only when it renders, so it
+  // misses a change of the setting); the custom properties their transitions
+  // read reach in.
   ion-segment-button {
     --indicator-transition: none;
   }
