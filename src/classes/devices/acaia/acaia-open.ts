@@ -357,7 +357,9 @@ export class AcaiaOpenScale {
   }
 
   private sendTimer(action: TimerAction): boolean {
-    // Section 5.5: Umbra and ACAIAS scales have no timer.
+    // Section 5.5: Umbra, ACAIAS and unknown models have no timer. Onyx and Pyxis2 ignore a start
+    // while stopped; the brew resumes with a bare start, so their display timer stays stopped,
+    // because a reset first would clear the time the scale shows.
     if (!this.connected || !this.traits.hasTimer) {
       return false;
     }

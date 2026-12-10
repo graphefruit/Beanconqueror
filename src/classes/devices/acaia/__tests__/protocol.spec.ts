@@ -186,17 +186,15 @@ describe('Acaia Open Protocol', () => {
 
         expect(traits.model).toBe(vector.model);
         expect(traits.heartbeat).toBe(vector.heartbeat);
-        if (vector.model !== null) {
-          expect(traits.hasTimer).toBe(vector.timer);
-        }
+        expect(traits.hasTimer).toBe(vector.timer);
       });
     }
 
-    it('keeps the timer and the defaults for a name accepted before the protocol', () => {
+    it('gives a name accepted before the protocol the defaults without a timer', () => {
       expect(acaiaTraits('LUNAR1234')).toEqual({
         model: null,
         heartbeat: false,
-        hasTimer: true,
+        hasTimer: false,
         timerItemLength: 3,
         unitOffset: 2,
         decimalsFromStatus: false,

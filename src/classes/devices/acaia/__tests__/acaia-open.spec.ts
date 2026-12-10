@@ -103,7 +103,7 @@ describe('Acaia Open Protocol scale', () => {
         acaiaOpenTraits(device('LUNAR-1A2B', FE40_CHARACTERISTICS))?.model,
       ).toBe('lunar');
       expect(acaiaOpenTraits(device('ACAIA', FE40_CHARACTERISTICS))).toEqual(
-        jasmine.objectContaining({ model: null, hasTimer: true }),
+        jasmine.objectContaining({ model: null, hasTimer: false }),
       );
     });
 
@@ -406,6 +406,16 @@ describe('Acaia Open Protocol scale', () => {
         expect(reset.at - stop.at).toBeGreaterThanOrEqual(250);
       });
 
+      it('sends no timer command to a scale of unknown model (section 5.5)', async () => {
+        await connect('ACAIA');
+
+        expect(scale.startTimer()).toBeFalse();
+        expect(scale.tare()).toBeTrue();
+        await settle(500);
+
+        expect(commands().map((write) => write.hex)).toEqual([TARE]);
+      });
+
       it('sends no timer command to an Umbra', async () => {
         await connect('UMBRA-1A2B');
 
@@ -508,7 +518,7 @@ describe('Acaia Open Protocol scale', () => {
       });
 
       it('reports the keys of the scale', async () => {
-        await connect('ACAIA');
+        await connect('ACAIAL1A2B');
 
         await receive(key(0));
         await receive(key(8));
@@ -525,7 +535,7 @@ describe('Acaia Open Protocol scale', () => {
       });
 
       it('takes an unknown key as stop while running and as reset while stopped (#336)', async () => {
-        await connect('ACAIA');
+        await connect('ACAIAL1A2B');
 
         await receive(key(0x0f));
         scale.startTimer();
