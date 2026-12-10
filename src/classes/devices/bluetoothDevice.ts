@@ -1,4 +1,4 @@
-import { EventEmitter } from '@angular/core';
+import { EventEmitter, signal } from '@angular/core';
 
 import { PeripheralData } from './ble.types';
 import { Logger } from './common/logger';
@@ -38,6 +38,9 @@ export class BluetoothScale {
   public device_id: string;
   public device_name: string;
   public batteryLevel: number;
+  private readonly batterySource = signal<number | undefined>(undefined);
+  /** The battery level in percent, once the scale has reported one. */
+  public readonly battery = this.batterySource.asReadonly();
   public weightChange: EventEmitter<WeightChangeEvent> = new EventEmitter();
   public flowChange: EventEmitter<FlowChangeEvent> = new EventEmitter();
 
@@ -65,6 +68,11 @@ export class BluetoothScale {
     this.scaleType = type;
     this.blueToothParentlogger = new Logger();
   }
+  protected setBattery(percent: number): void {
+    this.batteryLevel = percent;
+    this.batterySource.set(percent);
+  }
+
   public getScaleType(): ScaleType | undefined {
     return this.scaleType;
   }

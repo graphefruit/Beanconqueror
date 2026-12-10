@@ -2434,7 +2434,8 @@
         "STATE": {
             "CONNECTED": "{{name}} verbunden",
             "SAVED": "{{name}} gespeichert, nicht verbunden",
-            "NONE": "Nicht eingerichtet"
+            "NONE": "Nicht eingerichtet",
+            "BATTERY": "Akku {{percent}} %"
         },
         "SECTION": {
             "BLUETOOTH": "Bluetooth-Geräte",

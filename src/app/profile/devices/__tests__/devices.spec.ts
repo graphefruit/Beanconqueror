@@ -348,6 +348,35 @@ describe('devices group', () => {
       expect(state()).toBe('Decent Scale connected');
     });
 
+    it('shows the battery of a connected scale once it reports one, also 0 %', async () => {
+      await show(ScaleDeviceComponent, {
+        scale_id: 'S1',
+        known_bluetooth_devices: [known({})],
+      });
+      const state = () =>
+        nameOf(item('Decent Scale')).replace(/\s+/g, ' ').trim();
+      const scale = new FakeScale('S1');
+      TestBed.inject(DeviceState).setScale(scale);
+      await harness.settle();
+
+      expect(state()).toBe('Decent Scale connected');
+
+      scale.reportBattery(80);
+      await harness.settle();
+
+      expect(state()).toBe('Decent Scale connected Battery 80%');
+
+      scale.reportBattery(0);
+      await harness.settle();
+
+      expect(state()).toBe('Decent Scale connected Battery 0%');
+
+      TestBed.inject(DeviceState).setScale(null);
+      await harness.settle();
+
+      expect(state()).not.toContain('Battery');
+    });
+
     it('offers to disconnect a connected scale or switch to another', async () => {
       await show(ScaleDeviceComponent, {
         scale_id: 'S1',
