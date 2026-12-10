@@ -165,6 +165,7 @@ export class VesselMenu {
       this.modalController,
       this.tabletLayout.tablet(),
       target,
+      this.translate.instant('VESSEL.MERGE') as string,
     );
     const vessel = this.vessels
       .entries()

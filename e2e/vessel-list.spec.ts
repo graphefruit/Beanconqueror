@@ -190,7 +190,7 @@ test('a vessel without brews is deleted with Undo, without a question', async ({
   expect(await storedVessel(page, VESSELS.mug)).toBeDefined();
 });
 
-test('merging a typo moves its brews to the vessel that stays and archives it', async ({
+test('merging a typo in one sheet moves its brews to this vessel and archives it', async ({
   page,
 }) => {
   const data = createVesselDataSet();
@@ -201,20 +201,18 @@ test('merging a typo moves its brews to the vessel that stays and archives it', 
   const merge = page.getByRole('dialog', { name: 'Merge vessels' });
   await expect(merge).toBeVisible();
   await expect(
-    page.getByRole('radio', { name: new RegExp(`^${VESSELS.carafe}`) }),
-  ).toBeChecked();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page
+    merge.getByRole('heading', { level: 1, name: 'Merge vessels' }),
+  ).toBeFocused();
+  const go = merge.getByRole('button', { name: 'Merge', exact: true });
+  await expect(go).toBeDisabled();
+  await merge
+    .getByRole('group', { name: `Which vessels go into “${VESSELS.carafe}”?` })
     .getByRole('checkbox', { name: new RegExp(`^${VESSELS.typo}`) })
     .click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(
-    page.getByText(
-      `The 1 brew of “${VESSELS.typo}” then has the vessel “${VESSELS.carafe}”.`,
-      { exact: false },
-    ),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Back up and merge' }).click();
+  await expect(merge.getByRole('status')).toHaveText(
+    `1 brew then has the vessel “${VESSELS.carafe}”.`,
+  );
+  await go.click();
   await dialogsClosed(page);
 
   await expect(toast(page, `Merged into “${VESSELS.carafe}”.`)).toBeVisible();

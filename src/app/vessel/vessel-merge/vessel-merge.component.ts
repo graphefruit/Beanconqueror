@@ -1,11 +1,9 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
-  Injector,
   input,
   signal,
 } from '@angular/core';
@@ -13,26 +11,20 @@ import {
 import {
   CheckboxCustomEvent,
   IonButton,
-  IonButtons,
   IonCheckbox,
   IonContent,
   IonFooter,
-  IonHeader,
-  IonIcon,
   IonItem,
   IonList,
-  IonRadio,
-  IonRadioGroup,
-  IonTitle,
-  IonToolbar,
   ModalController,
-  RadioGroupCustomEvent,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import {
+  hideSheetHandle,
+  SheetHeadComponent,
+} from '../../../components/ui/sheet-head/sheet-head.component';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { pluralKey } from '../../../stores/core/plural-key';
@@ -46,9 +38,8 @@ import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { VesselWording } from '../vessel-wording';
 
 type Vessel = DeepReadonly<IVessel>;
-type Step = 1 | 2 | 3;
 
-/** Role the wizard closes with once the vessels are merged. */
+/** Role the sheet closes with once the vessels are merged. */
 export const MERGED_ROLE = 'merged';
 
 interface Row {
@@ -58,12 +49,10 @@ interface Row {
 }
 
 /**
- * "Merge vessels", as grinders are merged: the vessel that stays, the
- * vessels that go into it, and a preview with a full backup before anything
- * is written. Their brews then point at the vessel that stays, and they are
- * archived. The way to clean up vessels the update made twice from typos.
- * A full-screen modal on a phone, a centred dialog on a tablet. Each step
- * puts the focus on its question, which says the step.
+ * "Merge vessels" in one sheet (V5 T13): the vessel it was opened from
+ * stays, the others ticked go into it. After a full backup their brews
+ * point at the vessel that stays, and they are archived. The way to clean up
+ * vessels the update made twice from typos. A dialog on a tablet.
  */
 @Component({
   selector: 'app-vessel-merge',
@@ -72,132 +61,102 @@ interface Row {
   imports: [
     TranslatePipe,
     IonButton,
-    IonButtons,
     IonCheckbox,
     IonContent,
     IonFooter,
-    IonHeader,
-    IonIcon,
     IonItem,
     IonList,
-    IonRadio,
-    IonRadioGroup,
-    IonTitle,
-    IonToolbar,
+    SheetHeadComponent,
   ],
-  // The steps look like those of merging grinders.
-  styleUrl: '../../mill/mill-merge/mill-merge.component.scss',
+  styles: `
+    .into,
+    .lead,
+    .hint {
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+
+    .into {
+      margin: 0;
+    }
+
+    .question {
+      margin: var(--bq-space-2) var(--bq-gutter) 0;
+      font-size: var(--bq-type-body);
+      font-weight: 600;
+    }
+
+    .lead {
+      margin: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
+    }
+
+    .lead.failure {
+      color: var(--ion-color-danger);
+    }
+
+    .label,
+    .hint {
+      display: block;
+    }
+
+    ion-checkbox::part(label) {
+      white-space: normal;
+    }
+
+    ion-footer .bq-btnline {
+      flex-direction: column;
+      align-items: stretch;
+      padding: var(--bq-space-2) var(--bq-space-3);
+
+      .lead {
+        margin: 0;
+      }
+    }
+  `,
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            [disabled]="busy()"
-            (click)="close()"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{
-            'VESSEL.MERGE' | translate
-          }}</span>
-        </ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head [title]="'VESSEL.MERGE' | translate" (closed)="close()">
+      <p class="into">{{ into() }}</p>
+    </app-sheet-head>
     <ion-content>
-      <h2 class="question" tabindex="-1">
-        <span class="step">{{
-          'MILL_MERGE_STEP' | translate: { step: step() }
-        }}</span>
-        {{ question() }}
-      </h2>
-      @switch (step()) {
-        @case (1) {
-          <p class="lead">{{ 'VESSEL.MERGE_TARGET_HINT' | translate }}</p>
-          <ion-list class="bq-rows" inset>
-            <ion-radio-group
-              [value]="chosen()"
-              [attr.aria-label]="'VESSEL.MERGE_TARGET' | translate"
-              (ionChange)="choose($event)"
+      <h2 id="vessel-merge-sources" class="question">{{ question() }}</h2>
+      <p class="lead">{{ 'VESSEL.MERGE_SOURCES_HINT' | translate }}</p>
+      <ion-list
+        class="bq-rows"
+        inset
+        role="group"
+        aria-labelledby="vessel-merge-sources"
+      >
+        @for (row of rows(); track row.uuid) {
+          <ion-item>
+            <ion-checkbox
+              justify="start"
+              label-placement="end"
+              [checked]="picked().has(row.uuid)"
+              [disabled]="busy()"
+              (ionChange)="tick(row.uuid, $event)"
             >
-              @for (row of targets(); track row.uuid) {
-                <ion-item>
-                  <ion-radio [value]="row.uuid" justify="space-between">
-                    <span class="label">{{ row.name }}</span>
-                    <span class="hint">{{ row.line }}</span>
-                  </ion-radio>
-                </ion-item>
-              }
-            </ion-radio-group>
-          </ion-list>
+              <span class="label">{{ row.name }}</span>
+              <span class="hint">{{ row.line }}</span>
+            </ion-checkbox>
+          </ion-item>
         }
-        @case (2) {
-          <p class="lead">{{ 'VESSEL.MERGE_SOURCES_HINT' | translate }}</p>
-          @for (group of groups(); track group.title) {
-            @if (group.title) {
-              <h3 class="bq-section-title">{{ group.title | translate }}</h3>
-            }
-            <ion-list class="bq-rows" inset>
-              @for (row of group.rows; track row.uuid) {
-                <ion-item>
-                  <ion-checkbox
-                    justify="start"
-                    label-placement="end"
-                    [checked]="picked().has(row.uuid)"
-                    (ionChange)="tick(row.uuid, $event)"
-                  >
-                    <span class="label">{{ row.name }}</span>
-                    <span class="hint">{{ row.line }}</span>
-                  </ion-checkbox>
-                </ion-item>
-              }
-            </ion-list>
-          }
-          @if (picked().size === 0) {
-            <p class="lead">{{ 'MILL_MERGE_PICK_ONE' | translate }}</p>
-          }
-        }
-        @case (3) {
-          <ul class="preview">
-            @for (line of preview(); track $index) {
-              <li>{{ line }}</li>
-            }
-          </ul>
-          <p class="lead">{{ 'MILL_MERGE_BACKUP_NOTE' | translate }}</p>
-          <p class="lead" role="status">
-            @if (busy()) {
-              {{ 'MILL_MERGE_BUSY' | translate }}
-            }
-          </p>
-          @if (failure(); as key) {
-            <p class="lead failure" role="alert">{{ key | translate }}</p>
-          }
-        }
+      </ion-list>
+      <p class="lead preview" role="status">{{ status() }}</p>
+      @if (failure(); as key) {
+        <p class="lead failure" role="alert">{{ key | translate }}</p>
       }
     </ion-content>
     <ion-footer class="ion-no-border">
       <div class="bq-btnline">
-        @if (step() > 1) {
-          <ion-button
-            class="bq-secondary"
-            fill="outline"
-            [disabled]="busy()"
-            (click)="back()"
-            >{{ 'BACK' | translate }}</ion-button
-          >
-        }
+        <p class="lead">{{ 'VESSEL.MERGE_NOTE' | translate }}</p>
         <ion-button
           class="bq-primary"
           color="accent"
-          [disabled]="!canGoOn()"
-          (click)="next()"
-          >{{ nextLabel() | translate }}</ion-button
+          expand="block"
+          [disabled]="picked().size === 0 || busy()"
+          (click)="merge()"
+          >{{ goLabel() | translate }}</ion-button
         >
       </div>
     </ion-footer>
@@ -205,17 +164,14 @@ interface Row {
 })
 export class VesselMergeComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
   private readonly vesselStore = inject(VesselStore);
   private readonly usage = inject(BrewUsageStore);
   private readonly runner = inject(VesselActionRunner);
   private readonly words = inject(VesselWording);
 
-  /** The vessel the wizard was opened from: preselected to stay. */
-  public readonly target = input<string | undefined>(undefined);
+  /** The vessel the sheet was opened from: it stays. */
+  public readonly target = input.required<string>();
 
-  protected readonly step = signal<Step>(1);
-  private readonly kept = signal<string | undefined>(undefined);
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly busy = signal(false);
   protected readonly failure = signal<string | undefined>(undefined);
@@ -236,132 +192,83 @@ export class VesselMergeComponent {
     };
   });
 
-  protected readonly chosen = computed(() => {
-    const uuid = this.kept() ?? this.target();
-    return this.lists().open.some((vessel) => vessel.config.uuid === uuid)
-      ? uuid
-      : undefined;
-  });
   private readonly main = computed(() =>
-    this.lists().open.find((vessel) => vessel.config.uuid === this.chosen()),
+    this.lists().open.find((vessel) => vessel.config.uuid === this.target()),
   );
 
-  protected readonly targets = computed(() =>
-    this.lists().open.map((vessel) => this.row(vessel)),
+  /** "Carafe · 238 g" below the title. */
+  protected readonly into = computed(() => {
+    const label = this.words.label(this.main() ?? {});
+    return [label.name, label.weight].filter((part) => part !== '').join(' · ');
+  });
+
+  protected readonly question = computed(() =>
+    this.words.t('VESSEL.MERGE_Q_SOURCES', { name: this.main()?.name ?? '' }),
   );
-  protected readonly groups = computed(() => {
+
+  /** The others to tick; archived ones last, said so in their line. */
+  protected readonly rows = computed((): Row[] => {
     const others = (vessels: readonly Vessel[]) =>
-      vessels
-        .filter((vessel) => vessel.config.uuid !== this.chosen())
-        .map((vessel) => this.row(vessel));
-    const lists = this.lists();
+      vessels.filter((vessel) => vessel.config.uuid !== this.target());
+    const archived = this.words.t('MILL_CARD_SAY_ARCHIVED');
     return [
-      { title: '', rows: others(lists.open) },
-      { title: 'ARCHIVED', rows: others(lists.archive) },
-    ].filter((group) => group.rows.length > 0);
+      ...others(this.lists().open).map((vessel) => this.row(vessel)),
+      ...others(this.lists().archive).map((vessel) => {
+        const row = this.row(vessel);
+        return {
+          ...row,
+          line: [row.line, archived].filter((part) => part !== '').join(' · '),
+        };
+      }),
+    ];
   });
 
-  protected readonly question = computed(() => {
-    const step = this.step();
-    return step === 1
-      ? this.words.t('VESSEL.MERGE_Q_TARGET')
-      : step === 2
-        ? this.words.t('VESSEL.MERGE_Q_SOURCES', {
-            name: this.main()?.name ?? '',
-          })
-        : this.words.t('MILL_MERGE_Q_PREVIEW');
-  });
-
-  private readonly sources = computed(() => {
+  /** "4 brews get “Carafe”.", or that the backup is being made. */
+  protected readonly status = computed(() => {
+    if (this.busy()) {
+      return this.words.t('MILL_MERGE_BUSY');
+    }
     const picked = this.picked();
-    return [...this.lists().open, ...this.lists().archive].filter((vessel) =>
-      picked.has(vessel.config.uuid),
+    if (picked.size === 0) {
+      return '';
+    }
+    const brews = [...picked].reduce(
+      (sum, uuid) => sum + this.brewCount(uuid),
+      0,
+    );
+    return this.words.t(
+      pluralKey('VESSEL.MERGE_PREVIEW_BREWS', brews, this.words.language()),
+      { count: this.words.number(brews), name: this.main()?.name ?? '' },
     );
   });
 
-  /** What merging does with each vessel that goes. */
-  protected readonly preview = computed((): string[] => {
-    const main = this.main();
-    if (!main || this.step() !== 3) {
-      return [];
-    }
-    return this.sources().flatMap((source) => {
-      const brews = this.brewCount(source.config.uuid);
-      const names = { source: source.name, name: main.name };
-      return [
-        ...(brews > 0
-          ? [
-              this.words.t(
-                pluralKey(
-                  'VESSEL.MERGE_PREVIEW_BREWS',
-                  brews,
-                  this.words.language(),
-                ),
-                { ...names, count: this.words.number(brews) },
-              ),
-            ]
-          : []),
-        this.words.t('VESSEL.MERGE_PREVIEW_SOURCE', names),
-      ];
-    });
-  });
-
-  protected readonly canGoOn = computed(() => {
-    switch (this.step()) {
-      case 1:
-        return this.chosen() !== undefined;
-      case 2:
-        return this.picked().size > 0;
-      default:
-        return !this.busy();
-    }
-  });
-  protected readonly nextLabel = computed(() =>
-    this.step() < 3
-      ? 'NEXT'
-      : this.failure()
-        ? 'MILL_MERGE_RETRY'
-        : 'MILL_MERGE_GO',
+  protected readonly goLabel = computed(() =>
+    this.failure() ? 'MILL_MERGE_RETRY' : 'VESSEL.MERGE_GO',
   );
 
-  public constructor() {
-    addIcons({ closeOutline });
-    afterNextRender(() => {
-      const modal = this.dialog();
-      if (modal) {
-        modal.addEventListener(
-          'ionModalDidPresent',
-          () => this.focusQuestion(),
-          { once: true },
-        );
-      } else {
-        this.focusQuestion();
-      }
-    });
-  }
-
-  /** Opens the wizard; resolves the vessel that stayed once merged. */
+  /**
+   * Opens the sheet, named `title`, with the focus on its title; resolves
+   * the vessel that stayed once merged. The focus goes back where it was
+   * when it closes (Ionic).
+   */
   public static async open(
     modalController: ModalController,
     tablet: boolean,
-    target?: string,
+    target: string,
+    title: string,
   ): Promise<string | undefined> {
     const modal = await modalController.create({
       component: VesselMergeComponent,
-      // A dialog in the middle on a tablet, the whole screen on a phone.
-      ...(tablet ? { cssClass: 'bq-sheet' } : {}),
+      cssClass: 'bq-sheet',
+      ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
       componentProps: { target },
+      htmlAttributes: { 'aria-label': title },
     });
     await modal.present();
+    hideSheetHandle(modal);
+    modal.querySelector<HTMLElement>('h1')?.focus();
     const { data, role } = await modal.onWillDismiss<string>();
     return role === MERGED_ROLE ? data : undefined;
-  }
-
-  protected choose(event: RadioGroupCustomEvent<string>): void {
-    if (event.detail.value !== this.chosen()) {
-      this.picked.set(new Set());
-    }
-    this.kept.set(event.detail.value);
   }
 
   protected tick(uuid: string, event: CheckboxCustomEvent): void {
@@ -374,30 +281,17 @@ export class VesselMergeComponent {
     this.picked.set(picked);
   }
 
-  protected back(): void {
-    this.failure.set(undefined);
-    this.goTo((this.step() - 1) as Step);
-  }
-
-  protected async next(): Promise<void> {
-    if (!this.canGoOn()) {
+  protected async merge(): Promise<void> {
+    if (this.picked().size === 0 || this.busy()) {
       return;
     }
-    const step = this.step();
-    if (step < 3) {
-      this.goTo((step + 1) as Step);
-      return;
-    }
-    const main = this.chosen();
-    if (main === undefined) {
-      return;
-    }
+    const target = this.target();
     this.busy.set(true);
     this.failure.set(undefined);
-    const result = await this.runner.merge(main, [...this.picked()]);
+    const result = await this.runner.merge(target, [...this.picked()]);
     this.busy.set(false);
     if (result === 'merged') {
-      await this.dialog()?.dismiss(main, MERGED_ROLE);
+      await this.dialog()?.dismiss(target, MERGED_ROLE);
       return;
     }
     this.failure.set(
@@ -407,15 +301,6 @@ export class VesselMergeComponent {
 
   protected async close(): Promise<void> {
     await this.dialog()?.dismiss(undefined, 'cancel');
-  }
-
-  private goTo(step: Step): void {
-    this.step.set(step);
-    afterNextRender(() => this.focusQuestion(), { injector: this.injector });
-  }
-
-  private focusQuestion(): void {
-    this.host.nativeElement.querySelector<HTMLElement>('.question')?.focus();
   }
 
   private dialog(): HTMLIonModalElement | null {

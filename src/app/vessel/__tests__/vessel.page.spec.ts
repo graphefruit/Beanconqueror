@@ -262,7 +262,11 @@ describe('VesselPage', () => {
       pick.and.resolveTo('MERGE');
       await page().more(vessel('Carafe'));
 
-      expect(merge.calls.mostRecent().args.slice(1)).toEqual([false, 'Carafe']);
+      expect(merge.calls.mostRecent().args.slice(1)).toEqual([
+        false,
+        'Carafe',
+        'VESSEL.MERGE',
+      ]);
     });
 
     it('shows its brews, archives and restores it', async () => {
