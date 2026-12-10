@@ -1,0 +1,121 @@
+import { FakeBle, settle } from '../../../test-utils/fake-ble';
+import { Characteristic, PeripheralData } from '../ble.types';
+import { LunarScale } from '../lunarScale';
+import { ScaleType } from '../types';
+
+const FE40 = '0000FE40-CC7A-482A-984A-7F2ED5B3E58F';
+const FE40_CHARACTERISTICS = [
+  { service: FE40, characteristic: '0000FE42-8E22-4541-9D4C-21EDAE82ED19' },
+  { service: FE40, characteristic: '0000FE41-8E22-4541-9D4C-21EDAE82ED19' },
+] as Characteristic[];
+const SHORT_1820_CHARACTERISTICS = [
+  { service: '1820', characteristic: '2A80' },
+] as Characteristic[];
+
+/** A frame with the checksum of section 3 of the Acaia Open Protocol. */
+function frame(type: number, payload: number[]): number[] {
+  let even = 0;
+  let odd = 0;
+  payload.forEach((byte, i) =>
+    i % 2 === 0 ? (even = (even + byte) & 0xff) : (odd = (odd + byte) & 0xff),
+  );
+  return [0xef, 0xdd, type, ...payload, even, odd];
+}
+const hex = (data: Uint8Array) =>
+  Array.from(data, (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(
+    ' ',
+  );
+const OPEN_IDENTIFY =
+  'EF DD 0B 30 31 32 33 34 35 36 37 38 39 30 31 32 33 34 9A 6D';
+
+describe('LunarScale', () => {
+  describe('recognises an Acaia scale', () => {
+    it('by every name it recognised before', () => {
+      for (const name of [
+        'ACAIAL1279B',
+        'ACAIAS-P1A2B',
+        'ACAIAM-O1A2B',
+        'LUNAR1234',
+        'PYXIS89A81F',
+        'PROCHBT001',
+        'PEARLS1A2B',
+        'CINCO',
+      ]) {
+        expect(LunarScale.test({ name })).withContext(name).toBeTrue();
+      }
+    });
+
+    it('by the Umbra and Cosmo prefixes, ignoring case', () => {
+      for (const name of ['UMBRA-1A2B', 'umbra1A2B', 'COSMO-1A2B', 'Cosmo1']) {
+        expect(LunarScale.test({ name })).withContext(name).toBeTrue();
+      }
+    });
+
+    it('not by other names', () => {
+      for (const name of ['INFOS1A2B', 'Decent Scale', 'UMBR']) {
+        expect(LunarScale.test({ name })).withContext(name).toBeFalsy();
+      }
+      expect(LunarScale.test({})).toBeFalsy();
+    });
+  });
+
+  describe('connected', () => {
+    let ble: FakeBle;
+    let scale: LunarScale;
+
+    beforeEach(() => {
+      jasmine.clock().install();
+      ble = new FakeBle();
+      ble.install();
+    });
+
+    afterEach(() => {
+      scale?.disconnectTriggered();
+      ble.uninstall();
+      jasmine.clock().uninstall();
+    });
+
+    async function connect(name: string, characteristics: Characteristic[]) {
+      scale = new LunarScale(
+        { id: 'AA:BB', name, characteristics } as unknown as PeripheralData,
+        ScaleType.LUNAR,
+      );
+      await settle(200);
+    }
+
+    it('opens a scale that offers only the FE40 service', async () => {
+      await connect('ACAIA', FE40_CHARACTERISTICS);
+
+      expect(ble.written.map(hex)).toContain(OPEN_IDENTIFY);
+    });
+
+    it('opens a Pyxis2 with the open protocol and reads its weight in grams', async () => {
+      await connect('ACAIAS-P1A2B', FE40_CHARACTERISTICS);
+      const weights: number[] = [];
+      scale.weightChange.subscribe((event) => weights.push(event.actual));
+
+      ble.notify(frame(0x0c, [0x08, 0x05, 0xef, 0x04, 0x00, 0x00, 0x01, 0x0c]));
+      await settle(100);
+
+      expect(weights).toEqual([126.3]);
+    });
+
+    it('keeps the legacy path for an old Lunar on the 1820 service', async () => {
+      await connect('ACAIAL1279B', SHORT_1820_CHARACTERISTICS);
+
+      // The legacy identify of 1820 scales: fifteen '-' characters.
+      expect(hex(ble.written[0])).toBe(
+        'EF DD 0B 2D 2D 2D 2D 2D 2D 2D 2D 2D 2D 2D 2D 2D 2D 2D 68 3B',
+      );
+    });
+
+    it('reads the battery of a scale on the open protocol', async () => {
+      await connect('UMBRA-1A2B', FE40_CHARACTERISTICS);
+
+      ble.notify(frame(0x0c, [0x03, 0x06, 0x50]));
+      await settle(100);
+
+      expect(scale.batteryLevel).toBe(80);
+    });
+  });
+});
