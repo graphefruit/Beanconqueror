@@ -12,6 +12,7 @@ import { IMill } from '../../../../interfaces/mill/iMill';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { HITS_ANNOUNCE_DELAY_MS } from '../../../../services/a11y/announce-hits';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { UIMillHelper } from '../../../../services/uiMillHelper';
 import {
   BrewUsageStore,
   EquipmentUsage,
@@ -36,6 +37,7 @@ describe('MillModalSelectComponent', () => {
   let dismiss: jasmine.Spy;
   let announce: jasmine.Spy;
   let storedBrews: unknown[];
+  let addMill: jasmine.Spy;
 
   beforeEach(() => {
     // Stored in this order, which is not the order by name.
@@ -45,6 +47,7 @@ describe('MillModalSelectComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     announce = jasmine.createSpy('announce');
     storedBrews = [];
+    addMill = jasmine.createSpy('addMill').and.resolveTo();
     TestBed.configureTestingModule({
       imports: [MillModalSelectComponent, TranslateModule.forRoot()],
       providers: [
@@ -57,6 +60,7 @@ describe('MillModalSelectComponent', () => {
         },
         { provide: SettingsStore, useValue: { settings } },
         { provide: Announcer, useValue: { announce } },
+        { provide: UIMillHelper, useValue: { addMill } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -86,12 +90,13 @@ describe('MillModalSelectComponent', () => {
       label.textContent?.trim(),
     );
 
-  it('lists the current grinders by use with their last use, following the store', async () => {
+  it('lists the current grinders by use, each with one line of kind, scale and brews, following the store (V4 K10 frame 16)', async () => {
     byMill.set(
       new Map([
         [
           'hand',
           {
+            brews: 84,
             lastBrew: {
               config: { unix_timestamp: 1772280000 },
               grind_size: '14',
@@ -109,16 +114,64 @@ describe('MillModalSelectComponent', () => {
       line.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(texts).toEqual([
-      'Last used: 28.02.2026',
-      'Last grind setting: 14',
-      'Last used: -',
-      'Last grind setting: -',
+      `${en.MILL_SCALE_KIND_TEXT} · 84 brews`,
+      en.MILL_SCALE_KIND_TEXT,
     ]);
     expect(fixture.componentInstance.radioSelection()).toBe('hand');
 
     entries.set([mill('Zassenhaus'), mill('Hand'), mill('Comandante')]);
     await fixture.whenStable();
     expect(labels(element)).toEqual(['Hand', 'Comandante', 'Zassenhaus']);
+  });
+
+  it('offers a new grinder first and chooses it once it is saved (V4 K10 frame 16)', async () => {
+    const fixture = await render({ selectedValues: ['hand'] });
+    const element = fixture.nativeElement as HTMLElement;
+    const row = element.querySelector<HTMLElement>('ion-item.new');
+    expect(row.textContent.trim()).toBe(en.MILL_FORM_NEW);
+    addMill.and.callFake(() => {
+      entries.update((all) => [...all, mill('Kinu')]);
+      return Promise.resolve();
+    });
+
+    row.click();
+    await fixture.whenStable();
+
+    expect(addMill).toHaveBeenCalledTimes(1);
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      { selected_values: ['kinu'], selected_text: 'Kinu' },
+      undefined,
+      'mill-modal-select',
+    );
+  });
+
+  it('chooses nothing when the new grinder is not saved', async () => {
+    const fixture = await render({ selectedValues: ['hand'] });
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('ion-item.new')
+      .click();
+    await fixture.whenStable();
+
+    expect(addMill).toHaveBeenCalledTimes(1);
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it('ticks a new grinder among several', async () => {
+    const fixture = await render({ multiple: true, selectedValues: ['hand'] });
+    addMill.and.callFake(() => {
+      entries.update((all) => [...all, mill('Kinu')]);
+      return Promise.resolve();
+    });
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('ion-item.new')
+      .click();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.multipleSelection()).toEqual({
+      hand: true,
+      kinu: true,
+    });
+    expect(dismiss).not.toHaveBeenCalled();
   });
 
   it('offers the grinders last used with the method on top, under titles (V4 K10 frame 16)', async () => {

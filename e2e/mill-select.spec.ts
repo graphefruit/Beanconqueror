@@ -24,7 +24,7 @@ function allCurrent() {
   };
 }
 
-test('the brew form offers the current grinders with their last use', async ({
+test('the brew form offers the current grinders with kind, scale and brews', async ({
   page,
 }) => {
   const data = createMillDataSet();
@@ -52,12 +52,16 @@ test('the brew form offers the current grinders with their last use', async ({
   const chooser = page.locator('mill-modal-select');
   // No tabs; the brew form leaves the archived grinders out (V4 K10 frame 16).
   await expect(chooser.getByRole('tab')).toHaveCount(0);
+  // A new grinder first, then one line per grinder: kind (none without a model), scale, brews.
+  await expect(
+    chooser.getByRole('button', { name: 'New grinder', exact: true }),
+  ).toBeVisible();
   const radios = chooser.getByRole('radio');
   await expect(radios).toHaveCount(3);
   for (const [i, name] of [
-    'Electric grinder Last used: 28.02.2026 Last grind setting: 2.5 @ 800',
-    'Hand grinder Last used: 26.02.2026 Last grind setting: 14',
-    'Öl-Mühle Last used: - Last grind setting: -',
+    /^Electric grinder Free text · 1 brew$/,
+    /^Hand grinder Free text · \d+ brews$/,
+    /^Öl-Mühle Free text$/,
   ].entries()) {
     await expect(radios.nth(i)).toHaveAccessibleName(name);
   }

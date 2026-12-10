@@ -98,6 +98,17 @@
           <ng-container *ngTemplateOutlet="chevron" />
         </button>
       </ion-item>
+      <!-- The page of accessories, with its search from 9 on; the chips have "Manage" in their head. -->
+      @if (mode() === 'edit') {
+        <ion-item>
+          <button type="button" class="navrow" id="preparation-form-tools-manage" (click)="manageTools()">
+            <span class="tt">
+              <span class="label">{{ 'PREPARATION_FORM_TOOLS_MANAGE_SAY' | translate }}</span>
+            </span>
+            <ng-container *ngTemplateOutlet="chevron" />
+          </button>
+        </ion-item>
+      }
     </ion-list>
   } @else {
     <div class="tools">

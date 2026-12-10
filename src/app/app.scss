@@ -555,14 +555,16 @@ ion-alert {
       // Screens and full-screen modals keep their bars full width and
       // put content and footer actions in a centred column, so lines, cards and
       // forms stay readable. Barista mode and the live brew chart are made for
-      // wide screens and keep the full width. The menu is no page and keeps the
-      // rule above.
+      // wide screens and keep the full width, as does a page of two columns
+      // (bq-page--wide), each with its own readable width. The menu is no page
+      // and keeps the rule above.
       .ion-page:not(
         app-baristamode,
         app-barista,
         app-baristamode-brews,
         app-baristamode-statistics,
-        brew-flow
+        brew-flow,
+        .bq-page--wide
       ) {
         // Resolved where it is used: the percentage is the page width.
         --bq-content-inset: max(

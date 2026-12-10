@@ -3,16 +3,6 @@ app-virtual-list {
   padding-block-start: 0;
 }
 
-.empty {
-  padding: var(--bq-section-gap) var(--bq-gutter);
-  text-align: center;
-  color: var(--bq-text-secondary);
-
-  ion-icon {
-    color: var(--bq-text-secondary);
-  }
-}
-
 // Wide tablets: the list and the right column below the head of
 // the page, each scrolling in its own content.
 app-split-view {
@@ -48,19 +38,9 @@ app-split-view {
   }
 }
 
+// The empty right column holds its block in the middle, without room for an add button.
 .pane-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--bq-space-4);
-  padding: var(--bq-space-12) var(--bq-content-gutter);
-  text-align: center;
-}
-
-.pane-title {
-  margin: 0;
-  font-size: var(--bq-type-head-title);
-  font-weight: 700;
-  line-height: var(--bq-leading-heading);
-  color: var(--bq-text-primary);
+  height: 100%;
+  justify-content: center;
+  padding-block: var(--bq-space-6);
 }

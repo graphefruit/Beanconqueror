@@ -67,8 +67,11 @@ describe('MillScaleComponent', () => {
       MILL_SCALE_SHOW_BREWS_ONE: 'Show {{count}} brew',
       MILL_SCALE_SHOW_BREWS_OTHER: 'Show {{count}} brews',
       MILL_SCALE_TURNS: 'Turns',
-      MILL_SCALE_FIT: '{{fitting}} of {{total}} fit.',
-      MILL_SCALE_UNFIT: 'Kept as text: {{examples}}.',
+      MILL_SCALE_FITTING_ONE: 'fits',
+      MILL_SCALE_FITTING_OTHER: 'fit',
+      MILL_SCALE_UNFITTING_ONE: 'does not fit',
+      MILL_SCALE_UNFITTING_OTHER: 'do not fit',
+      MILL_SCALE_UNFIT: 'e.g. {{examples}}',
       MILL_SCALE_UNFIT_EXAMPLE: '“{{text}}” {{count}}×',
       MILL_SCALE_OLD_VALUES_OTHER: '{{count}} old values',
       A11Y: { STEPPER_INCREASE: '{{name}} {{value}}, increase' },
@@ -132,12 +135,25 @@ describe('MillScaleComponent', () => {
     fixture.componentRef.setInput('fit', {
       fitting: 20,
       unfitting: 10,
-      examples: [{ text: '24 fein', count: 9 }],
+      examples: [
+        { text: '24 fein', count: 9 },
+        { text: 'mittel', count: 1 },
+      ],
     });
     fixture.detectChanges();
-    expect(element().querySelector('.fit')?.textContent?.trim()).toBe(
-      '20 of 30 fit. Kept as text: “24 fein” 9×.',
-    );
+    // A count line with the numbers bold, the examples below it (V4 K10 frame 8).
+    const text = (selector: string) =>
+      element()
+        .querySelector(`.fit ${selector}`)
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+    expect(text('.count')).toBe('20 fit · 10 do not fit');
+    expect(
+      [...element().querySelectorAll('.fit .count b')].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(['20', '10']);
+    expect(text('.examples')).toBe('e.g. “24 fein” 9× · “mittel” 1×');
     // Under a title of their own, between the scale and the preview.
     expect(
       [...element().querySelectorAll('h2')].map((title) =>
@@ -150,9 +166,15 @@ describe('MillScaleComponent', () => {
       examples: [],
     });
     fixture.detectChanges();
-    expect(element().querySelector('.fit')?.textContent?.trim()).toBe(
-      '3 of 3 fit.',
-    );
+    expect(text('.count')).toBe('3 fit · 0 do not fit');
+    expect(element().querySelector('.fit .examples')).toBeNull();
+    fixture.componentRef.setInput('fit', {
+      fitting: 1,
+      unfitting: 1,
+      examples: [],
+    });
+    fixture.detectChanges();
+    expect(text('.count')).toBe('1 fits · 1 does not fit');
     fixture.componentRef.setInput('fit', {
       fitting: 0,
       unfitting: 0,

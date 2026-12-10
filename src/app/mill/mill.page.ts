@@ -31,6 +31,7 @@ import {
   ScrollAway,
 } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
+import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
@@ -116,6 +117,7 @@ type Pane =
     AddButtonComponent,
     ArchiveRowComponent,
     GroupHeadComponent,
+    EmptyStateComponent,
   ],
 })
 export class MillPage {
@@ -192,6 +194,10 @@ export class MillPage {
   );
   public readonly searching = computed(
     () => this.showSearch() && this.query().trim() !== '',
+  );
+  /** No grinder at all, not only none found or archived. */
+  protected readonly noneAtAll = computed(
+    () => !this.searching() && this.segment() === 'open',
   );
   /** The grinders found with the way to the archive, or the archived hits. */
   public readonly rows = computed(() =>
@@ -397,7 +403,7 @@ export class MillPage {
         const root = this.host.nativeElement;
         const target =
           root.querySelector<HTMLElement>('.pane-edit') ??
-          root.querySelector<HTMLElement>('.pane-add');
+          root.querySelector<HTMLElement>('.pane-empty button');
         if (target) {
           void focusControl(target);
         }

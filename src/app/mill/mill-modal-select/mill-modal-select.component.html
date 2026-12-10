@@ -11,6 +11,13 @@
   </ion-toolbar>
 </ion-header>
 <ion-content>
+  <!-- A new grinder first, as in every choice sheet; once saved it is chosen (V4 K10 frame 16). -->
+  <ion-list class="bq-rows" inset>
+    <ion-item button detail="false" lines="none" class="new" (click)="addNew()">
+      <ion-icon slot="start" name="add" aria-hidden="true" />
+      <span class="bq-action">{{ 'MILL_FORM_NEW' | translate }}</span>
+    </ion-item>
+  </ion-list>
   <!-- No tabs: the archive is a section, or an archived grinder stands at its place when it is chosen (V4 K10 frame 16). -->
   @if (sections().searchable) {
     <ion-searchbar
@@ -94,18 +101,7 @@
 }
 <ng-template #millInformationCard let-choice="choice">
   <div class="choice-label">{{ choice.mill.name }}</div>
-  <p>
-    {{ "LAST_USE" | translate }}:
-    @if (choice.lastUsed !== undefined) {
-      <span>{{ choice.lastUsed | formatDate: [dateFormat()] }}</span>
-    } @else {
-      <span>-</span>
-    }
-  </p>
-  <p>
-    {{ "LAST_USED_GRIND_SIZE_SETTING" | translate }}:
-    <span>{{ choice.grindSetting }}</span>
-  </p>
+  <p>{{ choice.subline }}</p>
 </ng-template>
 <ng-template #millThumbnailCard let-choice="choice">
   @if (choice.photos) {

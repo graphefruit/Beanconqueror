@@ -8,6 +8,7 @@ import {
   millCardFacts,
   millIllustration,
   millLead,
+  millPickSubline,
   millSubline,
   scaleKindKey,
 } from '../mill-card-rules';
@@ -233,5 +234,28 @@ describe('millIllustration', () => {
     expect(millIllustration('hand')).toBe('beanconqueror-mill-hand');
     expect(millIllustration('electric')).toBe('beanconqueror-mill-electric');
     expect(millIllustration(undefined)).toBe('beanconqueror-mill');
+  });
+});
+
+describe('millPickSubline', () => {
+  const t = (key: string) => key;
+  const count = (brews: number) => `${brews} brews`;
+
+  it('says kind, kind of scale and brews in one line (V4 K10 frame 16)', () => {
+    expect(
+      millPickSubline(
+        mill({
+          model: 'comandante-c40',
+          grind_scale: { kind: 'clicks', min: 0, max: 40 },
+        }),
+        84,
+        t,
+        count,
+      ),
+    ).toBe('MILL_KIND_HAND · MILL_SCALE_KIND_CLICKS · 84 brews');
+  });
+
+  it('guesses no kind and leaves out brews before the first one', () => {
+    expect(millPickSubline(mill(), 0, t, count)).toBe('MILL_SCALE_KIND_TEXT');
   });
 });
