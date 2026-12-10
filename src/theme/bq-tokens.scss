@@ -334,6 +334,12 @@ $bq-font-stack-base:
     var(--bq-type-body),
     min(var(--bq-type-headline), 30px)
   );
+  // A value a step above the text (20), e.g. a calculated result, grows the
+  // same way: at 200 % it is as large as the text (V5 T14).
+  --bq-type-value-large: max(
+    var(--bq-type-body),
+    min(var(--bq-type-subhead), 25px)
+  );
 
   // Line heights, unitless so they scale with the font size.
   --bq-leading-display: 1.2;

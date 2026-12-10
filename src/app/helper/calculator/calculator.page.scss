@@ -14,9 +14,10 @@
   margin-top: var(--bq-space-4);
 }
 
-// Both fields have the same unit, so they line up without a wide column.
+// Both fields have the same unit, so they line up without a wide column;
+// "g" keeps a column of 14 (V5 T14).
 .amount-unit {
-  min-width: 0;
+  min-width: 1em;
 }
 
 .amount-label,
@@ -30,14 +31,10 @@
 }
 
 // 8 above and below a line, so name and value keep off the dividers at
-// large text sizes.
-.bq-rows ion-item {
-  --padding-top: var(--bq-space-2);
-  --padding-bottom: var(--bq-space-2);
-}
-
+// large text sizes; on the label, as Ionic gives the row's inner box the
+// minimum height of 48, too, and a padding on the row would add to it.
 ion-label {
-  margin: 0;
+  margin: var(--bq-space-2) 0;
   white-space: normal;
 }
 
@@ -49,11 +46,17 @@ ion-label {
   align-items: baseline;
   justify-content: space-between;
   gap: 0 var(--bq-space-2);
+
+  // The name takes the room of an input's name (8em), so at large text sizes
+  // every value moves below its name, like the fields above.
+  > :first-child {
+    flex: 1 1 8em;
+  }
 }
 
 // The result a step larger than the fields above it (V5 T14).
 .field-value {
-  font-size: var(--bq-type-subhead);
+  font-size: var(--bq-type-value-large);
   font-weight: 600;
   line-height: var(--bq-leading-subhead);
   font-variant-numeric: tabular-nums;
