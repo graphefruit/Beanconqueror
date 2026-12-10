@@ -217,8 +217,6 @@
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "Tvrdosť v nemeckých stupňoch",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "Celková tvrdosť",
     "PAGE_HELPER_BREW_RATIO": "Pomer",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "Mletá káva (gr)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "Tekutina (gr\/ml)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "Vypočítaný pomer extrakcie",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "Zobrazovať archivované prípravy",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "Zobrazovať archivované zrná",

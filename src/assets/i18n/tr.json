@@ -217,8 +217,6 @@
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "Alman Sertlik Derecesi",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "Toplam Sertlik",
     "PAGE_HELPER_BREW_RATIO": "Demleme Oranı",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "Öğütülmüş Kahve (gr)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "Sıvı (g\/mL)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "Hesaplanan Demleme Oranı",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "Arşivlenmiş demlemeleri göster",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "Arşivlenmiş çekirdekleri göster",

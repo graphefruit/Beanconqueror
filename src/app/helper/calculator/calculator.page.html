@@ -31,19 +31,21 @@
   </div>
 
   <!-- Said as a whole once typing rests or a field is left, not per digit. -->
-  <ion-list class="bq-rows result" inset role="status">
-    @for (result of results(); track $index) {
-      <ion-item [lines]="$last ? 'none' : 'full'">
-        <ion-label>
-          <span class="visually-hidden">{{ heard()[$index] }}</span>
-          <span class="field" aria-hidden="true">
-            <span>{{ result.label }}</span>
-            <span class="field-value" [class.none]="result.shown === '–'">{{ result.shown }}</span>
-          </span>
-        </ion-label>
-      </ion-item>
-    }
-  </ion-list>
+  <div class="result" role="status">
+    <ion-list class="bq-rows" inset role="list">
+      @for (result of results(); track $index) {
+        <ion-item [lines]="$last ? 'none' : 'full'">
+          <ion-label>
+            <span class="visually-hidden">{{ heard()[$index] }}</span>
+            <span class="field" aria-hidden="true">
+              <span>{{ result.label }}</span>
+              <span class="field-value" [class.none]="result.none">{{ result.shown }}</span>
+            </span>
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
+  </div>
 
   <p class="bq-lead bq-measure">{{ calculator.hint | translate }}</p>
 </ion-content>

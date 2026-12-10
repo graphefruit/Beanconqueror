@@ -217,8 +217,6 @@
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "Degré de dureté allemand",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "Dureté totale",
     "PAGE_HELPER_BREW_RATIO": "Ratio d’infusion",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "Café moulu (gr)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "Liquide (gr\/ml)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "Ratio d'infusion calculé",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "Afficher les infusions archivés",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "Afficher les grains de café archivés",

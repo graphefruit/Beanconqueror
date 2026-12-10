@@ -217,8 +217,6 @@
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "",
     "PAGE_HELPER_BREW_RATIO": "Коэффициент заваривания",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "Молотый кофе (гр)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "Жидкость (гр\/мл)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "Рассчитанный коэффициент заваривания",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "",

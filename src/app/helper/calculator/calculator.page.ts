@@ -32,10 +32,12 @@ export type CalculatorKind = 'ratio' | 'hardness';
 /** The two values a calculator reads, as typed. */
 type Entered = readonly [string, string];
 
-/** A line of the result: its name, the value as shown and both as said. */
+/** A line of the result: its name and value as shown, and the line as said. */
 export interface CalculatorResult {
   readonly label: string;
   readonly shown: string;
+  /** No value yet: the dash is shown. */
+  readonly none: boolean;
   readonly said: string;
 }
 
@@ -72,19 +74,25 @@ const MG_L: Pick<CalculatorField, 'unit' | 'unitSaid'> = {
   unitSaid: 'WATER_UNIT_SAY_MG_L',
 };
 
+// Shown name and said name of each line. "as CaCO₃" is said as the total
+// hardness: the value says "as calcium carbonate", and a formula is read out
+// letter by letter.
 const HARDNESS_LABELS = [
-  'PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS',
-  'PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS',
-  'PAGE_HELPER_WATER_HARDNESS_AS_CACO3',
-];
+  ['PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS'],
+  ['PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS'],
+  [
+    'PAGE_HELPER_WATER_HARDNESS_AS_CACO3',
+    'PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS',
+  ],
+] as const;
 
 const CALCULATORS: Readonly<Record<CalculatorKind, Calculator>> = {
   ratio: {
     title: 'PAGE_HELPER_BREW_RATIO',
     hint: 'PAGE_HELPER_BREW_RATIO_HINT',
     fields: [
-      { label: 'PAGE_HELPER_BREW_RATIO_GROUND_COFFEE', ...GRAMS },
-      { label: 'PAGE_HELPER_BREW_RATIO_WATER', ...GRAMS },
+      { label: 'PAGE_HELPER_BREW_RATIO_COFFEE_WEIGHT', ...GRAMS },
+      { label: 'PAGE_HELPER_BREW_RATIO_WATER_WEIGHT', ...GRAMS },
     ],
     results: ([coffee, water], words) => {
       const ratio = brewRatio(coffee, water);
@@ -92,14 +100,17 @@ const CALCULATORS: Readonly<Record<CalculatorKind, Calculator>> = {
         ratio === undefined
           ? undefined
           : numberText(ratio, words.language(), { max: 1 });
+      const label = words.t('PAGE_HELPER_BREW_RATIO_CALCULATED');
+      const said =
+        value === undefined
+          ? words.t('WATER_NO_VALUE')
+          : words.t('PAGE_HELPER_BREW_RATIO_SAY', { ratio: value });
       return [
         {
-          label: words.t('PAGE_HELPER_BREW_RATIO_CALCULATED'),
+          label,
           shown: value === undefined ? NONE : `1:${value}`,
-          said:
-            value === undefined
-              ? words.t('WATER_NO_VALUE')
-              : words.t('PAGE_HELPER_BREW_RATIO_SAY', { ratio: value }),
+          none: value === undefined,
+          said: `${label}, ${said}`,
         },
       ];
     },
@@ -113,12 +124,16 @@ const CALCULATORS: Readonly<Record<CalculatorKind, Calculator>> = {
     ],
     results: ([calcium, magnesium], words) => {
       const amounts = calculatedHardness(calcium, magnesium);
-      return HARDNESS_LABELS.map((label, index) => {
+      return HARDNESS_LABELS.map(([label, saidLabel = label], index) => {
         const amount = amounts?.[index];
+        const said = amount
+          ? words.amountSaid(amount)
+          : words.t('WATER_NO_VALUE');
         return {
           label: words.t(label),
           shown: amount ? words.amount(amount) : NONE,
-          said: amount ? words.amountSaid(amount) : words.t('WATER_NO_VALUE'),
+          none: !amount,
+          said: `${words.t(saidLabel)}, ${said}`,
         };
       });
     },
@@ -184,7 +199,7 @@ export class CalculatorPage {
   protected readonly heard = computed(() =>
     this.calculator
       .results(this.settled(), this.words)
-      .map((result) => `${result.label}, ${result.said}`),
+      .map((result) => result.said),
   );
 
   public constructor() {

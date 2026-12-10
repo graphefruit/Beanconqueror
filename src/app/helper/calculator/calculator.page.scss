@@ -19,8 +19,21 @@
   min-width: 0;
 }
 
+.amount-label,
+.field {
+  line-height: var(--bq-leading-body);
+}
+
+// 12 below the values; the wrapper, as the list's own margin is the card's.
 .result {
   margin-top: var(--bq-space-3);
+}
+
+// 8 above and below a line, so name and value keep off the dividers at
+// large text sizes.
+.bq-rows ion-item {
+  --padding-top: var(--bq-space-2);
+  --padding-bottom: var(--bq-space-2);
 }
 
 ion-label {
@@ -29,7 +42,7 @@ ion-label {
 }
 
 // Name and value on a line while both fit; at large text sizes the value
-// moves below the name.
+// moves below the name, to its edge (a line alone starts there).
 .field {
   display: flex;
   flex-wrap: wrap;
@@ -40,12 +53,10 @@ ion-label {
 
 // The result a step larger than the fields above it (V5 T14).
 .field-value {
-  margin-inline-start: auto;
   font-size: var(--bq-type-subhead);
   font-weight: 600;
   line-height: var(--bq-leading-subhead);
   font-variant-numeric: tabular-nums;
-  text-align: end;
 }
 
 .field-value.none {

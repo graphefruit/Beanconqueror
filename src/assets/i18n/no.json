@@ -217,8 +217,6 @@
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "Tysk hardhetsgrad",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "Total hardhet",
     "PAGE_HELPER_BREW_RATIO": "Bryggeforhold",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "Kvernet kaffe (gr)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "Væske (gr\/ml)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "Utregnet bryggeforhold",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "Vis arkiverte brygg",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "Vis arkiverte bønner",

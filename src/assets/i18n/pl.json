@@ -217,8 +217,6 @@
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "Niemiecki stopień twardości wody",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "Całkowita twardość",
     "PAGE_HELPER_BREW_RATIO": "Współczynnik parzenia",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "Kawa mielona (gr)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "Woda (gr\/ml)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "Obliczony współczynnik parzenia",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "Pokaż zarchiwizowane napary",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "Pokaż zarchiwizowane ziarna",

@@ -32,8 +32,8 @@ describe('CalculatorPage', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       PAGE_HELPER_BREW_RATIO: 'Brew Ratio',
-      PAGE_HELPER_BREW_RATIO_GROUND_COFFEE: 'Ground coffee weight',
-      PAGE_HELPER_BREW_RATIO_WATER: 'Water / espresso weight',
+      PAGE_HELPER_BREW_RATIO_COFFEE_WEIGHT: 'Ground coffee weight',
+      PAGE_HELPER_BREW_RATIO_WATER_WEIGHT: 'Water / espresso weight',
       PAGE_HELPER_BREW_RATIO_CALCULATED: 'Calculated Brew Ratio',
       PAGE_HELPER_BREW_RATIO_SAY: '1 to {{ratio}}',
       PAGE_HELPER_BREW_RATIO_HINT: 'Water divided by ground coffee.',
@@ -152,11 +152,15 @@ describe('CalculatorPage', () => {
       expect(heard(host)).toEqual(['Calculated Brew Ratio, 1 to 16.7']);
     });
 
-    it('is a status region the keyboard passes by', async () => {
+    it('is a status region around a list, which the keyboard passes by', async () => {
       const host = await show('ratio');
       const result = host.querySelector('[role="status"]');
       expect(result).not.toBeNull();
       expect(result.querySelector('[tabindex], button')).toBeNull();
+      // Ionic makes its items list items; their parent is a list.
+      expect(result.querySelector('ion-list').getAttribute('role')).toBe(
+        'list',
+      );
     });
 
     it('moves on to the next field with Enter and closes the keyboard after the last', async () => {
@@ -201,7 +205,7 @@ describe('CalculatorPage', () => {
       expect(heard(host)).toEqual([
         'German Degree of Hardness, 3.5 degrees of German hardness',
         'Total Hardness, 0.63 millimoles per litre',
-        'as CaCO₃, 63 parts per million as calcium carbonate',
+        'Total Hardness, 63 parts per million as calcium carbonate',
       ]);
     });
 
