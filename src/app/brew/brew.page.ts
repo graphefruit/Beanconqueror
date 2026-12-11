@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -194,7 +193,6 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
-    NgTemplateOutlet,
     RouterLink,
     TranslatePipe,
     HeaderComponent,
