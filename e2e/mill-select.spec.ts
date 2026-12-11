@@ -168,8 +168,9 @@ test('the brew filter chooses several grinders', async ({ page }) => {
   await expect(chooser).toHaveCount(0);
 
   // The names follow the list, not the order of the taps.
-  await expect(brewPropertyRow(page, 'Grinder')).toContainText(
-    `${MILLS.electric}, ${MILLS.hand}`,
+  // The row is the native button of an Ionic item: its name holds the words.
+  await expect(brewPropertyRow(page, 'Grinder')).toHaveAccessibleName(
+    `Grinder, ${MILLS.electric}, ${MILLS.hand}`,
   );
   await openBrewProperty(page, 'Grinder');
   await expect(

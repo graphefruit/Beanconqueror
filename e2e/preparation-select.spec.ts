@@ -137,8 +137,9 @@ test('the brew filter chooses several methods and leaves them sorted by language
   await expect(methods).toHaveCount(0);
 
   // The names follow the list, not the order of the taps.
-  await expect(brewPropertyRow(page, 'Preparation')).toContainText(
-    `${PREPARATIONS.jebena}, ${PREPARATIONS.v60}`,
+  // The row is the native button of an Ionic item: its name holds the words.
+  await expect(brewPropertyRow(page, 'Preparation')).toHaveAccessibleName(
+    `Preparation, ${PREPARATIONS.jebena}, ${PREPARATIONS.v60}`,
   );
   await openBrewProperty(page, 'Preparation');
   await expect(

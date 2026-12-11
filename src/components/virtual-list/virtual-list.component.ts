@@ -672,13 +672,11 @@ export class VirtualListComponent<T> {
     // Lays the rows out with the heights measured last.
     this.virtualizer.getVirtualItems();
     const index = anchor ? this.indexOf(anchor.key) : -1;
-    const start =
-      index < 0
-        ? undefined
-        : this.virtualizer().measurementsCache[index]?.start;
+    const row =
+      index < 0 ? undefined : this.virtualizer().measurementsCache[index];
     return anchorOffset(
       anchor,
-      start,
+      row,
       scroller.scrollHeight - scroller.clientHeight,
     );
   }

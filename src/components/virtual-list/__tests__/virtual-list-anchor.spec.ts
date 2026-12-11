@@ -20,6 +20,7 @@ describe('virtual list anchor', () => {
       expect(anchorAt(rows, 280)).toEqual({
         key: 'b',
         offsetInRow: 30,
+        size: 60,
         offset: 280,
       });
     });
@@ -28,6 +29,7 @@ describe('virtual list anchor', () => {
       expect(anchorAt(rows, 250)).toEqual({
         key: 'b',
         offsetInRow: 0,
+        size: 60,
         offset: 250,
       });
     });
@@ -36,6 +38,7 @@ describe('virtual list anchor', () => {
       expect(anchorAt(rows, 0)).toEqual({
         key: 'a',
         offsetInRow: -50,
+        size: 200,
         offset: 0,
       });
     });
@@ -50,10 +53,24 @@ describe('virtual list anchor', () => {
   });
 
   describe('anchorOffset', () => {
-    const anchor: ListAnchor = { key: 'b', offsetInRow: 30, offset: 280 };
+    const anchor: ListAnchor = {
+      key: 'b',
+      offsetInRow: 30,
+      size: 60,
+      offset: 280,
+    };
+    const at = (start: number, size = 60) => ({ start, end: start + size });
 
     it('goes to the same place in the row where it starts now', () => {
-      expect(anchorOffset(anchor, 400, 1000)).toBe(430);
+      expect(anchorOffset(anchor, at(400), 1000)).toBe(430);
+    });
+
+    it('keeps the share scrolled past of a row now lower than that, so it stays at the top', () => {
+      // Turned: the card is a quarter as high; 30 of 60 is 8 of 15.
+      expect(anchorOffset(anchor, at(400, 15), 1000)).toBe(408);
+      // A row that still reaches past the edge keeps the place in pixels.
+      expect(anchorOffset(anchor, at(400, 40), 1000)).toBe(430);
+      expect(anchorOffset(anchor, at(400, 120), 1000)).toBe(430);
     });
 
     it('stays at the old position when the row is gone', () => {
@@ -61,15 +78,19 @@ describe('virtual list anchor', () => {
     });
 
     it('stays within the scroll range', () => {
-      expect(anchorOffset(anchor, 990, 1000)).toBe(1000);
+      expect(anchorOffset(anchor, at(990), 1000)).toBe(1000);
       expect(anchorOffset(anchor, undefined, 100)).toBe(100);
       expect(
-        anchorOffset({ key: 'a', offsetInRow: -50, offset: 0 }, 20, 1000),
+        anchorOffset(
+          { key: 'a', offsetInRow: -50, size: 200, offset: 0 },
+          at(20, 100),
+          1000,
+        ),
       ).toBe(0);
     });
 
     it('goes to the top without an anchor', () => {
-      expect(anchorOffset(null, 400, 1000)).toBe(0);
+      expect(anchorOffset(null, at(400), 1000)).toBe(0);
     });
   });
 

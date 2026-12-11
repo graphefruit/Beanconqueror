@@ -2992,6 +2992,7 @@
         "SHARE_LATEST_BACKUP_FILE": "{{name}} teilen, die letzte automatische Sicherung vom {{date}}",
         "CLOSE_DIALOG": "Dialog schließen",
         "FILTER_BREWS": "Brühungen filtern",
+        "FILTER_BREWS_ACTIVE": "Brühungen filtern (aktiv)",
         "BREWS_OF": "Brühungen: {{name}}",
         "RATE_BREW": "Brühung bewerten",
         "LAST_USE_NEVER": "noch nie",

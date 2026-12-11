@@ -426,7 +426,10 @@ test('the brew filter chooses tools, which bring their method', async ({
     .click();
   await chooser.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(chooser).toHaveCount(0);
-  await expect(brewPropertyRow(page, 'Accessories')).toContainText(TOOLS.paper);
+  // The row is the native button of an Ionic item: its name holds the words.
+  await expect(brewPropertyRow(page, 'Accessories')).toHaveAccessibleName(
+    new RegExp(`^Accessories, .*${TOOLS.paper}`),
+  );
 
   await page.locator('app-filter-sheet .foot ion-button').click();
   await dialogsClosed(page);

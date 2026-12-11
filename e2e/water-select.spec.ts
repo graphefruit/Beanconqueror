@@ -131,8 +131,9 @@ test('the brew filter chooses several waters', async ({ page }) => {
 
   // By name like the list, also without a visit to the water page, never in the order of the
   // taps.
-  await expect(brewPropertyRow(page, 'Water')).toContainText(
-    `${WATERS.bottled}, ${WATERS.tap}`,
+  // The row is the native button of an Ionic item: its name holds the words.
+  await expect(brewPropertyRow(page, 'Water')).toHaveAccessibleName(
+    `Water, ${WATERS.bottled}, ${WATERS.tap}`,
   );
   await openBrewProperty(page, 'Water');
   await expect(

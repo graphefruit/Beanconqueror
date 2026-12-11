@@ -2992,6 +2992,7 @@
         "SHARE_LATEST_BACKUP_FILE": "Share {{name}}, the latest automatic backup, from {{date}}",
         "CLOSE_DIALOG": "Close dialog",
         "FILTER_BREWS": "Filter brews",
+        "FILTER_BREWS_ACTIVE": "Filter brews (active)",
         "BREWS_OF": "Brews: {{name}}",
         "RATE_BREW": "Rate brew",
         "LAST_USE_NEVER": "never",

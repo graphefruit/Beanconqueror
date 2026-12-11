@@ -40,6 +40,7 @@ interface TopEntry {
   position: string | null;
   /** How far the top of the entry lies below the top of the list (above: negative). */
   offset: number;
+  height: number;
 }
 
 /** The entry at the top of the list, the first one reaching into its scroller. */
@@ -52,9 +53,11 @@ function topEntry(page: Page): Promise<TopEntry> {
     const row = [...element.querySelectorAll('[role="listitem"]')].find(
       (candidate) => candidate.getBoundingClientRect().bottom > top + 1,
     )!;
+    const box = row.getBoundingClientRect();
     return {
       position: row.getAttribute('aria-posinset'),
-      offset: Math.round(row.getBoundingClientRect().top - top),
+      offset: Math.round(box.top - top),
+      height: Math.round(box.height),
     };
   });
 }
@@ -83,12 +86,19 @@ async function expectStill(page: Page): Promise<TopEntry> {
 }
 
 async function expectSameTopEntryWhenTurned(page: Page): Promise<void> {
-  const before = await expectStill(page);
+  let before = await expectStill(page);
   for (const size of [LANDSCAPE, PORTRAIT]) {
     await page.setViewportSize(size);
     const after = await expectStill(page);
     expect(after.position).toBe(before.position);
-    expect(Math.abs(after.offset - before.offset)).toBeLessThanOrEqual(3);
+    // The same place in pixels; in a card now lower than the part above the
+    // edge, the same share of it, so that it stays the entry at the top.
+    const offset =
+      -before.offset < after.height
+        ? before.offset
+        : (before.offset * after.height) / before.height;
+    expect(Math.abs(after.offset - offset)).toBeLessThanOrEqual(3);
+    before = after;
   }
 }
 

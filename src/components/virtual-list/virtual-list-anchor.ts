@@ -16,6 +16,8 @@ export interface RowPosition {
 export interface ListAnchor {
   readonly key: RowKey;
   readonly offsetInRow: number;
+  /** The height of the row then. */
+  readonly size: number;
   readonly offset: number;
 }
 
@@ -89,23 +91,34 @@ export function anchorAt(
   if (!row) {
     return null;
   }
-  return { key: row.key, offsetInRow: offset - row.start, offset };
+  return {
+    key: row.key,
+    offsetInRow: offset - row.start,
+    size: row.end - row.start,
+    offset,
+  };
 }
 
 /**
  * The scroll position that brings `anchor` back: the same place in its row,
- * which starts at `rowStart` now, or the old position if the row is gone.
- * Kept within `0` and `maxOffset`; no anchor is the top.
+ * where `row` lies now, or the old position if the row is gone. A row now
+ * lower than the part scrolled past (a card at another width) keeps the
+ * share scrolled past instead, so it stays the row at the top. Kept within
+ * `0` and `maxOffset`; no anchor is the top.
  */
 export function anchorOffset(
   anchor: ListAnchor | null,
-  rowStart: number | undefined,
+  row: Span | undefined,
   maxOffset: number,
 ): number {
   if (!anchor) {
     return 0;
   }
-  const offset =
-    rowStart === undefined ? anchor.offset : rowStart + anchor.offsetInRow;
+  const size = row ? row.end - row.start : 0;
+  const into =
+    row && anchor.offsetInRow >= size && anchor.size > 0
+      ? Math.round((anchor.offsetInRow * size) / anchor.size)
+      : anchor.offsetInRow;
+  const offset = row === undefined ? anchor.offset : row.start + into;
   return Math.max(0, Math.min(offset, maxOffset));
 }
