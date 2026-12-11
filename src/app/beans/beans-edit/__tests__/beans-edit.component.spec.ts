@@ -66,6 +66,7 @@ describe('BeansEditComponent', () => {
         {
           provide: UIImage,
           useValue: {
+            deleteAddedPhotos: () => Promise.resolve(),
             deleteRemovedPhotos: () => {
               steps.push('delete photos');
               return Promise.resolve();

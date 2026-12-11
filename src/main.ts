@@ -22,6 +22,8 @@ import { changeDetectionProviders } from './classes/angular/check-no-changes';
 import { provideErrorReporting } from './classes/angular/error-reporting';
 import { showStartFailure } from './classes/angular/start-failure';
 import { environment } from './environments/environment';
+import { AttachmentManifestService } from './services/attachmentManifest/attachment-manifest.service';
+import { PHOTO_REFERENCES } from './services/attachmentManifest/photo-references';
 import { NonEmptyTranslateLoader } from './services/translate/non-empty-translate-loader';
 
 if (environment.production) {
@@ -31,6 +33,7 @@ if (environment.production) {
 bootstrapApplication(AppComponent, {
   providers: [
     provideAppStorage(),
+    { provide: PHOTO_REFERENCES, useExisting: AttachmentManifestService },
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideErrorReporting(),
     provideHttpClient(withXhr(), withInterceptorsFromDi()),

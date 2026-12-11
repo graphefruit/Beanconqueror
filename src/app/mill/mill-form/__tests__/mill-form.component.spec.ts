@@ -57,6 +57,8 @@ describe('MillFormComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  let deleteAddedPhotos: jasmine.Spy;
+
   function form(): {
     draft: () => MillDraft;
     chooseModel(): Promise<void>;
@@ -81,6 +83,7 @@ describe('MillFormComponent', () => {
   }
 
   beforeEach(() => {
+    deleteAddedPhotos = jasmine.createSpy('deleteAddedPhotos').and.resolveTo();
     create = jasmine.createSpy('create');
     announce = jasmine.createSpy('announce').and.returnValue(true);
     trackEvent = jasmine.createSpy('trackEvent');
@@ -96,7 +99,7 @@ describe('MillFormComponent', () => {
         { provide: TabletLayoutService, useValue: { tablet: () => tablet } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         { provide: MillCommands, useValue: {} },
-        { provide: UIImage, useValue: {} },
+        { provide: UIImage, useValue: { deleteAddedPhotos } },
         { provide: UIToast, useValue: {} },
         { provide: UIAlert, useValue: {} },
         { provide: RequiredFields, useValue: {} },
@@ -295,6 +298,18 @@ describe('MillFormComponent', () => {
 
     show();
     expect(photoField()?.data?.config.uuid).toBe('');
+  });
+
+  it('deletes the files of photos added in it when another grinder replaces it', async () => {
+    show(MILL);
+    const photos = element().querySelector<HTMLElement & { data?: Mill }>(
+      'photo-add',
+    )?.data;
+    expect(deleteAddedPhotos).not.toHaveBeenCalled();
+
+    expect(await fixture.componentInstance.confirmLeave()).toBeTrue();
+
+    expect(deleteAddedPhotos).toHaveBeenCalledOnceWith(photos);
   });
 
   it('opens the row of the burrs it is asked to focus', () => {

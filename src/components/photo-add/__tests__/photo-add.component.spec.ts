@@ -56,7 +56,26 @@ describe('PhotoAddComponent', () => {
       'removePhotoOnSave',
       'reportPhotoNotAdded',
       'openPhoto',
+      'photoAdded',
+      'wasAdded',
+      'deletePhoto',
     ]);
+    // As UIImage: remembers the photos added, deletes through the file helper.
+    const added = new Set<string>();
+    uiImage.photoAdded.and.callFake((_entry: object, path: string) =>
+      added.add(path),
+    );
+    uiImage.wasAdded.and.callFake((_entry: object, path: string) =>
+      added.has(path),
+    );
+    uiImage.deletePhoto.and.callFake(
+      (_entry: object, path: string): Promise<void> =>
+        (uiFileHelper.deleteInternalFile(path) as Promise<void>).catch(
+          (error: unknown) => {
+            uiLog.warn('not deleted', error);
+          },
+        ),
+    );
     uiFileHelper = jasmine.createSpyObj('UIFileHelper', [
       'generateInternalPath',
       'writeInternalFileFromBase64',
@@ -350,6 +369,10 @@ describe('PhotoAddComponent', () => {
         open(stored, 'bean-1');
         await choose(option);
         expect(component.data().attachments).toEqual(['a.jpg', 'added.jpg']);
+        expect(uiImage.photoAdded).toHaveBeenCalledOnceWith(
+          component.data(),
+          'added.jpg',
+        );
 
         await tapPhoto(1, 'delete');
         expect(component.data().attachments).toEqual(['a.jpg']);

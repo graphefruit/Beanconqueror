@@ -99,7 +99,13 @@ describe('Saving preparation methods', () => {
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: ModalController, useValue: { dismiss } },
-        { provide: UIImage, useValue: { deleteRemovedPhotos } },
+        {
+          provide: UIImage,
+          useValue: {
+            deleteRemovedPhotos,
+            deleteAddedPhotos: () => Promise.resolve(),
+          },
+        },
         {
           provide: UIAnalytics,
           useValue: {

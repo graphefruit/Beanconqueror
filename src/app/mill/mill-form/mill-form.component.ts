@@ -285,6 +285,7 @@ export class MillFormComponent implements OnInit {
       JSON.stringify(this.draft()) !== this.initial().draft ||
       JSON.stringify(this.photos().attachments) !== this.initial().photos,
     close: () => this.leave(false),
+    discarded: () => this.uiImage.deleteAddedPhotos(this.photos()),
   });
 
   protected readonly openedBurr = computed(() => {

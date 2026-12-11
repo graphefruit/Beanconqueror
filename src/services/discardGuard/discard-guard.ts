@@ -12,6 +12,11 @@ export interface DiscardGuardOptions {
   readonly question: string;
   readonly changed: () => boolean;
   readonly close: () => unknown;
+  /**
+   * The input is given up: the form closes without saving, or another
+   * entry replaces it (`confirmLeave`).
+   */
+  readonly discarded?: () => unknown;
 }
 
 /**
@@ -65,6 +70,7 @@ export class DiscardGuard {
       // The form may have closed itself meanwhile (automatic save, lost
       // scale), so there is nothing left to close.
       if (!this.formClosing) {
+        void this.options.discarded?.();
         await this.options.close();
       }
     } catch (error) {
@@ -82,15 +88,19 @@ export class DiscardGuard {
     if (this.busy) {
       return false;
     }
-    if (!this.options.changed()) {
-      return true;
+    let leave = !this.options.changed();
+    if (!leave) {
+      this.busy = true;
+      try {
+        leave = await this.ask();
+      } finally {
+        this.busy = false;
+      }
     }
-    this.busy = true;
-    try {
-      return await this.ask();
-    } finally {
-      this.busy = false;
+    if (leave) {
+      void this.options.discarded?.();
     }
+    return leave;
   }
 
   /**
