@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  OnInit,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import {
   IonCard,
@@ -53,7 +48,7 @@ import { WaterAddTypeComponent } from '../water-add-type/water-add-type.componen
     IonFooter,
   ],
 })
-export class WaterAddComponent implements OnInit {
+export class WaterAddComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -106,5 +101,4 @@ export class WaterAddComponent implements OnInit {
       WaterAddComponent.COMPONENT_ID,
     );
   }
-  public ngOnInit() {}
 }

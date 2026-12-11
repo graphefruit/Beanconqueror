@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  OnInit,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -41,7 +36,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
     IonButton,
   ],
 })
-export class BrewBrixCalculatorComponent implements OnInit {
+export class BrewBrixCalculatorComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
 
@@ -89,5 +84,4 @@ export class BrewBrixCalculatorComponent implements OnInit {
       BrewBrixCalculatorComponent.COMPONENT_ID,
     );
   }
-  public ngOnInit() {}
 }

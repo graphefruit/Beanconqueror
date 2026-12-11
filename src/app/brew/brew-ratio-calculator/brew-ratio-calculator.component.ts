@@ -3,7 +3,6 @@ import {
   Component,
   inject,
   Input,
-  OnInit,
 } from '@angular/core';
 
 import { IonContent, IonHeader, ModalController } from '@ionic/angular';
@@ -25,7 +24,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
     SheetCloseButtonComponent,
   ],
 })
-export class BrewRatioCalculatorComponent implements OnInit {
+export class BrewRatioCalculatorComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
 
@@ -50,5 +49,4 @@ export class BrewRatioCalculatorComponent implements OnInit {
       BrewRatioCalculatorComponent.COMPONENT_ID,
     );
   }
-  public ngOnInit() {}
 }

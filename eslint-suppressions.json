@@ -830,14 +830,6 @@
       "count": 1
     }
   },
-  "src/app/brew-parameter/brew-parameter.page.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
   "src/app/brew/brew-add/__tests__/brew-add-coordinates.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -894,13 +886,7 @@
     }
   },
   "src/app/brew/brew-brix-calculator/brew-brix-calculator.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
     "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
@@ -1023,9 +1009,6 @@
     }
   },
   "src/app/brew/brew-ratio-calculator/brew-ratio-calculator.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
     "@angular-eslint/no-input-rename": {
       "count": 2
     },
@@ -1034,9 +1017,6 @@
     },
     "@angular-eslint/prefer-signals": {
       "count": 2
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -1144,16 +1124,10 @@
     }
   },
   "src/app/water-section/water/water-add/water-add.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
     "@typescript-eslint/await-thenable": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
