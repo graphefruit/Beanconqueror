@@ -31,6 +31,7 @@ import {
   beanUuidsOfBrew,
   hasBeanParts,
 } from '../../stores/brews/brew-bean-rules';
+import { numberText } from '../../stores/core/number-text';
 import { Bean } from '../bean/bean';
 import { Mill } from '../mill/mill';
 import { Config } from '../objectConfig/objectConfig';
@@ -465,7 +466,8 @@ export class Brew implements IBrew {
     return +parsedFloat.toFixed(dp);
   }
 
-  public getBrewRatio(): string {
+  /** "1 / 16.67" in `language`, the app language where it is shown. */
+  public getBrewRatio(language = 'en'): string {
     const grindWeight: number = this.grind_weight;
     let brewQuantity: number = 0;
 
@@ -477,7 +479,11 @@ export class Brew implements IBrew {
     let ratio: string = '1 / ';
 
     if (brewQuantity > 0 && grindWeight > 0) {
-      ratio += (brewQuantity / grindWeight).toFixed(2);
+      ratio += numberText(brewQuantity / grindWeight, language, {
+        min: 2,
+        max: 2,
+        grouping: false,
+      });
     } else {
       ratio += '?';
     }
@@ -485,7 +491,8 @@ export class Brew implements IBrew {
     return ratio;
   }
 
-  public getGramsPerLiter() {
+  /** "60 g/l" in `language`, the app language where it is shown. */
+  public getGramsPerLiter(language = 'en') {
     const grindWeight: number = this.grind_weight;
     let brewQuantity: number = 0;
 
@@ -499,8 +506,10 @@ export class Brew implements IBrew {
 
     if (brewQuantity > 0 && grindWeight > 0) {
       ratio =
-        this.toFixedIfNecessary((grindWeight * 1000) / brewQuantity, 2) +
-        ' g/l';
+        numberText((grindWeight * 1000) / brewQuantity, language, {
+          max: 2,
+          grouping: false,
+        }) + ' g/l';
     } else {
       ratio = '? g/l';
     }

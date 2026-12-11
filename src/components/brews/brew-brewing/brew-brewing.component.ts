@@ -1837,7 +1837,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public publishBrewRatio() {
     if (this.data) {
-      this.brewRatio.set(this.data.getBrewRatio());
+      this.brewRatio.set(
+        this.data.getBrewRatio(this.translate.getCurrentLang() ?? 'en'),
+      );
     }
   }
 
