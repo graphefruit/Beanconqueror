@@ -70,6 +70,7 @@
     "PAGE_SETTINGS_LANGUAGE_CHINESE": "Chinesisch (Vereinfacht)",
     "PAGE_SETTINGS_PRESET_LAST_BREW": "Letzten Bezug vorbelegen?",
     "PAGE_SETTINGS_STARTUP_VIEW": "Startansicht",
+    "STARTUP_VIEW_NOT_OPENED": "Die Startansicht ließ sich nicht öffnen, deshalb siehst du Home. Eine andere Startansicht wählst du unter Profil › Allgemein.",
     "PAGE_SETTINGS_TRACK_BREW_COORDINATES": "Brühkoordinaten speichern",
     "PAGE_SETTINGS_FAST_REPEAT": "Schnelle Brühwiederholung",
     "PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION": "Koffeinmenge speichern",

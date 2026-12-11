@@ -70,6 +70,7 @@
     "PAGE_SETTINGS_LANGUAGE_CHINESE": "Chinese",
     "PAGE_SETTINGS_PRESET_LAST_BREW": "Preset Values?",
     "PAGE_SETTINGS_STARTUP_VIEW": "Starting Page",
+    "STARTUP_VIEW_NOT_OPENED": "The starting page could not be opened, so Home is shown instead. You can choose another starting page under Profile › General.",
     "PAGE_SETTINGS_TRACK_BREW_COORDINATES": "Save brew geo-location",
     "PAGE_SETTINGS_FAST_REPEAT": "Fast brew repeat",
     "PAGE_SETTINGS_TRACK_CAFFEINE_CONSUMPTION": "Save caffeine consumption",
