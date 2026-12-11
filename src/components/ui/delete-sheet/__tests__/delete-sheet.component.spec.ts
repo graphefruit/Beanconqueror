@@ -132,4 +132,22 @@ describe('DeleteSheetComponent', () => {
     await fixture.whenStable();
     expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
   });
+
+  it('offers no archiving for an entry in the archive, but "Cancel"', async () => {
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+    });
+    const fixture = TestBed.createComponent(DeleteSheetComponent);
+    fixture.componentRef.setInput('brews', 2);
+    fixture.componentRef.setInput('deletePlural', 'WATER_DELETE');
+    fixture.componentRef.setInput('archived', true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(
+      [...element.querySelectorAll<HTMLElement>('ion-button')].map((button) =>
+        button.textContent.trim(),
+      ),
+    ).toEqual(['WATER_DELETE_OTHER', 'CANCEL']);
+  });
 });

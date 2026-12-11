@@ -146,7 +146,7 @@ export class VesselMenu {
         // on then, not once the deletion is done.
         const result = await this.runner.delete(
           ref,
-          (brews) => this.askDelete(vessel.name, brews),
+          (brews) => this.askDelete(vessel, brews),
           gone,
         );
         if (result === 'archived') {
@@ -182,9 +182,13 @@ export class VesselMenu {
 
   /**
    * "Delete “Carafe”?": its N brews are left without a vessel; archiving
-   * keeps it with them, or the sheet is cancelled.
+   * keeps it with them, or the sheet is cancelled. A vessel in the archive
+   * is not offered to be archived.
    */
-  private askDelete(name: string, brews: number): Promise<DeleteChoice> {
+  private askDelete(
+    vessel: DeepReadonly<IVessel>,
+    brews: number,
+  ): Promise<DeleteChoice> {
     return DeleteSheetComponent.ask(
       this.modalController,
       this.translate,
@@ -193,9 +197,12 @@ export class VesselMenu {
         brews,
         deletePlural: 'VESSEL.DELETE_SHEET_DELETE',
         titlePlural: 'VESSEL.DELETE_SHEET_TITLE',
-        textPlural: 'VESSEL.DELETE_SHEET_TEXT',
-        params: { name },
+        textPlural: vessel.finished
+          ? 'VESSEL.DELETE_SHEET_TEXT_ARCHIVED'
+          : 'VESSEL.DELETE_SHEET_TEXT',
+        params: { name: vessel.name },
         cancel: true,
+        archived: vessel.finished,
       },
     );
   }

@@ -305,6 +305,7 @@ describe('PreparationMenu', () => {
     expect(ask.calls.first().args[3]).toEqual({
       brews: 4,
       deletePlural: 'PREPARATION_LIST_DELETE_SHEET_DELETE',
+      archived: false,
     });
     expect(gone).toHaveBeenCalledTimes(3);
 

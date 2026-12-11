@@ -164,7 +164,19 @@ test('deleting a vessel with brews asks first: cancel, archive instead, or reset
   expect(await listNames(page)).toEqual([VESSELS.typo, VESSELS.mug]);
 
   await page.getByRole('button', { name: /^Archive, 2 vessels$/ }).click();
+  // The archive as in the other lists: its chip with the count, and "+".
+  await expect(page.getByText('2 of 4 vessels')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Add vessel', exact: true }),
+  ).toBeVisible();
   await cardAction(page, VESSELS.carafe, 'Delete');
+  // Archived already: nothing to archive instead.
+  await expect(
+    page.getByRole('button', { name: 'Delete anyway' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Archive instead' }),
+  ).toHaveCount(0);
   await page.getByRole('button', { name: 'Delete anyway' }).click();
   await expect(toast(page, `“${VESSELS.carafe}” deleted`)).toBeVisible();
   await toastButton(page, `“${VESSELS.carafe}” deleted`, 'Close').click();

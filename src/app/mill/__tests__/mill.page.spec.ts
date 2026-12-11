@@ -544,12 +544,17 @@ describe('MillPage', () => {
       await choose('DELETE');
       expect(runner.delete.calls.count()).toBe(1);
       const options = modals.create.calls.mostRecent().args[0] as {
-        componentProps: { brews: number; deletePlural: string };
+        componentProps: {
+          brews: number;
+          deletePlural: string;
+          archived: boolean;
+        };
         htmlAttributes: Record<string, string>;
       };
       expect(options.componentProps).toEqual({
         brews: 4,
         deletePlural: 'MILL_DELETE_SHEET_DELETE',
+        archived: false,
       });
       expect(options.htmlAttributes['aria-label']).toBe(
         'DELETE_SHEET_TITLE_OTHER',
