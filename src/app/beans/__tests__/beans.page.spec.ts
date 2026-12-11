@@ -273,6 +273,19 @@ describe('BeansPage', () => {
     });
   });
 
+  it('keeps the sort by the language when only a box was ticked', async () => {
+    sheet((state) => ({ ...state, only: ['frozen'] }));
+
+    await page().openFilter();
+
+    // The sheet shows "Bean name, ascending" for the start; storing that
+    // would sort "Ä" after "Z".
+    expect(settings().bean_sort.OPEN).toEqual({
+      sort_after: BEAN_SORT_AFTER.UNKOWN,
+      sort_order: BEAN_SORT_ORDER.UNKOWN,
+    });
+  });
+
   it('puts the portions of a frozen bag on one card', async () => {
     sheet((state) => ({ ...state, only: ['frozen'] }));
 

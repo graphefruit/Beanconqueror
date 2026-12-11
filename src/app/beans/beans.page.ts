@@ -537,6 +537,7 @@ export class BeansPage {
         .filter((value) => value.startsWith(prefix))
         .map((value) => value.slice(prefix.length));
     const roasters = picked(ROASTER);
+    const before = this.toFilterState();
     return {
       // The helper keeps to the roasters whenever they are set, also to none.
       filter: {
@@ -545,12 +546,17 @@ export class BeansPage {
         bean_roasting_type: picked(TYPE) as BEAN_ROASTING_TYPE_ENUM[],
         ...(roasters.length > 0 ? { bean_roaster: roasters } : {}),
       } as IBeanPageFilter,
-      sort: {
-        sort_after: state.sort as BEAN_SORT_AFTER,
-        sort_order: state.reversed
-          ? BEAN_SORT_ORDER.DESCENDING
-          : BEAN_SORT_ORDER.ASCENDING,
-      },
+      // The sheet shows the start as "Bean name, ascending"; kept as it was,
+      // the names stay sorted as the language does ("Ä" after "A").
+      sort:
+        state.sort === before.sort && state.reversed === before.reversed
+          ? this.sort()
+          : {
+              sort_after: state.sort as BEAN_SORT_AFTER,
+              sort_order: state.reversed
+                ? BEAN_SORT_ORDER.DESCENDING
+                : BEAN_SORT_ORDER.ASCENDING,
+            },
       states: (['frozen', 'archive'] as const).filter((one) =>
         state.only.includes(one),
       ),

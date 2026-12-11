@@ -45,7 +45,6 @@ import { LongPressDirective } from '../../../directive/long-press.directive';
     <button
       type="button"
       class="head"
-      [attr.aria-label]="name()"
       [attr.aria-expanded]="current() === undefined ? expanded() : null"
       [attr.aria-current]="current() ? 'true' : null"
       [attr.aria-controls]="expanded() ? panelId() : null"
@@ -59,7 +58,7 @@ import { LongPressDirective } from '../../../directive/long-press.directive';
           <!-- Words apart, so that only one wider than its line is
                hyphenated; a line break here would add a space. -->
           <!-- prettier-ignore -->
-          <span class="title"><span class="first">{{ words().first }}</span>@for (word of words().rest; track $index) {{{ ' ' }}<span class="word">{{ word }}</span>}</span>
+          <span class="title"><span class="first">{{ words().first }}</span>@for (word of words().rest; track $index) {{{ ' ' }}<span class="word">{{ word }}</span>}<span class="visually-hidden">{{ said() }}</span></span>
           @if (side()) {
             <span class="side" aria-hidden="true">{{ side() }}</span>
           }
@@ -107,12 +106,6 @@ export class ListRowComponent {
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();
-
-  /**
-   * The title and `said` as one name: Chrome said a hidden text after the
-   * box of the last word with a pause before its comma.
-   */
-  protected readonly name = computed(() => this.title() + this.said());
 
   protected readonly words = computed(() => {
     const [first, ...rest] = this.title().split(' ');
