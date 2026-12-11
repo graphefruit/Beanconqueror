@@ -54,6 +54,7 @@ import { ScreenReaderState } from '../../services/a11y/screen-reader-state.servi
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
+import { UIToast } from '../../services/uiToast';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { countKey } from '../../stores/mills/mill-card-rules';
@@ -66,7 +67,6 @@ import {
   ListChip,
   ListRow,
   listRows,
-  ListShow,
   ListSort,
   listSortOf,
   orderKey,
@@ -80,6 +80,7 @@ import {
   withoutChip,
 } from '../../stores/preparations/preparation-list-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { PreparationCardComponent } from './preparation-card/preparation-card.component';
 import {
@@ -95,7 +96,6 @@ type Row = ListRow<PreparationEntry>;
 const STATUS_PAUSE_MS = 600;
 
 const SORTS: readonly ListSort[] = ['lastUsed', 'name', 'style', 'brews'];
-const SHOWS: readonly ListShow[] = ['active', 'archive', 'all'];
 const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
   PREPARATION_STYLE_TYPE.POUR_OVER,
   PREPARATION_STYLE_TYPE.ESPRESSO,
@@ -141,6 +141,8 @@ export class PreparationPage {
   private readonly settingsStore = inject(SettingsStore);
   private readonly settings = this.settingsStore.settings;
   private readonly uiAlert = inject(UIAlert);
+  private readonly toast = inject(UIToast);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly runner = inject(PreparationActionRunner);
   private readonly menu = inject(PreparationMenu);
@@ -168,6 +170,8 @@ export class PreparationPage {
   /** The uuid of the card chosen for the column beside the list. */
   public readonly chosen = signal<string | null>(null);
   public readonly paneTitle = PREPARATION_PANE_TITLE;
+  /** The terms searched last, on this device only. */
+  public readonly recent = new RecentSearches('preparation');
   /** The search is used: the "+" makes room. */
   public readonly typing = signal(false);
   private readonly scroll = new ScrollAway();
@@ -255,7 +259,10 @@ export class PreparationPage {
     () => !this.searchable() || !this.narrowed(),
   );
 
-  /** What shows without a row: no current method, or nothing found. */
+  /**
+   * What shows without a row: no current method, or nothing found with a
+   * sentence about matching archived methods (V5 T3).
+   */
   public readonly empty = computed(() => {
     if (this.rows().length > 0) {
       return undefined;
@@ -263,16 +270,29 @@ export class PreparationPage {
     if (this.nothingToReset()) {
       return {
         text: this.t('PREPARATION_LIST_EMPTY'),
+        note: '',
         action: this.t('PREPARATION_LIST_ADD_FIRST'),
+        main: false,
         live: false,
       };
     }
     const query = this.state().query.trim();
+    const archived =
+      this.archive() && this.shownState().show === 'active'
+        ? this.shown().archived
+        : 0;
+    const note = countKey(
+      'PREPARATION_LIST_ARCHIVE_MATCHES',
+      archived,
+      this.language(),
+    );
     return {
       text: query
         ? this.t('PREPARATION_LIST_NO_HITS', { query })
         : this.t('PREPARATION_LIST_NONE_SHOWN'),
+      note: archived > 0 ? this.t(note.key, note.params) : '',
       action: this.t('LIST_FILTER_RESET_ALL'),
+      main: true,
       live: true,
     };
   });
@@ -293,7 +313,7 @@ export class PreparationPage {
   });
 
   public constructor() {
-    const destroyRef = inject(DestroyRef);
+    const destroyRef = this.destroyRef;
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
     );
@@ -361,9 +381,24 @@ export class PreparationPage {
     this.focusAfterRender('app-list-head .filter');
   }
 
-  /** Back to all current methods: the search and the filters cleared, the sort kept. */
+  /**
+   * Back to all current methods: the search and the filters cleared, the
+   * sort kept; the message after it offers to undo that.
+   */
   public resetFilters(): void {
+    const before = this.state();
     this.state.set(DEFAULT_LIST_STATE);
+    this.focusAfterRender('app-list-head .filter');
+    void this.toast
+      .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
+        until: this.destroyRef,
+      })
+      .then((undone) => {
+        if (undone) {
+          this.state.set(before);
+          this.toast.announceUndone();
+        }
+      });
   }
 
   /** The button of the empty list: add the first method, or show all again. */
@@ -424,9 +459,9 @@ export class PreparationPage {
   }
 
   /**
-   * The guard of the route: Back (`to`, where it goes) while the archive or
-   * all methods show goes back to the current ones first (12.1); anything
-   * else leaves.
+   * The guard of the route: Back (`to`, where it goes) while the archive
+   * shows goes back to the current methods first (12.1); anything else
+   * leaves.
    */
   public mayLeave(to?: string): boolean {
     const back = afterBack(this.shownState());
@@ -450,12 +485,14 @@ export class PreparationPage {
         this.t(orderKey(sort as ListSort, false)),
         this.t(orderKey(sort as ListSort, true)),
       ],
-      shows: this.archive()
-        ? SHOWS.map((show) => ({
-            value: show,
-            label: this.t(showKey(show)),
-            count: counts[show],
-          }))
+      only: this.archive()
+        ? [
+            {
+              value: 'archive',
+              label: this.t(showKey('archive')),
+              count: counts.archive,
+            },
+          ]
         : [],
       groups: [
         {
@@ -466,7 +503,6 @@ export class PreparationPage {
           })),
         },
       ],
-      defaults: toFilterState(DEFAULT_LIST_STATE),
       result: (chosen) => {
         const { shown } = preparationList(
           this.entries(),
@@ -524,7 +560,7 @@ function toFilterState(state: PreparationListState): FilterState {
   return {
     sort: state.sort,
     reversed: state.reversed,
-    show: state.show,
+    only: state.show === 'archive' ? ['archive'] : [],
     picked: state.styles,
   };
 }
@@ -535,7 +571,7 @@ function fromFilterState(state: FilterState): PreparationListState {
     ...DEFAULT_LIST_STATE,
     sort: state.sort as ListSort,
     reversed: state.reversed,
-    show: state.show as ListShow,
+    show: state.only.includes('archive') ? 'archive' : 'active',
     styles: state.picked as PREPARATION_STYLE_TYPE[],
   };
 }

@@ -13,7 +13,7 @@ import { styleOf } from './preparation-type-rules';
  * functions of the methods, their usage and the state of the list.
  */
 
-export type ListShow = 'active' | 'archive' | 'all';
+export type ListShow = 'active' | 'archive';
 export type ListSort = 'lastUsed' | 'name' | 'style' | 'brews';
 
 export interface PreparationListState {
@@ -48,7 +48,9 @@ export interface PreparationList<P> {
   readonly items: P[];
   /** Archived hits of a search, under the heading "In the archive". */
   readonly archiveHits: P[];
-  readonly counts: { active: number; archive: number; all: number };
+  /** Archived methods that match the search and the filters. */
+  readonly archived: number;
+  readonly counts: { active: number; archive: number };
   /** For the status "3 of 11 methods". */
   readonly shown: number;
   readonly total: number;
@@ -114,24 +116,18 @@ export function preparationList<P extends ListItem>(
     state.reversed ? compare(b, a) : compare(a, b),
   );
   const searching = state.query.trim() !== '';
-  const items = sorted.filter((item) =>
-    // A damaged archive mark counts as current, as on the page today.
-    state.show === 'all'
-      ? true
-      : (item.finished === true) === (state.show === 'archive'),
-  );
-  const archiveHits =
-    searching && state.show === 'active'
-      ? sorted.filter((item) => item.finished === true)
-      : [];
+  // A damaged archive mark counts as current, as on the page today.
+  const archived = sorted.filter((item) => item.finished === true);
+  const items =
+    state.show === 'archive'
+      ? archived
+      : sorted.filter((item) => item.finished !== true);
+  const archiveHits = searching && state.show === 'active' ? archived : [];
   return {
     items,
     archiveHits,
-    counts: {
-      active: counts.open,
-      archive: counts.archive,
-      all: preparations.length,
-    },
+    archived: archived.length,
+    counts: { active: counts.open, archive: counts.archive },
     shown: items.length + archiveHits.length,
     total: preparations.length,
   };
@@ -163,7 +159,7 @@ export function showsArchiveRow(
 }
 
 /**
- * Back while the archive or all methods show goes back to the current ones
+ * Back while the archive shows goes back to the current methods
  * first; undefined when back leaves the page.
  */
 export function afterBack(
@@ -205,7 +201,8 @@ export function paneChoice<P>(
 /**
  * The rows of `list`: its cards, then the archived hits of a search under
  * their head, else the archive row. Without `archive` (hidden in the
- * settings) neither shows.
+ * settings) neither shows. Where the filters leave no current method the
+ * empty list says what the archive holds instead of the row.
  */
 export function listRows<P extends ListItem>(
   list: PreparationList<P>,
@@ -229,7 +226,8 @@ export function listRows<P extends ListItem>(
     };
     return [...rows, head, ...list.archiveHits.map(card)];
   }
-  return showsArchiveRow(state, list.counts)
+  return showsArchiveRow(state, list.counts) &&
+    (rows.length > 0 || state.styles.length === 0)
     ? [
         ...rows,
         { kind: 'archiveRow', key: 'archive-row', count: list.counts.archive },
@@ -256,10 +254,9 @@ export interface ListChip {
 const SHOW_KEYS: Record<ListShow, string> = {
   active: 'PREPARATION_LIST_SHOW_ACTIVE',
   archive: 'PREPARATION_LIST_SHOW_ARCHIVE',
-  all: 'PREPARATION_LIST_SHOW_ALL',
 };
 
-/** The words for what the list shows: current, archive, all. */
+/** The words for what the list shows: current or archive. */
 export function showKey(show: ListShow): string {
   return SHOW_KEYS[show];
 }
@@ -269,7 +266,7 @@ export function styleKey(style: PREPARATION_STYLE_TYPE): string {
   return `PREPARATION_STYLE_${style.replace(' ', '_')}`;
 }
 
-/** The chips of `state`: the archive or all methods, the chosen styles. */
+/** The chips of `state`: the archive, the chosen styles. */
 export function activeChips(state: PreparationListState): ListChip[] {
   const chips: ListChip[] = [];
   if (state.show !== DEFAULT_LIST_STATE.show) {

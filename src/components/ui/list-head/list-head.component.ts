@@ -12,7 +12,7 @@ import {
 
 import { IonIcon, IonSearchbar } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { optionsOutline } from 'ionicons/icons';
+import { optionsOutline, timeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -52,8 +52,10 @@ function fitsField(field: HTMLElement, text: string): boolean {
 /**
  * The head of a list (V4 2.1): its title, the search and beside it the one
  * button to sort and filter, named with the sorting (`filterSay`) and
- * counting the filters set. What the page adds, e.g. its "+" button, follows
- * right after the search, so it comes next when tabbing.
+ * counting the filters set. While the field has the focus and is empty, the
+ * terms searched last in this list (`recent`) show below it (V5 T3).
+ * What the page adds, e.g. its "+" button, follows right after the search,
+ * so it comes next when tabbing.
  */
 @Component({
   selector: 'app-list-head',
@@ -63,6 +65,7 @@ function fitsField(field: HTMLElement, text: string): boolean {
     // Capacitor's keyboard: Android back closes it, the field keeps the focus.
     '(window:keyboardWillShow)': 'keyboard.set(true)',
     '(window:keyboardWillHide)': 'keyboard.set(false)',
+    '(focusout)': 'leave($event)',
   },
   imports: [IonSearchbar, IonIcon, SearchbarNameDirective, TranslatePipe],
   styleUrl: './list-head.component.scss',
@@ -80,7 +83,8 @@ function fitsField(field: HTMLElement, text: string): boolean {
           "
           [searchName]="searchName()"
           (ionInput)="search($event)"
-          (ionFocus)="focused.set(true)"
+          (ionChange)="committed.emit($event.detail.value ?? '')"
+          (ionFocus)="focused.set(true); recentOpen.set(true)"
           (ionBlur)="focused.set(false)"
         />
         @if (filterSay()) {
@@ -98,6 +102,24 @@ function fitsField(field: HTMLElement, text: string): boolean {
           </button>
         }
       </div>
+      @if (showsRecent()) {
+        <!-- A tap keeps the focus in the field, which keeps the terms in view. -->
+        <div
+          class="recent"
+          role="group"
+          [attr.aria-label]="'LIST_HEAD_RECENT' | translate"
+          (pointerdown)="$event.preventDefault()"
+        >
+          @for (term of recent(); track term) {
+            <button type="button" class="term" (click)="pick(term)">
+              <ion-icon name="time-outline" aria-hidden="true" />{{ term }}
+            </button>
+          }
+          <button type="button" class="clear" (click)="clearRecent()">
+            {{ 'LIST_HEAD_RECENT_CLEAR' | translate }}
+          </button>
+        </div>
+      }
     }
     <ng-content />
   `,
@@ -108,6 +130,8 @@ export class ListHeadComponent {
   /** What the search finds, e.g. "Search grinders": placeholder and name. */
   public readonly searchName = input.required<string>();
   public readonly query = input('');
+  /** The terms searched last in this list, newest first. */
+  public readonly recent = input<readonly string[]>([]);
   /** Without entries there is nothing to search or sort. */
   public readonly searchable = input(true);
   /**
@@ -125,18 +149,30 @@ export class ListHeadComponent {
   public readonly typing = output<boolean>();
   /** The button to sort and filter was chosen. */
   public readonly filter = output<void>();
+  /** A search to keep: committed with Enter or by leaving the field, or a term chosen. */
+  public readonly committed = output<string>();
+  /** "Clear history" was chosen. */
+  public readonly recentCleared = output<void>();
 
   /** Whether the name fits the field as its placeholder; else "Search". */
   protected readonly fits = signal(true);
   private readonly field = viewChild('field', { read: ElementRef });
   protected readonly focused = signal(false);
   protected readonly keyboard = signal(false);
+  /** Opened by the focus of the field, closed once the focus leaves the head. */
+  protected readonly recentOpen = signal(false);
+  protected readonly showsRecent = computed(
+    () =>
+      this.recentOpen() &&
+      this.query().trim() === '' &&
+      this.recent().length > 0,
+  );
   private readonly used = computed(
     () => this.focused() && (this.keyboard() || this.query().trim() !== ''),
   );
 
   public constructor() {
-    addIcons({ optionsOutline });
+    addIcons({ optionsOutline, timeOutline });
     let used = false;
     effect(() => {
       if (this.used() !== used) {
@@ -161,5 +197,31 @@ export class ListHeadComponent {
 
   protected search(event: CustomEvent<{ value?: string | null }>): void {
     this.searched.emit(event.detail.value ?? '');
+  }
+
+  protected pick(term: string): void {
+    this.searched.emit(term);
+    this.committed.emit(term);
+    this.focusField();
+  }
+
+  protected clearRecent(): void {
+    this.recentCleared.emit();
+    this.focusField();
+  }
+
+  /** The terms leave with the button chosen; the focus goes back to the field. */
+  private focusField(): void {
+    const field = this.field()?.nativeElement as
+      (HTMLElement & { setFocus?: () => Promise<void> }) | undefined;
+    void field?.setFocus?.();
+  }
+
+  protected leave(event: FocusEvent): void {
+    const to = event.relatedTarget;
+    const host = event.currentTarget as HTMLElement;
+    if (!(to instanceof Node && host.contains(to))) {
+      this.recentOpen.set(false);
+    }
   }
 }

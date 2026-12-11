@@ -113,58 +113,28 @@ ion-radio::part(label) {
   white-space: normal;
 }
 
-// Show: a track of the field colour inside an edge, the chosen option a
-// white pill; 32 high, a touch target of 44 around each option.
-ion-segment {
-  gap: calc(var(--bq-space-1) / 2);
-  padding: calc(var(--bq-space-1) / 2);
-  border: 1px solid var(--bq-border-strong);
-  border-radius: var(--bq-radius-pill);
-  background: var(--bq-surface-icon);
-}
+// A state: its box 20 at the edge of the card, 12 before its word, the
+// count at the end of the row.
+ion-checkbox {
+  --border-color: var(--bq-border-strong);
+  width: 100%;
 
-ion-segment-button {
-  --background: transparent;
-  --background-checked: transparent;
-  --color: var(--bq-text-primary);
-  --color-checked: var(--bq-text-primary);
-  --indicator-box-shadow:
-    inset 0 0 0 1px var(--bq-border-strong), var(--bq-shadow-segment);
-  --padding-start: var(--bq-space-3);
-  --padding-end: var(--bq-space-3);
-  min-height: var(--bq-space-8);
-  border-radius: var(--bq-radius-pill);
-  box-shadow: none;
-  font-size: var(--bq-type-caption);
-  font-weight: 600;
-  letter-spacing: normal;
-  text-transform: none;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: calc(-1.5 * var(--bq-space-1)) 0;
-  }
-
-  &::part(indicator) {
-    inset: 0;
-  }
-
-  &::part(indicator-background) {
-    border-radius: var(--bq-radius-pill);
+  &::part(label) {
+    display: flex;
+    flex: 1;
+    gap: var(--bq-space-3);
+    margin-inline-start: var(--bq-space-3);
+    white-space: normal;
   }
 }
 
-.option {
-  line-height: var(--bq-leading-caption);
+.label {
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 
-.counts {
-  margin: var(--bq-space-1) 0 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
+.count {
   color: var(--bq-text-secondary);
-  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 

@@ -76,7 +76,7 @@ describe('preparationList', () => {
 
     expect(uuids(list.items)).toEqual(['b', 'a', 'c']);
     expect(list.archiveHits).toEqual([]);
-    expect(list.counts).toEqual({ active: 3, archive: 2, all: 5 });
+    expect(list.counts).toEqual({ active: 3, archive: 2 });
     expect([list.shown, list.total]).toEqual([3, 5]);
   });
 
@@ -98,13 +98,10 @@ describe('preparationList', () => {
     ).toEqual(['b', 'a', 'c']);
   });
 
-  it('shows the archive or all methods', () => {
+  it('shows the archive', () => {
     expect(
       uuids(preparationList(PREPS, USAGE, state({ show: 'archive' })).items),
     ).toEqual(['d', 'e']);
-    expect(
-      preparationList(PREPS, USAGE, state({ show: 'all' })).items.length,
-    ).toBe(5);
   });
 
   it('finds archived methods too, below the current ones', () => {
@@ -119,10 +116,21 @@ describe('preparationList', () => {
     const list = preparationList(
       PREPS,
       USAGE,
-      state({ show: 'all', styles: [S.POUR_OVER] }),
+      state({ styles: [S.POUR_OVER] }),
     );
 
-    expect(uuids(list.items)).toEqual(['a', 'e']);
+    expect(uuids(list.items)).toEqual(['a']);
+  });
+
+  it('counts the archived methods that match the search and the filters', () => {
+    const archived = (fields: Partial<PreparationListState>) =>
+      preparationList(PREPS, USAGE, state(fields)).archived;
+
+    expect(archived({})).toBe(2);
+    expect(archived({ styles: [S.ESPRESSO] })).toBe(1);
+    expect(archived({ styles: [S.FULL_IMMERSION] })).toBe(0);
+    expect(archived({ query: 'chemex' })).toBe(1);
+    expect(archived({ query: 'siphon' })).toBe(0);
   });
 });
 
@@ -202,6 +210,25 @@ describe('the rows of the list', () => {
     ).toEqual(['card', 'card', 'card']);
   });
 
+  it('leaves out the archive row where the filters leave no current method', () => {
+    const filtered = state({ styles: [S.PERCOLATION] });
+    expect(
+      listRows(preparationList(PREPS, USAGE, filtered), filtered, true),
+    ).toEqual([]);
+
+    // Without a filter it is the way to methods that are all archived.
+    const archived = PREPS.filter((item) => item.finished);
+    expect(
+      kinds(
+        listRows(
+          preparationList(archived, USAGE, DEFAULT_LIST_STATE),
+          DEFAULT_LIST_STATE,
+          true,
+        ),
+      ),
+    ).toEqual(['archiveRow']);
+  });
+
   it('has no rows without methods', () => {
     expect(
       listRows(
@@ -253,9 +280,11 @@ describe('what the head of the list shows', () => {
       { key: 'show', labels: ['PREPARATION_LIST_SHOW_ARCHIVE'] },
     ]);
     expect(
-      activeChips(state({ show: 'all', styles: [S.ESPRESSO, S.POUR_OVER] })),
+      activeChips(
+        state({ show: 'archive', styles: [S.ESPRESSO, S.POUR_OVER] }),
+      ),
     ).toEqual([
-      { key: 'show', labels: ['PREPARATION_LIST_SHOW_ALL'] },
+      { key: 'show', labels: ['PREPARATION_LIST_SHOW_ARCHIVE'] },
       {
         key: 'styles',
         labels: ['PREPARATION_STYLE_ESPRESSO', 'PREPARATION_STYLE_POUR_OVER'],

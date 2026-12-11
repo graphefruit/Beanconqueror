@@ -38,18 +38,18 @@
       </ion-radio-group>
     </ion-list>
   </fieldset>
-  @if (model().shows.length > 0) {
-    <fieldset class="apart">
-      <legend class="legend">{{ 'LIST_FILTER_SHOW' | translate }}</legend>
-      <ion-segment [value]="show()" (ionChange)="chooseShow($event.detail.value)">
-        @for (option of model().shows; track option.value) {
-          <ion-segment-button [value]="option.value">
-            <!-- The count is said with the option and shown in the line below. -->
-            <span class="option">{{ option.label }}<span class="visually-hidden">, {{ option.count }}</span></span>
-          </ion-segment-button>
+  @if (states().length > 0) {
+    <fieldset class="apart states">
+      <legend class="legend">{{ 'LIST_FILTER_STATES' | translate }}</legend>
+      <ion-list class="bq-rows">
+        @for (state of states(); track state.value) {
+          <ion-item lines="full">
+            <ion-checkbox justify="start" labelPlacement="end" [checked]="state.checked" (ionChange)="tick(state.value, $event.detail.checked)"
+              ><span class="label">{{ state.label }}</span><span class="count"><span class="visually-hidden">, </span>{{ state.count }}</span></ion-checkbox
+            >
+          </ion-item>
         }
-      </ion-segment>
-      <p class="counts" aria-hidden="true">{{ counts() }}</p>
+      </ion-list>
     </fieldset>
   }
   @if (groups().length > 0) {

@@ -11,6 +11,7 @@ import { ListHeadComponent } from '../list-head.component';
     title="Mühlen"
     titleId="mill-title"
     searchName="Mühlen durchsuchen"
+    [recent]="recent()"
     [query]="query()"
     [filterSay]="say()"
     [searchable]="searchable()"
@@ -18,6 +19,8 @@ import { ListHeadComponent } from '../list-head.component';
     (searched)="searches.push($event)"
     (typing)="typing.push($event)"
     (filter)="opened = opened + 1"
+    (committed)="committed.push($event)"
+    (recentCleared)="cleared = cleared + 1"
   >
     <button type="button" class="add">Mühle hinzufügen</button>
   </app-list-head>`,
@@ -29,7 +32,10 @@ class HostComponent {
   public readonly say = signal(
     'Sortieren und filtern, sortiert nach zuletzt benutzt zuerst',
   );
+  public readonly recent = signal<readonly string[]>(['kenia', 'natural']);
   public readonly searches: string[] = [];
+  public readonly committed: string[] = [];
+  public cleared = 0;
   public readonly typing: boolean[] = [];
   public opened = 0;
 }
@@ -48,6 +54,12 @@ describe('ListHeadComponent', () => {
   async function settle(): Promise<void> {
     fixture.detectChanges();
     await fixture.whenStable();
+  }
+
+  function recentTerms(): string[] {
+    return [...element().querySelectorAll('.recent .term')].map((term) =>
+      term.textContent.trim(),
+    );
   }
 
   /** What the field does when its width changes. */
@@ -195,5 +207,85 @@ describe('ListHeadComponent', () => {
     window.dispatchEvent(new Event('keyboardWillHide'));
     await settle();
     expect(typing).toEqual([true, false]);
+  });
+
+  describe('the terms searched last', () => {
+    function search(): HTMLElement {
+      return element().querySelector('ion-searchbar');
+    }
+
+    it('show while the field is focused and empty, newest first, as a group', async () => {
+      expect(element().querySelector('.recent')).toBeNull();
+      search().dispatchEvent(new CustomEvent('ionFocus'));
+      await settle();
+      const group = element().querySelector('.recent');
+      expect(group.getAttribute('role')).toBe('group');
+      expect(group.getAttribute('aria-label')).toBe('LIST_HEAD_RECENT');
+      expect(recentTerms()).toEqual(['kenia', 'natural']);
+      expect(group.querySelector('.clear').textContent.trim()).toBe(
+        'LIST_HEAD_RECENT_CLEAR',
+      );
+      // Right below the search, before what the page adds.
+      expect(group.previousElementSibling.classList).toContain('search-row');
+
+      fixture.componentInstance.query.set('ke');
+      await settle();
+      expect(element().querySelector('.recent')).toBeNull();
+    });
+
+    it('stay while the focus moves on in the head and go once it leaves', async () => {
+      search().dispatchEvent(new CustomEvent('ionFocus'));
+      await settle();
+      const head = element().querySelector('app-list-head');
+      head.dispatchEvent(
+        new FocusEvent('focusout', { relatedTarget: filterButton() }),
+      );
+      await settle();
+      expect(recentTerms().length).toBe(2);
+
+      head.dispatchEvent(
+        new FocusEvent('focusout', { relatedTarget: document.body }),
+      );
+      await settle();
+      expect(element().querySelector('.recent')).toBeNull();
+    });
+
+    it('search a term chosen and report it to keep; a tap keeps the focus in the field', async () => {
+      search().dispatchEvent(new CustomEvent('ionFocus'));
+      await settle();
+      const natural =
+        element().querySelectorAll<HTMLElement>('.recent .term')[1];
+      const press = new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+      });
+      natural.dispatchEvent(press);
+      expect(press.defaultPrevented).toBeTrue();
+
+      natural.click();
+      expect(fixture.componentInstance.searches).toEqual(['natural']);
+      expect(fixture.componentInstance.committed).toEqual(['natural']);
+    });
+
+    it('report a search to keep once it is committed', () => {
+      search().dispatchEvent(
+        new CustomEvent('ionChange', { detail: { value: 'Huila' } }),
+      );
+      search().dispatchEvent(
+        new CustomEvent('ionChange', { detail: { value: null } }),
+      );
+      expect(fixture.componentInstance.committed).toEqual(['Huila', '']);
+    });
+
+    it('offer to clear them, and show nothing without terms', async () => {
+      search().dispatchEvent(new CustomEvent('ionFocus'));
+      await settle();
+      element().querySelector<HTMLElement>('.recent .clear').click();
+      expect(fixture.componentInstance.cleared).toBe(1);
+
+      fixture.componentInstance.recent.set([]);
+      await settle();
+      expect(element().querySelector('.recent')).toBeNull();
+    });
   });
 });

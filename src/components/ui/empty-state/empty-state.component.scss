@@ -65,3 +65,12 @@ p {
     outline-offset: var(--bq-focus-ring-offset);
   }
 }
+
+// The main button 48 high across the column, up to the width of a phone.
+.main {
+  align-self: stretch;
+  width: 100%;
+  max-width: calc(8 * var(--bq-space-12));
+  min-height: var(--bq-space-12);
+  margin-inline: auto;
+}
