@@ -456,7 +456,7 @@ brew-timer,
   --bq-overlay-scrim: rgba(0, 0, 0, 0.7);
 }
 
-// Fast devices blur behind the scrim (app.scss). Ionic fades the backdrop
+// Fast devices blur behind the scrim (below). Ionic fades the backdrop
 // through its opacity, which would also fade a solid colour over the blur; an
 // opaque backdrop in the translucent scrim colour keeps the dimming as today.
 // Matches the dark palette's specificity and follows it, so both modes switch.
@@ -464,6 +464,15 @@ brew-timer,
 :root.ios[data-overlay-blur='true'] {
   --bq-overlay-scrim-color: var(--bq-overlay-scrim);
   --bq-overlay-scrim-opacity: 1;
+}
+
+// The blur itself: sheets, centred dialogs and alerts. Full-screen modals are
+// left out: their backdrop lies hidden behind them and would only cost frames.
+:root[data-overlay-blur='true'] {
+  ion-modal:is(.modal-sheet, .bq-sheet)::part(backdrop),
+  :is(ion-alert, ion-action-sheet) ion-backdrop {
+    backdrop-filter: blur(var(--bq-overlay-blur));
+  }
 }
 
 // ── Ionic colours ───────────────────────────────────────────────────────────
