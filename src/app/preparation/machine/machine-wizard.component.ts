@@ -62,6 +62,7 @@ import {
   machineOfType,
   machinePageSections,
   MachineSettingsChoice,
+  machineSettingsOf,
   wizardSteps,
 } from '../../../stores/preparations/machine-rules';
 import {
@@ -229,11 +230,9 @@ export class MachineWizardComponent implements OnInit {
   /** Counts the searches, so one asked before a close or a newer search does not start. */
   private searchRun = 0;
 
-  protected readonly settings = signal<MachineSettingsChoice>({
-    wakeLock: true,
-    stayConnected: true,
-    stopOnNoWeightChange: true,
-  });
+  protected readonly settings = signal<MachineSettingsChoice>(
+    machineSettingsOf(this.settingsStore.settings()),
+  );
   protected readonly settingRows = computed(() =>
     SETTINGS.map((row) => ({ ...row, on: this.settings()[row.key] })),
   );
@@ -411,7 +410,10 @@ export class MachineWizardComponent implements OnInit {
         : connection,
     );
     if (stored && !this.importOnly()) {
-      const patch = chosenMachineSettings(this.settings());
+      const patch = chosenMachineSettings(
+        this.settings(),
+        this.settingsStore.settings(),
+      );
       if (Object.keys(patch).length > 0) {
         await storedOrReported(this.alert, () =>
           this.settingsStore.update((settings) =>

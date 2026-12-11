@@ -161,27 +161,41 @@ export interface MachineSettingsChoice {
   readonly stopOnNoWeightChange: boolean;
 }
 
-/**
- * The settings the wizard turns on for a machine: only those the user left
- * chosen. A setting that is not chosen keeps its value.
- */
+const MACHINE_SETTINGS = {
+  wakeLock: 'wake_lock',
+  stayConnected: 'bluetooth_scale_stay_connected',
+  stopOnNoWeightChange: 'bluetooth_scale_espresso_stop_on_no_weight_change',
+} as const satisfies Record<keyof MachineSettingsChoice, keyof ISettings>;
+
+type MachineSettingKey = (typeof MACHINE_SETTINGS)[keyof MachineSettingsChoice];
+
+/** The wizard's choice as the settings stand now; they apply to all methods. */
+export function machineSettingsOf(
+  settings: DeepReadonly<ISettings>,
+): MachineSettingsChoice {
+  return {
+    wakeLock: settings.wake_lock,
+    stayConnected: settings.bluetooth_scale_stay_connected,
+    stopOnNoWeightChange:
+      settings.bluetooth_scale_espresso_stop_on_no_weight_change,
+  };
+}
+
+/** The settings the user switched in the wizard, on or off; the rest stay. */
 export function chosenMachineSettings(
   choice: MachineSettingsChoice,
-): Partial<
-  Pick<
-    ISettings,
-    | 'wake_lock'
-    | 'bluetooth_scale_stay_connected'
-    | 'bluetooth_scale_espresso_stop_on_no_weight_change'
-  >
-> {
-  return {
-    ...(choice.wakeLock ? { wake_lock: true } : {}),
-    ...(choice.stayConnected ? { bluetooth_scale_stay_connected: true } : {}),
-    ...(choice.stopOnNoWeightChange
-      ? { bluetooth_scale_espresso_stop_on_no_weight_change: true }
-      : {}),
-  };
+  settings: DeepReadonly<ISettings>,
+): Partial<Pick<ISettings, MachineSettingKey>> {
+  const patch: Partial<Pick<ISettings, MachineSettingKey>> = {};
+  for (const [key, setting] of Object.entries(MACHINE_SETTINGS) as [
+    keyof MachineSettingsChoice,
+    MachineSettingKey,
+  ][]) {
+    if (choice[key] !== settings[setting]) {
+      patch[setting] = choice[key];
+    }
+  }
+  return patch;
 }
 
 /** How the page shows the lag: per program, one card, a preset, or not at all. */

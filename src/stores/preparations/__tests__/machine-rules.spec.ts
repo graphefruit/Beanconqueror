@@ -1,5 +1,6 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
+import { ISettings } from '../../../interfaces/settings/iSettings';
 import {
   addressProblem,
   chosenMachineSettings,
@@ -11,6 +12,7 @@ import {
   machineChoices,
   machineOfType,
   machinePageSections,
+  machineSettingsOf,
   secondsText,
   withLag,
   wizardSteps,
@@ -220,28 +222,42 @@ describe('disconnectedConnection and forgottenConnection', () => {
   });
 });
 
-describe('chosenMachineSettings', () => {
-  it('turns on only the chosen settings and turns nothing off', () => {
+describe('machineSettingsOf', () => {
+  it('starts the choice from the current settings', () => {
     expect(
-      chosenMachineSettings({
-        wakeLock: true,
-        stayConnected: false,
-        stopOnNoWeightChange: true,
-      }),
+      machineSettingsOf({
+        wake_lock: true,
+        bluetooth_scale_stay_connected: false,
+        bluetooth_scale_espresso_stop_on_no_weight_change: false,
+      } as ISettings),
     ).toEqual({
-      wake_lock: true,
-      bluetooth_scale_espresso_stop_on_no_weight_change: true,
+      wakeLock: true,
+      stayConnected: false,
+      stopOnNoWeightChange: false,
     });
   });
+});
 
-  it('changes nothing when none is chosen', () => {
+describe('chosenMachineSettings', () => {
+  const current = {
+    wake_lock: true,
+    bluetooth_scale_stay_connected: false,
+    bluetooth_scale_espresso_stop_on_no_weight_change: false,
+  } as ISettings;
+
+  it('changes nothing when the choice is left as it started', () => {
+    expect(chosenMachineSettings(machineSettingsOf(current), current)).toEqual(
+      {},
+    );
+  });
+
+  it('stores only what the user switched, on or off', () => {
     expect(
-      chosenMachineSettings({
-        wakeLock: false,
-        stayConnected: false,
-        stopOnNoWeightChange: false,
-      }),
-    ).toEqual({});
+      chosenMachineSettings(
+        { wakeLock: false, stayConnected: true, stopOnNoWeightChange: false },
+        current,
+      ),
+    ).toEqual({ wake_lock: false, bluetooth_scale_stay_connected: true });
   });
 });
 
