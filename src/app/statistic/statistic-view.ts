@@ -7,11 +7,15 @@ import { TranslatedText } from '../../stores/delete-rules';
 import { StatisticPageId } from '../../stores/statistics/statistic-card-rules';
 import {
   CategoryKind,
+  CHART_SCALES,
   ChartRow,
+  ChartScale,
   chartSummary,
   DayCount,
   historySummary,
-  markHeights,
+  labelFits,
+  MarkPlace,
+  markPlaces,
   monthDaysSummary,
   oneYear,
   perDayTable,
@@ -58,9 +62,14 @@ export interface ColumnView {
   /** Height in percent of the highest column. */
   readonly height: number;
   /** The value on the column: only the highest and the last. */
-  readonly mark?: string;
-  /** Height in percent the value stands on, clear of its neighbours. */
-  readonly markAt?: number;
+  readonly mark?: ColumnMark;
+}
+
+/** A value on a column and where it stands, at normal and at large text. */
+export interface ColumnMark {
+  readonly text: string;
+  readonly normal: MarkPlace;
+  readonly large: MarkPlace;
 }
 
 export interface SeriesView {
@@ -440,41 +449,66 @@ function barsView(
   };
 }
 
-/** The columns of a series: heights, and values on the highest and the last. */
+/**
+ * The columns of a series: heights, a value over 0 at least 2 high so it
+ * shows, and values on the highest and the last.
+ */
 function columnsOf(
   values: readonly number[],
   mark: (value: number) => string,
   max = Math.max(0, ...values),
+  scales: readonly [ChartScale, ChartScale] = [
+    CHART_SCALES.normal,
+    CHART_SCALES.large,
+  ],
 ): ColumnView[] {
   const highest = values.indexOf(Math.max(...values));
   const heights = values.map((value) =>
-    max > 0 ? Math.round((value / max) * 100) : 0,
+    max > 0 && value > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0,
   );
   const marks = new Map(
     [highest, values.length - 1].map((index) => [index, mark(values[index])]),
   );
-  const markAt = markHeights(
-    heights,
-    [...marks].map(([index, text]) => ({ index, length: text.length })),
-  );
-  return values.map((_, index) => ({
-    height: heights[index],
-    mark: marks.get(index),
-    markAt: markAt[index],
+  const marked = [...marks].map(([index, text]) => ({
+    index,
+    length: text.length,
   }));
+  const [normal, large] = scales.map((scale) =>
+    markPlaces(heights, marked, scale),
+  );
+  return values.map((_, index) => {
+    const text = marks.get(index);
+    const [atNormal, atLarge] = [normal[index], large[index]];
+    return {
+      height: heights[index],
+      mark:
+        text === undefined || !atNormal || !atLarge
+          ? undefined
+          : { text, normal: atNormal, large: atLarge },
+    };
+  });
 }
 
 /** From this many columns on they stand without gaps. */
 const DENSE_COLUMNS = 60;
 
 /**
- * At most about five labels below the columns, every other one spare. Days
- * show their number, with the month where it changes; months across years
- * show the year where it changes.
+ * At most about five labels below the columns, as far apart as their length
+ * needs and none past the end; at large text every other one and those that
+ * would run past the end are spare. Days show their number, with the month
+ * where it changes; months across years show the year where it changes.
  */
 function axisOf(unit: 'month' | 'day', times: readonly number[]): AxisLabel[] {
-  const step = Math.max(1, Math.ceil(times.length / 5));
+  const count = times.length;
   const years = !oneYear(times);
+  const [short, whole] =
+    unit === 'day' ? ['D', 'D MMM'] : ['MMM', years ? 'MMM YYYY' : 'MMM'];
+  const longest = moment.unix(times[0]).format(whole).length + 1;
+  const step = Math.max(
+    1,
+    Math.ceil(count / 5),
+    Math.ceil((longest * count) / CHART_SCALES.normal.chars),
+  );
   let shown = 0;
   let last = '';
   return times.map((at, index) => {
@@ -482,13 +516,18 @@ function axisOf(unit: 'month' | 'day', times: readonly number[]): AxisLabel[] {
       return { text: '', spare: false };
     }
     const date = moment.unix(at);
-    const [short, whole, changes] =
-      unit === 'day'
-        ? ['D', 'D MMM', date.format('MMM')]
-        : ['MMM', years ? 'MMM YYYY' : 'MMM', date.format('YYYY')];
+    const changes = date.format(unit === 'day' ? 'MMM' : 'YYYY');
     const text = date.format(changes === last ? short : whole);
+    if (!labelFits(index, text.length, count, CHART_SCALES.normal)) {
+      return { text: '', spare: false };
+    }
     last = changes;
-    return { text, spare: shown++ % 2 === 1 };
+    return {
+      text,
+      spare:
+        shown++ % 2 === 1 ||
+        !labelFits(index, text.length, count, CHART_SCALES.large),
+    };
   });
 }
 
@@ -679,7 +718,10 @@ function seriesViews(
         running,
       ),
     )}`,
-    columns: columnsOf(one.values, (value) => number(texts, value), max),
+    columns: columnsOf(one.values, (value) => number(texts, value), max, [
+      CHART_SCALES.smallNormal,
+      CHART_SCALES.smallLarge,
+    ]),
   }));
 }
 

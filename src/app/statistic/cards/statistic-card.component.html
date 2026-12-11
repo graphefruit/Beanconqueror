@@ -12,7 +12,7 @@
             <span class="bar-label">{{ bar.label }}</span>
             <span class="bar-value" aria-hidden="true">
               @if (bar.star) {
-                <span class="star">★</span>
+                <ion-icon class="star" name="star" />
               }
               {{ bar.shown }}
             </span>
@@ -32,8 +32,17 @@
       @for (column of columns; track $index) {
         <span class="column">
           <span class="column-bar" [style.block-size.%]="column.height"></span>
-          @if (column.mark) {
-            <span class="mark" [style.--bq-mark-at.%]="column.markAt">{{ column.mark }}</span>
+          @if (column.mark; as mark) {
+            <span
+              class="mark"
+              [class.raised]="mark.normal.raised"
+              [class.raised-large]="mark.large.raised"
+              [style.--bq-mark-at.%]="mark.normal.at"
+              [style.--bq-mark-at-large.%]="mark.large.at"
+              [style.--bq-mark-align]="mark.normal.align"
+              [style.--bq-mark-align-large]="mark.large.align"
+              >{{ mark.text }}</span
+            >
           }
         </span>
       }
@@ -49,8 +58,17 @@
             @for (column of one.columns; track $index) {
               <span class="column">
                 <span class="column-bar" [style.block-size.%]="column.height"></span>
-                @if (column.mark) {
-                  <span class="mark" [style.--bq-mark-at.%]="column.markAt">{{ column.mark }}</span>
+                @if (column.mark; as mark) {
+                  <span
+                    class="mark"
+                    [class.raised]="mark.normal.raised"
+                    [class.raised-large]="mark.large.raised"
+                    [style.--bq-mark-at.%]="mark.normal.at"
+                    [style.--bq-mark-at-large.%]="mark.large.at"
+                    [style.--bq-mark-align]="mark.normal.align"
+                    [style.--bq-mark-align-large]="mark.large.align"
+                    >{{ mark.text }}</span
+                  >
                 }
               </span>
             }
@@ -118,3 +136,4 @@
     }
   }
 </section>
+
