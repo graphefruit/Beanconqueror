@@ -230,9 +230,13 @@ describe('BeanScanComponent', () => {
       expect(nfc.reading).toBeTrue();
       expect(text('h1, [role="heading"]')).toBe('Scan pack');
       expect(text('.nfc-text')).toBe(
-        'NFC: hold your phone to the tin Ready, reading along',
+        'NFC: hold your phone to the tin. Ready, reading along',
       );
       expect(button('Read NFC')).toBeUndefined();
+      // Read as one text, the two lines stay two sentences.
+      expect(
+        element().querySelector('.nfc-text')?.textContent.replace(/\s+/g, ' '),
+      ).toBe('NFC: hold your phone to the tin. Ready, reading along');
       expect(text('.aim')).toBe('Point the camera at the QR code on the pack.');
       expect(said()).toContain([
         'Camera starting. Hold the pack about 20 centimetres in front of the phone, back facing you.',
@@ -407,7 +411,7 @@ describe('BeanScanComponent', () => {
       nfc.switchState('on');
       await settle();
       expect(text('.nfc-text')).toBe(
-        'NFC: hold your phone to the tin Ready, reading along',
+        'NFC: hold your phone to the tin. Ready, reading along',
       );
       expect(nfc.reading).toBeTrue();
       expect(said()).toContain(['NFC: hold your phone to the tin', 'polite']);
@@ -676,6 +680,16 @@ describe('BeanScanComponent', () => {
       await settle();
 
       expect(camera.stop).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops the camera for good, so a stop the plugin defers does not block the next start', async () => {
+      camera.start.and.rejectWith(new Error('Camera start failed'));
+      await open();
+
+      button('Close').click();
+      await settle();
+
+      expect(camera.stop).toHaveBeenCalledOnceWith({ force: true });
     });
 
     it('starts once allowed in the settings and back in the app', async () => {

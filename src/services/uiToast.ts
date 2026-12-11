@@ -58,6 +58,17 @@ function shownAddButton(doc: Document): HTMLElement | undefined {
   );
 }
 
+/** The head of the screen on top: modals come after the pages, a closed one is not shown. */
+function shownHeader(doc: Document): HTMLElement | undefined {
+  return [...doc.querySelectorAll<HTMLElement>('ion-header')]
+    .reverse()
+    .find(
+      (header) =>
+        header.getClientRects().length > 0 &&
+        !header.closest('.ion-page-hidden'),
+    );
+}
+
 /**
  * Toasts are announced politely, errors included: they confirm what the user
  * has just done or report the state of a device, none of them needs an answer,
@@ -132,6 +143,8 @@ export class UIToast {
       message: message,
       duration: this.infoToastDuration(),
       position: 'top',
+      // Below the head, so title and close button stay free.
+      positionAnchor: shownHeader(document),
       animated: false,
       buttons: [this.closeButton()],
     });

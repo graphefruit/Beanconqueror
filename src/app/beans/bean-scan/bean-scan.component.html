@@ -87,7 +87,8 @@
         <div class="nfc" [class.warn]="nfc.warn">
           <ion-icon name="beanconqueror-nfc-logo" aria-hidden="true" />
           <p class="nfc-text" tabindex="-1">
-            <span>{{ nfc.text | translate }}</span>
+            <!-- The two lines are read as one text; the stop keeps them two sentences. -->
+            <span>{{ nfc.text | translate }}@if (nfc.detail) {<span class="visually-hidden">. </span>}</span>
             @if (nfc.detail) {
               <span class="nfc-detail">{{ nfc.detail | translate }}</span>
             }

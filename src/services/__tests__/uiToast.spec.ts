@@ -186,6 +186,40 @@ describe('UIToast', () => {
     ]);
   });
 
+  it('leaves the head of the screen on top free, title and close button', async () => {
+    const uiToast = createService();
+    const place = (parent: HTMLElement, tag: string, className = '') => {
+      const element = document.createElement(tag);
+      element.className = className;
+      element.style.display = 'block';
+      element.style.height = '56px';
+      parent.append(element);
+      return element;
+    };
+    const page = place(document.body, 'div', 'ion-page');
+    const pageHead = place(page, 'ion-header');
+    const hiddenPage = place(document.body, 'div', 'ion-page ion-page-hidden');
+    place(hiddenPage, 'ion-header');
+    // A modal comes after the pages; one that is closed is not shown.
+    const modal = place(document.body, 'div', 'modal');
+    const modalHead = place(modal, 'ion-header');
+    const closed = place(document.body, 'div', 'modal');
+    closed.style.display = 'none';
+    place(closed, 'ion-header');
+    try {
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[0].positionAnchor).toBe(modalHead);
+
+      modal.remove();
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[1].positionAnchor).toBe(pageHead);
+    } finally {
+      [page, hiddenPage, modal, closed].forEach((element) => element.remove());
+    }
+  });
+
   it('announces a toast at the bottom the same way', async () => {
     const uiToast = createService();
 
