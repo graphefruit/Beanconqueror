@@ -354,8 +354,12 @@ export class MillModalSelectComponent {
     }
   }
 
+  /** The focus is on the row (ion-item), whose radio takes none. */
   protected pickByKey(event: KeyboardEvent): void {
-    const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
+    const target = event.target as HTMLElement | null;
+    const radio =
+      target?.closest('ion-radio') ??
+      target?.closest('ion-item')?.querySelector('ion-radio');
     if (radio && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       this.radioSelection.set(radio.value as string);

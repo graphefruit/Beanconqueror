@@ -4,6 +4,7 @@ import {
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import {
   IonButton,
@@ -25,6 +26,7 @@ import {
 
 import en from '../../../../assets/i18n/en.json';
 import { TypeGridComponent } from '../../../../components/ui/type-grid/type-grid.component';
+import { SearchbarNameDirective } from '../../../../directive/searchbar-name.directive';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { PreparationAddComponent } from '../preparation-add.component';
@@ -63,6 +65,7 @@ describe('PreparationAddComponent', () => {
           IonHeader,
           IonIcon,
           IonSearchbar,
+          SearchbarNameDirective,
           IonTitle,
           IonToolbar,
         ],
@@ -169,5 +172,16 @@ describe('PreparationAddComponent', () => {
       ?.click();
 
     expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
+  });
+
+  it('names its search after what it searches, not "search text"', async () => {
+    const fixture = await render();
+    const search = fixture.debugElement.query(
+      By.directive(SearchbarNameDirective),
+    );
+
+    expect(search?.injector.get(SearchbarNameDirective).searchName()).toBe(
+      'Search types',
+    );
   });
 });

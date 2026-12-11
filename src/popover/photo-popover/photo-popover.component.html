@@ -11,7 +11,7 @@
     </div>
   } @else if (attachments().length > 0) {
     <div>
-      <swiper-container  class='swiper'  [pagination]="{ clickable: true, dragable:true }"   pager="true">
+      <swiper-container #slides class="swiper" init="false" [pagination]="{ clickable: true, dragable: true }" pager="true">
         @for (attachment of attachments(); track attachment; let i = $index) {
           <swiper-slide>
             <async-image class="brew-image" filePath="{{attachment}}" />

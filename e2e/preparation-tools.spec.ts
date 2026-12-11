@@ -378,9 +378,11 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
     TOOLS.metal,
   ]);
   // The search narrows the tools of the tab.
-  await chooser.getByRole('searchbox', { name: 'Search tools' }).fill('metal');
+  await chooser
+    .getByRole('searchbox', { name: 'Search accessories' })
+    .fill('metal');
   await expect(chooser.locator('.choice-label')).toHaveText([TOOLS.metal]);
-  await chooser.getByRole('searchbox', { name: 'Search tools' }).fill('');
+  await chooser.getByRole('searchbox', { name: 'Search accessories' }).fill('');
   await expect(chooser.locator('.choice-label')).toHaveText([
     TOOLS.paper,
     TOOLS.metal,
