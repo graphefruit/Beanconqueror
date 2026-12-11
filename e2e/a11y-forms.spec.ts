@@ -23,7 +23,7 @@ type Texts = (key: string, params?: Record<string, string>) => string;
 async function start(
   page: Page,
   language: Language,
-  { freeze = false } = {},
+  { freeze = false, methodsByName = false } = {},
 ): Promise<void> {
   const data = generateDataSet({
     brews: 20,
@@ -34,6 +34,10 @@ async function start(
   data.SETTINGS[0].language = language;
   data.SETTINGS[0].welcome_page_showed = true;
   data.SETTINGS[0].freeze_coffee_beans = freeze;
+  if (methodsByName) {
+    const byName = { sort_after: 'NAME', sort_order: 'ASCENDING' };
+    data.SETTINGS[0].preparation_sort = { OPEN: byName, ARCHIVED: byName };
+  }
   await seedDatabase(page, data);
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', language);
@@ -256,7 +260,8 @@ for (const language of ['en', 'de'] as const) {
     test('unit choices, date fields and time fields say what they set', async ({
       page,
     }) => {
-      await start(page, language);
+      // By name the brew starts with AeroPress, which has an amount of water.
+      await start(page, language, { methodsByName: true });
       await show(page, '/home/brews');
       await click(page, t('ADD_BREW'));
       const form = openModal(page);

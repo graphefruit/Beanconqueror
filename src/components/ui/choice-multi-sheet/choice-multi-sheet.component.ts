@@ -190,7 +190,10 @@ export class ChoiceMultiSheetComponent {
   /** What a search without hits says, e.g. "No accessory for “x”.". */
   public readonly none = input.required<(query: string) => string>();
 
-  private readonly newField = viewChild<ElementRef<HTMLElement>>('newField');
+  // Read as element: the reference alone is the IonInput, without nativeElement.
+  private readonly newField = viewChild('newField', {
+    read: ElementRef<HTMLElement>,
+  });
   protected readonly picked = linkedSignal(() => [...this.chosen()]);
   /** Values added here, shown first among the chosen. */
   private readonly added = signal<string[]>([]);

@@ -9,6 +9,7 @@ import {
   DEFAULT_LIST_STATE,
   filterCount,
   firstOfList,
+  inListOrder,
   isDefaultList,
   listRows,
   listSortOf,
@@ -137,6 +138,16 @@ describe('the method a new brew starts with', () => {
       })?.config.uuid,
     ).toBe('c');
     expect(firstOfList([PREPS[3]], USAGE, undefined)).toBeUndefined();
+  });
+
+  it('is the first of the chooser, which lists the archived methods after the list', () => {
+    expect(uuids(inListOrder(PREPS, USAGE, undefined))).toEqual([
+      'b',
+      'a',
+      'c',
+      'd',
+      'e',
+    ]);
   });
 });
 

@@ -100,6 +100,9 @@ export async function chooseInBrewSelect(
   await expect(
     page.getByRole('button', { name: `${label}, ${option}` }),
   ).toBeVisible();
+  // While the chooser slides away it keeps the focus: what is typed into the
+  // form then is lost.
+  await expect(page.getByRole('dialog').filter({ has: radio })).toHaveCount(0);
 }
 
 /**

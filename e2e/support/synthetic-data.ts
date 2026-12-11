@@ -332,6 +332,15 @@ export interface SyntheticSettings {
     'OPEN' | 'ARCHIVED' | 'FROZEN',
     { sort_after: string; sort_order: string }
   >;
+  /**
+   * `IPreparationPageSort` per list of the method page; without it the
+   * current methods are sorted used last first, and a new brew starts with
+   * the first.
+   */
+  preparation_sort?: Record<
+    'OPEN' | 'ARCHIVED',
+    { sort_after: string; sort_order: string }
+  >;
 }
 
 /** `src/classes/version/iVersion.ts` (class `Version`). */

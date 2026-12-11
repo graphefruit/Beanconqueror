@@ -216,13 +216,10 @@ test.describe(() => {
     await expect(pressure).toBeVisible();
     await expect(pressure).toHaveAttribute('tabindex', '0');
 
-    // The graph draws its tiles anew shortly after the switch of the method.
-    await expect(async () => {
-      await pressure.focus();
-      await page.keyboard.press('Enter');
-      await page.keyboard.press(' ');
-      await expect(pressure).toBeFocused({ timeout: 1000 });
-    }).toPass();
+    await pressure.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press(' ');
+    await expect(pressure).toBeFocused();
   });
 
   // The fixture fails the test on any page or console error, e.g. from the

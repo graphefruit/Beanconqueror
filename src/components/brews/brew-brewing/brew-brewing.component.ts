@@ -186,6 +186,7 @@ import {
   showsBurrChoice,
 } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
+import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import {
   webhookLag,
   webhookLearns,
@@ -420,6 +421,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly espresso = computed(
     () => this.preparation()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   );
+  /** The style of the method the form shows, e.g. for the title. */
+  public readonly style = computed(() => {
+    const preparation = this.preparation();
+    return preparation ? styleOf(preparation) : undefined;
+  });
   // Waters and the refractometer change in storage and Bluetooth callbacks.
   protected readonly uiHasWaterEntries = signal(false);
   protected readonly uiRefractometerConnected = signal(false);
@@ -579,26 +585,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             if (this.brewTemplate) {
               await this.__loadBrew(this.brewTemplate, true);
             } else if (this.loadSpecificLastPreparation) {
-              const foundBrews: Array<Brew> = UIBrewHelper.sortBrews(
-                this.uiBrewStorage
-                  .getAllEntries()
-                  .filter(
-                    (e) =>
-                      e.method_of_preparation ===
-                      this.loadSpecificLastPreparation.config.uuid,
-                  ),
-              );
-              if (foundBrews.length > 0) {
-                await this.__loadBrew(foundBrews[0], false);
-              } else {
-                /** We start an empty new brew, and set the preparation method for it
-                 * so when the next brew will come, data can or will be preset
-                 * **/
-                const newBrew = new Brew();
-                newBrew.method_of_preparation =
-                  this.loadSpecificLastPreparation.config.uuid;
-                await this.__loadBrew(newBrew, false);
-              }
+              await this.__loadLastBrewOf(this.loadSpecificLastPreparation);
             } else {
               await this.__loadLastBrew();
             }
@@ -1881,6 +1868,32 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       if (this.brewBrewingPreparationDeviceEl) {
         await this.brewBrewingPreparationDeviceEl.instancePreparationDevice();
       }
+    }
+  }
+
+  /**
+   * "Brew" at a method: the form starts with that method and, only where
+   * presetting with the last brew is on, with the values of its last brew.
+   */
+  private async __loadLastBrewOf(preparation: Preparation) {
+    this.data.method_of_preparation = preparation.config.uuid;
+    this.setChoosenPreparation();
+    const lastBrew =
+      this.settings.manage_parameters.set_last_coffee_brew ||
+      preparation.manage_parameters.set_last_coffee_brew
+        ? UIBrewHelper.sortBrews(
+            this.uiBrewStorage
+              .getAllEntries()
+              .filter(
+                (brew) =>
+                  brew.method_of_preparation === preparation.config.uuid,
+              ),
+          )[0]
+        : undefined;
+    if (lastBrew) {
+      await this.__loadBrew(lastBrew, false);
+    } else if (this.brewBrewingPreparationDeviceEl) {
+      await this.brewBrewingPreparationDeviceEl.instancePreparationDevice();
     }
   }
 

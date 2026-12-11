@@ -1,12 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   HostListener,
   inject,
   Input,
   OnDestroy,
   signal,
+  viewChild,
   ViewChild,
 } from '@angular/core';
 
@@ -91,7 +93,6 @@ import {
 import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { firstOfList } from '../../../stores/preparations/preparation-list-rules';
-import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 
 // Define this interface if not already globally available or imported
@@ -163,6 +164,13 @@ export class BrewAddComponent implements OnDestroy {
 
   @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
   public brewBrewing: BrewBrewingComponent;
+  // A signal: the form sets its method while it is checked, e.g. for "Brew"
+  // at a method, and a plain binding would then be out of date.
+  private readonly brewing = viewChild(BrewBrewingComponent);
+  /** "Add shot" for espresso, otherwise "Add brew". */
+  protected readonly title = computed(() =>
+    addBrewTitle(this.brewing()?.style()),
+  );
 
   @Input() private hide_toast_message: boolean;
   private brewUuid: string | undefined;
@@ -758,12 +766,6 @@ export class BrewAddComponent implements OnDestroy {
       //Don't ask we why we sleep here, but looks like we need it
       await sleep(100);
     }
-  }
-
-  /** "Add shot" for espresso, otherwise "Add brew". */
-  public get title(): string {
-    const preparation = this.getPreparation();
-    return addBrewTitle(preparation ? styleOf(preparation) : undefined);
   }
 
   /**

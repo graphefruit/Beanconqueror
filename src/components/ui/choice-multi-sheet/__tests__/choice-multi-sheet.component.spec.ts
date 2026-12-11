@@ -179,4 +179,29 @@ describe('ChoiceMultiSheetComponent', () => {
     expect(field.label).toBe('New accessory');
     expect(field.placeholder).toBe('NAME');
   });
+
+  it('puts the focus into the field for a new value', async () => {
+    create(['Basket']);
+    host().querySelector<HTMLElement>('.new')?.click();
+    fixture.detectChanges();
+    // The field gets its native input by hand; with Ionic loaded by other
+    // tests the modal around the sheet stays hidden, and so would the input.
+    const native = document.createElement('input');
+    document.body.append(native);
+    const field = host().querySelector('ion-input') as HTMLElement & {
+      getInputElement?: () => Promise<HTMLElement>;
+    };
+    field.getInputElement = () => Promise.resolve(native);
+
+    // The field may first wait about a second to be shown.
+    for (let frame = 0; frame < 180; frame++) {
+      if (document.activeElement === native) {
+        break;
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+
+    expect(document.activeElement).toBe(native);
+    native.remove();
+  });
 });

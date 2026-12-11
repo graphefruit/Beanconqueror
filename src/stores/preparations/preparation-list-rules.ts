@@ -61,7 +61,8 @@ const STYLE_ORDER: readonly PREPARATION_STYLE_TYPE[] = [
   PREPARATION_STYLE_TYPE.PERCOLATION,
 ];
 
-const NO_SORT = {
+/** A stored sort that keeps the given order. */
+export const NO_SORT = {
   sort_after: PREPARATION_SORT_AFTER.UNKNOWN,
   sort_order: PREPARATION_SORT_ORDER.UNKNOWN,
 };
@@ -138,6 +139,23 @@ export function preparationList<P extends ListItem>(
 }
 
 /**
+ * The methods in the order of the list with the stored sort of its current
+ * methods, the archived ones after them: the order of the brew form's
+ * chooser.
+ */
+export function inListOrder<P extends ListItem>(
+  preparations: readonly P[],
+  usage: ReadonlyMap<string, EquipmentUsage>,
+  stored: Readonly<IPreparationPageSort> | undefined,
+): P[] {
+  const current = preparationList(preparations, usage, {
+    ...DEFAULT_LIST_STATE,
+    ...listSortOf(stored),
+  }).items;
+  return [...current, ...preparations.filter((p) => !current.includes(p))];
+}
+
+/**
  * The method a new brew starts with when it takes none of the last brew: the
  * first current one of the list in its stored sort.
  */
@@ -146,10 +164,9 @@ export function firstOfList<P extends ListItem>(
   usage: ReadonlyMap<string, EquipmentUsage>,
   stored: Readonly<IPreparationPageSort> | undefined,
 ): P | undefined {
-  return preparationList(preparations, usage, {
-    ...DEFAULT_LIST_STATE,
-    ...listSortOf(stored),
-  }).items[0];
+  return inListOrder(preparations, usage, stored).find(
+    (preparation) => preparation.finished !== true,
+  );
 }
 
 /** The number on the button "Sort and filter": chosen styles only. */

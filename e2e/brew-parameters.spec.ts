@@ -136,16 +136,11 @@ test('an espresso method replaces the amount of water by first drip and coffee b
   // Which fields an espresso method shows is a component test of the brew
   // field layout; the brew ratio moves to the beverage quantity.
   await expect(brewField(page, WATER)).toHaveCount(0);
-  // Within about a second of the switch the form empties the beverage
-  // quantity once more, so it is typed until it holds.
-  await expect(async () => {
-    await fillBrewField(page, 'Ground Coffee (gr)', '18');
-    await fillBrewField(page, BEVERAGE, '36');
-    await expect(brewField(page, BEVERAGE)).toHaveAccessibleName(
-      'Beverage quantity (1 / 2.00 , 500 g/l)',
-      { timeout: 1000 },
-    );
-  }).toPass();
+  await fillBrewField(page, 'Ground Coffee (gr)', '18');
+  await fillBrewField(page, BEVERAGE, '36');
+  await expect(brewField(page, BEVERAGE)).toHaveAccessibleName(
+    'Beverage quantity (1 / 2.00 , 500 g/l)',
+  );
 
   // Switching the method in the open form switches the field set.
   await chooseInBrewSelect(page, 'Preparation', 'V60');
