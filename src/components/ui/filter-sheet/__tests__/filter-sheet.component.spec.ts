@@ -58,9 +58,7 @@ describe('FilterSheetComponent', () => {
   function box(label: string): HTMLIonCheckboxElement {
     return [
       ...element().querySelectorAll<HTMLIonCheckboxElement>('ion-checkbox'),
-    ].find(
-      (one) => one.querySelector('.label').textContent.trim() === `${label},`,
-    );
+    ].find((one) => one.querySelector('.label').textContent.trim() === label);
   }
 
   /** Ticks or unticks a box as a tap does. */
@@ -122,10 +120,13 @@ describe('FilterSheetComponent', () => {
   it('offers the states of the list as boxes in the group "Filter", each with its count', () => {
     const group = element().querySelector('fieldset.states');
     expect(group.querySelector('legend').textContent.trim()).toBe('Filter');
-    // Said "Archiv, 4": the comma ends the word, no pause before it; the
-    // count shows at the end of the row.
-    expect(box('Archiv').querySelector('.label').textContent).toBe('Archiv,');
+    // Said in one piece, "Archiv, 4"; the count shows at the end of the row.
+    expect(box('Archiv').querySelector('.visually-hidden').textContent).toBe(
+      'Archiv, 4',
+    );
+    expect(box('Archiv').querySelector('.label').ariaHidden).toBe('true');
     expect(box('Archiv').querySelector('.count').textContent).toBe('4');
+    expect(box('Archiv').querySelector('.count').ariaHidden).toBe('true');
     expect(box('Archiv').checked).toBeFalse();
   });
 

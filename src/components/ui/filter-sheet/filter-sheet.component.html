@@ -45,7 +45,8 @@
         @for (state of states(); track state.value) {
           <ion-item lines="full">
             <ion-checkbox justify="start" labelPlacement="end" [checked]="state.checked" (ionChange)="tick(state.value, $event.detail.checked)"
-              ><span class="label">{{ state.label }}<span class="visually-hidden">,</span></span><span class="count">{{ state.count }}</span></ion-checkbox
+              ><!-- Said in one piece; spans in a row would be said with a pause before the comma. --><span class="visually-hidden">{{ state.label }}, {{ state.count }}</span
+              ><span class="label" aria-hidden="true">{{ state.label }}</span><span class="count" aria-hidden="true">{{ state.count }}</span></ion-checkbox
             >
           </ion-item>
         }
