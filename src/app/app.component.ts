@@ -97,7 +97,10 @@ import { UIStorage } from '../services/uiStorage';
 import { UIUpdate } from '../services/uiUpdate';
 import { UiVersionStorage } from '../services/uiVersionStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
-import { startupTarget } from '../stores/baristamode/barista-rules';
+import {
+  StartupTarget,
+  startupTarget,
+} from '../stores/baristamode/barista-rules';
 import { DeleteCommands } from '../stores/delete-commands';
 import { DeviceState } from '../stores/devices/device-state';
 import {
@@ -110,6 +113,9 @@ import { preparationMachineLink } from './preparation/preparation-detail-page/pr
 declare var window;
 
 register();
+
+/** After this a start view that is still loading counts as failed. */
+const STARTUP_VIEW_TIMEOUT_MS = 15000;
 
 @Component({
   selector: 'app-root',
@@ -375,6 +381,8 @@ export class AppComponent implements AfterViewInit {
             await this.deleteCommands.finishInterrupted();
             await this.__initApp(dataUpdate);
             this.uiHelper.setAppReady(1);
+            // Only now: every route waits for the app to be ready (app.routes.ts).
+            void this.__checkStartupView();
             try {
               // Not awaited: builds in the background after the app is ready.
               void this.attachmentManifest.start();
@@ -550,6 +558,7 @@ export class AppComponent implements AfterViewInit {
     );
   }
 
+  /** Opens the chosen start view, Home with a message if it does not open. */
   private async __checkStartupView() {
     const settings: Settings = this.uiSettingsStorage.getSettings();
     if (settings.startup_view !== STARTUP_VIEW_ENUM.HOME_PAGE) {
@@ -563,25 +572,52 @@ export class AppComponent implements AfterViewInit {
       settings.startup_view,
       this.uiPreparationStorage.getAllEntries(),
     );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooLate = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), STARTUP_VIEW_TIMEOUT_MS);
+    });
+    let opened: boolean;
+    try {
+      opened = await Promise.race([
+        // false means a later navigation took over, which is not a failure.
+        this.router
+          .navigate(this.__startupPath(target), { replaceUrl: true })
+          .then(() => true),
+        tooLate,
+      ]);
+    } catch (ex) {
+      this.uiLog.error(`Start view could not be opened: ${ex}`);
+      opened = false;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!opened) {
+      this.uiLog.error('Start view did not open, Home is shown instead');
+      await this.router.navigate(['/home/dashboard'], { replaceUrl: true });
+      void this.uiAlert.showMessage(
+        'STARTUP_VIEW_NOT_OPENED',
+        undefined,
+        undefined,
+        true,
+      );
+      return;
+    }
+    if (target.view === STARTUP_VIEW_ENUM.ADD_BREW) {
+      await this.__trackNewBrew();
+    }
+  }
+
+  private __startupPath(target: StartupTarget): string[] {
     switch (target.view) {
-      case STARTUP_VIEW_ENUM.HOME_PAGE:
-        this.router.navigate(['/home/dashboard'], { replaceUrl: true });
-        break;
       case STARTUP_VIEW_ENUM.SANREMO_YOU:
-        await this.router.navigate(preparationMachineLink(target.preparation), {
-          replaceUrl: true,
-        });
-        break;
+        return preparationMachineLink(target.preparation);
       case STARTUP_VIEW_ENUM.BREW_PAGE:
-        this.router.navigate(['/home/brews'], { replaceUrl: true });
-        break;
       case STARTUP_VIEW_ENUM.ADD_BREW:
-        await this.__trackNewBrew();
-        this.router.navigate(['/home/brews'], { replaceUrl: true });
-        break;
+        return ['/home/brews'];
       case STARTUP_VIEW_ENUM.BEANS_PAGE:
-        this.router.navigate(['/home/beans'], { replaceUrl: true });
-        break;
+        return ['/home/beans'];
+      default:
+        return ['/home/dashboard'];
     }
   }
 
@@ -628,7 +664,6 @@ export class AppComponent implements AfterViewInit {
       Logger.disableLog();
     }
 
-    await this.__checkStartupView();
     //this.__instanceAppRating();
     this.__attachOnDevicePause();
     this.__attachOnDeviceResume();
