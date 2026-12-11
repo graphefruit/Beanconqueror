@@ -63,7 +63,7 @@
   }
 }
 
-// Line 2: up to four values in cells of the same width, the name below.
+// Line 2: up to four values in cells of the same width, the name above.
 .side {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
@@ -85,13 +85,15 @@
     hyphens: auto;
   }
 
-  [role='button'] {
-    cursor: pointer;
+}
 
-    &:focus-visible {
-      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: var(--bq-focus-ring-offset);
-    }
+// The pressure of a pressure sensor, first or below, is set to zero by a tap.
+.measure [role='button'] {
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
   }
 }
 

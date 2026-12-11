@@ -238,6 +238,19 @@ describe('BrewFlowComponent from signals', () => {
     expect(updateZero).toHaveBeenCalledTimes(3);
   });
 
+  it('names each smaller value above its number, so it is read first', () => {
+    shown.set({ scale: true, pressure: true, temperature: false });
+    fixture.detectChanges();
+
+    const cells = Array.from(
+      element().querySelectorAll<HTMLElement>('.side .cell'),
+    );
+    expect(cells.length).toBe(2);
+    for (const cell of cells) {
+      expect(cell.firstElementChild?.classList).toContain('label');
+    }
+  });
+
   it('weighs with the Meticulous and shows its pressure', () => {
     machine.set({ connected: true, type: PreparationDeviceType.METICULOUS });
     fixture.detectChanges();
@@ -259,6 +272,7 @@ describe('BrewFlowComponent from signals', () => {
     expect(element().querySelector('.sources')).toBeNull();
   });
 
+  // The graph says the fault once through the announcer; a second live region would say it twice.
   it('shows a device that stopped sending in the place of the sources', () => {
     shown.set({ scale: true, pressure: false, temperature: false });
     buttons.set({ phase: 'running', side: [], main: 'finish' });
@@ -268,7 +282,7 @@ describe('BrewFlowComponent from signals', () => {
     expect(text('.sources.fault')).toBe('SCALE_SILENT');
     expect(
       element().querySelector('.sources.fault')?.getAttribute('role'),
-    ).toBe('status');
+    ).toBeNull();
   });
 
   it('waits for the scale in the place of the time', () => {

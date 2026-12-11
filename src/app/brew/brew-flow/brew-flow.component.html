@@ -45,8 +45,8 @@
             <li class="cell" [attr.role]="zero ? 'button' : null" [attr.tabindex]="zero ? 0 : null"
                 (click)="zero && zeroPressure()" (keydown.enter)="zero && zeroPressure()"
                 (keydown.space)="zero && zeroPressure($event)">
-              <span class="value"><span class="num" [attr.data-value]="value">?</span>&#32;<span class="unit">{{ LIVE_UNIT[value] }}</span></span>
               <span class="label">{{ LIVE_LABEL[value] | translate }}</span>
+              <span class="value"><span class="num" [attr.data-value]="value">?</span>&#32;<span class="unit">{{ LIVE_UNIT[value] }}</span></span>
               @if (spokenSource()[value]; as source) {
                 <span class="visually-hidden">, {{ 'LIVE.FROM' | translate: { source } }}</span>
               }
@@ -59,7 +59,8 @@
       }
       <!-- Before the start who delivers what; in the shot only a fault stands here. -->
       @if (faults().length) {
-        <p class="sources fault" role="status">
+        <!-- The graph announces the fault once; this is no second live region. -->
+        <p class="sources fault">
           @for (fault of faults(); track fault) {
             <span>{{ fault | translate }}</span>
           }

@@ -63,8 +63,9 @@ function delivered(_devices: LiveDevices) {
 
 /**
  * Whether "Start" opens the live view: with the setting "Maximize real-time
- * graph on timer start", once per brew, never in the barista mode, and only
- * when a device delivers values; a pressure sensor alone only for espresso.
+ * graph on timer start", not when it is open already, never in the barista
+ * mode, and only when a device delivers values; a pressure sensor alone only
+ * for espresso.
  */
 export function liveViewOnStart(
   _devices: LiveDevices,
