@@ -306,7 +306,8 @@ for (const language of ['en', 'de'] as const) {
       await click(page, t('CANCEL'));
       await expect(time).toBeFocused();
 
-      await click(page, t('CANCEL'));
+      // The form has no "Cancel" at its foot; its head leaves it.
+      await click(page, t('BACK'));
       await show(page, '/home/beans');
       await click(page, t('ADD_BEAN'));
       const bean = openModal(page);

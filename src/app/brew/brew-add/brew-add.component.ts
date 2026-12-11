@@ -158,7 +158,7 @@ export class BrewAddComponent implements OnDestroy {
 
   @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
   public brewBrewing: BrewBrewingComponent;
-  private readonly brewForm = viewChild('brewBrewing', {
+  protected readonly brewForm = viewChild('brewBrewing', {
     read: BrewBrewingComponent,
   });
   /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */

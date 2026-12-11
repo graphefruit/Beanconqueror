@@ -5,6 +5,7 @@ import { beanAction, openBeansTab, tabName } from './support/beans';
 import {
   brewField,
   fillBrewField,
+  leaveBrewForm,
   openAddBrew,
   saveBrew,
 } from './support/brew-form';
@@ -62,7 +63,7 @@ test('the Brew quick action during a brew leaves the user on the tab they were o
   await runQuickAction(native, 'Brew');
   await expect(toast(page, 'A brew is already open')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(
     page.getByRole('tab', { name: mainTabName('Beans') }),
@@ -85,7 +86,7 @@ for (const type of ['Bean', 'Preparation', 'Mill']) {
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('17');
 
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await leaveBrewForm(page);
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Yes' })

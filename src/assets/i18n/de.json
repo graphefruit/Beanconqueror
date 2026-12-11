@@ -2,8 +2,9 @@
     "BREW_BAR": {
         "NAME": "Brühen",
         "TARE": "Tara",
+        "TARE_NAME": "Tara, Waage tarieren",
         "RESET": "Zurücksetzen",
-        "RESUME": "Weiter",
+        "RESUME": "Fortsetzen",
         "START": "Start",
         "START_NOW": "Jetzt starten",
         "FINISH": "Fertig"

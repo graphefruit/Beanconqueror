@@ -106,7 +106,7 @@ export class BrewEditComponent implements OnInit {
   public static readonly COMPONENT_ID: string = 'brew-edit';
   @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
   public brewBrewing: BrewBrewingComponent;
-  private readonly brewForm = viewChild('brewBrewing', {
+  protected readonly brewForm = viewChild('brewBrewing', {
     read: BrewBrewingComponent,
   });
   /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */

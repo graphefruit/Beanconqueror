@@ -2,6 +2,7 @@
     "BREW_BAR": {
         "NAME": "Brewing",
         "TARE": "Tare",
+        "TARE_NAME": "Tare scale",
         "RESET": "Reset",
         "RESUME": "Resume",
         "START": "Start",

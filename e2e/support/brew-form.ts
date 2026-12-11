@@ -66,6 +66,11 @@ export async function saveBrew(page: Page): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
+/** Leaves the brew form by its head (the form has no "Cancel" at its foot). */
+export async function leaveBrewForm(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+}
+
 /**
  * Picks an entry in one of the brew form's choosers (preparation method, bean,
  * grinder). Ionic layers the select's visible wrapper over its inner button,

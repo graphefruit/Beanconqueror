@@ -656,6 +656,19 @@ describe('BrewBrewingComponent field order', () => {
     expect(component.barIgnored()).toBeFalse();
   });
 
+  it('shows the brew ratio with the grams per litre in the grid, which the water no longer shows there', () => {
+    brew.grind_weight = 15;
+    brew.brew_quantity = 250;
+    layOut(['grind_weight', 'brew_quantity', 'blocks']);
+    const grid = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-card.value-grid',
+    );
+    const values = Array.from(grid.querySelectorAll('.field-value')).map(
+      (value) => value.textContent.trim(),
+    );
+    expect(values).toEqual([jasmine.stringMatching(/ · 60 g\/l$/)]);
+  });
+
   it('lays out the fields of a newly chosen preparation with custom parameters', () => {
     const graphBefore = graph();
     const custom = new Preparation();

@@ -7,6 +7,7 @@ import {
   brewField,
   brewList,
   fillBrewField,
+  leaveBrewForm,
   openAddBrew,
   saveBrew,
   topDialog,
@@ -160,7 +161,7 @@ test('the brew details offer repeat and edit', async ({ page }) => {
   await page.getByRole('button', { name: 'Repeat brew' }).click();
   await expect(page.getByText('Add brew')).toBeVisible();
   await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('18');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
 
   await page.getByRole('button', { name: 'Edit brew' }).click();
   await expect(page.getByText('Edit brew')).toBeVisible();
@@ -178,7 +179,7 @@ test('leaving an untouched new or repeated brew closes it without asking', async
     page.getByRole('button', { name: 'Preparation, V60' }),
   ).toBeVisible();
   await page.waitForTimeout(1_000);
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
@@ -205,7 +206,7 @@ test('leaving a new brew with input asks first, on cancel and on back', async ({
   await expect(question).toHaveCount(0);
   await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('17');
 
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
   await expect(question).toContainText(DISCARD_QUESTION);
   await question.getByRole('button', { name: 'Yes' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

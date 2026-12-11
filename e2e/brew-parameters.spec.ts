@@ -11,6 +11,7 @@ import {
   chooseInBrewSelect,
   dragParameterAbove,
   fillBrewField,
+  leaveBrewForm,
   openAddBrew,
   openBrewParameterPage,
   saveBrew,
@@ -191,7 +192,7 @@ test('managed parameters hide and show fields in the brew form', async ({
   await expect(page.getByText(/Extraction Yield %:/)).toBeVisible();
 
   // Hidden fields are hidden in the details too.
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
   await brewAction(page, 'Details');
   await expect(page.getByText('Coffee Type:', { exact: true })).toBeVisible();
   await expect(
@@ -334,7 +335,7 @@ test('preset values copy the chosen fields of the last brew into a new brew', as
     'aria-valuenow',
     '0',
   );
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
 
   // Switching a field off stops copying it.
   await openBrewParameterPage(page, 'Define default parameters');

@@ -44,7 +44,7 @@ interface SideButton {
   readonly icon: string;
   /** The visible word, a translation key. */
   readonly word: string;
-  /** The name, a translation key; it starts with the word where it can. */
+  /** The name, a translation key; it contains the word (voice control). */
   readonly name: string;
 }
 
@@ -52,7 +52,7 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
   tare: {
     icon: 'beanconqueror-scale-tare',
     word: 'BREW_BAR.TARE',
-    name: 'A11Y.TARE_SCALE',
+    name: 'BREW_BAR.TARE_NAME',
   },
   ignore: {
     icon: 'beanconqueror-scale-pause',

@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
+import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
 import {
   BrewBarAction,
   BrewBarButtons,
@@ -77,8 +79,9 @@ describe('BrewBarComponent', () => {
       BREW_BAR: {
         NAME: 'Brühen',
         TARE: 'Tara',
+        TARE_NAME: 'Tara, Waage tarieren',
         RESET: 'Zurücksetzen',
-        RESUME: 'Weiter',
+        RESUME: 'Fortsetzen',
         START: 'Start',
         START_NOW: 'Jetzt starten',
         FINISH: 'Fertig',
@@ -122,7 +125,7 @@ describe('BrewBarComponent', () => {
   it('shows the words of the buttons beside the main button where they fit', async () => {
     host().buttons.set({ phase: 'before', side: ['tare'], main: 'start' });
     await settle();
-    expect(names()).toEqual(['Waage tarieren', 'Timer starten']);
+    expect(names()).toEqual(['Tara, Waage tarieren', 'Timer starten']);
     const word = element().querySelector<HTMLElement>('.side .word');
     expect(word.textContent.trim()).toBe('Tara');
     expect(getComputedStyle(word).display).not.toBe('none');
@@ -142,7 +145,7 @@ describe('BrewBarComponent', () => {
       getComputedStyle(element().querySelector('.side .word')).display,
     ).toBe('none');
     expect(names().slice(0, 4)).toEqual([
-      'Waage tarieren',
+      'Tara, Waage tarieren',
       'Gewicht der Waage ignorieren',
       'Blooming-Zeit setzen',
       'Zeit des ersten Tropfens setzen',
@@ -216,4 +219,45 @@ describe('BrewBarComponent', () => {
     buttons()[0].click();
     expect(host().pressed).toEqual(['waitForScale', 'startNow']);
   });
+});
+
+/**
+ * Voice control taps a button by the word it shows, so the name of every
+ * button beside the main button contains its word (WCAG 2.5.3), in the
+ * texts the app ships.
+ */
+describe('BrewBarComponent names in the shipped texts', () => {
+  for (const [language, texts] of [
+    ['de', de],
+    ['en', en],
+  ] as const) {
+    it(`contains the visible word in each name (${language})`, async () => {
+      TestBed.configureTestingModule({
+        imports: [HostComponent, TranslateModule.forRoot()],
+      });
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation(language, texts);
+      translate.use(language);
+      const fixture = TestBed.createComponent(HostComponent);
+      fixture.componentInstance.width.set(2000);
+      fixture.componentInstance.buttons.set({
+        phase: 'done',
+        side: ['tare', 'ignore', 'bloom', 'drip', 'reset', 'resume', 'rate'],
+        main: 'save',
+      });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const sides = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('.side'),
+      ];
+      expect(sides.length).toBe(7);
+      for (const side of sides) {
+        const word = side.querySelector('.word').textContent.trim();
+        const name = side.getAttribute('aria-label');
+        expect(name.toLowerCase())
+          .withContext(`${word} / ${name}`)
+          .toContain(word.toLowerCase());
+      }
+    });
+  }
 });
