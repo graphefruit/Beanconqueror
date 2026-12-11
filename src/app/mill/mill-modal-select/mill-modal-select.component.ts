@@ -38,6 +38,7 @@ import { AsyncImageComponent } from '../../../components/async-image/async-image
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import {
   burrChoices,
@@ -45,10 +46,7 @@ import {
   burrLabel,
   BurrMill,
 } from '../../../stores/mills/burr-rules';
-import {
-  countKey,
-  millPickSubline,
-} from '../../../stores/mills/mill-card-rules';
+import { millPickSubline } from '../../../stores/mills/mill-card-rules';
 import {
   MillChoice,
   millChoices,
@@ -209,9 +207,12 @@ export class MillModalSelectComponent {
       this.brewUsageStore.byMill().get(mill.config.uuid)?.brews ?? 0,
       (key) => this.translate.instant(key) as string,
       (brews) =>
-        this.translate.instant(countKey('PREPARATION_LIST_BREWS', brews).key, {
-          count: numberText(brews, language, { max: 0 }),
-        }) as string,
+        this.translate.instant(
+          countKey('PREPARATION_LIST_BREWS', brews, language).key,
+          {
+            count: numberText(brews, language, { max: 0 }),
+          },
+        ) as string,
     );
   }
 

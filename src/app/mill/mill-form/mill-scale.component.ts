@@ -331,7 +331,9 @@ export class MillScaleComponent {
     }
     const count = (prefix: string, value: number) => ({
       value: numberText(value, this.language, { max: 0 }),
-      word: this.translate.instant(countKey(prefix, value).key) as string,
+      word: this.translate.instant(
+        countKey(prefix, value, this.language).key,
+      ) as string,
     });
     const examples = fit.examples
       .map(

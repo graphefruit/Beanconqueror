@@ -555,79 +555,7 @@ export class SanremoYOUDevice extends PreparationDevice {
         };
 
         // Listen for messages
-        this.socket.onmessage = (event) => {
-          this.logInfo('Message from server:', event.data);
-          const responseJSON = JSON.parse(event.data);
-
-          if ('status' in responseJSON) {
-            // Kept over a reconnect, so a shot running on does not count as new.
-            const previousPhase = this.sanremoShotData.statusPhase;
-            this.youmod.update((state) => noteYoumodFrame(state, responseJSON));
-            //Valid sanremo shot data
-            let currentShotData = new SanremoShotData();
-            currentShotData = responseJSON;
-
-            if (currentShotData.counterVol === 0) {
-            } else {
-              currentShotData.counterVol = Number(
-                (currentShotData.counterVol / 10).toFixed(2),
-              );
-            }
-            if (currentShotData.realtimeFlow === 0) {
-            } else {
-              currentShotData.realtimeFlow = Number(
-                (currentShotData.realtimeFlow / 10).toFixed(2),
-              );
-            }
-
-            if (currentShotData.pumpPress === 0) {
-            } else {
-              currentShotData.pumpPress = Number(
-                (currentShotData.pumpPress / 10).toFixed(2),
-              );
-            }
-            if (currentShotData.groupStatus === 0) {
-              //Currently if the sanremo you is attached to the water line, it would report pressure like 1 bar because of the line pressure, which is correctly
-              //To avoid this kind of issue, we overwrite the pressure when the groupstatus gets to 0 we reset the press on our side :)
-              currentShotData.pumpPress = 0;
-              currentShotData.realtimeFlow = 0;
-            }
-
-            if ('wifiSignal' in responseJSON) {
-            } else {
-              currentShotData.wifiSignal = 0;
-            }
-
-            this.sanremoShotData = currentShotData;
-            this.turnedOff.set(currentShotData.status === 0);
-            this.sanremoShotData.localTimeString =
-              new Date().toLocaleTimeString();
-            this.sanremoShotData.reconnectionCounter = this.reconnectionCounter;
-            //window['sanremoShotData'] = this.sanremoShotData;
-
-            if (
-              this.sanremoShotData.groupStatus !== 0 &&
-              this.sanremoShotData.groupStatus <= 4
-            ) {
-              this.lastRunnedProgramm = this.sanremoShotData.groupStatus;
-            }
-            this.noteShotStart(previousPhase, currentShotData);
-            if (previousPhase && !currentShotData.statusPhase) {
-              // Ended by itself: a later shot the machine starts is not this program.
-              this.startedMode = undefined;
-            }
-            this.statusSinceOpen = true;
-            this.watchStopStatus(
-              this.sanremoShotData.groupStatus,
-              this.sanremoShotData.counterVol,
-              this.sanremoShotData.statusPhase,
-            );
-            this.flushFinalWeight();
-          } else if (responseJSON.key === 220) {
-            this.noteStopAnswer(responseJSON.success === true);
-          }
-          this.receivingDataFromWebsocketTimestamp = Date.now();
-        };
+        this.socket.onmessage = (event) => this.onSocketMessage(event);
 
         // Handle errors
         this.socket.onerror = (event) => {
@@ -660,6 +588,83 @@ export class SanremoYOUDevice extends PreparationDevice {
       }
     });
     return promise;
+  }
+
+  private onSocketMessage(event: MessageEvent): void {
+    this.logInfo('Message from server:', event.data);
+    const responseJSON = JSON.parse(event.data);
+
+    if ('status' in responseJSON) {
+      this.onStatusFrame(responseJSON);
+    } else if (responseJSON.key === 220) {
+      this.noteStopAnswer(responseJSON.success === true);
+    }
+    this.receivingDataFromWebsocketTimestamp = Date.now();
+  }
+
+  private onStatusFrame(responseJSON: SanremoShotData): void {
+    // Kept over a reconnect, so a shot running on does not count as new.
+    const previousPhase = this.sanremoShotData.statusPhase;
+    this.youmod.update((state) => noteYoumodFrame(state, responseJSON));
+    //Valid sanremo shot data
+    let currentShotData = new SanremoShotData();
+    currentShotData = responseJSON;
+
+    if (currentShotData.counterVol === 0) {
+    } else {
+      currentShotData.counterVol = Number(
+        (currentShotData.counterVol / 10).toFixed(2),
+      );
+    }
+    if (currentShotData.realtimeFlow === 0) {
+    } else {
+      currentShotData.realtimeFlow = Number(
+        (currentShotData.realtimeFlow / 10).toFixed(2),
+      );
+    }
+
+    if (currentShotData.pumpPress === 0) {
+    } else {
+      currentShotData.pumpPress = Number(
+        (currentShotData.pumpPress / 10).toFixed(2),
+      );
+    }
+    if (currentShotData.groupStatus === 0) {
+      //Currently if the sanremo you is attached to the water line, it would report pressure like 1 bar because of the line pressure, which is correctly
+      //To avoid this kind of issue, we overwrite the pressure when the groupstatus gets to 0 we reset the press on our side :)
+      currentShotData.pumpPress = 0;
+      currentShotData.realtimeFlow = 0;
+    }
+
+    if ('wifiSignal' in responseJSON) {
+    } else {
+      currentShotData.wifiSignal = 0;
+    }
+
+    this.sanremoShotData = currentShotData;
+    this.turnedOff.set(currentShotData.status === 0);
+    this.sanremoShotData.localTimeString = new Date().toLocaleTimeString();
+    this.sanremoShotData.reconnectionCounter = this.reconnectionCounter;
+    //window['sanremoShotData'] = this.sanremoShotData;
+
+    if (
+      this.sanremoShotData.groupStatus !== 0 &&
+      this.sanremoShotData.groupStatus <= 4
+    ) {
+      this.lastRunnedProgramm = this.sanremoShotData.groupStatus;
+    }
+    this.noteShotStart(previousPhase, currentShotData);
+    if (previousPhase && !currentShotData.statusPhase) {
+      // Ended by itself: a later shot the machine starts is not this program.
+      this.startedMode = undefined;
+    }
+    this.statusSinceOpen = true;
+    this.watchStopStatus(
+      this.sanremoShotData.groupStatus,
+      this.sanremoShotData.counterVol,
+      this.sanremoShotData.statusPhase,
+    );
+    this.flushFinalWeight();
   }
 
   /**
@@ -717,6 +722,11 @@ export class SanremoYOUDevice extends PreparationDevice {
       resolve,
       result,
     };
+    this.watchStopFrom(known);
+    return result;
+  }
+
+  private watchStopFrom(known: boolean): void {
     if (known) {
       this.beginStopWatch(
         this.sanremoShotData.groupStatus,
@@ -727,7 +737,6 @@ export class SanremoYOUDevice extends PreparationDevice {
         `Stop requested while reconnecting, waiting up to ${SANREMO_PENDING_STOP_MS} ms for the first status`,
       );
     }
-    return result;
   }
 
   /** Slots have no HTTP stop; a refusal or an unreachable machine counts as failed. */
