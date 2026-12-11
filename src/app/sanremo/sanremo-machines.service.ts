@@ -97,9 +97,18 @@ export class SanremoMachines {
     const url = device.getConnectionURL();
     const session = this.sessions.get(url) ?? this.open(url, device);
     session.brews++;
+    session.device.askToReconnect = true;
+    session.device.forgetStartedShot();
     return {
       device: session.device,
-      release: this.join(session, () => session.brews--),
+      release: this.join(session, () => {
+        session.brews--;
+        // Without a brew the screens show an absent machine themselves.
+        session.device.askToReconnect = session.brews > 0;
+        if (session.users > 1) {
+          this.keepConnected(session.device);
+        }
+      }),
     };
   }
 
@@ -116,7 +125,9 @@ export class SanremoMachines {
     ) {
       return undefined;
     }
-    const session = this.sessions.get(url) ?? this.connect(url, stored);
+    const session = this.sessions.get(url) ?? this.open(url, this.make(stored));
+    // A brew opens its socket only once its graph listens.
+    this.keepConnected(session.device);
     const release = this.join(session);
     destroyRef.onDestroy(release);
     return {
@@ -150,7 +161,7 @@ export class SanremoMachines {
     };
   }
 
-  private connect(url: string, stored: DeepReadonly<IPreparation>): Session {
+  private make(stored: DeepReadonly<IPreparation>): SanremoYOUDevice {
     const device = makePreparationDevice(
       PreparationDeviceType.SANREMO_YOU,
       this.httpClient,
@@ -158,9 +169,13 @@ export class SanremoMachines {
     ) as SanremoYOUDevice;
     // The screens show a machine that is off or away; it is found once it comes.
     device.askToReconnect = false;
-    const session = this.open(url, device);
-    device.connectToSocket().catch(() => false);
-    return session;
+    return device;
+  }
+
+  private keepConnected(device: SanremoYOUDevice): void {
+    if (!device.hasConnection()) {
+      device.connectToSocket().catch(() => false);
+    }
   }
 
   private open(url: string, device: SanremoYOUDevice): Session {

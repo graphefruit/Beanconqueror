@@ -61,6 +61,12 @@ describe('SanremoMachines', () => {
       'connectToSocket',
     ).and.resolveTo(true);
     disconnect = spyOn(SanremoYOUDevice.prototype, 'disconnectSocket');
+    // A device counts as connecting once connectToSocket ran on it.
+    spyOn(SanremoYOUDevice.prototype, 'hasConnection').and.callFake(function (
+      this: SanremoYOUDevice,
+    ) {
+      return connect.calls.all().some((call) => call.object === this);
+    });
     detected = spyOn(
       SanremoYOUDevice.prototype,
       'isYoumodDetected',
@@ -210,11 +216,52 @@ describe('SanremoMachines', () => {
   });
 
   /** The connected machine of a brew, at the address it was opened with. */
-  function brewMachine(url = 'http://you.test'): SanremoYOUDevice {
+  function brewMachine(url = 'http://you.test', open = true): SanremoYOUDevice {
     const held = Object.create(SanremoYOUDevice.prototype) as SanremoYOUDevice;
     spyOn(held, 'getConnectionURL').and.returnValue(url);
+    held.hasConnection = jasmine
+      .createSpy('hasConnection')
+      .and.returnValue(open);
+    spyOn(held, 'forgetStartedShot');
     return held;
   }
+
+  it('connects the machine a brew holds without a socket once a screen joins it', () => {
+    const held = brewMachine('http://you.test', false);
+    machines.hold(held);
+    expect(connect).not.toHaveBeenCalled();
+
+    machines.use('you', lifetime().ref);
+
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(connect.calls.mostRecent().object).toBe(held);
+  });
+
+  it('asks to reconnect only while a brew holds the machine', () => {
+    const page = lifetime();
+    const machine = machines.use('you', page.ref);
+
+    const brew = machines.hold(brewMachine());
+    expect(machine.device.askToReconnect).toBeTrue();
+    brew.release();
+    expect(machine.device.askToReconnect).toBeFalse();
+
+    const held = brewMachine('http://you.test', false);
+    page.end();
+    const second = machines.hold(held);
+    machines.use('you', lifetime().ref);
+    second.release();
+    expect(held.askToReconnect).toBeFalse();
+  });
+
+  it('forgets the program an earlier brew started when a brew takes the machine', () => {
+    const machine = machines.use('you', lifetime().ref);
+    const forget = spyOn(machine.device, 'forgetStartedShot');
+
+    machines.hold(brewMachine());
+
+    expect(forget).toHaveBeenCalledTimes(1);
+  });
 
   it('lets its own connection retry quietly, since the screens show the state', () => {
     const machine = machines.use('you', lifetime().ref);
