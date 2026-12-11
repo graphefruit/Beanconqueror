@@ -75,7 +75,7 @@ test('deleting a bean removes it and its brews after a question', async ({
     )
     .toContain(next);
   await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
+    tabName('In stock ( 6 )'),
   );
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
@@ -126,7 +126,7 @@ test('deleting a bean removes it and its brews after a question', async ({
   await page.goto('/');
   await openBeansTab(page);
   await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
+    tabName('In stock ( 6 )'),
   );
   await expect(beanCard(page, BEANS.overused)).toHaveCount(0);
   expect(await storedBeans(page)).toHaveLength(13);

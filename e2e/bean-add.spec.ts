@@ -91,7 +91,7 @@ test('a new bean is stored with its values and can be brewed', async ({
   await saveBean(page);
   await expect(toast(page, 'Bean added successfully')).toBeVisible();
   await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
-    tabName('Available ( 8 )'),
+    tabName('In stock ( 8 )'),
   );
   await searchBeans(page, 'Kenia');
   const card = beanCard(page, 'Test Kenia');

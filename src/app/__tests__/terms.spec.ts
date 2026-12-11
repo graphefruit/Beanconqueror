@@ -15,6 +15,7 @@ const TERMS: readonly [key: string, de: string, en: string][] = [
   ['BREW_INFORMATION_BREW_RATIO', 'Brühverhältnis', 'Brew ratio'],
   ['PAGE_HELPER_BREW_RATIO', 'Brühverhältnis', 'Brew ratio'],
   ['BREW_DATA_GRIND_WEIGHT', 'Dosis (g)', 'Dose (g)'],
+  ['BREW_DATA_BEAN_WEIGHT_IN', 'Bohnenmenge (g)', 'Bean weight (g)'],
   ['BREW_DATA_BREW_BEVERAGE_QUANTITY', 'Getränkemenge', 'Beverage quantity'],
   ['BREW_DATA_TIME', 'Brühzeit', 'Brew time'],
   ['ADD_BREW', 'Neue Brühung', 'New brew'],
@@ -35,12 +36,7 @@ const TERMS: readonly [key: string, de: string, en: string][] = [
 ];
 
 /** Words the decided names replace; none of them may stay in German. */
-const OLD_WORDS = [
-  /Brührate/,
-  /Kaffeemehl \(gr\)/,
-  /Beziehbar/,
-  /Wettertemperatur/,
-];
+const OLD_WORDS = [/Brührate/, /\(gr\)/, /Beziehbar/, /Wettertemperatur/];
 
 function strings(dict: unknown): string[] {
   if (typeof dict === 'string') return [dict];

@@ -37,7 +37,7 @@ const BY_NAME = [
 
 async function available(page: Page, counter: string): Promise<void> {
   await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
-    tabName(`Available ${counter}`),
+    tabName(`In stock ${counter}`),
   );
 }
 

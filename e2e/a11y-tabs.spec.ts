@@ -73,7 +73,7 @@ function escape(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** "Available, 6 in total" or "Available, 2 of 6 shown", any numbers. */
+/** "In stock, 6 in total" or "In stock, 2 of 6 shown", any numbers. */
 function countedTab(t: Texts, labelKey: string): RegExp {
   const words = (key: string) =>
     escape(t(key, { total: '#', shown: '#' })).replace(/#/g, '\\d+');

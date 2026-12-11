@@ -113,7 +113,7 @@ test('the list stays where it is after a card action and returns to the top for 
 }) => {
   await startWithBeans(page, { extraBeans: 30 });
   await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
-    tabName('Available ( 37 )'),
+    tabName('In stock ( 37 )'),
   );
 
   // The last card; the list only renders the cards near the screen.
@@ -175,7 +175,7 @@ test('the list stays with the bean after it was edited, frozen or archived', asy
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await dialogsClosed(page);
   await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
-    tabName('Available ( 36 )'),
+    tabName('In stock ( 36 )'),
   );
   await expect(beanCard(page, BEANS.thawed)).toHaveCount(0);
   await expect(beanCard(page, BEANS.portionSource)).toBeInViewport();

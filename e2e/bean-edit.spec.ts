@@ -194,7 +194,7 @@ test('ticking "Archive?" in the dialog archives the bean without a rating questi
   await expect(toast(page, 'Bean has been edited')).toBeVisible();
   await dialogsClosed(page);
   await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
+    tabName('In stock ( 6 )'),
   );
   await expect(beanSegment(page, 'Archive')).toHaveAccessibleName(
     tabName('Archive ( 4 )'),
