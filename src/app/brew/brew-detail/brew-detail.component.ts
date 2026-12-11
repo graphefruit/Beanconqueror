@@ -448,7 +448,7 @@ export class BrewDetailComponent {
       return;
     }
 
-    let flowProfile = null;
+    let flowProfile;
     try {
       if (!this.platform.is('capacitor')) {
         flowProfile = await this.readDummyFlowProfile();

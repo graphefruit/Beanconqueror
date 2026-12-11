@@ -256,7 +256,7 @@ export class BrewChooseGraphReferenceComponent implements OnInit {
 
   public isFilterActive(_type: string) {
     let checkingFilter: IBrewPageFilter;
-    let checkingFilterText: string = '';
+    let checkingFilterText: string;
     if (_type === 'brews-open') {
       checkingFilter = this.openBrewsFilter;
       checkingFilterText = this.openBrewsFilterText;

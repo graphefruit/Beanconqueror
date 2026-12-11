@@ -440,7 +440,6 @@ export class IntentHandlerService {
         this.uiLog.error(
           `Import brew from handoff link kept bean ${createdBeanUuid} because imported brew ${ex.brewUuid} could not be rolled back.`,
         );
-        createdBeanUuid = undefined;
       } else {
         await this.removeCreatedHandoffBean(createdBeanUuid);
       }

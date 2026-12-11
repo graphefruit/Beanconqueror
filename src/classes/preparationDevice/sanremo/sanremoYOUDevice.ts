@@ -482,8 +482,7 @@ export class SanremoYOUDevice extends PreparationDevice {
 
           if ('status' in responseJSON) {
             //Valid sanremo shot data
-            let currentShotData = new SanremoShotData();
-            currentShotData = responseJSON;
+            const currentShotData: SanremoShotData = responseJSON;
 
             if (currentShotData.counterVol === 0) {
             } else {

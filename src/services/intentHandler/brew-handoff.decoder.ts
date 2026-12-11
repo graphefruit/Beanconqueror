@@ -218,7 +218,7 @@ async function gunzip(
     ) {
       throw error;
     }
-    throw new Error('Payload is not gzip');
+    throw new Error('Payload is not gzip', { cause: error });
   }
   return decodeUtf8(inflated);
 }

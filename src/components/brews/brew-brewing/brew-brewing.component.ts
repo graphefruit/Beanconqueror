@@ -1714,7 +1714,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async brewRatioCalculator() {
-    let waterQuantity: number = 0;
+    let waterQuantity: number;
     if (this.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
       waterQuantity = this.data.brew_beverage_quantity;
     } else {

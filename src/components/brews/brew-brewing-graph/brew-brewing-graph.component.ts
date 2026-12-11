@@ -805,7 +805,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       return 4;
     }
 
-    let bluetoothDeviceConnections = 0;
     let smartScaleConnected = false;
     let pressureConnected = false;
     let tempConnected = false;
@@ -815,18 +814,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected()) &&
       this.data.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO
     ) {
-      bluetoothDeviceConnections += 1;
       pressureConnected = true;
     }
     if (
       this.temperatureDeviceConnected() ||
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected()
     ) {
-      bluetoothDeviceConnections += 1;
       tempConnected = true;
     }
     if (this.smartScaleConnected()) {
-      bluetoothDeviceConnections += 1;
       smartScaleConnected = true;
     }
 
@@ -2883,7 +2879,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           const entryBefore =
             this.flowProfileTempAll[this.flowProfileTempAll.length - 1];
           const entryBeforeVal = entryBefore.weight;
-          let risingFactorOK = true;
 
           /**
            * We try to match also turbo-shots which are like 7-8 grams.
@@ -2899,7 +2894,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
              */
             plausibleEspressoWeightIncreaseBound = 5;
           }
-          risingFactorOK =
+          const risingFactorOK =
             entryBeforeVal + plausibleEspressoWeightIncreaseBound >= weight;
 
           if (risingFactorOK) {
@@ -2963,7 +2958,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
 
       const brewByWeightActive: boolean = _brewByWeightActive;
 
-      let n = 3;
+      let n: number;
       if (this.flowNCalculation > 0) {
         n = this.flowNCalculation;
       } else {
@@ -2971,7 +2966,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       }
       const lag_time = this.uiHelper.toFixedIfNecessary(1 / n, 2);
 
-      let average_flow_rate = 0;
       const lastFlowValue = 0;
 
       const linearArray = [];
@@ -2988,7 +2982,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
       linearArray.push([n - 1, weight]);
 
       const linearRegressionCalc = regression.linear(linearArray);
-      average_flow_rate = linearRegressionCalc.equation[0] * n;
+      const average_flow_rate = linearRegressionCalc.equation[0] * n;
 
       const scaleType = _scale.getScaleType();
 
@@ -3006,7 +3000,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         average_flow_rate,
         scaleType,
       );
-      let thresholdHit = false;
+      let thresholdHit: boolean;
       if (brewByWeightActive) {
         thresholdHit =
           weight + average_flow_rate * (lag_time + _residualLagTime) >=
@@ -3860,7 +3854,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     realtimeWaterFlow.smoothed_weight = newSmoothedWeight;
 
     let timeStampDelta: any = 0;
-    let n: any = 3;
+    let n: number;
 
     if (this.flowNCalculation > 0 && this.flowNCalculation > 3) {
       n = this.flowNCalculation;
@@ -4033,7 +4027,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     realtimeWaterFlow.smoothed_weight = newSmoothedWeight;
 
     let timeStampDelta: any = 0;
-    let n: any = 3;
+    let n: number;
 
     if (this.flowNCalculation > 0 && this.flowNCalculation > 3) {
       n = this.flowNCalculation;
@@ -4416,13 +4410,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     _scriptId: number,
     _scriptName: string,
   ) {
-    let scriptInformation = '';
-
     let timestamp: string = this.data.brew_time + '';
     if (this.settings.brew_milliseconds) {
       timestamp = timestamp + '.' + this.data.brew_time_milliseconds;
     }
-    scriptInformation =
+    const scriptInformation =
       timestamp +
       ': ' +
       _message +
@@ -4451,7 +4443,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     await modal.present();
     const rData = await modal.onWillDismiss();
     if (rData?.data?.brew || rData?.data?.graph) {
-      let flowProfileRtr = '';
+      let flowProfileRtr: string;
       // Set the new reference flow profile
       const refGraph: ReferenceGraph = new ReferenceGraph();
 

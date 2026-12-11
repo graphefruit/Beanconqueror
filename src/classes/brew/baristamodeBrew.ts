@@ -119,7 +119,7 @@ class BaristamodeBrew implements IBaristamodeBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -153,7 +153,7 @@ class BaristamodeBrew implements IBaristamodeBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -187,7 +187,7 @@ class BaristamodeBrew implements IBaristamodeBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)

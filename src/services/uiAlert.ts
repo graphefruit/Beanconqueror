@@ -89,7 +89,7 @@ export class UIAlert {
     announce = true,
   ): void {
     if (this.existingLoadingSpinners.length > 0) {
-      let internMessage = '';
+      let internMessage: string;
       if (translate === false) {
         internMessage = message;
       } else {

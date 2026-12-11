@@ -191,6 +191,7 @@ export class VisualizerService {
           'VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY',
         );
       }
+      // eslint-disable-next-line preserve-caught-error -- the cause quotes the server's answer, which stays out of the log
       throw new Error('Upload visualizer shot failed: ' + summary);
     }
   }
@@ -270,6 +271,7 @@ export class VisualizerService {
           'VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY',
         );
       }
+      // eslint-disable-next-line preserve-caught-error -- the cause quotes the server's answer, which stays out of the log
       throw new Error('Upload visualizer shot failed: ' + summary);
     }
   }

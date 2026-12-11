@@ -109,6 +109,10 @@ export default defineConfig(
         { max: 60, skipBlankLines: true, skipComments: true },
       ],
       complexity: ['error', 15],
+      // In eslint:recommended from ESLint 10 on.
+      'no-unassigned-vars': ['error'],
+      'no-useless-assignment': ['error'],
+      'preserve-caught-error': ['error'],
       // End of overrides that ENABLE non-default rules.
 
       // Block for overrides that DISABLE default rules.

@@ -481,7 +481,7 @@ export class UIStorage {
     } catch (ex) {
       try {
         if (_backup === undefined) {
-          throw new Error('UIStorage - Import - nothing to roll back to');
+          throw new Error('Nothing to roll back to', { cause: ex });
         }
         await this.__importBackup(_backup);
         await this.__removeImportedKeys(importData, _backup);

@@ -465,7 +465,7 @@ export class Brew implements IBrew {
 
   public getBrewRatio(): string {
     const grindWeight: number = this.grind_weight;
-    let brewQuantity: number = 0;
+    let brewQuantity: number;
 
     if (this.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO) {
       brewQuantity = this.brew_quantity;
@@ -485,7 +485,7 @@ export class Brew implements IBrew {
 
   public getGramsPerLiter() {
     const grindWeight: number = this.grind_weight;
-    let brewQuantity: number = 0;
+    let brewQuantity: number;
 
     if (this.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO) {
       brewQuantity = this.brew_quantity;
@@ -493,7 +493,7 @@ export class Brew implements IBrew {
       brewQuantity = this.brew_beverage_quantity;
     }
 
-    let ratio: string = '';
+    let ratio: string;
 
     if (brewQuantity > 0 && grindWeight > 0) {
       ratio =
@@ -544,7 +544,7 @@ export class Brew implements IBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -578,7 +578,7 @@ export class Brew implements IBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -611,7 +611,7 @@ export class Brew implements IBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -644,7 +644,7 @@ export class Brew implements IBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)
@@ -678,7 +678,7 @@ export class Brew implements IBrew {
 
     const millisecondsEnabled: boolean =
       this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted = '';
+    let formatted: string;
     if (millisecondsEnabled) {
       formatted = moment
         .utc(secs * 1000)

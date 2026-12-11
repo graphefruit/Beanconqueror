@@ -56,7 +56,7 @@ export class DiFluidR2Refractometer extends RefractometerDevice {
 
   public override async requestRead() {
     this.logger.log('requesting TDS reading');
-    let cmd = null;
+    let cmd: number;
     switch (this.TestType) {
       case TEST_TYPE_ENUM.AVERAGE:
         cmd = diFluid.R2.action['Average Test'];
@@ -168,7 +168,7 @@ export class DiFluidR2Refractometer extends RefractometerDevice {
    * @see {@link https://github.com/DiFluid/difluid-sdk-demo/blob/master/docs/protocolR2.md | Protocol Documentation}
    */
   private async parseStatusUpdate(rawStatus: Uint8Array) {
-    let status = null;
+    let status: diFluid.status;
     try {
       status = diFluid.parseRawStatus(rawStatus);
     } catch (err) {
@@ -301,7 +301,7 @@ export class DiFluidR2Refractometer extends RefractometerDevice {
                 break;
               default:
                 // Possibly Loop test
-                this.logger.log('Unexpected data: ' + status.data);
+                this.logger.log('Unexpected data: ' + status.data.join(','));
                 break;
             }
             break;
