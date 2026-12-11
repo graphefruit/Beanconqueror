@@ -46,7 +46,11 @@ describe('MachineWizardComponent', () => {
       'connection',
     ]);
     writes.connection.and.resolveTo(true);
-    settings = {};
+    settings = {
+      wake_lock: false,
+      bluetooth_scale_stay_connected: false,
+      bluetooth_scale_espresso_stop_on_no_weight_change: false,
+    };
     update = jasmine
       .createSpy('update')
       .and.callFake((change: (draft: ISettings) => void) => {
@@ -60,7 +64,10 @@ describe('MachineWizardComponent', () => {
         provideZonelessChangeDetection(),
         { provide: MachineLink, useValue: link },
         { provide: MachineWrites, useValue: writes },
-        { provide: SettingsStore, useValue: { update } },
+        {
+          provide: SettingsStore,
+          useValue: { update, settings: () => settings },
+        },
         {
           provide: UIAlert,
           useValue: { showMessage: () => Promise.resolve() },
@@ -196,8 +203,13 @@ describe('MachineWizardComponent', () => {
     expect(element.textContent).not.toContain('SANREMO_MACHINE_DETECTED');
     const toggles = element.querySelectorAll('ion-toggle');
     expect(toggles.length).toBe(3);
+    expect([...toggles].map((toggle) => toggle.checked)).toEqual([
+      false,
+      false,
+      false,
+    ]);
     toggles[0].dispatchEvent(
-      new CustomEvent('ionChange', { detail: { checked: false } }),
+      new CustomEvent('ionChange', { detail: { checked: true } }),
     );
 
     buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
@@ -209,8 +221,9 @@ describe('MachineWizardComponent', () => {
       jasmine.objectContaining({ firmware: 'standard' }),
     );
     expect(settings).toEqual({
-      bluetooth_scale_stay_connected: true,
-      bluetooth_scale_espresso_stop_on_no_weight_change: true,
+      wake_lock: true,
+      bluetooth_scale_stay_connected: false,
+      bluetooth_scale_espresso_stop_on_no_weight_change: false,
     });
   });
 

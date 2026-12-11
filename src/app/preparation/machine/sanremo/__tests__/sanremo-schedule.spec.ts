@@ -7,6 +7,8 @@ import { ActivatedRoute } from '@angular/router';
 import { defineCustomElement as defineItem } from '@ionic/core/components/ion-item.js';
 import { defineCustomElement as defineLabel } from '@ionic/core/components/ion-label.js';
 
+import { TranslateService } from '@ngx-translate/core';
+
 import {
   SanremoApiError,
   SanremoApiErrorCode,
@@ -262,7 +264,7 @@ describe('Sanremo YOU machine sheets and schedule', () => {
 
       expect(textOf(element)).toContain('Time window 2');
       expect(
-        element.querySelector<HTMLInputElement>('input[type=time]').value,
+        element.querySelector<HTMLIonDatetimeElement>('ion-datetime').value,
       ).toBe('06:45');
       const days = element.querySelectorAll<HTMLButtonElement>('.day');
       expect([...days].map((day) => day.getAttribute('aria-pressed'))).toEqual([
@@ -282,10 +284,11 @@ describe('Sanremo YOU machine sheets and schedule', () => {
 
       days[5].click();
       days[0].click();
-      const off =
-        element.querySelectorAll<HTMLInputElement>('input[type=time]')[1];
-      off.value = '10:15';
-      off.dispatchEvent(new Event('change'));
+      element.querySelectorAll('ion-datetime')[1].dispatchEvent(
+        new CustomEvent('ionChange', {
+          detail: { value: '2026-12-11T10:15:00' },
+        }),
+      );
       fixture.detectChanges();
 
       button(element, 'Save').click();
@@ -293,6 +296,33 @@ describe('Sanremo YOU machine sheets and schedule', () => {
         { ...WEEKDAYS, offHour: 10, offMinute: 15, days: 30 + 32 },
         SR_APPLY,
       );
+    });
+
+    it('shows the times in the app language, not in the system language', async () => {
+      TestBed.inject(TranslateService).use('de');
+      const { element, fixture } = await render(SanremoWindowSheetComponent, {
+        slot: 1,
+        window: WEEKDAYS,
+      });
+
+      expect(element.querySelector('input[type=time]')).toBeNull();
+      const times = [
+        ...element.querySelectorAll<HTMLIonDatetimeElement>('ion-datetime'),
+      ];
+      expect(times.map((time) => [time.presentation, time.locale])).toEqual([
+        ['time', 'de'],
+        ['time', 'de'],
+      ]);
+      const shown = () =>
+        textOf(
+          element
+            .querySelector('ion-datetime-button')
+            .shadowRoot?.querySelector('#time-button') ?? null,
+        );
+      for (let i = 0; i < 20 && !shown(); i++) {
+        await settle(fixture);
+      }
+      expect(shown()).toBe('06:45');
     });
 
     it('asks for a day before it saves', async () => {
