@@ -1284,9 +1284,6 @@
     }
   },
   "src/classes/devices/acaia/acaia.ts": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 3
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 16
     },
