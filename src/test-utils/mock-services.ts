@@ -1,7 +1,11 @@
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY } from 'rxjs';
 
-export type MockTranslateService = jasmine.SpyObj<TranslateService>;
+/** Without the currentLang signal: the app reads the language through getCurrentLang(). */
+export type MockTranslateService = Omit<
+  jasmine.SpyObj<TranslateService>,
+  'currentLang'
+>;
 
 /**
  * Create a mock TranslateService for testing.

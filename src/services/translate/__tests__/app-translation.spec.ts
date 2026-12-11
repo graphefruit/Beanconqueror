@@ -40,7 +40,7 @@ describe('the translation of the app', () => {
   /** Answers every pending request for a language file. */
   function flushFiles(): void {
     for (const request of http.match((r) => r.url.startsWith('./assets/'))) {
-      const lang = request.request.url.match(/i18n\/(\w+)\.json/)![1];
+      const lang = /i18n\/(\w+)\.json/.exec(request.request.url)?.[1] ?? '';
       request.flush(FILES[lang]);
     }
   }
@@ -94,8 +94,8 @@ describe('the translation of the app', () => {
 
   it('picks the plural form of the current language', async () => {
     const pipe = TestBed.runInInjectionContext(() => new PluralKeyPipe());
-    const say = (count: number) =>
-      translate.instant(pipe.transform('DAYS', count), { count });
+    const say = (count: number): string =>
+      translate.instant(pipe.transform('DAYS', count), { count }) as string;
 
     expect([1, 2].map(say)).toEqual(['1 day', '2 days']);
 

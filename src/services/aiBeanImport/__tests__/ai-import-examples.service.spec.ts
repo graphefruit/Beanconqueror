@@ -12,13 +12,11 @@ import { AIImportExamplesService } from '../ai-import-examples.service';
 describe('AIImportExamplesService', () => {
   let service: AIImportExamplesService;
   let mockTranslate: MockTranslateService;
-  let loader: jasmine.SpyObj<TranslateLoader>;
+  let loader: { getTranslation: jasmine.Spy };
 
   beforeEach(() => {
     mockTranslate = createMockTranslateService();
-    loader = jasmine.createSpyObj<TranslateLoader>('TranslateLoader', [
-      'getTranslation',
-    ]);
+    loader = jasmine.createSpyObj('TranslateLoader', ['getTranslation']);
 
     TestBed.configureTestingModule({
       providers: [
