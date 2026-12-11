@@ -920,10 +920,13 @@ export class CoffeeBluetoothDevicesService {
   ): Promise<boolean> {
     return new Promise<boolean>(async (resolve, reject) => {
       try {
-        await ble.withPromises.disconnect(deviceId);
-        // Another scale in the slot stays: only the own one is dropped.
+        // Another scale in the slot stays: only the own one is dropped. It ends
+        // its notifications while still connected; afterwards that only fails.
         if (!this.isOtherThanCurrent(this.scale, deviceId)) {
           this.scale?.disconnectTriggered();
+        }
+        await ble.withPromises.disconnect(deviceId);
+        if (!this.isOtherThanCurrent(this.scale, deviceId)) {
           this.scale = null;
         }
         if (show_toast) {

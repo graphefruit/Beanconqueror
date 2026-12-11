@@ -302,6 +302,21 @@ describe('CoffeeBluetoothDevicesService devices', () => {
     );
   });
 
+  it('lets the scale end its notifications before it disconnects, while it is still connected', async () => {
+    const order: string[] = [];
+    const scale = new FakeScale();
+    spyOn(scale, 'disconnectTriggered').and.callFake(() => order.push('scale'));
+    globalScope.ble.withPromises.disconnect.and.callFake(async () => {
+      order.push('ble');
+    });
+    service.scale = scale;
+
+    expect(await service.disconnect('scale', false)).toBeTrue();
+
+    expect(order).toEqual(['scale', 'ble']);
+    expect(state.scaleConnected()).toBeFalse();
+  });
+
   it('reports a disconnect that failed and keeps the device', async () => {
     globalScope.ble.withPromises.disconnect.and.rejectWith('Peripheral busy');
     const scale = new FakeScale();
