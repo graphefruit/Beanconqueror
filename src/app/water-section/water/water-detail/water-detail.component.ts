@@ -56,8 +56,8 @@ interface MineralRow {
  * hardness, alkalinity and dissolved solids, where the alkalinity stands
  * against the SCA recommendation, the minerals as values with their shared
  * unit in the heading (changed through Edit), the brews with the water and
- * the note. Without a photo, a row at the end adds one (V5-12). A page on a phone and the right column on a wide tablet give it
- * its head.
+ * the note. Without a photo, a row at the end adds one (V5-12). A page on
+ * a phone and the right column on a wide tablet give it its head.
  */
 @Component({
   selector: 'app-water-detail',
@@ -88,6 +88,12 @@ interface MineralRow {
       font-size: var(--bq-type-body);
       font-weight: 600;
       color: var(--bq-text-primary);
+    }
+
+    /* The note above is text without a margin; the row keeps off it as a
+       card keeps off the card before it. */
+    .add-photo {
+      margin-top: var(--bq-space-3);
     }
 
     .hint {
