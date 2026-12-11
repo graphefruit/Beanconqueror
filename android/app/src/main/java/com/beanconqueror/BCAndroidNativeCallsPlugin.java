@@ -10,9 +10,13 @@ import android.provider.DocumentsContract;
 import android.util.Log;
 import android.view.View;
 import android.webkit.MimeTypeMap;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 
 import androidx.activity.result.ActivityResult;
 import androidx.documentfile.provider.DocumentFile;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -36,6 +40,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -45,6 +50,24 @@ import java.util.Set;
 @CapacitorPlugin(name = "BCAndroidNativeCalls")
 public class BCAndroidNativeCallsPlugin extends Plugin {
   private static final String TAG = BCAndroidNativeCallsPlugin.class.getSimpleName();
+
+  /**
+   * The WebView's text zoom (the system font size) grows glyphs but not rem, em or container
+   * queries, so rem-sized layouts break at a large text size. Hand the zoom to the page as its
+   * root font size instead (see applyAndroidTextZoom). Runs before the app loads; without
+   * document-start scripts the WebView keeps its own text zoom.
+   */
+  @Override
+  public void load() {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+      return;
+    }
+    WebView webView = getBridge().getWebView();
+    WebSettings settings = webView.getSettings();
+    String script = "window.bqAndroidTextZoom=" + settings.getTextZoom() + ";";
+    WebViewCompat.addDocumentStartJavaScript(webView, script, Collections.singleton("*"));
+    settings.setTextZoom(100);
+  }
 
   @PluginMethod()
   public void pickDirectory(PluginCall call) {
