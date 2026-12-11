@@ -8,6 +8,7 @@ import {
   ISpeedRange,
 } from '../../interfaces/mill/iMill';
 import { numberText, stepDecimals } from '../core/number-text';
+import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
 import { addedBurrs, NewBurr } from './burr-rules';
@@ -167,7 +168,7 @@ export function scaleSummary(
   }
   if (scale.kind === 'turns') {
     return {
-      key: 'MILL_SCALE_SUMMARY_TURNS',
+      key: pluralKey('MILL_SCALE_SUMMARY_TURNS', scale.turns ?? 0, language),
       params: { turns: scale.turns },
     };
   }
