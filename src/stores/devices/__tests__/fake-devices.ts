@@ -20,6 +20,11 @@ export class FakeScale extends BluetoothScale {
   public constructor(id = 'scale') {
     super(peripheral(id), ScaleType.DECENT);
   }
+
+  /** As a scale that reports its charge. */
+  public reportBattery(percent: unknown): void {
+    this.setBattery(percent);
+  }
 }
 
 export class FakePressure extends PressureDevice {

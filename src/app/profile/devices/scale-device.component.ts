@@ -149,28 +149,37 @@ export class ScaleDeviceComponent {
   );
   /**
    * The scales set up, each with its role and state as words, and the name a
-   * screen reader hears: "Bookoo Themis, for espresso, connected".
+   * screen reader hears: "Bookoo Themis, for espresso, connected, Battery 80%";
+   * the battery only of the connected scale once it reported it.
    */
   protected readonly scaleRows = computed(() => {
     const settings = this.settings();
-    const connectedId = this.deviceState.scale()?.device_id?.toLowerCase();
+    const connected = this.deviceState.scale();
+    const connectedId = connected?.device_id?.toLowerCase();
+    const percent = connected?.battery();
+    const battery: string | undefined =
+      percent === undefined
+        ? undefined
+        : this.translate.instant('DEVICES.STATE.BATTERY', { percent });
     return readSetups(settings).map((setup, index) => {
       const name = scaleTitle(settings, setup.id);
       const role: string = this.translate.instant(
         setup.role === 'all' ? 'SCALE_ROLE.ROW_ALL' : 'SCALE_ROLE.ROW',
         { role: this.translate.instant(ROLE_NAME_KEYS[setup.role]) },
       );
+      const isConnected = connectedId === setup.id.toLowerCase();
       const state: string = this.translate.instant(
-        connectedId === setup.id.toLowerCase()
+        isConnected
           ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
           : 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
       );
+      const shown = isConnected ? battery : undefined;
       return {
         id: setup.id,
         name,
         role,
-        state,
-        said: `${name}, ${role}, ${state}`,
+        state: shown ? `${state} ·\u00a0${shown}` : state,
+        said: `${name}, ${role}, ${state}${shown ? `, ${shown}` : ''}`,
         page: SCALE_SETUP_PAGES[index],
         link: `${DEVICES_PATH}/${SCALE_SETUP_PAGES[index]}`,
       };
