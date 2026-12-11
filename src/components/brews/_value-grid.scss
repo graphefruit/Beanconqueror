@@ -1,6 +1,8 @@
 // The grid of ground coffee, water and brew temperature in the brew form and
 // the brew details (brewFieldGroups); a mixin for the :host of each view.
-@mixin cards {
+// $two-columns-from: the form's cells carry buttons beside the value, so it
+// needs more room for two columns than the details with plain values.
+@mixin cards($two-columns-from: 20em) {
   // Ground coffee, water and brew temperature side by side (V5 T6 point 4):
   // two columns where a value keeps room beside its buttons, one column on
   // narrow screens and with large text. The values one step smaller.
@@ -17,7 +19,7 @@
     font-size: 0.9375rem;
   }
 
-  @container (min-width: 20em) {
+  @container (min-width: #{$two-columns-from}) {
     .value-grid .grid {
       display: grid;
       grid-template-columns: 1fr 1fr;

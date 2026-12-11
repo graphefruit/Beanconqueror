@@ -28,5 +28,6 @@
     }
   }
 
-  @include value-grid.cards;
+  // Below 30em the labels beside the scale buttons are cut off ("Kaff..").
+  @include value-grid.cards(30em);
 }
