@@ -3032,6 +3032,7 @@
         "ARCHIVED_UNDO": "“{{name}}” archived",
         "UNARCHIVED_UNDO": "“{{name}}” restored",
         "DELETED_UNDO": "“{{name}}” deleted",
+        "DELETE_QUESTION": "Delete “{{name}}”?",
         "DELETE_SHEET_TITLE_ONE": "Delete “{{name}}”?",
         "DELETE_SHEET_TITLE_OTHER": "Delete “{{name}}”?",
         "DELETE_SHEET_TITLE_TWO": "Delete “{{name}}”?",

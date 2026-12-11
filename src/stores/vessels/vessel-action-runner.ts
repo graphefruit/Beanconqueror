@@ -41,17 +41,30 @@ export class VesselActionRunner extends EquipmentActionRunner {
   }
 
   /**
-   * Deletes the vessel once Undo is gone; with brews only after `ask` and a
-   * backup of all data. `hidden` is called once the vessel has left the
-   * lists, while Undo is offered.
+   * Deletes the vessel once Undo is gone. Without brews it asks the plain
+   * question first; with brews only after `ask` and a backup of all data.
+   * `hidden` is called once the vessel has left the lists, while Undo is
+   * offered.
    */
-  public delete(
+  public async delete(
     vessel: EquipmentRef,
     ask: (brews: number) => Promise<DeleteChoice>,
     hidden: () => void = () => undefined,
   ): Promise<UndoableDeletion> {
+    const brews = () => this.usage.byVessel().get(vessel.uuid)?.brews ?? 0;
+    if (
+      brews() === 0 &&
+      (await this.alert.showConfirm(
+        'VESSEL.DELETE_QUESTION',
+        'SURE_QUESTION',
+        true,
+        { name: vessel.name },
+      )) !== 'YES'
+    ) {
+      return 'cancelled';
+    }
     return this.remove(vessel, {
-      brews: () => this.usage.byVessel().get(vessel.uuid)?.brews ?? 0,
+      brews,
       ask,
       run: () => this.deletes.deleteVessel(vessel.uuid),
       hidden,

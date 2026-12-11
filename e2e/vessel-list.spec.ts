@@ -24,7 +24,7 @@ import {
 /**
  * The vessels in the profile (V5 T13): a list like the waters, adding and
  * editing in a form whose change every brew with the vessel shows at once,
- * deleting one with brews only after the question that names them, or
+ * deleting one only after a question, with brews the one that names them, or
  * archiving it instead, and merging a typo into the vessel it means.
  */
 
@@ -188,12 +188,21 @@ test('deleting a vessel with brews asks first: cancel, archive instead, or reset
   expect(await storedBrewVessels(page)).not.toContain(carafe.config.uuid);
 });
 
-test('a vessel without brews is deleted with Undo, without a question', async ({
+test('a vessel without brews is deleted after the plain question, with Undo', async ({
   page,
 }) => {
   await startWithVessels(page);
+  const question = page
+    .getByRole('alertdialog')
+    .filter({ hasText: `Delete “${VESSELS.mug}”?` });
 
   await cardAction(page, VESSELS.mug, 'Delete');
+  await question.getByRole('button', { name: 'No' }).click();
+  await dialogsClosed(page);
+  expect(await listNames(page)).toContain(VESSELS.mug);
+
+  await cardAction(page, VESSELS.mug, 'Delete');
+  await question.getByRole('button', { name: 'Yes' }).click();
   await expect(toast(page, `“${VESSELS.mug}” deleted`)).toBeVisible();
   expect(await listNames(page)).toEqual([VESSELS.carafe, VESSELS.typo]);
   await toastButton(page, `“${VESSELS.mug}” deleted`, 'Undo').click();
