@@ -1142,17 +1142,6 @@
       "count": 2
     }
   },
-  "src/assets/ts/sheetjs-index.d.ts": {
-    "@typescript-eslint/consistent-indexed-object-style": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 31
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 4
-    }
-  },
   "src/brew-session/rules/__tests__/brewFieldLayout.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 12
