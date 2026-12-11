@@ -132,6 +132,14 @@ export function sanremoProfileLink(token: string): string {
   return SANREMO_PROFILE_LINK + token;
 }
 
+/**
+ * The link people pass on: author and notes are typed freely and may name
+ * people, so they stay out; old links that hold them still read.
+ */
+export function sharedSanremoLink(recipe: SanremoRecipe): string {
+  return sanremoProfileLink(encodeYmr1({ ...recipe, author: '', notes: '' }));
+}
+
 /** The token after # or in `d=`, otherwise the trimmed text itself. */
 export function ymr1Token(text: string): string {
   const trimmed = text.trim();

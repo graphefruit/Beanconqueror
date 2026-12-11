@@ -65,6 +65,8 @@ describe('Sanremo profile sheets', () => {
       { provide: UIHelper, useValue: { copyToClipboard } },
     ]);
     dismissed.calls.reset();
+    share.shareLink.calls.reset();
+    share.shareFile.calls.reset();
     dismiss = dismissed;
   });
 
@@ -305,6 +307,35 @@ describe('Sanremo profile sheets', () => {
         Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0)),
       );
       expect(JSON.parse(json)).toEqual(jasmine.objectContaining({ link }));
+    });
+
+    it('links only the fields the note names, never author or notes', async () => {
+      share.shareLink.and.resolveTo(true);
+      const { fixture, element } = await render(SrShareSheetComponent, {
+        recipe: {
+          ...RECIPE,
+          author: 'Anna Example',
+          notes: 'For Max, tastes like the cafe on Main Street.',
+          brewTempC: 93.5,
+        },
+      });
+
+      buttons(element, 'Share link').click();
+      await fixture.whenStable();
+      const read = readSanremoLink(share.shareLink.calls.mostRecent().args[0]);
+
+      expect(read.ok && read.recipe).toEqual(
+        jasmine.objectContaining({
+          name: 'Blooming 18 g',
+          author: '',
+          notes: '',
+          doseGrams: 18,
+          brewTempC: 93.5,
+        }),
+      );
+      expect(textOf(element.querySelector('.sr-note'))).toBe(
+        'The link holds the name, dose, brew temperature and stages – no notes, device or personal data.',
+      );
     });
   });
 

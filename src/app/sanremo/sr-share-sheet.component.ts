@@ -31,9 +31,8 @@ import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { sanremoProfileFile } from '../../stores/sanremo/own-profile-rules';
 import {
-  encodeYmr1,
-  sanremoProfileLink,
   SanremoRecipe,
+  sharedSanremoLink,
 } from '../../stores/sanremo/profile-share';
 import { stagesText } from '../../stores/sanremo/profile-text-rules';
 import { closeSrSheet } from './sr-sheet';
@@ -41,8 +40,9 @@ import { srText } from './sr-text';
 
 /**
  * "Profil teilen": a QR code of the link, sharing or copying the link and
- * saving it as a file. The link holds name and stages behind "#", no device
- * or account data; nothing of it is tracked.
+ * saving it as a file. The link holds name, dose, temperature and stages
+ * behind "#", no notes, author, device or account data; nothing of it is
+ * tracked. The file keeps everything, it is the person's own copy.
  */
 @Component({
   selector: 'app-sr-share-sheet',
@@ -162,9 +162,7 @@ export class SrShareSheetComponent {
 
   protected readonly shownLink =
     'beanconqueror.com/app/sanremo-you-profile/#YMR1…';
-  private readonly link = computed(() =>
-    sanremoProfileLink(encodeYmr1(this.recipe())),
-  );
+  private readonly link = computed(() => sharedSanremoLink(this.recipe()));
   protected readonly stages = computed(() =>
     srText(this.translate, stagesText(this.recipe().profile.stages.length)),
   );
