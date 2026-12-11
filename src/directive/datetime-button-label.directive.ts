@@ -12,7 +12,7 @@ type StencilElement = HTMLElement & {
 
 /**
  * Names the button of an ion-datetime-button after the visible label with
- * the ID `datetimeLabel`, followed by the date it shows, e.g. "From, 1 Nov
+ * the ID `datetimeLabel`, followed by the date or time it shows, e.g. "From, 1 Nov
  * 2026". The button is in Ionic's shadow root, which an ID cannot reach; an
  * element reference from there to the page can. Ionic renders the button
  * only once it has found its ion-datetime.
@@ -42,7 +42,9 @@ export class DatetimeButtonLabelDirective {
   }
 
   private label(root: ShadowRoot): void {
-    const button = root.querySelector<HTMLElement>('#date-button');
+    const button = root.querySelector<HTMLElement>(
+      '#date-button, #time-button',
+    );
     const label = (this.host.getRootNode() as ParentNode).querySelector(
       `#${CSS.escape(this.datetimeLabel())}`,
     );

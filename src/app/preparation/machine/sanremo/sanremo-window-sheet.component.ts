@@ -11,11 +11,14 @@ import {
   IonButton,
   IonButtons,
   IonContent,
+  IonDatetime,
+  IonDatetimeButton,
   IonFooter,
   IonHeader,
   IonIcon,
   IonItem,
   IonList,
+  IonPopover,
   IonRadio,
   IonRadioGroup,
   IonToolbar,
@@ -29,14 +32,17 @@ import {
   SanremoSchedulerEnd,
   SanremoSchedulerSlot,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
+import { DatetimeButtonLabelDirective } from '../../../../directive/datetime-button-label.directive';
+import { DatetimeLanguageDirective } from '../../../../directive/datetime-language.directive';
 import { clockText } from '../../../../stores/sanremo/sanremo-machine-rules';
 import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
 import { appLanguage } from '../../../sanremo/sr-text';
 
 /**
  * One window of the scheduler (concept K9, k9-sr-fenster): switch on and
- * off at the time of the system's picker, the days, and what the machine
- * does afterwards. Save closes with the window; the schedule page writes it.
+ * off at a time shown in the app language (the system's time field would
+ * follow the system language), the days, and what the machine does
+ * afterwards. Save closes with the window; the schedule page writes it.
  * There is no Delete: how a machine reads a cleared window is not confirmed.
  */
 @Component({
@@ -45,14 +51,19 @@ import { appLanguage } from '../../../sanremo/sr-text';
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
+    DatetimeButtonLabelDirective,
+    DatetimeLanguageDirective,
     IonButton,
     IonButtons,
     IonContent,
+    IonDatetime,
+    IonDatetimeButton,
     IonFooter,
     IonHeader,
     IonIcon,
     IonItem,
     IonList,
+    IonPopover,
     IonRadio,
     IonRadioGroup,
     IonToolbar,
@@ -84,33 +95,30 @@ import { appLanguage } from '../../../sanremo/sr-text';
     <ion-content>
       <div class="sr-body">
         <ion-list class="bq-rows" inset>
-          <ion-item>
-            <label class="time-row">
-              <span class="sr-label">{{
-                'SANREMO_MACHINE_WINDOW_ON' | translate
-              }}</span>
-              <input
-                type="time"
-                data-sr-focus
-                required
-                [value]="on()"
-                (change)="on.set(timeOf($event))"
-              />
-            </label>
-          </ion-item>
-          <ion-item>
-            <label class="time-row">
-              <span class="sr-label">{{
-                'SANREMO_MACHINE_WINDOW_OFF' | translate
-              }}</span>
-              <input
-                type="time"
-                required
-                [value]="off()"
-                (change)="off.set(timeOf($event))"
-              />
-            </label>
-          </ion-item>
+          @for (time of times; track time.id) {
+            <ion-item>
+              <div class="time-row">
+                <span class="sr-label" [id]="time.id + '-label'">{{
+                  time.label | translate
+                }}</span>
+                <ion-datetime-button
+                  [attr.data-sr-focus]="$first ? '' : null"
+                  [datetime]="time.id"
+                  [datetimeLabel]="time.id + '-label'"
+                />
+              </div>
+            </ion-item>
+            <ion-popover [keepContentsMounted]="true">
+              <ng-template>
+                <ion-datetime
+                  presentation="time"
+                  [id]="time.id"
+                  [value]="time.value()"
+                  (ionChange)="time.value.set(timeOf($event.detail.value))"
+                />
+              </ng-template>
+            </ion-popover>
+          }
         </ion-list>
         <p class="bq-fgroup-title" id="sanremo-window-days">
           {{ 'SANREMO_MACHINE_DAYS' | translate }}
@@ -189,6 +197,18 @@ export class SanremoWindowSheetComponent {
   protected readonly off = linkedSignal(() =>
     clockText(this.window().offHour, this.window().offMinute),
   );
+  protected readonly times = [
+    {
+      id: 'sanremo-window-on',
+      label: 'SANREMO_MACHINE_WINDOW_ON',
+      value: this.on,
+    },
+    {
+      id: 'sanremo-window-off',
+      label: 'SANREMO_MACHINE_WINDOW_OFF',
+      value: this.off,
+    },
+  ];
   protected readonly days = linkedSignal(() => this.window().days);
   protected readonly after = linkedSignal<SanremoSchedulerEnd>(
     () => this.window().after,
@@ -215,8 +235,9 @@ export class SanremoWindowSheetComponent {
     addIcons({ closeOutline });
   }
 
-  protected timeOf(event: Event): string {
-    return (event.target as HTMLInputElement).value;
+  /** "07:30" from the value of ion-datetime, which may carry a date before the time. */
+  protected timeOf(value: string | string[] | null | undefined): string {
+    return (typeof value === 'string' && /\d{2}:\d{2}/.exec(value)?.[0]) || '';
   }
 
   protected toggleDay(index: number): void {
