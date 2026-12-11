@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
@@ -72,8 +72,8 @@ describe('PreparationPage', () => {
     uiAlert = jasmine.createSpyObj<UIAlert>('UIAlert', ['showMessage']);
     uiAlert.showMessage.and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: PreparationStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings, update } },
         { provide: UIPreparationHelper, useValue: helper },

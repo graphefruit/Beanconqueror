@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../assets/i18n/en.json';
 import { UIAlert } from '../../../services/uiAlert';
@@ -38,11 +38,9 @@ describe('PleaseActivateAnalyticsPopoverComponent', () => {
       .createSpy('showMessage')
       .and.callFake(() => steps.push('message'));
     TestBed.configureTestingModule({
-      imports: [
-        PleaseActivateAnalyticsPopoverComponent,
-        TranslateModule.forRoot(),
-      ],
+      imports: [PleaseActivateAnalyticsPopoverComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         {

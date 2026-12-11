@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 
 import {
-  TranslateModule,
+  provideTranslateService,
   TranslatePipe,
   TranslateService,
 } from '@ngx-translate/core';
@@ -64,8 +64,9 @@ describe('BeanShareComponent', () => {
       set: { imports: [TranslatePipe], schemas: [NO_ERRORS_SCHEMA] },
     });
     TestBed.configureTestingModule({
-      imports: [BeanShareComponent, TranslateModule.forRoot()],
+      imports: [BeanShareComponent],
       providers: [
+        provideTranslateService(),
         {
           provide: UISettingsStorage,
           useValue: jasmine.createSpyObj('UISettingsStorage', {

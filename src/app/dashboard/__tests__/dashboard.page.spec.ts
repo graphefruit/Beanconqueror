@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
@@ -101,8 +101,9 @@ function setUp(
   };
 
   TestBed.configureTestingModule({
-    imports: [TranslateModule.forRoot(), ...imports],
+    imports: [...imports],
     providers: [
+      provideTranslateService(),
       provideRouter([]),
       DashboardPage,
       { provide: BrewOverviewStore, useValue: { overview } },

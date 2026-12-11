@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Settings } from '../../../../classes/settings/settings';
 import { Water } from '../../../../classes/water/water';
@@ -39,8 +39,8 @@ describe('WaterPage', () => {
     helper = jasmine.createSpyObj<UIWaterHelper>('UIWaterHelper', ['addWater']);
     helper.addWater.and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: WaterStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings: shownSettings } },
         { provide: BrewUsageStore, useValue: { byWater: signal(new Map()) } },

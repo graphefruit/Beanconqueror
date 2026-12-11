@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../classes/bean/bean';
 import { UIFileHelper } from '../../../services/uiFileHelper';
@@ -15,8 +15,8 @@ describe('PhotoPopoverComponent', () => {
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: { dismiss } },
         {
           provide: UIFileHelper,

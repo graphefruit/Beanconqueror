@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { ScreenReaderState } from '../../../services/a11y/screen-reader-state.service';
 import { SheetCloseButtonComponent } from '../sheet-close-button.component';
@@ -28,8 +28,9 @@ describe('SheetCloseButtonComponent', () => {
   beforeEach(() => {
     screenReaderOn = signal(true);
     TestBed.configureTestingModule({
-      imports: [SheetHostComponent, TranslateModule.forRoot()],
+      imports: [SheetHostComponent],
       providers: [
+        provideTranslateService(),
         {
           provide: ScreenReaderState,
           useValue: { on: screenReaderOn.asReadonly() },

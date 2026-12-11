@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
@@ -119,8 +119,8 @@ describe('BrewBeanPartsComponent', () => {
     chosen = undefined;
     modalProps = undefined;
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         {
           provide: BeanStore,
           useValue: {

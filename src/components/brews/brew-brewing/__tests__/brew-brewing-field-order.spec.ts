@@ -39,7 +39,7 @@ import {
   Platform,
 } from '@ionic/angular';
 
-import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 import { EMPTY, Subject } from 'rxjs';
 
@@ -202,8 +202,9 @@ describe('BrewBrewingComponent field order', () => {
     });
 
     await TestBed.configureTestingModule({
-      imports: [BrewBrewingComponent, TranslateModule.forRoot()],
+      imports: [BrewBrewingComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         {

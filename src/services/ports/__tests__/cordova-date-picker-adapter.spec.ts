@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { valuePickerPortContract } from '../../../test-utils/contracts/value-picker-port.contract';
 import {
@@ -114,7 +114,9 @@ describe('CordovaDatePickerAdapter', () => {
     const before = globals.cordova;
 
     beforeEach(() => {
-      TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+      TestBed.configureTestingModule({
+        providers: [provideTranslateService()],
+      });
     });
 
     afterEach(() => (globals.cordova = before));

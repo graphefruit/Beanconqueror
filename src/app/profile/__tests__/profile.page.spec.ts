@@ -6,8 +6,8 @@ import { Platform } from '@ionic/angular';
 import { defineCustomElement as defineIcon } from 'ionicons/components/ion-icon.js';
 
 import {
+  provideTranslateService,
   TranslateLoader,
-  TranslateModule,
   TranslateService,
 } from '@ngx-translate/core';
 import { NEVER, of } from 'rxjs';
@@ -166,8 +166,8 @@ describe('ProfilePage', () => {
     backupAt = undefined;
 
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideRouter([]),
         { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: UIHelper, useValue: { openExternalWebpage } },

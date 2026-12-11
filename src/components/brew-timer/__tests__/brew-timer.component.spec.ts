@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { Subject } from 'rxjs';
 
@@ -46,8 +46,9 @@ describe('BrewTimerComponent', () => {
   beforeEach(() => {
     installFakeClock();
     TestBed.configureTestingModule({
-      imports: [BrewTimerComponent, TranslateModule.forRoot()],
+      imports: [BrewTimerComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: {} },
         // The web build: no capacitor, no iOS.
@@ -301,8 +302,9 @@ describe('BrewTimerComponent without zone.js', () => {
     settings = new Settings();
     picked = undefined;
     TestBed.configureTestingModule({
-      imports: [BrewTimerComponent, TranslateModule.forRoot()],
+      imports: [BrewTimerComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: ModalController,

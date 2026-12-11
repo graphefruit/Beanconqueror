@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
 import moment from 'moment';
 
@@ -82,8 +82,8 @@ describe('BaristamodeStatisticsPage', () => {
     document.body.style.setProperty('--ion-text-color', '#282013');
     entries.set([shot(moment()), shot(moment().subtract(18, 'months'), 'M')]);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: BaristamodeBrewStore, useValue: { entries } },
       ],

@@ -5,7 +5,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { StarsNameDirective } from '../stars-name.directive';
@@ -37,8 +37,8 @@ describe('StarsNameDirective', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
-      providers: [provideZonelessChangeDetection()],
+      imports: [HostComponent],
+      providers: [provideTranslateService(), provideZonelessChangeDetection()],
     });
     translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {

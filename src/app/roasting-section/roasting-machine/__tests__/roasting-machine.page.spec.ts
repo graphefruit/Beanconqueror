@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { RoastingMachine } from '../../../../classes/roasting-machine/roasting-machine';
 import { Settings } from '../../../../classes/settings/settings';
@@ -48,8 +48,8 @@ describe('RoastingMachinePage', () => {
     );
     helper.addRoastingMachine.and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: RoastingMachineStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings } },
         { provide: UIRoastingMachineHelper, useValue: helper },

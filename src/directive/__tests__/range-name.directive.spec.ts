@@ -14,7 +14,7 @@ import {
   NG_VALUE_ACCESSOR,
 } from '@angular/forms';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { LIVE_REGION, LiveRegion } from '../../services/a11y/live-region';
 import {
@@ -123,8 +123,9 @@ describe('RangeNameDirective', () => {
   beforeEach(() => {
     liveRegion = new FakeLiveRegion();
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      imports: [HostComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: LIVE_REGION, useValue: liveRegion },
       ],
@@ -582,8 +583,9 @@ describe('RangeNameDirective with a screen reader speaking', () => {
     withMockClock(async () => {
       const screenReader = new ScreenReader();
       TestBed.configureTestingModule({
-        imports: [HostComponent, TranslateModule.forRoot()],
+        imports: [HostComponent],
         providers: [
+          provideTranslateService(),
           provideZonelessChangeDetection(),
           {
             provide: LiveAnnouncer,
@@ -734,8 +736,9 @@ class BoundHostComponent {
 describe('RangeNameDirective on a range bound with ngModel', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [BoundHostComponent, TranslateModule.forRoot()],
+      imports: [BoundHostComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: LIVE_REGION, useValue: new FakeLiveRegion() },
       ],

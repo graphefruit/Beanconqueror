@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { SegmentLabelComponent } from '../segment-label.component';
 
@@ -9,7 +9,8 @@ describe('SegmentLabelComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [SegmentLabelComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [SegmentLabelComponent],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {

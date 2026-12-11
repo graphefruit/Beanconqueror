@@ -10,7 +10,7 @@ import { By } from '@angular/platform-browser';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { StorageClass } from '../../../classes/storageClass';
@@ -126,8 +126,8 @@ describe('BaristamodeBrewInformationComponent', () => {
       legacySettings as never,
     );
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: SettingsStore, useValue: { settings } },
         { provide: BaristamodeBrewCommands, useValue: { deleteShot } },
         { provide: UIGraphHelper, useValue: graphHelper },

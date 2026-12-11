@@ -11,7 +11,7 @@ import { provideRouter } from '@angular/router';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { cloneDeep } from 'lodash';
 import { Subject } from 'rxjs';
 
@@ -117,8 +117,9 @@ describe('BeansPage', () => {
     entries = signal<IBean[]>([]);
     saveSettings = jasmine.createSpy('saveSettings').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [BeansPage, TranslateModule.forRoot()],
+      imports: [BeansPage],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         provideRouter([]),
         {

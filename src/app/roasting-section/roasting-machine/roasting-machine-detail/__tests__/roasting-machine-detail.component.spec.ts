@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { UIAnalytics } from '../../../../../services/uiAnalytics';
 import { RoastingMachineDetailComponent } from '../roasting-machine-detail.component';
@@ -15,8 +15,9 @@ describe('RoastingMachineDetailComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     trackEvent = jasmine.createSpy('trackEvent');
     TestBed.configureTestingModule({
-      imports: [RoastingMachineDetailComponent, TranslateModule.forRoot()],
+      imports: [RoastingMachineDetailComponent],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: { dismiss } },
         { provide: UIAnalytics, useValue: { trackEvent } },
       ],

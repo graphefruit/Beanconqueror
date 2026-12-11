@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { BEAN_SORT_AFTER } from '../../../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../../../enums/beans/beanSortOrder';
@@ -22,8 +22,9 @@ describe('GreenBeanSortComponent', () => {
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [GreenBeanSortComponent, TranslateModule.forRoot()],
+      imports: [GreenBeanSortComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
       ],

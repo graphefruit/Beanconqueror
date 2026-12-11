@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
@@ -30,8 +30,9 @@ describe('PreparationAddComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     trackEvent = jasmine.createSpy('trackEvent');
     TestBed.configureTestingModule({
-      imports: [PreparationAddComponent, TranslateModule.forRoot()],
+      imports: [PreparationAddComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { create, dismiss } },
         { provide: UIAnalytics, useValue: { trackEvent } },

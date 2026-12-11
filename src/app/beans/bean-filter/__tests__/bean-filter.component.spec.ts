@@ -5,7 +5,7 @@ import { ModalController, Platform } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 import { defineCustomElement as defineToggle } from '@ionic/core/components/ion-toggle.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Settings } from '../../../../classes/settings/settings';
@@ -48,8 +48,9 @@ describe('BeanFilterComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
 
     TestBed.configureTestingModule({
-      imports: [BeanFilterComponent, TranslateModule.forRoot()],
+      imports: [BeanFilterComponent],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: { dismiss } },
         { provide: Platform, useValue: { is: () => false } },
         {
@@ -201,8 +202,9 @@ describe('BeanFilterComponent with the stored collections', () => {
   beforeEach(() => {
     database = new MemoryDatabase();
     TestBed.configureTestingModule({
-      imports: [BeanFilterComponent, TranslateModule.forRoot()],
+      imports: [BeanFilterComponent],
       providers: [
+        provideTranslateService(),
         // The sheet's sliders need the real translations.
         ...database
           .providers()

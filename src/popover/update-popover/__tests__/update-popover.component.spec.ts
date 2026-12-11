@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { UpdatePopoverComponent } from '../update-popover.component';
 
@@ -14,8 +14,9 @@ describe('UpdatePopoverComponent', () => {
   async function open(platform: string): Promise<void> {
     dismiss = jasmine.createSpy('dismiss');
     TestBed.configureTestingModule({
-      imports: [UpdatePopoverComponent, TranslateModule.forRoot()],
+      imports: [UpdatePopoverComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         {

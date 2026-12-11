@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { BrewRatioCardComponent } from '../brew-ratio-card.component';
 
@@ -8,7 +8,7 @@ describe('BrewRatioCardComponent', () => {
   let fixture: ComponentFixture<BrewRatioCardComponent>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     fixture = TestBed.createComponent(BrewRatioCardComponent);
   });
 

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Mill } from '../../../classes/mill/mill';
 import { Settings } from '../../../classes/settings/settings';
@@ -34,8 +34,8 @@ describe('MillPage', () => {
     helper = jasmine.createSpyObj<UIMillHelper>('UIMillHelper', ['addMill']);
     helper.addMill.and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: MillStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings } },
         { provide: UIMillHelper, useValue: helper },

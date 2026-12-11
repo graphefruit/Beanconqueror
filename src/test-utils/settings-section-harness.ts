@@ -5,7 +5,7 @@ import { ModalController, Platform } from '@ionic/angular';
 import { defineCustomElement as defineCheckbox } from '@ionic/core/components/ion-checkbox.js';
 import { defineCustomElement as defineToggle } from '@ionic/core/components/ion-toggle.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import de from '../assets/i18n/de.json';
@@ -113,8 +113,8 @@ export class SectionHarness<T> {
     defineToggle();
     this.given({});
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         ...this.db
           .providers()
           .filter(

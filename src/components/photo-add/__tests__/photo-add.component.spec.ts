@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../classes/bean/bean';
 import { UIAlert } from '../../../services/uiAlert';
@@ -69,8 +69,9 @@ describe('PhotoAddComponent', () => {
     swiper = jasmine.createSpyObj('Swiper', ['update', 'slideTo']);
 
     await TestBed.configureTestingModule({
-      imports: [PhotoAddComponent, TranslateModule.forRoot()],
+      imports: [PhotoAddComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UIImage, useValue: uiImage },
         { provide: UIFileHelper, useValue: uiFileHelper },

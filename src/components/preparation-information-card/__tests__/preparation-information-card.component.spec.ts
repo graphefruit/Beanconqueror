@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Brew } from '../../../classes/brew/brew';
@@ -123,8 +123,8 @@ describe('PreparationInformationCardComponent - what the brews add up to', () =>
   beforeEach(() => {
     brews = new BrewStorageFake(stored);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: UIBrewStorage, useValue: brews },
         {
           provide: UIHelper,
@@ -273,8 +273,8 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     logError = jasmine.createSpy('error');
     const settings = new Settings();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: UIPreparationHelper, useValue: helper },
         { provide: PreparationCommands, useValue: commands },
         { provide: UIImage, useValue: image },

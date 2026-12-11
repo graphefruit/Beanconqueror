@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Graph } from '../../../../classes/graph/graph';
 import { Settings } from '../../../../classes/settings/settings';
@@ -34,8 +34,8 @@ describe('GraphPage', () => {
     helper = jasmine.createSpyObj<UIGraphHelper>('UIGraphHelper', ['addGraph']);
     helper.addGraph.and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: GraphStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings } },
         { provide: UIGraphHelper, useValue: helper },

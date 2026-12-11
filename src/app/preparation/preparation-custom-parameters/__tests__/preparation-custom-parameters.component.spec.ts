@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -40,11 +40,9 @@ describe('PreparationCustomParametersComponent', () => {
       .and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [
-        PreparationCustomParametersComponent,
-        TranslateModule.forRoot(),
-      ],
+      imports: [PreparationCustomParametersComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         { provide: PreparationCommands, useValue: { saveCustomParameters } },

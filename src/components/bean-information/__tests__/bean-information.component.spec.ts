@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ActionSheetController, ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { NgxStarsComponent } from 'ngx-stars';
 
 import en from '../../../assets/i18n/en.json';
@@ -208,8 +208,9 @@ describe('BeanInformationComponent', () => {
     );
 
     TestBed.configureTestingModule({
-      imports: [BeanInformationComponent, TranslateModule.forRoot()],
+      imports: [BeanInformationComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UIBeanStorage, useValue: beans },
         { provide: UIBrewStorage, useValue: brews },

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationTool } from '../../../../classes/preparation/preparationTool';
@@ -54,8 +54,9 @@ describe('PreparationEditComponent', () => {
       Promise.resolve(structuredClone(disk.get(_key)));
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      imports: [PreparationEditComponent, TranslateModule.forRoot()],
+      imports: [PreparationEditComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss: () => undefined } },
         { provide: UIPreparationHelper, useValue: { editPreparationTool } },

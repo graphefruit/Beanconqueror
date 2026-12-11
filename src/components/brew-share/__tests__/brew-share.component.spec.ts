@@ -5,7 +5,7 @@ import { ModalController } from '@ionic/angular';
 import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
 
 import {
-  TranslateModule,
+  provideTranslateService,
   TranslatePipe,
   TranslateService,
 } from '@ngx-translate/core';
@@ -66,8 +66,9 @@ describe('BrewShareComponent', () => {
       set: { imports: [TranslatePipe], schemas: [NO_ERRORS_SCHEMA] },
     });
     TestBed.configureTestingModule({
-      imports: [BrewShareComponent, TranslateModule.forRoot()],
+      imports: [BrewShareComponent],
       providers: [
+        provideTranslateService(),
         {
           provide: UISettingsStorage,
           useValue: jasmine.createSpyObj('UISettingsStorage', {

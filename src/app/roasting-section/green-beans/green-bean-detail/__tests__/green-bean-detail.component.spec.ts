@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { GreenBean } from '../../../../../classes/green-bean/green-bean';
 import { Settings } from '../../../../../classes/settings/settings';
@@ -59,8 +59,9 @@ describe('GreenBeanDetailComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     trackEvent = jasmine.createSpy('trackEvent');
     TestBed.configureTestingModule({
-      imports: [GreenBeanDetailComponent, TranslateModule.forRoot()],
+      imports: [GreenBeanDetailComponent],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: { dismiss } },
         { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: BeanStore, useValue: { entries: beans } },

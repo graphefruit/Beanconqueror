@@ -9,7 +9,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 
 import {
-  TranslateModule,
+  provideTranslateService,
   TranslatePipe,
   TranslateService,
 } from '@ngx-translate/core';
@@ -99,8 +99,9 @@ describe('BrewInformationComponent', () => {
     });
 
     await TestBed.configureTestingModule({
-      imports: [BrewInformationComponent, TranslateModule.forRoot()],
+      imports: [BrewInformationComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: UISettingsStorage,

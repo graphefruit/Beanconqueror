@@ -8,7 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { IonInput } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   AnnouncementPoliteness,
@@ -99,8 +99,9 @@ describe('SuggestionListComponent', () => {
   beforeEach(() => {
     liveRegion = new FakeLiveRegion();
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      imports: [HostComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: LIVE_REGION, useValue: liveRegion },
       ],
@@ -364,8 +365,9 @@ describe('SuggestionListComponent with a name and a weight field', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [PairHostComponent, TranslateModule.forRoot()],
+      imports: [PairHostComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: LIVE_REGION, useValue: new FakeLiveRegion() },
       ],
@@ -467,8 +469,9 @@ describe('SuggestionListComponent around an Ionic text field', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [IonicHostComponent, TranslateModule.forRoot()],
+      imports: [IonicHostComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: LIVE_REGION, useValue: new FakeLiveRegion() },
       ],

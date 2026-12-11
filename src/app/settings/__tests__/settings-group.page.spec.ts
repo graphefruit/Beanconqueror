@@ -16,7 +16,7 @@ import {
 import { defineCustomElement as defineCheckbox } from '@ionic/core/components/ion-checkbox.js';
 import { defineCustomElement as defineToggle } from '@ionic/core/components/ion-toggle.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { NEVER, of } from 'rxjs';
 
 import en from '../../../assets/i18n/en.json';
@@ -123,8 +123,8 @@ describe('SettingsGroupPage rendered', () => {
     db = new MemoryDatabase();
     db.values.set('SETTINGS', [JSON.parse(JSON.stringify(new Settings()))]);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         ...db
           .providers()
           .filter(

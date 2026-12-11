@@ -1,7 +1,7 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { SearchbarNameDirective } from '../searchbar-name.directive';
 
@@ -27,7 +27,8 @@ describe('SearchbarNameDirective', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
     });
     TestBed.overrideDirective(SearchbarNameDirective, {
       set: { selector: 'test-searchbar[searchName]' },

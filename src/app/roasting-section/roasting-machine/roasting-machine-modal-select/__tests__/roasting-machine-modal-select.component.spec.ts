@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { RoastingMachine } from '../../../../../classes/roasting-machine/roasting-machine';
 import { IRoastingMachine } from '../../../../../interfaces/roasting-machine/iRoastingMachine';
@@ -34,8 +34,9 @@ describe('RoastingMachineModalSelectComponent', () => {
     entries.set([machine('Gene'), machine('Aillio'), machine('Behmor', true)]);
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [RoastingMachineModalSelectComponent, TranslateModule.forRoot()],
+      imports: [RoastingMachineModalSelectComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         { provide: RoastingMachineStore, useValue: { entries } },

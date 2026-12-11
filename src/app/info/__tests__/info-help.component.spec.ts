@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Settings } from '../../../classes/settings/settings';
 import { ShareService } from '../../../services/shareService/share-service.service';
@@ -29,8 +29,9 @@ describe('InfoHelpComponent', () => {
     shareLogs = jasmine.createSpy('shareLogs').and.resolveTo();
     settings = signal(new Settings());
     TestBed.configureTestingModule({
-      imports: [InfoHelpComponent, TranslateModule.forRoot()],
+      imports: [InfoHelpComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         provideRouter([]),
         { provide: ShareService, useValue: { shareLogs } },
@@ -90,8 +91,9 @@ describe('InfoHelpComponent', () => {
 describe('InfoHelpComponent beside the hub on a wide tablet', () => {
   it('opens the logs in the pane, as a button instead of a link', async () => {
     TestBed.configureTestingModule({
-      imports: [InfoHelpComponent, TranslateModule.forRoot()],
+      imports: [InfoHelpComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         provideRouter([]),
         ProfilePane,

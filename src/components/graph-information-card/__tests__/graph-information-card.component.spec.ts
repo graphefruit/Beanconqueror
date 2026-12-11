@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Graph } from '../../../classes/graph/graph';
 import GRAPH_TRACKING from '../../../data/tracking/graphTracking';
@@ -67,8 +67,8 @@ describe('deleting a graph on its card', () => {
       },
     };
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: UIAlert, useValue: alert },
         {
           provide: GraphStore,
@@ -265,8 +265,8 @@ describe('GraphInformationCardComponent - showing and acting on a graph', () => 
     showInfoToast = jasmine.createSpy('showInfoToast');
     pick = spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(undefined);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: GraphCommands, useValue: commands },
         { provide: UIGraphHelper, useValue: helper },
         { provide: UIHelper, useValue: { exportJSON } },

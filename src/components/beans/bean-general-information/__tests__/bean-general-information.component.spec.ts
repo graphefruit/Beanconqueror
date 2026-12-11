@@ -9,7 +9,7 @@ import { By } from '@angular/platform-browser';
 import { Platform } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Bean } from '../../../../classes/bean/bean';
@@ -52,8 +52,9 @@ describe('BeanGeneralInformationComponent', () => {
     storedBeans = signal([]);
 
     TestBed.configureTestingModule({
-      imports: [BeanGeneralInformationComponent, TranslateModule.forRoot()],
+      imports: [BeanGeneralInformationComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: VALUE_PICKER_PORT, useValue: valuePicker },
         { provide: Platform, useValue: { is: () => onDevice } },

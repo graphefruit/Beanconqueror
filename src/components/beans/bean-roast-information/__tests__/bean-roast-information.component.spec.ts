@@ -6,7 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Bean } from '../../../../classes/bean/bean';
@@ -40,8 +40,9 @@ describe('BeanRoastInformationComponent', () => {
     );
 
     TestBed.configureTestingModule({
-      imports: [BeanRoastInformationComponent, TranslateModule.forRoot()],
+      imports: [BeanRoastInformationComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: Platform, useValue: { is: () => onDevice } },
         { provide: ModalController, useValue: { create: modalCreate } },

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { LIVE_REGION } from '../../../../services/a11y/live-region';
 import { ImportOutcome } from '../../../../stores/settings/backup-commands';
@@ -104,8 +104,9 @@ describe('ImportSheetComponent', () => {
         }),
     );
     TestBed.configureTestingModule({
-      imports: [ImportSheetComponent, TranslateModule.forRoot()],
+      imports: [ImportSheetComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         {

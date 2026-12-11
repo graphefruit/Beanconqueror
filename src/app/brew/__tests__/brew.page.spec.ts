@@ -13,7 +13,7 @@ import { provideRouter } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Observable, Subject } from 'rxjs';
 
 import de from '../../../assets/i18n/de.json';
@@ -119,8 +119,8 @@ describe('BrewPage', () => {
       add: { imports: [BrewCardStubComponent] },
     });
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideRouter([]),
         { provide: UIBrewStorage, useValue: brews },
         { provide: UIBeanStorage, useValue: beans },

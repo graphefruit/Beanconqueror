@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { BREW_SORT_AFTER } from '../../../../enums/brews/brewSortAfter';
@@ -13,8 +13,11 @@ describe('BrewSortComponent', () => {
   it('hands back the order chosen with the keyboard and applying', () => {
     const dismiss = jasmine.createSpy('dismiss');
     TestBed.configureTestingModule({
-      imports: [BrewSortComponent, TranslateModule.forRoot()],
-      providers: [{ provide: ModalController, useValue: { dismiss } }],
+      imports: [BrewSortComponent],
+      providers: [
+        provideTranslateService(),
+        { provide: ModalController, useValue: { dismiss } },
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
@@ -64,8 +67,11 @@ describe('BrewSortComponent closed or reset', () => {
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [BrewSortComponent, TranslateModule.forRoot()],
-      providers: [{ provide: ModalController, useValue: { dismiss } }],
+      imports: [BrewSortComponent],
+      providers: [
+        provideTranslateService(),
+        { provide: ModalController, useValue: { dismiss } },
+      ],
     });
     const fixture = TestBed.createComponent(BrewSortComponent);
     fixture.componentRef.setInput('brew_sort', {

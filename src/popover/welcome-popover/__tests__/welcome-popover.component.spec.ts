@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { register } from 'swiper/element/bundle';
 
 import de from '../../../assets/i18n/de.json';
@@ -31,6 +31,7 @@ function readable(element: Element | null): string {
 const TRANSLATIONS = { en, de } as const;
 
 const PROVIDERS = [
+  provideTranslateService(),
   { provide: ModalController, useValue: { dismiss: () => undefined } },
   {
     provide: Platform,
@@ -65,7 +66,7 @@ for (const language of ['en', 'de'] as const) {
 
     beforeEach(async () => {
       TestBed.configureTestingModule({
-        imports: [WelcomePopoverComponent, TranslateModule.forRoot()],
+        imports: [WelcomePopoverComponent],
         providers: PROVIDERS,
       });
       const translate = TestBed.inject(TranslateService);
@@ -167,7 +168,7 @@ describe('WelcomePopoverComponent with Swiper', () => {
   it('takes a tap on the next step while the slide is still moving in', async () => {
     register();
     TestBed.configureTestingModule({
-      imports: [WelcomePopoverComponent, TranslateModule.forRoot()],
+      imports: [WelcomePopoverComponent],
       providers: PROVIDERS,
     });
     const fixture = TestBed.createComponent(WelcomePopoverComponent);
@@ -229,7 +230,7 @@ describe('WelcomePopoverComponent after the form of a step', () => {
       },
     };
     TestBed.configureTestingModule({
-      imports: [WelcomePopoverComponent, TranslateModule.forRoot()],
+      imports: [WelcomePopoverComponent],
       providers: [
         ...PROVIDERS,
         {
@@ -265,7 +266,7 @@ describe('WelcomePopoverComponent without zone.js', () => {
   it('shows the next step once the answer is saved', async () => {
     let saved: () => void = () => undefined;
     TestBed.configureTestingModule({
-      imports: [WelcomePopoverComponent, TranslateModule.forRoot()],
+      imports: [WelcomePopoverComponent],
       providers: [
         ...PROVIDERS,
         provideZonelessChangeDetection(),
@@ -315,7 +316,7 @@ describe('WelcomePopoverComponent answers', () => {
     disableTracking = jasmine.createSpy('disableTracking');
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [WelcomePopoverComponent, TranslateModule.forRoot()],
+      imports: [WelcomePopoverComponent],
       providers: [
         ...PROVIDERS,
         provideZonelessChangeDetection(),

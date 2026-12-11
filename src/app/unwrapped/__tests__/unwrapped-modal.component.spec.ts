@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import type { SwiperContainer } from 'swiper/element/bundle';
 
 import de from '../../../assets/i18n/de.json';
@@ -50,8 +50,9 @@ describe('UnwrappedModalComponent', () => {
 
   async function render(language: 'en' | 'de') {
     TestBed.configureTestingModule({
-      imports: [UnwrappedModalComponent, TranslateModule.forRoot()],
+      imports: [UnwrappedModalComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: modal },
         {

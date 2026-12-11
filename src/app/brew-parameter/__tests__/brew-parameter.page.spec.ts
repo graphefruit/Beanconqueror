@@ -12,7 +12,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { NavController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { filter, firstValueFrom } from 'rxjs';
 
 import { accessibleName } from '../../../test-utils';
@@ -25,8 +25,12 @@ class SubPage {}
 describe('BrewParameterPage', () => {
   it('links to the preparation methods in the profile tab', () => {
     TestBed.configureTestingModule({
-      imports: [BrewParameterPage, TranslateModule.forRoot()],
-      providers: [provideRouter([]), { provide: NavController, useValue: {} }],
+      imports: [BrewParameterPage],
+      providers: [
+        provideTranslateService(),
+        provideRouter([]),
+        { provide: NavController, useValue: {} },
+      ],
     });
     const fixture = TestBed.createComponent(BrewParameterPage);
     fixture.detectChanges();
@@ -51,8 +55,8 @@ describe('the parameter pages', () => {
   /** A router with `page` at `base` and the pages `subs` below it. */
   function harnessFor<T>(page: Type<T>, base: string, ...subs: string[]) {
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: NavController, useValue: {} },
         provideRouter([
           {
@@ -178,8 +182,9 @@ describe('the parameter pages, as read', () => {
   for (const [name, page, description, tiles] of pages) {
     it(`describes the tiles of the ${name} parameters without headings`, () => {
       TestBed.configureTestingModule({
-        imports: [page, TranslateModule.forRoot()],
+        imports: [page],
         providers: [
+          provideTranslateService(),
           provideRouter([]),
           { provide: NavController, useValue: {} },
         ],

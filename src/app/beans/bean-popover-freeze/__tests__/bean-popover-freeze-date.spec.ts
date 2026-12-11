@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
@@ -28,8 +28,9 @@ describe('BeanPopoverFreezeComponent freezing date', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [BeanPopoverFreezeComponent, TranslateModule.forRoot()],
+      imports: [BeanPopoverFreezeComponent],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: {} },
         { provide: UIBeanStorage, useValue: {} },
         { provide: UIBeanHelper, useValue: {} },

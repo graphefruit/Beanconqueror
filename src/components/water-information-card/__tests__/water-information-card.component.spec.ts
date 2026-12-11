@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Water } from '../../../classes/water/water';
 import { WATER_ACTION } from '../../../enums/water/waterActions';
@@ -75,8 +75,8 @@ describe('WaterInformationCardComponent', () => {
     image.viewPhotos.and.resolveTo();
     showInfoToast = jasmine.createSpy('showInfoToast');
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: BrewUsageStore, useValue: { byWater } },
         { provide: UIWaterHelper, useValue: helper },
         { provide: WaterCommands, useValue: commands },

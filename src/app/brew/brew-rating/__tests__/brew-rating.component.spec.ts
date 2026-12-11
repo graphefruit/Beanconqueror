@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Brew } from '../../../../classes/brew/brew';
@@ -29,8 +29,9 @@ describe('BrewRatingComponent', () => {
     dismiss = jasmine.createSpy('dismiss');
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [BrewRatingComponent, TranslateModule.forRoot()],
+      imports: [BrewRatingComponent],
       providers: [
+        provideTranslateService(),
         { provide: BrewCommands, useValue: { rate } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: ModalController, useValue: { dismiss } },

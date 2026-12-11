@@ -27,7 +27,7 @@ import {
   Platform,
 } from '@ionic/angular';
 
-import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { EMPTY } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
@@ -131,8 +131,9 @@ describe('BrewBrewingComponent mill visibility', () => {
     });
 
     await TestBed.configureTestingModule({
-      imports: [BrewBrewingComponent, TranslateModule.forRoot()],
+      imports: [BrewBrewingComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         {
@@ -273,7 +274,7 @@ describe('BrewBrewingComponent mill visibility', () => {
 
   function millSpeedFieldPresent(): boolean {
     // The real template renders: <ion-input label='{{'BREW_DATA_MILL_SPEED' | translate}}' ...>
-    // With TranslateModule.forRoot() (no loader), the key resolves to itself.
+    // With provideTranslateService() (no loader), the key resolves to itself.
     // Ionic sets `label` as a DOM property, not an HTML attribute.
     const inputs = fixture.nativeElement.querySelectorAll('ion-input');
     return Array.from(inputs).some(

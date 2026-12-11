@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
@@ -34,11 +34,9 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
       .createSpy('showMessageWithDetails')
       .and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [
-        BeanInternalShareCodeGeneratorComponent,
-        TranslateModule.forRoot(),
-      ],
+      imports: [BeanInternalShareCodeGeneratorComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: BeanCommands, useValue: { shareCode } },
         {

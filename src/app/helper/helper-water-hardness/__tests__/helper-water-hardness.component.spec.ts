@@ -4,7 +4,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { HelperWaterHardnessComponent } from '../helper-water-hardness.component';
 
@@ -14,8 +14,8 @@ describe('HelperWaterHardnessComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot(), HelperWaterHardnessComponent],
-      providers: [provideZonelessChangeDetection()],
+      imports: [HelperWaterHardnessComponent],
+      providers: [provideTranslateService(), provideZonelessChangeDetection()],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     }).compileComponents();
 

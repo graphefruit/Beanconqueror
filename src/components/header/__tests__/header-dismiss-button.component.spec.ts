@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { HeaderDismissButtonComponent } from '../header-dismiss-button.component';
 
 describe('HeaderDismissButtonComponent', () => {
   it('is named Back and reports a click', async () => {
-    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const fixture = TestBed.createComponent(HeaderDismissButtonComponent);
     await fixture.whenStable();
     let dismissed = 0;

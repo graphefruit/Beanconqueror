@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Graph } from '../../classes/graph/graph';
 import { Mill } from '../../classes/mill/mill';
@@ -83,8 +83,8 @@ describe('the options button of a list entry', () => {
       Platform,
     ].map((provide) => ({ provide, useValue: {} }));
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         ...unused,
         {
           provide: UISettingsStorage,

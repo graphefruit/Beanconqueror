@@ -5,7 +5,7 @@ import { ModalController } from '@ionic/angular';
 import { defineCustomElement as defineSegmentButton } from '@ionic/core/components/ion-segment-button.js';
 import { defineCustomElement as defineSegment } from '@ionic/core/components/ion-segment.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { NgxStarsComponent } from 'ngx-stars';
 
 import en from '../../../../assets/i18n/en.json';
@@ -55,8 +55,9 @@ describe('BeansDetailComponent', () => {
     storedSettings.set(settings);
 
     TestBed.configureTestingModule({
-      imports: [BeansDetailComponent, TranslateModule.forRoot()],
+      imports: [BeansDetailComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: ModalController,

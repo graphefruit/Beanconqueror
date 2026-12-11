@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { homeNavItems, HomeTab } from '../../../app/home/home-nav';
 import en from '../../../assets/i18n/en.json';
@@ -18,7 +18,8 @@ describe('NavRailComponent', () => {
 
   function open(selected: HomeTab | undefined, complete = true): HTMLElement {
     TestBed.configureTestingModule({
-      imports: [NavRailComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [NavRailComponent],
     });
     TestBed.overrideComponent(NavRailComponent, {
       add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },

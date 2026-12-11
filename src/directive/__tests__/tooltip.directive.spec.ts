@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { UIAlert } from '../../services/uiAlert';
 import { TooltipDirective } from '../tooltip.directive';
@@ -25,8 +25,11 @@ describe('TooltipDirective', () => {
     uiAlert = jasmine.createSpyObj<UIAlert>('UIAlert', ['showMessage']);
     uiAlert.showMessage.and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
-      providers: [{ provide: UIAlert, useValue: uiAlert }],
+      imports: [HostComponent],
+      providers: [
+        provideTranslateService(),
+        { provide: UIAlert, useValue: uiAlert },
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {

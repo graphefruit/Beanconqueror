@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { BluetoothTypes } from '../../../../classes/devices/types';
@@ -58,8 +58,9 @@ describe('PreparationConnectedDeviceComponent', () => {
     logError = jasmine.createSpy('error');
     updateSettings = jasmine.createSpy('update').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [PreparationConnectedDeviceComponent, TranslateModule.forRoot()],
+      imports: [PreparationConnectedDeviceComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss, create } },
         { provide: PreparationCommands, useValue: { saveConnectedDevice } },

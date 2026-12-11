@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 
 import { FilePickerWeb } from '@capawesome/capacitor-file-picker/dist/esm/web';
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { createMockUIAlert, createMockUILog } from '../../test-utils';
 import { UIAlert } from '../uiAlert';
@@ -25,8 +25,8 @@ describe('UIGraphHelper', () => {
     ]);
     uiLog = createMockUILog();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: {} },
         { provide: UIAlert, useValue: uiAlert },
         { provide: UIFileHelper, useValue: uiFileHelper },

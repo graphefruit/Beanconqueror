@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Settings } from '../../../classes/settings/settings';
@@ -34,8 +34,9 @@ describe('TimerComponent', () => {
     mockUISettingsStorage.getSettings.and.returnValue(settings);
 
     await TestBed.configureTestingModule({
-      imports: [TimerComponent, TranslateModule.forRoot()],
+      imports: [TimerComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         {
@@ -225,8 +226,9 @@ describe('TimerComponent without zone.js', () => {
     const mockUISettingsStorage = createMockUISettingsStorage();
     mockUISettingsStorage.getSettings.and.returnValue(new Settings());
     await TestBed.configureTestingModule({
-      imports: [TimerComponent, TranslateModule.forRoot()],
+      imports: [TimerComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         {

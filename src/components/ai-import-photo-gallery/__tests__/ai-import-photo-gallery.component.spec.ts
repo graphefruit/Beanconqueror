@@ -7,7 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 
 import { CameraWeb } from '@capacitor/camera/dist/esm/web';
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { UIAlert } from '../../../services/uiAlert';
 import { UIFileHelper } from '../../../services/uiFileHelper';
@@ -43,8 +43,9 @@ describe('AiImportPhotoGalleryComponent', () => {
     mockUILog = createMockUILog();
 
     await TestBed.configureTestingModule({
-      imports: [AiImportPhotoGalleryComponent, TranslateModule.forRoot()],
+      imports: [AiImportPhotoGalleryComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: mockModalCtrl },
         { provide: UIImage, useValue: mockUIImage },

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Brew } from '../../../classes/brew/brew';
@@ -136,8 +136,8 @@ describe('MillInformationCardComponent - what the brews add up to', () => {
     );
 
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: UIBrewStorage, useValue: brews },
         { provide: BeanStore, useValue: { byUuid: signal(beans) } },
         {
@@ -263,8 +263,8 @@ describe('MillInformationCardComponent - actions on a stored grinder', () => {
     image = jasmine.createSpyObj<UIImage>('UIImage', ['viewPhotos']);
     const settings = new Settings();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: UIMillHelper, useValue: helper },
         { provide: MillCommands, useValue: commands },
         { provide: UIImage, useValue: image },

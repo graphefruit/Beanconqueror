@@ -8,7 +8,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Settings } from '../../../../classes/settings/settings';
 import { LogLevel } from '../../../../enums/logs/log-level';
@@ -298,8 +298,9 @@ describe('LogTextComponent', () => {
     let read: () => void;
     const logs = [entry('Now')];
     TestBed.configureTestingModule({
-      imports: [LogTextComponent, TranslateModule.forRoot()],
+      imports: [LogTextComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: UILog,

@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../../../classes/bean/bean';
 import { GreenBean } from '../../../../../classes/green-bean/green-bean';
@@ -22,8 +22,9 @@ describe('BeanDetailSortInformationComponent', () => {
   beforeEach(() => {
     settings = new Settings();
     TestBed.configureTestingModule({
-      imports: [BeanDetailSortInformationComponent, TranslateModule.forRoot()],
+      imports: [BeanDetailSortInformationComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: UISettingsStorage,
