@@ -42,7 +42,7 @@ import { srText } from './sr-text';
  * "Profil teilen": a QR code of the link, sharing or copying the link and
  * saving it as a file. The link holds name, dose, temperature and stages
  * behind "#", no notes, author, device or account data; nothing of it is
- * tracked. The file keeps everything, it is the person's own copy.
+ * tracked. The file holds that same link.
  */
 @Component({
   selector: 'app-sr-share-sheet',

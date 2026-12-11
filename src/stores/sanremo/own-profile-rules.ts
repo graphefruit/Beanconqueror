@@ -11,10 +11,9 @@ import {
   decodeBase64,
   decodeYmr1,
   encodeBase64Url,
-  encodeYmr1,
   SanremoLinkError,
-  sanremoProfileLink,
   SanremoRecipe,
+  sharedSanremoLink,
 } from './profile-share';
 
 /**
@@ -157,14 +156,14 @@ export function readSanremoLink(text: string): SanremoImport {
 
 const FILE_KIND = 'sanremo-you-profile';
 
-/** The file "Save as file" writes: readable JSON with the link, which holds all of it. */
+/**
+ * The file "Save as file" writes: readable JSON with the shared link. Android
+ * hands it to the share sheet, so it holds no more than the link; the full
+ * profile stays in the app and its backups.
+ */
 export function sanremoProfileFile(recipe: SanremoRecipe): string {
   return JSON.stringify(
-    {
-      kind: FILE_KIND,
-      name: recipe.name,
-      link: sanremoProfileLink(encodeYmr1(recipe)),
-    },
+    { kind: FILE_KIND, name: recipe.name, link: sharedSanremoLink(recipe) },
     null,
     2,
   );

@@ -133,8 +133,9 @@ export function sanremoProfileLink(token: string): string {
 }
 
 /**
- * The link people pass on: author and notes are typed freely and may name
- * people, so they stay out; old links that hold them still read.
+ * The link people pass on: name, dose, temperature and stages. Author and
+ * notes (from imported links, or a library profile's description) stay out,
+ * as the share note says; old links that hold them still read.
  */
 export function sharedSanremoLink(recipe: SanremoRecipe): string {
   return sanremoProfileLink(encodeYmr1({ ...recipe, author: '', notes: '' }));

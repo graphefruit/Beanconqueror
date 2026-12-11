@@ -309,8 +309,9 @@ describe('Sanremo profile sheets', () => {
       expect(JSON.parse(json)).toEqual(jasmine.objectContaining({ link }));
     });
 
-    it('links only the fields the note names, never author or notes', async () => {
+    it('links and saves only the fields the note names, never author or notes', async () => {
       share.shareLink.and.resolveTo(true);
+      share.shareFile.and.resolveTo(true);
       const { fixture, element } = await render(SrShareSheetComponent, {
         recipe: {
           ...RECIPE,
@@ -333,6 +334,16 @@ describe('Sanremo profile sheets', () => {
           brewTempC: 93.5,
         }),
       );
+      const shared = share.shareLink.calls.mostRecent().args[0];
+      buttons(element, 'Copy link').click();
+      expect(copyToClipboard.calls.mostRecent().args[0]).toBe(shared);
+      buttons(element, 'Save as file').click();
+      await fixture.whenStable();
+      const data = share.shareFile.calls.mostRecent().args[1];
+      const json = new TextDecoder().decode(
+        Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0)),
+      );
+      expect(JSON.parse(json).link).toBe(shared);
       expect(textOf(element.querySelector('.sr-note'))).toBe(
         'The link holds the name, dose, brew temperature and stages – no notes, device or personal data.',
       );
