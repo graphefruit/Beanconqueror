@@ -1,6 +1,7 @@
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IGrindScale } from '../../interfaces/mill/iMill';
 import { numberText, stepDecimals } from '../core/number-text';
+import { pluralKey } from '../core/plural-key';
 import { TranslatedText } from '../delete-rules';
 
 /**
@@ -269,10 +270,7 @@ export function grindExample(
     case 'turns': {
       const parts = turnParts(value, scale);
       return {
-        key:
-          parts.turn === 1
-            ? 'MILL_SCALE_EXAMPLE_TURNS_ONE'
-            : 'MILL_SCALE_EXAMPLE_TURNS',
+        key: pluralKey('MILL_SCALE_EXAMPLE_TURNS', parts.turn, language),
         params: { value: formatGrind(value, scale), ...parts },
       };
     }

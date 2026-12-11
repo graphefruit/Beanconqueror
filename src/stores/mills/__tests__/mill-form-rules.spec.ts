@@ -205,7 +205,7 @@ describe('mill form rules', () => {
       expect(scaleExample(J_MAX, J_MAX, 'en')).toEqual({
         key: 'MILL_SCALE_EXAMPLE_MODEL',
         example: {
-          key: 'MILL_SCALE_EXAMPLE_TURNS',
+          key: 'MILL_SCALE_EXAMPLE_TURNS_OTHER',
           params: { value: '2.4.4', turn: 2, number: 4, tick: 4 },
         },
       });

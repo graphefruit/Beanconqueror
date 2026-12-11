@@ -62,7 +62,7 @@ describe('MillScaleComponent', () => {
       MILL_SCALE_EXAMPLE: 'Example: {{example}}',
       MILL_SCALE_EXAMPLE_MODEL: 'Example from the {{model}}: {{example}}',
       MILL_SCALE_EXAMPLE_NUMBER: '“{{value}}”, smaller is finer',
-      MILL_SCALE_EXAMPLE_TURNS:
+      MILL_SCALE_EXAMPLE_TURNS_OTHER:
         '“{{value}}” = {{turn}} turns, number {{number}}, mark {{tick}}',
       MILL_SCALE_SHOW_BREWS_ONE: 'Show {{count}} brew',
       MILL_SCALE_SHOW_BREWS_OTHER: 'Show {{count}} brews',
