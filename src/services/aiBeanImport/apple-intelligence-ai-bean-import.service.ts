@@ -204,7 +204,7 @@ export class AppleIntelligenceAIBeanImportService {
     this.uiLog.log('Detected language: ' + detectedLanguage);
 
     // Step 4: Get languages for examples
-    const userLanguage = this.translate.currentLang;
+    const userLanguage = this.translate.getCurrentLang() ?? 'en';
     const languagesToUse = this.getLanguagesToUse(
       detectedLanguage,
       userLanguage,

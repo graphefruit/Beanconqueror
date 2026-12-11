@@ -1,6 +1,6 @@
 import { inject, Service } from '@angular/core';
 
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateLoader, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
 export interface MergedExamples {
@@ -36,6 +36,7 @@ const EXAMPLE_KEYS: (keyof MergedExamples)[] = [
 @Service()
 export class AIImportExamplesService {
   private readonly translate = inject(TranslateService);
+  private readonly loader = inject(TranslateLoader);
 
   /**
    * Load and merge examples for the given languages.
@@ -65,9 +66,8 @@ export class AIImportExamplesService {
     lang: string,
   ): Promise<Record<string, string[]> | null> {
     try {
-      // Use the translate loader directly to get translations for a specific language
       const translations = await firstValueFrom(
-        this.translate.currentLoader.getTranslation(lang),
+        this.loader.getTranslation(lang),
       );
       const examples = translations?.AI_IMPORT_PROMPT_EXAMPLES;
 
@@ -108,7 +108,7 @@ export class AIImportExamplesService {
     for (const lang of this.translate.getLangs()) {
       try {
         const translations = await firstValueFrom(
-          this.translate.currentLoader.getTranslation(lang),
+          this.loader.getTranslation(lang),
         );
         const langDetect = translations?.AI_IMPORT_LANG_DETECT as any;
         const keywords = langDetect?.KEYWORDS?.trim();

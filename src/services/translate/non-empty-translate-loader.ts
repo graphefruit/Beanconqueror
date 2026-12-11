@@ -1,7 +1,12 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Provider } from '@angular/core';
 
-import { TranslateLoader, TranslationObject } from '@ngx-translate/core';
+import {
+  provideTranslateLoader,
+  provideTranslateService,
+  TranslateLoader,
+  TranslationObject,
+} from '@ngx-translate/core';
 import { map, Observable } from 'rxjs';
 
 /**
@@ -64,4 +69,13 @@ export class NonEmptyTranslateLoader implements TranslateLoader {
       .get<TranslationObject>(`./assets/i18n/${lang}.json`)
       .pipe(map((loaded) => withPluralForms(dropEmptyTranslations(loaded))));
   }
+}
+
+/** English until the app sets the language of the settings; English fills every missing text. */
+export function provideAppTranslation(): Provider[] {
+  return provideTranslateService({
+    lang: 'en',
+    fallbackLang: 'en',
+    loader: provideTranslateLoader(NonEmptyTranslateLoader),
+  });
 }

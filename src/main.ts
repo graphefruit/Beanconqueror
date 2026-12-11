@@ -10,10 +10,6 @@ import { provideRouter, RouteReuseStrategy } from '@angular/router';
 import { IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
 
 import { Capacitor } from '@capacitor/core';
-import {
-  provideTranslateLoader,
-  provideTranslateService,
-} from '@ngx-translate/core';
 
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
@@ -22,7 +18,7 @@ import { changeDetectionProviders } from './classes/angular/check-no-changes';
 import { provideErrorReporting } from './classes/angular/error-reporting';
 import { showStartFailure } from './classes/angular/start-failure';
 import { environment } from './environments/environment';
-import { NonEmptyTranslateLoader } from './services/translate/non-empty-translate-loader';
+import { provideAppTranslation } from './services/translate/non-empty-translate-loader';
 
 if (environment.production) {
   enableProdMode();
@@ -34,14 +30,7 @@ bootstrapApplication(AppComponent, {
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideErrorReporting(),
     provideHttpClient(withXhr(), withInterceptorsFromDi()),
-    provideTranslateService({
-      // The app will set the user-preferred language later, this is just a default
-      lang: 'en',
-      // The app will never change the fallback language
-      fallbackLang: 'en',
-
-      loader: provideTranslateLoader(NonEmptyTranslateLoader),
-    }),
+    provideAppTranslation(),
     provideRouter(routes),
     ...changeDetectionProviders(environment, Capacitor.isNativePlatform()),
     provideIonicAngular({

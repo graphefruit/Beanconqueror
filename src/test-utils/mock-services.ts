@@ -1,14 +1,7 @@
 import { TranslateService } from '@ngx-translate/core';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY } from 'rxjs';
 
-/** The loader is a plain spy object, not a TranslateLoader with methods. */
-export type MockTranslateService = Omit<
-  jasmine.SpyObj<TranslateService>,
-  'currentLang' | 'currentLoader'
-> & {
-  currentLang: string;
-  currentLoader: { getTranslation: jasmine.Spy };
-};
+export type MockTranslateService = jasmine.SpyObj<TranslateService>;
 
 /**
  * Create a mock TranslateService for testing.
@@ -16,22 +9,15 @@ export type MockTranslateService = Omit<
 export function createMockTranslateService(
   translations: Record<string, any> = {},
 ): MockTranslateService {
-  const loaderSpy = jasmine.createSpyObj('TranslateLoader', ['getTranslation']);
-  loaderSpy.getTranslation.and.callFake((lang: string) => {
-    return of(translations[lang] || {});
-  });
-
-  const spy = jasmine.createSpyObj('TranslateService', [
+  const spy = jasmine.createSpyObj<TranslateService>('TranslateService', [
     'instant',
     'getLangs',
     'getCurrentLang',
-  ]) as MockTranslateService;
+  ]);
 
   spy.instant.and.callFake((key: string) => translations[key] || key);
   spy.getLangs.and.returnValue([]);
   spy.getCurrentLang.and.returnValue('en');
-  spy.currentLang = 'en';
-  spy.currentLoader = loaderSpy;
 
   return spy;
 }
