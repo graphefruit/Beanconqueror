@@ -5,7 +5,7 @@ export interface IOSAdvertisingData {
   kCBAdvDataManufacturerData?: ArrayBuffer;
   kCBAdvDataServiceUUIDs?: string[];
   kCBAdvDataIsConnectable?: boolean;
-  kCBAdvDataServiceData?: { [k: string]: ArrayBuffer };
+  kCBAdvDataServiceData?: Record<string, ArrayBuffer>;
 }
 
 export interface LimitedPeripheralData {

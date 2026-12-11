@@ -9,7 +9,7 @@ export class BrewFlow {
   public waterDispensed: Array<IBrewWaterDispensedFlow>;
   public waterDispensedFlowSecond: Array<IBrewWaterDispensedFlow>;
   public brewbyweight: Array<IBrewByWeight>;
-  public customMetrics: { [key: string]: Array<IBrewCustomMetric> };
+  public customMetrics: Record<string, Array<IBrewCustomMetric>>;
   public customAxes: Array<IBrewCustomAxis>;
 
   constructor() {

@@ -1216,11 +1216,6 @@
       "count": 5
     }
   },
-  "src/classes/brew/brewFlow.ts": {
-    "@typescript-eslint/consistent-indexed-object-style": {
-      "count": 1
-    }
-  },
   "src/classes/brew/preparationDeviceBrew.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -1342,11 +1337,6 @@
       "count": 3
     },
     "no-var": {
-      "count": 1
-    }
-  },
-  "src/classes/devices/ble.types.ts": {
-    "@typescript-eslint/consistent-indexed-object-style": {
       "count": 1
     }
   },
