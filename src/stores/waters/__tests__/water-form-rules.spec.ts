@@ -47,6 +47,18 @@ describe('waterDraft', () => {
     expect(draft.general_hardness_type).toBe('UNKNOWN');
   });
 
+  it('shows a stored value with the decimal sign of the language, without grouping', () => {
+    const draft = waterDraft(
+      stored({ general_hardness: 8.5, tds: 1250 }),
+      'de',
+    );
+    expect(draft.general_hardness).toBe('8,5');
+    expect(draft.tds).toBe('1250');
+    expect(
+      waterDraft(stored({ general_hardness: 8.5 }), 'en').general_hardness,
+    ).toBe('8.5');
+  });
+
   it('starts a new water empty', () => {
     const draft = waterDraft(undefined);
     expect(draft.name).toBe('');
@@ -67,6 +79,12 @@ describe('parseAmount', () => {
 });
 
 describe('savedWater', () => {
+  it('keeps a value shown with a decimal comma exactly as stored when it was not changed', () => {
+    const water = stored({ general_hardness: 8.5 });
+    const fields = savedWater(waterDraft(water, 'de'), water, 'de');
+    expect(fields.general_hardness).toBe(8.5);
+  });
+
   it('writes what was changed and keeps an unchanged value exactly as stored', () => {
     // A value stored as text by an old version stays as it is.
     const water = stored({
