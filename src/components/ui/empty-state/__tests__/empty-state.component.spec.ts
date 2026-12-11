@@ -53,4 +53,37 @@ describe('EmptyStateComponent', () => {
     expect(title.id).toBe('mill-pane-title');
     expect(title.nextElementSibling.tagName).toBe('P');
   });
+
+  it('offers a reset as the main button, a sentence about the archive before it', async () => {
+    fixture.componentRef.setInput('text', 'Keine Treffer für „Siphon“.');
+    fixture.componentRef.setInput(
+      'note',
+      '1 passende Zubereitung liegt im Archiv.',
+    );
+    fixture.componentRef.setInput('action', 'Filter zurücksetzen');
+    fixture.componentRef.setInput('main', true);
+    await settle();
+    let acted = 0;
+    fixture.componentInstance.acted.subscribe(() => acted++);
+
+    expect(element().querySelector('button.outline')).toBeNull();
+    const button = element().querySelector<HTMLElement>('ion-button.main');
+    expect(button.textContent.trim()).toBe('Filter zurücksetzen');
+    expect(button.getAttribute('expand')).toBe('block');
+    button.click();
+    expect(acted).toBe(1);
+
+    const note = element().querySelector('p.note');
+    expect(note.textContent.trim()).toBe(
+      '1 passende Zubereitung liegt im Archiv.',
+    );
+    expect(note.previousElementSibling.textContent).toBe(
+      'Keine Treffer für „Siphon“.',
+    );
+    expect(note.nextElementSibling).toBe(button);
+  });
+
+  it('has no sentence about the archive unless given', () => {
+    expect(element().querySelector('p.note')).toBeNull();
+  });
 });

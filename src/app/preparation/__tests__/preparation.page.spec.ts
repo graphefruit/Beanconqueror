@@ -22,6 +22,7 @@ import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
+import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly, toPlainData } from '../../../stores/core/read-only';
 import { PreparationActionRunner } from '../../../stores/preparations/preparation-action-runner';
@@ -55,6 +56,7 @@ describe('PreparationPage', () => {
   let announce: jasmine.Spy;
   let update: jasmine.Spy;
   let uiAlert: jasmine.SpyObj<UIAlert>;
+  let toast: jasmine.SpyObj<UIToast>;
   let fixture: ComponentFixture<PreparationPage>;
 
   beforeEach(() => {
@@ -98,12 +100,18 @@ describe('PreparationPage', () => {
       });
     uiAlert = jasmine.createSpyObj<UIAlert>('UIAlert', ['showMessage']);
     uiAlert.showMessage.and.resolveTo();
+    toast = jasmine.createSpyObj<UIToast>('UIToast', [
+      'showUndoToast',
+      'announceUndone',
+    ]);
+    toast.showUndoToast.and.resolveTo(false);
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
         { provide: PreparationStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings, update } },
         { provide: UIAlert, useValue: uiAlert },
+        { provide: UIToast, useValue: toast },
         { provide: UIPreparationHelper, useValue: helper },
         { provide: PreparationActionRunner, useValue: { hidden } },
         { provide: PreparationMenu, useValue: menu },
@@ -220,16 +228,28 @@ describe('PreparationPage', () => {
     const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
       sort: 'name',
       reversed: false,
-      show: 'all',
+      only: [],
       picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
     });
 
     await page().openFilter();
 
-    const model = open.calls.mostRecent().args[2];
-    expect(model.shows.map((show) => show.count)).toEqual([2, 2, 4]);
-    expect(model.result(model.defaults)).toBe('PREPARATION_LIST_COUNT_OTHER');
-    expect(kinds()).toEqual(['card:Espresso', 'card:Espresso old']);
+    const [, , model, start] = open.calls.mostRecent().args;
+    expect(start).toEqual({
+      sort: 'lastUsed',
+      reversed: false,
+      only: [],
+      picked: [],
+    });
+    expect(model.only).toEqual([
+      { value: 'archive', label: 'PREPARATION_LIST_SHOW_ARCHIVE', count: 2 },
+    ]);
+    expect(model.result(start)).toBe('PREPARATION_LIST_COUNT_OTHER');
+    expect(kinds()).toEqual([
+      'card:Espresso',
+      'archiveHead:archive-head',
+      'card:Espresso old',
+    ]);
     expect(settings().preparation_sort.OPEN).toEqual({
       sort_after: PREPARATION_SORT_AFTER.NAME,
       sort_order: PREPARATION_SORT_ORDER.ASCENDING,
@@ -265,7 +285,7 @@ describe('PreparationPage', () => {
     spyOn(FilterSheetComponent, 'open').and.resolveTo({
       sort: 'brews',
       reversed: false,
-      show: 'archive',
+      only: ['archive'],
       picked: [],
     });
     await page().openFilter();
@@ -273,6 +293,24 @@ describe('PreparationPage', () => {
       jasmine.objectContaining({ sort: 'name', show: 'active' }),
     );
     expect(uiAlert.showMessage.calls.count()).toBe(1);
+  });
+
+  it('shows the archive once the sheet ticks it, and offers no box where the settings hide it', async () => {
+    const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
+      sort: 'lastUsed',
+      reversed: false,
+      only: ['archive'],
+      picked: [],
+    });
+    await page().openFilter();
+    expect(kinds()).toEqual(['card:Espresso old', 'card:Moka']);
+
+    await page().openFilter();
+    expect(open.calls.mostRecent().args[3].only).toEqual(['archive']);
+
+    settings.set({ ...settings(), show_archived_preparations: false });
+    await page().openFilter();
+    expect(open.calls.mostRecent().args[2].only).toEqual([]);
   });
 
   it('changes nothing when the sheet is closed', async () => {
@@ -286,7 +324,9 @@ describe('PreparationPage', () => {
     expect(page().searchable()).toBeFalse();
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_EMPTY',
+      note: '',
       action: 'PREPARATION_LIST_ADD_FIRST',
+      main: false,
       live: false,
     });
     await page().emptyAction();
@@ -303,23 +343,66 @@ describe('PreparationPage', () => {
     ]);
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_EMPTY',
+      note: '',
       action: 'PREPARATION_LIST_ADD_FIRST',
+      main: false,
       live: false,
     });
     await page().emptyAction();
     expect(helper.addPreparation.calls.count()).toBe(1);
   });
 
-  it('says when nothing is found and resets the filters from there', async () => {
+  it('says when nothing is found and resets the filters from there, with undo', async () => {
     page().search('nothing');
-    expect(page().empty()).toEqual(
-      jasmine.objectContaining({
-        text: 'PREPARATION_LIST_NO_HITS',
-        live: true,
-      }),
-    );
+    expect(page().empty()).toEqual({
+      text: 'PREPARATION_LIST_NO_HITS',
+      note: '',
+      action: 'LIST_FILTER_RESET_ALL',
+      main: true,
+      live: true,
+    });
     await page().emptyAction();
     expect(page().query()).toBe('');
+    expect(toast.showUndoToast.calls.allArgs()).toEqual([
+      [
+        'LIST_FILTER_RESET_UNDO',
+        undefined,
+        jasmine.objectContaining({ until: jasmine.anything() }),
+      ],
+    ]);
+    expect(toast.announceUndone.calls.count()).toBe(0);
+  });
+
+  it('brings the search and the filters back when the reset is undone', async () => {
+    toast.showUndoToast.and.resolveTo(true);
+    page().search('nothing');
+    await page().emptyAction();
+    await fixture.whenStable();
+    expect(page().query()).toBe('nothing');
+    expect(toast.announceUndone.calls.count()).toBe(1);
+  });
+
+  it('says in a sentence when the archive holds methods that match', async () => {
+    spyOn(FilterSheetComponent, 'open').and.resolveTo({
+      sort: 'lastUsed',
+      reversed: false,
+      only: [],
+      picked: [PREPARATION_STYLE_TYPE.PERCOLATION],
+    });
+    await page().openFilter();
+
+    // No archive row beside the empty list: the sentence says it.
+    expect(kinds()).toEqual([]);
+    expect(page().empty()).toEqual({
+      text: 'PREPARATION_LIST_NONE_SHOWN',
+      note: 'PREPARATION_LIST_ARCHIVE_MATCHES_ONE',
+      action: 'LIST_FILTER_RESET_ALL',
+      main: true,
+      live: true,
+    });
+
+    settings.set({ ...settings(), show_archived_preparations: false });
+    expect(page().empty().note).toBe('');
   });
 
   it('opens one card at a time', () => {
