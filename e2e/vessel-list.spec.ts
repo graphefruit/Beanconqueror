@@ -24,7 +24,7 @@ import {
 /**
  * The vessels in the profile (V5 T13): a list like the waters, adding and
  * editing in a form whose change every brew with the vessel shows at once,
- * deleting one with brews only after the question that names them, or
+ * deleting one only after a question, with brews the one that names them, or
  * archiving it instead, and merging a typo into the vessel it means.
  */
 
@@ -164,7 +164,19 @@ test('deleting a vessel with brews asks first: cancel, archive instead, or reset
   expect(await listNames(page)).toEqual([VESSELS.typo, VESSELS.mug]);
 
   await page.getByRole('button', { name: /^Archive, 2 vessels$/ }).click();
+  // The archive as in the other lists: its chip with the count, and "+".
+  await expect(page.getByText('2 of 4 vessels')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Add vessel', exact: true }),
+  ).toBeVisible();
   await cardAction(page, VESSELS.carafe, 'Delete');
+  // Archived already: nothing to archive instead.
+  await expect(
+    page.getByRole('button', { name: 'Delete anyway' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Archive instead' }),
+  ).toHaveCount(0);
   await page.getByRole('button', { name: 'Delete anyway' }).click();
   await expect(toast(page, `“${VESSELS.carafe}” deleted`)).toBeVisible();
   await toastButton(page, `“${VESSELS.carafe}” deleted`, 'Close').click();
@@ -176,12 +188,21 @@ test('deleting a vessel with brews asks first: cancel, archive instead, or reset
   expect(await storedBrewVessels(page)).not.toContain(carafe.config.uuid);
 });
 
-test('a vessel without brews is deleted with Undo, without a question', async ({
+test('a vessel without brews is deleted after the plain question, with Undo', async ({
   page,
 }) => {
   await startWithVessels(page);
+  const question = page
+    .getByRole('alertdialog')
+    .filter({ hasText: `Delete “${VESSELS.mug}”?` });
 
   await cardAction(page, VESSELS.mug, 'Delete');
+  await question.getByRole('button', { name: 'No' }).click();
+  await dialogsClosed(page);
+  expect(await listNames(page)).toContain(VESSELS.mug);
+
+  await cardAction(page, VESSELS.mug, 'Delete');
+  await question.getByRole('button', { name: 'Yes' }).click();
   await expect(toast(page, `“${VESSELS.mug}” deleted`)).toBeVisible();
   expect(await listNames(page)).toEqual([VESSELS.carafe, VESSELS.typo]);
   await toastButton(page, `“${VESSELS.mug}” deleted`, 'Undo').click();

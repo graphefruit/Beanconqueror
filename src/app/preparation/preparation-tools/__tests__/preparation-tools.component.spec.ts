@@ -344,6 +344,7 @@ describe('PreparationToolsComponent', () => {
         titlePlural: 'PREPARATION_TOOL_DELETE_SHEET_TITLE',
         textPlural: 'PREPARATION_TOOL_DELETE_SHEET_TEXT',
         params: { name: 'Paper', seconds: 8 },
+        archived: false,
       });
     });
 

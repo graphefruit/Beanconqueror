@@ -202,7 +202,7 @@ export class PreparationMenu {
         // on then, not once the deletion is done.
         const result = await this.runner.delete(
           ref,
-          (count) => this.askDelete(count),
+          (count) => this.askDelete(count, preparation.finished),
           gone,
         );
         if (result === 'archived') {
@@ -325,12 +325,12 @@ export class PreparationMenu {
     return power;
   }
 
-  private askDelete(brews: number): Promise<DeleteChoice> {
+  private askDelete(brews: number, archived: boolean): Promise<DeleteChoice> {
     return DeleteSheetComponent.ask(
       this.modalController,
       this.translate,
       this.tabletLayout.tablet(),
-      { brews, deletePlural: 'PREPARATION_LIST_DELETE_SHEET_DELETE' },
+      { brews, deletePlural: 'PREPARATION_LIST_DELETE_SHEET_DELETE', archived },
     );
   }
 }

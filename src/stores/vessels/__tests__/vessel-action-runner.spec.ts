@@ -20,6 +20,7 @@ describe('VesselActionRunner', () => {
   let runner: VesselActionRunner;
   let deletes: jasmine.SpyObj<DeleteCommands>;
   let analytics: jasmine.SpyObj<UIAnalytics>;
+  let alert: jasmine.SpyObj<UIAlert>;
 
   function step<T = boolean>(name: string, result: T = true as T) {
     return () => {
@@ -56,11 +57,16 @@ describe('VesselActionRunner', () => {
       steps.push(`undo offered ${key} ${params.name}`);
       return Promise.resolve(false);
     });
-    const alert = jasmine.createSpyObj<UIAlert>('UIAlert', [
+    alert = jasmine.createSpyObj<UIAlert>('UIAlert', [
       'showMessage',
+      'showConfirm',
       'withLoadingSpinner',
     ]);
     alert.withLoadingSpinner.and.callFake(async (action) => action());
+    alert.showConfirm.and.callFake((key, title, translate, params) => {
+      steps.push(`asked ${key} ${title} ${params?.name as string}`);
+      return Promise.resolve('YES');
+    });
     analytics = jasmine.createSpyObj<UIAnalytics>('UIAnalytics', [
       'trackEvent',
     ]);
@@ -87,17 +93,31 @@ describe('VesselActionRunner', () => {
     runner = TestBed.inject(VesselActionRunner);
   });
 
-  it('deletes a vessel without brews once Undo is gone, unasked and untracked', async () => {
+  it('deletes a vessel without brews after the plain question, once Undo is gone, untracked', async () => {
     const ask = jasmine.createSpy('ask');
 
     expect(await runner.delete(CARAFE, ask)).toBe('deleted');
 
     expect(ask).not.toHaveBeenCalled();
     expect(steps).toEqual([
+      'asked VESSEL.DELETE_QUESTION SURE_QUESTION Carafe',
       'undo offered VESSEL.DELETED_UNDO Carafe',
       'delete',
     ]);
     expect(analytics.trackEvent.calls.count()).toBe(0);
+  });
+
+  it('keeps a vessel without brews when the question is declined', async () => {
+    alert.showConfirm.and.resolveTo('NO');
+    const hidden = jasmine.createSpy('hidden');
+
+    expect(await runner.delete(CARAFE, jasmine.createSpy('ask'), hidden)).toBe(
+      'cancelled',
+    );
+
+    expect(steps).toEqual([]);
+    expect(hidden).not.toHaveBeenCalled();
+    expect(runner.hidden().size).toBe(0);
   });
 
   it('asks with the number of its brews and backs up before deleting', async () => {
@@ -109,6 +129,7 @@ describe('VesselActionRunner', () => {
     expect(await runner.delete(CARAFE, ask)).toBe('deleted');
 
     expect(ask).toHaveBeenCalledWith(312);
+    expect(alert.showConfirm.calls.count()).toBe(0);
     expect(steps).toEqual([
       'backup',
       'undo offered VESSEL.DELETED_UNDO Carafe',

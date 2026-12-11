@@ -260,6 +260,7 @@ export class PreparationToolsComponent {
         titlePlural: 'PREPARATION_TOOL_DELETE_SHEET_TITLE',
         textPlural: 'PREPARATION_TOOL_DELETE_SHEET_TEXT',
         params: { name: tool.name, seconds: this.uiToast.undoSeconds() },
+        archived: tool.archived,
       },
     );
   }
