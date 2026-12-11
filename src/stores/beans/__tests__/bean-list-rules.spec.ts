@@ -148,6 +148,28 @@ describe('bean list view', () => {
     expect(result.shown).toBe(3);
   });
 
+  it('keeps the bag the portions came from, and archived portions, on cards of their own', () => {
+    // Freezing gives the original bag the group id of its portions.
+    const beans = [
+      bean('original', { frozenGroupId: 'bag' }),
+      bean('used', {
+        finished: true,
+        frozenDate: FROZEN,
+        frozenGroupId: 'bag',
+      }),
+      bean('p1', { frozenDate: FROZEN, frozenGroupId: 'bag' }),
+      bean('p2', { frozenDate: FROZEN, frozenGroupId: 'bag' }),
+    ];
+    const result = beanListRows(beans, { query: 'x', states: [] });
+
+    expect(result.rows.map((row) => [row.key, row.portions.length])).toEqual([
+      ['original', 0],
+      ['used', 0],
+      ['group-bag', 2],
+    ]);
+    expect(result.rows[2].bean.config.uuid).toBe('p1');
+  });
+
   it('counts the filters set: favourites, states and each property', () => {
     const none: IBeanPageFilter = {
       favourite: false,

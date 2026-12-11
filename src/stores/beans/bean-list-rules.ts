@@ -126,7 +126,9 @@ function frozenBags<T extends ListBean>(beans: readonly T[]): BeanRow<T>[] {
     const portions = bean.frozenGroupId
       ? bags.get(bean.frozenGroupId)
       : undefined;
-    if (!portions || portions.length < 2) {
+    // The bag the portions came from and thawed or archived portions keep
+    // the group id, but each has a card of its own.
+    if (!portions || portions.length < 2 || segmentOf(bean) !== 'frozen') {
       rows.push({ key: bean.config.uuid, bean, portions: [] });
     } else if (!done.has(bean.frozenGroupId)) {
       done.add(bean.frozenGroupId);

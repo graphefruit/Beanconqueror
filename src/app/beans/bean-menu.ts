@@ -29,6 +29,7 @@ import moment from 'moment';
 
 import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
+import { storedOrReported } from '../../classes/storedOrReported';
 import { BeanShareComponent } from '../../components/bean-share/bean-share.component';
 import {
   ActionSheetComponent,
@@ -203,9 +204,14 @@ export class BeanMenu {
         BEAN_TRACKING.TITLE,
         BEAN_TRACKING.ACTIONS.UNARCHIVE,
       );
-      await this.beanCommands.unarchive(bean.config.uuid);
-      void this.uiToast.showInfoToast('TOAST_BEAN_UNARCHIVED_SUCCESSFULLY');
-      gone();
+      if (
+        await storedOrReported(this.uiAlert, () =>
+          this.beanCommands.unarchive(bean.config.uuid),
+        )
+      ) {
+        void this.uiToast.showInfoToast('TOAST_BEAN_UNARCHIVED_SUCCESSFULLY');
+        gone();
+      }
     },
     [BEAN_ACTION.FREEZE]: (bean) => this.uiBeanHelper.freezeBean(bean),
     [BEAN_ACTION.UNFREEZE]: async (bean, gone) => {
@@ -277,10 +283,17 @@ export class BeanMenu {
         ? BEAN_TRACKING.ACTIONS.ADD_FAVOURITE
         : BEAN_TRACKING.ACTIONS.REMOVE_FAVOURITE,
     );
-    void this.uiToast.showInfoToast(
-      favourite ? 'TOAST_BEAN_FAVOURITE_ADDED' : 'TOAST_BEAN_FAVOURITE_REMOVED',
-    );
-    await this.beanCommands.setFavourite(bean.config.uuid, favourite);
+    if (
+      await storedOrReported(this.uiAlert, () =>
+        this.beanCommands.setFavourite(bean.config.uuid, favourite),
+      )
+    ) {
+      void this.uiToast.showInfoToast(
+        favourite
+          ? 'TOAST_BEAN_FAVOURITE_ADDED'
+          : 'TOAST_BEAN_FAVOURITE_REMOVED',
+      );
+    }
   }
 
   private async repeatLastOrBestBrew(uuid: string): Promise<void> {

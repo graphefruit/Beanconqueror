@@ -467,8 +467,12 @@ export class BeansPage {
   /** "…" of a card, a long press on it, or a portion of a bag: its sheet. */
   public async more(bean: BeanEntry): Promise<void> {
     this.menuFor.set(bean.config.uuid);
-    const role = await this.menu.pick(bean);
-    this.menuFor.set(null);
+    let role: BeanRole | undefined;
+    try {
+      role = await this.menu.pick(bean);
+    } finally {
+      this.menuFor.set(null);
+    }
     await this.act(bean, role);
   }
 

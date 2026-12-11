@@ -509,6 +509,19 @@ describe('BeanMenu', () => {
       expect(gone).toHaveBeenCalledTimes(1);
     });
 
+    it('say so when taking back or the favourite was not stored', async () => {
+      beans.change([storedBean('alpha', { ...alpha, finished: true })]);
+      beanWrites.and.resolveTo({ saved: false, added: [] });
+      choose(BEAN_ACTION.UNARCHIVE);
+      await open();
+      choose(BEAN_ACTION.TOGGLE_FAVOURITE);
+      await open();
+
+      expect(toast.showInfoToast).not.toHaveBeenCalled();
+      expect(alert.showMessage).toHaveBeenCalledTimes(2);
+      expect(gone).not.toHaveBeenCalled();
+    });
+
     it('thaw a bean without weight at once', async () => {
       beans.change([storedBean('alpha', { ...alpha, ...frozen, weight: 0 })]);
       choose(BEAN_ACTION.UNFREEZE);
