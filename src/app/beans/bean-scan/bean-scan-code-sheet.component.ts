@@ -156,7 +156,8 @@ export class BeanScanCodeSheetComponent {
     });
     await modal.present();
     await modal.querySelector('ion-input')?.setFocus();
-    const { data, role } = await modal.onWillDismiss<string>();
+    // Ionic gives focus back once the sheet is gone; the page moves it only after that.
+    const { data, role } = await modal.onDidDismiss<string>();
     return role === LOADED ? data : undefined;
   }
 
