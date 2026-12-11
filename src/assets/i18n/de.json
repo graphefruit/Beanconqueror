@@ -1,4 +1,13 @@
 {
+    "BREW_BAR": {
+        "NAME": "Brühen",
+        "TARE": "Tara",
+        "RESET": "Zurücksetzen",
+        "RESUME": "Weiter",
+        "START": "Start",
+        "START_NOW": "Jetzt starten",
+        "FINISH": "Fertig"
+    },
     "NAV_HOME": "Home",
     "NAV_SETTINGS": "Einstellungen",
     "NAV_BREWS": "Brühungen",

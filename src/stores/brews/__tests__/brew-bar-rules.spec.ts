@@ -1,0 +1,152 @@
+import {
+  brewBarButtons,
+  brewBarClock,
+  BrewBarInput,
+  brewBarPhase,
+} from '../brew-bar-rules';
+
+const NEW_BREW: BrewBarInput = {
+  started: false,
+  running: false,
+  hasTime: false,
+  listening: false,
+  scale: false,
+  canTare: false,
+  autoStart: false,
+  machine: false,
+  ignoreOffered: false,
+  bloom: false,
+  drip: false,
+  rating: false,
+};
+
+const SCALE = { scale: true, canTare: true } as const;
+const RUNNING = { started: true, running: true, hasTime: true } as const;
+const DONE = { started: true, running: false, hasTime: true } as const;
+
+describe('brew bar rules', () => {
+  describe('brewBarPhase', () => {
+    it('is before the start, waiting for the scale, running and done', () => {
+      expect(brewBarPhase(NEW_BREW)).toBe('before');
+      expect(brewBarPhase({ ...NEW_BREW, listening: true })).toBe('waiting');
+      expect(brewBarPhase({ ...NEW_BREW, ...RUNNING })).toBe('running');
+      expect(brewBarPhase({ ...NEW_BREW, ...DONE })).toBe('done');
+    });
+  });
+
+  describe('brewBarButtons before the start', () => {
+    it('offers only "Start" without a device', () => {
+      expect(brewBarButtons(NEW_BREW)).toEqual({
+        phase: 'before',
+        side: [],
+        main: 'start',
+      });
+    });
+
+    it('offers "Tare" beside "Start" with a scale that tares', () => {
+      expect(brewBarButtons({ ...NEW_BREW, ...SCALE }).side).toEqual(['tare']);
+      expect(
+        brewBarButtons({ ...NEW_BREW, scale: true, canTare: false }).side,
+      ).toEqual([]);
+    });
+
+    it('waits for the scale with "Start timer automatically?"', () => {
+      const input = { ...NEW_BREW, ...SCALE, autoStart: true };
+      expect(brewBarButtons(input).main).toBe('waitForScale');
+      expect(brewBarButtons({ ...input, listening: true })).toEqual({
+        phase: 'waiting',
+        side: ['tare'],
+        main: 'startNow',
+      });
+    });
+
+    it('starts at once without a scale or with a machine that starts', () => {
+      expect(brewBarButtons({ ...NEW_BREW, autoStart: true }).main).toBe(
+        'start',
+      );
+      expect(
+        brewBarButtons({
+          ...NEW_BREW,
+          ...SCALE,
+          autoStart: true,
+          machine: true,
+        }).main,
+      ).toBe('start');
+    });
+
+    it('offers to reset a time the timer holds already', () => {
+      expect(brewBarButtons({ ...NEW_BREW, hasTime: true }).side).toEqual([
+        'reset',
+      ]);
+    });
+  });
+
+  describe('brewBarButtons while the timer runs', () => {
+    it('offers "Done" with the open bloom and first drip times', () => {
+      expect(
+        brewBarButtons({ ...NEW_BREW, ...RUNNING, bloom: true, drip: true }),
+      ).toEqual({ phase: 'running', side: ['bloom', 'drip'], main: 'finish' });
+    });
+
+    it('drops a time once it is taken', () => {
+      expect(
+        brewBarButtons({ ...NEW_BREW, ...RUNNING, bloom: false, drip: true })
+          .side,
+      ).toEqual(['drip']);
+    });
+
+    it('offers tare and ignoring the weight with a scale', () => {
+      expect(
+        brewBarButtons({
+          ...NEW_BREW,
+          ...SCALE,
+          ...RUNNING,
+          ignoreOffered: true,
+          bloom: true,
+        }).side,
+      ).toEqual(['tare', 'ignore', 'bloom']);
+    });
+
+    it('offers ignoring the weight only with the setting and a scale', () => {
+      expect(
+        brewBarButtons({ ...NEW_BREW, ...RUNNING, ignoreOffered: true }).side,
+      ).toEqual([]);
+      expect(
+        brewBarButtons({ ...NEW_BREW, ...SCALE, ...RUNNING }).side,
+      ).toEqual(['tare']);
+    });
+  });
+
+  describe('brewBarButtons after "Done"', () => {
+    it('saves, with reset, resume and the rating beside it', () => {
+      expect(
+        brewBarButtons({ ...NEW_BREW, ...SCALE, ...DONE, rating: true }),
+      ).toEqual({
+        phase: 'done',
+        side: ['reset', 'resume', 'rate'],
+        main: 'save',
+      });
+    });
+
+    it('leaves out the rating when its field is hidden', () => {
+      expect(brewBarButtons({ ...NEW_BREW, ...DONE }).side).toEqual([
+        'reset',
+        'resume',
+      ]);
+    });
+  });
+
+  describe('brewBarClock', () => {
+    it('shows whole seconds with minutes and, from an hour on, hours', () => {
+      expect(brewBarClock(0)).toBe('0:00');
+      expect(brewBarClock(24.9)).toBe('0:24');
+      expect(brewBarClock(725)).toBe('12:05');
+      expect(brewBarClock(3723)).toBe('1:02:03');
+    });
+
+    it('shows 0:00 for no time', () => {
+      expect(brewBarClock(undefined)).toBe('0:00');
+      expect(brewBarClock(-3)).toBe('0:00');
+    });
+  });
+});

@@ -1,0 +1,112 @@
+// One line, 64 high at 100 %: the buttons 48 high, 8 apart, the gutter of
+// the page at the sides (V5 T5 point 4).
+:host {
+  display: block;
+  background: var(--bq-surface-page);
+  box-shadow: 0 -1px 0 var(--bq-border-subtle);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  min-height: 64px;
+  padding: var(--bq-space-2) var(--bq-gutter);
+  box-sizing: border-box;
+}
+
+.side,
+.main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bq-space-1);
+  box-sizing: border-box;
+  min-height: 48px;
+  margin: 0;
+  border-radius: var(--bq-radius-pill);
+  font: inherit;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+
+  ion-icon {
+    flex: none;
+    font-size: 1.5rem;
+    color: inherit;
+  }
+}
+
+// Outlined, as wide as the word; the word stands for the symbol while it fits.
+.side {
+  flex: none;
+  min-width: 48px;
+  padding: 0 var(--bq-space-3);
+  border: 1px solid var(--bq-border-strong);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font-size: var(--bq-type-body);
+  font-weight: 500;
+
+  ion-icon {
+    display: none;
+  }
+
+  &:active {
+    background: var(--bq-surface-mid);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--bq-text-primary);
+    background: var(--bq-text-primary);
+    color: var(--bq-surface-page);
+  }
+}
+
+.no-words .side {
+  width: 48px;
+  padding: 0;
+
+  ion-icon {
+    display: block;
+  }
+
+  .word {
+    display: none;
+  }
+}
+
+// The one main action in coral fills the rest.
+.main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--bq-space-4);
+  border: 0;
+  background: var(--ion-color-accent);
+  color: var(--ion-color-accent-contrast);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+
+  > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &:active {
+    opacity: 0.85;
+  }
+}
+
+.clock {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-clock .clock {
+  display: none;
+}

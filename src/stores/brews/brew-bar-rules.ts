@@ -1,0 +1,102 @@
+/**
+ * The buttons of the bar "Brewing" at the foot of the brew form (V5 T5/T6):
+ * always one line, the main button last. Pure, so the live view and the
+ * import of a shot show the same buttons for the same state.
+ */
+
+import type {
+  BrewBarButtons,
+  BrewBarPhase,
+  BrewBarSide,
+} from '../../components/ui/brew-bar/brew-bar.component';
+
+/** What the bar shows its buttons from. */
+export interface BrewBarInput {
+  readonly started: boolean;
+  readonly running: boolean;
+  /** The timer holds a time, e.g. of a brew that is edited. */
+  readonly hasTime: boolean;
+  /** The timer waits for the weight on the scale to start. */
+  readonly listening: boolean;
+  readonly scale: boolean;
+  readonly canTare: boolean;
+  /** "Start timer automatically?" is on for the connected scale. */
+  readonly autoStart: boolean;
+  /** A connected machine starts the brew, so "Start" starts it. */
+  readonly machine: boolean;
+  /** The setting that offers to ignore the weight of the scale. */
+  readonly ignoreOffered: boolean;
+  /** The field is shown and its time not taken in this brew yet. */
+  readonly bloom: boolean;
+  readonly drip: boolean;
+  /** The field "Rating" is shown. */
+  readonly rating: boolean;
+}
+
+export function brewBarPhase(
+  _input: Pick<BrewBarInput, 'started' | 'running' | 'listening'>,
+): BrewBarPhase {
+  if (_input.running) {
+    return 'running';
+  }
+  if (_input.started) {
+    return 'done';
+  }
+  return _input.listening ? 'waiting' : 'before';
+}
+
+/**
+ * Before the start "Tare" · "Start" (without a scale only "Start"); with
+ * "Start timer automatically?" the main button waits for the scale, then
+ * "Start now". While the timer runs "Done"; beside it what can be taken
+ * now: tare, ignoring the weight, bloom and first drip time while their
+ * field is still open. After "Done" "Save", beside it reset, resume and the
+ * rating. No button disappears that the timer offered before: reset and
+ * resume stay reachable.
+ */
+export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
+  const phase = brewBarPhase(_input);
+  const tare: BrewBarSide[] =
+    _input.scale && _input.canTare && phase !== 'done' ? ['tare'] : [];
+  switch (phase) {
+    case 'running':
+      return { phase, side: [...tare, ...takeNow(_input)], main: 'finish' };
+    case 'done':
+      return {
+        phase,
+        side: ['reset', 'resume', ...(_input.rating ? ['rate' as const] : [])],
+        main: 'save',
+      };
+    case 'waiting':
+      return { phase, side: tare, main: 'startNow' };
+    default:
+      return {
+        phase,
+        side: [...tare, ...(_input.hasTime ? ['reset' as const] : [])],
+        main:
+          _input.autoStart && _input.scale && !_input.machine
+            ? 'waitForScale'
+            : 'start',
+      };
+  }
+}
+
+/** What the running brew can take beside tare. */
+function takeNow(_input: BrewBarInput): BrewBarSide[] {
+  return [
+    ...(_input.scale && _input.ignoreOffered ? ['ignore' as const] : []),
+    ...(_input.bloom ? ['bloom' as const] : []),
+    ...(_input.drip ? ['drip' as const] : []),
+  ];
+}
+
+/** "0:24", "12:05", "1:02:03": the clock of the main button, whole seconds. */
+export function brewBarClock(_seconds: number): string {
+  const total = Math.max(0, Math.floor(_seconds || 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, '0');
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
+    : `${minutes}:${seconds}`;
+}
