@@ -34,8 +34,10 @@ describe('FilterLineComponent', () => {
 
     const [line, cross] = buttons();
     expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      '3 filters · , 4 of 312 beans',
+      '3 filters, · 4 of 312 beans',
     );
+    // Said "3 filters, 4 of 312 beans": the comma ends the count.
+    expect(line.querySelector('strong')?.textContent).toBe('3 filters,');
     expect(line.getAttribute('aria-haspopup')).toBe('dialog');
     expect(cross.getAttribute('aria-label')).toBe('LIST_FILTER_RESET_ALL');
     line.click();

@@ -290,7 +290,16 @@ export async function beanAction(
  * browser clock, which the bean tests install.
  */
 export async function longPress(page: Page, card: Locator): Promise<void> {
-  const target = card.locator('app-list-row').first();
+  // Found by its place: once the sheet opens, the page behind it has no
+  // roles, so a card found by its name is gone.
+  const index = await card
+    .first()
+    .evaluate((one) =>
+      [...document.querySelectorAll('app-bean-card')]
+        .filter((each) => each.checkVisibility())
+        .indexOf(one),
+    );
+  const target = beanCards(page).nth(index).locator('app-list-row').first();
   await target.dispatchEvent('touchstart');
   await page.clock.runFor(800);
   await target.dispatchEvent('touchend');

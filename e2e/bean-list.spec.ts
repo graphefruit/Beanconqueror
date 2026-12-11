@@ -60,7 +60,13 @@ test('the list shows the beans in stock by name, each card with its bar, rating 
       `^${BEANS.alpha} ?, ${ROASTER_NORTH}.*, Remaining, enough for 11 brews, Favourite, Bean age 10 Days$`,
     ),
   );
-  await expect(alpha).not.toContainText('enough for');
+  // Shown is only the bar: the words are in the name alone.
+  const shown = await alpha.evaluate((card) => {
+    const copy = card.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('.visually-hidden').forEach((one) => one.remove());
+    return copy.textContent ?? '';
+  });
+  expect(shown).not.toContain('enough for');
   await expect(alpha).toContainText('10 Days');
   // More used than the bag held: an empty bar.
   await expect(beanCardHead(page, BEANS.overused)).toHaveAccessibleName(

@@ -30,8 +30,10 @@ import { TranslatePipe } from '@ngx-translate/core';
       (click)="opened.emit()"
     >
       @if (filters()) {
-        <strong>{{ filters() }}</strong><span aria-hidden="true"> · </span
-        ><span class="visually-hidden">, </span>
+        <!-- The comma ends the count: a box of its own after it would be
+             said as a pause before it. -->
+        <strong>{{ filters() }}<span class="visually-hidden">,</span></strong
+        ><span aria-hidden="true"> · </span>
       }
       <span>{{ status() }}</span>
     </button>

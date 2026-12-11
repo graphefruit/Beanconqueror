@@ -78,7 +78,7 @@ test('a bean is archived with a rating and a note and can be brought back', asyn
     .toEqual(NO_FILTERS);
 });
 
-test('opening the archive dialog resets the filters of all segments, even when it is cancelled', async ({
+test('a cancelled archive dialog keeps the stored filters', async ({
   page,
 }) => {
   await startWithBeans(page, {
@@ -99,10 +99,13 @@ test('opening the archive dialog resets the filters of all segments, even when i
   await dialogsClosed(page);
 
   expect((await storedBean(page, BEANS.alpha)).finished).toBe(false);
-  // Known defect: the filters are reset although nothing was archived.
-  await expect.poll(() => storedBeanFilters(page)).toEqual(NO_FILTERS);
+  // The sheet no longer resets the filters when nothing was archived.
+  await expect
+    .poll(async () => (await storedBeanFilters(page))?.FROZEN)
+    .toMatchObject({ favourite: true });
 
-  // The list follows the stored filters at once: both frozen cards show.
+  // The list keeps to the filters of the beans in stock: both frozen cards
+  // show.
   await showBeanSegment(page, 'Frozen');
   await expect(beanCards(page)).toHaveCount(2);
 });

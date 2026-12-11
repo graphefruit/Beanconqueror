@@ -106,14 +106,10 @@ test('deleting a bean removes it and its brews after a question', async ({
     .poll(() => readStoredValue(page, 'DELETION_JOURNAL'))
     .toEqual(notes);
 
-  // Deleting resets the filters of all segments as well.
+  // Deleting from the sheet keeps the stored filters (V5 T3).
   await expect
-    .poll(() => storedBeanFilters(page))
-    .toEqual({
-      OPEN: NO_BEAN_FILTER,
-      FROZEN: NO_BEAN_FILTER,
-      ARCHIVED: NO_BEAN_FILTER,
-    });
+    .poll(async () => (await storedBeanFilters(page))?.ARCHIVED)
+    .toMatchObject({ favourite: true });
 
   await page.getByRole('tab', { name: 'Brews', exact: true }).click();
   await expect(

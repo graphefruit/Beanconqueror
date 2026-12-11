@@ -70,7 +70,7 @@
   },
   "e2e/bean-photo.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 3
     }
   },
   "e2e/bean-select.spec.ts": {
@@ -583,7 +583,7 @@
   },
   "e2e/update-from-8-8.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/water-actions.spec.ts": {

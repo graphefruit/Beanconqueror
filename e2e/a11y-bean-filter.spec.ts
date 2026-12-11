@@ -63,7 +63,11 @@ test('the ranges of the bean filter say what they set', async ({ page }) => {
   await startWithBeans(page);
   await openBeanChooser(page);
   await page.getByRole('button', { name: 'Filter beans' }).click();
-  const filter = page.getByRole('dialog', { name: 'Filter beans' });
+  await expect(
+    page.getByRole('dialog', { name: 'Filter beans' }),
+  ).toBeVisible();
+  // Ionic slots the fields into the dialog: the page is their scope.
+  const filter = page;
   for (const label of ['Degree of Roast', 'Rating']) {
     await expect(
       filter.getByRole('slider', { name: `${label}, from` }),
