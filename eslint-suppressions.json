@@ -1689,9 +1689,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 3
     },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "no-case-declarations": {
       "count": 1
     }

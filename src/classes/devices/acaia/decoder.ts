@@ -12,6 +12,9 @@ import {
 } from './common';
 import { MAGIC1, MAGIC2 } from './constants';
 
+// The battery item, asked for every 20 s by the notification request, can open an event message.
+const BATTERY_ITEM = 6;
+
 export class Decoder {
   private readonly log: Logger;
   private packet: Uint8Array<ArrayBuffer> = new Uint8Array(new ArrayBuffer(0));
@@ -87,6 +90,9 @@ export class Decoder {
     if (cmd === 12) {
       msgType = bytes[messageStart + 4];
       payloadIn = bytes.slice(messageStart + 5, messageEnd);
+      if (msgType === BATTERY_ITEM) {
+        return [this.batterySettings(payloadIn[0]), bytes.slice(messageEnd)];
+      }
       return [
         this.parseMessage(msgType, payloadIn.buffer),
         bytes.slice(messageEnd),
@@ -217,6 +223,16 @@ export class Decoder {
     value = value + time_payload[1];
     value = value + time_payload[2] / 10.0;
     return value * 1000;
+  }
+
+  private batterySettings(battery: number): Settings {
+    return {
+      type: MessageType.SETTINGS,
+      battery,
+      units: null,
+      autoOff: null,
+      beepOn: null,
+    };
   }
 
   private parseSettings(buffer: ArrayBuffer): Settings {

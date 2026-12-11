@@ -1,0 +1,279 @@
+{
+  "schema": 1,
+  "description": "Advertised Bluetooth names to the model they identify, or null, whether the scale needs the heartbeat command, and whether the scale gets timer commands.",
+  "cases": [
+    {
+      "name": "ACAIAM-O1A2B",
+      "source": "derived",
+      "model": "onyx",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "acaiam-o1a2b",
+      "source": "derived",
+      "model": "onyx",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "AcaiaM-O",
+      "source": "derived",
+      "model": "onyx",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "ACAIAM-",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "ACAIAM",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "XACAIAM-O1A2B",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": " ACAIAM-O1A2B",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "ACAIAM-Ó",
+      "source": "derived",
+      "model": "onyx",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "ACAİAM-O1A2B",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "PEARLS-1A2B",
+      "source": "derived",
+      "model": "pearl_s",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "pearls1a2b",
+      "source": "derived",
+      "model": "pearl_s",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "PEARL-1A2B",
+      "source": "derived",
+      "model": "pearl",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "Pearl",
+      "source": "derived",
+      "model": "pearl",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "PEAR",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "LUNAR-1A2B",
+      "source": "derived",
+      "model": "lunar",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "lunar-1a2b",
+      "source": "derived",
+      "model": "lunar",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "LUNAR",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "LUNAR1A2B",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "CINCO1A2B",
+      "source": "derived",
+      "model": "cinco",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "cinco-1a2b",
+      "source": "derived",
+      "model": "cinco",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "COSMO-1A2B",
+      "source": "derived",
+      "model": "cosmo",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "ACAIAL1A2B",
+      "source": "derived",
+      "model": "lunar",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "ACAIAP1A2B",
+      "source": "derived",
+      "model": "pearl",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "PYXIS-1A2B",
+      "source": "derived",
+      "model": "pyxis",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "ACAIAS-P1A2B",
+      "source": "derived",
+      "model": "pyxis_2",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "acaias-p1a2b",
+      "source": "derived",
+      "model": "pyxis_2",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "UMBRA-1A2B",
+      "source": "derived",
+      "model": "umbra",
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "Umbra",
+      "source": "derived",
+      "model": "umbra",
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "ACAIAS-1A2B",
+      "source": "derived",
+      "model": "other",
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "ACAIAS",
+      "source": "derived",
+      "model": "other",
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "INFOS1A2B",
+      "source": "derived",
+      "model": "pearl_or_lunar",
+      "heartbeat": false,
+      "timer": true
+    },
+    {
+      "name": "PROCHBT001",
+      "source": "derived",
+      "model": "pearl_or_lunar",
+      "heartbeat": true,
+      "timer": true
+    },
+    {
+      "name": "prochbt001",
+      "source": "derived",
+      "model": "pearl_or_lunar",
+      "heartbeat": true,
+      "timer": true
+    },
+    {
+      "name": "PROCHBT",
+      "source": "derived",
+      "model": "pearl_or_lunar",
+      "heartbeat": true,
+      "timer": true
+    },
+    {
+      "name": "PROCH",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "ACAIA",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "ACAIAX1A2B",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "My Scale",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    },
+    {
+      "name": "",
+      "source": "derived",
+      "model": null,
+      "heartbeat": false,
+      "timer": false
+    }
+  ]
+}
