@@ -1980,8 +1980,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         if (this.settings.brew_milliseconds) {
           this.data.mill_timer_milliseconds = brew.mill_timer_milliseconds;
         }
+        // The field can be gone by then, e.g. for a grinder without timer; a new one starts with the data.
         setTimeout(() => {
-          this.brewMillTimer.setTime(
+          this.brewMillTimer?.setTime(
             this.data.mill_timer,
             this.data.mill_timer_milliseconds,
           );
@@ -2026,7 +2027,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             brew.brew_temperature_time_milliseconds;
         }
         setTimeout(() => {
-          this.brewTemperatureTime.setTime(
+          this.brewTemperatureTime?.setTime(
             this.data.brew_temperature_time,
             this.data.brew_temperature_time_milliseconds,
           );
@@ -2045,7 +2046,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           this.data.brew_time_milliseconds = brew.brew_time_milliseconds;
         }
         setTimeout(() => {
-          this.timer.setTime(
+          this.timer?.setTime(
             this.data.brew_time,
             this.data.brew_time_milliseconds,
           );
