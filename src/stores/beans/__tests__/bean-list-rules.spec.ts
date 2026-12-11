@@ -1,6 +1,9 @@
 import { Bean } from '../../../classes/bean/bean';
 import { IBean } from '../../../interfaces/bean/iBean';
+import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
 import {
+  beanFilterCount,
+  beanListRows,
   beansByName,
   countBySegment,
   perSegment,
@@ -65,5 +68,116 @@ describe('bean list rules', () => {
     lists.open.push('a');
 
     expect(lists).toEqual({ open: ['a'], archive: [], frozen: [] });
+  });
+});
+
+describe('bean list view', () => {
+  const FROZEN = '2026-01-10T10:00:00.000Z';
+  const bean = (
+    uuid: string,
+    fields: Partial<{
+      finished: boolean;
+      frozenDate: string;
+      unfrozenDate: string;
+      frozenGroupId: string;
+    }> = {},
+  ) => ({
+    config: { uuid },
+    finished: false,
+    frozenDate: '',
+    unfrozenDate: '',
+    frozenGroupId: '',
+    ...fields,
+  });
+  const stock = bean('stock');
+  const frozen = bean('frozen', { frozenDate: FROZEN });
+  const archived = bean('archived', { finished: true });
+  const all = [stock, frozen, archived];
+
+  const keys = (result: { rows: { key: string }[] }) =>
+    result.rows.map((row) => row.key);
+
+  it('shows the beans in stock unless a state is ticked', () => {
+    const result = beanListRows(all, { query: '', states: [] });
+
+    expect(keys(result)).toEqual(['stock']);
+    expect(result.shown).toBe(1);
+    expect(result.counts).toEqual({ open: 1, frozen: 1, archive: 1 });
+    expect(result.archived).toBe(1);
+  });
+
+  it('shows only the states ticked, in the order given', () => {
+    expect(keys(beanListRows(all, { query: '', states: ['frozen'] }))).toEqual([
+      'frozen',
+    ]);
+    expect(
+      keys(beanListRows(all, { query: '', states: ['archive', 'frozen'] })),
+    ).toEqual(['frozen', 'archived']);
+    expect(beanListRows(all, { query: '', states: ['archive'] }).archived).toBe(
+      0,
+    );
+  });
+
+  it('finds over all states while searching', () => {
+    const result = beanListRows(all, { query: 'x', states: [] });
+
+    expect(keys(result)).toEqual(['stock', 'frozen', 'archived']);
+    expect(result.archived).toBe(0);
+  });
+
+  it('ignores a search of only spaces', () => {
+    expect(keys(beanListRows(all, { query: '  ', states: [] }))).toEqual([
+      'stock',
+    ]);
+  });
+
+  it('puts the frozen portions of one bag in one row at the first of them', () => {
+    const portions = [
+      bean('p1', { frozenDate: FROZEN, frozenGroupId: 'bag' }),
+      stock,
+      bean('p2', { frozenDate: FROZEN, frozenGroupId: 'bag' }),
+      bean('single', { frozenDate: FROZEN, frozenGroupId: 'other' }),
+    ];
+    const result = beanListRows(portions, { query: '', states: ['frozen'] });
+
+    expect(result.rows.map((row) => [row.key, row.portions.length])).toEqual([
+      ['group-bag', 2],
+      ['single', 0],
+    ]);
+    expect(result.rows[0].bean.config.uuid).toBe('p1');
+    expect(result.shown).toBe(3);
+  });
+
+  it('counts the filters set: favourites, states and each property', () => {
+    const none: IBeanPageFilter = {
+      favourite: false,
+      rating: { upper: 5, lower: 0 },
+      roast_range: { upper: 5, lower: 0 },
+      bean_roasting_type: [],
+      roastingDateStart: '',
+      roastingDateEnd: '',
+      bean_roaster: [],
+    };
+    expect(beanFilterCount(none, none, [])).toBe(0);
+    // A stored filter of an older version lacks the roasters.
+    expect(
+      beanFilterCount({ ...none, bean_roaster: undefined }, none, []),
+    ).toBe(0);
+    expect(
+      beanFilterCount(
+        {
+          ...none,
+          favourite: true,
+          rating: { upper: 5, lower: 3 },
+          roast_range: { upper: 4, lower: 0 },
+          bean_roasting_type: ['FILTER', 'OMNI'],
+          roastingDateStart: '2026-01-01',
+          roastingDateEnd: '2026-02-01',
+          bean_roaster: ['The Barn'],
+        } as unknown as IBeanPageFilter,
+        none,
+        ['frozen', 'archive'],
+      ),
+    ).toBe(9);
   });
 });

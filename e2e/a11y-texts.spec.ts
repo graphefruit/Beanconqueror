@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { beanCards } from './support/beans';
 import { seedDatabase } from './support/seed';
 import { settingsPage } from './support/settings';
 import { readStoredValue } from './support/stored-values';
@@ -115,7 +116,9 @@ for (const language of ['en', 'de'] as const) {
       await expect(search).toHaveValue('');
 
       await visible(
-        page.getByRole('button', { name: t('A11Y.FILTER_BEANS') }),
+        page.getByRole('button', {
+          name: new RegExp(`^${t('LIST_FILTER_TITLE')}`),
+        }),
       ).click();
       await expect(
         openDialog(page).getByRole('button', {
@@ -291,7 +294,7 @@ for (const language of ['en', 'de'] as const) {
       ).toHaveCount(1);
     });
 
-    test('names have no spaces at their ends and the count of a segment as written', async ({
+    test('names have no spaces at their ends', async ({
       page,
       browserName,
     }) => {
@@ -312,30 +315,13 @@ for (const language of ['en', 'de'] as const) {
       expect(unwrap[0]).toBe(unwrap[0].trim());
 
       await openTab(page, language, 'NAV_BEANS');
-      await expect(
-        visible(page.locator('beans bean-information').getByRole('heading')),
-      ).not.toHaveCount(0);
-      const headings = (await chromiumNames(page, 'heading')).filter(
-        (name) => name !== t('NAV_BEANS'),
-      );
-      expect(headings.length).toBeGreaterThan(1);
-      for (const name of headings) {
-        expect(name).toBe(name.trim());
-        expect(name).not.toMatch(/\s\s/);
+      // A bean card is one button, named by the name and what it shows.
+      const card = beanCards(page).getByRole('button', { expanded: false });
+      await expect(card.first()).toBeVisible();
+      for (const each of await card.all()) {
+        await expect(each).toHaveAccessibleName(/^\S(.*\S)?$/);
+        await expect(each).not.toHaveAccessibleName(/\s\s/);
       }
-      // Chromium takes the capitals Ionic gives the label of a segment into
-      // its name; the count is read as written.
-      const count = escape(t('A11Y.COUNT_TOTAL', { total: '#' })).replace(
-        '#',
-        '\\d+',
-      );
-      const tabs = (await chromiumNames(page, 'tab')).filter((name) =>
-        name.startsWith(t('PAGE_BEANS_LIST_OBTAINABLE')),
-      );
-      expect(tabs).toHaveLength(1);
-      expect(tabs[0]).toMatch(
-        new RegExp(`^${escape(t('PAGE_BEANS_LIST_OBTAINABLE'))}, ${count}$`),
-      );
     });
 
     // Roles and names of the card: its unit test.

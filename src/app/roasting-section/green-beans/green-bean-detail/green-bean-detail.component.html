@@ -117,7 +117,7 @@
           } @else {
             <div>
               @for (bean of roasts; track bean.config.uuid) {
-                <bean-information [showActions]="false" [bean]="bean" />
+                <bean-information [bean]="bean" />
               }
             </div>
           }

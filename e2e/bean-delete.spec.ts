@@ -4,7 +4,7 @@ import {
   beanAction,
   beanCard,
   beanNames,
-  beanSegment,
+  beanStateCount,
   dialogsClosed,
   NO_BEAN_FILTER,
   openBeansTab,
@@ -69,14 +69,12 @@ test('deleting a bean removes it and its brews after a question', async ({
       page.evaluate(
         () =>
           document.activeElement
-            ?.closest('bean-information')
-            ?.querySelector('.ion-title')?.textContent,
+            ?.closest('app-bean-card')
+            ?.querySelector('.title')?.textContent,
       ),
     )
     .toContain(next);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
   await expect
@@ -125,9 +123,7 @@ test('deleting a bean removes it and its brews after a question', async ({
   // Bean, brews and notes are the same after a restart.
   await page.goto('/');
   await openBeansTab(page);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
   await expect(beanCard(page, BEANS.overused)).toHaveCount(0);
   expect(await storedBeans(page)).toHaveLength(13);
   expect(await readStoredValue<StoredBrew[]>(page, 'BREWS')).toHaveLength(

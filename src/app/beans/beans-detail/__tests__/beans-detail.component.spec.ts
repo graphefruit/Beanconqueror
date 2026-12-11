@@ -17,6 +17,10 @@ import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import {
+  BeanUsage,
+  BeanUsageStore,
+} from '../../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -41,6 +45,7 @@ describe('BeansDetailComponent', () => {
   let settings: Settings;
   const storedSettings = signal(new Settings());
   const stored = signal(new Map<string, DeepReadonly<IBean>>());
+  const usage = signal(new Map<string, BeanUsage>());
 
   beforeAll(() => {
     defineSegment();
@@ -49,6 +54,7 @@ describe('BeansDetailComponent', () => {
 
   beforeEach(() => {
     stored.set(new Map());
+    usage.set(new Map());
     settings = new Settings();
     settings.freeze_coffee_beans = true;
     settings.date_format = 'DD.MM.YYYY';
@@ -90,6 +96,7 @@ describe('BeansDetailComponent', () => {
         },
         { provide: BeanStore, useValue: { byUuid: stored } },
         { provide: SettingsStore, useValue: { settings: storedSettings } },
+        { provide: BeanUsageStore, useValue: { usage } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -225,6 +232,10 @@ describe('BeansDetailComponent', () => {
   // the card shows under the same label.
   it('shows the general information of a bean to read only', async () => {
     settings.bean_manage_parameters.bean_information = true;
+    // 900 of 1000 g left at 25 g a brew: the words of the bar of the card.
+    usage.set(
+      new Map([['blend', { brews: 4, grams: 100, lastBrewAt: undefined }]]),
+    );
     const fixture = await open(blend(), 'general');
     const element = fixture.nativeElement as HTMLElement;
     const panel = element.querySelector<HTMLElement>('[appTabPanel]');
@@ -242,7 +253,7 @@ describe('BeansDetailComponent', () => {
       ['Variety information', false],
     ]);
     expect(panel.innerText.replace(/\s+/g, ' ').trim()).toBe(
-      'Name: Gamma Blend Roaster: Rösterei Süd Roast date: Roast type: Filter Rating 5 Blend: Blend More information Weight: 1000 Cost: 30 Flavour profile: Decaffeinated: Website: Archive?: Notes:',
+      'Name: Gamma Blend Roaster: Rösterei Süd Roast date: Roast type: Filter Rating 5 Blend: Blend More information Weight: 1000 Remaining, enough for 36 brews Cost: 30 Flavour profile: Decaffeinated: Website: Archive?: Notes:',
     );
     const heading = panel.querySelector('[role="heading"]');
     expect([readable(heading), heading.getAttribute('aria-level')]).toEqual([

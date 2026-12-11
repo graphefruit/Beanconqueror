@@ -1,0 +1,390 @@
+import { computed, inject, Service } from '@angular/core';
+
+import { ActionSheetController, ModalController } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import {
+  archiveOutline,
+  arrowUndoOutline,
+  bagAddOutline,
+  cafeOutline,
+  copyOutline,
+  heart,
+  heartOutline,
+  imageOutline,
+  imagesOutline,
+  listOutline,
+  pencilOutline,
+  qrCodeOutline,
+  refreshOutline,
+  reorderThreeOutline,
+  repeatOutline,
+  shareSocialOutline,
+  snowOutline,
+  thermometerOutline,
+  trashOutline,
+} from 'ionicons/icons';
+
+import { TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
+
+import { Bean } from '../../classes/bean/bean';
+import { Brew } from '../../classes/brew/brew';
+import { BeanShareComponent } from '../../components/bean-share/bean-share.component';
+import {
+  ActionSheetComponent,
+  sheetGroupsOf,
+} from '../../components/ui/action-sheet/action-sheet.component';
+import BEAN_TRACKING from '../../data/tracking/beanTracking';
+import QR_TRACKING from '../../data/tracking/qrTracking';
+import { BEAN_ACTION } from '../../enums/beans/beanAction';
+import { IBean } from '../../interfaces/bean/iBean';
+import { BeanMapper } from '../../mapper/bean/beanMapper';
+import { ServerBean } from '../../models/bean/serverBean';
+import { ServerCommunicationService } from '../../services/serverCommunication/server-communication.service';
+import { ShareService } from '../../services/shareService/share-service.service';
+import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../services/uiAlert';
+import { UIAnalytics } from '../../services/uiAnalytics';
+import { UIBeanHelper } from '../../services/uiBeanHelper';
+import { UIBeanStorage } from '../../services/uiBeanStorage';
+import { UIBrewHelper } from '../../services/uiBrewHelper';
+import { UIHelper } from '../../services/uiHelper';
+import { UIImage } from '../../services/uiImage';
+import { UIToast } from '../../services/uiToast';
+import {
+  beanMenu,
+  BeanRole,
+  pickRepeatBrew,
+} from '../../stores/beans/bean-action-rules';
+import { BeanCommands } from '../../stores/beans/bean-commands';
+import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
+import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
+import { numberText } from '../../stores/core/number-text';
+import { DeepReadonly } from '../../stores/core/read-only';
+import { DeleteCommands } from '../../stores/delete-commands';
+import { confirmAndDelete } from '../../stores/delete-flow';
+import { deleteBeanQuestion } from '../../stores/delete-rules';
+import { SettingsStore } from '../../stores/settings/settings.store';
+
+type BeanEntry = DeepReadonly<IBean>;
+
+/**
+ * The sheet "More actions" of a bean (V5 T2), of "…" on its card and of a
+ * long press on it: the entries of `beanMenu`, and the one picked carried
+ * out. Legacy dialogs get a copy of the stored bean taken when the action
+ * starts, which they may change.
+ */
+@Service()
+export class BeanMenu {
+  private readonly beanStore = inject(BeanStore);
+  private readonly usageStore = inject(BeanUsageStore);
+  private readonly settings = inject(SettingsStore).settings;
+  private readonly uiBeanHelper = inject(UIBeanHelper);
+  private readonly uiBeanStorage = inject(UIBeanStorage);
+  private readonly uiBrewHelper = inject(UIBrewHelper);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly uiToast = inject(UIToast);
+  private readonly uiAnalytics = inject(UIAnalytics);
+  private readonly uiImage = inject(UIImage);
+  private readonly uiHelper = inject(UIHelper);
+  private readonly shareService = inject(ShareService);
+  private readonly server = inject(ServerCommunicationService);
+  private readonly beanCommands = inject(BeanCommands);
+  private readonly deleteCommands = inject(DeleteCommands);
+  private readonly modalController = inject(ModalController);
+  private readonly actionSheetCtrl = inject(ActionSheetController);
+  private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly translate = inject(TranslateService);
+
+  public constructor() {
+    // The icons of the sheet (bean-action-rules).
+    addIcons({
+      archiveOutline,
+      arrowUndoOutline,
+      bagAddOutline,
+      cafeOutline,
+      copyOutline,
+      heart,
+      heartOutline,
+      imageOutline,
+      imagesOutline,
+      listOutline,
+      pencilOutline,
+      qrCodeOutline,
+      refreshOutline,
+      reorderThreeOutline,
+      repeatOutline,
+      shareSocialOutline,
+      snowOutline,
+      thermometerOutline,
+      trashOutline,
+    });
+  }
+
+  /** Shows the sheet of `bean`; the role of the entry picked. */
+  public async pick(bean: BeanEntry): Promise<BeanRole | undefined> {
+    this.uiAnalytics.trackEvent(
+      BEAN_TRACKING.TITLE,
+      BEAN_TRACKING.ACTIONS.POPOVER_ACTIONS,
+    );
+    const shown = this.stored(bean);
+    const uuid = shown.config.uuid;
+    const brews = (this.usageStore.usage().get(uuid) ?? NO_USAGE).brews;
+    const context = {
+      freezeEnabled: this.settings().freeze_coffee_beans === true,
+      hasActiveBrews: this.hasActiveBrews(uuid),
+      brews,
+    };
+    const language = this.translate.getCurrentLang() ?? 'en';
+    const groups = computed(() =>
+      sheetGroupsOf(beanMenu(shown, context), (count) =>
+        numberText(count, language, { max: 0 }),
+      ),
+    );
+    return (await ActionSheetComponent.pick(this.modalController, {
+      id: 'bean-actions',
+      title: shown.name,
+      groups,
+      tablet: this.tabletLayout.tablet(),
+    })) as BeanRole | undefined;
+  }
+
+  /**
+   * Carries out `role` on the stored state of `bean`. `gone` is called once
+   * the bean may have left the list it was in: archived, taken back, thawed
+   * or deleted.
+   */
+  public async run(
+    bean: BeanEntry,
+    role: BeanRole | undefined,
+    gone: () => void = () => undefined,
+  ): Promise<void> {
+    const action = role === undefined ? undefined : this.actions[role];
+    await action?.(toLegacyBean(this.stored(bean)), gone);
+  }
+
+  private readonly actions: Partial<
+    Record<BeanRole, (bean: Bean, gone: () => void) => Promise<void>>
+  > = {
+    BREW: (bean) => this.uiBrewHelper.addBrewWithPresetBean(bean),
+    [BEAN_ACTION.DETAIL]: (bean) => this.uiBeanHelper.detailBean(bean),
+    [BEAN_ACTION.REPEAT]: async (bean) => {
+      this.uiAnalytics.trackEvent(
+        BEAN_TRACKING.TITLE,
+        BEAN_TRACKING.ACTIONS.REPEAT,
+      );
+      await this.uiBeanHelper.repeatBean(bean);
+    },
+    [BEAN_ACTION.EDIT]: (bean) => this.uiBeanHelper.editBean(bean),
+    [BEAN_ACTION.DELETE]: (bean, gone) => this.delete(bean, gone),
+    [BEAN_ACTION.BEANS_CONSUMED]: async (bean, gone) => {
+      await this.uiBeanHelper.archiveBeanWithRatingQuestion(bean);
+      gone();
+    },
+    [BEAN_ACTION.PHOTO_GALLERY]: async (bean) => {
+      this.uiAnalytics.trackEvent(
+        BEAN_TRACKING.TITLE,
+        BEAN_TRACKING.ACTIONS.PHOTO_VIEW,
+      );
+      await this.uiImage.viewPhotos(bean);
+    },
+    [BEAN_ACTION.CUPPING]: (bean) => this.uiBeanHelper.cupBean(bean),
+    [BEAN_ACTION.TOGGLE_FAVOURITE]: (bean) => this.toggleFavourite(bean),
+    [BEAN_ACTION.SHARE]: (bean) => this.shareService.shareBean(bean),
+    [BEAN_ACTION.SHARE_IMAGE]: (bean) => this.shareImage(bean),
+    [BEAN_ACTION.REFRESH_DATA_FROM_QR_CODE]: (bean) =>
+      this.refreshFromQrCode(bean),
+    [BEAN_ACTION.SHOW_BREWS]: (bean) =>
+      this.uiBrewHelper.showAssociatedBrews(bean.config.uuid, 'bean'),
+    [BEAN_ACTION.REPEAT_LAST_OR_BEST_BREW]: (bean) =>
+      this.repeatLastOrBestBrew(bean.config.uuid),
+    [BEAN_ACTION.UNARCHIVE]: async (bean, gone) => {
+      this.uiAnalytics.trackEvent(
+        BEAN_TRACKING.TITLE,
+        BEAN_TRACKING.ACTIONS.UNARCHIVE,
+      );
+      await this.beanCommands.unarchive(bean.config.uuid);
+      void this.uiToast.showInfoToast('TOAST_BEAN_UNARCHIVED_SUCCESSFULLY');
+      gone();
+    },
+    [BEAN_ACTION.FREEZE]: (bean) => this.uiBeanHelper.freezeBean(bean),
+    [BEAN_ACTION.UNFREEZE]: async (bean, gone) => {
+      await this.unfreeze(bean);
+      gone();
+    },
+    [BEAN_ACTION.GENERATE_INTERNAL_SHARE_CODE]: (bean) =>
+      this.uiBeanHelper.generateQRCode(bean),
+    [BEAN_ACTION.COPY_FROZEN_ID]: async (bean) => {
+      await this.uiHelper.copyToClipboard(bean.frozenId);
+    },
+  };
+
+  private async shareImage(bean: Bean): Promise<void> {
+    this.uiAnalytics.trackEvent(
+      BEAN_TRACKING.TITLE,
+      BEAN_TRACKING.ACTIONS.SHARE_IMAGE,
+    );
+    await BeanShareComponent.open(
+      this.modalController,
+      this.stored(bean),
+      this.usageStore.usage().get(bean.config.uuid) ?? NO_USAGE,
+    );
+  }
+
+  /** The stored state of the bean with the uuid of `bean`, else `bean`. */
+  private stored(bean: BeanEntry): BeanEntry {
+    return this.beanStore.byUuid().get(bean.config.uuid) ?? bean;
+  }
+
+  /**
+   * The brews of the bean that can be repeated. Throws on a brew whose bean,
+   * grinder or preparation is gone.
+   */
+  private activeBrews(uuid: string): Brew[] {
+    return this.uiBeanHelper
+      .getAllBrewsForThisBean(uuid)
+      .filter(
+        (brew) =>
+          brew.getBean().finished === false &&
+          brew.getMill().finished === false &&
+          brew.getPreparation().finished === false,
+      );
+  }
+
+  private hasActiveBrews(uuid: string): boolean {
+    try {
+      return this.activeBrews(uuid).length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  private async unfreeze(bean: Bean): Promise<void> {
+    if (Number(bean.weight) === 0) {
+      // A bean frozen from the old menu can have no weight: it is thawed whole.
+      bean.unfrozenDate = moment(new Date()).toISOString();
+      await this.uiBeanStorage.update(bean);
+    } else {
+      await this.uiBeanHelper.unfreezeBean(bean);
+    }
+  }
+
+  private async toggleFavourite(bean: Bean): Promise<void> {
+    const favourite = !bean.favourite;
+    this.uiAnalytics.trackEvent(
+      BEAN_TRACKING.TITLE,
+      favourite
+        ? BEAN_TRACKING.ACTIONS.ADD_FAVOURITE
+        : BEAN_TRACKING.ACTIONS.REMOVE_FAVOURITE,
+    );
+    void this.uiToast.showInfoToast(
+      favourite ? 'TOAST_BEAN_FAVOURITE_ADDED' : 'TOAST_BEAN_FAVOURITE_REMOVED',
+    );
+    await this.beanCommands.setFavourite(bean.config.uuid, favourite);
+  }
+
+  private async repeatLastOrBestBrew(uuid: string): Promise<void> {
+    const choice = pickRepeatBrew(
+      this.activeBrews(uuid),
+      this.settings().best_brew,
+    );
+    if (!choice) {
+      return;
+    }
+    const best = choice.best;
+    if (!best) {
+      await this.uiBrewHelper.repeatBrew(choice.latest);
+      return;
+    }
+    const actionSheet = await this.actionSheetCtrl.create({
+      header: this.translate.instant('CHOOSE'),
+      buttons: [
+        {
+          text: this.translate.instant('REPEAT_LAST_BREW'),
+          handler: async () => {
+            await this.uiBrewHelper.repeatBrew(choice.latest);
+          },
+        },
+        {
+          text: this.translate.instant('REPEAT_BEST_BREW'),
+          handler: async () => {
+            await this.uiBrewHelper.repeatBrew(best);
+          },
+        },
+      ],
+    });
+    await actionSheet.present();
+  }
+
+  private async refreshFromQrCode(bean: Bean): Promise<void> {
+    const choice = await this.uiAlert.showConfirm(
+      'QR.REFRESH_ROASTER_DATA_QUESTION',
+      'CARE',
+      true,
+    );
+    if (choice !== 'YES') {
+      return;
+    }
+    await this.uiAlert.showLoadingSpinner();
+    let failed = false;
+    try {
+      const scanned: ServerBean = await this.server.getBeanInformation(
+        bean.qr_code,
+      );
+      if (scanned.error === null) {
+        const fromCode: Bean = await new BeanMapper().mapServerToClientBean(
+          scanned,
+        );
+        if (
+          await this.beanCommands.refreshFromQrCode(bean.config.uuid, fromCode)
+        ) {
+          this.uiAnalytics.trackEvent(
+            QR_TRACKING.TITLE,
+            QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
+          );
+          void this.uiToast.showInfoToast('QR.BEAN_SUCCESSFULLY_REFRESHED');
+        } else {
+          failed = true;
+        }
+      } else {
+        failed = true;
+      }
+    } catch {
+      failed = true;
+    }
+    await this.uiAlert.hideLoadingSpinner();
+    if (failed) {
+      await this.uiAlert.showMessage(
+        'QR.SERVER.ERROR_OCCURED',
+        'ERROR_OCCURED',
+        undefined,
+        true,
+      );
+    }
+  }
+
+  private async delete(bean: Bean, gone: () => void): Promise<void> {
+    await confirmAndDelete(
+      { alert: this.uiAlert, toast: this.uiToast },
+      {
+        question: deleteBeanQuestion(
+          'DELETE_BEAN_QUESTION',
+          this.deleteCommands.beanBrewCounts('bean', bean.config.uuid),
+          this.settings().language,
+        ),
+        track: () =>
+          this.uiAnalytics.trackEvent(
+            BEAN_TRACKING.TITLE,
+            BEAN_TRACKING.ACTIONS.DELETE,
+          ),
+        run: () => this.deleteCommands.deleteBean(bean.config.uuid),
+        toast: 'TOAST_BEAN_DELETED_SUCCESSFULLY',
+        afterDeleted: () => {
+          gone();
+          return Promise.resolve();
+        },
+        spinner: 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
+      },
+    );
+  }
+}

@@ -1,0 +1,138 @@
+:host {
+  display: block;
+}
+
+// Lifted while its menu is open, as an open card.
+:host(.lifted) app-list-row {
+  box-shadow: var(--bq-shadow-card-open);
+}
+
+// Traits, bar, then rating and age: one edge, no lines (V5 T1, 3.3).
+.values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-stack);
+}
+
+.traits {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// The rest of the bag: four segments of 4 high on a fixed width of 96
+// (V5 3.2, one scale 0–4); a nearly empty bag in the accent.
+.bar {
+  display: flex;
+  gap: var(--bq-space-1);
+  width: 96px;
+  height: 4px;
+}
+
+.segment {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--bq-control-track);
+  opacity: 0.45;
+
+  &.filled {
+    background: var(--bq-text-secondary);
+    opacity: 1;
+  }
+}
+
+.bar.low .segment.filled {
+  background: var(--bq-text-accent);
+}
+
+// Two columns, each a label over its value; they wrap below each other
+// when the text is large.
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2) var(--bq-space-4);
+
+  > .cell {
+    display: flex;
+    flex: 1 1 8em;
+    flex-direction: column;
+  }
+}
+
+.label,
+dt {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.star,
+.heart {
+  flex: none;
+  color: var(--bq-text-accent);
+}
+
+.star {
+  font-size: 0.875em;
+}
+
+// Label at the start, value at the end of each line.
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+  margin: 0;
+
+  &:empty {
+    display: none;
+  }
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--bq-space-3);
+  }
+}
+
+dd {
+  margin: 0;
+  margin-inline-start: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.portions {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portion {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  }
+}

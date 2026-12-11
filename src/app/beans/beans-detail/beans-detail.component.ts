@@ -31,7 +31,7 @@ import {
 import { addIcons } from 'ionicons';
 import { create, globeOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { RoastingMachine } from '../../../classes/roasting-machine/roasting-machine';
@@ -55,11 +55,19 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UIRoastingMachineStorage } from '../../../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import {
+  beanRemaining,
+  remainingText,
+} from '../../../stores/beans/bean-card-rules';
+import {
   crackTime,
   roastShownAs,
   roastTime,
   roastWeightLoss,
 } from '../../../stores/beans/bean-rules';
+import {
+  BeanUsageStore,
+  NO_USAGE,
+} from '../../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
@@ -130,6 +138,22 @@ export class BeansDetailComponent {
   protected readonly shown = computed(
     () => this.beanStore.byUuid().get(this.bean().config.uuid) ?? this.bean(),
   );
+  private readonly usageStore = inject(BeanUsageStore);
+  private readonly translate = inject(TranslateService);
+  /** The words of the bar of the card (Jan/Lars 11.12.), only here in text. */
+  protected readonly remaining = computed(() => {
+    const bean = this.shown();
+    const text = remainingText(
+      beanRemaining(
+        bean,
+        this.usageStore.usage().get(bean.config.uuid) ?? NO_USAGE,
+      ),
+      this.translate.getCurrentLang() ?? 'en',
+    );
+    return text
+      ? (this.translate.instant(text.key, text.params) as string)
+      : '';
+  });
   protected readonly roastTab = computed(
     () => this.shown().bean_roast_information?.bean_uuid !== '',
   );

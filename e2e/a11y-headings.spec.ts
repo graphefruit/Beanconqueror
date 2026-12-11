@@ -4,6 +4,8 @@ import { expect, test } from './fixtures';
 import { axe } from './support/axe';
 import { BEANS } from './support/bean-data';
 import {
+  beanCard,
+  beanCardHead,
   dialogsClosed,
   showBeanSegment,
   startWithBeans,
@@ -118,12 +120,11 @@ const SCREENS: {
 ];
 
 /**
- * The card components of the lists; a card in a bean group is level 3. The
- * redesigned cards (grinders, methods) are one button each, without heading.
+ * The card components of the lists. The redesigned cards (beans, grinders,
+ * methods) are one button each, without heading.
  */
 const LIST_CARDS: Record<string, string> = {
   '/home/brews': 'brew-information',
-  '/home/beans': 'bean-information:not(bean-information bean-information)',
   '/home/profile/water': 'water-information-card',
   '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
@@ -392,21 +393,20 @@ async function addNamed(
 }
 
 test.describe('bean groups', () => {
-  test('the beans of a group are level-3 headings below the group card', async ({
+  test('the card of a frozen bag opens its portions without adding headings', async ({
     page,
   }) => {
     await startWithBeans(page);
     await showBeanSegment(page, 'Frozen');
-    await visible(page.getByRole('button', { name: /^Beans in the group / }))
-      .first()
-      .click();
+    const bag = beanCard(page, BEANS.portion).first();
+    await beanCardHead(page, BEANS.portion).click();
 
-    const group = visible(
-      page.locator('bean-information:not(bean-information bean-information)'),
-    ).filter({ has: page.locator('bean-information') });
-    await expect(
-      group.getByRole('heading', { level: 3, name: new RegExp(BEANS.portion) }),
-    ).not.toHaveCount(0);
-    await expectOutline(page, 'frozen beans with an open group');
+    await expect(beanCardHead(page, BEANS.portion)).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(bag.getByRole('list')).toBeVisible();
+    await expect(bag.getByRole('heading')).toHaveCount(0);
+    await expectOutline(page, 'frozen beans with an open bag');
   });
 });

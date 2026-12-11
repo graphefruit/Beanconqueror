@@ -1,0 +1,954 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { ActionSheetController, ModalController } from '@ionic/angular';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import { Bean } from '../../../classes/bean/bean';
+import { Brew } from '../../../classes/brew/brew';
+import { Settings } from '../../../classes/settings/settings';
+import { BeanShareComponent } from '../../../components/bean-share/bean-share.component';
+import {
+  ActionSheetComponent,
+  ActionSheetOptions,
+} from '../../../components/ui/action-sheet/action-sheet.component';
+import BEAN_TRACKING from '../../../data/tracking/beanTracking';
+import QR_TRACKING from '../../../data/tracking/qrTracking';
+import { BEAN_ACTION } from '../../../enums/beans/beanAction';
+import { IBean } from '../../../interfaces/bean/iBean';
+import { BeanMapper } from '../../../mapper/bean/beanMapper';
+import { ServerCommunicationService } from '../../../services/serverCommunication/server-communication.service';
+import { ShareService } from '../../../services/shareService/share-service.service';
+import { UIAlert } from '../../../services/uiAlert';
+import { UIAnalytics } from '../../../services/uiAnalytics';
+import { UIBeanHelper } from '../../../services/uiBeanHelper';
+import { UIBeanStorage } from '../../../services/uiBeanStorage';
+import { UIBrewHelper } from '../../../services/uiBrewHelper';
+import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { UIHelper } from '../../../services/uiHelper';
+import { UIImage } from '../../../services/uiImage';
+import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { UIToast } from '../../../services/uiToast';
+import { BeanStore } from '../../../stores/beans/bean.store';
+import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
+import { DeleteCommands, Deletion } from '../../../stores/delete-commands';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { BeanMenu } from '../bean-menu';
+
+const NOW = Date.parse('2026-03-01T08:00:00.000Z');
+const DAY = 86_400_000;
+
+function storedBean(uuid: string, fields: Partial<IBean> = {}): IBean {
+  const bean = new Bean();
+  Object.assign(bean, fields);
+  bean.config.uuid = uuid;
+  return JSON.parse(JSON.stringify(bean)) as IBean;
+}
+
+function storedBrew(bean: string, grams: number, daysAgo: number): object {
+  const brew = new Brew();
+  brew.bean = bean;
+  brew.grind_weight = grams;
+  brew.config.unix_timestamp = Math.floor((NOW - daysAgo * DAY) / 1000);
+  return JSON.parse(JSON.stringify(brew)) as object;
+}
+
+type BrewPart = 'getBean' | 'getMill' | 'getPreparation';
+
+/**
+ * A brew as `getAllBrewsForThisBean` returns it, for the repeat action;
+ * `archived` names a part of it that is archived.
+ */
+function activeBrew(at: number, best = false, archived?: BrewPart): Brew {
+  const brew = new Brew();
+  brew.config.unix_timestamp = at;
+  brew.best_brew = best;
+  for (const part of ['getBean', 'getMill', 'getPreparation'] as const) {
+    brew[part] = () => ({ finished: part === archived }) as never;
+  }
+  return brew;
+}
+
+/** The bean collection, with the writes the card makes. */
+class FakeBeanStorage extends FakeStoreSource {
+  public update = jasmine
+    .createSpy('update')
+    .and.callFake(async (bean: Bean) => {
+      this.change(
+        this.entries.map((entry) =>
+          (entry as IBean).config.uuid === bean.config.uuid
+            ? (JSON.parse(JSON.stringify(bean)) as IBean)
+            : entry,
+        ),
+      );
+      return true;
+    });
+}
+
+class FakeBrewStorage extends FakeStoreSource {
+  public getAllEntries = jasmine.createSpy('getAllEntries').and.callFake(() =>
+    this.entries.map((entry) => {
+      const brew = new Brew();
+      brew.initializeByObject(entry as never);
+      return brew;
+    }),
+  );
+}
+
+/** Spies by name, to be handed in as a service. */
+function spies(names: string[]): Record<string, jasmine.Spy> {
+  return Object.fromEntries(
+    names.map((name) => [name, jasmine.createSpy(name)]),
+  );
+}
+
+describe('BeanMenu', () => {
+  let beans: FakeBeanStorage;
+  let beanWrites: jasmine.Spy;
+  let brews: FakeBrewStorage;
+  let commands: Record<string, jasmine.Spy>;
+  let analytics: Record<string, jasmine.Spy>;
+  let settingsStorage: jasmine.SpyObj<UISettingsStorage>;
+  let settings: Settings;
+  let storedSettings: ReturnType<typeof signal<Settings>>;
+  let helper: Record<string, jasmine.Spy>;
+  let alert: Record<string, jasmine.Spy>;
+  let toast: Record<string, jasmine.Spy>;
+  let brewHelper: Record<string, jasmine.Spy>;
+  let modal: Record<string, jasmine.Spy>;
+  let actionSheet: Record<string, jasmine.Spy>;
+  let server: Record<string, jasmine.Spy>;
+  let share: Record<string, jasmine.Spy>;
+  let image: Record<string, jasmine.Spy>;
+  let uiHelper: Record<string, jasmine.Spy>;
+
+  const alpha = storedBean('alpha', {
+    name: 'Alpha',
+    weight: 250,
+    cost: 12.5,
+    roastingDate: new Date(NOW - 10 * DAY).toISOString(),
+    roast_range: 3,
+    rating: 4,
+    qr_code: 'qr',
+    frozenId: 'F1',
+    attachments: ['photo.jpg'],
+    cupped_flavor: {
+      custom_flavors: ['Honey'],
+      predefined_flavors: { 1: true },
+    },
+  });
+
+  beforeEach(async () => {
+    // The card counts the age of a bean from now.
+    spyOn(Date, 'now').and.returnValue(NOW);
+
+    beans = new FakeBeanStorage();
+    beanWrites = spyOn(beans, 'applyChanges').and.callThrough();
+    brews = new FakeBrewStorage();
+    settings = new Settings();
+    for (const key of Object.keys(settings.bean_visible_list_view_parameters)) {
+      settings.bean_visible_list_view_parameters[key] = true;
+    }
+    settings.freeze_coffee_beans = true;
+    settings.best_brew = true;
+    storedSettings = signal(settings);
+    settingsStorage = jasmine.createSpyObj('UISettingsStorage', [
+      'getSettings',
+      'saveSettings',
+    ]);
+    settingsStorage.getSettings.and.returnValue(settings);
+    settingsStorage.saveSettings.and.resolveTo(true);
+    helper = spies([
+      'getAllBrewsForThisBean',
+      'detailBean',
+      'cupBean',
+      'archiveBeanWithRatingQuestion',
+      'generateQRCode',
+      'freezeBean',
+      'unfreezeBean',
+      'editBean',
+      'repeatBean',
+    ]);
+    helper.getAllBrewsForThisBean.and.returnValue([]);
+    alert = spies([
+      'showConfirm',
+      'showConfirmOfTexts',
+      'showLoadingSpinner',
+      'hideLoadingSpinner',
+      'showMessage',
+      'withLoadingSpinner',
+    ]);
+    alert.withLoadingSpinner.and.callFake(
+      async <T>(work: () => T | Promise<T>) => work(),
+    );
+    toast = spies(['showInfoToast']);
+    commands = spies(['deleteBean', 'beanBrewCounts']);
+    commands.deleteBean.and.resolveTo('deleted');
+    commands.beanBrewCounts.and.returnValue({ deleted: 1, kept: 0 });
+    analytics = spies(['trackEvent']);
+    brewHelper = spies(['showAssociatedBrews', 'repeatBrew']);
+    modal = spies(['create']);
+    actionSheet = spies(['create']);
+    server = spies(['getBeanInformation']);
+    share = spies(['shareBean']);
+    image = spies(['viewPhotos']);
+    uiHelper = spies(['toFixedIfNecessary', 'copyToClipboard']);
+    uiHelper.toFixedIfNecessary.and.callFake((value: number, dp: number) =>
+      UIHelper.prototype.toFixedIfNecessary(value, dp),
+    );
+
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: UIBeanStorage, useValue: beans },
+        { provide: UIBrewStorage, useValue: brews },
+        { provide: UISettingsStorage, useValue: settingsStorage },
+        { provide: SettingsStore, useValue: { settings: storedSettings } },
+        { provide: UIBeanHelper, useValue: helper },
+        { provide: UIAlert, useValue: alert },
+        { provide: UIToast, useValue: toast },
+        { provide: UIBrewHelper, useValue: brewHelper },
+        { provide: ModalController, useValue: modal },
+        { provide: ActionSheetController, useValue: actionSheet },
+        { provide: ServerCommunicationService, useValue: server },
+        { provide: ShareService, useValue: share },
+        { provide: UIImage, useValue: image },
+        { provide: UIHelper, useValue: uiHelper },
+        { provide: UIAnalytics, useValue: analytics },
+        { provide: DeleteCommands, useValue: commands },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      BEAN_AGE: {
+        DAYS_OLD_ONE: '{{count}} day old',
+        DAYS_OLD_OTHER: '{{count}} days old',
+      },
+    });
+    translate.use('en');
+    await beans.load([alpha, storedBean('beta', { name: 'Beta' })]);
+    await brews.load([
+      storedBrew('alpha', 18, 3),
+      storedBrew('beta', 30, 2),
+      storedBrew('alpha', 18.5, 1),
+    ]);
+  });
+  describe('actions', () => {
+    let beanMenu: BeanMenu;
+    let opened: ActionSheetOptions | undefined;
+    let picked: string | undefined;
+    let gone: jasmine.Spy;
+
+    beforeEach(() => {
+      beanMenu = TestBed.inject(BeanMenu);
+      gone = jasmine.createSpy('gone');
+      opened = undefined;
+      picked = undefined;
+      spyOn(ActionSheetComponent, 'pick').and.callFake(
+        async (_modals, options) => {
+          opened = options;
+          return picked;
+        },
+      );
+    });
+
+    /** The sheet of the stored bean, and the entry picked carried out. */
+    async function open(): Promise<void> {
+      const role = await beanMenu.pick(alpha);
+      await beanMenu.run(alpha, role, gone);
+    }
+
+    function choose(role: string | undefined) {
+      picked = role;
+    }
+
+    /** The bean handed to legacy code by the last call of `spy`. */
+    function handed(spy: jasmine.Spy): Bean {
+      return spy.calls.mostRecent().args[0] as Bean;
+    }
+
+    it('give legacy code a changeable copy of the stored bean', async () => {
+      choose(BEAN_ACTION.DETAIL);
+      await open();
+
+      const bean = handed(helper.detailBean);
+      expect(bean).toBeInstanceOf(Bean);
+      expect(bean.name).toBe('Alpha');
+      expect(Object.isFrozen(bean)).toBeFalse();
+      expect(bean).not.toBe(beans.entries[0] as never);
+    });
+
+    it('give legacy code a copy that shares nothing with the store', async () => {
+      const stored = TestBed.inject(BeanStore).byUuid().get('alpha');
+      choose(BEAN_ACTION.DETAIL);
+      await open();
+
+      const bean = handed(helper.detailBean);
+      expect(bean).not.toBe(stored as never);
+      expect(bean.config).not.toBe(stored.config);
+      expect(bean.attachments).not.toBe(stored.attachments as never);
+      expect(bean.cupped_flavor.custom_flavors).not.toBe(
+        stored.cupped_flavor.custom_flavors as never,
+      );
+      // Legacy dialogs write into the copy at every depth.
+      bean.config.uuid = 'changed';
+      bean.attachments.push('second.jpg');
+      bean.cupped_flavor.custom_flavors.push('Plum');
+      expect(stored.config.uuid).toBe('alpha');
+      expect(stored.attachments).toEqual(['photo.jpg']);
+      expect(stored.cupped_flavor.custom_flavors).toEqual(['Honey']);
+    });
+
+    it('do nothing when the sheet is closed', async () => {
+      choose(undefined);
+      await open();
+
+      const { getAllBrewsForThisBean, ...actions } = helper;
+      expect(getAllBrewsForThisBean).toHaveBeenCalled();
+      for (const spy of [
+        ...Object.values(actions),
+        ...Object.values(brewHelper),
+        ...Object.values(share),
+        ...Object.values(image),
+        alert.showConfirm,
+        uiHelper.copyToClipboard,
+        beans.update,
+        beanWrites,
+        commands.deleteBean,
+      ]) {
+        expect(spy).not.toHaveBeenCalled();
+      }
+    });
+
+    const A = BEAN_ACTION;
+
+    /** The entries of the sheet as it is opened. */
+    async function menu(): Promise<string[][]> {
+      choose(undefined);
+      await open();
+      return opened
+        .groups()
+        .flatMap((group) =>
+          group.actions.map((entry) => [
+            entry.role,
+            entry.translationKey,
+            entry.icon,
+            ...(entry.count === undefined ? [] : [entry.count]),
+          ]),
+        );
+    }
+
+    async function offered(): Promise<string[]> {
+      return (await menu()).map(([role]) => role);
+    }
+
+    it('open the sheet of the stored bean with its name, in the groups of the rules and its brews written out', async () => {
+      helper.getAllBrewsForThisBean.and.returnValue([activeBrew(1)]);
+
+      await menu();
+
+      expect(opened.title).toBe('Alpha');
+      expect(opened.id).toBe('bean-actions');
+      expect(
+        opened
+          .groups()
+          .map((group) => group.actions.map((entry) => entry.role)),
+      ).toEqual([
+        [A.DETAIL, A.EDIT],
+        [
+          'BREW',
+          A.REPEAT,
+          A.REPEAT_LAST_OR_BEST_BREW,
+          A.SHOW_BREWS,
+          A.CUPPING,
+          A.FREEZE,
+          A.COPY_FROZEN_ID,
+          A.REFRESH_DATA_FROM_QR_CODE,
+          A.TOGGLE_FAVOURITE,
+          A.SHARE,
+          A.SHARE_IMAGE,
+          A.PHOTO_GALLERY,
+          A.GENERATE_INTERNAL_SHARE_CODE,
+        ],
+        [A.BEANS_CONSUMED, A.DELETE],
+      ]);
+      expect(await menu()).toContain([
+        A.SHOW_BREWS,
+        'POPOVER_SHOW_BREWS',
+        'reorder-three-outline',
+        '2',
+      ]);
+      expect(helper.getAllBrewsForThisBean.calls.argsFor(0)).toEqual(['alpha']);
+    });
+
+    it('offer no gallery for a bean without a photo', async () => {
+      beans.change([storedBean('alpha', { ...alpha, attachments: [] })]);
+
+      expect(await offered()).not.toContain(A.PHOTO_GALLERY);
+    });
+
+    for (const stored of [false, undefined]) {
+      it(`offer no freezing when the setting is ${stored}`, async () => {
+        settings.freeze_coffee_beans = stored;
+
+        const visible = await offered();
+
+        expect(visible).not.toContain(A.FREEZE);
+        expect(visible).not.toContain(A.UNFREEZE);
+      });
+    }
+
+    const repeatable: [string, BrewPart | undefined, boolean][] = [
+      ['a brew with nothing archived', undefined, true],
+      ['a brew with an archived bean', 'getBean', false],
+      ['a brew with an archived grinder', 'getMill', false],
+      ['a brew with an archived preparation', 'getPreparation', false],
+    ];
+    for (const [name, archived, expected] of repeatable) {
+      it(`offer to repeat a brew: ${name}`, async () => {
+        helper.getAllBrewsForThisBean.and.returnValue([
+          activeBrew(1, false, archived),
+        ]);
+
+        expect((await offered()).includes(A.REPEAT_LAST_OR_BEST_BREW)).toBe(
+          expected,
+        );
+      });
+    }
+
+    it('hide the repeat of a brew when the brew lookup fails', async () => {
+      helper.getAllBrewsForThisBean.and.throwError('broken');
+
+      expect(await offered()).not.toContain(A.REPEAT_LAST_OR_BEST_BREW);
+      expect(opened).toBeDefined();
+    });
+
+    const frozen = { frozenDate: new Date(NOW - DAY).toISOString() };
+    const delegated: [BEAN_ACTION, () => jasmine.Spy, Partial<IBean>?][] = [
+      [BEAN_ACTION.REPEAT, () => helper.repeatBean],
+      [BEAN_ACTION.EDIT, () => helper.editBean],
+      [BEAN_ACTION.CUPPING, () => helper.cupBean],
+      [BEAN_ACTION.PHOTO_GALLERY, () => image.viewPhotos],
+      [BEAN_ACTION.SHARE, () => share.shareBean],
+      [BEAN_ACTION.FREEZE, () => helper.freezeBean],
+      [BEAN_ACTION.UNFREEZE, () => helper.unfreezeBean, frozen],
+      [BEAN_ACTION.GENERATE_INTERNAL_SHARE_CODE, () => helper.generateQRCode],
+      [BEAN_ACTION.BEANS_CONSUMED, () => helper.archiveBeanWithRatingQuestion],
+    ];
+    for (const [action, spy, fields] of delegated) {
+      it(`hand the bean on for ${action}`, async () => {
+        beans.change([storedBean('alpha', { ...alpha, ...fields })]);
+        choose(action);
+        await open();
+
+        expect(handed(spy()).config.uuid).toBe('alpha');
+      });
+    }
+
+    it('copy the frozen id and show the brews', async () => {
+      choose(BEAN_ACTION.COPY_FROZEN_ID);
+      await open();
+      choose(BEAN_ACTION.SHOW_BREWS);
+      await open();
+      choose('UNKNOWN');
+      await open();
+
+      expect(uiHelper.copyToClipboard).toHaveBeenCalledWith('F1');
+      expect(brewHelper.showAssociatedBrews).toHaveBeenCalledWith(
+        'alpha',
+        'bean',
+      );
+    });
+
+    it('toggle the favourite with the same toasts and tracking', async () => {
+      const stored = () => beans.entries[0] as IBean;
+      const tracked = (): unknown[] =>
+        analytics.trackEvent.calls.mostRecent().args;
+      choose(BEAN_ACTION.TOGGLE_FAVOURITE);
+      await open();
+
+      expect(stored().favourite).toBeTrue();
+      expect(stored().name).toBe('Alpha');
+      expect(beanWrites).toHaveBeenCalledTimes(1);
+      expect(toast.showInfoToast.calls.allArgs()).toEqual([
+        ['TOAST_BEAN_FAVOURITE_ADDED'],
+      ]);
+      expect(tracked()).toEqual([
+        BEAN_TRACKING.TITLE,
+        BEAN_TRACKING.ACTIONS.ADD_FAVOURITE,
+      ]);
+
+      await open();
+
+      expect(stored().favourite).toBeFalse();
+      expect(toast.showInfoToast.calls.mostRecent().args).toEqual([
+        'TOAST_BEAN_FAVOURITE_REMOVED',
+      ]);
+      expect(tracked()).toEqual([
+        BEAN_TRACKING.TITLE,
+        BEAN_TRACKING.ACTIONS.REMOVE_FAVOURITE,
+      ]);
+    });
+
+    it('take an archived bean back with the same toast and tracking', async () => {
+      beans.change([storedBean('alpha', { ...alpha, finished: true })]);
+      choose(BEAN_ACTION.UNARCHIVE);
+      await open();
+
+      expect((beans.entries[0] as IBean).finished).toBeFalse();
+      expect(beanWrites).toHaveBeenCalledTimes(1);
+      expect(toast.showInfoToast.calls.allArgs()).toEqual([
+        ['TOAST_BEAN_UNARCHIVED_SUCCESSFULLY'],
+      ]);
+      expect(analytics.trackEvent).toHaveBeenCalledWith(
+        BEAN_TRACKING.TITLE,
+        BEAN_TRACKING.ACTIONS.UNARCHIVE,
+      );
+      expect(gone).toHaveBeenCalledTimes(1);
+    });
+
+    it('thaw a bean without weight at once', async () => {
+      beans.change([storedBean('alpha', { ...alpha, ...frozen, weight: 0 })]);
+      choose(BEAN_ACTION.UNFREEZE);
+      await open();
+
+      expect(handed(beans.update).unfrozenDate).toMatch(/^\d{4}-/);
+      expect(helper.unfreezeBean).not.toHaveBeenCalled();
+    });
+
+    describe('delete the bean and its brews', () => {
+      /** What happened, in order. */
+      let steps: string[];
+
+      beforeEach(() => {
+        steps = [];
+        const step = (name: string, spy: jasmine.Spy, result?: unknown) =>
+          spy.and.callFake(() => {
+            steps.push(name);
+            return result;
+          });
+        // Like the real one: the spinner is hidden when the work has ended,
+        // also by an error.
+        alert.withLoadingSpinner.and.callFake(
+          async <T>(work: () => T | Promise<T>) => {
+            steps.push('spinner shown');
+            try {
+              return await work();
+            } finally {
+              steps.push('spinner hidden');
+            }
+          },
+        );
+        analytics.trackEvent.and.callFake((_title: string, action: string) => {
+          if (action === BEAN_TRACKING.ACTIONS.DELETE) {
+            steps.push('tracked');
+          }
+        });
+        step('toast', toast.showInfoToast);
+        step('message', alert.showMessage, Promise.resolve());
+        gone.and.callFake(() => steps.push('gone'));
+        alert.showConfirm.and.resolveTo('YES');
+        choose(BEAN_ACTION.DELETE);
+      });
+
+      function command(result: Promise<Deletion>) {
+        commands.deleteBean.and.callFake(() => {
+          steps.push('command');
+          return result;
+        });
+      }
+
+      it('not without a yes to the question', async () => {
+        alert.showConfirm.and.resolveTo('NO');
+        await open();
+
+        expect(commands.beanBrewCounts).toHaveBeenCalledOnceWith(
+          'bean',
+          'alpha',
+        );
+        expect(alert.showConfirm).toHaveBeenCalledOnceWith(
+          'DELETE_BEAN_QUESTION_ONE',
+          'SURE_QUESTION',
+          true,
+          { count: 1 },
+        );
+        expect(commands.deleteBean).not.toHaveBeenCalled();
+        expect(steps).toEqual([]);
+      });
+
+      it('names the brews that go along and those that keep their other beans', async () => {
+        commands.beanBrewCounts.and.returnValue({ deleted: 1, kept: 2 });
+        alert.showConfirmOfTexts.and.resolveTo('NO');
+        await open();
+
+        expect(alert.showConfirm).not.toHaveBeenCalled();
+        expect(alert.showConfirmOfTexts).toHaveBeenCalledOnceWith(
+          [
+            { key: 'DELETE_BEAN_QUESTION_ONE', params: { count: 1 } },
+            { key: 'DELETE_BEAN_KEEPS_BREWS_OTHER', params: { count: 2 } },
+          ],
+          'SURE_QUESTION',
+        );
+        expect(commands.deleteBean).not.toHaveBeenCalled();
+      });
+
+      it('with a toast, and the bean gone from the list once it is done', async () => {
+        command(Promise.resolve('deleted'));
+        await open();
+
+        expect(commands.deleteBean).toHaveBeenCalledOnceWith('alpha');
+        expect(steps).toEqual([
+          'spinner shown',
+          'tracked',
+          'command',
+          'toast',
+          'gone',
+          'spinner hidden',
+        ]);
+        expect(alert.withLoadingSpinner.calls.mostRecent().args[1]).toBe(
+          'PLEASE_WAIT_DO_NOT_CLOSE_APP',
+        );
+        expect(toast.showInfoToast).toHaveBeenCalledOnceWith(
+          'TOAST_BEAN_DELETED_SUCCESSFULLY',
+        );
+        expect(alert.showMessage).not.toHaveBeenCalled();
+      });
+
+      it('with one message and nothing else when it failed', async () => {
+        command(Promise.resolve('failed'));
+        await open();
+
+        expect(steps).toEqual([
+          'spinner shown',
+          'tracked',
+          'command',
+          'spinner hidden',
+          'message',
+        ]);
+        expect(alert.showMessage).toHaveBeenCalledOnceWith(
+          'ERROR_OCCURED',
+          'CARE',
+          undefined,
+          true,
+        );
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+      });
+
+      it('with no message of its own when the user was told about the failure', async () => {
+        command(Promise.resolve('reported'));
+        await open();
+
+        expect(steps).toEqual([
+          'spinner shown',
+          'tracked',
+          'command',
+          'spinner hidden',
+        ]);
+        expect(alert.showMessage).not.toHaveBeenCalled();
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+      });
+
+      it('hides the spinner when deleting throws', async () => {
+        command(Promise.reject(new Error('unexpected')));
+
+        await expectAsync(open()).toBeRejected();
+
+        expect(steps).toEqual([
+          'spinner shown',
+          'tracked',
+          'command',
+          'spinner hidden',
+        ]);
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('repeat the last or the best brew', () => {
+      const last = activeBrew(300);
+      const best = activeBrew(100, true);
+
+      beforeEach(() => choose(BEAN_ACTION.REPEAT_LAST_OR_BEST_BREW));
+
+      interface Sheet {
+        header: string;
+        buttons: { text: string; handler: () => Promise<void> }[];
+      }
+      let present: jasmine.Spy;
+
+      /** Opens the sheet and takes its first, then its second button. */
+      async function chooseBothInTurn(): Promise<Sheet> {
+        let sheet: Sheet;
+        present = jasmine.createSpy('present').and.resolveTo();
+        actionSheet.create.and.callFake(async (options: Sheet) => {
+          sheet = options;
+          return { present } as never;
+        });
+
+        await open();
+        await sheet.buttons[0].handler();
+        await sheet.buttons[1].handler();
+        return sheet;
+      }
+
+      it('ask which one when there is a best brew', async () => {
+        helper.getAllBrewsForThisBean.and.returnValue([best, last]);
+
+        const sheet = await chooseBothInTurn();
+
+        expect(present).toHaveBeenCalledTimes(1);
+        expect(sheet.header).toBe('CHOOSE');
+        expect(sheet.buttons.map((button) => button.text)).toEqual([
+          'REPEAT_LAST_BREW',
+          'REPEAT_BEST_BREW',
+        ]);
+        expect(brewHelper.repeatBrew.calls.allArgs()).toEqual([[last], [best]]);
+      });
+
+      it('repeat the last one without a best brew', async () => {
+        helper.getAllBrewsForThisBean.and.returnValue([activeBrew(1), last]);
+
+        await open();
+
+        expect(brewHelper.repeatBrew).toHaveBeenCalledOnceWith(last);
+        // Once for the menu, once for the repeat.
+        expect(helper.getAllBrewsForThisBean.calls.allArgs()).toEqual([
+          ['alpha'],
+          ['alpha'],
+        ]);
+      });
+
+      it('do nothing without brews', async () => {
+        await open();
+
+        expect(brewHelper.repeatBrew).not.toHaveBeenCalled();
+      });
+
+      it('repeat the last one when best brews are switched off', async () => {
+        settings.best_brew = false;
+        helper.getAllBrewsForThisBean.and.returnValue([best, last]);
+
+        await open();
+
+        expect(actionSheet.create).not.toHaveBeenCalled();
+        expect(brewHelper.repeatBrew).toHaveBeenCalledOnceWith(last);
+      });
+
+      it('take the latest of several best brews, even as the last brew', async () => {
+        const latestBest = activeBrew(400, true);
+        helper.getAllBrewsForThisBean.and.returnValue([best, latestBest, last]);
+
+        await chooseBothInTurn();
+
+        expect(brewHelper.repeatBrew.calls.allArgs()).toEqual([
+          [latestBest],
+          [latestBest],
+        ]);
+      });
+
+      it('leave out a best brew with an archived part', async () => {
+        helper.getAllBrewsForThisBean.and.returnValue([
+          activeBrew(500, true, 'getMill'),
+          last,
+        ]);
+
+        await open();
+
+        expect(actionSheet.create).not.toHaveBeenCalled();
+        expect(brewHelper.repeatBrew).toHaveBeenCalledOnceWith(last);
+      });
+
+      it('do nothing when every brew has an archived part', async () => {
+        helper.getAllBrewsForThisBean.and.returnValue([
+          activeBrew(500, true, 'getPreparation'),
+        ]);
+
+        await open();
+
+        expect(actionSheet.create).not.toHaveBeenCalled();
+        expect(brewHelper.repeatBrew).not.toHaveBeenCalled();
+      });
+
+      it('pass on the error of a brew lookup that fails after the menu', async () => {
+        let lookups = 0;
+        helper.getAllBrewsForThisBean.and.callFake(() => {
+          if (lookups++ > 0) {
+            throw new Error('broken');
+          }
+          return [last];
+        });
+
+        await expectAsync(open()).toBeRejectedWithError('broken');
+      });
+    });
+
+    describe('refresh from the QR code', () => {
+      beforeEach(() => choose(BEAN_ACTION.REFRESH_DATA_FROM_QR_CODE));
+
+      it('only after asking', async () => {
+        alert.showConfirm.and.resolveTo('NO');
+
+        await open();
+
+        expect(server.getBeanInformation).not.toHaveBeenCalled();
+      });
+
+      it("keeps the uuid and the user's own entries", async () => {
+        alert.showConfirm.and.resolveTo('YES');
+        server.getBeanInformation.and.resolveTo({ error: null });
+        const fromServer = new Bean();
+        fromServer.name = 'From server';
+        spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
+          fromServer,
+        );
+
+        await open();
+
+        expect((beans.entries[0] as IBean).name).toBe('From server');
+        expect((beans.entries[0] as IBean).config.uuid).toBe('alpha');
+        expect((beans.entries[0] as IBean).rating).toBe(4);
+        expect((beans.entries[0] as IBean).weight).toBe(250);
+        expect((beans.entries[0] as IBean).attachments).toEqual(['photo.jpg']);
+        expect((beans.entries[0] as IBean).frozenId).toBe('F1');
+        expect(alert.showMessage).not.toHaveBeenCalled();
+      });
+
+      it('reports an error of the server', async () => {
+        alert.showConfirm.and.resolveTo('YES');
+        server.getBeanInformation.and.resolveTo({ error: 'gone' });
+
+        await open();
+
+        expect(alert.showMessage).toHaveBeenCalled();
+      });
+
+      it('reports a failed request', async () => {
+        alert.showConfirm.and.resolveTo('YES');
+        server.getBeanInformation.and.rejectWith(new Error('offline'));
+
+        await open();
+
+        expect(alert.showMessage).toHaveBeenCalled();
+        expect(beanWrites).not.toHaveBeenCalled();
+      });
+
+      /** The roaster's answer, as the mapper makes a bean of it. */
+      function serverSends(name: string): void {
+        alert.showConfirm.and.resolveTo('YES');
+        server.getBeanInformation.and.resolveTo({ error: null });
+        const fromServer = new Bean();
+        fromServer.name = name;
+        fromServer.roaster = 'Roastery';
+        fromServer.qr_code = 'qr';
+        spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
+          fromServer,
+        );
+      }
+
+      it("overwrites only the roaster's data and keeps what the user added", async () => {
+        beans.change([
+          storedBean('alpha', {
+            ...alpha,
+            favourite: true,
+            finished: true,
+            frozenDate: '2026-02-01T10:00:00.000Z',
+            unfrozenDate: '2026-02-20T10:00:00.000Z',
+            frozenGroupId: 'group-1',
+            frozenNote: 'Top drawer',
+            internal_share_code: 'INTERNAL-1',
+            bean_roast_information: {
+              ...new Bean().bean_roast_information,
+              bean_uuid: 'green',
+            },
+            config: { ...alpha.config, unix_timestamp: 1700000000 },
+          }),
+        ]);
+        serverSends('From server');
+
+        await open();
+
+        const refreshed = beans.entries[0] as IBean;
+        expect(refreshed.name).toBe('From server');
+        expect(refreshed.rating).toBe(4);
+        expect(refreshed.favourite).toBeTrue();
+        expect(refreshed.finished).toBeTrue();
+        expect(refreshed.frozenId).toBe('F1');
+        expect(refreshed.frozenDate).toBe('2026-02-01T10:00:00.000Z');
+        expect(refreshed.unfrozenDate).toBe('2026-02-20T10:00:00.000Z');
+        expect(refreshed.frozenGroupId).toBe('group-1');
+        expect(refreshed.frozenNote).toBe('Top drawer');
+        expect(refreshed.attachments).toEqual(['photo.jpg']);
+        expect(refreshed.bean_roast_information.bean_uuid).toBe('green');
+        expect(refreshed.internal_share_code).toBe('INTERNAL-1');
+        expect(refreshed.config.unix_timestamp).toBe(1700000000);
+      });
+
+      it('reports a failed save and leaves the stored bean as it was', async () => {
+        serverSends('From server');
+        beanWrites.and.resolveTo({ saved: false, added: [] });
+
+        await open();
+
+        expect((beans.entries[0] as IBean).name).toBe('Alpha');
+        expect(alert.showMessage).toHaveBeenCalled();
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+        expect(analytics.trackEvent).not.toHaveBeenCalledWith(
+          QR_TRACKING.TITLE,
+          QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
+        );
+      });
+
+      it('reports an answer it cannot read and keeps the bean', async () => {
+        alert.showConfirm.and.resolveTo('YES');
+        server.getBeanInformation.and.resolveTo({ error: null });
+        spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
+          null,
+        );
+
+        await open();
+
+        expect(alert.showMessage).toHaveBeenCalled();
+        expect(beanWrites).not.toHaveBeenCalled();
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+        expect(analytics.trackEvent).not.toHaveBeenCalledWith(
+          QR_TRACKING.TITLE,
+          QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
+        );
+      });
+
+      it('reports success only once the bean is saved', async () => {
+        alert.showConfirm.and.resolveTo('YES');
+        server.getBeanInformation.and.resolveTo({ error: null });
+        spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
+          new Bean(),
+        );
+        beanWrites.and.rejectWith(new Error('storage full'));
+
+        await open();
+
+        expect(alert.showMessage).toHaveBeenCalled();
+        expect(toast.showInfoToast).not.toHaveBeenCalled();
+        expect(analytics.trackEvent).not.toHaveBeenCalledWith(
+          QR_TRACKING.TITLE,
+          QR_TRACKING.ACTIONS.REFRESH_SUCCESSFULLY,
+        );
+      });
+    });
+
+    it('share the stored bean as a picture in its own dialog', async () => {
+      const share = spyOn(BeanShareComponent, 'open').and.resolveTo();
+      choose(BEAN_ACTION.SHARE_IMAGE);
+
+      await open();
+
+      expect(analytics.trackEvent).toHaveBeenCalledWith(
+        BEAN_TRACKING.TITLE,
+        BEAN_TRACKING.ACTIONS.SHARE_IMAGE,
+      );
+      const [, bean, usage] = share.calls.mostRecent().args;
+      expect(bean).toBe(TestBed.inject(BeanStore).byUuid().get('alpha'));
+      expect(usage.brews).toBe(2);
+    });
+  });
+});

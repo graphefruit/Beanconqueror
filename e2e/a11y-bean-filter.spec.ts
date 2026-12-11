@@ -1,11 +1,12 @@
 import { expect, test } from './fixtures';
-import { startWithBeans } from './support/beans';
+import { openBeanChooser, startWithBeans } from './support/beans';
 import { textStops } from './support/screen-reader';
 
 test('a screen reader stops once on each field of the bean filter', async ({
   page,
 }) => {
   await startWithBeans(page);
+  await openBeanChooser(page);
   await page.getByRole('button', { name: 'Filter beans' }).click();
   const filter = page.getByRole('dialog', { name: 'Filter beans' });
   await expect(
@@ -31,6 +32,7 @@ test('the choices of the bean sort are buttons that tell which one is chosen', a
   page,
 }) => {
   await startWithBeans(page);
+  await openBeanChooser(page);
   await page.getByRole('button', { name: 'Sort beans' }).click();
   const byName = page.getByRole('button', { name: 'Bean name', exact: true });
   const descending = page.getByRole('button', {
@@ -55,4 +57,25 @@ test('the choices of the bean sort are buttons that tell which one is chosen', a
   await expect(
     page.getByRole('button', { name: 'Weight', exact: true }),
   ).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the ranges of the bean filter say what they set', async ({ page }) => {
+  await startWithBeans(page);
+  await openBeanChooser(page);
+  await page.getByRole('button', { name: 'Filter beans' }).click();
+  const filter = page.getByRole('dialog', { name: 'Filter beans' });
+  for (const label of ['Degree of Roast', 'Rating']) {
+    await expect(
+      filter.getByRole('slider', { name: `${label}, from` }),
+    ).toHaveAttribute('aria-valuetext', /^[\d.,]+$/);
+    await expect(
+      filter.getByRole('slider', { name: `${label}, to` }),
+    ).toBeVisible();
+  }
+  for (const name of ['Roast date from', 'Roast date to']) {
+    await expect(filter.getByRole('textbox', { name })).toHaveAttribute(
+      'aria-haspopup',
+      'dialog',
+    );
+  }
 });

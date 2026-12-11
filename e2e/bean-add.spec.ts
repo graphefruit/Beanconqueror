@@ -3,9 +3,9 @@ import { ROASTER_NORTH } from './support/bean-data';
 import {
   BEAN_TEST_NOW,
   beanCard,
-  beanCardValue,
+  beanCardHead,
   beanField,
-  beanSegment,
+  beanStateCount,
   dialogsClosed,
   openAddBean,
   saveBean,
@@ -14,7 +14,6 @@ import {
   storedBean,
   storedBeans,
   suggestionField,
-  tabName,
 } from './support/beans';
 import { chooseInBrewSelect, openAddBrew } from './support/brew-form';
 import { tabOrder } from './support/layout';
@@ -90,14 +89,12 @@ test('a new bean is stored with its values and can be brewed', async ({
 
   await saveBean(page);
   await expect(toast(page, 'Bean added successfully')).toBeVisible();
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 8 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(8);
   await searchBeans(page, 'Kenia');
   const card = beanCard(page, 'Test Kenia');
-  await expect(beanCardValue(card, 'Roaster')).toHaveText(ROASTER_NORTH);
-  await expect(beanCardValue(card, 'Consumed')).toHaveText(
-    '0g of 250.5g (250.5g)',
+  await expect(card).toContainText(ROASTER_NORTH);
+  await expect(beanCardHead(page, 'Test Kenia')).toHaveAccessibleName(
+    /, Remaining 250.5 g/,
   );
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');

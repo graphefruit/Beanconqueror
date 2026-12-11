@@ -14,7 +14,7 @@
   },
   "e2e/a11y-headings.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 2
     }
   },
   "e2e/a11y-tabs.spec.ts": {
@@ -24,7 +24,7 @@
   },
   "e2e/a11y-texts.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 14
+      "count": 13
     },
     "playwright/no-wait-for-timeout": {
       "count": 1
@@ -59,11 +59,6 @@
     }
   },
   "e2e/bean-freeze.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
-  "e2e/bean-list.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
     }
@@ -279,7 +274,7 @@
   },
   "e2e/list-head-phone-landscape.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/list-turn.spec.ts": {
@@ -796,9 +791,6 @@
   "src/app/beans/beans.page.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 6
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
     },
     "complexity": {
       "count": 2
@@ -2339,20 +2331,6 @@
   "src/components/baristamode-brew-information/baristamode-brew-information.component.ts": {
     "no-empty": {
       "count": 3
-    }
-  },
-  "src/components/bean-information/bean-information.component.ts": {
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 5
-    },
-    "complexity": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
     }
   },
   "src/components/beans/bean-sort-information/__tests__/bean-sort-information.component.spec.ts": {

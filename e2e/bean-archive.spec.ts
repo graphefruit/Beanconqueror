@@ -3,22 +3,21 @@ import { BEANS } from './support/bean-data';
 import {
   beanAction,
   beanCard,
+  beanCardHead,
   beanCards,
-  beanSegment,
+  beanStateCount,
   dialogsClosed,
   NO_BEAN_FILTER,
-  openBeansTab,
   showBeanSegment,
   startWithBeans,
   storedBean,
   storedBeanFilters,
-  tabName,
 } from './support/beans';
 import { toast } from './support/toast';
 
 /**
- * Characterization of archiving a bean and bringing it back as it works
- * today, including what happens to the filters of the bean list.
+ * Archiving a bean and bringing it back, including what happens to the
+ * stored filters of the bean list.
  */
 
 const NO_FILTERS = {
@@ -44,12 +43,8 @@ test('a bean is archived with a rating and a note and can be brought back', asyn
 
   await expect(toast(page, 'Bean has been archived')).toBeVisible();
   await dialogsClosed(page);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
-  );
-  await expect(beanSegment(page, 'Archive')).toHaveAccessibleName(
-    tabName('Archive ( 4 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
+  await expect.poll(() => beanStateCount(page, 'Archive')).toBe(4);
   expect(await storedBean(page, BEANS.alpha)).toMatchObject({
     finished: true,
     rating: 3,
@@ -57,6 +52,7 @@ test('a bean is archived with a rating and a note and can be brought back', asyn
   });
 
   await showBeanSegment(page, 'Archive');
+  await beanCardHead(page, BEANS.alpha).click();
   await beanCard(page, BEANS.alpha)
     .getByRole('button', { name: /^More actions for / })
     .click();
@@ -66,12 +62,8 @@ test('a bean is archived with a rating and a note and can be brought back', asyn
   await page.getByRole('menuitem', { name: 'Unarchive', exact: true }).click();
 
   await expect(toast(page, 'Bean has been unarchived')).toBeVisible();
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 7 )'),
-  );
-  await expect(beanSegment(page, 'Archive')).toHaveAccessibleName(
-    tabName('Archive ( 3 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(7);
+  await expect.poll(() => beanStateCount(page, 'Archive')).toBe(3);
   // The rating and the note of the archiving stay.
   expect(await storedBean(page, BEANS.alpha)).toMatchObject({
     finished: false,
@@ -99,9 +91,7 @@ test('opening the archive dialog resets the filters of all segments, even when i
     },
   });
   // No frozen bean is a favourite.
-  await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
-    tabName('Frozen ( 0 / 4 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(4);
 
   await beanAction(page, BEANS.alpha, 'Archive');
   await expect(page.getByText('Average Brew Rating')).toBeVisible();
@@ -112,23 +102,7 @@ test('opening the archive dialog resets the filters of all segments, even when i
   // Known defect: the filters are reset although nothing was archived.
   await expect.poll(() => storedBeanFilters(page)).toEqual(NO_FILTERS);
 
-  // Known defect: the list on screen still filters by what it read when the
-  // tab was opened, although nothing is stored any more.
+  // The list follows the stored filters at once: both frozen cards show.
   await showBeanSegment(page, 'Frozen');
-  await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
-    tabName('Frozen ( 0 / 4 )'),
-  );
-  await expect(
-    page.getByRole('button', { name: 'Filter beans (active)' }),
-  ).toBeVisible();
-  await expect(beanCards(page)).toHaveCount(0);
-
-  // Entering the tab again reads the filters anew.
-  await page.getByRole('tab', { name: 'Home', exact: true }).click();
-  await openBeansTab(page);
-  await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
-    tabName('Frozen ( 2 / 4 )'),
-  );
   await expect(beanCards(page)).toHaveCount(2);
-  await expect.poll(() => storedBeanFilters(page)).toEqual(NO_FILTERS);
 });

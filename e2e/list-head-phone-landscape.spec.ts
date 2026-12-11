@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { startWithBeans } from './support/beans';
+import { beanCards, startWithBeans } from './support/beans';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 import { isUncovered, VIRTUAL_LIST } from './support/virtual-list';
@@ -80,11 +80,7 @@ test('a bean reached by a screen reader is not hidden under the tabs and search'
   page,
 }) => {
   await startWithBeans(page, { extraBeans: 20 });
-  const heading = list(page)
-    .locator('bean-information')
-    .nth(1)
-    .getByRole('heading', { level: 2 })
-    .first();
+  const heading = beanCards(page).nth(1).getByRole('button').first();
   await expect(heading).toBeAttached();
 
   await expectShownWhenReached(heading);

@@ -1,10 +1,62 @@
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBean } from '../../interfaces/bean/iBean';
+import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { DeepReadonly } from '../core/read-only';
 
 /** Rules of the archive, filter and sort sheets of the bean list. */
+
+/** A criterion to sort beans by: what it sorts by, its icon and its text. */
+export interface BeanSortChoice {
+  readonly after: BEAN_SORT_AFTER;
+  readonly icon: string;
+  readonly label: string;
+}
+
+const S = BEAN_SORT_AFTER;
+const choice = (
+  after: BEAN_SORT_AFTER,
+  icon: string,
+  label: string,
+): BeanSortChoice => ({ after, icon: `beanconqueror-${icon}`, label });
+
+/** The criteria offered first. */
+export const MAIN_BEAN_SORTS: readonly BeanSortChoice[] = [
+  choice(S.NAME, 'filter-aa', 'BEAN_SORT_NAME_OF_BEAN'),
+  choice(S.ROASTER, 'person', 'BEAN_SORT_ROASTER'),
+  choice(S.ROASTING_DATE, 'clock', 'BEAN_SORT_ROASTING_DATE'),
+  choice(S.RATING, 'brew-rating-empty', 'BREW_DATA_RATING'),
+  choice(S.BEAN_AGE, 'clock', 'BEAN_SORT_BEAN_AGE'),
+  choice(S.RECENTLY_USED, 'clock', 'BEAN_SORT_RECENTLY_USED'),
+];
+
+/** The further criteria; of the dates only those the bean form asks for. */
+export function extendedBeanSorts(shown: {
+  readonly buyDate: boolean;
+  readonly openDate: boolean;
+  readonly bestDate: boolean;
+}): BeanSortChoice[] {
+  const date = (asked: boolean, after: BEAN_SORT_AFTER, label: string) =>
+    asked === true ? [choice(after, 'clock', label)] : [];
+  return [
+    choice(S.BEAN_ROASTING_TYPE, 'filter-aa', 'BEAN_SORT_BEAN_ROASTING_TYPE'),
+    choice(S.WEIGHT, 'filter-aa', 'BEAN_SORT_WEIGHT'),
+    ...date(shown.buyDate, S.BUY_DATE, 'BEAN_DATA_BUY_DATE'),
+    ...date(shown.openDate, S.OPEN_DATE, 'BEAN_DATA_OPEN_DATE'),
+    ...date(shown.bestDate, S.BEST_DATE, 'BEAN_DATA_BEST_DATE'),
+    choice(S.WEIGHT_REMAINING, 'filter-aa', 'BEAN_SORT_WEIGHT_REMAINING'),
+    choice(S.AROMATICS, 'filter-aa', 'BEAN_SORT_AROMATICS'),
+    choice(S.INFORMATION_COUNTRY, 'filter-aa', 'BEAN_SORT_INFORMATION_COUNTRY'),
+    choice(S.INFORMATION_REGION, 'filter-aa', 'BEAN_SORT_INFORMATION_REGION'),
+    choice(S.INFORMATION_VARIETY, 'filter-aa', 'BEAN_SORT_INFORMATION_VARIETY'),
+    choice(
+      S.INFORMATION_PROCESSING,
+      'filter-aa',
+      'BEAN_SORT_INFORMATION_PROCESSING',
+    ),
+  ];
+}
 
 type BeanFields<K extends keyof IBean> = Pick<DeepReadonly<IBean>, K>;
 
@@ -98,4 +150,16 @@ export function suggestedBeanRating(
   const sum = rated.reduce((total, rating) => total + rating * ratio, 0);
   const steps = Math.round(sum / rated.length / scale.bean_rating_steps);
   return +(steps * scale.bean_rating_steps).toFixed(2);
+}
+
+/** The filter of the bean list that lets every bean pass. */
+export function noBeanFilter(ratingMax: number): IBeanPageFilter {
+  return {
+    favourite: false,
+    rating: { upper: ratingMax, lower: 0 },
+    roast_range: { upper: 5, lower: 0 },
+    bean_roasting_type: [],
+    roastingDateStart: '',
+    roastingDateEnd: '',
+  } as IBeanPageFilter;
 }

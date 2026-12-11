@@ -222,35 +222,6 @@ for (const language of ['en', 'de'] as const) {
       for (const slider of await visible(settings.getByRole('slider')).all()) {
         await expect(slider).not.toHaveAccessibleName(VALUE_ONLY);
       }
-
-      await show(page, '/home/beans');
-      await click(page, t('A11Y.FILTER_BEANS'));
-      const filter = openModal(page);
-      for (const [key, unit] of [
-        ['BEAN_DATA_ROAST_NAME', ''],
-        ['BREW_DATA_RATING', ''],
-      ]) {
-        const label = t(key);
-        await expect(
-          filter.getByRole('slider', {
-            name: t('A11Y.RANGE_FROM', { name: label }),
-          }),
-        ).toHaveAttribute('aria-valuetext', new RegExp(`^[\\d.,]+${unit}$`));
-        await expect(
-          filter.getByRole('slider', {
-            name: t('A11Y.RANGE_TO', { name: label }),
-          }),
-        ).toBeVisible();
-      }
-      // The roast date range is chosen in two named date fields.
-      for (const key of ['A11Y.ROAST_DATE_FROM', 'A11Y.ROAST_DATE_TO']) {
-        await expect(
-          filter.getByRole('textbox', { name: t(key) }),
-        ).toHaveAttribute('aria-haspopup', 'dialog');
-      }
-      for (const textbox of await visible(filter.getByRole('textbox')).all()) {
-        await expect(textbox).not.toHaveAccessibleName('');
-      }
     });
 
     test('unit choices, date fields and time fields say what they set', async ({
