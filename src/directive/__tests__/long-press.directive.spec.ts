@@ -93,6 +93,10 @@ describe('LongPressDirective', () => {
       expect(event.defaultPrevented).toBeTrue();
     }
     button.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10' }));
+    // A key held down repeats; it asks for the menu once, not for a stack of sheets.
+    button.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ContextMenu', repeat: true }),
+    );
     expect(fixture.componentInstance.longPresses).toBe(2);
 
     // A key is no touch: the click that follows still taps.

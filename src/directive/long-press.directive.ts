@@ -104,7 +104,9 @@ export class LongPressDirective implements OnInit {
       (event.shiftKey && event.key === 'F10')
     ) {
       event.preventDefault();
-      this.longPress.emit(event);
+      if (!event.repeat) {
+        this.longPress.emit(event);
+      }
     }
   }
 
