@@ -225,6 +225,9 @@ function knownScale(
             fill="outline"
             id="scale.setup.connect"
             [attr.aria-disabled]="s.searching ? 'true' : null"
+            [attr.aria-description]="
+              s.alone ? null : ('SCALE_ROLE.CONNECT_LEAVES_OTHER' | translate)
+            "
             (click)="connect()"
           >
             {{ 'CONNECT' | translate }}
@@ -239,6 +242,14 @@ function knownScale(
           {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
         </ion-button>
       </div>
+      <!-- Only one scale is connected at a time (V5-16 a). An id here would not reach
+           the button inside the shadow root of ion-button, so Connect carries the
+           sentence as its description. -->
+      @if (!s.alone && !s.connected) {
+        <p class="note connect-note">
+          {{ 'SCALE_ROLE.CONNECT_LEAVES_OTHER' | translate }}
+        </p>
+      }
       @if (s.connected) {
         <!-- In a card, as on the page of one scale. -->
         <div class="live-card">

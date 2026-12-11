@@ -109,3 +109,8 @@ ion-list.bq-rows ion-item.add-second {
 .live-card {
   padding-top: var(--bq-space-3);
 }
+
+// Below the pills it belongs to, in their gutter.
+.connect-note {
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+}
