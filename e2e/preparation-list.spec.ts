@@ -253,6 +253,71 @@ test('the search finds names, types and notes, the archived hits apart', async (
   await expect(page.getByText('No hits for “siphon”.')).toBeVisible();
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect.poll(() => preparationNames(page)).toEqual(USED_LAST_FIRST);
+  // The message after the reset brings the search back.
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(searchField(page)).toHaveValue('siphon');
+  await expect(page.getByText('No hits for “siphon”.')).toBeVisible();
+});
+
+test('with nothing current left by the filters the list says what the archive holds', async ({
+  page,
+}) => {
+  const data = createPreparationDataSet();
+  // The Chemex is left as the only pourover, and it is archived.
+  await startWithPreparations(page, {
+    ...data,
+    PREPARATION: data.PREPARATION.filter(
+      (entry) => entry.name !== PREPARATIONS.v60,
+    ),
+  });
+
+  const sheet = await openPreparationFilter(page);
+  // The states of the list are boxes in the group "Filter".
+  await expect(
+    sheet.getByRole('group', { name: 'Filter' }).getByRole('checkbox'),
+  ).toHaveAccessibleName('Archive, 1');
+  await sheet.getByRole('button', { name: 'Pourover' }).click();
+  await sheet.getByRole('button', { name: 'Show 0 preparations' }).click();
+  await dialogsClosed(page);
+
+  await expect(preparationCards(page)).toHaveCount(0);
+  await expect(
+    page.getByText('No preparation matches the filters.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('1 matching preparation is in the archive.'),
+  ).toBeVisible();
+  await expect(archiveRow(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(preparationCards(page)).toHaveCount(2);
+  await expect(
+    page.getByRole('button', { name: /^Sort and filter/ }),
+  ).toBeFocused();
+});
+
+test('the search offers the terms searched last while its field is empty', async ({
+  page,
+}) => {
+  await startWithPreparations(page);
+  const recent = page.getByRole('group', { name: 'Recent searches' });
+
+  await searchField(page).fill('v60');
+  await searchField(page).press('Enter');
+  await searchField(page).fill('');
+  await expect(recent.getByRole('button')).toHaveText(['v60', 'Clear history']);
+  await recent.getByRole('button', { name: 'v60' }).click();
+  await expect(searchField(page)).toHaveValue('v60');
+  await expect.poll(() => preparationNames(page)).toEqual([PREPARATIONS.v60]);
+  await expect(recent).toHaveCount(0);
+
+  // Kept on the device only, after a restart too, until cleared.
+  await page.goto('/');
+  await openPreparationPage(page);
+  await searchField(page).focus();
+  await expect(recent.getByRole('button', { name: 'v60' })).toBeVisible();
+  await recent.getByRole('button', { name: 'Clear history' }).click();
+  await expect(recent).toHaveCount(0);
+  await expect(searchField(page)).toBeFocused();
 });
 
 test('the sheet sorts and filters, the sort is kept after a restart', async ({

@@ -60,6 +60,7 @@ import {
   MillSegment,
 } from '../../stores/mills/mill-rules';
 import { MillStore } from '../../stores/mills/mill.store';
+import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { SubordinateHeadingsDirective } from '../profile/subordinate-headings.directive';
 import { focusControl, whenShown } from '../settings/group/focus-setting';
@@ -146,6 +147,8 @@ export class MillPage {
   public readonly menuFor = signal<string | null>(null);
   /** The search is used: the "+" makes room. */
   public readonly typing = signal(false);
+  /** The terms searched last, on this device only. */
+  public readonly recent = new RecentSearches('mill');
   private readonly scroll = new ScrollAway();
   private readonly screenReader = inject(ScreenReaderState).on;
   /** The "+" stays while a screen reader runs, which finds it by order. */
