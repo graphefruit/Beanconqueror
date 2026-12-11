@@ -284,5 +284,40 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
       expect(component.data.note).toBe('');
       expect(component.data.grind_weight).toBe(18);
     });
+
+    it('sets no timer whose field the repeated brew has taken away meanwhile', async () => {
+      switchOn(
+        settings.repeat_coffee_parameters,
+        'mill_timer',
+        'brew_temperature_time',
+        'brew_time',
+      );
+      const timer = () =>
+        jasmine.createSpyObj<{ setTime: () => void }>('timer', ['setTime']);
+      Object.assign(component, {
+        brewMillTimer: timer(),
+        brewTemperatureTime: timer(),
+        timer: timer(),
+      });
+      jasmine.clock().install();
+      try {
+        await repeat(
+          source({ mill_timer: 5, brew_temperature_time: 30, brew_time: 28 }),
+        );
+        // E.g. the grinder of the brew has no timer, so its field goes.
+        Object.assign(component, {
+          brewMillTimer: undefined,
+          brewTemperatureTime: undefined,
+          timer: undefined,
+        });
+
+        expect(() => jasmine.clock().tick(250)).not.toThrow();
+        expect(component.data.mill_timer).toBe(5);
+        expect(component.data.brew_temperature_time).toBe(30);
+        expect(component.data.brew_time).toBe(28);
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
   });
 });

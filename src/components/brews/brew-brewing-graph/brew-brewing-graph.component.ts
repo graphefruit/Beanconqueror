@@ -341,6 +341,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private renderer: UplotRenderer | null = null;
   private marks: readonly ChartAnnotation[] = [];
   private marksKey = '';
+  /** The timer second the time axis last moved to. */
+  private axisSec = 0;
   /** The graph's name for screen readers, with its marks. */
   public readonly graphLabel = signal('');
   /** The name of the first drip's button while its mark can be tapped. */
@@ -1060,8 +1062,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /**
    * A new timer run lets the scale find the first drip again: a time taken
-   * over from a repeated or the last brew, or kept from the run before a
-   * reset, belongs to another shot, and the timer offers no button for it.
+   * over from a repeated or the last brew belongs to another shot, and the
+   * timer offers no button for it.
    */
   private rearmFirstDrip(): void {
     const form = this.brewComponent;
@@ -1077,6 +1079,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.data.coffee_first_drip_time_milliseconds = 0;
       form.brewFirstDripTime.setTime(0, 0);
     }
+  }
+
+  /** Both belong to the run the reset throws away, also when typed in. */
+  private clearBloomingAndFirstDrip(): void {
+    this.data.coffee_blooming_time = 0;
+    this.data.coffee_blooming_time_milliseconds = 0;
+    this.data.coffee_first_drip_time = 0;
+    this.data.coffee_first_drip_time_milliseconds = 0;
+    this.brewComponent?.brewCoffeeBloomingTime?.setTime(0, 0);
+    this.brewComponent?.brewFirstDripTime?.setTime(0, 0);
   }
 
   /** Opens the time input of the first drip, from a tap on its mark. */
@@ -1520,6 +1532,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
+   * Carries the time axis with the timer while no sample moves it, once per
+   * second; with milliseconds shown the timer ticks every 10 ms.
+   */
+  public timerTicked(): void {
+    const timer = this.brewComponent?.timer;
+    const sec = timer?.isTimerRunning() ? timer.getSeconds() : 0;
+    if (sec === this.axisSec) {
+      return;
+    }
+    this.axisSec = sec;
+    if (sec > this.liveBuffer.endTime() + 1) {
+      this.updateChart();
+    }
+  }
+
+  /**
    * Sets the visible time range for the timer and the maximized view; the
    * renderer draws new samples on its own, at most once per frame.
    */
@@ -1533,6 +1561,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.recording ||
           this.brewComponent?.timer?.isTimerRunning() === true,
         hasSamples: this.liveBuffer.seriesIds().length > 0,
+        timerSec: this.axisSec,
       });
     this.renderer?.setViewport(viewport(false));
     this.maximizedRenderer?.setViewport(viewport(true));
@@ -1551,7 +1580,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.recording = false;
     this.recordingScale = undefined;
     this.timerTouched = true;
-    this.rearmFirstDrip();
+    this.clearBloomingAndFirstDrip();
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     const temperatureDevice: TemperatureDevice =
@@ -1560,10 +1589,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected()
     ) {
-      // If users rests, we reset also drip time, else the script would not recognize it.
-      this.data.coffee_first_drip_time = 0;
-      this.data.coffee_first_drip_time_milliseconds = 0;
-
       const deviceType =
         this.brewComponent?.brewBrewingPreparationDeviceEl?.getDataPreparationDeviceType();
       if (deviceType === PreparationDeviceType.XENIA) {
