@@ -1,8 +1,11 @@
 package com.beanconqueror;
 
+import android.content.Intent;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.webkit.WebSettings;
 
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -19,10 +22,37 @@ public class MainActivity extends BridgeActivity {
     LOG.setLogLevel(Log.DEBUG);
     registerPlugin(BCAndroidNativeCallsPlugin.class);
     registerPlugin(WidgetPlugin.class);
+    // A recreated activity (process restored, or a config change it does not handle) gets its
+    // launch intent again, and Capacitor and the NFC plugin would act on the link a second time,
+    // e.g. open "add brew" again. The link was handled by the first instance already.
+    if (savedInstanceState != null) {
+      setIntent(new Intent(Intent.ACTION_MAIN));
+    }
 
     super.onCreate(savedInstanceState);
 
     resizeWebViewForKeyboard();
+  }
+
+  /**
+   * The WebView takes the system font scale only once, when it is created. Since fontScale is in
+   * configChanges the activity and its WebView stay, so pass a new font size on to the WebView.
+   */
+  @Override
+  public void onConfigurationChanged(Configuration newConfig) {
+    super.onConfigurationChanged(newConfig);
+    if (getBridge() == null) {
+      return;
+    }
+    WebSettings settings = getBridge().getWebView().getSettings();
+    int textZoom = textZoomFor(newConfig.fontScale);
+    if (settings.getTextZoom() != textZoom) {
+      settings.setTextZoom(textZoom);
+    }
+  }
+
+  static int textZoomFor(float fontScale) {
+    return Math.round(fontScale * 100);
   }
 
   /**
