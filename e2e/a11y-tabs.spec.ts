@@ -184,10 +184,8 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
 
-      for (const [tab, label] of [
-        ['NAV_BEANS', 'PAGE_BEANS_LIST_OBTAINABLE'],
-        ['NAV_BREWS', 'CURRENT'],
-      ]) {
+      // The bean list has no segments any more (V5-11 b).
+      for (const [tab, label] of [['NAV_BREWS', 'CURRENT']]) {
         await tabBar(page)
           .getByRole('tab', { name: t(tab) })
           .click();
@@ -229,9 +227,9 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       for (const [route, screen] of [
-        ['/home/beans', 'beans'],
         ['/home/brews', 'brew'],
-        // The grinder and method pages show their archive without segments.
+        // The bean, grinder and method pages show their archive without
+        // segments.
         ['/home/profile/water', 'app-water'],
         ['/home/profile/graph', 'app-graph'],
         ['/roasting-section/dashboard', 'app-green-beans'],
@@ -521,15 +519,23 @@ for (const language of ['en', 'de'] as const) {
         .getByRole('tab', { name: t('NAV_BEANS') })
         .click();
       await expect(page).toHaveURL(/\/home\/beans$/);
+      // "…" is at the end of an opened card; its sheet is named by the bean.
+      await visible(page.getByRole('listitem'))
+        .first()
+        .getByRole('button')
+        .first()
+        .click();
+      const prefix = t('A11Y.OPTIONS_FOR', { name: '' });
       const options = page
         .locator('beans')
-        .getByRole('button', {
-          name: startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-        })
+        .getByRole('button', { name: startsWith(prefix) })
         .first();
       const optionsName = (await options.getAttribute('aria-label')) ?? '';
       await options.click();
-      const sheet = page.getByRole('dialog', { name: optionsName });
+      const sheet = page.getByRole('dialog', {
+        name: optionsName.slice(prefix.length),
+        exact: true,
+      });
       await expect(sheet).toBeVisible();
       await expect(sheet).toHaveAttribute('aria-modal', 'true');
       // The content is slotted into the dialog: it is found from the host.

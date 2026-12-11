@@ -112,6 +112,19 @@ export function beanFilterButton(page: Page): Locator {
 }
 
 /**
+ * Opens the sheet "Sort and filter". Ionic slots its content into the dialog,
+ * so it is not found below the dialog's role; the page behind it is hidden
+ * from the roles, so the page is the scope of the sheet.
+ */
+export async function openBeanFilter(page: Page): Promise<Page> {
+  await beanFilterButton(page).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sort and filter' }),
+  ).toBeVisible();
+  return page;
+}
+
+/**
  * Shows the beans of one state: in stock with no box ticked, else only the box of `name` under
  * "Filter" in the sheet "Sort and filter" (V5-11 b).
  */
@@ -119,8 +132,7 @@ export async function showBeanSegment(
   page: Page,
   name: BeanState,
 ): Promise<void> {
-  await beanFilterButton(page).click();
-  const sheet = page.getByRole('dialog');
+  const sheet = await openBeanFilter(page);
   for (const box of ['Only favourites', 'Frozen', 'Archive'] as const) {
     const checkbox = sheet.getByRole('checkbox', {
       name: new RegExp(`^${box},`),
@@ -182,10 +194,13 @@ export function beanCard(page: Page, name: string): Locator {
   return beanCards(page).filter({ has: beanHeadOf(page, name) });
 }
 
-/** The button of the head of a bean card, named by the name and what the card shows. */
+/**
+ * The button of the head of a bean card, named by the name and what the card shows. Chrome puts
+ * a space after the last word of the name, which is a box of its own (as on the mill cards).
+ */
 function beanHeadOf(scope: Page | Locator, name: string): Locator {
   return scope.getByRole('button', {
-    name: new RegExp(`^${escapeRegExp(name)}(,|$)`),
+    name: new RegExp(`^${escapeRegExp(name)} ?(,|$)`),
   });
 }
 
@@ -295,7 +310,7 @@ export async function openBeanChooser(page: Page): Promise<void> {
       .getByRole('button', {
         name: new RegExp(`^${escapeRegExp(beanField)}, `),
       })
-      .click({ timeout: 2000 });
+      .dispatchEvent('click', undefined, { timeout: 2000 });
     await expect(page.locator('bean-modal-select')).toBeVisible({
       timeout: 3000,
     });

@@ -262,12 +262,19 @@ for (const language of ['en', 'de'] as const) {
       {
         name: 'bean details',
         route: '/home/beans',
-        open: (page, t) =>
-          details(
+        open: async (page, t) => {
+          // "…" is at the end of an opened card.
+          await visible(page.getByRole('listitem'))
+            .first()
+            .getByRole('button')
+            .first()
+            .click();
+          await details(
             page,
             startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
             t('DETAIL'),
-          ),
+          );
+        },
         sections: ['BEAN_SORT_MORE_INFORMATION'],
       },
       {
@@ -286,20 +293,24 @@ for (const language of ['en', 'de'] as const) {
           ),
       },
       {
-        name: 'sort beans',
+        // The sheets "Sort beans" and "Filter beans" are left to the bean
+        // chooser of a brew.
+        name: 'sort and filter beans',
         route: '/home/beans',
-        open: (page, t) => addBy(page, t('A11Y.SORT_BEANS')),
-        sections: ['SORT_ORDER', 'SORT_AFTER', 'EXTEND_SORT_AFTER'],
+        open: async (page, t) => {
+          await visible(
+            page.getByRole('button', {
+              name: startsWith(t('LIST_FILTER_TITLE')),
+            }),
+          )
+            .first()
+            .click();
+        },
       },
       {
         name: 'sort brews',
         route: '/home/brews',
         open: (page, t) => addBy(page, t('A11Y.SORT_BREWS')),
-      },
-      {
-        name: 'filter beans',
-        route: '/home/beans',
-        open: (page, t) => addBy(page, t('A11Y.FILTER_BEANS')),
       },
       {
         name: 'filter brews',

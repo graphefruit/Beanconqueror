@@ -11,6 +11,7 @@ import {
   beanNames,
   dialogsClosed,
   longPress,
+  openBeanFilter,
   searchBeans,
   showBeanSegment,
   startWithBeans,
@@ -37,8 +38,9 @@ const STOCK = [
   BEANS.portionSource,
 ];
 
+/** Ionic slots the content of a sheet into its dialog: the page is its scope. */
 function sheet(page: Page) {
-  return page.getByRole('dialog');
+  return page;
 }
 
 test('the list shows the beans in stock by name, each card with its bar, rating and bean age', async ({
@@ -55,7 +57,7 @@ test('the list shows the beans in stock by name, each card with its bar, rating 
   const alpha = beanCard(page, BEANS.alpha);
   await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
     new RegExp(
-      `^${BEANS.alpha}, ${ROASTER_NORTH}.*, Remaining, enough for 11 brews, Favourite, Bean age 10 Days$`,
+      `^${BEANS.alpha} ?, ${ROASTER_NORTH}.*, Remaining, enough for 11 brews, Favourite, Bean age 10 Days$`,
     ),
   );
   await expect(alpha).not.toContainText('enough for');
@@ -75,7 +77,7 @@ test('frozen and archived beans show by the boxes under "Filter"; one line count
   page,
 }) => {
   await startWithBeans(page);
-  await beanFilterButton(page).click();
+  await openBeanFilter(page);
   const filter = sheet(page).getByRole('group', { name: 'Filter' });
   const boxes = ['Only favourites, 1', 'Frozen, 4', 'Archive, 3'];
   await expect(filter.getByRole('checkbox')).toHaveCount(boxes.length);
@@ -125,7 +127,7 @@ test('a search finds over all states and names the state of each card', async ({
     .poll(() => beanNames(page))
     .toEqual([BEANS.frozen, BEANS.archived]);
   await expect(beanCardHead(page, BEANS.frozen)).toHaveAccessibleName(
-    new RegExp(`^${BEANS.frozen}, Frozen, EF1`),
+    new RegExp(`^${BEANS.frozen} ?, Frozen, EF1`),
   );
   await expect(
     page.getByRole('button', { name: /^2 of \d+ beans$/ }),
@@ -143,7 +145,7 @@ test('the sheet sorts and filters by roaster and stores both for the beans in st
   page,
 }) => {
   await startWithBeans(page);
-  await beanFilterButton(page).click();
+  await openBeanFilter(page);
   await sheet(page).getByRole('radio', { name: 'Bean name' }).click();
   await sheet(page).getByRole('radio', { name: 'Descending' }).click();
   await sheet(page).getByRole('button', { name: ROASTER_NORTH }).click();
@@ -180,7 +182,9 @@ test('an opened card ends with Edit, Brew and "…"; a long press opens the same
   await alpha
     .getByRole('button', { name: `More actions for ${BEANS.alpha}` })
     .click();
-  const menu = page.getByRole('dialog', { name: BEANS.alpha });
+  await expect(page.getByRole('dialog', { name: BEANS.alpha })).toBeVisible();
+  // Ionic slots the entries into the dialog: the page is their scope.
+  const menu = page;
   // Details and editing first, deleting last.
   await expect(menu.getByRole('menuitem').first()).toHaveAccessibleName(
     'Details',

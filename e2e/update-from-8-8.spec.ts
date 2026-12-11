@@ -152,7 +152,11 @@ test.describe('when UPDATE_16 fails at the first start', () => {
     await dialogsClosed(page);
 
     await openBeansTab(page);
-    await beanCards(page).first().locator('.ion-title').click();
+    // Details are the first entry of the sheet of "…" of an opened card.
+    const card = beanCards(page).first();
+    await card.getByRole('button').first().click();
+    await card.getByRole('button', { name: /^More actions for / }).click();
+    await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
     await expect(
       page.getByRole('dialog', { name: 'Bean details' }),
     ).toBeVisible();
