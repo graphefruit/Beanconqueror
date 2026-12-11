@@ -407,7 +407,7 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     const controls: LiveViewControls = {
       curves: this.curves,
       graphOnly: this.graphOnly,
-      camera: this.isIOS ? this.cameraVisible : undefined,
+      camera: computed(() => (this.isIOS ? this.cameraVisible() : undefined)),
       toggleCurve: (key) =>
         this.brewComponent.brewBrewingGraphEl.toggleChartLines(key),
       setGraphOnly: (on) => this.setGraphOnly(on),
@@ -560,6 +560,12 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   public ngOnDestroy(): void {
     this.releaseGraph();
     void this.stopCamera();
+  }
+
+  /** A tap on the pressure; space would scroll the page as well. */
+  protected zeroPressure(_event?: Event): void {
+    _event?.preventDefault();
+    this.resetPressure();
   }
 
   public resetPressure() {

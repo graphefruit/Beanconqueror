@@ -45,6 +45,7 @@ describe('BrewFlowComponent from signals', () => {
   let change: jasmine.Spy;
   let create: jasmine.Spy;
   let toggleChartLines: jasmine.Spy;
+  let updateZero: jasmine.Spy;
   let backButton: Subscription;
   let backHandler: () => void;
   let dismiss: jasmine.Spy;
@@ -61,8 +62,9 @@ describe('BrewFlowComponent from signals', () => {
     ignored = signal(false);
     silence = signal([]);
     barPressed = jasmine.createSpy('barPressed');
-    change = jasmine.createSpy('change').and.resolveTo();
+    change = jasmine.createSpy('change').and.resolveTo(true);
     toggleChartLines = jasmine.createSpy('toggleChartLines');
+    updateZero = jasmine.createSpy('updateZero');
     create = jasmine.createSpy('create').and.resolveTo({
       present: () => Promise.resolve(),
       onWillDismiss: () => Promise.resolve({ data: undefined, role: 'cancel' }),
@@ -101,7 +103,10 @@ describe('BrewFlowComponent from signals', () => {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
             getScale: () => ({ device_name: 'Bookoo Themis' }),
-            getPressureDevice: () => ({ device_name: 'Bookoo Pressure' }),
+            getPressureDevice: () => ({
+              device_name: 'Bookoo Pressure',
+              updateZero,
+            }),
             getTemperatureDevice: () => undefined,
           },
         },
@@ -210,6 +215,29 @@ describe('BrewFlowComponent from signals', () => {
     expect(values()).toEqual(['weight', 'flow', 'pressure']);
   });
 
+  it('sets the pressure of a pressure sensor to zero on a tap or a key', () => {
+    shown.set({ scale: true, pressure: true, temperature: false });
+    fixture.detectChanges();
+    expect(element().querySelectorAll('[role=button]').length).toBe(1);
+    const pressure = element().querySelector<HTMLElement>(
+      '.side [role=button]',
+    );
+    expect(pressure?.textContent).toContain('BREW_PRESSURE_FLOW');
+
+    pressure?.click();
+    const space = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+    pressure?.dispatchEvent(space);
+
+    expect(updateZero).toHaveBeenCalledTimes(2);
+    expect(space.defaultPrevented).toBeTrue();
+
+    // Without a scale the pressure stands first.
+    shown.set({ scale: false, pressure: true, temperature: false });
+    fixture.detectChanges();
+    element().querySelector<HTMLElement>('.first [role=button]')?.click();
+    expect(updateZero).toHaveBeenCalledTimes(3);
+  });
+
   it('weighs with the Meticulous and shows its pressure', () => {
     machine.set({ connected: true, type: PreparationDeviceType.METICULOUS });
     fixture.detectChanges();
@@ -290,7 +318,7 @@ describe('BrewFlowComponent from signals', () => {
     expect(controls.curves()).toEqual([
       { key: 'weight', name: 'Weight', color: '#000', visible: true },
     ]);
-    expect(controls.camera).toBeUndefined();
+    expect(controls.camera()).toBeUndefined();
 
     controls.toggleCurve('weight');
     expect(toggleChartLines).toHaveBeenCalledOnceWith('weight');

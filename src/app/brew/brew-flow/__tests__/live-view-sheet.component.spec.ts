@@ -20,7 +20,7 @@ describe('LiveViewSheetComponent', () => {
   let toggleCamera: jasmine.Spy;
   let chooseReference: jasmine.Spy;
   let curves: ReturnType<typeof signal<readonly LiveCurve[]>>;
-  let camera: ReturnType<typeof signal<boolean>> | undefined;
+  let camera: ReturnType<typeof signal<boolean | undefined>>;
 
   function show(): void {
     TestBed.configureTestingModule({
@@ -47,7 +47,7 @@ describe('LiveViewSheetComponent', () => {
       { key: 'weight', name: 'Weight', color: '#111', visible: true },
       { key: 'pressure', name: 'Pressure', color: '#222', visible: false },
     ]);
-    camera = undefined;
+    camera = signal(undefined);
     toggleCurve = jasmine.createSpy('toggleCurve');
     setGraphOnly = jasmine.createSpy('setGraphOnly');
     toggleCamera = jasmine.createSpy('toggleCamera');
@@ -95,7 +95,7 @@ describe('LiveViewSheetComponent', () => {
   });
 
   it('switches the camera', () => {
-    camera = signal(false);
+    camera.set(false);
     show();
     element()
       .querySelector('[data-setting=camera]')

@@ -11,7 +11,11 @@
       @let row = measureRow();
       <div class="first">
         @if (row.main; as main) {
-          <p class="cell big" [class.ignored]="main === 'weight' && weightIgnored()">
+          @let zeroMain = main === 'pressure' && pressureZeroable();
+          <p class="cell big" [class.ignored]="main === 'weight' && weightIgnored()"
+             [attr.role]="zeroMain ? 'button' : null" [attr.tabindex]="zeroMain ? 0 : null"
+             (click)="zeroMain && zeroPressure()" (keydown.enter)="zeroMain && zeroPressure()"
+             (keydown.space)="zeroMain && zeroPressure($event)">
             <span class="visually-hidden">{{ LIVE_LABEL[main] | translate }}</span>
             <span class="num" [attr.data-value]="main">?</span>&#32;<span class="unit">{{ LIVE_UNIT[main] }}</span>
             @if (main === 'weight' && weightIgnored()) {
@@ -19,6 +23,9 @@
             }
             @if (spokenSource()[main]; as source) {
               <span class="visually-hidden">, {{ 'LIVE.FROM' | translate: { source } }}</span>
+            }
+            @if (zeroMain) {
+              <span class="visually-hidden">{{ 'A11Y.ZERO_PRESSURE' | translate }}</span>
             }
           </p>
         }
@@ -36,8 +43,8 @@
           @for (value of row.side; track value) {
             @let zero = value === 'pressure' && pressureZeroable();
             <li class="cell" [attr.role]="zero ? 'button' : null" [attr.tabindex]="zero ? 0 : null"
-                (click)="zero && resetPressure()" (keydown.enter)="zero && resetPressure()"
-                (keydown.space)="zero && ($event.preventDefault() || resetPressure())">
+                (click)="zero && zeroPressure()" (keydown.enter)="zero && zeroPressure()"
+                (keydown.space)="zero && zeroPressure($event)">
               <span class="value"><span class="num" [attr.data-value]="value">?</span>&#32;<span class="unit">{{ LIVE_UNIT[value] }}</span></span>
               <span class="label">{{ LIVE_LABEL[value] | translate }}</span>
               @if (spokenSource()[value]; as source) {

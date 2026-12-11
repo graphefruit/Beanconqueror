@@ -36,8 +36,8 @@ export interface LiveCurve {
 export interface LiveViewControls {
   readonly curves: Signal<readonly LiveCurve[]>;
   readonly graphOnly: Signal<boolean>;
-  /** The camera beside the graph, only where it is offered (iOS). */
-  readonly camera: Signal<boolean> | undefined;
+  /** The camera beside the graph; undefined where it is not offered (iOS only). */
+  readonly camera: Signal<boolean | undefined>;
   toggleCurve(key: string): void;
   setGraphOnly(on: boolean): void;
   toggleCamera(): void;
@@ -126,12 +126,13 @@ export interface LiveViewControls {
             >{{ 'LIVE.GRAPH_ONLY' | translate }}</ion-toggle
           >
         </ion-item>
-        @if (controls().camera; as camera) {
+        @let camera = controls().camera();
+        @if (camera !== undefined) {
           <ion-item>
             <ion-toggle
               justify="space-between"
               data-setting="camera"
-              [checked]="camera()"
+              [checked]="camera"
               (ionChange)="controls().toggleCamera()"
               >{{ 'LIVE.CAMERA' | translate }}</ion-toggle
             >
