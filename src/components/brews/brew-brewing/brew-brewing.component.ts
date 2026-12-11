@@ -1195,6 +1195,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.writeCalculatedCoffeeBrewTime();
     this.brewTimerTickedSubject.next(true);
+    this.brewBrewingGraphEl?.timerTicked();
     this.speakBrewTime();
   }
 

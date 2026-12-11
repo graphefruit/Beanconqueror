@@ -31,6 +31,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     timerStartPressed: jasmine.Spy;
     timerStarted: jasmine.Spy;
     timerPaused: jasmine.Spy;
+    timerTicked: jasmine.Spy;
     coffeeFirstDripTimeChanged: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
     smartScaleConnected: jasmine.Spy;
@@ -54,6 +55,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       timerStartPressed: jasmine.createSpy('timerStartPressed'),
       timerStarted: jasmine.createSpy('timerStarted'),
       timerPaused: jasmine.createSpy('timerPaused'),
+      timerTicked: jasmine.createSpy('timerTicked'),
       coffeeFirstDripTimeChanged: jasmine.createSpy(
         'coffeeFirstDripTimeChanged',
       ),
@@ -202,6 +204,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       component.brewTimeTicked(undefined);
 
       expect(component.measured.has('brew_time')).toBeTrue();
+      // The graph's time axis runs with the timer.
+      expect(graph.timerTicked).toHaveBeenCalledTimes(1);
     });
 
     it('does not mark the brew time when the standing timer shows a time', () => {

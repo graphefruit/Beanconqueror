@@ -25,8 +25,9 @@ export type Viewport =
   /**
    * The live brew form's window: `startSec` long at first, then it grows
    * with the brew from 0, so the line stays at 80 % and the rest compresses.
+   * `nowSec`, the running timer, carries it on while no sample comes.
    */
-  | { mode: 'grow'; startSec: number }
+  | { mode: 'grow'; startSec: number; nowSec?: number }
   /** The whole brew. */
   | { mode: 'fitAll' }
   | { mode: 'range'; from: number; to: number };

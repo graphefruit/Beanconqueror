@@ -182,12 +182,15 @@ export interface LiveViewportInput {
   maximized: boolean;
   timerRunning: boolean;
   hasSamples: boolean;
+  /** The timer's seconds. */
+  timerSec?: number;
 }
 
 /**
  * While the timer runs, or before anything was recorded, the window starts
- * with graph_time (normal or maximized) and grows with the brew. A stopped
- * brew with samples, e.g. one being edited or imported, is shown whole.
+ * with graph_time (normal or maximized) and grows with the brew, also with a
+ * timer alone, e.g. a machine without a scale. A stopped brew with samples,
+ * e.g. one being edited or imported, is shown whole.
  */
 export function liveViewport(input: LiveViewportInput): Viewport {
   if (!input.timerRunning && input.hasSamples) {
@@ -197,8 +200,8 @@ export function liveViewport(input: LiveViewportInput): Viewport {
     input.style === PREPARATION_STYLE_TYPE.ESPRESSO
       ? input.graphTime.ESPRESSO
       : input.graphTime.FILTER;
-  return {
-    mode: 'grow',
-    startSec: input.maximized ? times.FULL_SCREEN : times.NORMAL_SCREEN,
-  };
+  const startSec = input.maximized ? times.FULL_SCREEN : times.NORMAL_SCREEN;
+  return input.timerRunning && input.timerSec > 0
+    ? { mode: 'grow', startSec, nowSec: input.timerSec }
+    : { mode: 'grow', startSec };
 }

@@ -151,7 +151,10 @@ export function viewportRange(viewport: Viewport, end: number): Range {
     case 'fitAll':
       return [0, Math.max(end, 1)];
     case 'grow':
-      return liveTimeRange(end, viewport.startSec);
+      return liveTimeRange(
+        Math.max(end, viewport.nowSec ?? 0),
+        viewport.startSec,
+      );
   }
 }
 
@@ -316,9 +319,19 @@ export class UplotRenderer implements BrewChartPort {
     }
   }
 
+  /** Draws only when the visible time range changes, not on every timer tick. */
   public setViewport(viewport: Viewport): void {
+    const end = this.viewEnd();
+    const [from, to] = viewportRange(this.viewport, end);
+    const [nextFrom, nextTo] = viewportRange(viewport, end);
+    const moved =
+      viewport.mode !== this.viewport.mode ||
+      from !== nextFrom ||
+      to !== nextTo;
     this.viewport = viewport;
-    this.markState();
+    if (moved) {
+      this.markState();
+    }
   }
 
   public setVisible(seriesId: SeriesId, visible: boolean): void {
@@ -671,11 +684,14 @@ export class UplotRenderer implements BrewChartPort {
         return [axisId, range];
       }),
     );
-    let end = this.live?.endTime() ?? 0;
-    if (!live) {
-      end = Math.max(end, this.ref?.endTime() ?? 0);
-    }
-    this.xRange = viewportRange(this.viewport, end);
+    this.xRange = viewportRange(this.viewport, this.viewEnd());
+  }
+
+  private viewEnd(): number {
+    const end = this.live?.endTime() ?? 0;
+    return this.opts?.mode === 'live'
+      ? end
+      : Math.max(end, this.ref?.endTime() ?? 0);
   }
 
   private buildData(): uPlot.AlignedData {
