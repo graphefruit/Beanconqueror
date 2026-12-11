@@ -69,13 +69,13 @@ const SCA_KH = { low: 40, high: 75 };
 /**
  * Where the alkalinity `kh` is against the SCA recommendation of 40 to 75
  * ppm as CaCO₃ (V4 K3), compared in ppm whatever its unit; undefined inside
- * it, or without a value or a unit of hardness.
+ * it, or without a value (an empty field is 0) or a unit of hardness.
  */
 export function khAgainstSca(
   kh: WaterAmount | undefined,
 ): 'above' | 'below' | undefined {
   const unit = kh?.unit ? PER_MMOL[kh.unit] : undefined;
-  if (!kh || !unit) {
+  if (!kh || !unit || kh.value <= 0) {
     return undefined;
   }
   const ppm = (kh.value / unit.factor) * PER_MMOL.PPM.factor;
