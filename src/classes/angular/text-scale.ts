@@ -16,8 +16,9 @@ export function measureTextScale(document: Document): number {
  * -apple-system-body on iOS.
  */
 export function applyAndroidTextZoom(document: Document, zoom: unknown): void {
-  document.documentElement.style.fontSize =
-    typeof zoom === 'number' && zoom > 0 && zoom !== 100 ? `${zoom}%` : '';
+  if (typeof zoom === 'number' && zoom > 0) {
+    document.documentElement.style.fontSize = zoom === 100 ? '' : `${zoom}%`;
+  }
 }
 
 /**

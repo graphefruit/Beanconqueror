@@ -31,10 +31,12 @@ describe('applyAndroidTextZoom', () => {
     expect(measureTextScale(document)).toBe(2);
   });
 
-  it('keeps the default size without a usable zoom', () => {
-    for (const zoom of [undefined, 100, 0, -50, Number.NaN, '130']) {
+  it('leaves the root size alone without a usable zoom', () => {
+    // Web and iOS have no Android value; a root size set there must stay.
+    document.documentElement.style.fontSize = '200%';
+    for (const zoom of [undefined, 0, -50, Number.NaN, '130']) {
       applyAndroidTextZoom(document, zoom);
-      expect(document.documentElement.style.fontSize).toBe('');
+      expect(document.documentElement.style.fontSize).toBe('200%');
     }
   });
 
