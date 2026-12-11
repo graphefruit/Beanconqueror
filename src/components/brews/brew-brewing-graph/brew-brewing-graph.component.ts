@@ -3097,7 +3097,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
               'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED',
             );
           }
-        } else if (result !== 'not_running' && result !== 'aborted') {
+        } else if (
+          result !== 'not_running' &&
+          result !== 'aborted' &&
+          result !== 'sent_over_http'
+        ) {
           this.uiToast.showInfoToast(
             'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_NOT_CONFIRMED',
           );
