@@ -4007,7 +4007,7 @@
     "SANREMO_PROFILE_COPY_LINK": "Copy link",
     "SANREMO_PROFILE_SAVE_FILE": "Save as file",
     "SANREMO_PROFILE_SAVE_FILE_HINT": "JSON, to keep",
-    "SANREMO_PROFILE_SHARE_NOTE": "The link holds only the name and the stages, no device or account data.",
+    "SANREMO_PROFILE_SHARE_NOTE": "The link holds the name, dose, brew temperature and stages – no notes, device or personal data.",
     "SANREMO_PROFILE_SHARE_FAILED": "The profile could not be shared.",
     "SANREMO_PROFILE_IMPORT_LINK_TITLE": "Profile from link",
     "SANREMO_PROFILE_IMPORT_FILE_TITLE": "Profile from file",

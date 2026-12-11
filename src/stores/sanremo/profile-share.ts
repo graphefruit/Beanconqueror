@@ -132,6 +132,15 @@ export function sanremoProfileLink(token: string): string {
   return SANREMO_PROFILE_LINK + token;
 }
 
+/**
+ * The link people pass on: name, dose, temperature and stages. Author and
+ * notes (from imported links, or a library profile's description) stay out,
+ * as the share note says; old links that hold them still read.
+ */
+export function sharedSanremoLink(recipe: SanremoRecipe): string {
+  return sanremoProfileLink(encodeYmr1({ ...recipe, author: '', notes: '' }));
+}
+
 /** The token after # or in `d=`, otherwise the trimmed text itself. */
 export function ymr1Token(text: string): string {
   const trimmed = text.trim();

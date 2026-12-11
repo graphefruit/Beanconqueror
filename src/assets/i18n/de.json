@@ -4007,7 +4007,7 @@
     "SANREMO_PROFILE_COPY_LINK": "Link kopieren",
     "SANREMO_PROFILE_SAVE_FILE": "Als Datei sichern",
     "SANREMO_PROFILE_SAVE_FILE_HINT": "JSON, zum Aufbewahren",
-    "SANREMO_PROFILE_SHARE_NOTE": "Im Link stehen nur der Name und die Stufen, keine Geräte- oder Kontodaten.",
+    "SANREMO_PROFILE_SHARE_NOTE": "Im Link stehen Name, Dosis, Brühtemperatur und Stufen – keine Notizen, Geräte- oder Personendaten.",
     "SANREMO_PROFILE_SHARE_FAILED": "Das Profil konnte nicht geteilt werden.",
     "SANREMO_PROFILE_IMPORT_LINK_TITLE": "Profil aus Link",
     "SANREMO_PROFILE_IMPORT_FILE_TITLE": "Profil aus Datei",
