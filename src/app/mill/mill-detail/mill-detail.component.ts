@@ -265,7 +265,7 @@ export class MillDetailComponent {
    * "0 brews" nor "0.0 kg".
    */
   private burrFacts(burr: DetailBurr): string[] {
-    const brews = countKey('MILL_CARD_SAY_BREWS', burr.brews);
+    const brews = countKey('MILL_CARD_SAY_BREWS', burr.brews, this.language());
     return [
       burr.brews > 0
         ? this.t(brews.key, { count: this.number(burr.brews) })

@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { EquipmentUsage } from '../brews/brew-usage.store';
+import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
 import { TranslatedText } from '../delete-rules';
@@ -193,10 +194,11 @@ export function lastUsedText(
     : day.format(dateFormat);
 }
 
-/** `prefix_ONE` or `prefix_OTHER` with the count, for texts with a number. */
-export function countKey(prefix: string, count: number): TranslatedText {
-  return {
-    key: `${prefix}_${count === 1 ? 'ONE' : 'OTHER'}`,
-    params: { count },
-  };
+/** The plural form of `prefix` for `count` in `language`, with the count. */
+export function countKey(
+  prefix: string,
+  count: number,
+  language: string,
+): TranslatedText {
+  return { key: pluralKey(prefix, count, language), params: { count } };
 }

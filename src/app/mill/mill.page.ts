@@ -218,7 +218,7 @@ export class MillPage {
    */
   public readonly archiveTexts = computed(() => {
     const say = (prefix: string, count: number) => {
-      const text = countKey(prefix, count);
+      const text = countKey(prefix, count, this.settings().language);
       return this.translate.instant(text.key, text.params) as string;
     };
     const head = this.rows().find((row) => row.kind === 'archiveHead');

@@ -2,6 +2,7 @@ import { effect, inject, untracked } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { pluralKey } from '../../stores/core/plural-key';
 import { Announcer } from './announcer.service';
 
 /** The count of hits is said once typing has paused this long. */
@@ -29,10 +30,10 @@ export function announceHits(
   });
 }
 
-/** "1 result", "4 results". */
+/** "1 result", "4 results", in the plural form of the app language. */
 export function hitsText(translate: TranslateService, count: number): string {
   return translate.instant(
-    count === 1 ? 'SEARCH_HITS_ONE' : 'SEARCH_HITS_OTHER',
+    pluralKey('SEARCH_HITS', count, translate.getCurrentLang() ?? 'en'),
     { count },
   ) as string;
 }

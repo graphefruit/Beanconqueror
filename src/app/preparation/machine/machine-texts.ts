@@ -1,3 +1,4 @@
+import { pluralKey } from '../../../stores/core/plural-key';
 import {
   lagDiffers,
   LagState,
@@ -63,23 +64,23 @@ const LABEL_KEYS: Record<StopProgram, string> = {
  * from and, while learning, how the last ones hit the target; or that none
  * was stopped by the weight yet.
  */
-function originText(summary: LagSummary, translate: Translate): string {
+function originText(
+  summary: LagSummary,
+  translate: Translate,
+  language: string,
+): string {
   if (summary.shots === 0) {
     return translate('PREPARATION_MACHINE_LAG_NO_SHOT');
   }
   const from = translate(
-    summary.shots === 1
-      ? 'PREPARATION_MACHINE_LAG_FROM_ONE'
-      : 'PREPARATION_MACHINE_LAG_FROM_OTHER',
+    pluralKey('PREPARATION_MACHINE_LAG_FROM', summary.shots, language),
     { count: summary.shots },
   );
   if (summary.state !== 'learning') {
     return from;
   }
   const progress = translate(
-    summary.recent === 1
-      ? 'PREPARATION_MACHINE_LAG_PROGRESS_ONE'
-      : 'PREPARATION_MACHINE_LAG_PROGRESS_OTHER',
+    pluralKey('PREPARATION_MACHINE_LAG_PROGRESS', summary.recent, language),
     { within: summary.recentWithin, count: summary.recent },
   );
   return `${from} · ${progress}`;
@@ -102,19 +103,14 @@ export function lagTexts(
       seconds,
       state: translate(STATE_KEYS[summary.state]),
     }),
-    origin: entry.learned ? originText(summary, translate) : '',
+    origin: entry.learned ? originText(summary, translate, language) : '',
     alt:
       shown > 0
-        ? translate(
-            shown === 1
-              ? 'PREPARATION_MACHINE_LAG_ALT_ONE'
-              : 'PREPARATION_MACHINE_LAG_ALT_OTHER',
-            {
-              count: shown,
-              within: summary.within,
-              mean: gramsText(summary.mean, language),
-            },
-          )
+        ? translate(pluralKey('PREPARATION_MACHINE_LAG_ALT', shown, language), {
+            count: shown,
+            within: summary.within,
+            mean: gramsText(summary.mean, language),
+          })
         : '',
     hint:
       summary.state === 'unstable'

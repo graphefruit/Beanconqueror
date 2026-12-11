@@ -114,7 +114,7 @@ describe('MillFormComponent', () => {
     translate.setTranslation('en', {
       MILL_FORM_NEW: 'New grinder',
       EDIT_MILL: 'Edit grinder',
-      MILL_MODEL_OTHER: 'Other grinder',
+      MILL_MODEL_OTHER_GRINDER: 'Other grinder',
       MILL_MODEL_TAKEN: 'Taken from the model.',
       MILL_SCALE_UNFIT_FILTER: 'Not on the scale',
     });

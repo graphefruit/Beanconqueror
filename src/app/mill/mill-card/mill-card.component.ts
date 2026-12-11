@@ -242,7 +242,7 @@ export class MillCardComponent {
   });
 
   private brewsText(brews: number): string {
-    const text = countKey('PREPARATION_LIST_BREWS', brews);
+    const text = countKey('PREPARATION_LIST_BREWS', brews, this.language());
     return this.t(text.key, {
       count: numberText(brews, this.language(), { max: 0 }),
     });

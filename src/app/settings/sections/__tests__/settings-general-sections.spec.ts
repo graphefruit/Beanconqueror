@@ -392,7 +392,7 @@ describe('settings sections of the general tab', () => {
       expect(harness.stored().brew_by_weight_webhook.defaultTargetWeight).toBe(
         0,
       );
-      expect(harness.stepper(name).value).toBe(harness.t('STEPPER.OFF'));
+      expect(harness.stepper(name).value).toBe(harness.t('STEPPER.VALUE_OFF'));
     });
 
     it('reads a default target weight stored as text', async () => {

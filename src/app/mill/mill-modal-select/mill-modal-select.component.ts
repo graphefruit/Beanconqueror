@@ -209,9 +209,12 @@ export class MillModalSelectComponent {
       this.brewUsageStore.byMill().get(mill.config.uuid)?.brews ?? 0,
       (key) => this.translate.instant(key) as string,
       (brews) =>
-        this.translate.instant(countKey('PREPARATION_LIST_BREWS', brews).key, {
-          count: numberText(brews, language, { max: 0 }),
-        }) as string,
+        this.translate.instant(
+          countKey('PREPARATION_LIST_BREWS', brews, language).key,
+          {
+            count: numberText(brews, language, { max: 0 }),
+          },
+        ) as string,
     );
   }
 

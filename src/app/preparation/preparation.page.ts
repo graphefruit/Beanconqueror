@@ -225,7 +225,7 @@ export class PreparationPage {
   /** "4 of 11 methods". */
   public readonly status = computed(() => {
     const { shown, total } = this.shown();
-    const text = countKey('PREPARATION_LIST_STATUS', total);
+    const text = countKey('PREPARATION_LIST_STATUS', total, this.language());
     return this.t(text.key, { shown, total });
   });
   public readonly chips = computed(() =>
@@ -244,7 +244,7 @@ export class PreparationPage {
     if (filters === 0) {
       return order;
     }
-    const set = countKey('LIST_FILTER_SAY_SET', filters);
+    const set = countKey('LIST_FILTER_SAY_SET', filters, this.language());
     return `${order}, ${this.t(set.key, set.params)}`;
   });
   /**
@@ -281,7 +281,7 @@ export class PreparationPage {
   public readonly archiveTexts = computed(() => {
     const list = this.shown();
     const say = (prefix: string, count: number) => {
-      const text = countKey(prefix, count);
+      const text = countKey(prefix, count, this.language());
       return this.t(text.key, text.params);
     };
     return {
@@ -473,7 +473,7 @@ export class PreparationPage {
           this.usageStore.byPreparation(),
           { ...fromFilterState(chosen), query: this.state().query },
         );
-        const text = countKey('PREPARATION_LIST_COUNT', shown);
+        const text = countKey('PREPARATION_LIST_COUNT', shown, this.language());
         return this.t(text.key, text.params);
       },
     };

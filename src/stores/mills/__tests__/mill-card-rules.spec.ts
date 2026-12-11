@@ -157,9 +157,19 @@ describe('lastUsedText', () => {
 });
 
 describe('countKey', () => {
-  it('picks the form for one and for any other count', () => {
-    expect(countKey('X', 1)).toEqual({ key: 'X_ONE', params: { count: 1 } });
-    expect(countKey('X', 0)).toEqual({ key: 'X_OTHER', params: { count: 0 } });
+  it('picks the plural form of the language with the count', () => {
+    expect(countKey('X', 1, 'en')).toEqual({
+      key: 'X_ONE',
+      params: { count: 1 },
+    });
+    expect(countKey('X', 0, 'en')).toEqual({
+      key: 'X_OTHER',
+      params: { count: 0 },
+    });
+    expect(countKey('X', 3, 'pl')).toEqual({
+      key: 'X_FEW',
+      params: { count: 3 },
+    });
   });
 });
 

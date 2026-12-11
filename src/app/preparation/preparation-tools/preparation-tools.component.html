@@ -76,6 +76,6 @@
 </ng-template>
 
 <ng-template #archiveTitle>{{
-  (archived().length === 1 ? 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE_ONE' : 'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE')
+  'PREPARATION_FORM_TOOLS_PAGE_ARCHIVE' | pluralKey: archived().length
     | translate: { count: archived().length }
 }}</ng-template>

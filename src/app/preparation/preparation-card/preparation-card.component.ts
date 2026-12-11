@@ -168,7 +168,7 @@ export class PreparationCardComponent {
     if (brews === 0) {
       return undefined;
     }
-    const text = countKey('PREPARATION_LIST_BREWS', brews);
+    const text = countKey('PREPARATION_LIST_BREWS', brews, this.language());
     return this.t(text.key, {
       count: numberText(brews, this.language(), { max: 0 }),
     });
