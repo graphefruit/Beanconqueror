@@ -360,8 +360,8 @@ export const DAYS_BY_MONTH = 62;
 
 /**
  * The table of the brews per day: the days with brews, or from 62 days of
- * period on one row per month with brews, with the sum and the mean per day
- * of its days in the period. The period ends today at the latest; all time
+ * period on one row per month, those without brews with 0, with the sum and
+ * the mean per day of its days in the period. The period ends today at the latest; all time
  * starts with the first day with brews. `days` come in time order.
  */
 export function perDayTable(
@@ -380,14 +380,18 @@ export function perDayTable(
   if (end.diff(start, 'days') + 1 < DAYS_BY_MONTH) {
     return days.map((day) => ({ at: day.at, unit: 'day', sum: day.count }));
   }
-  const months: { at: number; sum: number }[] = [];
+  const sums = new Map<number, number>();
   for (const day of days) {
     const month = moment.unix(day.at).startOf('month').unix();
-    if (months.at(-1)?.at === month) {
-      months[months.length - 1].sum += day.count;
-    } else {
-      months.push({ at: month, sum: day.count });
-    }
+    sums.set(month, (sums.get(month) ?? 0) + day.count);
+  }
+  const months: { at: number; sum: number }[] = [];
+  for (
+    const month = start.clone().startOf('month');
+    !month.isAfter(end);
+    month.add(1, 'month')
+  ) {
+    months.push({ at: month.unix(), sum: sums.get(month.unix()) ?? 0 });
   }
   return months.map(({ at, sum }) => {
     const first = moment.max(moment.unix(at), start);
