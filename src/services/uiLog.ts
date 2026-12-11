@@ -1,4 +1,4 @@
-import { inject, Service } from '@angular/core';
+import { Service } from '@angular/core';
 
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';

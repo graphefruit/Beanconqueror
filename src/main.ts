@@ -3,13 +3,11 @@ import {
   withInterceptorsFromDi,
   withXhr,
 } from '@angular/common/http';
-import { enableProdMode, importProvidersFrom } from '@angular/core';
+import { enableProdMode } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideRouter, RouteReuseStrategy } from '@angular/router';
 
 import { IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
-import { Drivers } from '@ionic/storage';
-import { IonicStorageModule } from '@ionic/storage-angular';
 
 import { Capacitor } from '@capacitor/core';
 import {
@@ -19,6 +17,7 @@ import {
 
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
+import { provideAppStorage } from './classes/angular/app-storage';
 import { changeDetectionProviders } from './classes/angular/check-no-changes';
 import { provideErrorReporting } from './classes/angular/error-reporting';
 import { showStartFailure } from './classes/angular/start-failure';
@@ -31,12 +30,7 @@ if (environment.production) {
 
 bootstrapApplication(AppComponent, {
   providers: [
-    importProvidersFrom(
-      IonicStorageModule.forRoot({
-        name: '__baristaDB',
-        driverOrder: [Drivers.IndexedDB, Drivers.LocalStorage],
-      }),
-    ),
+    provideAppStorage(),
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideErrorReporting(),
     provideHttpClient(withXhr(), withInterceptorsFromDi()),

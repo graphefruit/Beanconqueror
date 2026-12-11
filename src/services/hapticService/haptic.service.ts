@@ -13,6 +13,8 @@ export class HapticService {
   /** A short tick, e.g. per step of a dial; nothing where it is not supported. */
   public async tick(): Promise<void> {
     try {
+      // Without a started selection the plugin's selectionChanged() does nothing on any platform.
+      await Haptics.selectionStart();
       await Haptics.selectionChanged();
     } catch {
       // A device without haptics just stays still.

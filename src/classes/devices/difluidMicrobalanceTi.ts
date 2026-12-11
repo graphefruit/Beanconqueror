@@ -1,10 +1,5 @@
 import { PeripheralData } from './ble.types';
-import {
-  BluetoothScale,
-  SCALE_TIMER_COMMAND,
-  TimerEvent,
-  Weight,
-} from './bluetoothDevice';
+import { BluetoothScale, SCALE_TIMER_COMMAND, Weight } from './bluetoothDevice';
 import { sleep } from './common';
 import { Logger } from './common/logger';
 import { ScaleType } from './types';

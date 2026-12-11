@@ -2,7 +2,6 @@ import { inject, Service } from '@angular/core';
 
 import { Platform } from '@ionic/angular';
 
-import { TranslateService } from '@ngx-translate/core';
 import { Observable, Subject } from 'rxjs';
 
 import { IntentHandlerService } from '../intentHandler/intent-handler.service';

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   HostListener,
   inject,
   Input,
@@ -103,7 +104,9 @@ export class BrewEditComponent implements OnInit {
   public settings: Settings;
   /** The keyboard covers the footer, so it goes while the keyboard is shown. */
   public readonly showFooter = signal(true);
-  private formStart: BrewFormState | undefined;
+  private readonly formStart = signal<BrewFormState | undefined>(undefined);
+  /** Until the form has filled itself in, it is marked busy. */
+  public readonly filling = computed(() => this.formStart() === undefined);
   private enteredWhileLoading = false;
   private readonly discardGuard = injectDiscardGuard({
     question: 'PAGE_BREW_DISCARD_CONFIRM',
@@ -137,14 +140,14 @@ export class BrewEditComponent implements OnInit {
   }
 
   public brewLoaded(): void {
-    this.formStart = this.formState();
+    this.formStart.set(this.formState());
   }
 
   // Typing and choosing fire these events, values set by the form do not.
   @HostListener('input')
   @HostListener('ionChange')
   public noteInput(): void {
-    if (this.formStart === undefined) {
+    if (this.filling()) {
       this.enteredWhileLoading = true;
     }
   }
@@ -157,7 +160,7 @@ export class BrewEditComponent implements OnInit {
   }
 
   private formChanged(): boolean {
-    return brewFormChanged(this.formStart, this.formState(), {
+    return brewFormChanged(this.formStart(), this.formState(), {
       timerRunning: this.brewBrewing?.timer?.isTimerRunning() === true,
       enteredWhileLoading: this.enteredWhileLoading,
     });
