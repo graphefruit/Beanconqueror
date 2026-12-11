@@ -411,6 +411,28 @@ describe('MillModalSelectComponent', () => {
       expect(element.textContent).toContain('14');
     });
 
+    it('shows the last grind size of burrs in the language of the app', async () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('de', en);
+      translate.use('de');
+      const entry = JSON.parse(JSON.stringify(df64())) as IMill;
+      entry.grind_scale = { kind: 'number', step: 0.1, min: 0, max: 10 };
+      entries.set([freezeInDev(entry)]);
+      storedBrews = [
+        {
+          config: { uuid: 'b1', unix_timestamp: 5 },
+          mill: 'df64',
+          grind_size: '2.8',
+        },
+      ];
+      const fixture = await render({ withBurrs: true });
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('ion-radio p')?.textContent).toContain(
+        '2,8',
+      );
+    });
+
     it('starts on the burrs of the brew, else on the installed ones', async () => {
       let fixture = await render({
         withBurrs: true,

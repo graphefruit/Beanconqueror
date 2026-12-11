@@ -118,7 +118,7 @@ function documentLanguage(): string {
         type="text"
         inputmode="decimal"
         autocomplete="off"
-        [id]="controlId()"
+        [attr.id]="controlId()"
         [value]="isOff() ? offWord : shown()"
         [style.--bq-stepper-chars]="isOff() ? offWord.length : chars()"
         [attr.aria-label]="fieldName()"

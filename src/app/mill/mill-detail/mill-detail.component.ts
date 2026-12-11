@@ -24,7 +24,7 @@ import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { burrUses, installedBurr } from '../../../stores/mills/burr-rules';
-import { grindScaleOf } from '../../../stores/mills/grind-scale';
+import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
 import { mergedInto } from '../../../stores/mills/merge-rules';
 import {
   countKey,
@@ -271,7 +271,13 @@ export class MillDetailComponent {
         ? this.t(brews.key, { count: this.number(burr.brews) })
         : '',
       burr.lastGrind
-        ? this.t('MILL_DETAIL_LAST', { grind: burr.lastGrind })
+        ? this.t('MILL_DETAIL_LAST', {
+            grind: shownGrind(
+              burr.lastGrind,
+              grindScaleOf(this.mill()),
+              this.language(),
+            ),
+          })
         : '',
       burr.grams > 0
         ? this.t('MILL_DETAIL_KG_GROUND', {

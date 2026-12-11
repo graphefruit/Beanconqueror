@@ -116,11 +116,17 @@ export class DashboardPage {
   });
 
   public readonly beansLeft = computed(() =>
-    formatWeight(leftOverWeight(this.beans(), this.usage(), false)),
+    formatWeight(
+      leftOverWeight(this.beans(), this.usage(), false),
+      this.settings().language,
+    ),
   );
 
   public readonly frozenBeansLeft = computed(() =>
-    formatWeight(leftOverWeight(this.beans(), this.usage(), true)),
+    formatWeight(
+      leftOverWeight(this.beans(), this.usage(), true),
+      this.settings().language,
+    ),
   );
 
   /**

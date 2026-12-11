@@ -2,7 +2,9 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
+import { TranslateService } from '@ngx-translate/core';
 import { BlobReader, ZipReader } from '@zip.js/zip.js';
+import { of } from 'rxjs';
 
 import {
   DELETION_JOURNAL_STORAGE_KEY,
@@ -247,5 +249,53 @@ describe('UIExportImportHelper internal backup at start-up', () => {
       jasmine.any(String),
       broken,
     ]);
+  });
+});
+
+describe('UIExportImportHelper data corruption dialog', () => {
+  it('is shown in the stored language, which is not in use yet at the start', async () => {
+    const used: string[] = [];
+    const translate = {
+      getCurrentLang: () => 'en',
+      use: (language: string) => {
+        used.push(language);
+        return of({});
+      },
+    };
+    const create = jasmine.createSpy('create').and.callFake(() => {
+      expect(used).toEqual(['de']);
+      return Promise.resolve({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({ data: { import: false } }),
+      });
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        UIExportImportHelper,
+        {
+          provide: UIStorage,
+          useValue: {
+            get: (key: string) =>
+              Promise.resolve(key === 'SETTINGS' ? [{ language: 'de' }] : null),
+          },
+        },
+        { provide: TranslateService, useValue: translate },
+        { provide: UIHelper, useValue: {} },
+        { provide: Platform, useValue: { is: () => false } },
+        { provide: UILog, useValue: { log: () => undefined } },
+        { provide: UISettingsStorage, useValue: {} },
+        { provide: UIFileHelper, useValue: {} },
+        { provide: UIAlert, useValue: {} },
+        { provide: UIBrewStorage, useValue: {} },
+        { provide: ModalController, useValue: { create } },
+      ],
+    });
+
+    const imported = await TestBed.inject(
+      UIExportImportHelper,
+    ).showDataCorruptionPopover(undefined, {});
+
+    expect(imported).toBeFalse();
+    expect(create).toHaveBeenCalled();
   });
 });
