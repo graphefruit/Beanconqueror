@@ -72,7 +72,7 @@ test('the collapsed list shows the beans by name and stays collapsed after a res
   // Each segment is collapsed on its own.
   await showBeanSegment(page, 'Frozen');
   await expect(beanCard(page, BEANS.frozen)).toContainText('Roast date');
-  await showBeanSegment(page, 'Available');
+  await showBeanSegment(page, 'In stock');
   await page.getByRole('button', expand).click();
   await expect(beanCard(page, BEANS.alpha)).toContainText('Roast date');
 });
@@ -103,7 +103,7 @@ test('frozen portions of one bag share a card that opens to show them', async ({
   await expect(beanCards(page)).toHaveCount(4);
 
   // So it does in another segment and back.
-  await showBeanSegment(page, 'Available');
+  await showBeanSegment(page, 'In stock');
   await showBeanSegment(page, 'Frozen');
   await expect(beanCards(page)).toHaveCount(4);
 });
@@ -112,7 +112,7 @@ test('the list stays where it is after a card action and returns to the top for 
   page,
 }) => {
   await startWithBeans(page, { extraBeans: 30 });
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
+  await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
     tabName('Available ( 37 )'),
   );
 
@@ -174,7 +174,7 @@ test('the list stays with the bean after it was edited, frozen or archived', asy
   await beanAction(page, BEANS.thawed, 'Archive');
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await dialogsClosed(page);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
+  await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
     tabName('Available ( 36 )'),
   );
   await expect(beanCard(page, BEANS.thawed)).toHaveCount(0);
@@ -191,7 +191,7 @@ test('each segment is shown where it was left', async ({ page }) => {
   await showBeanSegment(page, 'Archive');
   await expect(beanCard(page, BEANS.archived)).toBeInViewport();
   await page.getByRole('button', collapse).click();
-  await showBeanSegment(page, 'Available');
+  await showBeanSegment(page, 'In stock');
   await expect(beanCard(page, BEANS.portionSource)).toBeInViewport();
   await expect(beanCard(page, BEANS.alpha)).toHaveCount(0);
 

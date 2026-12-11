@@ -44,7 +44,7 @@ test('copies of a brew left by an older version are cleaned up at start', async 
   ]);
 
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
 
   await expect
     .poll(async () =>

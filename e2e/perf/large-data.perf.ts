@@ -252,7 +252,7 @@ for (const tier of TIERS) {
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
       // The floating button of the Brews page: while the tab change still runs, the add button
       // in the header of Home is the visible one, and it is hidden a moment later.
-      await brewList(page).getByRole('button', { name: 'Add brew' }).click();
+      await brewList(page).getByRole('button', { name: 'New brew' }).click();
       await expect(brewField(page, 'Creation Date')).toBeVisible();
       const save = page.getByRole('button', { name: 'Save' });
       // A trial click waits until the form has finished sliding in.
@@ -286,7 +286,7 @@ for (const tier of TIERS) {
         .click();
       await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
       const grams = Math.round(newest.grind_weight) + 1;
-      await fillBrewField(page, /^Ground Coffee/, String(grams));
+      await fillBrewField(page, /^Dose/, String(grams));
       await page.getByRole('button', { name: 'Save' }).click();
       const saved = await waitUntilSettled(
         page,

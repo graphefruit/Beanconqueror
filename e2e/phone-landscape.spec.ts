@@ -16,7 +16,7 @@ test('home keeps the phone layout instead of the tablet column', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
-  await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
   await waitForAnimations(page);
 
   const layout = await measureLayout(page);

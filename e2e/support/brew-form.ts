@@ -4,7 +4,7 @@ import { mainNavItem, openTab } from './navigation';
 import { openFromProfile, settingsGroupPage } from './profile';
 
 /**
- * Helpers for the "Add brew" / "Edit brew" form and the brew parameter
+ * Helpers for the "New brew" / "Edit brew" form and the brew parameter
  * settings. Everything is located by role and accessible name so the
  * characterization tests survive a rebuild of the brew form.
  */
@@ -43,12 +43,12 @@ export const WATER = /^Amount of water/;
 export const BEVERAGE = /^Beverage quantity/;
 
 /**
- * Every tab page has its own "Add brew". While the router still leaves the
+ * Every tab page has its own "New brew". While the router still leaves the
  * previous tab, both are on screen; tap once only one is left.
  */
 export async function tapAddBrew(page: Page): Promise<void> {
   const add = page
-    .getByRole('button', { name: 'Add brew' })
+    .getByRole('button', { name: 'New brew' })
     .filter({ visible: true });
   await expect(add).toHaveCount(1);
   await add.click();
@@ -249,7 +249,7 @@ export async function backToBrews(page: Page): Promise<void> {
 export async function showBrewsTab(page: Page): Promise<void> {
   await openTab(page, 'Brews');
   await expect(
-    page.getByRole('button', { name: 'Add brew' }).filter({ visible: true }),
+    page.getByRole('button', { name: 'New brew' }).filter({ visible: true }),
   ).toHaveCount(1);
 }
 

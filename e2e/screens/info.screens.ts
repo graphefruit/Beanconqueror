@@ -69,7 +69,7 @@ test('calculations', async ({ page }) => {
   await openFromProfile(page, 'Calculations');
   await expect(page.getByText('1 / ?')).toBeVisible();
   await shot(page, 'brew-ratio-empty');
-  await page.getByRole('textbox', { name: 'Ground Coffee (gr)' }).fill('15');
+  await page.getByRole('textbox', { name: 'Dose (g)' }).fill('15');
   await page.getByRole('textbox', { name: 'Liquid (g/mL)' }).fill('250');
   await expect(page.getByText('1 / 16.67')).toBeVisible();
   await page.getByRole('textbox', { name: 'Liquid (g/mL)' }).blur();

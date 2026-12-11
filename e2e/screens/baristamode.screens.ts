@@ -90,7 +90,7 @@ test('statistics of the day and of all time', async ({ page }) => {
   await shot(page, 'statistics-daily');
   for (const chart of [
     'Accuracy Breakdown',
-    'Brews by Pressure Profile',
+    'Brews by brew profile',
     'Average Water vs Liquid Output',
   ]) {
     await page.getByRole('heading', { name: chart }).scrollIntoViewIfNeeded();

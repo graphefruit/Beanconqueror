@@ -116,12 +116,10 @@ async function measure(series: Series, data: SyntheticDataSet): Promise<void> {
   report(series, 'memory after brew list', { ...(await memory(app)) });
 
   await app.page
-    .getByRole('button', { name: 'Add brew' })
+    .getByRole('button', { name: 'New brew' })
     .filter({ visible: true })
     .click();
-  await app.page
-    .getByRole('textbox', { name: 'Ground Coffee (gr)' })
-    .fill('18');
+  await app.page.getByRole('textbox', { name: 'Dose (g)' }).fill('18');
   await leaveTextField(app.page);
   await app.page.getByRole('button', { name: 'Save' }).click();
   report(series, 'save brew', { ...(await brewSaved(app.page)) });

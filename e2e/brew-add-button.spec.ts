@@ -24,7 +24,7 @@ async function showBrews(page: Page) {
 }
 
 function addBrew(page: Page) {
-  return page.getByRole('button', { name: 'Add brew' }).filter({
+  return page.getByRole('button', { name: 'New brew' }).filter({
     visible: true,
   });
 }
@@ -46,9 +46,7 @@ test('the add button floats at the bottom right above the tab bar', async ({
   expect(button.x + button.width).toBeLessThanOrEqual(viewport.width);
 
   await addBrew(page).click();
-  await expect(
-    page.getByRole('textbox', { name: 'Ground Coffee (gr)' }),
-  ).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Dose (g)' })).toBeVisible();
 });
 
 test('a long press on the add button offers the last brew as preset', async ({

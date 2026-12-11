@@ -98,8 +98,8 @@ test('the brew details still draw the graph after the brew is edited', async ({
 
   await details.getByRole('button', { name: 'Edit brew' }).click();
   const edit = page.locator('brew-edit');
-  await expect(brewField(page, 'Ground Coffee (gr)')).toBeVisible();
-  await fillBrewField(page, 'Ground Coffee (gr)', '21');
+  await expect(brewField(page, 'Dose (g)')).toBeVisible();
+  await fillBrewField(page, 'Dose (g)', '21');
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toHaveCount(0);
 

@@ -44,7 +44,7 @@ test('a new installation gets a stable device id and the beginner mode', async (
   }
 
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
 
   expect(await readStoredValue<StoredDevice>(page, 'DEVICE')).toEqual(
     firstStart,

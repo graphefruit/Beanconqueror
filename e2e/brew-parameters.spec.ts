@@ -63,7 +63,7 @@ const HIDDEN_BY_DEFAULT = [
   'Bean weight (g)',
   'Grind Time',
   'Grind Speed (rpm)',
-  'Profile',
+  'Brew profile',
   'Vessel name',
   'Temperature Time',
   'First drip time',
@@ -79,9 +79,9 @@ test('a filter method shows the default fields, sorted by the default order', as
 
   for (const name of [
     'Grind Setting',
-    'Ground Coffee (gr)',
+    'Dose (g)',
     'Brew Temperature',
-    'Time',
+    'Brew time',
     'Bloom Time / Pre-infusion',
     'Notes',
     'Creation Date',
@@ -104,7 +104,7 @@ test('a filter method shows the default fields, sorted by the default order', as
   // follow.
   await expectVisualOrder([
     beanSelect(page),
-    brewField(page, 'Ground Coffee (gr)'),
+    brewField(page, 'Dose (g)'),
     grinderSelect(page),
     brewField(page, 'Grind Setting'),
     methodSelect(page),
@@ -131,7 +131,7 @@ test('an espresso method replaces the amount of water by first drip and coffee b
   // Which fields an espresso method shows is a component test of the brew
   // field layout; the brew ratio moves to the beverage quantity.
   await expect(brewField(page, WATER)).toHaveCount(0);
-  await fillBrewField(page, 'Ground Coffee (gr)', '18');
+  await fillBrewField(page, 'Dose (g)', '18');
   await fillBrewField(page, BEVERAGE, '36');
   await expect(brewField(page, BEVERAGE)).toHaveAccessibleName(
     'Beverage quantity (1 / 2.00 , 500 g/l)',
@@ -157,7 +157,7 @@ test('managed parameters hide and show fields in the brew form', async ({
   await setParameter(page, 'Brew Temperature', false);
   await setParameter(page, 'Bloom Time / Pre-infusion', false);
   await setParameter(page, 'Coffee Type', true);
-  await setParameter(page, 'Profile', true);
+  await setParameter(page, 'Brew profile', true);
   await setParameter(page, 'Vessel', true);
   await setParameter(page, 'Total dissolved solids %', true);
   await setParameter(page, 'Grind Time', true);
@@ -179,7 +179,7 @@ test('managed parameters hide and show fields in the brew form', async ({
   }
   await expectVisualOrder([
     brewField(page, 'Vessel name'),
-    brewField(page, 'Profile'),
+    brewField(page, 'Brew profile'),
     brewField(page, 'Coffee Type'),
   ]);
   await expect(brewField(page, 'Vessel weight')).toBeVisible();
@@ -220,7 +220,7 @@ test('sorted parameters change the order of the brew form', async ({
   await expectVisualOrder([
     brewField(page, 'Brew Temperature'),
     beanSelect(page),
-    brewField(page, 'Ground Coffee (gr)'),
+    brewField(page, 'Dose (g)'),
   ]);
 });
 
@@ -285,11 +285,11 @@ test('custom parameters of a method replace the global ones for that method only
 
 test('without preset values a new brew starts empty', async ({ page }) => {
   await openAddBrew(page);
-  await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('0');
+  await expect(brewField(page, 'Dose (g)')).toHaveValue('0');
   await expect(brewField(page, WATER)).toHaveValue('0');
   await expect(brewField(page, 'Grind Setting')).toHaveValue('');
   // The timer shows nothing at first and 00:00 shortly after.
-  await expect(brewField(page, 'Time')).toHaveValue(/^(00:00)?$/);
+  await expect(brewField(page, 'Brew time')).toHaveValue(/^(00:00)?$/);
 });
 
 test('preset values copy the chosen fields of the last brew into a new brew', async ({
@@ -309,9 +309,7 @@ test('preset values copy the chosen fields of the last brew into a new brew', as
   await expect(
     page.getByRole('checkbox', { name: 'Rating' }),
   ).not.toBeChecked();
-  await expect(
-    page.getByRole('checkbox', { name: /^Ground Coffee/ }),
-  ).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /^Dose/ })).toBeChecked();
   await backToBrews(page);
 
   // Last brew: V60, 18 g / 300 g. Give it notes, a rating and a grind setting.
@@ -325,7 +323,7 @@ test('preset values copy the chosen fields of the last brew into a new brew', as
 
   await openAddBrew(page);
   await expect(methodSelect(page)).toHaveAccessibleName('Preparation, V60');
-  await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('18');
+  await expect(brewField(page, 'Dose (g)')).toHaveValue('18');
   await expect(brewField(page, WATER)).toHaveValue('300');
   await expect(brewField(page, 'Grind Setting')).toHaveValue('22');
   await expect(brewField(page, 'Brew Temperature')).toHaveValue('92.5');
@@ -338,11 +336,11 @@ test('preset values copy the chosen fields of the last brew into a new brew', as
 
   // Switching a field off stops copying it.
   await openBrewParameterPage(page, 'Define default parameters');
-  await setParameter(page, 'Ground Coffee', false);
+  await setParameter(page, 'Dose', false);
   await backToBrews(page);
   await openAddBrew(page);
   await expect(brewField(page, WATER)).toHaveValue('300');
-  await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('0');
+  await expect(brewField(page, 'Dose (g)')).toHaveValue('0');
 });
 
 test('repeat parameters decide what a repeated brew copies', async ({
@@ -354,11 +352,11 @@ test('repeat parameters decide what a repeated brew copies', async ({
   await expect(
     page.getByRole('checkbox', { name: /^Preparation\b/ }),
   ).toBeDisabled();
-  await setParameter(page, 'Ground Coffee', false);
+  await setParameter(page, 'Dose', false);
   await backToBrews(page);
 
   await brewAction(page, 'Repeat');
   await expect(brewField(page, WATER)).toHaveValue('300');
-  await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('0');
+  await expect(brewField(page, 'Dose (g)')).toHaveValue('0');
   await saveBrew(page);
 });

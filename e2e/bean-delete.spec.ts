@@ -74,7 +74,7 @@ test('deleting a bean removes it and its brews after a question', async ({
       ),
     )
     .toContain(next);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
+  await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
     tabName('Available ( 6 )'),
   );
 
@@ -125,7 +125,7 @@ test('deleting a bean removes it and its brews after a question', async ({
   // Bean, brews and notes are the same after a restart.
   await page.goto('/');
   await openBeansTab(page);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
+  await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
     tabName('Available ( 6 )'),
   );
   await expect(beanCard(page, BEANS.overused)).toHaveCount(0);

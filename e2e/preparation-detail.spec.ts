@@ -64,7 +64,7 @@ test('the detail is a page of its own with "Brew" in its foot', async ({
   const v60 = seededPreparation(data, PREPARATIONS.v60);
   await startAppWith(page, data);
   await expect(
-    page.getByRole('button', { name: 'Add brew' }).filter({ visible: true }),
+    page.getByRole('button', { name: 'New brew' }).filter({ visible: true }),
   ).toBeVisible();
   // The app starts on its first tab; the route is followed as a link would be.
   await page.evaluate((path) => {

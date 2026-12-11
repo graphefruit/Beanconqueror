@@ -97,7 +97,7 @@ test('freezing a part of a bag creates a frozen bean and reduces the bag', async
   expect(sinceTestStart(frozen.frozenDate)).toBeGreaterThanOrEqual(0);
   expect(sinceTestStart(frozen.frozenDate)).toBeLessThan(60_000);
 
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
+  await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
     tabName('Available ( 7 )'),
   );
   await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
@@ -144,7 +144,7 @@ test('freezing a whole bag keeps the bean and marks it as frozen', async ({
   expect(await storedBeans(page)).toHaveLength(14);
 
   // The search for the bean is still active: none of the six beans left.
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
+  await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
     tabName('Available ( 0 / 6 )'),
   );
   await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
@@ -193,7 +193,7 @@ test('thawing a whole frozen bean makes it available again', async ({
   expect(sinceTestStart(thawed.unfrozenDate)).toBeGreaterThanOrEqual(0);
   expect(sinceTestStart(thawed.unfrozenDate)).toBeLessThan(60_000);
 
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
+  await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
     tabName('Available ( 8 )'),
   );
   await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
@@ -250,13 +250,13 @@ test('thawing a part of a frozen bean splits it', async ({ page }) => {
 
   // The thawed part joins what was left of the original bag in one group:
   // seven entries for eight available beans.
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
+  await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
     tabName('Available ( 7 / 8 )'),
   );
   await expect(beanSegment(page, 'Frozen')).toHaveAccessibleName(
     tabName('Frozen ( 2 / 4 )'),
   );
-  await showBeanSegment(page, 'Available');
+  await showBeanSegment(page, 'In stock');
   await searchBeans(page, 'Zeta');
   await expect(beanCards(page)).toHaveCount(1);
   await expect(

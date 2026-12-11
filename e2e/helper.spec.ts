@@ -25,15 +25,15 @@ test('the brew ratio is calculated from coffee and liquid', async ({
   page,
 }) => {
   await openCalculations(page);
-  const ratio = result(page, 'Calculated Brew Ratio');
+  const ratio = result(page, 'Calculated brew ratio');
   await expect(ratio).toHaveText('1 / ?');
 
-  await page.getByRole('textbox', { name: 'Ground Coffee (gr)' }).fill('15');
+  await page.getByRole('textbox', { name: 'Dose (g)' }).fill('15');
   await expect(ratio).toHaveText('1 / ?');
   await page.getByRole('textbox', { name: 'Liquid (g/mL)' }).fill('250');
   await expect(ratio).toHaveText('1 / 16.67');
 
-  await page.getByRole('textbox', { name: 'Ground Coffee (gr)' }).fill('');
+  await page.getByRole('textbox', { name: 'Dose (g)' }).fill('');
   await expect(ratio).toHaveText('1 / ?');
 });
 
@@ -60,7 +60,7 @@ test('the water hardness is calculated from calcium and magnesium', async ({
   await expect(total).toHaveText('1.52');
 
   // Back to the brew ratio, which is where the calculations open.
-  await page.getByRole('tab', { name: 'Brew Ratio' }).click();
+  await page.getByRole('tab', { name: 'Brew ratio' }).click();
   await expect(page).toHaveURL(/\/helper\/brew-ratio$/);
 });
 
@@ -68,7 +68,7 @@ test('the calculations lead back to the profile', async ({ page }) => {
   await openCalculations(page);
   await page
     .getByRole('banner')
-    .filter({ hasText: 'Brew Ratio' })
+    .filter({ hasText: 'Brew ratio' })
     .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/profile$/);

@@ -44,7 +44,7 @@ test('a bean is archived with a rating and a note and can be brought back', asyn
 
   await expect(toast(page, 'Bean has been archived')).toBeVisible();
   await dialogsClosed(page);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
+  await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
     tabName('Available ( 6 )'),
   );
   await expect(beanSegment(page, 'Archive')).toHaveAccessibleName(
@@ -66,7 +66,7 @@ test('a bean is archived with a rating and a note and can be brought back', asyn
   await page.getByRole('menuitem', { name: 'Unarchive', exact: true }).click();
 
   await expect(toast(page, 'Bean has been unarchived')).toBeVisible();
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
+  await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
     tabName('Available ( 7 )'),
   );
   await expect(beanSegment(page, 'Archive')).toHaveAccessibleName(

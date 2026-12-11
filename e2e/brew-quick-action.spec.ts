@@ -36,14 +36,14 @@ test('the Brew quick action during a brew keeps the open brew form', async ({
   native,
 }) => {
   await openAddBrew(page);
-  await fillBrewField(page, 'Ground Coffee (gr)', '17');
+  await fillBrewField(page, 'Dose (g)', '17');
 
   await runQuickAction(native, 'Brew');
 
   // The hint shows that the quick action has been handled.
   await expect(toast(page, 'A brew is already open')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
-  await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('17');
+  await expect(brewField(page, 'Dose (g)')).toHaveValue('17');
 
   await saveBrew(page);
   await expect(
@@ -77,13 +77,13 @@ for (const type of ['Bean', 'Preparation', 'Mill']) {
   }) => {
     await openBeansTab(page);
     await beanAction(page, 'Ethiopia Yirgacheffe Natural', 'Repeat last brew');
-    await fillBrewField(page, 'Ground Coffee (gr)', '17');
+    await fillBrewField(page, 'Dose (g)', '17');
 
     await runQuickAction(native, type);
 
     await expect(toast(page, 'A brew is already open')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(1);
-    await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('17');
+    await expect(brewField(page, 'Dose (g)')).toHaveValue('17');
 
     await page.getByRole('button', { name: 'Cancel' }).click();
     await page

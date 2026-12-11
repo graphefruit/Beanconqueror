@@ -134,7 +134,7 @@ test('brew ratio calculator of the brew form', async ({ page }) => {
   await fixClock(page);
   await startWithFirstBrew(page, BREW_TEST_START);
   await openAddBrew(page);
-  await brewField(page, 'Ground Coffee (gr)').fill('18');
+  await brewField(page, 'Dose (g)').fill('18');
   await brewField(page, WATER).fill('250');
   await page.getByRole('button', { name: 'Brew ratio calculator' }).click();
   await expect(page.getByText('1 / 13.89', { exact: true })).toBeVisible();
@@ -150,7 +150,7 @@ test('brew ratio page', async ({ page }) => {
   await openFromProfile(page, 'Calculations');
   await expect(page.getByText('1 / ?')).toBeVisible();
   await shot(page, 'brew-ratio-empty');
-  await page.getByRole('textbox', { name: 'Ground Coffee (gr)' }).fill('15');
+  await page.getByRole('textbox', { name: 'Dose (g)' }).fill('15');
   await page.getByRole('textbox', { name: 'Liquid (g/mL)' }).fill('240');
   await expect(page.getByText('1 / 16.00')).toBeVisible();
   await shot(page, 'brew-ratio');

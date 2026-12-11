@@ -347,7 +347,7 @@ test('a sheet hides the brew form, also where the form shows above it', async ({
   await page.clock.install({ time: BREW_TEST_START });
   await startWithFirstBrew(page, BREW_TEST_START);
   await openAddBrew(page);
-  const groundCoffee = brewField(page, 'Ground Coffee (gr)');
+  const groundCoffee = brewField(page, 'Dose (g)');
   await expect(groundCoffee).toBeVisible();
 
   const options = page.getByRole('button', { name: 'Brew options' });
@@ -364,10 +364,10 @@ test('a sheet hides the brew form, also where the form shows above it', async ({
   await expect(groundCoffee).toHaveCount(0);
   const tree = await accessibilityTree(page);
   expect(tree).toContain('Connect scale');
-  expect(tree).not.toContain('Ground Coffee');
+  expect(tree).not.toContain('Dose');
   await expectFocusStaysOn(
     connectPressure,
-    behind(page, 'textbox', 'Ground Coffee (gr)'),
+    behind(page, 'textbox', 'Dose (g)'),
   );
 
   await page.keyboard.press('Escape');

@@ -23,7 +23,7 @@ import type { SyntheticBean } from './support/synthetic-data';
 test.describe.configure({ timeout: 60_000 });
 
 const DISCARD_QUESTION = /Brewing information has been modified/;
-const DOSE = 'Ground Coffee (gr)';
+const DOSE = 'Dose (g)';
 
 async function uuidOfBean(page: Page, name: string): Promise<string> {
   const beans = (await readStoredValue<SyntheticBean[]>(page, 'BEANS')) ?? [];
@@ -103,7 +103,7 @@ test('a brew of two beans is made with the keyboard and saved with the dose of e
 
   await expect(beanTab(page, first)).toHaveAccessibleName(`${first}, 9 grams`);
   const total = page.locator('.bean-parts-total');
-  await expect(total).toContainText('Ground coffee total (g)');
+  await expect(total).toContainText('Total dose (g)');
   await expect(total).toContainText('17.5');
   // The whole dose is no field of its own any more.
   await expect(brewField(page, DOSE)).toHaveCount(1);
@@ -186,7 +186,7 @@ test('repeating a brew of two beans with only the bean repeated takes both beans
   ).toHaveAccessibleDescription(
     'If you brewed with multiple beans, they are all prefilled as long as all of them are still open.',
   );
-  await setParameter(page, 'Ground Coffee', false);
+  await setParameter(page, 'Dose', false);
   await backToBrews(page);
   // The brew of two beans is the newest, on top of the list.
   await brewAction(page, 'Repeat');

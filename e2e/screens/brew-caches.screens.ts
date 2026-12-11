@@ -32,7 +32,7 @@ test('brews of a bean and preparations to brew with', async ({ page }) => {
   await brewsTab.click();
   await expect(brewsTab).toHaveAttribute('aria-selected', 'true');
   const addBrew = page
-    .getByRole('button', { name: 'Add brew' })
+    .getByRole('button', { name: 'New brew' })
     .filter({ visible: true });
   // Held down: the finger is lifted only after the sheet has opened.
   await addBrew.dispatchEvent('touchstart');

@@ -36,7 +36,7 @@ const BY_NAME = [
 ];
 
 async function available(page: Page, counter: string): Promise<void> {
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
+  await expect(beanSegment(page, 'In stock')).toHaveAccessibleName(
     tabName(`Available ${counter}`),
   );
 }
@@ -68,7 +68,7 @@ test('each segment has its own search text, which is not stored', async ({
     tabName('Frozen ( 1 / 4 )'),
   );
 
-  await showBeanSegment(page, 'Available');
+  await showBeanSegment(page, 'In stock');
   await expect(searchField(page)).toHaveValue('nord');
   await available(page, '( 1 / 7 )');
 

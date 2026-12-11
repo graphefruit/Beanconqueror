@@ -109,10 +109,10 @@ test('a brew added on Home is on the screen when the list is shown again', async
   await openTab(page, 'Home');
   await page
     .getByRole('banner')
-    .getByRole('button', { name: 'Add brew' })
+    .getByRole('button', { name: 'New brew' })
     .filter({ visible: true })
     .click();
-  await page.getByRole('textbox', { name: 'Ground Coffee (gr)' }).fill('18');
+  await page.getByRole('textbox', { name: 'Dose (g)' }).fill('18');
   await page.getByRole('textbox', { name: /^Amount of water/ }).fill('300');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

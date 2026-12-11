@@ -73,7 +73,7 @@ test('a start takes the preparation tools out of brews they do not belong to', a
 
   await seedDatabase(page, seeded);
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
 
   await expect
     .poll(async () =>

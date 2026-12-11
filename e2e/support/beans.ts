@@ -72,12 +72,12 @@ export async function openBeansTab(page: Page): Promise<void> {
 }
 
 /**
- * One of the tabs "Available", "Frozen" and "Archive" above the list. Its name goes on with the
+ * One of the tabs "In stock", "Frozen" and "Archive" above the list. Its name goes on with the
  * number of entries in words, see `tabName`.
  */
 export function beanSegment(
   page: Page,
-  name: 'Available' | 'Frozen' | 'Archive',
+  name: 'In stock' | 'Frozen' | 'Archive',
 ): Locator {
   return page.getByRole('tab', { name: new RegExp(`^${name},`) });
 }
@@ -99,7 +99,7 @@ export function tabName(shown: string): string {
 
 export async function showBeanSegment(
   page: Page,
-  name: 'Available' | 'Frozen' | 'Archive',
+  name: 'In stock' | 'Frozen' | 'Archive',
 ): Promise<void> {
   await showTab(beanSegment(page, name));
 }

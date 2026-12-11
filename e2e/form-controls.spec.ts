@@ -114,7 +114,7 @@ for (const dark of [false, true]) {
   }) => {
     await page.getByRole('tab', { name: 'Beans' }).click();
     await setDark(page, dark);
-    const chosen = page.getByRole('tab', { name: /^Available/ });
+    const chosen = page.getByRole('tab', { name: /^In stock/ });
     const other = page.getByRole('tab', { name: /^Archive/ });
     await expect(chosen).toHaveAttribute('aria-selected', 'true');
 

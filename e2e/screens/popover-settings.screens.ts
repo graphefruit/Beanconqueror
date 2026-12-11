@@ -32,7 +32,7 @@ test('time dialog with hours hidden', async ({ page }) => {
   await page.clock.install({ time: BREW_TEST_START });
   await startWithFirstBrew(page, BREW_TEST_START);
   await openAddBrew(page);
-  await brewField(page, 'Time').click();
+  await brewField(page, 'Brew time').click();
   await expect(
     page.getByRole('textbox', { name: 'Seconds', exact: true }),
   ).toBeVisible();

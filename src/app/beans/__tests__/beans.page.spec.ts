@@ -223,7 +223,7 @@ describe('BeansPage', () => {
       // Known defect: the three frozen portions are one entry, so the counter
       // reads "shown / all" as if a filter hid two of four beans.
       expect(tabs(fixture)).toEqual({
-        open: 'Available, 7 in total',
+        open: 'In stock, 7 in total',
         frozen: 'Frozen, 2 of 4 shown',
         archive: 'Archive, 3 in total',
       });
@@ -279,7 +279,7 @@ describe('BeansPage', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(tabs(fixture)).toEqual({
-      open: 'Available, 0 in total',
+      open: 'In stock, 0 in total',
       archive: 'Archive, 0 in total',
     });
     expect(readable(element.querySelector('ion-content'))).toBe(
