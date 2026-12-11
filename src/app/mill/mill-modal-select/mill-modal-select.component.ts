@@ -46,6 +46,7 @@ import {
   burrLabel,
   BurrMill,
 } from '../../../stores/mills/burr-rules';
+import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
 import { millPickSubline } from '../../../stores/mills/mill-card-rules';
 import {
   MillChoice,
@@ -188,6 +189,11 @@ export class MillModalSelectComponent {
               this.keptBurr(choice.mill),
             ).map((burr) => ({
               ...burr,
+              lastGrind: shownGrind(
+                burr.lastGrind,
+                grindScaleOf(choice.mill),
+                this.translate.getCurrentLang() ?? 'en',
+              ),
               key: `${choice.mill.config.uuid}|${burr.burr}`,
               label: burr.archived
                 ? (this.translate.instant('MILL_BURR_ARCHIVED_ROW', {

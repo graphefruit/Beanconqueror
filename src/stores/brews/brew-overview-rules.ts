@@ -1,6 +1,7 @@
 import moment from 'moment';
 
 import { IBean } from '../../interfaces/bean/iBean';
+import { numberText } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
@@ -35,11 +36,14 @@ export function leftOverWeight(
   return left;
 }
 
-/** Grams with up to two decimals, from 1000 g on in kilograms. */
-export function formatWeight(grams: number): string {
+/**
+ * Grams with up to two decimals in the format of `language`, from 1000 g on
+ * in kilograms.
+ */
+export function formatWeight(grams: number, language: string): string {
   return grams < 1000
-    ? Math.round(grams * 100) / 100 + ' g'
-    : Math.round((grams / 1000) * 100) / 100 + ' kg';
+    ? numberText(grams, language, { max: 2 }) + ' g'
+    : numberText(grams / 1000, language, { max: 2 }) + ' kg';
 }
 
 /** The beans explored: the frozen parts of one bean count once. */

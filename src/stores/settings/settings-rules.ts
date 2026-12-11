@@ -12,6 +12,19 @@ import {
 import { newInstallBrewOrder } from '../brews/brew-field-order-rules';
 import { DeepReadonly, toPlainData } from '../core/read-only';
 
+/**
+ * The language of the settings as stored, an array of one settings entry;
+ * read where the settings are not loaded yet. Undefined without one.
+ */
+export function storedLanguage(stored: unknown): string | undefined {
+  const settings: unknown = Array.isArray(stored) ? stored[0] : undefined;
+  const language =
+    settings && typeof settings === 'object'
+      ? (settings as { language?: unknown }).language
+      : undefined;
+  return typeof language === 'string' && language !== '' ? language : undefined;
+}
+
 /** Some fields of `T`; a nested object names only the fields that change. */
 export type Patch<T> = {
   [K in keyof T]?: T[K] extends readonly unknown[]
