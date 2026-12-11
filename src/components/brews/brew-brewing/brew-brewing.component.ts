@@ -177,6 +177,7 @@ import {
   hasChoosableWater,
   MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
+import { liveRecordingRow } from '../../../stores/brews/live-view-rules';
 import {
   beanAsGroup,
   GrindField,
@@ -372,6 +373,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public brewTemperatureGraphSubject: EventEmitter<any> = new EventEmitter();
   public brewTimerTickedSubject: EventEmitter<any> = new EventEmitter();
   public maximizeFlowGraphIsShown: boolean = false;
+  /** The live view is open; the form shows no second live picture then. */
+  public readonly liveOpen = signal(false);
 
   public preparationDevice: XeniaDevice | MeticulousDevice = undefined;
 
@@ -558,8 +561,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       case 'ignore':
         if (this.barIgnored()) {
           timer.unignoreScaleWeight();
+          this.announcer.announce(this.translate.instant('LIVE.WEIGHT_TAKEN'));
         } else {
           timer.ignoreScaleWeight();
+          this.announcer.announce(
+            this.translate.instant('LIVE.WEIGHT_IGNORED'),
+          );
         }
         break;
       case 'bloom':
@@ -574,6 +581,34 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         this.focusRating();
         break;
     }
+  }
+
+  /**
+   * "Recording · 0:24 · Live ›" at the top of the form while the brew runs
+   * with a device and the live view is closed.
+   */
+  protected readonly recordingRow = computed(() => {
+    const graph = this.graph();
+    return (
+      !!graph &&
+      liveRecordingRow(
+        {
+          scale: graph.uiSmartScaleConnected,
+          pressure: graph.uiPressureConnected,
+          temperature: graph.uiTemperatureConnected,
+          machine: graph.uiPreparationDeviceType ?? null,
+          espresso: this.espresso(),
+        },
+        this.barButtons().phase,
+        this.liveOpen(),
+      )
+    );
+  });
+
+  /** The scale reached the first drip threshold of an espresso. */
+  public firstDripDetected(): void {
+    this.setCoffeeDripTime(undefined);
+    this.announcer.announce(this.translate.instant('LIVE.FIRST_DRIP'));
   }
 
   /** "Bloom time, 0:40": the value went into its field, the button is gone. */
@@ -885,6 +920,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     this.maximizeFlowGraphIsShown = true;
+    this.liveOpen.set(true);
     this.publishBrewRatio();
 
     const modal = await this.modalController.create({
@@ -908,6 +944,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     // Also when the automatic save closes the view by its id: the form shows through its leave animation.
     this.brewBrewingGraphEl?.closeMaximized();
     this.maximizeFlowGraphIsShown = false;
+    this.liveOpen.set(false);
   }
 
   public ngOnDestroy() {

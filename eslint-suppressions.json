@@ -146,7 +146,7 @@
   },
   "e2e/brew-timer.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 4
     }
   },
   "e2e/brews-with-missing-references.spec.ts": {
@@ -955,13 +955,13 @@
   },
   "src/app/brew/brew-flow/brew-flow.component.ts": {
     "@angular-eslint/prefer-signals": {
-      "count": 21
+      "count": 10
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 11
+      "count": 7
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     },
     "no-empty": {
       "count": 2
@@ -2445,7 +2445,7 @@
       "count": 20
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 53
+      "count": 48
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2

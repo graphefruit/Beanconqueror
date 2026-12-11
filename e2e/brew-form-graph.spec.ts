@@ -150,7 +150,7 @@ test('the maximized graph goes on with the running brew and gives the form its g
     .poll(() => pixelsIn(large, WEIGHT), { timeout: 10_000 })
     .toBeGreaterThan(50);
 
-  await maximized.getByRole('button', { name: 'Close flow graph' }).click();
+  await maximized.getByRole('button', { name: 'Back to the brew' }).click();
   await expect(maximized).toHaveCount(0);
   const graph = page.locator('brew-brewing-graph .uplot').first();
   await expect(graph).toBeVisible();

@@ -1,113 +1,109 @@
-/* stylelint-disable declaration-property-unit-disallowed-list -- Brew timer screen: its text is still sized in px on purpose. */
+// The live view (V5 T5): head, measure row, the graph takes the rest, the
+// bar "Brewing" stays one line.
 :host {
-  ion-header {
-    background-color: var(--ion-header-background-color);
-  }
-
-  ion-toolbar {
-    height: 0px !important;
-    padding-top: 25px !important;
+  ion-content {
+    --background: var(--bq-surface-page);
   }
 
   ion-footer {
-    background: var(--ion-color-light);
+    background: var(--bq-surface-page);
     box-shadow: none;
   }
+}
 
-  .information-container {
+.measure {
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+  color: var(--bq-text-primary);
+
+  p,
+  ul {
+    margin: 0;
+    padding: 0;
+  }
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+// Line 1: the first value left, the time right, 34/700.
+.first {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-3);
+
+  .big {
+    font-size: var(--bq-type-display);
+    font-weight: 700;
+    line-height: var(--bq-leading-display);
+  }
+
+  .time {
+    margin-inline-start: auto;
+  }
+
+  .waiting {
+    margin-inline-start: auto;
+    color: var(--bq-text-secondary);
+    font-size: var(--bq-type-body);
+  }
+
+  // "Ignore scale weight" pressed: the weight stands still and says so.
+  .ignored {
+    color: var(--bq-text-secondary);
+
+    .note {
+      display: block;
+      font-size: var(--bq-type-caption);
+      font-weight: 400;
+      line-height: var(--bq-leading-caption);
+    }
+  }
+}
+
+// Line 2: up to four values in cells of the same width, the name below.
+.side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: var(--bq-space-1) var(--bq-space-3);
+  margin-top: var(--bq-space-2);
+  list-style: none;
+
+  .value {
+    display: block;
+    font-size: var(--bq-type-subhead);
+    font-weight: 600;
+  }
+
+  .label {
+    display: block;
+    color: var(--bq-text-secondary);
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    hyphens: auto;
+  }
+
+  [role='button'] {
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: var(--bq-focus-ring-offset);
+    }
+  }
+}
+
+.sources {
+  margin-top: var(--bq-space-3);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+
+  &.fault {
     display: flex;
-    font-size: 24px;
-    margin-left: 5px;
-    overflow: scroll;
-
-    ion-icon {
-      margin-right: 2px;
-      margin-left: 5px;
-      margin-top: 5px;
-    }
-
-    span {
-      vertical-align: top;
-    }
-  }
-
-  ion-label {
-    color: #938f89;
-    display: block;
-    position: relative;
-    top: 5px;
-  }
-
-  ion-text {
-    display: block;
-  }
-
-  .flow-icon-buttons {
-    ion-button {
-      --padding-bottom: 0px;
-      --padding-end: 0px;
-      --padding-start: 0px;
-      --padding-top: 0px;
-    }
-  }
-
-  ion-card.flow-profile {
-    margin: 0px;
-
-    ion-card-header {
-      color: var(--beanconqueror-text-color-light);
-      background-color: var(--ion-color-accent) !important;
-      font-size: 18px;
-      padding: 2px;
-      display: flex;
-      justify-content: space-evenly;
-      flex-direction: column;
-      min-height: 50px;
-      height: 50px;
-      font-weight: bold;
-      .smartScaleRatio {
-        font-size: 16px;
-      }
-    }
-    @media (min-width: 750px) and (min-height: 750px) {
-      ion-card-header {
-        height: 90px;
-        font-size: 30px;
-        .smartScaleRatio {
-          font-size: 30px;
-        }
-      }
-    }
-    @media (max-width: 480px) {
-      ion-card-header {
-        min-height: 75px;
-        height: 75px;
-      }
-    }
-
-    .information-tile-no-overflow {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    ion-card-content {
-      color: #000000;
-      padding: 0px 2px;
-
-      ion-icon {
-        font-size: 20px;
-      }
-    }
-  }
-
-  ion-card.flow-profile.trace-card {
-    ion-card-header {
-      background-color: var(--card-color) !important;
-    }
-
-    ion-icon {
-      color: var(--card-color) !important;
-    }
+    flex-direction: column;
+    color: var(--bq-warn);
   }
 }

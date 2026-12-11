@@ -115,6 +115,7 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
+import { liveViewOnStart } from '../../../stores/brews/live-view-rules';
 import {
   sanremoProgramTarget,
   sanremoShotLabel,
@@ -2173,29 +2174,29 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     }
 
     if (scale || pressureDevice || temperatureDevice || prepDeviceConnected) {
+      // First the live view, then the timer, else it lags hard.
       if (
-        this.settings.bluetooth_scale_maximize_on_start_timer === true &&
-        this.brewComponent.maximizeFlowGraphIsShown === false
-      ) {
-        // If maximizeFlowGraphIsShown===true, we already started once and resetted, don't show overlay again
-        // First maximize, then go on with the timer, else it will lag hard.
-
-        if (!this.baristamode) {
-          //Just show overlay if not in barista mode
-          if (scale || temperatureDevice || prepDeviceConnected) {
-            this.brewComponent.maximizeFlowGraph();
-          } else {
-            if (
+        liveViewOnStart(
+          {
+            scale: !!scale,
+            pressure: !!pressureDevice,
+            temperature: !!temperatureDevice,
+            machine: prepDeviceConnected
+              ? (this.brewComponent.brewBrewingPreparationDeviceEl.getPreparationDeviceType() ??
+                null)
+              : null,
+            espresso:
               this.data.getPreparation().style_type ===
-                PREPARATION_STYLE_TYPE.ESPRESSO &&
-              pressureDevice
-            ) {
-              this.brewComponent.maximizeFlowGraph();
-            } else {
-              //Don't maximize because pressure is connected, but preparation is not right
-            }
-          }
-        }
+              PREPARATION_STYLE_TYPE.ESPRESSO,
+          },
+          {
+            maximize: this.settings.bluetooth_scale_maximize_on_start_timer,
+            barista: this.baristamode,
+            shown: this.brewComponent.maximizeFlowGraphIsShown,
+          },
+        )
+      ) {
+        void this.brewComponent.maximizeFlowGraph();
       }
 
       if (scale) {
@@ -2333,14 +2334,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         );
       }
 
-      if (
-        this.settings.bluetooth_scale_maximize_on_start_timer === true &&
-        this.brewComponent.maximizeFlowGraphIsShown === false &&
-        !this.baristamode
-      ) {
-        this.brewComponent.maximizeFlowGraph();
-      }
-
       this.startFetchingDataFromMeticulous();
     } else if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
@@ -2355,14 +2348,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         this.startFetchingDataFromSanremoYOU();
       }
       this.startShotOnSanremoYOU(prepDeviceCall);
-
-      if (
-        this.settings.bluetooth_scale_maximize_on_start_timer === true &&
-        this.brewComponent.maximizeFlowGraphIsShown === false &&
-        !this.baristamode
-      ) {
-        this.brewComponent.maximizeFlowGraph();
-      }
     } else if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
       this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
@@ -2377,14 +2362,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
           this.uiLog.log('We could not start shot on move2: ' + _msg);
           this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
         });
-
-      if (
-        this.settings.bluetooth_scale_maximize_on_start_timer === true &&
-        this.brewComponent.maximizeFlowGraphIsShown === false &&
-        !this.baristamode
-      ) {
-        this.brewComponent.maximizeFlowGraph();
-      }
 
       this.startFetchingDataFromMove2();
     }
@@ -3929,7 +3906,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         ) {
           // The first time we set the weight, we have one sec delay, because of this do it -1 second
 
-          this.brewComponent.setCoffeeDripTime(undefined);
+          this.brewComponent.firstDripDetected();
 
           this.changeDetectorRef.markForCheck();
         }

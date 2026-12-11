@@ -288,4 +288,20 @@ describe('Settings', () => {
       });
     }
   });
+
+  describe('live view on start', () => {
+    it('opens the live view on start in a new installation', () => {
+      expect(new Settings().bluetooth_scale_maximize_on_start_timer).toBe(true);
+    });
+
+    it('keeps a stored choice to stay in the form', () => {
+      const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
+      stored.bluetooth_scale_maximize_on_start_timer = false;
+      const settings = new Settings();
+
+      settings.initializeByObject(stored);
+
+      expect(settings.bluetooth_scale_maximize_on_start_timer).toBe(false);
+    });
+  });
 });

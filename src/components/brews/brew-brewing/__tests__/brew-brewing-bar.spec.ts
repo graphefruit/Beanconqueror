@@ -91,9 +91,21 @@ describe('BrewBrewingComponent bar', () => {
     component.barPressed('ignore');
     expect(timer.ignoreScaleWeight).toHaveBeenCalledTimes(1);
 
+    expect(announce).toHaveBeenCalledWith('LIVE.WEIGHT_IGNORED');
+
     ignored.set(true);
     component.barPressed('ignore');
     expect(timer.unignoreScaleWeight).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('LIVE.WEIGHT_TAKEN');
+  });
+
+  it('takes the first drip the scale detects and says so', () => {
+    const setDrip = spyOn(component, 'setCoffeeDripTime');
+
+    component.firstDripDetected();
+
+    expect(setDrip).toHaveBeenCalledOnceWith(undefined);
+    expect(announce).toHaveBeenCalledOnceWith('LIVE.FIRST_DRIP');
   });
 
   it('takes the bloom and the first drip time and says each with its value', () => {

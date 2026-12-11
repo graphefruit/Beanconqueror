@@ -1,6 +1,43 @@
 @use '../value-grid';
 
 :host {
+  // "Recording · 0:24 · Live ›": fixed at the top while the live view is closed (V5 T5 point 8).
+  .recording-row {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--bq-space-2);
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    padding: var(--bq-space-2) var(--bq-gutter);
+    border: 0;
+    background: var(--bq-surface-mid);
+    color: var(--bq-text-primary);
+    font: inherit;
+    font-size: var(--bq-type-body);
+    text-align: start;
+    cursor: pointer;
+
+    .clock {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .open {
+      flex: none;
+      font-weight: 600;
+    }
+
+    &:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+  }
+
   ion-item {
     --border-width: 0px;
     margin-left: 16px;

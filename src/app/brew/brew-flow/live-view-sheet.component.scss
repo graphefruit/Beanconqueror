@@ -1,0 +1,12 @@
+// A curve is named with a short line in its colour, never a coloured area.
+.curve {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+}
+
+.sample {
+  flex: none;
+  width: 24px;
+  border-top: 3px solid var(--bq-text-primary);
+}

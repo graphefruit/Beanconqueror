@@ -10,17 +10,18 @@ import { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
-import {
-  NEW_TIMER_STATUS,
-  TimerStatus,
-} from '../../../../components/timer/timer-status';
+import { BrewBarButtons } from '../../../../components/ui/brew-bar/brew-bar.component';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { UIAlert } from '../../../../services/uiAlert';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { SettingsCommands } from '../../../../stores/settings/settings-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewFlowComponent } from '../brew-flow.component';
+import { LiveViewControls } from '../live-view-sheet.component';
 
 interface Shown {
   scale: boolean;
@@ -37,8 +38,13 @@ describe('BrewFlowComponent from signals', () => {
   let fixture: ComponentFixture<BrewFlowComponent>;
   let shown: ReturnType<typeof signal<Shown>>;
   let machine: ReturnType<typeof signal<Machine>>;
-  let status: ReturnType<typeof signal<TimerStatus>>;
-  let ratio: ReturnType<typeof signal<string>>;
+  let buttons: ReturnType<typeof signal<BrewBarButtons>>;
+  let ignored: ReturnType<typeof signal<boolean>>;
+  let silence: ReturnType<typeof signal<string[]>>;
+  let barPressed: jasmine.Spy;
+  let change: jasmine.Spy;
+  let create: jasmine.Spy;
+  let toggleChartLines: jasmine.Spy;
   let backButton: Subscription;
   let backHandler: () => void;
   let dismiss: jasmine.Spy;
@@ -47,8 +53,20 @@ describe('BrewFlowComponent from signals', () => {
   beforeEach(() => {
     shown = signal({ scale: false, pressure: false, temperature: false });
     machine = signal({ connected: false, type: PreparationDeviceType.NONE });
-    status = signal(NEW_TIMER_STATUS);
-    ratio = signal('1 / 2.00');
+    buttons = signal<BrewBarButtons>({
+      phase: 'before',
+      side: [],
+      main: 'start',
+    });
+    ignored = signal(false);
+    silence = signal([]);
+    barPressed = jasmine.createSpy('barPressed');
+    change = jasmine.createSpy('change').and.resolveTo();
+    toggleChartLines = jasmine.createSpy('toggleChartLines');
+    create = jasmine.createSpy('create').and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({ data: undefined, role: 'cancel' }),
+    });
     backButton = new Subscription();
     dismiss = jasmine.createSpy('dismiss');
     error = jasmine.createSpy('error');
@@ -61,8 +79,14 @@ describe('BrewFlowComponent from signals', () => {
       providers: [
         {
           provide: ModalController,
-          useValue: { dismiss },
+          useValue: { dismiss, create },
         },
+        { provide: SettingsCommands, useValue: { change } },
+        {
+          provide: SettingsStore,
+          useValue: { settings: signal(new Settings()) },
+        },
+        { provide: UIAlert, useValue: {} },
         {
           provide: UIHelper,
           useValue: {
@@ -73,7 +97,14 @@ describe('BrewFlowComponent from signals', () => {
         { provide: UISettingsStorage, useValue: settingsStorage },
         { provide: UILog, useValue: { error } },
         { provide: UIToast, useValue: {} },
-        { provide: CoffeeBluetoothDevicesService, useValue: {} },
+        {
+          provide: CoffeeBluetoothDevicesService,
+          useValue: {
+            getScale: () => ({ device_name: 'Bookoo Themis' }),
+            getPressureDevice: () => ({ device_name: 'Bookoo Pressure' }),
+            getTemperatureDevice: () => undefined,
+          },
+        },
         {
           provide: Platform,
           useValue: {
@@ -118,7 +149,12 @@ describe('BrewFlowComponent from signals', () => {
       uiSmartScaleSupportsTaring: false,
       uiSmartScaleConnectedSupportsTwoWeights: false,
       uiCustomMetricsKeys: [],
-      seriesState: signal({ custom: {} }),
+      seriesState: signal({
+        custom: {},
+        weight: { visible: true, color: '#000', name: 'Weight' },
+      }),
+      deviceSilenceHints: silence,
+      toggleChartLines,
       data: new Brew(),
       PREPARATION_DEVICE_TYPE_ENUM: PreparationDeviceType,
       closeMaximized: () => undefined,
@@ -135,14 +171,11 @@ describe('BrewFlowComponent from signals', () => {
         },
       },
       choosenPreparation: { style_type: PREPARATION_STYLE_TYPE.ESPRESSO },
-      brewRatio: ratio,
-      timer: {
-        status,
-        showListeningButton: false,
-        showBloomTimer: false,
-        showDripTimer: false,
-        ignoreScaleWeightButtonVisible: false,
-      },
+      barButtons: buttons,
+      barClock: () => '0:00',
+      barIgnored: ignored,
+      barPressed,
+      preparationDeviceSection: () => undefined,
     } as unknown as BrewBrewingComponent;
     const brew = new Brew();
     spyOn(brew, 'getPreparation').and.returnValue({
@@ -154,61 +187,121 @@ describe('BrewFlowComponent from signals', () => {
     fixture.detectChanges();
   });
 
-  function tileSizes(): number[] {
-    const cols: (HTMLElement & { size: string })[] = Array.from(
-      fixture.nativeElement.querySelectorAll('.information-container ion-col'),
-    );
-    return cols.map((col) => Number(col.size));
+  const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (selector: string): string =>
+    element()
+      .querySelector(selector)
+      ?.textContent?.replace(/\s+/g, ' ')
+      .trim() ?? '';
+
+  /** The names of the values in the measure row, in their order. */
+  function values(): string[] {
+    return Array.from(
+      element().querySelectorAll<HTMLElement>('.measure [data-value]'),
+    ).map((each) => each.dataset['value'] ?? '');
   }
 
-  function footerNames(): string[] {
-    const buttons: HTMLElement[] = Array.from(
-      fixture.nativeElement.querySelectorAll('ion-footer ion-button'),
-    );
-    return buttons.map((button) => button.getAttribute('aria-label'));
-  }
-
-  it('shares the row between the tiles of the devices that connect', () => {
-    expect(tileSizes()).toEqual([12]);
+  it('shows the values of the devices that connect in one measure row', () => {
+    expect(values()).toEqual([]);
 
     shown.set({ scale: true, pressure: true, temperature: false });
     fixture.detectChanges();
 
-    expect(tileSizes()).toEqual([3, 3, 3, 3]);
+    expect(values()).toEqual(['weight', 'flow', 'pressure']);
   });
 
-  it('shows the ratio the scale or the machine changes while the timer stands', () => {
-    shown.set({ scale: true, pressure: false, temperature: false });
-    fixture.detectChanges();
-    const ratioText = (): string =>
-      (fixture.nativeElement as HTMLElement).querySelector('.smartScaleRatio')
-        .textContent;
-    expect(ratioText()).toBe('(1 / 2.00)');
-
-    // A tare before the start sets the yield to 0 outside the flow's view.
-    ratio.set('1 / ?');
-    fixture.detectChanges();
-
-    expect(ratioText()).toBe('(1 / ?)');
-  });
-
-  it('gives the Meticulous its own tiles', () => {
+  it('weighs with the Meticulous and shows its pressure', () => {
     machine.set({ connected: true, type: PreparationDeviceType.METICULOUS });
     fixture.detectChanges();
 
-    expect(tileSizes().every((size) => size === 3)).toBeTrue();
+    expect(values()).toEqual(['weight', 'flow', 'pressure']);
   });
 
-  it('shows the controls of the timer as it starts and pauses', () => {
-    expect(footerNames()).toContain('A11Y.START_TIMER');
-
-    status.set({ ...NEW_TIMER_STATUS, running: true, started: true });
+  it('names the devices before the start and says them with every value', () => {
+    shown.set({ scale: true, pressure: true, temperature: false });
     fixture.detectChanges();
-    expect(footerNames()).toEqual(['A11Y.PAUSE_TIMER']);
 
-    status.set({ ...NEW_TIMER_STATUS, started: true, hasTime: true });
+    expect(text('.sources')).toBe(
+      'BREW_FLOW_WEIGHT: Bookoo Themis · BREW_PRESSURE_FLOW: Bookoo Pressure',
+    );
+    expect(text('.first .cell')).toContain('LIVE.FROM');
+
+    buttons.set({ phase: 'running', side: [], main: 'finish' });
     fixture.detectChanges();
-    expect(footerNames()).toEqual(['A11Y.RESET_TIMER', 'A11Y.RESUME_TIMER']);
+    expect(element().querySelector('.sources')).toBeNull();
+  });
+
+  it('shows a device that stopped sending in the place of the sources', () => {
+    shown.set({ scale: true, pressure: false, temperature: false });
+    buttons.set({ phase: 'running', side: [], main: 'finish' });
+    silence.set(['SCALE_SILENT']);
+    fixture.detectChanges();
+
+    expect(text('.sources.fault')).toBe('SCALE_SILENT');
+    expect(
+      element().querySelector('.sources.fault')?.getAttribute('role'),
+    ).toBe('status');
+  });
+
+  it('waits for the scale in the place of the time', () => {
+    shown.set({ scale: true, pressure: false, temperature: false });
+    buttons.set({ phase: 'waiting', side: [], main: 'startNow' });
+    fixture.detectChanges();
+
+    expect(values()).toEqual(['weight', 'waiting', 'flow']);
+    expect(text('[data-value=waiting]')).toBe('LIVE.WAITING');
+  });
+
+  it('marks the weight while the scale weight is ignored', () => {
+    shown.set({ scale: true, pressure: false, temperature: false });
+    ignored.set(true);
+    fixture.detectChanges();
+
+    expect(element().querySelector('.first .ignored')).not.toBeNull();
+    expect(text('.first .ignored .note')).toBe('LIVE.IGNORED');
+  });
+
+  it('hands the bar to the form and goes back to it after "Done"', () => {
+    expect(element().querySelector('app-brew-bar')).not.toBeNull();
+    const component = fixture.componentInstance as unknown as {
+      barPressed(action: string): void;
+    };
+
+    component.barPressed('tare');
+    expect(barPressed).toHaveBeenCalledOnceWith('tare');
+    expect(dismiss).not.toHaveBeenCalled();
+
+    component.barPressed('finish');
+    expect(barPressed).toHaveBeenCalledWith('finish');
+    expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('opens the sheet "View" with the curves of the graph', async () => {
+    const component = fixture.componentInstance as unknown as {
+      openView(): Promise<void>;
+      graphOnly(): boolean;
+    };
+    await component.openView();
+
+    const [options] = create.calls.mostRecent().args as [
+      { componentProps: { controls: LiveViewControls } },
+    ];
+    const { controls } = options.componentProps;
+    expect(controls.curves()).toEqual([
+      { key: 'weight', name: 'Weight', color: '#000', visible: true },
+    ]);
+    expect(controls.camera).toBeUndefined();
+
+    controls.toggleCurve('weight');
+    expect(toggleChartLines).toHaveBeenCalledOnceWith('weight');
+
+    controls.setGraphOnly(true);
+    fixture.detectChanges();
+    expect(component.graphOnly()).toBeTrue();
+    expect(element().querySelector<HTMLElement>('.measure')?.hidden).toBeTrue();
+    expect(change).toHaveBeenCalledOnceWith({
+      maximize_hide_value_cards_on_maximize_screen: true,
+    });
   });
 
   it('closes with the back button', () => {

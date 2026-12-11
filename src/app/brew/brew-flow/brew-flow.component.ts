@@ -6,57 +6,90 @@ import {
   ElementRef,
   EventEmitter,
   inject,
+  Injector,
   Input,
   OnDestroy,
   OnInit,
+  runInInjectionContext,
   signal,
   ViewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
-  IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonChip,
   IonCol,
   IonContent,
   IonFooter,
   IonGrid,
   IonHeader,
-  IonIcon,
   IonRow,
   ModalController,
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  closeOutline,
-  thermometerOutline,
-  timeOutline,
-  waterOutline,
-} from 'ionicons/icons';
+import { chevronBackOutline, optionsOutline } from 'ionicons/icons';
 
 import { Capacitor, PluginListenerHandle } from '@capacitor/core';
 import { CameraPreview } from '@capgo/camera-preview';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 import { UIHelper } from 'src/services/uiHelper';
 import { UILog } from 'src/services/uiLog';
 import { UIToast } from 'src/services/uiToast';
 import { Brew } from '../../../classes/brew/brew';
-import { BluetoothScale, sleep } from '../../../classes/devices';
+import { sleep } from '../../../classes/devices';
 import { PressureDevice } from '../../../classes/devices/pressureBluetoothDevice';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
+import { LIVE_SERIES_IDS } from '../../../components/brews/brew-brewing-graph/live-series-state';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
+import { HeaderButtonComponent } from '../../../components/header/header-button.component';
+import { HeaderComponent } from '../../../components/header/header.component';
 import { timerDisplayFormat } from '../../../components/timer/timer-status';
-import { ChipButtonDirective } from '../../../directive/chip-button.directive';
+import {
+  BrewBarAction,
+  BrewBarComponent,
+} from '../../../components/ui/brew-bar/brew-bar.component';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { Announcer } from '../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { brewBarClock } from '../../../stores/brews/brew-bar-rules';
+import {
+  LiveDevices,
+  liveDripSeconds,
+  liveMeasureRow,
+  liveSources,
+  LiveValue,
+} from '../../../stores/brews/live-view-rules';
+import { numberText } from '../../../stores/core/number-text';
+import { openMachineSheet } from '../../preparation/machine/machine-sheet';
+import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
+import { appLanguage } from '../../sanremo/sr-text';
+import { SettingsEditor } from '../../settings/settings-editor';
+import {
+  LiveCurve,
+  LiveViewControls,
+  LiveViewSheetComponent,
+} from './live-view-sheet.component';
+
+/** The name of each value of the measure row. */
+const LIVE_LABEL: Readonly<Record<LiveValue, string>> = {
+  weight: 'BREW_FLOW_WEIGHT',
+  flow: 'LIVE.FLOW',
+  pressure: 'BREW_PRESSURE_FLOW',
+  temperature: 'BREW_TEMPERATURE_REALTIME',
+  dripTime: 'BREW_DATA_CALCULATED_COFFEE_BREW_TIME',
+};
+
+const LIVE_UNIT: Readonly<Record<LiveValue, string>> = {
+  weight: 'g',
+  flow: 'g/s',
+  pressure: 'bar',
+  temperature: '°C',
+  dripTime: '',
+};
 
 @Component({
   selector: 'brew-flow',
@@ -65,18 +98,14 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
+    HeaderComponent,
+    HeaderButtonComponent,
+    BrewBarComponent,
     IonHeader,
     IonGrid,
     IonRow,
     IonCol,
-    IonChip,
-    ChipButtonDirective,
-    IonButton,
-    IonIcon,
     IonContent,
-    IonCard,
-    IonCardHeader,
-    IonCardContent,
     IonFooter,
   ],
 })
@@ -87,8 +116,11 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly platform = inject(Platform);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly uiLog = inject(UILog);
   private readonly uiToast = inject(UIToast);
+  private readonly translate = inject(TranslateService);
+  private readonly language = appLanguage();
 
   public static readonly COMPONENT_ID: string = 'brew-flow';
 
@@ -107,13 +139,8 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     typeof CameraPreview,
     'start' | 'stop' | 'addListener' | 'setPreviewSize'
   > = CameraPreview;
-  public gaugeVisible: boolean = false;
   // Ionic's modal sets these as properties, not as signal inputs.
-  @Input() public flowChart: any;
-  @Input() public flowChartEl: any;
   @Input() private brewFlowGraphEvent: EventEmitter<any>;
-  @Input() private brewFlowGraphSecondEvent: EventEmitter<any>;
-
   @Input() private brewPressureGraphEvent: EventEmitter<any>;
   @Input() private brewTemperatureGraphEvent: EventEmitter<any>;
   @Input() private brewTimerTickedEvent: EventEmitter<any>;
@@ -125,76 +152,139 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   public timerElement: ElementRef;
 
   public settings: Settings;
-  public PREPARATION_DEVICE_TYPE_ENUM = PreparationDeviceType;
-  public gaugeType = 'semi';
-  public gaugeValue = 0;
-  public gaugeLabel = '';
-  public gaugeSize = 50;
-
-  @ViewChild('smartScaleWeightDetail', { read: ElementRef })
-  public smartScaleWeightDetail: ElementRef;
-  @ViewChild('smartScaleWeightPerSecondDetail', { read: ElementRef })
-  public smartScaleWeightPerSecondDetail: ElementRef;
-  @ViewChild('smartScaleAvgFlowPerSecondDetail', { read: ElementRef })
-  public smartScaleAvgFlowPerSecondDetail: ElementRef;
-  @ViewChild('pressureDetail', { read: ElementRef })
-  public pressureDetail: ElementRef;
-  @ViewChild('temperatureDetail', { read: ElementRef })
-  public temperatureDetail: ElementRef;
-
-  @ViewChild('smartScaleWeightSecondDetail', { read: ElementRef })
-  public smartScaleWeightSecondDetail: ElementRef;
-  @ViewChild('smartScaleRealtimeFlowSecondDetail', { read: ElementRef })
-  public smartScaleRealtimeFlowSecondDetail: ElementRef;
-
-  @ViewChild('smartScaleBrewRatio', { read: ElementRef })
-  public smartScaleBrewRatio: ElementRef;
 
   private backButton: Subscription | undefined;
-  /** Sizes the graph whenever the view, the tiles or the camera change. */
+  /** Sizes the graph whenever the view, the values or the camera change. */
   private graphSizes: ResizeObserver | null = null;
-  protected readonly PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
 
   public readonly isIOS = Capacitor.getPlatform() === 'ios';
 
+  protected readonly LIVE_LABEL = LIVE_LABEL;
+  protected readonly LIVE_UNIT = LIVE_UNIT;
+
+  /** The name of the preparation, the one heading of the view. */
+  protected readonly title = signal('');
+  /** "Graph only": the measure row is hidden. */
+  protected readonly graphOnly = signal(false);
+  /** The first drip is taken, so the coffee extraction time runs. */
+  private readonly dripTaken = signal(false);
+
   /**
-   * The tiles share the width of the row. The graph and the machine publish
-   * which devices are connected, so the tiles follow a device that connects
-   * or goes while the view is open.
+   * What delivers values. The graph and the machine publish which devices
+   * are connected, so the row follows a device that connects or goes while
+   * the view is open.
    */
-  public readonly graphIconColSize = computed(() => {
-    const machine = this.brewComponent?.brewBrewingPreparationDeviceEl;
-    const machineConnected = machine?.uiPreparationDeviceConnected === true;
-    if (
-      machineConnected &&
-      machine.uiPreparationDeviceType === PreparationDeviceType.METICULOUS
-    ) {
-      return 3;
-    }
+  private readonly devices = computed<LiveDevices>(() => {
     const graph = this.brewComponent?.graph();
-    //One is the timer ;)
-    let visibleTiles = 1;
-    if (
-      (graph?.uiPressureConnected || machineConnected) &&
-      this.brew.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO
-    ) {
-      visibleTiles += 1;
+    const machine = this.brewComponent?.brewBrewingPreparationDeviceEl;
+    return {
+      scale: graph?.uiSmartScaleConnected === true,
+      pressure: graph?.uiPressureConnected === true,
+      temperature: graph?.uiTemperatureConnected === true,
+      machine:
+        machine?.uiPreparationDeviceConnected === true
+          ? (machine.uiPreparationDeviceType ?? null)
+          : null,
+      espresso:
+        this.brew?.getPreparation().style_type ===
+        PREPARATION_STYLE_TYPE.ESPRESSO,
+    };
+  });
+
+  /** A tap on the pressure of a pressure sensor sets it to zero. */
+  protected readonly pressureZeroable = computed(() => this.devices().pressure);
+
+  protected readonly measureRow = computed(() =>
+    liveMeasureRow(this.devices(), this.dripTaken()),
+  );
+
+  /** Who delivers each value, by name. */
+  private readonly sources = computed(() => {
+    const devices = this.devices();
+    return liveSources(devices, {
+      scale: this.bleManager.getScale?.()?.device_name,
+      pressure: this.bleManager.getPressureDevice?.()?.device_name,
+      temperature: this.bleManager.getTemperatureDevice?.()?.device_name,
+      machine: devices.machine
+        ? this.translate.instant(MACHINE_TYPE_KEYS[devices.machine])
+        : undefined,
+    });
+  });
+
+  /** What a screen reader says after each value: its device, always. */
+  protected readonly spokenSource = computed(() => {
+    const spoken: Partial<Record<LiveValue, string>> = {};
+    for (const source of this.sources()) {
+      spoken[source.value] = source.names.join(', ');
     }
-    if (graph?.uiTemperatureConnected || machineConnected) {
-      visibleTiles += 1;
+    spoken.flow = spoken.weight;
+    return spoken;
+  });
+
+  /** "Weight: Bookoo Themis · Pressure: Sanremo YOU", before the start only. */
+  protected readonly sourceLine = computed(() => {
+    const phase = this.brewComponent?.barButtons().phase;
+    if (phase !== 'before' && phase !== 'waiting') {
+      return '';
     }
-    if (graph?.uiSmartScaleConnected) {
-      visibleTiles += 2;
+    return this.sources()
+      .map(
+        (source) =>
+          `${this.translate.instant(LIVE_LABEL[source.value])}: ${source.names.join(', ')}`,
+      )
+      .join(' · ');
+  });
+
+  /** A device that stopped sending, in the place of the sources. */
+  protected readonly faults = computed(
+    () => this.brewComponent?.graph()?.deviceSilenceHints() ?? [],
+  );
+
+  /** "Waiting for 0.5 g" in the place of the time while the timer waits. */
+  protected readonly waitingFor = computed(() => {
+    if (this.brewComponent?.barButtons().phase !== 'waiting') {
+      return undefined;
     }
-    return this.uiHelper.toFixedIfNecessary(12 / visibleTiles, 1);
+    return numberText(
+      this.settings.bluetooth_scale_listening_threshold_start,
+      this.language(),
+      { max: 1, min: 1 },
+    );
+  });
+
+  protected readonly weightIgnored = computed(
+    () => this.brewComponent?.barIgnored() === true,
+  );
+
+  /** The curves of the sheet "View", as the graph has them. */
+  private readonly curves = computed<LiveCurve[]>(() => {
+    const series = this.brewComponent?.graph()?.seriesState();
+    if (!series) {
+      return [];
+    }
+    const fixed = Object.keys(LIVE_SERIES_IDS).map(
+      (key) => [key, series[key as keyof typeof LIVE_SERIES_IDS]] as const,
+    );
+    return [...fixed, ...Object.entries(series.custom)]
+      .filter(([, chip]) => !!chip?.name)
+      .map(([key, chip]) => ({
+        key,
+        name: chip.name,
+        color: chip.color,
+        visible: chip.visible,
+      }));
   });
 
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
-    addIcons({ closeOutline, waterOutline, thermometerOutline, timeOutline });
+    this.graphOnly.set(
+      this.settings.maximize_hide_value_cards_on_maximize_screen === true,
+    );
+    addIcons({ chevronBackOutline, optionsOutline });
   }
 
   public ngOnInit() {
+    this.title.set(this.brew?.getPreparation().name ?? '');
     try {
       this.backButton = this.platform.backButton.subscribeWithPriority(
         9999,
@@ -205,6 +295,7 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   }
 
   public async ionViewDidEnter() {
+    this.focusHeading();
     const graph = this.brewComponent.brewBrewingGraphEl;
     const { width, height } = this.graphSize();
     await graph.showMaximized(
@@ -230,11 +321,6 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     this.brewFlowGraphEvent
       .pipe(untilDestroyed)
       .subscribe((_val) => this.setActualScaleInformation(_val));
-    if (this.smartScaleSupportsTwoWeight()) {
-      this.brewFlowGraphSecondEvent
-        .pipe(untilDestroyed)
-        .subscribe((_val) => this.setActualScaleSecondInformation(_val));
-    }
     this.brewPressureGraphEvent
       .pipe(untilDestroyed)
       .subscribe((_val) => this.setActualPressureInformation(_val));
@@ -246,6 +332,22 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     this.brewTimerTickedEvent
       .pipe(untilDestroyed)
       .subscribe(() => this.__writeTimeNative());
+  }
+
+  /** The focus starts on the heading; a running brew says it is recorded. */
+  private focusHeading(): void {
+    const heading = (this.brewFlowContent?.nativeElement as HTMLElement)
+      ?.closest('.ion-page')
+      ?.querySelector<HTMLElement>('ion-header [role="heading"]');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+    if (this.brewComponent?.barButtons().phase === 'running') {
+      this.injector
+        .get(Announcer)
+        .announce(this.translate.instant('LIVE.STARTED'));
+    }
   }
 
   private __writeTimeNative() {
@@ -262,15 +364,23 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
             format,
           ),
     );
+    const drip = liveDripSeconds(
+      this.brew.brew_time,
+      this.brew.coffee_first_drip_time,
+    );
+    this.dripTaken.set(drip !== undefined);
 
-    if (this.timerElement?.nativeElement) {
-      window.requestAnimationFrame(() => {
-        this.timerElement.nativeElement.innerHTML = writingVal;
-      });
-    }
+    window.requestAnimationFrame(() => {
+      if (this.timerElement?.nativeElement) {
+        this.timerElement.nativeElement.textContent = writingVal;
+      }
+      if (drip !== undefined) {
+        this.write('dripTime', brewBarClock(drip));
+      }
+    });
   }
 
-  /** The graph takes the width of its column and the height below the tiles. */
+  /** The graph takes the width of its column and the height below the values. */
   private graphSize(): { width: number; height: number } {
     return {
       width: this.brewFlowContainer.nativeElement.offsetWidth,
@@ -278,6 +388,59 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
         this.brewFlowContent.nativeElement.offsetHeight -
         this.informationContainer.nativeElement.offsetHeight,
     };
+  }
+
+  /** A button of the bar. After "Done" the brew goes on in the form. */
+  protected barPressed(_action: BrewBarAction): void {
+    if (_action === 'save' || _action === 'rate') {
+      this.dismiss();
+      return;
+    }
+    this.brewComponent.barPressed(_action);
+    if (_action === 'finish') {
+      this.dismiss();
+    }
+  }
+
+  /** The sheet "View": curves, "Graph only", camera and reference graph. */
+  protected async openView(): Promise<void> {
+    const controls: LiveViewControls = {
+      curves: this.curves,
+      graphOnly: this.graphOnly,
+      camera: this.isIOS ? this.cameraVisible : undefined,
+      toggleCurve: (key) =>
+        this.brewComponent.brewBrewingGraphEl.toggleChartLines(key),
+      setGraphOnly: (on) => this.setGraphOnly(on),
+      toggleCamera: () => void this.toggleCamera(),
+      chooseReference: () =>
+        void this.brewComponent.chooseGraphToSetAsReference(),
+    };
+    await openMachineSheet(
+      this.modalController,
+      this.platform.is('tablet'),
+      LiveViewSheetComponent,
+      { controls },
+      this.translate.instant('LIVE.VIEW'),
+    );
+  }
+
+  private setGraphOnly(on: boolean): void {
+    this.graphOnly.set(on);
+    const editor = runInInjectionContext(
+      this.injector,
+      () => new SettingsEditor(),
+    );
+    void editor.change({ maximize_hide_value_cards_on_maximize_screen: on });
+  }
+
+  /** Writes a reading into its place in the measure row. */
+  private write(_value: LiveValue, _text: string | number): void {
+    const element = this.informationContainer?.nativeElement.querySelector(
+      `[data-value="${_value}"]`,
+    );
+    if (element) {
+      element.textContent = String(_text);
+    }
   }
 
   public pressureDeviceConnected() {
@@ -295,81 +458,17 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
     return !!pressureDevice;
   }
 
-  public smartScaleSupportsTwoWeight() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale && scale.supportsTwoWeights === true) {
-      return true;
-    }
-    return false;
-  }
-
-  public async startTimer() {
-    await this.brewComponent.timerStartPressed(undefined);
-  }
-
-  public pauseTimer() {
-    this.brewComponent.timer.pauseTimer();
-  }
-
-  public startListening() {
-    this.brewComponent.timer.startListening();
-  }
-
-  public resetTimer(_event) {
-    this.brewComponent.timer.reset();
-  }
-
-  public resumeTimer() {
-    this.brewComponent.timerResumedPressed(undefined);
-  }
-
-  public __tareScale() {
-    void this.brewComponent.tareScale(undefined);
-  }
-
   public setActualScaleInformation(_val: any) {
-    if (this.smartScaleWeightDetail?.nativeElement) {
-      const weightEl = this.smartScaleWeightDetail.nativeElement;
-      const flowEl = this.smartScaleWeightPerSecondDetail.nativeElement;
-      const avgFlowEl = this.smartScaleAvgFlowPerSecondDetail.nativeElement;
-
-      weightEl.textContent = _val.scaleWeight;
-      flowEl.textContent = _val.smoothedWeight;
-      avgFlowEl.textContent = 'Ø ' + _val.avgFlow;
-
-      const ratioEl = this.smartScaleBrewRatio?.nativeElement;
-      if (ratioEl) {
-        const grindWeight = this.brewComponent.data.grind_weight;
-        let ratioText = '1 / ?';
-        const scaleWeight = _val.scaleWeight;
-        if (scaleWeight > 0 && grindWeight > 0) {
-          ratioText = '1 / ' + (scaleWeight / grindWeight).toFixed(2);
-        }
-        ratioEl.textContent = '(' + ratioText + ')';
-      }
-    }
-  }
-  public setActualScaleSecondInformation(_val: any) {
-    if (this.smartScaleWeightDetail?.nativeElement) {
-      const weightEl = this.smartScaleWeightSecondDetail.nativeElement;
-      const flowEl = this.smartScaleRealtimeFlowSecondDetail.nativeElement;
-      weightEl.textContent = _val.scaleWeight;
-      flowEl.textContent = _val.smoothedWeight;
-    }
+    this.write('weight', _val.scaleWeight);
+    this.write('flow', _val.smoothedWeight);
   }
 
   public setActualPressureInformation(_val: any) {
-    if (this.pressureDetail?.nativeElement) {
-      const pressureEl = this.pressureDetail.nativeElement;
-      pressureEl.textContent = _val.pressure;
-    }
+    this.write('pressure', _val.pressure);
   }
 
   public setActualTemperatureInformation(_val: any) {
-    if (this.temperatureDetail?.nativeElement) {
-      const temperatureEl = this.temperatureDetail.nativeElement;
-      temperatureEl.textContent = _val.temperature;
-    }
+    this.write('temperature', _val.temperature);
   }
 
   private async __resizeCamera() {

@@ -31,7 +31,7 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
     timer: { showDripTimer: boolean };
     choosenPreparation: Preparation;
     getTime: () => number;
-    setCoffeeDripTime: jasmine.Spy;
+    firstDripDetected: jasmine.Spy;
   };
 
   beforeEach(() => {
@@ -49,7 +49,7 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
       timer: { showDripTimer: false },
       choosenPreparation: preparation,
       getTime: () => Math.floor((Date.now() - start) / 1000),
-      setCoffeeDripTime: jasmine.createSpy('setCoffeeDripTime'),
+      firstDripDetected: jasmine.createSpy('firstDripDetected'),
     };
 
     component = Object.assign(
@@ -328,10 +328,10 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
 
     it('is set when the weight reaches the threshold', () => {
       weigh(0, 0.2, 0.4);
-      expect(brewComponent.setCoffeeDripTime).not.toHaveBeenCalled();
+      expect(brewComponent.firstDripDetected).not.toHaveBeenCalled();
 
       weigh(0.5);
-      expect(brewComponent.setCoffeeDripTime).toHaveBeenCalled();
+      expect(brewComponent.firstDripDetected).toHaveBeenCalled();
     });
 
     it('is not set again once there is a first drip time', () => {
@@ -339,7 +339,7 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
 
       weigh(0.6);
 
-      expect(brewComponent.setCoffeeDripTime).not.toHaveBeenCalled();
+      expect(brewComponent.firstDripDetected).not.toHaveBeenCalled();
     });
 
     it('is not set while the first drip timer is not shown', () => {
@@ -347,7 +347,7 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
 
       weigh(0.6);
 
-      expect(brewComponent.setCoffeeDripTime).not.toHaveBeenCalled();
+      expect(brewComponent.firstDripDetected).not.toHaveBeenCalled();
     });
 
     it('is not set when the first drip field is turned off', () => {
@@ -355,7 +355,7 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
 
       weigh(0.6);
 
-      expect(brewComponent.setCoffeeDripTime).not.toHaveBeenCalled();
+      expect(brewComponent.firstDripDetected).not.toHaveBeenCalled();
     });
 
     it('follows the first drip field of a preparation with its own parameters', () => {
@@ -365,7 +365,7 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
 
       weigh(0.6);
 
-      expect(brewComponent.setCoffeeDripTime).toHaveBeenCalled();
+      expect(brewComponent.firstDripDetected).toHaveBeenCalled();
     });
 
     it('is not set for a brew that is not an espresso', () => {
@@ -373,7 +373,7 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
 
       weigh(0.6);
 
-      expect(brewComponent.setCoffeeDripTime).not.toHaveBeenCalled();
+      expect(brewComponent.firstDripDetected).not.toHaveBeenCalled();
     });
   });
 

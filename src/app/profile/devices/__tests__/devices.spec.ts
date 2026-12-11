@@ -634,7 +634,7 @@ describe('devices group', () => {
     it('show the pressure sensor without a switch to maximise', async () => {
       await show(PressureDeviceComponent, { pressure_threshold_active: true });
 
-      expect(nameOf(item('Live graph'))).toContain('off');
+      expect(nameOf(item('Live graph'))).toContain('Full screen on');
       expect(
         toggles().filter((each) => nameOf(each).includes('Maximize')),
       ).toEqual([]);
