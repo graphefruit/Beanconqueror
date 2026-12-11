@@ -1,5 +1,5 @@
 <ion-header>
-  <app-header [title]="'EDIT_BREW' | translate">
+  <app-header singleLine [title]="'EDIT_BREW' | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="confirmDismiss()" />
     <brew-device-chip header-slot="end" [device]="brewBrewing?.brewBrewingPreparationDeviceEl" />
     <!-- Before the brew "Save" stands here; once the timer ran, the bar saves. -->
