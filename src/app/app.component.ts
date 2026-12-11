@@ -76,6 +76,7 @@ import {
   QuickActionService,
 } from '../services/quickAction/quick-action.service';
 import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
+import { OverlayBackdrop } from '../services/theme/overlay-backdrop.service';
 import { ThemeService } from '../services/theme/theme.service';
 import { UIAlert } from '../services/uiAlert';
 import { UIAnalytics } from '../services/uiAnalytics';
@@ -132,6 +133,7 @@ export class AppComponent implements AfterViewInit {
   private _translate = inject(TranslateService);
   private readonly documentLanguage = inject(DocumentLanguageService);
   private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly overlayBackdrop = inject(OverlayBackdrop);
   private readonly overlayStackA11y = inject(OverlayStackA11yService);
   private readonly ionicLabels = inject(IonicLabelsService);
   private readonly chartTextAlternative = inject(ChartTextAlternative);
@@ -171,6 +173,7 @@ export class AppComponent implements AfterViewInit {
   constructor() {
     this.documentLanguage.start();
     this.tabletLayout.start();
+    this.overlayBackdrop.start();
     this.overlayStackA11y.start();
     this.ionicLabels.start();
     this.chartTextAlternative.start();

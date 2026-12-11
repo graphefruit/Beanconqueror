@@ -1,4 +1,7 @@
 import {
+  DeviceHardware,
+  fastDevice,
+  overlayBlur,
   shouldReduceMotion,
   TAB_ICONS_ONLY_MIN_TEXT_SCALE,
   tabBarIconsOnly,
@@ -39,5 +42,75 @@ describe('tabBarIconsOnly', () => {
   it('shows only the icons from the threshold on', () => {
     expect(tabBarIconsOnly(TAB_ICONS_ONLY_MIN_TEXT_SCALE)).toBeTrue();
     expect(tabBarIconsOnly(2)).toBeTrue();
+  });
+});
+
+describe('fastDevice', () => {
+  const pixel9a: DeviceHardware = {
+    platform: 'android',
+    osVersion: '16',
+    cores: 8,
+    memoryGb: 8,
+  };
+
+  it('counts a current Android phone with 8 cores and 8 GB as fast', () => {
+    expect(fastDevice(pixel9a)).toBeTrue();
+  });
+
+  it('counts the Pixel 2 XL (Android 11, 4 GB) as slow', () => {
+    expect(
+      fastDevice({
+        platform: 'android',
+        osVersion: '11',
+        cores: 8,
+        memoryGb: 4,
+      }),
+    ).toBeFalse();
+  });
+
+  it('needs every Android threshold', () => {
+    expect(fastDevice({ ...pixel9a, osVersion: '11.0.1' })).toBeFalse();
+    expect(fastDevice({ ...pixel9a, cores: 6 })).toBeFalse();
+    expect(fastDevice({ ...pixel9a, memoryGb: 4 })).toBeFalse();
+  });
+
+  it('counts an Android device as slow when the WebView hides cores or memory', () => {
+    expect(fastDevice({ ...pixel9a, memoryGb: undefined })).toBeFalse();
+    expect(fastDevice({ ...pixel9a, cores: undefined })).toBeFalse();
+  });
+
+  it('decides on iOS by the system version, as Safari hides the memory', () => {
+    expect(fastDevice({ platform: 'ios', osVersion: '17.0' })).toBeTrue();
+    expect(fastDevice({ platform: 'ios', osVersion: '26.1' })).toBeTrue();
+    expect(fastDevice({ platform: 'ios', osVersion: '16.7.10' })).toBeFalse();
+  });
+
+  it('decides in the browser by cores and memory alone', () => {
+    expect(
+      fastDevice({ platform: 'web', osVersion: 'mac', cores: 10, memoryGb: 8 }),
+    ).toBeTrue();
+    expect(
+      fastDevice({ platform: 'web', osVersion: 'mac', cores: 4, memoryGb: 8 }),
+    ).toBeFalse();
+    expect(
+      fastDevice({ platform: 'web', osVersion: '', cores: 10 }),
+    ).toBeFalse();
+  });
+
+  it('counts an unreadable system version as slow', () => {
+    expect(fastDevice({ ...pixel9a, osVersion: '' })).toBeFalse();
+    expect(fastDevice({ platform: 'ios', osVersion: 'unknown' })).toBeFalse();
+  });
+});
+
+describe('overlayBlur', () => {
+  it('blurs behind overlays only on fast devices', () => {
+    expect(overlayBlur(true, false)).toBeTrue();
+    expect(overlayBlur(false, false)).toBeFalse();
+  });
+
+  it('never blurs while the app moves less', () => {
+    expect(overlayBlur(true, true)).toBeFalse();
+    expect(overlayBlur(false, true)).toBeFalse();
   });
 });

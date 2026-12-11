@@ -212,6 +212,16 @@ ion-modal:not(.modal-sheet, .bq-sheet) {
   --min-width: 100% !important;
 }
 
+// Fast devices blur the page behind sheets, centred dialogs and alerts
+// (OverlayBackdrop, scrim in bq-tokens.scss). Full-screen modals are left out:
+// their backdrop lies hidden behind them and would only cost frames.
+:root[data-overlay-blur='true'] {
+  ion-modal:is(.modal-sheet, .bq-sheet)::part(backdrop),
+  :is(ion-alert, ion-action-sheet) ion-backdrop {
+    backdrop-filter: blur(var(--bq-overlay-blur));
+  }
+}
+
 .margin-right-5 {
   margin-right: 5px;
 }

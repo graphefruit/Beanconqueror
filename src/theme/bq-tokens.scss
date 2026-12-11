@@ -172,6 +172,8 @@ $bq-on-action-primary: #ffffff;
   --bq-overlay-scrim-color: var(--bq-palette-espresso-900);
   --bq-overlay-scrim-opacity: 0.45;
   --bq-overlay-scrim: rgba(33, 25, 20, 0.45);
+  // Blur behind sheets and dialogs on fast devices (data-overlay-blur below).
+  --bq-overlay-blur: 8px;
   // Toast: espresso with white text in light mode (17.7:1), so it stands out
   // from cream and white cards alike.
   --bq-toast-surface: var(--bq-palette-espresso-900);
@@ -438,6 +440,30 @@ brew-timer,
     mode.$espresso-1000,
     rgba(255, 255, 255, 0.1)
   );
+}
+
+// ── Backdrop by device class (OverlayBackdrop) ─────────────────────────────
+// Slow devices and "reduce motion" get no blur, so the scrim is darker to
+// keep the focus on the sheet.
+:root[data-overlay-blur='false'] {
+  --bq-overlay-scrim-opacity: 0.55;
+  --bq-overlay-scrim: rgba(33, 25, 20, 0.55);
+}
+
+:root.ion-palette-dark.md[data-overlay-blur='false'],
+:root.ion-palette-dark.ios[data-overlay-blur='false'] {
+  --bq-overlay-scrim-opacity: 0.7;
+  --bq-overlay-scrim: rgba(0, 0, 0, 0.7);
+}
+
+// Fast devices blur behind the scrim (app.scss). Ionic fades the backdrop
+// through its opacity, which would also fade a solid colour over the blur; an
+// opaque backdrop in the translucent scrim colour keeps the dimming as today.
+// Matches the dark palette's specificity and follows it, so both modes switch.
+:root.md[data-overlay-blur='true'],
+:root.ios[data-overlay-blur='true'] {
+  --bq-overlay-scrim-color: var(--bq-overlay-scrim);
+  --bq-overlay-scrim-opacity: 1;
 }
 
 // ── Ionic colours ───────────────────────────────────────────────────────────
