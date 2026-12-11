@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -285,7 +286,6 @@ export class MillFormComponent implements OnInit {
       JSON.stringify(this.draft()) !== this.initial().draft ||
       JSON.stringify(this.photos().attachments) !== this.initial().photos,
     close: () => this.leave(false),
-    discarded: () => this.uiImage.deleteAddedPhotos(this.photos()),
   });
 
   protected readonly openedBurr = computed(() => {
@@ -295,6 +295,13 @@ export class MillFormComponent implements OnInit {
 
   public constructor() {
     addIcons({ chevronDownOutline, closeOutline });
+    // Only when the form goes away or takes another grinder: beside the list
+    // it stays on a tab change even after "discard", and may still be saved.
+    // A saved photo is kept, as a stored entry refers to it.
+    effect((onCleanup) => {
+      const photos = this.photos();
+      onCleanup(() => void this.uiImage.deleteAddedPhotos(photos));
+    });
     // In a modal, Ionic moves the focus to the modal once it is presented
     // (ionViewDidEnter); beside the list nothing does.
     afterNextRender(() => {

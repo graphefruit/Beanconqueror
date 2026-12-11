@@ -12,10 +12,7 @@ export interface DiscardGuardOptions {
   readonly question: string;
   readonly changed: () => boolean;
   readonly close: () => unknown;
-  /**
-   * The input is given up: the form closes without saving, or another
-   * entry replaces it (`confirmLeave`).
-   */
+  /** The input is given up: the form closes without saving. */
   readonly discarded?: () => unknown;
 }
 
@@ -82,25 +79,22 @@ export class DiscardGuard {
   /**
    * Whether the form may be left for something else, e.g. another entry
    * chosen beside it: without changes at once, else when "discard" is the
-   * answer. The form is not closed; whoever asked replaces it.
+   * answer. The form is not closed and its input not given up: whoever
+   * asked replaces it, or keeps it, as a tab change keeps its page.
    */
   public async confirmLeave(): Promise<boolean> {
     if (this.busy) {
       return false;
     }
-    let leave = !this.options.changed();
-    if (!leave) {
-      this.busy = true;
-      try {
-        leave = await this.ask();
-      } finally {
-        this.busy = false;
-      }
+    if (!this.options.changed()) {
+      return true;
     }
-    if (leave) {
-      void this.options.discarded?.();
+    this.busy = true;
+    try {
+      return await this.ask();
+    } finally {
+      this.busy = false;
     }
-    return leave;
   }
 
   /**

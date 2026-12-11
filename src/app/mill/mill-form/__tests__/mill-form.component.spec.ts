@@ -300,14 +300,29 @@ describe('MillFormComponent', () => {
     expect(photoField()?.data?.config.uuid).toBe('');
   });
 
-  it('deletes the files of photos added in it when another grinder replaces it', async () => {
+  it('deletes the files of photos added in it only once it goes away', async () => {
     show(MILL);
     const photos = element().querySelector<HTMLElement & { data?: Mill }>(
       'photo-add',
     )?.data;
+
+    // Leaving is allowed, but a tab change keeps the form, which may still
+    // be saved with its photos.
+    expect(await fixture.componentInstance.confirmLeave()).toBeTrue();
     expect(deleteAddedPhotos).not.toHaveBeenCalled();
 
-    expect(await fixture.componentInstance.confirmLeave()).toBeTrue();
+    fixture.destroy();
+    expect(deleteAddedPhotos).toHaveBeenCalledOnceWith(photos);
+  });
+
+  it('deletes the files of photos added in it when it takes another grinder', () => {
+    show(MILL);
+    const photos = element().querySelector<HTMLElement & { data?: Mill }>(
+      'photo-add',
+    )?.data;
+
+    fixture.componentRef.setInput('mill', undefined);
+    fixture.detectChanges();
 
     expect(deleteAddedPhotos).toHaveBeenCalledOnceWith(photos);
   });

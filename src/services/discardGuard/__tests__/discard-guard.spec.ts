@@ -224,18 +224,14 @@ describe('DiscardGuard', () => {
     expect(discarded).toHaveBeenCalledBefore(close);
   });
 
-  it('gives up the input when another entry replaces the form', async () => {
-    const no = guard.confirmLeave();
-    await Promise.resolve();
-    answer('NO');
-    await no;
-    expect(discarded).not.toHaveBeenCalled();
-
+  // A tab left by "discard" keeps its page and the form in it, which can
+  // still be saved; whoever replaces the form gives up its input.
+  it('gives up nothing when the form may only be left', async () => {
     const yes = guard.confirmLeave();
     await Promise.resolve();
     answer('YES');
-    await yes;
-    expect(discarded).toHaveBeenCalledTimes(1);
+    expect(await yes).toBeTrue();
+    expect(discarded).not.toHaveBeenCalled();
   });
 
   it('gives up nothing when the form closes itself while asking', async () => {
