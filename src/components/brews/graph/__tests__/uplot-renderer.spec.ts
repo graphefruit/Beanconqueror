@@ -636,6 +636,27 @@ describe('UplotRenderer', () => {
     }
   });
 
+  it('takes another text size that Android passes on while the app is open, until destroyed', async () => {
+    await mount();
+    feed(buffer, 0, 1);
+    await frames.run();
+    const font = (): string => (plot().axes[0].font as unknown as string[])[0];
+
+    document.documentElement.style.fontSize = '32px';
+    try {
+      window.dispatchEvent(new Event('bqandroidtextzoom'));
+      await frames.run();
+      expect(font()).toContain(`${2 * GRAPH_FONT_PX}px`);
+
+      document.documentElement.style.fontSize = '';
+      renderer.destroy();
+      window.dispatchEvent(new Event('bqandroidtextzoom'));
+      expect(frames.pending).toBe(0);
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
+  });
+
   it('resizes on the next frame, once for several calls, and waits for a size', async () => {
     await mount();
     feed(buffer, 0, 1);

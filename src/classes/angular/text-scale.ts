@@ -24,11 +24,13 @@ export function applyAndroidTextZoom(document: Document, zoom: unknown): void {
  * The activity stays when the system text size changes, so the native side
  * sets the new value and fires this event (BCAndroidNativeCallsPlugin).
  */
+export const ANDROID_TEXT_ZOOM_EVENT = 'bqandroidtextzoom';
+
 export function followAndroidTextZoom(
   page: EventTarget & { document: Document; bqAndroidTextZoom?: unknown },
 ): void {
   const apply = () =>
     applyAndroidTextZoom(page.document, page.bqAndroidTextZoom);
   apply();
-  page.addEventListener('bqandroidtextzoom', apply);
+  page.addEventListener(ANDROID_TEXT_ZOOM_EVENT, apply);
 }

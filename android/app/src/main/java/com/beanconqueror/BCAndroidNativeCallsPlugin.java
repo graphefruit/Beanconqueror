@@ -68,7 +68,7 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
     }
     textZoom = textZoomFor(getContext().getResources().getConfiguration().fontScale);
     textZoomScript = addTextZoomScript(textZoom);
-    getBridge().getWebView().getSettings().setTextZoom(100);
+    getBridge().getWebView().getSettings().setTextZoom(webViewTextZoom(true, textZoom));
   }
 
   /**
@@ -79,14 +79,12 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
   @Override
   protected void handleOnConfigurationChanged(Configuration newConfig) {
     int newTextZoom = textZoomFor(newConfig.fontScale);
-    if (textZoomScript == null) {
-      WebSettings settings = getBridge().getWebView().getSettings();
-      if (settings.getTextZoom() != newTextZoom) {
-        settings.setTextZoom(newTextZoom);
-      }
-      return;
+    WebSettings settings = getBridge().getWebView().getSettings();
+    int webViewZoom = webViewTextZoom(textZoomScript != null, newTextZoom);
+    if (settings.getTextZoom() != webViewZoom) {
+      settings.setTextZoom(webViewZoom);
     }
-    if (newTextZoom == textZoom) {
+    if (textZoomScript == null || newTextZoom == textZoom) {
       return;
     }
     textZoom = newTextZoom;
@@ -111,6 +109,14 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
 
   static int textZoomFor(float fontScale) {
     return Math.round(fontScale * 100);
+  }
+
+  /**
+   * Where the page takes the size as its root font size, a WebView zoom on top would apply it
+   * twice.
+   */
+  static int webViewTextZoom(boolean pageTakesSize, int textZoom) {
+    return pageTakesSize ? 100 : textZoom;
   }
 
   @PluginMethod()
