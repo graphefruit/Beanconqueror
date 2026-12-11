@@ -2257,6 +2257,7 @@
     "WATER_UNIT_SAY_DH": "degrees of German hardness",
     "WATER_UNIT_SAY_TDS": "parts per million",
     "WATER_DETAIL_PHOTO_SAY": "Photo 1 of {{count}} of the water {{name}}, show full screen",
+    "WATER_PHOTO_CHANGE": "Change Photo",
     "WATER_MINERALS": "Minerals",
     "WATER_MINERALS_IN": "Minerals in {{unit}}",
     "WATER_USE": "Use",

@@ -14,7 +14,6 @@ import en from '../../../assets/i18n/en.json';
 import { Bean } from '../../../classes/bean/bean';
 import type { PhotoAction } from '../../../popover/photo-popover/photo-popover.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
-import { UIAlert } from '../../../services/uiAlert';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
@@ -41,7 +40,6 @@ describe('PhotoAddComponent', () => {
   let fixture: ComponentFixture<PhotoAddComponent>;
   let uiImage: Spies;
   let uiFileHelper: Spies;
-  let uiAlert: Spies;
   let uiToast: Spies;
   let uiLog: Spies;
   let announcer: Spies;
@@ -50,22 +48,16 @@ describe('PhotoAddComponent', () => {
 
   beforeEach(async () => {
     uiImage = jasmine.createSpyObj('UIImage', [
-      'showOptionChooser',
-      'choosePhoto',
-      'takePhoto',
+      'pickPhotos',
       'removePhotoOnSave',
-      'reportPhotoNotAdded',
       'openPhoto',
     ]);
     uiFileHelper = jasmine.createSpyObj('UIFileHelper', [
-      'generateInternalPath',
-      'writeInternalFileFromBase64',
       'deleteInternalFile',
       'getInternalFileSrc',
     ]);
     uiFileHelper.deleteInternalFile.and.resolveTo();
     uiFileHelper.getInternalFileSrc.and.resolveTo('');
-    uiAlert = jasmine.createSpyObj('UIAlert', ['showMessage']);
     uiLog = jasmine.createSpyObj('UILog', ['warn', 'debug']);
     announcer = jasmine.createSpyObj('Announcer', ['announce']);
     uiToast = jasmine.createSpyObj('UIToast', [
@@ -88,7 +80,6 @@ describe('PhotoAddComponent', () => {
         provideZonelessChangeDetection(),
         { provide: UIImage, useValue: uiImage },
         { provide: UIFileHelper, useValue: uiFileHelper },
-        { provide: UIAlert, useValue: uiAlert },
         { provide: UIToast, useValue: uiToast },
         { provide: UILog, useValue: uiLog },
         { provide: Announcer, useValue: announcer },
@@ -151,8 +142,9 @@ describe('PhotoAddComponent', () => {
     fixture.detectChanges();
   }
 
-  async function choose(option: string): Promise<void> {
-    uiImage.showOptionChooser.and.resolveTo(option);
+  /** Taps "Add Photo" and picks `paths`. */
+  async function pick(paths: string[]): Promise<void> {
+    uiImage.pickPhotos.and.resolveTo(paths);
     addButton().click();
     await drainMicrotasks();
     fixture.detectChanges();
@@ -334,37 +326,25 @@ describe('PhotoAddComponent', () => {
       expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
     });
 
-    for (const option of ['TAKE', 'CHOOSE', 'CLIPBOARD']) {
-      it(`deletes the file of a photo added in the form only once Undo is gone (${option})`, async () => {
-        uiImage.takePhoto.and.resolveTo('added.jpg');
-        uiImage.choosePhoto.and.resolveTo(['added.jpg']);
-        spyOn(navigator.clipboard, 'read').and.rejectWith(new Error('no item'));
-        spyOn(navigator.clipboard, 'readText').and.resolveTo(
-          'data:image/jpeg;base64,AAAA',
-        );
-        uiFileHelper.generateInternalPath.and.resolveTo('added.jpg');
-        uiFileHelper.writeInternalFileFromBase64.and.resolveTo({
-          path: 'added.jpg',
-        });
-        const stored = ['a.jpg'];
-        open(stored, 'bean-1');
-        await choose(option);
-        expect(component.data().attachments).toEqual(['a.jpg', 'added.jpg']);
+    it('deletes the file of a photo added in the form only once Undo is gone', async () => {
+      const stored = ['a.jpg'];
+      open(stored, 'bean-1');
+      await pick(['added.jpg']);
+      expect(component.data().attachments).toEqual(['a.jpg', 'added.jpg']);
 
-        await tapPhoto(1, 'delete');
-        expect(component.data().attachments).toEqual(['a.jpg']);
-        expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+      await tapPhoto(1, 'delete');
+      expect(component.data().attachments).toEqual(['a.jpg']);
+      expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
 
-        await endUndoToast(false);
+      await endUndoToast(false);
 
-        expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith(
-          'added.jpg',
-        );
-        expect(uiImage.removePhotoOnSave).not.toHaveBeenCalled();
-        // A cancelled form must not leave the deleted file on the stored entry.
-        expect(stored).toEqual(['a.jpg']);
-      });
-    }
+      expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith(
+        'added.jpg',
+      );
+      expect(uiImage.removePhotoOnSave).not.toHaveBeenCalled();
+      // A cancelled form must not leave the deleted file on the stored entry.
+      expect(stored).toEqual(['a.jpg']);
+    });
   });
 
   describe('deleting a photo of an entry that is not stored yet', () => {
@@ -415,13 +395,12 @@ describe('PhotoAddComponent', () => {
     });
 
     it('keeps the list of the caller, who cleans up after a cancelled form', async () => {
-      uiImage.takePhoto.and.resolveTo('taken.jpg');
       const shared = ['a.jpg', 'b.jpg'];
       open(shared);
 
       await tapPhoto(0, 'delete');
       await endUndoToast(false);
-      await choose('TAKE');
+      await pick(['taken.jpg']);
 
       expect(shared).toEqual(['b.jpg', 'taken.jpg']);
       expect(component.data().attachments).toBe(shared);
@@ -492,8 +471,7 @@ describe('PhotoAddComponent', () => {
 
   describe('in a form with OnPush', () => {
     it('puts a taken photo on the entry of the form and shows it', async () => {
-      uiImage.takePhoto.and.resolveTo('taken.jpg');
-      uiImage.showOptionChooser.and.resolveTo('TAKE');
+      uiImage.pickPhotos.and.resolveTo(['taken.jpg']);
       const form = TestBed.createComponent(OnPushFormComponent);
       const entry = form.componentInstance.entry;
       form.detectChanges();
@@ -515,155 +493,28 @@ describe('PhotoAddComponent', () => {
   });
 
   describe('adding a photo', () => {
-    it('adds the photo taken with the camera', async () => {
-      uiImage.takePhoto.and.resolveTo('taken.jpg');
+    it('adds the photos picked after the others', async () => {
       open(['a.jpg']);
 
-      await choose('TAKE');
+      await pick(['one.jpg', 'two.jpg']);
 
-      expect(component.data().attachments).toEqual(['a.jpg', 'taken.jpg']);
-      expect(shown()).toEqual(component.data().attachments);
-      expect(group().getAttribute('aria-label')).toBe('Photos, 2');
-    });
-
-    it('leaves telling why the camera took no photo to the photo service', async () => {
-      const cause = new Error('User denied access');
-      uiImage.takePhoto.and.rejectWith(cause);
-      open([]);
-
-      await choose('TAKE');
-
-      expect(uiImage.reportPhotoNotAdded).toHaveBeenCalledOnceWith(cause);
-      expect(component.data().attachments).toEqual([]);
-      expect(shown()).toEqual([]);
-    });
-
-    it('adds all photos chosen from the library', async () => {
-      uiImage.choosePhoto.and.resolveTo(['one.jpg', 'two.jpg']);
-      open(['a.jpg']);
-
-      await choose('CHOOSE');
-
+      expect(uiImage.pickPhotos).toHaveBeenCalledTimes(1);
       expect(component.data().attachments).toEqual([
         'a.jpg',
         'one.jpg',
         'two.jpg',
       ]);
       expect(shown()).toEqual(component.data().attachments);
+      expect(group().getAttribute('aria-label')).toBe('Photos, 3');
     });
 
-    it('changes nothing when no photo is chosen from the library', async () => {
-      uiImage.choosePhoto.and.resolveTo([]);
+    it('changes nothing when no photo was picked', async () => {
       open(['a.jpg']);
 
-      await choose('CHOOSE');
+      await pick([]);
 
       expect(component.data().attachments).toEqual(['a.jpg']);
       expect(shown()).toEqual(component.data().attachments);
-    });
-
-    it('leaves telling why the library gave no photo to the photo service', async () => {
-      const cause = 'We found no file urls';
-      uiImage.choosePhoto.and.rejectWith(cause);
-      open([]);
-
-      await choose('CHOOSE');
-
-      expect(uiImage.reportPhotoNotAdded).toHaveBeenCalledOnceWith(cause);
-      expect(shown()).toEqual([]);
-    });
-
-    it('reads the clipboard when the user chooses it', async () => {
-      open([]);
-      const readClipboard = spyOn(component, 'addBase64ImageFromClipboard');
-
-      await choose('CLIPBOARD');
-
-      expect(readClipboard).toHaveBeenCalledTimes(1);
-      expect(uiImage.takePhoto).not.toHaveBeenCalled();
-      expect(uiImage.choosePhoto).not.toHaveBeenCalled();
-    });
-  });
-
-  // The clipboard plugin runs its browser implementation here, which reads
-  // `navigator.clipboard`.
-  describe('adding the image of the clipboard', () => {
-    function clipboardHolds(text: string): void {
-      spyOn(navigator.clipboard, 'read').and.rejectWith(new Error('no item'));
-      spyOn(navigator.clipboard, 'readText').and.resolveTo(text);
-    }
-
-    it('stores a PNG image as a photo', async () => {
-      const image = 'data:image/png;base64,AAAA';
-      clipboardHolds(image);
-      uiFileHelper.generateInternalPath.and.resolveTo('photo-1.png');
-      uiFileHelper.writeInternalFileFromBase64.and.resolveTo({
-        path: 'stored/photo-1.png',
-      });
-      open([]);
-
-      await component.addBase64ImageFromClipboard();
-
-      expect(uiFileHelper.generateInternalPath).toHaveBeenCalledOnceWith(
-        'photo',
-        '.png',
-      );
-      expect(uiFileHelper.writeInternalFileFromBase64).toHaveBeenCalledOnceWith(
-        image,
-        'photo-1.png',
-      );
-      expect(component.data().attachments).toEqual(['stored/photo-1.png']);
-      fixture.detectChanges();
-      // Shown like the other ways of adding.
-      expect(shown()).toEqual(component.data().attachments);
-    });
-
-    it('stores any other image as a JPEG photo', async () => {
-      clipboardHolds('data:image/jpeg;base64,AAAA');
-      uiFileHelper.generateInternalPath.and.resolveTo('photo-1.jpg');
-      uiFileHelper.writeInternalFileFromBase64.and.resolveTo({
-        path: 'stored/photo-1.jpg',
-      });
-      open(['a.jpg']);
-
-      await component.addBase64ImageFromClipboard();
-
-      expect(uiFileHelper.generateInternalPath).toHaveBeenCalledOnceWith(
-        'photo',
-        '.jpg',
-      );
-      expect(component.data().attachments).toEqual([
-        'a.jpg',
-        'stored/photo-1.jpg',
-      ]);
-    });
-
-    it('reports an image that cannot be stored and adds nothing', async () => {
-      clipboardHolds('data:image/png;base64,AAAA');
-      const cause = new Error('disk full');
-      uiFileHelper.generateInternalPath.and.resolveTo('photo-1.png');
-      uiFileHelper.writeInternalFileFromBase64.and.rejectWith(cause);
-      open(['a.jpg']);
-
-      await component.addBase64ImageFromClipboard();
-      fixture.detectChanges();
-
-      expect(uiImage.reportPhotoNotAdded).toHaveBeenCalledOnceWith(cause);
-      expect(component.data().attachments).toEqual(['a.jpg']);
-      expect(shown()).toEqual(['a.jpg']);
-    });
-
-    it('tells when the clipboard holds no image', async () => {
-      clipboardHolds('some text');
-      open([]);
-
-      await component.addBase64ImageFromClipboard();
-
-      expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
-        'No image in clipboard',
-      );
-      expect(uiFileHelper.writeInternalFileFromBase64).not.toHaveBeenCalled();
-      expect(component.data().attachments).toEqual([]);
     });
   });
 });

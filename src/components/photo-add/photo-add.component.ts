@@ -18,7 +18,6 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { cameraOutline, imageOutline, star } from 'ionicons/icons';
 
-import { Clipboard } from '@capacitor/clipboard';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../classes/bean/bean';
@@ -29,7 +28,6 @@ import { Preparation } from '../../classes/preparation/preparation';
 import { RoastingMachine } from '../../classes/roasting-machine/roasting-machine';
 import type { PhotoAction } from '../../popover/photo-popover/photo-popover.component';
 import { Announcer } from '../../services/a11y/announcer.service';
-import { UIAlert } from '../../services/uiAlert';
 import { UIFileHelper } from '../../services/uiFileHelper';
 import { UIImage } from '../../services/uiImage';
 import { UILog } from '../../services/uiLog';
@@ -57,7 +55,6 @@ export class PhotoAddComponent implements DoCheck {
   private readonly uiImage = inject(UIImage);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiToast = inject(UIToast);
-  private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
@@ -113,56 +110,10 @@ export class PhotoAddComponent implements DoCheck {
     }
   }
 
-  public async addBase64ImageFromClipboard(): Promise<void> {
-    try {
-      const currentData = await Clipboard.read();
-
-      if (
-        currentData.value === undefined ||
-        currentData.value === '' ||
-        currentData.value === null ||
-        currentData.value.indexOf('data:image/') === -1
-      ) {
-        void this.uiAlert.showMessage(
-          this.translate.instant('NO_IMAGE_IN_CLIPBOARD'),
-        );
-        return;
-      }
-
-      let ending = '.jpg';
-      if (currentData.value.indexOf('data:image/png;base64,') > -1) {
-        ending = '.png';
-      }
-      const fileName = await this.uiFileHelper.generateInternalPath(
-        'photo',
-        ending,
-      );
-      const fileUri = await this.uiFileHelper.writeInternalFileFromBase64(
-        currentData.value,
-        fileName,
-      );
-      this.add([fileUri.path]);
-    } catch (error) {
-      this.uiImage.reportPhotoNotAdded(error);
-    }
-  }
-
   public async addImage(): Promise<void> {
-    const option: unknown = await this.uiImage.showOptionChooser();
-    if (option === 'CLIPBOARD') {
-      await this.addBase64ImageFromClipboard();
-      return;
-    }
-    try {
-      const paths: unknown[] =
-        option === 'CHOOSE'
-          ? await this.uiImage.choosePhoto()
-          : [await this.uiImage.takePhoto()];
-      if (paths.length > 0) {
-        this.add(paths.map(String));
-      }
-    } catch (error) {
-      this.uiImage.reportPhotoNotAdded(error);
+    const paths = await this.uiImage.pickPhotos();
+    if (paths.length > 0) {
+      this.add(paths);
     }
   }
 

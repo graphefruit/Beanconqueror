@@ -13,6 +13,7 @@ import { UIFileHelper } from '../../../../../services/uiFileHelper';
 import { UIImage } from '../../../../../services/uiImage';
 import { BrewUsageStore } from '../../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../../stores/core/read-only';
+import { WaterMenu } from '../../water-menu';
 import { WaterDetailComponent } from '../water-detail.component';
 
 function entry(fields: Partial<IWater> = {}): DeepReadonly<IWater> {
@@ -29,6 +30,7 @@ describe('WaterDetailComponent', () => {
   let viewPhotos: jasmine.Spy;
   let showAssociatedBrews: jasmine.Spy;
   let trackEvent: jasmine.Spy;
+  let addPhoto: jasmine.Spy;
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -50,6 +52,7 @@ describe('WaterDetailComponent', () => {
       .createSpy('showAssociatedBrews')
       .and.resolveTo();
     trackEvent = jasmine.createSpy('trackEvent');
+    addPhoto = jasmine.createSpy('addPhoto').and.resolveTo(false);
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
@@ -57,6 +60,7 @@ describe('WaterDetailComponent', () => {
         { provide: UIImage, useValue: { viewPhotos } },
         { provide: UIBrewHelper, useValue: { showAssociatedBrews } },
         { provide: UIAnalytics, useValue: { trackEvent } },
+        { provide: WaterMenu, useValue: { addPhoto } },
         {
           provide: UIFileHelper,
           useValue: { getInternalFileSrc: () => Promise.resolve(undefined) },
@@ -91,6 +95,7 @@ describe('WaterDetailComponent', () => {
       PREPARATION_LIST_DATE_YEAR: 'MMM D, YYYY',
       MILL_CARD_SAY_LAST: 'last used {{date}}',
       EDIT: 'Edit',
+      ADD_PHOTO: 'Add Photo',
     });
     translate.use('en');
   });
@@ -248,6 +253,44 @@ describe('WaterDetailComponent', () => {
     expect(viewPhotos).toHaveBeenCalledTimes(1);
     expect(trackEvent).toHaveBeenCalledWith('WATER', 'PHOTO_VIEW');
     expect(element().querySelector('.note')?.textContent).toBe('Filtered');
+  });
+
+  it('adds a photo without the form where it has none, and then moves the focus to it (V5-12)', async () => {
+    const water = entry();
+    await show(water);
+    const row = element().querySelector<HTMLElement>('.add-photo ion-item');
+    expect(row.textContent.trim()).toBe('Add Photo');
+    expect(row.getAttribute('button')).not.toBeNull();
+    expect(element().querySelector('button.photo')).toBeNull();
+
+    addPhoto.and.callFake(() => {
+      fixture.componentRef.setInput('water', entry({ attachments: ['n.jpg'] }));
+      return Promise.resolve(true);
+    });
+    row.click();
+    await fixture.whenStable();
+
+    expect(addPhoto).toHaveBeenCalledOnceWith(water);
+    expect(element().querySelector('.add-photo')).toBeNull();
+    expect(document.activeElement).toBe(
+      element().querySelector('button.photo'),
+    );
+  });
+
+  it('leaves the focus where it is when no photo was added', async () => {
+    await show(entry());
+    const row = element().querySelector<HTMLElement>('.add-photo ion-item');
+
+    row.click();
+    await fixture.whenStable();
+
+    expect(addPhoto).toHaveBeenCalledTimes(1);
+    expect(element().querySelector('.add-photo')).not.toBeNull();
+  });
+
+  it('offers no row to add a photo where it has one; its sheet changes it', async () => {
+    await show(entry({ attachments: ['a.jpg'] }));
+    expect(element().querySelector('.add-photo')).toBeNull();
   });
 
   it('beside the list, titles the column with the name as a heading of level 2', async () => {

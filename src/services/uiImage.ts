@@ -13,6 +13,7 @@ import {
   CameraPermissionType,
   PermissionStatus,
 } from '@capacitor/camera/dist/esm/definitions';
+import { Clipboard } from '@capacitor/clipboard';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
 import { TranslateService } from '@ngx-translate/core';
 
@@ -229,6 +230,49 @@ export class UIImage {
     });
 
     return promise;
+  }
+
+  /**
+   * Asks for a photo from the camera, the library or the clipboard and
+   * stores it; the paths of the stored photos. Tells the user why none was
+   * added, except when they closed the camera or the picker; then and when
+   * nothing was chosen, it resolves no paths.
+   */
+  public async pickPhotos(): Promise<string[]> {
+    const option: unknown = await this.showOptionChooser();
+    try {
+      if (option === 'CLIPBOARD') {
+        return await this.photoFromClipboard();
+      }
+      const paths: unknown[] =
+        option === 'CHOOSE'
+          ? await this.choosePhoto()
+          : [await this.takePhoto()];
+      return paths.map(String);
+    } catch (error) {
+      this.reportPhotoNotAdded(error);
+      return [];
+    }
+  }
+
+  private async photoFromClipboard(): Promise<string[]> {
+    const { value } = await Clipboard.read();
+    if (typeof value !== 'string' || !value.includes('data:image/')) {
+      void this.uiAlert.showMessage(
+        this.translate.instant('NO_IMAGE_IN_CLIPBOARD'),
+      );
+      return [];
+    }
+    const ending = value.includes('data:image/png;base64,') ? '.png' : '.jpg';
+    const fileName = await this.uiFileHelper.generateInternalPath(
+      'photo',
+      ending,
+    );
+    const fileUri = await this.uiFileHelper.writeInternalFileFromBase64(
+      value,
+      fileName,
+    );
+    return [fileUri.path];
   }
 
   public async viewPhotos(

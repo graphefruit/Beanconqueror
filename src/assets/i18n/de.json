@@ -2257,6 +2257,7 @@
     "WATER_UNIT_SAY_DH": "Grad deutscher Härte",
     "WATER_UNIT_SAY_TDS": "ppm",
     "WATER_DETAIL_PHOTO_SAY": "Foto 1 von {{count}} des Wassers {{name}}, im Vollbild zeigen",
+    "WATER_PHOTO_CHANGE": "Foto ändern",
     "WATER_MINERALS": "Mineralien",
     "WATER_MINERALS_IN": "Mineralien in {{unit}}",
     "WATER_USE": "Nutzung",

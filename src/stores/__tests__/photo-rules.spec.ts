@@ -1,7 +1,36 @@
-import { withCover, withoutPhoto, withPhotoAt } from '../photo-rules';
+import {
+  withCover,
+  withNewCover,
+  withoutPhoto,
+  withPhotoAt,
+} from '../photo-rules';
 
 describe('photo rules', () => {
   const photos: readonly string[] = ['a.jpg', 'b.jpg', 'c.jpg'];
+
+  describe('adding photos as the cover photo', () => {
+    it('puts the new photos first, the first of them as the cover photo, and keeps the others behind them', () => {
+      expect(withNewCover(photos, ['n.jpg', 'm.jpg'])).toEqual([
+        'n.jpg',
+        'm.jpg',
+        'a.jpg',
+        'b.jpg',
+        'c.jpg',
+      ]);
+    });
+
+    it('makes the first photo of an entry without photos its cover photo', () => {
+      expect(withNewCover([], ['n.jpg'])).toEqual(['n.jpg']);
+    });
+
+    it('lists a photo that is there already only once', () => {
+      expect(withNewCover(photos, ['b.jpg'])).toEqual([
+        'b.jpg',
+        'a.jpg',
+        'c.jpg',
+      ]);
+    });
+  });
 
   describe('making a photo the cover photo', () => {
     it('puts it first and keeps the order of the others', () => {

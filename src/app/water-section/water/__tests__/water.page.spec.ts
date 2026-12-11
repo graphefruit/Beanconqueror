@@ -21,6 +21,7 @@ import { ReducedMotion } from '../../../../services/a11y/reduced-motion.service'
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
+import { UIImage } from '../../../../services/uiImage';
 import {
   BrewUsageStore,
   EquipmentUsage,
@@ -109,6 +110,7 @@ describe('WaterPage', () => {
         { provide: WaterActionRunner, useValue: runner },
         { provide: BrewUsageStore, useValue: { byWater: usage } },
         { provide: UIBrewHelper, useValue: brewHelper },
+        { provide: UIImage, useValue: {} },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         {
           provide: TabletLayoutService,

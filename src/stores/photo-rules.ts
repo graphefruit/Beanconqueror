@@ -3,6 +3,17 @@
  * the cards and the details show it.
  */
 
+/**
+ * Puts the photos `added` first, the first of them as the cover photo; the
+ * others stay behind them, so changing the photo loses none.
+ */
+export function withNewCover(
+  photos: readonly string[],
+  added: readonly string[],
+): string[] {
+  return [...added, ...photos.filter((photo) => !added.includes(photo))];
+}
+
 /** Puts photo `index` first; the others keep their order. */
 export function withCover(photos: readonly string[], index: number): string[] {
   if (index <= 0 || index >= photos.length) {

@@ -358,3 +358,136 @@ describe('UIImage opening a photo of a form', () => {
     expect(await chosen).toBeUndefined();
   });
 });
+
+describe('UIImage picking photos', () => {
+  let uiImage: UIImage;
+  let uiAlert: ReturnType<typeof createMockUIAlert>;
+  let uiFileHelper: ReturnType<typeof createMockUIFileHelper>;
+  let chooser: jasmine.Spy;
+  let takePhoto: jasmine.Spy;
+  let choosePhoto: jasmine.Spy;
+  let reportPhotoNotAdded: jasmine.Spy;
+
+  beforeEach(() => {
+    uiAlert = createMockUIAlert();
+    uiFileHelper = createMockUIFileHelper();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: UIFileHelper, useValue: uiFileHelper },
+        { provide: AlertController, useValue: {} },
+        { provide: ModalController, useValue: {} },
+        { provide: Platform, useValue: { is: () => false } },
+        {
+          provide: TranslateService,
+          useValue: { instant: (key: string) => key },
+        },
+        { provide: UIAlert, useValue: uiAlert },
+        { provide: UILog, useValue: createMockUILog() },
+        { provide: UISettingsStorage, useValue: {} },
+      ],
+    });
+    uiImage = TestBed.inject(UIImage);
+    chooser = spyOn(uiImage, 'showOptionChooser');
+    takePhoto = spyOn(uiImage, 'takePhoto');
+    choosePhoto = spyOn(uiImage, 'choosePhoto');
+    reportPhotoNotAdded = spyOn(uiImage, 'reportPhotoNotAdded');
+  });
+
+  // The clipboard plugin runs its browser implementation here, which reads
+  // `navigator.clipboard`.
+  function clipboardHolds(text: string): void {
+    spyOn(navigator.clipboard, 'read').and.rejectWith(new Error('no item'));
+    spyOn(navigator.clipboard, 'readText').and.resolveTo(text);
+  }
+
+  it('gives the photo taken with the camera', async () => {
+    chooser.and.resolveTo('TAKE');
+    takePhoto.and.resolveTo('taken.jpg');
+
+    expect(await uiImage.pickPhotos()).toEqual(['taken.jpg']);
+    expect(choosePhoto).not.toHaveBeenCalled();
+  });
+
+  it('gives all photos chosen from the library', async () => {
+    chooser.and.resolveTo('CHOOSE');
+    choosePhoto.and.resolveTo(['one.jpg', 'two.jpg']);
+
+    expect(await uiImage.pickPhotos()).toEqual(['one.jpg', 'two.jpg']);
+    expect(takePhoto).not.toHaveBeenCalled();
+  });
+
+  it('tells why the camera or the library gave no photo and gives none', async () => {
+    const denied = new Error('User denied access');
+    chooser.and.resolveTo('TAKE');
+    takePhoto.and.rejectWith(denied);
+    expect(await uiImage.pickPhotos()).toEqual([]);
+
+    chooser.and.resolveTo('CHOOSE');
+    choosePhoto.and.rejectWith('We found no file urls');
+    expect(await uiImage.pickPhotos()).toEqual([]);
+
+    expect(reportPhotoNotAdded.calls.allArgs()).toEqual([
+      [denied],
+      ['We found no file urls'],
+    ]);
+  });
+
+  it('stores a PNG image of the clipboard as a photo', async () => {
+    const image = 'data:image/png;base64,AAAA';
+    clipboardHolds(image);
+    chooser.and.resolveTo('CLIPBOARD');
+    uiFileHelper.generateInternalPath.and.resolveTo('photo-1.png');
+    uiFileHelper.writeInternalFileFromBase64.and.resolveTo({
+      path: 'stored/photo-1.png',
+    });
+
+    expect(await uiImage.pickPhotos()).toEqual(['stored/photo-1.png']);
+    expect(uiFileHelper.generateInternalPath).toHaveBeenCalledOnceWith(
+      'photo',
+      '.png',
+    );
+    expect(uiFileHelper.writeInternalFileFromBase64).toHaveBeenCalledOnceWith(
+      image,
+      'photo-1.png',
+    );
+    expect(takePhoto).not.toHaveBeenCalled();
+    expect(choosePhoto).not.toHaveBeenCalled();
+  });
+
+  it('stores any other image of the clipboard as a JPEG photo', async () => {
+    clipboardHolds('data:image/jpeg;base64,AAAA');
+    chooser.and.resolveTo('CLIPBOARD');
+    uiFileHelper.generateInternalPath.and.resolveTo('photo-1.jpg');
+    uiFileHelper.writeInternalFileFromBase64.and.resolveTo({
+      path: 'stored/photo-1.jpg',
+    });
+
+    expect(await uiImage.pickPhotos()).toEqual(['stored/photo-1.jpg']);
+    expect(uiFileHelper.generateInternalPath).toHaveBeenCalledOnceWith(
+      'photo',
+      '.jpg',
+    );
+  });
+
+  it('reports an image of the clipboard that cannot be stored and gives none', async () => {
+    clipboardHolds('data:image/png;base64,AAAA');
+    chooser.and.resolveTo('CLIPBOARD');
+    const cause = new Error('disk full');
+    uiFileHelper.generateInternalPath.and.resolveTo('photo-1.png');
+    uiFileHelper.writeInternalFileFromBase64.and.rejectWith(cause);
+
+    expect(await uiImage.pickPhotos()).toEqual([]);
+    expect(reportPhotoNotAdded).toHaveBeenCalledOnceWith(cause);
+  });
+
+  it('tells when the clipboard holds no image', async () => {
+    clipboardHolds('some text');
+    chooser.and.resolveTo('CLIPBOARD');
+
+    expect(await uiImage.pickPhotos()).toEqual([]);
+    expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
+      'NO_IMAGE_IN_CLIPBOARD',
+    );
+    expect(uiFileHelper.writeInternalFileFromBase64).not.toHaveBeenCalled();
+  });
+});
