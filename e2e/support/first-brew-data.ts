@@ -1166,7 +1166,14 @@ const NEW_INSTALL_BREW_ORDER = {
   },
 };
 
-/** The settings a first run stores: FIRST_BREW_DATA's with the new order. */
+/**
+ * The settings a first run stores: FIRST_BREW_DATA's with the new order, and
+ * "Start" opens the live view; an existing installation keeps its own.
+ */
 export const NEW_INSTALL_SETTINGS = [
-  { ...FIRST_BREW_DATA.SETTINGS[0], brew_order: NEW_INSTALL_BREW_ORDER },
+  {
+    ...FIRST_BREW_DATA.SETTINGS[0],
+    brew_order: NEW_INSTALL_BREW_ORDER,
+    bluetooth_scale_maximize_on_start_timer: true,
+  },
 ];

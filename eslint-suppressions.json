@@ -2548,13 +2548,13 @@
       "count": 16
     },
     "@typescript-eslint/consistent-generic-constructors": {
-      "count": 5
+      "count": 4
     },
     "@typescript-eslint/no-empty-function": {
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 6
+      "count": 5
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 15

@@ -1337,13 +1337,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     }
     const actualSmoothedWeightPerSecond =
       this.getActualSmoothedWeightSecondPerSecond();
-    if (this.brewComponent.maximizeFlowGraphIsShown === true) {
-      this.brewComponent.brewFlowGraphSecondSubject.next({
-        scaleWeight: actualScaleWeight,
-        smoothedWeight: actualSmoothedWeightPerSecond,
-      });
-    }
-
     this.formText.write(
       this.smartScaleSecondWeightEl?.nativeElement,
       actualScaleWeight + ' g',
