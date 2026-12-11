@@ -66,11 +66,11 @@ p {
   }
 }
 
-// The main button 48 high across the column, up to the width of a phone.
+// The main button 48 high across the column, up to the width of a phone,
+// centred under the sentence (the margin of the main button is 0 app-wide).
 .main {
-  align-self: stretch;
+  align-self: center;
   width: 100%;
   max-width: calc(8 * var(--bq-space-12));
   min-height: var(--bq-space-12);
-  margin-inline: auto;
 }
