@@ -250,7 +250,7 @@ describe('hearGrind', () => {
 describe('grindExample', () => {
   it('explains a setting in the way of its scale (V4 K10 VL-83)', () => {
     expect(grindExample(227, J_MAX)).toEqual({
-      key: 'MILL_SCALE_EXAMPLE_TURNS',
+      key: 'MILL_SCALE_EXAMPLE_TURNS_OTHER',
       params: { value: '2.4.7', turn: 2, number: 4, tick: 7 },
     });
     expect(grindExample(139, J_MAX)).toEqual({
