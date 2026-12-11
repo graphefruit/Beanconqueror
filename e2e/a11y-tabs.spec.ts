@@ -186,8 +186,8 @@ for (const language of ['en', 'de'] as const) {
       await start(page, language);
 
       for (const [tab, label] of [
+        // The brews have no segments any more: the archive is a filter (V5 T3).
         ['NAV_BEANS', 'PAGE_BEANS_LIST_OBTAINABLE'],
-        ['NAV_BREWS', 'CURRENT'],
       ]) {
         await tabBar(page)
           .getByRole('tab', { name: t(tab) })
@@ -231,8 +231,7 @@ for (const language of ['en', 'de'] as const) {
       await start(page, language);
       for (const [route, screen] of [
         ['/home/beans', 'beans'],
-        ['/home/brews', 'brew'],
-        // The grinder and method pages show their archive without segments.
+        // The brews, grinder and method pages show their archive without segments.
         ['/home/profile/water', 'app-water'],
         ['/home/profile/graph', 'app-graph'],
         ['/roasting-section/dashboard', 'app-green-beans'],

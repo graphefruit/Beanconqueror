@@ -142,23 +142,29 @@ for (const language of ['en', 'de'] as const) {
       await expect(
         visible(page.getByRole('searchbox', { name: t('A11Y.SEARCH_BREWS') })),
       ).toHaveCount(1);
-      await visible(
-        page.getByRole('button', { name: t('A11Y.FILTER_BREWS') }),
-      ).click();
+      // The one sheet "Sort and filter" (V5 T3); each property has a sheet.
       await visible(
         page.getByRole('button', {
-          name: startsWith(`${t('BREW_DATA_PRESSURE_PROFILE')},`),
+          name: startsWith(t('LIST_FILTER_TITLE')),
         }),
-      ).press('Enter');
+      ).click();
+      await page
+        .getByRole('button', {
+          name: startsWith(`${t('BREW_DATA_PRESSURE_PROFILE')},`),
+        })
+        .click();
 
-      const alert = page.getByRole('alertdialog');
       await expect(
-        alert.getByRole('button', { name: t('CANCEL'), exact: true }),
+        page.getByRole('heading', {
+          level: 1,
+          name: t('BREW_DATA_PRESSURE_PROFILE'),
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
-        alert.getByRole('button', { name: t('CHOOSE'), exact: true }),
+        page.getByRole('button', { name: t('LIST_FILTER_DONE'), exact: true }),
       ).toBeVisible();
-      await expect(alert.getByRole('button', { name: 'OK' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'OK' })).toHaveCount(0);
     });
 
     test('a toast is closed by a button named in the app language and announced once', async ({
@@ -166,18 +172,13 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       await openTab(page, language, 'NAV_BREWS');
+      // The heart of the first card (V5 T1).
       await visible(
         page.getByRole('button', {
-          name: startsWith(t('A11Y.BREW_OPTIONS_FOR', { date: '' })),
+          name: startsWith(t('BREW_CARD_FAVOURITE', { name: '' })),
         }),
       )
         .first()
-        .click();
-      await page
-        .getByRole('menuitem', {
-          name: t('POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE'),
-          exact: true,
-        })
         .click();
 
       const toast = page.locator('ion-toast');
@@ -268,28 +269,6 @@ for (const language of ['en', 'de'] as const) {
         await expect(openDialog(page)).toHaveCount(1);
       });
     }
-
-    test('the brews tab offers what a long press on an add button does as a button of its own', async ({
-      page,
-    }) => {
-      await start(page, language);
-      await openTab(page, language, 'NAV_BREWS');
-
-      // The button is named after the title of the dialog it opens.
-      await visible(
-        page.getByRole('button', { name: t('PRESET_BREW_TITLE'), exact: true }),
-      ).press('Enter');
-
-      await expect(openDialog(page)).toHaveCount(1);
-      await expect(
-        visible(
-          page.getByRole('heading', {
-            name: t('PRESET_BREW_TITLE'),
-            exact: true,
-          }),
-        ),
-      ).toHaveCount(1);
-    });
 
     test('names have no spaces at their ends and the count of a segment as written', async ({
       page,

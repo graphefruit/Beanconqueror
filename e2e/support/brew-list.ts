@@ -286,14 +286,23 @@ export function brewList(page: Page): Locator {
 }
 
 /**
- * The rows of the cards that are rendered (the archive row has no heart);
- * the list renders only those near the screen.
+ * The rows of the cards that are rendered, not the rows of the archive; the
+ * list renders only those near the screen.
  */
 export function brewCards(page: Page): Locator {
   return brewList(page)
     .getByRole('listitem')
-    .filter({ has: page.getByRole('button', { name: /^Favourite, / }) });
+    .filter({ has: page.locator(BREW_CARD) });
 }
+
+/** A brew card; the rows of the archive have none. */
+const BREW_CARD = 'app-brew-card';
+
+/**
+ * A sheet: its dialog role sits in the shadow root of ion-modal, so a locator
+ * below the dialog would not find the slotted content.
+ */
+const SHEET = 'ion-modal';
 
 /** The card of the brew `uuid`. */
 export function brewCardOf(
@@ -378,10 +387,19 @@ export function brewSearch(page: Page): Locator {
   return page.getByRole('searchbox', { name: 'Search brews' });
 }
 
-/** The sheet "Sort and filter". */
+/**
+ * The sheet "Sort and filter". Ionic slots the content of a sheet into its
+ * dialog, so it is not found below the dialog's role: the sheet is its
+ * overlay element with that heading.
+ */
 export function brewFilterSheet(page: Page): Locator {
-  return page.getByRole('dialog').filter({
-    has: page.getByRole('heading', { level: 1, name: 'Sort and filter' }),
+  return sheetWithHeading(page, 'Sort and filter');
+}
+
+/** The open sheet whose level-1 heading is `name`. */
+export function sheetWithHeading(page: Page, name: string): Locator {
+  return page.locator(SHEET).filter({
+    has: page.getByRole('heading', { level: 1, name, exact: true }),
   });
 }
 
@@ -401,9 +419,7 @@ export async function openBrewProperty(
 
 /** The sheet of a property, by its title ("Grinder"), over "Sort and filter". */
 export function brewPropertySheet(page: Page, title: string): Locator {
-  return page.getByRole('dialog').filter({
-    has: page.getByRole('heading', { level: 1, name: title, exact: true }),
-  });
+  return sheetWithHeading(page, title);
 }
 
 /** The row of a property in the sheet "Sort and filter": "Grinder, All". */

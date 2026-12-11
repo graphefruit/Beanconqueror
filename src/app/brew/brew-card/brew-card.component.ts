@@ -29,9 +29,9 @@ import { brewQuantityTypeName } from '../../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { brewBar } from '../../../stores/brews/brew-action-rules';
 import {
-  BREW_CARD_LABELS,
   BrewCardField,
   brewCardFields,
+  brewCardLabel,
   CardParam,
 } from '../../../stores/brews/brew-card-rules';
 import { brewFieldVisible } from '../../../stores/brews/brew-visibility-rules';
@@ -121,32 +121,33 @@ const GRAPH_HEIGHT = 120;
           </div>
         }
       </div>
+      <!-- One element per block: only so does it reach its slot, 16 apart. -->
+      @if (expanded() && extra().length > 0) {
+        <div bqExtra class="grid" aria-hidden="true">
+          @for (value of extra(); track value.field) {
+            <div class="cell">
+              <span class="label">{{ value.label }}</span>
+              <span class="value">{{ value.text }}</span>
+            </div>
+          }
+        </div>
+      }
+      @if (expanded() && note()) {
+        <p bqExtra class="note">
+          <span class="visually-hidden"
+            >{{ 'BREW_DATA_NOTES' | translate }}: </span
+          >{{ note() }}
+        </p>
+      }
+      @if (expanded() && brew().flow_profile) {
+        <graph-display-card
+          bqExtra
+          class="graph"
+          [chartHeight]="graphHeight"
+          [flowProfilePath]="brew().flow_profile"
+        />
+      }
       @if (expanded()) {
-        @if (extra().length > 0) {
-          <div bqExtra class="grid" aria-hidden="true">
-            @for (value of extra(); track value.field) {
-              <div class="cell">
-                <span class="label">{{ value.label }}</span>
-                <span class="value">{{ value.text }}</span>
-              </div>
-            }
-          </div>
-        }
-        @if (note()) {
-          <p bqExtra class="note">
-            <span class="visually-hidden"
-              >{{ 'BREW_DATA_NOTES' | translate }}: </span
-            >{{ note() }}
-          </p>
-        }
-        @if (brew().flow_profile) {
-          <graph-display-card
-            bqExtra
-            class="graph"
-            [chartHeight]="graphHeight"
-            [flowProfilePath]="brew().flow_profile"
-          />
-        }
         <app-card-actions
           [actions]="bar"
           [name]="actionsName()"
@@ -307,7 +308,7 @@ export class BrewCardComponent {
     const brew = this.brew();
     return fields.map((field) => ({
       field,
-      label: this.t(BREW_CARD_LABELS[field]),
+      label: this.t(brewCardLabel(field, this.espresso())),
       text: this.textOf(brew, field),
     }));
   }
@@ -358,10 +359,14 @@ export class BrewCardComponent {
     brew_temperature: (brew) =>
       positive(brew.brew_temperature, () => this.number(brew.brew_temperature)),
     tds: (brew) => positive(brew.tds, () => `${this.number(brew.tds)} %`),
-    ey: (brew) =>
-      brew.tds > 0 && brew.brew_beverage_quantity > 0
-        ? `${brew.getExtractionYield()} %`
-        : '',
+    ey: (brew) => {
+      const ey =
+        brew.tds > 0 && brew.brew_beverage_quantity > 0
+          ? Number(brew.getExtractionYield())
+          : NaN;
+      // Without a dose the yield is no number.
+      return Number.isFinite(ey) ? `${this.number(ey)} %` : '';
+    },
     mill: (brew) => (filled(brew.mill) ? filled(brew.getMill()?.name) : ''),
     coffee_first_drip_time: (brew) =>
       positive(brew.coffee_first_drip_time, () =>

@@ -76,8 +76,10 @@
       <ion-list class="bq-rows">
         @for (row of facetRows(); track row.facet.key) {
           <ion-item lines="full" button detail="false" class="facet" aria-haspopup="dialog" (click)="openFacet(row.facet)">
-            <span class="facet-words">
-              <span class="facet-title">{{ row.facet.title }}</span><span class="visually-hidden">, </span>
+            <!-- Said in one piece; spans in a row would be said with a pause before the comma. -->
+            <span class="visually-hidden">{{ row.facet.title }}, {{ row.chosen ? row.summary : ('LIST_FILTER_ALL' | translate) }}</span>
+            <span class="facet-words" aria-hidden="true">
+              <span class="facet-title">{{ row.facet.title }}</span>
               <span class="facet-chosen" [class.set]="row.chosen">{{ row.chosen ? row.summary : ('LIST_FILTER_ALL' | translate) }}</span>
             </span>
             <ion-icon slot="end" name="chevron-forward-outline" aria-hidden="true" />

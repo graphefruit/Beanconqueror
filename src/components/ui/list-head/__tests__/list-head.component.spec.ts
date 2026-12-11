@@ -317,9 +317,15 @@ describe('ListHeadComponent', () => {
       expect(group.getAttribute('aria-label')).toBe('LIST_HEAD_SUGGESTIONS');
       const row = group.querySelector<HTMLElement>('.suggestion');
       expect(row.querySelector('b').textContent).toBe('Kia');
-      expect(row.textContent.replace(/\s+/g, ' ').trim()).toBe(
+      // Said in one piece, without a pause before a comma; shown apart.
+      expect(row.querySelector('.visually-hidden').textContent.trim()).toBe(
         'Bohnensorte, Kiambu AA, 121',
       );
+      expect(
+        [...row.querySelectorAll('[aria-hidden="true"]')].map((part) =>
+          part.textContent.replace(/\s+/g, ' ').trim(),
+        ),
+      ).toEqual(['', 'BohnensorteKiambu AA', '121']);
       // No recent terms beside them.
       expect(element().querySelector('.recent')).toBeNull();
 

@@ -4,6 +4,7 @@ import {
   BREW_CARD_LABELS,
   BrewCardField,
   brewCardFields,
+  brewCardLabel,
   brewWhen,
 } from '../brew-card-rules';
 
@@ -67,6 +68,17 @@ describe('brew-card-rules', () => {
     expect(
       Object.values(BREW_CARD_LABELS).every((key) => key !== ''),
     ).toBeTrue();
+  });
+
+  it('names the quantity of an espresso as its beverage and the other as water', () => {
+    expect(brewCardLabel('quantity', false)).toBe('BREW_DATA_BREW_QUANTITY');
+    expect(brewCardLabel('quantity', true)).toBe(
+      'BREW_DATA_BREW_BEVERAGE_QUANTITY',
+    );
+    expect(brewCardLabel('other_quantity', true)).toBe(
+      'BREW_DATA_BREW_QUANTITY',
+    );
+    expect(brewCardLabel('rating', true)).toBe('BREW_DATA_RATING');
   });
 
   describe('brewWhen', () => {

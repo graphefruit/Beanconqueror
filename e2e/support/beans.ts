@@ -5,10 +5,10 @@ import {
   type BeanDataOptions,
   type BeanDataSet,
 } from './bean-data';
-import { BREW_TEST_START } from './brew-form';
 import { mainNavItem } from './navigation';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
+import { BREW_TEST_START } from './test-start';
 
 /**
  * Helpers for the bean list, the bean cards and the bean dialogs. Elements are located by role

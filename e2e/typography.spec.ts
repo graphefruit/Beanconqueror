@@ -114,64 +114,56 @@ test.describe('brew cards at 200 % text size', () => {
   }) => {
     const clock = localDateTime(now).slice(-5);
     await page.getByRole('tab', { name: 'Brews' }).click();
-    const card = page.locator('ion-card.brew-layout');
+    const card = page.locator('brew app-brew-card').first();
     await expect(card).toBeVisible();
-    await expect(card.getByText(clock, { exact: true })).toBeVisible();
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%';
     });
 
     const layout = await card.evaluate((cardElement, clock) => {
-      const labels = [...cardElement.querySelectorAll('ion-label')].map(
-        (label) => {
-          const style = getComputedStyle(label);
+      const lines = [...cardElement.querySelectorAll('.label, .value')].map(
+        (part) => {
+          const style = getComputedStyle(part);
           return {
-            text: label.textContent?.trim(),
+            text: part.textContent?.trim(),
             fontSize: parseFloat(style.fontSize),
             lineHeight: parseFloat(style.lineHeight),
           };
         },
       );
+      const sub = cardElement.querySelector('.sub')!;
       const title = cardElement
-        .querySelector('ion-title')!
-        .shadowRoot!.querySelector('.toolbar-title')!;
-      const time = [...cardElement.querySelectorAll('ion-title span')].find(
-        (span) => span.textContent?.trim() === clock,
-      )!;
-      const titleBox = title.getBoundingClientRect();
-      const timeBox = time.getBoundingClientRect();
+        .querySelector('.title')!
+        .getBoundingClientRect();
+      const values = cardElement
+        .querySelector('.values')!
+        .getBoundingClientRect();
       return {
-        labels,
-        titleClippedX: title.scrollWidth > title.clientWidth,
-        titleClippedY: title.scrollHeight > title.clientHeight,
-        timeInsideTitle:
-          timeBox.left >= titleBox.left &&
-          timeBox.right <= titleBox.right &&
-          timeBox.bottom <= titleBox.bottom,
-        beanNameBottom: cardElement
-          .querySelector('.brew-title')!
-          .getBoundingClientRect().bottom,
-        dividerTop: cardElement.querySelector('hr')!.getBoundingClientRect()
-          .top,
+        lines,
+        clockShown: !!sub.textContent?.includes(clock),
+        subClipped:
+          sub.scrollWidth > sub.clientWidth ||
+          sub.scrollHeight > sub.clientHeight,
+        titleBottom: title.bottom,
+        valuesTop: values.top,
       };
     }, clock);
 
-    // Wrapped labels ("Preparation method", "In/Out (BR)") must not stack
-    // their lines on top of each other.
-    expect(layout.labels).not.toHaveLength(0);
-    for (const label of layout.labels) {
+    // Wrapped labels ("Brew Temperature") must not stack their lines on top
+    // of each other.
+    expect(layout.lines).not.toHaveLength(0);
+    for (const line of layout.lines) {
       expect(
-        label.lineHeight,
-        `${label.text} line height`,
-      ).toBeGreaterThanOrEqual(label.fontSize);
+        line.lineHeight,
+        `${line.text} line height`,
+      ).toBeGreaterThanOrEqual(line.fontSize);
     }
-    expect(layout.titleClippedX, 'date is not cut off').toBe(false);
-    expect(layout.titleClippedY, 'date is not cut off').toBe(false);
-    expect(layout.timeInsideTitle, 'time stays visible').toBe(true);
+    expect(layout.clockShown, 'the time is shown').toBe(true);
+    expect(layout.subClipped, 'date and time are not cut off').toBe(false);
     expect(
-      layout.beanNameBottom,
-      'bean name stays above the divider',
-    ).toBeLessThanOrEqual(layout.dividerTop);
+      layout.titleBottom,
+      'bean name stays above the values',
+    ).toBeLessThanOrEqual(layout.valuesTop);
   });
 
   test('the home card keeps the month inside the date column', async ({

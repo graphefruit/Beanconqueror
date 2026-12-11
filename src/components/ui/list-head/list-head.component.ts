@@ -126,18 +126,19 @@ function fitsField(field: HTMLElement, text: string): boolean {
           @for (one of suggestions(); track one.key) {
             <button type="button" class="suggestion" (click)="suggest(one.key)">
               <ion-icon name="options-outline" aria-hidden="true" />
-              <span class="words">
-                <span class="field">{{ one.field }}</span><span
-                  class="visually-hidden"
-                  >,
-                </span>
+              <!-- Said in one piece; spans in a row would be said with a pause before each comma. -->
+              <span class="visually-hidden"
+                >{{ one.field }}, {{ one.before }}{{ one.match
+                }}{{ one.after }}, {{ one.count }}</span
+              >
+              <span class="words" aria-hidden="true">
+                <span class="field">{{ one.field }}</span>
                 <span class="name"
                   >{{ one.before }}<b>{{ one.match }}</b
                   >{{ one.after }}</span
                 >
               </span>
-              <span class="visually-hidden">, </span>
-              <span class="count">{{ one.count }}</span>
+              <span class="count" aria-hidden="true">{{ one.count }}</span>
             </button>
           }
         </div>

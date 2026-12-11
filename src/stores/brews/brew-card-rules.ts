@@ -121,6 +121,20 @@ export const BREW_CARD_LABELS: Readonly<Record<BrewCardField, string>> = {
 };
 
 /**
+ * The name of a value on the card: of an espresso `quantity` is the beverage
+ * and `other_quantity` the water, as `quantities` of the card shows them.
+ */
+export function brewCardLabel(field: BrewCardField, espresso: boolean): string {
+  if (espresso && field === 'quantity') {
+    return BREW_CARD_LABELS.other_quantity;
+  }
+  if (espresso && field === 'other_quantity') {
+    return BREW_CARD_LABELS.quantity;
+  }
+  return BREW_CARD_LABELS[field];
+}
+
+/**
  * When a brew was made, for the line under its name: "Today", "Yesterday"
  * or the date in the format of the settings, and the time.
  */

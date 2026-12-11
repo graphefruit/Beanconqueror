@@ -65,8 +65,10 @@
   color: var(--bq-text-accent);
   cursor: pointer;
 
+  // Coral as the button, over the colour of all icons (app.scss).
   ion-icon {
     font-size: 1.25rem;
+    color: inherit;
   }
 
   &:focus-visible {

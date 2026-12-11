@@ -10,12 +10,7 @@ import { openFromProfile, settingsGroupPage } from './profile';
  * characterization tests survive a rebuild of the brew form.
  */
 
-/**
- * Fixed start time for tests that freeze the clock before `page.goto`: 9:00
- * in the time zone the tests run the browser in, whatever zone the machine
- * that runs them is in.
- */
-export const BREW_TEST_START = new Date('2026-03-01T09:00:00+01:00');
+export { BREW_TEST_START } from './test-start';
 
 /**
  * A text field of the brew form; one that suggests earlier values is a

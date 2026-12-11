@@ -14,6 +14,7 @@ import {
   brewUuidOf,
   createBrewListDataSet,
   openBrewMenu,
+  sheetWithHeading,
   shownBrews,
   startWithBrews,
   storedBrew,
@@ -23,6 +24,7 @@ import { currentMainNavItem, openTab } from './support/navigation';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
+import { toast } from './support/toast';
 import { isUncovered, scrollToEnd } from './support/virtual-list';
 
 /**
@@ -180,7 +182,7 @@ test('the heart sets and takes the favourite, the card stays closed', async ({
   await expect(brewCardHeart(card)).toHaveAttribute('aria-pressed', 'true');
   await expect(brewCardHead(card)).toHaveAttribute('aria-expanded', 'false');
   // Said as the toast shows it.
-  await expect(page.getByText('Favourite added')).toBeVisible();
+  await expect(toast(page, 'Favourite added')).toBeVisible();
 
   await brewCardHeart(card).click();
   await expect
@@ -213,8 +215,8 @@ test('"…" and a long press open the sheet of the brew, named with its date', a
 }) => {
   await startWithBrews(page);
   await openBrewMenu(page, 'blend');
-  const sheet = page.getByRole('dialog', { name: 'Gamma Blend' });
-  await expect(sheet).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Gamma Blend' })).toBeVisible();
+  const sheet = sheetWithHeading(page, 'Gamma Blend');
   await expect(sheet.getByText(/ · \d\d:\d\d$/)).toBeVisible();
   await expect(sheet.getByRole('menuitem')).toHaveText([
     'Details',

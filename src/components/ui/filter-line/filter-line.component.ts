@@ -29,11 +29,15 @@ import { TranslatePipe } from '@ngx-translate/core';
       aria-haspopup="dialog"
       (click)="opened.emit()"
     >
+      <!-- Said in one piece; spans in a row would be said with a pause before the comma. -->
       @if (filters()) {
-        <strong>{{ filters() }}</strong><span aria-hidden="true"> · </span
-        ><span class="visually-hidden">, </span>
+        <span class="visually-hidden">{{ filters() }}, {{ status() }}</span>
+        <span aria-hidden="true"
+          ><strong>{{ filters() }}</strong> · {{ status() }}</span
+        >
+      } @else {
+        <span>{{ status() }}</span>
       }
-      <span>{{ status() }}</span>
     </button>
     @if (filters()) {
       <button

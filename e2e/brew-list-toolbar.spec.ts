@@ -24,6 +24,7 @@ import {
   type BrewListTestSettings,
 } from './support/brew-list';
 import { readStoredValue } from './support/stored-values';
+import { toast } from './support/toast';
 
 /*
  * The head of the brew list (V5 T3) with the brews of `createBrewListDataSet`: the search, the
@@ -265,7 +266,7 @@ test('the sheet filters by a state and a property, stores the filter, and × res
 
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect.poll(() => shownBrews(page)).toEqual(ALL_CURRENT);
-  await expect(page.getByText('Filters reset')).toBeVisible();
+  await expect(toast(page, 'Filters reset')).toBeVisible();
   await expect
     .poll(async () => (await storedSettings(page)).brew_filter.OPEN)
     .toEqual(brewFilter());

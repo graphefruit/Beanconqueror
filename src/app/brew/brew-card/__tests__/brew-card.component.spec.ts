@@ -187,7 +187,7 @@ describe('BrewCardComponent', () => {
     expect(values().slice(0, 3)).toEqual([
       'Bewertung: 8/10',
       'Kaffeemehl: 15 g',
-      'Wassermenge: 36,2 g',
+      'Getränkemenge: 36,2 g',
     ]);
   });
 
@@ -210,7 +210,15 @@ describe('BrewCardComponent', () => {
       'Extraktionsausbeute',
       'Mühle',
     ]);
+    expect(values('[bqExtra] .cell')[2]).toBe('Extraktionsausbeute: 20,98 %');
     expect(values('[bqExtra] .cell')[3]).toBe('Mühle: Comandante C40');
+    // Each part reaches its slot, 16 apart: the values and the note in the
+    // part an open card adds, the actions as its last line.
+    const row = element().querySelector('app-list-row');
+    expect(row.querySelector('.extra > .grid')).not.toBeNull();
+    expect(row.querySelector('.extra > .note')).not.toBeNull();
+    expect(row.querySelector('.panel > app-card-actions')).not.toBeNull();
+    expect(row.querySelector('.panel > .grid, .panel > .note')).toBeNull();
     expect(element().querySelector('.note').textContent).toContain(
       'Klar, Beere, lang im Abgang.',
     );
