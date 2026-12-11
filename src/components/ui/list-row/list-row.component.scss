@@ -1,6 +1,7 @@
 // The object card (V5 T1): head with the arrow at its end, the values, then
-// the actions of an open card 12 below them; 8 apart, 12 inside, on the page
-// gutter, no lines.
+// what an open card adds and its actions as the last line, each group 16
+// below the one before (V5-01 b); 8 apart, 12 inside, on the page gutter, no
+// lines.
 // A closed row without values is 72 high (V5 T10): 8 above and below a
 // head of at least 56, 16 at the sides; an open one keeps 16 below.
 :host {
@@ -62,23 +63,19 @@
   }
 }
 
-.panel {
-  margin-block-start: var(--bq-space-1);
-}
-
 // What an open card adds lies above the button of the head.
 .panel,
 .extra {
   position: relative;
   z-index: 1;
+  // Groups are 16 apart (V5 T1 point 6): 8 more than the stack.
+  margin-block-start: var(--bq-space-2);
 }
 
 .extra {
   display: flex;
   flex-direction: column;
   gap: var(--bq-stack);
-  // Groups are 16 apart (V5 T1 point 6): 8 more than the stack.
-  margin-block-start: var(--bq-space-2);
 
   &:empty {
     display: none;

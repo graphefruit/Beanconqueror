@@ -141,7 +141,7 @@ describe('PreparationCardComponent', () => {
     }
   });
 
-  it('opens with its buttons right below the line, then its tools, no foot', async () => {
+  it('opens with its tools, then its buttons at the end of the card, no foot', async () => {
     fixture.componentRef.setInput(
       'preparation',
       method({
@@ -155,6 +155,8 @@ describe('PreparationCardComponent', () => {
     await settle();
 
     expect(element().querySelector('.panel app-card-actions')).not.toBeNull();
+    const extra = element().querySelector('.extra');
+    expect(extra.nextElementSibling).toBe(element().querySelector('.panel'));
     const places = [
       ...element().querySelectorAll('app-card-actions button.pill'),
     ].map((place) => place.textContent.trim());
@@ -180,7 +182,7 @@ describe('PreparationCardComponent', () => {
     const row = fixture.debugElement.query(
       (node) => node.name === 'app-list-row',
     );
-    row.triggerEventHandler('long-press', new Event('touchstart'));
+    row.triggerEventHandler('held');
     expect(more).toBe(1);
   });
 

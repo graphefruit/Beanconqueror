@@ -1,6 +1,11 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import {
+  Component,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { LongPressTime } from '../../services/long-press-time';
 import { LongPressDirective } from '../long-press.directive';
 
 @Component({
@@ -20,10 +25,15 @@ class HostComponent {
 describe('LongPressDirective', () => {
   let fixture: ComponentFixture<HostComponent>;
   let button: HTMLButtonElement;
+  const time = signal(500);
 
   beforeEach(() => {
+    time.set(500);
     TestBed.configureTestingModule({
-      providers: [provideZonelessChangeDetection()],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: LongPressTime, useValue: { ms: time } },
+      ],
     });
     jasmine.clock().install();
     fixture = TestBed.createComponent(HostComponent);
@@ -54,6 +64,38 @@ describe('LongPressDirective', () => {
     expect(fixture.componentInstance.taps).toBe(0);
 
     jasmine.clock().tick(1000);
+    button.click();
+    expect(fixture.componentInstance.taps).toBe(1);
+  });
+
+  it('waits for the time of the platform', () => {
+    time.set(1000);
+    holdAndRelease(900);
+    expect(fixture.componentInstance.longPresses).toBe(0);
+
+    jasmine.clock().tick(1000);
+    holdAndRelease(1000);
+    expect(fixture.componentInstance.longPresses).toBe(1);
+    jasmine.clock().tick(1000);
+  });
+
+  it('takes the context menu key and Shift+F10 for a long press', () => {
+    for (const init of [
+      { key: 'ContextMenu' },
+      { key: 'F10', shiftKey: true },
+    ]) {
+      const event = new KeyboardEvent('keydown', {
+        ...init,
+        bubbles: true,
+        cancelable: true,
+      });
+      button.dispatchEvent(event);
+      expect(event.defaultPrevented).toBeTrue();
+    }
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10' }));
+    expect(fixture.componentInstance.longPresses).toBe(2);
+
+    // A key is no touch: the click that follows still taps.
     button.click();
     expect(fixture.componentInstance.taps).toBe(1);
   });

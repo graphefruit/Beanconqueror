@@ -84,7 +84,7 @@ test('the page lists the current methods used last first, each with its brews', 
   await expect(listStatus(page)).toHaveCount(0);
 });
 
-test('an open card shows Edit, Brew and "…" below its values, then its tools', async ({
+test('an open card shows its tools below its values, then Edit, Brew and "…" as its last line', async ({
   page,
 }) => {
   await startWithPreparations(page);
@@ -105,14 +105,15 @@ test('an open card shows Edit, Brew and "…" below its values, then its tools',
   }
   const tools = v60.getByText('Accessories: Paper filter, Metal filter');
   await expect(tools).toBeVisible();
-  // The values stay where they were, the buttons follow them, the tools come last.
+  // The values stay where they were, the tools follow them, the buttons
+  // come last.
   const sentence = (await v60
     .getByText('5 brews', { exact: true })
     .boundingBox())!;
-  const buttons = (await actions.boundingBox())!;
-  expect(buttons.y).toBeGreaterThan(sentence.y + sentence.height);
-  expect((await tools.boundingBox())!.y).toBeGreaterThan(
-    buttons.y + buttons.height,
+  const shown = (await tools.boundingBox())!;
+  expect(shown.y).toBeGreaterThan(sentence.y + sentence.height);
+  expect((await actions.boundingBox())!.y).toBeGreaterThan(
+    shown.y + shown.height,
   );
   // The arrow turns in 0.2 s.
   await expect.poll(() => arrowPlace(v60)).toEqual(closed);

@@ -17,7 +17,6 @@ import {
 } from '../../../components/ui/card-actions/card-actions.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
-import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { numberText } from '../../../stores/core/number-text';
@@ -41,8 +40,8 @@ const MACHINE_STATE_KEYS = {
 /**
  * The card of a method (V5 T10): its picture, name and in one line its style,
  * or its machine with the state the menu learned, its brews and last use.
- * Opened, Edit · Brew (Barista, Restore) · "…" follow the line, then its
- * tools. A long press opens the sheet of "…" as well. Screen readers reach
+ * Opened, its tools follow, then Edit · Brew (Barista, Restore) · "…" as
+ * the last line. A long press opens the sheet of "…" as well. Screen readers reach
  * the sheet by "…" only: a web view gives an element no named actions. The
  * page carries out the actions.
  */
@@ -54,12 +53,7 @@ const MACHINE_STATE_KEYS = {
     '[attr.data-preparation]': 'preparation().config.uuid',
     '[class.lifted]': 'menuOpen()',
   },
-  imports: [
-    ListRowComponent,
-    CardActionsComponent,
-    LongPressDirective,
-    ThumbComponent,
-  ],
+  imports: [ListRowComponent, CardActionsComponent, ThumbComponent],
   template: `
     <app-list-row
       [title]="preparation().name"
@@ -69,10 +63,13 @@ const MACHINE_STATE_KEYS = {
       [current]="current()"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
-      (long-press)="more.emit()"
-      [long-press-delay]="450"
+      (held)="more.emit()"
     >
       <app-thumb bqLead [icon]="facts().icon" />
+      <!-- The list row shows it only on an open card. -->
+      @if (tools()) {
+        <p bqExtra class="tools">{{ tools() }}</p>
+      }
       @if (expanded()) {
         <app-card-actions
           [actions]="bar()"
@@ -81,10 +78,6 @@ const MACHINE_STATE_KEYS = {
           (action)="action.emit($event)"
           (more)="more.emit()"
         />
-      }
-      <!-- The list row shows it only on an open card. -->
-      @if (tools()) {
-        <p bqExtra class="tools">{{ tools() }}</p>
       }
     </app-list-row>
   `,

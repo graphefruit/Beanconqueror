@@ -10,14 +10,18 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronDownOutline } from 'ionicons/icons';
 
+import { LongPressDirective } from '../../../directive/long-press.directive';
+
 /**
  * The card of an entry in a list (V5 T1, T10): one button with a picture
  * (`[bqLead]`), the name, a line below it in parts, which wrap as a whole,
  * and the arrow at its end, which
  * opens and closes the card (aria-expanded) and takes a tap anywhere on the
  * card. The values (`[bqValues]`) follow and stay as they are when it opens;
- * an open card adds its actions right below them, then what only an open
- * card shows (`[bqExtra]`). A screen reader says the title and then `said`,
+ * an open card adds what only it shows (`[bqExtra]`), then its actions as
+ * the last line (V5-01 b). A long press of the time of the platform, the
+ * context menu key or Shift+F10 is `held`, which opens the sheet of "…".
+ * A screen reader says the title and then `said`,
  * the values in words (", 12 brews, …"), as the name of the button; the line
  * below the title and the values are only shown. Beside a detail on a wide
  * tablet (`current` set), the button chooses the entry instead and marks the
@@ -28,6 +32,9 @@ import { chevronDownOutline } from 'ionicons/icons';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
   styleUrl: './list-row.component.scss',
+  hostDirectives: [
+    { directive: LongPressDirective, outputs: ['long-press: held'] },
+  ],
   host: {
     '[class.open]': 'expanded()',
     '[class.current]': 'current() === true',
@@ -78,10 +85,10 @@ import { chevronDownOutline } from 'ionicons/icons';
       <ng-content select="[bqValues]" />
     </div>
     @if (expanded()) {
+      <div class="extra"><ng-content select="[bqExtra]" /></div>
       <div class="panel" [id]="panelId()">
         <ng-content />
       </div>
-      <div class="extra"><ng-content select="[bqExtra]" /></div>
     }
   `,
 })

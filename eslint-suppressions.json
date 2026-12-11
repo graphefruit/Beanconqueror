@@ -2682,13 +2682,7 @@
     }
   },
   "src/directive/long-press.directive.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
     "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
-    "@angular-eslint/prefer-signals": {
       "count": 1
     },
     "@typescript-eslint/consistent-generic-constructors": {

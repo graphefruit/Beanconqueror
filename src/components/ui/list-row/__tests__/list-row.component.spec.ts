@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { LongPressDirective } from '../../../../directive/long-press.directive';
 import { ListRowComponent } from '../list-row.component';
 
 @Component({
@@ -14,6 +15,7 @@ import { ListRowComponent } from '../list-row.component';
     [expanded]="open()"
     [current]="current()"
     (toggled)="open.set(!open())"
+    (held)="held = held + 1"
   >
     <span bqLead class="lead-tile">Bild</span>
     @if (values()) {
@@ -30,6 +32,7 @@ class HostComponent {
   public readonly current = signal<boolean | undefined>(undefined);
   public readonly subtitle = signal<readonly string[]>(['Zahl']);
   public readonly values = signal(true);
+  public held = 0;
 }
 
 describe('ListRowComponent', () => {
@@ -138,7 +141,7 @@ describe('ListRowComponent', () => {
     expect(element().textContent).not.toContain('Mehr zeigen');
   });
 
-  it('puts the actions of an open card right below its values, then what it adds', async () => {
+  it('puts the actions last, at the end of an open card, 16 below what it adds (V5-01 b)', async () => {
     const values = element().querySelector('.values');
     expect(head().contains(values)).toBeFalse();
     expect(values.getAttribute('aria-hidden')).toBe('true');
@@ -151,15 +154,37 @@ describe('ListRowComponent', () => {
     const parts = [...element().querySelector('app-list-row').children].map(
       (part) => part.className.split(' ')[0],
     );
-    expect(parts).toEqual(['head', 'values', 'panel', 'extra']);
+    expect(parts).toEqual(['head', 'values', 'extra', 'panel']);
     const extra = element().querySelector('.extra');
     expect(extra.querySelector('.extra-link').textContent).toBe('Alle Details');
     expect(extra.closest('[aria-hidden]')).toBeNull();
+    const panel = element().querySelector('.panel');
+    // Groups are 16 apart: 8 of the stack and 8 more, no line.
+    expect(getComputedStyle(panel).marginBlockStart).toBe('8px');
+    expect(getComputedStyle(panel).borderTopStyle).toBe('none');
     // Above the button of the head, which takes a tap anywhere on the card.
-    for (const part of [extra, element().querySelector('.panel')]) {
+    for (const part of [extra, panel]) {
       expect(getComputedStyle(part).position).toBe('relative');
       expect(getComputedStyle(part).zIndex).toBe('1');
     }
+  });
+
+  it('opens the sheet of "…" on a long press, the context menu key or Shift+F10', () => {
+    fixture.debugElement
+      .query((node) => node.name === 'app-list-row')
+      .injector.get(LongPressDirective)
+      .longPress.emit(new Event('touchstart'));
+    expect(fixture.componentInstance.held).toBe(1);
+
+    for (const init of [
+      { key: 'ContextMenu' },
+      { key: 'F10', shiftKey: true },
+    ]) {
+      head().dispatchEvent(
+        new KeyboardEvent('keydown', { ...init, bubbles: true }),
+      );
+    }
+    expect(fixture.componentInstance.held).toBe(3);
   });
 
   it('shows the side text only when there is one', async () => {

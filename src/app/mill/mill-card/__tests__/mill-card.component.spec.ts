@@ -162,7 +162,7 @@ describe('MillCardComponent', () => {
     expect(element().querySelector('app-card-actions')).toBeNull();
   });
 
-  it('opens to brews, kind of scale and last grind size below its actions', async () => {
+  it('opens to brews, kind of scale and last grind size, its actions last (V5-01 b)', async () => {
     usage.set(
       new Map([
         [
@@ -190,7 +190,7 @@ describe('MillCardComponent', () => {
     const actions = element().querySelector('app-card-actions');
     const list = element().querySelector('.facts');
     expect(
-      actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+      actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();
     expect(list.closest('[aria-hidden]')).toBeNull();
   });
@@ -276,7 +276,7 @@ describe('MillCardComponent', () => {
 
     fixture.debugElement
       .query((node) => node.name === 'app-list-row')
-      .triggerEventHandler('long-press', new Event('touchstart'));
+      .triggerEventHandler('held');
 
     expect(more).toBe(1);
   });

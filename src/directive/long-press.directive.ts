@@ -3,21 +3,29 @@ import {
   ElementRef,
   EventEmitter,
   inject,
-  Input,
   OnInit,
   Output,
 } from '@angular/core';
 
 import { Subscription, timer } from 'rxjs';
 
+import { LongPressTime } from '../services/long-press-time';
+
 declare var window;
-@Directive({ selector: '[long-press]' })
+/**
+ * A long press of the time of the platform (V5-02), or the context menu key
+ * or Shift+F10 on a keyboard, which ask for the same menu.
+ */
+@Directive({
+  selector: '[long-press]',
+  host: { '(keydown)': 'keyDown($event)' },
+})
 export class LongPressDirective implements OnInit {
   private elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly time = inject(LongPressTime).ms;
 
   private timerSub: Subscription;
 
-  @Input('long-press-delay') public delay?: number = 500;
   @Output('long-press') public longPress: EventEmitter<any> =
     new EventEmitter();
 
@@ -49,7 +57,7 @@ export class LongPressDirective implements OnInit {
     element.addEventListener(
       'touchstart',
       (ev) => {
-        this.timerSub = timer(this.delay).subscribe(() => {
+        this.timerSub = timer(this.time()).subscribe(() => {
           this.emitLongPress(ev);
           /* Best hack in my entire life. Thanks android
            * Prevent the ghostclick in the next page when the long-press is fired
@@ -87,6 +95,16 @@ export class LongPressDirective implements OnInit {
       element.onpointerleave = () => {
         this.unsub();
       };
+    }
+  }
+
+  protected keyDown(event: KeyboardEvent): void {
+    if (
+      event.key === 'ContextMenu' ||
+      (event.shiftKey && event.key === 'F10')
+    ) {
+      event.preventDefault();
+      this.longPress.emit(event);
     }
   }
 

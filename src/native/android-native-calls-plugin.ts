@@ -85,6 +85,9 @@ export interface BCAndroidNativeCalls {
    * the given #rrggbb colour.
    */
   setBackgroundColor(options: { color: string }): Promise<void>;
+
+  /** The time of a long press in ms, as the accessibility settings set it. */
+  longPressTimeout(): Promise<{ value: number }>;
 }
 
 const AndroidNativeCalls = registerPlugin<BCAndroidNativeCalls>(
