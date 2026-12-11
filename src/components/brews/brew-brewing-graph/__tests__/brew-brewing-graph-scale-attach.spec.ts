@@ -432,7 +432,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
             getResidualLagTimeByProgram: lagByProgram,
             getActualShotData: () => ({ groupStatus }),
             getShotReference: () => reference,
-            sendActualWeightAndFlowDataToMachine: () => undefined,
           },
           {
             selectedMode: SanremoYOUMode.LISTENING_AND_CONTROLLING,

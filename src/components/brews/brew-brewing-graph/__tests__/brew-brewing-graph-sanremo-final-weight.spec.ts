@@ -1,0 +1,112 @@
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+
+describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
+  let component: {
+    machineStopScriptWasTriggered: boolean;
+    timerPaused: (event: string | undefined) => Promise<void>;
+  };
+  let stopActualShot: jasmine.Spy;
+  let sendYoumodFinalWeight: jasmine.Spy;
+  let scale: object | undefined;
+  let params: { selectedMode: SanremoYOUMode };
+
+  beforeEach(() => {
+    jasmine.clock().install();
+    stopActualShot = jasmine
+      .createSpy('stopActualShot')
+      .and.resolveTo('confirmed');
+    sendYoumodFinalWeight = jasmine.createSpy('sendYoumodFinalWeight');
+    const device = {
+      stopActualShot,
+      sendYoumodFinalWeight,
+    } as unknown as SanremoYOUDevice;
+    scale = { setTimer: () => undefined };
+    params = { selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING };
+    component = Object.assign(
+      Object.create(BrewBrewingGraphComponent.prototype) as object,
+      {
+        baristamode: false,
+        machineStopScriptWasTriggered: false,
+        brewComponent: {
+          timer: jasmine.createSpyObj('Timer', ['reset', 'pauseTimer']),
+          brewBrewingPreparationDeviceEl: {
+            preparationDevice: device,
+            preparationDeviceConnected: () => true,
+            getPreparationDeviceType: () => PreparationDeviceType.SANREMO_YOU,
+          },
+        },
+        data: {
+          preparationDeviceBrew: { params },
+          brew_beverage_quantity: 36.2,
+        },
+        platform: { is: () => true },
+        bleManager: {
+          getScale: () => scale,
+          getPressureDevice: () => undefined,
+          getTemperatureDevice: () => undefined,
+        },
+        uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
+        uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
+        speakBrewEnd: () => undefined,
+        updateChart: () => undefined,
+        deattachToWeightChange: () => undefined,
+        deattachToFlowChange: () => undefined,
+      },
+    ) as unknown as typeof component;
+  });
+
+  afterEach(() => jasmine.clock().uninstall());
+
+  /** The scale handler that paused the timer records its weight afterwards. */
+  async function pause(event: string | undefined) {
+    await component.timerPaused(event);
+    jasmine.clock().tick(0);
+  }
+
+  it('hands over the weight the scale handler that stopped the shot records after the pause', async () => {
+    component.machineStopScriptWasTriggered = true;
+    const paused = component.timerPaused('sanremo_you');
+    (
+      component as unknown as { data: { brew_beverage_quantity: number } }
+    ).data.brew_beverage_quantity = 38.1;
+    await paused;
+    expect(sendYoumodFinalWeight).not.toHaveBeenCalled();
+    jasmine.clock().tick(0);
+    expect(sendYoumodFinalWeight).toHaveBeenCalledOnceWith(38.1);
+  });
+
+  it('hands over the recorded weight when the pause button stopped the shot', async () => {
+    await pause(undefined);
+    expect(stopActualShot).toHaveBeenCalled();
+    expect(sendYoumodFinalWeight).toHaveBeenCalledOnceWith(36.2);
+  });
+
+  for (const event of ['sanremo_you', 'shot_ended']) {
+    it(`hands over the recorded weight when the weight stop ended the shot (${event})`, async () => {
+      component.machineStopScriptWasTriggered = true;
+      await pause(event);
+      expect(sendYoumodFinalWeight).toHaveBeenCalledOnceWith(36.2);
+    });
+
+    it(`hands over nothing when the machine ended the shot itself (${event})`, async () => {
+      await pause(event);
+      expect(sendYoumodFinalWeight).not.toHaveBeenCalled();
+    });
+  }
+
+  it('hands over nothing while the app only listens', async () => {
+    params.selectedMode = SanremoYOUMode.LISTENING;
+    await pause(undefined);
+    expect(sendYoumodFinalWeight).not.toHaveBeenCalled();
+  });
+
+  it('hands over nothing without a scale', async () => {
+    scale = undefined;
+    await pause(undefined);
+    expect(stopActualShot).toHaveBeenCalled();
+    expect(sendYoumodFinalWeight).not.toHaveBeenCalled();
+  });
+});

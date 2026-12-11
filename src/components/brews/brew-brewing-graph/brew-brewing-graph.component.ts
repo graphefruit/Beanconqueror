@@ -127,7 +127,6 @@ import {
 import {
   hasShotEndedByPressure,
   hasShotEndedByWeight,
-  latestWeightAndFlow,
   machineFlow,
   scaleShowsShotEnd,
   shotEndMinimumWeight,
@@ -1785,6 +1784,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.stopShotOnSanremoYOU(prepDeviceCall, false);
       this.stopFetchingDataFromSanremoYOU();
     }
+    this.sendSanremoFinalWeight();
 
     if (
       this.baristamode === true &&
@@ -2193,6 +2193,24 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.releaseSanremoTarget?.();
     this.releaseSanremoTarget = undefined;
+  }
+
+  /** YOUmod learns the cup weight of a shot BeanConqueror ended, by weight or the pause button. */
+  private sendSanremoFinalWeight() {
+    const prepEl = this.brewComponent?.brewBrewingPreparationDeviceEl;
+    if (
+      this.machineStopScriptWasTriggered &&
+      prepEl?.preparationDeviceConnected() &&
+      prepEl.getPreparationDeviceType() === PreparationDeviceType.SANREMO_YOU &&
+      this.smartScaleConnected()
+    ) {
+      const device = prepEl.preparationDevice as SanremoYOUDevice;
+      // The scale handler that paused the timer records its weight only after this.
+      setTimeout(
+        () => device.sendYoumodFinalWeight(this.data.brew_beverage_quantity),
+        0,
+      );
+    }
   }
 
   private sanremoWeightStopArmed(device: SanremoYOUDevice): boolean {
@@ -3610,22 +3628,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             };
             this.__setFlowProfile(passVal);
           }
-        }
-        if (this.baristamode) {
-          //sendActualWeightAndFlowDataToMachine
-
-          const { weight, flow } = latestWeightAndFlow(
-            this.flow_profile_raw.weight,
-            this.flow_profile_raw.realtimeFlow,
-          );
-          (
-            this.brewComponent.brewBrewingPreparationDeviceEl
-              .preparationDevice as SanremoYOUDevice
-          ).sendActualWeightAndFlowDataToMachine(
-            weight,
-            flow,
-            this.baristaModeTargetWeight,
-          );
         }
       });
 

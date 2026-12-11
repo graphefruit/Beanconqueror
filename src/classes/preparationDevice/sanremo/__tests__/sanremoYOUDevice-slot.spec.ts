@@ -185,7 +185,7 @@ describe('SanremoYOUDevice slot shots and the stop over cmd 3', () => {
       socket.onopen({});
     }
 
-    it('goes over 245 for a slot shot, never over the toggling key 220', async () => {
+    it('goes over cmd 3 for a slot shot of a YOUmod without its revision, never over the toggling key 220', async () => {
       detectYoumod();
       await device.startSlot(12);
       frame(0, 2);
@@ -193,7 +193,7 @@ describe('SanremoYOUDevice slot shots and the stop over cmd 3', () => {
 
       stop();
       await flush();
-      expect(keyTeaValues()).toEqual([245]);
+      expect(keyTeaValues()).toEqual([244, 3, 1]);
       expect(key220Sent()).toBeFalse();
 
       jasmine.clock().tick(300);
@@ -216,12 +216,12 @@ describe('SanremoYOUDevice slot shots and the stop over cmd 3', () => {
       expect(key220Sent()).toBeFalse();
     });
 
-    it('goes over 245 for a program shot once the custom firmware was detected', async () => {
+    it('goes over cmd 3 for a program shot once the custom firmware was detected', async () => {
       detectYoumod();
       frame(1, 1);
       stop();
       await flush();
-      expect(keyTeaValues()).toEqual([245]);
+      expect(keyTeaValues()).toEqual([244, 3, 1]);
       expect(key220Sent()).toBeFalse();
     });
 

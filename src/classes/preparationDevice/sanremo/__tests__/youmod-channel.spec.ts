@@ -1,16 +1,23 @@
 import { SanremoApiError } from '../sanremo-api';
 import {
   encodeYoumodCommand,
+  encodeYoumodFinalWeight,
   encodeYoumodUpload,
   YOUMOD_BYTE_TIMEOUT_MS,
   YOUMOD_COMMAND_TIMEOUT_MS,
+  YOUMOD_DISARM,
+  YOUMOD_FINAL_WEIGHT_LATEST_MS,
+  YOUMOD_FINAL_WEIGHT_STEP_MS,
+  YOUMOD_FINAL_WEIGHT_TIMEOUT_MS,
   YOUMOD_HEARTBEAT,
   YOUMOD_HEARTBEAT_MS,
+  YOUMOD_HEARTBEAT_RETRY_MS,
   YOUMOD_KNOCK_TIMEOUT_MS,
   YOUMOD_MAX_GROUP_CELSIUS,
   YOUMOD_WEIGHT_STOP,
   youmodAllowedWhileBrewing,
-  youmodHeartbeatDue,
+  youmodFinalWeightStep,
+  youmodHoldStep,
   youmodKeyTeaPath,
   YoumodWriteQueue,
 } from '../youmod-channel';
@@ -309,7 +316,7 @@ describe('YOUmod command channel', () => {
       slow = true;
       const running = queue.command({ kind: 'deckLights', percent: 50 });
       const waiting = queue.command({ kind: 'eco', mode: 'lowReady' });
-      const beat = queue.heartbeat();
+      const beat = queue.heartbeat(true);
       await release(1);
       const stop = queue.weightStop();
 
@@ -384,58 +391,258 @@ describe('YOUmod command channel', () => {
       expect(written[260][0]).toBe(245);
     });
 
-    it('sends the heartbeat as the single value 246, also during a shot', async () => {
-      brewing = true;
-      await queue.heartbeat();
-      expect(written).toEqual([[YOUMOD_HEARTBEAT, YOUMOD_COMMAND_TIMEOUT_MS]]);
+    it('sends the heartbeat as the single value 246 and the disarm as 0, only while idle', async () => {
+      await queue.heartbeat(true);
+      await queue.heartbeat(false);
+      expect(written).toEqual([
+        [YOUMOD_HEARTBEAT, YOUMOD_COMMAND_TIMEOUT_MS],
+        [YOUMOD_DISARM, YOUMOD_COMMAND_TIMEOUT_MS],
+      ]);
       expect(YOUMOD_HEARTBEAT).toBe(246);
+      expect(YOUMOD_DISARM).toBe(0);
+
+      brewing = true;
+      expect(await failure(queue.heartbeat(true))).toBe('BREWING');
+      expect(await failure(queue.heartbeat(false))).toBe('BREWING');
+      expect(written.length).toBe(2);
     });
 
-    it('sends no heartbeat during an upload', async () => {
+    it('sends no final weight during a shot, checked when it is sent', async () => {
+      brewing = true;
+      expect(await failure(queue.finalWeight(36))).toBe('BREWING');
+      expect(written).toEqual([]);
+    });
+
+    it('sends no final weight during an upload and none out of range', async () => {
+      expect(await failure(queue.finalWeight(4.9))).toBe('OUT_OF_RANGE');
       slow = true;
       const upload = queue.upload(new Uint8Array(256), 12);
-      expect(await failure(queue.heartbeat())).toBe('UPLOAD_RUNNING');
+      expect(await failure(queue.finalWeight(36))).toBe('UPLOAD_RUNNING');
       await release(260);
       await upload;
-      expect(written.some(([value]) => value === 246)).toBeFalse();
+      expect(written.some(([value]) => value === 13)).toBeFalse();
+    });
+  });
+
+  describe('the final weight', () => {
+    it('sends 244, 13, hundreds of tenths + 1, then 244, 14, the rest + 1', () => {
+      expect(encodeYoumodFinalWeight(36)).toEqual([244, 13, 4, 244, 14, 61]);
+      expect(encodeYoumodFinalWeight(5)).toEqual([244, 13, 1, 244, 14, 51]);
+      expect(encodeYoumodFinalWeight(199.9)).toEqual([
+        244, 13, 20, 244, 14, 100,
+      ]);
+      expect(encodeYoumodFinalWeight(42.04)).toEqual([244, 13, 5, 244, 14, 21]);
+      expect(encodeYoumodFinalWeight(4.96)).toEqual([244, 13, 1, 244, 14, 51]);
     });
 
-    it('refuses a broken upload before it locks anything', async () => {
-      expect(await failure(queue.upload(new Uint8Array(10), 12))).toBe(
-        'INVALID_PROFILE',
+    it('refuses a cup weight outside 5.0 to 199.9 g', () => {
+      for (const grams of [4.9, 4.94, 199.96, 250, -1, NaN, Infinity]) {
+        let code = 'NONE';
+        try {
+          encodeYoumodFinalWeight(grams);
+        } catch (error) {
+          code = (error as SanremoApiError).code;
+        }
+        expect(code).withContext(String(grams)).toBe('OUT_OF_RANGE');
+      }
+    });
+
+    describe('paced', () => {
+      beforeEach(() => {
+        jasmine.clock().install();
+        jasmine.clock().mockDate(new Date(2026, 11, 10, 8, 0, 0));
+      });
+      afterEach(() => jasmine.clock().uninstall());
+
+      async function settle() {
+        for (let i = 0; i < 10; i++) {
+          await Promise.resolve();
+        }
+      }
+
+      it('leaves 450 ms between the starts of two values', async () => {
+        expect(YOUMOD_FINAL_WEIGHT_STEP_MS).toBe(450);
+        expect(YOUMOD_FINAL_WEIGHT_TIMEOUT_MS).toBe(1500);
+        const at: number[] = [];
+        const queue = new YoumodWriteQueue({
+          write: () => {
+            at.push(Date.now());
+            return Promise.resolve();
+          },
+          isBrewing: () => false,
+        });
+        let done = false;
+        void queue.finalWeight(36).then(() => (done = true));
+        for (let i = 0; i < 6; i++) {
+          await settle();
+          jasmine.clock().tick(YOUMOD_FINAL_WEIGHT_STEP_MS);
+        }
+        await settle();
+        expect(done).toBeTrue();
+        expect(at.length).toBe(6);
+        expect(at.slice(1).map((t, i) => t - at[i])).toEqual(
+          Array(5).fill(YOUMOD_FINAL_WEIGHT_STEP_MS),
+        );
+      });
+
+      async function run(job: Promise<void>) {
+        let failed = 'NONE';
+        const done = failure(job).then((code) => (failed = code));
+        for (let i = 0; i < 8; i++) {
+          await settle();
+          jasmine.clock().tick(YOUMOD_FINAL_WEIGHT_STEP_MS);
+        }
+        await done;
+        return failed;
+      }
+
+      it('sends the six values as one job, a heartbeat asked meanwhile only afterwards', async () => {
+        const written: [number, number][] = [];
+        const queue = new YoumodWriteQueue({
+          write: (value, timeoutMs) => {
+            written.push([value, timeoutMs]);
+            return Promise.resolve();
+          },
+          isBrewing: () => false,
+        });
+        const job = queue.finalWeight(36);
+        await settle();
+        const heartbeat = queue.heartbeat(true);
+        expect(await run(job)).toBe('NONE');
+        await heartbeat;
+        expect(written).toEqual([
+          ...[244, 13, 4, 244, 14, 61].map(
+            (value) =>
+              [value, YOUMOD_FINAL_WEIGHT_TIMEOUT_MS] as [number, number],
+          ),
+          [246, YOUMOD_COMMAND_TIMEOUT_MS],
+        ]);
+      });
+
+      it('stops before the next value once a new shot runs, so no half command goes out during it', async () => {
+        const written: number[] = [];
+        const queue = new YoumodWriteQueue({
+          write: (value) => {
+            written.push(value);
+            return Promise.resolve();
+          },
+          isBrewing: () => written.length >= 3,
+        });
+        expect(await run(queue.finalWeight(36))).toBe('BREWING');
+        expect(written).toEqual([244, 13, 4]);
+      });
+
+      it('stops at the first value the machine did not take', async () => {
+        const written: number[] = [];
+        const queue = new YoumodWriteQueue({
+          write: (value) => {
+            written.push(value);
+            return value === 13
+              ? Promise.reject(new Error('timeout'))
+              : Promise.resolve();
+          },
+          isBrewing: () => false,
+        });
+        expect(await run(queue.finalWeight(36))).toBe('Error: timeout');
+        expect(written).toEqual([244, 13]);
+      });
+    });
+
+    it('is sent once the shot BeanConqueror ended shows its end, on Power rev 158 and newer', () => {
+      const ended = {
+        powerRev: 158,
+        brewing: false,
+        newShot: false,
+        sinceEndMs: 300,
+      };
+      expect(youmodFinalWeightStep(ended)).toBe('send');
+      expect(youmodFinalWeightStep({ ...ended, brewing: true })).toBe('wait');
+      // Revision not reported yet: the tags come back once the machine is idle.
+      expect(youmodFinalWeightStep({ ...ended, powerRev: undefined })).toBe(
+        'wait',
       );
-      expect(queue.isUploading()).toBeFalse();
-      await expectAsync(queue.command({ kind: 'backflush' })).toBeResolved();
+      expect(youmodFinalWeightStep({ ...ended, powerRev: 157 })).toBe(
+        'oldFirmware',
+      );
+    });
+
+    it('is dropped when a new shot runs or the shot ended more than 25 s ago', () => {
+      expect(YOUMOD_FINAL_WEIGHT_LATEST_MS).toBe(25000);
+      const ended = {
+        powerRev: 158,
+        brewing: false,
+        newShot: false,
+        sinceEndMs: 25000,
+      };
+      expect(youmodFinalWeightStep(ended)).toBe('send');
+      expect(youmodFinalWeightStep({ ...ended, sinceEndMs: 25001 })).toBe(
+        'tooLate',
+      );
+      expect(
+        youmodFinalWeightStep({ ...ended, sinceEndMs: 25001, brewing: true }),
+      ).toBe('tooLate');
+      expect(
+        youmodFinalWeightStep({ ...ended, newShot: true, brewing: true }),
+      ).toBe('newShot');
     });
   });
 
   describe('the heartbeat', () => {
-    const due = {
+    const idle = {
       held: true,
-      detected: true,
+      armable: true,
+      brewing: false,
       uploading: false,
       sending: false,
+      armedOnMachine: false,
       sinceLastMs: undefined as number | undefined,
+      lastFailed: false,
     };
 
     it('is due at once when the app starts to hold the target', () => {
-      expect(youmodHeartbeatDue(due)).toBeTrue();
+      expect(youmodHoldStep(idle)).toBe('heartbeat');
     });
 
-    it('is due again 8 s after the last one', () => {
+    it('is due again 8 s after the last one, 2 s after a failed one', () => {
       expect(YOUMOD_HEARTBEAT_MS).toBe(8000);
-      expect(youmodHeartbeatDue({ ...due, sinceLastMs: 7999 })).toBeFalse();
-      expect(youmodHeartbeatDue({ ...due, sinceLastMs: 8000 })).toBeTrue();
+      expect(YOUMOD_HEARTBEAT_RETRY_MS).toBe(2000);
+      const armed = { ...idle, armedOnMachine: true };
+      expect(youmodHoldStep({ ...armed, sinceLastMs: 7999 })).toBe('none');
+      expect(youmodHoldStep({ ...armed, sinceLastMs: 8000 })).toBe('heartbeat');
+      expect(
+        youmodHoldStep({ ...armed, sinceLastMs: 1999, lastFailed: true }),
+      ).toBe('none');
+      expect(
+        youmodHoldStep({ ...armed, sinceLastMs: 2000, lastFailed: true }),
+      ).toBe('heartbeat');
     });
 
-    it('is never due without the custom firmware, where keyTea is the tea dose', () => {
-      expect(youmodHeartbeatDue({ ...due, detected: false })).toBeFalse();
+    it('is never due without Power rev 156, where keyTea may be the tea dose', () => {
+      expect(youmodHoldStep({ ...idle, armable: false })).toBe('none');
+      expect(
+        youmodHoldStep({
+          ...idle,
+          armable: false,
+          held: false,
+          armedOnMachine: true,
+        }),
+      ).toBe('none');
     });
 
-    it('waits while nothing holds the target, during an upload and while one is on its way', () => {
-      expect(youmodHeartbeatDue({ ...due, held: false })).toBeFalse();
-      expect(youmodHeartbeatDue({ ...due, uploading: true })).toBeFalse();
-      expect(youmodHeartbeatDue({ ...due, sending: true })).toBeFalse();
+    it('waits during a shot, an upload and while one is on its way', () => {
+      expect(youmodHoldStep({ ...idle, brewing: true })).toBe('none');
+      expect(youmodHoldStep({ ...idle, uploading: true })).toBe('none');
+      expect(youmodHoldStep({ ...idle, sending: true })).toBe('none');
+    });
+
+    it('disarms with 0 once nothing holds the target any more, only while idle', () => {
+      const letGo = { ...idle, held: false, armedOnMachine: true };
+      expect(youmodHoldStep(letGo)).toBe('disarm');
+      // After the write on its way, so a 0 that failed is tried again without piling up.
+      expect(youmodHoldStep({ ...letGo, sending: true })).toBe('none');
+      expect(youmodHoldStep({ ...letGo, brewing: true })).toBe('none');
+      expect(youmodHoldStep({ ...letGo, uploading: true })).toBe('none');
+      expect(youmodHoldStep({ ...letGo, armedOnMachine: false })).toBe('none');
     });
   });
 });
