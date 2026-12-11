@@ -77,4 +77,37 @@ describe('PreventCharacterDirective', () => {
     expect(field.value).toBe('0');
     expect(fixture.componentInstance.value).toBe(0);
   });
+
+  describe('with the app in German', () => {
+    beforeEach(async () => {
+      document.documentElement.lang = 'de';
+      fixture = TestBed.createComponent(HostComponent);
+      fixture.componentInstance.value = 36.5;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      field = (fixture.nativeElement as HTMLElement).querySelector('input');
+    });
+
+    afterEach(() => {
+      document.documentElement.lang = '';
+    });
+
+    it('shows a stored number with a decimal comma', () => {
+      expect(field.value).toBe('36,5');
+    });
+
+    it('stores a typed comma as a point already while typing', () => {
+      field.value = '37,5';
+      field.dispatchEvent(new Event('input'));
+
+      expect(fixture.componentInstance.value).toBe('37.5');
+    });
+
+    it('shows the number with a comma again when the field is left', async () => {
+      await typeAndLeave('15.5');
+
+      expect(field.value).toBe('15,5');
+      expect(fixture.componentInstance.value).toBe(15.5);
+    });
+  });
 });
