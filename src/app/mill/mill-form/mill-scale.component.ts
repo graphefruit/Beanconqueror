@@ -203,9 +203,18 @@ let nextId = 0;
         }
       </div>
     </div>
-    @if (fitText(); as text) {
+    @if (fitLines(); as lines) {
       <h2 class="bq-section-title">{{ oldValues() }}</h2>
-      <p class="bq-card fit" role="status">{{ text }}</p>
+      <div class="bq-card fit" role="status">
+        <p class="count">
+          <b>{{ lines.fitting.value }}</b> {{ lines.fitting.word
+          }}<span aria-hidden="true"> · </span>
+          <b>{{ lines.unfitting.value }}</b> {{ lines.unfitting.word }}
+        </p>
+        @if (lines.examples) {
+          <p class="examples">{{ lines.examples }}</p>
+        }
+      </div>
       @if (unfitText(); as show) {
         <ion-button
           class="bq-text unfit"
@@ -311,29 +320,32 @@ export class MillScaleComponent {
       },
     ) as string;
   });
-  protected readonly fitText = computed(() => {
+  /** "20 fit · 10 do not fit" and "e.g. “24 fein” 9× · …" (V4 K10 frame 8). */
+  protected readonly fitLines = computed(() => {
     const fit = this.fit();
     if (!fit || this.scale().kind === 'text') {
-      return '';
+      return undefined;
     }
-    const total = fit.fitting + fit.unfitting;
-    if (total === 0) {
-      return '';
+    if (fit.fitting + fit.unfitting === 0) {
+      return undefined;
     }
-    const text = this.translate.instant('MILL_SCALE_FIT', {
-      fitting: fit.fitting,
-      total,
-    }) as string;
-    if (fit.examples.length === 0) {
-      return text;
-    }
+    const count = (prefix: string, value: number) => ({
+      value: numberText(value, this.language, { max: 0 }),
+      word: this.translate.instant(countKey(prefix, value).key) as string,
+    });
     const examples = fit.examples
       .map(
         (example) =>
           this.translate.instant('MILL_SCALE_UNFIT_EXAMPLE', example) as string,
       )
-      .join(', ');
-    return `${text} ${this.translate.instant('MILL_SCALE_UNFIT', { examples })}`;
+      .join(' · ');
+    return {
+      fitting: count('MILL_SCALE_FITTING', fit.fitting),
+      unfitting: count('MILL_SCALE_UNFITTING', fit.unfitting),
+      examples: examples
+        ? (this.translate.instant('MILL_SCALE_UNFIT', { examples }) as string)
+        : '',
+    };
   });
 
   /** "Show 10 brews" while some old grind sizes do not fit. */

@@ -566,6 +566,35 @@ describe('PreparationFormComponent', () => {
       expect(document.activeElement?.id).toBe('preparation-form-tools');
     });
 
+    it('offers the page of accessories also from 7 accessories on, below their row', async () => {
+      entries.update(([v60, ...rest]) => [
+        {
+          ...v60,
+          tools: ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) =>
+            tool(name, `many-${name}`),
+          ),
+        },
+        ...rest,
+      ]);
+      show({ preparation: entries()[0] });
+      create.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({}),
+      });
+
+      expect(
+        element().querySelector('.tools-row #preparation-form-tools'),
+      ).not.toBeNull();
+      await click('.tools-row #preparation-form-tools-manage');
+
+      expect(create.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({
+          component: PreparationToolsComponent,
+          componentProps: { uuid: 'v60' },
+        }),
+      );
+    });
+
     it('takes over what the page of accessories stored', async () => {
       show({ preparation: entries()[0] });
       create.and.resolveTo({

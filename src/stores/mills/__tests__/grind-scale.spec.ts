@@ -253,6 +253,10 @@ describe('grindExample', () => {
       key: 'MILL_SCALE_EXAMPLE_TURNS',
       params: { value: '2.4.7', turn: 2, number: 4, tick: 7 },
     });
+    expect(grindExample(139, J_MAX)).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_TURNS_ONE',
+      params: { value: '1.4.9', turn: 1, number: 4, tick: 9 },
+    });
     expect(grindExample(24, CLICKS)).toEqual({
       key: 'MILL_SCALE_EXAMPLE_CLICKS',
       params: { value: '24' },

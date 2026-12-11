@@ -144,6 +144,26 @@ export function millSubline(
   ].filter((part): part is string => !!part);
 }
 
+/**
+ * The line below a grinder in "Choose grinder" (V4 K10 frame 16): its kind
+ * when known, its kind of scale and its brews (`count` words them).
+ */
+export function millPickSubline(
+  mill: Pick<Mill, 'model' | 'grind_scale'>,
+  brews: number,
+  t: Translate,
+  count: (brews: number) => string,
+): string {
+  const kind = MILL_MODELS.find((model) => model.id === mill.model)?.kind;
+  return [
+    kind ? t(KIND_KEYS[kind]) : undefined,
+    t(scaleKindKey(grindScaleOf(mill))),
+    brews > 0 ? count(brews) : undefined,
+  ]
+    .filter((part): part is string => !!part)
+    .join(' · ');
+}
+
 /** The drawing of a grinder without a photo: its kind, else a neutral grinder. */
 export function millIllustration(kind: MillKind | undefined): string {
   return kind ? `beanconqueror-mill-${kind}` : 'beanconqueror-mill';

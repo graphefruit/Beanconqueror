@@ -266,14 +266,16 @@ export function grindExample(
   switch (scale.kind) {
     case 'text':
       return undefined;
-    case 'turns':
+    case 'turns': {
+      const parts = turnParts(value, scale);
       return {
-        key: 'MILL_SCALE_EXAMPLE_TURNS',
-        params: {
-          value: formatGrind(value, scale),
-          ...turnParts(value, scale),
-        },
+        key:
+          parts.turn === 1
+            ? 'MILL_SCALE_EXAMPLE_TURNS_ONE'
+            : 'MILL_SCALE_EXAMPLE_TURNS',
+        params: { value: formatGrind(value, scale), ...parts },
       };
+    }
     case 'clicks':
       return {
         key: scale.rc

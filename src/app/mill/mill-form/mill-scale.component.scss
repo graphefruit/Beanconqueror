@@ -60,8 +60,25 @@
 }
 
 .fit {
-  font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+
+  p {
+    margin: 0;
+  }
+
+  .count {
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .examples {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
 }
 
 // "Show n brews" below the count, on the gutter like its card.
@@ -81,7 +98,7 @@
   background: none;
   color: var(--bq-text-accent);
   font: inherit;
-  font-size: var(--bq-type-caption);
+  font-size: var(--bq-type-body);
   font-weight: 600;
   cursor: pointer;
 
@@ -90,7 +107,10 @@
   }
 }
 
+// Behind a line, so µm reads as part of "More scales".
 .more-kinds {
   display: block;
+  margin-inline-start: var(--bq-space-1);
   padding-inline-start: var(--bq-space-4);
+  border-inline-start: 2px solid var(--bq-border-subtle);
 }

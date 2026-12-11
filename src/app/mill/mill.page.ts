@@ -104,6 +104,10 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
     usage: inject(BrewUsageStore).byMill,
   };
   protected readonly paneForm = viewChild(MillFormComponent);
+  /** No grinder at all, not only none found or archived. */
+  protected readonly noneAtAll = computed(
+    () => !this.searching() && this.segment() === 'open',
+  );
 
   protected async openForm(mill?: MillEntry): Promise<void> {
     if (mill) {

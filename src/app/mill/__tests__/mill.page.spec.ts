@@ -455,6 +455,12 @@ describe('MillPage', () => {
       'app-empty-state ion-icon',
     );
     expect(icon?.name).toBe('beanconqueror-mill');
+    // As in every list: a sentence and an outline button (V4 K9 frame 10).
+    expect(
+      element
+        .querySelector('app-empty-state button.outline')
+        ?.textContent?.trim(),
+    ).toBe('MILL_LIST_EMPTY_ADD');
   });
 
   it('beside an empty list offers adding as an outline button, the list only its title (V4 K10 frame 35)', async () => {
@@ -468,11 +474,17 @@ describe('MillPage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    const add = element.querySelector('.pane-add');
-    expect(add.getAttribute('fill')).toBe('outline');
-    expect(add.classList).not.toContain('bq-primary');
-    expect(add.hasAttribute('color')).toBeFalse();
-    expect(element.querySelector('app-empty-state')).toBeNull();
+    // In the middle of the column: drawing, title, sentence, outline Add (V4 K10 frame 35).
+    const pane = element.querySelector('app-empty-state.pane-empty');
+    expect(pane.querySelector('h2').id).toBe('mill-pane-title');
+    expect(pane.querySelector('h2').textContent.trim()).toBe('MILL_PANE_NONE');
+    expect(pane.querySelector('p').textContent.trim()).toBe(
+      'MILL_PANE_NONE_HINT',
+    );
+    expect(pane.querySelector('button.outline').textContent.trim()).toBe(
+      'ADD_MILL',
+    );
+    expect(element.querySelectorAll('app-empty-state').length).toBe(1);
     expect(element.querySelector('app-add-button button')).not.toBeNull();
   });
 

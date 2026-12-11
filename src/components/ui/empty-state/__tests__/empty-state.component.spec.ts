@@ -42,4 +42,15 @@ describe('EmptyStateComponent', () => {
     expect(acted).toBe(1);
     expect(element().querySelector('p').getAttribute('role')).toBe('status');
   });
+
+  it('shows a heading above the sentence only when given', async () => {
+    expect(element().querySelector('h2')).toBeNull();
+    fixture.componentRef.setInput('title', 'Noch keine Mühle');
+    fixture.componentRef.setInput('titleId', 'mill-pane-title');
+    await settle();
+    const title = element().querySelector('h2');
+    expect(title.textContent.trim()).toBe('Noch keine Mühle');
+    expect(title.id).toBe('mill-pane-title');
+    expect(title.nextElementSibling.tagName).toBe('P');
+  });
 });

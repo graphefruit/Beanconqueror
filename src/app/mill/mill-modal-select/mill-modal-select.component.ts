@@ -30,14 +30,15 @@ import {
   RadioGroupCustomEvent,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { add, closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
-import { FormatDatePipe } from '../../../pipes/formatDate';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
+import { UIMillHelper } from '../../../services/uiMillHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { numberText } from '../../../stores/core/number-text';
 import {
   burrChoices,
   burrIdOfBrew,
@@ -45,13 +46,16 @@ import {
   BurrMill,
 } from '../../../stores/mills/burr-rules';
 import {
+  countKey,
+  millPickSubline,
+} from '../../../stores/mills/mill-card-rules';
+import {
   MillChoice,
   millChoices,
   millPickSections,
   millsUsedWith,
 } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
-import { SettingsStore } from '../../../stores/settings/settings.store';
 
 /**
  * "Choose grinder" (V4 K10 frame 16): the grinders last used with the method
@@ -70,7 +74,6 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
     NgTemplateOutlet,
     AsyncImageComponent,
     TranslatePipe,
-    FormatDatePipe,
     IonHeader,
     IonToolbar,
     IonButtons,
@@ -92,7 +95,7 @@ export class MillModalSelectComponent {
   private readonly translate = inject(TranslateService);
   private readonly millStore = inject(MillStore);
   private readonly brewUsageStore = inject(BrewUsageStore);
-  private readonly settings = inject(SettingsStore).settings;
+  private readonly uiMillHelper = inject(UIMillHelper);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   public static COMPONENT_ID = 'mill-modal-select';
@@ -165,7 +168,6 @@ export class MillModalSelectComponent {
   private readonly offered = computed(() =>
     this.groups().flatMap((group) => group.choices),
   );
-  protected readonly dateFormat = computed(() => this.settings().date_format);
   protected readonly searching = computed(
     () => this.sections().searchable && this.query().trim() !== '',
   );
@@ -176,6 +178,7 @@ export class MillModalSelectComponent {
   ) {
     return {
       ...choice,
+      subline: this.subline(choice.mill),
       burrs:
         this.withBurrs() && !this.multiple()
           ? burrChoices(
@@ -196,6 +199,40 @@ export class MillModalSelectComponent {
             }))
           : [],
     };
+  }
+
+  /** "Hand grinder · Clicks · 84 brews". */
+  private subline(mill: BurrMill & Parameters<typeof millPickSubline>[0]) {
+    const language = this.translate.getCurrentLang() ?? 'en';
+    return millPickSubline(
+      mill,
+      this.brewUsageStore.byMill().get(mill.config.uuid)?.brews ?? 0,
+      (key) => this.translate.instant(key) as string,
+      (brews) =>
+        this.translate.instant(countKey('PREPARATION_LIST_BREWS', brews).key, {
+          count: numberText(brews, language, { max: 0 }),
+        }) as string,
+    );
+  }
+
+  /** A new grinder, chosen once it is saved; ticked among several. */
+  protected async addNew(): Promise<void> {
+    const before = new Set(
+      this.millStore.entries().map((mill) => mill.config.uuid),
+    );
+    await this.uiMillHelper.addMill();
+    const added = this.millStore
+      .entries()
+      .find((mill) => !before.has(mill.config.uuid));
+    if (!added) {
+      return;
+    }
+    if (this.multiple()) {
+      this.tick(added.config.uuid, true);
+      return;
+    }
+    this.radioSelection.set(added.config.uuid);
+    this.choose();
   }
 
   private keptBurr(mill: BurrMill): string | undefined {
@@ -223,7 +260,7 @@ export class MillModalSelectComponent {
   }
 
   public constructor() {
-    addIcons({ closeOutline });
+    addIcons({ add, closeOutline });
     announceHits(
       () => this.query(),
       () => {

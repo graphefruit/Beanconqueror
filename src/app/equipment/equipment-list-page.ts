@@ -716,7 +716,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
         const root = this.host.nativeElement;
         const target =
           root.querySelector<HTMLElement>('.pane-edit') ??
-          root.querySelector<HTMLElement>('.pane-add');
+          root.querySelector<HTMLElement>('.pane-add, .pane-empty button');
         if (target) {
           void focusControl(target);
         }
