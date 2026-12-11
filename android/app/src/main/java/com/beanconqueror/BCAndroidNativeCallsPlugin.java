@@ -65,7 +65,11 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
     WebView webView = getBridge().getWebView();
     WebSettings settings = webView.getSettings();
     String script = "window.bqAndroidTextZoom=" + settings.getTextZoom() + ";";
-    WebViewCompat.addDocumentStartJavaScript(webView, script, Collections.singleton("*"));
+    // Only the app's own origin, as Capacitor does for its script: other pages never learn the
+    // font size.
+    String appOrigin = Uri.parse(getBridge().getAppUrl())
+      .buildUpon().path(null).fragment(null).clearQuery().build().toString();
+    WebViewCompat.addDocumentStartJavaScript(webView, script, Collections.singleton(appOrigin));
     settings.setTextZoom(100);
   }
 

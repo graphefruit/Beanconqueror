@@ -1,4 +1,3 @@
-/* stylelint-disable declaration-property-unit-disallowed-list -- Brew form card: its text is still sized in px on purpose. */
 :host {
   .card-background {
     background-color: var(--ion-color-accent) !important;
@@ -16,7 +15,7 @@
       --background: var(--ion-color-light);
 
       ion-label {
-        font-size: 14px;
+        font-size: var(--bq-type-caption);
       }
     }
   }

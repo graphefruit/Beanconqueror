@@ -1,11 +1,10 @@
-/* stylelint-disable declaration-property-unit-disallowed-list -- Device screen: its text is still sized in px on purpose. */
 :host {
   ion-item {
     --background: var(--ion-color-light);
     margin-left: 16px;
     margin-right: 0px;
-    line-height: 12px;
-    font-size: 12px;
+    line-height: 1;
+    font-size: var(--bq-type-micro);
   }
   ion-card-content {
     background: var(--ion-color-light);
