@@ -5,6 +5,7 @@ import {
   beanCard,
   beanCardHead,
   beanCards,
+  beanFilterButton,
   beanStateCount,
   dialogsClosed,
   NO_BEAN_FILTER,
@@ -19,12 +20,6 @@ import { toast } from './support/toast';
  * Archiving a bean and bringing it back, including what happens to the
  * stored filters of the bean list.
  */
-
-const NO_FILTERS = {
-  OPEN: NO_BEAN_FILTER,
-  FROZEN: NO_BEAN_FILTER,
-  ARCHIVED: NO_BEAN_FILTER,
-};
 
 test('a bean is archived with a rating and a note and can be brought back', async ({
   page,
@@ -70,12 +65,10 @@ test('a bean is archived with a rating and a note and can be brought back', asyn
     rating: 3,
     note: 'Leer getrunken',
   });
-  // Both steps set the filters of the list and of the bean chooser to "no
-  // filter".
-  await expect.poll(() => storedBeanFilters(page)).toEqual(NO_FILTERS);
-  await expect
-    .poll(() => storedBeanFilters(page, 'bean_filter_selection'))
-    .toEqual(NO_FILTERS);
+  // Neither step sets a filter: the list shows the beans in stock again.
+  await showBeanSegment(page, 'Available');
+  await expect(beanFilterButton(page)).not.toHaveAccessibleName(/filter set/);
+  await expect(beanCard(page, BEANS.alpha)).toBeVisible();
 });
 
 test('a cancelled archive dialog keeps the stored filters', async ({
