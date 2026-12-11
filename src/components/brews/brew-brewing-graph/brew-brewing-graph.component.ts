@@ -3457,18 +3457,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
       this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.SANREMO_YOU
-    ) {
-      try {
-        const prepDeviceCall: SanremoYOUDevice = this.brewComponent
-          .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
-        prepDeviceCall.disconnectSocket();
-      } catch (ex) {}
-    }
-
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
         PreparationDeviceType.MOVE2
     ) {
       try {

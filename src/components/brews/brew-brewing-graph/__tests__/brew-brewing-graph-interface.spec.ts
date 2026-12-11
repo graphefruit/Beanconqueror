@@ -9,6 +9,7 @@ import { NEVER } from 'rxjs';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { MeticulousDevice } from '../../../../classes/preparationDevice/meticulous/meticulousDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
@@ -684,6 +685,23 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     expect(shown).toHaveBeenCalledTimes(1);
     expect(graph.style.display).toBe('none');
+  });
+
+  it('leaves the Sanremo YOU connection to the method, which may share it with the machine page', () => {
+    const disconnectSocket = jasmine.createSpy('disconnectSocket');
+    Object.assign(internals(), {
+      brewComponent: {
+        brewBrewingPreparationDeviceEl: {
+          preparationDeviceConnected: () => true,
+          getPreparationDeviceType: () => PreparationDeviceType.SANREMO_YOU,
+          preparationDevice: { disconnectSocket },
+        },
+      },
+    });
+
+    component.destroy();
+
+    expect(disconnectSocket).not.toHaveBeenCalled();
   });
 
   it('mounts the chart once and lets go of it when destroyed', async () => {

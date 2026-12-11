@@ -82,7 +82,15 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
         { provide: ModalController, useValue: {} },
         { provide: UIBrewHelper, useValue: {} },
         { provide: EventQueueService, useValue: {} },
-        { provide: SanremoMachines, useValue: { lend: () => () => undefined } },
+        {
+          provide: SanremoMachines,
+          useValue: {
+            hold: (device: SanremoYOUDevice) => ({
+              device,
+              release: () => undefined,
+            }),
+          },
+        },
         { provide: SanremoProfileStore, useValue: { slots: () => [] } },
       ],
     }).compileComponents();

@@ -5,6 +5,7 @@ import { ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { SanremoMachines } from '../../../../app/sanremo/sanremo-machines.service';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -62,6 +63,7 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
 
   const sanremo = {
     deviceConnected: () => Promise.reject(new Error('not reachable')),
+    usePreparation: () => undefined,
   };
   const move2 = {
     connect: (_connected: () => void, failed: () => void) => failed(),
@@ -136,6 +138,12 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
           },
         },
         { provide: UIPreparationHelper, useValue: {} },
+        {
+          provide: SanremoMachines,
+          useValue: {
+            hold: (device: unknown) => ({ device, release: () => undefined }),
+          },
+        },
         { provide: UIBeanStorage, useValue: {} },
         { provide: UIToast, useValue: {} },
         { provide: UISettingsStorage, useValue: {} },

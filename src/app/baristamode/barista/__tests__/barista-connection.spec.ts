@@ -277,6 +277,7 @@ describe('BaristaPage connections', () => {
     };
     const preparationDeviceEl = {
       preparationDevice: undefined as typeof device | undefined,
+      ngOnDestroy: () => Promise.resolve(),
       instancePreparationDevice: jasmine
         .createSpy('instancePreparationDevice')
         .and.callFake(() => {
@@ -309,6 +310,24 @@ describe('BaristaPage connections', () => {
     expect(text()).toContain('LAST_COMMUNICATION:\u00a009:00:01');
     expect(text()).toContain('BREW_TEMPERATURE_REALTIME:\u00a093.46');
     expect(text()).toContain('WIFI_SIGNAL_STRENGTH:\u00a0-60');
+  });
+
+  it('gives the machine back to the method when it is left, without closing a shared socket', async () => {
+    await open();
+    const disconnectSocket = jasmine.createSpy('disconnectSocket');
+    const giveBack = jasmine.createSpy('ngOnDestroy').and.resolveTo();
+    page.brewBrewing = {
+      brewBrewingPreparationDeviceEl: {
+        preparationDevice: { disconnectSocket },
+        ngOnDestroy: giveBack,
+      },
+      ngOnDestroy: () => undefined,
+    } as unknown as BrewBrewingComponent;
+
+    fixture.destroy();
+
+    expect(giveBack).toHaveBeenCalledTimes(1);
+    expect(disconnectSocket).not.toHaveBeenCalled();
   });
 
   it('follows the scale with its chip and listens to its weight while connected', async () => {

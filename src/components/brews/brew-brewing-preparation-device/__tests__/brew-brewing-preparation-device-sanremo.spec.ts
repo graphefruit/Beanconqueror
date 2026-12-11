@@ -57,13 +57,20 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
   /** What the sheets answer, in order: a value, or undefined for closed. */
   let answers: unknown[];
   let opened: { component: unknown; componentProps: Record<string, unknown> }[];
-  let lend: jasmine.Spy;
+  let hold: jasmine.Spy;
   let giveBack: jasmine.Spy;
+  let disconnectSocket: jasmine.Spy;
 
   beforeEach(async () => {
     youmodDetected = false;
     giveBack = jasmine.createSpy('giveBack');
-    lend = jasmine.createSpy('lend').and.returnValue(giveBack);
+    disconnectSocket = jasmine.createSpy('disconnectSocket');
+    hold = jasmine
+      .createSpy('hold')
+      .and.callFake((device: SanremoYOUDevice) => ({
+        device,
+        release: giveBack,
+      }));
     answers = [];
     opened = [];
     const modalController = {
@@ -87,7 +94,7 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
     const resolved = (name: string) => jasmine.createSpy(name).and.resolveTo();
     const sanremo = Object.assign(Object.create(SanremoYOUDevice.prototype), {
       deviceConnected: () => Promise.resolve(true),
-      disconnectSocket: () => undefined,
+      disconnectSocket,
       isTurnedOff: () => false,
       isYoumodDetected: () => youmodDetected,
     }) as SanremoYOUDevice;
@@ -118,7 +125,7 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
         { provide: UIBrewHelper, useValue: {} },
         { provide: EventQueueService, useValue: {} },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
-        { provide: SanremoMachines, useValue: { lend } },
+        { provide: SanremoMachines, useValue: { hold } },
         {
           provide: SanremoProfileStore,
           useValue: {
@@ -278,13 +285,32 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
     );
   });
 
-  it('lends the connected machine to the profile screens until it lets it go', async () => {
-    expect(lend).toHaveBeenCalledTimes(1);
-    expect(lend.calls.first().args[0]).toBe('espresso');
+  it('shares the machine with the profile screens and gives it back instead of closing it', async () => {
+    expect(hold).toHaveBeenCalledTimes(1);
     expect(giveBack).not.toHaveBeenCalled();
 
     await component.ngOnDestroy();
+    await component.ngOnDestroy();
 
     expect(giveBack).toHaveBeenCalledTimes(1);
+    expect(disconnectSocket).not.toHaveBeenCalled();
+  });
+
+  it('uses the connection the machine page holds open, with the method of the brew', async () => {
+    const shared = Object.assign(Object.create(SanremoYOUDevice.prototype), {
+      deviceConnected: () => Promise.resolve(true),
+      isTurnedOff: () => false,
+      isYoumodDetected: () => false,
+    }) as SanremoYOUDevice;
+    const release = jasmine.createSpy('release');
+    hold.and.returnValue({ device: shared, release });
+
+    await component.instancePreparationDevice();
+
+    expect(giveBack).toHaveBeenCalledTimes(1);
+    expect(component.preparationDevice).toBe(shared);
+    expect(shared.getPreparation()).toBe(component.data.getPreparation());
+    await component.ngOnDestroy();
+    expect(release).toHaveBeenCalledTimes(1);
   });
 });
