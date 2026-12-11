@@ -53,6 +53,7 @@ import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes'; // Added import
 import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
+import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
@@ -76,16 +77,21 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
 import {
+  addBrewTitle,
   brewFormChanged,
   BrewFormState,
   brewFormState,
   flowPoints,
 } from '../../../stores/brews/brew-form-rules';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   magicTapAction,
   spokenStopTime,
 } from '../../../stores/brews/magic-tap-rules';
+import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
+import { firstOfList } from '../../../stores/preparations/preparation-list-rules';
+import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 
 // Define this interface if not already globally available or imported
@@ -124,6 +130,8 @@ export class BrewAddComponent implements OnDestroy {
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly millStore = inject(MillStore);
+  private readonly brewUsage = inject(BrewUsageStore);
+  private readonly beanSortFilter = inject(BeanSortFilterHelperService);
   private readonly uiToast = inject(UIToast);
   private readonly uiLog = inject(UILog);
   private readonly uiBrewHelper = inject(UIBrewHelper);
@@ -175,21 +183,15 @@ export class BrewAddComponent implements OnDestroy {
     // Initialize to standard in drop down
     this.settings = this.uiSettingsStorage.getSettings();
 
-    // Get first entry
-    this.data.bean = this.uiBeanStorage
-      .getAllEntries()
-      .filter((bean) => !bean.finished)
-      .sort((a, b) => a.name.localeCompare(b.name))[0]?.config?.uuid;
-
-    this.data.method_of_preparation = this.uiPreparationStorage
-      .getAllEntries()
-      .filter((e) => !e.finished)
-      .sort((a, b) => a.name.localeCompare(b.name))[0]?.config?.uuid;
-
-    this.data.mill = this.millStore
-      .entries()
-      .filter((e) => !e.finished)
-      .sort((a, b) => a.name.localeCompare(b.name))[0]?.config?.uuid;
+    // The first current entry of each list in its order; the brew form takes
+    // those of the last brew instead where the settings say so.
+    this.data.bean = this.firstBean();
+    this.data.method_of_preparation = firstOfList(
+      this.uiPreparationStorage.getAllEntries(),
+      this.brewUsage.byPreparation(),
+      this.settings.preparation_sort?.OPEN,
+    )?.config.uuid;
+    this.data.mill = millLists(this.millStore.entries()).open[0]?.config.uuid;
 
     const eventSubs = this.eventQueue.on(AppEventType.BREW_AUTOMATIC_SAVE);
     this.automaticSaveSubscription = eventSubs.subscribe((event) => {
@@ -756,6 +758,31 @@ export class BrewAddComponent implements OnDestroy {
       //Don't ask we why we sleep here, but looks like we need it
       await sleep(100);
     }
+  }
+
+  /** "Add shot" for espresso, otherwise "Add brew". */
+  public get title(): string {
+    const preparation = this.getPreparation();
+    return addBrewTitle(preparation ? styleOf(preparation) : undefined);
+  }
+
+  /**
+   * The first bean of the list of open beans in its sort, without its
+   * filters; with only frozen beans the first of those by name.
+   */
+  private firstBean(): string | undefined {
+    const beans = this.uiBeanStorage
+      .getAllEntries()
+      .filter((bean) => !bean.finished)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const open = this.beanSortFilter.initializeBeansView(
+      'open',
+      beans,
+      '',
+      this.settings.bean_sort.OPEN,
+      this.settings.GET_BEAN_FILTER(),
+    );
+    return (open[0] ?? beans[0])?.config.uuid;
   }
 
   public getPreparation(): Preparation {

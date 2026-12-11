@@ -26,6 +26,7 @@ describe('ChoiceMultiSheetComponent', () => {
     fixture.componentRef.setInput('doneLabel', 'Done');
     fixture.componentRef.setInput('addLabel', 'New accessory');
     fixture.componentRef.setInput('searchLabel', 'Search');
+    fixture.componentRef.setInput('searchName', 'Search accessories');
     fixture.componentRef.setInput('none', (query: string) => `None: ${query}`);
     fixture.componentRef.setInput('sections', [
       {
@@ -126,6 +127,18 @@ describe('ChoiceMultiSheetComponent', () => {
 
     expect(host().querySelector('ion-searchbar')).not.toBeNull();
     expect(labels()).toEqual(['Leveler']);
+  });
+
+  it('names the search for a screen reader after what it searches', async () => {
+    create(['Basket', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'Leveler']);
+    // Ionic does not load here: the field it renders into the searchbar.
+    const field = document.createElement('input');
+    field.className = 'searchbar-input';
+    host().querySelector('ion-searchbar')?.append(field);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(field.getAttribute('aria-label')).toBe('Search accessories');
   });
 
   it('says so when the search finds nothing', () => {

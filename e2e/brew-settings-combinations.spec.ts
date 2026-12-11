@@ -169,14 +169,15 @@ test('a scale records a brew after the method the form opened with hid every tim
     addCustomMethod(data, (parameters) => hide(parameters, WHILE_PARAMETERS));
   });
 
-  // The form opens with the method that sorts first. Graph and timer do not
-  // hang on a field: they are there without any timed field.
+  // Graph and timer do not hang on a field: they are there without any timed
+  // field.
   await openForm(page, () =>
     page
       .getByRole('button', { name: 'Add brew' })
       .filter({ visible: true })
       .click(),
   );
+  await chooseInBrewSelect(page, 'Preparation', 'Kalita Wave');
   await expect(
     page.getByRole('button', { name: 'Preparation, Kalita Wave' }),
   ).toBeVisible();

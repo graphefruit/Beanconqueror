@@ -12,6 +12,8 @@ interface Focusable extends HTMLElement {
   setFocus?: () => Promise<void>;
   /** Ionic: resolves once the control has rendered and can take focus. */
   componentOnReady?: () => Promise<unknown>;
+  /** Ionic text fields: resolves with the native field once it exists. */
+  getInputElement?: () => Promise<HTMLElement>;
 }
 
 /** Frames to wait for a group that is just being shown (about a second). */
@@ -48,6 +50,19 @@ export async function focusControl(control: Focusable): Promise<void> {
   await control.componentOnReady?.();
   await whenShown(control);
   control.scrollIntoView({ block: 'center' });
+  if (typeof control.getInputElement === 'function') {
+    // In the Android WebView a text field just rendered did not take the
+    // focus from setFocus, so its native field is offered it each frame.
+    const field = await control.getInputElement();
+    for (let frame = 0; frame < SHOWN_WITHIN_FRAMES; frame++) {
+      field.focus({ preventScroll: true });
+      if (document.activeElement === field) {
+        return;
+      }
+      await nextFrame();
+    }
+    return;
+  }
   if (typeof control.setFocus === 'function') {
     await control.setFocus();
     return;

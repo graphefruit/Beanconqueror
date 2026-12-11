@@ -137,6 +137,21 @@ export function preparationList<P extends ListItem>(
   };
 }
 
+/**
+ * The method a new brew starts with when it takes none of the last brew: the
+ * first current one of the list in its stored sort.
+ */
+export function firstOfList<P extends ListItem>(
+  preparations: readonly P[],
+  usage: ReadonlyMap<string, EquipmentUsage>,
+  stored: Readonly<IPreparationPageSort> | undefined,
+): P | undefined {
+  return preparationList(preparations, usage, {
+    ...DEFAULT_LIST_STATE,
+    ...listSortOf(stored),
+  }).items[0];
+}
+
 /** The number on the button "Sort and filter": chosen styles only. */
 export function filterCount(state: PreparationListState): number {
   return state.styles.length;

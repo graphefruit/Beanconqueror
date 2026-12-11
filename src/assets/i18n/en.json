@@ -275,6 +275,8 @@
     "PHOTO_ACCESS_DENIED": "Beanconqueror is not allowed to use the camera or your photos. You can allow access in the settings of your device.",
     "CAMERA_COULD_NOT_BE_STARTED": "The camera could not be started.",
     "ADD_BREW": "Add brew",
+    "BREW_ADD_TITLE_BREW": "Add brew",
+    "BREW_ADD_TITLE_SHOT": "Add shot",
     "CHOOSE": "Choose",
     "CHOOSE_PHOTO_OR_LIBRARY": "Record photo or choose from photo gallery.",
     "RECORD": "Take photo",

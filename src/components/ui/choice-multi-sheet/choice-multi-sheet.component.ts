@@ -31,6 +31,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { focusControl } from '../../../app/settings/group/focus-setting';
 import { SEARCH_FROM } from '../../../data/search';
+import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { CHOSEN_ROLE } from '../choice-sheet/choice-sheet.component';
 
 /** A value in the sheet; `count` is shown at the end of its row. */
@@ -62,6 +63,7 @@ export interface MultiChoiceResult {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
+    SearchbarNameDirective,
     IonButton,
     IonButtons,
     IonCheckbox,
@@ -141,6 +143,7 @@ export interface MultiChoiceResult {
         <ion-searchbar
           class="search bq-field"
           [placeholder]="searchLabel()"
+          [searchName]="searchName()"
           [value]="query()"
           (ionInput)="query.set($event.detail.value ?? '')"
         />
@@ -182,6 +185,8 @@ export class ChoiceMultiSheetComponent {
   public readonly addLabel = input.required<string>();
   /** Placeholder of the search, e.g. "Search". */
   public readonly searchLabel = input.required<string>();
+  /** What a screen reader calls the search, e.g. "Search accessories". */
+  public readonly searchName = input.required<string>();
   /** What a search without hits says, e.g. "No accessory for “x”.". */
   public readonly none = input.required<(query: string) => string>();
 

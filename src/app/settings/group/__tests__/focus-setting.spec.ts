@@ -1,4 +1,5 @@
 import {
+  focusControl,
   focusSetting,
   JUMP_MARK_MS,
   JUMP_TARGET_CLASS,
@@ -88,5 +89,20 @@ describe('focusSetting', () => {
     accordion.value = 'weight';
     await focusSetting(root, 'graph.colorWeight');
     expect(group.value).toBe('weight');
+  });
+
+  it('offers the focus to a text field until it takes it', async () => {
+    root.innerHTML = '<span><input disabled /></span>';
+    const input = root.querySelector('input');
+    const control = root.querySelector('span') as HTMLElement & {
+      getInputElement?: () => Promise<HTMLElement>;
+    };
+    control.getInputElement = () => Promise.resolve(input);
+    // The native field takes no focus in the first frame, as on Android.
+    requestAnimationFrame(() => (input.disabled = false));
+
+    await focusControl(control);
+
+    expect(document.activeElement).toBe(input);
   });
 });

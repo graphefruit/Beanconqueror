@@ -124,18 +124,28 @@ test('an espresso method replaces the amount of water by first drip and coffee b
 }) => {
   await addPreparationMethod(page, 'Espresso Machine');
   await openAddBrew(page);
+  // A new brew starts with the method used last, the V60.
+  await expect(page.getByText('Add brew', { exact: true })).toBeVisible();
+  await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
   await expect(methodSelect(page)).toHaveAccessibleName(
     'Preparation, Espresso Machine',
   );
+  // An espresso is a shot.
+  await expect(page.getByText('Add shot', { exact: true })).toBeVisible();
 
   // Which fields an espresso method shows is a component test of the brew
   // field layout; the brew ratio moves to the beverage quantity.
   await expect(brewField(page, WATER)).toHaveCount(0);
-  await fillBrewField(page, 'Ground Coffee (gr)', '18');
-  await fillBrewField(page, BEVERAGE, '36');
-  await expect(brewField(page, BEVERAGE)).toHaveAccessibleName(
-    'Beverage quantity (1 / 2.00 , 500 g/l)',
-  );
+  // Within about a second of the switch the form empties the beverage
+  // quantity once more, so it is typed until it holds.
+  await expect(async () => {
+    await fillBrewField(page, 'Ground Coffee (gr)', '18');
+    await fillBrewField(page, BEVERAGE, '36');
+    await expect(brewField(page, BEVERAGE)).toHaveAccessibleName(
+      'Beverage quantity (1 / 2.00 , 500 g/l)',
+      { timeout: 1000 },
+    );
+  }).toPass();
 
   // Switching the method in the open form switches the field set.
   await chooseInBrewSelect(page, 'Preparation', 'V60');
@@ -270,7 +280,8 @@ test('custom parameters of a method replace the global ones for that method only
   await addPreparationMethod(page, 'Espresso Machine');
 
   await openAddBrew(page);
-  // Espresso Machine sorts first; it keeps the global set.
+  // The unused Espresso Machine keeps the global set.
+  await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
   await expect(methodSelect(page)).toHaveAccessibleName(
     'Preparation, Espresso Machine',
   );
@@ -295,7 +306,7 @@ test('without preset values a new brew starts empty', async ({ page }) => {
 test('preset values copy the chosen fields of the last brew into a new brew', async ({
   page,
 }) => {
-  // Add a second method that sorts first, to see the last brew's method win.
+  // Add a second method that sorts first by name, to see the last brew's method win.
   await addPreparationMethod(page, 'Espresso Machine');
   await openBrewParameterPage(page, 'Define default parameters');
   const preset = page.getByRole('checkbox', { name: 'Preset Values?' });

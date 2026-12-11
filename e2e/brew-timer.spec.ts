@@ -173,9 +173,9 @@ test.describe(() => {
   test('an espresso method marks the first drip and shows the brew time after it', async ({
     page,
   }) => {
-    // "Espresso Machine" sorts before "V60", so a new brew starts with it.
     await addPreparationMethod(page, 'Espresso Machine');
     await openAddBrew(page);
+    await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
     await expect(
       page.getByRole('button', {
         name: 'Preparation, Espresso Machine',
@@ -209,16 +209,20 @@ test.describe(() => {
   }) => {
     await addPreparationMethod(page, 'Espresso Machine');
     await openAddBrew(page);
+    await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
     const pressure = page.getByRole('button', {
       name: /^Pressure .*Set pressure to zero/,
     });
     await expect(pressure).toBeVisible();
     await expect(pressure).toHaveAttribute('tabindex', '0');
 
-    await pressure.focus();
-    await page.keyboard.press('Enter');
-    await page.keyboard.press(' ');
-    await expect(pressure).toBeFocused();
+    // The graph draws its tiles anew shortly after the switch of the method.
+    await expect(async () => {
+      await pressure.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press(' ');
+      await expect(pressure).toBeFocused({ timeout: 1000 });
+    }).toPass();
   });
 
   // The fixture fails the test on any page or console error, e.g. from the

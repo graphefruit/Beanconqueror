@@ -190,8 +190,12 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
     addSanremo(data);
   });
 
-  // A new brew opens with the method that sorts first.
+  // A new brew opens with the method used last, the V60.
   await openAdd(page);
+  await expect(
+    page.getByRole('button', { name: 'Preparation, V60' }),
+  ).toBeVisible();
+  await chooseMethod(page, 'Portafilter');
   await expect(
     page.getByRole('button', { name: 'Preparation, Portafilter' }),
   ).toBeVisible();
@@ -427,8 +431,8 @@ test('the parameters of a method hide its fields but keep graph and timer until 
     await expect(brewField(page, 'Vessel weight')).toBeVisible();
   };
 
-  // Kalita Wave sorts before the V60, so a new brew opens with it.
   await openAdd(page);
+  await chooseMethod(page, 'Kalita Wave');
   await expect(
     page.getByRole('button', { name: 'Preparation, Kalita Wave' }),
   ).toBeVisible();
@@ -437,7 +441,8 @@ test('the parameters of a method hide its fields but keep graph and timer until 
   await expectGlobalParameters();
   await chooseMethod(page, 'Kalita Wave');
   await expectOwnParameters();
-  await cancelForm(page, false);
+  // The form opened with the V60, used last.
+  await cancelForm(page, true);
 
   await openForm(page, () => brewAction(page, 'Edit'));
   await expectGlobalParameters();

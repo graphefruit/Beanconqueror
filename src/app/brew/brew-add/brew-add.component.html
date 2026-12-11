@@ -1,5 +1,5 @@
 <ion-header>
-  <app-header [title]="'ADD_BREW' | translate">
+  <app-header [title]="title | translate">
     <app-header-dismiss-button header-slot="start" (dismissed)="confirmDismiss()" />
     <brew-device-chip header-slot="end" [device]="brewBrewing?.brewBrewingPreparationDeviceEl" />
     @if(brewBrewing?.graph()?.uiSmartScaleConnected && brewBrewing?.graph()?.uiSmartScaleSupportsTaring) {
