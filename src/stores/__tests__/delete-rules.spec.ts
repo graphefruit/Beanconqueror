@@ -1,6 +1,7 @@
 import {
   beansRoastedFrom,
   brewsDeletedWith,
+  deleteBeanQuestion,
   deleteQuestion,
   StoredEntry,
   uuidsWhere,
@@ -68,7 +69,31 @@ describe('delete rules', () => {
     [30000, 'DELETE_MILL_QUESTION_OTHER'],
   ] as const) {
     it(`asks with ${key} for ${count} brews`, () => {
-      expect(deleteQuestion('DELETE_MILL_QUESTION', count)).toBe(key);
+      expect(deleteQuestion('DELETE_MILL_QUESTION', count, 'en')).toBe(key);
     });
   }
+
+  it('chooses the plural form of the language', () => {
+    expect(deleteQuestion('DELETE_MILL_QUESTION', 22, 'pl')).toBe(
+      'DELETE_MILL_QUESTION_FEW',
+    );
+    expect(deleteQuestion('DELETE_MILL_QUESTION', 5, 'ru')).toBe(
+      'DELETE_MILL_QUESTION_MANY',
+    );
+  });
+
+  it('asks without brews with _NONE, also where 0 counts as one', () => {
+    expect(deleteQuestion('DELETE_MILL_QUESTION', 0, 'fr')).toBe(
+      'DELETE_MILL_QUESTION_NONE',
+    );
+  });
+
+  it('asks for a bean in the plural form of the language', () => {
+    expect(
+      deleteBeanQuestion('DELETE_BEAN_QUESTION', { deleted: 2, kept: 2 }, 'ru'),
+    ).toEqual([
+      { key: 'DELETE_BEAN_QUESTION_FEW', params: { count: 2 } },
+      { key: 'DELETE_BEAN_KEEPS_BREWS_FEW', params: { count: 2 } },
+    ]);
+  });
 });

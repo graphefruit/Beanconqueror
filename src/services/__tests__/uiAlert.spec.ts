@@ -344,7 +344,7 @@ describe('UIAlert database dialog', () => {
       alerts[0].options.buttons.map(
         (_button: { text: string }) => _button.text,
       ),
-    ).toEqual(['RELOAD_APP']);
+    ).toEqual(['IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON']);
   });
 
   it('also offers to choose a backup and resolves once that is pressed', async () => {
@@ -355,7 +355,7 @@ describe('UIAlert database dialog', () => {
     await drainMicrotasks();
 
     const [reload, chooseBackup] = alerts[0].options.buttons;
-    expect(reload.text).toBe('RELOAD_APP');
+    expect(reload.text).toBe('IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON');
     expect(chooseBackup.text).toBe('CHOOSE_BACKUP');
     // The alert closes by itself for a button without a handler.
     expect(chooseBackup.handler).toBeUndefined();

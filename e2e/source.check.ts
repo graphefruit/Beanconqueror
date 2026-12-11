@@ -190,25 +190,29 @@ function translatedExpressions(code: string): string[] {
 const KEY_PROPERTY =
   /\b\w*(?:[kK]ey|[lL]abel|[tT]itle|[tT]ext|[mM]essage|[hH]int|[dD]escription|[hH]eading)\s*:\s*/g;
 
+/** The plural forms of `src/stores/core/plural-key.ts`: e2e imports nothing from src. */
+const PLURAL_FORMS = ['_ONE', '_TWO', '_FEW', '_MANY', '_OTHER'];
+
 /**
  * Functions that append an ending to the key they are given, with the
  * endings: they choose the plural form at run time.
  */
 const KEY_COMPOSERS: Readonly<Record<string, readonly string[]>> = {
-  deleteQuestion: ['_NONE', '_ONE', '_OTHER'],
-  deleteBeanQuestion: ['_NONE', '_ONE', '_OTHER'],
-  countLine: ['_COUNT_ONE', '_COUNT_OTHER'],
+  pluralKey: PLURAL_FORMS,
+  deleteQuestion: ['_NONE', ...PLURAL_FORMS],
+  deleteBeanQuestion: ['_NONE', ...PLURAL_FORMS],
+  countLine: PLURAL_FORMS.map((form) => `_COUNT${form}`),
 };
 
 /**
- * Every key that can be found in the source without running it, as
- * `[key, isPrefix]`: in translated template expressions, in the first
- * argument of `translate.instant`/`get`/`stream` and of the message calls,
- * as the text value of key, label or title properties, and given to the
- * `KEY_COMPOSERS` with each of their endings. Keys put together from a prefix
- * and a value (`'BEAN_MIX_' + …`) give their prefix.
+ * The keys given to the `KEY_COMPOSERS`, with each of their endings, and the
+ * code with those arguments blanked out: they are no keys of their own for
+ * the calls around them.
  */
-function keysUsed(source: string): [string, boolean][] {
+function composedKeys(source: string): {
+  keys: [string, boolean][];
+  code: string;
+} {
   const keys: [string, boolean][] = [];
   let code = source;
   for (const [composer, endings] of Object.entries(KEY_COMPOSERS)) {
@@ -216,18 +220,42 @@ function keysUsed(source: string): [string, boolean][] {
       const start = match.index + match[0].length;
       const argument = firstArgument(source, start);
       for (const [key, prefix] of quotedKeys(argument)) {
+        // A prefix is completed by a value first, then by the ending.
         keys.push(
-          ...endings.map((ending): [string, boolean] => [key + ending, prefix]),
+          ...(prefix
+            ? [[key, true] as [string, boolean]]
+            : endings.map((ending): [string, boolean] => [
+                key + ending,
+                false,
+              ])),
         );
       }
-      // Its argument is no key of its own for the calls around it.
       code =
         code.slice(0, start) +
         ' '.repeat(argument.length) +
         code.slice(start + argument.length);
     }
   }
-  keys.push(...translatedExpressions(code).flatMap(quotedKeys));
+  // The pipe of the same name: `'BEAN_AGE.DAYS' | pluralKey: days | translate`.
+  code = code.replace(
+    /(['"])([A-Z][A-Z0-9_.]*)\1(?=\s*\|\s*pluralKey\b)/g,
+    (quoted: string, _quote: string, key: string) => {
+      keys.push(
+        ...PLURAL_FORMS.map((form): [string, boolean] => [key + form, false]),
+      );
+      return ' '.repeat(quoted.length);
+    },
+  );
+  return { keys, code };
+}
+
+/**
+ * The keys in translated template expressions, in the first argument of
+ * `translate.instant`/`get`/`stream` and of the message calls, and as the
+ * text value of key, label or title properties.
+ */
+function plainKeys(code: string): [string, boolean][] {
+  const keys = translatedExpressions(code).flatMap(quotedKeys);
   for (const match of code.matchAll(
     /translate\.(?:instant|get|stream)\(|\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(/g,
   )) {
@@ -243,6 +271,16 @@ function keysUsed(source: string): [string, boolean][] {
     keys.push(...quotedKeys(value?.[0] ?? ''));
   }
   return keys;
+}
+
+/**
+ * Every key that can be found in the source without running it, as
+ * `[key, isPrefix]`. Keys put together from a prefix and a value
+ * (`'BEAN_MIX_' + …`) give their prefix.
+ */
+function keysUsed(source: string): [string, boolean][] {
+  const { keys, code } = composedKeys(source);
+  return [...keys, ...plainKeys(code)];
 }
 
 describe('texts in the source', () => {
@@ -272,9 +310,55 @@ describe('texts in the source', () => {
     assert.deepEqual(keys.sort(), ['A.INNER', 'A.OUTER']);
   });
 
+  test('keys given to pluralKey are found with each plural form', () => {
+    const keys = keysUsed(
+      `pluralKey('A.CALL', n, language); {{ 'A.PIPE' | pluralKey: n | translate: { count: n } }}`,
+    ).map(([key]) => key);
+    assert.deepEqual(
+      keys.sort(),
+      PLURAL_FORMS.flatMap((form) => [`A.CALL${form}`, `A.PIPE${form}`]).sort(),
+    );
+  });
+
   // Lokalise starts from the English keys; German is kept by hand alongside.
   test('English and German have the same keys', () => {
     assert.deepEqual([...KEYS_OF.de].sort(), [...KEYS_OF.en].sort());
+  });
+
+  // Lokalise shows each form as a key of its own; a language fills the forms it needs.
+  test('plural groups are complete in English and German', () => {
+    const incomplete: string[] = [];
+    for (const key of KEYS_OF.en) {
+      if (!key.endsWith('_OTHER')) {
+        continue;
+      }
+      const group = key.slice(0, -'_OTHER'.length);
+      for (const language of ['en', 'de'] as const) {
+        for (const form of PLURAL_FORMS) {
+          if (!KEYS_OF[language].has(group + form)) {
+            incomplete.push(`${group}${form} (${language})`);
+          }
+        }
+      }
+    }
+    assert.deepEqual(incomplete, []);
+  });
+
+  test('a plural form is chosen by pluralKey, not by hand', () => {
+    const byHand: string[] = [];
+    for (const { path, text } of sources(/\.(html|ts)$/)) {
+      const source = withoutComments(text);
+      for (const match of source.matchAll(/===\s*1\s*\?\s*['"`][A-Z]/g)) {
+        byHand.push(`${path}: ${source.slice(match.index, match.index + 30)}`);
+      }
+      for (const [key] of plainKeys(composedKeys(source).code)) {
+        const group = key.replace(/_(?:ONE|TWO|FEW|MANY|OTHER)$|_$/, '');
+        if (group !== key && KEYS_OF.en.has(`${group}_OTHER`)) {
+          byHand.push(`${path}: ${key}`);
+        }
+      }
+    }
+    assert.deepEqual([...new Set(byHand)], []);
   });
 
   test('messages for users are keys, not fixed English text', () => {

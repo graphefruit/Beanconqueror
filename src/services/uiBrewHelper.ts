@@ -192,7 +192,7 @@ export class UIBrewHelper {
     if (this.canBrew() === false) {
       this.uiAlert.presentCustomPopover(
         'CANT_START_NEW_BREW_TITLE',
-        'CANT_START_NEW_BREW_DESCRIPTION',
+        'CANT_START_NEW_BREW_WHERE_TO_ADD_MESSAGE',
         'UNDERSTOOD',
       );
       return false;

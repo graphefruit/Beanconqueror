@@ -11,7 +11,7 @@ import {
 const texts: Record<string, string> = {
   'A11Y.CHART': 'Diagramm',
   'A11Y.CHART_NO_DATA': 'Keine Daten',
-  'A11Y.CHART_RANGE':
+  'A11Y.CHART_RANGE_OTHER':
     '{{count}} Werte von {{first}} bis {{last}}, Höchstwert {{max}} ({{maxLabel}}), Tiefstwert {{min}} ({{minLabel}})',
 };
 

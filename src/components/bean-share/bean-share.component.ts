@@ -102,6 +102,7 @@ export class BeanShareComponent implements OnInit {
 
   protected readonly card = computed(() => {
     const settings = this.settingsStorage.getSettings();
+    const language = this.translate.getCurrentLang() ?? 'en';
     return beanShareCard({
       bean: this.bean(),
       listParameters: settings.bean_visible_list_view_parameters,
@@ -111,10 +112,10 @@ export class BeanShareComponent implements OnInit {
       ),
       usage: this.usage(),
       now: Date.now(),
+      language,
       formatDate: (date) =>
         this.formatDate.transform(date, [settings.date_format]) as string,
-      formatNumber: (value) =>
-        numberText(value, this.translate.getCurrentLang() ?? 'en', { max: 2 }),
+      formatNumber: (value) => numberText(value, language, { max: 2 }),
       t: this.t,
     });
   });

@@ -664,8 +664,8 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     );
 
     expect(showInfoToast.calls.allArgs()).toEqual([
-      ['TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY'],
-      ['TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY'],
+      ['TOAST_PREPARATION_MACHINE_TURN_ON_FAILED_NETWORK'],
+      ['TOAST_PREPARATION_MACHINE_TURN_OFF_FAILED_NETWORK'],
     ]);
     expect(logError.calls.allArgs()).toEqual([
       ['Preparation - could not turn the machine on', failure],
@@ -680,7 +680,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
     await component.turnOnMachine();
 
     expect(showInfoToast).toHaveBeenCalledOnceWith(
-      'TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY',
+      'TOAST_PREPARATION_MACHINE_TURN_ON_FAILED_NETWORK',
     );
     expect(logError).toHaveBeenCalledTimes(1);
   });
@@ -698,7 +698,7 @@ describe('PreparationInformationCardComponent - actions on a stored method', () 
 
     expect(showInfoToast.calls.allArgs()).toEqual([
       ['TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY'],
-      ['TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY'],
+      ['TOAST_PREPARATION_MACHINE_TURN_OFF_FAILED_NETWORK'],
     ]);
     expect(logError).not.toHaveBeenCalled();
   });

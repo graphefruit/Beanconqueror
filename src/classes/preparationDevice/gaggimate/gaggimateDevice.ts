@@ -1,7 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 
 import { CapacitorHttp, HttpResponse } from '@capacitor/core';
-import { padStart } from 'lodash';
 import moment from 'moment';
 
 import { IGaggimateParams } from '../../../interfaces/preparationDevices/gaggimate/iGaggimateParams';
@@ -237,7 +236,7 @@ export class GaggimateDevice extends PreparationDevice {
 
   public async getShotSlog(id: number) {
     const response = await fetch(
-      this.connectionURL + `/api/history/${padStart(String(id), 6, '0')}.slog`,
+      this.connectionURL + `/api/history/${String(id).padStart(6, '0')}.slog`,
     );
 
     const buffer = await response.arrayBuffer();

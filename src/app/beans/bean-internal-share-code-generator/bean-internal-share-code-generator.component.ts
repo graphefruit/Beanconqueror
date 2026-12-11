@@ -28,7 +28,6 @@ import { addIcons } from 'ionicons';
 import { clipboardOutline, download } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import QRCode from 'qrcode';
 
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import { SelectLabelDirective } from '../../../directive/select-label.directive';
@@ -102,11 +101,22 @@ export class BeanInternalShareCodeGeneratorComponent {
       if (!data) {
         return;
       }
-      QRCode.toDataURL(data, { errorCorrectionLevel: 'L' }).then(
-        (url) => this.imageSrc.set(url),
-        (error: unknown) => this.uiLog.error('QR code not drawn', error),
-      );
+      void this.drawQrCode(data);
     });
+  }
+
+  private async drawQrCode(data: string): Promise<void> {
+    try {
+      // Loaded on demand: the encoder is only needed here, not at app start.
+      const QRCode = (await import('qrcode')).default;
+      const url: string = await QRCode.toDataURL(data, {
+        errorCorrectionLevel: 'L',
+      });
+      this.imageSrc.set(url);
+    } catch (error) {
+      this.uiLog.error('QR code not drawn', error);
+      void this.uiAlert.showMessageWithDetails('ERROR_OCCURED', error);
+    }
   }
 
   public async ionViewDidEnter(): Promise<void> {

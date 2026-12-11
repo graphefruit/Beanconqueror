@@ -127,7 +127,7 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
     true,
     `${source.formatNumber(brew.grind_weight)}gr / ${source.formatNumber(quantity)}${brewQuantityTypeName(unit)} (${texts.ratio})`,
   );
-  add('BREW_BEAN_SHARES', true, source.beans?.shares, true);
+  add('BREW_BEAN_PART_AMOUNTS', true, source.beans?.shares, true);
   add(
     'BREW_DATA_TIME',
     brew.brew_time > 0 && visible('brew_time'),

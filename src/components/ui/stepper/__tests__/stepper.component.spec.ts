@@ -80,7 +80,7 @@ describe('StepperComponent', () => {
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
-      STEPPER: { OFF: 'Aus' },
+      STEPPER: { VALUE_OFF: 'Aus' },
       A11Y: {
         STEPPER_DECREASE: '{{name}} {{value}}, verringern',
         STEPPER_INCREASE: '{{name}} {{value}}, erhöhen',
