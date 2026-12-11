@@ -302,6 +302,21 @@ describe('CoffeeBluetoothDevicesService devices', () => {
     );
   });
 
+  it('lets the scale end its notifications before it disconnects, while it is still connected', async () => {
+    const order: string[] = [];
+    const scale = new FakeScale();
+    spyOn(scale, 'disconnectTriggered').and.callFake(() => order.push('scale'));
+    globalScope.ble.withPromises.disconnect.and.callFake(async () => {
+      order.push('ble');
+    });
+    service.scale = scale;
+
+    expect(await service.disconnect('scale', false)).toBeTrue();
+
+    expect(order).toEqual(['scale', 'ble']);
+    expect(state.scaleConnected()).toBeFalse();
+  });
+
   it('reports a disconnect that failed and keeps the device', async () => {
     globalScope.ble.withPromises.disconnect.and.rejectWith('Peripheral busy');
     const scale = new FakeScale();
@@ -926,6 +941,23 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
       ]);
       expect(deviceState.scaleSearch()).toEqual({ id: E, state: 'connected' });
       expect(service.scaleTarget()).toBe(E);
+    }),
+  );
+
+  it(
+    'shows the connection message as before, but says it as the scale row and the scale page do, so it is heard once',
+    withMockClock(async () => {
+      settings['bluetooth_devices_show_connection_messages'] = true;
+      const showInfoToast = spyOn(TestBed.inject(UIToast), 'showInfoToast');
+      const { result } = await connectEspresso();
+      last(E).connected({ id: E, name: 'LUNAR-0E', characteristics: [] });
+      await result;
+
+      expect(showInfoToast).toHaveBeenCalledOnceWith(
+        `SCALE.CONNECTED_SUCCESSFULLY - LUNAR-0E / ${E}`,
+        false,
+        'LUNAR-0E, BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
+      );
     }),
   );
 
