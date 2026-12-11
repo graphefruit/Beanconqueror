@@ -17,6 +17,7 @@ describe('PreparationActionRunner', () => {
   let brews: number;
   let backedUp: boolean;
   let stored: boolean;
+  let answer: 'YES' | 'NO';
   let runner: PreparationActionRunner;
 
   function step<T>(name: string, result: () => T) {
@@ -32,6 +33,7 @@ describe('PreparationActionRunner', () => {
     brews = 0;
     backedUp = true;
     stored = true;
+    answer = 'YES';
     const commands = jasmine.createSpyObj<PreparationCommands>(
       'PreparationCommands',
       ['archive', 'unarchive', 'saveTool', 'deleteTool'],
@@ -75,8 +77,13 @@ describe('PreparationActionRunner', () => {
     toast.announceUndone.and.callFake(() => steps.push('undone said'));
     const alert = jasmine.createSpyObj<UIAlert>('UIAlert', [
       'showMessage',
+      'showConfirm',
       'withLoadingSpinner',
     ]);
+    alert.showConfirm.and.callFake((key, title, translate, params) => {
+      steps.push(`asked ${key} ${params?.name as string}`);
+      return Promise.resolve(answer);
+    });
     alert.showMessage.and.callFake((key) => {
       steps.push(`message ${key}`);
       return Promise.resolve();
@@ -160,7 +167,7 @@ describe('PreparationActionRunner', () => {
     ]);
   });
 
-  it('backs up before deleting a method without brews, then deletes after Undo is gone', async () => {
+  it('asks, then backs up before deleting a method without brews, then deletes after Undo is gone', async () => {
     const hidden = jasmine.createSpy('hidden');
 
     expect(
@@ -168,15 +175,29 @@ describe('PreparationActionRunner', () => {
     ).toBe('deleted');
 
     expect(steps).toEqual([
+      'asked DELETE_NAMED_QUESTION V60 02',
       'spinner',
       'backup',
       'track PREPARATION DELETE',
       'undo offered PREPARATION_DELETED_UNDO V60 02',
+      'spinner',
       'delete',
       'filters reset',
     ]);
     expect(hidden).toHaveBeenCalledTimes(1);
     expect(runner.hidden().size).toBe(0);
+  });
+
+  it('neither backs up nor deletes a method without brews when the plain question is declined', async () => {
+    answer = 'NO';
+    const hidden = jasmine.createSpy('hidden');
+
+    expect(
+      await runner.delete(V60, () => Promise.resolve('delete'), hidden),
+    ).toBe('cancelled');
+
+    expect(steps).toEqual(['asked DELETE_NAMED_QUESTION V60 02']);
+    expect(hidden).not.toHaveBeenCalled();
   });
 
   it('keeps the method hidden only while Undo is offered', async () => {
@@ -204,6 +225,7 @@ describe('PreparationActionRunner', () => {
     );
 
     expect(steps).toEqual([
+      'asked DELETE_NAMED_QUESTION V60 02',
       'spinner',
       'backup',
       'message DELETE_BACKUP_FAILED',
@@ -305,6 +327,7 @@ describe('PreparationActionRunner', () => {
         'backup',
         'track PREPARATION TOOL_DELETED',
         'undo offered PREPARATION_TOOL_DELETED_UNDO Paper',
+        'spinner',
         'tool deleted p1 t1',
         'filters reset',
       ]);

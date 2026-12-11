@@ -282,6 +282,20 @@ export async function dialogsClosed(page: Page): Promise<void> {
   await expect(page.locator(HIDDEN_PAGE)).toHaveCount(0);
 }
 
+/** Answers the question "Delete “name”?" asked before an entry without brews is deleted. */
+export async function answerDeleteQuestion(
+  page: Page,
+  name: string,
+  answer: 'Yes' | 'No',
+): Promise<void> {
+  await page
+    .getByRole('alertdialog')
+    .filter({ hasText: `Delete “${name}”?` })
+    .getByRole('button', { name: answer })
+    .click();
+  await dialogsClosed(page);
+}
+
 /** The filter of a segment as the app stores it when nothing is filtered. */
 export const NO_BEAN_FILTER = {
   favourite: false,

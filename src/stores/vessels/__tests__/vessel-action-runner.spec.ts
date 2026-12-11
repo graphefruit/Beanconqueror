@@ -100,7 +100,7 @@ describe('VesselActionRunner', () => {
 
     expect(ask).not.toHaveBeenCalled();
     expect(steps).toEqual([
-      'asked VESSEL.DELETE_QUESTION SURE_QUESTION Carafe',
+      'asked DELETE_NAMED_QUESTION SURE_QUESTION Carafe',
       'undo offered VESSEL.DELETED_UNDO Carafe',
       'delete',
     ]);

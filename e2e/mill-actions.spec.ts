@@ -1,7 +1,11 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, NO_BEAN_FILTER } from './support/beans';
+import {
+  answerDeleteQuestion,
+  dialogsClosed,
+  NO_BEAN_FILTER,
+} from './support/beans';
 import { sheetEntryNames } from './support/list-cards';
 import { localDateTime } from './support/local-time';
 import {
@@ -205,7 +209,7 @@ test('restoring an archived grinder brings it back to the current ones', async (
     .toBe(false);
 });
 
-test('a grinder without brews is deleted without a question once Undo is gone', async ({
+test('a grinder without brews is deleted after the plain question once Undo is gone', async ({
   page,
 }) => {
   const data = createMillDataSet();
@@ -213,8 +217,11 @@ test('a grinder without brews is deleted without a question once Undo is gone', 
   const unused = data.MILL.find((mill) => mill.name === MILLS.unused)!;
 
   await millAction(page, MILLS.unused, 'Delete');
+  await answerDeleteQuestion(page, MILLS.unused, 'No');
+  await expect.poll(() => millNames(page)).toContain(MILLS.unused);
 
-  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await millAction(page, MILLS.unused, 'Delete');
+  await answerDeleteQuestion(page, MILLS.unused, 'Yes');
   await expect(toast(page, `“${MILLS.unused}” deleted`)).toBeVisible();
   expect(await millNames(page)).toEqual([MILLS.electric, MILLS.hand]);
   // Nothing is deleted while Undo is offered.
@@ -240,6 +247,7 @@ test('Undo keeps a grinder that was to be deleted', async ({ page }) => {
   await startWithMills(page, data);
 
   await millAction(page, MILLS.unused, 'Delete');
+  await answerDeleteQuestion(page, MILLS.unused, 'Yes');
   await toastButton(page, `“${MILLS.unused}” deleted`, 'Undo').click();
 
   await expect.poll(() => millNames(page)).toContain(MILLS.unused);
