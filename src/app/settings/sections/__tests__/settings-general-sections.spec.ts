@@ -1,11 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 
+import { CapgoLLM } from '@capgo/capacitor-llm';
+import { CapgoLLMWeb } from '@capgo/capacitor-llm/dist/esm/web';
 import { Subject } from 'rxjs';
 
 import { AI_PROVIDER_ENUM } from '../../../../enums/settings/aiProvider';
 import { VISUALIZER_SERVER_ENUM } from '../../../../enums/settings/visualizerServer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../../enums/settings/webhookAuthType';
 import { environment } from '../../../../environments/environment';
+import {
+  GEMINI_NANO,
+  GeminiNano,
+} from '../../../../services/aiBeanImport/gemini-nano';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -611,9 +617,24 @@ describe('settings sections of the general tab', () => {
 
   describe('AI provider', () => {
     let harness: SectionHarness<SettingsAiComponent>;
+    let nano: jasmine.SpyObj<GeminiNano>;
+    let appleReadiness: jasmine.Spy;
+
+    // The plugin loads its web part on the first call, which takes longer than rendering waits.
+    beforeAll(() => CapgoLLM.getReadiness());
 
     beforeEach(() => {
-      harness = new SectionHarness(SettingsAiComponent);
+      nano = jasmine.createSpyObj<GeminiNano>('GeminiNano', {
+        status: Promise.resolve('available'),
+        download: Promise.resolve(),
+      });
+      appleReadiness = spyOn(
+        CapgoLLMWeb.prototype,
+        'getReadiness',
+      ).and.resolveTo({ readiness: 'ready' });
+      harness = new SectionHarness(SettingsAiComponent, [
+        { provide: GEMINI_NANO, useValue: nano },
+      ]);
       harness.configure();
       harness.given({
         ai_provider: AI_PROVIDER_ENUM.ANTHROPIC,
@@ -633,16 +654,97 @@ describe('settings sections of the general tab', () => {
       expect(placeholder()).toBe('claude-sonnet-4-20250514');
     });
 
-    it('offers Apple Intelligence only in the iOS app', async () => {
+    async function offeredProviders(): Promise<unknown[]> {
       await harness.render();
       await harness.choose(harness.t('AI_PROVIDER'));
-      expect(harness.offered().options.length).toBe(7);
-      harness.fixture.destroy();
+      return harness.offered().options.map(({ value }) => value);
+    }
 
+    it('offers no on-device model outside the app', async () => {
+      const offered = await offeredProviders();
+
+      expect(offered.length).toBe(7);
+      expect(offered).not.toContain(AI_PROVIDER_ENUM.APPLE_INTELLIGENCE);
+      expect(offered).not.toContain(AI_PROVIDER_ENUM.GEMINI_NANO);
+    });
+
+    it('offers Apple Intelligence on an iPhone that has it, also while it is off', async () => {
       harness.platforms = ['ios', 'capacitor'];
+      appleReadiness.and.resolveTo({
+        readiness: 'Apple Intelligence is not enabled',
+      });
+
+      const offered = await offeredProviders();
+
+      expect(offered.length).toBe(8);
+      expect(offered).toContain(AI_PROVIDER_ENUM.APPLE_INTELLIGENCE);
+    });
+
+    it('hides Apple Intelligence on iPhones without it', async () => {
+      harness.platforms = ['ios', 'capacitor'];
+      appleReadiness.and.resolveTo({
+        readiness: 'Device is not eligible for Apple Intelligence',
+      });
+
+      expect(await offeredProviders()).not.toContain(
+        AI_PROVIDER_ENUM.APPLE_INTELLIGENCE,
+      );
+    });
+
+    it('offers Gemini Nano in the Android app where the device has it', async () => {
+      harness.platforms = ['android', 'capacitor'];
+
+      const offered = await offeredProviders();
+
+      expect(offered).toContain(AI_PROVIDER_ENUM.GEMINI_NANO);
+      expect(offered).not.toContain(AI_PROVIDER_ENUM.APPLE_INTELLIGENCE);
+    });
+
+    it('offers Gemini Nano while its model still has to be downloaded', async () => {
+      harness.platforms = ['android', 'capacitor'];
+      nano.status.and.resolveTo('downloadable');
+
+      expect(await offeredProviders()).toContain(AI_PROVIDER_ENUM.GEMINI_NANO);
+    });
+
+    it('hides Gemini Nano on Android devices without it, such as a Pixel 2 XL', async () => {
+      harness.platforms = ['android', 'capacitor'];
+      nano.status.and.resolveTo('unavailable');
+
+      expect(await offeredProviders()).not.toContain(
+        AI_PROVIDER_ENUM.GEMINI_NANO,
+      );
+    });
+
+    it('hides Gemini Nano when the device cannot tell', async () => {
+      harness.platforms = ['android', 'capacitor'];
+      nano.status.and.rejectWith(new Error('AICore not installed'));
+
+      expect(await offeredProviders()).not.toContain(
+        AI_PROVIDER_ENUM.GEMINI_NANO,
+      );
+    });
+
+    it('never asks for Gemini Nano outside the Android app', async () => {
+      harness.platforms = ['ios', 'capacitor'];
+
+      expect(await offeredProviders()).not.toContain(
+        AI_PROVIDER_ENUM.GEMINI_NANO,
+      );
+      expect(nano.status).not.toHaveBeenCalled();
+    });
+
+    it('names a chosen Gemini Nano and asks for no key', async () => {
+      harness.given({ ai_provider: AI_PROVIDER_ENUM.GEMINI_NANO });
+
       await harness.render();
-      await harness.choose(harness.t('AI_PROVIDER'));
-      expect(harness.offered().options.length).toBe(8);
+
+      expect(
+        accessibleName(harness.choiceRow(harness.t('AI_PROVIDER'))),
+      ).toContain('Gemini Nano (on-device)');
+      expect(
+        harness.element.querySelector('ion-input[name="cloud_ai_api_key"]'),
+      ).toBeNull();
     });
 
     it('stores the model chosen in the list', async () => {

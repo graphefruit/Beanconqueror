@@ -1538,7 +1538,6 @@
     "AI_IMPORT_PHOTO": "Photo",
     "AI_IMPORT_NOT_AVAILABLE": "Importation via l'IA indisponible",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "L'importation via l'IA n'est disponible que sur les appareils mobiles.",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "La fonction d'importation basée sur l'IA n'est actuellement disponible que sur les appareils iOS sur lesquels Apple Intelligence est activé. La prise en charge d'Android pourrait être ajoutée lors d'une prochaine mise à jour.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "L'importation basée sur l'IA nécessite Apple Intelligence, disponible sur les appareils fonctionnant sous iOS 18.1 ou une version ultérieure. Pour activer Apple Intelligence :\n\n1. Accédez aux Réglages\n2. Appuyez sur « Apple Intelligence et Siri »\n3. Activez Apple Intelligence\n4. Attendez que le téléchargement soit terminé\n\nUne fois la fonctionnalité activée, vous pouvez revenir ici pour utiliser l'importation de grains basée sur l'IA.",
     "AI_IMPORT_ERROR": "Une erreur s'est produite lors de l'importation de l'IA. Veuillez réessayer.",
     "AI_IMPORT_STEP_CAPTURING": "Capture d'image en cours...",

@@ -10,8 +10,8 @@ import { Subject } from 'rxjs';
 import de from '../../assets/i18n/de.json';
 import en from '../../assets/i18n/en.json';
 import { Settings } from '../../classes/settings/settings';
-import { AppleIntelligenceAIBeanImportService } from '../../services/aiBeanImport/apple-intelligence-ai-bean-import.service';
 import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-bean-import.service';
+import { OnDeviceAIBeanImportService } from '../../services/aiBeanImport/on-device-ai-bean-import.service';
 import { BeanSortFilterHelperService } from '../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
 import { UIAlert } from '../../services/uiAlert';
@@ -168,7 +168,7 @@ function providers() {
       PreparationMenu,
       BeanSortFilterHelperService,
       IntentHandlerService,
-      AppleIntelligenceAIBeanImportService,
+      OnDeviceAIBeanImportService,
       CloudAIBeanImportService,
     ].map((provide) => ({ provide, useValue: {} })),
   ];

@@ -54,12 +54,12 @@ import QR_TRACKING from '../../data/tracking/qrTracking';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
-import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { BeanGroup } from '../../interfaces/bean/beanGroup';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
-import { AppleIntelligenceAIBeanImportService } from '../../services/aiBeanImport/apple-intelligence-ai-bean-import.service';
 import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-bean-import.service';
+import { OnDeviceAIBeanImportService } from '../../services/aiBeanImport/on-device-ai-bean-import.service';
+import { OnDeviceAiCapability } from '../../services/aiBeanImport/on-device-ai-capability';
 import { BeanSortFilterHelperService } from '../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
 import { NFC_PORT, NfcState } from '../../services/ports/nfc-port';
@@ -77,6 +77,10 @@ import {
 } from '../../stores/beans/bean-list-rules';
 import { scanButtonLabel } from '../../stores/beans/bean-scan-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
+import {
+  isAiImportOffered,
+  isCloudAiProvider,
+} from '../../stores/settings/ai-provider-rules';
 import {
   BeanScanComponent,
   BeanScanResult,
@@ -152,9 +156,8 @@ export class BeansPage {
   private readonly platform = inject(Platform);
   private readonly modalController = inject(ModalController);
   private readonly beanSortFilterHelper = inject(BeanSortFilterHelperService);
-  private readonly appleIntelligenceImportService = inject(
-    AppleIntelligenceAIBeanImportService,
-  );
+  private readonly onDeviceImportService = inject(OnDeviceAIBeanImportService);
+  private readonly onDeviceAi = inject(OnDeviceAiCapability);
   private readonly cloudAiBeanImportService = inject(CloudAIBeanImportService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiFileHelper = inject(UIFileHelper);
@@ -468,20 +471,13 @@ export class BeansPage {
   }
 
   private isAiImportAvailable(): boolean {
-    if (!this.platform.is('capacitor')) {
-      return false;
-    }
-
-    const settings = this.uiSettingsStorage.getSettings();
-    if (settings.ai_provider === AI_PROVIDER_ENUM.NO_PROVIDER) {
-      return false;
-    }
-
-    if (settings.ai_provider === AI_PROVIDER_ENUM.APPLE_INTELLIGENCE) {
-      return this.platform.is('ios');
-    }
-
-    return !!settings.cloud_ai_api_key && !!settings.cloud_ai_model;
+    return (
+      this.platform.is('capacitor') &&
+      isAiImportOffered(
+        this.uiSettingsStorage.getSettings(),
+        this.onDeviceAi.onDevice(),
+      )
+    );
   }
 
   public async aiImportBean() {
@@ -505,8 +501,7 @@ export class BeansPage {
         BEAN_TRACKING.ACTIONS.AI_IMPORT_START,
       );
 
-      const readiness =
-        await this.appleIntelligenceImportService.checkReadiness();
+      const readiness = await this.onDeviceImportService.checkReadiness();
       if (!readiness.ready) {
         this.uiAnalytics.trackEvent(
           BEAN_TRACKING.TITLE,
@@ -521,8 +516,7 @@ export class BeansPage {
         return;
       }
 
-      const bean =
-        await this.appleIntelligenceImportService.captureAndExtractBeanData();
+      const bean = await this.onDeviceImportService.captureAndExtractBeanData();
 
       if (bean !== null) {
         this.uiAnalytics.trackEvent(
@@ -636,8 +630,7 @@ export class BeansPage {
         BEAN_TRACKING.ACTIONS.AI_IMPORT_START,
       );
 
-      const readiness =
-        await this.appleIntelligenceImportService.checkReadiness();
+      const readiness = await this.onDeviceImportService.checkReadiness();
       if (!readiness.ready) {
         this.uiAnalytics.trackEvent(
           BEAN_TRACKING.TITLE,
@@ -672,7 +665,7 @@ export class BeansPage {
       await this.uiAlert.showLoadingSpinner('AI_IMPORT_STEP_EXTRACTING', true);
       try {
         const result =
-          await this.appleIntelligenceImportService.extractBeanDataFromImages(
+          await this.onDeviceImportService.extractBeanDataFromImages(
             data.photoPaths,
             data.attachPhotos,
           );
@@ -859,11 +852,7 @@ export class BeansPage {
   }
 
   private isCloudProvider(): boolean {
-    const settings = this.uiSettingsStorage.getSettings();
-    return (
-      settings.ai_provider !== AI_PROVIDER_ENUM.APPLE_INTELLIGENCE &&
-      settings.ai_provider !== AI_PROVIDER_ENUM.NO_PROVIDER
-    );
+    return isCloudAiProvider(this.uiSettingsStorage.getSettings().ai_provider);
   }
 
   private async __saveBeanFilter() {

@@ -26,8 +26,8 @@ import { IBean } from '../../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../../interfaces/bean/iBeanPageSort';
 import type { ServerBean } from '../../../models/bean/serverBean';
-import { AppleIntelligenceAIBeanImportService } from '../../../services/aiBeanImport/apple-intelligence-ai-bean-import.service';
 import { CloudAIBeanImportService } from '../../../services/aiBeanImport/cloud-ai-bean-import.service';
+import { OnDeviceAIBeanImportService } from '../../../services/aiBeanImport/on-device-ai-bean-import.service';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { IntentHandlerService } from '../../../services/intentHandler/intent-handler.service';
 import { NFC_PORT } from '../../../services/ports/nfc-port';
@@ -167,7 +167,7 @@ describe('BeansPage', () => {
         ...[
           UIBeanHelper,
           ModalController,
-          AppleIntelligenceAIBeanImportService,
+          OnDeviceAIBeanImportService,
           CloudAIBeanImportService,
           UIAlert,
           UIFileHelper,

@@ -14,7 +14,6 @@ import {
   IonList,
   IonTextarea,
   ModalController,
-  Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { listOutline } from 'ionicons/icons';
@@ -28,6 +27,11 @@ import {
   ChoiceOption,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
+import { OnDeviceAiCapability } from '../../../services/aiBeanImport/on-device-ai-capability';
+import {
+  isAiProviderOffered,
+  isCloudAiProvider,
+} from '../../../stores/settings/ai-provider-rules';
 import {
   aiProviderChange,
   modelPlaceholder,
@@ -42,6 +46,7 @@ const PROVIDERS: readonly ChoiceOption<AI_PROVIDER_ENUM>[] = [
     value: AI_PROVIDER_ENUM.APPLE_INTELLIGENCE,
     label: 'AI_PROVIDER_APPLE_INTELLIGENCE',
   },
+  { value: AI_PROVIDER_ENUM.GEMINI_NANO, label: 'AI_PROVIDER_GEMINI_NANO' },
   { value: AI_PROVIDER_ENUM.OPENAI, label: 'AI_PROVIDER_OPENAI' },
   { value: AI_PROVIDER_ENUM.GOOGLE, label: 'AI_PROVIDER_GOOGLE' },
   { value: AI_PROVIDER_ENUM.ANTHROPIC, label: 'AI_PROVIDER_ANTHROPIC' },
@@ -70,23 +75,25 @@ const PROVIDERS: readonly ChoiceOption<AI_PROVIDER_ENUM>[] = [
 })
 export class SettingsAiComponent {
   private readonly modalCtrl = inject(ModalController);
-  private readonly platform = inject(Platform);
   private readonly translate = inject(TranslateService);
   private readonly openChoice = openChoice();
 
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
   protected readonly aiProviderEnum = AI_PROVIDER_ENUM;
-  private readonly isAppleIntelligenceAvailable =
-    this.platform.is('ios') && this.platform.is('capacitor');
-  /** Apple Intelligence only on iOS; a stored choice still shows its name. */
-  private readonly providers = PROVIDERS.filter(
-    ({ value }) =>
-      value !== AI_PROVIDER_ENUM.APPLE_INTELLIGENCE ||
-      this.isAppleIntelligenceAvailable,
-  );
+  private readonly onDeviceAi = inject(OnDeviceAiCapability);
+  /** On-device models only where the device has them; a stored choice still shows its name. */
+  private readonly providers = computed(() => {
+    const onDevice = this.onDeviceAi.onDevice();
+    return PROVIDERS.filter(({ value }) =>
+      isAiProviderOffered(value, onDevice),
+    );
+  });
   protected readonly providerLabel = computed(() =>
     choiceLabel(PROVIDERS, this.settings().ai_provider),
+  );
+  protected readonly cloudAi = computed(() =>
+    isCloudAiProvider(this.settings().ai_provider),
   );
   protected readonly modelPlaceholder = computed(() =>
     modelPlaceholder(this.settings().ai_provider),
@@ -100,7 +107,7 @@ export class SettingsAiComponent {
     const current = this.settings().ai_provider;
     const provider = await this.openChoice(
       this.translate.instant('AI_PROVIDER'),
-      this.providers,
+      this.providers(),
       current,
     );
     if (provider !== undefined && provider !== current) {

@@ -1538,7 +1538,6 @@
     "AI_IMPORT_PHOTO": "Zdjęcie",
     "AI_IMPORT_NOT_AVAILABLE": "Import AI niedostępny",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "Import oparty na sztucznej inteligencji jest dostępny wyłącznie na urządzeniach mobilnych.",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "Funkcja importu oparta na sztucznej inteligencji jest obecnie dostępna wyłącznie na urządzeniach z systemem iOS, na których włączono funkcję Apple Intelligence. Obsługa systemu Android może zostać dodana w przyszłej aktualizacji.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "Import oparty na sztucznej inteligencji wymaga funkcji Apple Intelligence, dostępnej na urządzeniach z systemem iOS 18.1 lub nowszym. Aby włączyć funkcję Apple Intelligence:\n\n1. Przejdź do Ustawień\n2. Kliknij „Inteligencja Apple i Siri”\n3. Włącz Apple Intelligence\n4. Poczekaj na zakończenie pobierania\n\nPo włączeniu możesz tu wrócić i skorzystać z importu beanów opartego na sztucznej inteligencji.",
     "AI_IMPORT_ERROR": "Wystąpił błąd podczas importowania AI. Spróbuj ponownie.",
     "AI_IMPORT_STEP_CAPTURING": "Przechwytywanie obrazu...",

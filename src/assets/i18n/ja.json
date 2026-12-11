@@ -1538,7 +1538,6 @@
     "AI_IMPORT_PHOTO": "写真",
     "AI_IMPORT_NOT_AVAILABLE": "AI インポートは利用できません",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "AI ベースのインポートはモバイルデバイスのみで利用できます。",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "AI ベースのインポートは現在、Apple Intelligence が有効な iOS デバイスのみで利用できます。Android のサポートは今後追加される可能性があります。",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "AI ベースのインポートには Apple Intelligence が必要です（iOS 18.1+ 対応デバイス）。有効化するには:\n\n1. 設定を開く\n2.「Apple Intelligence と Siri」をタップ\n3. Apple Intelligence を有効化\n4. 設定を完了してアプリを再起動",
     "AI_IMPORT_ERROR": "AI インポート中にエラーが発生しました。もう一度お試しください。",
     "AI_IMPORT_STEP_CAPTURING": "画像を撮影中...",

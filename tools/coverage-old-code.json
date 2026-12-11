@@ -84,7 +84,6 @@
   "src/main.ts",
   "src/mapper/bean/beanMapper.ts",
   "src/popover/datetime-popover/datetime-popover.component.ts",
-  "src/services/aiBeanImport/apple-intelligence-ai-bean-import.service.ts",
   "src/services/aiBeanImport/camera-ocr.service.ts",
   "src/services/aiBeanImport/cloud-ai-bean-import.service.ts",
   "src/services/aiBeanImport/field-extraction.service.ts",

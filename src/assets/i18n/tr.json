@@ -1538,7 +1538,6 @@
     "AI_IMPORT_PHOTO": "Fotoğraf",
     "AI_IMPORT_NOT_AVAILABLE": "Yapay Zeka İçe Aktarımı Kullanılamıyor",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "Yapay zeka tabanlı içe aktarma özelliği yalnızca mobil cihazlarda mevcuttur.",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "Yapay zeka tabanlı içe aktarma özelliği şu anda yalnızca Apple Intelligence özelliği etkinleştirilmiş iOS cihazlarda kullanılabilir. Android desteği gelecekteki bir güncellemede eklenebilir.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "Yapay zeka tabanlı içe aktarma için, iOS 18.1 ve üzeri cihazlarda bulunan Apple Intelligence özelliği gereklidir. Apple Intelligence'ı etkinleştirmek için:\n\n1. Ayarlara gidin.\n2. 'Apple Intelligence & Siri' seçeneğine dokunun.\n3. Apple Intelligence'ı Etkinleştirin\n4. İndirme işleminin tamamlanmasını bekleyin.\n\nEtkinleştirdikten sonra, yapay zeka tabanlı veri içe aktarma özelliğini kullanmak için buraya geri dönebilirsiniz.",
     "AI_IMPORT_ERROR": "Yapay zeka içe aktarma sırasında bir hata oluştu. Lütfen tekrar deneyin.",
     "AI_IMPORT_STEP_CAPTURING": "Görüntü yakalanıyor...",

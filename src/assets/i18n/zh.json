@@ -1538,7 +1538,6 @@
     "AI_IMPORT_PHOTO": "照片",
     "AI_IMPORT_NOT_AVAILABLE": "不能使用AI汇入",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "基于 AI 的汇入功能仅限于移动装置使用。",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "目前，基于 AI 的汇入功能仅适用于已启用 Apple Intelligence 的 iOS 设备。未来的更新可能会支持 Android。",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "基于 AI 的汇入功能需使用 Apple Intelligence，此功能可在 iOS 18.1 及以上版本的设备上使用。要启用 Apple Intelligence：\n\n进入“设置”\n轻点“Apple Intelligence 与 Siri”\n启用 Apple Intelligence\n等待下载完成\n启用后，您可以返回此处使用基于 AI 的咖啡豆汇入功能。",
     "AI_IMPORT_ERROR": "使用AI 汇入時发生错误。请重试。",
     "AI_IMPORT_STEP_CAPTURING": "正在拍摄图像……",

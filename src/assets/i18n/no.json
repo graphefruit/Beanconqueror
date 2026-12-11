@@ -1538,7 +1538,6 @@
     "AI_IMPORT_PHOTO": "Bilde",
     "AI_IMPORT_NOT_AVAILABLE": "KI-import er ikke tilgjengelig",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "KI-basert import er bare tilgjengelig på mobile enheter.",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "KI-basert import er for øyeblikket bare tilgjengelig på iOS-enheter med Apple Intelligence aktivert. Android-støtte kan legges til i en fremtidig oppdatering.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "KI-basert import krever Apple Intelligence, som er tilgjengelig på iOS 18.1+-enheter. Slik aktiverer du Apple Intelligence:\n\n1. Gå til Innstillinger\n2. Trykk på «Apple Intelligence og Siri»\n3. Aktiver Apple Intelligence\n4. Vent til nedlastingen er fullført\n\nEtter aktivering returner hit for å aktivere KI-basert bønneimport.",
     "AI_IMPORT_ERROR": "Det oppsto en feil under KI-importen. Prøv på nytt.",
     "AI_IMPORT_STEP_CAPTURING": "Tar bilde...",
