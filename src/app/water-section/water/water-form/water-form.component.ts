@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -518,6 +519,13 @@ export class WaterFormComponent implements OnInit {
       closeOutline,
       informationCircleOutline,
       waterOutline,
+    });
+    // Only when the form goes away or takes another water: beside the list
+    // it stays on a tab change even after "discard", and may still be saved.
+    // A saved photo is kept, as a stored entry refers to it.
+    effect((onCleanup) => {
+      const photos = this.photos();
+      onCleanup(() => void this.uiImage.deleteAddedPhotos(photos));
     });
     // In a modal, Ionic moves the focus to the modal once it is presented;
     // beside the list nothing does, so the form that took the place of the
