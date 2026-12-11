@@ -72,18 +72,24 @@ async function chooseWholeStock(
   await sheet.getByRole('radio', { name: /^Custom\b/ }).click();
   await sheet.getByRole('button', { name: /^From\b/ }).click();
   const visible = { visible: true };
-  // About five years back, a month at a time; the calendar names the month it shows.
+  // The button over the calendar names the month it shows.
+  const header = page
+    .getByRole('button', { name: 'Show month and year selection' })
+    .filter(visible);
+  // About five years back, a month at a time. Ionic scrolls to the month before the one it has
+  // settled on, so a tap during that scroll gets lost: each tap waits until the header changes.
   for (let step = 0; step < 80; step++) {
-    if (
-      (await page.getByText(shown, { exact: true }).filter(visible).count()) > 0
-    ) {
+    const current = (await header.innerText()).trim();
+    if (current === shown) {
       break;
     }
     await page
       .getByRole('button', { name: 'Previous month' })
       .filter(visible)
       .click();
+    await expect(header).not.toHaveText(current);
   }
+  await expect(header).toHaveText(shown);
   await page
     .getByRole('button', { name: new RegExp(`${month} 1\\b`) })
     .filter(visible)
