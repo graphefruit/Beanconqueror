@@ -1,10 +1,13 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
+  ElementRef,
   inject,
   input,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -18,7 +21,8 @@ import {
 import { addIcons } from 'ionicons';
 import { imageOutline, star } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import type { SwiperContainer } from 'swiper/element/bundle';
 
 import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
@@ -59,6 +63,8 @@ export type PhotoAction = 'cover' | 'delete';
 })
 export class PhotoPopoverComponent {
   private readonly modalController = inject(ModalController);
+  private readonly translate = inject(TranslateService);
+  private readonly slides = viewChild<ElementRef<SwiperContainer>>('slides');
 
   public static COMPONENT_ID = 'photo-popover';
 
@@ -89,7 +95,7 @@ export class PhotoPopoverComponent {
   protected readonly heading = computed(() => {
     const index = this.index();
     return index === undefined
-      ? { key: 'BACK', params: {} }
+      ? { key: 'PHOTOS', params: {} }
       : {
           key: 'PHOTO_OF',
           params: { index: index + 1, count: this.attachments().length },
@@ -98,6 +104,18 @@ export class PhotoPopoverComponent {
 
   constructor() {
     addIcons({ imageOutline, star });
+    // Swiper names its dots in English; it starts here with the app's text.
+    afterRenderEffect(() => {
+      const slides = this.slides()?.nativeElement;
+      if (slides && !slides.swiper) {
+        slides.a11y = {
+          paginationBulletMessage: this.translate.instant('PHOTO_GO_TO', {
+            index: '{{index}}',
+          }) as string,
+        };
+        slides.initialize();
+      }
+    });
   }
 
   public dismiss(action?: PhotoAction): void {

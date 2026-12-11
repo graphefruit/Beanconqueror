@@ -1,6 +1,6 @@
 <ion-item #ionItemEl tappable>
   <ion-radio #radioEl justify="start" label-placement="end"  value='{{isGraph===false?"BREW-" + this.brew?.config.uuid:"GRAPH-" + this.graph?.config.uuid}}'>
-    <div class='brew-layout'  [style.width]='getElementOffsetWidth() + "px"'>
+    <div class='brew-layout'  [style.width.px]='contentWidth()'>
 
       @if (isGraph===false) {
         <ion-grid class="no-ion-col-vertical-padding limit-grid-overflow" >

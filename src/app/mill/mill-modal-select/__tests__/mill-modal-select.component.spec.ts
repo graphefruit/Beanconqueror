@@ -229,6 +229,29 @@ describe('MillModalSelectComponent', () => {
     );
   });
 
+  it('chooses the focused row with Enter or Space, though the row holds the focus', async () => {
+    for (const key of ['Enter', ' ']) {
+      dismiss.calls.reset();
+      const fixture = await render({});
+      const rows = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          'ion-radio-group ion-item',
+        ),
+      ];
+
+      rows[1].dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true }),
+      );
+      await fixture.whenStable();
+
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        { selected_values: ['zassenhaus'], selected_text: 'Zassenhaus' },
+        undefined,
+        MillModalSelectComponent.COMPONENT_ID,
+      );
+    }
+  });
+
   it('searches from 9 grinders on', async () => {
     entries.set(
       Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)).concat(

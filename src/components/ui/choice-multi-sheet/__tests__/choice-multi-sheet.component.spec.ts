@@ -26,9 +26,11 @@ describe('ChoiceMultiSheetComponent', () => {
     fixture.componentRef.setInput('doneLabel', 'Done');
     fixture.componentRef.setInput('addLabel', 'New accessory');
     fixture.componentRef.setInput('searchLabel', 'Search');
+    fixture.componentRef.setInput('searchName', 'Search accessories');
+    fixture.componentRef.setInput('none', (query: string) => `None: ${query}`);
     fixture.componentRef.setInput('sections', [
       {
-        title: 'Chosen · 1',
+        title: (count: number) => `Chosen · ${count}`,
         options: [{ value: options[0], label: options[0], count: 40 }],
       },
       {
@@ -125,5 +127,81 @@ describe('ChoiceMultiSheetComponent', () => {
 
     expect(host().querySelector('ion-searchbar')).not.toBeNull();
     expect(labels()).toEqual(['Leveler']);
+  });
+
+  it('names the search for a screen reader after what it searches', async () => {
+    create(['Basket', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'Leveler']);
+    // Ionic does not load here: the field it renders into the searchbar.
+    const field = document.createElement('input');
+    field.className = 'searchbar-input';
+    host().querySelector('ion-searchbar')?.append(field);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(field.getAttribute('aria-label')).toBe('Search accessories');
+  });
+
+  it('says so when the search finds nothing', () => {
+    create(['Basket', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'Leveler']);
+    expect(host().querySelector('.none')).toBeNull();
+
+    host()
+      .querySelector('ion-searchbar')
+      ?.dispatchEvent(
+        new CustomEvent('ionInput', { detail: { value: ' xyz ' } }),
+      );
+    fixture.detectChanges();
+
+    expect(host().querySelector('.none')?.textContent?.trim()).toBe(
+      'None: xyz',
+    );
+  });
+
+  it('counts the chosen values in the head of their section as they change', () => {
+    create(['Basket', 'Leveler']);
+    checkboxes()[1].dispatchEvent(
+      new CustomEvent('ionChange', { detail: { checked: true } }),
+    );
+    fixture.detectChanges();
+
+    expect(host().querySelector('h2')?.textContent?.trim()).toBe('Chosen · 2');
+  });
+
+  it('names the field for a new value visibly', () => {
+    create(['Basket']);
+    host().querySelector<HTMLElement>('.new')?.click();
+    fixture.detectChanges();
+    const field = host().querySelector('ion-input') as HTMLElement & {
+      label?: string;
+      placeholder?: string;
+    };
+
+    expect(field.label).toBe('New accessory');
+    expect(field.placeholder).toBe('NAME');
+  });
+
+  it('puts the focus into the field for a new value', async () => {
+    create(['Basket']);
+    host().querySelector<HTMLElement>('.new')?.click();
+    fixture.detectChanges();
+    // The field gets its native input by hand; with Ionic loaded by other
+    // tests the modal around the sheet stays hidden, and so would the input.
+    const native = document.createElement('input');
+    document.body.append(native);
+    const field = host().querySelector('ion-input') as HTMLElement & {
+      getInputElement?: () => Promise<HTMLElement>;
+    };
+    field.getInputElement = () => Promise.resolve(native);
+
+    // The field may first wait about a second to be shown.
+    for (let frame = 0; frame < 180; frame++) {
+      if (document.activeElement === native) {
+        break;
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+
+    expect(document.activeElement).toBe(native);
+    native.remove();
   });
 });

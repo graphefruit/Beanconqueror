@@ -91,8 +91,8 @@ test('brew form per method', async ({ page }) => {
     });
   });
 
-  // Kalita Wave sorts first.
   await openAdd(page);
+  await chooseMethod(page, 'Kalita Wave');
   await shootForm(page, 'add-custom');
   await chooseMethod(page, 'Portafilter');
   await shootForm(page, 'add-espresso');

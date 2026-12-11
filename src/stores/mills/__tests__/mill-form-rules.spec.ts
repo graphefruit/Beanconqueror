@@ -160,6 +160,24 @@ describe('mill form rules', () => {
       });
       expect(scaleForKind('text', CLICKS)).toEqual(TEXT_SCALE);
     });
+
+    it("brings back the model's scale when its kind is chosen again", () => {
+      const jMax: IGrindScale = {
+        kind: 'turns',
+        turns: 5,
+        numbers: 9,
+        ticks: 10,
+      };
+      const micron = scaleForKind('micron', jMax, jMax);
+
+      expect(scaleForKind('turns', micron, jMax)).toEqual(jMax);
+      expect(scaleForKind('number', micron, jMax)).toEqual({
+        kind: 'number',
+        step: 1,
+        min: 0,
+        max: 50,
+      });
+    });
   });
 
   describe('scaleKinds', () => {

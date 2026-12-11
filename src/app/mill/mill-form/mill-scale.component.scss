@@ -50,6 +50,11 @@
   flex-direction: column;
   gap: var(--bq-space-1);
   min-block-size: 7rem;
+
+  // Free text has only its note; the room of the settings would stay empty.
+  &.free {
+    min-block-size: 0;
+  }
 }
 
 .note {

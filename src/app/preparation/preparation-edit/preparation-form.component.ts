@@ -662,12 +662,14 @@ export class PreparationFormComponent implements OnInit {
         doneLabel: t('PREPARATION_FORM_TOOLS_DONE'),
         addLabel: t('PREPARATION_FORM_TOOLS_NEW'),
         searchLabel: t('PREPARATION_FORM_TOOLS_SEARCH'),
+        searchName: t('A11Y.SEARCH_PREPARATION_TOOLS'),
+        none: (query: string) =>
+          t('PREPARATION_FORM_TOOLS_SEARCH_NONE', { query }),
         chosen: sections.chosen.map((tool) => tool.name),
         sections: [
           {
-            title: t('PREPARATION_FORM_TOOLS_CHOSEN', {
-              count: sections.chosen.length,
-            }),
+            title: (count: number) =>
+              t('PREPARATION_FORM_TOOLS_CHOSEN', { count }),
             options: options(sections.chosen),
           },
           {

@@ -15,10 +15,9 @@ import { readStoredValue } from './support/stored-values';
 
 /**
  * Characterization of choosing a preparation method as it works today: the chooser of the brew
- * form (one current method) and the one of the brew filter (several methods). Both list the
- * methods in the order of the page; the brew filter sorts the methods the app keeps in memory by
- * language for its chooser, which the preparation page, reading the stored methods, does not
- * follow.
+ * form (one current method) and the one of the brew filter (several methods). The brew form
+ * lists the methods as the preparation page does and starts with the first; the brew filter sorts
+ * them by language.
  */
 
 const methodSelect = (page: Page) =>
@@ -68,24 +67,24 @@ test('the brew form offers the current methods with their last use', async ({
   await expect(chooser(page).getByRole('tab')).toHaveAccessibleName('Current');
   const radios = chooser(page).getByRole('radio');
   await expect(radios).toHaveCount(3);
-  // As stored, like the page.
+  // As the page lists them: used last first.
   for (const [i, name] of [
-    'V60 Last used: 26.02.2026',
     'Espresso machine Last used: 28.02.2026',
+    'V60 Last used: 26.02.2026',
     'Äthiopische Jebena Last used: -',
   ].entries()) {
     await expect(radios.nth(i)).toHaveAccessibleName(name);
   }
-  // The form starts with the first method by language.
+  // The form starts with the first method of the list.
   await expect(
-    chooser(page).getByRole('radio', { name: /^Äthiopische Jebena/ }),
+    chooser(page).getByRole('radio', { name: /^Espresso machine/ }),
   ).toBeChecked();
 
   // Cancel keeps the method.
   await chooser(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(chooser(page)).toHaveCount(0);
   await expect(methodSelect(page)).toHaveAccessibleName(
-    `Preparation, ${PREPARATIONS.jebena}`,
+    `Preparation, ${PREPARATIONS.espresso}`,
   );
 
   await chooseInBrewSelect(page, 'Preparation', PREPARATIONS.v60);
@@ -113,11 +112,11 @@ test('the brew form chooser follows the sort of the page', async ({ page }) => {
   );
   await openBrewFormChooser(page);
 
-  // By character code, as on the page: "Ä" comes last.
+  // By name in the language, as on the page.
   await expect(chooser(page).locator('.choice-label')).toHaveText([
+    PREPARATIONS.jebena,
     PREPARATIONS.espresso,
     PREPARATIONS.v60,
-    PREPARATIONS.jebena,
   ]);
 });
 

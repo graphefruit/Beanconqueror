@@ -8,6 +8,8 @@ import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 
 import { ModalController } from '@ionic/angular';
 
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
 import { BeanModalSelectComponent } from '../../app/beans/bean-modal-select/bean-modal-select.component';
 import { MillModalSelectComponent } from '../../app/mill/mill-modal-select/mill-modal-select.component';
 import { PreparationModalSelectComponent } from '../../app/preparation/preparation-modal-select/preparation-modal-select.component';
@@ -51,6 +53,21 @@ const DF64 = {
       config: { uuid: 'old', unix_timestamp: 3 },
       name: 'Old',
     },
+  ],
+};
+
+/** A grinder whose base burrs, on which its old brews are, were archived. */
+const MIGNON = {
+  name: 'Mignon',
+  config: { uuid: 'mignon', unix_timestamp: 1 },
+  burrs: [
+    {
+      ...BURR,
+      archived: true,
+      config: { uuid: 'mignon', unix_timestamp: 1 },
+      name: 'Original',
+    },
+    { ...BURR, config: { uuid: 'ssp2', unix_timestamp: 2 }, name: 'SSP' },
   ],
 };
 
@@ -129,6 +146,7 @@ describe('EntityPickerDirective', () => {
     answer = undefined;
     dispatched = [];
     TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
       providers: [
         provideZonelessChangeDetection(),
         {
@@ -147,7 +165,7 @@ describe('EntityPickerDirective', () => {
           provide: UIMillStorage,
           useValue: {
             getByUUID: (_uuid: string) =>
-              _uuid === 'df64' ? DF64 : named.getByUUID(_uuid),
+              ({ df64: DF64, mignon: MIGNON })[_uuid] ?? named.getByUUID(_uuid),
           },
         },
         { provide: UIBeanStorage, useValue: named },
@@ -168,6 +186,11 @@ describe('EntityPickerDirective', () => {
         },
       ],
     });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      MILL_BURR_ARCHIVED_ROW: '{{label}} (archived)',
+    });
+    translate.use('en');
   });
 
   async function render<T>(
@@ -370,7 +393,7 @@ describe('EntityPickerDirective', () => {
         _h.burr = 'old';
         _h.keeps = true;
       });
-      expect(field(fixture).selectedText).toBe('DF64 – Old');
+      expect(field(fixture).selectedText).toBe('DF64 – Old (archived)');
 
       await pick(fixture, { selected_values: ['df64'], selected_burr: 'old' });
 
@@ -378,6 +401,14 @@ describe('EntityPickerDirective', () => {
         jasmine.objectContaining({ selectedBurr: 'old', keepsBurr: true }),
       );
       expect(fixture.componentInstance.burr).toBe('old');
+    });
+
+    it('names the archived base burrs of an edited brew without burrs', async () => {
+      const fixture = await render(BurrHostComponent, (_h) => {
+        _h.mill = 'mignon';
+        _h.keeps = true;
+      });
+      expect(field(fixture).selectedText).toBe('Mignon – Original (archived)');
     });
 
     it('names only the grinder while its burrs are set silently', async () => {

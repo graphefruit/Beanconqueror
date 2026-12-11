@@ -41,3 +41,10 @@ ion-toolbar ion-button.bq-text {
   font-weight: 600;
   letter-spacing: normal;
 }
+
+// Nothing found: shown where the sections would be, as on the page of accessories.
+.none {
+  margin: 0;
+  padding: var(--bq-space-3) var(--bq-gutter) 0;
+  color: var(--bq-text-secondary);
+}

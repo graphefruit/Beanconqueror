@@ -129,7 +129,7 @@ let nextId = 0;
           }
         </div>
       }
-      <div class="params">
+      <div class="params" [class.free]="scale().kind === 'text'">
         @switch (scale().kind) {
           @case ('text') {
             <p class="note">{{ 'MILL_SCALE_TEXT_NOTE' | translate }}</p>
@@ -375,7 +375,7 @@ export class MillScaleComponent {
   }
 
   protected chooseKind(kind: GrindScaleKind): void {
-    this.scale.set(scaleForKind(kind, this.scale()));
+    this.scale.set(scaleForKind(kind, this.scale(), this.model()?.scale));
   }
 
   protected set(

@@ -103,12 +103,19 @@ const KIND_DEFAULTS: Readonly<Record<GrindScaleKind, IGrindScale>> = {
   text: TEXT_SCALE,
 };
 
-/** The scale when `kind` is chosen: `current` if of that kind, else a start. */
+/**
+ * The scale when `kind` is chosen: `current` if of that kind, else that of
+ * the model (`model`) if of that kind, else a start.
+ */
 export function scaleForKind(
   kind: GrindScaleKind,
   current: IGrindScale,
+  model?: IGrindScale,
 ): IGrindScale {
-  return current.kind === kind ? current : { ...KIND_DEFAULTS[kind] };
+  if (current.kind === kind) {
+    return current;
+  }
+  return { ...(model?.kind === kind ? model : KIND_DEFAULTS[kind]) };
 }
 
 /**

@@ -174,9 +174,9 @@ test.describe(() => {
   test('an espresso method takes the first drip from the scale and changes it at its mark', async ({
     page,
   }) => {
-    // "Espresso Machine" sorts before "V60", so a new brew starts with it.
     await addPreparationMethod(page, 'Espresso Machine');
     await openAddBrew(page);
+    await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
     await expect(
       page.getByRole('button', {
         name: 'Preparation, Espresso Machine',
@@ -255,6 +255,7 @@ test.describe(() => {
   }) => {
     await addPreparationMethod(page, 'Espresso Machine');
     await openAddBrew(page);
+    await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
     const pressure = page.getByRole('button', {
       name: /^Pressure .*Set pressure to zero/,
     });
