@@ -18,7 +18,6 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
-  ModalController,
   NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -27,12 +26,12 @@ import { ellipsisHorizontal, pencilOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
-import { ActionSheetComponent } from '../../components/ui/action-sheet/action-sheet.component';
 import {
   AddButtonComponent,
   ScrollAway,
 } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
+import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
@@ -118,6 +117,7 @@ type Pane =
     AddButtonComponent,
     ArchiveRowComponent,
     GroupHeadComponent,
+    EmptyStateComponent,
   ],
 })
 export class MillPage {
@@ -127,7 +127,6 @@ export class MillPage {
   private readonly runner = inject(MillActionRunner);
   private readonly menu = inject(MillMenu);
   private readonly navController = inject(NavController);
-  private readonly modalController = inject(ModalController);
   private readonly translate = inject(TranslateService);
   private readonly reducedMotion = inject(ReducedMotion);
   private readonly injector = inject(Injector);
@@ -155,7 +154,6 @@ export class MillPage {
   );
 
   private readonly tabletLayout = inject(TabletLayoutService);
-  private readonly tablet = this.tabletLayout.tablet;
   /** List and detail side by side (TabletLayoutService.split). */
   public readonly split = this.tabletLayout.split;
   public readonly pane = signal<Pane>({ kind: 'detail' });
@@ -175,10 +173,6 @@ export class MillPage {
     );
   });
   public readonly archiveCount = computed(() => this.lists().archive.length);
-  public readonly openCount = computed(() => this.lists().open.length);
-  /** The head offers merging from two current grinders on. */
-  public readonly mergeOffered = computed(() => this.openCount() >= 2);
-  public readonly listMenuOpen = signal(false);
   private readonly archiveShown = computed(
     () => this.settings().show_archived_mills && this.archiveCount() > 0,
   );
@@ -201,6 +195,10 @@ export class MillPage {
   public readonly searching = computed(
     () => this.showSearch() && this.query().trim() !== '',
   );
+  /** No grinder at all, not only none found or archived. */
+  protected readonly noneAtAll = computed(
+    () => !this.searching() && this.segment() === 'open',
+  );
   /** The grinders found with the way to the archive, or the archived hits. */
   public readonly rows = computed(() =>
     millRows(
@@ -220,7 +218,7 @@ export class MillPage {
    */
   public readonly archiveTexts = computed(() => {
     const say = (prefix: string, count: number) => {
-      const text = countKey(prefix, count);
+      const text = countKey(prefix, count, this.settings().language);
       return this.translate.instant(text.key, text.params) as string;
     };
     const head = this.rows().find((row) => row.kind === 'archiveHead');
@@ -365,7 +363,7 @@ export class MillPage {
 
   /**
    * A button of an opened card, or Edit or Details of its sheet: Edit opens
-   * in the right column beside the list.
+   * in the right column beside the list; Restore leaves the archive.
    */
   public async act(mill: MillEntry, action: string): Promise<void> {
     const chosen = action as MILL_ACTION;
@@ -378,6 +376,8 @@ export class MillPage {
         '/home/profile/mills',
         mill.config.uuid,
       ]);
+    } else {
+      await this.run(mill, chosen);
     }
   }
 
@@ -403,7 +403,7 @@ export class MillPage {
         const root = this.host.nativeElement;
         const target =
           root.querySelector<HTMLElement>('.pane-edit') ??
-          root.querySelector<HTMLElement>('.pane-add');
+          root.querySelector<HTMLElement>('.pane-empty button');
         if (target) {
           void focusControl(target);
         }
@@ -441,6 +441,11 @@ export class MillPage {
       await this.act(mill, chosen);
       return;
     }
+    await this.run(mill, role);
+  }
+
+  /** Carries out `role` of the menu; focus moves on when the card leaves. */
+  private async run(mill: MillEntry, role: string | undefined): Promise<void> {
     const next = this.neighbour(mill.config.uuid);
     await this.menu.run(
       mill,
@@ -453,34 +458,6 @@ export class MillPage {
       },
       (target) => void this.showMerged(target),
     );
-  }
-
-  /** The "…" of the list head: merging grinders. */
-  public async listMore(): Promise<void> {
-    this.listMenuOpen.set(true);
-    const role = await ActionSheetComponent.pick(this.modalController, {
-      id: 'mill-list-actions',
-      title: this.translate.instant('NAV_MILL') as string,
-      groups: signal([
-        {
-          actions: [
-            {
-              role: MILL_ACTION.MERGE,
-              translationKey: 'MILL_MERGE',
-              icon: 'git-merge-outline',
-            },
-          ],
-        },
-      ]),
-      tablet: this.tablet(),
-    });
-    this.listMenuOpen.set(false);
-    if ((role as MILL_ACTION | undefined) === MILL_ACTION.MERGE) {
-      const target = await this.menu.merge();
-      if (target) {
-        await this.showMerged(target);
-      }
-    }
   }
 
   /** After merging: the main grinder, beside the list or as its page. */

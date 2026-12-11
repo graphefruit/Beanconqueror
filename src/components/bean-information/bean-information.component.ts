@@ -59,6 +59,7 @@ import { BeanMapper } from '../../mapper/bean/beanMapper';
 import { ServerBean } from '../../models/bean/serverBean';
 import { BeanFieldVisiblePipe } from '../../pipes/bean/beanFieldVisible';
 import { FormatDatePipe } from '../../pipes/formatDate';
+import { PluralKeyPipe } from '../../pipes/plural-key';
 import { ToFixedPipe } from '../../pipes/toFixed';
 import { CurrencyService } from '../../services/currencyService/currency.service';
 import { ServerCommunicationService } from '../../services/serverCommunication/server-communication.service';
@@ -120,6 +121,7 @@ export type BeanActionEvent = [BEAN_ACTION, Bean];
     StarsNameDirective,
     AsyncImageComponent,
     DecimalPipe,
+    PluralKeyPipe,
     TranslatePipe,
     FormatDatePipe,
     ToFixedPipe,
@@ -551,7 +553,7 @@ export class BeanInformationComponent {
   }
   public async refreshDataFromQRCode() {
     const choice = await this.uiAlert.showConfirm(
-      'QR_CODE_REFRESH_DATA_MESSAGE',
+      'QR.REFRESH_ROASTER_DATA_QUESTION',
       'CARE',
       true,
     );
@@ -611,6 +613,7 @@ export class BeanInformationComponent {
             'bean',
             this.actionBean.config.uuid,
           ),
+          this.settings().language,
         ),
         track: () =>
           this.uiAnalytics.trackEvent(

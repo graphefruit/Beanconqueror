@@ -60,6 +60,57 @@
 }
 
 .fit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+
+  p {
+    margin: 0;
+  }
+
+  .count {
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .examples {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+}
+
+// "Show n brews" below the count, on the gutter like its card.
+.unfit {
+  margin-inline: var(--bq-gutter);
+}
+
+// A quiet text button; µm opens indented below it, never among the main
+// kinds (V4 K10 frame 7c).
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  min-height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bq-text-accent);
+  font: inherit;
   font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  }
+}
+
+// Behind a line, so µm reads as part of "More scales".
+.more-kinds {
+  display: block;
+  margin-inline-start: var(--bq-space-1);
+  padding-inline-start: var(--bq-space-4);
+  border-inline-start: 2px solid var(--bq-border-subtle);
 }

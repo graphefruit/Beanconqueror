@@ -916,7 +916,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
 
 - Rule: Keys carry a prefix per area and are not assembled from parts. A new meaning gets a new
   key. Keys no longer used are removed in the same branch. A spec checks that every key that can be
-  found statically exists in `en.json` and `de.json`.
+  found statically exists in `en.json` and `de.json`. Counts go through `pluralKey` (function or
+  pipe): each counted text has the forms `_ONE`, `_TWO`, `_FEW`, `_MANY` and `_OTHER` in `en.json`
+  and `de.json`, plus `_NONE` for 0 where it has a text of its own.
 - Why: 332 of 1,913 keys do not appear literally in the code. When the English text changes, the
   other languages keep the old meaning.
 - Enforced by: the key spec in `e2e/source.check.ts` (`pnpm test:e2e-tools`). It finds keys in

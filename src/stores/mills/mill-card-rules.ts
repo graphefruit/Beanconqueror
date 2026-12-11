@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { EquipmentUsage } from '../brews/brew-usage.store';
+import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
 import { TranslatedText } from '../delete-rules';
@@ -146,6 +147,26 @@ export function millSubline(
   ].filter((part): part is string => !!part);
 }
 
+/**
+ * The line below a grinder in "Choose grinder" (V4 K10 frame 16): its kind
+ * when known, its kind of scale and its brews (`count` words them).
+ */
+export function millPickSubline(
+  mill: Pick<Mill, 'model' | 'grind_scale'>,
+  brews: number,
+  t: Translate,
+  count: (brews: number) => string,
+): string {
+  const kind = MILL_MODELS.find((model) => model.id === mill.model)?.kind;
+  return [
+    kind ? t(KIND_KEYS[kind]) : undefined,
+    t(scaleKindKey(grindScaleOf(mill))),
+    brews > 0 ? count(brews) : undefined,
+  ]
+    .filter((part): part is string => !!part)
+    .join(' · ');
+}
+
 /** The drawing of a grinder without a photo: its kind, else a neutral grinder. */
 export function millIllustration(kind: MillKind | undefined): string {
   return kind ? `beanconqueror-mill-${kind}` : 'beanconqueror-mill';
@@ -173,10 +194,11 @@ export function lastUsedText(
     : day.format(dateFormat);
 }
 
-/** `prefix_ONE` or `prefix_OTHER` with the count, for texts with a number. */
-export function countKey(prefix: string, count: number): TranslatedText {
-  return {
-    key: `${prefix}_${count === 1 ? 'ONE' : 'OTHER'}`,
-    params: { count },
-  };
+/** The plural form of `prefix` for `count` in `language`, with the count. */
+export function countKey(
+  prefix: string,
+  count: number,
+  language: string,
+): TranslatedText {
+  return { key: pluralKey(prefix, count, language), params: { count } };
 }

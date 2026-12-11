@@ -12,18 +12,6 @@
         />
       }
     </ng-container>
-    @if (mergeOffered()) {
-      <ion-button
-        header-slot="end"
-        class="list-more"
-        aria-haspopup="dialog"
-        [attr.aria-expanded]="listMenuOpen()"
-        [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: 'NAV_MILL' | translate }"
-        (click)="listMore()"
-      >
-        <ion-icon slot="icon-only" name="beanconqueror-dots" aria-hidden="true" />
-      </ion-button>
-    }
   </app-header>
 </ion-header>
 
@@ -34,19 +22,24 @@
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
-        @if (mills().length === 0) {
-          <div class="empty">
-            <ion-icon name="beanconqueror-pepper-mill" size="large" aria-hidden="true" />
-            <p>
-              @if (searching()) {
-                {{ 'MILL_SEARCH_NONE' | translate: { query: query() } }}
-              } @else if (segment() === 'open') {
-                {{ 'PAGE_MILL_LIST_NO_MILL_EXISTING' | translate }}
-              } @else {
-                {{ 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING' | translate }}
-              }
-            </p>
-          </div>
+        <!-- Beside the right column, which offers adding, the list has only its title (V4 K10 frame 35). -->
+        @if (mills().length === 0 && (searching() || segment() !== 'open' || !split())) {
+          @if (searching()) {
+            <app-empty-state
+              icon="beanconqueror-mill"
+              [text]="'MILL_SEARCH_NONE' | translate: { query: query() }"
+              [live]="true"
+            />
+          } @else if (segment() === 'open') {
+            <app-empty-state
+              icon="beanconqueror-mill"
+              [text]="'PAGE_MILL_LIST_NO_MILL_EXISTING' | translate"
+              [action]="'MILL_LIST_ADD_FIRST' | translate"
+              (acted)="add()"
+            />
+          } @else {
+            <app-empty-state icon="beanconqueror-mill" [text]="'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING' | translate" />
+          }
         }
         <ng-template [appVirtualRow]="shown" let-row>
           @switch (row.kind) {
@@ -117,10 +110,16 @@
           </ion-content>
         </div>
       } @else {
-        <div class="pane-empty">
-          <h2 id="mill-pane-title" class="pane-title">{{ 'MILL_PANE_EMPTY' | translate }}</h2>
-          <ion-button class="bq-primary pane-add" color="accent" (click)="add()">{{ 'ADD_MILL' | translate }}</ion-button>
-        </div>
+        <!-- In the middle of the column, like the empty list on a phone (V4 K10 frame 35). -->
+        <app-empty-state
+          class="pane-empty"
+          icon="beanconqueror-mill"
+          titleId="mill-pane-title"
+          [title]="(noneAtAll() ? 'MILL_PANE_NONE' : 'MILL_PANE_EMPTY') | translate"
+          [text]="noneAtAll() ? ('MILL_PANE_NONE_HINT' | translate) : ''"
+          [action]="'ADD_MILL' | translate"
+          (acted)="add()"
+        />
       }
     }
   </div>

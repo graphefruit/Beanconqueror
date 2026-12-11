@@ -145,7 +145,9 @@ export class KnownDevicesComponent {
           value: row.label,
           placeholder: row.name || row.type,
           attributes: {
-            'aria-label': this.translate.instant('KNOWN_DEVICES.LABEL'),
+            'aria-label': this.translate.instant(
+              'KNOWN_DEVICES.RENAME_INPUT_A11Y',
+            ),
             maxlength: 40,
           },
         },

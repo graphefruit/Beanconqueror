@@ -263,6 +263,18 @@ describe('MillPage', () => {
     ]);
   });
 
+  it('restores an archived grinder from the button of its card', async () => {
+    const shown = page();
+    entries.set([mill('A', true)]);
+
+    await shown.act(mill('A', true), 'UNARCHIVE');
+
+    expect(runner.unarchive.calls.allArgs()).toEqual([
+      [{ uuid: 'A', name: 'A' }],
+    ]);
+    expect(shown.open()).toBeNull();
+  });
+
   describe('on a wide tablet', () => {
     let confirmLeave: jasmine.Spy;
 
@@ -403,6 +415,20 @@ describe('MillPage', () => {
     });
   });
 
+  it('has no "…" in the head; merging is in the menu of a grinder (V4 K10)', async () => {
+    TestBed.overrideComponent(MillPage, {
+      remove: { imports: [MillDetailComponent, MillFormComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    entries.set([mill('A'), mill('B')]);
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-header ion-button')).toBeNull();
+  });
+
   it('says that no grinder was added', () => {
     const fixture = TestBed.createComponent(MillPage);
     fixture.detectChanges();
@@ -410,6 +436,45 @@ describe('MillPage', () => {
     expect(element.textContent).toContain('PAGE_MILL_LIST_NO_MILL_EXISTING');
     expect(element.querySelector('app-archive-row')).toBeNull();
     expect(element.querySelector('ion-searchbar')).toBeNull();
+  });
+
+  it('shows the neutral grinder drawing when no grinder was added (V5 T10)', () => {
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const empty = element.querySelector('app-empty-state');
+    expect(
+      (empty.querySelector('ion-icon') as HTMLElement & { name: string }).name,
+    ).toBe('beanconqueror-mill');
+    // As in every list: a sentence and an outline button (V4 K9 frame 10).
+    expect(empty.querySelector('button.outline').textContent.trim()).toBe(
+      'MILL_LIST_ADD_FIRST',
+    );
+  });
+
+  it('beside an empty list offers adding as an outline button, the list only its title (V4 K10 frame 35)', async () => {
+    TestBed.overrideComponent(MillPage, {
+      remove: { imports: [MillDetailComponent, MillFormComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    split.set(true);
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    // In the middle of the column: drawing, title, sentence, outline Add (V4 K10 frame 35).
+    const pane = element.querySelector('app-empty-state.pane-empty');
+    expect(pane.querySelector('h2').id).toBe('mill-pane-title');
+    expect(pane.querySelector('h2').textContent.trim()).toBe('MILL_PANE_NONE');
+    expect(pane.querySelector('p').textContent.trim()).toBe(
+      'MILL_PANE_NONE_HINT',
+    );
+    expect(pane.querySelector('button.outline').textContent.trim()).toBe(
+      'ADD_MILL',
+    );
+    expect(element.querySelectorAll('app-empty-state').length).toBe(1);
+    expect(element.querySelector('app-add-button button')).not.toBeNull();
   });
 
   describe('the menu of a card', () => {

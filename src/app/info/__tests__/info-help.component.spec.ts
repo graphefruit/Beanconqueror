@@ -66,7 +66,7 @@ describe('InfoHelpComponent', () => {
 
   it('says which device logs are on, or that all are off', async () => {
     const logsLine = () => texts('.bq-state')[1];
-    expect(logsLine()).toBe('INFO_HELP.LOGS_ALL_OFF');
+    expect(logsLine()).toBe('INFO_HELP.ALL_LOGS_STATE_OFF');
 
     const on = new Settings();
     on.scale_log = true;

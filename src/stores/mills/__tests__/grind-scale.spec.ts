@@ -3,6 +3,7 @@ import {
   clampGrind,
   formatGrind,
   grindAt,
+  grindExample,
   grindIndex,
   grindRangeEnds,
   grindScaleOf,
@@ -243,6 +244,39 @@ describe('hearGrind', () => {
       key: 'MILL_GRIND_SAY_MICRON',
       params: { value: '420' },
     });
+  });
+});
+
+describe('grindExample', () => {
+  it('explains a setting in the way of its scale (V4 K10 VL-83)', () => {
+    expect(grindExample(227, J_MAX)).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_TURNS_OTHER',
+      params: { value: '2.4.7', turn: 2, number: 4, tick: 7 },
+    });
+    expect(grindExample(139, J_MAX)).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_TURNS_ONE',
+      params: { value: '1.4.9', turn: 1, number: 4, tick: 9 },
+    });
+    expect(grindExample(24, CLICKS)).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_CLICKS',
+      params: { value: '24' },
+    });
+    expect(grindExample(24, { ...CLICKS, rc: true })).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_RED_CLIX',
+      params: { value: '24' },
+    });
+    expect(grindExample(420, MOTTO)).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_MICRON',
+      params: { value: '420' },
+    });
+    expect(grindExample(12.5, NICHE, 'de')).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_NUMBER',
+      params: { value: '12,5' },
+    });
+  });
+
+  it('has no example for free text', () => {
+    expect(grindExample(0, TEXT_SCALE)).toBeUndefined();
   });
 });
 

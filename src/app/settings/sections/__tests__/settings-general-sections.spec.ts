@@ -392,7 +392,7 @@ describe('settings sections of the general tab', () => {
       expect(harness.stored().brew_by_weight_webhook.defaultTargetWeight).toBe(
         0,
       );
-      expect(harness.stepper(name).value).toBe(harness.t('STEPPER.OFF'));
+      expect(harness.stepper(name).value).toBe(harness.t('STEPPER.VALUE_OFF'));
     });
 
     it('reads a default target weight stored as text', async () => {
@@ -554,7 +554,7 @@ describe('settings sections of the general tab', () => {
 
       await harness.typeInto(
         harness.stepper(harness.t('SETTINGS_STEPPER.SPEAK_WEIGHT')),
-        harness.t('STEPPER.OFF'),
+        harness.t('STEPPER.VALUE_OFF'),
       );
       expect(harness.stored().text_to_speech_weight).toBeFalse();
       expect(harness.switch(harness.t('TEXT_TO_SPEECH.WHOLE_GRAMS'))).toBe(

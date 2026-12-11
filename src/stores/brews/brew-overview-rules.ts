@@ -1,6 +1,7 @@
 import moment from 'moment';
 
 import { IBean } from '../../interfaces/bean/iBean';
+import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
 
@@ -57,13 +58,13 @@ export function beansExplored(
   return single + groups.size;
 }
 
-export type TimeSinceUnit =
-  'ONE_DAY' | 'DAYS' | 'ONE_HOUR' | 'HOURS' | 'ONE_MINUTE' | 'MINUTES';
-
-/** The time without coffee: a number and the translation key of its unit. */
+/**
+ * The time without coffee: a number, shown large, and the key of the line
+ * under it in the plural form of the language.
+ */
 export interface TimeSince {
   readonly amount: number;
-  readonly unit: TimeSinceUnit;
+  readonly key: string;
 }
 
 /**
@@ -73,22 +74,26 @@ export interface TimeSince {
 export function timeSinceLastBrew(
   lastBrewAt: number | undefined,
   nowUnix: number,
+  language: string,
 ): TimeSince {
+  const since = (amount: number, unit: 'DAYS' | 'HOURS' | 'MINUTES') => ({
+    amount,
+    key: pluralKey(`DASHBOARD.WITHOUT_COFFEE_${unit}`, amount, language),
+  });
   if (lastBrewAt === undefined) {
-    return { amount: 0, unit: 'DAYS' };
+    return since(0, 'DAYS');
   }
   const now = moment.unix(nowUnix);
   const then = moment.unix(lastBrewAt);
   const days = now.diff(then, 'days');
   if (days >= 1) {
-    return { amount: days, unit: days === 1 ? 'ONE_DAY' : 'DAYS' };
+    return since(days, 'DAYS');
   }
   const hours = now.diff(then, 'hours');
   if (hours >= 1) {
-    return { amount: hours, unit: hours === 1 ? 'ONE_HOUR' : 'HOURS' };
+    return since(hours, 'HOURS');
   }
-  const minutes = now.diff(then, 'minutes');
-  return { amount: minutes, unit: minutes === 1 ? 'ONE_MINUTE' : 'MINUTES' };
+  return since(now.diff(then, 'minutes'), 'MINUTES');
 }
 
 /** The `config.unix_timestamp` of a stored brew, 0 when it has none. */

@@ -108,6 +108,11 @@ test('the archive row counts the archived grinders, shows them and Back leaves t
     /, archived$/,
   );
   await millCardButton(page, MILLS.archived).click();
+  // The values are drawn once the card is open.
+  await expect(millCardButton(page, MILLS.archived)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   expect((await facts(page, MILLS.archived))[0]).toBe('Brews: 1');
   expect((await facts(page, MILLS.archived))[2]).toBe('Last grind setting: 18');
 

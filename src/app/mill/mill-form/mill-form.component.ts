@@ -259,10 +259,21 @@ export class MillFormComponent implements OnInit {
   protected readonly showBurrs = computed(
     () => this.draft().burrs.length > 0 || this.moreShown(),
   );
+  /** The model of the grinder with its scale, for the scale section. */
+  protected readonly model = computed(() => {
+    const preset = modelPreset(this.draft().model);
+    return preset
+      ? { name: preset.name, scale: preset.grind_scale }
+      : undefined;
+  });
+  protected readonly storedKind = computed(() => {
+    const mill = this.mill();
+    return mill ? grindScaleOf(mill).kind : undefined;
+  });
   protected readonly modelName = computed(
     () =>
       modelPreset(this.draft().model)?.name ??
-      (this.translate.instant('MILL_MODEL_OTHER') as string),
+      (this.translate.instant('MILL_MODEL_OTHER_GRINDER') as string),
   );
   private readonly initial = computed(() => ({
     draft: JSON.stringify(millDraft(this.mill())),
@@ -363,6 +374,27 @@ export class MillFormComponent implements OnInit {
 
   protected setBurrs(burrs: IMillBurr[]): void {
     this.draft.update((draft) => ({ ...draft, burrs }));
+  }
+
+  /**
+   * The brews whose grind size does not fit the scale being set, over the
+   * form, which stays with its changes; they are changed one by one there
+   * (V4 K10 §4).
+   */
+  protected async showUnfit(): Promise<void> {
+    const mill = this.mill();
+    if (!mill) {
+      return;
+    }
+    // Loaded here: the brew helper leads back to this form through the brew
+    // form, a cycle a static import would close at start.
+    const { UIBrewHelper } = await import('../../../services/uiBrewHelper');
+    await this.injector
+      .get(UIBrewHelper)
+      .showAssociatedBrews(mill.config.uuid, 'mill', {
+        narrowing: { unfitting: this.draft().grind_scale },
+        label: `${mill.name} · ${this.translate.instant('MILL_SCALE_UNFIT_FILTER') as string}`,
+      });
   }
 
   protected async chooseModel(): Promise<void> {

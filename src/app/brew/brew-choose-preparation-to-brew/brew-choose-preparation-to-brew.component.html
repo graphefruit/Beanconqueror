@@ -15,7 +15,7 @@
       @if(choice.lastUsed !== undefined) {
         <span>{{choice.lastUsed | formatDate:[dateFormat()]}}</span>
       } @else {
-        <span aria-hidden="true">-</span><span class="visually-hidden">{{"A11Y.NEVER_USED" | translate}}</span>
+        <span aria-hidden="true">-</span><span class="visually-hidden">{{"A11Y.LAST_USE_NEVER" | translate}}</span>
       }
       )
     </span>

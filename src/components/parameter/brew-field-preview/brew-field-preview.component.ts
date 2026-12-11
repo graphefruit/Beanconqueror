@@ -23,6 +23,7 @@ import {
 } from '../../../stores/brews/brew-field-order-rules';
 import { brewFieldPrefilled } from '../../../stores/brews/brew-field-summary-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
+import { pluralKey } from '../../../stores/core/plural-key';
 
 /**
  * Example values of preset fields, as the concept shows them; the others are
@@ -141,9 +142,11 @@ export class BrewFieldPreviewComponent {
     return count === 0
       ? ''
       : this.t(
-          count === 1
-            ? 'PREPARATION_FIELDS_PREVIEW_SOURCE_ONE'
-            : 'PREPARATION_FIELDS_PREVIEW_SOURCE',
+          pluralKey(
+            'PREPARATION_FIELDS_PREVIEW_SOURCE',
+            count,
+            this.translate.getCurrentLang() ?? 'en',
+          ),
           { count },
         );
   });

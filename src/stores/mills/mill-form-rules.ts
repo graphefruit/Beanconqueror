@@ -1,3 +1,5 @@
+import { isEqual } from 'lodash';
+
 import {
   GrindScaleKind,
   IGrindScale,
@@ -6,10 +8,17 @@ import {
   ISpeedRange,
 } from '../../interfaces/mill/iMill';
 import { numberText, stepDecimals } from '../core/number-text';
+import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
 import { addedBurrs, NewBurr } from './burr-rules';
-import { grindScaleOf, TEXT_SCALE } from './grind-scale';
+import {
+  grindAt,
+  grindExample,
+  grindScaleOf,
+  grindSteps,
+  TEXT_SCALE,
+} from './grind-scale';
 import { modelPreset } from './mill-models';
 
 /**
@@ -102,6 +111,51 @@ export function scaleForKind(
   return current.kind === kind ? current : { ...KIND_DEFAULTS[kind] };
 }
 
+/**
+ * The kinds of scale the grinder form offers as chips (V4 K10 VL-83): µm
+ * only directly for a model in µm (`model`) or a grinder that has µm
+ * (`stored`), else under "More scales".
+ */
+export function scaleKinds(
+  model: GrindScaleKind | undefined,
+  stored: GrindScaleKind | undefined,
+): { main: GrindScaleKind[]; more: GrindScaleKind[] } {
+  return model === 'micron' || stored === 'micron'
+    ? { main: ['number', 'clicks', 'turns', 'micron', 'text'], more: [] }
+    : { main: ['number', 'clicks', 'turns', 'text'], more: ['micron'] };
+}
+
+/**
+ * The example below the scale: its middle setting, where the preview
+ * starts, explained; from the model (`model`, its scale) while the scale is
+ * still the model's, since a changed scale shows values the model never has.
+ * Undefined for free text.
+ */
+export function scaleExample(
+  scale: IGrindScale,
+  model: IGrindScale | undefined,
+  language: string,
+): { key: string; example: TranslatedText } | undefined {
+  const example = grindExample(
+    grindAt(Math.floor(grindSteps(scale) / 2), scale),
+    scale,
+    language,
+  );
+  return example
+    ? {
+        key:
+          model &&
+          isEqual(
+            grindScaleOf({ grind_scale: model }),
+            grindScaleOf({ grind_scale: scale }),
+          )
+            ? 'MILL_SCALE_EXAMPLE_MODEL'
+            : 'MILL_SCALE_EXAMPLE',
+        example,
+      }
+    : undefined;
+}
+
 /** The scale in short, e.g. "Clicks 0 to 40", for the model sheet and rows. */
 export function scaleSummary(
   scale: IGrindScale,
@@ -114,7 +168,7 @@ export function scaleSummary(
   }
   if (scale.kind === 'turns') {
     return {
-      key: 'MILL_SCALE_SUMMARY_TURNS',
+      key: pluralKey('MILL_SCALE_SUMMARY_TURNS', scale.turns ?? 0, language),
       params: { turns: scale.turns },
     };
   }

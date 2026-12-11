@@ -145,6 +145,36 @@ async function swipeBackAndCancel(page: Page, farthest: number): Promise<void> {
   await cdp.detach();
 }
 
+/** Opens the chooser of the brew form `field` and waits for its `title`. */
+async function openChooser(
+  page: Page,
+  t: Texts,
+  field: string,
+  title: string,
+): Promise<Locator> {
+  await visible(page.locator('ion-select').filter({ hasText: t(field) }))
+    .first()
+    .click();
+  const chooser = openModal(page).last();
+  await expect(
+    chooser.getByRole('heading', { level: 1, name: t(title) }),
+  ).toBeVisible();
+  return chooser;
+}
+
+/** Closes `chooser` with Escape. */
+async function closeChooser(
+  page: Page,
+  t: Texts,
+  chooser: Locator,
+  title: string,
+): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(
+    chooser.getByRole('heading', { level: 1, name: t(title) }),
+  ).toBeHidden();
+}
+
 for (const language of ['en', 'de'] as const) {
   test.describe(language, () => {
     const t: Texts = (key, params) => text(language, key, params);
@@ -177,25 +207,21 @@ for (const language of ['en', 'de'] as const) {
 
       await show(page, '/home/brews');
       await addBrew(page, t);
-      for (const [field, title] of [
-        ['BREW_DATA_MILL', 'CHOOSE_MILL'],
-        ['BREW_DATA_PREPARATION_METHOD', 'CHOOSE_PREPARATION'],
-      ]) {
-        await visible(page.locator('ion-select').filter({ hasText: t(field) }))
-          .first()
-          .click();
-        const chooser = openModal(page).last();
-        await expect(
-          chooser.getByRole('heading', { level: 1, name: t(title) }),
-        ).toBeVisible();
-        await expect(
-          chooser.getByRole('tabpanel', { name: t('CURRENT') }),
-        ).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(
-          chooser.getByRole('heading', { level: 1, name: t(title) }),
-        ).toBeHidden();
-      }
+      // The grinder chooser has no tabs any more (X29): archived grinders show
+      // only when chosen already. The method chooser keeps them.
+      const mills = await openChooser(page, t, 'BREW_DATA_MILL', 'CHOOSE_MILL');
+      await expect(mills.getByRole('tablist')).toHaveCount(0);
+      await closeChooser(page, t, mills, 'CHOOSE_MILL');
+      const methods = await openChooser(
+        page,
+        t,
+        'BREW_DATA_PREPARATION_METHOD',
+        'CHOOSE_PREPARATION',
+      );
+      await expect(
+        methods.getByRole('tabpanel', { name: t('CURRENT') }),
+      ).toBeVisible();
+      await closeChooser(page, t, methods, 'CHOOSE_PREPARATION');
     });
 
     test('the lists below segments are the panel of the selected tab', async ({

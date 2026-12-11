@@ -8,8 +8,8 @@ import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 
 /**
- * Characterization of choosing a grinder as it works today: the chooser of the brew form (one
- * current grinder) and the one of the brew filter (several grinders).
+ * Choosing a grinder: the chooser of the brew form (one current grinder,
+ * chosen by its row) and the one of the brew filter (several grinders).
  */
 
 const grinderSelect = (page: Page) =>
@@ -24,7 +24,7 @@ function allCurrent() {
   };
 }
 
-test('the brew form offers the current grinders with their last use', async ({
+test('the brew form offers the current grinders with kind, scale and brews', async ({
   page,
 }) => {
   const data = createMillDataSet();
@@ -50,15 +50,18 @@ test('the brew form offers the current grinders with their last use', async ({
   ).toBeVisible();
   // Ionic puts the content of a dialog into it through a slot, so it is found by element.
   const chooser = page.locator('mill-modal-select');
-  // No archive tab: the brew form leaves the archived grinders out.
-  await expect(chooser.getByRole('tab')).toHaveCount(1);
-  await expect(chooser.getByRole('tab')).toHaveAccessibleName('Current');
+  // No tabs; the brew form leaves the archived grinders out (V4 K10 frame 16).
+  await expect(chooser.getByRole('tab')).toHaveCount(0);
+  // A new grinder first, then one line per grinder: kind (none without a model), scale, brews.
+  await expect(
+    chooser.getByRole('button', { name: 'New grinder', exact: true }),
+  ).toBeVisible();
   const radios = chooser.getByRole('radio');
   await expect(radios).toHaveCount(3);
   for (const [i, name] of [
-    'Electric grinder Last used: 28.02.2026 Last grind setting: 2.5 @ 800',
-    'Hand grinder Last used: 26.02.2026 Last grind setting: 14',
-    'Öl-Mühle Last used: - Last grind setting: -',
+    /^Electric grinder Free text · 1 brew$/,
+    /^Hand grinder Free text · \d+ brews$/,
+    /^Öl-Mühle Free text$/,
   ].entries()) {
     await expect(radios.nth(i)).toHaveAccessibleName(name);
   }
@@ -66,8 +69,9 @@ test('the brew form offers the current grinders with their last use', async ({
     chooser.getByRole('radio', { name: /^Electric grinder/ }),
   ).toBeChecked();
 
-  // Cancel keeps the grinder.
-  await chooser.getByRole('button', { name: 'Cancel' }).click();
+  // Closing keeps the grinder; there is no Choose, a row chooses.
+  await expect(chooser.getByRole('button', { name: 'Choose' })).toHaveCount(0);
+  await chooser.getByRole('button', { name: 'Close' }).click();
   await expect(chooser).toHaveCount(0);
   await expect(grinderSelect(page)).toHaveAccessibleName(
     `Grinder, ${MILLS.electric}`,
@@ -108,7 +112,7 @@ test('the grind setting follows a change of grinder unless it was typed', async 
   await expect(grind).toHaveValue('9');
 });
 
-test('the brew form chooser sorts by character code, not by language', async ({
+test('the brew form chooser offers the grinders of the method first, then all others by use', async ({
   page,
 }) => {
   await page.clock.install({ time: BEAN_TEST_NOW });
@@ -124,13 +128,19 @@ test('the brew form chooser sorts by character code, not by language', async ({
     });
   }).toPass();
 
-  // The grinder page shows "Öl-Mühle" before "Zassenhaus".
-  await expect(page.locator('mill-modal-select .choice-label')).toHaveText([
-    MILLS.electric,
-    MILLS.hand,
-    MILLS.archived,
-    MILLS.unused,
+  const chooser = page.locator('mill-modal-select');
+  await expect(chooser.getByRole('heading', { level: 2 })).toHaveText([
+    'Last used with this preparation',
+    'All',
   ]);
+  // The grinder of the last brew first, the one never used last.
+  const radios = chooser.getByRole('radio');
+  await expect(radios.first()).toHaveAccessibleName(
+    new RegExp(`^${MILLS.electric}`),
+  );
+  await expect(radios.last()).toHaveAccessibleName(
+    new RegExp(`^${MILLS.unused}`),
+  );
 });
 
 test('the brew filter chooses several grinders', async ({ page }) => {
@@ -153,8 +163,7 @@ test('the brew filter chooses several grinders', async ({ page }) => {
   ).toBeVisible();
   const chooser = page.locator('mill-modal-select');
   // The filter of the current brews leaves the archived grinders out as well.
-  await expect(chooser.getByRole('tab')).toHaveCount(1);
-  await expect(chooser.getByRole('tab')).toHaveAccessibleName('Current');
+  await expect(chooser.getByRole('tab')).toHaveCount(0);
   await expect(chooser.getByRole('checkbox')).toHaveCount(3);
   await chooser
     .getByRole('checkbox', { name: new RegExp(`^${MILLS.hand}`) })

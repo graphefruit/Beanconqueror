@@ -67,7 +67,7 @@
         <div class="field-label ion-padding-bottom">{{ searchHint() | translate }}</div>
       }
       @if(nothingFound()) {
-        <div class="field-label">{{'NO_DEVICES_FOUND_PLEASE_TRY_AGAIN' |translate}}</div>
+        <div class="field-label">{{'BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT' |translate}}</div>
       }
       @if(newDevices().length > 0) {
         <ion-radio-group class="chooser-new-devices" [attr.aria-label]="knownDevices().length > 0 ? ('BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES' | translate) : null" [(ngModel)]="deviceSelection">
@@ -100,7 +100,7 @@
       <ion-button (click)="close()" fill="outline" color="accent" expand="block" tappable>{{"CLOSE" | translate}}</ion-button>
     </ion-col>
     <ion-col size="6">
-      <ion-button (click)="connect()" [disabled]="connectDisabled()" color="accent" expand="block" tappable>{{ (switching() ? "BLUETOOTH_DEVICE_CHOOSER.SWITCH" : "CONNECT") | translate }}</ion-button>
+      <ion-button (click)="connect()" [disabled]="connectDisabled()" color="accent" expand="block" tappable>{{ (switching() ? "BLUETOOTH_DEVICE_CHOOSER.SWITCH_DEVICE_BUTTON" : "CONNECT") | translate }}</ion-button>
     </ion-col>
   </ion-row>
 

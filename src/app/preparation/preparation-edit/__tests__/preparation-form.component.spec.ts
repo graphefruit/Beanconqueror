@@ -212,7 +212,7 @@ describe('PreparationFormComponent', () => {
         previous()?.querySelector<HTMLIonRadioElement>('ion-radio')?.value,
       ).toBe('minimal');
       expect(overview().getAttribute('aria-label')).toBe(
-        'Fields and hints, 10 fields · 7 preset: Bean Type, Ground Coffee (gr), Grinder, Grind Setting, Brew Temperature, Time, Amount of water',
+        'Fields and hints, 10 fields · 7 preset: Bean Type, Ground Coffee (gr), Grinder, Grind Setting, Brew Temperature, Time, Amount of water. Opens Fields and hints',
       );
       expect(overview().getAttribute('aria-haspopup')).toBe('dialog');
 
@@ -492,6 +492,35 @@ describe('PreparationFormComponent', () => {
 
       expect(form().draft().tools.length).toBe(7);
       expect(document.activeElement?.id).toBe('preparation-form-tools');
+    });
+
+    it('offers the page of accessories also from 7 accessories on, below their row', async () => {
+      entries.update(([v60, ...rest]) => [
+        {
+          ...v60,
+          tools: ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) =>
+            tool(name, `many-${name}`),
+          ),
+        },
+        ...rest,
+      ]);
+      show({ preparation: entries()[0] });
+      create.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({}),
+      });
+
+      expect(
+        element().querySelector('.tools-row #preparation-form-tools'),
+      ).not.toBeNull();
+      await click('.tools-row #preparation-form-tools-manage');
+
+      expect(create.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({
+          component: PreparationToolsComponent,
+          componentProps: { uuid: 'v60' },
+        }),
+      );
     });
 
     it('takes over what the page of accessories stored', async () => {

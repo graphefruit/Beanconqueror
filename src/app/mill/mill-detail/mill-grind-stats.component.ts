@@ -334,7 +334,7 @@ export class MillGrindStatsComponent {
       ? grindRangeEnds(row.min, row.max, scale, this.language())
       : [];
     const best = this.bestOf(row, scale);
-    const brews = countKey('MILL_CARD_SAY_BREWS', row.brews);
+    const brews = countKey('MILL_CARD_SAY_BREWS', row.brews, this.language());
     const said = [
       bean,
       preparation,

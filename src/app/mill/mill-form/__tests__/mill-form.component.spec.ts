@@ -14,6 +14,7 @@ import { RequiredFields } from '../../../../services/a11y/required-fields.servic
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIImage } from '../../../../services/uiImage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
@@ -50,6 +51,7 @@ describe('MillFormComponent', () => {
   let announce: jasmine.Spy;
   let tablet: boolean;
   let trackEvent: jasmine.Spy;
+  let showAssociatedBrews: jasmine.Spy;
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -82,6 +84,9 @@ describe('MillFormComponent', () => {
     create = jasmine.createSpy('create');
     announce = jasmine.createSpy('announce').and.returnValue(true);
     trackEvent = jasmine.createSpy('trackEvent');
+    showAssociatedBrews = jasmine
+      .createSpy('showAssociatedBrews')
+      .and.resolveTo();
     tablet = false;
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -96,6 +101,7 @@ describe('MillFormComponent', () => {
         { provide: UIAlert, useValue: {} },
         { provide: RequiredFields, useValue: {} },
         { provide: UIAnalytics, useValue: { trackEvent } },
+        { provide: UIBrewHelper, useValue: { showAssociatedBrews } },
       ],
     });
     TestBed.overrideComponent(MillFormComponent, {
@@ -108,8 +114,9 @@ describe('MillFormComponent', () => {
     translate.setTranslation('en', {
       MILL_FORM_NEW: 'New grinder',
       EDIT_MILL: 'Edit grinder',
-      MILL_MODEL_OTHER: 'Other grinder',
+      MILL_MODEL_OTHER_GRINDER: 'Other grinder',
       MILL_MODEL_TAKEN: 'Taken from the model.',
+      MILL_SCALE_UNFIT_FILTER: 'Not on the scale',
     });
     translate.use('en');
   });
@@ -132,6 +139,31 @@ describe('MillFormComponent', () => {
     expect(label?.textContent?.trim()).toBe('NAME');
     expect(element().querySelector('app-mill-burrs')).toBeNull();
     expect(trackEvent).toHaveBeenCalledWith('MILL', 'ADD');
+  });
+
+  it('gives the scale the model and the stored kind, and shows the brews that do not fit over the form', async () => {
+    show({
+      ...MILL,
+      model: 'bookoo-motto-80',
+      grind_scale: { kind: 'micron', step: 1, min: 0, max: 1000 },
+    });
+    const scale = fixture.debugElement.query(
+      (node) => node.name === 'app-mill-scale',
+    );
+    expect(scale.properties['storedKind']).toBe('micron');
+    expect(scale.properties['model']?.scale.kind).toBe('micron');
+
+    scale.triggerEventHandler('showUnfit');
+    // The brew helper is loaded on demand.
+    for (let tick = 0; tick < 100 && !showAssociatedBrews.calls.any(); tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(showAssociatedBrews).toHaveBeenCalledOnceWith('c40', 'mill', {
+      narrowing: {
+        unfitting: { kind: 'micron', step: 1, min: 0, max: 1000 },
+      },
+      label: 'C40 · Not on the scale',
+    });
   });
 
   it('shows the burrs of a grinder as a section of their own', () => {

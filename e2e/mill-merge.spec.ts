@@ -45,14 +45,19 @@ test('merging a grinder as burrs and splitting it off again keeps every brew', a
   const hand = (await storedMill(page, MILLS.hand))!.config.uuid;
   const electric = (await storedMill(page, MILLS.electric))!.config.uuid;
 
-  // From two current grinders on, the head of the list offers merging.
-  await page.getByRole('button', { name: 'More actions for Grinders' }).click();
-  await page.getByRole('menuitem', { name: 'Merge grinders' }).click();
+  // Merging starts in the menu of a grinder, the head of the list has no
+  // "…" (V4 K10).
+  await expect(
+    page.getByRole('button', { name: 'More actions for Grinders' }),
+  ).toHaveCount(0);
+  await millAction(page, MILLS.hand, 'Merge grinders');
 
   // Each step says where it is and takes the focus.
+  // The grinder whose menu it was is the main grinder already.
   await expect(question(page, 1)).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
-  await page.getByRole('radio', { name: new RegExp(`^${MILLS.hand}`) }).click();
+  await expect(
+    page.getByRole('radio', { name: new RegExp(`^${MILLS.hand}`) }),
+  ).toBeChecked();
   await page.getByRole('button', { name: 'Next' }).click();
 
   await expect(question(page, 2)).toBeFocused();

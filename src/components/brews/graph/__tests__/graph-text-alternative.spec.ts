@@ -7,7 +7,7 @@ import {
 import type { SeriesDef } from '../series-def';
 
 const TEXTS: Record<string, string> = {
-  'A11Y.CHART_RANGE':
+  'A11Y.CHART_RANGE_OTHER':
     '{{count}} values from {{first}} to {{last}}, highest {{max}} ({{maxLabel}}), lowest {{min}} ({{minLabel}})',
   'A11Y.CHART_NO_DATA': 'No data',
   'A11Y.GRAPH_MARKS': 'Marked: {{marks}}.',
