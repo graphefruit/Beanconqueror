@@ -6,12 +6,12 @@
   }
 
   // The search stays at the top while the hub scrolls (K5 frame 3), on a
-  // filled field without a border.
+  // filled field without a border, in the gutter of the cards.
   .settings-search {
     position: sticky;
     top: 0;
     z-index: 2;
-    padding: var(--bq-space-2) var(--bq-space-3);
+    padding: var(--bq-space-2) var(--bq-gutter);
     background: var(--bq-surface-page);
     --background: var(--bq-surface-icon);
     --box-shadow: none;
