@@ -991,8 +991,10 @@ export class SanremoYOUDevice extends PreparationDevice {
     _flow: number,
     _targetBrewByWeight: number,
   ) {
-    /**Sending data to the WIFI module currently makes issues, so we disable it for now **/
-    //return;
+    // Only YOUmod takes the scale stream; the standard firmware gets just the 221 on open.
+    if (!this.isYoumodDetected()) {
+      return;
+    }
     if (Date.now() - this.sendingWeightAndFlowTimestamp < 200) {
       return;
     } else {
