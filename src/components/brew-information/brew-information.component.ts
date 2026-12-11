@@ -1,4 +1,4 @@
-import { DecimalPipe, NgClass, NgTemplateOutlet } from '@angular/common';
+import { NgClass, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -93,7 +93,6 @@ import { GraphDisplayCardComponent } from '../graph-display-card/graph-display-c
     AsyncImageComponent,
     NgxStarsModule,
     StarsNameDirective,
-    DecimalPipe,
     TranslatePipe,
     FormatDatePipe,
     ToFixedPipe,
