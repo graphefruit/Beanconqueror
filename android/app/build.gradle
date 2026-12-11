@@ -14,6 +14,7 @@ android {
     defaultConfig {
         applicationId "com.beanconqueror.app"
         minSdkVersion rootProject.ext.minSdkVersion
+        targetSdk = rootProject.ext.targetSdkVersion
         versionCode 80802
         versionName "8.8.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -25,8 +26,8 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
-            shrinkResources true
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         // Only for the device measurements (DEVELOPING.md, "Device tests"; `./gradlew assembleMeasure`):
@@ -34,7 +35,7 @@ android {
         // on through its own copy of capacitor.config.json (see below). Never published.
         measure {
             initWith release
-            signingConfig signingConfigs.debug
+            signingConfig = signingConfigs.debug
             matchingFallbacks = ['release']
         }
     }

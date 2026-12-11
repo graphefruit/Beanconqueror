@@ -48,73 +48,73 @@ importers:
         version: 2.17.0
       '@capacitor-community/keep-awake':
         specifier: ^8.0.1
-        version: 8.0.1(@capacitor/core@8.6.3)
+        version: 8.0.1(@capacitor/core@9.0.0)
       '@capacitor-community/text-to-speech':
         specifier: 8.0.2
-        version: 8.0.2(patch_hash=646e7b336b9e0c59ee44f250128db04562cf08e173a9f5529ab3d6a3ca49bcf8)(@capacitor/core@8.6.3)
+        version: 8.0.2(patch_hash=646e7b336b9e0c59ee44f250128db04562cf08e173a9f5529ab3d6a3ca49bcf8)(@capacitor/core@9.0.0)
       '@capacitor/android':
-        specifier: ^8.6.3
-        version: 8.6.3(@capacitor/core@8.6.3)
+        specifier: ^9.0.0
+        version: 9.0.0(@capacitor/core@9.0.0)
       '@capacitor/app':
-        specifier: ^8.1.2
-        version: 8.1.2(@capacitor/core@8.6.3)
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.0.0)
       '@capacitor/app-launcher':
-        specifier: ^8.0.1
-        version: 8.0.1(@capacitor/core@8.6.3)
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.0.0)
       '@capacitor/barcode-scanner':
-        specifier: ^3.1.4
-        version: 3.1.4(@capacitor/core@8.6.3)
+        specifier: ^4.0.0
+        version: 4.0.0(@capacitor/core@9.0.0)
       '@capacitor/camera':
-        specifier: ^8.2.6
-        version: 8.2.6(@capacitor/core@8.6.3)
+        specifier: ^9.0.0
+        version: 9.0.0(@capacitor/core@9.0.0)
       '@capacitor/clipboard':
-        specifier: ^8.0.1
-        version: 8.0.1(@capacitor/core@8.6.3)
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.0.0)
       '@capacitor/core':
-        specifier: ^8.6.3
-        version: 8.6.3
+        specifier: ^9.0.0
+        version: 9.0.0
       '@capacitor/device':
-        specifier: ^8.0.3
-        version: 8.0.3(@capacitor/core@8.6.3)
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.0.0)
       '@capacitor/filesystem':
-        specifier: 8.1.5
-        version: 8.1.5(@capacitor/core@8.6.3)
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.0.0)
       '@capacitor/geolocation':
-        specifier: 8.2.5
-        version: 8.2.5(@capacitor/core@8.6.3)
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.0.0)
       '@capacitor/haptics':
-        specifier: ^8.0.2
-        version: 8.0.2(@capacitor/core@8.6.3)
+        specifier: ^9.0.0
+        version: 9.0.0(@capacitor/core@9.0.0)
       '@capacitor/ios':
-        specifier: ^8.6.3
-        version: 8.6.3(@capacitor/core@8.6.3)
+        specifier: ^9.0.0
+        version: 9.0.0(@capacitor/core@9.0.0)
       '@capacitor/keyboard':
-        specifier: 8.0.6
-        version: 8.0.6(@capacitor/core@8.6.3)
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.0.0)
       '@capacitor/screen-reader':
-        specifier: 8.0.1
-        version: 8.0.1(@capacitor/core@8.6.3)
+        specifier: 9.0.2
+        version: 9.0.2(@capacitor/core@9.0.0)
       '@capacitor/share':
-        specifier: ^8.0.3
-        version: 8.0.3(@capacitor/core@8.6.3)
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.0.0)
       '@capacitor/splash-screen':
-        specifier: ^8.0.2
-        version: 8.0.2(@capacitor/core@8.6.3)
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.0.0)
       '@capacitor/status-bar':
-        specifier: ^8.0.4
-        version: 8.0.4(@capacitor/core@8.6.3)
+        specifier: ^9.0.2
+        version: 9.0.2(@capacitor/core@9.0.0)
       '@capawesome/capacitor-android-edge-to-edge-support':
         specifier: ^8.0.8
-        version: 8.0.8(@capacitor/core@8.6.3)
+        version: 8.0.8(@capacitor/core@9.0.0)
       '@capawesome/capacitor-file-picker':
         specifier: ^8.1.1
-        version: 8.1.1(@capacitor/core@8.6.3)
+        version: 8.1.1(@capacitor/core@9.0.0)
       '@capgo/camera-preview':
         specifier: ^8.15.5
-        version: 8.15.5(@capacitor/core@8.6.3)
+        version: 8.15.5(@capacitor/core@9.0.0)
       '@capgo/capacitor-llm':
-        specifier: ~8.2.4
-        version: 8.2.4(@capacitor/core@8.6.3)(@mediapipe/tasks-genai@0.10.30)
+        specifier: ~9.0.0
+        version: 9.0.0(@capacitor/core@9.0.0)(@mediapipe/tasks-genai@0.10.30)
       '@ionic/angular':
         specifier: ^9.0.14
         version: 9.0.14(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(@angular/forms@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(@angular/platform-browser@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)))(rxjs@7.8.2))(@angular/router@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(@angular/platform-browser@22.3.0(@angular/common@22.3.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2)))(rxjs@7.8.2))(rxjs@7.8.2)
@@ -219,8 +219,8 @@ importers:
         specifier: ^4.14.1
         version: 4.14.1(playwright-core@1.65.1)
       '@capacitor/cli':
-        specifier: ^8.6.3
-        version: 8.6.3
+        specifier: ^9.0.0
+        version: 9.0.0
       '@eslint/js':
         specifier: ^9.39.5
         version: 9.39.5
@@ -654,93 +654,93 @@ packages:
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
 
-  '@capacitor/android@8.6.3':
-    resolution: {integrity: sha512-hTRLGYBUr7UoFSvn+1dnTwgPV7q0FgcTAVA6Y2i0wYzEkq3vR3oSaIs6ERO8WiqeIAupbbL74iG3OwM7BA1bcQ==}
+  '@capacitor/android@9.0.0':
+    resolution: {integrity: sha512-Utw6UPfVUytTRgcaN7ijBci8YJGLqQnzpvfYIvmSwjm/3h4i9AHoUNlae+rlCoDbgXfVTYpoCkH9Z+hthLZDmQ==}
     peerDependencies:
-      '@capacitor/core': ^8.6.0
+      '@capacitor/core': ^9.0.0
 
-  '@capacitor/app-launcher@8.0.1':
-    resolution: {integrity: sha512-23D8zi74sn7kxvISix8qYwgqdxGJN+4NImcNGvHen98LB1zb4eZfkJvFvp7pwntxGw4OjIE7yuf4wbzZxQHpog==}
+  '@capacitor/app-launcher@9.0.2':
+    resolution: {integrity: sha512-/6SR6puQgraF0hN4bfKPqNvFJ5QCd4ltekrnO9ROdMn853uD/TOkj1Ih0tS9rbD7m3ui18Atit+EY+TijGbpOw==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/app@8.1.2':
-    resolution: {integrity: sha512-uKBlsrXH0IdvUn69e/KKYbZ32A06pcrUdG8LWuZ/6y33YMXZXLEEdNSwl+jKS/SrsTWqnePs8EqSWaiQM3mUGA==}
+  '@capacitor/app@9.0.2':
+    resolution: {integrity: sha512-uTlqFQC+bEBcTyH04CuxlObCEpM4vckKTsydJmt7jZViKv/+j1unhqIRI85EPB7DBnEDq+mfJBKksvdEEfJMqA==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/barcode-scanner@3.1.4':
-    resolution: {integrity: sha512-chFyZsxgpxisv44bTwX5apoxP/oWDFXPyXwjsz+tGeHytwDiDjwwNxhtlaNElW78KEuSePHw4NNiKNv0eAStFQ==}
+  '@capacitor/barcode-scanner@4.0.0':
+    resolution: {integrity: sha512-o65eFi2tKConfM9qOfZC4Y8WueHJBnLYaPe45euYDG27dA7IjfD46QusPL9P1s4prwfd0SVP4o5G6hZQ1X3cLg==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/camera@8.2.6':
-    resolution: {integrity: sha512-jzvrMrEKs5ACw1/HmcgN5XwSlXYF+/xRKzWtBUESQs5ePf3tTfnR8Nk/p+aSEgay8yZEI0aZQ+2/1xDwMCdV2w==}
+  '@capacitor/camera@9.0.0':
+    resolution: {integrity: sha512-Q4kC52z28+6GUTOc8UgM4gcCWvHnFNYRgeta2HbTbUvVO6DguRYhSK95n5EL7g83gKvgYHQzGYJPodckFLBfcg==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/cli@8.6.3':
-    resolution: {integrity: sha512-HBZ5mb9CNv5TzEW+vjB3aWKi7JIZRb7ExxsVaH/OLd19qXlarWxc2vUXAKtM6Zl2LmTb/rX8hN1q1BvwO7gb7w==}
-    engines: {node: '>=22.0.0'}
+  '@capacitor/cli@9.0.0':
+    resolution: {integrity: sha512-TrhLREreSMRntQeQd2vNJRgj8JkI6oELhjvSYQihA9Otjek76gd+gbG248+xKUBXwb0q6YDm+eRceC+KnFDbIg==}
+    engines: {node: '>=24.0.0'}
     hasBin: true
 
-  '@capacitor/clipboard@8.0.1':
-    resolution: {integrity: sha512-iOlbTi8MojKyLnYE+M27priXid7vHd0PlDwyHohPzkuQ8Rkp6q7ykwZmPEUD+OnU/Ink7Qw/pUOfKgraKmA6Eg==}
+  '@capacitor/clipboard@9.0.2':
+    resolution: {integrity: sha512-6vqD/6I8ASPG1rNw+dHjG/NWwN7Ze3QpEJIMPuAOhYbVdWK2mWCaIwO+ZSi6T1lfIRUuNow1ALLhVsrDOjtrRw==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/core@8.6.3':
-    resolution: {integrity: sha512-WJ/DM2OTriEED5sI4jUyJU0NL3QJ/YenS2+SepW/nghMA5ixFJhm8NqGWdqDYYg+eRtJkjD8PcXtIxy4zTP0PA==}
+  '@capacitor/core@9.0.0':
+    resolution: {integrity: sha512-LbXWyB/KpqpKUxabIkhEK7KRjkNXaX8IBwm5zQyCpDbL2FAS6XNGmfyoSl+X6Mg4+z5XUYJXWYO3GAVx5QZRMQ==}
 
-  '@capacitor/device@8.0.3':
-    resolution: {integrity: sha512-rliPCCZwxtjU6200jJNDAsQhioyozV3fGgiP+NgRqtDOI7i+Jdz+DYNwEup+3MGZZ4NEmkuFaBeWLM3T01vJRg==}
+  '@capacitor/device@9.0.2':
+    resolution: {integrity: sha512-ZU73/pGhbzzxjVs9aR2z0x6tyCfYglV6YDEegvtQLv4s+jruohhOb5Kz2/KfPKoD5MrhRWdID4YFFPNPB9ZbuQ==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/filesystem@8.1.5':
-    resolution: {integrity: sha512-m1RkI8L83NJeppEKyRWioK3MDp2vjlA+QfUQcF8/xRlcXNC2HYxqoyYJ+K4M0EcVovy+g+4F24S05+bhK4Vgdg==}
+  '@capacitor/filesystem@9.0.0':
+    resolution: {integrity: sha512-+vyUuzuWFpBAhzOUF1AbfX4BqnUhRZBRrIDyYsBMjwoW9Y9PgJ/4RXDVQTm8pADasdvpGV6qF9jMJgSV+/GXCg==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/geolocation@8.2.5':
-    resolution: {integrity: sha512-DFhbXDsp/5HrKmgLd12w25ERhDzesTqU4vKRS/8a7BLaVV8tt/lkDfqt6Fzqka7Vino6uU9cPFR9v/zMfZ1YFQ==}
+  '@capacitor/geolocation@9.0.0':
+    resolution: {integrity: sha512-ii1GpUdW6FwmBjyHWhHmOm/lrt4F0k697WC0bcC1yAwM2V7uvvWhAHQfxHSDYxcs1xG7oreb2A8eGlJhtmbRHg==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/haptics@8.0.2':
-    resolution: {integrity: sha512-c2hZzRR5Fk1tbTvhG1jhh2XBAf3EhnIerMIb2sl7Mt41Gxx1fhBJFDa0/BI1IbY4loVepyyuqNC9820/GZuoWQ==}
+  '@capacitor/haptics@9.0.0':
+    resolution: {integrity: sha512-WQCYaUm8Mq84JeB7vhfnChZuNjSZsTMa8hYRNhsEVwPKCuToMx3kKe3E2l6p21PjA1eeaEpbG2WXIf3uXjhIbw==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/ios@8.6.3':
-    resolution: {integrity: sha512-6J51zrE2pjH5SuQJ7n8WfffDGKeK1N504cydhxiuY5R0gfndyIajnhmhPlyA6BYKXObVC3ylwXPBdwFiInGvTA==}
+  '@capacitor/ios@9.0.0':
+    resolution: {integrity: sha512-7gpian5iCiUzWNDFbPDEr9Du7cyvgwLR1+bG2gbaow0hyscW1Smg0gihtFtyf4L2ojLy69+1wrgIJYa9RPzQ3Q==}
     peerDependencies:
-      '@capacitor/core': ^8.6.0
+      '@capacitor/core': ^9.0.0
 
-  '@capacitor/keyboard@8.0.6':
-    resolution: {integrity: sha512-Bbe+9V0qaT6dzEFJEK7BUWR01l2+vZE8FM5ITF/WgKtx+G6eGZ6d5+YiSMRJBAK0VGjdO59v8yiQ10Doa5KyvQ==}
+  '@capacitor/keyboard@9.0.0':
+    resolution: {integrity: sha512-A/JPuJgqAlBVvcN6e/xVcblVMmzq7GWyPE3/bd4SrnpOs9w+M22MHPV0qMuv61+xQRLcm17bQDWh0rXShvnpTw==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/screen-reader@8.0.1':
-    resolution: {integrity: sha512-r7tS7pjWawaBPbda0rSJsi1/4/5voaeGw18Txt8UyRo5e0YBkscxfPb+29Io0/CDc+fmE73cVhKl/PVUxwFwtQ==}
+  '@capacitor/screen-reader@9.0.2':
+    resolution: {integrity: sha512-RYWA2pPL2WqgfPtdNR4aH22acIVKegC6+dfqRIb/VMEl2M/0P5WlE1JcsWFaPdS4pyZ9O3RVPgVRN1dG2H8iWQ==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/share@8.0.3':
-    resolution: {integrity: sha512-gnvZBV1NPu2B8vd1UKncR56G15ueHd0aZLqgDov++t3SmTBG9Q0VrAZ1VnHn5stxlmglVaTb4RwopMgbpLzroA==}
+  '@capacitor/share@9.0.2':
+    resolution: {integrity: sha512-xWbMyQNSSXX+FXGjJJoYClf86xFlVDjl40A6ucjJmK8h55eFwYA7DobuENOO2EGPYQwEHmPoMa/GFT1DlutAwg==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/splash-screen@8.0.2':
-    resolution: {integrity: sha512-0C6rYScr13WfAE9nPl4ScOQynmjFv9NT3Th+RZkD4ezYHmER6mcl1/lDYsv7jg3Rj3FOvLrlTlmNkUrr83kZzQ==}
+  '@capacitor/splash-screen@9.0.2':
+    resolution: {integrity: sha512-QqgT53tX5Pi1GcdDdvjUAX5bV3sn5+ULZh+F53VIpYvc+vh804zkcgoGYHHFxfv/dicXe+mYZ/YX3r1ZKaFwTA==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/status-bar@8.0.4':
-    resolution: {integrity: sha512-ZMzBUyHBzwDUxcHadEhvOvmoPmMQGMZgaMRJu8ohELeI6IaxoVH9ZhdF/OHnY3/yykv3Glev8Tnbh4aZY/0B0w==}
+  '@capacitor/status-bar@9.0.2':
+    resolution: {integrity: sha512-hfk/eZ6B6BolsfbR6mtZmzf/5gNoCKsMb2Bn0gg8fDNLcCLoxETOFv5LcWH9VnptlkNQNrPcdGlYv+vdTc8eng==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
   '@capacitor/synapse@1.0.4':
     resolution: {integrity: sha512-/C1FUo8/OkKuAT4nCIu/34ny9siNHr9qtFezu4kxm6GY1wNFxrCFWjfYx5C1tUhVGz3fxBABegupkpjXvjCHrw==}
@@ -760,10 +760,10 @@ packages:
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
 
-  '@capgo/capacitor-llm@8.2.4':
-    resolution: {integrity: sha512-5Bw+kd+78syNPw6pHNEggl4bghBxDI5JynWpzLZpenooRcYv0di6oE+25Q0sh/4APQRC3esTSjJ/ppDuW8gfzQ==}
+  '@capgo/capacitor-llm@9.0.0':
+    resolution: {integrity: sha512-vkIywAxCx8Rr4dJHfaS/2qWy5qNY0mrIAsrKtNlCjfrD5LR59ZqxEIrI9U79zMRl7lulCexfnYpTPA9FyCl/WQ==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': ^9.0.0
       '@mediapipe/tasks-genai': ^0.10.24
 
   '@colors/colors@1.5.0':
@@ -2354,6 +2354,11 @@ packages:
     resolution: {integrity: sha512-TQf59BsZnytt8GdJKLPfUZ54g/iaUL2OWDSFCCvMOhsHduDQxO8xC4PNeyIkVcA5KwL2phPSv0douC0fgWzmnA==}
     engines: {node: '>= 20'}
 
+  agent-cli-detector@0.1.8:
+    resolution: {integrity: sha512-o9iM2eTePg7zrZQNoC80Dgljvz53u6MT0EPeBshRKipEl2K3825mthxQCGsYkHob7pFZ/VCwKXMJJ5qa8Z44EA==}
+    engines: {node: '>=18.18'}
+    hasBin: true
+
   ajv-formats@3.0.1:
     resolution: {integrity: sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==}
     peerDependencies:
@@ -3057,6 +3062,7 @@ packages:
   glob@13.0.7:
     resolution: {integrity: sha512-wfsFgXQ8A3SEI9XGf7Nl3Y9l7ffSrGh7SUCT7vU/2CzYPep9kjxAn1S40F9OPKxAMGCVl7HtNlJhrCJUeUq83g==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
@@ -5089,40 +5095,41 @@ snapshots:
 
   '@bufbuild/protobuf@2.17.0': {}
 
-  '@capacitor-community/keep-awake@8.0.1(@capacitor/core@8.6.3)':
+  '@capacitor-community/keep-awake@8.0.1(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor-community/text-to-speech@8.0.2(patch_hash=646e7b336b9e0c59ee44f250128db04562cf08e173a9f5529ab3d6a3ca49bcf8)(@capacitor/core@8.6.3)':
+  '@capacitor-community/text-to-speech@8.0.2(patch_hash=646e7b336b9e0c59ee44f250128db04562cf08e173a9f5529ab3d6a3ca49bcf8)(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/android@8.6.3(@capacitor/core@8.6.3)':
+  '@capacitor/android@9.0.0(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/app-launcher@8.0.1(@capacitor/core@8.6.3)':
+  '@capacitor/app-launcher@9.0.2(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/app@8.1.2(@capacitor/core@8.6.3)':
+  '@capacitor/app@9.0.2(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/barcode-scanner@3.1.4(@capacitor/core@8.6.3)':
+  '@capacitor/barcode-scanner@4.0.0(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
       html5-qrcode: 2.3.8
 
-  '@capacitor/camera@8.2.6(@capacitor/core@8.6.3)':
+  '@capacitor/camera@9.0.0(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/cli@8.6.3':
+  '@capacitor/cli@9.0.0':
     dependencies:
       '@ionic/cli-framework-output': 2.2.8
       '@ionic/utils-subprocess': 3.0.1
       '@ionic/utils-terminal': 2.3.5
+      agent-cli-detector: 0.1.8
       commander: 12.1.0
       debug: 4.4.3
       env-paths: 2.2.1
@@ -5141,73 +5148,73 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@capacitor/clipboard@8.0.1(@capacitor/core@8.6.3)':
+  '@capacitor/clipboard@9.0.2(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/core@8.6.3':
+  '@capacitor/core@9.0.0':
     dependencies:
       tslib: 2.9.1
 
-  '@capacitor/device@8.0.3(@capacitor/core@8.6.3)':
+  '@capacitor/device@9.0.2(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/filesystem@8.1.5(@capacitor/core@8.6.3)':
+  '@capacitor/filesystem@9.0.0(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
       '@capacitor/synapse': 1.0.4
 
-  '@capacitor/geolocation@8.2.5(@capacitor/core@8.6.3)':
+  '@capacitor/geolocation@9.0.0(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
       '@capacitor/synapse': 1.0.4
 
-  '@capacitor/haptics@8.0.2(@capacitor/core@8.6.3)':
+  '@capacitor/haptics@9.0.0(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/ios@8.6.3(@capacitor/core@8.6.3)':
+  '@capacitor/ios@9.0.0(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/keyboard@8.0.6(@capacitor/core@8.6.3)':
+  '@capacitor/keyboard@9.0.0(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/screen-reader@8.0.1(@capacitor/core@8.6.3)':
+  '@capacitor/screen-reader@9.0.2(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/share@8.0.3(@capacitor/core@8.6.3)':
+  '@capacitor/share@9.0.2(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/splash-screen@8.0.2(@capacitor/core@8.6.3)':
+  '@capacitor/splash-screen@9.0.2(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capacitor/status-bar@8.0.4(@capacitor/core@8.6.3)':
+  '@capacitor/status-bar@9.0.2(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
   '@capacitor/synapse@1.0.4': {}
 
-  '@capawesome/capacitor-android-edge-to-edge-support@8.0.8(@capacitor/core@8.6.3)':
+  '@capawesome/capacitor-android-edge-to-edge-support@8.0.8(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capawesome/capacitor-file-picker@8.1.1(@capacitor/core@8.6.3)':
+  '@capawesome/capacitor-file-picker@8.1.1(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capgo/camera-preview@8.15.5(@capacitor/core@8.6.3)':
+  '@capgo/camera-preview@8.15.5(@capacitor/core@9.0.0)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
 
-  '@capgo/capacitor-llm@8.2.4(@capacitor/core@8.6.3)(@mediapipe/tasks-genai@0.10.30)':
+  '@capgo/capacitor-llm@9.0.0(@capacitor/core@9.0.0)(@mediapipe/tasks-genai@0.10.30)':
     dependencies:
-      '@capacitor/core': 8.6.3
+      '@capacitor/core': 9.0.0
       '@mediapipe/tasks-genai': 0.10.30
 
   '@colors/colors@1.5.0': {}
@@ -6445,6 +6452,8 @@ snapshots:
       - supports-color
 
   agent-base@9.0.0: {}
+
+  agent-cli-detector@0.1.8: {}
 
   ajv-formats@3.0.1(ajv@8.20.0):
     optionalDependencies:
