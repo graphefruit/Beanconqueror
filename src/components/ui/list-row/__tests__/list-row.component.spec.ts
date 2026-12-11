@@ -79,12 +79,11 @@ describe('ListRowComponent', () => {
   });
 
   it('is one button named with its values that opens and closes the card', async () => {
-    expect(head().querySelector('.visually-hidden').textContent).toBe(
-      ', Zahl, 12 Brühungen',
-    );
-    expect(head().querySelector('.title').textContent).toBe(
+    // One name, so that no pause comes before its first comma.
+    expect(head().getAttribute('aria-label')).toBe(
       'Niche Zero, Zahl, 12 Brühungen',
     );
+    expect(head().querySelector('.title').textContent).toBe('Niche Zero');
     expect(head().querySelector('.sub').getAttribute('aria-hidden')).toBe(
       'true',
     );
@@ -105,9 +104,7 @@ describe('ListRowComponent', () => {
     fixture.componentInstance.title.set('Eureka Mignon Specialita');
     await settle();
     const title = head().querySelector('.title');
-    expect(title.textContent).toBe(
-      'Eureka Mignon Specialita, Zahl, 12 Brühungen',
-    );
+    expect(title.textContent).toBe('Eureka Mignon Specialita');
     const first = title.querySelector('.first');
     const words = [...title.querySelectorAll('.word')];
     expect(first.textContent).toBe('Eureka');

@@ -59,7 +59,9 @@ describe('BeanCardComponent', () => {
   }
   /** The name of the button of the card, as a screen reader says it. */
   function said(): string {
-    return text('button.head .title');
+    return (
+      element().querySelector('button.head')?.getAttribute('aria-label') ?? ''
+    );
   }
 
   async function show(

@@ -42,7 +42,7 @@ describe('MillCardComponent', () => {
 
   /** The name of the button: the title and what is said after it. */
   function said(): string {
-    return head().querySelector('.title').textContent;
+    return head().getAttribute('aria-label');
   }
 
   async function show(mill: DeepReadonly<IMill>, expanded = false) {
