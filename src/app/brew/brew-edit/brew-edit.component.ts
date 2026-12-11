@@ -13,11 +13,9 @@ import {
 
 import {
   IonButton,
-  IonCol,
   IonContent,
   IonFooter,
   IonHeader,
-  IonRow,
   ModalController,
 } from '@ionic/angular';
 
@@ -83,8 +81,6 @@ declare var window;
     IonButton,
     IonContent,
     IonFooter,
-    IonRow,
-    IonCol,
     HeaderComponent,
     HeaderDismissButtonComponent,
     HeaderButtonComponent,

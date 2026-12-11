@@ -4,7 +4,7 @@
     <brew-device-chip header-slot="end" [device]="brewBrewing?.brewBrewingPreparationDeviceEl" />
     <!-- Before the brew "Save" stands here; once the timer ran, the bar saves. -->
     @if(headSave()) {
-      <ion-button header-slot="end" fill="clear" class="head-save" disable-double-click (click)="updateBrew()">{{"SAVE" | translate}}</ion-button>
+      <ion-button header-slot="end" fill="clear" class="head-save" (click)="updateBrew()">{{"SAVE" | translate}}</ion-button>
     }
     <app-header-button header-slot="end" icon="beanconqueror-dots" buttonClass="" [ariaLabel]="'A11Y.BREW_OPTIONS' | translate" (clicked)="popoverActionsBrew()" />
   </app-header>
