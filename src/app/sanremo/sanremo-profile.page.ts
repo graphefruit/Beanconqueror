@@ -72,7 +72,7 @@ import {
   SanremoSlotRecord,
 } from '../../stores/sanremo/slot-journal-rules';
 import { SanremoMachine, SanremoMachines } from './sanremo-machines.service';
-import { sanremoProfilePath } from './sanremo-paths';
+import { sanremoProfilePath, sanremoProfilesPath } from './sanremo-paths';
 import { SrConfirmSheetComponent } from './sr-confirm-sheet.component';
 import { SrPageHeadComponent } from './sr-page-head.component';
 import { SrProfileCurveComponent } from './sr-profile-curve.component';
@@ -363,13 +363,14 @@ export class SanremoProfilePage {
       if (this.shown() || this.damaged()) {
         this.seen = true;
       } else if (this.seen) {
-        void this.navController.back();
+        this.back();
       }
     });
   }
 
+  /** To the list of profiles, also when the page was opened from elsewhere. */
   protected back(): void {
-    void this.navController.back();
+    void this.navController.navigateBack(sanremoProfilesPath(this.machineUuid));
   }
 
   private save(recipe: SanremoRecipe): Promise<boolean> {

@@ -235,8 +235,15 @@ describe('Sanremo profile pages', () => {
       );
       item('Substance').click();
       expect(lastPath().at(-1)).toBe('preset-0');
+      // Back leads to the list of profiles, whatever was open before.
       element.querySelector<HTMLElement>('app-sr-page-head button').click();
-      expect(bed.nav.back).toHaveBeenCalled();
+      expect(bed.nav.navigateBack).toHaveBeenCalledWith([
+        '/home/profile/preparations',
+        'you',
+        'sanremo',
+        'profiles',
+      ]);
+      expect(bed.nav.back).not.toHaveBeenCalled();
     });
 
     it('names the built-in profiles', async () => {
@@ -278,6 +285,16 @@ describe('Sanremo profile pages', () => {
         'Stage 2, Flow 2.0 ml/s, 93.0 °C · until below 1.0 ml/s',
       ]);
       expect(lines(element, 'ion-item.sr-add .sr-value')).toEqual(['2 of 12']);
+
+      // "Profiles" leads to the list, also when the page was opened from elsewhere.
+      element.querySelector<HTMLElement>('app-sr-page-head button').click();
+      expect(bed.nav.navigateBack).toHaveBeenCalledWith([
+        '/home/profile/preparations',
+        'you',
+        'sanremo',
+        'profiles',
+      ]);
+      expect(bed.nav.back).not.toHaveBeenCalled();
     });
 
     it('edits a value and the name through their sheet, one save each', async () => {
@@ -408,7 +425,13 @@ describe('Sanremo profile pages', () => {
 
       bed.store.profiles.set([]);
       await settle();
-      expect(bed.nav.back).toHaveBeenCalled();
+      expect(bed.nav.navigateBack).toHaveBeenCalledWith([
+        '/home/profile/preparations',
+        'you',
+        'sanremo',
+        'profiles',
+      ]);
+      expect(bed.nav.back).not.toHaveBeenCalled();
     });
 
     it('names a damaged profile and still lets it be deleted', async () => {
@@ -435,7 +458,13 @@ describe('Sanremo profile pages', () => {
 
       bed.store.profiles.set([]);
       await settle();
-      expect(bed.nav.back).toHaveBeenCalled();
+      expect(bed.nav.navigateBack).toHaveBeenCalledWith([
+        '/home/profile/preparations',
+        'you',
+        'sanremo',
+        'profiles',
+      ]);
+      expect(bed.nav.back).not.toHaveBeenCalled();
     });
 
     it('shows a shipped profile to read and copies it as own', async () => {

@@ -21,7 +21,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { libraryLine } from '../../stores/sanremo/profile-text-rules';
 import { SanremoLibraryStore } from '../../stores/sanremo/sanremo-library.store';
 import { SanremoMachines } from './sanremo-machines.service';
-import { sanremoProfilePath } from './sanremo-paths';
+import { sanremoProfilePath, sanremoProfilesPath } from './sanremo-paths';
 import { SrPageHeadComponent } from './sr-page-head.component';
 import { appLanguage, srLine } from './sr-text';
 
@@ -117,8 +117,9 @@ export class SanremoLibraryPage {
     inject(SanremoMachines).use(this.machineUuid, inject(DestroyRef));
   }
 
+  /** To the list of profiles, also when the page was opened from elsewhere. */
   protected back(): void {
-    void this.navController.back();
+    void this.navController.navigateBack(sanremoProfilesPath(this.machineUuid));
   }
 
   protected open(id: string): void {
