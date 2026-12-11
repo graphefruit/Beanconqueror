@@ -561,6 +561,20 @@ describe('statistic chart rules', () => {
       });
     });
 
+    it('names the months without brews with 0, as the chart and "Brews" do', () => {
+      const range: IStatisticDateRange = {
+        mode: 'THIS_YEAR',
+        start: at('2026-01-01T00:00:00'),
+        end: at('2026-12-31T23:59:59'),
+      };
+      const gap = [days[0], days[3]];
+      expect(perDayTable(gap, range, now)).toEqual([
+        { at: at('2026-01-01T00:00:00'), unit: 'month', sum: 1, mean: 1 / 31 },
+        { at: at('2026-02-01T00:00:00'), unit: 'month', sum: 0, mean: 0 },
+        { at: at('2026-03-01T00:00:00'), unit: 'month', sum: 2, mean: 2 / 15 },
+      ]);
+    });
+
     it('has no rows without brews', () => {
       expect(
         perDayTable([], { mode: 'ALL', start: null, end: null }, now),
