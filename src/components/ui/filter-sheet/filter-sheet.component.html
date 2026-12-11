@@ -45,7 +45,7 @@
         @for (state of states(); track state.value) {
           <ion-item lines="full">
             <ion-checkbox justify="start" labelPlacement="end" [checked]="state.checked" (ionChange)="tick(state.value, $event.detail.checked)"
-              ><span class="label">{{ state.label }}</span><span class="count"><span class="visually-hidden">, </span>{{ state.count }}</span></ion-checkbox
+              ><span class="label">{{ state.label }}<span class="visually-hidden">,</span></span><span class="count">{{ state.count }}</span></ion-checkbox
             >
           </ion-item>
         }
