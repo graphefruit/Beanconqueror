@@ -221,6 +221,16 @@ describe('mill form rules', () => {
   });
 
   describe('scaleSummary', () => {
+    it('says a single turn in the singular', () => {
+      expect(
+        scaleSummary({ kind: 'turns', turns: 1, numbers: 9, ticks: 10 }, 'en'),
+      ).toEqual({ key: 'MILL_SCALE_SUMMARY_TURNS_ONE', params: { turns: 1 } });
+      expect(
+        scaleSummary({ kind: 'turns', turns: 3, numbers: 9, ticks: 10 }, 'pl')
+          .key,
+      ).toBe('MILL_SCALE_SUMMARY_TURNS_FEW');
+    });
+
     it('names kind and range, the step only when it is not 1', () => {
       expect(scaleSummary(CLICKS, 'en')).toEqual({
         key: 'MILL_SCALE_SUMMARY_CLICKS',
@@ -243,7 +253,10 @@ describe('mill form rules', () => {
       });
       expect(
         scaleSummary({ kind: 'turns', turns: 5, numbers: 9, ticks: 10 }, 'en'),
-      ).toEqual({ key: 'MILL_SCALE_SUMMARY_TURNS', params: { turns: 5 } });
+      ).toEqual({
+        key: 'MILL_SCALE_SUMMARY_TURNS_OTHER',
+        params: { turns: 5 },
+      });
       expect(scaleSummary(TEXT_SCALE, 'en')).toEqual({
         key: 'MILL_SCALE_SUMMARY_TEXT',
         params: {},
