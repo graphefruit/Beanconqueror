@@ -3,6 +3,7 @@ package com.beanconqueror;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
@@ -10,9 +11,13 @@ import android.provider.DocumentsContract;
 import android.util.Log;
 import android.view.View;
 import android.webkit.MimeTypeMap;
+import android.webkit.WebSettings;
 
 import androidx.activity.result.ActivityResult;
 import androidx.documentfile.provider.DocumentFile;
+import androidx.webkit.ScriptHandler;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -47,6 +52,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -60,6 +66,73 @@ import java.util.concurrent.TimeoutException;
 public class BCAndroidNativeCallsPlugin extends Plugin {
   private static final String TAG = BCAndroidNativeCallsPlugin.class.getSimpleName();
   private GenerativeModel geminiNanoModel;
+
+  /** Null without document-start scripts: the WebView then keeps its own text zoom. */
+  private ScriptHandler textZoomScript;
+  private int textZoom;
+
+  /**
+   * The WebView's text zoom (the system font size) grows glyphs but not rem, em or container
+   * queries, so rem-sized layouts break at a large text size. Hand the zoom to the page as its
+   * root font size instead (see applyAndroidTextZoom). Runs before the app loads.
+   */
+  @Override
+  public void load() {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+      return;
+    }
+    textZoom = textZoomFor(getContext().getResources().getConfiguration().fontScale);
+    textZoomScript = addTextZoomScript(textZoom);
+    getBridge().getWebView().getSettings().setTextZoom(webViewTextZoom(true, textZoom));
+  }
+
+  /**
+   * The WebView takes the system font scale only once, when it is created. Since fontScale is in
+   * the activity's configChanges, the activity and its WebView stay, so pass a new size on: to the
+   * open page and to the script of the next load.
+   */
+  @Override
+  protected void handleOnConfigurationChanged(Configuration newConfig) {
+    int newTextZoom = textZoomFor(newConfig.fontScale);
+    WebSettings settings = getBridge().getWebView().getSettings();
+    int webViewZoom = webViewTextZoom(textZoomScript != null, newTextZoom);
+    if (settings.getTextZoom() != webViewZoom) {
+      settings.setTextZoom(webViewZoom);
+    }
+    if (textZoomScript == null || newTextZoom == textZoom) {
+      return;
+    }
+    textZoom = newTextZoom;
+    textZoomScript.remove();
+    textZoomScript = addTextZoomScript(textZoom);
+    getBridge().eval(textZoomJs(textZoom) + "window.dispatchEvent(new Event('bqandroidtextzoom'));",
+      null);
+  }
+
+  private ScriptHandler addTextZoomScript(int zoom) {
+    // Only the app's own origin, as Capacitor does for its script: other pages never learn the
+    // font size.
+    String appOrigin = Uri.parse(getBridge().getAppUrl())
+      .buildUpon().path(null).fragment(null).clearQuery().build().toString();
+    return WebViewCompat.addDocumentStartJavaScript(
+      getBridge().getWebView(), textZoomJs(zoom), Collections.singleton(appOrigin));
+  }
+
+  private static String textZoomJs(int zoom) {
+    return "window.bqAndroidTextZoom=" + zoom + ";";
+  }
+
+  static int textZoomFor(float fontScale) {
+    return Math.round(fontScale * 100);
+  }
+
+  /**
+   * Where the page takes the size as its root font size, a WebView zoom on top would apply it
+   * twice.
+   */
+  static int webViewTextZoom(boolean pageTakesSize, int textZoom) {
+    return pageTakesSize ? 100 : textZoom;
+  }
 
   @PluginMethod()
   public void pickDirectory(PluginCall call) {

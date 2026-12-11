@@ -24,7 +24,10 @@ import { personOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 import { fromEvent, merge } from 'rxjs';
 
-import { measureTextScale } from '../../classes/angular/text-scale';
+import {
+  ANDROID_TEXT_ZOOM_EVENT,
+  measureTextScale,
+} from '../../classes/angular/text-scale';
 import { NavRailComponent } from '../../components/nav-rail/nav-rail.component';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { hasActive } from '../../stores/brews/brew-overview-rules';
@@ -75,9 +78,13 @@ export class HomePage {
     const measure = () =>
       this.iconsOnly.set(tabBarIconsOnly(measureTextScale(document)));
     measure();
-    // The text size is changed in the system settings, outside the app; a
-    // web view that follows it at once also lays out again.
-    merge(inject(Platform).resume, fromEvent(window, 'resize'))
+    // The text size is changed in the system settings, outside the app, or
+    // passed on by Android while the app stays open.
+    merge(
+      inject(Platform).resume,
+      fromEvent(window, 'resize'),
+      fromEvent(window, ANDROID_TEXT_ZOOM_EVENT),
+    )
       .pipe(takeUntilDestroyed())
       .subscribe(measure);
   }

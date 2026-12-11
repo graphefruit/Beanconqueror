@@ -215,6 +215,16 @@ describe('HomePage tab bar', () => {
       fixture.detectChanges();
       expect(hiddenLabels(page)).toEqual([false, false, false, false]);
     });
+
+    it('measures again when Android passes on another text size', () => {
+      root.style.fontSize = '16px';
+      const page = open();
+
+      root.style.fontSize = '200%';
+      window.dispatchEvent(new Event('bqandroidtextzoom'));
+      fixture.detectChanges();
+      expect(hiddenLabels(page)).toEqual([true, true, true, true]);
+    });
   });
 
   /** The links of the navigation rail that landscape tablets show instead. */

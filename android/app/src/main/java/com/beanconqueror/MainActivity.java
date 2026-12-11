@@ -22,6 +22,12 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(BCAndroidNativeCallsPlugin.class);
     registerPlugin(WidgetPlugin.class);
     registerPlugin(LocalNetworkPlugin.class);
+    // A recreated activity (process restored, or a config change it does not handle) gets its
+    // launch intent again, and Capacitor and the NFC plugin would act on the link a second time,
+    // e.g. open "add brew" again. The link was handled by the first instance already.
+    if (savedInstanceState != null) {
+      setIntent(new Intent(Intent.ACTION_MAIN));
+    }
 
     super.onCreate(savedInstanceState);
 
