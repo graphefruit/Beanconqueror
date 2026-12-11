@@ -164,7 +164,7 @@ export class UIToast {
     { until, above }: { until?: DestroyRef; above?: HTMLElement } = {},
   ): Promise<boolean> {
     const message = this.translate.instant(_message, params) as string;
-    const undo = this.translate.instant('UNDO') as string;
+    const undo = this.translate.instant('TOAST_UNDO_BUTTON') as string;
     const toast = await this.toastController.create({
       message: message,
       duration: this.undoSeconds() * 1000,
@@ -198,7 +198,9 @@ export class UIToast {
 
   /** After "Undo" was carried out: the toast is gone, so this is said. */
   public announceUndone(): void {
-    this.announcer.announce(this.translate.instant('UNDONE') as string);
+    this.announcer.announce(
+      this.translate.instant('TOAST_UNDONE_A11Y') as string,
+    );
   }
 
   /** Shows "X"; screen readers say what it does, in the app language. */

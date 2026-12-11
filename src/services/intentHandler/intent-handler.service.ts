@@ -17,6 +17,7 @@ import QR_TRACKING from '../../data/tracking/qrTracking';
 import { BEAN_CODE_ACTION } from '../../enums/beans/beanCodeAction';
 import type { IHandoffEnvelope } from '../../interfaces/brew/IHandoff';
 import { ServerBean } from '../../models/bean/serverBean';
+import { pluralKey } from '../../stores/core/plural-key';
 import { isSanremoProfileLink } from '../../stores/sanremo/own-profile-rules';
 import {
   BrewImportRollbackError,
@@ -845,11 +846,12 @@ export class IntentHandlerService {
         return;
       }
 
+      const language = this.translate.getCurrentLang() ?? 'en';
       this.uiAlert.showMessage(
-        this.translate.instant('BREW_IMPORT_BATCH_RESULT', {
-          imported: importedCount,
-          total: envelopes.length,
-        }),
+        this.translate.instant(
+          pluralKey('BREW_IMPORT_BATCH_RESULT', envelopes.length, language),
+          { imported: importedCount, count: envelopes.length },
+        ),
         undefined,
         undefined,
         false,
@@ -1123,13 +1125,17 @@ export class IntentHandlerService {
       return [{ uuid: created, beanName }];
     }
 
+    const count = creatableEnvelopes.length;
+    const language = this.translate.getCurrentLang() ?? 'en';
     const choice = await this.uiAlert.showConfirm(
-      this.translate.instant('BREW_IMPORT_CREATE_BEANS_DESCRIPTION', {
-        count: creatableEnvelopes.length,
-      }),
-      this.translate.instant('BREW_IMPORT_CREATE_BEANS_TITLE', {
-        count: creatableEnvelopes.length,
-      }),
+      this.translate.instant(
+        pluralKey('BREW_IMPORT_CREATE_BEANS_DESCRIPTION', count, language),
+        { count },
+      ),
+      this.translate.instant(
+        pluralKey('BREW_IMPORT_CREATE_BEANS_TITLE', count, language),
+        { count },
+      ),
       false,
     );
     if (choice !== 'YES') {
@@ -1298,13 +1304,17 @@ export class IntentHandlerService {
       return [{ uuid: created, millName }];
     }
 
+    const count = creatableEnvelopes.length;
+    const language = this.translate.getCurrentLang() ?? 'en';
     const choice = await this.uiAlert.showConfirm(
-      this.translate.instant('BREW_IMPORT_CREATE_MILLS_DESCRIPTION', {
-        count: creatableEnvelopes.length,
-      }),
-      this.translate.instant('BREW_IMPORT_CREATE_MILLS_TITLE', {
-        count: creatableEnvelopes.length,
-      }),
+      this.translate.instant(
+        pluralKey('BREW_IMPORT_CREATE_MILLS_DESCRIPTION', count, language),
+        { count },
+      ),
+      this.translate.instant(
+        pluralKey('BREW_IMPORT_CREATE_MILLS_TITLE', count, language),
+        { count },
+      ),
       false,
     );
     if (choice !== 'YES') {

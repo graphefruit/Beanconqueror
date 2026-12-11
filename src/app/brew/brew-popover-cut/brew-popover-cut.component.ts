@@ -130,7 +130,7 @@ export class BrewPopoverCutComponent {
   /** What the knobs say after their value: the result of the cut. */
   public readonly cutSummary = (range: CutRange): string => {
     return String(
-      this.translate.instant('A11Y.CUT_RESULT', {
+      this.translate.instant('A11Y.CUT_FLOW_PROFILE_RESULT', {
         duration: spokenValueText(range.upper - range.lower, 0.01, 's'),
         weight: spokenValueText(
           cutPreviewWeight(this.flowProfile(), range.upper),

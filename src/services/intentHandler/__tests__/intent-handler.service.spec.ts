@@ -215,7 +215,11 @@ describe('IntentHandlerService', () => {
       'QuickActionService',
       ['open'],
     );
-    translate = jasmine.createSpyObj('TranslateService', ['instant']);
+    translate = jasmine.createSpyObj('TranslateService', [
+      'instant',
+      'getCurrentLang',
+    ]);
+    translate.getCurrentLang.and.returnValue('en');
     visualizerService = jasmine.createSpyObj('VisualizerService', [
       'importShotWithSharedCode',
     ]);
@@ -260,14 +264,15 @@ describe('IntentHandlerService', () => {
     beanStorage.removeByUUID.and.resolveTo(true);
     millStorage.removeByUUID.and.resolveTo(true);
     preparationStorage.removeByUUID.and.resolveTo(true);
-    translate.instant.and.callFake((key: string, params?: unknown) => {
+    translate.instant.and.callFake((form: string, params?: unknown) => {
+      const key = form.replace(/_(?:ONE|TWO|FEW|MANY|OTHER)$/, '');
       if (
         key === 'BREW_IMPORT_BATCH_RESULT' &&
         params &&
         typeof params === 'object'
       ) {
-        const counts = params as { imported: number; total: number };
-        return `Imported ${counts.imported} of ${counts.total} brews`;
+        const counts = params as { imported: number; count: number };
+        return `Imported ${counts.imported} of ${counts.count} brews`;
       }
       if (
         key === 'BREW_IMPORT_BATCH_PROGRESS' &&
@@ -309,7 +314,7 @@ describe('IntentHandlerService', () => {
         const counts = params as { count: number };
         return `Create ${counts.count} grinders before importing?`;
       }
-      return key;
+      return form;
     });
     brewImportService.ensureBeanFromHandoff.and.resolveTo();
     brewImportService.canCreateBeanFromHandoff.and.returnValue(true);
@@ -908,6 +913,27 @@ describe('IntentHandlerService', () => {
       false,
     ]);
     expect(beanStorage.removeByUUID.calls.count()).toBe(0);
+  });
+
+  it('asks to create the beans in the plural form of the language', async () => {
+    translate.getCurrentLang.and.returnValue('ru');
+    const envelopes = [1, 2, 3, 4, 5].map((index) =>
+      validEnvelope({ bean: { name: `Coffee ${index}` } }),
+    );
+
+    await service.handleDeepLink(
+      batchHandoffUrl(await gzipBase64Url({ v: 1, brews: envelopes })),
+    );
+
+    const asked = translate.instant.calls.allArgs();
+    expect(asked).toContain([
+      'BREW_IMPORT_CREATE_BEANS_TITLE_MANY',
+      { count: 5 },
+    ]);
+    expect(asked).toContain([
+      'BREW_IMPORT_BATCH_RESULT_MANY',
+      { imported: 5, count: 5 },
+    ]);
   });
 
   it('creates and links a distinct batch bean whose name would otherwise widen onto an existing coffee', async () => {

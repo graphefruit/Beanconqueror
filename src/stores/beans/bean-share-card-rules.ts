@@ -10,6 +10,7 @@ import {
   type ShareCardRating,
   type Translate,
 } from '../brews/brew-share-card-rules';
+import { pluralKey } from '../core/plural-key';
 import type { DeepReadonly } from '../core/read-only';
 import {
   beanAgeInDays,
@@ -28,6 +29,8 @@ export interface BeanShareSource {
   readonly usage: BeanUsage;
   /** Milliseconds, for the age of the roast. */
   readonly now: number;
+  /** The app language, for the plural form of the age. */
+  readonly language: string;
   readonly formatDate: (date: string) => string;
   readonly formatNumber: (value: number) => string;
   readonly t: Translate;
@@ -144,7 +147,7 @@ export function beanShareCard(source: BeanShareSource): BeanShareCard {
   add(
     'ROASTED_BEFORE',
     visible('roastingDate') && !!bean.roastingDate,
-    `${age} ${t(age === 1 ? 'DAY_OLD' : 'DAYS_OLD')}`,
+    t(pluralKey('BEAN_AGE.DAYS_OLD', age, source.language), { count: age }),
   );
   add(
     'BEANS_AMOUNT_USED',

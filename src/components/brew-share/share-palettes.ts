@@ -57,7 +57,7 @@ function app(mode: SharePalette['mode'], labelKey: string): SharePalette {
 export const SHARE_PALETTES: readonly SharePalette[] = [
   {
     id: 'caramel',
-    labelKey: 'SHARE_CARD.CARAMEL',
+    labelKey: 'SHARE_CARD.COLOUR_CARAMEL',
     mode: 'light',
     frame: '#825634',
     card: '#fffaf4',
@@ -66,11 +66,11 @@ export const SHARE_PALETTES: readonly SharePalette[] = [
     accent: '#825634',
     stamp: '#ffffff',
   },
-  app('light', 'SHARE_CARD.APP_LIGHT'),
-  app('dark', 'SHARE_CARD.APP_DARK'),
+  app('light', 'SHARE_CARD.COLOUR_APP_LIGHT'),
+  app('dark', 'SHARE_CARD.COLOUR_APP_DARK'),
   {
     id: 'sage',
-    labelKey: 'SHARE_CARD.SAGE',
+    labelKey: 'SHARE_CARD.COLOUR_SAGE',
     mode: 'light',
     frame: '#2f5e4c',
     card: '#fbfaf6',
