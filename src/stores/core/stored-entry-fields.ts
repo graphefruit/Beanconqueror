@@ -16,3 +16,21 @@ export function field(
 ): unknown {
   return Object.hasOwn(entry, key) ? entry[key] : missing;
 }
+
+/**
+ * A number field of a stored entry as a number. Older data and imports keep
+ * some numbers as text, also with a decimal comma ('16', '15,5'); added up
+ * as they are, they would join as texts. A field that is missing, empty or
+ * no number counts as 0.
+ */
+export function numberField(
+  entry: Record<string, unknown>,
+  key: string,
+): number {
+  const value = field(entry, key, 0);
+  const number =
+    typeof value === 'string' && value.trim() !== ''
+      ? Number(value.trim().replace(',', '.'))
+      : value;
+  return typeof number === 'number' && Number.isFinite(number) ? number : 0;
+}

@@ -7,7 +7,7 @@ import {
   isUnixInRange,
   resolveBeanRangeDate,
 } from '../../services/statistic/statistic-date-range';
-import { field } from '../core/stored-entry-fields';
+import { field, numberField } from '../core/stored-entry-fields';
 import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
 import { firstByUuid } from './brew-list-rules';
 
@@ -48,7 +48,7 @@ export function toBrewFacts(storedBrews: readonly unknown[]): BrewFact[] {
     const config = field(brew, 'config', { unix_timestamp: 0 }) as {
       unix_timestamp?: number;
     } | null;
-    const beverage = field(brew, 'brew_beverage_quantity', 0) as number;
+    const beverage = numberField(brew, 'brew_beverage_quantity');
     const attachments = field(brew, 'attachments', []) as unknown[] | null;
     const fact: BrewFact = {
       // A time as text counts as its number, as in the comparisons of
@@ -57,12 +57,11 @@ export function toBrewFacts(storedBrews: readonly unknown[]): BrewFact[] {
       bean: field(brew, 'bean', '') as string,
       mill: field(brew, 'mill', '') as string,
       preparation: field(brew, 'method_of_preparation', '') as string,
-      grindWeight: field(brew, 'grind_weight', 0) as number,
-      beanWeightIn: field(brew, 'bean_weight_in', 0) as number,
-      quantity:
-        beverage > 0 ? beverage : (field(brew, 'brew_quantity', 0) as number),
-      brewTime: field(brew, 'brew_time', 0) as number,
-      rating: field(brew, 'rating', 0) as number,
+      grindWeight: numberField(brew, 'grind_weight'),
+      beanWeightIn: numberField(brew, 'bean_weight_in'),
+      quantity: beverage > 0 ? beverage : numberField(brew, 'brew_quantity'),
+      brewTime: numberField(brew, 'brew_time'),
+      rating: numberField(brew, 'rating'),
       photos: attachments?.length ?? 0,
     };
     return hasBeanParts(brew)
@@ -154,7 +153,7 @@ export function brewTotals(facts: readonly BrewFact[]): BrewTotals {
   let brewTime = 0;
   let photos = 0;
   for (const fact of facts) {
-    ground += fact.beanWeightIn > 0 ? +fact.beanWeightIn : +fact.grindWeight;
+    ground += fact.beanWeightIn > 0 ? fact.beanWeightIn : fact.grindWeight;
     quantity += fact.quantity;
     grindWeight += fact.grindWeight;
     brewTime += fact.brewTime;
