@@ -72,6 +72,7 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
+import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
@@ -139,6 +140,7 @@ export class BrewAddComponent implements OnDestroy {
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiHealthKit = inject(UIHealthKit);
   private readonly uiAlert = inject(UIAlert);
+  private readonly uiImage = inject(UIImage);
   private readonly brewTracking = inject(BrewTrackingService);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
@@ -183,6 +185,7 @@ export class BrewAddComponent implements OnDestroy {
     question: 'PAGE_BREW_DISCARD_CONFIRM',
     changed: () => this.formChanged(),
     close: () => this.dismiss(),
+    discarded: () => this.uiImage.deleteAddedPhotos(this.data),
   });
   public automaticSaveSubscription: Subscription = undefined;
   public closeBrewScreenSubscription: Subscription = undefined;

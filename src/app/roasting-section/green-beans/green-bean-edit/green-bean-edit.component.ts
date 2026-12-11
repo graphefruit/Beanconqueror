@@ -122,6 +122,8 @@ export class GreenBeanEditComponent {
   }
 
   public dismiss(): void {
+    // Also after saving: a stored entry keeps the files it refers to.
+    void this.uiImage.deleteAddedPhotos(this.data());
     void this.modalController.dismiss(
       {
         dismissed: true,

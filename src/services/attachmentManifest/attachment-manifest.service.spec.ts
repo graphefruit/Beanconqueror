@@ -228,6 +228,19 @@ describe('AttachmentManifestService', () => {
     uninstallFakeClock();
   });
 
+  it('tells whether an entry of any collection refers to a file, before it is started', () => {
+    const setup = createSetup(['desktop']);
+    setup.storages.WATER.setEntries([{ attachments: ['water.jpg'] }]);
+    setup.storages.ROASTING_MACHINES.setEntries([
+      { attachments: ['/machine.jpg'] },
+    ]);
+    const { service } = createService(setup);
+
+    expect(service.isReferenced('water.jpg')).toBeTrue();
+    expect(service.isReferenced('machine.jpg')).toBeTrue();
+    expect(service.isReferenced('gone.jpg')).toBeFalse();
+  });
+
   it('lists path, size, type and owner of every referenced file', async () => {
     const setup = createSetup();
     fillSyntheticData(setup, 1200, 40);

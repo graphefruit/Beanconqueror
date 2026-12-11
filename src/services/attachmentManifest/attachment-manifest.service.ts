@@ -17,6 +17,7 @@ import {
   IAttachmentManifest,
   IAttachmentManifestEntry,
 } from '../../interfaces/changeTracking/iAttachmentManifest';
+import { isFileReferenced } from '../../stores/photo-rules';
 import { UIBaristamodeBrewStorage } from '../uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -166,6 +167,20 @@ export class AttachmentManifestService {
     await this.start();
     await this.reconcile();
     return [...new Set([...this.entries.values()].map((_e) => _e.path))];
+  }
+
+  /** Whether a stored entry of any collection refers to the file at `_path`. */
+  public isReferenced(_path: string): boolean {
+    return isFileReferenced(
+      _path,
+      this.storages.map(
+        (_storage) =>
+          [
+            _storage.getDBPath(),
+            AttachmentManifestService.rawEntriesOf(_storage),
+          ] as const,
+      ),
+    );
   }
 
   /** For tests and diagnosis only. */

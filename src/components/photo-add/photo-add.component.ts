@@ -95,8 +95,6 @@ export class PhotoAddComponent implements DoCheck {
     viewChildren<ElementRef<HTMLButtonElement>>('thumb');
   private readonly addButton =
     viewChild.required<ElementRef<HTMLButtonElement>>('add');
-  /** Photos added here: no stored entry refers to their files yet. */
-  private readonly addedPaths = new Set<string>();
 
   constructor() {
     addIcons({ cameraOutline, imageOutline, star });
@@ -201,7 +199,7 @@ export class PhotoAddComponent implements DoCheck {
   private async delete(index: number): Promise<void> {
     const entry = this.data();
     const path = this.attachments()[index];
-    const onlyHere = !entry.config.uuid || this.addedPaths.has(path);
+    const onlyHere = !entry.config.uuid || this.uiImage.wasAdded(entry, path);
     this.change(withoutPhoto(this.attachments(), index));
     if (!onlyHere) {
       this.uiImage.removePhotoOnSave(entry, path);
@@ -225,19 +223,13 @@ export class PhotoAddComponent implements DoCheck {
       return;
     }
     if (onlyHere && !entry.attachments.includes(path)) {
-      this.addedPaths.delete(path);
-      try {
-        await this.uiFileHelper.deleteInternalFile(path);
-      } catch (error) {
-        // The photo is off the entry; a file that is left over does no harm.
-        this.uiLog.warn('Removed photo could not be deleted', error);
-      }
+      await this.uiImage.deletePhoto(entry, path);
     }
   }
 
   private add(paths: string[]): void {
     for (const path of paths) {
-      this.addedPaths.add(path);
+      this.uiImage.photoAdded(this.data(), path);
     }
     this.change([...this.attachments(), ...paths]);
   }

@@ -48,6 +48,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
+import { UIImage } from '../../../services/uiImage';
 import { UIToast } from '../../../services/uiToast';
 import { BeanCommands } from '../../../stores/beans/bean-commands';
 import {
@@ -94,6 +95,7 @@ export class BeansAddComponent {
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiAlert = inject(UIAlert);
+  private readonly uiImage = inject(UIImage);
   private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly settingsStore = inject(SettingsStore);
 
@@ -132,6 +134,7 @@ export class BeansAddComponent {
     question: 'PAGE_BEANS_DISCARD_CONFIRM',
     changed: () => JSON.stringify(this.data) !== this.initialBeanData,
     close: () => this.dismiss(),
+    discarded: () => this.uiImage.deleteAddedPhotos(this.data),
   });
 
   private async checkIfInformationAreSetButNotDisplayed() {

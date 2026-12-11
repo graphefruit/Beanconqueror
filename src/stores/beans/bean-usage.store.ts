@@ -8,7 +8,11 @@ import {
   hasBeanParts,
 } from '../brews/brew-bean-rules';
 import { collectionVersion, readSettled, StoreHub } from '../core/store-hub';
-import { field, isStoredObject } from '../core/stored-entry-fields';
+import {
+  field,
+  isStoredObject,
+  numberField,
+} from '../core/stored-entry-fields';
 
 /** What the brews of one bean add up to. */
 export interface BeanUsage {
@@ -68,8 +72,8 @@ export function buildBeanUsage(
       add(
         field(brew, 'bean', '') as string,
         usedBeanWeight({
-          bean_weight_in: field(brew, 'bean_weight_in', 0) as number,
-          grind_weight: field(brew, 'grind_weight', 0) as number,
+          bean_weight_in: numberField(brew, 'bean_weight_in'),
+          grind_weight: numberField(brew, 'grind_weight'),
         }),
         at,
       );

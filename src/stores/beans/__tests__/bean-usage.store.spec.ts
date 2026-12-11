@@ -60,7 +60,8 @@ describe('buildBeanUsage', () => {
     { bean: 'f', grind_weight: 5 },
   ];
 
-  for (const bean of ['a', 'b', 'c', 'd', 'e', 'f', '']) {
+  // Legacy code joins doses stored as text ("d"); see the test below.
+  for (const bean of ['a', 'b', 'c', 'e', 'f', '']) {
     it(`matches legacy code for bean "${bean}"`, () => {
       const usage = buildBeanUsage(stored).get(bean);
 
@@ -78,6 +79,17 @@ describe('buildBeanUsage', () => {
 
     expect([...usage.keys()]).toEqual(['a']);
     expect(usage.get('a')).toEqual({ brews: 1, grams: 15, lastBrewAt: 300 });
+  });
+
+  it('deviates on purpose: adds weights stored as text, which legacy code joins', () => {
+    const usage = buildBeanUsage([
+      { bean: 'a', grind_weight: '16' },
+      { bean: 'a', grind_weight: '15,5', bean_weight_in: '' },
+      { bean: 'a', grind_weight: '15', bean_weight_in: '18' },
+    ]);
+
+    expect(usage.get('a').grams).toBe(49.5);
+    expect(buildBeanUsage(stored).get('d').grams).toBe(35);
   });
 
   it('has no entry for a bean without brews', () => {

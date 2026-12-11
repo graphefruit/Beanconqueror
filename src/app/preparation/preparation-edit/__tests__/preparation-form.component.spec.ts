@@ -147,7 +147,10 @@ describe('PreparationFormComponent', () => {
         },
         { provide: BrewUsageStore, useValue: { storedBrewsOf } },
         { provide: UIPreparationHelper, useValue: helper },
-        { provide: UIImage, useValue: {} },
+        {
+          provide: UIImage,
+          useValue: { deleteAddedPhotos: () => Promise.resolve() },
+        },
         { provide: UIToast, useValue: {} },
         { provide: UIAlert, useValue: {} },
         { provide: RequiredFields, useValue: {} },
@@ -631,6 +634,7 @@ describe('PreparationFormComponent', () => {
     Object.assign(TestBed.inject(PreparationCommands), { edit });
     Object.assign(TestBed.inject(UIImage), {
       deleteRemovedPhotos: () => Promise.resolve(),
+      deleteAddedPhotos: () => Promise.resolve(),
     });
     Object.assign(TestBed.inject(UIToast), {
       showInfoToast: () => Promise.resolve(),
