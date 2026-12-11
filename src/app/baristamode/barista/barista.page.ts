@@ -77,6 +77,7 @@ import { toLegacyShot } from '../../../stores/baristamode/baristamode-brew.store
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { scaleTitle } from '../../../stores/settings/scale-role-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { baristaGraphHeight } from './barista-graph-height';
 
@@ -278,10 +279,14 @@ export class BaristaPage implements OnInit, OnDestroy {
     if (!connected) {
       this.deattachToFlowChange();
     }
+    // A connection is said as the scale row and the connection message say
+    // it, so the announcer drops the repeats.
     this.announceChange(
       this.scaleConnected,
       connected,
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE',
+      () =>
+        `${scaleTitle(this.settings, this.bleManager.getScale()?.device_id ?? this.settings.scale_id)}, ${this.translate.instant('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')}`,
     );
   }
 
@@ -289,10 +294,13 @@ export class BaristaPage implements OnInit, OnDestroy {
     connection: WritableSignal<boolean | undefined>,
     next: boolean,
     nameKey: string,
+    connectedSaid?: () => string,
   ): void {
     const status = connectionAnnouncement(connection(), next);
     connection.set(next);
-    if (status !== undefined) {
+    if (status === 'CONNECTED' && connectedSaid) {
+      this.announcer.announce(connectedSaid());
+    } else if (status !== undefined) {
       this.announcer.announce(
         `${this.translate.instant(nameKey)}: ${this.translate.instant(status)}`,
       );

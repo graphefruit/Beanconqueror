@@ -1,10 +1,12 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   untracked,
   viewChild,
@@ -247,6 +249,7 @@ export class BrewScaleRowComponent {
   private readonly announcer = inject(Announcer);
   private readonly group = viewChild<ElementRef<HTMLElement>>('group');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   private readonly title = (id: string): string =>
     scaleTitle(this.settings(), id);
@@ -311,9 +314,15 @@ export class BrewScaleRowComponent {
       const current = this.state();
       const row = this.row();
       untracked(() => {
-        // The row goes once connected; focus on it moves on to what follows.
-        if (current?.state === 'connected') {
-          this.handFocusOn();
+        // The row goes once connected; focus on it moves on to what follows,
+        // once rendered: the graph and its buttons come with the scale.
+        if (
+          current?.state === 'connected' &&
+          this.group()?.nativeElement.contains(document.activeElement)
+        ) {
+          afterNextRender(() => this.handFocusOn(), {
+            injector: this.injector,
+          });
         }
         // Only the end of a search is spoken, not each change of the method.
         if (
@@ -339,13 +348,14 @@ export class BrewScaleRowComponent {
   }
 
   /**
-   * Focus within the row goes to the next control after it that can take it,
-   * before the row is gone; without one, to the block that follows the row,
+   * Focus that was within the row goes to the next control after it that can
+   * take it; without one, to the block that follows the row,
    * so the focus never falls back to the top of the page.
    */
   private handFocusOn(): void {
-    const group = this.group()?.nativeElement;
-    if (!group?.contains(document.activeElement)) {
+    // The focus fell to the page with the row; elsewhere the user moved it on.
+    const active = document.activeElement;
+    if (active && active !== document.body) {
       return;
     }
     const host = this.host.nativeElement;

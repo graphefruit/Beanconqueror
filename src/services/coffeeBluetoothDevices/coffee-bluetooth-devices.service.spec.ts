@@ -930,6 +930,23 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
   );
 
   it(
+    'shows the connection message as before, but says it as the scale row and the scale page do, so it is heard once',
+    withMockClock(async () => {
+      settings['bluetooth_devices_show_connection_messages'] = true;
+      const showInfoToast = spyOn(TestBed.inject(UIToast), 'showInfoToast');
+      const { result } = await connectEspresso();
+      last(E).connected({ id: E, name: 'LUNAR-0E', characteristics: [] });
+      await result;
+
+      expect(showInfoToast).toHaveBeenCalledOnceWith(
+        `SCALE.CONNECTED_SUCCESSFULLY - LUNAR-0E / ${E}`,
+        false,
+        'LUNAR-0E, BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
+      );
+    }),
+  );
+
+  it(
     'reconnects the espresso scale, which is not the stored scale, after it dropped',
     withMockClock(async () => {
       const { result } = await connectEspresso();

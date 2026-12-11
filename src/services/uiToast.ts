@@ -123,7 +123,12 @@ export class UIToast {
     }
     return responseToast.role;
   }
-  public async showInfoToast(_message: string, translate: boolean = true) {
+  /** `said` is what a screen reader hears instead of the message, when the app already says it so elsewhere. */
+  public async showInfoToast(
+    _message: string,
+    translate: boolean = true,
+    said?: string,
+  ) {
     let message = _message;
     if (translate === true) {
       message = this.translate.instant(_message);
@@ -135,7 +140,7 @@ export class UIToast {
       animated: false,
       buttons: [this.closeButton()],
     });
-    void this.present(toast, message);
+    void this.present(toast, said ?? message);
   }
 
   public async showInfoToastBottom(_message: string) {

@@ -70,6 +70,7 @@ import { DeviceState } from '../../stores/devices/device-state';
 import {
   readSetups,
   roleOfSetup,
+  scaleTitle,
   setupOf,
   setupValues,
 } from '../../stores/settings/scale-role-rules';
@@ -1553,6 +1554,8 @@ export class CoffeeBluetoothDevicesService {
           try {
             const settings = this.uiStettingsStorage.getSettings();
             if (settings.bluetooth_devices_show_connection_messages === true) {
+              // Said in the words of the scale row and the scale page: the
+              // announcer drops the repeat, so a screen reader hears it once.
               this.uiToast.showInfoToast(
                 this.translate.instant('SCALE.CONNECTED_SUCCESSFULLY') +
                   ' - ' +
@@ -1560,6 +1563,9 @@ export class CoffeeBluetoothDevicesService {
                   ' / ' +
                   this.getScale().device_id,
                 false,
+                `${scaleTitle(settings, deviceId)}, ${this.translate.instant(
+                  'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
+                )}`,
               );
             }
           } catch (ex) {}
