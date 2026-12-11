@@ -1,0 +1,131 @@
+import { signal } from '@angular/core';
+
+import { TranslateService } from '@ngx-translate/core';
+
+import { BrewBrewingComponent } from '../brew-brewing.component';
+
+/**
+ * The bar "Brewing" of the form drives the brew timer: each button does what
+ * the timer's own button did, and a time taken is said with its value.
+ */
+describe('BrewBrewingComponent bar', () => {
+  let component: BrewBrewingComponent;
+  let timer: jasmine.SpyObj<{
+    __startTimer: (_event: unknown) => void;
+    startListening: () => void;
+    pauseTimer: (_type: string) => void;
+    __resumeTimer: () => void;
+    reset: (_resetButtons: boolean) => void;
+    __tareScale: () => void;
+    ignoreScaleWeight: () => void;
+    unignoreScaleWeight: () => void;
+    bloomTime: () => void;
+    dripTime: () => void;
+    getSeconds: () => number;
+  }>;
+  let graph: jasmine.SpyObj<{ deattachToScaleListening: () => void }>;
+  let announce: jasmine.Spy;
+  const ignored = signal(false);
+  const range = signal<{ nativeElement: HTMLElement } | undefined>(undefined);
+
+  beforeEach(() => {
+    timer = jasmine.createSpyObj('BrewTimerComponent', [
+      '__startTimer',
+      'startListening',
+      'pauseTimer',
+      '__resumeTimer',
+      'reset',
+      '__tareScale',
+      'ignoreScaleWeight',
+      'unignoreScaleWeight',
+      'bloomTime',
+      'dripTime',
+      'getSeconds',
+    ]);
+    timer.getSeconds.and.returnValue(40);
+    graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
+      'deattachToScaleListening',
+    ]);
+    announce = jasmine.createSpy('announce');
+    ignored.set(false);
+    range.set(undefined);
+    component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
+      timer,
+      brewBrewingGraphEl: graph,
+      announcer: { announce },
+      translate: {
+        instant: (key: string) =>
+          ({
+            BREW_DATA_COFFEE_BLOOMING_TIME: 'Blooming-Zeit',
+            BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'Erster Kaffeetropfen',
+          })[key] ?? key,
+      } as unknown as TranslateService,
+      barIgnored: ignored,
+      ratingRange: range,
+    }) as BrewBrewingComponent;
+  });
+
+  it('starts, stops, resumes, resets and tares through the timer', () => {
+    component.barPressed('start');
+    expect(timer.__startTimer).toHaveBeenCalledTimes(1);
+    component.barPressed('finish');
+    expect(timer.pauseTimer).toHaveBeenCalledWith('click');
+    component.barPressed('resume');
+    expect(timer.__resumeTimer).toHaveBeenCalledTimes(1);
+    component.barPressed('reset');
+    expect(timer.reset).toHaveBeenCalledWith(true);
+    component.barPressed('tare');
+    expect(timer.__tareScale).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the scale, and starts at once without waiting any longer', () => {
+    component.barPressed('waitForScale');
+    expect(timer.startListening).toHaveBeenCalledTimes(1);
+
+    component.barPressed('startNow');
+    expect(graph.deattachToScaleListening).toHaveBeenCalledTimes(1);
+    expect(timer.__startTimer).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores the weight of the scale, and takes it again', () => {
+    component.barPressed('ignore');
+    expect(timer.ignoreScaleWeight).toHaveBeenCalledTimes(1);
+
+    ignored.set(true);
+    component.barPressed('ignore');
+    expect(timer.unignoreScaleWeight).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the bloom and the first drip time and says each with its value', () => {
+    component.barPressed('bloom');
+    expect(timer.bloomTime).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Blooming-Zeit, 0:40');
+
+    component.barPressed('drip');
+    expect(timer.dripTime).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Erster Kaffeetropfen, 0:40');
+  });
+
+  it('takes the focus to the rating', () => {
+    component.barPressed('rate');
+
+    const rating = document.createElement('div');
+    rating.tabIndex = -1;
+    const scrolled = jasmine.createSpy('scrollIntoView');
+    rating.scrollIntoView = scrolled;
+    document.body.appendChild(rating);
+    range.set({ nativeElement: rating });
+    try {
+      component.barPressed('rate');
+      expect(document.activeElement).toBe(rating);
+      expect(scrolled).toHaveBeenCalled();
+    } finally {
+      rating.remove();
+    }
+  });
+
+  it('does nothing without a timer', () => {
+    Object.assign(component, { timer: undefined });
+    expect(() => component.barPressed('start')).not.toThrow();
+  });
+});

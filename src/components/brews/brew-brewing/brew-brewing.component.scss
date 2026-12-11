@@ -1,3 +1,5 @@
+@use '../value-grid';
+
 :host {
   ion-item {
     --border-width: 0px;
@@ -25,4 +27,6 @@
       order: 10000;
     }
   }
+
+  @include value-grid.cards;
 }

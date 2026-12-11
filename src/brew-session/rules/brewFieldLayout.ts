@@ -276,3 +276,94 @@ export function aroundBlocks(_layout: BrewFieldLayout): {
     ? { before: _layout, after: [] }
     : { before: _layout.slice(0, blocks), after: _layout.slice(blocks + 1) };
 }
+
+/** Values that stand side by side when they follow each other (V5 T6). */
+const GRID_FIELDS: ReadonlySet<BrewFieldKey> = new Set<BrewFieldKey>([
+  'grind_weight',
+  'brew_quantity',
+  'brew_temperature',
+]);
+
+/**
+ * A card of a brew view: fields as rows, values side by side in a grid, or
+ * the blocks of machine and devices.
+ */
+export interface BrewFieldGroup {
+  readonly kind: 'rows' | 'grid' | 'blocks';
+  readonly keys: readonly BrewFieldKey[];
+}
+
+/**
+ * The cards of a layout (V5 T6 point 4). At least two of ground coffee,
+ * water and brew temperature right after each other stand as a grid; with
+ * ground coffee and water in it, the brew ratio follows the later of them
+ * and stands nowhere else. All other fields are rows; a new card begins only
+ * with a grid and with the blocks.
+ */
+export function brewFieldGroups(
+  _layout: readonly BrewFieldKey[],
+): BrewFieldGroup[] {
+  const groups: BrewFieldGroup[] = [];
+  let rows: BrewFieldKey[] = [];
+  const endRows = () => {
+    if (rows.length > 0) {
+      groups.push({ kind: 'rows', keys: rows });
+      rows = [];
+    }
+  };
+  for (let start = 0; start < _layout.length;) {
+    let end = start;
+    while (end < _layout.length && GRID_FIELDS.has(_layout[end])) {
+      end++;
+    }
+    if (end - start >= 2) {
+      endRows();
+      groups.push({ kind: 'grid', keys: withRatio(_layout.slice(start, end)) });
+      start = end;
+    } else if (_layout[start] === 'blocks') {
+      endRows();
+      groups.push({ kind: 'blocks', keys: ['blocks'] });
+      start++;
+    } else {
+      rows.push(_layout[start]);
+      start++;
+    }
+  }
+  endRows();
+  const ratioInGrid = groups.some(
+    (group) => group.kind === 'grid' && group.keys.includes('brew_ratio'),
+  );
+  return ratioInGrid
+    ? groups
+        .map((group) =>
+          group.kind === 'rows'
+            ? {
+                ...group,
+                keys: group.keys.filter((key) => key !== 'brew_ratio'),
+              }
+            : group,
+        )
+        .filter((group) => group.keys.length > 0)
+    : groups;
+}
+
+function withRatio(_keys: BrewFieldKey[]): BrewFieldKey[] {
+  const dose = _keys.indexOf('grind_weight');
+  const water = _keys.indexOf('brew_quantity');
+  if (dose < 0 || water < 0) {
+    return _keys;
+  }
+  const after = Math.max(dose, water) + 1;
+  return [..._keys.slice(0, after), 'brew_ratio', ..._keys.slice(after)];
+}
+
+/** The groups before and after the blocks, which the views render once. */
+export function aroundBlockGroups(_groups: readonly BrewFieldGroup[]): {
+  before: readonly BrewFieldGroup[];
+  after: readonly BrewFieldGroup[];
+} {
+  const blocks = _groups.findIndex((group) => group.kind === 'blocks');
+  return blocks < 0
+    ? { before: _groups, after: [] }
+    : { before: _groups.slice(0, blocks), after: _groups.slice(blocks + 1) };
+}

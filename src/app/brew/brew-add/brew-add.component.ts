@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   HostListener,
   inject,
@@ -8,6 +9,7 @@ import {
   OnDestroy,
   signal,
   ViewChild,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -46,6 +48,10 @@ import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-c
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import {
+  BrewBarAction,
+  BrewBarComponent,
+} from '../../../components/ui/brew-bar/brew-bar.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { DisableDoubleClickDirective } from '../../../directive/disable-double-click.directive';
@@ -115,6 +121,7 @@ interface IEventPayload {
     HeaderComponent,
     HeaderDismissButtonComponent,
     HeaderButtonComponent,
+    BrewBarComponent,
   ],
 })
 export class BrewAddComponent implements OnDestroy {
@@ -155,6 +162,22 @@ export class BrewAddComponent implements OnDestroy {
 
   @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
   public brewBrewing: BrewBrewingComponent;
+  private readonly brewForm = viewChild('brewBrewing', {
+    read: BrewBrewingComponent,
+  });
+  /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */
+  protected readonly headSave = computed(() => {
+    const phase = this.brewForm()?.barButtons().phase ?? 'before';
+    return phase === 'before' || phase === 'waiting';
+  });
+
+  protected barPressed(_action: BrewBarAction): void {
+    if (_action === 'save') {
+      void this.finish();
+      return;
+    }
+    this.brewBrewing?.barPressed(_action);
+  }
 
   @Input() private hide_toast_message: boolean;
   private brewUuid: string | undefined;
@@ -350,27 +373,6 @@ export class BrewAddComponent implements OnDestroy {
             },
           ),
     );
-  }
-
-  public smartScaleConnected() {
-    try {
-      return this.bleManager.getScale() !== null;
-    } catch (ex) {
-      return false;
-    }
-  }
-
-  public smartScaleSupportsTaring() {
-    try {
-      return this.bleManager.getScale().supportsTaring;
-    } catch (ex) {
-      return false;
-    }
-  }
-
-  /** Through the form, so the beans weighed next count from 0. */
-  public async tareScale() {
-    await this.brewBrewing?.tareScale(undefined);
   }
 
   private async setCoordinates(_highAccuracy: boolean): Promise<void> {

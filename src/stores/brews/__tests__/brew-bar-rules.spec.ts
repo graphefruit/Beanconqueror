@@ -118,12 +118,12 @@ describe('brew bar rules', () => {
   });
 
   describe('brewBarButtons after "Done"', () => {
-    it('saves, with reset, resume and the rating beside it', () => {
+    it('saves, with tare, reset, resume and the rating beside it', () => {
       expect(
         brewBarButtons({ ...NEW_BREW, ...SCALE, ...DONE, rating: true }),
       ).toEqual({
         phase: 'done',
-        side: ['reset', 'resume', 'rate'],
+        side: ['tare', 'reset', 'resume', 'rate'],
         main: 'save',
       });
     });

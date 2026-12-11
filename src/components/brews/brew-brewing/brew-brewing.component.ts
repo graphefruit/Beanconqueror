@@ -66,8 +66,9 @@ import { BrewFlowComponent } from '../../../app/brew/brew-flow/brew-flow.compone
 import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-controls/brew-maximize-controls.component';
 import { BrewRatioCalculatorComponent } from '../../../app/brew/brew-ratio-calculator/brew-ratio-calculator.component';
 import {
-  aroundBlocks,
+  aroundBlockGroups,
   BREW_FORM_FIELDS,
+  brewFieldGroups,
   brewFieldLayout,
   EMPTY_BREW_FIELD_LAYOUT,
 } from '../../../brew-session/rules/brewFieldLayout';
@@ -146,6 +147,10 @@ import { UIToast } from '../../../services/uiToast';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import {
+  brewBarButtons,
+  brewBarClock,
+} from '../../../stores/brews/brew-bar-rules';
+import {
   beanPartsPlace,
   BeanPartWeight,
   formBeansOfParts,
@@ -194,7 +199,9 @@ import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
+import { NEW_TIMER_STATUS } from '../../timer/timer-status';
 import { TimerComponent } from '../../timer/timer.component';
+import type { BrewBarAction } from '../../ui/brew-bar/brew-bar.component';
 import {
   BeanPartScaleHint,
   BeanPartScaleRequest,
@@ -480,8 +487,113 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly beanWeightInInput = viewChild('beanWeightInInput', {
     read: ElementRef,
   });
-  /** The fields before and after the blocks of machine and graph. */
-  protected readonly fields = computed(() => aroundBlocks(this.brewFields()));
+  /** The cards of fields before and after the blocks of machine and graph. */
+  protected readonly groups = computed(() =>
+    aroundBlockGroups(brewFieldGroups(this.brewFields())),
+  );
+
+  private readonly brewTimer = viewChild('timer', { read: BrewTimerComponent });
+  private readonly ratingRange = viewChild('ratingRange', { read: ElementRef });
+  /** Whole seconds of the timer, so the bar renders once a second. */
+  private readonly timerSeconds = signal(0);
+  /** The buttons of the bar "Brewing" of the add and edit form. */
+  public readonly barButtons = computed(() => {
+    const timer = this.brewTimer();
+    const status = timer?.status() ?? NEW_TIMER_STATUS;
+    const graph = this.graph();
+    const scale = graph?.uiSmartScaleConnected === true;
+    const autoStart =
+      this.settings?.bluetooth_scale_listening_threshold_active === true;
+    return brewBarButtons({
+      started: status.started,
+      running: status.running,
+      hasTime: status.hasTime,
+      listening: scale && autoStart && timer?.showListeningButton === false,
+      scale,
+      canTare: graph?.uiSmartScaleSupportsTaring === true,
+      autoStart,
+      machine: !!this.preparationDeviceSection()?.sanremoStart(),
+      ignoreOffered:
+        this.settings?.bluetooth_scale_ignore_weight_button_active === true,
+      bloom: timer?.showBloomTimer === true,
+      drip: timer?.showDripTimer === true,
+      rating: this.brewFields().includes('rating'),
+    });
+  });
+  public readonly barClock = computed(() => brewBarClock(this.timerSeconds()));
+  /** "Ignore scale weight" is pressed. */
+  public readonly barIgnored = computed(
+    () => this.brewTimer()?.unignoreWeightButtonActive === true,
+  );
+
+  /** A button of the bar; saving is the form's own. */
+  public barPressed(_action: BrewBarAction): void {
+    const timer = this.timer;
+    if (!timer) {
+      return;
+    }
+    switch (_action) {
+      case 'start':
+        timer.__startTimer(undefined);
+        break;
+      case 'waitForScale':
+        timer.startListening();
+        break;
+      case 'startNow':
+        this.brewBrewingGraphEl?.deattachToScaleListening();
+        timer.__startTimer(undefined);
+        break;
+      case 'finish':
+        timer.pauseTimer('click');
+        break;
+      case 'resume':
+        timer.__resumeTimer();
+        break;
+      case 'reset':
+        timer.reset(true);
+        break;
+      case 'tare':
+        timer.__tareScale();
+        break;
+      case 'ignore':
+        if (this.barIgnored()) {
+          timer.unignoreScaleWeight();
+        } else {
+          timer.ignoreScaleWeight();
+        }
+        break;
+      case 'bloom':
+        timer.bloomTime();
+        this.announceTaken('BREW_DATA_COFFEE_BLOOMING_TIME');
+        break;
+      case 'drip':
+        timer.dripTime();
+        this.announceTaken('BREW_DATA_COFFEE_FIRST_DRIP_TIME');
+        break;
+      case 'rate':
+        this.focusRating();
+        break;
+    }
+  }
+
+  /** "Bloom time, 0:40": the value went into its field, the button is gone. */
+  private announceTaken(_label: string): void {
+    this.announcer.announce(
+      `${this.translate.instant(_label)}, ${brewBarClock(this.timer.getSeconds())}`,
+    );
+  }
+
+  /** "Rating" in the bar takes the focus to the rating, wherever it stands. */
+  private focusRating(): void {
+    const range = this.ratingRange()?.nativeElement as HTMLElement | undefined;
+    if (!range) {
+      return;
+    }
+    range.scrollIntoView({ block: 'center' });
+    const knob =
+      range.shadowRoot?.querySelector<HTMLElement>('[role="slider"]') ?? range;
+    knob.focus();
+  }
 
   /**
    * The graph and method the graph's devices were connected for, from the
@@ -1169,6 +1281,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public brewTimeTicked(_event): void {
+    this.timerSeconds.set(this.timer?.getSeconds() ?? 0);
     // A machine starts the timer without telling, so its ticks say it runs.
     if (this.timer?.isTimerRunning()) {
       this.measured.add('brew_time');

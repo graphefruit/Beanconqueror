@@ -4,13 +4,8 @@
 @if(choosenPreparation && baristamode === false) {
   <!-- One list of fields without sections. The machine and the devices with the graph are blocks, no fields: they stay at their
        place before the first measured field, so a new layout never creates them anew. -->
-  @if(fields().before.length > 0) {
-    <ion-card class="popover brew-fields" style="display:flex; flex-direction: column;">
-      @for(field of fields().before; track field) {
-        <ng-container [ngTemplateOutlet]="brewField" [ngTemplateOutletContext]="{field: field}" />
-      }
-      <div class="last-item"></div>
-    </ion-card>
+  @for(group of groups().before; track $index) {
+    <ng-container [ngTemplateOutlet]="fieldCard" [ngTemplateOutletContext]="{group: group}" />
   }
   <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' />
   <!-- Named without a heading: the form has no heading but its title. Named around the card: Ionic moves the
@@ -46,13 +41,8 @@
     <div class="last-item"></div>
   </ion-card>
   </div>
-  @if(fields().after.length > 0) {
-    <ion-card class="popover brew-fields" style="display:flex; flex-direction: column;">
-      @for(field of fields().after; track field) {
-        <ng-container [ngTemplateOutlet]="brewField" [ngTemplateOutletContext]="{field: field}" />
-      }
-      <div class="last-item"></div>
-    </ion-card>
+  @for(group of groups().after; track $index) {
+    <ng-container [ngTemplateOutlet]="fieldCard" [ngTemplateOutletContext]="{group: group}" />
   }
 }
 @if(choosenPreparation && baristamode === true) {
@@ -71,9 +61,30 @@
                 label="{{'BREW_DATA_TIME' | translate}}" />
   </ion-item>
 }
+<!-- A card of fields: rows, or values side by side in a grid (one column with large text). -->
+<ng-template #fieldCard let-group="group">
+  @if(group.kind === 'grid') {
+    <ion-card class="popover brew-fields value-grid">
+      <div class="grid">
+        @for(field of group.keys; track field) {
+          <div class="cell" [class.wide]="field === 'grind_weight' && data.bean_parts?.length > 1">
+            <ng-container [ngTemplateOutlet]="brewField" [ngTemplateOutletContext]="{field: field, grid: true}" />
+          </div>
+        }
+      </div>
+    </ion-card>
+  } @else {
+    <ion-card class="popover brew-fields" style="display:flex; flex-direction: column;">
+      @for(field of group.keys; track field) {
+        <ng-container [ngTemplateOutlet]="brewField" [ngTemplateOutletContext]="{field: field, grid: false}" />
+      }
+      <div class="last-item"></div>
+    </ion-card>
+  }
+</ng-template>
 <!-- A new layout can take a field to the other side of the blocks or show it again, which creates its timer anew.
      The timers of the stored times start with that time, so they never show another time than the one that is saved. -->
-<ng-template #brewField let-field="field">
+<ng-template #brewField let-field="field" let-grid="grid">
   @switch(field) {
     @case ('grind_size') {
       <ion-item lines="inset">
@@ -273,7 +284,8 @@
             <ion-item class="ion-no-margin-important" lines='none'>
               <ion-label id='brew_quantity' position="stacked" aria-hidden="true">
                 <div class="field-label">{{"BREW_DATA_BREW_QUANTITY" | translate}}</div>
-                <p style="top: -7px; position: relative;">({{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}} , {{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_GRAMS_PER_LITER,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}})</p>
+                <!-- In the grid the brew ratio has a cell of its own. -->
+                <p style="top: -7px; position: relative;" [hidden]="grid">({{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}} , {{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_GRAMS_PER_LITER,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}})</p>
               </ion-label>
               <ion-input aria-labelledby='brew_quantity' [(ngModel)]="data.brew_quantity" inputmode="decimal"
                          placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BREW_QUANTITY' | translate}}" prevent-characters
@@ -303,6 +315,14 @@
         }
       </ion-item>
     }
+    @case ('brew_ratio') {
+      <ion-item lines="inset">
+        <ion-label>
+          <div class="field-label">{{"BREW_INFORMATION_BREW_RATIO" | translate}}</div>
+          <div class="field-value">{{data | brewFunctionPipe: [BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO,data.brew_beverage_quantity,data.brew_quantity,data.grind_weight]}}</div>
+        </ion-label>
+      </ion-item>
+    }
     @case ('coffee_type') {
       <suggestion-list (picked)="data.coffee_type = $event" [candidates]="storedCoffeeTypes">
         <ion-item lines="inset">
@@ -325,7 +345,7 @@
         </ion-label>
       </ion-item>
       <ion-item style="" lines="inset">
-        <ion-range [rangeLabel]="'BREW_DATA_RATING' | translate" rangeOfMax [pinFormatter]="pinFormatter" [pin]="true" style='padding-left:15px;padding-right:15px;padding-bottom:0px;' (ionChange)="changedRating()" [(ngModel)]="data.rating" [max]="maxBrewRating" min="-1" snaps="true"
+        <ion-range #ratingRange [rangeLabel]="'BREW_DATA_RATING' | translate" rangeOfMax [pinFormatter]="pinFormatter" [pin]="true" style='padding-left:15px;padding-right:15px;padding-bottom:0px;' (ionChange)="changedRating()" [(ngModel)]="data.rating" [max]="maxBrewRating" min="-1" snaps="true"
                    [step]="settings.brew_rating_steps" >
           @if (ratingStars()) {
             <div slot="end">
@@ -441,7 +461,6 @@
                 (unignoreWeight)="unignoreWeightClicked()"
                 (tareScale)="tareScale($event)" [initialSeconds]="data.brew_time" [initialMilliseconds]="data.brew_time_milliseconds"
                 [bloomTimerVisible]="bloomTimerShown()" [dripTimerVisible]="dripTimerShown()"
-                [startLabel]="preparationDeviceSection()?.sanremoStart()"
                 label="{{'BREW_DATA_TIME' | translate}}" />
     @if(graphHidden) {
       <ion-button (click)="maximizeControlButtons()" [attr.aria-label]="'A11Y.MAXIMIZE_CONTROLS' | translate" fill="clear" slot="end" tappable>

@@ -8,6 +8,7 @@ import {
   OnInit,
   signal,
   ViewChild,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -36,6 +37,10 @@ import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-c
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import {
+  BrewBarAction,
+  BrewBarComponent,
+} from '../../../components/ui/brew-bar/brew-bar.component';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
@@ -64,6 +69,7 @@ import {
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 
 declare var window;
+
 @Component({
   selector: 'brew-edit',
   templateUrl: './brew-edit.component.html',
@@ -82,6 +88,7 @@ declare var window;
     HeaderComponent,
     HeaderDismissButtonComponent,
     HeaderButtonComponent,
+    BrewBarComponent,
   ],
 })
 export class BrewEditComponent implements OnInit {
@@ -103,6 +110,22 @@ export class BrewEditComponent implements OnInit {
   public static readonly COMPONENT_ID: string = 'brew-edit';
   @ViewChild('brewBrewing', { read: BrewBrewingComponent, static: false })
   public brewBrewing: BrewBrewingComponent;
+  private readonly brewForm = viewChild('brewBrewing', {
+    read: BrewBrewingComponent,
+  });
+  /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */
+  protected readonly headSave = computed(() => {
+    const phase = this.brewForm()?.barButtons().phase ?? 'before';
+    return phase === 'before' || phase === 'waiting';
+  });
+
+  protected barPressed(_action: BrewBarAction): void {
+    if (_action === 'save') {
+      void this.updateBrew();
+      return;
+    }
+    this.brewBrewing?.barPressed(_action);
+  }
   public data: Brew = new Brew();
   public settings: Settings;
   /** The keyboard covers the footer, so it goes while the keyboard is shown. */
@@ -190,25 +213,6 @@ export class BrewEditComponent implements OnInit {
     }
   }
 
-  public smartScaleConnected() {
-    try {
-      return this.bleManager.getScale() !== null;
-    } catch (ex) {
-      return false;
-    }
-  }
-
-  public smartScaleSupportsTaring() {
-    try {
-      return this.bleManager.getScale().supportsTaring;
-    } catch (ex) {
-      return false;
-    }
-  }
-  /** Through the form, so the beans weighed next count from 0. */
-  public async tareScale() {
-    await this.brewBrewing?.tareScale(undefined);
-  }
   public async updateBrew() {
     if (this.brewBrewing?.timer?.isTimerRunning()) {
       this.brewBrewing?.timer?.pauseTimer('click');

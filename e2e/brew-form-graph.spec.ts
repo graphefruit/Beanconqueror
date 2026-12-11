@@ -132,7 +132,7 @@ test('the maximized graph goes on with the running brew and gives the form its g
 
   // The browser build feeds simulated scale weights while the timer runs.
   await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
   await page.getByRole('button', { name: 'Maximize flow graph' }).click();
 
   const maximized = page.locator('brew-flow');

@@ -376,8 +376,10 @@ describe('BrewBrewingComponent field order', () => {
     );
   }
 
+  /** The rows of a card, or the cells of a grid of values. */
   function rowsOf(_card: HTMLElement | undefined): Element[] {
-    return Array.from(_card?.children ?? []).filter(
+    const grid = _card?.querySelector(':scope > .grid');
+    return Array.from((grid ?? _card)?.children ?? []).filter(
       (row) => !row.classList.contains('last-item'),
     );
   }
@@ -642,6 +644,16 @@ describe('BrewBrewingComponent field order', () => {
       expect(row).toBe(rowsBefore[index]);
     }
     expect(BrewBrewingGraphStubComponent.created).toBe(1);
+  });
+
+  it('offers only "Start" in the bar before the brew without a scale', () => {
+    expect(component.barButtons()).toEqual({
+      phase: 'before',
+      side: [],
+      main: 'start',
+    });
+    expect(component.barClock()).toBe('0:00');
+    expect(component.barIgnored()).toBeFalse();
   });
 
   it('lays out the fields of a newly chosen preparation with custom parameters', () => {

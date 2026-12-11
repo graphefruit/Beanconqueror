@@ -56,15 +56,20 @@ export function brewBarPhase(
  */
 export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
   const phase = brewBarPhase(_input);
-  const tare: BrewBarSide[] =
-    _input.scale && _input.canTare && phase !== 'done' ? ['tare'] : [];
+  // Tare stays in every phase: the head has no tare button any more.
+  const tare: BrewBarSide[] = _input.scale && _input.canTare ? ['tare'] : [];
   switch (phase) {
     case 'running':
       return { phase, side: [...tare, ...takeNow(_input)], main: 'finish' };
     case 'done':
       return {
         phase,
-        side: ['reset', 'resume', ...(_input.rating ? ['rate' as const] : [])],
+        side: [
+          ...tare,
+          'reset',
+          'resume',
+          ...(_input.rating ? ['rate' as const] : []),
+        ],
         main: 'save',
       };
     case 'waiting':

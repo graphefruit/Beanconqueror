@@ -60,3 +60,32 @@
 .value.empty {
   color: var(--bq-text-secondary);
 }
+
+// Ground coffee, water and brew temperature side by side (V5 T6 point 4),
+// one column with large text; the values one step smaller.
+.card.grid {
+  container-type: inline-size;
+}
+
+.grid .value {
+  font-size: 0.9375rem;
+}
+
+@container (min-width: 20em) {
+  .grid > .cells {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .grid > .cells > .field + .field {
+    border-top: 0;
+  }
+
+  .grid > .cells > .field:nth-child(n + 3) {
+    border-top: 1px solid var(--bq-border-card);
+  }
+
+  .grid > .cells > .field:nth-child(even) {
+    border-inline-start: 1px solid var(--bq-border-card);
+  }
+}

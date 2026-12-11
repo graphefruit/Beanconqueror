@@ -13,17 +13,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import {
-  IonButton,
-  IonIcon,
-  IonInput,
-  IonItem,
-  ModalController,
-  Platform,
-} from '@ionic/angular';
+import { IonInput, IonItem, ModalController, Platform } from '@ionic/angular';
 
 import { Device } from '@capacitor/device';
-import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { BluetoothScale } from '../../classes/devices';
@@ -45,14 +37,7 @@ import {
   templateUrl: './brew-timer.component.html',
   styleUrls: ['./brew-timer.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    IonItem,
-    IonInput,
-    PickerFieldDirective,
-    IonButton,
-    IonIcon,
-    TranslatePipe,
-  ],
+  imports: [IonItem, IonInput, PickerFieldDirective],
 })
 export class BrewTimerComponent implements OnInit, OnDestroy {
   private readonly modalCtrl = inject(ModalController);
@@ -85,20 +70,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   @Output() public timerResumedPressed = new EventEmitter();
 
   public readonly baristamode = input(false);
-  /** The start of a Sanremo YOU place names that place ("Start Platz 12"). */
-  public readonly startLabel = input<
-    | {
-        readonly key: string;
-        readonly spokenKey: string;
-        readonly params: Readonly<Record<string, unknown>>;
-      }
-    | undefined
-  >(undefined);
-
-  // Scale events, the timer's ticks and the brew form change what the timer
-  // shows from outside of its template's events, so it is held in signals.
-  protected readonly uiSmartScaleConnected = signal(false);
-  protected readonly uiSmartScaleSupportsTaring = signal(false);
 
   public displayingTime: string = moment().startOf('day').toISOString();
 
@@ -212,8 +183,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   private setUIParams() {
     const connected = this.smartScaleConnected();
-    this.uiSmartScaleConnected.set(connected);
-    this.uiSmartScaleSupportsTaring.set(this.smartScaleSupportsTaring());
     this.listeningButtonVisible =
       connected && this.settings.bluetooth_scale_listening_threshold_active;
     this.ignoreScaleWeightButtonVisible =
@@ -227,14 +196,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
     const scale: BluetoothScale = this.bleManager.getScale();
     return !!scale;
-  }
-
-  public smartScaleSupportsTaring() {
-    try {
-      return this.bleManager.getScale().supportsTaring;
-    } catch (ex) {
-      return false;
-    }
   }
 
   public ngOnInit(): void {
