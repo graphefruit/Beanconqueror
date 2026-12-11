@@ -1522,9 +1522,6 @@
     "eqeqeq": {
       "count": 2
     },
-    "no-useless-catch": {
-      "count": 1
-    },
     "prefer-const": {
       "count": 1
     }
