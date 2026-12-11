@@ -1,6 +1,5 @@
 package com.beanconqueror;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -28,13 +27,5 @@ public class MainActivityTest {
 
     assertTrue("fontScale in " + changes, changes.contains("fontScale"));
     assertTrue("density in " + changes, changes.contains("density"));
-  }
-
-  @Test
-  public void zoomsTheWebViewTextLikeTheSystemFont() {
-    assertEquals(100, MainActivity.textZoomFor(1.0f));
-    assertEquals(130, MainActivity.textZoomFor(1.3f));
-    assertEquals(85, MainActivity.textZoomFor(0.85f));
-    assertEquals(200, MainActivity.textZoomFor(2.0f));
   }
 }

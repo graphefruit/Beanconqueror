@@ -16,7 +16,19 @@ export function measureTextScale(document: Document): number {
  * -apple-system-body on iOS.
  */
 export function applyAndroidTextZoom(document: Document, zoom: unknown): void {
-  if (typeof zoom === 'number' && zoom > 0 && zoom !== 100) {
-    document.documentElement.style.fontSize = `${zoom}%`;
-  }
+  document.documentElement.style.fontSize =
+    typeof zoom === 'number' && zoom > 0 && zoom !== 100 ? `${zoom}%` : '';
+}
+
+/**
+ * The activity stays when the system text size changes, so the native side
+ * sets the new value and fires this event (BCAndroidNativeCallsPlugin).
+ */
+export function followAndroidTextZoom(
+  page: EventTarget & { document: Document; bqAndroidTextZoom?: unknown },
+): void {
+  const apply = () =>
+    applyAndroidTextZoom(page.document, page.bqAndroidTextZoom);
+  apply();
+  page.addEventListener('bqandroidtextzoom', apply);
 }

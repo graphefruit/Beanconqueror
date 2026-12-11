@@ -1,4 +1,8 @@
-import { applyAndroidTextZoom, measureTextScale } from '../text-scale';
+import {
+  applyAndroidTextZoom,
+  followAndroidTextZoom,
+  measureTextScale,
+} from '../text-scale';
 
 describe('measureTextScale', () => {
   afterEach(() => (document.documentElement.style.fontSize = ''));
@@ -32,5 +36,32 @@ describe('applyAndroidTextZoom', () => {
       applyAndroidTextZoom(document, zoom);
       expect(document.documentElement.style.fontSize).toBe('');
     }
+  });
+
+  it('goes back to the default size at 100', () => {
+    applyAndroidTextZoom(document, 130);
+    applyAndroidTextZoom(document, 100);
+    expect(document.documentElement.style.fontSize).toBe('');
+  });
+});
+
+describe('followAndroidTextZoom', () => {
+  afterEach(() => (document.documentElement.style.fontSize = ''));
+
+  it('applies the zoom of the start and each new one of the system', () => {
+    const page = Object.assign(new EventTarget(), {
+      document,
+      bqAndroidTextZoom: 130,
+    });
+    followAndroidTextZoom(page);
+    expect(document.documentElement.style.fontSize).toBe('130%');
+
+    page.bqAndroidTextZoom = 160;
+    page.dispatchEvent(new Event('bqandroidtextzoom'));
+    expect(document.documentElement.style.fontSize).toBe('160%');
+
+    page.bqAndroidTextZoom = 100;
+    page.dispatchEvent(new Event('bqandroidtextzoom'));
+    expect(document.documentElement.style.fontSize).toBe('');
   });
 });

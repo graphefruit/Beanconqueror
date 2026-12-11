@@ -21,7 +21,7 @@ import { provideAppStorage } from './classes/angular/app-storage';
 import { changeDetectionProviders } from './classes/angular/check-no-changes';
 import { provideErrorReporting } from './classes/angular/error-reporting';
 import { showStartFailure } from './classes/angular/start-failure';
-import { applyAndroidTextZoom } from './classes/angular/text-scale';
+import { followAndroidTextZoom } from './classes/angular/text-scale';
 import { environment } from './environments/environment';
 import { NonEmptyTranslateLoader } from './services/translate/non-empty-translate-loader';
 
@@ -29,10 +29,7 @@ if (environment.production) {
   enableProdMode();
 }
 
-applyAndroidTextZoom(
-  document,
-  (window as { bqAndroidTextZoom?: unknown }).bqAndroidTextZoom,
-);
+followAndroidTextZoom(window);
 
 bootstrapApplication(AppComponent, {
   providers: [

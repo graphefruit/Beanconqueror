@@ -1,11 +1,9 @@
 package com.beanconqueror;
 
 import android.content.Intent;
-import android.content.res.Configuration;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
-import android.webkit.WebSettings;
 
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -33,27 +31,6 @@ public class MainActivity extends BridgeActivity {
     super.onCreate(savedInstanceState);
 
     resizeWebViewForKeyboard();
-  }
-
-  /**
-   * The WebView takes the system font scale only once, when it is created. Since fontScale is in
-   * configChanges the activity and its WebView stay, so pass a new font size on to the WebView.
-   */
-  @Override
-  public void onConfigurationChanged(Configuration newConfig) {
-    super.onConfigurationChanged(newConfig);
-    if (getBridge() == null) {
-      return;
-    }
-    WebSettings settings = getBridge().getWebView().getSettings();
-    int textZoom = textZoomFor(newConfig.fontScale);
-    if (settings.getTextZoom() != textZoom) {
-      settings.setTextZoom(textZoom);
-    }
-  }
-
-  static int textZoomFor(float fontScale) {
-    return Math.round(fontScale * 100);
   }
 
   /**
