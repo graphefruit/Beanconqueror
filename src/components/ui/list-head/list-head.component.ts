@@ -22,6 +22,19 @@ type StencilElement = HTMLElement & {
   componentOnReady?: () => Promise<unknown>;
 };
 
+/**
+ * A value the typed text names, offered as a filter (V5 T3): its field
+ * ("Bean"), its name in three parts around the match, and its brews.
+ */
+export interface HeadSuggestion {
+  readonly key: string;
+  readonly field: string;
+  readonly before: string;
+  readonly match: string;
+  readonly after: string;
+  readonly count: string;
+}
+
 let ruler: CanvasRenderingContext2D | null | undefined;
 
 /**
@@ -102,6 +115,33 @@ function fitsField(field: HTMLElement, text: string): boolean {
           </button>
         }
       </div>
+      @if (showsSuggestions()) {
+        <!-- A tap keeps the focus in the field until the value is chosen. -->
+        <div
+          class="suggestions"
+          role="group"
+          [attr.aria-label]="'LIST_HEAD_SUGGESTIONS' | translate"
+          (pointerdown)="$event.preventDefault()"
+        >
+          @for (one of suggestions(); track one.key) {
+            <button type="button" class="suggestion" (click)="suggest(one.key)">
+              <ion-icon name="options-outline" aria-hidden="true" />
+              <span class="words">
+                <span class="field">{{ one.field }}</span><span
+                  class="visually-hidden"
+                  >,
+                </span>
+                <span class="name"
+                  >{{ one.before }}<b>{{ one.match }}</b
+                  >{{ one.after }}</span
+                >
+              </span>
+              <span class="visually-hidden">, </span>
+              <span class="count">{{ one.count }}</span>
+            </button>
+          }
+        </div>
+      }
       @if (showsRecent()) {
         <!-- A tap keeps the focus in the field, which keeps the terms in view. -->
         <div
@@ -153,6 +193,10 @@ export class ListHeadComponent {
   public readonly committed = output<string>();
   /** "Clear history" was chosen. */
   public readonly recentCleared = output<void>();
+  /** Values the typed text names, at most three. */
+  public readonly suggestions = input<readonly HeadSuggestion[]>([]);
+  /** The key of the suggestion chosen. */
+  public readonly suggested = output<string>();
 
   /** Whether the name fits the field as its placeholder; else "Search". */
   protected readonly fits = signal(true);
@@ -166,6 +210,12 @@ export class ListHeadComponent {
       this.recentOpen() &&
       this.query().trim() === '' &&
       this.recent().length > 0,
+  );
+  protected readonly showsSuggestions = computed(
+    () =>
+      this.recentOpen() &&
+      this.query().trim() !== '' &&
+      this.suggestions().length > 0,
   );
   private readonly used = computed(
     () => this.focused() && (this.keyboard() || this.query().trim() !== ''),
@@ -202,6 +252,12 @@ export class ListHeadComponent {
   protected pick(term: string): void {
     this.searched.emit(term);
     this.committed.emit(term);
+    this.focusField();
+  }
+
+  /** The value becomes a filter; the field stays for the next search. */
+  protected suggest(key: string): void {
+    this.suggested.emit(key);
     this.focusField();
   }
 

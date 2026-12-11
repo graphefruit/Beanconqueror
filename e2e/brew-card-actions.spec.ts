@@ -6,35 +6,43 @@ import {
   brewCardAction,
   BREWS,
   createBrewListDataSet,
+  shownBrews,
   startWithBrews,
   storedBrew,
   storedBrews,
 } from './support/brew-list';
 import { toast } from './support/toast';
 
+// Tall enough that the list renders all brews of the data set.
+test.use({ viewport: { width: 390, height: 2000 } });
+
 /**
- * The actions of the menu of a brew card in the brew list, with the brews of
+ * The actions of a brew card in the brew list, with the brews of
  * `createBrewListDataSet`. Repeating, editing, the details and deleting are in
  * brew-journey.spec.ts and brew-list.spec.ts.
  */
 
-test('a brew becomes a favourite and stops being one', async ({ page }) => {
+test('the heart makes a brew a favourite and takes it back', async ({
+  page,
+}) => {
   await startWithBrews(page);
-  const card = brewCard(page, 'blend');
+  const heart = brewCard(page, 'blend').getByRole('button', {
+    name: /^Favourite, /,
+  });
 
-  await brewCardAction(page, 'blend', 'Favourite');
+  await heart.click();
   await expect(toast(page, 'Favourite added')).toBeVisible();
   await expect
     .poll(async () => (await storedBrew(page, 'blend'))?.favourite)
     .toBe(true);
-  await expect(card.locator('ion-card.favourite-brew').first()).toBeVisible();
+  await expect(heart).toHaveAttribute('aria-pressed', 'true');
 
-  await brewCardAction(page, 'blend', 'Favourite');
+  await heart.click();
   await expect(toast(page, 'Favourite removed')).toBeVisible();
   await expect
     .poll(async () => (await storedBrew(page, 'blend'))?.favourite)
     .toBe(false);
-  await expect(card.locator('ion-card.favourite-brew')).toHaveCount(0);
+  await expect(heart).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('a bean has one best brew: marking another takes the mark from the first', async ({
@@ -56,9 +64,7 @@ test('a bean has one best brew: marking another takes the mark from the first', 
   expect(marked[BREWS.archivedMill]).toBe(false);
   // The best brew of another bean keeps its mark.
   expect(marked[BREWS.best]).toBe(true);
-  await expect(
-    brewCard(page, 'favourite').locator('ion-card.best-brew').first(),
-  ).toBeVisible();
+  await expect(brewCard(page, 'favourite').locator('.best')).toBeVisible();
 
   await brewCardAction(page, 'favourite', 'Best brew');
   await expect.poll(async () => (await bestOf())[BREWS.favourite]).toBe(false);
@@ -96,9 +102,7 @@ test('a fast repeat stores a copy of the brew as the newest one', async ({
   expect(copy.config.unix_timestamp).toBeGreaterThan(
     blend.config.unix_timestamp,
   );
-  await expect(
-    page.getByRole('tab', { name: 'Current, 6 in total' }),
-  ).toBeVisible();
+  await expect.poll(async () => (await shownBrews(page)).length).toBe(6);
 });
 
 test('the rating sheet saves the rating and the note', async ({ page }) => {
@@ -120,7 +124,7 @@ test('the rating sheet saves the rating and the note', async ({ page }) => {
     .toEqual({ rating: 4, note: 'Too bitter' });
 });
 
-test('a half rating on the five-star scale shows half a star, not half a bean', async ({
+test('a half rating on the five-star scale shows one star and the number', async ({
   page,
 }) => {
   const data = createBrewListDataSet();
@@ -128,52 +132,23 @@ test('a half rating on the five-star scale shows half a star, not half a bean', 
   data.BREWS.find((brew) => brew.config.uuid === BREWS.favourite)!.rating = 4.5;
   await startWithBrews(page, data);
 
-  // The stars are drawn by CSS masks; the one half star must use the star icon,
-  // filled on the side of the full stars: the left, and the right when read right to left.
-  const halfStars = () =>
-    brewCard(page, 'favourite')
-      .first()
-      .evaluate((card) => {
-        const fullStar = card.querySelector('ngx-stars .star-full');
-        const full = fullStar ? getComputedStyle(fullStar).backgroundColor : '';
-        return Array.from(
-          card.querySelectorAll('ngx-stars .star-half'),
-          (star) => {
-            const style = getComputedStyle(star);
-            const colors = style.backgroundImage.match(/rgba?\([^)]*\)/g) ?? [];
-            return {
-              mask: style.maskImage || style.webkitMaskImage,
-              fullSide:
-                colors.length === 2
-                  ? ['left', 'right'][colors.indexOf(full)]
-                  : colors.join(),
-            };
-          },
-        );
-      });
-
-  await expect
-    .poll(halfStars)
-    .toEqual([
-      { mask: expect.stringContaining('brew-rating'), fullSide: 'left' },
-    ]);
-
-  await page.evaluate(() => (document.documentElement.dir = 'rtl'));
-  await expect
-    .poll(halfStars)
-    .toEqual([
-      { mask: expect.stringContaining('brew-rating'), fullSide: 'right' },
-    ]);
+  // No stars over 5 and no half star drawn (V5 A4): "★ 4.5".
+  await expect(
+    brewCard(page, 'favourite').locator('[bqValues] .value').first(),
+  ).toHaveText(/★ 4\.5/);
 });
 
 test('choosing the preparation method of a new brew shows when each was last used', async ({
   page,
 }) => {
   await startWithBrews(page);
-  await page
-    .locator('brew')
-    .getByRole('button', { name: 'Use last brew as preset' })
-    .click();
+  // A long press on "+", a quiet shortcut (V5 T4).
+  const add = page
+    .getByRole('button', { name: 'Add brew' })
+    .filter({ visible: true });
+  await add.dispatchEvent('touchstart');
+  await page.clock.runFor(600);
+  await add.dispatchEvent('touchend');
   await expect(
     page.getByRole('heading', { name: 'Use last brew as preset', level: 1 }),
   ).toBeVisible();

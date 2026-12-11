@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { showTab } from './support/beans';
+import { brewCardHead, brewCards, brewUuidOf } from './support/brew-list';
 import { tabKey } from './support/keyboard';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
@@ -410,12 +411,12 @@ for (const language of ['en', 'de'] as const) {
         .getByRole('tab', { name: t('NAV_BREWS') })
         .click();
       await expect(page).toHaveURL(/\/home\/brews$/);
-      const options = page
-        .locator('brew')
-        .getByRole('button', {
-          name: startsWith(t('A11Y.BREW_OPTIONS_FOR', { date: '' })),
-        })
-        .first();
+      // "…" of the first card, which is opened for it.
+      const first = brewCards(page).first();
+      await brewCardHead(first).click();
+      const options = first.getByRole('button', {
+        name: startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
+      });
       await options.focus();
       await page.keyboard.press('Enter');
       await expect(visible(page.getByRole('dialog'))).toHaveCount(1);
@@ -438,10 +439,7 @@ for (const language of ['en', 'de'] as const) {
       await expect(options).toBeFocused();
 
       // Once it is gone with its brew, the brew at its place takes the focus.
-      const next = await page
-        .locator('brew brew-information')
-        .nth(1)
-        .getAttribute('id');
+      const next = await brewUuidOf(brewCards(page).nth(1));
       await options.click();
       await page
         .getByRole('menuitem', { name: t('DELETE'), exact: true })
@@ -453,8 +451,10 @@ for (const language of ['en', 'de'] as const) {
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
       await expect
         .poll(() =>
-          page.evaluate(
-            () => document.activeElement?.closest('brew-information')?.id,
+          page.evaluate(() =>
+            document.activeElement
+              ?.closest('app-brew-card')
+              ?.getAttribute('data-brew'),
           ),
         )
         .toBe(next);
@@ -469,12 +469,12 @@ for (const language of ['en', 'de'] as const) {
         .getByRole('tab', { name: t('NAV_BREWS') })
         .click();
       await expect(page).toHaveURL(/\/home\/brews$/);
-      const options = page
-        .locator('brew')
-        .getByRole('button', {
-          name: startsWith(t('A11Y.BREW_OPTIONS_FOR', { date: '' })),
-        })
-        .first();
+      // "…" of the first card, which is opened for it.
+      const first = brewCards(page).first();
+      await brewCardHead(first).click();
+      const options = first.getByRole('button', {
+        name: startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
+      });
       // The control was used a while ago; the screen reader has moved on.
       await options.focus();
       await options.blur();

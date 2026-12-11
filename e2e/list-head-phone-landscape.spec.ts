@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { startWithBeans } from './support/beans';
+import { brewCardHead, brewCards } from './support/brew-list';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 import { isUncovered, VIRTUAL_LIST } from './support/virtual-list';
@@ -61,19 +62,11 @@ test('a brew reached by a screen reader is not hidden under the tabs and search'
   );
   await page.goto('/');
   await page.getByRole('tab', { name: 'Brews', exact: true }).click();
-  const cards = list(page).locator('brew-information');
+  // The title and the search scroll with the list (V5 T3); only the bar stays.
+  const cards = brewCards(page);
   await expect(cards.first()).toBeVisible();
-  const search = page.getByRole('searchbox').filter({ visible: true });
-  await expect(search).toBeVisible();
 
-  await expectShownWhenReached(
-    cards.nth(1).getByRole('heading', { level: 2 }).first(),
-  );
-
-  // The tabs and the search stay in place above the list.
-  const tab = page.getByRole('tab', { name: /^Current,/ });
-  await expect.poll(() => isUncovered(tab)).toBe(true);
-  await expect.poll(() => isUncovered(search)).toBe(true);
+  await expectShownWhenReached(brewCardHead(cards.nth(1)));
 });
 
 test('a bean reached by a screen reader is not hidden under the tabs and search', async ({

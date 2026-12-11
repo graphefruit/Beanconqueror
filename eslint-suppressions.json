@@ -19,7 +19,7 @@
   },
   "e2e/a11y-tabs.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 19
+      "count": 16
     }
   },
   "e2e/a11y-texts.spec.ts": {
@@ -98,22 +98,22 @@
   },
   "e2e/brew-card-actions.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 3
     }
   },
   "e2e/brew-cut.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 5
     }
   },
   "e2e/brew-detail-graph.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 15
+      "count": 13
     }
   },
   "e2e/brew-form-graph.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 5
     }
   },
   "e2e/brew-form-methods.spec.ts": {
@@ -129,11 +129,6 @@
       "count": 2
     }
   },
-  "e2e/brew-list-toolbar.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 4
-    }
-  },
   "e2e/brew-list.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -147,11 +142,6 @@
   "e2e/brew-timer.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 5
-    }
-  },
-  "e2e/brews-with-missing-references.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
     }
   },
   "e2e/cupping-flavors.spec.ts": {
@@ -211,12 +201,12 @@
   },
   "e2e/graph-card.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 3
     }
   },
   "e2e/graph-detail.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 8
+      "count": 6
     }
   },
   "e2e/graph-library.spec.ts": {
@@ -279,11 +269,6 @@
   },
   "e2e/list-head-phone-landscape.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
-  "e2e/list-turn.spec.ts": {
-    "playwright/no-raw-locators": {
       "count": 1
     }
   },
@@ -299,7 +284,7 @@
   },
   "e2e/mill-select.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 2
     }
   },
   "e2e/navigation.spec.ts": {
@@ -334,7 +319,7 @@
   },
   "e2e/preparation-select.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 3
     }
   },
   "e2e/preparation-tools.spec.ts": {
@@ -342,7 +327,7 @@
       "count": 2
     },
     "playwright/no-raw-locators": {
-      "count": 13
+      "count": 8
     }
   },
   "e2e/profile.spec.ts": {
@@ -412,7 +397,7 @@
   },
   "e2e/screens/popover-settings.screens.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 3
     }
   },
   "e2e/screens/preparation.screens.ts": {
@@ -420,7 +405,7 @@
       "count": 1
     },
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 4
     }
   },
   "e2e/screens/roasting-machine.screens.ts": {
@@ -506,11 +491,6 @@
       "count": 1
     }
   },
-  "e2e/support/brew-list.ts": {
-    "playwright/no-raw-locators": {
-      "count": 2
-    }
-  },
   "e2e/support/cupping.ts": {
     "playwright/no-raw-locators": {
       "count": 5
@@ -588,7 +568,7 @@
   },
   "e2e/update-from-8-8.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/water-actions.spec.ts": {
@@ -613,7 +593,7 @@
   },
   "e2e/water-select.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 7
+      "count": 2
     }
   },
   "e2e/webview-unsupported.spec.ts": {
@@ -3326,9 +3306,6 @@
       "count": 3
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
     "complexity": {

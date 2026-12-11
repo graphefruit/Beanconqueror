@@ -89,6 +89,15 @@ describe('ActionSheetComponent', () => {
     );
   });
 
+  it('shows a line under the name only where one is given', () => {
+    expect(element.querySelector('.subtitle')).toBeNull();
+    fixture.componentRef.setInput('subtitle', 'Sa., 6. Dez. · 8:14');
+    fixture.detectChanges();
+    expect(element.querySelector('.subtitle').textContent.trim()).toBe(
+      'Sa., 6. Dez. · 8:14',
+    );
+  });
+
   it('shows the entries in their groups, deleting last as a danger', () => {
     const menu = element.querySelector('[role="menu"]');
     expect(menu.getAttribute('aria-label')).toBe('Comandante C40');
@@ -214,6 +223,7 @@ describe('ActionSheetComponent.pick', () => {
     expect(options.htmlAttributes).toEqual({ 'aria-label': 'Niche Zero' });
     expect(options.componentProps).toEqual({
       title: 'Niche Zero',
+      subtitle: '',
       groups: jasmine.anything(),
     });
   });

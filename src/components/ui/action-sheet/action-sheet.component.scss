@@ -27,9 +27,20 @@
   padding: var(--bq-space-2) var(--bq-space-1) 0 var(--bq-gutter);
 }
 
-.title {
+.names {
   flex: 1;
   min-width: 0;
+}
+
+// Date and time of a brew (V5 T2): 14/400 secondary.
+.subtitle {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.title {
   margin: 0;
   font-size: 1.0625rem;
   font-weight: 600;

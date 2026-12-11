@@ -1,171 +1,446 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
+  ElementRef,
   inject,
+  Injector,
   Signal,
   signal,
   viewChild,
-  WritableSignal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import {
   IonButton,
   IonContent,
-  IonFab,
-  IonFabButton,
   IonHeader,
   IonIcon,
-  IonLabel,
-  IonSearchbar,
-  IonSegment,
-  IonSegmentButton,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, settingsOutline } from 'ionicons/icons';
+import { settingsOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { map } from 'rxjs';
 
 import { Brew } from '../../classes/brew/brew';
-import { BrewInformationComponent } from '../../components/brew-information/brew-information.component';
-import { HeaderButtonComponent } from '../../components/header/header-button.component';
+import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderComponent } from '../../components/header/header.component';
-import { SegmentLabelComponent } from '../../components/segment-label/segment-label.component';
-import { ListAnchor } from '../../components/virtual-list/virtual-list-anchor';
+import {
+  AddButtonComponent,
+  ScrollAway,
+} from '../../components/ui/add-button/add-button.component';
+import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
+import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
+import { FilterLineComponent } from '../../components/ui/filter-line/filter-line.component';
+import {
+  FilterFacet,
+  FilterSheetComponent,
+  FilterSheetModel,
+  pickFacetValues,
+} from '../../components/ui/filter-sheet/filter-sheet.component';
+import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
+import {
+  HeadSuggestion,
+  ListHeadComponent,
+} from '../../components/ui/list-head/list-head.component';
+import { revealCard } from '../../components/ui/list-row/reveal-card';
 import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
 import { LongPressDirective } from '../../directive/long-press.directive';
-import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { BREW_ACTION } from '../../enums/brews/brewAction';
+import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
-import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { brewCardsShownWith, BrewOfRowPipe } from '../../pipes/brew/brewOfRow';
+import { Announcer } from '../../services/a11y/announcer.service';
+import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
+import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
+import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../services/uiAlert';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { UIToast } from '../../services/uiToast';
+import { BeanStore } from '../../stores/beans/bean.store';
 import {
   BrewListRow,
   BrewSegment,
   filterAndSort,
-  isFilterActive,
-  isSortActive,
+  filterPressureProfiles,
   search,
 } from '../../stores/brews/brew-list-rules';
+import {
+  BREW_STATES,
+  brewFilterCount,
+  brewListRows,
+  brewListView,
+  BrewShow,
+  defaultBrewFilter,
+  fromBrewFilterState,
+  ratingNarrows,
+  toBrewFilterState,
+  withSuggestion,
+} from '../../stores/brews/brew-list-view-rules';
 import { BrewListStore } from '../../stores/brews/brew-list.store';
-import { DeepReadonly, toPlainData } from '../../stores/core/read-only';
+import {
+  searchCandidates,
+  SearchFacet,
+  searchSuggestions,
+} from '../../stores/brews/brew-search-rules';
+import { numberText } from '../../stores/core/number-text';
+import { countKey } from '../../stores/mills/mill-card-rules';
+import { MillStore } from '../../stores/mills/mill.store';
+import { ListRow } from '../../stores/preparations/preparation-list-rules';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsStore } from '../../stores/settings/settings.store';
-import { BrewFilterComponent } from './brew-filter/brew-filter.component';
+import { WaterStore } from '../../stores/waters/water.store';
+import { BrewCardComponent } from './brew-card/brew-card.component';
+import { BrewMenu } from './brew-menu';
 
-/** The key of each segment in the settings. */
-const SETTINGS_KEY = { open: 'OPEN', archive: 'ARCHIVED' } as const;
+type Row = ListRow<BrewListRow>;
+type BrewState = (typeof BREW_STATES)[number];
 
+/** The count of a narrowed list is said once typing pauses. */
+const STATUS_PAUSE_MS = 600;
+
+/** Each sort with its name and its two orders. */
+const SORTS: readonly (readonly [BREW_SORT_AFTER, string, string, string])[] = [
+  [
+    BREW_SORT_AFTER.BREW_DATE,
+    'BREW_LIST_SORT_DATE',
+    'BREW_LIST_ORDER_NEWEST',
+    'BREW_LIST_ORDER_OLDEST',
+  ],
+  [
+    BREW_SORT_AFTER.RATING,
+    'BREW_DATA_RATING',
+    'BREW_LIST_ORDER_BEST',
+    'BREW_LIST_ORDER_WORST',
+  ],
+  [
+    BREW_SORT_AFTER.BEAN_NAME,
+    'BREW_DATA_BEAN_TYPE',
+    'PREPARATION_LIST_ORDER_AZ',
+    'PREPARATION_LIST_ORDER_ZA',
+  ],
+  [
+    BREW_SORT_AFTER.PREPARATION,
+    'BREW_DATA_PREPARATION_METHOD',
+    'PREPARATION_LIST_ORDER_AZ',
+    'PREPARATION_LIST_ORDER_ZA',
+  ],
+  [
+    BREW_SORT_AFTER.GRINDER,
+    'BREW_DATA_MILL',
+    'PREPARATION_LIST_ORDER_AZ',
+    'PREPARATION_LIST_ORDER_ZA',
+  ],
+];
+
+/** The sort `sort` names; the newest first for one not known. */
+function sortEntry(sort: string): (typeof SORTS)[number] {
+  return SORTS.find(([after]) => String(after) === sort) ?? SORTS[0];
+}
+
+const STATE_KEYS: Readonly<Record<BrewState, string>> = {
+  favourite: 'BREW_LIST_ONLY_FAVOURITES',
+  best_brew: 'BREW_LIST_ONLY_BEST',
+  chart_data: 'BREW_LIST_ONLY_GRAPH',
+  archive: 'PREPARATION_LIST_SHOW_ARCHIVE',
+};
+
+/** The words of the field of a suggestion. */
+const FACET_KEYS: Readonly<Record<SearchFacet, string>> = {
+  bean: 'BREW_DATA_BEAN_TYPE',
+  method_of_preparation: 'BREW_DATA_PREPARATION_METHOD',
+  mill: 'BREW_DATA_MILL',
+};
+
+interface Named {
+  readonly config: { readonly uuid: string };
+  readonly name: string;
+}
+
+/** The names of entries by uuid; of several with one uuid, the first. */
+function namesOf(entries: readonly Named[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const entry of entries) {
+    if (!names.has(entry.config.uuid)) {
+      names.set(entry.config.uuid, entry.name);
+    }
+  }
+  return names;
+}
+
+/**
+ * The brews (V5 T1–T3): a head with title, search with suggestions and
+ * "Sort and filter", one line for the filters set, the cards, archived hits
+ * of a search under their own head and the archive row at the end. The
+ * archive is a filter of the sheet; filter and sort stay in the settings.
+ * One card is open at a time; "…" and a long press open the same sheet.
+ */
 @Component({
   selector: 'brew',
   templateUrl: './brew.page.html',
   styleUrls: ['./brew.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
-    FormsModule,
-    SegmentLabelComponent,
-    RouterLink,
     NgTemplateOutlet,
+    RouterLink,
+    TranslatePipe,
+    HeaderComponent,
+    ListHeadComponent,
+    FilterLineComponent,
+    EmptyStateComponent,
+    ArchiveRowComponent,
+    GroupHeadComponent,
+    AddButtonComponent,
+    BrewCardComponent,
+    BrewOfRowPipe,
     VirtualListComponent,
     VirtualRowDirective,
-    BrewInformationComponent,
-    BrewOfRowPipe,
-    TranslatePipe,
-    IonHeader,
-    HeaderComponent,
-    HeaderButtonComponent,
-    IonContent,
-    IonSegment,
-    IonSegmentButton,
-    IonLabel,
-    IonSearchbar,
-    SearchbarNameDirective,
-    IonIcon,
-    IonButton,
-    IonFab,
-    IonFabButton,
     LongPressDirective,
+    IonHeader,
+    IonContent,
+    IonButton,
+    IonIcon,
   ],
 })
 export class BrewPage {
-  private readonly modalCtrl = inject(ModalController);
+  private readonly modalController = inject(ModalController);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly brewList = inject(BrewListStore);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settings = this.settingsStore.settings;
+  private readonly beans = inject(BeanStore);
+  private readonly mills = inject(MillStore);
+  private readonly preparations = inject(PreparationStore);
+  private readonly waters = inject(WaterStore);
+  private readonly menu = inject(BrewMenu);
+  private readonly uiAlert = inject(UIAlert);
+  private readonly toast = inject(UIToast);
+  private readonly announcer = inject(Announcer);
+  private readonly translate = inject(TranslateService);
+  private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly reducedMotion = inject(ReducedMotion);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly list =
-    viewChild<VirtualListComponent<BrewListRow>>(VirtualListComponent);
-  public readonly rowKey = (row: BrewListRow): string => row.key;
-
-  public readonly segment = signal<BrewSegment>('open');
-  /** The text in the search field, of the segment shown. */
-  public readonly uiSearchText = signal('');
-  private readonly searchText: Record<BrewSegment, WritableSignal<string>> = {
-    open: signal(''),
-    archive: signal(''),
-  };
-
+    viewChild<VirtualListComponent<Row>>(VirtualListComponent);
+  private readonly content = viewChild(IonContent);
+  public readonly rowKey = (row: Row): string => row.key;
   public readonly shownWith = brewCardsShownWith();
 
-  public readonly showArchive = computed(
+  public readonly query = signal('');
+  /** The archive is a filter of the sheet, for this visit of the list. */
+  private readonly show = signal<BrewShow>('active');
+  /** The key of the open card. */
+  public readonly open = signal<string | null>(null);
+  /** The key of the card whose sheet is open. */
+  public readonly menuFor = signal<string | null>(null);
+  /** The terms searched last, on this device only. */
+  public readonly recent = new RecentSearches('brew');
+  /** The search is used: the "+" makes room. */
+  public readonly typing = signal(false);
+  private readonly scroll = new ScrollAway();
+  private readonly screenReader = inject(ScreenReaderState).on;
+  /** The "+" stays while a screen reader runs, which finds it by order. */
+  public readonly addAway = computed(
+    () => !this.screenReader() && this.scroll.away(),
+  );
+
+  private readonly language = toSignal(
+    this.translate.onLangChange.pipe(map((change) => change.lang)),
+    { initialValue: this.translate.getCurrentLang() ?? 'en' },
+  );
+
+  /** The archive shows only where the settings show archived brews. */
+  private readonly archive = computed(
     () => !!this.settings().show_archived_brews,
   );
-  public readonly count = computed(() => this.brewList.segments().count);
+  private readonly maxRating = computed(() => this.settings().brew_rating);
+  private readonly filter = computed(() => this.settings().brew_filter.OPEN);
+  private readonly sort = computed(() => this.settings().brew_sort.OPEN);
+  private readonly shownState = computed((): BrewShow =>
+    this.archive() ? this.show() : 'active',
+  );
 
   /** The brews of each segment after filter, sort and search. */
-  public readonly rows: Record<BrewSegment, Signal<readonly BrewListRow[]>> = {
-    open: this.rowsOf('open'),
-    archive: this.rowsOf('archive'),
-  };
-
-  public readonly segmentShown = computed(
-    () => this.segment() === 'open' || this.showArchive(),
-  );
-  public readonly shownRows = computed(() =>
-    this.segmentShown() ? this.rows[this.segment()]() : [],
-  );
-
-  public readonly isCollapseActive = computed(
-    () => !!this.settings().brew_collapsed[SETTINGS_KEY[this.segment()]],
-  );
-  public readonly isSortActive = computed(() =>
-    isSortActive(this.sortOf(this.segment())),
-  );
-  public readonly isFilterActive = computed(() =>
-    isFilterActive(
-      this.filterOf(this.segment()),
-      this.searchText[this.segment()](),
-      this.settings().brew_rating,
+  private readonly found: Record<BrewSegment, Signal<readonly BrewListRow[]>> =
+    { open: this.foundIn('open'), archive: this.foundIn('archive') };
+  private readonly view = computed(() =>
+    brewListView(
+      { open: this.found.open(), archive: this.found.archive() },
+      this.brewList.segments().count,
+      this.query(),
+      this.shownState(),
+      this.archive(),
     ),
   );
-  /** Whether the search field and the buttons next to it are shown. */
-  public readonly showToolbar = computed(
-    () =>
-      this.shownRows().length > 0 ||
-      // Brews that filter or search leave out.
-      this.brewList.segments()[this.segment()].length > 0 ||
-      this.isFilterActive(),
+  public readonly rows = computed(() =>
+    brewListRows(
+      this.view(),
+      this.query(),
+      this.shownState(),
+      this.archive(),
+      this.filters() > 0,
+    ),
   );
 
-  /** Where each segment was left, to return to it. */
-  private readonly anchors: Record<BrewSegment, ListAnchor | null> = {
-    open: null,
-    archive: null,
-  };
-  private shownSegment: BrewSegment = 'open';
+  /** No search and no sort without a brew. */
+  public readonly searchable = computed(() => this.brewList.rows().length > 0);
+  public readonly filters = computed(() =>
+    brewFilterCount(this.filter(), this.shownState(), this.maxRating()),
+  );
+  public readonly narrowed = computed(
+    () => this.filters() > 0 || this.query().trim() !== '',
+  );
+  /** "3 filters", nothing without one. */
+  public readonly filterWords = computed(() => {
+    const count = this.filters();
+    if (count === 0) {
+      return '';
+    }
+    const text = countKey('BREW_LIST_FILTERS', count, this.language());
+    return this.t(text.key, text.params);
+  });
+  /** "4 of 312 brews". */
+  public readonly status = computed(() => {
+    const { shown, total } = this.view();
+    const text = countKey('BREW_LIST_STATUS', total, this.language());
+    return this.t(text.key, {
+      shown: this.number(shown),
+      total: this.number(total),
+    });
+  });
+  /** "Sort and filter, sorted by newest first, 2 filters set". */
+  public readonly filterSay = computed(() => {
+    const state = toBrewFilterState(
+      this.filter(),
+      this.sort(),
+      this.shownState(),
+      this.maxRating(),
+    );
+    const order = this.t('LIST_FILTER_SAY', {
+      order: this.t(this.orderKey(state.sort, state.reversed)),
+    });
+    const filters = this.filters();
+    if (filters === 0) {
+      return order;
+    }
+    const set = countKey('LIST_FILTER_SAY_SET', filters, this.language());
+    return `${order}, ${this.t(set.key, set.params)}`;
+  });
+
+  /** The names the search suggests, built once per change of the brews. */
+  private readonly candidates = computed(() =>
+    searchCandidates(this.brewList.rows(), {
+      bean: namesOf(this.beans.entries()),
+      method_of_preparation: namesOf(this.preparations.entries()),
+      mill: namesOf(this.mills.entries()),
+    }),
+  );
+  private readonly suggestionsFound = computed(() =>
+    this.query().trim() === ''
+      ? []
+      : searchSuggestions(this.candidates(), this.query()),
+  );
+  public readonly suggestions = computed((): HeadSuggestion[] =>
+    this.suggestionsFound().map((one, index) => ({
+      key: String(index),
+      field: this.t(FACET_KEYS[one.facet]),
+      before: one.label.slice(0, one.match.start),
+      match: one.label.slice(one.match.start, one.match.end),
+      after: one.label.slice(one.match.end),
+      count: this.number(one.count),
+    })),
+  );
+
+  /** Nothing to reset: the empty list then offers a new brew. */
+  private readonly nothingToReset = computed(
+    () => !this.searchable() || !this.narrowed(),
+  );
+
+  /**
+   * What shows without a row: no brew yet, or nothing found with a sentence
+   * about matching archived brews and "Reset filters" (V5 T3, Jan 11.12.).
+   */
+  public readonly empty = computed(() => {
+    if (this.rows().length > 0) {
+      return undefined;
+    }
+    if (this.nothingToReset()) {
+      return {
+        text: this.t('PAGE_BREWS_NO_ENTRIES'),
+        note: '',
+        action: this.t('BREW_LIST_ADD_FIRST'),
+        main: false,
+        live: false,
+      };
+    }
+    const query = this.query().trim();
+    const archived = this.shownState() === 'active' ? this.view().archived : 0;
+    const note = countKey(
+      'BREW_LIST_ARCHIVE_MATCHES',
+      archived,
+      this.language(),
+    );
+    return {
+      text: query
+        ? this.t('PREPARATION_LIST_NO_HITS', { query })
+        : this.t('BREW_LIST_NONE_SHOWN'),
+      note:
+        archived > 0 ? this.t(note.key, { count: this.number(archived) }) : '',
+      action: this.t('LIST_FILTER_RESET_ALL'),
+      main: true,
+      live: true,
+    };
+  });
+
+  /** "Archive · 12 brews" and "In the archive · 1", shown and said. */
+  public readonly archiveTexts = computed(() => {
+    const view = this.view();
+    const say = (prefix: string, count: number) => {
+      const text = countKey(prefix, count, this.language());
+      return this.t(text.key, { count: this.number(count) });
+    };
+    return {
+      row: say('BREW_LIST_ARCHIVE_ROW', view.archived),
+      rowSay: say('BREW_LIST_ARCHIVE_ROW_SAY', view.archived),
+      head: this.t('LIST_IN_ARCHIVE_HEAD'),
+      headSay: say('BREW_LIST_IN_ARCHIVE_SAY', view.archiveHits.length),
+    };
+  });
 
   public constructor() {
-    addIcons({ add, settingsOutline });
+    addIcons({ settingsOutline });
+    const destroyRef = this.destroyRef;
+    afterNextRender(
+      () => void this.scroll.followContent(this.content(), destroyRef),
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    effect(() => {
+      const status = this.narrowed() ? this.status() : '';
+      clearTimeout(timer);
+      if (status) {
+        timer = setTimeout(
+          () => this.announcer.announce(status, 'polite', 'brew-list-status'),
+          STATUS_PAUSE_MS,
+        );
+      }
+    });
+    destroyRef.onDestroy(() => clearTimeout(timer));
     inject(UIBrewStorage)
       .attachOnEvent()
       .pipe(takeUntilDestroyed())
@@ -178,28 +453,20 @@ export class BrewPage {
       });
   }
 
-  private filterOf(segment: BrewSegment): DeepReadonly<IBrewPageFilter> {
-    return this.settings().brew_filter[SETTINGS_KEY[segment]];
-  }
-
-  private sortOf(segment: BrewSegment): DeepReadonly<IBrewPageSort> {
-    return this.settings().brew_sort[SETTINGS_KEY[segment]];
-  }
-
-  private rowsOf(segment: BrewSegment): Signal<readonly BrewListRow[]> {
+  private foundIn(segment: BrewSegment): Signal<readonly BrewListRow[]> {
     // Apart from the search, so that typing does not sort again.
     const sorted = computed(() =>
       filterAndSort(
         this.brewList.segments()[segment],
-        this.filterOf(segment),
-        this.sortOf(segment),
+        this.filter(),
+        this.sort(),
         this.brewList.references(),
       ),
     );
     return computed(() =>
       search(
         sorted(),
-        this.searchText[segment]().toLowerCase(),
+        this.query().trim().toLowerCase(),
         this.brewList.references(),
       ),
     );
@@ -207,95 +474,348 @@ export class BrewPage {
 
   /** The list does so once it shows its new rows, after the next render. */
   private bringOnScreen(uuid: string): void {
-    const row = this.shownRows().find((shown) => shown.uuid === uuid);
+    const row = this.rows().find(
+      (shown) => shown.kind === 'card' && shown.item.uuid === uuid,
+    );
     if (row) {
       this.list()?.scrollToKey(row.key);
     }
   }
 
-  public segmentChanged() {
-    this.uiSearchText.set(this.searchText[this.segment()]());
-    const list = this.list();
-    if (list) {
-      this.anchors[this.shownSegment] = list.anchor();
-    }
-    this.shownSegment = this.segment();
-    list?.restore(this.anchors[this.shownSegment]);
-  }
-
-  public async add() {
-    await this.uiBrewHelper.addBrew();
-  }
-
-  /** After an action on a card the list stays with its brew. */
-  public brewAction(event?: [BREW_ACTION, Brew]): void {
-    const uuid = event?.[1]?.config?.uuid;
-    if (uuid) {
-      this.bringOnScreen(uuid);
-    }
-  }
-
-  public async toggleCollapseBrews() {
-    const key = SETTINGS_KEY[this.segment()];
-    await this.settingsStore.update((draft) => {
-      draft.brew_collapsed[key] = !draft.brew_collapsed[key];
-    });
-    this.list()?.measure();
+  public search(query: string): void {
+    this.query.set(query);
+    this.open.set(null);
     this.list()?.scrollToTop();
   }
 
-  public async showSort() {
-    const key = SETTINGS_KEY[this.segment()];
-    const newSort: IBrewPageSort | undefined = await this.uiBrewHelper.showSort(
-      this.sortOf(this.segment()),
+  /** A suggestion becomes a filter; the field empties (V5 T3). */
+  public async suggest(key: string): Promise<void> {
+    const chosen = this.suggestionsFound()[Number(key)];
+    if (!chosen) {
+      return;
+    }
+    const filter = withSuggestion(this.filter(), chosen.facet, chosen.uuids);
+    if (await this.storeFilter(filter)) {
+      this.search('');
+    }
+  }
+
+  public async openFilter(): Promise<void> {
+    const chosen = await FilterSheetComponent.open(
+      this.modalController,
+      this.tabletLayout.tablet(),
+      this.filterModel(),
+      toBrewFilterState(
+        this.filter(),
+        this.sort(),
+        this.shownState(),
+        this.maxRating(),
+      ),
     );
-    if (newSort) {
-      await this.settingsStore.update((draft) => {
-        draft.brew_sort[key] = newSort;
-      });
+    if (!chosen) {
+      return;
+    }
+    const next = fromBrewFilterState(chosen, this.maxRating(), (tool) =>
+      this.methodOfTool(tool),
+    );
+    if (await this.storeFilter(next.filter, next.sort)) {
+      this.show.set(next.show);
+      this.open.set(null);
       this.list()?.scrollToTop();
     }
   }
 
-  public async showFilter() {
-    const segment = this.segment();
-    const modal = await this.modalCtrl.create({
-      component: BrewFilterComponent,
-      cssClass: 'popover-actions',
-      id: BrewFilterComponent.COMPONENT_ID,
-      componentProps: {
-        brew_filter: toPlainData(this.filterOf(segment)),
-        segment,
-      },
-      breakpoints: [0, 0.75, 1],
-      initialBreakpoint: 1,
-    });
-    await modal.present();
-    const modalData = await modal.onWillDismiss<{
-      brew_filter?: IBrewPageFilter;
-    }>();
-    const newFilter = modalData?.data?.brew_filter;
-    if (newFilter !== undefined) {
-      await this.settingsStore.update((draft) => {
-        draft.brew_filter[SETTINGS_KEY[segment]] = newFilter;
-      });
+  public showArchive(): void {
+    this.show.set('archive');
+    this.open.set(null);
+    this.list()?.scrollToTop();
+    this.focusAfterRender('app-filter-line .line');
+  }
+
+  /**
+   * Back to all current brews: search, filters and the archive cleared, the
+   * sort kept; the message after it offers to undo that.
+   */
+  public async resetFilters(): Promise<void> {
+    const before = {
+      filter: structuredClone(this.filter()) as IBrewPageFilter,
+      show: this.show(),
+      query: this.query(),
+    };
+    if (!(await this.storeFilter(defaultBrewFilter(this.maxRating())))) {
+      return;
     }
-    this.list()?.scrollToTop();
+    this.show.set('active');
+    this.search('');
+    this.focusAfterRender('app-list-head .filter');
+    const undone = await this.toast.showUndoToast(
+      'LIST_FILTER_RESET_UNDO',
+      undefined,
+      { until: this.destroyRef },
+    );
+    if (undone && (await this.storeFilter(before.filter))) {
+      this.show.set(before.show);
+      this.search(before.query);
+      this.toast.announceUndone();
+    }
   }
 
-  public research() {
-    this.searchText[this.segment()].set(this.uiSearchText());
-    this.list()?.scrollToTop();
+  /** The button of the empty list: add the first brew, or show all again. */
+  public async emptyAction(): Promise<void> {
+    if (this.nothingToReset()) {
+      await this.add();
+    } else {
+      await this.resetFilters();
+    }
   }
 
-  public async longPressAdd(_event) {
-    _event.target.blur();
-    _event.cancelBubble = true;
-    _event.preventDefault();
-    _event.stopImmediatePropagation();
-    _event.stopPropagation();
+  public async add(): Promise<void> {
+    await this.uiBrewHelper.addBrew();
+  }
 
+  /** A long press on "+": brew with a preset (V5 T4, a quiet shortcut). */
+  public async longPressAdd(event: Event): Promise<void> {
+    event.preventDefault();
+    event.stopPropagation();
     await this.uiBrewHelper.longPressAddBrew();
+  }
+
+  public toggle(key: string): void {
+    const opening = this.open() !== key;
+    this.open.set(opening ? key : null);
+    if (opening) {
+      afterNextRender(
+        () =>
+          void revealCard(
+            this.content(),
+            this.host.nativeElement.querySelector(
+              `[data-list-key="${CSS.escape(key)}"]`,
+            ),
+            !this.reducedMotion.on(),
+          ),
+        { injector: this.injector },
+      );
+    }
+  }
+
+  /** A button of an opened card, its heart, or an entry of its sheet. */
+  public async act(brew: Brew, role: string | undefined): Promise<void> {
+    if (role) {
+      await this.menu.run(brew, role as BREW_ACTION);
+    }
+  }
+
+  /** "…" of a card or a long press on it: its sheet "More actions". */
+  public async more(brew: Brew, key: string): Promise<void> {
+    this.menuFor.set(key);
+    const role = await this.menu.pick(brew);
+    this.menuFor.set(null);
+    await this.act(brew, role);
+  }
+
+  private storeFilter(
+    filter: IBrewPageFilter,
+    sort = this.sort(),
+  ): Promise<boolean> {
+    return storedOrReported(this.uiAlert, () =>
+      this.settingsStore.update((settings) => {
+        settings.brew_filter.OPEN = filter;
+        settings.brew_sort.OPEN = { ...sort };
+      }),
+    );
+  }
+
+  private orderKey(sort: string, reversed: boolean): string {
+    const entry = sortEntry(sort);
+    return reversed ? entry[3] : entry[2];
+  }
+
+  private filterModel(): FilterSheetModel {
+    const settings = this.settings();
+    const max = this.maxRating();
+    const words = {
+      all: this.t('LIST_FILTER_ALL'),
+      done: this.t('LIST_FILTER_DONE'),
+      search: this.t('SEARCH'),
+    };
+    return {
+      sorts: SORTS.map(([after, label]) => ({
+        value: after,
+        label: this.t(label),
+      })),
+      orders: (sort) => {
+        const entry = sortEntry(sort);
+        return [this.t(entry[2]), this.t(entry[3])];
+      },
+      only: BREW_STATES.filter(
+        (state) =>
+          (state !== 'best_brew' || settings.best_brew) &&
+          (state !== 'archive' || this.archive()),
+      ).map((state) => ({
+        value: state,
+        label: this.t(STATE_KEYS[state]),
+        count: this.stateCount(state),
+      })),
+      groups: [],
+      facets: this.facets(),
+      openFacet: (facet, chosen) =>
+        pickFacetValues(
+          this.modalController,
+          this.tabletLayout.tablet(),
+          facet,
+          chosen,
+          words,
+        ),
+      result: (chosen) => {
+        const shown = this.countFor(
+          fromBrewFilterState(chosen, max, (tool) => this.methodOfTool(tool)),
+        );
+        const text = countKey('BREW_LIST_COUNT', shown, this.language());
+        return this.t(text.key, { count: this.number(shown) });
+      },
+    };
+  }
+
+  /**
+   * The entries a property offers: the current ones by name, as their lists
+   * show them; the filter of before left the archived ones out as well.
+   */
+  private choosable<T extends Named & { readonly finished?: unknown }>(
+    entries: readonly T[],
+  ): T[] {
+    return entries
+      .filter((entry) => entry.finished !== true)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** The method a tool belongs to. */
+  private methodOfTool(tool: string): string | undefined {
+    return this.preparations
+      .entries()
+      .find((preparation) =>
+        preparation.tools.some((one) => one.config.uuid === tool),
+      )?.config.uuid;
+  }
+
+  /** The properties of the sheet, each with the values it can choose. */
+  private facets(): FilterFacet[] {
+    const option = (value: string, label: string) => ({ value, label });
+    const named = (entries: readonly Named[]) =>
+      this.choosable(entries).map((entry) =>
+        option(entry.config.uuid, entry.name),
+      );
+    const tools = this.preparations
+      .entries()
+      .flatMap((preparation) =>
+        preparation.tools.map((tool) =>
+          option(tool.config.uuid, `${tool.name} · ${preparation.name}`),
+        ),
+      );
+    const profiles = filterPressureProfiles(this.brewList.rows()).map(
+      (profile) => option(profile, profile),
+    );
+    const facets: [string, string, FilterFacet['options']][] = [
+      ['bean', 'BREW_DATA_BEAN_TYPE', named(this.beans.entries())],
+      [
+        'method_of_preparation',
+        'BREW_DATA_PREPARATION_METHOD',
+        named(this.preparations.entries()),
+      ],
+      [
+        'method_of_preparation_tools',
+        'BREW_DATA_PREPARATION_METHOD_TOOL',
+        tools,
+      ],
+      ['mill', 'BREW_DATA_MILL', named(this.mills.entries())],
+      [
+        'water',
+        'BREW_DATA_WATER',
+        this.settings().show_water_section ? named(this.waters.entries()) : [],
+      ],
+      ['profiles', 'BREW_DATA_PRESSURE_PROFILE', profiles],
+    ];
+    return [
+      ...facets
+        .filter(([, , options]) => options.length > 0)
+        .map(([key, title, options]) => ({
+          key,
+          title: this.t(title),
+          options,
+        })),
+      {
+        key: 'rating',
+        title: this.t('BREW_DATA_RATING'),
+        single: true,
+        options: this.ratingOptions(),
+      },
+    ];
+  }
+
+  /** "From 1" … "From 5"; a range stored before stays a value of its own. */
+  private ratingOptions(): FilterFacet['options'] {
+    const option = (value: string, label: string) => ({ value, label });
+    const max = this.maxRating();
+    const ratings = Array.from({ length: Math.floor(max) }, (_, index) =>
+      option(
+        `${index + 1}:${max}`,
+        this.t('BREW_LIST_RATING_FROM', { rating: this.number(index + 1) }),
+      ),
+    );
+    const { lower, upper } = this.filter().rating;
+    const stored = `${lower}:${upper}`;
+    if (
+      ratingNarrows({ lower, upper }, max) &&
+      !ratings.some((one) => one.value === stored)
+    ) {
+      ratings.push(option(stored, `${Math.max(lower, 0)}–${upper}`));
+    }
+    return ratings;
+  }
+
+  /** The brews the sheet would show with what is chosen in it. */
+  private countFor(next: ReturnType<typeof fromBrewFilterState>): number {
+    const references = this.brewList.references();
+    const segment: BrewSegment =
+      next.show === 'archive' && this.archive() ? 'archive' : 'open';
+    return search(
+      filterAndSort(
+        this.brewList.segments()[segment],
+        next.filter,
+        next.sort,
+        references,
+      ),
+      this.query().trim().toLowerCase(),
+      references,
+    ).length;
+  }
+
+  /** How many brews a state of the sheet holds. */
+  private stateCount(state: BrewState): number {
+    const segments = this.brewList.segments();
+    if (state === 'archive') {
+      return segments.count.archive;
+    }
+    return segments.open.filter((row) =>
+      state === 'chart_data' ? row.hasFlow : row[state] === true,
+    ).length;
+  }
+
+  private focusAfterRender(selector: string): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  private number(value: number): string {
+    return numberText(value, this.language(), { max: 0 });
+  }
+
+  private t(key: string, params?: Record<string, unknown>): string {
+    // Read, so a change of the language says the list anew.
+    this.language();
+    return this.translate.instant(key, params) as string;
   }
 }
 

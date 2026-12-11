@@ -7,6 +7,7 @@ import { expect, test } from '../fixtures';
 import { buildBackupZip } from '../support/backup-zip';
 import { tabName } from '../support/beans';
 import { brewField, brewList, fillBrewField } from '../support/brew-form';
+import { brewCardHead, brewCardOf } from '../support/brew-list';
 import { completeFirstRun } from '../support/first-run';
 import { importSheet } from '../support/import-sheet';
 import { openFromProfile } from '../support/profile';
@@ -280,11 +281,9 @@ for (const tier of TIERS) {
       const newest = open[open.length - 1];
 
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
-      await page
-        .locator(`${VIRTUAL_LIST} [id="brew-${newest.config.uuid}"]`)
-        .getByRole('button', { name: /^More actions for the brew of / })
-        .click();
-      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      const card = brewCardOf(page, newest.config.uuid);
+      await brewCardHead(card).click();
+      await card.getByRole('button', { name: 'Edit', exact: true }).click();
       const grams = Math.round(newest.grind_weight) + 1;
       await fillBrewField(page, /^Ground Coffee/, String(grams));
       await page.getByRole('button', { name: 'Save' }).click();

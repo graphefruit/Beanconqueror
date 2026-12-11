@@ -198,3 +198,27 @@ ion-footer {
     margin: 0;
   }
 }
+
+// A property: its name over what is chosen, the arrow at the end (V5 T3).
+.facet-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-block: var(--bq-space-2);
+}
+
+.facet-title {
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.facet-chosen {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  overflow-wrap: anywhere;
+
+  &.set {
+    color: var(--bq-text-primary);
+  }
+}

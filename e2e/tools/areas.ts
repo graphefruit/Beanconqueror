@@ -63,7 +63,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/brew-foreign-tools.spec.ts': ['@brew', '@preparation', '@data'],
   'e2e/brew-journey.spec.ts': ['@brew', '@date'],
   'e2e/brew-list-toolbar.spec.ts': ['@brew', '@date'],
-  'e2e/brew-list.spec.ts': ['@brew'],
+  'e2e/brew-list.spec.ts': ['@brew', '@date'],
   'e2e/brew-parameters.spec.ts': ['@brew'],
   'e2e/brew-quick-action.spec.ts': ['@brew'],
   'e2e/brew-several-beans.spec.ts': ['@brew', '@bean', '@a11y'],

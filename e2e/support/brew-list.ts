@@ -280,43 +280,80 @@ export async function startWithBrews(
   await openTab(page, 'Brews');
 }
 
-/** The list of the shown segment. */
+/** The list of the brews. */
 export function brewList(page: Page): Locator {
   return page.locator(`brew ${VIRTUAL_LIST}`).filter({ visible: true });
 }
 
-/** The cards of the shown segment that are rendered; the list renders only those near the screen. */
+/**
+ * The rows of the cards that are rendered (the archive row has no heart);
+ * the list renders only those near the screen.
+ */
 export function brewCards(page: Page): Locator {
-  return brewList(page).locator('brew-information');
+  return brewList(page)
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: /^Favourite, / }) });
+}
+
+/** The card of the brew `uuid`. */
+export function brewCardOf(
+  page: Page,
+  uuid: string | null | undefined,
+): Locator {
+  return page.locator(`brew app-brew-card[data-brew="${uuid}"]`);
 }
 
 export function brewCard(page: Page, name: BrewName): Locator {
-  return page.locator(`brew [id="brew-${BREWS[name]}"]`);
+  return brewCardOf(page, BREWS[name]);
+}
+
+/** The button of a card that opens and closes it: its first. */
+export function brewCardHead(card: Locator): Locator {
+  return card.getByRole('button').first();
+}
+
+/** The heart of a card. */
+export function brewCardHeart(card: Locator): Locator {
+  return card.getByRole('button', { name: /^Favourite, / });
+}
+
+/** The uuid of the brew of a card or of its row. */
+export function brewUuidOf(card: Locator): Promise<string | null> {
+  return card.evaluate(
+    (element) =>
+      (element.matches('app-brew-card')
+        ? element
+        : element.querySelector('app-brew-card')
+      )?.getAttribute('data-brew') ?? null,
+  );
 }
 
 /** The rendered cards from top to bottom, by their names in `BREWS`. */
 export async function shownBrews(page: Page): Promise<string[]> {
-  const names = new Map(
-    Object.entries(BREWS).map(([name, uuid]) => [`brew-${uuid}`, name]),
+  const names = new Map<string, string>(
+    Object.entries(BREWS).map(([name, uuid]) => [uuid, name]),
   );
-  const ids = await brewCards(page).evaluateAll((cards) =>
-    cards.map((card) => card.id),
+  const uuids = await brewCards(page).evaluateAll((rows) =>
+    rows.map(
+      (row) =>
+        row.querySelector('app-brew-card')?.getAttribute('data-brew') ?? '',
+    ),
   );
-  return ids.map((id) => names.get(id) ?? id);
+  return uuids.map((uuid) => names.get(uuid) ?? uuid);
 }
 
-/** One of the tabs "Current" and "Archive" above the list; its name carries the counts. */
-export function brewSegment(page: Page, name: 'Current' | 'Archive'): Locator {
-  return page
-    .locator('brew')
-    .getByRole('tab', { name: new RegExp(`^${name},`) });
+/** Opens the sheet "More actions" of a card: "…" of the opened card. */
+export async function openCardSheet(card: Locator): Promise<void> {
+  const more = card.getByRole('button', { name: /^More actions for / });
+  if (!(await more.isVisible())) {
+    await brewCardHead(card).click();
+  }
+  await more.click();
 }
 
 /** Opens the menu of a brew card. */
 export async function openBrewMenu(page: Page, name: BrewName): Promise<void> {
-  await brewCard(page, name)
-    .getByRole('button', { name: /^More actions for the brew of / })
-    .click();
+  await openCardSheet(brewCard(page, name));
 }
 
 /** Opens the menu of a brew card and picks an entry. */
@@ -326,6 +363,68 @@ export async function brewCardAction(
   action: string,
 ): Promise<void> {
   await openBrewMenu(page, name);
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
+/** The one button of the list head that sorts and filters. */
+export function brewFilterButton(page: Page): Locator {
+  return page
+    .getByRole('button', { name: /^Sort and filter/ })
+    .filter({ visible: true });
+}
+
+/** The search of the brews. */
+export function brewSearch(page: Page): Locator {
+  return page.getByRole('searchbox', { name: 'Search brews' });
+}
+
+/** The sheet "Sort and filter". */
+export function brewFilterSheet(page: Page): Locator {
+  return page.getByRole('dialog').filter({
+    has: page.getByRole('heading', { level: 1, name: 'Sort and filter' }),
+  });
+}
+
+/**
+ * Opens the sheet "Sort and filter", unless it is open, and in it the sheet
+ * of the property `title` ("Water", "Grinder" …).
+ */
+export async function openBrewProperty(
+  page: Page,
+  title: string,
+): Promise<void> {
+  if (!(await brewFilterSheet(page).isVisible())) {
+    await brewFilterButton(page).click();
+  }
+  await brewPropertyRow(page, title).click();
+}
+
+/** The sheet of a property, by its title ("Grinder"), over "Sort and filter". */
+export function brewPropertySheet(page: Page, title: string): Locator {
+  return page.getByRole('dialog').filter({
+    has: page.getByRole('heading', { level: 1, name: title, exact: true }),
+  });
+}
+
+/** The row of a property in the sheet "Sort and filter": "Grinder, All". */
+export function brewPropertyRow(page: Page, title: string): Locator {
+  return brewFilterSheet(page).getByRole('button', {
+    name: new RegExp(`^${title}, `),
+  });
+}
+
+/** The card of the one stored brew with a graph. */
+export async function brewCardWithGraph(page: Page): Promise<Locator> {
+  const brew = (await storedBrews(page)).find((one) => !!one.flow_profile);
+  return brewCardOf(page, brew?.config.uuid);
+}
+
+/** Opens the sheet of the brew with a graph and picks an entry. */
+export async function graphBrewAction(
+  page: Page,
+  action: string,
+): Promise<void> {
+  await openCardSheet(await brewCardWithGraph(page));
   await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 

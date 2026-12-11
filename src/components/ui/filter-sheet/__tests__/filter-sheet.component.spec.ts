@@ -5,9 +5,11 @@ import { ModalController } from '@ionic/angular';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import {
+  FilterFacet,
   FilterSheetComponent,
   FilterSheetModel,
   FilterState,
+  pickFacetValues,
 } from '../filter-sheet.component';
 
 const START: FilterState = {
@@ -45,6 +47,9 @@ const MODEL: FilterSheetModel = {
 describe('FilterSheetComponent', () => {
   let fixture: ComponentFixture<FilterSheetComponent>;
   let dismissed: { data: unknown; role: string }[];
+  let modals: jasmine.SpyObj<ModalController>;
+  /** What the sheet of a property closes with. */
+  let picked: { data: unknown; role: string };
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -88,6 +93,16 @@ describe('FilterSheetComponent', () => {
   }
 
   beforeEach(async () => {
+    picked = { data: undefined, role: 'cancel' };
+    modals = jasmine.createSpyObj<ModalController>('ModalController', [
+      'create',
+    ]);
+    modals.create.and.callFake(() =>
+      Promise.resolve({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve(picked),
+      } as unknown as HTMLIonModalElement),
+    );
     TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
@@ -184,12 +199,122 @@ describe('FilterSheetComponent', () => {
       reversed: true,
       only: ['archive'],
       picked: ['POUR_OVER'],
+      facets: {},
     };
     expect(dismissed).toEqual([{ data: chosen, role: 'apply' }]);
 
     element().querySelector<HTMLElement>('ion-buttons ion-button').click();
     await settle();
     expect(dismissed[1]).toEqual({ data: undefined, role: 'cancel' });
+  });
+
+  it('names what a property has chosen and chooses in a sheet of its own', async () => {
+    const opened: string[] = [];
+    fixture.componentRef.setInput('model', {
+      ...MODEL,
+      openFacet: (facet: FilterFacet, chosen: readonly string[]) => {
+        opened.push(`${facet.title}: ${chosen.join(', ')}`);
+        const data = picked.data as { chosen?: string[] } | string | undefined;
+        return Promise.resolve(
+          data === undefined
+            ? undefined
+            : typeof data === 'string'
+              ? [data]
+              : data.chosen,
+        );
+      },
+      facets: [
+        {
+          key: 'bean',
+          title: 'Bohnensorte',
+          options: [
+            { value: 'b1', label: 'Kiambu AA' },
+            { value: 'b2', label: 'Guji' },
+          ],
+        },
+        {
+          key: 'rating',
+          title: 'Bewertung',
+          single: true,
+          options: [{ value: '4:5', label: 'Ab 4' }],
+        },
+      ],
+    });
+    fixture.componentRef.setInput('state', {
+      ...START,
+      facets: { bean: ['b2'] },
+    });
+    await settle();
+    const rows = () =>
+      [...element().querySelectorAll('.facet')].map(
+        (row) =>
+          `${row.querySelector('.facet-title').textContent} ${row.querySelector('.facet-chosen').textContent}`,
+      );
+    expect(rows()).toEqual(['Bohnensorte Guji', 'Bewertung LIST_FILTER_ALL']);
+
+    /** Chooses in the sheet of the property at `index` as `picked` says. */
+    const choose = async (index: number) => {
+      element().querySelectorAll<HTMLElement>('.facet')[index].click();
+      await new Promise((resolve) => setTimeout(resolve));
+      await settle();
+    };
+    picked = { data: { chosen: ['b1', 'b2'] }, role: 'choose' };
+    await choose(0);
+    expect(opened).toEqual(['Bohnensorte: b2']);
+    expect(rows()[0]).toBe('Bohnensorte Kiambu AA, Guji');
+
+    picked = { data: '4:5', role: 'choose' };
+    await choose(1);
+    expect(rows()[1]).toBe('Bewertung Ab 4');
+
+    // Closed without a choice: nothing changes.
+    picked = { data: undefined, role: 'backdrop' };
+    await choose(0);
+    expect(rows()[0]).toBe('Bohnensorte Kiambu AA, Guji');
+
+    element().querySelector<HTMLElement>('ion-button.reset').click();
+    await settle();
+    expect(rows()).toEqual([
+      'Bohnensorte LIST_FILTER_ALL',
+      'Bewertung LIST_FILTER_ALL',
+    ]);
+  });
+
+  it('opens the sheet of a property with boxes, or radio rows for one value', async () => {
+    const words = { all: 'Alle', done: 'Fertig', search: 'Suchen' };
+    const facet: FilterFacet = {
+      key: 'bean',
+      title: 'Bohnensorte',
+      options: [{ value: 'b1', label: 'Kiambu AA' }],
+    };
+    picked = { data: { chosen: ['b1'] }, role: 'choose' };
+    expect(await pickFacetValues(modals, false, facet, [], words)).toEqual([
+      'b1',
+    ]);
+    expect(modals.create.calls.mostRecent().args[0].componentProps).toEqual(
+      jasmine.objectContaining({
+        title: 'Bohnensorte',
+        chosen: [],
+        doneLabel: 'Fertig',
+      }),
+    );
+
+    const single = { ...facet, single: true };
+    picked = { data: '', role: 'choose' };
+    expect(await pickFacetValues(modals, true, single, ['b1'], words)).toEqual(
+      [],
+    );
+    const props = modals.create.calls.mostRecent().args[0].componentProps;
+    expect(props.value).toBe('b1');
+    expect(props.options[0]).toEqual({ value: '', label: 'Alle' });
+    picked = { data: 'b1', role: 'choose' };
+    expect(await pickFacetValues(modals, true, single, [], words)).toEqual([
+      'b1',
+    ]);
+    picked = { data: undefined, role: 'backdrop' };
+    expect(
+      await pickFacetValues(modals, true, single, [], words),
+    ).toBeUndefined();
   });
 
   it('opens as a sheet on a phone and as a dialog on a tablet', async () => {

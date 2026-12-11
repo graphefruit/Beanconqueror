@@ -1,4 +1,6 @@
 import { expect, test } from './fixtures';
+import { brewAction } from './support/brew-form';
+import { brewCards } from './support/brew-list';
 import { startWithFirstBrew } from './support/first-brew';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
@@ -29,11 +31,7 @@ test('deleting a brew removes it at once and keeps a local note of it', async ({
   }
   expect(await readStoredValue(page, 'DELETION_JOURNAL')).toBeNull();
 
-  await page
-    .getByRole('button', { name: /^More actions for the brew of / })
-    .first()
-    .click();
-  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await brewAction(page, 'Delete');
   const confirm = page.getByRole('alertdialog');
   await confirm.getByRole('button', { name: 'Yes' }).click();
 
@@ -42,9 +40,7 @@ test('deleting a brew removes it at once and keeps a local note of it', async ({
   // visible again, not while the dialog hides it.
   await expect(confirm).toBeHidden();
   await expect(toast(page, 'Brew has been deleted')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: /^More actions for the brew of / }),
-  ).toHaveCount(0);
+  await expect(brewCards(page)).toHaveCount(0);
   await expect
     .poll(() => readStoredValue<StoredEntry[]>(page, 'BREWS'))
     .toEqual([]);

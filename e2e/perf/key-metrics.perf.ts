@@ -1,6 +1,7 @@
 import { test, type Page, type TestInfo } from '@playwright/test';
 
 import { tapAddBrew } from '../support/brew-form';
+import { brewCardHead, brewCards } from '../support/brew-list';
 import {
   generateDataSet,
   type SyntheticDataSet,
@@ -76,7 +77,7 @@ const PAGES: Record<
 > = {
   brews: {
     tab: 'Brews',
-    content: () => ({ selector: 'brew brew-information' }),
+    content: () => ({ selector: 'brew app-brew-card' }),
   },
   beans: {
     tab: 'Beans',
@@ -224,15 +225,17 @@ for (const tier of TIERS) {
       await startWithData(page, tier, testInfo);
       await tab(page, 'Brews').click();
       await waitUntilSettled(page, PAGES.brews.content(tier), 'input');
-      // 8.8.2: "Brew options" and an action sheet; relaunch: "More actions for the brew of …"
-      // and a menu.
-      await page
-        .getByRole('button', {
-          name: /^(Brew options|More actions for the brew of)/,
-        })
-        .filter({ visible: true })
-        .first()
-        .click();
+      // 8.8.2: "Brew options" and an action sheet; V5: the opened card has "Edit" in its bar.
+      const cards = brewCards(page);
+      if ((await cards.count()) > 0) {
+        await brewCardHead(cards.first()).click();
+      } else {
+        await page
+          .getByRole('button', { name: /^Brew options/ })
+          .filter({ visible: true })
+          .first()
+          .click();
+      }
       const edit = page
         .getByRole('menuitem', { name: 'Edit', exact: true })
         .or(page.getByRole('button', { name: 'Edit', exact: true }));

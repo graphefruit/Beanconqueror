@@ -1,12 +1,17 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { dialogsClosed, showTab } from '../support/beans';
+import { dialogsClosed } from '../support/beans';
 import {
+  brewCard,
   brewCardAction,
-  brewSegment,
+  brewCardHead,
+  brewFilterButton,
+  brewPropertySheet,
+  brewSearch,
   createBrewListDataSet,
   openBrewMenu,
+  openBrewProperty,
   startWithBrews,
 } from '../support/brew-list';
 
@@ -18,10 +23,6 @@ const shot = (page: Page, name: string) =>
 async function closeDialog(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
-}
-
-function toolbarButton(page: Page, name: string) {
-  return page.locator('brew').getByRole('button', { name, exact: true });
 }
 
 test('brew list and its sheets', async ({ page }) => {
@@ -54,37 +55,33 @@ test('brew list and its sheets', async ({ page }) => {
     .click();
   await dialogsClosed(page);
 
-  await toolbarButton(page, 'Filter brews').click();
-  await expect(
-    page.getByRole('button', { name: 'Apply filter' }),
-  ).toBeVisible();
+  await brewFilterButton(page).click();
+  await expect(page.locator('app-filter-sheet')).toBeVisible();
   await shot(page, 'filter');
+  await openBrewProperty(page, 'Bean Type');
+  await expect(brewPropertySheet(page, 'Bean Type')).toBeVisible();
+  await shot(page, 'filter-property');
+  await closeDialog(page);
   await closeDialog(page);
 
-  await toolbarButton(page, 'Sort brews').click();
-  await expect(
-    page.getByRole('button', { name: 'Apply filter' }),
-  ).toBeVisible();
-  await shot(page, 'sort');
-  await closeDialog(page);
+  await brewCardHead(brewCard(page, 'favourite')).click();
+  await shot(page, 'card-open');
 
-  await toolbarButton(page, 'Collapse brew list items').click();
-  await expect(toolbarButton(page, 'Collapse brew list items')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await shot(page, 'list-collapsed');
-
-  await showTab(brewSegment(page, 'Archive'));
+  await page.getByRole('button', { name: /^Archive, \d+ brews?$/ }).click();
   await shot(page, 'list-archive');
 });
 
 test('preparation chooser of a new brew', async ({ page }) => {
   await startWithBrews(page);
   await page
-    .locator('brew')
-    .getByRole('button', { name: 'Use last brew as preset' })
-    .click();
+    .getByRole('button', { name: 'Add brew' })
+    .filter({ visible: true })
+    .dispatchEvent('touchstart');
+  await page.clock.runFor(600);
+  await page
+    .getByRole('button', { name: 'Add brew' })
+    .filter({ visible: true })
+    .dispatchEvent('touchend');
   await expect(
     page.getByRole('heading', { name: 'Use last brew as preset' }),
   ).toBeVisible();
@@ -93,10 +90,8 @@ test('preparation chooser of a new brew', async ({ page }) => {
 
 test('brew list filtered and searched', async ({ page }) => {
   await startWithBrews(page);
-  await page.getByRole('searchbox', { name: 'Search brews' }).fill('nord');
-  await expect(
-    page.getByRole('tab', { name: 'Current, 2 of 5 shown' }),
-  ).toBeVisible();
+  await brewSearch(page).fill('nord');
+  await expect(page.locator('brew app-filter-line')).toHaveText('3 of 8 brews');
   await shot(page, 'list-searched');
 });
 

@@ -111,6 +111,19 @@ describe('ChoiceMultiSheetComponent', () => {
     expect(dismissed[0].data).toEqual({ chosen: ['Basket', 'WDT'] });
   });
 
+  it('offers no new value without a word for it, and no heading for a section without a title', () => {
+    create(['Basket', 'Leveler']);
+    fixture.componentRef.setInput('addLabel', '');
+    fixture.componentRef.setInput('sections', [
+      { title: '', options: [{ value: 'Basket', label: 'Basket' }] },
+    ]);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.new')).toBeNull();
+    expect(host().querySelector('h2')).toBeNull();
+    expect(labels()).toEqual(['Basket']);
+  });
+
   it('offers a search from nine values that keeps the matching ones', () => {
     create(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8']);
     expect(host().querySelector('ion-searchbar')).toBeNull();

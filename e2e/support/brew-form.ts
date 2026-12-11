@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { brewCards, openCardSheet } from './brew-list';
 import { mainNavItem, openTab } from './navigation';
 import { openFromProfile, settingsGroupPage } from './profile';
 
@@ -118,16 +119,13 @@ export function brewList(page: Page): Locator {
   return page.locator('brew').getByRole('main');
 }
 
-/** Opens the action sheet of the n-th brew card in the current list. */
+/** Opens the sheet of the n-th brew card of the Brews tab and picks `action`. */
 export async function brewAction(
   page: Page,
   action: string,
   index = 0,
 ): Promise<void> {
-  await page
-    .getByRole('button', { name: /^More actions for the brew of / })
-    .nth(index)
-    .click();
+  await openCardSheet(brewCards(page).nth(index));
   await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 

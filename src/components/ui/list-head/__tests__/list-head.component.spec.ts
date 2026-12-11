@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TranslateModule } from '@ngx-translate/core';
 
-import { ListHeadComponent } from '../list-head.component';
+import { HeadSuggestion, ListHeadComponent } from '../list-head.component';
 
 @Component({
   imports: [ListHeadComponent],
@@ -21,6 +21,8 @@ import { ListHeadComponent } from '../list-head.component';
     (filter)="opened = opened + 1"
     (committed)="committed.push($event)"
     (recentCleared)="cleared = cleared + 1"
+    [suggestions]="suggestions()"
+    (suggested)="suggested.push($event)"
   >
     <button type="button" class="add">Mühle hinzufügen</button>
   </app-list-head>`,
@@ -35,6 +37,8 @@ class HostComponent {
   public readonly recent = signal<readonly string[]>(['kenia', 'natural']);
   public readonly searches: string[] = [];
   public readonly committed: string[] = [];
+  public readonly suggestions = signal<readonly HeadSuggestion[]>([]);
+  public readonly suggested: string[] = [];
   public cleared = 0;
   public readonly typing: boolean[] = [];
   public opened = 0;
@@ -286,6 +290,41 @@ describe('ListHeadComponent', () => {
       fixture.componentInstance.recent.set([]);
       await settle();
       expect(element().querySelector('.recent')).toBeNull();
+    });
+  });
+
+  describe('the suggestions', () => {
+    const KIAMBU: HeadSuggestion = {
+      key: '0',
+      field: 'Bohnensorte',
+      before: '',
+      match: 'Kia',
+      after: 'mbu AA',
+      count: '121',
+    };
+
+    it('show below the field while it is used with text, the match in bold, and set a filter', async () => {
+      fixture.componentInstance.suggestions.set([KIAMBU]);
+      fixture.componentInstance.query.set('kia');
+      await settle();
+      expect(element().querySelector('.suggestions')).toBeNull();
+
+      element()
+        .querySelector('ion-searchbar')
+        .dispatchEvent(new CustomEvent('ionFocus'));
+      await settle();
+      const group = element().querySelector('.suggestions');
+      expect(group.getAttribute('aria-label')).toBe('LIST_HEAD_SUGGESTIONS');
+      const row = group.querySelector<HTMLElement>('.suggestion');
+      expect(row.querySelector('b').textContent).toBe('Kia');
+      expect(row.textContent.replace(/\s+/g, ' ').trim()).toBe(
+        'Bohnensorte, Kiambu AA, 121',
+      );
+      // No recent terms beside them.
+      expect(element().querySelector('.recent')).toBeNull();
+
+      row.click();
+      expect(fixture.componentInstance.suggested).toEqual(['0']);
     });
   });
 });

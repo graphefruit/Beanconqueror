@@ -14,6 +14,7 @@ import { ListRowComponent } from '../list-row.component';
     panelId="mill-1-actions"
     [expanded]="open()"
     [current]="current()"
+    [valuesHidden]="valuesHidden()"
     (toggled)="open.set(!open())"
     (held)="held = held + 1"
   >
@@ -32,6 +33,7 @@ class HostComponent {
   public readonly current = signal<boolean | undefined>(undefined);
   public readonly subtitle = signal<readonly string[]>(['Zahl']);
   public readonly values = signal(true);
+  public readonly valuesHidden = signal(true);
   public held = 0;
 }
 
@@ -139,6 +141,14 @@ describe('ListRowComponent', () => {
     ).not.toBe('none');
     // No words for the gesture, no foot.
     expect(element().textContent).not.toContain('Mehr zeigen');
+  });
+
+  it('leaves the values in reach of a screen reader where the card hides its words itself', async () => {
+    fixture.componentInstance.valuesHidden.set(false);
+    await settle();
+    expect(
+      element().querySelector('.values').hasAttribute('aria-hidden'),
+    ).toBeFalse();
   });
 
   it('puts the actions last, at the end of an open card, 16 below what it adds (V5-01 b)', async () => {

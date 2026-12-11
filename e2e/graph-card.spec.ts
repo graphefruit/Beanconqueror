@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { brewCardHead, brewCardWithGraph } from './support/brew-list';
 import { seedDatabase } from './support/seed';
 import { generateDataSet, isOpenBrew } from './support/synthetic-data';
 
@@ -46,24 +47,18 @@ function picture(scope: Locator): Locator {
   return scope.getByRole('img', { name: 'Flow profile graph' });
 }
 
-test('a brew card draws its graph once its graph slide is shown', async ({
-  page,
-}) => {
+test('a brew card draws its graph once it is opened', async ({ page }) => {
   await start(page);
   await show(page, '/home/brews');
 
-  const card = page
-    .locator('brew-information')
-    .filter({ visible: true })
-    .filter({ has: page.locator('graph-display-card') });
+  const card = await brewCardWithGraph(page);
   await expect(card).toHaveCount(1);
+  // A closed card shows no graph.
+  await expect(picture(card)).toHaveCount(0);
+
+  await brewCardHead(card).click();
+
   const graph = picture(card);
-  await expect(graph).toBeAttached();
-  // The graph waits on the second slide until it is looked at.
-  await expect(graph.locator('.uplot')).toHaveCount(0);
-
-  await card.locator('.swiper-pagination-bullet').nth(1).click();
-
   await expect(graph).toBeInViewport();
   await expect(graph.locator('.uplot canvas')).toBeVisible();
 });

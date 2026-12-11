@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { BEANS } from './support/bean-data';
 import { beanCard, showBeanSegment, startWithBeans } from './support/beans';
+import { brewCardHead, brewCardOf, brewCards } from './support/brew-list';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 import { isUncovered, scrollToEnd, VIRTUAL_LIST } from './support/virtual-list';
@@ -31,7 +32,7 @@ async function showBrews(page: Page): Promise<void> {
   );
   await page.goto('/');
   await page.getByRole('tab', { name: 'Brews', exact: true }).click();
-  await expect(list(page).locator('brew-information').first()).toBeVisible();
+  await expect(brewCards(page).first()).toBeVisible();
 }
 
 interface TopEntry {
@@ -117,11 +118,7 @@ test('the brew at the top stays there when the device is turned', async ({
 
   await expectSameTopEntryWhenTurned(page);
 
-  await expectLastCardReachable(
-    page,
-    'brew-information',
-    /^More actions for the brew of /,
-  );
+  await expectLastCardReachable(page, 'app-brew-card', /^Favourite, /);
 });
 
 test('the bean at the top stays there when the device is turned', async ({
@@ -175,7 +172,7 @@ test('the cards keep their place while the list is scrolled up over cards not me
     const found: number[] = [];
     for (let step = 0; step < 40; step++) {
       const below = scroller.getBoundingClientRect().top;
-      const card = [...element.querySelectorAll('brew-information')].find(
+      const card = [...element.querySelectorAll('app-brew-card')].find(
         (candidate) => candidate.getBoundingClientRect().top >= below,
       )!;
       const before = card.getBoundingClientRect().top;
@@ -253,17 +250,16 @@ test('after a brew is deleted sideways the first brew starts at the top of the l
       .closest('ion-content')!
       .shadowRoot!.querySelector<HTMLElement>('.inner-scroll')!;
     const below = scroller.getBoundingClientRect().top;
-    const card = [...element.querySelectorAll('brew-information')].find(
+    const card = [...element.querySelectorAll('app-brew-card')].find(
       (candidate) => candidate.getBoundingClientRect().top > below,
     )!;
     scroller.scrollTop += card.getBoundingClientRect().top - below;
-    return card.getAttribute('id')!;
+    return card.getAttribute('data-brew')!;
   });
   await expectStill(page);
-  const card = page.locator(`[id="${id}"]`);
-  await card
-    .getByRole('button', { name: /^More actions for the brew of / })
-    .tap();
+  const card = brewCardOf(page, id);
+  await brewCardHead(card).tap();
+  await card.getByRole('button', { name: /^More actions for / }).tap();
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).tap();
   await page
     .getByRole('alertdialog', { name: /Delete brew\?/ })

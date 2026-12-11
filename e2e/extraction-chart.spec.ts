@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { axe } from './support/axe';
-import { brewList } from './support/brew-form';
+import { brewAction } from './support/brew-form';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 
@@ -49,11 +49,7 @@ async function openExtractionChart(
 
   await page.goto('/');
   await page.getByRole('tab', { name: 'Brews', exact: true }).click();
-  await brewList(page)
-    .getByRole('button', { name: /^More actions for the brew of / })
-    .first()
-    .click();
-  await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
+  await brewAction(page, 'Details');
   await page.getByRole('button', { name: 'Show extraction chart' }).click();
 }
 

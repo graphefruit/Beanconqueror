@@ -11,7 +11,6 @@ import { BrewCuppingComponent } from '../app/brew/brew-cupping/brew-cupping.comp
 import { BrewDetailComponent } from '../app/brew/brew-detail/brew-detail.component';
 import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
-import { BrewSortComponent } from '../app/brew/brew-sort/brew-sort.component';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { BrewFlow } from '../classes/brew/brewFlow';
@@ -25,7 +24,6 @@ import BREW_TRACKING from '../data/tracking/brewTracking';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { IBean } from '../interfaces/bean/iBean';
 import { IBrew } from '../interfaces/brew/iBrew';
-import { IBrewPageSort } from '../interfaces/brew/iBrewPageSort';
 import { ICupping } from '../interfaces/cupping/iCupping';
 import { IMill } from '../interfaces/mill/iMill';
 import { IPreparation } from '../interfaces/preparation/iPreparation';
@@ -805,26 +803,6 @@ export class UIBrewHelper {
     });
     await modal.present();
     await modal.onWillDismiss();
-  }
-
-  public async showSort(_sort: IBrewPageSort) {
-    const brewSort: IBrewPageSort = this.uiHelper.cloneData(_sort);
-
-    const modal = await this.modalController.create({
-      component: BrewSortComponent,
-      componentProps: { brew_sort: brewSort },
-      id: BrewSortComponent.COMPONENT_ID,
-      cssClass: 'popover-actions',
-      breakpoints: [0, 0.75, 1],
-      initialBreakpoint: 1,
-    });
-    await modal.present();
-    const modalData = await modal.onWillDismiss();
-    if (modalData?.data?.brew_sort !== undefined) {
-      return modalData.data.brew_sort;
-    } else {
-      return undefined;
-    }
   }
 
   /**

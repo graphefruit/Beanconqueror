@@ -11,6 +11,11 @@ import {
   setParameter,
   showBrewsTab,
 } from './support/brew-form';
+import {
+  brewPropertyRow,
+  brewPropertySheet,
+  openBrewProperty,
+} from './support/brew-list';
 import { startWithFirstBrew } from './support/first-brew';
 import {
   addToolInForm,
@@ -409,45 +414,21 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
   ]);
 });
 
-test('the brew filter chooses tools of the chosen methods', async ({
+test('the brew filter chooses tools, which bring their method', async ({
   page,
 }) => {
   await startAppWith(page);
   await page.getByRole('tab', { name: /^Brews/ }).click();
-  await page
-    .getByRole('button', { name: 'Filter brews' })
-    .filter({ visible: true })
+  await openBrewProperty(page, 'Accessories');
+  const chooser = brewPropertySheet(page, 'Accessories');
+  await chooser
+    .getByRole('checkbox', { name: `${TOOLS.paper} · ${PREPARATIONS.v60}` })
     .click();
-  const tools = page.locator('ion-select[appentitypicker="preparation-tool"]');
-  // Only once a chosen method has tools.
-  await expect(
-    page.locator('ion-select[appentitypicker="preparation"]'),
-  ).toBeVisible();
-  await expect(tools).toHaveCount(0);
-
-  await page.locator('ion-select[appentitypicker="preparation"]').click();
-  const methods = page.locator('preparation-modal-select');
-  await methods
-    .getByRole('checkbox', { name: new RegExp(`^${PREPARATIONS.v60}`) })
-    .click();
-  await methods.getByRole('button', { name: 'Choose', exact: true }).click();
-  await expect(methods).toHaveCount(0);
-  await expect(tools).toBeVisible();
-
-  await tools.click();
-  const chooser = page.locator('preparation-tool-modal-select');
-  // The filter shows the archived tools as well.
-  await expect(chooser.getByRole('tab')).toHaveCount(2);
-  await expect(chooser.locator('.choice-label')).toHaveText([
-    TOOLS.paper,
-    TOOLS.metal,
-  ]);
-  await chooser.getByRole('checkbox', { name: TOOLS.paper }).click();
-  await chooser.getByRole('button', { name: 'Choose', exact: true }).click();
+  await chooser.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(chooser).toHaveCount(0);
-  await expect(tools).toContainText(TOOLS.paper);
+  await expect(brewPropertyRow(page, 'Accessories')).toContainText(TOOLS.paper);
 
-  await page.getByRole('button', { name: 'Apply filter' }).click();
+  await page.locator('app-filter-sheet .foot ion-button').click();
   await dialogsClosed(page);
   await expect
     .poll(async () => (await storedPreparationSettings(page)).brew_filter.OPEN)

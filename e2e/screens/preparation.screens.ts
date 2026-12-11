@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { dialogsClosed, showTab } from '../support/beans';
 import { chooseInBrewSelect, openAddBrew } from '../support/brew-form';
+import { brewPropertySheet, openBrewProperty } from '../support/brew-list';
 import {
   createPreparationDataSet,
   createPreparationDataSetWithTools,
@@ -176,13 +177,7 @@ test('preparation choosers of the brew form', async ({ page }) => {
 test('preparation chooser of the brew filter', async ({ page }) => {
   await startAppWith(page);
   await page.getByRole('tab', { name: /^Brews/ }).click();
-  await page
-    .getByRole('button', { name: 'Filter brews' })
-    .filter({ visible: true })
-    .click();
-  await page.locator('ion-select[appentitypicker="preparation"]').click();
-  await expect(
-    page.getByRole('dialog', { name: 'Select preparations' }),
-  ).toBeVisible();
+  await openBrewProperty(page, 'Preparation');
+  await expect(brewPropertySheet(page, 'Preparation')).toBeVisible();
   await shot(page, 'brew-filter-chooser');
 });

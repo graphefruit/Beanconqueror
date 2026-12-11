@@ -58,6 +58,8 @@ export interface ActionSheetOptions {
   readonly id: string;
   /** The name of the object: the title and the name of the dialog. */
   readonly title: string;
+  /** A line under the title, e.g. date and time of a brew. */
+  readonly subtitle?: string;
   readonly groups: Signal<readonly SheetGroup[]>;
   /** A tablet shows the sheet as a dialog in the middle. */
   readonly tablet: boolean;
@@ -100,7 +102,12 @@ export function moveInMenu(event: KeyboardEvent): void {
   styleUrl: './action-sheet.component.scss',
   template: `
     <div class="head">
-      <h1 class="title" tabindex="-1">{{ title() }}</h1>
+      <div class="names">
+        <h1 class="title" tabindex="-1">{{ title() }}</h1>
+        @if (subtitle()) {
+          <p class="subtitle">{{ subtitle() }}</p>
+        }
+      </div>
       <button
         type="button"
         class="close"
@@ -163,6 +170,7 @@ export function moveInMenu(event: KeyboardEvent): void {
 })
 export class ActionSheetComponent {
   public readonly title = input.required<string>();
+  public readonly subtitle = input('');
   /** A signal, so a state that arrives while the sheet is open shows. */
   public readonly groups = input.required<Signal<readonly SheetGroup[]>>();
 
@@ -184,7 +192,11 @@ export class ActionSheetComponent {
   ): Promise<string | undefined> {
     const modal = await modalController.create({
       component: ActionSheetComponent,
-      componentProps: { title: options.title, groups: options.groups },
+      componentProps: {
+        title: options.title,
+        subtitle: options.subtitle ?? '',
+        groups: options.groups,
+      },
       id: options.id,
       cssClass: ['bq-sheet', 'bq-action-sheet'],
       htmlAttributes: { 'aria-label': options.title },

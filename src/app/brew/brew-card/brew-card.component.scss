@@ -1,0 +1,95 @@
+:host {
+  display: block;
+}
+
+// Lifted while its menu is open, as an open card.
+:host(.lifted) app-list-row {
+  box-shadow: var(--bq-shadow-card-open);
+}
+
+// The values in three columns, two on a narrow card or with large text
+// (V5 T1, 3.2): the name above, the value below, one edge.
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--bq-space-3) var(--bq-space-4);
+}
+
+@container (max-width: 20em) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--bq-space-2);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  overflow-wrap: anywhere;
+}
+
+// The heart takes a tap of its own (44 × 44) above the button of the card,
+// in the rating cell, below the head and away from its arrow (Jan 11.12.).
+.heart {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  margin-block: calc((var(--bq-touch-target) - 1.5rem) / -2);
+  margin-inline-start: calc(
+    (var(--bq-touch-target) - 1.25rem) / -2 + var(--bq-space-1)
+  );
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-accent);
+  cursor: pointer;
+
+  ion-icon {
+    font-size: 1.25rem;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  }
+}
+
+.best {
+  font-size: 1.125rem;
+  color: var(--bq-text-accent);
+}
+
+.note {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}
+
+.graph {
+  display: block;
+}

@@ -162,3 +162,64 @@ export function shotActions(
     shared.delete,
   ]);
 }
+
+/** An entry of the sheet "More actions" of a brew. */
+export interface BrewMenuEntry extends BrewActionEntry {
+  readonly danger?: true;
+}
+
+/** The bar of an opened brew card before its "…" (V5 T1). */
+export function brewBar(): BrewActionEntry[] {
+  return [
+    {
+      role: BREW_ACTION.EDIT,
+      translationKey: 'EDIT',
+      icon: 'pencil-outline',
+    },
+    {
+      role: BREW_ACTION.REPEAT,
+      translationKey: 'POPOVER_BREWS_OPTION_REPEAT',
+      icon: 'beanconqueror-repeat',
+    },
+  ];
+}
+
+/** Opening and editing head the sheet, under the words of the other sheets. */
+const HEAD: readonly BrewActionEntry[] = [
+  { role: BREW_ACTION.DETAIL, translationKey: 'DETAIL', icon: 'list-outline' },
+  { role: BREW_ACTION.EDIT, translationKey: 'EDIT', icon: 'pencil-outline' },
+];
+
+/** Placed by the sheet itself, or the heart of the card. */
+const NOT_OWN: readonly BREW_ACTION[] = [
+  ...HEAD.map((entry) => entry.role),
+  BREW_ACTION.TOGGLE_FAVOURITE,
+  BREW_ACTION.DELETE,
+];
+
+/**
+ * The sheet "More actions" of "…" and of a long press on a brew card (V5
+ * T2): details and editing, then the entries of the former menu in their
+ * order, then deleting. The favourite is the heart of the card, so it is no
+ * entry; nothing else falls away.
+ */
+export function brewMenu(
+  brew: MenuBrew,
+  context: Parameters<typeof brewActions>[1],
+): BrewMenuEntry[][] {
+  const own = brewActions(brew, context).filter(
+    (entry) => !NOT_OWN.includes(entry.role),
+  );
+  return [
+    [...HEAD],
+    own,
+    [
+      {
+        role: BREW_ACTION.DELETE,
+        translationKey: 'DELETE',
+        icon: 'trash-outline',
+        danger: true,
+      },
+    ],
+  ];
+}

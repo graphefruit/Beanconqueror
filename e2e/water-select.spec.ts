@@ -3,6 +3,12 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { BEAN_TEST_NOW, dialogsClosed } from './support/beans';
 import { chooseInBrewSelect, openAddBrew, saveBrew } from './support/brew-form';
+import {
+  brewFilterButton,
+  brewPropertyRow,
+  brewPropertySheet,
+  openBrewProperty,
+} from './support/brew-list';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import { createWaterDataSet, openWaterPage, WATERS } from './support/waters';
@@ -110,42 +116,32 @@ test('the brew filter chooses several waters', async ({ page }) => {
   await seedDatabase(page, data);
   await page.goto('/');
   await page.getByRole('tab', { name: /^Brews/ }).click();
-  await page
-    .getByRole('button', { name: 'Filter brews' })
-    .filter({ visible: true })
-    .click();
-  const select = page.locator('ion-select[appentitypicker="water"]');
-  await expect(select).toBeVisible();
-
-  await select.click();
-  await expect(
-    page.getByRole('dialog', { name: 'Select waters' }),
-  ).toBeVisible();
-  const chooser = page.locator('app-water-modal-select');
+  await openBrewProperty(page, 'Water');
+  const chooser = brewPropertySheet(page, 'Water');
   // The filter of the current brews leaves the archived waters out as well.
-  await expect(chooser.getByRole('tab')).toHaveCount(1);
-  await expect(chooser.getByRole('checkbox')).toHaveCount(3);
-  await expect(chooser.locator('.choice-label')).toHaveText([
+  await expect(chooser.getByRole('checkbox')).toHaveText([
     WATERS.bottled,
     WATERS.spring,
     WATERS.tap,
   ]);
   await chooser.getByRole('checkbox', { name: WATERS.tap }).click();
   await chooser.getByRole('checkbox', { name: WATERS.bottled }).click();
-  await chooser.getByRole('button', { name: 'Choose', exact: true }).click();
+  await chooser.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(chooser).toHaveCount(0);
 
   // By name like the list, also without a visit to the water page, never in the order of the
   // taps.
-  await expect(select).toContainText(`${WATERS.bottled}, ${WATERS.tap}`);
-  await select.click();
+  await expect(brewPropertyRow(page, 'Water')).toContainText(
+    `${WATERS.bottled}, ${WATERS.tap}`,
+  );
+  await openBrewProperty(page, 'Water');
   await expect(
     chooser.getByRole('checkbox', { name: WATERS.bottled }),
   ).toBeChecked();
   await expect(
     chooser.getByRole('checkbox', { name: WATERS.spring }),
   ).not.toBeChecked();
-  await chooser.getByRole('button', { name: 'Cancel' }).click();
+  await chooser.getByRole('button', { name: 'Close' }).click();
   await expect(chooser).toHaveCount(0);
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
@@ -158,17 +154,10 @@ test('the brew filter has no water field while the water section is off', async 
   await seedDatabase(page, createWaterDataSet({ show_water_section: false }));
   await page.goto('/');
   await page.getByRole('tab', { name: /^Brews/ }).click();
-  await page
-    .getByRole('button', { name: 'Filter brews' })
-    .filter({ visible: true })
-    .click();
-  await expect(
-    page.locator('ion-select[appentitypicker="mill"]'),
-  ).toBeVisible();
+  await brewFilterButton(page).click();
+  await expect(brewPropertyRow(page, 'Grinder')).toBeVisible();
 
-  await expect(page.locator('ion-select[appentitypicker="water"]')).toHaveCount(
-    0,
-  );
+  await expect(brewPropertyRow(page, 'Water')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
 });

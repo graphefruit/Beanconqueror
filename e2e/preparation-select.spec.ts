@@ -4,6 +4,11 @@ import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
 import { chooseInBrewSelect, openAddBrew, saveBrew } from './support/brew-form';
 import {
+  brewPropertyRow,
+  brewPropertySheet,
+  openBrewProperty,
+} from './support/brew-list';
+import {
   createPreparationDataSet,
   openPreparationPage,
   preparationNames,
@@ -36,21 +41,6 @@ async function openBrewFormChooser(page: Page): Promise<void> {
       timeout: 3000,
     });
   }).toPass();
-}
-
-async function openBrewFilterChooser(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: /^Brews/ }).click();
-  await page
-    .getByRole('button', { name: 'Filter brews' })
-    .filter({ visible: true })
-    .click();
-  await expect(
-    page.locator('ion-select[appentitypicker="preparation"]'),
-  ).toBeVisible();
-  await page.locator('ion-select[appentitypicker="preparation"]').click();
-  await expect(
-    page.getByRole('dialog', { name: 'Select preparations' }),
-  ).toBeVisible();
 }
 
 test('the brew form offers the current methods with their last use', async ({
@@ -126,46 +116,44 @@ test('the brew filter chooses several methods and leaves them sorted by language
 }) => {
   const data = createPreparationDataSet();
   await startAppWith(page, data);
-  await openBrewFilterChooser(page);
+  await page.getByRole('tab', { name: /^Brews/ }).click();
+  await openBrewProperty(page, 'Preparation');
+  const methods = brewPropertySheet(page, 'Preparation');
 
   // The filter of the current brews leaves the archived methods out as well.
-  await expect(chooser(page).getByRole('tab')).toHaveCount(1);
   // By language: the filter has sorted the methods in memory.
-  await expect(chooser(page).locator('.choice-label')).toHaveText([
+  await expect(methods.getByRole('checkbox')).toHaveText([
     PREPARATIONS.jebena,
     PREPARATIONS.espresso,
     PREPARATIONS.v60,
   ]);
-  await chooser(page)
+  await methods
     .getByRole('checkbox', { name: new RegExp(`^${PREPARATIONS.v60}`) })
     .click();
-  await chooser(page)
+  await methods
     .getByRole('checkbox', { name: new RegExp(`^${PREPARATIONS.jebena}`) })
     .click();
-  await chooser(page)
-    .getByRole('button', { name: 'Choose', exact: true })
-    .click();
-  await expect(chooser(page)).toHaveCount(0);
+  await methods.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(methods).toHaveCount(0);
 
   // The names follow the list, not the order of the taps.
-  const field = page.locator('ion-select[appentitypicker="preparation"]');
-  await expect(field).toContainText(
+  await expect(brewPropertyRow(page, 'Preparation')).toContainText(
     `${PREPARATIONS.jebena}, ${PREPARATIONS.v60}`,
   );
-  await field.click();
+  await openBrewProperty(page, 'Preparation');
   await expect(
-    chooser(page).getByRole('checkbox', {
+    methods.getByRole('checkbox', {
       name: new RegExp(`^${PREPARATIONS.v60}`),
     }),
   ).toBeChecked();
   await expect(
-    chooser(page).getByRole('checkbox', {
+    methods.getByRole('checkbox', {
       name: new RegExp(`^${PREPARATIONS.espresso}`),
     }),
   ).not.toBeChecked();
-  await chooser(page).getByRole('button', { name: 'Cancel' }).click();
-  await expect(chooser(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Apply filter' }).click();
+  await methods.getByRole('button', { name: 'Close' }).click();
+  await expect(methods).toHaveCount(0);
+  await page.locator('app-filter-sheet .foot ion-button').click();
   await dialogsClosed(page);
   await expect
     .poll(async () => {

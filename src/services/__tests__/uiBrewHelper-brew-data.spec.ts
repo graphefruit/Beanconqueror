@@ -1301,28 +1301,6 @@ describe('UIBrewHelper brew data', () => {
     });
   });
 
-  describe('choosing the brew sorting', () => {
-    const sort = { sort_after: 'brew_time', sort_order: 'ascending' };
-
-    it('hands a copy to the dialog and returns the chosen sorting', async () => {
-      const chosen = { sort_after: 'rating', sort_order: 'descending' };
-      modalController.dismissData = { brew_sort: chosen };
-
-      const result = await helper.showSort(sort as never);
-
-      const handedOver = modalController.opened[0].componentProps.brew_sort;
-      expect(handedOver).toEqual(sort);
-      expect(handedOver).not.toBe(sort);
-      expect(result).toBe(chosen);
-    });
-
-    it('returns nothing when the dialog is closed without a choice', async () => {
-      modalController.dismissData = undefined;
-
-      expect(await helper.showSort(sort as never)).toBeUndefined();
-    });
-  });
-
   describe('tracking the used brew parameters', () => {
     const used = (name: string, preparationName = 'V60') => ({
       category: 'BREW',

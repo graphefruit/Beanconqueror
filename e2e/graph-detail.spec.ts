@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { graphBrewAction } from './support/brew-list';
 import { seedDatabase } from './support/seed';
 import { generateDataSet, isOpenBrew } from './support/synthetic-data';
 
@@ -47,14 +48,7 @@ test('the graph of a brew: a chip hides a line, the slider moves by keyboard and
   await start(page);
   await show(page, '/home/brews');
 
-  const card = page
-    .locator('brew-information')
-    .filter({ visible: true })
-    .filter({ has: page.locator('graph-display-card') });
-  await card
-    .getByRole('button', { name: /^More actions for the brew/ })
-    .click();
-  await page.getByRole('menuitem', { name: 'Show graph' }).click();
+  await graphBrewAction(page, 'Show graph');
 
   const detail = page.locator('app-graph-detail');
   const graph = detail.getByRole('img', { name: /^Flow profile graph\./ });

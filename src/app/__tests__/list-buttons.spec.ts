@@ -41,6 +41,7 @@ import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
 import { BeansPage } from '../beans/beans.page';
+import { BrewMenu } from '../brew/brew-menu';
 import { BrewPage } from '../brew/brew.page';
 import { MillPage } from '../mill/mill.page';
 import { PreparationMenu } from '../preparation/preparation-menu';
@@ -128,6 +129,7 @@ function providers() {
           count: { open: 0, archive: 0 },
         }),
         references: signal(brewReferences([], [], [])),
+        rows: signal([]),
       },
     },
     { provide: MillStore, useValue: { entries: signal([]) } },
@@ -165,6 +167,7 @@ function providers() {
       UIPreparationHelper,
       UIWaterHelper,
       PreparationMenu,
+      BrewMenu,
       BeanSortFilterHelperService,
       QrScannerService,
       IntentHandlerService,
