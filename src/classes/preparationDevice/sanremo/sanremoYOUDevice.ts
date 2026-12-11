@@ -80,6 +80,8 @@ import {
 
 export type SanremoStopResult =
   | 'confirmed'
+  /** Without the socket nothing confirms it; the machine took the request. */
+  | 'sent_over_http'
   | 'failed'
   | 'not_connected'
   | 'connection_lost'
@@ -129,6 +131,11 @@ export class SanremoYOUDevice extends PreparationDevice {
       this.api(youmodKeyTeaPath(value), parseYoumodWrite, timeoutMs),
     isBrewing: () => this.isBrewing(),
   });
+  /** The program BeanConqueror started over HTTP; without the socket it stops it there too. */
+  private startedMode: SanremoYOUMode | undefined;
+  /** Asked again meanwhile, the stop is not sent twice, and no key 220 toggles the shot on again. */
+  private httpStop:
+    { at: number; result: Promise<SanremoStopResult> } | undefined;
   /** The last slot BeanConqueror started, 1–16, with the time of the command. */
   private startedSlot: { slot: number; at: number } | undefined;
   private shotReference: SanremoShotReference = { kind: 'unknown' };
@@ -361,30 +368,24 @@ export class SanremoYOUDevice extends PreparationDevice {
 
   /** Rejects when the machine cannot be reached or refuses, so the brew can say so. */
   public async startShot(_mode: SanremoYOUMode): Promise<void> {
+    this.forgetStartedShot();
     await this.afterHeartbeat();
     await this.api(
       this.getApiEndpointForMode(_mode, 'start'),
       parseSanremoAction,
     );
+    this.startedMode = _mode;
   }
 
-  public async stopShot(_mode: SanremoYOUMode): Promise<any> {
-    try {
-      const options = {
-        url:
-          this.getPreparation().connectedPreparationDevice.url +
-          this.getApiEndpointForMode(_mode, 'stop'),
-      };
-      CapacitorHttp.get(options)
-        .then((_response) => {
-          const responseJSON = _response.data;
-        })
-        .catch((_error) => {
-          this.logError('Error in startShot():', _error);
-        });
-    } catch (error) {
-      this.logError('Error in stopShot():', error);
-    }
+  /** A socket or a retry of the first quick tries; a quiet retry may be brought forward. */
+  public hasConnection(): boolean {
+    return this.socket !== undefined || this.isReconnecting();
+  }
+
+  /** The device outlives a brew; the next one must not stop its shot as an old program. */
+  public forgetStartedShot(): void {
+    this.startedMode = undefined;
+    this.httpStop = undefined;
   }
 
   public disconnectSocket() {
@@ -611,6 +612,10 @@ export class SanremoYOUDevice extends PreparationDevice {
               this.lastRunnedProgramm = this.sanremoShotData.groupStatus;
             }
             this.noteShotStart(previousPhase, currentShotData);
+            if (previousPhase && !currentShotData.statusPhase) {
+              // Ended by itself: a later shot the machine starts is not this program.
+              this.startedMode = undefined;
+            }
             this.statusSinceOpen = true;
             this.watchStopStatus(
               this.sanremoShotData.groupStatus,
@@ -666,12 +671,25 @@ export class SanremoYOUDevice extends PreparationDevice {
     if (this.stopRequest) {
       return this.stopRequest.result;
     }
+    if (
+      this.httpStop &&
+      Date.now() - this.httpStop.at < SANREMO_PENDING_STOP_MS
+    ) {
+      return this.httpStop.result;
+    }
     const open = this.socket?.readyState === 1;
+    const known = open && this.statusSinceOpen;
+    if (
+      !known &&
+      this.startedMode !== undefined &&
+      this.stopRoute() === 'key220'
+    ) {
+      return this.stopOverHttp(this.startedMode);
+    }
     if (!open && !this.isReconnecting()) {
       this.logError('Stop not sent, socket is not open');
       return Promise.resolve('not_connected');
     }
-    const known = open && this.statusSinceOpen;
     const route = this.stopRoute();
     //ID -> The actual running profile, groupStatus 0 would shut off the machine
     if (
@@ -710,6 +728,34 @@ export class SanremoYOUDevice extends PreparationDevice {
       );
     }
     return result;
+  }
+
+  /** Slots have no HTTP stop; a refusal or an unreachable machine counts as failed. */
+  private stopOverHttp(mode: SanremoYOUMode): Promise<SanremoStopResult> {
+    const pending = {
+      at: Date.now(),
+      result: this.api(
+        this.getApiEndpointForMode(mode, 'stop'),
+        parseSanremoAction,
+      ).then(
+        (): SanremoStopResult => {
+          this.logInfo(`Stop sent over HTTP at ${new Date().toISOString()}`);
+          if (this.httpStop === pending) {
+            this.startedMode = undefined;
+          }
+          return 'sent_over_http';
+        },
+        (): SanremoStopResult => {
+          // The next tap tries again: the shot may still run.
+          if (this.httpStop === pending) {
+            this.httpStop = undefined;
+          }
+          return 'failed';
+        },
+      ),
+    };
+    this.httpStop = pending;
+    return pending.result;
   }
 
   private isReconnecting(): boolean {
@@ -915,6 +961,8 @@ export class SanremoYOUDevice extends PreparationDevice {
     if (result === 'not_running' || result === 'not_connected') {
       this.appStoppedShot = false;
     }
+    // Its shot is over; a later one the machine starts itself is not stopped as this program.
+    this.startedMode = undefined;
     request.resolve(result);
   }
 

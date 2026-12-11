@@ -3355,7 +3355,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED',
             );
           }
-        } else if (result !== 'not_running' && result !== 'aborted') {
+        } else if (
+          result !== 'not_running' &&
+          result !== 'aborted' &&
+          result !== 'sent_over_http'
+        ) {
           this.uiToast.showInfoToast(
             'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_NOT_CONFIRMED',
           );
@@ -3694,18 +3698,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       const pressureDevice: PressureDevice =
         this.bleManager.getPressureDevice();
       pressureDevice?.disableValueTransmission();
-    }
-
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.SANREMO_YOU
-    ) {
-      try {
-        const prepDeviceCall: SanremoYOUDevice = this.brewComponent
-          .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
-        prepDeviceCall.disconnectSocket();
-      } catch (ex) {}
     }
 
     if (

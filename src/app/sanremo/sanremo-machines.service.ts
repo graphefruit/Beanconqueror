@@ -55,46 +55,60 @@ export interface SanremoMachine {
   ): Promise<void>;
 }
 
+/** The brew's share of the machine; `device` may be the one a screen opened. */
+export interface SanremoHold {
+  readonly device: SanremoYOUDevice;
+  /** Closes the socket only when no screen uses the machine any more. */
+  readonly release: () => void;
+}
+
 interface Session {
-  /** The address it connected to; a new one needs a new connection. */
+  /** The machine takes one socket client, so one session per address. */
   readonly url: string;
   readonly device: SanremoYOUDevice;
-  /** Opened here, so closed here; a lent device stays with its holder. */
-  readonly owned: boolean;
   readonly detected: WritableSignal<boolean>;
   readonly youmod: WritableSignal<YoumodState>;
   readonly telemetry: WritableSignal<SanremoTelemetry | undefined>;
   readonly scheduler: WritableSignal<SanremoScheduler | undefined>;
   readonly timer: ReturnType<typeof setInterval>;
+  /** Screens and brews; the socket closes with the last of them. */
   users: number;
+  /** A brew keeps its machine even after its method moved to a new address. */
+  brews: number;
 }
 
 /** How often the screens look at what the socket has reported. */
 const DETECTION_POLL_MS = 1000;
 
 /**
- * The Sanremo YOU of a preparation method while a profile screen is open:
- * one connection for all of them, closed when the last one goes. The
- * firmware tells itself only through the telemetry of that connection. A
- * machine the brew holds open is used instead of a second connection.
+ * The Sanremo YOU at an address while a profile screen or a brew uses it:
+ * one connection for all of them, as the machine accepts only one socket
+ * client, closed when the last one goes. The firmware tells itself only
+ * through the telemetry of that connection.
  */
 @Service()
 export class SanremoMachines {
   private readonly preparations = inject(PreparationStore);
   private readonly httpClient = inject(HttpClient);
   private readonly sessions = new Map<string, Session>();
-  private readonly lent = new Map<string, SanremoYOUDevice>();
 
-  /**
-   * The brew lends its connected machine while it holds it; the screens
-   * opened meanwhile use it. Returns the call that gives it back.
-   */
-  public lend(uuid: string, device: SanremoYOUDevice): () => void {
-    this.lent.set(uuid, device);
-    return () => {
-      if (this.lent.get(uuid) === device) {
-        this.lent.delete(uuid);
-      }
+  /** The brew joins the connection open at its address, or opens it for the screens. */
+  public hold(device: SanremoYOUDevice): SanremoHold {
+    const url = device.getConnectionURL();
+    const session = this.sessions.get(url) ?? this.open(url, device);
+    session.brews++;
+    session.device.askToReconnect = true;
+    session.device.forgetStartedShot();
+    return {
+      device: session.device,
+      release: this.join(session, () => {
+        session.brews--;
+        // Without a brew the screens show an absent machine themselves.
+        session.device.askToReconnect = session.brews > 0;
+        if (session.users > 1) {
+          this.keepConnected(session.device);
+        }
+      }),
     };
   }
 
@@ -111,17 +125,10 @@ export class SanremoMachines {
     ) {
       return undefined;
     }
-    const known = this.sessions.get(uuid);
-    // The old connection stays with its screens until they give it back.
-    const session = known?.url === url ? known : this.open(uuid, stored);
-    session.users++;
-    let given = false;
-    const release = () => {
-      if (!given) {
-        given = true;
-        this.release(uuid, session);
-      }
-    };
+    const session = this.sessions.get(url) ?? this.open(url, this.make(stored));
+    // A brew opens its socket only once its graph listens.
+    this.keepConnected(session.device);
+    const release = this.join(session);
     destroyRef.onDestroy(release);
     return {
       detected: session.detected.asReadonly(),
@@ -137,18 +144,41 @@ export class SanremoMachines {
     };
   }
 
-  private open(uuid: string, stored: DeepReadonly<IPreparation>): Session {
-    const url = stored.connectedPreparationDevice.url;
-    // A brew opened before a new address was found still holds the old one.
-    const lent = this.lent.get(uuid);
-    const borrowed = lent?.getConnectionURL() === url ? lent : undefined;
-    const device =
-      borrowed ??
-      (makePreparationDevice(
-        PreparationDeviceType.SANREMO_YOU,
-        this.httpClient,
-        toLegacyPreparation(stored),
-      ) as SanremoYOUDevice);
+  /** The returned release counts once, however often it is called. */
+  private join(session: Session, leave?: () => void): () => void {
+    session.users++;
+    let given = false;
+    return () => {
+      if (given) {
+        return;
+      }
+      given = true;
+      leave?.();
+      session.users--;
+      if (session.users === 0) {
+        this.end(session);
+      }
+    };
+  }
+
+  private make(stored: DeepReadonly<IPreparation>): SanremoYOUDevice {
+    const device = makePreparationDevice(
+      PreparationDeviceType.SANREMO_YOU,
+      this.httpClient,
+      toLegacyPreparation(stored),
+    ) as SanremoYOUDevice;
+    // The screens show a machine that is off or away; it is found once it comes.
+    device.askToReconnect = false;
+    return device;
+  }
+
+  private keepConnected(device: SanremoYOUDevice): void {
+    if (!device.hasConnection()) {
+      device.connectToSocket().catch(() => false);
+    }
+  }
+
+  private open(url: string, device: SanremoYOUDevice): Session {
     const detected = signal(device.isYoumodDetected());
     // Polled each second: only a change may render the pages again.
     const youmod = signal<YoumodState>(YOUMOD_NOT_SEEN, { equal: sameValues });
@@ -158,13 +188,18 @@ export class SanremoMachines {
     const session: Session = {
       url,
       device,
-      owned: !borrowed,
       detected,
       youmod,
       telemetry,
       scheduler: signal<SanremoScheduler | undefined>(undefined),
       users: 0,
+      brews: 0,
       timer: setInterval(() => {
+        // A screen may outlive its method; its machine must not keep reconnecting.
+        if (session.brews === 0 && !this.isStored(url)) {
+          this.end(session);
+          return;
+        }
         detected.set(device.isYoumodDetected());
         youmod.set(device.getYoumodState());
         telemetry.set(
@@ -174,27 +209,28 @@ export class SanremoMachines {
         );
       }, DETECTION_POLL_MS),
     };
-    this.sessions.set(uuid, session);
-    if (session.owned) {
-      // The screens show a machine that is off or away; it is found once it comes.
-      device.askToReconnect = false;
-      device.connectToSocket().catch(() => false);
-    }
+    this.sessions.set(url, session);
     return session;
   }
 
-  private release(uuid: string, session: Session): void {
-    session.users--;
-    if (session.users > 0) {
+  private isStored(url: string): boolean {
+    return this.preparations
+      .entries()
+      .some(
+        (entry) =>
+          entry.connectedPreparationDevice.type ===
+            PreparationDeviceType.SANREMO_YOU &&
+          entry.connectedPreparationDevice.url === url,
+      );
+  }
+
+  private end(session: Session): void {
+    if (this.sessions.get(session.url) !== session) {
       return;
     }
+    this.sessions.delete(session.url);
     clearInterval(session.timer);
-    if (session.owned) {
-      session.device.disconnectSocket();
-    }
-    if (this.sessions.get(uuid) === session) {
-      this.sessions.delete(uuid);
-    }
+    session.device.disconnectSocket();
   }
 }
 

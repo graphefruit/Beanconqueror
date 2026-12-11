@@ -2107,7 +2107,7 @@
       "count": 3
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 4
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -2331,7 +2331,7 @@
       "count": 1
     },
     "complexity": {
-      "count": 12
+      "count": 11
     },
     "eqeqeq": {
       "count": 3
@@ -2346,7 +2346,7 @@
       "count": 3
     },
     "no-empty": {
-      "count": 14
+      "count": 13
     },
     "no-unsafe-optional-chaining": {
       "count": 1
