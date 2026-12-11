@@ -246,11 +246,11 @@ export namespace diFluid {
    * @typeParam cmd - the command identifier, maps to varying command enumerators within the appropriate device's namespace
    * @typeParam data - the data in Uint8Array format
    */
-  export type status = {
+  export interface status {
     func: func;
     cmd: number;
     data: Uint8Array;
-  };
+  }
 
   /**
    * @remarks

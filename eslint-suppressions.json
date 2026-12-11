@@ -1510,9 +1510,6 @@
     }
   },
   "src/classes/devices/diFluid/protocol.ts": {
-    "@typescript-eslint/consistent-type-definitions": {
-      "count": 1
-    },
     "@typescript-eslint/no-namespace": {
       "count": 9
     },
