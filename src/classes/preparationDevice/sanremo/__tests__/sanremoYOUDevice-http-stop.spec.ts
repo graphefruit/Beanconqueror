@@ -29,10 +29,16 @@ describe('SanremoYOUDevice stop over HTTP', () => {
       .allArgs()
       .map(([data]) => (JSON.parse(data as string) as { key?: number }).key);
   }
-  function report(groupStatus: number) {
+  function report(groupStatus: number, statusPhase = 1) {
     socket.onmessage({
-      data: JSON.stringify({ status: 1, groupStatus, statusPhase: 1 }),
+      data: JSON.stringify({ status: 1, groupStatus, statusPhase }),
     });
+  }
+  function stopResultAfter(ms: number): Promise<string | undefined> {
+    let result: string | undefined;
+    void device.stopActualShot().then((value) => (result = value));
+    jasmine.clock().tick(ms);
+    return Promise.resolve().then(() => result);
   }
 
   beforeEach(async () => {
@@ -102,6 +108,51 @@ describe('SanremoYOUDevice stop over HTTP', () => {
     await device.startShot(SanremoYOUMode.PROFILE_P2_CONTROLLING);
     fetch.and.rejectWith(new TypeError('Failed to fetch'));
     expect(await device.stopActualShot()).toBe('failed');
+  });
+
+  it('sends the stop over HTTP again after one that failed', async () => {
+    fetch.and.rejectWith(new TypeError('Failed to fetch'));
+    expect(await device.stopActualShot()).toBe('failed');
+
+    answer({ result: true });
+    expect(await device.stopActualShot()).toBe('sent_over_http');
+    expect(stops().length).toBe(2);
+  });
+
+  it('stops over HTTP at once while the open socket has not reported yet', async () => {
+    socket.readyState = 1;
+    socket.onopen({});
+
+    expect(await device.stopActualShot()).toBe('sent_over_http');
+    expect(sentKeys()).not.toContain(220);
+  });
+
+  it('does not stop a program whose start the machine refused', async () => {
+    answer({ result: false });
+    await expectAsync(
+      device.startShot(SanremoYOUMode.MANUAL_CONTROLLING),
+    ).toBeRejected();
+
+    expect(await stopResultAfter(5000)).toBe('not_connected');
+    expect(stops()).toEqual([]);
+  });
+
+  it('does not stop a later shot as the program that ended by itself', async () => {
+    socket.readyState = 1;
+    socket.onopen({});
+    report(2);
+    report(0, 0);
+    socket.readyState = 0;
+
+    expect(await stopResultAfter(5000)).toBe('not_connected');
+    expect(stops()).toEqual([]);
+  });
+
+  it('forgets the started program when another brew takes the machine', async () => {
+    device.forgetStartedShot();
+
+    expect(await stopResultAfter(5000)).toBe('not_connected');
+    expect(stops()).toEqual([]);
   });
 
   it('stops over the socket while it is open', async () => {
