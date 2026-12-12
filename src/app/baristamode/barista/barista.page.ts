@@ -415,10 +415,8 @@ export class BaristaPage implements OnInit, OnDestroy {
 
     this.uiHelper.deviceAllowSleepAgain();
 
-    (
-      this.brewBrewing?.brewBrewingPreparationDeviceEl
-        ?.preparationDevice as SanremoYOUDevice
-    )?.disconnectSocket();
+    // Gives the machine back; the socket stays while the machine page uses it.
+    void this.brewBrewing?.brewBrewingPreparationDeviceEl?.ngOnDestroy();
 
     /**Ok, this is a very strange issue, somehow if we swapped out
      *  from the barista mode and swapped in again, the timer was not destroyed and kept running... so we delete the whole element with the references...
