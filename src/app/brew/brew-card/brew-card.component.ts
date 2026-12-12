@@ -263,7 +263,11 @@ export class BrewCardComponent {
         preparation.visible_list_view_parameters?.[param],
         preparation.use_custom_parameters,
       );
-    return brewCardFields(visible, (field) => this.textOf(brew, field) !== '');
+    return brewCardFields(
+      visible,
+      (field) => this.textOf(brew, field) !== '',
+      this.espresso(),
+    );
   });
 
   protected readonly short = computed(() => this.values(this.fields().short));

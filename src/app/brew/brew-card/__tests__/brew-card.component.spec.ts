@@ -123,7 +123,7 @@ describe('BrewCardComponent', () => {
     (UISettingsStorage as unknown as Statics).instance = undefined;
   });
 
-  it('heads the card with the beans, when and with what, and six values', () => {
+  it('heads the card with the beans, when and with what, and the first six chosen values', () => {
     render(makeBrew());
 
     expect(element().querySelector('.title').textContent).toContain(
@@ -141,6 +141,7 @@ describe('BrewCardComponent', () => {
       'Brührate: 1 / 16.67',
       'Zeit: 03:10',
       'Mahlgrad: 24',
+      'Brühtemperatur: 93',
     ]);
     // Opened only: more values, the note and the actions.
     expect(element().querySelector('.note')).toBeNull();
@@ -191,7 +192,7 @@ describe('BrewCardComponent', () => {
     ]);
   });
 
-  it('shows up to four more values, the note and the actions once opened', () => {
+  it('shows up to four more chosen values, the note and the actions once opened', () => {
     settings.set(
       Object.assign(new Settings(), {
         visible_list_view_parameters: {
@@ -205,13 +206,13 @@ describe('BrewCardComponent', () => {
     expect(
       values('[bqExtra] .cell').map((value) => value.split(':')[0]),
     ).toEqual([
-      'Brühtemperatur',
       'Gelöste Stoffe (TDS %)',
       'Extraktionsausbeute',
       'Mühle',
+      'Getränkemenge',
     ]);
-    expect(values('[bqExtra] .cell')[2]).toBe('Extraktionsausbeute: 20,98 %');
-    expect(values('[bqExtra] .cell')[3]).toBe('Mühle: Comandante C40');
+    expect(values('[bqExtra] .cell')[1]).toBe('Extraktionsausbeute: 20,98 %');
+    expect(values('[bqExtra] .cell')[2]).toBe('Mühle: Comandante C40');
     // Each part reaches its slot, 16 apart: the values and the note in the
     // part an open card adds, the actions as its last line.
     const row = element().querySelector('app-list-row');
