@@ -132,14 +132,17 @@ test.describe('an unreachable Gaggiuino', () => {
     });
     await openAddBrew(page);
     await chooseMethod(page, 'Gaggiuino');
+    // Connected first: a refused connection check would hide the machine group.
+    const importRow = machineGroup(page).getByRole('button', {
+      name: 'Import brew',
+    });
+    await expect(importRow).toBeVisible();
 
     await page.unroute(`${GAGGIUINO_URL}/**`);
     await page.route(`${GAGGIUINO_URL}/**`, (route) =>
       route.abort('connectionrefused'),
     );
-    await machineGroup(page)
-      .getByRole('button', { name: 'Import brew' })
-      .click();
+    await importRow.click();
     const sheet = shotImportSheet(page);
     await expect(sheet.getByRole('alert')).toContainText(
       'Gaggiuino machine could not be established',
