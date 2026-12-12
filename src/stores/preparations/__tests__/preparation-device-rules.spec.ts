@@ -9,11 +9,9 @@ import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevi
 import {
   completedConnection,
   deviceParams,
-  initialConnection,
   machinePowerMenu,
   normalizeDeviceUrl,
   switchesMachinePower,
-  turnOnMachineSettings,
   xeniaPower,
 } from '../preparation-device-rules';
 
@@ -48,38 +46,6 @@ describe('preparation device rules', () => {
     expect(deviceParams(PreparationDeviceType.XENIA)).not.toBe(
       deviceParams(PreparationDeviceType.XENIA),
     );
-  });
-
-  it('offers a machine without a device its own machine', () => {
-    const none = device(PreparationDeviceType.NONE);
-    for (const type of [
-      'METICULOUS',
-      'XENIA',
-      'SANREMO_YOU',
-      'MOVE2',
-      'GAGGIMATE',
-    ]) {
-      const initial = initialConnection(type, none);
-      expect(initial.type).toBe(type as PreparationDeviceType);
-      expect(initial.customParams).toEqual(
-        deviceParams(type as PreparationDeviceType),
-      );
-    }
-    expect(none.type).toBe(PreparationDeviceType.NONE);
-  });
-
-  it('keeps any other connection as it is, as a copy', () => {
-    const none = device(PreparationDeviceType.NONE);
-    // A Gaggiuino has always started without a device.
-    expect(initialConnection('GAGGIUINO', none)).toEqual(none);
-    expect(initialConnection('V60', none)).toEqual(none);
-    const xenia = device(PreparationDeviceType.XENIA, {
-      url: 'http://a',
-      customParams: { apiVersion: 'V1' },
-    });
-    const initial = initialConnection('METICULOUS', xenia);
-    expect(initial).toEqual(xenia);
-    expect(initial.customParams).not.toBe(xenia.customParams);
   });
 
   it('completes an address', () => {
@@ -182,22 +148,6 @@ describe('preparation device rules', () => {
     ).toEqual(
       device(PreparationDeviceType.NONE, { url: 'a', customParams: {} }),
     );
-  });
-
-  it('turns on what a machine needs', () => {
-    const settings = {
-      bluetooth_scale_espresso_stop_on_no_weight_change: false,
-      bluetooth_scale_stay_connected: false,
-      wake_lock: false,
-    };
-
-    turnOnMachineSettings(settings);
-
-    expect(settings).toEqual({
-      bluetooth_scale_espresso_stop_on_no_weight_change: true,
-      bluetooth_scale_stay_connected: true,
-      wake_lock: true,
-    });
   });
 
   it('offers to switch a machine on the network', () => {

@@ -72,6 +72,8 @@ describe('ReorderButtonsComponent', () => {
         MOVE_DOWN: '{{name}} nach unten',
         MOVED_TO_POSITION: '{{name}}: Position {{position}} von {{count}}',
       },
+      REORDER_UP: 'Nach oben',
+      REORDER_DOWN: 'Nach unten',
     });
     translate.use('de');
     fixture = TestBed.createComponent(ListComponent);
@@ -115,5 +117,28 @@ describe('ReorderButtonsComponent', () => {
 
     expect(fixture.componentInstance.entries()[2]).toBe('Wassermenge');
     expect(document.activeElement).toBe(buttons(2)[0]);
+  });
+
+  it('shows short names beside the arrows where it stands alone, as in the sheet of a field', async () => {
+    const plain = TestBed.createComponent(ReorderButtonsComponent);
+    plain.componentRef.setInput('index', 1);
+    plain.componentRef.setInput('count', 3);
+    plain.componentRef.setInput('name', 'Wassermenge');
+    plain.componentRef.setInput('labelled', true);
+    document.body.appendChild(plain.nativeElement);
+    plain.detectChanges();
+    await plain.whenStable();
+    const [up, down] = [
+      ...(plain.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        'ion-button',
+      ),
+    ];
+
+    expect(up.textContent?.trim()).toBe('Nach oben');
+    expect(down.textContent?.trim()).toBe('Nach unten');
+    // The visible words are part of the name.
+    expect(nameOf(up)).toBe('Wassermenge nach oben');
+    expect(buttons(0)[0].textContent?.trim()).toBe('');
+    (plain.nativeElement as HTMLElement).remove();
   });
 });

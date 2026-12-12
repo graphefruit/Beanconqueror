@@ -495,6 +495,39 @@ describe('ShareService', () => {
     });
   });
 
+  describe('sharing a link', () => {
+    const LINK = 'https://beanconqueror.com/app/sanremo-you-profile/#WU1SMQEN';
+
+    it('opens the share dialog with the link and neither tracks nor logs it', async () => {
+      setup('YES');
+
+      expect(await service.shareLink(LINK)).toBeTrue();
+
+      expect(share).toHaveBeenCalledOnceWith({ url: LINK });
+      expect(uiLog.error).not.toHaveBeenCalled();
+    });
+
+    it('counts a closed dialog as shared', async () => {
+      setup('YES');
+      share.and.rejectWith(new Error('Share canceled'));
+
+      expect(await service.shareLink(LINK)).toBeTrue();
+      expect(uiLog.error).not.toHaveBeenCalled();
+    });
+
+    it('resolves false and logs the kind of error, not the link', async () => {
+      setup('YES');
+      share.and.rejectWith(new Error(LINK));
+
+      expect(await service.shareLink(LINK)).toBeFalse();
+
+      expect(uiLog.error).toHaveBeenCalledOnceWith(
+        'Share - the link could not be shared',
+        'Error',
+      );
+    });
+  });
+
   describe('sharing a bean', () => {
     const ENCODED = 'A'.repeat(400) + 'B'.repeat(400) + 'C+/=';
 

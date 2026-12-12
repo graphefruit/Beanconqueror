@@ -410,7 +410,8 @@ describe('SanremoYOUDevice stop confirmation', () => {
     report(2);
     jasmine.clock().tick(2100);
     expect(sentStops().length).toBe(2);
-    jasmine.clock().tick(1999);
+    // The keep-alive every 3 s gives up at 6 s, more than 4 s after the last status.
+    jasmine.clock().tick(2999);
     await flush();
     expect(result).toBeUndefined();
 

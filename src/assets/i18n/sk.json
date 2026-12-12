@@ -155,7 +155,6 @@
     "BREW_DATA_BEAN_WEIGHT_IN": "Váha zŕn (g)",
     "BREW_DATA_VESSEL": "Nádoba",
     "BREW_DATA_VESSEL_WEIGHT": "Váha nádoby",
-    "BREW_DATA_VESSEL_NAME": "Meno nádoby",
     "BREW_DATA_FLAVOR": "Chuť",
     "BREW_DATA_FLOW_PROFILE": "Prietok",
     "NOT_FOUND": "Nenájdené",
@@ -175,7 +174,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Zmazať toto zelené zrno? Všetky pražené zrná a prípravy spojené s ním budú tiež vymazané!",
     "DELETE_MILL_QUESTION": "Zmazať tento mlynček? Všetky prípravy spojené s ním budú tiež vymazané!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Zmazať metódu prípravy? Všetky prípravy spojené s ňou budú tiež vymazané!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Zmazať pomôcku pre prípravu? Všetky prípravy spojené s ňou budú tiež vymazané!",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Aplikácia sa nemohla správne spustiť kvôli chýbajúcemu súborovému systému",
     "CARE": "Starostlivosť",
     "ERROR_OCCURED": "Vyskytla sa chyba",
@@ -204,13 +202,9 @@
     "PAGE_MILL_INFORMATION_BREWS_DONE": "Pripravených s týmto mlynčekom",
     "PAGE_MILL_INFORMATION_GRIND_WEIGHT": "Hmotnosť namletého zrna",
     "PAGE_HELPER_WATER_HARDNESS": "Tvrdosť vody",
-    "PAGE_HELPER_WATER_HARDNESS_CA_CONTENTS": "Obsah vápnika mg\/l",
-    "PAGE_HELPER_WATER_HARDNESS_MG_CONTENTS": "Obsah horčíka mg\/l",
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "Tvrdosť v nemeckých stupňoch",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "Celková tvrdosť",
     "PAGE_HELPER_BREW_RATIO": "Pomer",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "Mletá káva (gr)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "Tekutina (gr\/ml)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "Vypočítaný pomer extrakcie",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "Zobrazovať archivované prípravy",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "Zobrazovať archivované zrná",
@@ -241,8 +235,6 @@
     "CUPPING_SCORE_TOOLTIP": "100-95 = Ohromujúce, 90-94 = Vynikajúce, 85-89 = Veľmi dobré, 80-84 = Dobré, 75-79 = Uspokojivé, 70-74 = Slabé",
     "DETAIL_BREW": "Detaily prípravy",
     "DETAIL_BEAN": "Podrobnosti o zrnách",
-    "DETAIL_MILL": "Detaily mlynčeka",
-    "DETAIL_PREPARATION": "Detaily prípravy",
     "EDIT_BREW": "Upraviť prípravu",
     "ADD_BEAN": "Pridať zrno",
     "EDIT_BEAN": "Upraviť zrno",
@@ -869,7 +861,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Neznáme",
-    "SMART_SCALE_LOG": "Aktivovanie logovacích súborov pre inteligentné váhy (len pre debugovanie)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Pomôcka pre prípravu upravená",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bluetooth váha",
     "PAGE_SETTINGS_TAB_GENERAL": "Všeobecné",
@@ -880,7 +871,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "Parametre zobrazenia zoznamu",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "Parametre zobrazenia zoznamu",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Rozhodnite, ktoré parametre sa majú zobraziť na dlaždiciach zoznamu",
-    "BREW_DATA_VESSEL_NAME_WEIGHT": "Názov nádoby \/ váha",
     "IGNORE_ANOMALY_VALUES": "Ignorovať anomálne hodnoty",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "Napríklad: Premiešavanie šálky krúžením",
     "TOAST_BEAN_FAVOURITE_ADDED": "Pridané medzi obľúbené",
@@ -892,7 +882,6 @@
     "UNARCHIVE": "Obnoviť",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "",
-    "COPY": "",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "",
     "PREPARATION_TYPE_CAFEC_FLOWER": "",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "",
@@ -913,7 +902,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Zobraziť grafy pre espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Tlakové zariadenie",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Teplotné zariadenie",
-    "PRESSURE_LOG": "Aktivovať logovacie súbory pre tlakové zariadenie",
     "PRESSURE_THRESHOLD_ACTIVE": "Spustiť časovač pri preddefinovanom tlaku",
     "TIMER_MILLISECONDS": "ms",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Milisekundy?",
@@ -1006,12 +994,6 @@
             "GAGGIUINO": "Gaggiuino",
             "MOVE2": ""
         },
-        "URL": "URL",
-        "CHOOSE_DEVICE": "Vyberte zariadenie",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Nepodarilo sa nadviazať spojenie so zariadením",
-            "SUCCESFULLY": "Pripojenie k zariadeniu bolo úspešné"
-        },
         "TYPE_XENIA": {
             "TITLE": "Stroj Xenia",
             "PRESS_START_SCRIPT": "Spustiť skript pri štarte",
@@ -1029,8 +1011,6 @@
             "BREW_BY_WEIGHT_ACTIVE": ""
         },
         "API_VERSION": "",
-        "RESIDUAL_LAG_TIME": "",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "",
         "TYPE_METICULOUS": {
             "TITLE": "Stroj Meticulous",
             "NO_PROFILE": "Bez profilu",
@@ -1061,8 +1041,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Zadajte cieľovú hmotnosť nápoja v gramoch",
             "LAST_SHOT": "Posledný shot",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode pracuje len s pripojenou váhou, pripojte nejakú",
-            "WE_COULD_NOT_CONNECT": "Nepodarilo sa pripojiť k zariadeniu",
-            "BREW_BY_WEIGHT_HINT": "Naprogramovaný objem v ml musí byť vyšší ako cieľová hmotnosť v gramoch, aby sa shot zastavil na určenej hmotnosti. Ak to tak nie je, upravte objem v ml."
+            "WE_COULD_NOT_CONNECT": "Nepodarilo sa pripojiť k zariadeniu"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Stroj s Gaggiuinom"
@@ -1098,7 +1077,6 @@
             "LOCATION": "",
             "BLUETOOTH": ""
         },
-        "LOG": "",
         "THRESHOLD_ACTIVE": ""
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "",
@@ -1131,7 +1109,6 @@
             "LOCATION": "Na nájdenie refraktometrov potrebuje aplikácia prístup k polohe.",
             "BLUETOOTH": "Na nájdenie refraktometrov potrebuje aplikácia prístup k Bluetooth"
         },
-        "LOG": "Aktivovať logovacie súbory pre refraktometer",
         "READ_END": "Test ukončený - výsledok prijatý",
         "TEST_TYPE": "Typ testu",
         "TEST_TYPES": {
@@ -1327,7 +1304,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Typ skladovania pri zamrazení",
     "BEAN_DATA_FROZEN_NOTE": "",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "",
     "IMPORT_SHOT_FROM_METICULOUS": "Importovať shot",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "",
     "IMPORT_UNSUCCESSFULLY": "Import neúspešný",
@@ -1530,8 +1506,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "Slovenčina",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "Japončina",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "Ruština",
-    "MILL_HAS_ADJUSTABLE_SPEED": "",
-    "MILL_HAS_TIMER": "",
     "PREPARATION_SORT_NAME": "",
     "PREPARATION_SORT_TYPE": "",
     "SCAN_BEAN_QR": "",
@@ -1549,7 +1523,6 @@
     "AI_IMPORT_PHOTO": "",
     "AI_IMPORT_NOT_AVAILABLE": "",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "",
     "AI_IMPORT_ERROR": "",
     "AI_IMPORT_STEP_CAPTURING": "",

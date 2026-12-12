@@ -170,4 +170,15 @@ describe('DataCorruptionFoundComponent', () => {
     expect(table?.querySelectorAll('thead tr th').length).toBe(3);
     expect(table?.querySelectorAll('tbody tr').length).toBe(4);
   });
+
+  it('wraps a long heading instead of cutting it off with an ellipsis', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    // Ionic's title sets this in its shadow DOM, which a unit test does not load.
+    element.querySelector('ion-title').style.whiteSpace = 'nowrap';
+
+    const heading = element.querySelector<HTMLElement>('[role="heading"]');
+    expect(heading.textContent.trim()).toBe(en.DATA_CORRUPTION_FOUND.TITLE);
+    expect(getComputedStyle(heading).whiteSpace).toBe('normal');
+  });
 });

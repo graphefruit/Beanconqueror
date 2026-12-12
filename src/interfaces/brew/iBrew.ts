@@ -32,6 +32,8 @@ export interface IBrew {
    * E.g. C40, Kinu M47, Mazzer, Eureka Mignon
    */
   mill: string;
+  /** Uuid of burrs of this grinder; missing for its base burrs. */
+  mill_burr?: string;
   /**
    * Inherits the used mill speed (rounds per minute), default: 0
    */
@@ -158,8 +160,8 @@ export interface IBrew {
 
   best_brew: boolean;
 
-  vessel_weight: number;
-  vessel_name: string;
+  // UUID
+  vessel: string;
 
   cupped_flavor: IFlavor;
 

@@ -1,0 +1,113 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import { ReorderMove } from '../../../reorder-buttons/reorder-buttons.component';
+import { ToggleListComponent, ToggleListRow } from '../toggle-list.component';
+
+@Component({
+  imports: [ToggleListComponent],
+  template: `<app-toggle-list
+    title="Cards"
+    count="2 of 3 on the page"
+    headId="cards-head"
+    idPrefix="card-"
+    switchLabel="ON_THE_PAGE"
+    [rows]="rows()"
+    (switched)="switched.push($event)"
+    (moved)="moved.push($event)"
+    (opened)="opened.push($event)"
+  />`,
+})
+class HostComponent {
+  public readonly rows = signal<ToggleListRow[]>([
+    { key: 'a', name: 'By country', say: 'By country', on: true },
+    {
+      key: 'b',
+      name: 'By roaster',
+      hint: 'preset',
+      say: 'By roaster, preset',
+      on: false,
+    },
+    { key: 'c', name: 'Bean', say: 'Bean', on: true, always: true },
+  ]);
+  public readonly switched: { key: string; on: boolean }[] = [];
+  public readonly moved: ReorderMove[] = [];
+  public readonly opened: string[] = [];
+}
+
+describe('ToggleListComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function items(): HTMLElement[] {
+    return [...element().querySelectorAll<HTMLElement>('ion-item')];
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { ON_THE_PAGE: '{{name}} on the page' });
+    translate.use('en');
+    fixture = TestBed.createComponent(HostComponent);
+    await fixture.whenStable();
+  });
+
+  it('is one list named by its head with the count', () => {
+    const head = element().querySelector('#cards-head');
+    expect(head?.getAttribute('role')).toBe('heading');
+    expect(head?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Cards 2 of 3 on the page',
+    );
+    const list = element().querySelector('ion-list');
+    expect(list?.getAttribute('role')).toBe('list');
+    expect(list?.getAttribute('aria-labelledby')).toBe('cards-head');
+    expect(items().map((item) => item.id)).toEqual([
+      'card-a',
+      'card-b',
+      'card-c',
+    ]);
+  });
+
+  it('names each row and switch, and says "always" instead of a switch', () => {
+    const [a, b, c] = items();
+    expect(b.querySelector('.hint')?.textContent?.trim()).toBe('preset');
+    expect(b.querySelector('button.open')?.getAttribute('aria-label')).toBe(
+      'By roaster, preset',
+    );
+    expect(a.querySelector('ion-toggle')?.getAttribute('aria-label')).toBe(
+      'By country on the page',
+    );
+    expect(c.querySelector('ion-toggle')).toBeNull();
+    expect(c.querySelector('.always')).not.toBeNull();
+    expect(a.querySelector('ion-reorder')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+  });
+
+  it('reports a switch, a tap on a row and a drop', () => {
+    const [a, b] = items();
+    b.querySelector('ion-toggle')?.dispatchEvent(
+      new CustomEvent('ionChange', { detail: { checked: true } }),
+    );
+    a.querySelector<HTMLElement>('button.open')?.click();
+    const complete = jasmine.createSpy('complete');
+    element()
+      .querySelector('ion-reorder-group')
+      ?.dispatchEvent(
+        new CustomEvent('ionReorderEnd', {
+          detail: { from: 2, to: 0, complete },
+        }),
+      );
+
+    const host = fixture.componentInstance;
+    expect(host.switched).toEqual([{ key: 'b', on: true }]);
+    expect(host.opened).toEqual(['a']);
+    expect(host.moved).toEqual([{ from: 2, to: 0 }]);
+    expect(complete).toHaveBeenCalled();
+  });
+});

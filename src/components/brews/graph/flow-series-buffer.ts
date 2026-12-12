@@ -1,4 +1,9 @@
-import type { BrewFlow, IBrewCustomAxis } from '../../../classes/brew/brewFlow';
+import type {
+  BrewFlow,
+  IBrewCustomAxis,
+  IBrewTimerPause,
+} from '../../../classes/brew/brewFlow';
+import { readPauses } from '../../../stores/brews/timer-pause-rules';
 import {
   customSeriesId,
   type CustomSeriesId,
@@ -164,6 +169,7 @@ export class FlowSeriesBuffer implements SeriesSource {
   private clears = 0;
   /** Clock seconds of the brew's first sample; times count from it. */
   private start = Number.NaN;
+  private timerPauses: IBrewTimerPause[] = [];
 
   private readonly listeners = new Set<() => void>();
 
@@ -204,6 +210,16 @@ export class FlowSeriesBuffer implements SeriesSource {
 
   public setCustomAxis(axis: IBrewCustomAxis): void {
     this.axes.set(customSeriesId(axis.key), axis);
+    this.changed();
+  }
+
+  /** Where the timer paused; the samples' clock ran on. */
+  public get pauses(): readonly IBrewTimerPause[] {
+    return this.timerPauses;
+  }
+
+  public addPause(pause: IBrewTimerPause): void {
+    this.timerPauses.push(pause);
     this.changed();
   }
 
@@ -281,10 +297,11 @@ export class FlowSeriesBuffer implements SeriesSource {
     return end;
   }
 
-  /** Drops all series, samples and custom axes. */
+  /** Drops all series, samples, custom axes and pauses. */
   public clear(): void {
     this.series.clear();
     this.axes.clear();
+    this.timerPauses = [];
     this.start = Number.NaN;
     this.clears++;
     this.changed();
@@ -332,6 +349,7 @@ export class FlowSeriesBuffer implements SeriesSource {
         )
         .find((clock) => Number.isFinite(clock)) ?? Number.NaN;
     this.start = start;
+    this.timerPauses = readPauses(record.pauses);
 
     const axes = Array.isArray(record.customAxes)
       ? (record.customAxes as unknown[])

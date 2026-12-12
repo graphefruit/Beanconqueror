@@ -11,6 +11,9 @@ export interface IOrderBrewParameter {
     mill_timer: number;
     pressure_profile: number;
     method_of_preparation_tool: number;
+    water: number;
+    bean_weight_in: number;
+    vessel: number;
   };
 
   while: {
@@ -31,6 +34,9 @@ export interface IOrderBrewParameter {
     tds: number;
     brew_beverage_quantity: number;
   };
+
+  /** All fields as one list; see `readBrewFieldOrder`. */
+  fields?: string[];
 
   getLabel(string): string;
 }

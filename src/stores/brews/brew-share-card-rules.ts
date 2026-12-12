@@ -5,6 +5,7 @@ import type { Preparation } from '../../classes/preparation/preparation';
 import { brewQuantityTypeName } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { buildBrewImportProvenanceChip } from '../../services/brewImport/brew-import-provenance';
+import { vesselText } from '../vessels/vessel-rules';
 
 /** Texts the brew only knows with the settings and the other stores. */
 export interface BrewShareTexts {
@@ -36,6 +37,10 @@ export interface BrewShareSource {
     | 'visible_list_view_parameters'
   >;
   readonly millName: string;
+  /** The vessel of the brew, when it has one that is stored. */
+  readonly vessel?: { readonly name: string; readonly weight: number };
+  /** The burrs beside the grind size, '' where the brew shows none. */
+  readonly burrName?: string;
   /**
    * A brew of several beans: their names and shares. Frozen, roaster and age
    * then belong to no single bean, so `bean` is left out.
@@ -138,7 +143,11 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   add(
     'BREW_DATA_GRIND_SIZE',
     grindSize || millSpeed,
-    [grindSize ? brew.grind_size : '', millSpeed ? `@ ${brew.mill_speed}` : '']
+    [
+      grindSize ? brew.grind_size : '',
+      grindSize && source.burrName ? `· ${source.burrName}` : '',
+      millSpeed ? `@ ${brew.mill_speed}` : '',
+    ]
       .filter((part) => part !== '')
       .join(' '),
   );
@@ -168,9 +177,14 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
     brew.mill_timer,
   );
   add(
-    'BREW_DATA_VESSEL_NAME_WEIGHT',
-    brew.vessel_name !== '' && visible('vessel'),
-    brew.vessel_name ? `${brew.vessel_name} / ${brew.vessel_weight}` : '',
+    'BREW_DATA_VESSEL',
+    source.vessel !== undefined && visible('vessel'),
+    source.vessel
+      ? vesselText(
+          source.vessel,
+          (grams) => `${source.formatNumber(grams)}\u00a0g`,
+        )
+      : '',
   );
   add(
     'BREW_DATA_TEMPERATURE_TIME',

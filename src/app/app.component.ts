@@ -68,9 +68,9 @@ import { DataUpdateSignal } from '../services/dataUpdates/data-update-rules';
 import { DeletionJournalService } from '../services/deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../services/deviceIdentity/device-identity.service';
 import { DocumentLanguageService } from '../services/documentLanguage/document-language.service';
+import { HapticService } from '../services/hapticService/haptic.service';
 import { IntentHandlerService } from '../services/intentHandler/intent-handler.service';
 import { IosPlatformService } from '../services/iosPlatform/ios-platform.service';
-import { NfcService } from '../services/nfcService/nfc-service.service';
 import {
   isQuickActionType,
   QuickActionService,
@@ -96,18 +96,34 @@ import { UISettingsStorage } from '../services/uiSettingsStorage';
 import { UIStorage } from '../services/uiStorage';
 import { UIUpdate } from '../services/uiUpdate';
 import { UiVersionStorage } from '../services/uiVersionStorage';
+import { UIVesselStorage } from '../services/uiVesselStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
+import {
+  StartupTarget,
+  startupTarget,
+} from '../stores/baristamode/barista-rules';
 import { DeleteCommands } from '../stores/delete-commands';
 import { DeviceState } from '../stores/devices/device-state';
 import {
   ConnectedDevice,
   recordConnected,
 } from '../stores/settings/known-device-rules';
+import {
+  differentRoles,
+  readSetups,
+  scaleOnStart,
+  scaleTypeOf,
+  setupValues,
+} from '../stores/settings/scale-role-rules';
 import { SettingsStore } from '../stores/settings/settings.store';
+import { preparationMachineLink } from './preparation/preparation-detail-page/preparation-detail-link';
 
 declare var window;
 
 register();
+
+/** After this a start view that is still loading counts as failed. */
+const STARTUP_VIEW_TIMEOUT_MS = 15000;
 
 @Component({
   selector: 'app-root',
@@ -145,6 +161,7 @@ export class AppComponent implements AfterViewInit {
   private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
   private readonly intentHandlerService = inject(IntentHandlerService);
   private readonly uiWaterStorage = inject(UIWaterStorage);
+  private readonly uiVesselStorage = inject(UIVesselStorage);
   private readonly quickActions = inject(QuickActionService);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
@@ -160,10 +177,10 @@ export class AppComponent implements AfterViewInit {
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly settingsStore = inject(SettingsStore);
   private readonly deviceState = inject(DeviceState);
-  // Created at start so a tag that opens the app is handled before the beans tab is visited.
-  private readonly nfcService = inject(NfcService);
   // Created at start so the first page change already heeds "reduce motion".
   private readonly reducedMotion = inject(ReducedMotion);
+  // Created at start so Ionic's own haptics follow the app's setting.
+  private readonly haptics = inject(HapticService);
 
   @ViewChild(IonRouterOutlet, { static: false })
   public routerOutlet: IonRouterOutlet;
@@ -326,6 +343,7 @@ export class AppComponent implements AfterViewInit {
         await this.uiGreenBeanStorage.initializeStorage();
         await this.uiRoastingMachineStorage.initializeStorage();
         await this.uiWaterStorage.initializeStorage();
+        await this.uiVesselStorage.initializeStorage();
         await this.uiGraphStorage.initializeStorage();
         await this.uiBaristamodeBrewStorage.initializeStorage();
 
@@ -344,6 +362,7 @@ export class AppComponent implements AfterViewInit {
         const roastingMachineStorageCallback =
           this.uiRoastingMachineStorage.storageReady();
         const waterStorageCallback = this.uiWaterStorage.storageReady();
+        const vesselStorageCallback = this.uiVesselStorage.storageReady();
         const graphStorageCallback = this.uiGraphStorage.storageReady();
         const baristamodeBrewStorageCallback =
           this.uiBaristamodeBrewStorage.storageReady();
@@ -358,6 +377,7 @@ export class AppComponent implements AfterViewInit {
           greenBeanStorageCallback,
           roastingMachineStorageCallback,
           waterStorageCallback,
+          vesselStorageCallback,
           graphStorageCallback,
           baristamodeBrewStorageCallback,
         ]).then(
@@ -373,6 +393,8 @@ export class AppComponent implements AfterViewInit {
             await this.deleteCommands.finishInterrupted();
             await this.__initApp(dataUpdate);
             this.uiHelper.setAppReady(1);
+            // Only now: every route waits for the app to be ready (app.routes.ts).
+            void this.__checkStartupView();
             try {
               // Not awaited: builds in the background after the app is ready.
               void this.attachmentManifest.start();
@@ -548,6 +570,7 @@ export class AppComponent implements AfterViewInit {
     );
   }
 
+  /** Opens the chosen start view, Home with a message if it does not open. */
   private async __checkStartupView() {
     const settings: Settings = this.uiSettingsStorage.getSettings();
     if (settings.startup_view !== STARTUP_VIEW_ENUM.HOME_PAGE) {
@@ -557,20 +580,56 @@ export class AppComponent implements AfterViewInit {
         settings.startup_view,
       );
     }
-    switch (settings.startup_view) {
-      case STARTUP_VIEW_ENUM.HOME_PAGE:
-        this.router.navigate(['/home/dashboard'], { replaceUrl: true });
-        break;
+    const target = startupTarget(
+      settings.startup_view,
+      this.uiPreparationStorage.getAllEntries(),
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooLate = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), STARTUP_VIEW_TIMEOUT_MS);
+    });
+    let opened: boolean;
+    try {
+      opened = await Promise.race([
+        // false means a later navigation took over, which is not a failure.
+        this.router
+          .navigate(this.__startupPath(target), { replaceUrl: true })
+          .then(() => true),
+        tooLate,
+      ]);
+    } catch (ex) {
+      this.uiLog.error(`Start view could not be opened: ${ex}`);
+      opened = false;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!opened) {
+      this.uiLog.error('Start view did not open, Home is shown instead');
+      await this.router.navigate(['/home/dashboard'], { replaceUrl: true });
+      void this.uiAlert.showMessage(
+        'STARTUP_VIEW_NOT_OPENED',
+        undefined,
+        undefined,
+        true,
+      );
+      return;
+    }
+    if (target.view === STARTUP_VIEW_ENUM.ADD_BREW) {
+      await this.__trackNewBrew();
+    }
+  }
+
+  private __startupPath(target: StartupTarget): string[] {
+    switch (target.view) {
+      case STARTUP_VIEW_ENUM.SANREMO_YOU:
+        return preparationMachineLink(target.preparation);
       case STARTUP_VIEW_ENUM.BREW_PAGE:
-        this.router.navigate(['/home/brews'], { replaceUrl: true });
-        break;
       case STARTUP_VIEW_ENUM.ADD_BREW:
-        await this.__trackNewBrew();
-        this.router.navigate(['/home/brews'], { replaceUrl: true });
-        break;
+        return ['/home/brews'];
       case STARTUP_VIEW_ENUM.BEANS_PAGE:
-        this.router.navigate(['/home/beans'], { replaceUrl: true });
-        break;
+        return ['/home/beans'];
+      default:
+        return ['/home/dashboard'];
     }
   }
 
@@ -606,18 +665,12 @@ export class AppComponent implements AfterViewInit {
         _dataUpdate,
       );
     }
-    if (
-      settings.scale_log === true ||
-      settings.pressure_log === true ||
-      settings.temperature_log === true ||
-      settings.refractometer_log === true
-    ) {
+    if (settings.bluetooth_log) {
       Logger.enableLog();
     } else {
       Logger.disableLog();
     }
 
-    await this.__checkStartupView();
     //this.__instanceAppRating();
     this.__attachOnDevicePause();
     this.__attachOnDeviceResume();
@@ -627,6 +680,7 @@ export class AppComponent implements AfterViewInit {
       mills: this.uiMillStorage,
       preparations: this.uiPreparationStorage,
       waters: this.uiWaterStorage,
+      vessels: this.uiVesselStorage,
     });
 
     await this.initialDataTrackings();
@@ -668,7 +722,7 @@ export class AppComponent implements AfterViewInit {
 
     const searchIds: Array<any> = [];
 
-    const scale_id: string = settings.scale_id;
+    const scale_id: string = this.__startScale().id;
 
     const refractometer_id: string = settings.refractometer_id;
 
@@ -698,10 +752,37 @@ export class AppComponent implements AfterViewInit {
     } catch (ex) {}
   }
 
-  private __connectSmartScale(_coldStart = false) {
+  /**
+   * The scale connected after the start: with two scales the one for
+   * everything, else the one used last, which the app then wants; with one
+   * scale the stored one, as before. None once a brew or the user already
+   * looks for a scale (connectScale): the start must not take it over.
+   */
+  private __startScale(): { id: string; type: ScaleType } {
     const settings = this.uiSettingsStorage.getSettings();
-    const scale_id: string = settings.scale_id;
-    const scale_type: ScaleType = settings.scale_type;
+    const setups = readSetups(settings);
+    if (!differentRoles(setups)) {
+      return { id: settings.scale_id, type: settings.scale_type };
+    }
+    if (this.deviceState.scaleSearch()) {
+      return { id: '', type: settings.scale_type };
+    }
+    const id = scaleOnStart(setups, settings.scale_id)?.id ?? '';
+    this.bleManager.useScale(id);
+    return { id, type: scaleTypeOf(settings, id) };
+  }
+
+  /** The scale the app wants now, with its type; see CoffeeBluetoothDevicesService.scaleTarget. */
+  private __currentScale(): { id: string; type: ScaleType } {
+    const settings = this.uiSettingsStorage.getSettings();
+    const id = this.bleManager.scaleTarget();
+    return { id, type: scaleTypeOf(settings, id) ?? settings.scale_type };
+  }
+
+  private __connectSmartScale(_coldStart = false) {
+    const { id: scale_id, type: scale_type } = _coldStart
+      ? this.__startScale()
+      : this.__currentScale();
     this.uiLog.log(`Connect smartscale? Saved: ${!!scale_id}`);
     if (scale_id !== undefined && scale_id !== '') {
       this.bleManager.autoConnectScale(
@@ -837,17 +918,28 @@ export class AppComponent implements AfterViewInit {
     };
   }
 
+  /** Only the scale in use, by its own "stay connected". */
+  private __pauseScale() {
+    const scale_id = this.bleManager.scaleTarget();
+    const settings = this.uiSettingsStorage.getSettings();
+    if (scale_id && !setupValues(settings, scale_id).stayConnected) {
+      // Don't show message on device pause.
+      this.bleManager.disconnect(scale_id, false);
+    }
+  }
+
+  private __resumeScale() {
+    const settings = this.uiSettingsStorage.getSettings();
+    if (!setupValues(settings, this.bleManager.scaleTarget()).stayConnected) {
+      this.__connectSmartScale();
+    }
+  }
+
   private __attachOnDevicePause() {
     App.addListener('pause', async () => {
       this.uiHelper.setActualAppState(false);
       const settings: Settings = this.uiSettingsStorage.getSettings();
-      if (settings.bluetooth_scale_stay_connected === false) {
-        const decent_scale_id: string = settings.scale_id;
-        if (decent_scale_id !== undefined && decent_scale_id !== '') {
-          // Don't show message on device pause.
-          this.bleManager.disconnect(settings.scale_id, false);
-        }
-      }
+      this.__pauseScale();
 
       if (settings.pressure_stay_connected === false) {
         const pressure_id: string = settings.pressure_id;
@@ -887,9 +979,7 @@ export class AppComponent implements AfterViewInit {
       this.uiHelper.setActualAppState(true);
       this.uiLog.log('App resumed');
       const settings: Settings = this.uiSettingsStorage.getSettings();
-      if (settings.bluetooth_scale_stay_connected === false) {
-        this.__connectSmartScale();
-      }
+      this.__resumeScale();
       if (settings.pressure_stay_connected === false) {
         this.__connectPressureDevice();
       }

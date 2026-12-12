@@ -5,3 +5,5 @@
 "Grinder" = "New grinder";
 /* Shown in the Apple Health dialog when caffeine tracking is turned on. */
 "NSHealthUpdateUsageDescription" = "BeanConqueror saves the caffeine of your brews in Apple Health.";
+/* Shown when the app first searches the Wi-Fi for a machine. */
+"NSLocalNetworkUsageDescription" = "BeanConqueror searches your Wi-Fi for your espresso machine, for example a Sanremo YOU, and talks to it there. Nothing leaves your network.";

@@ -301,7 +301,7 @@ The app runs as the `web` platform, so Capacitor plugins use their web implement
 sits at the plugin boundary, below all app code; nothing of it is part of the app build.
 
 - Every test attaches a `native-calls` trace to the report: Capacitor plugin calls and reads of
-  Cordova plugin globals (`ble`, `NfcPlugin`, …).
+  Cordova plugin globals (`ble`, `TTS`, …).
 - Mock a Capacitor plugin only when a journey needs it, before `page.goto`, typed against the
   plugin's interface. Throw `NativeError` to simulate cancellation or a denied permission;
   `native.emit()` fires plugin events and `native.activeListeners()` checks listener cleanup.
@@ -321,22 +321,31 @@ sits at the plugin boundary, below all app code; nothing of it is part of the ap
   devices, native storage/SQLite, file system paths, OS permission dialogs, background timing or
   plugin behavior on Android/iOS; check those on a device for the relevant feature.
 
-#### Device ports for Cordova plugins
+#### Device ports
 
-Capacitor plugins need no port: unit tests replace them through a token like `THEME_PLUGINS`,
-and E2E tests through the `native` fixture above. Cordova plugins are globals, so each gets a
-port; today that is NFC (`src/services/ports/nfc-port.ts`), BLE follows with the brew session.
+Capacitor plugins mostly need no port: unit tests replace them through a token like
+`THEME_PLUGINS` or `SCAN_PLUGINS`, and E2E tests through the `native` fixture above. Cordova
+plugins are globals, so each gets a port; BLE follows with the brew session. NFC keeps its port
+although its plugin (`@capgo/capacitor-nfc`) is a Capacitor plugin: the adapter holds the rules
+of a reading session that every caller would otherwise repeat.
 
-- `NFC_PORT` is the app's only way to NFC. Its default, `CordovaNfcAdapter`, is the only code
-  that reads the `NfcPlugin` global, and it reads it at each call, so in the browser it simply
-  reports NFC as unavailable. Failures arrive as a `PortResult`; messages and explanations stay
-  in `NfcService`.
+- `NFC_PORT` (`src/services/ports/nfc-port.ts`) is the app's only way to NFC. Its default,
+  `CapacitorNfcAdapter`, is the only code that calls the plugin. The plugin keeps an event that
+  finds no listener and hands it to the next one, so the adapter keeps its listeners for the
+  lifetime of the app and passes events only to the reading or writing that runs. Failures
+  arrive as a `PortResult`; messages and explanations stay with the caller ("Scan pack", "Code
+  for the tin").
 - Unit tests provide `FakeNfcPort` (`src/test-utils/`, not part of the app build) for
   `NFC_PORT`. The contract in `src/test-utils/contracts/nfc-port.contract.ts` runs against the
   fake and against the adapter over a plugin stub, so both answer alike.
-- There is no separate E2E build and no fake in the app bundle. The `native` fixture records
-  reads of `NfcPlugin`; NFC flows sit behind `platform.is('capacitor')` and are checked on a
-  device (see [Device tests](#device-tests)).
+- E2E tests fake `CapacitorNfc` and `CameraPreview` with the `native` fixture and choose the
+  platform by the user agent (`e2e/bean-scan.spec.ts`). Reading real tags, the Android reader
+  mode beside the camera and opening the app from a tag are checked on a device (see
+  [Device tests](#device-tests)).
+- A tag of our `NDEF_DISCOVERED` filter (AndroidManifest) reaches the app also when "Scan pack"
+  is closed or the app was not running: `MainActivity.onNewIntent` turns it into a `VIEW`
+  intent, which the App plugin hands to `appUrlOpen` like any other link. On iOS the system
+  opens the tag's universal link.
 
 ### Synthetic test data
 
@@ -406,7 +415,7 @@ statistics, start-up or backups.
 - Measured: start until the home screen is interactive, opening the brew list and scrolling it
   300 screen heights (time per screen height scrolled, slow frames, longest frame), search in the brew list, opening the bean list
   (also sorted by last use),
-  deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, export (from the tap until the app hands the ZIP to the
+  deleting a bean with 200 brews, deleting the grinder with the most brews, deleting the water with the most brews, statistics with the brew charts, the bean page of the statistics (in the period and the available beans) and the table of the brews per day over all time, export (from the tap until the app hands the ZIP to the
   browser; the test waits for the download at most 10 s beyond the budget) and import (from the moment the app gets the file until the success message).
 - Saving a new and an edited brew (from the tap on Save until the toast and a quiet main thread)
   is measured with every tier but has no budget yet; its `PERF` lines (`brew save`, `brew edit`)
@@ -505,7 +514,7 @@ Measure the same flows there:
      `TotalTime`.
    - Brews tab, then scroll down about 300 screens (the distance `pnpm e2e:perf` measures).
    - Search for `syrupy` in the brew list (the word occurs only in brew notes).
-   - Beans tab; Profile > Statistics, then the Brews segment.
+   - Beans tab; Profile > Statistics, then the page Brews.
    - Settings > Export.
 6. Read the long tasks (red corners in the Main track), the Frames track (dropped frames) and the
    time until the screen is complete. Note app version, data set and values together with the
@@ -680,10 +689,11 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `src/components`, `src/popover`) `UIBrewStorage` is used in 14 files and `UISettingsStorage` in 31.
 - Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and the
   redesigned folders (`src/app/profile/**`, `src/app/settings/group/**`, the settings group page,
-  Info & help and `src/app/mill/**`): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
+  Info & help, `src/app/mill/**` and `src/app/statistic/**`): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
   `@angular/animations`, no `new EventEmitter`, `new Chart`, `Camera.getPhoto` or
-  `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Planned:
-  per collection for all UI folders once its last screen has moved.
+  `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Per
+  collection for all UI folders once its last screen has moved: done for the grinders
+  (`UIMillStorage`; only the app start still opens the storage).
 
 **R3. One way to change data, no global bus, everything that runs has an end.**
 
@@ -831,22 +841,47 @@ description. Lint suppressions follow [Running tests](#running-tests).
   angular-eslint template parser; a check script only if that is not enough
   (`@angular-eslint/template/no-call-expression` offers only allow lists).
 
+**Forms with Signal Forms (decision D, from the grinder form).**
+
+- A form keeps its input in one draft signal (a plain object, see `mill-form-rules.ts`) and wraps
+  it with `form()` from `@angular/forms/signals`. Ionic fields (`ion-input`, `ion-textarea`,
+  `ion-toggle`) take `[formField]` directly: their value accessors work through the interop in
+  both directions. A blank check uses `validate` with `requiredError()`, so a name of spaces is
+  no name; `RequiredFields.report` still marks and announces the fields.
+- New building blocks hold their value as `model()` (the shape of `FormValueControl`), e.g.
+  `app-chip-group`: a form binds them with `[formField]` or with `[value]` and `(valueChange)`
+  updating the draft, and a screen that saves at once binds them the same way. The existing
+  stepper and choice row keep `input()` and `output()` until they are touched for a form.
+- Nothing is written before "Save", which writes once. On `pause` the draft stays in the form.
+
+**List | detail on a wide tablet (first used by the grinders).**
+
+- `app-split-view` holds the list and the detail region side by side from 900 wide on a tablet
+  (`TabletLayoutService.split`); the profile hub and the grinders use it. A list with its own
+  `ion-content` (virtual list) keeps it in the list column, so the list is built once for phone and
+  tablet; `show` keeps the columns in place when only one shows. Projected content is built even
+  where it is not shown, so the detail column renders its content only when it shows.
+- A card beside the detail chooses (`app-list-row [current]`, aria-current) instead of opening.
+  Edit and New open in the right column with the same form as the phone modal; changes there are
+  asked about (`DiscardGuard.confirmLeave`) before another entry, Back or Android back replaces it.
+
 ### Look, motion and speed
 
 **R11. One set of tokens; SCSS only through tokens.**
 
 - Rule: The only source is `src/theme/bq-tokens.scss`; values of the design handoff are mapped
   there. New SCSS has no hex colour, no `!important`, no `::ng-deep`, no `style="…"`, spacing only
-  through `--bq-space-*`, and logical properties only. A test checks the native copies (widgets,
+  through `--bq-space-*` and the roles built on them (`--bq-gutter`, `--bq-card-pad`,
+  `--bq-section-gap` …), and logical properties only. A test checks the native copies (widgets,
   splash, system bars) against the tokens. `variables.scss` is deleted at the end. The existing uses
   may only shrink.
 - Why: Three palettes, 220 `!important`, 433 inline styles; of 556 spacing values 19 use tokens, and
   252 physical directions break right-to-left.
 - Enforced by: today Stylelint forbids `px` for `font`, `font-size` and `line-height`, and in the
-  redesigned folders hex colours, `!important`, `::ng-deep` and `left`/`right` in `text-align`,
-  `float` and `clear` (the override in `.stylelintrc.json`, which each newly redesigned folder
-  joins); `pnpm check:ratchets` counts the existing uses. Inline `styles` of
-  components are not linted.
+  redesigned folders hex colours, `!important`, `::ng-deep`, `px` in margins, paddings, insets and
+  gaps, and `left`/`right` in `text-align`, `float` and `clear` (the override in
+  `.stylelintrc.json`, which each newly redesigned folder joins); `pnpm check:ratchets` counts the
+  existing uses. Inline `styles` of components are not linted.
 
 **R12. Motion only on the compositor, and it can be switched off, in Ionic too.**
 
@@ -1123,7 +1158,7 @@ they cover only the app's side. A release with data updates also follows
 | Status bar and navigation bar take the page colour in light and dark mode, also when the app setting differs from the system.                                                                                | iPhone, Android | Automatic for the colour: `e2e/system-bars.spec.ts`. Manual for the native bars                                                                                                                                                                      |
 | Safe area: nothing lies under the notch, the camera cutout or the home indicator; tab bar and bottom buttons stay clear of them, upright and turned.                                                         | iPhone, Android | Manual                                                                                                                                                                                                                                               |
 | Bluetooth: pair a scale, its weight arrives during a brew, it connects again after a restart of the app.                                                                                                     | iPhone, Android | Manual                                                                                                                                                                                                                                               |
-| NFC: write a bean to a tag and open the bean by reading the tag.                                                                                                                                             | iPhone, Android | Automatic for the link: `src/services/nfcService/*.spec.ts`. Manual for the tag                                                                                                                                                                      |
+| NFC: write a bean to a tag and open the bean by reading the tag.                                                                                                                                             | iPhone, Android | Automatic for the link: `src/services/nfcService/*.spec.ts`, `e2e/bean-scan.spec.ts`. Manual for the tag                                                                                                                                             |
 | Backup and import: export, import the file again, counts match; a backup file is written before the import.                                                                                                  | iPhone, Android | Automatic: `e2e/import-backup.spec.ts`, `pnpm e2e:device` (export and import on Android, see [Device tests](#device-tests)). Manual on the iPhone and with a real backup                                                                             |
 | Update over the installed store version with real data, not a fresh install: all entries and photos are there, and the web view keeps its origin (`capacitor.config.ts`), else the stored data is not found. | iPhone, Android | Automatic for the data: `e2e/update-from-8-8.spec.ts`, `src/services/__tests__/dataUpdateFiles.spec.ts`. Automatic on Android for the update over the previous release: `pnpm e2e:device update`. Manual on the iPhone and with real data and photos |
 | Native functions: app shortcuts (quick actions) and NFC links open the app where they should. Add widgets and Live Activities here once the app has them.                                                    | iPhone, Android | Automatic for the app's reaction: `e2e/brew-quick-action.spec.ts`. Manual from the home screen                                                                                                                                                       |
@@ -1132,11 +1167,11 @@ they cover only the app's side. A release with data updates also follows
 
 Before a release in December, also check the year in review:
 
-| Point                                                                                               | Device          | Check                                                                                          |
-| --------------------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------- |
-| It appears in December and in January, both times with the data of the year that ends.              | iPhone, Android | Automatic: `src/app/dashboard/__tests__/dashboard.page.spec.ts`. Manual on the device          |
-| "Most expensive bean" compares the price per kg and counts the frozen portions of one bag together. | iPhone, Android | Automatic: `src/services/unwrapped/__tests__/unwrapped.service.spec.ts`. Manual with real data |
-| The country average in the statistics uses the bean rating and leaves unrated beans out.            | iPhone, Android | Automatic: `src/app/statistic/__tests__/statistic.page.spec.ts`. Manual with real data         |
+| Point                                                                                               | Device          | Check                                                                                             |
+| --------------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------- |
+| It appears in December and in January, both times with the data of the year that ends.              | iPhone, Android | Automatic: `src/app/dashboard/__tests__/dashboard.page.spec.ts`. Manual on the device             |
+| "Most expensive bean" compares the price per kg and counts the frozen portions of one bag together. | iPhone, Android | Automatic: `src/services/unwrapped/__tests__/unwrapped.service.spec.ts`. Manual with real data    |
+| The country average in the statistics uses the bean rating and leaves unrated beans out.            | iPhone, Android | Automatic: `src/stores/statistics/__tests__/statistic-chart-rules.spec.ts`. Manual with real data |
 
 ## Rolling out a major release
 

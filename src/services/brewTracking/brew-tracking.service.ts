@@ -75,8 +75,9 @@ export class BrewTrackingService {
 
     serverBrew.bean_weight_in = _brew.bean_weight_in;
     serverBrew.water = _brew.getWater().name;
-    serverBrew.vessel_name = _brew.vessel_name;
-    serverBrew.vessel_weight = _brew.vessel_weight;
+    const vessel = _brew.getVessel();
+    serverBrew.vessel_name = vessel?.name ?? '';
+    serverBrew.vessel_weight = vessel?.weight ?? 0;
 
     return serverBrew;
   }

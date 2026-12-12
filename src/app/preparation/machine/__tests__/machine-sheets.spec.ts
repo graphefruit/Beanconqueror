@@ -1,0 +1,525 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { IonModalToken } from '@ionic/angular';
+
+import { TranslateModule } from '@ngx-translate/core';
+
+import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { Announcer } from '../../../../services/a11y/announcer.service';
+import { MachineLink } from '../../../../services/machine-link.service';
+import { lagState } from '../../../../stores/preparations/lag-rules';
+import { StopEntry } from '../../../../stores/preparations/machine-rules';
+import { MachineAddressSheetComponent } from '../machine-address-sheet.component';
+import { MachineDisconnectSheetComponent } from '../machine-disconnect-sheet.component';
+import { MachineSearchSheetComponent } from '../machine-search-sheet.component';
+import { SHEET_DONE } from '../machine-sheet';
+import { MachineStopSheetComponent } from '../machine-stop-sheet.component';
+import { MachineTestSheetComponent } from '../machine-test-sheet.component';
+import { LagTexts } from '../machine-texts';
+
+function method(): IPreparation {
+  const preparation = new Preparation();
+  preparation.name = 'Espresso';
+  preparation.config.uuid = 'm1';
+  preparation.connectedPreparationDevice.type =
+    PreparationDeviceType.SANREMO_YOU;
+  preparation.connectedPreparationDevice.url = 'http://10.0.0.2';
+  return JSON.parse(JSON.stringify(preparation)) as IPreparation;
+}
+
+const TEXTS: LagTexts = {
+  label: 'Programm 2',
+  seconds: '0,85 s',
+  title: 'Nachlauf 0,85 s · lernt noch',
+  origin: 'gelernt aus 2 Shots',
+  alt: 'Letzte 2 Shots',
+  hint: '',
+  reset: 'Zurücksetzen auf 0,90 s',
+};
+
+describe('machine sheets', () => {
+  let dismiss: jasmine.Spy;
+  let link: jasmine.SpyObj<MachineLink>;
+  let announce: jasmine.Spy;
+
+  beforeEach(() => {
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    link = jasmine.createSpyObj<MachineLink>('MachineLink', [
+      'reachable',
+      'readValues',
+      'profileCount',
+      'lastShotReadable',
+    ]);
+    announce = jasmine.createSpy('announce');
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: IonModalToken, useValue: { dismiss } },
+        { provide: MachineLink, useValue: link },
+        { provide: Announcer, useValue: { announce } },
+      ],
+    });
+  });
+
+  function buttonNamed(element: HTMLElement, text: string): HTMLButtonElement {
+    return [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === text,
+    );
+  }
+
+  describe('MachineStopSheetComponent', () => {
+    function stop(fields: Partial<StopEntry> = {}, learned = true): StopEntry {
+      const misses = learned ? [0.2, -0.3] : [];
+      return {
+        mode: learned ? 'barista' : 'brew',
+        program: 'P2',
+        weightParam: 'stopAtWeightP2',
+        weight: 40,
+        lag: {
+          key: 'P2',
+          mode: learned ? 'barista' : 'brew',
+          param: 'residualLagTimeP2',
+          seconds: 0.85,
+          reset: 0.9,
+          min: 0,
+          learned,
+          misses,
+          summary: lagState(misses, !learned),
+        },
+        ...fields,
+      };
+    }
+
+    function render(entry: StopEntry, volume?: number) {
+      const fixture = TestBed.createComponent(MachineStopSheetComponent);
+      fixture.componentRef.setInput('title', 'Programm 2');
+      fixture.componentRef.setInput('mode', 'Barista-Modus');
+      fixture.componentRef.setInput('entry', entry);
+      fixture.componentRef.setInput('lagTexts', TEXTS);
+      fixture.componentRef.setInput('volume', volume);
+      fixture.componentRef.setInput('language', 'de');
+      fixture.detectChanges();
+      return { fixture, element: fixture.nativeElement as HTMLElement };
+    }
+
+    function toggle(element: HTMLElement, index: number, checked: boolean) {
+      element
+        .querySelectorAll('ion-toggle')
+        [index].dispatchEvent(
+          new CustomEvent('ionChange', { detail: { checked } }),
+        );
+    }
+
+    it('names program and mode and answers the weight on Save', () => {
+      const { fixture, element } = render(stop());
+
+      expect(element.querySelector('[role=heading]')?.textContent).toBe(
+        'Programm 2',
+      );
+      expect(element.querySelector('.m-sheet-title')?.textContent).toContain(
+        'Barista-Modus',
+      );
+      const plus = [...element.querySelectorAll('app-stepper button')].at(
+        -1,
+      ) as HTMLButtonElement;
+      plus.click();
+      fixture.detectChanges();
+      buttonNamed(element, 'SAVE').click();
+
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 40.5, lag: 0.85 },
+        SHEET_DONE,
+      );
+    });
+
+    it('shows a learned lag as its card and answers a reset', () => {
+      const { element } = render(stop());
+
+      expect(element.querySelectorAll('app-stepper').length).toBe(1);
+      buttonNamed(element, 'Zurücksetzen auf 0,90 s').click();
+
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 40, lag: 0.9, reset: true },
+        SHEET_DONE,
+      );
+    });
+
+    it('sets the lag of a new brew with a stepper and resets it in the sheet', () => {
+      const { fixture, element } = render(stop({}, false));
+      const focus = spyOn(HTMLElement.prototype, 'focus');
+
+      expect(element.querySelector('app-lag-card')).toBeNull();
+      buttonNamed(element, 'PREPARATION_MACHINE_LAG_RESET').click();
+      fixture.detectChanges();
+
+      expect(
+        buttonNamed(element, 'PREPARATION_MACHINE_LAG_RESET'),
+      ).toBeUndefined();
+      // The button goes; the focus moves to the lag instead of being lost.
+      expect(
+        (focus.calls.mostRecent().object as HTMLElement).classList,
+      ).toContain('stepper');
+      buttonNamed(element, 'SAVE').click();
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 40, lag: 0.9 },
+        SHEET_DONE,
+      );
+    });
+
+    it('switches the stop off with what then happens to the shot', () => {
+      const { fixture, element } = render(stop(), 60);
+
+      toggle(element, 0, false);
+      fixture.detectChanges();
+
+      expect(element.querySelector('.m-row .m-value')?.textContent).toBe(
+        'PREPARATION_MACHINE_STOP_OFF_VOLUME',
+      );
+      expect(element.querySelectorAll('app-stepper').length).toBe(0);
+      buttonNamed(element, 'SAVE').click();
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 0, lag: 0.85 },
+        SHEET_DONE,
+      );
+    });
+
+    it('shows no lag while the stop is off', () => {
+      const learned = render(stop());
+      toggle(learned.element, 0, false);
+      learned.fixture.detectChanges();
+      expect(learned.element.querySelector('app-lag-card')).toBeNull();
+
+      const set = render(stop({}, false));
+      toggle(set.element, 0, false);
+      set.fixture.detectChanges();
+      expect(set.element.querySelector('app-stepper')).toBeNull();
+      expect(
+        buttonNamed(set.element, 'PREPARATION_MACHINE_LAG_RESET'),
+      ).toBeUndefined();
+    });
+
+    it('switches on at a double espresso and says to stop manual by hand', () => {
+      const { fixture, element } = render(stop({ program: 'M', weight: 0 }));
+
+      expect(element.querySelector('.m-row .m-value')?.textContent).toBe(
+        'PREPARATION_MACHINE_STOP_OFF_HAND',
+      );
+      toggle(element, 0, true);
+      fixture.detectChanges();
+      buttonNamed(element, 'SAVE').click();
+
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 36, lag: 0.85 },
+        SHEET_DONE,
+      );
+    });
+
+    it('warns when the programmed volume ends the shot first', () => {
+      const { element } = render(stop(), 38);
+
+      expect(element.textContent).toContain('PREPARATION_MACHINE_STOP_VOLUME');
+      expect(element.querySelector('.warn')?.textContent).toContain(
+        'PREPARATION_MACHINE_STOP_VOLUME_SMALL',
+      );
+      expect(render(stop(), 45).element.querySelector('.warn')).toBeNull();
+    });
+
+    it('gives a Xenia its "Brew by weight" switch, with the lag only while it counts', () => {
+      const { fixture, element } = render(
+        stop({ program: 'single', brewByWeight: false }, false),
+      );
+      fixture.componentRef.setInput('type', PreparationDeviceType.XENIA);
+      fixture.detectChanges();
+      expect(element.querySelectorAll('app-stepper').length).toBe(1);
+
+      toggle(element, 1, true);
+      fixture.detectChanges();
+      expect(element.querySelectorAll('app-stepper').length).toBe(2);
+      buttonNamed(element, 'SAVE').click();
+
+      expect(dismiss).toHaveBeenCalledWith(
+        { weight: 40, lag: 0.85, brewByWeight: true },
+        SHEET_DONE,
+      );
+    });
+
+    it('lets a Xenia without the stop run its script, without its switches', () => {
+      const { fixture, element } = render(
+        stop({ program: 'single', brewByWeight: true }, false),
+      );
+      fixture.componentRef.setInput('type', PreparationDeviceType.XENIA);
+      toggle(element, 0, false);
+      fixture.detectChanges();
+
+      expect(element.querySelector('.m-row .m-value')?.textContent).toBe(
+        'PREPARATION_MACHINE_STOP_OFF_SCRIPT',
+      );
+      expect(element.querySelectorAll('ion-toggle').length).toBe(1);
+      expect(element.querySelectorAll('app-stepper').length).toBe(0);
+    });
+
+    it('says under the weight of a new brew when it applies', () => {
+      const { fixture, element } = render(stop({}, false));
+      fixture.componentRef.setInput('startNote', 'Gilt nur, solange …');
+      fixture.detectChanges();
+
+      expect(element.querySelector('.stepper .note')?.textContent).toBe(
+        'Gilt nur, solange …',
+      );
+    });
+
+    it('closes without an answer', () => {
+      const { element } = render(stop());
+      element.querySelector<HTMLElement>('ion-buttons ion-button').click();
+
+      expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
+    });
+  });
+
+  describe('MachineDisconnectSheetComponent', () => {
+    it('says what stays over Bluetooth and answers forgetting', () => {
+      const fixture = TestBed.createComponent(MachineDisconnectSheetComponent);
+      fixture.componentRef.setInput('name', 'Move 2');
+      fixture.componentRef.setInput('link', 'bluetooth');
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.textContent).toContain(
+        'PREPARATION_MACHINE_DISCONNECT_KEEPS_ID',
+      );
+      expect(element.textContent).toContain(
+        'PREPARATION_MACHINE_FORGET_HINT_ID',
+      );
+      buttonNamed(element, 'PREPARATION_MACHINE_FORGET').click();
+      expect(dismiss).toHaveBeenCalledWith('forget', SHEET_DONE);
+    });
+
+    it('names the address on the Wi-Fi and answers disconnecting', () => {
+      const fixture = TestBed.createComponent(MachineDisconnectSheetComponent);
+      fixture.componentRef.setInput('name', 'Xenia');
+      fixture.componentRef.setInput('link', 'wifi');
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.textContent).toContain(
+        'PREPARATION_MACHINE_DISCONNECT_KEEPS_ADDRESS',
+      );
+      buttonNamed(element, 'DISCONNECT').click();
+      expect(dismiss).toHaveBeenCalledWith('disconnect', SHEET_DONE);
+    });
+  });
+
+  describe('MachineTestSheetComponent', () => {
+    function open(reading: string) {
+      const fixture = TestBed.createComponent(MachineTestSheetComponent);
+      fixture.componentRef.setInput('preparation', method());
+      fixture.componentRef.setInput('name', 'Sanremo YOU');
+      fixture.componentRef.setInput('reading', reading);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function stepTexts(element: HTMLElement): string[] {
+      return [...element.querySelectorAll('li')].map((item) =>
+        (item.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+    }
+
+    it('reads whether the machine answers and what it reports', async () => {
+      link.reachable.and.resolveTo('ok');
+      link.readValues.and.resolveTo({ pressure: 0, temperature: 93 });
+      const fixture = open('values');
+      await fixture.componentInstance.run();
+      fixture.detectChanges();
+
+      const steps = stepTexts(fixture.nativeElement as HTMLElement);
+      expect(steps[0]).toContain('PREPARATION_MACHINE_STEP_DONE');
+      expect(steps[1]).toContain('PREPARATION_MACHINE_TEST_VALUES_SHOWN');
+      expect(announce).toHaveBeenCalledWith('PREPARATION_MACHINE_TEST_PASSED');
+    });
+
+    it('stops after the first step when the machine does not answer', async () => {
+      link.reachable.and.resolveTo('timeout');
+      const fixture = open('shot');
+      await fixture.componentInstance.run();
+      fixture.detectChanges();
+
+      const steps = stepTexts(fixture.nativeElement as HTMLElement);
+      expect(steps[0]).toContain('PREPARATION_MACHINE_STEP_FAILED');
+      expect(steps[1]).toContain('PREPARATION_MACHINE_STEP_WAITING');
+      expect(link.lastShotReadable.calls.count()).toBe(0);
+      expect(announce).toHaveBeenCalledWith(
+        'PREPARATION_MACHINE_TEST_FAILED_REACH',
+      );
+    });
+
+    it('tells when the machine answers but reports nothing', async () => {
+      link.reachable.and.resolveTo('ok');
+      link.profileCount.and.resolveTo(undefined);
+      const fixture = open('profiles');
+      await fixture.componentInstance.run();
+      fixture.detectChanges();
+
+      expect(stepTexts(fixture.nativeElement as HTMLElement)[1]).toContain(
+        'PREPARATION_MACHINE_TEST_NOTHING',
+      );
+      expect(announce).toHaveBeenCalledWith(
+        'PREPARATION_MACHINE_TEST_FAILED_VALUES',
+      );
+    });
+
+    it('reads the last shot of an import machine', async () => {
+      link.reachable.and.resolveTo('ok');
+      link.lastShotReadable.and.resolveTo(true);
+      const fixture = open('shot');
+      await fixture.componentInstance.run();
+      fixture.detectChanges();
+
+      expect(stepTexts(fixture.nativeElement as HTMLElement)[1]).toContain(
+        'PREPARATION_MACHINE_STEP_DONE',
+      );
+    });
+  });
+
+  describe('MachineAddressSheetComponent', () => {
+    function open() {
+      const fixture = TestBed.createComponent(MachineAddressSheetComponent);
+      fixture.componentRef.setInput('preparation', method());
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      const input = element.querySelector('input');
+      return { fixture, element, input };
+    }
+
+    function type(input: HTMLInputElement, value: string) {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+
+    it('takes an address that answers', async () => {
+      link.reachable.and.resolveTo('ok');
+      const { fixture, element, input } = open();
+      expect(input.value).toBe('http://10.0.0.2');
+      type(input, '192.168.178.40');
+
+      buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+      await fixture.whenStable();
+
+      expect(link.reachable.calls.mostRecent().args[1].url).toBe(
+        'http://192.168.178.40',
+      );
+      expect(dismiss).toHaveBeenCalledWith('http://192.168.178.40', SHEET_DONE);
+    });
+
+    it('tells an incomplete address without asking the machine', async () => {
+      const { fixture, element, input } = open();
+      type(input, '192.168.');
+
+      buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(link.reachable.calls.count()).toBe(0);
+      expect(element.querySelector('app-machine-problem h3')?.textContent).toBe(
+        'PREPARATION_MACHINE_ERROR_ADDRESS_TITLE',
+      );
+    });
+
+    it('offers to take an address that does not answer', async () => {
+      link.reachable.and.resolveTo('timeout');
+      const { fixture, element } = open();
+
+      buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(
+        element.querySelector('app-machine-problem')?.getAttribute('role'),
+      ).toBe('alert');
+      expect(dismiss).not.toHaveBeenCalled();
+      buttonNamed(element, 'PREPARATION_MACHINE_SAVE_ANYWAY').click();
+      expect(dismiss).toHaveBeenCalledWith('http://10.0.0.2', SHEET_DONE);
+    });
+
+    it('takes no address typed after the check that did not answer', async () => {
+      link.reachable.and.resolveTo('timeout');
+      const { fixture, element, input } = open();
+      buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      type(input, '192.168.');
+      fixture.detectChanges();
+
+      expect(
+        buttonNamed(element, 'PREPARATION_MACHINE_SAVE_ANYWAY'),
+      ).toBeUndefined();
+      expect(element.querySelector('app-machine-problem')).toBeNull();
+    });
+  });
+
+  describe('MachineSearchSheetComponent', () => {
+    function open() {
+      const preparation = method();
+      preparation.connectedPreparationDevice.url = 'http://192.168.1.40';
+      const fixture = TestBed.createComponent(MachineSearchSheetComponent);
+      fixture.componentRef.setInput('preparation', preparation);
+      fixture.detectChanges();
+      return { fixture, element: fixture.nativeElement as HTMLElement };
+    }
+
+    it('answers the address of the Sanremo YOU it found in the Wi-Fi', async () => {
+      // Only 192.168.1.40 answers, now as "Küche".
+      spyOn(window, 'fetch').and.callFake((input) => {
+        const url = new URL(
+          input instanceof Request ? input.url : input.toString(),
+        );
+        if (url.hostname !== '192.168.1.40') {
+          return Promise.reject(new Error('silent'));
+        }
+        const answers: Record<string, unknown> = {
+          '/api/runtime': {
+            status: 1,
+            tempBoilerCoffe: 93,
+            pumpPress: 0,
+            doses: { keyTea: 40 },
+          },
+          '/api/name': { name: 'Küche' },
+          '/api/id': { fwBoard: '12.26', fwDisplay: '1.39' },
+        };
+        return Promise.resolve(Response.json(answers[url.pathname] ?? {}));
+      });
+      const { fixture, element } = open();
+      expect(element.querySelector('[role=heading]')?.textContent).toBe(
+        'SANREMO_MACHINE_FIND',
+      );
+      for (
+        let i = 0;
+        i < 200 && !element.querySelector('[name=sanremo-found]');
+        i++
+      ) {
+        await new Promise((resolve) => setTimeout(resolve));
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
+      expect(dismiss).toHaveBeenCalledWith('http://192.168.1.40', SHEET_DONE);
+    });
+
+    it('closes without an answer', () => {
+      spyOn(window, 'fetch').and.rejectWith(new Error('silent'));
+      const { element } = open();
+      element.querySelector<HTMLElement>('ion-header ion-button').click();
+      expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
+    });
+  });
+
+  it('keeps lagState in step with the sheet texts', () => {
+    expect(lagState([0.2, -0.3], false).state).toBe('learning');
+  });
+});

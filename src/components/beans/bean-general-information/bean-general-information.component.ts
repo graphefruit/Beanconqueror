@@ -48,6 +48,7 @@ import {
   pickedDateValue,
   VALUE_PICKER_PORT,
 } from '../../../services/ports/value-picker-port';
+import { ScaleSwitch } from '../../../services/scale-switch.service';
 import { varietiesForMix } from '../../../stores/beans/bean-form-rules';
 import { roastShownAs } from '../../../stores/beans/bean-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
@@ -175,6 +176,8 @@ export class BeanGeneralInformationComponent {
   });
 
   constructor() {
+    // With two scales one is connected for weighing beans when none is.
+    inject(ScaleSwitch).forBeans();
     this.bleManager
       .attachOnEvent()
       .pipe(takeUntilDestroyed())

@@ -36,6 +36,7 @@ class BaristamodeBrew implements IBaristamodeBrew {
 
   // Inherits the saved json path
   public flow_profile: string;
+  public stopped_by_weight?: boolean;
 
   public desired_beverage_quantity: number;
   public water_volume_intake: number;

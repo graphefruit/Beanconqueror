@@ -12,6 +12,7 @@ import { SanremoShotData } from '../../../../classes/preparationDevice/sanremo/s
 import { Settings } from '../../../../classes/settings/settings';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
@@ -156,6 +157,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         platform: { is: () => isCapacitor },
         bleManager,
         uiHelper: Object.create(UIHelper.prototype),
+        uiBrewHelper: Object.create(UIBrewHelper.prototype),
         flowReader: { read: readInternalJSONFile },
         uiAlert: jasmine.createSpyObj('UIAlert', {
           showLoadingSpinner: Promise.resolve(),
@@ -169,9 +171,11 @@ describe('BrewBrewingGraphComponent shot end', () => {
         ]),
         brewComponent: {
           timer,
+          measured: new Set(),
           choosenPreparation: preparation,
           brewBrewingPreparationDeviceEl: prepDeviceEl,
           getTime: () => Math.floor((Date.now() - shotStart) / 1000),
+          setCoffeeDripTime: () => undefined,
           checkChanges: () => undefined,
         },
       },
@@ -313,10 +317,11 @@ describe('BrewBrewingGraphComponent shot end', () => {
     let shotData: SanremoShotData;
     let machine: {
       getActualShotData: () => SanremoShotData;
+      getShotReference: () => { kind: 'unknown' };
       getResidualLagTime: () => number;
       getResidualLagTimeByProgram: () => number;
-      sendActualWeightAndFlowDataToMachine: jasmine.Spy;
       connectToSocket: () => Promise<boolean>;
+      holdWeightStop: () => () => void;
     };
 
     beforeEach(() => {
@@ -325,12 +330,11 @@ describe('BrewBrewingGraphComponent shot end', () => {
       shotData.statusPhase = 1;
       machine = {
         getActualShotData: () => shotData,
+        getShotReference: () => ({ kind: 'unknown' }),
         getResidualLagTime: () => 1,
         getResidualLagTimeByProgram: () => 1,
-        sendActualWeightAndFlowDataToMachine: jasmine.createSpy(
-          'sendActualWeightAndFlowDataToMachine',
-        ),
         connectToSocket: () => Promise.resolve(true),
+        holdWeightStop: () => () => undefined,
       };
       data.preparationDeviceBrew = {
         type: PreparationDeviceType.SANREMO_YOU,
@@ -383,25 +387,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
       expect(component.baristaModeTargetWeight).toBeUndefined();
       expect(shotEnded()).toBeTrue();
-    });
-
-    it('sends the latest weight and flow with the program weight', () => {
-      weigh(...repeat(0, 60), ...rise(0, 10));
-
-      const raw = internals().flow_profile_raw;
-      expect(
-        machine.sendActualWeightAndFlowDataToMachine,
-      ).toHaveBeenCalledTimes(raw.weight.length);
-      expect(
-        machine.sendActualWeightAndFlowDataToMachine.calls.mostRecent().args,
-      ).toEqual([
-        raw.weight[raw.weight.length - 1].actual_weight,
-        raw.realtimeFlow[raw.realtimeFlow.length - 1].flow_value,
-        36,
-      ]);
-      expect(
-        machine.sendActualWeightAndFlowDataToMachine.calls.mostRecent().args[1],
-      ).toBeGreaterThan(1);
     });
 
     describe('when the machine finishes', () => {
@@ -460,18 +445,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         expect(pausedBySanremo()).toBeFalse();
       });
     });
-  });
-
-  it('does not send weights to the machine outside barista mode', () => {
-    const send = jasmine.createSpy('sendActualWeightAndFlowDataToMachine');
-    prepDeviceEl.preparationDevice = {
-      sendActualWeightAndFlowDataToMachine: send,
-    };
-    component.attachToScaleWeightChange();
-
-    weigh(...rise(0, 4));
-
-    expect(send).not.toHaveBeenCalled();
   });
 
   describe('by pressure without a scale', () => {

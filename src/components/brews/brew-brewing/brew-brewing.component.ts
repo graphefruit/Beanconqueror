@@ -8,6 +8,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   EventEmitter,
   HostListener,
@@ -64,18 +65,15 @@ import { BrewBeverageQuantityCalculatorComponent } from '../../../app/brew/brew-
 import { BrewBrixCalculatorComponent } from '../../../app/brew/brew-brix-calculator/brew-brix-calculator.component';
 import { BrewFlowComponent } from '../../../app/brew/brew-flow/brew-flow.component';
 import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-controls/brew-maximize-controls.component';
-import { BrewRatioCalculatorComponent } from '../../../app/brew/brew-ratio-calculator/brew-ratio-calculator.component';
+import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
+import { VesselWording } from '../../../app/vessel/vessel-wording';
 import {
+  aroundBlocks,
   BREW_FORM_FIELDS,
   brewFieldLayout,
   EMPTY_BREW_FIELD_LAYOUT,
 } from '../../../brew-session/rules/brewFieldLayout';
-import {
-  storedBrewTexts,
-  StoredVessel,
-  storedVessels,
-  vesselLabel,
-} from '../../../brew-session/rules/brewSuggestions';
+import { storedBrewTexts } from '../../../brew-session/rules/brewSuggestions';
 import {
   GraphDeviceState,
   graphDeviceStep,
@@ -95,18 +93,14 @@ import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/san
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../../classes/settings/settings';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
-import { BeanOverlayDirective } from '../../../directive/bean-overlay.directive';
-import { MillOverlayDirective } from '../../../directive/mill-overlay.directive';
+import { EntityPickerDirective } from '../../../directive/entity-picker.directive';
 import { PickerFieldDirective } from '../../../directive/picker-field.directive';
-import { PreparationOverlayDirective } from '../../../directive/preparation-overlay.directive';
-import { PreparationToolOverlayDirective } from '../../../directive/preparation-tool-overlay.directive';
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-number.directive';
 import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { StarsNameDirective } from '../../../directive/stars-name.directive';
 import { TransformDateDirective } from '../../../directive/transform-date';
-import { WaterOverlayDirective } from '../../../directive/water-overlay.directive';
 import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
@@ -114,18 +108,19 @@ import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
-import { IMill } from '../../../interfaces/mill/iMill';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
 import { KeysPipe } from '../../../pipes/keys';
 import { MillFunction } from '../../../pipes/mill/millFunction';
 import { ToFixedPipe } from '../../../pipes/toFixed';
+import { Announcer } from '../../../services/a11y/announcer.service';
 import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { HapticService } from '../../../services/hapticService/haptic.service';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
+import { ScaleSwitch } from '../../../services/scale-switch.service';
 import {
   brewTimeToSay,
   spokenBrewValues,
@@ -142,7 +137,6 @@ import { UIExcel } from '../../../services/uiExcel';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
-import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
@@ -168,16 +162,48 @@ import {
   ScaleTakes,
   scaleTakesWithoutPart,
 } from '../../../stores/brews/brew-bean-scale-rules';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   bloomTimerShown,
-  BrewSection,
-  brewSectionShown,
   dripTimerShown,
   hasActivePreparationTools,
   hasChoosableWater,
-  managedBrewParameters,
+  MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
+import {
+  beanAsGroup,
+  GrindField,
+  MillChangeFill,
+  millChangeFill,
+  prefillIndex,
+} from '../../../stores/brews/prefill-rules';
+import {
+  activeBurrs,
+  burrUses,
+  installedBurr,
+  showsBurrChoice,
+} from '../../../stores/mills/burr-rules';
+import { MillStore } from '../../../stores/mills/mill.store';
+import { styleOf } from '../../../stores/preparations/preparation-type-rules';
+import {
+  brewScaleStyle,
+  differentRoles,
+  readSetups,
+} from '../../../stores/settings/scale-role-rules';
+import {
+  webhookLag,
+  webhookLearns,
+} from '../../../stores/settings/settings-rules';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
+import {
+  beverageFromScale,
+  BeverageNote,
+  prefillsVessel,
+  recentVesselUuids,
+  vesselOfMethod,
+} from '../../../stores/vessels/vessel-choice-rules';
+import { vesselGrams } from '../../../stores/vessels/vessel-rules';
+import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
@@ -192,6 +218,7 @@ import {
   SCALE_BUTTON,
 } from '../brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
+import { BrewScaleRowComponent } from '../brew-scale-row/brew-scale-row.component';
 
 declare var cordova;
 
@@ -206,16 +233,13 @@ const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
   styleUrls: ['./brew-brewing.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    BrewScaleRowComponent,
     FormsModule,
     NgTemplateOutlet,
     PreventCharacterDirective,
     RemoveEmptyNumberDirective,
-    PreparationOverlayDirective,
-    BeanOverlayDirective,
-    MillOverlayDirective,
+    EntityPickerDirective,
     TimerComponent,
-    PreparationToolOverlayDirective,
-    WaterOverlayDirective,
     BrewBrewingPreparationDeviceComponent,
     BrewBrewingGraphComponent,
     BrewTimerComponent,
@@ -247,6 +271,7 @@ const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
     IonGrid,
     SuggestionListComponent,
     BrewBeanPartsComponent,
+    VesselFieldComponent,
   ],
 })
 export class BrewBrewingComponent implements OnInit, AfterViewInit {
@@ -257,7 +282,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly modalController = inject(ModalController);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly uiBrewStorage = inject(UIBrewStorage);
-  private readonly uiMillStorage = inject(UIMillStorage);
+  private readonly millStore = inject(MillStore);
+  private readonly brewUsage = inject(BrewUsageStore);
+  private readonly announcer = inject(Announcer);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
@@ -276,6 +303,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly beanStore = inject(BeanStore);
+  private readonly vesselStore = inject(VesselStore);
+  private readonly vesselWords = inject(VesselWording);
+  /** The vessel was chosen in this form; the method no longer changes it. */
+  private vesselChosenByHand = false;
+  /** How the beverage quantity was taken from the scale, below its field. */
+  protected readonly beverageNote = signal('');
   /** The multiple of the speech interval the brew timer reached last. */
   private spokenTimeStep: number | undefined;
   private startPressedRunning = false;
@@ -284,10 +317,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   @ViewChild('brewBrewingGraphEl', { static: false })
   public brewBrewingGraphEl: BrewBrewingGraphComponent;
   /**
-   * The graph exists while "While brewing" is shown. The scale buttons of
-   * the other sections and the tare button of the toolbar read it; as a
-   * signal query, a graph that comes or goes during a check renders them
-   * again in the same check. The brew's code keeps the field above.
+   * The graph of the blocks, there as soon as a method is chosen. The scale
+   * buttons of the fields and the tare button of the toolbar read it; as a
+   * signal query, a graph that comes during a check renders them again in
+   * the same check. The brew's code keeps the field above.
    */
   public readonly graph =
     viewChild<BrewBrewingGraphComponent>('brewBrewingGraphEl');
@@ -297,10 +330,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   @ViewChild('brewBrewingPreparationDeviceEl', { static: false })
   public brewBrewingPreparationDeviceEl: BrewBrewingPreparationDeviceComponent;
   /** The graph shows the machine this part connects to. */
-  public readonly preparationDeviceSection =
-    viewChild<BrewBrewingPreparationDeviceComponent>(
-      'brewBrewingPreparationDeviceEl',
-    );
+  public readonly preparationDeviceSection = viewChild(
+    'brewBrewingPreparationDeviceEl',
+    { read: BrewBrewingPreparationDeviceComponent },
+  );
 
   @ViewChild('brewTemperatureTime', { static: false })
   public brewTemperatureTime: TimerComponent;
@@ -364,9 +397,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     storedBrewTexts(this.uiBrewStorage.getAllEntries(), 'pressure_profile');
   public readonly storedCoffeeTypes = (): string[] =>
     storedBrewTexts(this.uiBrewStorage.getAllEntries(), 'coffee_type');
-  public readonly storedVessels = (): StoredVessel[] =>
-    storedVessels(this.uiBrewStorage.getAllEntries());
-  public readonly vesselLabel = vesselLabel;
 
   protected readonly MILL_FUNCTION_PIPE_ENUM = MILL_FUNCTION_PIPE_ENUM;
 
@@ -377,6 +407,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    */
   private readonly layoutSettings = signal<Settings>(undefined, {
     equal: () => false,
+  });
+  /** With two scales for different roles the devices show which one the brew looks for. */
+  protected readonly scaleRowShown = computed(() => {
+    const settings = this.layoutSettings();
+    return (
+      !this.isEdit &&
+      settings !== undefined &&
+      differentRoles(readSetups(settings))
+    );
   });
   private readonly preparation = signal<Preparation>(undefined, {
     equal: () => false,
@@ -395,15 +434,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.mill.set(value);
   }
 
-  public readonly uiShowSectionBeforeBrew = computed(() =>
-    this.sectionShown('before'),
-  );
-  public readonly uiShowSectionWhileBrew = computed(() =>
-    this.sectionShown('while'),
-  );
-  public readonly uiShowSectionAfterBrew = computed(() =>
-    this.sectionShown('after'),
-  );
   protected readonly uiHasActivePreparationTools = computed(
     () =>
       !!this.preparation() &&
@@ -412,12 +442,26 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly bloomTimerShown = computed(() =>
     this.withLayout(bloomTimerShown),
   );
-  protected readonly dripTimerShown = computed(() =>
-    this.withLayout(dripTimerShown),
-  );
+  /** A scale or machine delivers the weight; the graph sets it. */
+  public readonly weightDelivered = signal(false);
+  /**
+   * The first drip button, only where the app does not detect the drip
+   * itself; a detected time is changed by a tap on its mark in the graph.
+   */
+  protected readonly dripTimerShown = computed(() => {
+    const weightDelivered = this.weightDelivered();
+    return this.withLayout((preparation, settings) =>
+      dripTimerShown(preparation, settings, weightDelivered),
+    );
+  });
   protected readonly espresso = computed(
     () => this.preparation()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   );
+  /** The style of the method the form shows, e.g. for the title. */
+  public readonly style = computed(() => {
+    const preparation = this.preparation();
+    return preparation ? styleOf(preparation) : undefined;
+  });
   // Waters and the refractometer change in storage and Bluetooth callbacks.
   protected readonly uiHasWaterEntries = signal(false);
   protected readonly uiRefractometerConnected = signal(false);
@@ -427,8 +471,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * publishes the ratio here; an unchanged ratio notifies nobody.
    */
   public readonly brewRatio = signal('1 / ?');
+  /**
+   * What the timer and the devices measured in this brew. Saving keeps it,
+   * also when its field is switched off.
+   */
+  public readonly measured = new Set<MeasuredBrewField>();
 
-  /** The shown fields of each section, in the configured order. */
+  /** The shown fields, in the configured order, with the place of the blocks. */
   protected readonly brewFields = computed(() => {
     const settings = this.layoutSettings();
     const preparation = this.preparation();
@@ -437,19 +486,19 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     return brewFieldLayout(BREW_FORM_FIELDS, settings, preparation);
   });
-  /**
-   * The graph is not repeated with the fields of its section, so a new layout
-   * never creates it anew: the fields are laid out before and after it.
-   */
   /** Where the beans of a brew with several are edited. */
   protected readonly beanPartsPlace = computed(() =>
-    beanPartsPlace(this.brewFields().before),
+    beanPartsPlace(this.brewFields()),
   );
   protected readonly beanWeightInShown = computed(() =>
-    this.brewFields().before.includes('bean_weight_in'),
+    this.brewFields().includes('bean_weight_in'),
   );
   protected readonly grindWeightShown = computed(() =>
-    this.brewFields().before.includes('grind_weight'),
+    this.brewFields().includes('grind_weight'),
+  );
+  /** Without the field "Time" the timer stays with the graph. */
+  protected readonly brewTimeShown = computed(() =>
+    this.brewFields().includes('brew_time'),
   );
   /** A second open bean is there to use in the same brew. */
   protected readonly anotherBeanUsable = computed(
@@ -473,20 +522,22 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly beanWeightInInput = viewChild('beanWeightInInput', {
     read: ElementRef,
   });
-  protected readonly whileFieldsBeforeGraph = computed(() => {
-    const fields = this.brewFields().while;
-    return fields.slice(0, fields.indexOf('graph'));
+  private readonly beverageInput = viewChild('beverageInput', {
+    read: ElementRef,
   });
-  protected readonly whileFieldsAfterGraph = computed(() => {
-    const fields = this.brewFields().while;
-    return fields.slice(fields.indexOf('graph') + 1);
-  });
+  /** The fields before and after the blocks of machine and graph. */
+  protected readonly fields = computed(() => aroundBlocks(this.brewFields()));
 
   /**
    * The graph and method the graph's devices were connected for, from the
    * first connect on opening the form on.
    */
   private graphDevices: GraphDeviceState<BrewBrewingGraphComponent> = undefined;
+
+  private readonly scaleSwitch = inject(ScaleSwitch);
+  /** From the start of the brew until its reset: the scale stays as it began. */
+  protected readonly scaleRecording = signal(false);
+  private scaleFollowed = false;
 
   constructor() {
     addIcons({
@@ -496,6 +547,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       analyticsOutline,
       addCircleOutline,
     });
+    effect(() => this.followScale());
     // After rendering, so a graph shown for the new method exists.
     afterRenderEffect(() =>
       this.followGraphDevices({
@@ -539,12 +591,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return !!settings && !!preparation && rule(preparation, settings);
   }
 
-  private sectionShown(section: BrewSection): boolean {
-    return this.withLayout((preparation, settings) =>
-      brewSectionShown(section, managedBrewParameters(preparation, settings)),
-    );
-  }
-
   public setUIParams() {
     this.uiHasWaterEntries.set(this.hasWaterEntries());
     this.uiRefractometerConnected.set(this.refractometerConnected());
@@ -576,9 +622,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public async ngAfterViewInit() {
     setTimeout(async () => {
       try {
-        /**We need to track the state if the brewing was visible on start, because if not we need to give some time for the graph to start**/
-        const uiSectionWhileBrewingVisibleOnStart =
-          this.uiShowSectionWhileBrew();
         // If we wouldn't wait in the timeout, the components wouldnt be existing
         if (this.isEdit === false) {
           // We need a short timeout because of ViewChild, else we get an exception
@@ -587,26 +630,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             if (this.brewTemplate) {
               await this.__loadBrew(this.brewTemplate, true);
             } else if (this.loadSpecificLastPreparation) {
-              const foundBrews: Array<Brew> = UIBrewHelper.sortBrews(
-                this.uiBrewStorage
-                  .getAllEntries()
-                  .filter(
-                    (e) =>
-                      e.method_of_preparation ===
-                      this.loadSpecificLastPreparation.config.uuid,
-                  ),
-              );
-              if (foundBrews.length > 0) {
-                await this.__loadBrew(foundBrews[0], false);
-              } else {
-                /** We start an empty new brew, and set the preparation method for it
-                 * so when the next brew will come, data can or will be preset
-                 * **/
-                const newBrew = new Brew();
-                newBrew.method_of_preparation =
-                  this.loadSpecificLastPreparation.config.uuid;
-                await this.__loadBrew(newBrew, false);
-              }
+              await this.__loadLastBrewOf(this.loadSpecificLastPreparation);
             } else {
               await this.__loadLastBrew();
             }
@@ -678,19 +702,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         /** if (this.brewBrewingPreparationDeviceEl && !this.brewBrewingPreparationDeviceEl.hasAPreparationDeviceSet()) {
               await this.brewBrewingPreparationDeviceEl?.instance();
             }**/
-
-        const uiSectionWhileBrewingVisibleOnEnd = this.uiShowSectionWhileBrew();
-        if (
-          uiSectionWhileBrewingVisibleOnStart === false &&
-          uiSectionWhileBrewingVisibleOnEnd === true
-        ) {
-          //Ok we need to wait 250ms, because else the brewGraph won't be visible
-          /**
-           * This happens, when a preparation was customized and is on top to load, where the while brewing was not visible.
-           * if you swap then to another preparation method, the graph will never be loaded.
-           */
-          await sleep(250);
-        }
 
         if (this.brewBrewingGraphEl) {
           if (this.isEdit === false && this.brewFlowPreset) {
@@ -836,6 +847,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       // The graph follows the method on its own, see followGraphDevices.
       this.setChoosenPreparation();
       this.resetPreparationTools();
+      if (
+        !this.isEdit &&
+        !this.vesselChosenByHand &&
+        prefillsVessel(this.getPreparation(), this.settings)
+      ) {
+        this.data.vessel = this.vesselOfTheMethod();
+      }
       this.deattachToPreparationMethodFocused();
     });
   }
@@ -872,6 +890,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public setCoffeeDripTime($event): void {
+    this.measured.add('coffee_first_drip_time');
     this.data.coffee_first_drip_time = this.getTime();
     if (this.settings.brew_milliseconds) {
       this.data.coffee_first_drip_time_milliseconds =
@@ -1037,9 +1056,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     );
   }
 
+  /** A new brew on a machine starts "Per bean" from the bean's last brew. */
+  public beanChosen(): void {
+    this.brewBrewingPreparationDeviceEl?.beanChanged();
+  }
+
   /** The parts were changed: the bean and the totals follow at once. */
   public beanPartsChanged(_parts: IBrewBeanPart[]) {
     writeBrewBeans(this.data, formBeansOfParts(_parts));
+    this.beanChosen();
     if (!hasBeanParts(this.data)) {
       // Back to one bean: the focus goes where the parts were.
       this.beanPartToFocus = undefined;
@@ -1084,21 +1109,98 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public bluetoothScaleSetBrewQuantityWeight() {
+    this.measured.add('brew_quantity');
     this.data.brew_quantity = this.getActualBluetoothWeight();
     this.speakCurrentScaleWeight(this.data.brew_quantity);
     this.checkChanges();
   }
 
+  /** The empty weight of the vessel of the brew, 0 without one. */
+  private vesselWeight(): number {
+    return vesselGrams(this.data.getVessel());
+  }
+
+  /**
+   * The scale less the vessel, unless the scale was tared with the vessel
+   * on it (V5 T13); the line below the field says which.
+   */
   public bluetoothScaleSetBrewBeverageQuantityWeight() {
-    let vesselWeight: number = 0;
-    if (this.data.vessel_weight > 0) {
-      vesselWeight = this.data.vessel_weight;
-    }
+    const vesselWeight = this.vesselWeight();
+    const taken = beverageFromScale(
+      this.getActualBluetoothWeight(),
+      vesselWeight,
+      this.graph()?.scaleTaredWithLoad === true,
+    );
+    this.measured.add('brew_beverage_quantity');
     this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
-      this.getActualBluetoothWeight() - vesselWeight,
+      taken.quantity,
       2,
     );
+    this.showBeverageNote(taken.note, vesselWeight);
     this.checkChanges();
+  }
+
+  private showBeverageNote(note: BeverageNote, vesselWeight: number): void {
+    const keys: Record<Exclude<BeverageNote, undefined>, string> = {
+      subtracted: 'VESSEL.BEV_SUBTRACTED',
+      tared_start: 'VESSEL.BEV_TARED_START',
+      tared: 'VESSEL.BEV_TARED',
+    };
+    const text = note
+      ? this.vesselWords.t(keys[note], {
+          value: this.vesselWords.grams(vesselWeight),
+        })
+      : '';
+    this.beverageNote.set(text);
+    void this.describeBeverage(text !== '');
+    if (text) {
+      this.announcer.announce(text);
+    }
+  }
+
+  /** A typed or calculated beverage quantity is no longer from the scale. */
+  protected beverageTyped(): void {
+    this.beverageNote.set('');
+    void this.describeBeverage(false);
+  }
+
+  /**
+   * Links the note to the field, so it is read when the field is focused
+   * later. ion-input copies ARIA only once, so on its native field.
+   */
+  private async describeBeverage(described: boolean): Promise<void> {
+    try {
+      const field = this.beverageInput()?.nativeElement as
+        HTMLIonInputElement | undefined;
+      const input = await field?.getInputElement?.();
+      if (described) {
+        input?.setAttribute('aria-describedby', 'brew-beverage-note');
+      } else {
+        input?.removeAttribute('aria-describedby');
+      }
+    } catch {
+      // Without its native field the note is still shown and announced.
+    }
+  }
+
+  /** The vessel was chosen in the vessel field. */
+  protected vesselChosen(uuid: string): void {
+    this.data.vessel = uuid;
+    this.vesselChosenByHand = true;
+    this.checkChanges();
+  }
+
+  /** The current vessel used last with the method of the brew, else none. */
+  private vesselOfTheMethod(): string {
+    return vesselOfMethod(
+      recentVesselUuids(
+        this.brewUsage.storedBrewsOf(
+          'method_of_preparation',
+          this.data.method_of_preparation,
+        ),
+      ),
+      this.vesselStore.entries(),
+    );
   }
 
   public deattachToRefractometerChange() {
@@ -1112,6 +1214,29 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (this.preparationMethodFocusedSubscription) {
       this.preparationMethodFocusedSubscription.unsubscribe();
       this.preparationMethodFocusedSubscription = undefined;
+    }
+  }
+
+  /**
+   * With two scales the one of the method connects (brewScaleStyle), on
+   * opening and on every change of the method; within a recording only after
+   * its reset.
+   */
+  private followScale(): void {
+    const preparation = this.preparation();
+    const style = brewScaleStyle(
+      preparation ? styleOf(preparation) : undefined,
+      {
+        baristamode: this.baristamode,
+        isEdit: this.isEdit,
+        recording: this.scaleRecording(),
+      },
+    );
+    if (style !== undefined) {
+      untracked(() => {
+        this.scaleSwitch.follow(style, !this.scaleFollowed);
+        this.scaleFollowed = true;
+      });
     }
   }
 
@@ -1159,6 +1284,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     this.brewBrewingGraphEl.timerStarted(_event);
+    this.scaleRecording.set(true);
     if (
       this.settings.haptic_feedback_active &&
       this.settings.haptic_feedback_brew_started
@@ -1168,6 +1294,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public setCoffeeBloomingTime($event): void {
+    this.measured.add('coffee_blooming_time');
     this.data.coffee_blooming_time = this.getTime();
     if (this.settings.brew_milliseconds) {
       this.data.coffee_blooming_time_milliseconds =
@@ -1180,6 +1307,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public brewTimeTicked(_event): void {
+    // A machine starts the timer without telling, so its ticks say it runs.
+    if (this.timer?.isTimerRunning()) {
+      this.measured.add('brew_time');
+    }
     if (this.timer) {
       this.data.brew_time = this.timer.getSeconds();
       if (this.settings.brew_milliseconds) {
@@ -1193,6 +1324,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.writeCalculatedCoffeeBrewTime();
     this.brewTimerTickedSubject.next(true);
+    this.brewBrewingGraphEl?.timerTicked();
     this.speakBrewTime();
   }
 
@@ -1362,6 +1494,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public async timerPaused(_event) {
     await this.brewBrewingGraphEl.timerPaused(_event);
+    await this.learnWebhookLag();
     if (this.baristamode) {
       const prepSanremoDeviceCall: SanremoYOUDevice = this
         .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
@@ -1395,31 +1528,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
               lastRunnedProgramm,
               newLagTime,
             );
-          }
-        }
-      } catch (ex) {}
-
-      // Webhook predictive lag learning — mirrors the Sanremo block above.
-      // Runs only when predictiveMode is on and there's brewbyweight data
-      // (i.e. the webhook's calculateBrewByWeight path ran this shot).
-      try {
-        const webhookCfg = this.settings.brew_by_weight_webhook;
-        if (
-          webhookCfg?.active &&
-          webhookCfg.predictiveMode &&
-          this.brewBrewingGraphEl.flow_profile_raw?.brewbyweight?.length > 0
-        ) {
-          const currentLag = webhookCfg.learnedLagTime ?? 0.5;
-          const newLag = this.calculateNextResidualLagTime(
-            this.brewBrewingGraphEl.flow_profile_raw,
-            currentLag,
-          );
-          if (newLag !== currentLag) {
-            this.uiLog.log(
-              `[Webhook BBW] Auto-adjusting lag from ${currentLag}s to ${newLag}s`,
-            );
-            webhookCfg.learnedLagTime = newLag;
-            await this.uiSettingsStorage.saveSettings(this.settings);
           }
         }
       } catch (ex) {}
@@ -1502,9 +1610,53 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /**
+   * The webhook's predictive stop learns its lag from a new brew it stopped,
+   * by the rule the Sanremo learns with. Its frames end where it fired, so
+   * the cup is what the scale weighed last.
+   */
+  private async learnWebhookLag(): Promise<void> {
+    const webhookCfg = this.settings.brew_by_weight_webhook;
+    const flow = this.brewBrewingGraphEl.flow_profile_raw;
+    // Most users never switch the webhook on: nothing else is read then.
+    if (
+      !webhookCfg?.active ||
+      !webhookLearns({
+        webhook: webhookCfg,
+        baristaMode: this.baristamode,
+        machineConnected:
+          this.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() ??
+          false,
+        frames: flow?.brewbyweight?.length ?? 0,
+      })
+    ) {
+      return;
+    }
+    const cup = flow.weight?.[flow.weight.length - 1]?.actual_weight;
+    if (typeof cup !== 'number') {
+      return;
+    }
+    try {
+      const currentLag = webhookLag(webhookCfg);
+      const newLag = this.calculateNextResidualLagTime(flow, currentLag, cup);
+      if (newLag !== currentLag) {
+        this.uiLog.log(
+          `[Webhook BBW] Auto-adjusting lag from ${currentLag}s to ${newLag}s`,
+        );
+        webhookCfg.learnedLagTime = newLag;
+        await this.uiSettingsStorage.saveSettings(this.settings);
+      }
+    } catch (error) {
+      this.uiLog.error('Webhook lag could not be learned', error);
+    }
+  }
+
+  /** `finalWeight`: the cup; by default the last frame, which a machine writes after its stop too. */
   private calculateNextResidualLagTime(
     history: BrewFlow,
     currentLag: number,
+    finalWeight = history.brewbyweight[history.brewbyweight.length - 1]
+      .actual_scale_weight,
   ): number {
     const MIN_LAG = 0.1;
     const MAX_LAG = 2.0;
@@ -1525,10 +1677,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     // Ensure we parse numbers correctly
     const flowAtTrigger = triggerFrame.average_flow_rate;
     const targetWeight = triggerFrame.target_weight;
-
-    // Use the very last weight recorded as the final result
-    const finalFrame = history.brewbyweight[history.brewbyweight.length - 1];
-    const finalWeight: number = finalFrame.actual_scale_weight;
 
     // Safety: Invalid flow
     if (!flowAtTrigger || flowAtTrigger < 0.1) {
@@ -1557,7 +1705,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public async tareScale(_event) {
     const scale: BluetoothScale = this.bleManager.getScale();
     if (scale) {
-      scale.tare();
+      const graph = this.graph();
+      if (graph) {
+        graph.appTares(scale);
+      } else {
+        void scale.tare();
+      }
       this.beanScaleTakes = NO_BEAN_SCALE_TAKES;
       this.beanScaleHint = undefined;
       if (
@@ -1571,6 +1724,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public async timerReset(_event) {
     await this.brewBrewingGraphEl.timerReset(_event);
+    this.scaleRecording.set(false);
   }
 
   public temperatureTimeChanged(_event): void {
@@ -1587,6 +1741,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public millTimerChanged(_event): void {
+    this.touchedGrind.add('mill_timer');
     if (this.brewMillTimer) {
       this.data.mill_timer = this.brewMillTimer.getSeconds();
       if (this.settings.brew_milliseconds) {
@@ -1713,32 +1868,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return hasChoosableWater(this.uiWaterStorage.getAllEntries(), this.isEdit);
   }
 
-  public async brewRatioCalculator() {
-    let waterQuantity: number;
-    if (this.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
-      waterQuantity = this.data.brew_beverage_quantity;
-    } else {
-      waterQuantity = this.data.brew_quantity;
-    }
-    const modal = await this.modalController.create({
-      component: BrewRatioCalculatorComponent,
-      cssClass: 'popover-actions',
-      breakpoints: [0, 0.75],
-      // One sheet size only: the drag handle cannot change anything, so it stays
-      // out of the tab order (Ionic 9 makes it a keyboard stop by default).
-      handleBehavior: 'none',
-      initialBreakpoint: 0.75,
-      id: BrewRatioCalculatorComponent.COMPONENT_ID,
-      componentProps: {
-        grindWeight: this.data.grind_weight,
-        waterQuantity: waterQuantity,
-      },
-    });
-    await modal.present();
-
-    const { data } = await modal.onWillDismiss();
-  }
-
   public async calculateBrixToTds() {
     const modal = await this.modalController.create({
       component: BrewBrixCalculatorComponent,
@@ -1789,17 +1918,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async calculateBrewBeverageQuantity() {
-    let vesselWeight: number = 0;
-    if (this.data.vessel_weight > 0) {
-      vesselWeight = this.data.vessel_weight;
-    }
     const modal = await this.modalController.create({
       component: BrewBeverageQuantityCalculatorComponent,
       cssClass: 'popover-actions',
       breakpoints: [0, 0.5, 1],
       initialBreakpoint: 0.5,
       componentProps: {
-        vesselWeight: vesselWeight,
+        vesselWeight: this.vesselWeight(),
       },
       id: BrewBeverageQuantityCalculatorComponent.COMPONENT_ID,
     });
@@ -1811,6 +1936,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         data.brew_beverage_quantity,
         1,
       );
+      this.beverageTyped();
       this.checkChanges();
     }
   }
@@ -1827,7 +1953,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public publishBrewRatio() {
     if (this.data) {
-      this.brewRatio.set(this.data.getBrewRatio());
+      this.brewRatio.set(
+        this.data.getBrewRatio(this.translate.getCurrentLang() ?? 'en'),
+      );
     }
   }
 
@@ -1871,6 +1999,32 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       if (this.brewBrewingPreparationDeviceEl) {
         await this.brewBrewingPreparationDeviceEl.instancePreparationDevice();
       }
+    }
+  }
+
+  /**
+   * "Brew" at a method: the form starts with that method and, only where
+   * presetting with the last brew is on, with the values of its last brew.
+   */
+  private async __loadLastBrewOf(preparation: Preparation) {
+    this.data.method_of_preparation = preparation.config.uuid;
+    this.setChoosenPreparation();
+    const lastBrew =
+      this.settings.manage_parameters.set_last_coffee_brew ||
+      preparation.manage_parameters.set_last_coffee_brew
+        ? UIBrewHelper.sortBrews(
+            this.uiBrewStorage
+              .getAllEntries()
+              .filter(
+                (brew) =>
+                  brew.method_of_preparation === preparation.config.uuid,
+              ),
+          )[0]
+        : undefined;
+    if (lastBrew) {
+      await this.__loadBrew(lastBrew, false);
+    } else if (this.brewBrewingPreparationDeviceEl) {
+      await this.brewBrewingPreparationDeviceEl.instancePreparationDevice();
     }
   }
 
@@ -1942,7 +2096,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       (_template === true && checkData.repeat_coffee_parameters.mill)
     ) {
       if (brew.mill) {
-        const brewMill: IMill = this.uiMillStorage.getByUUID(brew.mill);
+        const brewMill = this.millStore
+          .entries()
+          .find((mill) => mill.config.uuid === brew.mill);
         if (brewMill && !brewMill.finished) {
           this.data.mill = brewMill.config.uuid;
         }
@@ -1959,8 +2115,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         if (this.settings.brew_milliseconds) {
           this.data.mill_timer_milliseconds = brew.mill_timer_milliseconds;
         }
+        // The field can be gone by then, e.g. for a grinder without timer; a new one starts with the data.
         setTimeout(() => {
-          this.brewMillTimer.setTime(
+          this.brewMillTimer?.setTime(
             this.data.mill_timer,
             this.data.mill_timer_milliseconds,
           );
@@ -2005,7 +2162,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             brew.brew_temperature_time_milliseconds;
         }
         setTimeout(() => {
-          this.brewTemperatureTime.setTime(
+          this.brewTemperatureTime?.setTime(
             this.data.brew_temperature_time,
             this.data.brew_temperature_time_milliseconds,
           );
@@ -2024,7 +2181,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           this.data.brew_time_milliseconds = brew.brew_time_milliseconds;
         }
         setTimeout(() => {
-          this.timer.setTime(
+          this.timer?.setTime(
             this.data.brew_time,
             this.data.brew_time_milliseconds,
           );
@@ -2156,8 +2313,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         checkData.default_last_coffee_parameters.vessel) ||
       (_template === true && checkData.repeat_coffee_parameters.vessel)
     ) {
-      this.data.vessel_name = brew.vessel_name;
-      this.data.vessel_weight = brew.vessel_weight;
+      // Repeat takes the vessel of the brew; a new brew the one last used
+      // with its method (V5 T13).
+      this.data.vessel = _template ? brew.vessel : this.vesselOfTheMethod();
     }
     if (
       (_template === false &&
@@ -2174,7 +2332,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.data.reference_flow_profile = new ReferenceGraph();
 
     if (this.brewBrewingPreparationDeviceEl) {
-      await this.brewBrewingPreparationDeviceEl.instancePreparationDevice(brew);
+      await this.brewBrewingPreparationDeviceEl.instancePreparationDevice(
+        brew,
+        _template,
+      );
     }
   }
 
@@ -2196,6 +2357,96 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     });
     await popover.present();
     const data = await popover.onWillDismiss();
+  }
+
+  /** Grind fields the user changed; a change of grinder leaves them. */
+  private readonly touchedGrind = new Set<GrindField>();
+
+  public touchGrind(field: GrindField): void {
+    this.touchedGrind.add(field);
+  }
+
+  /**
+   * The user chose a grinder or burrs. A new brew takes the grind fields of
+   * them; an edited brew keeps what was stored.
+   */
+  public millChosen(): void {
+    this.setChoosenMill();
+    if (this.isEdit) {
+      return;
+    }
+    const mill = this.millStore
+      .entries()
+      .find((entry) => entry.config.uuid === this.data.mill);
+    if (!mill) {
+      return;
+    }
+    const brews = this.brewUsage.storedBrewsOf('mill', mill.config.uuid);
+    const burr =
+      this.data.mill_burr ||
+      installedBurr(mill, burrUses(brews, mill))?.config.uuid ||
+      '';
+    const fill = millChangeFill(
+      prefillIndex(brews),
+      {
+        group: beanAsGroup({ bean: this.data.bean }),
+        mill: mill.config.uuid,
+        burr,
+        preparation: this.data.method_of_preparation ?? '',
+      },
+      { touched: this.untouchableGrind(), repeat: !!this.brewTemplate },
+    );
+    if (fill.mill_speed !== undefined) {
+      this.data.mill_speed = fill.mill_speed;
+    }
+    if (fill.mill_timer) {
+      this.data.mill_timer = fill.mill_timer.mill_timer;
+      this.data.mill_timer_milliseconds =
+        fill.mill_timer.mill_timer_milliseconds;
+      this.brewMillTimer?.setTime(
+        this.data.mill_timer,
+        this.data.mill_timer_milliseconds,
+      );
+    }
+    if (fill.grind_size !== undefined) {
+      this.data.grind_size = fill.grind_size;
+      const burrName = showsBurrChoice(mill)
+        ? activeBurrs(mill).find((entry) => entry.config.uuid === burr)?.name
+        : undefined;
+      this.announceGrind(
+        burrName ? `${mill.name}, ${burrName}` : mill.name,
+        fill,
+      );
+    }
+  }
+
+  /** The grind fields a change of grinder leaves: set by the user, or hidden. */
+  private untouchableGrind(): Set<GrindField> {
+    const managed = (
+      this.getPreparation()?.use_custom_parameters
+        ? this.getPreparation()
+        : this.settings
+    ).manage_parameters;
+    const fields = new Set(this.touchedGrind);
+    for (const field of ['grind_size', 'mill_speed', 'mill_timer'] as const) {
+      if (!managed[field]) {
+        fields.add(field);
+      }
+    }
+    return fields;
+  }
+
+  private announceGrind(millName: string, fill: MillChangeFill): void {
+    const key =
+      fill.grindRule === 'group-mill-preparation'
+        ? 'BREW.GRIND_PREFILLED_BEAN'
+        : fill.grindRule === 'mill-preparation'
+          ? 'BREW.GRIND_PREFILLED_MILL'
+          : 'BREW.GRIND_EMPTIED';
+    this.announcer.announce(
+      this.translate.instant(key, { mill: millName, value: fill.grind_size }),
+      'polite',
+    );
   }
 
   public setChoosenMill(): void {

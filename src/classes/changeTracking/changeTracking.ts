@@ -13,6 +13,7 @@ export const CHANGE_TRACKED_COLLECTIONS: readonly string[] = [
   'MILL',
   'PREPARATION',
   'WATER',
+  'VESSEL',
   'GREEN_BEANS',
   'ROASTING_MACHINES',
   'GRAPH',

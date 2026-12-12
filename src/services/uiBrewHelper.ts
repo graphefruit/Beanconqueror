@@ -38,16 +38,18 @@ import {
   normalizeBeanParts,
   repeatBeansState,
 } from '../stores/brews/brew-bean-rules';
+import { BrewNarrowing } from '../stores/brews/brew-list-rules';
 import {
   brewFieldOrder,
   brewFieldVisible,
-  BrewSection,
-  brewSectionShown,
+  clearsHiddenValue,
   managedBrewParameters,
+  MeasuredBrewField,
 } from '../stores/brews/brew-visibility-rules';
 import { cuppingChartValues } from '../stores/cupping/cupping-rules';
 import { MillStore } from '../stores/mills/mill.store';
 import { PreparationStore } from '../stores/preparations/preparation.store';
+import { VesselStore } from '../stores/vessels/vessel.store';
 import { WaterStore } from '../stores/waters/water.store';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from './uiAlert';
@@ -96,8 +98,6 @@ export class UIBrewHelper {
   // created and reset once it is dismissed
   private brewFormOpen = false;
 
-  private settings: Settings;
-
   public static getInstance(): UIBrewHelper {
     if (UIBrewHelper.instance) {
       return UIBrewHelper.instance;
@@ -142,11 +142,6 @@ export class UIBrewHelper {
     this.uiPreparationStorage.attachOnEvent().subscribe(() => {
       this.canBrewBoolean = undefined;
     });
-
-    this.uiSettingsStorage.attachOnEvent().subscribe(() => {
-      this.settings = this.uiSettingsStorage.getSettings();
-    });
-    this.settings = this.uiSettingsStorage.getSettings();
 
     if (UIBrewHelper.instance === undefined) {
       UIBrewHelper.instance = this;
@@ -351,8 +346,7 @@ export class UIBrewHelper {
       _brewToCopy.brew_beverage_quantity_type;
     repeatBrew.water = _brewToCopy.water;
     repeatBrew.bean_weight_in = _brewToCopy.bean_weight_in;
-    repeatBrew.vessel_weight = _brewToCopy.vessel_weight;
-    repeatBrew.vessel_name = _brewToCopy.vessel_name;
+    repeatBrew.vessel = _brewToCopy.vessel;
     repeatBrew.flow_profile = '';
 
     if (beans?.parts) {
@@ -427,11 +421,20 @@ export class UIBrewHelper {
     this.uiAnalytics.trackBulkEvents(eventsToTrack);
   }
 
-  public cleanInvisibleBrewData(brew: Brew) {
+  /**
+   * Empties the values of fields that are switched off, except the times and
+   * quantities in `kept` (see `clearsHiddenValue`).
+   */
+  public cleanInvisibleBrewData(
+    brew: Brew,
+    kept: ReadonlySet<MeasuredBrewField> = new Set(),
+  ) {
     const parameters = managedBrewParameters(
       brew.getPreparation(),
       this.uiSettingsStorage.getSettings(),
     );
+    const clears = (key: MeasuredBrewField) =>
+      clearsHiddenValue(parameters, key, kept);
 
     const mill: Mill = brew.getMill();
     // The parts of several beans hold their weights also when a weight is
@@ -458,16 +461,16 @@ export class UIBrewHelper {
     if (!parameters.brew_temperature) {
       brew.brew_temperature = 0;
     }
-    if (!parameters.brew_temperature_time) {
+    if (clears('brew_temperature_time')) {
       brew.brew_temperature_time = 0;
       brew.brew_temperature_time_milliseconds = 0;
     }
-    if (!parameters.brew_time) {
+    if (clears('brew_time')) {
       brew.brew_time = 0;
       brew.brew_time_milliseconds = 0;
     }
 
-    if (!parameters.brew_quantity) {
+    if (clears('brew_quantity')) {
       brew.brew_quantity = 0;
     }
     if (!parameters.coffee_type) {
@@ -476,11 +479,11 @@ export class UIBrewHelper {
     if (!parameters.coffee_concentration) {
       brew.coffee_concentration = '';
     }
-    if (!parameters.coffee_first_drip_time) {
+    if (clears('coffee_first_drip_time')) {
       brew.coffee_first_drip_time = 0;
       brew.coffee_first_drip_time_milliseconds = 0;
     }
-    if (!parameters.coffee_blooming_time) {
+    if (clears('coffee_blooming_time')) {
       brew.coffee_blooming_time = 0;
       brew.coffee_blooming_time_milliseconds = 0;
     }
@@ -494,7 +497,7 @@ export class UIBrewHelper {
     if (!parameters.tds) {
       brew.tds = 0;
     }
-    if (!parameters.brew_beverage_quantity) {
+    if (clears('brew_beverage_quantity')) {
       brew.brew_beverage_quantity = 0;
     }
     if (!parameters.method_of_preparation_tool) {
@@ -507,29 +510,9 @@ export class UIBrewHelper {
       brew.bean_weight_in = 0;
     }
     if (!parameters.vessel) {
-      brew.vessel_name = '';
-      brew.vessel_weight = 0;
+      brew.vessel = '';
     }
     writeBeansToSave(brew);
-  }
-
-  public showSectionAfterBrew(_preparation: Preparation): boolean {
-    return this.showSection('after', _preparation);
-  }
-
-  public showSectionWhileBrew(_preparation: Preparation): boolean {
-    return this.showSection('while', _preparation);
-  }
-
-  public showSectionBeforeBrew(_preparation: Preparation): boolean {
-    return this.showSection('before', _preparation);
-  }
-
-  private showSection(_section: BrewSection, _preparation: Preparation) {
-    return brewSectionShown(
-      _section,
-      managedBrewParameters(_preparation, this.settings),
-    );
   }
 
   public showCupping(_data: Brew): boolean {
@@ -653,6 +636,13 @@ export class UIBrewHelper {
   public async addBrewWithPresetBean(_bean) {
     if (this.canBrewIfNotShowMessage()) {
       await this.openBrewForm({ bean_preset: _bean });
+    }
+  }
+
+  /** A new brew with `_preparation` chosen, as after the chooser. */
+  public async addBrewWithPreparation(_preparation: Preparation) {
+    if (this.canBrewIfNotShowMessage()) {
+      await this.openBrewForm({ loadSpecificLastPreparation: _preparation });
     }
   }
 
@@ -841,7 +831,16 @@ export class UIBrewHelper {
    * @param _uuid - the uuid of the bean, preparation or mill
    * @param type - bean, preparation, mill
    */
-  public async showAssociatedBrews(_uuid: string, _type: string) {
+  /**
+   * The brews of a bean, grinder, method or water; those of a grinder may
+   * be narrowed to a bean, preparation and burrs, named by `label` on the
+   * chip that removes the narrowing.
+   */
+  public async showAssociatedBrews(
+    _uuid: string,
+    _type: string,
+    narrowed?: { narrowing: BrewNarrowing; label: string },
+  ) {
     const name = this.entriesOf(_type)().find(
       (entry) => entry.config.uuid === _uuid,
     )?.name;
@@ -851,6 +850,9 @@ export class UIBrewHelper {
       componentProps: {
         uuid: _uuid,
         type: _type,
+        ...(narrowed
+          ? { narrowing: narrowed.narrowing, narrowLabel: narrowed.label }
+          : {}),
       },
       // The title only says "Brews"; a screen reader tells whose they are.
       htmlAttributes:
@@ -879,6 +881,8 @@ export class UIBrewHelper {
         return this.injector.get(MillStore).entries;
       case 'water':
         return this.injector.get(WaterStore).entries;
+      case 'vessel':
+        return this.injector.get(VesselStore).entries;
       default:
         return this.injector.get(BeanStore).entries;
     }

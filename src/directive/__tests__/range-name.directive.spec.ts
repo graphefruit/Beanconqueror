@@ -14,6 +14,8 @@ import {
   NG_VALUE_ACCESSOR,
 } from '@angular/forms';
 
+import type { RangeValue } from '@ionic/angular';
+
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { LIVE_REGION, LiveRegion } from '../../services/a11y/live-region';
@@ -27,7 +29,6 @@ import {
   DRAG_SETTLE_MS,
   movedKnob,
   RangeNameDirective,
-  RangeValue,
   rangeValueText,
   steppedRangeValue,
 } from '../range-name.directive';

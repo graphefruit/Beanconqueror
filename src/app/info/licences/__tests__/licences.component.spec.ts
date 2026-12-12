@@ -44,7 +44,7 @@ describe('LicencesComponent', () => {
   }
 
   it('lists every licence with its title as a heading and its text closed', () => {
-    expect(cards().length).toBe(16);
+    expect(cards().length).toBe(15);
     expect(cards()[0].querySelector('h2').textContent.trim()).toBe(
       'Ionic Framework',
     );

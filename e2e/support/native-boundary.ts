@@ -7,7 +7,7 @@
  * plugin proxy without touching app code or switching the platform away from `web`:
  * - unmocked plugins keep their real web implementation; calls are only recorded;
  * - mocked plugins are answered by the Node-side `native` fixture through `__bqNativeCall`.
- * Cordova plugins are plain globals (`ble`, `NfcPlugin`, …); reads of the listed ones are recorded.
+ * Cordova plugins are plain globals (`ble`, …); reads of the listed ones are recorded.
  */
 export function installNativeBoundary(config: {
   tracedCordovaGlobals: string[];

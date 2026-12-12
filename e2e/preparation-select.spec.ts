@@ -15,14 +15,13 @@ import { readStoredValue } from './support/stored-values';
 
 /**
  * Characterization of choosing a preparation method as it works today: the chooser of the brew
- * form (one current method) and the one of the brew filter (several methods). Both list the
- * methods in the order of the page; the brew filter sorts the methods the app keeps in memory by
- * language for its chooser, which the preparation page, reading the stored methods, does not
- * follow.
+ * form (one current method) and the one of the brew filter (several methods). The brew form
+ * lists the methods as the preparation page does and starts with the first; the brew filter sorts
+ * them by language.
  */
 
 const methodSelect = (page: Page) =>
-  page.getByRole('button', { name: /^Preparation method, / });
+  page.getByRole('button', { name: /^Preparation, / });
 
 const chooser = (page: Page) => page.locator('preparation-modal-select');
 
@@ -44,10 +43,12 @@ async function openBrewFilterChooser(page: Page): Promise<void> {
     .getByRole('button', { name: 'Filter brews' })
     .filter({ visible: true })
     .click();
-  await expect(page.locator('ion-select[preparation-overlay]')).toBeVisible();
-  await page.locator('ion-select[preparation-overlay]').click();
   await expect(
-    page.getByRole('dialog', { name: 'Select preparation methods' }),
+    page.locator('ion-select[appentitypicker="preparation"]'),
+  ).toBeVisible();
+  await page.locator('ion-select[appentitypicker="preparation"]').click();
+  await expect(
+    page.getByRole('dialog', { name: 'Select preparations' }),
   ).toBeVisible();
 }
 
@@ -59,34 +60,34 @@ test('the brew form offers the current methods with their last use', async ({
   await openBrewFormChooser(page);
 
   await expect(
-    page.getByRole('dialog', { name: 'Select preparation method' }),
+    page.getByRole('dialog', { name: 'Select preparation' }),
   ).toBeVisible();
   // No archive tab: the brew form leaves the archived methods out.
   await expect(chooser(page).getByRole('tab')).toHaveCount(1);
   await expect(chooser(page).getByRole('tab')).toHaveAccessibleName('Current');
   const radios = chooser(page).getByRole('radio');
   await expect(radios).toHaveCount(3);
-  // As stored, like the page.
+  // As the page lists them: used last first.
   for (const [i, name] of [
-    'V60 Last used: 26.02.2026',
     'Espresso machine Last used: 28.02.2026',
+    'V60 Last used: 26.02.2026',
     'Äthiopische Jebena Last used: -',
   ].entries()) {
     await expect(radios.nth(i)).toHaveAccessibleName(name);
   }
-  // The form starts with the first method by language.
+  // The form starts with the first method of the list.
   await expect(
-    chooser(page).getByRole('radio', { name: /^Äthiopische Jebena/ }),
+    chooser(page).getByRole('radio', { name: /^Espresso machine/ }),
   ).toBeChecked();
 
   // Cancel keeps the method.
   await chooser(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(chooser(page)).toHaveCount(0);
   await expect(methodSelect(page)).toHaveAccessibleName(
-    `Preparation method, ${PREPARATIONS.jebena}`,
+    `Preparation, ${PREPARATIONS.espresso}`,
   );
 
-  await chooseInBrewSelect(page, 'Preparation method', PREPARATIONS.v60);
+  await chooseInBrewSelect(page, 'Preparation', PREPARATIONS.v60);
   await saveBrew(page);
   const brews =
     (await readStoredValue<
@@ -111,11 +112,11 @@ test('the brew form chooser follows the sort of the page', async ({ page }) => {
   );
   await openBrewFormChooser(page);
 
-  // By character code, as on the page: "Ä" comes last.
+  // By name in the language, as on the page.
   await expect(chooser(page).locator('.choice-label')).toHaveText([
+    PREPARATIONS.jebena,
     PREPARATIONS.espresso,
     PREPARATIONS.v60,
-    PREPARATIONS.jebena,
   ]);
 });
 
@@ -146,7 +147,7 @@ test('the brew filter chooses several methods and leaves them sorted by language
   await expect(chooser(page)).toHaveCount(0);
 
   // The names follow the list, not the order of the taps.
-  const field = page.locator('ion-select[preparation-overlay]');
+  const field = page.locator('ion-select[appentitypicker="preparation"]');
   await expect(field).toContainText(
     `${PREPARATIONS.jebena}, ${PREPARATIONS.v60}`,
   );
@@ -178,9 +179,9 @@ test('the brew filter chooses several methods and leaves them sorted by language
       seededPreparation(data, PREPARATIONS.v60).config.uuid,
     ]);
 
-  // The page reads the stored methods: unsorted, it keeps their stored order.
+  // The page reads the stored methods, used last first.
   await openPreparationPage(page);
   await expect
     .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.v60, PREPARATIONS.espresso, PREPARATIONS.jebena]);
+    .toEqual([PREPARATIONS.espresso, PREPARATIONS.v60, PREPARATIONS.jebena]);
 });

@@ -1,7 +1,6 @@
 import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 
-
 /**
  * Convert a BEAN_MIX_ENUM value to its key string for UI compatibility.
  * The UI constructs translation keys like "BEAN_MIX_" + beanMix,
@@ -31,5 +30,3 @@ export function roastingTypeToKeyString(
   }
   return 'UNKNOWN' as BEAN_ROASTING_TYPE_ENUM;
 }
-
-

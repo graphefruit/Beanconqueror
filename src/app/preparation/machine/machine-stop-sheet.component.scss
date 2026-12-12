@@ -1,0 +1,79 @@
+// 16 between the cards of the sheet, as in the frame.
+app-lag-card.m-gap,
+.m-card.m-gap {
+  margin-top: var(--bq-space-4);
+}
+
+// ✕ stays a touch target wide at any text size (Ionic pads it in rem), so
+// the title has the rest of the head.
+ion-buttons[slot='start'] {
+  flex: none;
+
+  ion-button {
+    --padding-start: 0;
+    --padding-end: 0;
+    width: var(--bq-touch-target);
+  }
+}
+
+// The title beside ✕, wrapping instead of being cut (ion-title would cut it
+// at large text sizes), with the mode as the line below it.
+.m-sheet-title {
+  padding: var(--bq-space-2) var(--bq-space-3) var(--bq-space-2)
+    var(--bq-space-1);
+  font-size: var(--bq-type-subhead);
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+  overflow-wrap: break-word;
+}
+
+// The mode under the title of the sheet, as the line under a page title.
+.mode {
+  display: block;
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.stepper:focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: calc(-1 * var(--bq-focus-ring-width));
+}
+
+// A warning in the text colour with its symbol (V5 T7 point 11), no box.
+.warn {
+  color: var(--bq-text-primary);
+
+  ion-icon {
+    vertical-align: text-bottom;
+    color: var(--bq-warn);
+  }
+}
+
+// When the weight applies for new brews, under its stepper.
+.note {
+  margin: var(--bq-space-1) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// The volume beside its name, bold and on its first line (V5 T7 point 11);
+// at large text sizes it moves below the name instead of off the card.
+.m-row.volume {
+  align-items: flex-start;
+
+  .m-texts {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  .ml {
+    flex: none;
+    margin-inline-start: auto;
+    font-weight: 600;
+  }
+}

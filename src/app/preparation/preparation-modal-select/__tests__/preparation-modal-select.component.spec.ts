@@ -90,7 +90,7 @@ describe('PreparationModalSelectComponent', () => {
       ).textContent?.trim(),
     );
 
-  it('lists the current methods in the order of the page with their last use, following the stores', async () => {
+  it('lists the current methods in the order of the method list with their last use, following the stores', async () => {
     byPreparation.set(
       new Map([
         [
@@ -104,12 +104,13 @@ describe('PreparationModalSelectComponent', () => {
     const fixture = await render({ selectedValues: ['aeropress'] });
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(labels(element)).toEqual(['V60', 'Aeropress']);
+    // Used last first, as the method list sorts without a sort of its own.
+    expect(labels(element)).toEqual(['Aeropress', 'V60']);
     expect(
       [...element.querySelectorAll('ion-radio p')].map((line) =>
         line.textContent?.replace(/\s+/g, ' ').trim(),
       ),
-    ).toEqual(['Last used: -', 'Last used: 28.02.2026']);
+    ).toEqual(['Last used: 28.02.2026', 'Last used: -']);
     // Screen readers hear the method and its machine, not the icon.
     expect(
       element

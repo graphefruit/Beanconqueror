@@ -23,15 +23,16 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Bean } from '../../../classes/bean/bean';
+import { EntityPickerDirective } from '../../../directive/entity-picker.directive';
 import { PickerFieldDirective } from '../../../directive/picker-field.directive';
 import { PreventCharacterDirective } from '../../../directive/prevent-character.directive';
 import { RemoveEmptyNumberDirective } from '../../../directive/remove-empty-number.directive';
-import { RoastingMachineOverlayDirective } from '../../../directive/roasting-machine-overlay.directive';
 import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { TransformDateDirective } from '../../../directive/transform-date';
 import { IBeanRoastInformation } from '../../../interfaces/bean/iBeanRoastInformation';
 import { DatetimePopoverComponent } from '../../../popover/datetime-popover/datetime-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { ScaleSwitch } from '../../../services/scale-switch.service';
 import {
   roastSeconds,
   roastTimeOfDay,
@@ -68,7 +69,7 @@ type TimeField = 'roast_length' | 'first_crack_minute' | 'second_crack_minute';
     PreventCharacterDirective,
     RemoveEmptyNumberDirective,
     TransformDateDirective,
-    RoastingMachineOverlayDirective,
+    EntityPickerDirective,
     TranslatePipe,
     IonCard,
     IonItem,
@@ -118,6 +119,8 @@ export class BeanRoastInformationComponent {
   private timePickerShown = false;
 
   constructor() {
+    // With two scales one is connected for weighing beans when none is.
+    inject(ScaleSwitch).forBeans();
     this.bleManager
       .attachOnEvent()
       .pipe(takeUntilDestroyed())

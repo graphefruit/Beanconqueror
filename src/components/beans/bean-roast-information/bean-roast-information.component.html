@@ -9,8 +9,8 @@
     <ion-input pickerField label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.ROAST_LENGTH" | translate}}' readonly (click)="chooseTime($event,'roast_length');" [data]="times().roast_length"  [transform-date] displayFormat="H:mm:ss"  />
   </ion-item>
   <ion-item>
-    <ion-select label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.ROASTER_MACHINE" | translate}}' [formControl]="form.controls.roaster_machine" roasting-machine-overlay
-    [show-finished]="true" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.ROASTER_MACHINE' | translate}}" />
+    <ion-select label-placement="stacked" label='{{"ROASTING_SECTION.BEAN.ROASTER_MACHINE" | translate}}' [formControl]="form.controls.roaster_machine" appEntityPicker="roasting-machine"
+    [showFinished]="true" placeholder="{{'ROASTING_SECTION.BEAN.PLACE_HOLDER.ROASTER_MACHINE' | translate}}" />
 
   </ion-item>
   <ion-item>

@@ -20,6 +20,7 @@ import { ROASTS_ENUM } from '../../../../enums/beans/roasts';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { VALUE_PICKER_PORT } from '../../../../services/ports/value-picker-port';
+import { ScaleSwitch } from '../../../../services/scale-switch.service';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { FakeValuePickerPort } from '../../../../test-utils/fake-value-picker-port';
@@ -36,7 +37,9 @@ describe('BeanGeneralInformationComponent', () => {
   let bleEvents: Subject<unknown>;
   let storedBeans: ReturnType<typeof signal<readonly Partial<Bean>[]>>;
 
+  let forBeans: jasmine.Spy;
   beforeEach(() => {
+    forBeans = jasmine.createSpy('forBeans');
     // Only the fields a test shows play a part.
     settings = new Settings();
     for (const key of Object.keys(settings.bean_manage_parameters)) {
@@ -59,6 +62,10 @@ describe('BeanGeneralInformationComponent', () => {
         { provide: Platform, useValue: { is: () => onDevice } },
         { provide: SettingsStore, useValue: { settings: () => settings } },
         { provide: BeanStore, useValue: { entries: storedBeans } },
+        {
+          provide: ScaleSwitch,
+          useValue: { forBeans: forBeans },
+        },
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: {

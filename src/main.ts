@@ -21,16 +21,22 @@ import { provideAppStorage } from './classes/angular/app-storage';
 import { changeDetectionProviders } from './classes/angular/check-no-changes';
 import { provideErrorReporting } from './classes/angular/error-reporting';
 import { showStartFailure } from './classes/angular/start-failure';
+import { followAndroidTextZoom } from './classes/angular/text-scale';
 import { environment } from './environments/environment';
+import { AttachmentManifestService } from './services/attachmentManifest/attachment-manifest.service';
+import { PHOTO_REFERENCES } from './services/attachmentManifest/photo-references';
 import { NonEmptyTranslateLoader } from './services/translate/non-empty-translate-loader';
 
 if (environment.production) {
   enableProdMode();
 }
 
+followAndroidTextZoom(window);
+
 bootstrapApplication(AppComponent, {
   providers: [
     provideAppStorage(),
+    { provide: PHOTO_REFERENCES, useExisting: AttachmentManifestService },
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideErrorReporting(),
     provideHttpClient(withXhr(), withInterceptorsFromDi()),
@@ -50,6 +56,7 @@ bootstrapApplication(AppComponent, {
       swipeBackEnabled: true,
       animated: true,
       rippleEffect: false,
+      haptics: false, // HapticService turns them on with the app's haptic setting
       useSetInputAPI: true, // required for modern signal-based input() in modals. See https://github.com/ionic-team/ionic-framework/issues/28876
     }),
   ],

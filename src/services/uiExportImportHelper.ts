@@ -3,6 +3,7 @@ import { inject, Injector, Service } from '@angular/core';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { Directory } from '@capacitor/filesystem';
+import { TranslateService } from '@ngx-translate/core';
 /**
  * Handles every helping functionalities
  */
@@ -17,6 +18,7 @@ import {
 } from '@zip.js/zip.js';
 import * as zip from '@zip.js/zip.js';
 import moment from 'moment';
+import { firstValueFrom } from 'rxjs';
 
 import { CHANGE_TRACKED_COLLECTIONS } from '../classes/changeTracking/changeTracking';
 import {
@@ -31,6 +33,7 @@ import {
 } from '../interfaces/changeTracking/iRestoreNote';
 import { DataCorruptionFoundComponent } from '../popover/data-corruption-found/data-corruption-found.component';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
+import { storedLanguage } from '../stores/settings/settings-rules';
 import {
   AttachmentExportService,
   ExportFolder,
@@ -239,7 +242,7 @@ export class UIExportImportHelper {
   /**
    *
    */
-  private isAppReady: number = -1;
+  private isAppReady = -1;
 
   /**
    * Set when the internal backup was to be restored at start-up, but was
@@ -471,6 +474,36 @@ export class UIExportImportHelper {
   }
 
   /**
+   * Writes all data into a backup file before a change of many brews:
+   * deleting an entry together with its brews, merging or splitting
+   * grinders. Resolves false when the data could not be read or the file not
+   * written; the caller then changes nothing. True in the browser, where no
+   * file can be written.
+   */
+  public async writeBackupBeforeChange(): Promise<boolean> {
+    if (!this.preImportBackup.isAvailable()) {
+      this.uiLog.info(
+        'Backup before change - skipped, there is no file system in the browser',
+      );
+      return true;
+    }
+    try {
+      const written = await this.preImportBackup.writeBeforeChange(
+        await this.buildExportZIP((await this.uiStorage.readValues()).values),
+      );
+      this.uiLog.log(`Backup before change - written to ${written}`);
+      await this.preImportBackup.removeOldBackups(written);
+      return true;
+    } catch (ex) {
+      this.uiLog.error(
+        'Backup before change - could not be written, nothing is changed',
+        ex,
+      );
+      return false;
+    }
+  }
+
+  /**
    * Writes the zip of the data together with every photo and flow profile
    * file into `_folder`; see AttachmentExportService.
    */
@@ -593,7 +626,7 @@ export class UIExportImportHelper {
 
     const generalWriter = new TextWriter();
     const generalImportText = await foundGeneralEntry.getData(generalWriter);
-    let importJSONData = JSON.parse(generalImportText);
+    const importJSONData = JSON.parse(generalImportText);
 
     // handle chunked import data
     for (const c of EXPORT_CHUNKING_CONFIG) {
@@ -629,7 +662,8 @@ export class UIExportImportHelper {
   }> {
     const parsedJSON: any = await this.readBackupZIPFile();
 
-    let isAutomaticBackup: boolean = false;
+    //const biggestAutomaticBackupFileContent = await this.__getBiggestAutomaticBackupFileContent();
+    const isAutomaticBackup = false;
     let fileData: any;
     this.uiLog.log(
       '__getBiggerFileBackupOrAutomatic - Get backup and automatic backup and check besides',
@@ -690,7 +724,7 @@ export class UIExportImportHelper {
         // counted the same way (UIStorage.hasCorruptedData), so copies it
         // still stores before the cleanup do not hide a lost entry either.
         await this.uiStorage.removeDuplicateEntries(fileData);
-        let importBackup: boolean = false;
+        let importBackup = false;
         if (!hasData && isAutomaticBackup === false) {
           /**We don't have any data, so we import the latest file data
            * But we just import the latest backup file data, and not the latest automatic backup, because we sort by biggest size.
@@ -789,6 +823,7 @@ export class UIExportImportHelper {
     _actualUIStorageDataObj: BackupCounts | undefined,
     _backupDataObj: BackupEntries,
   ) {
+    await this.__useStoredLanguage();
     const modal = await this.modalController.create({
       component: DataCorruptionFoundComponent,
       id: DataCorruptionFoundComponent.POPOVER_ID,
@@ -807,6 +842,23 @@ export class UIExportImportHelper {
       return true;
     }
     return false;
+  }
+
+  /**
+   * The check runs at the start before the settings are loaded and their
+   * language is in use, so the dialog would be in English. If the language
+   * cannot be read or loaded, it stays English.
+   */
+  private async __useStoredLanguage(): Promise<void> {
+    try {
+      const language = storedLanguage(await this.uiStorage.get('SETTINGS'));
+      const translate = this.injector.get(TranslateService);
+      if (language && language !== translate.getCurrentLang()) {
+        await firstValueFrom(translate.use(language));
+      }
+    } catch (ex) {
+      this.uiLog.log('Data corruption - language could not be set', ex);
+    }
   }
 
   public async checkBackup(): Promise<void> {

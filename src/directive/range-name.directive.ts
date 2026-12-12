@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
+import type { RangeValue } from '@ionic/angular';
+
 import { TranslateService } from '@ngx-translate/core';
 
 import { Announcer } from '../services/a11y/announcer.service';
@@ -23,9 +25,6 @@ type RangeElement = HTMLElement & {
   max?: number | string;
   componentOnReady?: () => Promise<unknown>;
 };
-
-/** The value of an ion-range: a number, or both ends with two knobs. */
-export type RangeValue = number | { lower: number; upper: number };
 
 /** Keys that move a knob by key steps, and by how many. */
 const KEY_STEPS: Readonly<Record<string, number>> = {
@@ -92,15 +91,19 @@ export function steppedRangeValue(
 /**
  * What a screen reader says for a knob at `value`: the number in the format
  * of `language`, with the unit shown next to the slider, e.g. "1,5 g/s".
+ * `allDecimals`: every decimal of the step, also trailing zeros ("36,0").
  */
 export function rangeValueText(
   value: number,
   step: number | undefined,
   unit: string,
   language: string,
+  allDecimals = false,
 ): string {
+  const max = Math.min(stepDecimals(step ?? 1), 3);
   const number = numberText(value, language, {
-    max: Math.min(stepDecimals(step ?? 1), 3),
+    max,
+    min: allDecimals ? max : 0,
   });
   return unit ? `${number} ${unit}` : number;
 }

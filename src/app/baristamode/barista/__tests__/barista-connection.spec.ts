@@ -1,5 +1,6 @@
 import { Component, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { ModalController, NavController, Platform } from '@ionic/angular';
 
@@ -7,6 +8,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
+import { BluetoothTypes } from '../../../../classes/devices/types';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
@@ -41,6 +43,7 @@ class BrewBrewingStubComponent {
 }
 
 interface FakeScale {
+  device_id?: string;
   flowChange: Subject<{ actual: number }>;
   tare: jasmine.Spy;
 }
@@ -56,6 +59,7 @@ describe('BaristaPage connections', () => {
   let announce: jasmine.Spy;
   let settings: Settings;
   let showMessage: jasmine.Spy;
+  let queryParams: Record<string, string>;
 
   function text(): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -93,6 +97,7 @@ describe('BaristaPage connections', () => {
   beforeEach(() => {
     machineOnline = false;
     onDevice = false;
+    queryParams = {};
     scale = undefined;
     bluetoothEvents = new Subject();
     announce = jasmine.createSpy('announce').and.returnValue(true);
@@ -108,6 +113,16 @@ describe('BaristaPage connections', () => {
       imports: [TranslateModule.forRoot()],
       providers: [
         { provide: Platform, useValue: { is: () => onDevice } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              get queryParamMap() {
+                return convertToParamMap(queryParams);
+              },
+            },
+          },
+        },
         { provide: NavController, useValue: {} },
         {
           provide: CoffeeBluetoothDevicesService,
@@ -158,6 +173,13 @@ describe('BaristaPage connections', () => {
                   connectedPreparationDevice: { type: 'SANREMO_YOU' },
                 }),
               ),
+              ingestPreparation(
+                JSON.stringify({
+                  config: { uuid: 'second' },
+                  type: PREPARATION_TYPES.SANREMO_YOU,
+                  connectedPreparationDevice: { type: 'SANREMO_YOU' },
+                }),
+              ),
             ]),
           },
         },
@@ -190,6 +212,14 @@ describe('BaristaPage connections', () => {
     expect([page.data.bean, page.data.method_of_preparation, page.data.mill])
       .withContext('bean, machine, grinder')
       .toEqual(['bean', 'you', 'mill']);
+  });
+
+  it('starts a shot with the machine of the method it was opened from', async () => {
+    queryParams = { preparation: 'second' };
+
+    await open();
+
+    expect(page.data.method_of_preparation).toBe('second');
   });
 
   it('follows the machine with its chip, the reconnect card and the brew card under OnPush', async () => {
@@ -249,6 +279,7 @@ describe('BaristaPage connections', () => {
     };
     const preparationDeviceEl = {
       preparationDevice: undefined as typeof device | undefined,
+      ngOnDestroy: () => Promise.resolve(),
       instancePreparationDevice: jasmine
         .createSpy('instancePreparationDevice')
         .and.callFake(() => {
@@ -283,6 +314,24 @@ describe('BaristaPage connections', () => {
     expect(text()).toContain('WIFI_SIGNAL_STRENGTH:\u00a0-60');
   });
 
+  it('gives the machine back to the method when it is left, without closing a shared socket', async () => {
+    await open();
+    const disconnectSocket = jasmine.createSpy('disconnectSocket');
+    const giveBack = jasmine.createSpy('ngOnDestroy').and.resolveTo();
+    page.brewBrewing = {
+      brewBrewingPreparationDeviceEl: {
+        preparationDevice: { disconnectSocket },
+        ngOnDestroy: giveBack,
+      },
+      ngOnDestroy: () => undefined,
+    } as unknown as BrewBrewingComponent;
+
+    fixture.destroy();
+
+    expect(giveBack).toHaveBeenCalledTimes(1);
+    expect(disconnectSocket).not.toHaveBeenCalled();
+  });
+
   it('follows the scale with its chip and listens to its weight while connected', async () => {
     onDevice = true;
     await open();
@@ -291,7 +340,22 @@ describe('BaristaPage connections', () => {
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: DISCONNECTED',
     );
 
-    scale = { flowChange: new Subject(), tare: jasmine.createSpy('tare') };
+    settings.known_bluetooth_devices = [
+      {
+        kind: BluetoothTypes.SCALE,
+        type: 'LUNAR',
+        id: 'scale',
+        name: 'Pearl',
+        label: '',
+        last_connected: 0,
+        platform: '',
+      },
+    ];
+    scale = {
+      device_id: 'scale',
+      flowChange: new Subject(),
+      tare: jasmine.createSpy('tare'),
+    };
     bluetoothEvents.next(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
     fixture.detectChanges();
 
@@ -299,8 +363,9 @@ describe('BaristaPage connections', () => {
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: CONNECTED',
     );
     expect(scale.flowChange.observed).toBeTrue();
-    expect(announce).toHaveBeenCalledWith(
-      'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: CONNECTED',
+    // Said as the scale row and the connection message say it, so it is heard once.
+    expect(announce).toHaveBeenCalledOnceWith(
+      'Pearl, BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
     );
 
     const connected = scale;
