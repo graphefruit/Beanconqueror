@@ -1,6 +1,7 @@
 import type uPlot from 'uplot';
 
 import type { ChartAnnotation, MarkId } from '../brew-chart-port';
+import { graphFontPx, graphShortLabels } from '../graph-text';
 import { valueBoxes } from '../inset-axes';
 import {
   pixelRatio,
@@ -8,7 +9,10 @@ import {
   type UplotOverlayState,
 } from './uplot-plugin';
 
-/** CSS pixels at scale 1. */
+/**
+ * CSS pixels at scale 1. The graph's text size sets the scale, so the
+ * labels, their padding and gaps grow with it.
+ */
 const FONT_PX = 11;
 const PAD_X = 4;
 const LABEL_H = 15;
@@ -40,6 +44,21 @@ const MARK_COLOURS = {
 
 function font(bold: boolean, scale: number): string {
   return `${bold ? '600 ' : ''}${FONT_PX * scale}px ${FONT}`;
+}
+
+/** The water drop of the app's first drip button, 13 by 17 at (4, 1). */
+const DROP_PATH =
+  'M11.734,1.744a1.616,1.616,0,0,0-2.477,0C7.373,3.989,4,8.445,4,11.587a6.5,6.5,0,1,0,12.992,0C16.992,8.445,13.619,3.989,11.734,1.744Z';
+let dropPath: Path2D | null = null;
+
+/** The labels at a large text size: short forms, a symbol's label empty. */
+export function shortMarks(
+  marks: readonly ChartAnnotation[],
+): ChartAnnotation[] {
+  return marks.map((mark) => ({
+    ...mark,
+    label: mark.symbol ? '' : (mark.short ?? mark.label),
+  }));
 }
 
 /** The plot area in CSS pixels. */
@@ -271,6 +290,8 @@ export class BrewMarksPlugin implements UplotOverlayPlugin {
   private state: UplotOverlayState | null = null;
   /** CSS pixels at scale 1, by weight and text. */
   private readonly widths = new Map<string, number>();
+  private shortFor: readonly ChartAnnotation[] | null = null;
+  private short: ChartAnnotation[] = [];
 
   public apply(state: UplotOverlayState): void {
     this.state = state;
@@ -288,21 +309,23 @@ export class BrewMarksPlugin implements UplotOverlayPlugin {
     }
     const ratio = pixelRatio(u);
     const { left, top, width, height } = u.bbox;
+    const k = state.k ?? 1;
+    const size = (k * graphFontPx(state.textScale)) / FONT_PX;
     const weight = u.axes.find((axis) => axis.scale === 'weight');
     const max = u.scales.weight?.max;
     const inset =
       weight?.show && typeof max === 'number'
-        ? this.textWidth(u.ctx, String(Math.round(max)), false, ratio) +
-          AXIS_GAP
+        ? this.textWidth(u.ctx, String(Math.round(max)), false, ratio) * size +
+          AXIS_GAP * k
         : 0;
     return placeMarks(
-      state.annotations,
+      this.shown(state),
       {
         left: left / ratio,
         top: top / ratio,
         width: width / ratio,
         height: height / ratio,
-        inset: inset * (state.k ?? 1),
+        inset,
       },
       (t) => u.valToPos(t, 'x', true) / ratio,
       (mark) => {
@@ -311,10 +334,22 @@ export class BrewMarksPlugin implements UplotOverlayPlugin {
           ? u.valToPos(mark.y ?? 0, scale, true) / ratio
           : null;
       },
-      (text, bold) => this.textWidth(u.ctx, text, bold, ratio),
-      state.k ?? 1,
+      (text, bold) =>
+        text ? this.textWidth(u.ctx, text, bold, ratio) : FONT_PX,
+      size,
       valueBoxes(u),
     );
+  }
+
+  private shown(state: UplotOverlayState): readonly ChartAnnotation[] {
+    if (!graphShortLabels(state.textScale)) {
+      return state.annotations;
+    }
+    if (this.shortFor !== state.annotations) {
+      this.shortFor = state.annotations;
+      this.short = shortMarks(state.annotations);
+    }
+    return this.short;
   }
 
   private textWidth(
@@ -340,8 +375,10 @@ export class BrewMarksPlugin implements UplotOverlayPlugin {
     if (placed.length === 0) {
       return;
     }
+    const k = this.state?.k ?? 1;
     const look: Look = {
-      k: this.state?.k ?? 1,
+      k,
+      text: (k * graphFontPx(this.state?.textScale)) / FONT_PX,
       r: pixelRatio(u),
       colours: MARK_COLOURS[this.state?.dark ? 'dark' : 'light'],
     };
@@ -359,6 +396,8 @@ export class BrewMarksPlugin implements UplotOverlayPlugin {
 interface Look {
   /** Size factor of a picture. */
   k: number;
+  /** Size factor of the labels: the picture's and the text size's. */
+  text: number;
   /** Canvas pixels per CSS pixel. */
   r: number;
   colours: (typeof MARK_COLOURS)['light' | 'dark'];
@@ -404,12 +443,16 @@ function drawLines(u: uPlot, placed: readonly PlacedMark[], look: Look): void {
   }
 }
 
-/** Labels on a ground; a tappable one in the accent colour, semibold. */
+/**
+ * Labels on a ground in the colour of the lines; a tappable one, text or
+ * symbol, in the accent colour, its text semibold.
+ */
 function drawLabels(
   ctx: CanvasRenderingContext2D,
   placed: readonly PlacedMark[],
-  { k, r, colours }: Look,
+  look: Look,
 ): void {
+  const { text: k, r, colours } = look;
   const labelled = placed.filter(
     (p): p is PlacedMark & { label: LabelBox } => !!p.label,
   );
@@ -421,14 +464,36 @@ function drawLabels(
   // uPlot leaves the alignment of the last axis it drew on the context.
   ctx.textAlign = 'left';
   for (const { mark, label } of labelled) {
-    ctx.font = font(!!mark.tappable, k * r);
     ctx.fillStyle = mark.tappable ? colours.accent : colours.line;
+    if (!mark.label && mark.symbol) {
+      drawDrop(ctx, label, look);
+      continue;
+    }
+    ctx.font = font(!!mark.tappable, k * r);
     ctx.fillText(
       mark.label,
       (label.x + PAD_X * k) * r,
       (label.y + label.h / 2) * r,
     );
   }
+}
+
+/** The drop, as high as the text, in the middle of its label, in the fill colour set. */
+function drawDrop(
+  ctx: CanvasRenderingContext2D,
+  box: LabelBox,
+  { text, r }: Look,
+): void {
+  dropPath ??= new Path2D(DROP_PATH);
+  const s = (FONT_PX * text * r) / 17;
+  ctx.save();
+  ctx.translate(
+    (box.x + box.w / 2) * r - 10.5 * s,
+    (box.y + box.h / 2) * r - 9.6 * s,
+  );
+  ctx.scale(s, s);
+  ctx.fill(dropPath);
+  ctx.restore();
 }
 
 /** The tap box of a mark on `u` in CSS pixels of its canvas, or null. */

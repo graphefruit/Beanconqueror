@@ -112,10 +112,14 @@ export function brewMarks(
   );
   if (bloom > 0) {
     const label = t('BREW_DATA_COFFEE_BLOOMING_TIME');
+    const espresso = style === PREPARATION_STYLE_TYPE.ESPRESSO;
+    const short = t(
+      espresso ? 'GRAPH_MARK_PREINFUSION_SHORT' : 'GRAPH_MARK_BLOOM_SHORT',
+    );
     marks.push(
-      style === PREPARATION_STYLE_TYPE.ESPRESSO
-        ? { id: 'bloom', kind: 'range', t: 0, t2: bloom, label }
-        : { id: 'bloom', kind: 'vline', t: bloom, label },
+      espresso
+        ? { id: 'bloom', kind: 'range', t: 0, t2: bloom, label, short }
+        : { id: 'bloom', kind: 'vline', t: bloom, label, short },
     );
   }
   const drip = seconds(
@@ -128,19 +132,20 @@ export function brewMarks(
       kind: 'vline',
       t: drip,
       label: t('BREW_DATA_COFFEE_FIRST_DRIP_TIME'),
+      symbol: 'drop',
       ...(options.firstDripTappable ? { tappable: true } : {}),
     });
   }
   const target = brewTargetWeight(brew.preparationDeviceBrew, options);
   if (target !== undefined) {
+    const weight = numberText(target, language, { min: 1, max: 1 });
     marks.push({
       id: 'target',
       kind: 'hline',
       y: target,
       axisId: 'weight',
-      label: t('GRAPH_MARK_STOP_AT_WEIGHT', {
-        weight: numberText(target, language, { min: 1, max: 1 }),
-      }),
+      label: t('GRAPH_MARK_STOP_AT_WEIGHT', { weight }),
+      short: t('GRAPH_MARK_STOP_SHORT', { weight }),
     });
   }
   return marks;
