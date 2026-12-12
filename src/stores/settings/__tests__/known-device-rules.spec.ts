@@ -370,6 +370,31 @@ describe('known Bluetooth devices', () => {
       expect(ids).not.toContain(`S${MAX_KNOWN_DEVICES_PER_KIND - 2}`);
     });
 
+    it('never drops a scale with a role for the limit', () => {
+      const before = Array.from(
+        { length: MAX_KNOWN_DEVICES_PER_KIND },
+        (_, i) => known({ id: `S${i}`, last_connected: NOW - 1000 - i }),
+      );
+      const oldest = `S${MAX_KNOWN_DEVICES_PER_KIND - 1}`;
+      const second = `S${MAX_KNOWN_DEVICES_PER_KIND - 2}`;
+
+      const list = withConnected(before, connected({ id: 'NEW' }), NOW, {
+        ...NO_ACTIVE,
+        scale_id: oldest,
+        scale_setups: [
+          { id: oldest, role: 'all' },
+          { id: second.toLowerCase(), role: 'filter' },
+        ],
+      });
+
+      const ids = list.map((d) => d.id);
+      expect(ids.length).toBe(MAX_KNOWN_DEVICES_PER_KIND);
+      expect(ids).toContain(oldest);
+      expect(ids).toContain(second);
+      expect(ids).toContain('NEW');
+      expect(ids).not.toContain(`S${MAX_KNOWN_DEVICES_PER_KIND - 3}`);
+    });
+
     it('replaces an iOS device that came back with a new id', () => {
       const before = [
         known({ id: IOS_ID, platform: 'ios', label: 'Kitchen' }),
@@ -392,6 +417,66 @@ describe('known Bluetooth devices', () => {
         }),
         before[1],
       ]);
+    });
+
+    it('keeps a second iOS scale of the same name apart from the scales in use', () => {
+      const first = known({
+        id: IOS_ID,
+        platform: 'ios',
+        name: 'Decent Scale',
+      });
+      // Adding a second scale: the first one is the scale in use.
+      const added = withConnected(
+        [first],
+        connected({ id: 'SECOND', platform: 'ios', name: 'Decent Scale' }),
+        NOW,
+        { ...NO_ACTIVE, scale_id: IOS_ID },
+      );
+      expect(added.map((d) => d.id)).toEqual([IOS_ID, 'SECOND']);
+
+      // After a restart the first one connects again; both keep their roles.
+      const restarted = withConnected(
+        added.map((d) => ({ ...d, last_connected: NOW - 3600 })),
+        connected({ id: IOS_ID, platform: 'ios', name: 'Decent Scale' }),
+        NOW,
+        {
+          ...NO_ACTIVE,
+          scale_id: 'OTHER-IN-USE',
+          scale_setups: [
+            { id: IOS_ID, role: 'all' },
+            { id: 'SECOND', role: 'espresso' },
+          ],
+        },
+      );
+      expect(restarted.map((d) => d.id)).toEqual([IOS_ID, 'SECOND']);
+      const third = withConnected(
+        added,
+        connected({ id: 'THIRD', platform: 'ios', name: 'Decent Scale' }),
+        NOW,
+        {
+          ...NO_ACTIVE,
+          scale_id: 'THIRD',
+          scale_setups: [
+            { id: IOS_ID, role: 'all' },
+            { id: 'SECOND', role: 'espresso' },
+          ],
+        },
+      );
+      expect(third.map((d) => d.id)).toEqual([IOS_ID, 'SECOND', 'THIRD']);
+    });
+
+    it('still replaces a scale of one role that came back with a new id', () => {
+      const list = withConnected(
+        [known({ id: IOS_ID, platform: 'ios' })],
+        connected({ id: 'NEW-UUID', platform: 'ios' }),
+        NOW,
+        {
+          ...NO_ACTIVE,
+          scale_id: 'NEW-UUID',
+          scale_setups: [{ id: IOS_ID, role: 'all' }],
+        },
+      );
+      expect(list.map((d) => d.id)).toEqual(['NEW-UUID']);
     });
 
     it('keeps two Android devices of the same name apart', () => {
@@ -616,7 +701,7 @@ describe('known Bluetooth devices', () => {
 
   describe('knownDeviceRows', () => {
     const sighting = (fields: Partial<DeviceSighting>): DeviceSighting => ({
-      activeConnected: false,
+      connectedId: '',
       foundIds: [],
       searching: false,
       platform: 'android',
@@ -634,7 +719,7 @@ describe('known Bluetooth devices', () => {
         list,
         BluetoothTypes.SCALE,
         { ...NO_ACTIVE, scale_id: 'a1' },
-        sighting({ activeConnected: true, foundIds: ['A2'] }),
+        sighting({ connectedId: 'A1', foundIds: ['A2'] }),
       );
 
       expect(rows.map((row) => [row.id, row.status, row.active])).toEqual([
@@ -652,6 +737,28 @@ describe('known Bluetooth devices', () => {
         lastConnected: NOW - 60,
         active: false,
       });
+    });
+
+    it('says connected for the scale connected, not for the scale for everything beside it', () => {
+      const rows = knownDeviceRows(
+        list,
+        BluetoothTypes.SCALE,
+        {
+          ...NO_ACTIVE,
+          scale_id: 'A1',
+          scale_setups: [
+            { id: 'A1', role: 'all' },
+            { id: 'A2', role: 'espresso' },
+          ],
+        },
+        sighting({ connectedId: 'a2' }),
+      );
+
+      expect(rows.map((row) => [row.id, row.status, row.active])).toEqual([
+        ['A1', 'not-found', true],
+        ['A2', 'connected', false],
+        [IOS_ID, 'other-phone', false],
+      ]);
     });
 
     it('tells a device not seen yet while searching from one not found', () => {

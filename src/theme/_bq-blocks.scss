@@ -436,6 +436,12 @@ $bq-page: ':where(.bq-page):is(html *)';
       color: var(--bq-text-secondary);
     }
 
+    // The value of a row in the letters of the concept, e.g. "for espresso ·
+    // connected" below the name of a scale (V5 T12: 14).
+    .bq-state.bq-state--value {
+      font-size: var(--bq-type-caption);
+    }
+
     // The inset list clips its rows, so the focus ring sits inside the row,
     // or inside the switch or box that fills it. Ionic raises the native box
     // of a row above the row itself, which would hide a ring on the row; it

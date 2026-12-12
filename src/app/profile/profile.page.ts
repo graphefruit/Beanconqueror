@@ -93,6 +93,11 @@ import {
   DEVICE_PAGE_TITLES,
   DeviceContentComponent,
 } from './devices/device-content.component';
+import {
+  devicePageTitle,
+  DEVICES_PATH,
+  scaleSettingTarget,
+} from './devices/devices';
 import { HubSearchComponent } from './hub-search/hub-search.component';
 import {
   PANE_PAGE_ATTRIBUTE,
@@ -221,7 +226,9 @@ export class ProfilePage {
     if (page === undefined) {
       return GROUP_LABEL_KEYS[this.selected()];
     }
-    return page === 'logs' ? 'NAV_LOGS' : DEVICE_PAGE_TITLES[page];
+    return page === 'logs'
+      ? 'NAV_LOGS'
+      : devicePageTitle(page, this.settings(), DEVICE_PAGE_TITLES);
   });
 
   public readonly query = signal('');
@@ -267,7 +274,7 @@ export class ProfilePage {
     const states: Record<SettingsGroup, StateLine> = {
       geraete: devicesState(
         devicesOverview(settings, this.preparationEntries(), (kind) =>
-          this.deviceState.connected(kind),
+          this.deviceState.connectedId(kind),
         ),
         settings.language,
       ),
@@ -353,21 +360,23 @@ export class ProfilePage {
     if (entry === undefined) {
       return;
     }
-    const path = settingPath(entry);
+    const scale = scaleSettingTarget(id, this.settings());
+    const path = scale ? `${DEVICES_PATH}/${scale.page}` : settingPath(entry);
+    const focus = scale?.control ?? id;
     const page = panePageOf(path);
     if (
       !this.split() ||
       (page === undefined && path !== `${SETTINGS_PATH}/${entry.group}`)
     ) {
-      await this.router.navigate([path], { queryParams: { focus: id } });
+      await this.router.navigate([path], { queryParams: { focus } });
       return;
     }
     this.selected.set(entry.group);
     this.pane.close();
     if (page === undefined) {
-      await this.focusInPane(id);
+      await this.focusInPane(focus);
     } else {
-      this.pane.open(page, id);
+      this.pane.open(page, focus);
     }
   }
 

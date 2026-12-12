@@ -32,20 +32,23 @@ export const CHOSEN_ROLE = 'choose';
 
 /**
  * Opens a sheet that closes with `CHOSEN_ROLE`: as high as its content on a
- * phone, a centred dialog on a tablet. Resolves the chosen value, or
- * undefined when the sheet was closed without one.
+ * phone, a centred dialog on a tablet. `label` names the dialog when its
+ * title alone does not. Resolves the chosen value, or undefined when the
+ * sheet was closed without one.
  */
 export async function openChosen<T>(
   modalController: ModalController,
   tablet: boolean,
   component: Type<unknown>,
   componentProps: Record<string, unknown>,
+  label?: string,
 ): Promise<T | undefined> {
   const modal = await modalController.create({
     component,
     cssClass: 'bq-sheet',
     ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
     componentProps,
+    ...(label ? { htmlAttributes: { 'aria-label': label } } : {}),
   });
   await modal.present();
   const { data, role } = await modal.onWillDismiss<T>();

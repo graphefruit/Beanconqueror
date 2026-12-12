@@ -14,6 +14,7 @@ import { NEVER, of } from 'rxjs';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
+import { BluetoothTypes } from '../../../classes/devices/types';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
@@ -562,6 +563,44 @@ describe('ProfilePage', () => {
     navigate.calls.reset();
     await page.openSetting('no.such.setting');
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('opens a value of the scale for everything on its own page, and on the scale page while none is set up', async () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+      true,
+    );
+    await open().componentInstance.openSetting('scale.commandDelay');
+    expect(navigate).toHaveBeenCalledWith(
+      ['/home/profile/settings/geraete/waage'],
+      { queryParams: { focus: 'scale.commandDelay' } },
+    );
+
+    settings.scale_id = 'S1';
+    settings.scale_setups = [
+      { id: 'S2', role: 'espresso' },
+      { id: 'S1', role: 'all' },
+    ];
+    settings.known_bluetooth_devices = ['S1', 'S2'].map((id) => ({
+      kind: BluetoothTypes.SCALE,
+      type: 'LUNAR',
+      id,
+      name: id,
+      label: '',
+      last_connected: 0,
+      platform: '' as const,
+    }));
+    const page = open().componentInstance;
+    await page.openSetting('scale.stayConnected');
+    expect(navigate).toHaveBeenCalledWith(
+      ['/home/profile/settings/geraete/waage-2'],
+      { queryParams: { focus: 'scale.setup.stayConnected' } },
+    );
+    // What holds for both scales stays on the scale page.
+    await page.openSetting('scale.tareOnOpen');
+    expect(navigate).toHaveBeenCalledWith(
+      ['/home/profile/settings/geraete/waage'],
+      { queryParams: { focus: 'scale.tareOnOpen' } },
+    );
   });
 
   it('opens a search hit beside the hub on a wide tablet', async () => {

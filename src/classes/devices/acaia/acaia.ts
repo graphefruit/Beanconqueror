@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { memoize } from 'lodash';
 
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { setupValues } from '../../../stores/settings/scale-role-rules';
 import { Characteristic } from '../ble.types';
 import { DEBUG } from '../common/constants';
 import { Logger } from '../common/logger';
@@ -94,6 +95,25 @@ class DecoderWorker {
 let HEARTBEAT_INTERVAL = 1000;
 let CONNECTION_MODE: string = 'V2';
 
+/**
+ * The heartbeat and connection mode of the Acaia scale `deviceId`: its own,
+ * else the global setting; the defaults while the settings cannot be read.
+ */
+export function acaiaValuesFor(deviceId: string): {
+  heartbeat: number;
+  mode: string;
+} {
+  try {
+    const values = setupValues(
+      UISettingsStorage.getInstance().getSettings(),
+      deviceId,
+    );
+    return { heartbeat: values.acaiaHeartbeat, mode: values.acaiaMode };
+  } catch {
+    return { heartbeat: 1000, mode: 'V2' };
+  }
+}
+
 export class AcaiaScale {
   private readonly device_id: string;
   private rx_char_uuid: string;
@@ -141,13 +161,9 @@ export class AcaiaScale {
 
     this.logger = new Logger();
 
-    try {
-      // #548
-      const uiSettingsStorage = UISettingsStorage.getInstance();
-      const settingsInst = uiSettingsStorage.getSettings();
-      HEARTBEAT_INTERVAL = settingsInst.acaia_heartbeat_command_delay;
-      CONNECTION_MODE = settingsInst.bluetooth_scale_acaia_connection_mode;
-    } catch (ex) {}
+    // #548
+    ({ heartbeat: HEARTBEAT_INTERVAL, mode: CONNECTION_MODE } =
+      acaiaValuesFor(device_id));
     // TODO(mike1808): make it to work with new Lunar and Pyxis by auto-detecting service and char uuid
     this.logger.info(
       'received characteristics: ',

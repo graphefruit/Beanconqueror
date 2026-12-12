@@ -87,6 +87,13 @@ ion-content > ion-list.type-rows:first-child {
     line-height: var(--bq-leading-body);
     color: var(--bq-text-primary);
   }
+
+  // A second line below the value, e.g. which scale the style connects.
+  .meta {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
 }
 
 ion-list.bq-rows.type-rows ion-item.after-tile {

@@ -601,6 +601,41 @@ describe('BrewBrewingComponent field order', () => {
     expect(blocksGroup().hidden).toBeFalse();
   });
 
+  it('shows the blocks with the row of the scale when two scales have different roles', () => {
+    expect(blocksGroup().hidden).toBeTrue();
+    expect(blocksCard().querySelector('brew-scale-row')).toBeNull();
+
+    settings.known_bluetooth_devices = [
+      {
+        kind: 'SCALE',
+        type: 'DECENT',
+        id: 'E',
+        name: 'Decent Scale',
+        label: '',
+        last_connected: 1,
+        platform: '',
+      },
+      {
+        kind: 'SCALE',
+        type: 'LUNAR',
+        id: 'F',
+        name: 'LUNAR-F',
+        label: '',
+        last_connected: 1,
+        platform: '',
+      },
+    ] as Settings['known_bluetooth_devices'];
+    settings.scale_id = 'E';
+    settings.scale_setups = [
+      { id: 'E', role: 'espresso' },
+      { id: 'F', role: 'filter' },
+    ];
+    sendSettings();
+
+    expect(blocksGroup().hidden).toBeFalse();
+    expect(blocksCard().querySelector('brew-scale-row')).not.toBeNull();
+  });
+
   it('keeps the graph and a timer with it when every timed field is off', () => {
     for (const key of Object.keys(settings.manage_parameters)) {
       switchesOf(settings)[key] = false;

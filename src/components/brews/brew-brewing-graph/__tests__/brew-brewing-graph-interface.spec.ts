@@ -205,6 +205,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
             getScale: () => undefined,
+            scaleTarget: () => '',
             getPressureDevice: () => undefined,
             getTemperatureDevice: () => undefined,
             attachOnEvent: () => NEVER,
