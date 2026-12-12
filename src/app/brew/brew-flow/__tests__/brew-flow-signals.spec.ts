@@ -251,6 +251,14 @@ describe('BrewFlowComponent from signals', () => {
     }
   });
 
+  it('keeps a space between each number and its unit', () => {
+    shown.set({ scale: true, pressure: true, temperature: false });
+    fixture.detectChanges();
+
+    expect(text('.first .big')).toContain('? g');
+    expect(text('.side .value')).toBe('? g/s');
+  });
+
   it('weighs with the Meticulous and shows its pressure', () => {
     machine.set({ connected: true, type: PreparationDeviceType.METICULOUS });
     fixture.detectChanges();

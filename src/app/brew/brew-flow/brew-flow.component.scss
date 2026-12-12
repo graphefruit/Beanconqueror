@@ -12,6 +12,7 @@
 }
 
 .measure {
+  container-type: inline-size;
   padding: var(--bq-space-2) var(--bq-gutter) 0;
   color: var(--bq-text-primary);
 
@@ -34,8 +35,9 @@
   justify-content: space-between;
   gap: 0 var(--bq-space-3);
 
+  // With large text, weight and time stay on one line (V5 T5: graph >= 300 pt at 320 pt / 200 %).
   .big {
-    font-size: var(--bq-type-display);
+    font-size: min(var(--bq-type-display), 12vw);
     font-weight: 700;
     line-height: var(--bq-leading-display);
   }
@@ -66,7 +68,7 @@
 // Line 2: up to four values in cells of the same width, the name above.
 .side {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
   gap: var(--bq-space-1) var(--bq-space-3);
   margin-top: var(--bq-space-2);
   list-style: none;
@@ -94,6 +96,31 @@
   &:focus-visible {
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
     outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+// Large text ("large" reading class): line 2 becomes one wrapping sentence,
+// "Flow 1.6 g/s · Pressure 8.8 bar · 93 °C", so the graph keeps its height.
+@container (max-width: 16em) {
+  .side {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--bq-space-2);
+
+    .cell:not(:last-child)::after {
+      content: ' ·' / '';
+    }
+
+    .cell,
+    .label,
+    .value {
+      display: inline;
+      font-size: var(--bq-type-body);
+    }
+
+    .label::after {
+      content: ' ';
+    }
   }
 }
 
