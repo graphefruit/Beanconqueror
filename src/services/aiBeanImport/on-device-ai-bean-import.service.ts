@@ -11,12 +11,18 @@ import {
   AI_IMPORT_LANGUAGE_DETECTION_PROMPT,
   LANGUAGE_DETECTION_INSTRUCTIONS,
 } from '../../data/ai-import/ai-import-prompt';
+import { describeError } from '../describe-error';
 import { UIAlert } from '../uiAlert';
 import { UILog } from '../uiLog';
 import { AIImportStep, createAIBeanImportError } from './ai-bean-import-error';
 import { AIImportExamplesService } from './ai-import-examples.service';
 import { CameraOcrService, MultiPassOcrResult } from './camera-ocr.service';
 import { FieldExtractionService } from './field-extraction.service';
+import {
+  GEMINI_NANO,
+  geminiNanoNotReadyKey,
+  GeminiNanoStatus,
+} from './gemini-nano';
 import { sendLLMPrompt } from './llm-communication.service';
 import { OcrMetadataService } from './ocr-metadata.service';
 
@@ -26,7 +32,7 @@ export interface AIReadinessResult {
 }
 
 @Service()
-export class AppleIntelligenceAIBeanImportService {
+export class OnDeviceAIBeanImportService {
   private readonly uiAlert = inject(UIAlert);
   private readonly translate = inject(TranslateService);
   private readonly platform = inject(Platform);
@@ -35,20 +41,18 @@ export class AppleIntelligenceAIBeanImportService {
   private readonly ocrMetadata = inject(OcrMetadataService);
   private readonly aiImportExamples = inject(AIImportExamplesService);
   private readonly cameraOcr = inject(CameraOcrService);
+  private readonly geminiNano = inject(GEMINI_NANO);
 
   /**
-   * Check if the device supports AI-based import (Apple Intelligence on iOS 18.1+)
+   * Check if the device supports AI-based import (Apple Intelligence on iOS 18.1+, Gemini Nano on Android)
    */
   public async checkReadiness(): Promise<AIReadinessResult> {
-    // Android is not supported in the initial version
-    if (this.platform.is('android')) {
-      return {
-        ready: false,
-        message: this.translate.instant('AI_IMPORT_NOT_AVAILABLE_ANDROID'),
-      };
-    }
+    return this.platform.is('android')
+      ? this.checkGeminiNanoReadiness()
+      : this.checkAppleIntelligenceReadiness();
+  }
 
-    // Check Apple Intelligence readiness on iOS
+  private async checkAppleIntelligenceReadiness(): Promise<AIReadinessResult> {
     try {
       const result = await CapgoLLM.getReadiness();
       this.uiLog.log('AI Readiness check result: ' + JSON.stringify(result));
@@ -73,6 +77,28 @@ export class AppleIntelligenceAIBeanImportService {
         ),
       };
     }
+  }
+
+  private async checkGeminiNanoReadiness(): Promise<AIReadinessResult> {
+    let status: GeminiNanoStatus = 'unavailable';
+    try {
+      status = await this.geminiNano.status();
+      this.uiLog.log('Gemini Nano status: ' + status);
+      if (status === 'downloadable') {
+        await this.geminiNano.download();
+      }
+    } catch (error) {
+      this.uiLog.error('Error preparing Gemini Nano: ' + error);
+      if (status === 'downloadable') {
+        return this.notReady('AI_IMPORT_GEMINI_NANO_DOWNLOAD_FAILED');
+      }
+    }
+    const key = geminiNanoNotReadyKey(status);
+    return key ? this.notReady(key) : { ready: true };
+  }
+
+  private notReady(key: string): AIReadinessResult {
+    return { ready: false, message: this.translate.instant(key) };
   }
 
   /**
@@ -100,7 +126,7 @@ export class AppleIntelligenceAIBeanImportService {
       return bean;
     } catch (error: unknown) {
       const errorMessage =
-        error instanceof Error ? error.message : String(error);
+        error instanceof Error ? error.message : describeError(error);
       this.uiLog.error(
         `AI Bean Import error at step [${currentStep}]: ${errorMessage}`,
       );
@@ -164,7 +190,7 @@ export class AppleIntelligenceAIBeanImportService {
       return { bean, attachmentPaths: photoPaths };
     } catch (error: unknown) {
       const errorMessage =
-        error instanceof Error ? error.message : String(error);
+        error instanceof Error ? error.message : describeError(error);
       this.uiLog.error(
         `AI Multi-Photo Import error at step [${currentStep}]: ${errorMessage}`,
       );

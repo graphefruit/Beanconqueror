@@ -3,6 +3,7 @@ import { TEST_TYPE_ENUM } from '../../enums/settings/refractometer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../enums/settings/webhookAuthType';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
+import { isCloudAiProvider } from './ai-provider-rules';
 import { scaleTimerOnOpen } from './settings-view-rules';
 
 /** The groups of the settings in the profile hub. */
@@ -90,9 +91,7 @@ const webhookAuth =
   (type: WEBHOOK_AUTH_TYPE_ENUM) =>
   (s: SettingsView): boolean =>
     webhookOn(s) && s.brew_by_weight_webhook.authType === type;
-const cloudAi = (s: SettingsView): boolean =>
-  s.ai_provider !== AI_PROVIDER_ENUM.APPLE_INTELLIGENCE &&
-  s.ai_provider !== AI_PROVIDER_ENUM.NO_PROVIDER;
+const cloudAi = (s: SettingsView): boolean => isCloudAiProvider(s.ai_provider);
 
 const DEVICES = 'PAGE_SETTINGS_TAB_BLUETOOTH_';
 const AXES = 'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_';
