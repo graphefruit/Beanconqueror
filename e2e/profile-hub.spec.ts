@@ -110,6 +110,21 @@ test('a search without hits says so, and clearing it shows the hub again', async
   await expect(hub(page).getByText('Equipment')).toBeVisible();
 });
 
+test('the search lines up with the cards, a gutter of 16 from the edges', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+  await showProfileHub(page);
+  const field = (await searchField(page).boundingBox())!;
+  const card = (await hub(page).getByRole('list').first().boundingBox())!;
+  const width = page.viewportSize()!.width;
+
+  // As the search of the lists (list-head) and the cards below it.
+  expect(field.x).toBeCloseTo(16, 0);
+  expect(width - (field.x + field.width)).toBeCloseTo(16, 0);
+  expect(field.x).toBeCloseTo(card.x, 0);
+});
+
 test('the hub and the hits stay whole at 200 % text size', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await startWithSkippedFirstRun(page);
