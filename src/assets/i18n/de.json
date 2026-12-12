@@ -3147,8 +3147,6 @@
         "BREW_OPTIONS_FOR": "Weitere Aktionen für die Brühung vom {{date}}",
         "BREW_OPTIONS_FOR_BEAN": "Weitere Aktionen für die Brühung vom {{date}}, {{bean}}",
         "BEANS_OF_GROUP": "Bohnen der Gruppe {{name}}",
-        "COUNT_TOTAL": "{{total}} insgesamt",
-        "COUNT_SHOWN": "{{shown}} von {{total}} angezeigt",
         "SELECT_DATE": "Datum auswählen",
         "SELECT_DAY": "Tag auswählen",
         "SELECT_DAY_PERIOD": "Vormittag oder Nachmittag auswählen",

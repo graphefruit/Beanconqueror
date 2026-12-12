@@ -3147,8 +3147,6 @@
         "BREW_OPTIONS_FOR": "More actions for the brew of {{date}}",
         "BREW_OPTIONS_FOR_BEAN": "More actions for the brew of {{date}}, {{bean}}",
         "BEANS_OF_GROUP": "Beans in the group {{name}}",
-        "COUNT_TOTAL": "{{total}} in total",
-        "COUNT_SHOWN": "{{shown}} of {{total}} shown",
         "SELECT_DATE": "Select a date",
         "SELECT_DAY": "Select a day",
         "SELECT_DAY_PERIOD": "Select AM or PM",
