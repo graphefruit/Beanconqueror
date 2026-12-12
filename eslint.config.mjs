@@ -255,6 +255,11 @@ export default defineConfig(
     },
   },
   {
+    // Concept checks compare the app with drawn frames by their markup: the frames have no roles.
+    files: ['e2e/concept/**/*.ts'],
+    rules: { 'playwright/no-raw-locators': ['off'] },
+  },
+  {
     files: ['**/*.html'],
     extends: [
       ...angular.configs.templateRecommended,
