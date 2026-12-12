@@ -319,8 +319,9 @@ export class MachinePage implements OnInit {
       await this.hostModal.dismiss(undefined, 'closed');
     } else {
       // Up to the method rather than back in the history: the start view
-      // opens this page with nothing before it.
-      const uuid = this.uuid() ?? this.routeUuid;
+      // opens this page with nothing before it. A deleted method has no page
+      // left to go up to.
+      const uuid = this.preparation()?.config.uuid;
       await this.navController.navigateBack(
         uuid ? preparationDetailLink(uuid) : PREPARATIONS_PATH,
       );

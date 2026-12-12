@@ -161,7 +161,7 @@ describe('MachinePage', () => {
     ]);
   });
 
-  it('keeps the way back when the method is not there', async () => {
+  it('leads back to the list when the method is not there', async () => {
     const other = {
       ...method(PreparationDeviceType.XENIA),
       config: { uuid: 'm2' },
@@ -172,10 +172,16 @@ describe('MachinePage', () => {
     const backButton = element.querySelector<HTMLButtonElement>('.bar .icon');
     expect(backButton.getAttribute('aria-label')).toBe('BACK');
     backButton.click();
-    expect(navigateBack).toHaveBeenCalledWith([
-      '/home/profile/preparations',
-      'm1',
-    ]);
+    expect(navigateBack).toHaveBeenCalledWith('/home/profile/preparations');
+  });
+
+  it('leads back to the list once the method is deleted', async () => {
+    const { fixture } = setup(method(PreparationDeviceType.XENIA));
+    await settle(fixture);
+
+    entries.set([]);
+    await settle(fixture);
+    expect(navigateBack).toHaveBeenCalledWith('/home/profile/preparations');
   });
 
   it('turns a machine in standby on and asks it again', async () => {
