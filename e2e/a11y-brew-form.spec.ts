@@ -6,8 +6,8 @@ import {
   BREW_TEST_START,
   brewField,
   openAddBrew,
-  openBrewParameterPage,
-  setParameter,
+  openFieldsTemplate,
+  setInForm,
   WATER,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
@@ -202,8 +202,8 @@ test('the focus ring of a vessel field leaves the field next to it uncovered', a
   page,
 }) => {
   await startWithBrew(page);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Vessel', true);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Vessel', true);
   await backToBrews(page);
   await openAddBrew(page);
 

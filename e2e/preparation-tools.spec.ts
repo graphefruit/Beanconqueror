@@ -6,9 +6,9 @@ import {
   backToBrews,
   brewAction,
   chooseInBrewSelect,
-  openBrewParameterPage,
+  openFieldsTemplate,
   saveBrew,
-  setParameter,
+  setInForm,
   showBrewsTab,
 } from './support/brew-form';
 import {
@@ -125,8 +125,8 @@ test('deleting an accessory removes it from the brews that used it', async ({
   page,
 }) => {
   await startWithFirstBrew(page);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Accessories', true);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Accessories', true);
   await backToBrews(page);
 
   await page.getByRole('tab', { name: 'Profile' }).click();

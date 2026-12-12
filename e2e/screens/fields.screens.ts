@@ -11,9 +11,9 @@ import {
 import { openFromProfile } from '../support/profile';
 
 /**
- * The screens of the brew parameters and of the custom parameters of a
- * method, which share their tabs, for `pnpm e2e:screens` (see
- * playwright.screens.config.ts).
+ * The screens of Profile › Fields: the overview, the template, which shares
+ * its editor with the fields of a method, and the fields of a bean, for
+ * `pnpm e2e:screens` (see playwright.screens.config.ts).
  */
 
 type IonContent = HTMLElement & {
@@ -54,71 +54,44 @@ async function shotsWhileScrolling(
 const pageContent = (page: Page, selector: string) =>
   page.locator(`${selector} ion-content`);
 
-async function openPage(page: Page, tile: string, path: string): Promise<void> {
-  await page.getByRole('button', { name: tile }).click();
-  await expect(page).toHaveURL(new RegExp(`/brew-parameter/${path}$`));
-}
-
 async function back(page: Page): Promise<void> {
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: 'Back', exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/home\/profile\/brew-parameter$/);
+  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await expect(page).toHaveURL(/\/home\/profile\/fields$/);
 }
 
-test('brew parameter pages', async ({ page }) => {
+test('fields pages', async ({ page }) => {
   test.setTimeout(300_000);
   await startWithSkippedFirstRun(page);
   await openFromProfile(page, 'Brew fields');
-  await expect(page).toHaveURL(/\/home\/profile\/brew-parameter$/);
-  await shot(page, 'hub');
+  await expect(page).toHaveURL(/\/home\/profile\/fields$/);
+  await shot(page, 'overview');
 
-  await openPage(page, 'Manage parameters', 'manage');
-  await expect(page.getByRole('checkbox').first()).toBeVisible();
-  await shotsWhileScrolling(
-    page,
-    pageContent(page, 'manage-parameter'),
-    'manage',
-  );
+  await page.getByRole('button', { name: /^Template/ }).click();
+  await expect(page).toHaveURL(/\/home\/profile\/fields\/template$/);
+  const template = pageContent(page, 'app-fields-template-page');
+  for (const [tab, name] of [
+    ['Fields', 'template-fields'],
+    ['Preview', 'template-preview'],
+  ]) {
+    await showTab(page.getByRole('tab', { name: tab, exact: true }));
+    await shotsWhileScrolling(page, template, name);
+  }
   await back(page);
 
-  await openPage(page, 'Sort parameters', 'sort');
-  await expect(
-    page.locator('sort-parameter ion-reorder').first(),
-  ).toBeAttached();
-  await shotsWhileScrolling(page, pageContent(page, 'sort-parameter'), 'sort');
-  await back(page);
-
-  await openPage(page, 'Define default parameters', 'default');
-  const preset = page.getByRole('checkbox', { name: 'Preset Values?' });
-  await expect(preset).toBeVisible();
-  await shot(page, 'default-off');
-  await preset.click();
-  await expect(preset).toBeChecked();
-  await shotsWhileScrolling(
-    page,
-    pageContent(page, 'default-parameter'),
-    'default-on',
-  );
-  await back(page);
-
-  await openPage(page, 'Define repeat parameters', 'repeat');
-  await expect(page.getByRole('checkbox').first()).toBeVisible();
-  await shotsWhileScrolling(
-    page,
-    pageContent(page, 'app-repeat-parameter'),
-    'repeat',
-  );
-  await back(page);
-
-  await openPage(page, 'List view parameters', 'listview');
-  await expect(page.getByRole('checkbox').first()).toBeVisible();
-  await shotsWhileScrolling(
-    page,
-    pageContent(page, 'list-view-parameter'),
-    'listview',
-  );
+  const beans = pageContent(page, 'app-fields-beans-page');
+  for (const [entry, name] of [
+    [/^In the form/, 'beans-form'],
+    [/^On the card/, 'beans-card'],
+  ] as const) {
+    await page.getByRole('button', { name: entry }).click();
+    await expect(page.getByRole('switch').first()).toBeVisible();
+    await shot(page, `${name}-closed`);
+    await page
+      .getByRole('button', { name: /^(Not in the form|Never on the card)/ })
+      .click();
+    await shotsWhileScrolling(page, beans, `${name}-open`);
+    await back(page);
+  }
 });
 
 // The fields of a method open from its detail (K9): one list and its preview.
@@ -127,14 +100,14 @@ test('fields of a method', async ({ page }) => {
   await startWithPreparations(page);
   // As the template: the template's fields, until the first change.
   await openPreparationDetailRow(page, PREPARATIONS.espresso, /^Fields/);
-  const dialog = page.locator('app-preparation-custom-parameters');
-  await expect(dialog.getByRole('tab')).toHaveCount(2);
-  const content = dialog.locator('ion-content');
+  // Ionic slots the dialog's content in; the page behind it is hidden.
+  await expect(page.getByRole('tab')).toHaveCount(2);
+  const content = pageContent(page, 'app-preparation-custom-parameters');
   for (const [tab, name] of [
     ['Fields', 'fields'],
     ['Preview', 'preview'],
   ]) {
-    await showTab(dialog.getByRole('tab', { name: tab, exact: true }));
+    await showTab(page.getByRole('tab', { name: tab, exact: true }));
     await shotsWhileScrolling(page, content, `method-${name}`);
   }
   await page.keyboard.press('Escape');

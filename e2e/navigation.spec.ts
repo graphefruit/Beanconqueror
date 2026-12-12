@@ -96,14 +96,14 @@ const FORMER_MENU_PAGES = [
   },
   {
     entry: 'Brew fields',
-    url: /\/home\/profile\/brew-parameter$/,
-    title: 'Brewing Parameters',
+    url: /\/home\/profile\/fields$/,
+    title: 'Fields',
     backTo: /\/home\/profile\/settings\/bruehen$/,
   },
   {
     entry: 'Bean fields',
-    url: /\/home\/profile\/bean-parameter$/,
-    title: 'Bean parameters',
+    url: /\/home\/profile\/fields$/,
+    title: 'Fields',
     backTo: /\/home\/profile\/settings\/bohnen$/,
   },
   {
@@ -237,21 +237,19 @@ for (const { from, to, add } of [
 
 for (const { from, to, title } of [
   { from: '/statistic', to: '/home/profile/statistic', title: 'Statistics' },
-  {
-    from: '/brew-parameter',
-    to: '/home/profile/brew-parameter',
-    title: 'Brewing Parameters',
-  },
+  // The former parameter pages lead to Profile › Fields.
+  { from: '/brew-parameter', to: '/home/profile/fields', title: 'Fields' },
   {
     from: '/brew-parameter/manage',
-    to: '/home/profile/brew-parameter/manage',
-    title: 'Manage parameters',
+    to: '/home/profile/fields',
+    title: 'Fields',
   },
   {
-    from: '/bean-parameter',
-    to: '/home/profile/bean-parameter',
-    title: 'Bean parameters',
+    from: '/home/brews/brew-parameter/sort',
+    to: '/home/profile/fields',
+    title: 'Fields',
   },
+  { from: '/bean-parameter', to: '/home/profile/fields', title: 'Fields' },
   { from: '/settings', to: '/home/profile', title: 'Profile' },
   { from: '/info', to: '/home/profile/settings/info', title: 'Info & help' },
   {
@@ -293,29 +291,6 @@ test('the statistics card on Home opens the statistics in the Home tab', async (
     .getByRole('button', { name: 'Back', exact: true })
     .click();
   await expect(page).toHaveURL(/\/home\/dashboard$/);
-});
-
-test('the brewing parameters page still links to the preparation methods', async ({
-  page,
-}) => {
-  await startWithSkippedFirstRun(page);
-
-  await openFromProfile(page, 'Brew fields');
-  await page.getByRole('link', { name: 'Navigate to preparations' }).click();
-
-  await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
-  await expect(
-    page.getByRole('button', { name: 'Add preparation' }),
-  ).toBeVisible();
-  await expectProfileTabSelected(page);
-  // The title scrolls with the list (V4); the bar keeps Back.
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: 'Back to Profile' })
-    .filter({ visible: true })
-    .click();
-  // The parameters page gave way to the methods; back is the group it came from.
-  await expect(page).toHaveURL(/\/home\/profile\/settings\/bruehen$/);
 });
 
 /** Whether the screen title is cut: in the header, or as the heading of a V4 list head. */
@@ -550,16 +525,16 @@ test.describe('the Android back key', () => {
     expect(await minimizeCalls(native)).toEqual([]);
   });
 
-  test('returns one page at a time from the parameter pages', async ({
+  test('returns one page at a time from the pages of the fields', async ({
     page,
     native,
   }) => {
     await page.getByRole('button', { name: /^Brewing/ }).click();
     await page.getByRole('button', { name: /^Brew fields/ }).click();
-    await page.getByText('Manage parameters', { exact: true }).click();
-    await expect(page).toHaveURL(/\/home\/profile\/brew-parameter\/manage$/);
+    await page.getByRole('button', { name: /^Template/ }).click();
+    await expect(page).toHaveURL(/\/home\/profile\/fields\/template$/);
     await pressHardwareBack(page);
-    await expect(page).toHaveURL(/\/home\/profile\/brew-parameter$/);
+    await expect(page).toHaveURL(/\/home\/profile\/fields$/);
     await pressHardwareBack(page);
     await expect(page).toHaveURL(/\/home\/profile$/);
     expect(await minimizeCalls(native)).toEqual([]);
@@ -572,10 +547,10 @@ test.describe('the Android back key', () => {
     await page.getByRole('tab', { name: mainTabName('Beans') }).click();
     await page
       .getByRole('banner')
-      .getByRole('link', { name: 'Bean parameters', exact: true })
+      .getByRole('link', { name: 'Fields', exact: true })
       .filter({ visible: true })
       .click();
-    await expect(page).toHaveURL(/\/home\/beans\/bean-parameter$/);
+    await expect(page).toHaveURL(/\/home\/beans\/fields$/);
     await pressHardwareBack(page);
     await expect(page).toHaveURL(/\/home\/beans$/);
     expect(await minimizeCalls(native)).toEqual([]);

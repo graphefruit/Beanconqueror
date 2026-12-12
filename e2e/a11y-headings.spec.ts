@@ -57,17 +57,12 @@ const SCREENS: {
     ],
   },
   {
-    part: 'the parameters and the settings',
+    part: 'the fields',
     routes: [
-      '/home/profile/brew-parameter',
-      '/home/profile/brew-parameter/manage',
-      '/home/profile/brew-parameter/sort',
-      '/home/profile/brew-parameter/default',
-      '/home/profile/brew-parameter/listview',
-      '/home/profile/brew-parameter/repeat',
-      '/home/profile/bean-parameter',
-      '/home/profile/bean-parameter/manage',
-      '/home/profile/bean-parameter/listview',
+      '/home/profile/fields',
+      '/home/profile/fields/template',
+      '/home/profile/fields/beans/form',
+      '/home/profile/fields/beans/card',
     ],
   },
   {

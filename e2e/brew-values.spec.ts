@@ -12,9 +12,9 @@ import {
   chooseInBrewSelect,
   fillBrewField,
   openAddBrew,
-  openBrewParameterPage,
+  openFieldsTemplate,
   saveBrew,
-  setParameter,
+  setInForm,
   WATER,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
@@ -97,8 +97,8 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
   page,
 }) => {
   await start(page);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Total dissolved solids %', true);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Total dissolved solids %', true);
   await backToBrews(page);
 
   await openAddBrew(page);
@@ -138,8 +138,8 @@ test('a user is told when the camera refuses to take a brew photo', async ({
     },
   });
   await start(page);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Attachments / Photos', true);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Attachments / Photos', true);
   await backToBrews(page);
 
   await openAddBrew(page);

@@ -84,8 +84,10 @@ describe('areasOf', () => {
     assert.deepEqual(areasOf('src/app/brew/brew-add/brew-add.component.ts'), [
       '@brew',
     ]);
-    assert.deepEqual(areasOf('src/app/brew-parameter/brew-parameter.page.ts'), [
+    assert.deepEqual(areasOf('src/app/fields/fields.page.ts'), [
+      '@bean',
       '@brew',
+      '@profile',
     ]);
     assert.deepEqual(areasOf('src/stores/beans/bean.store.ts'), ['@bean']);
   });

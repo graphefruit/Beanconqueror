@@ -6,7 +6,7 @@
   },
   "e2e/a11y-forms.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 8
+      "count": 7
     },
     "playwright/no-wait-for-timeout": {
       "count": 3
@@ -59,11 +59,6 @@
     }
   },
   "e2e/bean-freeze.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
-  "e2e/bean-parameter.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
     }
@@ -345,19 +340,9 @@
       "count": 2
     }
   },
-  "e2e/screens/bean-parameter.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/screens/brew-list.screens.ts": {
     "playwright/no-raw-locators": {
       "count": 4
-    }
-  },
-  "e2e/screens/brew-parameter.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 3
     }
   },
   "e2e/screens/cupping.screens.ts": {
@@ -772,14 +757,6 @@
       "count": 1
     }
   },
-  "src/app/brew-parameter/brew-parameter.page.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
   "src/app/brew/brew-add/__tests__/brew-add-coordinates.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -1005,11 +982,6 @@
     }
   },
   "src/app/info/log/log-text/log-text.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/preparation/preparation-custom-parameters/preparation-custom-parameters.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
@@ -2578,11 +2550,6 @@
   "src/components/header/header-button.component.ts": {
     "@angular-eslint/prefer-signals": {
       "count": 4
-    }
-  },
-  "src/components/parameter/repeat-custom-parameter/repeat-custom-parameter.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 1
     }
   },
   "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {

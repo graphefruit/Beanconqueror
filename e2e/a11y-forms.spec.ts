@@ -393,17 +393,21 @@ for (const language of ['en', 'de'] as const) {
       page,
     }) => {
       await start(page, language);
-      await show(page, '/home/profile/brew-parameter');
-      await click(page, t('NAV_SORT_PARAMETERS'));
-      const section = page.locator('sort-custom-parameter ion-card').first();
-      const moveDown = section.getByRole('button', {
+      // The template of the fields: the sheet of a field moves it.
+      await show(page, '/home/profile/fields/template');
+      const list = page.getByRole('list', {
+        name: new RegExp(`^${t('PREPARATION_FORM_FIELDS')}`),
+      });
+      const count = await list.getByRole('listitem').count();
+      await list.getByRole('listitem').first().getByRole('button').click();
+      // Ionic projects the sheet into its dialog through a slot; the page
+      // behind it is hidden, so its buttons are found on the page.
+      const moveDown = page.getByRole('button', {
         name: pattern(t, 'A11Y.MOVE_DOWN'),
       });
-      await expect(moveDown).not.toHaveCount(0);
-      const count = await moveDown.count();
-      const first = moveDown.first();
+      await expect(moveDown).toHaveCount(1);
       const entry = pattern(t, 'A11Y.MOVE_DOWN').exec(
-        (await first.getAttribute('aria-label')) ?? '',
+        (await moveDown.getAttribute('aria-label')) ?? '',
       )![1];
       const stored = async () =>
         JSON.stringify(
@@ -414,7 +418,7 @@ for (const language of ['en', 'de'] as const) {
         );
       const before = await stored();
 
-      await first.focus();
+      await moveDown.focus();
       await page.keyboard.press('Enter');
 
       await expect(liveRegion(page)).toHaveText(
@@ -425,15 +429,13 @@ for (const language of ['en', 'de'] as const) {
         }),
       );
       await expect(
-        section.getByRole('button', {
+        page.getByRole('button', {
           name: t('A11Y.MOVE_DOWN', { name: entry }),
         }),
       ).toBeFocused();
       await expect(
-        section
-          .getByRole('button', { name: pattern(t, 'A11Y.MOVE_UP') })
-          .nth(1),
-      ).toHaveAttribute('aria-label', t('A11Y.MOVE_UP', { name: entry }));
+        page.getByRole('button', { name: pattern(t, 'A11Y.MOVE_UP') }),
+      ).toBeEnabled();
       await expect.poll(stored).not.toBe(before);
     });
 

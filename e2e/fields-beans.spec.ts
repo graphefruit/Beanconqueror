@@ -1,15 +1,24 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, openAddBean, showTab } from './support/beans';
+import { BEANS } from './support/bean-data';
+import {
+  beanCard,
+  beanCardHead,
+  dialogsClosed,
+  openAddBean,
+  openBeansTab,
+  startWithBeans,
+} from './support/beans';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 import { readStoredValue } from './support/stored-values';
 import { mainTabName } from './support/texts';
 
 /**
- * The bean parameters choose which fields the bean form and the bean list
- * show. Each switch is stored at once and stays after a restart.
+ * Profile › Fields › Beans chooses the fields of the bean form and the
+ * values of the bean card, at most six. Each switch is stored at once and
+ * stays after a restart.
  */
 
 type Setting = 'bean_manage_parameters' | 'bean_visible_list_view_parameters';
@@ -26,63 +35,115 @@ async function stored(
   return settings?.[setting];
 }
 
-function parameter(page: Page, name: string) {
-  return page.getByRole('checkbox', { name: new RegExp(`^${name}`) });
+function field(page: Page, name: string) {
+  return page.getByRole('switch', { name: new RegExp(`^${name}`) });
 }
 
-async function openParameters(page: Page, entry: string): Promise<void> {
+async function openBeanFields(
+  page: Page,
+  entry: 'In the form' | 'On the card',
+): Promise<void> {
   await openFromProfile(page, 'Bean fields');
-  await page.getByRole('button', { name: entry }).click();
-  await expect(parameter(page, 'Name')).toBeVisible();
+  await expect(page).toHaveURL(/\/home\/profile\/fields$/);
+  await page.getByRole('button', { name: new RegExp(`^${entry}`) }).click();
+  await expect(page.getByRole('switch').first()).toBeVisible();
 }
 
-test('a parameter switched on in the bean form is stored and shown there', async ({
+/** Opens the fields off, collapsed below those on. */
+async function showFieldsOff(page: Page): Promise<void> {
+  const collapsed = page.getByRole('button', {
+    name: /^(Not in the form|Never on the card)/,
+  });
+  await collapsed.click();
+  await expect(collapsed).toHaveAttribute('aria-expanded', 'true');
+}
+
+test('a field switched on in the bean form is stored and shown there', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
-  await openParameters(page, 'Manage parameters');
+  await openBeanFields(page, 'In the form');
 
-  // What a bean needs cannot be switched off.
+  // What a bean needs is always in the form: no switch.
   for (const name of ['Name', 'Roaster', 'Roast date']) {
-    await expect(parameter(page, name)).toBeDisabled();
+    await expect(field(page, name)).toHaveCount(0);
   }
-  await expect(parameter(page, 'Buy date')).not.toBeChecked();
-  await parameter(page, 'Buy date').click();
-  await expect(parameter(page, 'Buy date')).toBeChecked();
+  await expect(page.getByText('always', { exact: true })).toHaveCount(4);
+  await expect(field(page, 'Buy date')).toHaveCount(0);
+  await showFieldsOff(page);
+  await expect(field(page, 'Bag open date')).toHaveCount(1);
+  await page.getByRole('searchbox').fill('buy');
+  await expect(field(page, 'Bag open date')).toHaveCount(0);
+  await field(page, 'Buy date').click();
+  await expect(field(page, 'Buy date')).toBeChecked();
   await expect
     .poll(async () => (await stored(page, 'bean_manage_parameters'))?.buyDate)
     .toBe(true);
 
   await page.getByRole('tab', { name: mainTabName('Beans') }).click();
   await openAddBean(page);
-  await expect(
-    page.locator('ion-modal').getByText('Buy date', { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText('Buy date', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await dialogsClosed(page);
 
   await page.reload();
-  await openParameters(page, 'Manage parameters');
-  await expect(parameter(page, 'Buy date')).toBeChecked();
+  await openBeanFields(page, 'In the form');
+  await expect(field(page, 'Buy date')).toBeChecked();
 });
 
-test('the variety parameters of the list show once they are switched on', async ({
+test('the card takes at most six values, a value of the variety with the variety', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
-  await openParameters(page, 'List view parameters');
-  await expect(parameter(page, 'Name')).toBeDisabled();
-  await expect(parameter(page, 'Roaster')).toBeEnabled();
+  await openBeanFields(page, 'On the card');
 
-  await showTab(page.getByRole('tab', { name: 'Variety information' }));
-  await expect(parameter(page, 'Country')).toHaveCount(0);
-  await parameter(page, 'Enable variety information').click();
-  await parameter(page, 'Country').click();
+  // Out of the box the card holds more than six values: those off are locked.
+  await expect(
+    page.getByText(/^9 on the card; it shows the first 6/),
+  ).toBeVisible();
+  await showFieldsOff(page);
+  await expect(page.getByText(/^The card is full/)).toBeVisible();
+  await expect(field(page, 'Country')).toBeDisabled();
+
+  // Four values off make room for one.
+  for (const name of ['Bean mix', 'Cost', 'Flavour profile', 'Rating']) {
+    await field(page, `${name}$`).click();
+    await expect(field(page, `${name}$`)).not.toBeChecked();
+  }
+  await expect(page.getByText(/^The card is full/)).toHaveCount(0);
+  await field(page, 'Country').click();
+  await expect(field(page, 'Country')).toBeChecked();
   await expect
     .poll(async () => stored(page, 'bean_visible_list_view_parameters'))
-    .toMatchObject({ bean_information: true, country: true });
+    .toMatchObject({ bean_information: true, country: true, cost: false });
   // The form keeps its own choice.
   expect((await stored(page, 'bean_manage_parameters'))?.bean_information).toBe(
     false,
   );
+});
+
+test('the bean card shows only the values chosen for it @date', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
+    /, Bean age 10 Days$/,
+  );
+
+  // The gear of the bean list leads to the fields as well.
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: 'Fields', exact: true })
+    .filter({ visible: true })
+    .click();
+  await expect(page).toHaveURL(/\/home\/beans\/fields$/);
+  await page.getByRole('button', { name: /^On the card/ }).click();
+  await field(page, 'Bean age').click();
+  await expect(field(page, 'Bean age')).not.toBeChecked();
+  await openBeansTab(page);
+
+  await expect(beanCardHead(page, BEANS.alpha)).not.toHaveAccessibleName(
+    /Bean age/,
+  );
+  await expect(beanCard(page, BEANS.alpha)).not.toContainText('10 Days');
 });
