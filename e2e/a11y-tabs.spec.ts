@@ -61,11 +61,14 @@ function visible(locator: Locator): Locator {
 }
 
 /**
- * Opens the brew form once the router has left the previous screen: while the
- * dashboard is still on its way out, it offers the same button.
+ * Opens the brew form from the brew list: while the router brings the home
+ * tabs back, the dashboard is still on its way out and offers the same button.
  */
 async function addBrew(page: Page, t: Texts): Promise<void> {
-  const add = visible(page.getByRole('button', { name: t('ADD_BREW') }));
+  const list = page.getByRole('main').filter({
+    has: page.getByRole('heading', { level: 1, name: t('NAV_BREWS') }),
+  });
+  const add = visible(list.getByRole('button', { name: t('ADD_BREW') }));
   await expect(add).toHaveCount(1);
   await add.click();
 }

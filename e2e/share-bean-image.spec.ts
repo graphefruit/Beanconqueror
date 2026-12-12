@@ -22,6 +22,23 @@ function picture(page: Page): Locator {
   return page.getByRole('img', { name: /^Image of the bean: / });
 }
 
+/**
+ * The picture shows what the bean card shows; the cards of the bean data
+ * leave out the roasting type and the cost, which these tests look for.
+ */
+function startWithCardOfRoastingTypeAndCost(page: Page) {
+  return startWithBeans(page, {
+    settings: {
+      bean_visible_list_view_parameters: {
+        bean_information: true,
+        country: true,
+        bean_roasting_type: true,
+        cost: true,
+      },
+    },
+  });
+}
+
 /** Height to width of the picture: 4:5 at least. */
 async function aspect(locator: Locator): Promise<number> {
   const box = await locator.boundingBox();
@@ -31,7 +48,7 @@ async function aspect(locator: Locator): Promise<number> {
 test('a bean is shared as a picture of its card, in a colour of choice', async ({
   page,
 }) => {
-  await startWithBeans(page);
+  await startWithCardOfRoastingTypeAndCost(page);
   await beanAction(page, BEANS.alpha, 'Share as image');
 
   await expect(
@@ -80,7 +97,7 @@ test('a bean is shared as a picture of its card, in a colour of choice', async (
 test('the card of frozen portions and the frozen notes go on the picture', async ({
   page,
 }) => {
-  await startWithBeans(page);
+  await startWithCardOfRoastingTypeAndCost(page);
   await showBeanSegment(page, 'Frozen');
 
   // The card of the group shares the portion it shows.

@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { contrast, firstColour } from './support/colour';
 import { startWithSkippedFirstRun } from './support/first-run';
+import { showScreen } from './support/navigation';
 
 /**
  * The basic form controls stay operable by role and expose their state to
@@ -112,11 +113,14 @@ for (const dark of [false, true]) {
   test(`the chosen segment is an outlined pill on the track (${theme})`, async ({
     page,
   }) => {
-    // The bean list has no segments any more (V5-11 b).
-    await page.getByRole('tab', { name: 'Brews' }).click();
+    // The bean and brew lists have no segments any more (V5 T3, V5-11 b).
+    await showScreen(page, '/home/profile/statistic');
     await setDark(page, dark);
-    const chosen = page.getByRole('tab', { name: /^Current/ });
-    const other = page.getByRole('tab', { name: /^Archive/ });
+    const segments = page
+      .getByRole('main')
+      .filter({ has: page.getByRole('tab', { name: 'General' }) });
+    const chosen = segments.getByRole('tab', { name: 'General' });
+    const other = segments.getByRole('tab', { name: 'Brews', exact: true });
     await expect(chosen).toHaveAttribute('aria-selected', 'true');
 
     const selected = await segmentColours(chosen);
