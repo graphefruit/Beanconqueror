@@ -219,7 +219,7 @@ function knownScale(
             id="scale.setup.connect"
             [attr.aria-disabled]="s.searching ? 'true' : null"
             [attr.aria-description]="
-              s.alone ? null : ('SCALE_ROLE.CONNECT_LEAVES_OTHER' | translate)
+              s.alone ? null : ('SCALE_ROLE.CONNECT_ONLY_ONE' | translate)
             "
             (click)="connect()"
           >
@@ -240,7 +240,7 @@ function knownScale(
            sentence as its description. -->
       @if (!s.alone && !s.connected) {
         <p class="note connect-note">
-          {{ 'SCALE_ROLE.CONNECT_LEAVES_OTHER' | translate }}
+          {{ 'SCALE_ROLE.CONNECT_ONLY_ONE' | translate }}
         </p>
       }
       @if (s.connected) {
