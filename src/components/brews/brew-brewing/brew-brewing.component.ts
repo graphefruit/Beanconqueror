@@ -65,7 +65,6 @@ import { BrewBeverageQuantityCalculatorComponent } from '../../../app/brew/brew-
 import { BrewBrixCalculatorComponent } from '../../../app/brew/brew-brix-calculator/brew-brix-calculator.component';
 import { BrewFlowComponent } from '../../../app/brew/brew-flow/brew-flow.component';
 import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-controls/brew-maximize-controls.component';
-import { BrewRatioCalculatorComponent } from '../../../app/brew/brew-ratio-calculator/brew-ratio-calculator.component';
 import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
 import { VesselWording } from '../../../app/vessel/vessel-wording';
 import {
@@ -458,6 +457,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly espresso = computed(
     () => this.preparation()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   );
+  /** The style of the method the form shows, e.g. for the title. */
+  public readonly style = computed(() => {
+    const preparation = this.preparation();
+    return preparation ? styleOf(preparation) : undefined;
+  });
   // Waters and the refractometer change in storage and Bluetooth callbacks.
   protected readonly uiHasWaterEntries = signal(false);
   protected readonly uiRefractometerConnected = signal(false);
@@ -626,26 +630,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             if (this.brewTemplate) {
               await this.__loadBrew(this.brewTemplate, true);
             } else if (this.loadSpecificLastPreparation) {
-              const foundBrews: Array<Brew> = UIBrewHelper.sortBrews(
-                this.uiBrewStorage
-                  .getAllEntries()
-                  .filter(
-                    (e) =>
-                      e.method_of_preparation ===
-                      this.loadSpecificLastPreparation.config.uuid,
-                  ),
-              );
-              if (foundBrews.length > 0) {
-                await this.__loadBrew(foundBrews[0], false);
-              } else {
-                /** We start an empty new brew, and set the preparation method for it
-                 * so when the next brew will come, data can or will be preset
-                 * **/
-                const newBrew = new Brew();
-                newBrew.method_of_preparation =
-                  this.loadSpecificLastPreparation.config.uuid;
-                await this.__loadBrew(newBrew, false);
-              }
+              await this.__loadLastBrewOf(this.loadSpecificLastPreparation);
             } else {
               await this.__loadLastBrew();
             }
@@ -1339,6 +1324,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.writeCalculatedCoffeeBrewTime();
     this.brewTimerTickedSubject.next(true);
+    this.brewBrewingGraphEl?.timerTicked();
     this.speakBrewTime();
   }
 
@@ -1882,32 +1868,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return hasChoosableWater(this.uiWaterStorage.getAllEntries(), this.isEdit);
   }
 
-  public async brewRatioCalculator() {
-    let waterQuantity: number = 0;
-    if (this.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
-      waterQuantity = this.data.brew_beverage_quantity;
-    } else {
-      waterQuantity = this.data.brew_quantity;
-    }
-    const modal = await this.modalController.create({
-      component: BrewRatioCalculatorComponent,
-      cssClass: 'popover-actions',
-      breakpoints: [0, 0.75],
-      // One sheet size only: the drag handle cannot change anything, so it stays
-      // out of the tab order (Ionic 9 makes it a keyboard stop by default).
-      handleBehavior: 'none',
-      initialBreakpoint: 0.75,
-      id: BrewRatioCalculatorComponent.COMPONENT_ID,
-      componentProps: {
-        grindWeight: this.data.grind_weight,
-        waterQuantity: waterQuantity,
-      },
-    });
-    await modal.present();
-
-    const { data } = await modal.onWillDismiss();
-  }
-
   public async calculateBrixToTds() {
     const modal = await this.modalController.create({
       component: BrewBrixCalculatorComponent,
@@ -1993,7 +1953,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public publishBrewRatio() {
     if (this.data) {
-      this.brewRatio.set(this.data.getBrewRatio());
+      this.brewRatio.set(
+        this.data.getBrewRatio(this.translate.getCurrentLang() ?? 'en'),
+      );
     }
   }
 
@@ -2037,6 +1999,32 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       if (this.brewBrewingPreparationDeviceEl) {
         await this.brewBrewingPreparationDeviceEl.instancePreparationDevice();
       }
+    }
+  }
+
+  /**
+   * "Brew" at a method: the form starts with that method and, only where
+   * presetting with the last brew is on, with the values of its last brew.
+   */
+  private async __loadLastBrewOf(preparation: Preparation) {
+    this.data.method_of_preparation = preparation.config.uuid;
+    this.setChoosenPreparation();
+    const lastBrew =
+      this.settings.manage_parameters.set_last_coffee_brew ||
+      preparation.manage_parameters.set_last_coffee_brew
+        ? UIBrewHelper.sortBrews(
+            this.uiBrewStorage
+              .getAllEntries()
+              .filter(
+                (brew) =>
+                  brew.method_of_preparation === preparation.config.uuid,
+              ),
+          )[0]
+        : undefined;
+    if (lastBrew) {
+      await this.__loadBrew(lastBrew, false);
+    } else if (this.brewBrewingPreparationDeviceEl) {
+      await this.brewBrewingPreparationDeviceEl.instancePreparationDevice();
     }
   }
 
@@ -2127,8 +2115,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         if (this.settings.brew_milliseconds) {
           this.data.mill_timer_milliseconds = brew.mill_timer_milliseconds;
         }
+        // The field can be gone by then, e.g. for a grinder without timer; a new one starts with the data.
         setTimeout(() => {
-          this.brewMillTimer.setTime(
+          this.brewMillTimer?.setTime(
             this.data.mill_timer,
             this.data.mill_timer_milliseconds,
           );
@@ -2173,7 +2162,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             brew.brew_temperature_time_milliseconds;
         }
         setTimeout(() => {
-          this.brewTemperatureTime.setTime(
+          this.brewTemperatureTime?.setTime(
             this.data.brew_temperature_time,
             this.data.brew_temperature_time_milliseconds,
           );
@@ -2192,7 +2181,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           this.data.brew_time_milliseconds = brew.brew_time_milliseconds;
         }
         setTimeout(() => {
-          this.timer.setTime(
+          this.timer?.setTime(
             this.data.brew_time,
             this.data.brew_time_milliseconds,
           );

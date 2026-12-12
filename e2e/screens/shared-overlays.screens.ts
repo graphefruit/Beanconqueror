@@ -2,12 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { BEANS } from '../support/bean-data';
-import {
-  BREW_TEST_START,
-  brewField,
-  openAddBrew,
-  WATER,
-} from '../support/brew-form';
+import { BREW_TEST_START, openAddBrew } from '../support/brew-form';
 import { startWithFirstBrew } from '../support/first-brew';
 import {
   MODELS_URL,
@@ -130,28 +125,20 @@ test('photos in the bean details', async ({ page, baseURL }) => {
   await shot(page, 'bean-details-photos');
 });
 
-test('brew ratio calculator of the brew form', async ({ page }) => {
-  await fixClock(page);
-  await startWithFirstBrew(page, BREW_TEST_START);
-  await openAddBrew(page);
-  await brewField(page, 'Ground Coffee (gr)').fill('18');
-  await brewField(page, WATER).fill('250');
-  await page.getByRole('button', { name: 'Brew ratio calculator' }).click();
-  await expect(page.getByText('1 / 13.89', { exact: true })).toBeVisible();
-  // Only the sheet: how far the form behind it is scrolled depends on the fields filled.
-  await expect(page.locator('app-brew-ratio-calculator')).toHaveScreenshot(
-    'brew-ratio-calculator.png',
-  );
-});
-
 test('brew ratio page', async ({ page }) => {
   await fixClock(page);
   await startWithFirstBrew(page, BREW_TEST_START);
   await openFromProfile(page, 'Calculations');
-  await expect(page.getByText('1 / ?')).toBeVisible();
+  await page.getByRole('button', { name: /^Brew Ratio/ }).click();
+  const result = page.getByRole('status');
+  await expect(result).toContainText('–');
   await shot(page, 'brew-ratio-empty');
-  await page.getByRole('textbox', { name: 'Ground Coffee (gr)' }).fill('15');
-  await page.getByRole('textbox', { name: 'Liquid (g/mL)' }).fill('240');
-  await expect(page.getByText('1 / 16.00')).toBeVisible();
+  await page
+    .getByRole('textbox', { name: 'Ground coffee weight, grams' })
+    .fill('15');
+  await page
+    .getByRole('textbox', { name: 'Water / espresso weight, grams' })
+    .fill('240');
+  await expect(result).toContainText('1:16');
   await shot(page, 'brew-ratio');
 });

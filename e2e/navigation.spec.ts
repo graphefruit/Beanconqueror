@@ -103,8 +103,8 @@ const FORMER_MENU_PAGES = [
   },
   {
     entry: 'Calculations',
-    url: /\/helper\/brew-ratio$/,
-    title: 'Brew Ratio',
+    url: /\/helper$/,
+    title: 'Calculations',
     ownTabBar: true,
   },
   {
