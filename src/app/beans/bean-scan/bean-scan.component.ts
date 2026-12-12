@@ -810,8 +810,10 @@ export class BeanScanComponent {
       return;
     }
     this.cameraStarted = false;
+    // Without force the plugin keeps a stop it defers, e.g. after a failed start,
+    // and answers every later start with "Camera is already running".
     await this.plugins.camera
-      .stop()
+      .stop({ force: true })
       .catch((error: unknown) =>
         this.uiLog.warn('Camera could not be stopped', error),
       );

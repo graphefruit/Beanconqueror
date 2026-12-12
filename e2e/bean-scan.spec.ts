@@ -188,11 +188,24 @@ test.describe('without NFC and camera', () => {
       ),
     ).toBeVisible();
 
-    await page.route('**/Roaster/GetBeanFromQrCodeId**', (route) =>
-      route.abort('internetdisconnected'),
-    );
+    let answer = () => undefined as void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/Roaster/GetBeanFromQrCodeId**', async (route) => {
+      await answered;
+      await route.abort('internetdisconnected');
+    });
     await field.fill('b41c 09f2');
     await field.press('Enter');
+
+    // While loading, focus waits on "Cancel", also once the sheet is gone.
+    await expect(page.getByRole('heading', { name: 'Loading' })).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: 'Code or link' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Cancel', exact: true }),
+    ).toBeFocused();
+    answer();
 
     await expect(
       page.getByRole('heading', { name: 'No connection' }),

@@ -217,7 +217,7 @@ describe('BeanScanCodeSheetComponent', () => {
     const modal = {
       present,
       querySelector: () => ({ setFocus: () => Promise.resolve() }),
-      onWillDismiss: () => Promise.resolve({ data: 'L', role: 'loaded' }),
+      onDidDismiss: () => Promise.resolve({ data: 'L', role: 'loaded' }),
     };
     const create = jasmine.createSpy('create').and.resolveTo(modal);
 
@@ -235,5 +235,32 @@ describe('BeanScanCodeSheetComponent', () => {
         htmlAttributes: { 'aria-label': 'Enter code' },
       }),
     );
+  });
+
+  it('resolves once the sheet is gone, so the page moves focus after Ionic gave it back', async () => {
+    let gone: (detail: { data: string; role: string }) => void = () =>
+      undefined;
+    const didDismiss = new Promise<{ data: string; role: string }>(
+      (resolve) => (gone = resolve),
+    );
+    const modal = {
+      present: () => Promise.resolve(),
+      querySelector: () => ({ setFocus: () => Promise.resolve() }),
+      onWillDismiss: () => Promise.resolve({ data: 'L', role: 'loaded' }),
+      onDidDismiss: () => didDismiss,
+    };
+    let link: string | undefined;
+
+    void BeanScanCodeSheetComponent.ask(
+      { create: () => Promise.resolve(modal) } as unknown as ModalController,
+      TestBed.inject(TranslateService),
+      false,
+    ).then((value) => (link = value));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(link).toBeUndefined();
+
+    gone({ data: 'L', role: 'loaded' });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(link).toBe('L');
   });
 });
