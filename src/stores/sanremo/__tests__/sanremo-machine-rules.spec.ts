@@ -16,12 +16,14 @@ import {
   machineReport,
   readIncomplete,
   readsAgain,
+  sameWindow,
   sanremoParts,
   sanremoTelemetry,
   scheduleWindows,
   setpointOutcome,
   setpointsRead,
   suggestedFirmware,
+  windowOutcome,
 } from '../sanremo-machine-rules';
 
 const NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -145,8 +147,9 @@ describe('sanremo machine rules', () => {
           status: 1,
           alarms: 2,
           warnings: 0,
-          tempBoilerCoffe: 93.1,
-          tempBolierService: 133,
+          tempBoilerCoffe: 86,
+          tempBolierServices: 116.5,
+          pumpServicesPress: 80,
           groupStatus: 0,
           statusPhase: 0,
         }),
@@ -154,10 +157,17 @@ describe('sanremo machine rules', () => {
         status: 1,
         alarms: 2,
         warnings: 0,
-        coffeeCelsius: 93.1,
-        steamCelsius: 133,
+        coffeeCelsius: 86,
+        steamCelsius: 116.5,
+        steamBar: 0.8,
         brewing: false,
       });
+    });
+
+    it('leaves the steam boiler unknown when a frame does not carry it', () => {
+      const telemetry = sanremoTelemetry({ status: 1, tempBoilerCoffe: 93 });
+      expect(telemetry?.steamCelsius).toBeUndefined();
+      expect(telemetry?.steamBar).toBeUndefined();
     });
 
     it('counts a running phase without a program as brewing', () => {
@@ -347,6 +357,29 @@ describe('sanremo machine rules', () => {
         2,
       ]);
       expect(freeWindow(scheduler)).toBe(1);
+    });
+
+    it('takes two windows for the same when they switch alike, and two free slots too', () => {
+      expect(sameWindow(WINDOW, { ...WINDOW })).toBeTrue();
+      expect(sameWindow(WINDOW, { ...WINDOW, offMinute: 31 })).toBeFalse();
+      expect(sameWindow(WINDOW, { ...WINDOW, after: 'off' })).toBeFalse();
+      expect(sameWindow(null, { ...WINDOW, days: 0 })).toBeTrue();
+      expect(sameWindow(null, null)).toBeTrue();
+      expect(sameWindow(null, WINDOW)).toBeFalse();
+      expect(sameWindow(WINDOW, null)).toBeFalse();
+    });
+
+    it('says whether the machine holds the window it was sent', () => {
+      expect(windowOutcome(WINDOW, { ...WINDOW })).toBe('accepted');
+      // The documentation names ecoMode one way to read and the other to write.
+      expect(windowOutcome(WINDOW, { ...WINDOW, after: 'off' })).toBe(
+        'afterSwapped',
+      );
+      expect(windowOutcome(WINDOW, { ...WINDOW, onHour: 7 })).toBe('differs');
+      expect(
+        windowOutcome(WINDOW, { ...WINDOW, onHour: 7, after: 'off' }),
+      ).toBe('differs');
+      expect(windowOutcome(WINDOW, null)).toBe('differs');
     });
   });
 });

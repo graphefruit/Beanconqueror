@@ -21,7 +21,7 @@ import {
   IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline, trashOutline } from 'ionicons/icons';
+import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -30,15 +30,14 @@ import {
   SanremoSchedulerSlot,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
 import { clockText } from '../../../../stores/sanremo/sanremo-machine-rules';
-import { closeSrSheet, SR_APPLY, SR_DELETE } from '../../../sanremo/sr-sheet';
+import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
 import { appLanguage } from '../../../sanremo/sr-text';
 
 /**
  * One window of the scheduler (concept K9, k9-sr-fenster): switch on and
  * off at the time of the system's picker, the days, and what the machine
- * does afterwards. Save closes with the window, Delete with SR_DELETE; the
- * schedule page writes it. Until a machine has confirmed what the windows
- * mean, the sheet only shows them (`writable` false).
+ * does afterwards. Save closes with the window; the schedule page writes it.
+ * There is no Delete: how a machine reads a cleared window is not confirmed.
  */
 @Component({
   selector: 'app-sanremo-window-sheet',
@@ -95,7 +94,6 @@ import { appLanguage } from '../../../sanremo/sr-text';
                 data-sr-focus
                 required
                 [value]="on()"
-                [disabled]="!writable()"
                 (change)="on.set(timeOf($event))"
               />
             </label>
@@ -109,7 +107,6 @@ import { appLanguage } from '../../../sanremo/sr-text';
                 type="time"
                 required
                 [value]="off()"
-                [disabled]="!writable()"
                 (change)="off.set(timeOf($event))"
               />
             </label>
@@ -125,7 +122,6 @@ import { appLanguage } from '../../../sanremo/sr-text';
               class="day"
               [attr.aria-pressed]="day.on"
               [attr.aria-label]="day.name"
-              [disabled]="!writable()"
               (click)="toggleDay(day.index)"
             >
               {{ day.short }}
@@ -142,12 +138,7 @@ import { appLanguage } from '../../../sanremo/sr-text';
             (ionChange)="after.set($event.detail.value)"
           >
             <ion-item>
-              <ion-radio
-                value="eco"
-                justify="start"
-                labelPlacement="end"
-                [disabled]="!writable()"
-              >
+              <ion-radio value="eco" justify="start" labelPlacement="end">
                 <span class="sr-choice">{{
                   'SANREMO_MACHINE_AFTER_ECO' | translate
                 }}</span>
@@ -157,51 +148,31 @@ import { appLanguage } from '../../../sanremo/sr-text';
               </ion-radio>
             </ion-item>
             <ion-item>
-              <ion-radio
-                value="off"
-                justify="start"
-                labelPlacement="end"
-                [disabled]="!writable()"
-                >{{ 'SANREMO_MACHINE_AFTER_OFF' | translate }}</ion-radio
-              >
+              <ion-radio value="off" justify="start" labelPlacement="end">{{
+                'SANREMO_MACHINE_AFTER_OFF' | translate
+              }}</ion-radio>
             </ion-item>
           </ion-radio-group>
         </ion-list>
-        @if (!writable()) {
-          <p class="sr-note">
-            {{ 'SANREMO_MACHINE_SCHEDULE_LOCKED' | translate }}
-          </p>
-        } @else if (blank()) {
+        @if (blank()) {
           <p class="sr-note" role="status">
             {{ 'SANREMO_MACHINE_WINDOW_NO_DAYS' | translate }}
           </p>
         }
       </div>
     </ion-content>
-    @if (writable()) {
-      <ion-footer class="ion-no-border">
-        <div class="sr-foot">
-          @if (!isNew()) {
-            <ion-button
-              class="bq-text danger"
-              fill="clear"
-              (click)="remove($event.target)"
-            >
-              <ion-icon slot="start" name="trash-outline" aria-hidden="true" />
-              {{ 'DELETE' | translate }}
-            </ion-button>
-          }
-          <ion-button
-            class="bq-primary main"
-            color="accent"
-            [disabled]="blank()"
-            (click)="save($event.target)"
-          >
-            {{ 'SAVE' | translate }}
-          </ion-button>
-        </div>
-      </ion-footer>
-    }
+    <ion-footer class="ion-no-border">
+      <div class="sr-foot">
+        <ion-button
+          class="bq-primary main"
+          color="accent"
+          [disabled]="blank()"
+          (click)="save($event.target)"
+        >
+          {{ 'SAVE' | translate }}
+        </ion-button>
+      </div>
+    </ion-footer>
   `,
 })
 export class SanremoWindowSheetComponent {
@@ -211,8 +182,6 @@ export class SanremoWindowSheetComponent {
   /** 1 to 6. */
   public readonly slot = input.required<number>();
   public readonly window = input.required<SanremoSchedulerSlot>();
-  public readonly isNew = input(false);
-  public readonly writable = input(false);
 
   protected readonly on = linkedSignal(() =>
     clockText(this.window().onHour, this.window().onMinute),
@@ -243,7 +212,7 @@ export class SanremoWindowSheetComponent {
   });
 
   public constructor() {
-    addIcons({ closeOutline, trashOutline });
+    addIcons({ closeOutline });
   }
 
   protected timeOf(event: Event): string {
@@ -256,10 +225,6 @@ export class SanremoWindowSheetComponent {
 
   protected close(from: EventTarget | null): void {
     void closeSrSheet(from);
-  }
-
-  protected remove(from: EventTarget | null): void {
-    void closeSrSheet(from, undefined, SR_DELETE);
   }
 
   protected save(from: EventTarget | null): void {

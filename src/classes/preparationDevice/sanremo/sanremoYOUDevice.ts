@@ -120,14 +120,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   private readonly youmodQueue = new YoumodWriteQueue({
     write: (value, timeoutMs) =>
       this.api(youmodKeyTeaPath(value), parseYoumodWrite, timeoutMs),
-    // A slot shot may report no program, only its running phase.
-    isBrewing: () =>
-      this.sanremoShotData.groupStatus !== 0 ||
-      isSanremoShotShown(
-        'youmodStop',
-        this.sanremoShotData.groupStatus,
-        this.sanremoShotData.statusPhase,
-      ),
+    isBrewing: () => this.isBrewing(),
   });
   /** The last slot BeanConqueror started, 1–16, with the time of the command. */
   private startedSlot: { slot: number; at: number } | undefined;
@@ -1068,6 +1061,9 @@ export class SanremoYOUDevice extends PreparationDevice {
     slot: number,
     value: SanremoSchedulerSlot,
   ): Promise<void> {
+    if (this.isBrewing()) {
+      throw new SanremoApiError('BREWING');
+    }
     await this.api(
       sanremoSetSchedulerSlotPath(slot, value),
       parseSanremoResult,
@@ -1167,6 +1163,18 @@ export class SanremoYOUDevice extends PreparationDevice {
     if (!this.youmod().detected) {
       throw new SanremoApiError('NOT_CUSTOM');
     }
+  }
+
+  /** A slot shot may report no program, only its running phase. */
+  private isBrewing(): boolean {
+    return (
+      this.sanremoShotData.groupStatus !== 0 ||
+      isSanremoShotShown(
+        'youmodStop',
+        this.sanremoShotData.groupStatus,
+        this.sanremoShotData.statusPhase,
+      )
+    );
   }
 
   /** Logs the path and the error only; answers may hold the serial number or Wi-Fi data. */

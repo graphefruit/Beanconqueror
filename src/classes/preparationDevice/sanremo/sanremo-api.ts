@@ -178,21 +178,14 @@ export type SanremoSchedulerEnd = 'off' | 'eco';
  * The documentation contradicts itself on `ecoMode`: reading says 0 = off,
  * 1 = eco; writing says 0 = eco, 1 = off. Its write example
  * (slot1/10/45/11/50/3/1) is exactly its read example of slot 4 with
- * ecoMode 1, so the same number goes both ways. Writing stays locked in the
- * UI until a machine has confirmed it.
+ * ecoMode 1, so the same number goes both ways. Every window written is
+ * read back at once, so a machine that holds it the other way round shows.
  */
 export const SANREMO_SCHEDULER_END_MODE: Readonly<
   Record<SanremoSchedulerEnd, number>
 > = { off: 0, eco: 1 };
 
 export const SANREMO_SCHEDULER_SLOTS = 6;
-
-/**
- * Windows are written once a machine has shown which ecoMode is "off" and
- * how an unused window reads (see above); until then the app shows them.
- * Switching the scheduler on and off is documented and stays writable.
- */
-export const SANREMO_SCHEDULER_SLOT_WRITES = false;
 
 export interface SanremoSchedulerSlot {
   readonly onHour: number;
