@@ -46,14 +46,20 @@
       {{ 'PAGE_SETTINGS_PRESET_LAST_BREW' | translate }}
     </ion-toggle>
   </ion-item>
-  <ion-item>
-    <ion-toggle justify="space-between" [checked]="all().repeat" (ionChange)="toggle('repeat_coffee_active', 'repeat_coffee_parameters', $event.detail.checked)">
-      {{ 'CUSTOM_REPEAT_PARAMETERS_DESCRIPTION' | translate }}
-    </ion-toggle>
-  </ion-item>
+  <!-- The template repeats with its fields whenever a method has none of its own. -->
+  @if (!template()) {
+    <ion-item>
+      <ion-toggle justify="space-between" [checked]="all().repeat" (ionChange)="toggle('repeat_coffee_active', 'repeat_coffee_parameters', $event.detail.checked)">
+        {{ 'CUSTOM_REPEAT_PARAMETERS_DESCRIPTION' | translate }}
+      </ion-toggle>
+    </ion-item>
+  }
   <ion-item lines="none">
-    <ion-toggle justify="space-between" [checked]="all().beanAge" (ionChange)="toggle('bean_age_by_brew_date', 'visible_list_view_parameters', $event.detail.checked)">
+    <ion-toggle justify="space-between" [checked]="all().beanAge.on" [disabled]="all().beanAge.locked" (ionChange)="toggle('bean_age_by_brew_date', 'visible_list_view_parameters', $event.detail.checked)">
       {{ 'BEAN_AGE_BY_BREW_DATE' | translate }}
+      @if (all().beanAge.locked) {
+        <p class="bq-state">{{ 'PREPARATION_FIELD_ON_CARD_FULL' | translate: { count: cardCount(), max: cardMax } }}</p>
+      }
     </ion-toggle>
   </ion-item>
 </ion-list>

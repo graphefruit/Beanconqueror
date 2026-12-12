@@ -28,6 +28,11 @@ import { DeepReadonly } from '../../stores/core/read-only';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import { BackupCommands } from '../../stores/settings/backup-commands';
 
+/** Switches of several sets, stored together. */
+export type BrewParametersChange = Partial<
+  Record<BrewParameterSection, Record<string, boolean>>
+>;
+
 /** The brew parameters, as the settings and a method hold them. */
 export interface BrewParameters {
   readonly manage_parameters: ManageBrewParameter;
@@ -107,13 +112,21 @@ export class CustomParameterEditor {
     key: keyof BrewParameters[S] & string,
     value: boolean,
   ): Promise<boolean> {
+    return this.change(data, { [section]: { [key]: value } });
+  }
+
+  /** Resolves whether all switches of `change` were stored, as one write. */
+  public change(
+    data: CustomParameters,
+    change: BrewParametersChange,
+  ): Promise<boolean> {
     if (data instanceof Preparation) {
-      (data[section] as unknown as Record<string, boolean>)[key] = value;
+      for (const [section, values] of Object.entries(change)) {
+        Object.assign(data[section as BrewParameterSection], values);
+      }
       return this.store(data);
     }
-    return this.settingsEditor().change({
-      [section]: { [key]: value },
-    });
+    return this.settingsEditor().change(change);
   }
 
   /**
