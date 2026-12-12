@@ -148,6 +148,8 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
   size: (u: uPlot, values: unknown, axisIdx: number) => number;
 } {
   const splitsOf = new Map<number, number[]>();
+  /** Widest value per axis so far, in canvas px. */
+  const widest = new Map<number, number>();
   const textWidths = new TextWidths();
   const gap = columnGap(spec.fontPx);
   const values: uPlot.Axis.DynamicValues = (_u, splits, axisIdx) => {
@@ -181,13 +183,16 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
     const ctx = u.ctx;
     ctx.save();
     ctx.font = fontOf(spec.k * ratio);
+    // Only grows: a live scale that changes its values must not move the
+    // plot, its lines and marks back and forth.
     const width = Math.max(
-      0,
+      widest.get(axisIdx) ?? 0,
       ...(splitsOf.get(axisIdx) ?? []).map((v) =>
         textWidths.of(ctx, spec.format(v)),
       ),
     );
     ctx.restore();
+    widest.set(axisIdx, width);
     // The first column keeps the edge distance before it, every column a gap
     // after it, so the outermost one does not touch the canvas edge.
     return width / ratio + ((rank === 0 ? EDGE_PX : 0) + gap) * spec.k;

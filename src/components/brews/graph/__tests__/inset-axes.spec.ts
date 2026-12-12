@@ -208,6 +208,16 @@ describe('inset axes', () => {
     ).toBeTrue();
   });
 
+  it('keeps the room of its widest value, so the live plot does not jump back', () => {
+    const { values, size } = pluginWith('#ffffff', 28, true);
+    const { u } = fakeChart({});
+    values(u, [0, 50, 100], 1, 0, 0);
+    const wide = size(u, [], 1);
+    values(u, [0, 5], 1, 0, 0);
+
+    expect(size(u, [], 1)).toBe(wide);
+  });
+
   it('takes no room beside the plot at a normal text size', () => {
     const { values, size } = pluginWith();
     const { u } = fakeChart({});

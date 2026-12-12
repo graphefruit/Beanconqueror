@@ -301,9 +301,9 @@ describe('brew marks plugin', () => {
           id: 'bloom',
           kind: 'range',
           t: 0,
-          // Its short form fits 288 pt only left of a line near the right
-          // edge, as the values take room beside the plot.
-          t2: 9.5,
+          // A usual bloom near the start: right of its line the short form
+          // does not fit the plot beside the values, so it starts at the range.
+          t2: 1,
           label: 'Bloom Time / Pre-infusion',
           short: 'Pre-infusion',
         },
@@ -354,6 +354,22 @@ describe('brew marks plugin', () => {
         // The range and the drop.
         expect(fills).toBe(2);
         expect(chart.renderer.markBox('firstDrip')).not.toBeNull();
+      });
+
+      it('keeps the label of a range near the start inside the plot', async () => {
+        await draw();
+        const { u, marks } = chart.renderer as unknown as {
+          u: Parameters<typeof valueBoxes>[0];
+          marks: BrewMarksPlugin;
+        };
+        const ratio = u.ctx.canvas.width / u.width;
+        const label = marks.place(u).find((p) => p.mark.id === 'bloom')?.label;
+
+        expect(label).toBeDefined();
+        expect(label.x).toBeGreaterThanOrEqual(u.bbox.left / ratio);
+        expect(label.x + label.w).toBeLessThanOrEqual(
+          (u.bbox.left + u.bbox.width) / ratio,
+        );
       });
 
       it('puts the stop label at the plot edge, as the values stand beside it', async () => {

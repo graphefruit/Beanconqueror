@@ -145,11 +145,11 @@ function verticals(
 }
 
 /**
- * The places of a label at line `to`, by preference: right of it, left of
- * it, lower, down the whole plot: in rows, and just below a value, a label
- * or the stop weight line, so a label also fits between values.
+ * The places of a label at the x positions `xs`, by preference, lower, down
+ * the whole plot: in rows, and just below a value, a label or the stop
+ * weight line, so a label also fits between values.
  */
-function spots(layout: Layout, to: number, w: number): LabelBox[] {
+function spots(layout: Layout, xs: readonly number[], w: number): LabelBox[] {
   const { plot, right, k, avoid, taken, levels } = layout;
   const h = LABEL_H * k;
   const bottom = plot.top + plot.height;
@@ -162,7 +162,7 @@ function spots(layout: Layout, to: number, w: number): LabelBox[] {
   }
   const boxes: LabelBox[] = [];
   for (const y of ys.filter((y) => y + h <= bottom).sort((a, b) => a - b)) {
-    for (const x of [to + GAP * k, to - GAP * k - w]) {
+    for (const x of xs) {
       if (x >= plot.left && x + w <= right) {
         boxes.push({ x, y, w, h });
       }
@@ -178,7 +178,7 @@ function spots(layout: Layout, to: number, w: number): LabelBox[] {
  */
 function labelAt(
   layout: Layout,
-  { mark, to }: Vertical,
+  { mark, from, to }: Vertical,
   w: number,
 ): LabelBox | undefined {
   const { taken, lines, levels, avoid } = layout;
@@ -189,9 +189,16 @@ function labelAt(
   const clear = (box: LabelBox): boolean =>
     !lines.some((x) => x !== to && x > box.x && x < box.x + box.w) &&
     !levels.some((y) => y > box.y && y < box.y + box.h);
-  const boxes = spots(layout, to, w);
+  const first = (xs: readonly number[]): LabelBox | undefined => {
+    const boxes = spots(layout, xs, w);
+    return boxes.find((box) => free(box) && clear(box)) ?? boxes.find(free);
+  };
+  const { k, plot, right } = layout;
+  // Beside a line near the edge a wide label may not fit a narrow plot; then
+  // it starts where its mark starts, or ends at the right edge.
   const label =
-    boxes.find((box) => free(box) && clear(box)) ?? boxes.find(free);
+    first([to + GAP * k, to - GAP * k - w]) ??
+    first([Math.max(plot.left, from), right - w]);
   if (label) {
     taken.push(grown(label));
   }
@@ -204,8 +211,9 @@ function labelAt(
  * of a range at the line that ends it, stands at the top right of its line,
  * else left of it, else lower: first where it covers no other label, no line
  * of another mark or of the stop weight and no value in `avoid`; else where
- * it covers no other label and no value. A label that finds no such place is
- * left out, its line stays. A tappable label goes first and keeps its whole
+ * it covers no other label and no value. Where it fits neither beside its
+ * line, it starts at the start of its mark or ends at the right plot edge.
+ * A label that finds no such place is left out, its line stays. A tappable label goes first and keeps its whole
  * tap target free of other labels. Marks outside the plot are left out.
  */
 export function placeMarks(
