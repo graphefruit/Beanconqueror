@@ -18,6 +18,8 @@ const NEW_BREW: BrewBarInput = {
   bloom: false,
   drip: false,
   rating: false,
+  importOffered: false,
+  imported: false,
 };
 
 const SCALE = { scale: true, canTare: true } as const;
@@ -133,6 +135,41 @@ describe('brew bar rules', () => {
         'reset',
         'resume',
       ]);
+    });
+  });
+
+  describe('brewBarButtons of a machine whose shots are imported', () => {
+    it('imports as the main button, starting the timer beside it', () => {
+      expect(brewBarButtons({ ...NEW_BREW, importOffered: true })).toEqual({
+        phase: 'before',
+        side: ['timer'],
+        main: 'import',
+      });
+      expect(
+        brewBarButtons({ ...NEW_BREW, ...SCALE, importOffered: true }).side,
+      ).toEqual(['tare', 'timer']);
+    });
+
+    it('times by hand as usual once the timer was started', () => {
+      expect(
+        brewBarButtons({ ...NEW_BREW, ...RUNNING, importOffered: true }).main,
+      ).toBe('finish');
+    });
+
+    it('saves an imported shot, never starting it again', () => {
+      expect(
+        brewBarButtons({
+          ...NEW_BREW,
+          hasTime: true,
+          machine: true,
+          imported: true,
+          importOffered: true,
+          rating: true,
+        }),
+      ).toEqual({ phase: 'done', side: ['rate'], main: 'save' });
+      expect(
+        brewBarButtons({ ...NEW_BREW, hasTime: true, imported: true }).side,
+      ).toEqual([]);
     });
   });
 

@@ -188,6 +188,27 @@ export class UIToast {
     return role === 'undo';
   }
 
+  /**
+   * Says what failed and offers to try again; resolves whether "Try again"
+   * was chosen. Stays as long as a message with "Undo", the time to reach
+   * the button.
+   */
+  public async showRetryToast(_message: string): Promise<boolean> {
+    const message = this.translate.instant(_message) as string;
+    const retry = this.translate.instant('SHOT_IMPORT.RETRY') as string;
+    const toast = await this.toastController.create({
+      message: message,
+      duration: this.undoSeconds() * 1000,
+      position: 'bottom',
+      positionAnchor: shownAddButton(document),
+      animated: false,
+      buttons: [{ text: retry, role: 'retry' }, this.closeButton()],
+    });
+    await this.present(toast, `${message}, ${retry}`);
+    const { role } = await toast.onDidDismiss();
+    return role === 'retry';
+  }
+
   /** How long a message with "Undo" stays, which a question may tell. */
   public undoSeconds(): number {
     return (

@@ -60,6 +60,27 @@ export function addSanremo(
   });
 }
 
+/** The address of the Gaggiuino of `addGaggiuino`, which a test answers with `page.route`. */
+export const GAGGIUINO_URL = 'http://gaggiuino.test';
+
+/** An espresso method connected to a Gaggiuino, whose shots are imported. */
+export function addGaggiuino(data: FirstBrewData): Method {
+  return addMethod(
+    data,
+    'Gaggiuino',
+    '8c2e4b6a-1d3f-4e5a-9b7c-0a1b2c3d4e51',
+    (method) => {
+      method.type = 'PORTAFILTER';
+      method.style_type = 'ESPRESSO';
+      method.connectedPreparationDevice = {
+        ...method.connectedPreparationDevice,
+        type: 'GAGGIUINO',
+        url: GAGGIUINO_URL,
+      };
+    },
+  );
+}
+
 /** A filter method with parameters of its own, starting with the global ones. */
 export function addCustomMethod(
   data: FirstBrewData,

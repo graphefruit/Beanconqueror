@@ -1,5 +1,3 @@
-import { signal } from '@angular/core';
-
 import { Bean } from '../../classes/bean/bean';
 import { StorageClass } from '../../classes/storageClass';
 import { BrewBrewingPreparationDeviceComponent } from '../../components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component';
@@ -147,33 +145,20 @@ describe('Adding an entry outside the forms', () => {
   describe('a bean named by an imported shot', () => {
     let brew: { bean: string };
 
-    const importShot = () => {
+    // "Add" in the sheet of the import: the bean is chosen only once stored.
+    const importShot = async () => {
       brew = { bean: 'chosen-before' };
-      return create(BrewBrewingPreparationDeviceComponent, {
-        preparation: {
-          connectedPreparationDevice: {
-            customParams: { confirmBeanAdd: true },
-          },
-        },
-        brewComponent: {
-          data: brew,
-          measured: new Set(),
-          brewBrewingGraphEl: { showShot: () => undefined },
-          keepsBeanParts: () => false,
-        },
-        // The form's brew is a signal field, which Object.create leaves out
-        brew: signal(undefined),
-        data: { preparationDeviceBrew: { params: {} } },
-        settings: { bluetooth_scale_first_drip_threshold: 1000 },
+      const component = create(BrewBrewingPreparationDeviceComponent, {
         uiBeanStorage: storage,
         uiAlert,
-      }).generateShotFlowProfileFromGaggimateData({
-        id: 1,
-        brewFlow: { weight: [{ actual_weight: 36 }] },
-        notes: { beanType: 'New bean' },
-        rating: 0,
-        duration: 30000,
+        uiLog: { error: () => undefined },
       });
+      const added = await (
+        component as unknown as {
+          addImportedBean: (name: string) => Promise<string | undefined>;
+        }
+      ).addImportedBean('New bean');
+      brew.bean = added ?? brew.bean;
     };
 
     it('is chosen for the brew when it was stored', async () => {

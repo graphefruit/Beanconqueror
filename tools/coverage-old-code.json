@@ -82,7 +82,6 @@
   "src/classes/settings/brewByWeightWebhook.ts",
   "src/components/brew-graph-reference-card/brew-graph-reference-card.component.ts",
   "src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts",
-  "src/components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component.ts",
   "src/components/brews/brew-brewing/brew-brewing.component.ts",
   "src/generated/src/classes/bean/bean.ts",
   "src/main.ts",

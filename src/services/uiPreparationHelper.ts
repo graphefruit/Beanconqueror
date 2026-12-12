@@ -28,10 +28,13 @@ import { UIAnalytics } from './uiAnalytics';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIToast } from './uiToast';
 
+/** The GaggiMate could not be reached to write the notes of a brew. */
+const WRITE_BACK_FAILED =
+  'PREPARATION_DEVICE.TYPE_GAGGIMATE.WRITE_BACK_NOTES_ERROR';
+
 /**
  * Handles every helping functionalities
  */
-
 @Service()
 export class UIPreparationHelper {
   private readonly modalController = inject(ModalController);
@@ -241,7 +244,12 @@ export class UIPreparationHelper {
         _brew,
         this.uiSettingsStorage.getSettings(),
       );
-      if (messageKey) {
+      if (messageKey === WRITE_BACK_FAILED) {
+        // The machine was off or in another network: it may be back now.
+        if (await this.uiToast.showRetryToast(messageKey)) {
+          await this.doMachineSpecificSyncs(_brew);
+        }
+      } else if (messageKey) {
         await this.uiToast.showInfoToast(messageKey);
       }
     } catch {

@@ -31,3 +31,48 @@
   // Below 30em the labels beside the scale buttons are cut off ("Kaff..").
   @include value-grid.cards(30em);
 }
+
+// The first line after an import (V5 T8 point 4): the origin and "Undo",
+// on the page above the first card, its height a touch target.
+.import-origin {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  min-height: var(--bq-touch-target);
+  margin-inline: var(--bq-gutter);
+  color: var(--bq-text-secondary);
+
+  ion-icon {
+    flex: none;
+    font-size: 1.25rem;
+  }
+}
+
+.import-origin-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.import-undo {
+  flex: none;
+  min-height: var(--bq-touch-target);
+  padding: 0 var(--bq-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-weight: 600;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+// "from GaggiMate" under a timer or the rating, like the helper text of a field.
+.import-source {
+  margin: 0 var(--bq-card-pad) var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

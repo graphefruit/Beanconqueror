@@ -1,0 +1,233 @@
+import { GaggimateDevice } from '../../../../classes/preparationDevice/gaggimate/gaggimateDevice';
+import { GaggiuinoDevice } from '../../../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
+import { MeticulousDevice } from '../../../../classes/preparationDevice/meticulous/meticulousDevice';
+import {
+  GaggimateImportOptions,
+  gaggimateLoader,
+  gaggiuinoLoader,
+  meticulousLoader,
+} from '../shot-loaders';
+
+const OPTIONS: GaggimateImportOptions = {
+  threshold: 0.1,
+  targetTemperature: false,
+  maxRating: 5,
+  step: 1,
+  importedId: 0,
+  importedTimestamp: 0,
+};
+
+const never = () => false;
+const noProgress = () => undefined;
+
+function indexShot(id: number, timestamp = 1000 + id) {
+  return {
+    id,
+    timestamp,
+    profile: `P${id}`,
+    profileId: `p${id}`,
+    duration: 30_000,
+    avgTemp: 92,
+    rating: 0,
+  };
+}
+
+describe('shot loaders', () => {
+  describe('gaggimateLoader', () => {
+    let device: jasmine.SpyObj<GaggimateDevice>;
+
+    beforeEach(() => {
+      device = jasmine.createSpyObj<GaggimateDevice>('GaggimateDevice', [
+        'getRecentShots',
+        'getLatestShotsToImport',
+        'getShotSlog',
+        'getShotNotesFile',
+        'getAllShots',
+      ]);
+      device.getLatestShotsToImport.and.returnValue(2);
+      device.getShotSlog.and.resolveTo({
+        samples: [{ t: 25_000, v: 36, cp: 9, tt: 93 }],
+        version: 5,
+      } as never);
+      device.getShotNotesFile.and.resolveTo({ notes: 'Fine' });
+    });
+
+    it('loads the latest shots one by one with their notes', async () => {
+      device.getRecentShots.and.resolveTo(
+        JSON.stringify([indexShot(3), indexShot(2), indexShot(1)]),
+      );
+      const progress = jasmine.createSpy('progress');
+
+      const page = await gaggimateLoader(device, OPTIONS).list(progress, never);
+
+      expect(page.entries.map((entry) => entry.id)).toEqual([3, 2]);
+      expect(progress.calls.allArgs()).toEqual([
+        [1, 2],
+        [2, 2],
+      ]);
+      const shot = await page.entries[0].load();
+      expect(shot.notes).toBe('Fine');
+      expect(shot.ms).toBe(30_000);
+    });
+
+    it('lists the shot of this brew first, from the whole index if needed', async () => {
+      device.getRecentShots.and.resolveTo(
+        JSON.stringify([indexShot(3), indexShot(2)]),
+      );
+      device.getAllShots.and.resolveTo([indexShot(1, 500)]);
+
+      const page = await gaggimateLoader(device, {
+        ...OPTIONS,
+        importedId: 1,
+        importedTimestamp: 500,
+      }).list(noProgress, never);
+
+      expect(page.entries.map((entry) => entry.id)).toEqual([1, 3, 2]);
+    });
+
+    it('stops on "Cancel" with what it loaded', async () => {
+      device.getRecentShots.and.resolveTo(
+        JSON.stringify([indexShot(3), indexShot(2)]),
+      );
+      let calls = 0;
+
+      const page = await gaggimateLoader(device, OPTIONS).list(
+        noProgress,
+        () => calls++ > 0,
+      );
+
+      expect(page.entries.length).toBe(1);
+      expect(page.problem).toBeUndefined();
+    });
+
+    it('rejects when the GaggiMate cannot be reached', async () => {
+      device.getRecentShots.and.resolveTo(null);
+
+      await expectAsync(
+        gaggimateLoader(device, OPTIONS).list(noProgress, never),
+      ).toBeRejected();
+    });
+
+    it('names the firmware when no shot could be read', async () => {
+      device.getRecentShots.and.resolveTo(JSON.stringify([indexShot(1)]));
+      device.getShotSlog.and.rejectWith(new Error('version'));
+      spyOn(console, 'error');
+
+      const page = await gaggimateLoader(device, OPTIONS).list(
+        noProgress,
+        never,
+      );
+
+      expect(page.entries).toEqual([]);
+      expect(page.problem.key).toContain('POSSIBLE_VERSION_MISMATCH');
+    });
+
+    it('has nothing to list for an empty history', async () => {
+      device.getRecentShots.and.resolveTo('[]');
+
+      const page = await gaggimateLoader(device, OPTIONS).list(
+        noProgress,
+        never,
+      );
+
+      expect(page).toEqual({ entries: [] });
+    });
+  });
+
+  describe('gaggiuinoLoader', () => {
+    it('loads the last six shots and skips missing ones', async () => {
+      const device = jasmine.createSpyObj<GaggiuinoDevice>('GaggiuinoDevice', [
+        'getLastShotId',
+        'getShotData',
+      ]);
+      device.getLastShotId.and.resolveTo(7);
+      device.getShotData.and.callFake((id: number) =>
+        Promise.resolve(
+          id === 5
+            ? null
+            : {
+                id,
+                timestamp: 1000 + id,
+                profile: { id: 1, name: 'Adaptive', waterTemperature: 93 },
+                datapoints: {
+                  timeInShot: [10, 300],
+                  pumpFlow: [0, 20],
+                  shotWeight: [0, 380],
+                  pressure: [10, 90],
+                  temperature: [930, 930],
+                },
+              },
+        ),
+      );
+
+      const page = await gaggiuinoLoader(device, 0.1).list(noProgress, never);
+
+      expect(page.entries.map((entry) => entry.id)).toEqual([7, 6, 4, 3, 2]);
+      expect(page.entries[0].weight).toBe(38);
+      expect(page.entries[0].ms).toBe(30_000);
+    });
+
+    it('rejects when the Gaggiuino cannot be reached', async () => {
+      const device = jasmine.createSpyObj<GaggiuinoDevice>('GaggiuinoDevice', [
+        'getLastShotId',
+      ]);
+      device.getLastShotId.and.resolveTo(null);
+
+      await expectAsync(
+        gaggiuinoLoader(device, 0.1).list(noProgress, never),
+      ).toBeRejected();
+    });
+  });
+
+  describe('meticulousLoader', () => {
+    it('lists the history in pages and loads a shot on choosing', async () => {
+      const device = jasmine.createSpyObj<MeticulousDevice>(
+        'MeticulousDevice',
+        ['getHistory', 'getHistoryEntryDetails'],
+      );
+      const listed = Array.from(
+        { length: MeticulousDevice.PAGE_SIZE },
+        (_, i) => ({
+          id: `m${i}`,
+          time: 2000 - i,
+          profile: { name: 'Classic' },
+        }),
+      );
+      device.getHistory.and.resolveTo(listed as never);
+      device.getHistoryEntryDetails.and.resolveTo({
+        id: 'm0',
+        time: 2000,
+        profile: { name: 'Classic', temperature: 92 },
+        data: [{ time: 29_000, shot: { weight: 36 } }],
+      } as never);
+
+      const page = await meticulousLoader(device, 0.1).list(noProgress, never);
+
+      expect(page.entries.length).toBe(MeticulousDevice.PAGE_SIZE);
+      expect(page.entries[0].profile).toBe('Classic');
+      const shot = await page.entries[0].load();
+      expect(shot.beverageQuantity).toBe(36);
+      await page.more();
+      expect(device.getHistory.calls.mostRecent().args).toEqual([
+        2000 - MeticulousDevice.PAGE_SIZE + 1,
+      ]);
+    });
+
+    it('has no more pages after a short one, and fails a shot without data', async () => {
+      const device = jasmine.createSpyObj<MeticulousDevice>(
+        'MeticulousDevice',
+        ['getHistory', 'getHistoryEntryDetails'],
+      );
+      device.getHistory.and.resolveTo([
+        { id: 'm1', time: 0, name: 'Shot' },
+      ] as never);
+      device.getHistoryEntryDetails.and.resolveTo(undefined);
+
+      const page = await meticulousLoader(device, 0.1).list(noProgress, never);
+
+      expect(page.more).toBeUndefined();
+      expect(page.entries[0].profile).toBe('Shot');
+      await expectAsync(page.entries[0].load()).toBeRejected();
+    });
+  });
+});

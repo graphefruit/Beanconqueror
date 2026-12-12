@@ -34,26 +34,26 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { cloudDownloadOutline, informationCircleOutline } from 'ionicons/icons';
+import { downloadOutline, informationCircleOutline } from 'ionicons/icons';
 
-import { HistoryListingEntry } from '@meticulous-home/espresso-api/dist/types';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
-import { BrewModalImportShotGaggimateComponent } from '../../../app/brew/brew-modal-import-shot-gaggimate/brew-modal-import-shot-gaggimate.component';
-import { BrewModalImportShotGaggiuinoComponent } from '../../../app/brew/brew-modal-import-shot-gaggiuino/brew-modal-import-shot-gaggiuino.component';
-import { BrewModalImportShotMeticulousComponent } from '../../../app/brew/brew-modal-import-shot-meticulous/brew-modal-import-shot-meticulous.component';
+import {
+  BrewImportSheetComponent,
+  ShotImportChoice,
+} from '../../../app/brew/brew-import-sheet/brew-import-sheet.component';
+import {
+  gaggimateLoader,
+  gaggiuinoLoader,
+  meticulousLoader,
+  ShotLoader,
+} from '../../../app/brew/brew-import-sheet/shot-loaders';
 import { SanremoMachines } from '../../../app/sanremo/sanremo-machines.service';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
-import {
-  BrewFlow,
-  IBrewPressureFlow,
-  IBrewRealtimeWaterFlow,
-  IBrewTemperatureFlow,
-  IBrewWeightFlow,
-} from '../../../classes/brew/brewFlow';
+import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { PreparationDeviceBrew } from '../../../classes/brew/preparationDeviceBrew';
 import { estimateCreatedAt } from '../../../classes/changeTracking/changeTracking';
 import { Preparation } from '../../../classes/preparation/preparation';
@@ -63,12 +63,10 @@ import {
   GaggimateDevice,
   GaggimateParams,
 } from '../../../classes/preparationDevice/gaggimate/gaggimateDevice';
-import { GaggimateShotData } from '../../../classes/preparationDevice/gaggimate/gaggimateShotData';
 import {
   GaggiuinoDevice,
   GaggiuinoParams,
 } from '../../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
-import { GaggiuinoShotData } from '../../../classes/preparationDevice/gaggiuino/gaggiuinoShotData';
 import {
   MeticulousDevice,
   MeticulousParams,
@@ -106,9 +104,11 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { hasBeanParts } from '../../../stores/brews/brew-bean-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   hasPreparationDevice,
+  MeasuredBrewField,
   preparationDeviceConnected,
 } from '../../../stores/brews/brew-visibility-rules';
 import {
@@ -120,6 +120,13 @@ import {
   sanremoProgramOptions,
   sanremoStartLabel,
 } from '../../../stores/brews/sanremo-brew-rules';
+import {
+  importedBefore,
+  ShotImport,
+  shotImportFormat,
+  shotImportRows,
+  shotTimeOfDay,
+} from '../../../stores/brews/shot-import-rules';
 import {
   brewStopProgram,
   ChosenStop,
@@ -158,6 +165,48 @@ type MachineTargets = XeniaParams &
     // Stored with Xenia brews, but not declared in XeniaParams
     brew_by_weight_active?: boolean;
   };
+
+/** The values of the brew a shot import changes, kept for "Undo". */
+const IMPORTED_BREW_VALUES = [
+  'brew_beverage_quantity',
+  'pressure_profile',
+  'brew_temperature',
+  'grind_size',
+  'grind_weight',
+  'note',
+  'rating',
+  'bean',
+  'brew_time',
+  'brew_time_milliseconds',
+  'coffee_first_drip_time',
+  'coffee_first_drip_time_milliseconds',
+] as const satisfies readonly (keyof Brew)[];
+
+type ImportedBrewValues = Partial<
+  Pick<Brew, (typeof IMPORTED_BREW_VALUES)[number]>
+>;
+
+function pickImported(_brew: Brew): ImportedBrewValues {
+  return Object.fromEntries(
+    IMPORTED_BREW_VALUES.map((key) => [key, _brew[key]]),
+  );
+}
+
+/** What the machine params of a brew keep of an imported shot. */
+type ImportedShotParams = Record<string, unknown> & {
+  chosenProfileName?: string;
+  chosenProfileId?: number | string;
+  shotId?: number | string;
+  shotTimestamp?: number;
+};
+
+interface BeforeShotImport {
+  readonly values: ImportedBrewValues;
+  readonly custom: string;
+  readonly params: Readonly<Record<string, unknown>>;
+  readonly measured: ReadonlySet<MeasuredBrewField>;
+  readonly flow: BrewFlow | undefined;
+}
 
 /** What the form shows of the machine, taken when it has been connected. */
 interface ShownMachine {
@@ -378,7 +427,7 @@ export class BrewBrewingPreparationDeviceComponent
   private startedWeight: number | undefined;
 
   constructor() {
-    addIcons({ cloudDownloadOutline, informationCircleOutline });
+    addIcons({ downloadOutline, informationCircleOutline });
   }
 
   public async baristaModeWeightChanged(_type: string) {
@@ -1327,430 +1376,258 @@ export class BrewBrewingPreparationDeviceComponent
     );
   }
 
-  public async importShotFromMeticulous() {
-    const meticulousDevice = this.preparationDevice as MeticulousDevice;
+  /**
+   * The GaggiMate and the Gaggiuino are neither started nor read live by the
+   * app: their shots are imported, which the bar offers as its main button.
+   */
+  public readonly importOffered = computed(
+    () => !!this.gaggimate() || !!this.gaggiuino(),
+  );
 
-    // The chosen profile is only used for the brew itself, it deliberately does
-    // not narrow down the shot history: users expect to see every shot here.
-    const modal = await this.modalController.create({
-      component: BrewModalImportShotMeticulousComponent,
-      id: BrewModalImportShotMeticulousComponent.COMPONENT_ID,
-      componentProps: {
-        meticulousDevice,
+  /** The form before the first import, which "Undo" brings back. */
+  private beforeImport: BeforeShotImport | undefined;
+
+  /**
+   * "Import brew" (V5 T8): the sheet lists the shots of the machine and says
+   * what the brew takes over; the chosen shot fills the form, which then
+   * names its origin and offers to take it back.
+   */
+  public async importShot(): Promise<void> {
+    const loader = this.shotLoader();
+    if (!loader) {
+      return;
+    }
+    const data = this.brewComponent.data;
+    const machine = this.preparation?.connectedPreparationDevice
+      ?.customParams as Partial<GaggimateParams> | undefined;
+    const gaggimate = loader.source === 'GAGGIMATE';
+    // The shot of this brew counts as well, also before it is saved.
+    const brews = [data, ...this.uiBrewStorage.getAllEntries()];
+    const choice = await this.openSheet<ShotImportChoice>(
+      BrewImportSheetComponent,
+      {
+        loader,
+        importedBefore: (entry: { id: number | string; timestamp: number }) =>
+          importedBefore(brews, loader.source, entry.id, entry.timestamp),
+        askDuplicates: !gaggimate || machine?.confirmDuplicateImport !== false,
+        brew: {
+          grind_size: data.grind_size,
+          brew_temperature: data.brew_temperature,
+          note: data.note,
+          grind_weight: data.grind_weight,
+          pressure_profile: data.pressure_profile,
+          brew_beverage_quantity: data.brew_beverage_quantity,
+          rating: data.rating,
+        },
+        beans: this.uiBeanStorage
+          .getAllEntries()
+          .filter((bean) => !bean.finished)
+          .map((bean) => ({ uuid: bean.config.uuid, name: bean.name })),
+        currentBean: this.uiBeanStorage.getEntryByUUID(data.bean)?.name ?? '',
+        beanTaken: !hasBeanParts(data),
+        askBeanAdd: !gaggimate || machine?.confirmBeanAdd !== false,
       },
-    });
-
-    await modal.present();
-    const rData = await modal.onWillDismiss();
-
-    if (rData?.data?.choosenHistory) {
-      const chosenEntry = rData.data.choosenHistory as HistoryListingEntry;
-      this.generateShotFlowProfileFromMeticulousData(chosenEntry);
-      this.brewComponent.checkChanges();
-    }
-  }
-
-  public async importShotFromGaggiuino() {
-    const modal = await this.modalController.create({
-      component: BrewModalImportShotGaggiuinoComponent,
-      id: BrewModalImportShotGaggiuinoComponent.COMPONENT_ID,
-      componentProps: {
-        gaggiuinoDevice: this.preparationDevice as GaggiuinoDevice,
-      },
-    });
-
-    await modal.present();
-    const rData = await modal.onWillDismiss();
-    if (rData?.data?.choosenData) {
-      const chosenEntry = rData.data.choosenData as GaggiuinoShotData;
-      this.generateShotFlowProfileFromGaggiuinoData(chosenEntry);
-      this.brewComponent.checkChanges();
-    }
-  }
-
-  private generateShotFlowProfileFromGaggiuinoData(
-    shotData: GaggiuinoShotData,
-  ) {
-    const newMoment = moment(new Date()).startOf('day');
-
-    let firstDripTimeSet = false;
-    const newBrewFlow = new BrewFlow();
-
-    let seconds = 0;
-    let milliseconds = 0;
-
-    const datapoints = shotData.rawData.datapoints;
-
-    for (let i = 0; i < datapoints.timeInShot.length; i++) {
-      const shotEntry: any = datapoints;
-      const shotEntryTime = newMoment
-        .clone()
-        .add('seconds', shotEntry.timeInShot[i] / 10);
-      const timestamp = shotEntryTime.format('HH:mm:ss.SSS');
-
-      seconds = shotEntryTime.diff(newMoment, 'seconds');
-      milliseconds = shotEntryTime.get('milliseconds');
-
-      const realtimeWaterFlow: IBrewRealtimeWaterFlow =
-        {} as IBrewRealtimeWaterFlow;
-
-      realtimeWaterFlow.brew_time = '';
-      realtimeWaterFlow.timestamp = timestamp;
-      realtimeWaterFlow.smoothed_weight = 0;
-      realtimeWaterFlow.flow_value = shotEntry.pumpFlow[i] / 10;
-      realtimeWaterFlow.timestampdelta = 0;
-
-      newBrewFlow.realtimeFlow.push(realtimeWaterFlow);
-
-      const brewFlow: IBrewWeightFlow = {} as IBrewWeightFlow;
-      brewFlow.timestamp = timestamp;
-      brewFlow.brew_time = '';
-      brewFlow.actual_weight = shotEntry.shotWeight[i] / 10;
-      brewFlow.old_weight = 0;
-      brewFlow.actual_smoothed_weight = 0;
-      brewFlow.old_smoothed_weight = 0;
-      brewFlow.not_mutated_weight = 0;
-      newBrewFlow.weight.push(brewFlow);
-
-      if (
-        brewFlow.actual_weight > 0 &&
-        firstDripTimeSet === false &&
-        brewFlow.actual_weight >=
-          this.settings.bluetooth_scale_first_drip_threshold
-      ) {
-        firstDripTimeSet = true;
-
-        this.brewComponent.brewFirstDripTime?.setTime(seconds, milliseconds);
-        this.brewComponent.brewFirstDripTime?.changeEvent();
-      }
-
-      const pressureFlow: IBrewPressureFlow = {} as IBrewPressureFlow;
-      pressureFlow.timestamp = timestamp;
-      pressureFlow.brew_time = '';
-      pressureFlow.actual_pressure = shotEntry.pressure[i] / 10;
-      pressureFlow.old_pressure = 0;
-      newBrewFlow.pressureFlow.push(pressureFlow);
-
-      const temperatureFlow: IBrewTemperatureFlow = {} as IBrewTemperatureFlow;
-      temperatureFlow.timestamp = timestamp;
-      temperatureFlow.brew_time = '';
-      temperatureFlow.actual_temperature = shotEntry.temperature[i] / 10;
-      temperatureFlow.old_temperature = 0;
-      newBrewFlow.temperatureFlow.push(temperatureFlow);
-    }
-
-    const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
-    this.brewComponent.measured.add('brew_beverage_quantity');
-
-    try {
-      const globalStopWeight: number =
-        shotData.rawData.profile.globalStopConditions.weight;
-      this.brewComponent.data.brew_beverage_quantity = globalStopWeight;
-    } catch (ex) {
-      this.brewComponent.data.brew_beverage_quantity = lastEntry.actual_weight;
-    }
-
-    this.brewComponent.data.brew_temperature =
-      shotData.rawData.profile.waterTemperature;
-    this.brewComponent.data.pressure_profile = shotData.rawData.profile.name;
-
-    try {
-      /**Set the custom creation date, the user needs to activate the parameter for custom creation date**/
-      this.brewComponent.customCreationDate = moment
-        .unix(shotData.timestamp)
-        .toISOString();
-    } catch (e) {
-      this.brewComponent.customCreationDate = '';
-    }
-
-    this.brewComponent.measured.add('brew_time');
-    this.brewComponent.timer?.setTime(seconds, milliseconds);
-    this.brewComponent.timer?.changeEvent();
-
-    this.brewComponent.brewBrewingGraphEl.showShot(newBrewFlow);
-
-    (
-      this.data.preparationDeviceBrew.params as GaggiuinoParams
-    ).chosenProfileName = shotData.rawData.profile.name;
-    (
-      this.data.preparationDeviceBrew.params as GaggiuinoParams
-    ).chosenProfileId = shotData.rawData.profile.id;
-    (this.data.preparationDeviceBrew.params as GaggiuinoParams).shotId =
-      shotData.rawData.id;
-  }
-
-  private generateShotFlowProfileFromMeticulousData(_historyData) {
-    const newMoment = moment(new Date()).startOf('day');
-
-    let firstDripTimeSet = false;
-    const newBrewFlow = MeticulousDevice.returnBrewFlowForShotData(
-      _historyData.data,
     );
-
-    let seconds = 0;
-    let milliseconds = 0;
-    for (const entry of _historyData.data) {
-      const shotEntry: any = entry.shot;
-      const shotEntryTime = newMoment.clone().add('milliseconds', entry.time);
-      const timestamp = shotEntryTime.format('HH:mm:ss.SSS');
-      const brewTime = (entry.time / 1000).toFixed(3);
-
-      seconds = shotEntryTime.diff(newMoment, 'seconds');
-      milliseconds = shotEntryTime.get('milliseconds');
-
-      if (
-        shotEntry.weight > 0 &&
-        firstDripTimeSet === false &&
-        shotEntry.weight >= this.settings.bluetooth_scale_first_drip_threshold
-      ) {
-        firstDripTimeSet = true;
-
-        this.brewComponent.brewFirstDripTime?.setTime(seconds, milliseconds);
-        this.brewComponent.brewFirstDripTime?.changeEvent();
-      }
-
-      if (Number.isFinite(shotEntry.temperature)) {
-        const temperatureFlow: IBrewTemperatureFlow = {
-          timestamp,
-          brew_time: brewTime,
-          actual_temperature: shotEntry.temperature,
-          old_temperature: 0,
-        };
-        newBrewFlow.temperatureFlow.push(temperatureFlow);
-      }
+    if (!choice) {
+      return;
     }
-
-    const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
-    this.brewComponent.measured.add('brew_beverage_quantity');
-    this.brewComponent.data.brew_beverage_quantity = lastEntry.actual_weight;
-
-    if (_historyData.profile?.name && this.isProfileParameterActive()) {
-      this.brewComponent.data.pressure_profile = _historyData.profile.name;
-    }
-    if (_historyData.profile?.temperature) {
-      this.brewComponent.data.brew_temperature =
-        _historyData.profile.temperature;
-    }
-
-    /**Set the custom creation date, the user needs to activate the parameter for custom creation date**/
-    if (_historyData.time) {
-      this.brewComponent.customCreationDate = moment
-        .unix(_historyData.time)
-        .toISOString();
-    } else {
-      this.brewComponent.customCreationDate = '';
-    }
-
-    this.brewComponent.measured.add('brew_time');
-    this.brewComponent.timer?.setTime(seconds, milliseconds);
-    this.brewComponent.timer?.changeEvent();
-
-    this.brewComponent.brewBrewingGraphEl.showShot(newBrewFlow);
+    const bean = choice.bean;
+    const beanUuid = !bean
+      ? undefined
+      : 'add' in bean
+        ? await this.addImportedBean(bean.add)
+        : bean.uuid;
+    this.applyShotImport(choice.shot, beanUuid, loader.machine);
+    this.brewComponent.checkChanges();
   }
 
-  public async importShotFromGaggimate() {
-    const gaggimateParams = this.data.preparationDeviceBrew
-      ?.params as GaggimateParams;
-    const modal = await this.modalController.create({
-      component: BrewModalImportShotGaggimateComponent,
-      id: BrewModalImportShotGaggimateComponent.COMPONENT_ID,
-      componentProps: {
-        gaggimateDevice: this.preparationDevice as GaggimateDevice,
-        importedShotId: gaggimateParams?.shotId ?? 0,
-        importedShotTimestamp: gaggimateParams?.shotTimestamp ?? 0,
-      },
-    });
-
-    await modal.present();
-    const rData = await modal.onWillDismiss();
-    if (rData?.data?.choosenData) {
-      const chosenEntry = rData.data.choosenData as GaggimateShotData;
-      try {
-        await this.generateShotFlowProfileFromGaggimateData(chosenEntry);
-      } finally {
-        // Also when the import stops at a question: the form shows what it took.
-        this.brewComponent.checkChanges();
-      }
+  private shotLoader(): ShotLoader | undefined {
+    const threshold = this.settings.bluetooth_scale_first_drip_threshold;
+    const gaggimate = this.gaggimate();
+    if (gaggimate) {
+      const machine = this.preparation?.connectedPreparationDevice
+        ?.customParams as Partial<GaggimateParams> | undefined;
+      const imported = this.data.preparationDeviceBrew?.params as
+        Partial<GaggimateParams> | undefined;
+      return gaggimateLoader(gaggimate, {
+        threshold,
+        targetTemperature: machine?.useTargetTemperature === true,
+        maxRating: this.settings.brew_rating,
+        step: this.settings.brew_rating_steps,
+        importedId: imported?.shotId ?? 0,
+        importedTimestamp: imported?.shotTimestamp ?? 0,
+      });
     }
+    const gaggiuino = this.gaggiuino();
+    if (gaggiuino) {
+      return gaggiuinoLoader(gaggiuino, threshold);
+    }
+    const meticulous = this.meticulous();
+    return meticulous ? meticulousLoader(meticulous, threshold) : undefined;
   }
 
-  private async generateShotFlowProfileFromGaggimateData(
-    shotData: GaggimateShotData,
-  ) {
-    if (
-      this.preparation.connectedPreparationDevice.customParams
-        .confirmDuplicateImport
-    ) {
-      // If a shot has been already imported, ask if it should be imported again (id check)
-      const isDuplicate = this.uiBrewStorage
-        .getAllEntries()
-        .some(
-          (brew) => brew.preparationDeviceBrew?.params?.shotId === shotData.id,
-        );
-
-      if (isDuplicate) {
-        const choice = await this.uiAlert.showConfirm(
-          'PREPARATION_DEVICE.TYPE_GAGGIMATE.IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE',
-          'SURE_QUESTION',
-          true,
-        );
-
-        if (choice === 'NO') return;
-      }
-    }
-
-    const newBrewFlow = shotData.brewFlow;
-    const lastEntry = newBrewFlow.weight[newBrewFlow.weight.length - 1];
-    this.brewComponent.measured.add('brew_beverage_quantity');
-
-    this.brewComponent.data.brew_beverage_quantity =
-      lastEntry.actual_weight || (shotData.notes?.doseOut ?? 0);
-
-    if (shotData.profile && this.isProfileParameterActive()) {
-      this.brewComponent.data.pressure_profile = shotData.profile;
-    }
-
-    // Depending on the setting, use the temperature which was set in the profile
-    // instead of the measured average. Falls back to the average if not logged.
-    const useTargetTemperature =
-      this.preparation.connectedPreparationDevice.customParams
-        .useTargetTemperature && shotData.targetTemp > 0;
-    if (useTargetTemperature) {
-      this.brewComponent.data.brew_temperature = shotData.targetTemp;
-    } else if (shotData.avgTemp) {
-      this.brewComponent.data.brew_temperature = shotData.avgTemp;
-    }
-
-    // Add grind settings and ground coffe and shot description from GM shot notes, if any.
-    // Empty GM values must not overwrite what the user already entered in the brew.
-    const grindSetting = String(shotData.notes?.grindSetting ?? '').trim();
-    if (grindSetting !== '') {
-      this.brewComponent.data.grind_size = grindSetting;
-    }
-    const doseIn = shotData.notes?.doseIn;
-    if (doseIn > 0 && !this.brewComponent.keepsBeanParts('machine dose')) {
-      this.brewComponent.data.grind_weight = doseIn;
-    }
-    const shotNotes = String(shotData.notes?.notes ?? '').trim();
-    if (shotNotes !== '') {
-      this.brewComponent.data.note = shotNotes;
-    }
-
-    // Select the bean, if any, from the storage based on name from GM shot notes. Set the first of the list if many
-    if (
-      shotData.notes?.beanType &&
-      !this.brewComponent.keepsBeanParts('machine bean')
-    ) {
-      const beanName = shotData.notes?.beanType.trim();
-
-      const beanExists: string = this.uiBeanStorage
-        .getAllEntries()
-        .filter(
-          (bean) =>
-            bean.name.toLocaleLowerCase() === beanName.toLocaleLowerCase() &&
-            !bean.finished,
-        )
-        .sort((a, b) => a.name.localeCompare(b.name))[0]?.config?.uuid;
-      if (beanExists) {
-        // set the bean for the shot
-        this.brewComponent.data.bean = beanExists;
-      } else if (
-        this.preparation.connectedPreparationDevice.customParams.confirmBeanAdd
-      ) {
-        // Ask if the missing bean must be added to the BQ database
-        const confirm = await this.uiAlert.showConfirm(
-          'PREPARATION_DEVICE.TYPE_GAGGIMATE.IMPORT_BREW_DISCARD_ADD_MISSING_BEAN',
-          beanName,
-          true,
-        );
-
-        if (confirm !== 'YES') return;
-
-        try {
-          await this.uiAlert.showLoadingSpinner('ADD_BEAN');
-          // Add the bean to db
-          const added = await this.uiBeanStorage.addAndConfirm(
-            Object.assign(new Bean(), { name: beanName }),
-          );
-          if (added.saved) {
-            // set the bean for the shot
-            this.brewComponent.data.bean = added.entry.config.uuid;
-          }
-        } finally {
-          await this.uiAlert.hideLoadingSpinner();
-        }
-      }
-    }
-
-    /**Set the custom creation date, the user needs to activate the parameter for custom creation date**/
-    if (shotData.timestamp) {
-      this.brewComponent.customCreationDate = moment
-        .unix(shotData.timestamp)
-        .toISOString();
-    } else {
-      this.brewComponent.customCreationDate = '';
-    }
-
-    const firstDripEntry = shotData.brewFlow.weight.find(
-      (w) =>
-        w.actual_weight !== undefined &&
-        w.actual_weight !== null &&
-        w.actual_weight > 0 &&
-        w.actual_weight >= this.settings.bluetooth_scale_first_drip_threshold,
-    );
-    if (firstDripEntry) {
-      const newMoment = moment(new Date()).startOf('day');
-      const firstDripMoment = moment(firstDripEntry.timestamp, 'HH:mm:ss.SSS');
-      const firstDripSeconds = firstDripMoment.diff(newMoment, 'seconds');
-      const firstDripMilliseconds = firstDripMoment.milliseconds();
-      this.brewComponent.brewFirstDripTime?.setTime(
-        firstDripSeconds,
-        firstDripMilliseconds,
+  /** Adds the bean the machine names; without it the brew keeps its bean. */
+  private async addImportedBean(_name: string): Promise<string | undefined> {
+    try {
+      await this.uiAlert.showLoadingSpinner('ADD_BEAN');
+      const added = await this.uiBeanStorage.addAndConfirm(
+        Object.assign(new Bean(), { name: _name }),
       );
-      this.brewComponent.brewFirstDripTime?.changeEvent();
+      const bean = added.entry as Bean | undefined;
+      return added.saved ? bean?.config.uuid : undefined;
+    } catch (error) {
+      this.uiLog.error('Shot import - bean could not be added', error);
+      return undefined;
+    } finally {
+      await this.uiAlert.hideLoadingSpinner();
     }
+  }
 
-    // A GM rating of 0 means 'not rated', keep the rating of the brew then
-    if (shotData.rating > 0) {
-      // Scale the GM rating (1-5 stars) proportionally to the maximum rating and step
-      const minRating = -1;
-      const maxRating = this.settings.brew_rating;
-      const step = this.settings.brew_rating_steps;
-
-      const ratio = Math.min(Math.max(shotData.rating, 0), 5) / 5;
-      const scaledValue = ratio * maxRating;
-      let rating: number;
-      if (step > 0) {
-        // Snap to the nearest step relative to minRating (-1)
-        const stepsFromMin = Math.round((scaledValue - minRating) / step);
-        const snapped = minRating + stepsFromMin * step;
-        // Clamp between minRating and maxRating
-        rating = Math.min(Math.max(snapped, minRating), maxRating);
-      } else {
-        rating = scaledValue;
+  /**
+   * Fills the form with the shot. Values the machine does not give stay as
+   * they were; the time of the shot and the measured quantity are kept on
+   * saving, also when their fields are off.
+   */
+  private applyShotImport(
+    _shot: ShotImport,
+    _bean: string | undefined,
+    _machine: string,
+  ): void {
+    const form = this.brewComponent;
+    const data = form.data;
+    const params = this.data.preparationDeviceBrew.params as ImportedShotParams;
+    if (!form.shotImport()) {
+      this.beforeImport = {
+        values: pickImported(data),
+        custom: form.customCreationDate,
+        params: { ...params },
+        measured: new Set(form.measured),
+        flow: form.brewBrewingGraphEl?.flow_profile_raw,
+      };
+    }
+    const taken = new Set<string>(['brew_time']);
+    const take = (field: string, apply: () => void, given: boolean) => {
+      if (given) {
+        apply();
+        taken.add(field);
       }
+    };
+    form.measured.add('brew_time');
+    form.measured.add('brew_beverage_quantity');
+    take(
+      'brew_beverage_quantity',
+      () => (data.brew_beverage_quantity = _shot.beverageQuantity),
+      _shot.beverageQuantity > 0,
+    );
+    take(
+      'pressure_profile',
+      () => (data.pressure_profile = _shot.profile),
+      _shot.profile !== '' && this.isProfileParameterActive(),
+    );
+    take(
+      'brew_temperature',
+      () => (data.brew_temperature = _shot.temperature),
+      _shot.temperature !== undefined,
+    );
+    take(
+      'grind_size',
+      () => (data.grind_size = _shot.grindSize),
+      _shot.grindSize !== undefined,
+    );
+    take(
+      'grind_weight',
+      () => (data.grind_weight = _shot.grindWeight),
+      _shot.grindWeight !== undefined && !form.keepsBeanParts('machine dose'),
+    );
+    take('note', () => (data.note = _shot.notes), _shot.notes !== undefined);
+    take(
+      'bean_type',
+      () => (data.bean = _bean),
+      _bean !== undefined && !form.keepsBeanParts('machine bean'),
+    );
+    take(
+      'rating',
+      () => {
+        data.rating = _shot.rating;
+        form.changedRating();
+      },
+      _shot.rating !== undefined,
+    );
+    take(
+      'set_custom_brew_time',
+      () =>
+        (form.customCreationDate = moment.unix(_shot.timestamp).toISOString()),
+      _shot.timestamp > 0,
+    );
+    take(
+      'coffee_first_drip_time',
+      () => {
+        form.brewFirstDripTime?.setTime(
+          Math.floor(_shot.firstDripMs / 1000),
+          _shot.firstDripMs % 1000,
+        );
+        form.brewFirstDripTime?.changeEvent();
+      },
+      _shot.firstDripMs !== undefined,
+    );
+    form.timer?.setTime(Math.floor(_shot.ms / 1000), _shot.ms % 1000);
+    form.timer?.changeEvent();
+    form.brewBrewingGraphEl?.showShot(_shot.flow);
 
-      this.brewComponent.data.rating = parseFloat(rating.toFixed(4));
-      this.brewComponent.changedRating();
+    // The Meticulous starts its own profile; its history names another.
+    if (_shot.source !== 'METICULOUS') {
+      params.chosenProfileName = _shot.profile;
+      params.chosenProfileId = _shot.profileId;
     }
+    params.shotId = _shot.id;
+    params.shotTimestamp = _shot.timestamp;
+    this.publishTargets();
 
-    this.brewComponent.measured.add('brew_time');
-    this.brewComponent.timer?.setTime(shotData.duration / 1000, 0);
-    this.brewComponent.timer?.changeEvent();
+    const lang = this.injector.get(TranslateService).getCurrentLang() ?? 'en';
+    form.shotImport.set({
+      machine: _machine,
+      time: shotTimeOfDay(_shot.timestamp, lang),
+      rows: shotImportRows(
+        _shot,
+        this.beforeImport?.values ?? {},
+        shotImportFormat(lang),
+      ).filter((row) => taken.has(row.field)),
+    });
+  }
 
-    this.brewComponent.brewBrewingGraphEl.showShot(newBrewFlow);
-
-    (
-      this.data.preparationDeviceBrew.params as GaggimateParams
-    ).chosenProfileName = shotData.profile;
-    (
-      this.data.preparationDeviceBrew.params as GaggimateParams
-    ).chosenProfileId = shotData.profileId;
-    (this.data.preparationDeviceBrew.params as GaggimateParams).shotId =
-      shotData.id;
-    // The timestamp is stored to be able to verify the shot id later, see GaggimateParams
-    (this.data.preparationDeviceBrew.params as GaggimateParams).shotTimestamp =
-      shotData.timestamp;
+  /** "Undo" of the origin line: the form as before the first import. */
+  public undoShotImport(): void {
+    const before = this.beforeImport;
+    const form = this.brewComponent;
+    if (!before) {
+      return;
+    }
+    this.beforeImport = undefined;
+    Object.assign(form.data, before.values);
+    form.customCreationDate = before.custom;
+    const params = this.data.preparationDeviceBrew.params as ImportedShotParams;
+    for (const key of Object.keys(params)) {
+      if (!(key in before.params)) {
+        delete params[key];
+      }
+    }
+    Object.assign(params, before.params);
+    this.publishTargets();
+    form.measured.clear();
+    before.measured.forEach((field) => form.measured.add(field));
+    form.timer?.setTime(
+      before.values.brew_time ?? 0,
+      before.values.brew_time_milliseconds ?? 0,
+    );
+    form.timer?.changeEvent();
+    form.brewFirstDripTime?.setTime(
+      before.values.coffee_first_drip_time ?? 0,
+      before.values.coffee_first_drip_time_milliseconds ?? 0,
+    );
+    form.brewFirstDripTime?.changeEvent();
+    form.brewBrewingGraphEl?.showShot(before.flow ?? new BrewFlow());
+    form.shotImport.set(undefined);
+    form.checkChanges();
   }
 
   public getPreparationDeviceType() {

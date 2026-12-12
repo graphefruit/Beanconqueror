@@ -48,6 +48,7 @@ import {
   addCircleOutline,
   analyticsOutline,
   download,
+  downloadOutline,
   expandOutline,
   globeOutline,
 } from 'ionicons/icons';
@@ -185,6 +186,10 @@ import {
   prefillIndex,
 } from '../../../stores/brews/prefill-rules';
 import {
+  FormShotImport,
+  withShotTime,
+} from '../../../stores/brews/shot-import-rules';
+import {
   activeBurrs,
   burrUses,
   installedBurr,
@@ -218,6 +223,19 @@ declare var cordova;
 const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
   grind_weight: NO_SCALE_TAKES,
   bean_weight_in: NO_SCALE_TAKES,
+};
+
+/** The buttons of the bar that only pass a tap on to the timer. */
+const TIMER_BAR_ACTIONS: Partial<
+  Record<BrewBarAction, (_timer: BrewTimerComponent) => void>
+> = {
+  start: (_timer) => _timer.__startTimer(undefined),
+  timer: (_timer) => _timer.__startTimer(undefined),
+  waitForScale: (_timer) => _timer.startListening(),
+  finish: (_timer) => _timer.pauseTimer('click'),
+  resume: (_timer) => _timer.__resumeTimer(),
+  reset: (_timer) => _timer.reset(true),
+  tare: (_timer) => _timer.__tareScale(),
 };
 
 @Component({
@@ -449,7 +467,37 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (!settings || !preparation) {
       return EMPTY_BREW_FIELD_LAYOUT;
     }
-    return brewFieldLayout(BREW_FORM_FIELDS, settings, preparation);
+    return withShotTime(
+      brewFieldLayout(BREW_FORM_FIELDS, settings, preparation),
+      !!this.shotImport(),
+    );
+  });
+  /** The shot imported into this brew (V5 T8); undefined without one. */
+  public readonly shotImport = signal<FormShotImport | undefined>(undefined);
+  /** "Imported from GaggiMate · 8:12", the first line of the form. */
+  protected readonly importOrigin = computed(() => {
+    const imported = this.shotImport();
+    if (!imported) {
+      return undefined;
+    }
+    return this.translate.instant(
+      imported.time ? 'SHOT_IMPORT.ORIGIN' : 'SHOT_IMPORT.ORIGIN_NO_TIME',
+      { machine: imported.machine, time: imported.time },
+    ) as string;
+  });
+  /** "from GaggiMate · instead of 15" under each field the import set. */
+  protected readonly importHints = computed(() => {
+    const imported = this.shotImport();
+    const hints: Partial<Record<string, string>> = {};
+    for (const row of imported?.rows ?? []) {
+      const from = this.translate.instant('SHOT_IMPORT.FROM', {
+        machine: imported.machine,
+      }) as string;
+      hints[row.field] = row.before
+        ? `${from} · ${this.translate.instant('SHOT_IMPORT.INSTEAD', { value: row.before }) as string}`
+        : from;
+    }
+    return hints;
   });
   /** Where the beans of a brew with several are edited. */
   protected readonly beanPartsPlace = computed(() =>
@@ -518,6 +566,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       bloom: timer?.showBloomTimer === true,
       drip: timer?.showDripTimer === true,
       rating: this.brewFields().includes('rating'),
+      importOffered: this.preparationDeviceSection()?.importOffered() === true,
+      imported: !!this.shotImport(),
     });
   });
   public readonly barClock = computed(() => brewBarClock(this.timerSeconds()));
@@ -528,32 +578,23 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /** A button of the bar; saving is the form's own. */
   public barPressed(_action: BrewBarAction): void {
+    if (_action === 'import') {
+      void this.brewBrewingPreparationDeviceEl?.importShot();
+      return;
+    }
     const timer = this.timer;
     if (!timer) {
       return;
     }
+    const timerAction = TIMER_BAR_ACTIONS[_action];
+    if (timerAction) {
+      timerAction(timer);
+      return;
+    }
     switch (_action) {
-      case 'start':
-        timer.__startTimer(undefined);
-        break;
-      case 'waitForScale':
-        timer.startListening();
-        break;
       case 'startNow':
         this.brewBrewingGraphEl?.deattachToScaleListening();
         timer.__startTimer(undefined);
-        break;
-      case 'finish':
-        timer.pauseTimer('click');
-        break;
-      case 'resume':
-        timer.__resumeTimer();
-        break;
-      case 'reset':
-        timer.reset(true);
-        break;
-      case 'tare':
-        timer.__tareScale();
         break;
       case 'ignore':
         if (this.barIgnored()) {
@@ -574,6 +615,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         this.focusRating();
         break;
     }
+  }
+
+  /** "Undo" of the origin line: the form as before the import. */
+  protected undoShotImport(): void {
+    this.brewBrewingPreparationDeviceEl?.undoShotImport();
+    this.announcer.announce(
+      this.translate.instant('SHOT_IMPORT.UNDONE') as string,
+    );
   }
 
   /** "Bloom time, 0:40": the value went into its field, the button is gone. */
@@ -605,6 +654,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     addIcons({
       globeOutline,
       download,
+      downloadOutline,
       expandOutline,
       analyticsOutline,
       addCircleOutline,

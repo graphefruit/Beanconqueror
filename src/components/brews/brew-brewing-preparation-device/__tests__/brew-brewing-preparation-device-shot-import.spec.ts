@@ -1,7 +1,10 @@
 import { signal } from '@angular/core';
 
 import { Brew } from '../../../../classes/brew/brew';
-import { GaggimateShotData } from '../../../../classes/preparationDevice/gaggimate/gaggimateShotData';
+import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { GaggimateDevice } from '../../../../classes/preparationDevice/gaggimate/gaggimateDevice';
+import { MeticulousDevice } from '../../../../classes/preparationDevice/meticulous/meticulousDevice';
+import { ShotImport } from '../../../../stores/brews/shot-import-rules';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
@@ -10,149 +13,270 @@ function keepsBeanParts(this: BrewBrewingComponent, _writer: string): boolean {
   return BrewBrewingComponent.prototype.keepsBeanParts.call(this, _writer);
 }
 
+const SHOT: ShotImport = {
+  source: 'GAGGIMATE',
+  id: 7,
+  timestamp: 1_796_541_120,
+  profile: 'Classic 9 bar',
+  profileId: 'p1',
+  flow: new BrewFlow(),
+  ms: 31_250,
+  firstDripMs: 6_000,
+  beverageQuantity: 36.2,
+  temperature: 92.6,
+  grindSize: '14.5',
+  grindWeight: 18,
+  notes: 'Sour',
+  rating: 4,
+  beanName: 'Kenya',
+};
+
 /**
- * A shot is chosen in a modal of its own, which refreshes only itself: without
- * zone.js the brew form has to show the values the import took over.
+ * "Import brew" (V5 T8): the sheet hands back a shot, the form takes it
+ * over, names its origin and takes it back with "Undo".
  */
 describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
   let component: BrewBrewingPreparationDeviceComponent;
-  let brewComponent: BrewBrewingComponent;
+  let form: BrewBrewingComponent;
+  let formBrew: Brew;
+  let choice: unknown;
+  let sheetProps: Record<string, unknown> | undefined;
+  let timer: jasmine.SpyObj<{ setTime: unknown; changeEvent: unknown }>;
+  let showShot: jasmine.Spy;
+  let addAndConfirm: jasmine.Spy;
   let checkChanges: jasmine.Spy;
-  let chosen: unknown;
 
-  beforeEach(() => {
-    const shot = new GaggimateShotData();
-    shot.id = 7;
-    shot.brewFlow = {
-      weight: [{ actual_weight: 36, timestamp: '00:00:25.000' }],
-    } as GaggimateShotData['brewFlow'];
-    shot.notes = { beanType: 'Unknown bean' } as GaggimateShotData['notes'];
-    chosen = { data: { choosenData: shot } };
-    const modal = {
-      present: () => Promise.resolve(),
-      onWillDismiss: () => Promise.resolve(chosen),
-    };
+  function create(device: object | undefined, params: object = {}) {
+    sheetProps = undefined;
+    formBrew = new Brew();
+    formBrew.grind_size = '15';
+    formBrew.note = 'Old';
+    formBrew.bean = 'A';
+    formBrew.preparationDeviceBrew.params = { ...params } as never;
+    timer = jasmine.createSpyObj('timer', ['setTime', 'changeEvent']);
+    showShot = jasmine.createSpy('showShot');
     checkChanges = jasmine.createSpy('checkChanges');
-    brewComponent = {
-      checkChanges,
-      data: new Brew(),
+    form = {
+      data: formBrew,
       measured: new Set(),
-      keepsBeanParts: () => false,
+      shotImport: signal(undefined),
+      customCreationDate: '',
+      keepsBeanParts,
+      uiLog: { log: () => undefined },
+      checkChanges,
+      changedRating: jasmine.createSpy('changedRating'),
+      timer,
+      brewFirstDripTime: jasmine.createSpyObj('drip', [
+        'setTime',
+        'changeEvent',
+      ]),
+      brewBrewingGraphEl: { showShot, flow_profile_raw: new BrewFlow() },
     } as unknown as BrewBrewingComponent;
+    addAndConfirm = jasmine
+      .createSpy('addAndConfirm')
+      .and.resolveTo({ saved: true, entry: { config: { uuid: 'NEW' } } });
     component = Object.assign(
       Object.create(BrewBrewingPreparationDeviceComponent.prototype),
       {
-        brewComponent,
-        brew: signal(new Brew()),
-        device: signal(undefined),
-        modalController: { create: () => Promise.resolve(modal) },
+        brewComponent: form,
+        brew: signal(formBrew),
+        targetsVersion: signal(0),
+        device: signal(device),
+        // Class fields: the component is made without its constructor.
+        gaggimate: () =>
+          device instanceof GaggimateDevice ? device : undefined,
+        gaggiuino: () => undefined,
+        meticulous: () =>
+          device instanceof MeticulousDevice ? device : undefined,
         preparation: {
           connectedPreparationDevice: {
-            customParams: { confirmBeanAdd: true },
+            customParams: {
+              confirmBeanAdd: true,
+              confirmDuplicateImport: false,
+            },
           },
         },
-        settings: { manage_parameters: {} },
-        uiBeanStorage: { getAllEntries: () => [] },
-        // The user does not add the unknown bean: the import stops there.
-        uiAlert: { showConfirm: () => Promise.resolve('NO') },
+        settings: {
+          manage_parameters: { pressure_profile: true },
+          bluetooth_scale_first_drip_threshold: 0.1,
+          brew_rating: 5,
+          brew_rating_steps: 1,
+        },
+        uiPreparationStorage: { getByUUID: () => undefined },
+        uiBrewStorage: { getAllEntries: () => [] },
+        uiBeanStorage: {
+          getAllEntries: () => [
+            { name: 'Kenya', finished: false, config: { uuid: 'K' } },
+            { name: 'Old', finished: true, config: { uuid: 'F' } },
+          ],
+          getEntryByUUID: () => ({ name: 'Daterra' }),
+          addAndConfirm,
+        },
+        uiAlert: {
+          showLoadingSpinner: () => Promise.resolve(),
+          hideLoadingSpinner: () => Promise.resolve(),
+        },
+        uiLog: { error: () => undefined },
+        injector: { get: () => ({ getCurrentLang: () => 'en' }) },
+        openSheet: (_component: unknown, props: Record<string, unknown>) => {
+          sheetProps = props;
+          return Promise.resolve(choice);
+        },
       },
+    );
+  }
+
+  beforeEach(() => {
+    create(Object.create(GaggimateDevice.prototype));
+    choice = { shot: SHOT, bean: { uuid: 'K' } };
+  });
+
+  it('opens the sheet with what the brew has and what it may take', async () => {
+    await component.importShot();
+
+    expect(sheetProps['currentBean']).toBe('Daterra');
+    expect(sheetProps['beans']).toEqual([{ uuid: 'K', name: 'Kenya' }]);
+    expect(sheetProps['beanTaken']).toBeTrue();
+    expect(sheetProps['askBeanAdd']).toBeTrue();
+    // "Ask for duplicates" is off on this machine.
+    expect(sheetProps['askDuplicates']).toBeFalse();
+    expect(sheetProps['brew']).toEqual(
+      jasmine.objectContaining({ grind_size: '15', note: 'Old' }),
     );
   });
 
-  it('shows the values taken over when the import stops at the bean question', async () => {
-    await component.importShotFromGaggimate();
+  it('marks the shot this brew imported already, also before it is saved', async () => {
+    create(Object.create(GaggimateDevice.prototype), {
+      shotId: 7,
+      shotTimestamp: 100,
+    });
+    formBrew.preparationDeviceBrew.type = 'GAGGIMATE' as never;
+    choice = undefined;
 
-    expect(brewComponent.data.brew_beverage_quantity).toBe(36);
-    expect(checkChanges).toHaveBeenCalled();
-    // The time of the shot was not taken over.
-    expect(brewComponent.measured.has('brew_time')).toBeFalse();
+    await component.importShot();
+
+    const importedBefore = sheetProps['importedBefore'] as (entry: {
+      id: number;
+      timestamp: number;
+    }) => boolean;
+    expect(importedBefore({ id: 7, timestamp: 100 })).toBeTrue();
+    expect(importedBefore({ id: 8, timestamp: 100 })).toBeFalse();
   });
 
-  it('leaves the form alone when no shot was chosen', async () => {
-    chosen = { data: { dismissed: true } };
+  it('takes the shot over and names it in the form', async () => {
+    await component.importShot();
 
-    await component.importShotFromGaggimate();
+    expect(formBrew.brew_beverage_quantity).toBe(36.2);
+    expect(formBrew.pressure_profile).toBe('Classic 9 bar');
+    expect(formBrew.brew_temperature).toBe(92.6);
+    expect(formBrew.grind_size).toBe('14.5');
+    expect(formBrew.grind_weight).toBe(18);
+    expect(formBrew.note).toBe('Sour');
+    expect(formBrew.bean).toBe('K');
+    expect(formBrew.rating).toBe(4);
+    expect(form.customCreationDate).toBe('2026-12-06T07:12:00.000Z');
+    expect(timer.setTime).toHaveBeenCalledWith(31, 250);
+    expect(showShot).toHaveBeenCalledWith(SHOT.flow);
+    // Kept on saving, also when their fields are off.
+    expect([...form.measured]).toEqual(['brew_time', 'brew_beverage_quantity']);
+    expect(formBrew.preparationDeviceBrew.params).toEqual(
+      jasmine.objectContaining({
+        chosenProfileName: 'Classic 9 bar',
+        chosenProfileId: 'p1',
+        shotId: 7,
+        shotTimestamp: 1_796_541_120,
+      }),
+    );
+    const imported = form.shotImport();
+    expect(imported.machine).toBe('GaggiMate');
+    expect(imported.time).not.toBe('');
+    const grind = imported.rows.find((row) => row.field === 'grind_size');
+    expect(grind.before).toBe('15');
+    expect(checkChanges).toHaveBeenCalled();
+  });
 
-    expect(checkChanges).not.toHaveBeenCalled();
+  it('adds a missing bean when "Add" was chosen', async () => {
+    choice = { shot: SHOT, bean: { add: 'Kenya' } };
+
+    await component.importShot();
+
+    expect(addAndConfirm).toHaveBeenCalled();
+    expect(formBrew.bean).toBe('NEW');
+  });
+
+  it('keeps the bean when adding it fails', async () => {
+    choice = { shot: SHOT, bean: { add: 'Kenya' } };
+    addAndConfirm.and.rejectWith(new Error('storage'));
+
+    await component.importShot();
+
+    expect(formBrew.bean).toBe('A');
+    expect(formBrew.note).toBe('Sour');
   });
 
   it('keeps the beans and their doses of a brew with several beans', async () => {
-    const shot = (chosen as { data: { choosenData: GaggimateShotData } }).data
-      .choosenData;
-    shot.notes = {
-      beanType: 'Kenya',
-      doseIn: 20,
-    } as GaggimateShotData['notes'];
-    const data = new Brew();
-    data.bean = 'A';
-    data.grind_weight = 18;
-    data.bean_parts = [
+    formBrew.grind_weight = 18.5;
+    formBrew.bean_parts = [
       { bean: 'A', grind_weight: 9 },
-      { bean: 'B', grind_weight: 9 },
+      { bean: 'B', grind_weight: 9.5 },
     ];
-    const log = jasmine.createSpy('log');
-    component.brewComponent = {
-      checkChanges,
-      data,
-      uiLog: { log },
-      keepsBeanParts,
-      measured: new Set(),
-      brewBrewingGraphEl: { showShot: () => undefined },
-    } as unknown as BrewBrewingComponent;
-    const formBrew = new Brew();
-    formBrew.preparationDeviceBrew.params = {} as never;
-    Object.assign(component, {
-      brew: signal(formBrew),
-      uiBeanStorage: {
-        getAllEntries: () => [
-          { name: 'Kenya', finished: false, config: { uuid: 'K' } },
-        ],
-      },
-    });
 
-    await component.importShotFromGaggimate();
+    await component.importShot();
 
-    expect(data.bean).toBe('A');
-    expect(data.grind_weight).toBe(18);
-    expect(data.bean_parts.length).toBe(2);
-    expect(data.brew_beverage_quantity).toBe(36);
-    expect(log).toHaveBeenCalledTimes(2);
+    expect(sheetProps['beanTaken']).toBeFalse();
+    expect(formBrew.bean).toBe('A');
+    expect(formBrew.grind_weight).toBe(18.5);
+    expect(form.shotImport().rows.map((row) => row.field)).not.toContain(
+      'grind_weight',
+    );
   });
 
-  it('takes the dose and the bean of the machine for a single bean', async () => {
-    const shot = (chosen as { data: { choosenData: GaggimateShotData } }).data
-      .choosenData;
-    shot.notes = {
-      beanType: 'Kenya',
-      doseIn: 20,
-    } as GaggimateShotData['notes'];
-    component.brewComponent = {
-      checkChanges,
-      data: new Brew(),
-      uiLog: { log: () => undefined },
-      keepsBeanParts,
-      measured: new Set(),
-      brewBrewingGraphEl: { showShot: () => undefined },
-    } as unknown as BrewBrewingComponent;
-    const formBrew = new Brew();
-    formBrew.preparationDeviceBrew.params = {} as never;
-    Object.assign(component, {
-      brew: signal(formBrew),
-      uiBeanStorage: {
-        getAllEntries: () => [
-          { name: 'Kenya', finished: false, config: { uuid: 'K' } },
-        ],
-      },
+  it('leaves the form alone when no shot was chosen', async () => {
+    choice = undefined;
+
+    await component.importShot();
+
+    expect(checkChanges).not.toHaveBeenCalled();
+    expect(form.shotImport()).toBeUndefined();
+  });
+
+  it('takes the import back with "Undo", also after a second import', async () => {
+    await component.importShot();
+    choice = { shot: { ...SHOT, id: 8, notes: 'Second' } };
+    await component.importShot();
+
+    component.undoShotImport();
+
+    expect(formBrew.grind_size).toBe('15');
+    expect(formBrew.note).toBe('Old');
+    expect(formBrew.bean).toBe('A');
+    expect(formBrew.brew_beverage_quantity).toBe(0);
+    expect(form.customCreationDate).toBe('');
+    expect(formBrew.preparationDeviceBrew.params).toEqual({});
+    expect(form.measured.size).toBe(0);
+    expect(form.shotImport()).toBeUndefined();
+    expect(timer.setTime).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('keeps the profile the Meticulous starts', async () => {
+    create(Object.create(MeticulousDevice.prototype), {
+      chosenProfileId: 'start',
     });
+    choice = { shot: { ...SHOT, source: 'METICULOUS', id: 'm1' } };
 
-    await component.importShotFromGaggimate();
+    await component.importShot();
 
-    expect(component.brewComponent.data.bean).toBe('K');
-    expect(component.brewComponent.data.grind_weight).toBe(20);
-    // Kept on saving, also when the field "Time" is off.
-    expect([...component.brewComponent.measured]).toEqual([
-      'brew_beverage_quantity',
-      'brew_time',
-    ]);
+    expect(formBrew.preparationDeviceBrew.params).toEqual(
+      jasmine.objectContaining({ chosenProfileId: 'start', shotId: 'm1' }),
+    );
+    expect(form.shotImport().machine).toBe('Meticulous');
+  });
+
+  it('does nothing without a machine whose shots are imported', async () => {
+    create(undefined);
+
+    await component.importShot();
+
+    expect(sheetProps).toBeUndefined();
   });
 });

@@ -518,6 +518,73 @@ describe('BrewBrewingComponent field order', () => {
       .toEqual([_stored.seconds, _stored.milliseconds]);
   }
 
+  describe('after a shot import', () => {
+    const IMPORTED = {
+      machine: 'GaggiMate',
+      time: '8:12',
+      rows: [
+        {
+          field: 'grind_size' as const,
+          label: 'BREW_DATA_GRIND_SIZE',
+          value: '14.5',
+          before: '15',
+        },
+        { field: 'note' as const, label: 'BREW_DATA_NOTES', value: 'Sour' },
+      ],
+    };
+
+    function origin(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        '.import-origin',
+      );
+    }
+
+    it('names the origin first and the source at each field it set', () => {
+      layOut(['grind_size', 'note', 'brew_temperature']);
+      expect(origin()).toBeNull();
+
+      component.shotImport.set(IMPORTED);
+      fixture.detectChanges();
+
+      expect(origin().textContent).toContain('SHOT_IMPORT.ORIGIN');
+      const helper = (selector: string) =>
+        (fixture.nativeElement as HTMLElement).querySelector<
+          Element & { helperText?: string }
+        >(selector).helperText;
+      expect(helper('ion-input')).toBe(
+        'SHOT_IMPORT.FROM · SHOT_IMPORT.INSTEAD',
+      );
+      expect(helper('ion-textarea')).toBe('SHOT_IMPORT.FROM');
+      const inputs = (fixture.nativeElement as HTMLElement).querySelectorAll<
+        Element & { helperText?: string }
+      >('ion-input');
+      expect(inputs[1].helperText).toBeUndefined();
+    });
+
+    it('shows the time of the shot, also when its field is off', () => {
+      expect(labels()).not.toContain('BREW_CREATION_DATE');
+
+      component.shotImport.set(IMPORTED);
+      fixture.detectChanges();
+
+      expect(labels()[labels().length - 1]).toBe('BREW_CREATION_DATE');
+    });
+
+    it('takes the import back with "Undo" and says so', () => {
+      layOut(['grind_size']);
+      component.shotImport.set(IMPORTED);
+      fixture.detectChanges();
+      const undoShotImport = jasmine.createSpy('undoShotImport');
+      component.brewBrewingPreparationDeviceEl = {
+        undoShotImport,
+      } as unknown as BrewBrewingComponent['brewBrewingPreparationDeviceEl'];
+
+      origin().querySelector<HTMLButtonElement>('.import-undo').click();
+
+      expect(undoShotImport).toHaveBeenCalled();
+    });
+  });
+
   it('asks for the accessories in their field, not for the method', () => {
     layOut(['method_of_preparation', 'method_of_preparation_tool']);
 

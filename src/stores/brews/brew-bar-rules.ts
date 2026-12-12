@@ -31,6 +31,13 @@ export interface BrewBarInput {
   readonly drip: boolean;
   /** The field "Rating" is shown. */
   readonly rating: boolean;
+  /**
+   * The connected machine is neither started nor read live by the app: its
+   * shots are imported (GaggiMate, Gaggiuino).
+   */
+  readonly importOffered: boolean;
+  /** A shot of the machine was imported into this brew. */
+  readonly imported: boolean;
 }
 
 export function brewBarPhase(
@@ -52,12 +59,18 @@ export function brewBarPhase(
  * now: tare, ignoring the weight, bloom and first drip time while their
  * field is still open. After "Done" "Save", beside it reset, resume and the
  * rating. No button disappears that the timer offered before: reset and
- * resume stay reachable.
+ * resume stay reachable. A machine whose shots are imported offers "Import
+ * brew" before the start and "Start timer" beside it; an imported shot is
+ * saved with only the rating beside "Save".
  */
 export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
   const phase = brewBarPhase(_input);
   // Tare stays in every phase: the head has no tare button any more.
   const tare: BrewBarSide[] = _input.scale && _input.canTare ? ['tare'] : [];
+  const shotImport = shotImportButtons(_input, phase, tare);
+  if (shotImport) {
+    return shotImport;
+  }
   switch (phase) {
     case 'running':
       return { phase, side: [...tare, ...takeNow(_input)], main: 'finish' };
@@ -84,6 +97,33 @@ export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
             : 'start',
       };
   }
+}
+
+/**
+ * A machine whose shots are imported: "Import brew" before the start with
+ * "Start timer" beside it, so the time by hand stays possible (V5 T8 point
+ * 1); an imported shot is only saved, as "Start" would start it again.
+ */
+function shotImportButtons(
+  _input: BrewBarInput,
+  _phase: BrewBarPhase,
+  _tare: BrewBarSide[],
+): BrewBarButtons | undefined {
+  if (_input.imported && _phase !== 'running') {
+    return {
+      phase: 'done',
+      side: _input.rating ? ['rate'] : [],
+      main: 'save',
+    };
+  }
+  if (_input.importOffered && _phase === 'before') {
+    return {
+      phase: _phase,
+      side: [..._tare, 'timer', ...(_input.hasTime ? ['reset' as const] : [])],
+      main: 'import',
+    };
+  }
+  return undefined;
 }
 
 /** What the running brew can take beside tare. */

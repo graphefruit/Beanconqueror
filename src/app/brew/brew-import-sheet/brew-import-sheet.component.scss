@@ -1,0 +1,158 @@
+// "Import brew" (V5 T8): the title with the machine or the chosen shot
+// below it; the content at the gutter of the page.
+.heading,
+.subtitle {
+  display: block;
+}
+
+.heading:focus {
+  outline: none;
+}
+
+.subtitle {
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.loading,
+.message,
+.more,
+.duplicate,
+.bean,
+.graph,
+.values,
+.foot {
+  margin-inline: var(--bq-gutter);
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-3);
+  margin-block: var(--bq-space-4) var(--bq-space-2);
+
+  p {
+    margin: 0;
+  }
+}
+
+ion-progress-bar {
+  width: auto;
+  margin-inline: var(--bq-gutter);
+}
+
+.message {
+  margin-block: var(--bq-space-4);
+
+  p {
+    margin: 0 0 var(--bq-space-3);
+    line-height: var(--bq-leading-body);
+  }
+}
+
+.empty-icon {
+  font-size: 2rem;
+  color: var(--bq-text-primary);
+}
+
+.day {
+  margin: var(--bq-space-6) var(--bq-gutter) var(--bq-space-2);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  color: var(--bq-text-secondary);
+}
+
+.row-title,
+.row-detail {
+  display: block;
+  white-space: normal;
+}
+
+.row-title {
+  font-weight: 600;
+}
+
+.row-detail,
+.before {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.more {
+  margin-block: var(--bq-space-4);
+}
+
+.duplicate {
+  margin-block: var(--bq-space-4) 0;
+}
+
+.bean {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--bq-space-4);
+  border-bottom: 1px solid var(--bq-border-subtle);
+
+  .label {
+    font-size: var(--bq-type-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  .value {
+    font-size: var(--bq-type-lead);
+  }
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+  margin-top: var(--bq-space-3);
+
+  ion-button {
+    flex: 1 1 10rem;
+    margin: 0;
+  }
+
+  .pressed {
+    --background: var(--bq-surface-mid);
+  }
+}
+
+.graph {
+  padding-block: var(--bq-space-2);
+  border-bottom: 1px solid var(--bq-border-subtle);
+}
+
+.values {
+  margin-block: 0 var(--bq-space-6);
+}
+
+// Name at the start, value at the end; below each other at large text.
+.value-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--bq-space-1) var(--bq-space-4);
+  padding-block: var(--bq-space-3);
+  border-bottom: 1px solid var(--bq-border-subtle);
+
+  dt {
+    flex: 1 1 auto;
+  }
+
+  dd {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin: 0;
+    text-align: end;
+  }
+}
+
+.foot {
+  padding-block: var(--bq-space-2);
+}
