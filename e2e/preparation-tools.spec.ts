@@ -198,7 +198,17 @@ test('deleting an accessory removes it from the brews that used it', async ({
 test('an accessory without brews is deleted only after the question, with Undo', async ({
   page,
 }) => {
-  const data = createPreparationDataSet();
+  const base = createPreparationDataSet();
+  // In the data set the archived cloth filter is used in one brew.
+  const data = {
+    ...base,
+    BREWS: base.BREWS.map((brew) => ({
+      ...brew,
+      method_of_preparation_tools: brew.method_of_preparation_tools.filter(
+        (uuid) => uuid !== toolUuid(3),
+      ),
+    })),
+  };
   await startWithPreparations(page, data);
   const seeded = seededPreparation(data, PREPARATIONS.v60);
 
