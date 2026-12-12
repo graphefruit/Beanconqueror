@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { answerDeleteQuestion, dialogsClosed, showTab } from './support/beans';
+import { dialogsClosed, showTab } from './support/beans';
 import {
   backToBrews,
   brewAction,
@@ -195,6 +195,19 @@ test('deleting an accessory removes it from the brews that used it', async ({
   expect(storedPreparation.config.rev).toBe(preparation.config.rev! + 1);
 });
 
+/** The tools page is itself a modal, so only the question has to close, not every dialog. */
+async function answerQuestionOnPage(
+  page: Page,
+  name: string,
+  answer: 'Yes' | 'No',
+): Promise<void> {
+  const question = page
+    .getByRole('alertdialog')
+    .filter({ hasText: `Delete “${name}”?` });
+  await question.getByRole('button', { name: answer }).click();
+  await expect(question).toHaveCount(0);
+}
+
 test('an accessory without brews is deleted only after the question, with Undo', async ({
   page,
 }) => {
@@ -215,11 +228,11 @@ test('an accessory without brews is deleted only after the question, with Undo',
   await openToolsPage(page, PREPARATIONS.v60);
   await toolsPage(page).getByText('Archive · 1 accessory').click();
   await toolAction(page, TOOLS.cloth, 'Delete');
-  await answerDeleteQuestion(page, TOOLS.cloth, 'No');
+  await answerQuestionOnPage(page, TOOLS.cloth, 'No');
   await expect.poll(() => toolNames(page)).toContain(TOOLS.cloth);
 
   await toolAction(page, TOOLS.cloth, 'Delete');
-  await answerDeleteQuestion(page, TOOLS.cloth, 'Yes');
+  await answerQuestionOnPage(page, TOOLS.cloth, 'Yes');
   const deleted = `“${TOOLS.cloth}” deleted`;
   await expect(toast(page, deleted)).toBeVisible();
   expect(await toolNames(page)).not.toContain(TOOLS.cloth);
