@@ -22,8 +22,15 @@ public class MainActivityIntentTest {
 
   @Test
   public void doesNotOpenTheStartLinkAgainWhenTheActivityIsRecreated() {
-    // A new system font size rebuilds the activity, which gets the start intent once more.
+    // A restored activity gets the start intent once more.
     assertEquals(Intent.ACTION_MAIN, MainActivity.handedOnAction(NfcAdapter.ACTION_NDEF_DISCOVERED, true, true));
     assertEquals(Intent.ACTION_MAIN, MainActivity.handedOnAction(Intent.ACTION_VIEW, true, true));
+  }
+
+  @Test
+  public void scalesTheWebViewTextWithTheSystemFontSize() {
+    assertEquals(100, MainActivity.textZoom(1f));
+    assertEquals(130, MainActivity.textZoom(1.3f));
+    assertEquals(200, MainActivity.textZoom(2f));
   }
 }

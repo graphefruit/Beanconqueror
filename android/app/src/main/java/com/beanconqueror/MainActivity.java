@@ -1,6 +1,7 @@
 package com.beanconqueror;
 
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.nfc.NfcAdapter;
 import android.os.Bundle;
 import android.util.Log;
@@ -25,7 +26,7 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(WidgetPlugin.class);
     registerPlugin(LocalNetworkPlugin.class);
 
-    // A recreated activity (e.g. after a new system font size) gets the start intent once more.
+    // A recreated activity (a restore, or a change not in configChanges) gets the start intent once more.
     recreated = savedInstanceState != null;
     super.onCreate(savedInstanceState);
     recreated = false;
@@ -56,6 +57,20 @@ public class MainActivity extends BridgeActivity {
       return Intent.ACTION_VIEW;
     }
     return action;
+  }
+
+  /**
+   * A new system font size no longer rebuilds the activity (fontScale in configChanges), so an open
+   * form is kept; the WebView, which took the font size only when it was created, follows here.
+   */
+  @Override
+  public void onConfigurationChanged(Configuration newConfig) {
+    super.onConfigurationChanged(newConfig);
+    getBridge().getWebView().getSettings().setTextZoom(textZoom(newConfig.fontScale));
+  }
+
+  static int textZoom(float fontScale) {
+    return Math.round(fontScale * 100);
   }
 
   /**
