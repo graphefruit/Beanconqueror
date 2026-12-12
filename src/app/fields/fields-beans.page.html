@@ -1,0 +1,66 @@
+<ion-header>
+  <app-header singleLine [title]="words.title | translate">
+    <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile/fields" />
+  </app-header>
+</ion-header>
+<ion-content>
+  <section aria-labelledby="bean-fields-on">
+    <!-- The space keeps name and count two words for screen readers. -->
+    <h2 class="bq-section-title" id="bean-fields-on">{{ words.on | translate }}&ngsp;<span class="count">{{ rows().count }}</span></h2>
+    @if (card && rows().count > cardMax) {
+      <p class="note">{{ 'PREPARATION_FIELD_ON_CARD_OVER' | translate: { count: rows().count, max: cardMax } }}</p>
+    }
+    <ion-list class="bq-rows" inset>
+      @for (row of rows().on; track row.key; let last = $last) {
+        <ion-item [lines]="last ? 'none' : 'full'">
+          @if (row.always) {
+            <!-- Fixed on: said in words, not as a switch that cannot move. -->
+            <ion-label class="ion-text-wrap">
+              {{ row.label | translate }}
+              <p class="bq-state">{{ row.hint | translate }}</p>
+            </ion-label>&ngsp;<span slot="end" class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
+          } @else {
+            <ion-toggle justify="space-between" [checked]="true" (ionChange)="toggle(row.key, $event.detail.checked)">
+              <span class="field-label">{{ row.label | translate }}</span>
+              @if (row.hint) {
+                <p class="bq-state">{{ row.hint | translate }}</p>
+              }
+            </ion-toggle>
+          }
+        </ion-item>
+      }
+    </ion-list>
+  </section>
+
+  <!-- A native button: Ionic does not hand aria-expanded on to the button inside an item. -->
+  <button type="button" class="collapse" [attr.aria-expanded]="open()" aria-controls="bean-fields-off" (click)="open.set(!open())">
+    <span>{{ words.off | translate }}&ngsp;<span class="count">{{ rows().off.length }}</span></span>
+    <ion-icon aria-hidden="true" [name]="open() ? 'chevron-up-outline' : 'chevron-down-outline'" />
+  </button>
+  <div id="bean-fields-off">
+    @if (open()) {
+      <ion-searchbar
+        [placeholder]="'FIELDS_SEARCH' | translate"
+        [attr.aria-label]="'FIELDS_SEARCH' | translate"
+        [value]="query()"
+        (ionInput)="query.set($event.detail.value ?? '')"
+      />
+      @if (rows().full) {
+        <!-- A full card locks the values off; this says why, once. -->
+        <p class="note">{{ 'PREPARATION_FIELD_ON_CARD_FULL' | translate: { count: rows().count, max: cardMax } }}</p>
+      }
+      <ion-list class="bq-rows" inset>
+        @for (row of off(); track row.key; let last = $last) {
+          <ion-item [lines]="last ? 'none' : 'full'">
+            <ion-toggle justify="space-between" [checked]="false" [disabled]="row.locked" (ionChange)="toggle(row.key, $event.detail.checked)">
+              <span class="field-label">{{ row.label | translate }}</span>
+              @if (row.hint) {
+                <p class="bq-state">{{ row.hint | translate }}</p>
+              }
+            </ion-toggle>
+          </ion-item>
+        }
+      </ion-list>
+    }
+  </div>
+</ion-content>

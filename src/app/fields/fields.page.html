@@ -19,11 +19,22 @@
     </ion-list>
   }
   <ion-list class="bq-rows template" inset>
-    <ion-item rowLink="/home/profile/fields/template" detail="true" lines="none">
+    <ion-item button detail="true" lines="none" (click)="go('template')">
       <ion-label class="ion-text-wrap">
         {{ 'FIELDS_TEMPLATE' | translate }}
         <p class="bq-state">{{ templateFor() }}</p>
       </ion-label>
     </ion-item>
+  </ion-list>
+  <app-section-title>{{ 'NAV_BEANS' | translate }}</app-section-title>
+  <ion-list class="bq-rows" inset>
+    @for (entry of beans(); track entry.page; let last = $last) {
+      <ion-item button detail="true" [lines]="last ? 'none' : 'full'" (click)="go(entry.page)">
+        <ion-label class="ion-text-wrap">
+          {{ entry.title | translate }}
+          <p class="bq-state">{{ entry.state }}</p>
+        </ion-label>
+      </ion-item>
+    }
   </ion-list>
 </ion-content>

@@ -1,14 +1,16 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../assets/i18n/de.json';
+import { Settings } from '../../../classes/settings/settings';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { storedPreparation } from '../../../stores/preparations/__tests__/preparation-fixtures';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { FieldsPage } from '../fields.page';
 
 describe('FieldsPage', () => {
@@ -27,6 +29,10 @@ describe('FieldsPage', () => {
         provideRouter([]),
         { provide: PreparationStore, useValue: { entries } },
         { provide: UIPreparationHelper, useValue: { editCustomParameters } },
+        {
+          provide: SettingsStore,
+          useValue: { settings: signal(new Settings()) },
+        },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -80,24 +86,31 @@ describe('FieldsPage', () => {
     expect(editCustomParameters).toHaveBeenCalledOnceWith(v60);
   });
 
-  it('shows only the template without methods, and opens it', async () => {
+  it('shows the template and the beans without methods, and opens them in the stack of its tab', async () => {
     const fixture = await render();
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
       true,
     );
+    const element = fixture.nativeElement as HTMLElement;
 
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-section-title'),
-    ).toBeNull();
+      [...element.querySelectorAll('app-section-title')].map((title) =>
+        title.textContent?.trim(),
+      ),
+    ).toEqual([de.NAV_BEANS]);
+    // The defaults: the card holds more than six values from before.
     expect(rows(fixture)).toEqual([
       `${de.FIELDS_TEMPLATE} gilt für keine Zubereitung`,
+      `${de.FIELDS_BEANS_FORM} 13 Felder`,
+      `${de.FIELDS_BEANS_CARD} 9 Werte`,
     ]);
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLElement>('ion-item')
-      ?.click();
-    expect(navigate).toHaveBeenCalledOnceWith(
-      ['/home/profile/fields/template'],
-      undefined,
-    );
+    const items = element.querySelectorAll<HTMLElement>('ion-item');
+    const route = TestBed.inject(ActivatedRoute);
+    items[0].click();
+    items[2].click();
+    expect(navigate.calls.allArgs()).toEqual([
+      [['template'], { relativeTo: route }],
+      [['beans/card'], { relativeTo: route }],
+    ]);
   });
 });

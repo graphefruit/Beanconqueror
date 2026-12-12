@@ -1,0 +1,38 @@
+.count {
+  color: var(--bq-text-secondary);
+  font-weight: 400;
+}
+
+.note {
+  margin: 0 var(--bq-gutter) var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.always {
+  color: var(--bq-text-secondary);
+}
+
+ion-item {
+  --min-height: 52px;
+}
+
+// A row of an inset list, as the rows above it.
+.collapse {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-2);
+  width: calc(100% - 2 * var(--bq-gutter));
+  min-height: 52px;
+  margin: var(--bq-space-4) var(--bq-gutter) var(--bq-space-2);
+  padding: var(--bq-space-2) var(--bq-card-pad);
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+}

@@ -5,6 +5,7 @@ import {
   inject,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   IonBackButton,
@@ -20,19 +21,26 @@ import { map } from 'rxjs';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import { ThumbComponent } from '../../components/ui/thumb/thumb.component';
-import { RowLinkDirective } from '../../directive/row-link.directive';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
+import {
+  beanFieldsCount,
+  BeanFieldSetting,
+} from '../../stores/beans/bean-field-rows-rules';
+import { pluralKey } from '../../stores/core/plural-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { fieldsOverview } from '../../stores/preparations/fields-overview-rules';
 import { preparationIcon } from '../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
 import { SectionTitleComponent } from '../settings/group/section-title.component';
 
 /**
  * Profile › Fields: the fields of every method, as its own or as the
- * template, and the template, which every method without its own follows.
- * A method opens its fields in the same dialog as from its page.
+ * template, the template, which every method without its own follows, and
+ * the fields of a bean in its form and on its card. A method opens its
+ * fields in the same dialog as from its page; the other pages open in the
+ * stack of the tab the page is in.
  */
 @Component({
   selector: 'app-fields-page',
@@ -44,7 +52,6 @@ import { SectionTitleComponent } from '../settings/group/section-title.component
     HeaderComponent,
     SectionTitleComponent,
     ThumbComponent,
-    RowLinkDirective,
     IonHeader,
     IonBackButton,
     IonContent,
@@ -57,6 +64,9 @@ export class FieldsPage {
   private readonly translate = inject(TranslateService);
   private readonly preparationStore = inject(PreparationStore);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
+  private readonly settings = inject(SettingsStore).settings;
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   private readonly language = toSignal(
     this.translate.onLangChange.pipe(map((change) => change.lang)),
@@ -89,8 +99,39 @@ export class FieldsPage {
       : this.t('FIELDS_TEMPLATE_FOR', { names: names.join(', ') });
   });
 
+  /** "In the form · 9 fields", "On the card · 6 values". */
+  protected readonly beans = computed(() =>
+    (
+      [
+        ['beans/form', 'FIELDS_BEANS_FORM', 'bean_manage_parameters'],
+        [
+          'beans/card',
+          'FIELDS_BEANS_CARD',
+          'bean_visible_list_view_parameters',
+        ],
+      ] as const
+    ).map(([page, title, setting]) => ({
+      page,
+      title,
+      state: this.count(setting),
+    })),
+  );
+
+  protected go(page: string): void {
+    void this.router.navigate([page], { relativeTo: this.route });
+  }
+
   protected open(preparation: DeepReadonly<IPreparation>): void {
     void this.uiPreparationHelper.editCustomParameters(preparation);
+  }
+
+  private count(setting: BeanFieldSetting): string {
+    const count = beanFieldsCount(setting, this.settings()[setting]);
+    const prefix =
+      setting === 'bean_manage_parameters'
+        ? 'FIELDS_BEANS_FORM_COUNT'
+        : 'FIELDS_BEANS_CARD_COUNT';
+    return this.t(pluralKey(prefix, count, this.language()), { count });
   }
 
   private t(key: string, params?: object): string {
