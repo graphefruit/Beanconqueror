@@ -25,9 +25,9 @@ export function hasFrozenInformation(
   return !!(bean.frozenDate || bean.unfrozenDate);
 }
 
-export function isSelfRoasted(
-  bean: BeanFields<'bean_roast_information'>,
-): boolean {
+export function isSelfRoasted(bean: {
+  readonly bean_roast_information?: { readonly bean_uuid?: string };
+}): boolean {
   return !!bean.bean_roast_information?.bean_uuid;
 }
 
@@ -95,25 +95,6 @@ export function beanAgeInDays(
     days += Math.floor(today.diff(frozenDate, 'days') / 90);
   }
   return days;
-}
-
-/**
- * The name of a bean in the buttons of its card. Beans can share a name, so
- * the roaster and the roasting date follow while the card shows them, and the
- * id of a frozen bag; `roastingDate` is the date as the card writes it.
- */
-export function beanEntryName(
-  bean: BeanFields<'name' | 'roaster' | 'frozenId'>,
-  shown: { roaster: boolean; roastingDate: string | false },
-): string {
-  return [
-    bean.name,
-    shown.roaster && bean.roaster,
-    shown.roastingDate,
-    bean.frozenId,
-  ]
-    .filter(Boolean)
-    .join(', ');
 }
 
 export function isBlend(bean: { readonly beanMix?: BEAN_MIX_ENUM }): boolean {

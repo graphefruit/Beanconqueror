@@ -40,6 +40,7 @@ import { PreparationActionRunner } from '../../stores/preparations/preparation-a
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
+import { BeanMenu } from '../beans/bean-menu';
 import { BeansPage } from '../beans/beans.page';
 import { BrewMenu } from '../brew/brew-menu';
 import { BrewPage } from '../brew/brew.page';
@@ -151,9 +152,17 @@ function providers() {
     { provide: SettingsStore, useValue: { settings: signal(settings) } },
     {
       provide: BeanStore,
-      useValue: { entries: signal([]), changes: none() },
+      useValue: {
+        entries: signal([]),
+        byUuid: signal(new Map()),
+        changes: none(),
+      },
     },
     { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+    {
+      provide: BeanSortFilterHelperService,
+      useValue: { initializeBeansView: () => [] },
+    },
     ...[
       ModalController,
       UIHelper,
@@ -168,7 +177,7 @@ function providers() {
       UIWaterHelper,
       PreparationMenu,
       BrewMenu,
-      BeanSortFilterHelperService,
+      BeanMenu,
       QrScannerService,
       IntentHandlerService,
       NfcService,

@@ -1,95 +1,63 @@
 <ion-header>
-  <app-header [title]="'NAV_BEANS' | translate">
+  <app-header class="bq-list-bar" singleLine title="">
     <app-header-button header-slot="end" icon="beanconqueror-list-add" [ariaLabel]="'A11Y.IMPORT_BEANS' | translate" (clicked)="openImportMenu($event)" />
     <ion-button header-slot="end" fill="clear" [routerLink]="['/home/beans/bean-parameter']" [attr.aria-label]="'NAV_BEAN_PARAMS' | translate">
       <ion-icon class="ion-color-accent" name="settings-outline" slot="icon-only" aria-hidden="true" />
     </ion-button>
   </app-header>
-  <div class="list-head">
-    <ion-segment (ionChange)="segmentChanged()" [(ngModel)]="segment" class="ion-padding-vertical tabs">
-      <ion-segment-button value="open">
-        <ion-label>
-          <app-segment-label [label]="'PAGE_BEANS_LIST_OBTAINABLE' | translate" [shown]="rows.open().length" [total]="beanCount().open" />
-        </ion-label>
-      </ion-segment-button>
-      @if (showFrozen()) {
-      <ion-segment-button value="frozen">
-        <ion-label>
-          <app-segment-label [label]="'FROZEN_BEANS' | translate" [shown]="rows.frozen().length" [total]="beanCount().frozen" />
-        </ion-label>
-      </ion-segment-button>
-      }
-      @if (showArchive()) {
-      <ion-segment-button value="archive">
-        <ion-label>
-          <app-segment-label [label]="'TAB_ARCHIVE' | translate" [shown]="rows.archive().length" [total]="beanCount().archive" />
-        </ion-label>
-      </ion-segment-button>
-      }
-    </ion-segment>
-    @if (segmentShown() && showToolbar()) {
-    <div class="ion-justify-content-end container" style="margin-left:10px;margin-right:10px;margin-bottom:20px;">
-      <ng-container [ngTemplateOutlet]="beanSearchToolbar" />
-    </div>
-    }
-  </div>
 </ion-header>
+
+<!-- Title and search scroll with the list; only the bar stays (V4 2.1). -->
+<ng-template #listHead>
+  <app-list-head
+    [title]="'NAV_BEANS' | translate"
+    titleId="bean-list-title"
+    [searchName]="'A11Y.SEARCH_BEANS' | translate"
+    [recent]="recent.terms()"
+    [searchable]="searchable()"
+    [query]="query()"
+    [filterSay]="filterSay()"
+    [filterCount]="filters()"
+    (searched)="search($event)"
+    (typing)="typing.set($event)"
+    (committed)="recent.remember($event)"
+    (recentCleared)="recent.clear()"
+    (filter)="openFilter()"
+  >
+    <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
+    <app-add-button [label]="'ADD_BEAN' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
+  </app-list-head>
+</ng-template>
+
 <ion-content>
-  <app-virtual-list [items]="shownRows()" [itemKey]="rowKey" [estimateSize]="isCollapseActive() ? 69 : 300">
-    @if (segmentShown() && shownRows().length === 0) {
-    <div class="ion-padding ion-text-center">
-      <div>
-        <ion-icon aria-hidden="true" color="inactive" name="beanconqueror-beans" size="large" />
-      </div>
-      <div class="text-color-inactive ion-margin-top">
-        @switch (segment()) {
-        @case ('open') { {{"PAGE_BEANS_LIST_YOU_GOT_NO_FRESH_BEANS" | translate}} }
-        @case ('frozen') { {{"PAGE_BEANS_LIST_YOU_GOT_NO_FROZEN_BEANS" | translate}} }
-        @case ('archive') { {{"PAGE_BEANS_LIST_YOU_GOT_NO_FINISHED_BEANS" | translate}} }
-        }
-      </div>
-    </div>
+  <ng-container [ngTemplateOutlet]="listHead" />
+  @let shown = rows().rows;
+  <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="164">
+    @if (narrowed()) {
+      <app-filter-line [filters]="filterWords()" [status]="status()" (opened)="openFilter()" (cleared)="resetFilters()" />
     }
-    <ng-template [appVirtualRow]="shownRows()" let-item>
-      @if ('beans' in item) {
-      <bean-information [id]="'bean-group-' + item.frozenGroupId" [collapsed]="isCollapseActive()" (beanAction)="beanAction($event)" [bean]="item.beans[0]"
-        [beanGroup]="item" [groupExpanded]="openGroups().has(item.frozenGroupId)" (groupToggled)="toggleGroup(item.frozenGroupId)" />
-      } @else {
-      <bean-information [id]="'bean-' + item.config.uuid" [collapsed]="isCollapseActive()" (beanAction)="beanAction($event)" [bean]="item" />
-      }
+    @if (empty(); as empty) {
+      <app-empty-state
+        icon="beanconqueror-beans"
+        [text]="empty.text"
+        [note]="empty.note"
+        [action]="empty.action"
+        [main]="empty.main"
+        [live]="empty.live"
+        (acted)="emptyAction()"
+      />
+    }
+    <ng-template [appVirtualRow]="shown" let-row>
+      <app-bean-card
+        [bean]="row.bean"
+        [portions]="row.portions"
+        [expanded]="open() === row.key"
+        [menuOpen]="menuFor() === row.bean.config.uuid"
+        (toggled)="toggle(row)"
+        (action)="act(row.bean, $event)"
+        (more)="more(row.bean)"
+        (portion)="more($event)"
+      />
     </ng-template>
   </app-virtual-list>
-  <!-- Last in the page: it floats over the bottom right corner of the list. -->
-  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-    <ion-fab-button color="accent" [attr.aria-label]="'ADD_BEAN' | translate" (click)="add()">
-      <ion-icon name="add" aria-hidden="true" />
-    </ion-fab-button>
-  </ion-fab>
 </ion-content>
-
-<ng-template #beanSearchToolbar>
-  <ion-searchbar [searchName]="'A11Y.SEARCH_BEANS' | translate" (ionChange)="research()" (ionInput)='research()' [(ngModel)]="uiSearchText"
-    class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}"
-    search-icon="beanconqueror-detail" showCancelButton="never" />
-  <ion-button (click)="showFilter()" [attr.aria-label]="(isFilterActive() ? 'A11Y.FILTER_BEANS_ACTIVE' : 'A11Y.FILTER_BEANS') | translate" fill="clear" size="small" tappable>
-    @if (isFilterActive()) {
-    <ion-icon aria-hidden="true" name="beanconqueror-filter-active" slot="icon-only" />
-    } @else {
-    <ion-icon aria-hidden="true" name="beanconqueror-filter-inactive" slot="icon-only" />
-    }
-  </ion-button>
-  <ion-button (click)="showSort()" [attr.aria-label]="(isSortActive() ? 'A11Y.SORT_BEANS_ACTIVE' : 'A11Y.SORT_BEANS') | translate" fill="clear" size="small" tappable>
-    @if (isSortActive()) {
-    <ion-icon aria-hidden="true" name="beanconqueror-sort-active" slot="icon-only" />
-    } @else {
-    <ion-icon aria-hidden="true" name="beanconqueror-sort-inactive" slot="icon-only" />
-    }
-  </ion-button>
-  <ion-button (click)="toggleCollapseBeans()" [attr.aria-label]="'A11Y.COLLAPSE_BEANS' | translate" [attr.aria-pressed]="isCollapseActive()" fill="clear" size="small" tappable>
-    @if (isCollapseActive()) {
-    <ion-icon aria-hidden="true" name="beanconqueror-expand-active" slot="icon-only" />
-    } @else {
-    <ion-icon aria-hidden="true" name="beanconqueror-expand-inactive" slot="icon-only" />
-    }
-  </ion-button>
-</ng-template>

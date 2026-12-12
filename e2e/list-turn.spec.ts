@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { BEANS } from './support/bean-data';
-import { beanCard, showBeanSegment, startWithBeans } from './support/beans';
+import { beanCardHead, showBeanSegment, startWithBeans } from './support/beans';
 import { brewCardHead, brewCardOf, brewCards } from './support/brew-list';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
@@ -140,7 +140,7 @@ test('the bean at the top stays there when the device is turned', async ({
 
   await expectSameTopEntryWhenTurned(page);
 
-  await expectLastCardReachable(page, 'bean-information', /^More actions for /);
+  await expectLastCardReachable(page, 'app-bean-card', /^Zeta Original/);
 });
 
 test('an open group of frozen beans keeps its place when the device is turned', async ({
@@ -149,9 +149,7 @@ test('an open group of frozen beans keeps its place when the device is turned', 
   await page.setViewportSize(PORTRAIT);
   await startWithBeans(page);
   await showBeanSegment(page, 'Frozen');
-  const toggle = beanCard(page, BEANS.portion)
-    .first()
-    .getByRole('button', { name: /^Beans in the group / });
+  const toggle = beanCardHead(page, BEANS.portion);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 

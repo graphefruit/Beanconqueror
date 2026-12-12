@@ -70,19 +70,6 @@ async function addBrew(page: Page, t: Texts): Promise<void> {
   await add.click();
 }
 
-function escape(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/** "Available, 6 in total" or "Available, 2 of 6 shown", any numbers. */
-function countedTab(t: Texts, labelKey: string): RegExp {
-  const words = (key: string) =>
-    escape(t(key, { total: '#', shown: '#' })).replace(/#/g, '\\d+');
-  return new RegExp(
-    `^${escape(t(labelKey))}, (${words('A11Y.COUNT_TOTAL')}|${words('A11Y.COUNT_SHOWN')})$`,
-  );
-}
-
 /** The modal on show, whose content is slotted into its dialog. */
 function openModal(page: Page): Locator {
   return page.locator('ion-modal:not(.overlay-hidden)');
@@ -185,20 +172,8 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
 
-      for (const [tab, label] of [
-        // The brews have no segments any more: the archive is a filter (V5 T3).
-        ['NAV_BEANS', 'PAGE_BEANS_LIST_OBTAINABLE'],
-      ]) {
-        await tabBar(page)
-          .getByRole('tab', { name: t(tab) })
-          .click();
-        const tabs = visible(page.getByRole('banner').getByRole('tab'));
-        await expect(tabs.first()).toHaveAccessibleName(countedTab(t, label));
-        for (const each of await tabs.all()) {
-          await expect(each).not.toHaveAccessibleName(/[(/)]/);
-        }
-      }
-
+      // The bean and brew lists have no segments any more: their archive is
+      // a filter (V5 T3, V5-11 b).
       await show(page, '/roasting-section/roasting-machine');
       await expect(
         page
@@ -230,8 +205,8 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       for (const [route, screen] of [
-        ['/home/beans', 'beans'],
-        // The brews, grinder and method pages show their archive without segments.
+        // The bean, brew, grinder and method pages show their archive without
+        // segments.
         ['/home/profile/water', 'app-water'],
         ['/home/profile/graph', 'app-graph'],
         ['/roasting-section/dashboard', 'app-green-beans'],
@@ -520,15 +495,23 @@ for (const language of ['en', 'de'] as const) {
         .getByRole('tab', { name: t('NAV_BEANS') })
         .click();
       await expect(page).toHaveURL(/\/home\/beans$/);
+      // "…" is at the end of an opened card; its sheet is named by the bean.
+      await visible(page.getByRole('listitem'))
+        .first()
+        .getByRole('button')
+        .first()
+        .click();
+      const prefix = t('A11Y.OPTIONS_FOR', { name: '' });
       const options = page
         .locator('beans')
-        .getByRole('button', {
-          name: startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-        })
+        .getByRole('button', { name: startsWith(prefix) })
         .first();
       const optionsName = (await options.getAttribute('aria-label')) ?? '';
       await options.click();
-      const sheet = page.getByRole('dialog', { name: optionsName });
+      const sheet = page.getByRole('dialog', {
+        name: optionsName.slice(prefix.length),
+        exact: true,
+      });
       await expect(sheet).toBeVisible();
       await expect(sheet).toHaveAttribute('aria-modal', 'true');
       // The content is slotted into the dialog: it is found from the host.

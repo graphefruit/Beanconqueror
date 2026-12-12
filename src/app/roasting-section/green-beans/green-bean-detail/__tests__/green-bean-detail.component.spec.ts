@@ -23,7 +23,6 @@ import { GreenBeanDetailComponent } from '../green-bean-detail.component';
 @Component({ selector: 'bean-information', template: '' })
 class BeanInformationStubComponent {
   public readonly bean = input<unknown>();
-  public readonly showActions = input(true);
 }
 
 /** The varieties are covered on their own. */
@@ -152,7 +151,6 @@ describe('GreenBeanDetailComponent', () => {
         )
         .map((node) => {
           const card = node.componentInstance as BeanInformationStubComponent;
-          expect(card.showActions()).toBeFalse();
           return (card.bean() as { config: { uuid: string } }).config.uuid;
         });
     expect(shown()).toEqual(['first', 'second']);

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   output,
 } from '@angular/core';
@@ -27,17 +28,13 @@ import { TranslatePipe } from '@ngx-translate/core';
       type="button"
       class="line"
       aria-haspopup="dialog"
+      [attr.aria-label]="said()"
       (click)="opened.emit()"
     >
-      <!-- Said in one piece; spans in a row would be said with a pause before the comma. -->
       @if (filters()) {
-        <span class="visually-hidden">{{ filters() }}, {{ status() }}</span>
-        <span aria-hidden="true"
-          ><strong>{{ filters() }}</strong> · {{ status() }}</span
-        >
-      } @else {
-        <span>{{ status() }}</span>
+        <strong>{{ filters() }}</strong><span> · </span>
       }
+      <span>{{ status() }}</span>
     </button>
     @if (filters()) {
       <button
@@ -58,6 +55,14 @@ export class FilterLineComponent {
   public readonly status = input.required<string>();
   public readonly opened = output<void>();
   public readonly cleared = output<void>();
+
+  /**
+   * "3 filters, 4 of 312 beans" as one name: Chrome said a hidden comma
+   * after the count with a pause before it.
+   */
+  protected readonly said = computed(() =>
+    [this.filters(), this.status()].filter((part) => !!part).join(', '),
+  );
 
   public constructor() {
     addIcons({ closeOutline });

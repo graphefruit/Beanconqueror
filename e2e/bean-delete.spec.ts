@@ -4,7 +4,7 @@ import {
   beanAction,
   beanCard,
   beanNames,
-  beanSegment,
+  beanStateCount,
   dialogsClosed,
   NO_BEAN_FILTER,
   openBeansTab,
@@ -70,14 +70,12 @@ test('deleting a bean removes it and its brews after a question', async ({
       page.evaluate(
         () =>
           document.activeElement
-            ?.closest('bean-information')
-            ?.querySelector('.ion-title')?.textContent,
+            ?.closest('app-bean-card')
+            ?.querySelector('.title')?.textContent,
       ),
     )
     .toContain(next);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');
   await expect
@@ -109,14 +107,10 @@ test('deleting a bean removes it and its brews after a question', async ({
     .poll(() => readStoredValue(page, 'DELETION_JOURNAL'))
     .toEqual(notes);
 
-  // Deleting resets the filters of all segments as well.
+  // Deleting from the sheet keeps the stored filters (V5 T3).
   await expect
-    .poll(() => storedBeanFilters(page))
-    .toEqual({
-      OPEN: NO_BEAN_FILTER,
-      FROZEN: NO_BEAN_FILTER,
-      ARCHIVED: NO_BEAN_FILTER,
-    });
+    .poll(async () => (await storedBeanFilters(page))?.ARCHIVED)
+    .toMatchObject({ favourite: true });
 
   await page.getByRole('tab', { name: 'Brews', exact: true }).click();
   await expect(brewCards(page)).toHaveCount(2);
@@ -124,9 +118,7 @@ test('deleting a bean removes it and its brews after a question', async ({
   // Bean, brews and notes are the same after a restart.
   await page.goto('/');
   await openBeansTab(page);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
   await expect(beanCard(page, BEANS.overused)).toHaveCount(0);
   expect(await storedBeans(page)).toHaveLength(13);
   expect(await readStoredValue<StoredBrew[]>(page, 'BREWS')).toHaveLength(

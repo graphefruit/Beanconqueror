@@ -112,9 +112,10 @@ for (const dark of [false, true]) {
   test(`the chosen segment is an outlined pill on the track (${theme})`, async ({
     page,
   }) => {
-    await page.getByRole('tab', { name: 'Beans' }).click();
+    // The bean list has no segments any more (V5-11 b).
+    await page.getByRole('tab', { name: 'Brews' }).click();
     await setDark(page, dark);
-    const chosen = page.getByRole('tab', { name: /^Available/ });
+    const chosen = page.getByRole('tab', { name: /^Current/ });
     const other = page.getByRole('tab', { name: /^Archive/ });
     await expect(chosen).toHaveAttribute('aria-selected', 'true');
 

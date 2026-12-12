@@ -33,16 +33,11 @@ describe('FilterLineComponent', () => {
     await show('3 filters', '4 of 312 beans');
 
     const [line, cross] = buttons();
-    // Said in one piece, without a pause before the comma; shown with a dot.
-    expect(line.querySelector('.visually-hidden')?.textContent).toBe(
-      '3 filters, 4 of 312 beans',
+    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '3 filters · 4 of 312 beans',
     );
-    expect(
-      line
-        .querySelector('[aria-hidden="true"]')
-        ?.textContent?.replace(/\s+/g, ' ')
-        .trim(),
-    ).toBe('3 filters · 4 of 312 beans');
+    // Said as one name without a pause before its comma.
+    expect(line.getAttribute('aria-label')).toBe('3 filters, 4 of 312 beans');
     expect(line.getAttribute('aria-haspopup')).toBe('dialog');
     expect(cross.getAttribute('aria-label')).toBe('LIST_FILTER_RESET_ALL');
     line.click();
@@ -55,5 +50,6 @@ describe('FilterLineComponent', () => {
 
     expect(buttons().length).toBe(1);
     expect(buttons()[0].textContent?.trim()).toBe('4 of 312 beans');
+    expect(buttons()[0].getAttribute('aria-label')).toBe('4 of 312 beans');
   });
 });

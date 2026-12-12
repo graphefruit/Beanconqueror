@@ -51,7 +51,6 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/bean-list.spec.ts': ['@bean', '@date'],
   'e2e/bean-parameter.spec.ts': ['@bean', '@profile', '@date'],
   'e2e/bean-photo.spec.ts': ['@bean', '@overlay'],
-  'e2e/bean-search-filter-sort.spec.ts': ['@bean', '@date'],
   'e2e/bean-select.spec.ts': ['@bean'],
   'e2e/bean-varieties.spec.ts': ['@bean'],
   'e2e/brew-add-button.spec.ts': ['@brew', '@layout'],
@@ -241,7 +240,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/components/graph-information-card/': ['@graph'],
   'src/components/photo-add/': ['@bean', '@mill', '@layout'],
   'src/components/green-bean-information/': ['@roasting'],
-  'src/components/ui/': ['@mill', '@preparation', '@settings'],
+  'src/components/ui/': ['@bean', '@mill', '@preparation', '@settings'],
   'src/components/roasting-machine-information-card/': ['@roasting'],
   'src/components/water-information-card/': ['@water'],
   'src/directive/entity-picker.directive.ts': [

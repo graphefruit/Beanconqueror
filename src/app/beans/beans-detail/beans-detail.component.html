@@ -262,6 +262,13 @@
                 <div class="field-value">{{shown().weight}}</div>
               </ion-label>
             </ion-item>
+            @if (remaining()) {
+              <ion-item>
+                <ion-label>
+                  <div class="field-value">{{remaining()}}</div>
+                </ion-label>
+              </ion-item>
+            }
           }
           @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.cost])) {
             <ion-item>
