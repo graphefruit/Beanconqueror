@@ -24,6 +24,7 @@ import {
 import { startWithFirstBrew } from './support/first-brew';
 import { showScreen } from './support/navigation';
 import { openPreparationDetailRow } from './support/preparations';
+import { toast } from './support/toast';
 
 /**
  * Characterization of the brew parameter customizing as it works today:
@@ -279,7 +280,7 @@ test('custom parameters of a method replace the global ones for that method only
   }
   await inForm('Brew Temperature').click();
   await expect(inForm('Brew Temperature')).not.toBeChecked();
-  await expect(page.getByText('Own fields created for V60')).toBeVisible();
+  await expect(toast(page, 'Own fields created for V60')).toBeVisible();
   await expect(page.getByText(/^As the template\. A change/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
