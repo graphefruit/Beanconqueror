@@ -437,6 +437,14 @@ describe('devices group', () => {
           'Decent Scale saved, not connected last connected on 2025-11-24',
         );
         expect(pills()).toEqual(['Connect', 'Switch device']);
+        // Alone, connecting it disconnects nothing else.
+        expect(harness.element.querySelector('.connect-note')).toBeNull();
+        expect(
+          harness.element
+            .querySelector('[id="scale.setup.connect"]')
+            .shadowRoot.querySelector('button')
+            .hasAttribute('aria-description'),
+        ).toBeFalse();
         // Its role shows as in the concept, as a value: there is nothing to choose.
         const role = item('Use for');
         expect(role.textContent.replace(/\s+/g, ' ').trim()).toBe(
@@ -789,6 +797,28 @@ describe('devices group', () => {
         expect(
           harness.element.querySelector('.scale-status').textContent,
         ).toContain('Akku 80\u00a0%');
+      });
+
+      it('says below the pills that connecting it disconnects the other scale, and gives it to Connect', async () => {
+        await showSetup(1);
+        const hint =
+          'Connecting disconnects the other scale. Only one scale is connected at a time.';
+        const note = () =>
+          harness.element.querySelector<HTMLElement>('.connect-note');
+
+        expect(note()?.textContent.trim()).toBe(hint);
+        // Ionic moves the description into the button of its shadow root, where an id
+        // below the pills could not be found.
+        expect(
+          button('Connect')
+            .shadowRoot.querySelector('button')
+            .getAttribute('aria-description'),
+        ).toBe(hint);
+
+        // Connected, there is nothing to connect: the note goes with the pill.
+        TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
+        await harness.settle();
+        expect(note()).toBeNull();
       });
 
       it('shows its search, says how it ended and starts no second one meanwhile', async () => {
