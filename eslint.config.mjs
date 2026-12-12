@@ -167,6 +167,26 @@ export default defineConfig(
     },
   },
   {
+    // Every grinder screen has moved, so all UI code reads MillStore and writes through
+    // MillCommands (R2). The app start alone still opens the storage, as for every collection.
+    // Comes before the redesigned folders, whose stricter list replaces it there.
+    files: ['src/app/**/*.ts', 'src/components/**/*.ts', 'src/popover/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**', 'src/app/app.component.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/uiMillStorage', '**/uiMillStorage.*'],
+              message: 'Read MillStore and write through MillCommands (R2).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Redesigned screens read stores and write through store commands (R2, R3, R4 in
     // DEVELOPING.md); building blocks get their data only through inputs (R1, R2).
     files: [
@@ -177,6 +197,12 @@ export default defineConfig(
       'src/app/info/info-help.component.ts',
       'src/app/info/log/log-content.component.ts',
       'src/app/mill/**/*.ts',
+      'src/app/preparation/preparation-add/**/*.ts',
+      'src/app/preparation/preparation-edit/**/*.ts',
+      'src/app/preparation/preparation-tools/**/*.ts',
+      'src/app/preparation/preparation-detail-page/**/*.ts',
+      'src/app/preparation/machine/**/*.ts',
+      'src/app/sanremo/**/*.ts',
     ],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {

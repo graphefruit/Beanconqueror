@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
     LOG.setLogLevel(Log.DEBUG);
     registerPlugin(BCAndroidNativeCallsPlugin.class);
     registerPlugin(WidgetPlugin.class);
+    registerPlugin(LocalNetworkPlugin.class);
 
     super.onCreate(savedInstanceState);
 

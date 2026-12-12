@@ -36,6 +36,8 @@ export interface BrewShareSource {
     | 'visible_list_view_parameters'
   >;
   readonly millName: string;
+  /** The burrs beside the grind size, '' where the brew shows none. */
+  readonly burrName?: string;
   /**
    * A brew of several beans: their names and shares. Frozen, roaster and age
    * then belong to no single bean, so `bean` is left out.
@@ -138,7 +140,11 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   add(
     'BREW_DATA_GRIND_SIZE',
     grindSize || millSpeed,
-    [grindSize ? brew.grind_size : '', millSpeed ? `@ ${brew.mill_speed}` : '']
+    [
+      grindSize ? brew.grind_size : '',
+      grindSize && source.burrName ? `· ${source.burrName}` : '',
+      millSpeed ? `@ ${brew.mill_speed}` : '',
+    ]
       .filter((part) => part !== '')
       .join(' '),
   );

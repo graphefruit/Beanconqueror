@@ -44,8 +44,10 @@ async function openBrewFilterChooser(page: Page): Promise<void> {
     .getByRole('button', { name: 'Filter brews' })
     .filter({ visible: true })
     .click();
-  await expect(page.locator('ion-select[preparation-overlay]')).toBeVisible();
-  await page.locator('ion-select[preparation-overlay]').click();
+  await expect(
+    page.locator('ion-select[appentitypicker="preparation"]'),
+  ).toBeVisible();
+  await page.locator('ion-select[appentitypicker="preparation"]').click();
   await expect(
     page.getByRole('dialog', { name: 'Select preparation methods' }),
   ).toBeVisible();
@@ -146,7 +148,7 @@ test('the brew filter chooses several methods and leaves them sorted by language
   await expect(chooser(page)).toHaveCount(0);
 
   // The names follow the list, not the order of the taps.
-  const field = page.locator('ion-select[preparation-overlay]');
+  const field = page.locator('ion-select[appentitypicker="preparation"]');
   await expect(field).toContainText(
     `${PREPARATIONS.jebena}, ${PREPARATIONS.v60}`,
   );
@@ -178,9 +180,9 @@ test('the brew filter chooses several methods and leaves them sorted by language
       seededPreparation(data, PREPARATIONS.v60).config.uuid,
     ]);
 
-  // The page reads the stored methods: unsorted, it keeps their stored order.
+  // The page reads the stored methods, used last first.
   await openPreparationPage(page);
   await expect
     .poll(() => preparationNames(page))
-    .toEqual([PREPARATIONS.v60, PREPARATIONS.espresso, PREPARATIONS.jebena]);
+    .toEqual([PREPARATIONS.espresso, PREPARATIONS.v60, PREPARATIONS.jebena]);
 });

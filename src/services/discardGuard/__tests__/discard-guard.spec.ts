@@ -186,4 +186,25 @@ describe('DiscardGuard', () => {
 
     expect(close).toHaveBeenCalledTimes(1);
   });
+
+  it('lets a form be left at once without input, else on yes, without closing it', async () => {
+    changed = false;
+    expect(await guard.confirmLeave()).toBeTrue();
+    expect(showConfirm).not.toHaveBeenCalled();
+
+    changed = true;
+    const leaving = guard.confirmLeave();
+    // A second choice while asking is not asked about again.
+    expect(await guard.confirmLeave()).toBeFalse();
+    await Promise.resolve();
+    answer('NO');
+    expect(await leaving).toBeFalse();
+
+    const again = guard.confirmLeave();
+    await Promise.resolve();
+    answer('YES');
+    expect(await again).toBeTrue();
+    expect(showConfirm).toHaveBeenCalledTimes(2);
+    expect(close).not.toHaveBeenCalled();
+  });
 });

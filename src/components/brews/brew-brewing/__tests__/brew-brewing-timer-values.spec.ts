@@ -74,6 +74,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
       settings,
+      touchedGrind: new Set(),
       baristamode: false,
       brewBrewingGraphEl: graph,
       uiHelper: Object.create(UIHelper.prototype),

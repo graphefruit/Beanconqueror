@@ -1,0 +1,87 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { TypeGridComponent, TypeGridGroup } from '../type-grid.component';
+
+describe('TypeGridComponent', () => {
+  let fixture: ComponentFixture<TypeGridComponent>;
+  let chosen: string[];
+
+  const groups: TypeGridGroup[] = [
+    {
+      title: 'Pour-over',
+      tiles: [
+        { value: 'V60', name: 'V60', icon: 'beanconqueror-preparation-v60' },
+        {
+          value: 'CHEMEX',
+          name: 'Chemex',
+          icon: 'beanconqueror-preparation-chemex',
+        },
+      ],
+    },
+    {
+      title: 'Espresso',
+      tiles: [
+        {
+          value: 'MOVE2',
+          name: 'Profitec Move 2',
+          sub: 'Machine · Bluetooth',
+          icon: 'beanconqueror-preparation-portafilter',
+        },
+      ],
+    },
+  ];
+
+  const host = () => fixture.nativeElement as HTMLElement;
+  const tiles = () => [...host().querySelectorAll<HTMLButtonElement>('button')];
+
+  beforeEach(() => {
+    chosen = [];
+    fixture = TestBed.createComponent(TypeGridComponent);
+    fixture.componentRef.setInput('groups', groups);
+    fixture.componentInstance.chosen.subscribe((value) => chosen.push(value));
+    fixture.detectChanges();
+  });
+
+  it('shows each group under a heading as a named group of tiles', () => {
+    const headings = [...host().querySelectorAll('h2')].map((h) =>
+      h.textContent?.trim(),
+    );
+    const named = [...host().querySelectorAll('[role="group"]')].map((g) =>
+      g.getAttribute('aria-label'),
+    );
+
+    expect(headings).toEqual(['Pour-over', 'Espresso']);
+    expect(named).toEqual(['Pour-over', 'Espresso']);
+  });
+
+  it('names a tile by its type and how a machine is reached, the picture hidden', () => {
+    expect(tiles().map((tile) => tile.getAttribute('aria-label'))).toEqual([
+      'V60',
+      'Chemex',
+      'Profitec Move 2, Machine, Bluetooth',
+    ]);
+    expect(host().querySelector('.bq-illu')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+  });
+
+  it('reports the tapped type', () => {
+    tiles()[1].click();
+
+    expect(chosen).toEqual(['CHEMEX']);
+  });
+
+  it('presses only the chosen type when one is chosen', () => {
+    expect(tiles()[0].hasAttribute('aria-pressed')).toBeFalse();
+
+    fixture.componentRef.setInput('selected', 'MOVE2');
+    fixture.detectChanges();
+
+    expect(tiles().map((tile) => tile.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'false',
+      'true',
+    ]);
+    expect(tiles()[2].querySelector('.tick')).not.toBeNull();
+  });
+});

@@ -1,67 +1,98 @@
-@let shown = preparations();
 <ion-header>
-  <app-header [title]="'NAV_PREPARATION' | translate">
-    <ion-back-button header-slot="start" icon="beanconqueror-back" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
+  <app-header class="bq-list-bar" singleLine title="">
+    <ion-back-button
+      header-slot="start"
+      class="bq-backlink"
+      icon="chevron-back-outline"
+      [text]="'NAV_PROFILE' | translate"
+      [attr.aria-label]="'LIST_HEAD_BACK_TO' | translate: { name: 'NAV_PROFILE' | translate }"
+      defaultHref="/home/profile"
+    />
   </app-header>
-  <div class="list-head">
-    <ion-segment (ionChange)="segmentChanged()" [(ngModel)]="segment" class="ion-padding-vertical tabs">
-      <ion-segment-button value="open">
-        <ion-label>
-          <app-segment-label [label]="'CURRENT' | translate" [shown]="views.open().length" [total]="counts().open" />
-        </ion-label>
-      </ion-segment-button>
-      @if (showArchive()) {
-        <ion-segment-button value="archive">
-          <ion-label>
-            <app-segment-label [label]="'TAB_ARCHIVE' | translate" [shown]="views.archive().length" [total]="counts().archive" />
-          </ion-label>
-        </ion-segment-button>
-      }
-    </ion-segment>
-    @if (showToolbar()) {
-      <div class="ion-justify-content-end container" style="margin-left:10px;margin-right:10px;margin-bottom:20px;">
-        <ng-container [ngTemplateOutlet]="preparationSearchToolbar" />
-      </div>
+</ion-header>
+
+<!-- Title and search scroll with the list, in its column beside the detail on a wide tablet (K11); only the bar stays (V4 2.1). -->
+<ng-template #listHead>
+  <app-list-head
+    [title]="'PREPARATION_LIST_TITLE' | translate"
+    titleId="preparation-list-title"
+    [searchName]="'PREPARATION_LIST_SEARCH' | translate"
+    [searchable]="searchable()"
+    [query]="query()"
+    [filterSay]="filterSay()"
+    [filterCount]="filters()"
+    (searched)="search($event)"
+    (filter)="openFilter()"
+  >
+    <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
+    <ion-fab class="add" vertical="bottom" horizontal="end">
+      <ion-fab-button class="bq-fab" color="accent" [attr.aria-label]="'ADD_PREPARATION' | translate" (click)="add()">
+        <ion-icon name="add" aria-hidden="true" />
+      </ion-fab-button>
+    </ion-fab>
+  </app-list-head>
+</ng-template>
+
+<app-split-view [show]="split() ? 'both' : 'list'" [labelledBy]="paneTitle">
+  <div bqList class="column">
+    <ion-content>
+      <ng-container [ngTemplateOutlet]="listHead" />
+      @let shown = rows();
+      <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="116">
+        @if (narrowed()) {
+          <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip($event)" />
+        }
+        @if (empty(); as empty) {
+          <app-empty-state
+            icon="beanconqueror-preparation-v60"
+            [text]="empty.text"
+            [action]="empty.action"
+            [live]="empty.live"
+            (acted)="emptyAction()"
+          />
+        }
+        <ng-template [appVirtualRow]="shown" let-row>
+          @switch (row.kind) {
+            @case ('card') {
+              <app-preparation-card
+                [preparation]="row.item"
+                [first]="row.first"
+                [expanded]="!split() && open() === row.key"
+                [current]="split() ? row.key === paneKey() : undefined"
+                [menuOpen]="menuFor() === row.key"
+                (toggled)="split() ? choose(row.item) : toggle(row.item)"
+                (action)="act(row.item, $event)"
+                (details)="act(row.item, 'DETAIL')"
+                (more)="more(row.item, $event)"
+                (pressed)="more(row.item, $event, 'longPress')"
+              />
+            }
+            @case ('archiveHead') {
+              <app-group-head [label]="archiveTexts().head" [count]="row.count" [say]="archiveTexts().headSay" />
+            }
+            @case ('archiveRow') {
+              <app-archive-row [label]="archiveTexts().row" [say]="archiveTexts().rowSay" (opened)="showArchive()" />
+            }
+          }
+        </ng-template>
+      </app-virtual-list>
+    </ion-content>
+  </div>
+  <!-- Projected content is built even where it is not shown: only with the column. -->
+  <div bqDetail class="column">
+    @if (split()) {
+      <ion-content>
+        @if (pane(); as preparation) {
+          <app-preparation-detail-pane
+            [preparation]="preparation"
+            (edit)="act(preparation, 'EDIT')"
+            (machine)="openMachine(preparation)"
+            (gone)="chosen.set(null)"
+          />
+        } @else {
+          <h2 [id]="paneTitle" class="visually-hidden">{{ 'PREPARATION_LIST_TITLE' | translate }}</h2>
+        }
+      </ion-content>
     }
   </div>
-</ion-header>
-<ion-content>
-  <app-virtual-list [items]="shown" [itemKey]="preparationKey" [estimateSize]="186">
-    @if (shown.length === 0) {
-      <div class="ion-padding ion-text-center">
-        <div>
-          <ion-icon color="inactive" name="beanconqueror-preparation" size="large" aria-hidden="true" />
-        </div>
-        <div class="text-color-inactive ion-margin-top">
-          @if (segment() === 'open') {
-            {{"PAGE_PREPARATION_LIST_NO_PREPARATION_EXISTING" | translate}}
-          } @else {
-            {{"PAGE_PREPARATION_LIST_NO_ARCHIVED_PREPARATION_EXISTING" | translate}}
-          }
-        </div>
-      </div>
-    }
-    <ng-template [appVirtualRow]="shown" let-preparation>
-      <preparation-information-card [preparation]="preparation" />
-    </ng-template>
-  </app-virtual-list>
-  <!-- Last in the page: it floats over the bottom right corner of the list. -->
-  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-    <ion-fab-button color="accent" [attr.aria-label]="'ADD_PREPARATION' | translate" (click)="add()">
-      <ion-icon name="add" aria-hidden="true" />
-    </ion-fab-button>
-  </ion-fab>
-</ion-content>
-
-<ng-template #preparationSearchToolbar>
-  <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATIONS' | translate" (ionChange)="research()" (ionInput)='research()' [(ngModel)]="uiSearchText"
-    class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}"
-    search-icon="beanconqueror-detail" showCancelButton="never" />
-  <ion-button (click)="showSort()" [attr.aria-label]="(isSortActive() ? 'A11Y.SORT_PREPARATIONS_ACTIVE' : 'A11Y.SORT_PREPARATIONS') | translate" fill="clear" size="small" tappable>
-    @if (isSortActive()) {
-    <ion-icon aria-hidden="true" name="beanconqueror-sort-active" slot="icon-only" />
-    } @else {
-    <ion-icon aria-hidden="true" name="beanconqueror-sort-inactive" slot="icon-only" />
-    }
-  </ion-button>
-</ng-template>
+</app-split-view>

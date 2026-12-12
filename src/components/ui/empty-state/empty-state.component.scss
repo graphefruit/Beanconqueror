@@ -1,0 +1,59 @@
+// The picture 76 at 30 %, the sentence and the button 12 apart, centred;
+// room for the add button below.
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--bq-space-3);
+  padding: var(--bq-section-gap) var(--bq-gutter)
+    calc(var(--bq-space-12) + var(--bq-space-8) + var(--bq-space-2));
+  text-align: center;
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  width: calc(var(--bq-space-12) + var(--bq-space-6) + var(--bq-space-1));
+  height: calc(var(--bq-space-12) + var(--bq-space-6) + var(--bq-space-1));
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-surface-icon);
+  color: var(--bq-text-secondary);
+  opacity: 0.3;
+
+  ion-icon {
+    font-size: calc(var(--bq-space-12) + var(--bq-space-2));
+  }
+}
+
+p {
+  margin: 0;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+  color: var(--bq-text-primary);
+}
+
+// 40 visible, a touch target of 44 around it.
+.outline {
+  position: relative;
+  min-height: calc(var(--bq-space-8) + var(--bq-space-2));
+  padding: var(--bq-space-1) var(--bq-space-4);
+  border: 1px solid var(--bq-border-strong);
+  border-radius: var(--bq-radius-pill);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-body);
+  font-weight: 500;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--bq-space-1) / 2) 0;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}

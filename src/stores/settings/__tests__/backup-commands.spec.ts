@@ -93,6 +93,7 @@ function commandsWith(_options: {
     uiGraphStorage: storage('GRAPH'),
     uiMillStorage: storage('MILL'),
     uiBaristamodeBrewStorage: storage('BARISTAMODE_BREWS'),
+    sanremoProfileStorage: storage('SANREMO_PROFILES'),
     uiUpdate: { checkUpdate },
   });
   const run = () =>
@@ -476,6 +477,9 @@ describe('BackupCommands reading a backup', () => {
     expect(content.BARISTAMODE_BREWS)
       .withContext('BARISTAMODE_BREWS')
       .toEqual([]);
+    expect(content.SANREMO_PROFILES)
+      .withContext('SANREMO_PROFILES')
+      .toEqual([]);
   });
 
   it('keeps the grinders and barista brews the backup holds', () => {
@@ -514,6 +518,7 @@ describe('BackupCommands replacing the data of the device with a backup', () => 
     uiWaterStorage: 'WATER',
     uiGraphStorage: 'GRAPH',
     uiBaristamodeBrewStorage: 'BARISTAMODE_BREWS',
+    sanremoProfileStorage: 'SANREMO_PROFILES',
   };
 
   const entry = (_uuid: string, _fields: object = {}) => ({
@@ -587,11 +592,11 @@ describe('BackupCommands replacing the data of the device with a backup', () => 
       'Beanconqueror.zip',
     );
     expect(outcome.kind).toBe('imported');
-    return database;
+    return { database, fields };
   }
 
   it('leaves only the grinder "Standard", with every imported brew on it, when the backup holds no grinders', async () => {
-    const database = await importOver(
+    const { database } = await importOver(
       {
         MILL: [entry('niche', { name: 'Niche' }), entry('comandante')],
         BREWS: [entry('brew-of-device', { mill: 'niche' })],
@@ -620,12 +625,27 @@ describe('BackupCommands replacing the data of the device with a backup', () => 
   });
 
   it('removes the barista brews of the device when the backup holds none', async () => {
-    const database = await importOver(
+    const { database } = await importOver(
       { BARISTAMODE_BREWS: [entry('shot-1'), entry('shot-2')] },
       { SETTINGS: [{}], BREWS: [] },
     );
 
     expect(database.BARISTAMODE_BREWS).toEqual([]);
+  });
+
+  it('restores the Sanremo profiles and slot journal of the backup and reads them anew', async () => {
+    const profile = entry('profile', { kind: 'profile', name: 'Turbo' });
+    const slot = entry('slot', { kind: 'slot', machine: 'you', slot: 11 });
+    const { database, fields } = await importOver(
+      { SANREMO_PROFILES: [entry('of-device', { kind: 'profile' })] },
+      { SETTINGS: [{}], BREWS: [], SANREMO_PROFILES: [profile, slot] },
+    );
+
+    expect(database.SANREMO_PROFILES).toEqual([profile, slot]);
+    // Read anew: a write of the old entries would replace the restored ones.
+    expect(
+      (fields.sanremoProfileStorage as StorageClass).getRawEntries(),
+    ).toEqual([profile, slot]);
   });
 });
 
@@ -752,6 +772,7 @@ describe('BackupCommands loading the collections again after an import', () => {
     uiWaterStorage: 'WATER',
     uiGraphStorage: 'GRAPH',
     uiBaristamodeBrewStorage: 'BARISTAMODE_BREWS',
+    sanremoProfileStorage: 'SANREMO_PROFILES',
   };
 
   /**
@@ -914,6 +935,7 @@ describe('BackupCommands importing a backup of an older version', () => {
     uiWaterStorage: 'WATER',
     uiGraphStorage: 'GRAPH',
     uiBaristamodeBrewStorage: 'BARISTAMODE_BREWS',
+    sanremoProfileStorage: 'SANREMO_PROFILES',
   };
 
   let database: Record<string, unknown>;

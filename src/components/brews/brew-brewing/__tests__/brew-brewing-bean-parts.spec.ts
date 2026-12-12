@@ -293,7 +293,7 @@ describe('BrewBrewingComponent with several beans', () => {
         settings,
         getPreparation: () => ({ use_custom_parameters: false }),
         uiPreparationStorage: { getByUUID: () => undefined },
-        uiMillStorage: { getByUUID: () => undefined },
+        millStore: { entries: () => [] },
         uiBeanStorage: {
           getByUUID: (_uuid: string) => beans[_uuid],
         },

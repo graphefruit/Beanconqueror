@@ -3,11 +3,11 @@
 </ion-header>
 <ion-content [scrollEvents]="split()" (ionScrollStart)="scroll.start()" (ionScrollEnd)="scroll.end()">
   @if (split()) {
-    <div class="bq-split">
-      <div class="pane">
+    <app-split-view labelledBy="profile-group-title">
+      <div bqList class="pane">
         <ng-container [ngTemplateOutlet]="hub" />
       </div>
-      <section class="pane group-pane" aria-labelledby="profile-group-title">
+      <div bqDetail class="pane group-pane">
         <div class="pane-head">
           @if (panePage()) {
             <ion-button fill="clear" class="pane-action" [attr.aria-label]="'BACK' | translate" (click)="closePage()">
@@ -26,8 +26,8 @@
             <app-settings-group [group]="selected()" [scrolling]="scroll.scrolling()" />
           }
         </div>
-      </section>
-    </div>
+      </div>
+    </app-split-view>
   } @else {
     <ng-container [ngTemplateOutlet]="hub" />
   }

@@ -240,6 +240,20 @@ describe('brew share card rules', () => {
     expect(rows()).toContain(['BREW_DATA_GRIND_SIZE', '@ 800']);
   });
 
+  it('names the burrs after the grind size where the brew shows them', () => {
+    brew.grind_size = '7.5';
+    brew.mill_speed = 1200;
+
+    expect(rows(brewShareCard(source({ burrName: 'SSP MP' })))).toContain([
+      'BREW_DATA_GRIND_SIZE',
+      '7.5 · SSP MP @ 1200',
+    ]);
+    expect(rows(brewShareCard(source({ burrName: '' })))).toContain([
+      'BREW_DATA_GRIND_SIZE',
+      '7.5 @ 1200',
+    ]);
+  });
+
   it('follows the parameters of the preparation when it has its own', () => {
     preparation.use_custom_parameters = true;
     preparation.visible_list_view_parameters.mill = false;

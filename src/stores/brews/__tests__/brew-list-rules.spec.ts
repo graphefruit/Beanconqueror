@@ -17,6 +17,7 @@ import {
   isFilterActive,
   isSortActive,
   matchesFilter,
+  narrowRows,
   rowsOf,
   search,
   segmentOf,
@@ -518,5 +519,39 @@ describe('rowsOf', () => {
     expect(uuids(rowsOf(rows, 'method_of_preparation', 'prep')).length).toBe(5);
     expect(uuids(rowsOf(rows, 'water', 'w'))).toEqual(['old']);
     expect(rowsOf(rows, 'water', 'none')).toEqual([]);
+  });
+});
+
+describe('narrowRows', () => {
+  const rows = toListRows([
+    stored('ssp-v60', { mill_burr: 'ssp' }),
+    stored('base-v60', {}),
+    stored('ssp-aero', { mill_burr: 'ssp', method_of_preparation: 'aero' }),
+    stored('ssp-other', { mill_burr: 'ssp', bean: 'other' }),
+  ]);
+  const uuids = (found: readonly BrewListRow[]) => found.map((r) => r.uuid);
+  const burrOf = (one: BrewListRow) =>
+    one.raw['mill_burr'] === 'ssp' ? 'ssp' : 'mill';
+
+  it('keeps the rows of the burrs, bean and preparation asked for', () => {
+    expect(
+      uuids(
+        narrowRows(
+          rows,
+          { burr: 'ssp', bean: 'bean', preparation: 'prep' },
+          burrOf,
+        ),
+      ),
+    ).toEqual(['ssp-v60']);
+    expect(uuids(narrowRows(rows, { burr: 'mill' }, burrOf))).toEqual([
+      'base-v60',
+    ]);
+    expect(uuids(narrowRows(rows, { preparation: 'aero' }, burrOf))).toEqual([
+      'ssp-aero',
+    ]);
+  });
+
+  it('keeps every row without a narrowing', () => {
+    expect(narrowRows(rows, {}, burrOf)).toEqual(rows);
   });
 });

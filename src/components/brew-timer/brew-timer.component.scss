@@ -17,4 +17,11 @@
     margin-left: 0px;
     margin-right: 0px;
   }
+
+  /* "Start Platz 12": the word next to the play icon, in the accent like it. */
+  .start-place {
+    --color: var(--ion-color-accent);
+    font-weight: 600;
+    text-transform: none;
+  }
 }

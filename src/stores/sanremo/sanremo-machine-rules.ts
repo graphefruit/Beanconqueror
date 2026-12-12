@@ -1,0 +1,206 @@
+import {
+  sanremoAlarmKeys,
+  SanremoScheduler,
+  SanremoSchedulerSlot,
+  sanremoWarningKeys,
+} from '../../classes/preparationDevice/sanremo/sanremo-api';
+
+/**
+ * The machine page of a Sanremo YOU (concept K9 V4, frames k9-sanremo and
+ * k9-sr-*): which firmware it runs, what its socket reports, and what its
+ * temperatures, scheduler and care may do.
+ */
+
+/** The firmware the user says the machine runs; custom is YOUmod Power. */
+export type SanremoFirmware = 'standard' | 'custom';
+
+export function firmwareOf(
+  params: Readonly<Record<string, unknown>> | undefined,
+): SanremoFirmware {
+  return params?.firmware === 'custom' ? 'custom' : 'standard';
+}
+
+/**
+ * Profiles, care and energy show only when custom is chosen and the machine
+ * has reported YOUmod on this connection; until then the page says so.
+ */
+export type SanremoFirmwareState = 'standard' | 'notDetected' | 'detected';
+
+export function firmwareState(
+  choice: SanremoFirmware,
+  detected: boolean,
+): SanremoFirmwareState {
+  if (choice === 'standard') {
+    return 'standard';
+  }
+  return detected ? 'detected' : 'notDetected';
+}
+
+/** The wizard proposes custom when the machine sends YOUmod values. */
+export function suggestedFirmware(detected: boolean): SanremoFirmware {
+  return detected ? 'custom' : 'standard';
+}
+
+/** What the page shows of the latest socket status. */
+export interface SanremoTelemetry {
+  /** 0 off, 1 on, 2 standby (eco). */
+  readonly status: number;
+  readonly alarms: number;
+  readonly warnings: number;
+  readonly coffeeCelsius: number;
+  readonly steamCelsius: number;
+  /** A shot, rinse or paddle runs: care waits. */
+  readonly brewing: boolean;
+}
+
+interface SanremoFrame {
+  readonly status?: number;
+  readonly alarms?: number;
+  readonly warnings?: number;
+  readonly tempBoilerCoffe?: number;
+  readonly tempBolierService?: number;
+  readonly groupStatus?: number;
+  readonly statusPhase?: number;
+}
+
+/** Undefined until the socket has sent a status. */
+export function sanremoTelemetry(
+  frame: SanremoFrame | undefined,
+): SanremoTelemetry | undefined {
+  if (!frame) {
+    return undefined;
+  }
+  return {
+    status: frame.status ?? 0,
+    alarms: frame.alarms ?? 0,
+    warnings: frame.warnings ?? 0,
+    coffeeCelsius: frame.tempBoilerCoffe ?? 0,
+    steamCelsius: frame.tempBolierService ?? 0,
+    // A slot shot may report no program, only its running phase.
+    brewing: !!frame.groupStatus || !!frame.statusPhase,
+  };
+}
+
+/** The alarm and warning bits as text keys; an alarm makes it an alert. */
+export function machineReport(
+  telemetry: SanremoTelemetry | undefined,
+): { readonly alarm: boolean; readonly keys: readonly string[] } | undefined {
+  if (!telemetry) {
+    return undefined;
+  }
+  const alarms = sanremoAlarmKeys(telemetry.alarms);
+  const keys = [...alarms, ...sanremoWarningKeys(telemetry.warnings)];
+  return keys.length > 0 ? { alarm: alarms.length > 0, keys } : undefined;
+}
+
+/** Backflush and purge need the machine on and no shot running. */
+export type SanremoCareState = 'ready' | 'standby' | 'brewing' | 'unknown';
+
+export function careState(
+  telemetry: SanremoTelemetry | undefined,
+): SanremoCareState {
+  if (!telemetry) {
+    return 'unknown';
+  }
+  if (telemetry.status !== 1) {
+    return 'standby';
+  }
+  return telemetry.brewing ? 'brewing' : 'ready';
+}
+
+/** Seconds of a purge (YOUmod cmd 9 takes 1.0–10.0 s). */
+export const SANREMO_PURGE_SECONDS = { min: 1, max: 10, step: 1 } as const;
+export const SANREMO_PURGE_DEFAULT = 3;
+
+/** Deck light levels in percent (cmd 7); the machine does not report them. */
+export const SANREMO_DECK_LIGHT = [0, 30, 60, 100] as const;
+export const SANREMO_DECK_LIGHT_DEFAULT = 60;
+
+export type SanremoSetpointKey = 'coffee' | 'group' | 'steam';
+
+export type SanremoSetpoints = Readonly<Record<SanremoSetpointKey, number>>;
+
+const SETPOINT_KEYS: readonly SanremoSetpointKey[] = [
+  'coffee',
+  'group',
+  'steam',
+];
+
+/** Steps are tenths; anything smaller is no change. */
+const SAME = 0.05;
+
+export function changedSetpoints(
+  before: SanremoSetpoints,
+  after: SanremoSetpoints,
+): SanremoSetpointKey[] {
+  return SETPOINT_KEYS.filter(
+    (key) => Math.abs(after[key] - before[key]) >= SAME,
+  );
+}
+
+/**
+ * After the machine took a value, BeanConqueror reads it back: what it now
+ * holds is either what was sent, or something else that the sheet names.
+ */
+export function setpointOutcome(
+  sent: number,
+  readBack: number,
+): 'accepted' | 'differs' {
+  return Math.abs(readBack - sent) < SAME ? 'accepted' : 'differs';
+}
+
+/** "06:45". */
+export function clockText(hour: number, minute: number): string {
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/**
+ * The days of a window, Monday first: three days or more in a row as
+ * "Mo–Fr", the others separated by commas.
+ */
+export function daysText(mask: number, names: readonly string[]): string {
+  const parts: string[] = [];
+  let day = 0;
+  while (day < 7) {
+    if (!(mask & (1 << day))) {
+      day++;
+      continue;
+    }
+    let end = day;
+    while (end + 1 < 7 && mask & (1 << (end + 1))) {
+      end++;
+    }
+    if (end - day >= 2) {
+      parts.push(`${names[day]}–${names[end]}`);
+    } else {
+      for (let each = day; each <= end; each++) {
+        parts.push(names[each]);
+      }
+    }
+    day = end + 1;
+  }
+  return parts.join(', ');
+}
+
+export interface SanremoWindow {
+  /** 1 to 6, the slot of the machine. */
+  readonly slot: number;
+  readonly value: SanremoSchedulerSlot;
+}
+
+/** A window without days never switches; it counts as a free slot. */
+function used(slot: SanremoSchedulerSlot | null): slot is SanremoSchedulerSlot {
+  return !!slot && slot.days > 0;
+}
+
+export function scheduleWindows(scheduler: SanremoScheduler): SanremoWindow[] {
+  return scheduler.slots.flatMap((value, index) =>
+    used(value) ? [{ slot: index + 1, value }] : [],
+  );
+}
+
+/** The slot a new window goes to; undefined when all six are used. */
+export function freeWindow(scheduler: SanremoScheduler): number | undefined {
+  const index = scheduler.slots.findIndex((slot) => !used(slot));
+  return index < 0 ? undefined : index + 1;
+}

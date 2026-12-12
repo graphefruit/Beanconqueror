@@ -1,7 +1,19 @@
 import { inject, Service } from '@angular/core';
 
+import { Mill } from '../../classes/mill/mill';
 import { IMill } from '../../interfaces/mill/iMill';
-import { MillStore } from './mill.store';
+import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { UIMillStorage } from '../../services/uiMillStorage';
+import { DeepReadonly, toPlainData } from '../core/read-only';
+import { keptBurrs } from './burr-rules';
+import { mergeChanges, splitChanges } from './merge-rules';
+import { MillStore, toLegacyMill } from './mill.store';
+
+/** A grinder picked to become burrs of another, with the name of the burrs. */
+export interface MergePick {
+  readonly uuid: string;
+  readonly name: string;
+}
 
 /**
  * The writes of the grinder area. Each resolves whether it was saved; when
@@ -12,6 +24,8 @@ import { MillStore } from './mill.store';
 @Service()
 export class MillCommands {
   private readonly mills = inject(MillStore);
+  private readonly brews = inject(UIBrewStorage);
+  private readonly millStorage = inject(UIMillStorage);
 
   /** The storage gives the new grinder its uuid and time. */
   public async add(mill: IMill): Promise<boolean> {
@@ -20,14 +34,115 @@ export class MillCommands {
 
   /**
    * Stores what the form changed. The change info stays the stored one and
-   * is counted up by the storage.
+   * is counted up by the storage. Stored burrs the form left out stay.
    */
   public edit(mill: IMill): Promise<boolean> {
     const fields: Partial<IMill> = JSON.parse(JSON.stringify(mill)) as IMill;
     delete fields.config;
     return this.mills.update(mill.config.uuid, (stored) => {
+      const burrs = keptBurrs(stored.burrs, fields.burrs);
       Object.assign(stored, fields);
+      if (burrs) {
+        stored.burrs = burrs;
+      }
     });
+  }
+
+  /**
+   * `picks` become burrs of the current grinder `targetUuid`, their brews
+   * move to it with their burrs set (in one save), then they are archived.
+   * The target gets base burrs named `baseName` when it has none. Each step
+   * leaves the data whole: when the brews are not saved, the target gets
+   * its burrs from before back. Resolves `moved` when only archiving the
+   * picks failed: the brews are with the target then, and merging again
+   * finishes it.
+   */
+  public async merge(
+    targetUuid: string,
+    picks: readonly MergePick[],
+    baseName: string,
+  ): Promise<'merged' | 'moved' | 'unchanged'> {
+    const mills = this.mills.entries();
+    const target = mills.find(
+      (mill) => mill.config.uuid === targetUuid && mill.finished === false,
+    );
+    const sources = picks.map((pick) => ({
+      mill: mills.find(
+        (mill) => mill.config.uuid === pick.uuid && pick.uuid !== targetUuid,
+      ),
+      name: pick.name,
+    }));
+    if (!target || sources.length === 0 || sources.some((one) => !one.mill)) {
+      return 'unchanged';
+    }
+    const changes = mergeChanges(
+      target,
+      sources,
+      baseName,
+      this.brews.getRawEntries(),
+    );
+    if (!(await this.mills.replace(() => [changes.target]))) {
+      return 'unchanged';
+    }
+    if (
+      !(await this.brews.applyChanges({ updateStored: changes.brews })).saved
+    ) {
+      await this.restore(target);
+      return 'unchanged';
+    }
+    return (await this.mills.replace(() => changes.sources))
+      ? 'merged'
+      : 'moved';
+  }
+
+  /**
+   * Splits burrs `burrUuid` off grinder `targetUuid`: their brews go back to
+   * the archived grinder with that uuid, which is brought back, or to a new
+   * grinder made from the burrs; then the burrs are archived. Resolves the
+   * name of the grinder the brews went to, undefined when it did not end:
+   * when the brews are not saved, the grinder is as it was; when only
+   * archiving the burrs failed, the brews are back and splitting again
+   * finishes it.
+   */
+  public async split(
+    targetUuid: string,
+    burrUuid: string,
+  ): Promise<string | undefined> {
+    const mills = this.mills.entries();
+    const target = mills.find((mill) => mill.config.uuid === targetUuid);
+    const changes = target
+      ? splitChanges(target, burrUuid, mills, this.brews.getRawEntries(), () =>
+          toPlainData<IMill>(new Mill()),
+        )
+      : undefined;
+    if (!changes) {
+      return undefined;
+    }
+    const before = mills.find((mill) => mill.config.uuid === burrUuid);
+    const placed = changes.isNew
+      ? (
+          await this.millStorage.addAndConfirm(toLegacyMill(changes.mill), {
+            uuid: burrUuid,
+            unix_timestamp: changes.mill.config.unix_timestamp,
+          })
+        ).saved
+      : await this.mills.replace(() => [changes.mill]);
+    if (!placed) {
+      return undefined;
+    }
+    if (
+      !(await this.brews.applyChanges({ updateStored: changes.brews })).saved
+    ) {
+      if (before) {
+        await this.restore(before);
+      } else {
+        await this.mills.remove(burrUuid);
+      }
+      return undefined;
+    }
+    return (await this.mills.replace(() => [changes.target]))
+      ? changes.mill.name
+      : undefined;
   }
 
   public archive(uuid: string): Promise<boolean> {
@@ -42,5 +157,10 @@ export class MillCommands {
     return this.mills.update(uuid, (mill) => {
       mill.finished = finished;
     });
+  }
+
+  /** Puts a grinder back as it was read before a write. */
+  private restore(mill: DeepReadonly<IMill>): Promise<boolean> {
+    return this.mills.replace(() => [structuredClone(mill) as IMill]);
   }
 }

@@ -24,7 +24,10 @@ import { Preparation } from '../classes/preparation/preparation';
 import { RoastingMachine } from '../classes/roasting-machine/roasting-machine';
 import { Settings } from '../classes/settings/settings';
 import { Water } from '../classes/water/water';
-import { PhotoPopoverComponent } from '../popover/photo-popover/photo-popover.component';
+import {
+  PhotoAction,
+  PhotoPopoverComponent,
+} from '../popover/photo-popover/photo-popover.component';
 import { UIAlert } from './uiAlert';
 import { UIFileHelper } from './uiFileHelper';
 import { UIHelper } from './uiHelper';
@@ -239,6 +242,22 @@ export class UIImage {
     });
     await modal.present();
     await modal.onWillDismiss();
+  }
+
+  /** Shows photo `index` of a form in full; resolves what the user chose. */
+  public async openPhoto(
+    photos: readonly string[],
+    index: number,
+  ): Promise<PhotoAction | undefined> {
+    const modal = await this.modalCtrl.create({
+      component: PhotoPopoverComponent,
+      id: PhotoPopoverComponent.COMPONENT_ID,
+      componentProps: { photos, index },
+    });
+    await modal.present();
+    // After Ionic has given the focus back, so the form can move it.
+    const { data } = await modal.onDidDismiss<{ action?: PhotoAction }>();
+    return data?.action;
   }
 
   public async checkCameraPermission() {

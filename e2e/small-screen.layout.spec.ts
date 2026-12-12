@@ -24,8 +24,8 @@ import {
 
 // Apple's minimum; WCAG 2.5.5 asks the same.
 const MIN_TARGET = 44;
-// The padding of a row in a card (--bq-space-4).
-const ROW_INSET = 16;
+// The padding of a row in a card (--bq-card-pad).
+const ROW_INSET = 12;
 
 type Check = 'overflow' | 'text' | 'targets' | 'rows' | 'oneLine' | 'hyphens';
 

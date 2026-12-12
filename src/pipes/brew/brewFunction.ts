@@ -2,6 +2,7 @@ import { Pipe, PipeTransform } from '@angular/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../enums/brews/brewFunctionPipe';
+import { shownBurrName } from '../../stores/mills/burr-rules';
 
 @Pipe({ name: 'brewFunctionPipe' })
 export class BrewFunction implements PipeTransform {
@@ -45,6 +46,8 @@ export class BrewFunction implements PipeTransform {
           return value.getPreparationToolName(arg[1]);
         case BREW_FUNCTION_PIPE_ENUM.GET_MILL_NAME:
           return value.getMill().name;
+        case BREW_FUNCTION_PIPE_ENUM.GET_BURR_NAME:
+          return shownBurrName(value.getMill(), value);
         case BREW_FUNCTION_PIPE_ENUM.GET_PREPARATION_NAME:
           return value.getPreparation().name;
         case BREW_FUNCTION_PIPE_ENUM.GET_WATER_NAME:

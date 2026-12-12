@@ -22,9 +22,9 @@ test('photo field of the bean form', async ({ page, baseURL }) => {
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   await expect(beanField(page, /^Name/)).toHaveValue(BEANS.blend);
 
-  const slide = page.getByRole('group', { name: /^\d+ \/ \d+$/ });
-  await expect(slide.getByRole('img')).toBeVisible();
-  await slide.scrollIntoViewIfNeeded();
+  const photos = page.getByRole('group', { name: 'Photos, 1' });
+  await expect(photos.getByRole('img', { includeHidden: true })).toBeVisible();
+  await photos.scrollIntoViewIfNeeded();
   await shot(page, 'bean-form-with-photo');
 });
 

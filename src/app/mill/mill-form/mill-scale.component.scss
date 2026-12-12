@@ -1,0 +1,65 @@
+:host {
+  display: block;
+}
+
+// The title row holds the info button at its end, on the gutter like the
+// cards below (K10).
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-inline-end: var(--bq-gutter);
+
+  .bq-section-title {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.info {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: none;
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-subhead);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+// The kind and its settings in one card (bq-card).
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-3);
+}
+
+// The settings of each kind take the same room, so the preview below does
+// not jump when the kind changes: 112 px at the normal text size.
+.params {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+  min-block-size: 7rem;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.fit {
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+}

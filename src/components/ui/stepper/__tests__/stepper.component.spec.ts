@@ -184,6 +184,18 @@ describe('StepperComponent', () => {
     expect(field().value).toBe('1');
   });
 
+  it('gives the field the width of the shown value or of the word for off', async () => {
+    const chars = () => field().style.getPropertyValue('--bq-stepper-chars');
+    expect(chars()).toBe('3');
+    host().weight.set(12.5);
+    await settle();
+    expect(field().value).toBe('12,5');
+    expect(chars()).toBe('4');
+    host().off.set(true);
+    await settle();
+    expect(chars()).toBe(String(field().value.length));
+  });
+
   it('shows the current value again for a typed text that is no number', async () => {
     await type('viel');
     expect(host().weight()).toBe(0.5);

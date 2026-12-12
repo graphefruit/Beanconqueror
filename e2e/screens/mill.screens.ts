@@ -1,14 +1,15 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { BEAN_TEST_NOW, dialogsClosed, showTab } from '../support/beans';
+import { BEAN_TEST_NOW, dialogsClosed } from '../support/beans';
 import { openAddBrew } from '../support/brew-form';
 import {
+  archiveChip,
   createMillDataSet,
   millAction,
-  millCard,
+  millBarAction,
+  millCardButton,
   MILLS,
-  millSegment,
   openMillMenu,
   startWithMills,
 } from '../support/mills';
@@ -28,6 +29,9 @@ test('grinder page and dialogs', async ({ page }) => {
   await startWithMills(page);
   await shot(page, 'list-current');
 
+  await millCardButton(page, MILLS.electric).click();
+  await shot(page, 'card-open');
+
   await openMillMenu(page, MILLS.electric);
   await expect(
     page.getByRole('menuitem', { name: 'Delete', exact: true }),
@@ -35,14 +39,20 @@ test('grinder page and dialogs', async ({ page }) => {
   await shot(page, 'card-menu');
   await closeDialog(page);
 
-  await millCard(page, MILLS.electric).locator('ion-card').click();
+  await millBarAction(page, MILLS.electric, 'Details');
   await expect(
-    page.getByRole('dialog', { name: 'Grinder details' }),
+    page.getByRole('heading', { level: 1, name: MILLS.electric }),
   ).toBeVisible();
   await shot(page, 'detail');
-  await closeDialog(page);
+  // The list stays in the stack below the detail, with its own Back.
+  await page
+    .getByRole('button', { name: 'Back' })
+    .filter({ visible: true })
+    .last()
+    .click();
+  await expect(page.getByRole('button', { name: 'Add grinder' })).toBeVisible();
 
-  await millAction(page, MILLS.electric, 'Edit');
+  await millBarAction(page, MILLS.electric, 'Edit');
   await expect(
     page.getByRole('dialog', { name: 'Edit grinder' }),
   ).toBeVisible();
@@ -54,27 +64,25 @@ test('grinder page and dialogs', async ({ page }) => {
   await shot(page, 'add');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(
-    page.locator('mill-add').getByText('Please enter a name.'),
+    page.locator('app-mill-form').getByText('Please enter a name.'),
   ).toBeVisible();
   await shot(page, 'add-without-name');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
 
   await millAction(page, MILLS.hand, 'Delete');
-  await expect(page.getByRole('alertdialog')).toBeVisible();
-  await shot(page, 'delete-question');
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'No' })
-    .click();
-  await dialogsClosed(page);
+  await expect(
+    page.getByRole('dialog', { name: 'Used in 5 brews' }),
+  ).toBeVisible();
+  await shot(page, 'delete-sheet');
+  await closeDialog(page);
 
-  await millAction(page, MILLS.hand, 'Show brews');
+  await millAction(page, MILLS.hand, 'Show brews · 5');
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   await shot(page, 'show-brews');
   await closeDialog(page);
 
-  await showTab(millSegment(page, 'Archive'));
+  await archiveChip(page).click();
   await shot(page, 'list-archive');
 });
 

@@ -113,18 +113,21 @@ function documentLanguage(): string {
     >
       <span aria-hidden="true">−</span>
     </button>
-    <input
-      type="text"
-      inputmode="decimal"
-      autocomplete="off"
-      [id]="controlId()"
-      [value]="isOff() ? offWord : shown()"
-      [attr.aria-label]="fieldName()"
-      (change)="type($event, offWord, offSaid)"
-    />
-    @if (unit() && !isOff()) {
-      <span class="unit" aria-hidden="true">{{ unit() }}</span>
-    }
+    <span class="value">
+      <input
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        [id]="controlId()"
+        [value]="isOff() ? offWord : shown()"
+        [style.--bq-stepper-chars]="isOff() ? offWord.length : chars()"
+        [attr.aria-label]="fieldName()"
+        (change)="type($event, offWord, offSaid)"
+      />
+      @if (unit() && !isOff()) {
+        <span class="unit" aria-hidden="true">{{ unit() }}</span>
+      }
+    </span>
     @if (canSwitchOff() && !isOff()) {
       <button
         type="button"
@@ -157,7 +160,18 @@ function documentLanguage(): string {
       display: inline-flex;
       align-items: center;
       flex: none;
+      max-width: 100%;
       font-variant-numeric: tabular-nums;
+    }
+
+    /* At large text sizes the unit goes below the value, so − and + stay
+       within the row. */
+    .value {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
     }
 
     button {
@@ -191,7 +205,7 @@ function documentLanguage(): string {
       min-height: var(--bq-touch-target);
       padding: 0;
       border: 0;
-      border-radius: var(--bq-radius-control);
+      border-radius: var(--bq-radius-tile);
       background: none;
       color: var(--bq-text-primary);
       font: inherit;
@@ -211,6 +225,35 @@ function documentLanguage(): string {
       font-size: var(--bq-type-micro);
       font-weight: 500;
       color: var(--bq-text-secondary);
+    }
+
+    /* class="outline", the machine sheets (K9): − and + in a ring, the
+       value in a field, 8 apart. */
+    :host(.outline) {
+      gap: var(--bq-space-2);
+    }
+
+    :host(.outline) button:not(.switch-off) {
+      border: 1px solid var(--bq-border-strong);
+    }
+
+    :host(.outline) .value {
+      min-width: 80px;
+      min-height: var(--bq-touch-target);
+      padding-inline: var(--bq-space-2);
+      border: 1px solid var(--bq-border-strong);
+      border-radius: var(--bq-radius-field);
+    }
+
+    /* As wide as the number, so value and unit sit in the middle. */
+    :host(.outline) input {
+      width: calc(var(--bq-stepper-chars) * 1ch + var(--bq-space-1) / 2);
+      min-height: 0;
+    }
+
+    :host(.outline) .unit {
+      margin-inline: var(--bq-space-1) 0;
+      font-size: var(--bq-type-caption);
     }
 
     button:focus-visible,
@@ -262,6 +305,8 @@ export class StepperComponent {
     () => !this.isOff() && this.value() >= this.max(),
   );
   protected readonly shown = computed(() => this.show(this.value()));
+  /** Characters of the shown value, for the width of its field. */
+  protected readonly chars = computed(() => this.shown().length);
   protected readonly spoken = computed(() => this.say(this.value()));
   protected readonly fieldName = computed(() =>
     this.spokenUnit() ? `${this.label()}, ${this.spokenUnit()}` : this.label(),

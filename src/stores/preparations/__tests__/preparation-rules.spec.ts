@@ -101,6 +101,19 @@ describe('preparationView', () => {
     ]);
   });
 
+  it('keeps the stored order for a sort of the list it cannot apply', () => {
+    expect(
+      names(
+        preparationView(
+          OPEN,
+          METHODS,
+          '',
+          sort(PREPARATION_SORT_AFTER.BREWS, PREPARATION_SORT_ORDER.DESCENDING),
+        ),
+      ),
+    ).toEqual(['V60 at home', 'Äthiopien', 'espresso']);
+  });
+
   it('sorts by name or type by character code, without changing the list', () => {
     const stored = [...METHODS];
     const byName = sort(
@@ -201,6 +214,41 @@ describe('preparationIcon', () => {
     );
     expect(preparationIcon(PREPARATION_TYPES.CUSTOM_PREPARATION)).toBe(
       'beanconqueror-preparation-custom',
+    );
+  });
+
+  it('draws Melitta and Clever Dripper as a dripper, the filter machine as a Moccamaster', () => {
+    expect(preparationIcon(PREPARATION_TYPES.MELITTA)).toBe(
+      'beanconqueror-preparation-dripper',
+    );
+    expect(preparationIcon(PREPARATION_TYPES.CLEVER_DRIPPER)).toBe(
+      'beanconqueror-preparation-dripper',
+    );
+    expect(preparationIcon(PREPARATION_TYPES.FILTER_MACHINE)).toBe(
+      'beanconqueror-preparation-mocca-master',
+    );
+  });
+
+  it('draws an unknown type, as from a newer app, as an own method', () => {
+    expect(preparationIcon('NEW_DRIPPER' as PREPARATION_TYPES)).toBe(
+      'beanconqueror-preparation-custom',
+    );
+  });
+
+  it('draws the machines with a photo as a portafilter, GaggiMate with its drawing', () => {
+    for (const type of [
+      PREPARATION_TYPES.SANREMO_YOU,
+      PREPARATION_TYPES.MOVE2,
+      PREPARATION_TYPES.METICULOUS,
+      PREPARATION_TYPES.XENIA,
+      PREPARATION_TYPES.GAGGIUINO,
+    ]) {
+      expect(preparationIcon(type)).toBe(
+        'beanconqueror-preparation-portafilter',
+      );
+    }
+    expect(preparationIcon(PREPARATION_TYPES.GAGGIMATE)).toBe(
+      'beanconqueror-preparation-gaggimate',
     );
   });
 });

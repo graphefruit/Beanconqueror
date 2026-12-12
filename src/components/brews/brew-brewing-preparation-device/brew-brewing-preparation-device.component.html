@@ -120,76 +120,15 @@
         </ion-item>
       </ion-card>
   } @else if (sanremoYOU()) {
-      <ion-card class="popover" style="display:flex; flex-direction: column;" [style.border]="baristamode?'0px!important':''">
+    @if (baristamode) {
+      <ion-card class="popover" style="display:flex; flex-direction: column;" [style.border]="'0px!important'">
         <ion-item lines="none">
           <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_SANREMO_YOU.TITLE" | translate }}</span>
         </ion-item>
-        @if (baristamode) {
-          <ion-item lines="none" style="margin-top:-30px;">
-            <span>{{ "PREPARATION_DEVICE.TYPE_SANREMO_YOU.ENTER_TARGET_BREW_WEIGHT" | translate }}</span>
-          </ion-item>
-        }
-        @if (!baristamode) {
-          <ion-item lines="inset">
-            <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SELECT_MODE' | translate"
-                        label-placement="stacked"
-                        (ionChange)='sanremoSelectedModeChange()' [interfaceOptions]="customXeniaOptions"
-                        [(ngModel)]="params.selectedMode"
-                        [placeholder]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate">
-              @if (baristamode) {
-                <ion-select-option [value]="SanremoYOUMode.LISTENING_AND_CONTROLLING">
-                  {{ "PREPARATION_DEVICE.TYPE_SANREMO_YOU.MODE_LISTENING_AND_CONTROLLING" | translate }}
-                </ion-select-option>
-              }
-              @if (!baristamode) {
-                <ion-select-option [value]="SanremoYOUMode.LISTENING">
-                  {{ "PREPARATION_DEVICE.TYPE_SANREMO_YOU.MODE_LISTENING" | translate }}
-                </ion-select-option>
-                <ion-select-option [value]="SanremoYOUMode.MANUAL_CONTROLLING">
-                  {{ "PREPARATION_DEVICE.TYPE_SANREMO_YOU.MANUAL_CONTROLLING" | translate }}
-                </ion-select-option>
-                <ion-select-option [value]="SanremoYOUMode.PROFILE_P1_CONTROLLING">
-                  {{ "PREPARATION_DEVICE.TYPE_SANREMO_YOU.PROFILE_P1_CONTROLLING" | translate }}
-                </ion-select-option>
-                <ion-select-option [value]="SanremoYOUMode.PROFILE_P2_CONTROLLING">
-                  {{ "PREPARATION_DEVICE.TYPE_SANREMO_YOU.PROFILE_P2_CONTROLLING" | translate }}
-                </ion-select-option>
-                <ion-select-option [value]="SanremoYOUMode.PROFILE_P3_CONTROLLING">
-                  {{ "PREPARATION_DEVICE.TYPE_SANREMO_YOU.PROFILE_P3_CONTROLLING" | translate }}
-                </ion-select-option>
-              }
-            </ion-select>
-          </ion-item>
-        }
-
+        <ion-item lines="none" style="margin-top:-30px;">
+          <span>{{ "PREPARATION_DEVICE.TYPE_SANREMO_YOU.ENTER_TARGET_BREW_WEIGHT" | translate }}</span>
+        </ion-item>
         @if (params.selectedMode !== SanremoYOUMode.LISTENING) {
-          @if (!baristamode) {
-            <ion-item [disabled]="!(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)" lines="none">
-              <ion-input [label]="'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT' | translate"
-                         label-placement="stacked"
-                         [(ngModel)]="params.stopAtWeight" inputmode="decimal"
-                         prevent-characters
-                         remove-empty-number type="text" />
-            </ion-item>
-            @if (!params.stopAtWeight) {
-              <ion-label class='ion-padding-horizontal' color="danger">
-                <ion-icon aria-hidden="true" color='danger' style="top: 3px; position: relative;"
-                          name="information-circle-outline" />
-                @if (params.selectedMode !== SanremoYOUMode.MANUAL_CONTROLLING) {
-                  <span style="display: inline;">{{
-                      "PREPARATION_DEVICE.TYPE_SANREMO_YOU.NO_PROFILE_TARGET_WEIGHT_INFORMATION" |
-                        translate
-                    }}</span>
-                }
-                @if (params.selectedMode === SanremoYOUMode.MANUAL_CONTROLLING) {
-                  <span style="display: inline;">{{
-                      "PREPARATION_DEVICE.TYPE_SANREMO_YOU.NO_MANUAL_TARGET_WEIGHT_INFORMATION" |
-                        translate
-                    }}</span>
-                }
-              </ion-label>
-            }
-          } @else {
             <ion-grid class="ion-no-margin sanremo-group-statusbuttons">
               <ion-row>
                 <ion-col size="6" size-md="3" id="statusPhase1" class="">
@@ -272,9 +211,68 @@
                 </ion-col>
               </ion-row>
             </ion-grid>
-          }
         }
       </ion-card>
+    } @else {
+      @let sanremo = sanremoGroup();
+      <section class="sanremo-group" aria-labelledby="sanremo-group-title">
+        <h2 class="bq-section-title" id="sanremo-group-title"
+            [attr.aria-label]="'SANREMO_BREW.GROUP_SPOKEN' | translate">{{ 'SANREMO_BREW.GROUP' | translate }}</h2>
+        <ion-list class="bq-rows" inset>
+          <!-- Named by aria-label: Ionic drops an aria-labelledby of its group on render. -->
+          <p class="sanremo-legend" aria-hidden="true">{{ 'SANREMO_BREW.MODE' | translate }}</p>
+          <ion-radio-group [attr.aria-label]="'SANREMO_BREW.MODE' | translate" [value]="sanremo.control"
+                           (ionChange)="sanremoControlChanged($event.detail.value)">
+            <ion-item lines="full">
+              <ion-radio [value]="true" justify="start" label-placement="end">{{ 'SANREMO_BREW.MODE_CONTROL' | translate }}</ion-radio>
+            </ion-item>
+            <ion-item [lines]="sanremo.control ? 'full' : 'none'">
+              <ion-radio [value]="false" justify="start" label-placement="end">{{ 'SANREMO_BREW.MODE_RECORD' | translate }}</ion-radio>
+            </ion-item>
+          </ion-radio-group>
+          @if (sanremo.control) {
+            @let program = sanremo.programKey | translate;
+            <ion-item button detail aria-haspopup="dialog" class="sanremo-navrow" lines="full"
+                      [attr.aria-label]="'SANREMO_BREW.PROGRAM_SPOKEN' | translate: { program }"
+                      (click)="chooseSanremoProgram()">
+              <ion-label>
+                <span class="sanremo-nav-label">{{ 'SANREMO_BREW.PROGRAM' | translate }}</span>
+                <span class="sanremo-nav-value">{{ program }}</span>
+              </ion-label>
+            </ion-item>
+            @if (sanremo.place) {
+              @let detail = sanremo.placeName ?? (sanremo.placeDetailKey | translate);
+              <ion-item button detail aria-haspopup="dialog" class="sanremo-navrow" lines="full"
+                        [attr.aria-label]="'SANREMO_BREW.PLACE_ROW_SPOKEN' | translate: { place: sanremo.place, detail }"
+                        (click)="chooseSanremoPlace()">
+                <ion-label>
+                  <span class="sanremo-nav-label">{{ 'SANREMO_BREW.PLACE' | translate: { place: sanremo.place } }}</span>
+                  <span class="sanremo-nav-value">{{ detail }}</span>
+                </ion-label>
+              </ion-item>
+            } @else if (sanremo.placeMissing) {
+              <ion-item button detail aria-haspopup="dialog" class="sanremo-navrow" lines="full" (click)="chooseSanremoPlace()">
+                <ion-label>
+                  <span class="sanremo-nav-label">{{ 'SANREMO_BREW.PLACE_CHOOSE' | translate }}</span>
+                </ion-label>
+              </ion-item>
+            }
+            <ion-item lines="none" [disabled]="!(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)">
+              <ion-input [label]="'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT' | translate"
+                         label-placement="stacked"
+                         [(ngModel)]="params.stopAtWeight" inputmode="decimal"
+                         prevent-characters
+                         remove-empty-number type="text" />
+            </ion-item>
+          }
+        </ion-list>
+        @if (sanremo.control && !params.stopAtWeight) {
+          <p class="sanremo-note">{{ (sanremo.manual
+              ? 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.NO_MANUAL_TARGET_WEIGHT_INFORMATION'
+              : 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.NO_PROFILE_TARGET_WEIGHT_INFORMATION') | translate }}</p>
+        }
+      </section>
+    }
   } @else if (gaggiuino()) {
       <ion-card class="popover" style="display:flex; flex-direction: column;">
         <ion-item lines="none">

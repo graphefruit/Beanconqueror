@@ -41,6 +41,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
+import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
 import LINK_TRACKING from '../../data/tracking/linkTracking';
 import { RowLinkDirective } from '../../directive/row-link.directive';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
@@ -159,6 +160,7 @@ const SOCIAL_LINKS: SocialLink[] = [
   // Hub and group side by side take the full width, not the reading column.
   host: { class: 'bq-page', '[class.bq-split-page]': 'split()' },
   imports: [
+    SplitViewComponent,
     NgTemplateOutlet,
     RouterLink,
     RowLinkDirective,

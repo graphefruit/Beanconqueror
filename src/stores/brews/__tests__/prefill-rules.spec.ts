@@ -1,7 +1,9 @@
 import {
   beanAsGroup,
   grindChain,
+  GrindChoice,
   GrindField,
+  millChangeFill,
   prefillIndex,
 } from '../prefill-rules';
 
@@ -10,6 +12,7 @@ function brew(fields: {
   at: number;
   bean?: string;
   mill?: string;
+  burr?: string;
   prep?: string;
   grind?: unknown;
   speed?: unknown;
@@ -18,6 +21,7 @@ function brew(fields: {
 }): Record<string, unknown> {
   counter++;
   return {
+    ...(fields.burr ? { mill_burr: fields.burr } : {}),
     config: { uuid: `b${counter}`, unix_timestamp: fields.at },
     bean: fields.bean ?? 'chelbesa',
     mill: fields.mill ?? 'niche',
@@ -37,7 +41,7 @@ const ESPRESSO_ON_NICHE = {
 
 function chain(
   brews: readonly unknown[],
-  choice = ESPRESSO_ON_NICHE,
+  choice: GrindChoice = ESPRESSO_ON_NICHE,
   options = {},
 ) {
   return grindChain(prefillIndex(brews), choice, options);
@@ -196,6 +200,28 @@ describe('grindChain', () => {
     expect(beanAsGroup({})).toBe('');
   });
 
+  it('takes settings of the chosen burrs only, never of other burrs', () => {
+    const brews = [
+      brew({ at: 1, grind: '14' }),
+      brew({ at: 2, grind: '250', burr: 'ssp' }),
+      brew({ at: 3, grind: '15', burr: 'niche' }),
+    ];
+
+    expect(chain(brews).grind_size.value).toBe('15');
+    expect(
+      chain(brews, { ...ESPRESSO_ON_NICHE, burr: 'ssp' }).grind_size.value,
+    ).toBe('250');
+    expect(
+      chain(brews, { ...ESPRESSO_ON_NICHE, burr: 'niche' }).grind_size.value,
+    ).toBe('15');
+    expect(
+      chain(brews, { ...ESPRESSO_ON_NICHE, burr: 'new' }).grind_size,
+    ).toEqual({ value: undefined, source: undefined });
+    expect(
+      chain([brews[1]], { ...ESPRESSO_ON_NICHE, burr: '' }).grind_size.value,
+    ).toBeUndefined();
+  });
+
   it('indexes 30,000 brews in one pass and answers a change within a few milliseconds', () => {
     const brews = Array.from({ length: 30_000 }, (_, i) =>
       brew({
@@ -223,5 +249,88 @@ describe('grindChain', () => {
 
     expect(indexing).toBeLessThan(150);
     expect(perChange).toBeLessThan(2);
+  });
+});
+
+describe('millChangeFill', () => {
+  const ON_COMANDANTE = { ...ESPRESSO_ON_NICHE, mill: 'comandante' };
+
+  it('takes the grind of the new grinder, not that of the grinder before', () => {
+    const brews = [
+      brew({ at: 1, grind: '14', speed: 900, timer: 12 }),
+      brew({ at: 2, mill: 'comandante', grind: '22' }),
+    ];
+
+    const fill = millChangeFill(prefillIndex(brews), ON_COMANDANTE);
+
+    expect(fill).toEqual({
+      grind_size: '22',
+      grindRule: 'group-mill-preparation',
+      mill_speed: 0,
+      mill_timer: { mill_timer: 0, mill_timer_milliseconds: 0 },
+    });
+  });
+
+  it('empties the fields when the new grinder has no value', () => {
+    const fill = millChangeFill(
+      prefillIndex([brew({ at: 1, grind: '14', speed: 900 })]),
+      ON_COMANDANTE,
+    );
+
+    expect(fill.grind_size).toBe('');
+    expect(fill.grindRule).toBeUndefined();
+    expect(fill.mill_speed).toBe(0);
+  });
+
+  it('names the grinder rule when only another bean was ground with it', () => {
+    const fill = millChangeFill(
+      prefillIndex([
+        brew({ at: 1, mill: 'comandante', bean: 'x', grind: '20' }),
+      ]),
+      ON_COMANDANTE,
+    );
+
+    expect(fill.grind_size).toBe('20');
+    expect(fill.grindRule).toBe('mill-preparation');
+  });
+
+  it('follows the burrs', () => {
+    const brews = [
+      brew({ at: 1, grind: '14' }),
+      brew({ at: 2, burr: 'ssp', grind: '38.5' }),
+    ];
+    const index = prefillIndex(brews);
+
+    expect(
+      millChangeFill(index, { ...ESPRESSO_ON_NICHE, burr: 'ssp' }).grind_size,
+    ).toBe('38.5');
+    expect(millChangeFill(index, ESPRESSO_ON_NICHE).grind_size).toBe('14');
+  });
+
+  it('leaves the fields the user touched', () => {
+    const fill = millChangeFill(
+      prefillIndex([brew({ at: 1, mill: 'comandante', grind: '22' })]),
+      ON_COMANDANTE,
+      { touched: new Set<GrindField>(['grind_size', 'mill_timer']) },
+    );
+
+    expect('grind_size' in fill).toBeFalse();
+    expect('mill_timer' in fill).toBeFalse();
+    expect(fill.mill_speed).toBe(0);
+  });
+
+  it('lets only the grind size follow when a brew is repeated', () => {
+    const fill = millChangeFill(
+      prefillIndex([
+        brew({ at: 1, mill: 'comandante', grind: '22', speed: 600 }),
+      ]),
+      ON_COMANDANTE,
+      { repeat: true },
+    );
+
+    expect(fill).toEqual({
+      grind_size: '22',
+      grindRule: 'group-mill-preparation',
+    });
   });
 });

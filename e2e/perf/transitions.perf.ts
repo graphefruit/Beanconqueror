@@ -1,4 +1,7 @@
 import { expect, test } from '../fixtures';
+import { dialogsClosed } from '../support/beans';
+import { millCard, openMillCard } from '../support/mills';
+import { openFromProfile } from '../support/profile';
 import { isOpenBrew } from '../support/synthetic-data';
 import { VIRTUAL_LIST } from '../support/virtual-list';
 import type { PerfTier } from './budgets';
@@ -63,4 +66,73 @@ test('switching between the tabs', async ({ page }, testInfo) => {
   }
   await measureMachineLoad(testInfo, 'after');
   report(testInfo, TIER, 'tab switch', values);
+});
+
+/** The grinder with the most brews; its form and detail read them all. */
+function busiestMill(data: Awaited<ReturnType<typeof startWithData>>['data']) {
+  const brews = new Map<string, number>();
+  for (const brew of data.BREWS) {
+    brews.set(brew.mill, (brews.get(brew.mill) ?? 0) + 1);
+  }
+  const [busiest] = [...brews].sort((a, b) => b[1] - a[1])[0];
+  return data.MILL.find((mill) => mill.config.uuid === busiest)!.name;
+}
+
+test('opening the grinder form', async ({ page }, testInfo) => {
+  const { data } = await startWithData(page, TIER, testInfo);
+  // Editing reads the brews of the grinder once; the most used one has the most.
+  const name = busiestMill(data);
+  await openFromProfile(page, 'Grinders');
+  await openMillCard(page, name);
+
+  const values: Record<string, number> = {};
+  const ways = {
+    add: () => page.getByRole('button', { name: 'Add grinder' }).click(),
+    edit: () =>
+      millCard(page, name)
+        .getByRole('button', { name: 'Edit', exact: true })
+        .click(),
+  };
+  for (const [way, open] of Object.entries(ways)) {
+    await recordFrames(page);
+    await open();
+    const shown = await waitUntilSettled(
+      page,
+      { selector: 'app-mill-form ion-footer ion-button' },
+      'input',
+    );
+    const frames = await recordedFrames(page, shown);
+    values[way] = shown.settled;
+    values[`${way}LongestFrame`] = frames.longestFrame;
+    values[`${way}SlowFrames`] = frames.slowFrames;
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialogsClosed(page);
+  }
+  await measureMachineLoad(testInfo, 'after');
+  report(testInfo, TIER, 'grinder form', values);
+});
+
+test('opening the grinder detail', async ({ page }, testInfo) => {
+  const { data } = await startWithData(page, TIER, testInfo);
+  // The detail sums up the brews of the grinder per bean and preparation when it opens.
+  const name = busiestMill(data);
+  await openFromProfile(page, 'Grinders');
+  await openMillCard(page, name);
+
+  await recordFrames(page);
+  await millCard(page, name)
+    .getByRole('button', { name: 'Details', exact: true })
+    .click();
+  const shown = await waitUntilSettled(
+    page,
+    { selector: 'app-mill-detail-page ion-item[data-field="timer"]' },
+    'input',
+  );
+  const frames = await recordedFrames(page, shown);
+  await measureMachineLoad(testInfo, 'after');
+  report(testInfo, TIER, 'grinder detail', {
+    open: shown.settled,
+    openLongestFrame: frames.longestFrame,
+    openSlowFrames: frames.slowFrames,
+  });
 });

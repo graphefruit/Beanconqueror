@@ -17,7 +17,11 @@ import { By } from '@angular/platform-browser';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslatePipe,
+  TranslateService,
+} from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
 
 import {
@@ -30,9 +34,12 @@ import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Mill } from '../../../../classes/mill/mill';
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { SanremoYOUParams } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
 import { ItemButtonDirective } from '../../../../directive/item-button.directive';
+import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewFunction } from '../../../../pipes/brew/brewFunction';
 import { FormatDatePipe } from '../../../../pipes/formatDate';
@@ -485,5 +492,26 @@ describe('BrewDetailComponent field order', () => {
     expect(repeated.grind_weight).toBe(18);
     const edited = uiBrewHelper.editBrew.calls.mostRecent().args[0];
     expect(edited.config.uuid).toBe('shown-brew');
+  });
+
+  it('names the place a Sanremo brew ran from', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      SANREMO_BREW: { PLACE: 'Place {{place}}' },
+    });
+    translate.use('en');
+    const shown = TestBed.createComponent(BrewDetailComponent);
+    const brew = new Brew();
+    brew.preparationDeviceBrew.type = PreparationDeviceType.SANREMO_YOU;
+    brew.preparationDeviceBrew.params = Object.assign(new SanremoYOUParams(), {
+      selectedMode: SanremoYOUMode.SLOT_CONTROLLING,
+      slot: 12,
+    });
+    shown.componentRef.setInput('brew', brew);
+    await shown.componentInstance.ionViewDidEnter();
+    shown.detectChanges();
+    await shown.whenStable();
+
+    expect(shown.nativeElement.textContent).toContain('Place 12');
   });
 });

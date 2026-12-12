@@ -1,0 +1,47 @@
+ion-searchbar.search {
+  --background: var(--bq-surface-icon);
+  --border-radius: var(--bq-radius-tile);
+  --box-shadow: none;
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-2) var(--bq-gutter);
+}
+
+// The first card sits right under the head, as in the concept's sheets.
+ion-content > ion-list.bq-rows:first-child {
+  margin-top: 0;
+}
+
+ion-checkbox {
+  width: 100%;
+
+  &::part(label) {
+    display: flex;
+    flex: 1;
+    gap: var(--bq-space-3);
+    white-space: normal;
+  }
+}
+
+.label {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  color: var(--bq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+ion-icon[slot='start'] {
+  margin-inline-end: var(--bq-space-3);
+  color: var(--bq-text-accent);
+}
+
+// A text button of the head in coral, as on every head of the concept.
+// Ionic draws a button of a toolbar in the toolbar's colour first.
+ion-toolbar ion-button.bq-text {
+  --color: var(--bq-text-accent);
+  --ion-toolbar-color: var(--bq-text-accent);
+  font-weight: 600;
+  letter-spacing: normal;
+}

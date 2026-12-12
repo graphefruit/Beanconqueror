@@ -313,6 +313,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     let shotData: SanremoShotData;
     let machine: {
       getActualShotData: () => SanremoShotData;
+      getShotReference: () => { kind: 'unknown' };
       getResidualLagTime: () => number;
       getResidualLagTimeByProgram: () => number;
       sendActualWeightAndFlowDataToMachine: jasmine.Spy;
@@ -325,6 +326,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       shotData.statusPhase = 1;
       machine = {
         getActualShotData: () => shotData,
+        getShotReference: () => ({ kind: 'unknown' }),
         getResidualLagTime: () => 1,
         getResidualLagTimeByProgram: () => 1,
         sendActualWeightAndFlowDataToMachine: jasmine.createSpy(

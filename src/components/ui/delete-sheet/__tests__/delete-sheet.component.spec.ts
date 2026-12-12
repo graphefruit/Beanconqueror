@@ -1,0 +1,82 @@
+import { TestBed } from '@angular/core/testing';
+
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+
+import { DeleteSheetComponent } from '../delete-sheet.component';
+
+describe('DeleteSheetComponent', () => {
+  it('names the brews and closes with the answer chosen', async () => {
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      DELETE_SHEET_TITLE_OTHER: 'Wird in {{count}} Brühungen verwendet',
+      DELETE_SHEET_TEXT_OTHER:
+        'Löschen entfernt auch diese {{count}} Brühungen.',
+      DELETE_SHEET_ARCHIVE: 'Stattdessen archivieren',
+      MILL_DELETE_SHEET_DELETE_OTHER: 'Mühle und {{count}} Brühungen löschen',
+    });
+    translate.use('de');
+    const fixture = TestBed.createComponent(DeleteSheetComponent);
+    fixture.componentRef.setInput('brews', 3);
+    fixture.componentRef.setInput('deletePlural', 'MILL_DELETE_SHEET_DELETE');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const modal = document.createElement('ion-modal');
+    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    (modal as unknown as { dismiss: typeof dismiss }).dismiss = dismiss;
+    modal.appendChild(element);
+
+    expect(element.querySelector('[role="heading"]').textContent.trim()).toBe(
+      'Wird in 3 Brühungen verwendet',
+    );
+    expect(element.querySelector('p').textContent).toBe(
+      'Löschen entfernt auch diese 3 Brühungen.',
+    );
+    const [, archive, remove] = [
+      ...element.querySelectorAll<HTMLElement>('ion-button'),
+    ];
+    expect(archive.textContent.trim()).toBe('Stattdessen archivieren');
+    expect(remove.textContent.trim()).toBe('Mühle und 3 Brühungen löschen');
+
+    remove.click();
+    await fixture.whenStable();
+    expect(dismiss).toHaveBeenCalledOnceWith('delete', 'chosen');
+    archive.click();
+    expect(dismiss).toHaveBeenCalledWith('archive', 'chosen');
+  });
+
+  it('takes its own title and text with the name of what is deleted', async () => {
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      TOOL_TITLE_OTHER: '{{name}} löschen?',
+      TOOL_TEXT_OTHER: 'Es steht in {{count}} Brühungen; {{seconds}} s.',
+      TOOL_DELETE_OTHER: 'Aus {{count}} Brühungen entfernen',
+    });
+    translate.use('de');
+    const fixture = TestBed.createComponent(DeleteSheetComponent);
+    fixture.componentRef.setInput('brews', 1270);
+    fixture.componentRef.setInput('deletePlural', 'TOOL_DELETE');
+    fixture.componentRef.setInput('titlePlural', 'TOOL_TITLE');
+    fixture.componentRef.setInput('textPlural', 'TOOL_TEXT');
+    fixture.componentRef.setInput('params', { name: 'Paper', seconds: 8 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('[role="heading"]').textContent.trim()).toBe(
+      'Paper löschen?',
+    );
+    expect(element.querySelector('p').textContent).toBe(
+      'Es steht in 1270 Brühungen; 8 s.',
+    );
+    expect(element.querySelectorAll('ion-button')[2].textContent.trim()).toBe(
+      'Aus 1270 Brühungen entfernen',
+    );
+  });
+});

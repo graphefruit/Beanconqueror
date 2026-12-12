@@ -1,6 +1,68 @@
 :host {
-  ion-item {
-    margin-left: 16px;
-    margin-right: 16px;
+  display: block;
+  padding-bottom: var(--bq-space-6);
+}
+
+// Below the photo, so a long name wraps instead of ending in "…" in the head.
+// Every edge on the gutter, the meta line right below the title (K10).
+.title {
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  font-size: var(--bq-type-detail-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+  overflow-wrap: break-word;
+
+  &:focus {
+    outline: none;
   }
+}
+
+.meta {
+  margin: var(--bq-text-gap) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.values {
+  margin: var(--bq-space-3) var(--bq-gutter) var(--bq-space-2);
+}
+
+// The second line of a row is quiet, as in every card of rows.
+ion-label p {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// The installed burrs carry a filled circle, the others an empty one.
+.mark {
+  width: var(--bq-space-3);
+  height: var(--bq-space-3);
+  margin-inline-end: var(--bq-space-3);
+  border: 2px solid var(--bq-text-primary);
+  border-radius: 50%;
+
+  &.on {
+    background: var(--bq-text-primary);
+  }
+}
+
+// Name and value on one line; at large text sizes the value moves below.
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-2);
+}
+
+.field-value {
+  color: var(--bq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin: 0 var(--bq-gutter);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

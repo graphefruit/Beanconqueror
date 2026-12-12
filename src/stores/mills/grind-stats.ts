@@ -1,14 +1,12 @@
-import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
-import { DeepReadonly } from '../core/read-only';
+import { IGrindScale } from '../../interfaces/mill/iMill';
 import { field, isStoredObject } from '../core/stored-entry-fields';
+import { burrIdOfBrew, BurrMill } from './burr-rules';
 import { grindScaleOf, parseGrind } from './grind-scale';
 
 /**
  * The grind statistics of a grinder, as pure functions of stored brews. A
  * brew is read, never changed.
  */
-
-type MillOf<K extends keyof IMill> = Pick<DeepReadonly<IMill>, K>;
 
 /**
  * The time of a stored brew in unix seconds. Some old brews carry
@@ -36,12 +34,14 @@ export interface BestBrew {
   readonly grindText: string;
 }
 
-/** What the brews of one bean and preparation add up to. */
+/** What the brews of one bean, preparation and burrs add up to. */
 export interface GrindStatRow {
   readonly bean: string;
   readonly preparation: string;
+  /** Uuid of the burrs; that of the grinder for its base burrs. */
+  readonly burr: string;
   readonly brews: number;
-  /** Brews whose grind size fits the scale of the grinder. */
+  /** Brews whose grind size fits the scale of the burrs. */
   readonly fitting: number;
   readonly min: number | undefined;
   readonly max: number | undefined;
@@ -102,7 +102,11 @@ class Summing {
     });
   }
 
-  public summary(bean: string, preparation: string): GrindStatRow {
+  public summary(
+    bean: string,
+    preparation: string,
+    burr: string,
+  ): GrindStatRow {
     let mostFrequent: number | undefined;
     let top = { count: 0, last: -1 };
     for (const [value, use] of this.uses) {
@@ -115,7 +119,17 @@ class Summing {
       }
     }
     const { brews, fitting, min, max, best } = this;
-    return { bean, preparation, brews, fitting, min, max, mostFrequent, best };
+    return {
+      bean,
+      preparation,
+      burr,
+      brews,
+      fitting,
+      min,
+      max,
+      mostFrequent,
+      best,
+    };
   }
 }
 
@@ -136,17 +150,17 @@ function asBest(brew: Record<string, unknown>, scale: IGrindScale): BestBrew {
 }
 
 /**
- * Grind size per bean and preparation of the brews of `mill`. Takes the
- * stored brews (others are skipped), reads each grind size in the scale of
- * the grinder and changes nothing.
+ * Grind size per bean, preparation and burrs of the brews of `mill`. Takes
+ * the stored brews (others are skipped), reads each grind size in the scale
+ * of the grinder, never sums up across burrs and changes nothing.
  */
 export function millGrindStats(
   storedBrews: readonly unknown[],
-  mill: MillOf<'grind_scale'> & { readonly config: { readonly uuid: string } },
+  mill: BurrMill,
 ): MillGrindStats {
   const rows = new Map<
     string,
-    { bean: string; preparation: string; sum: Summing }
+    { bean: string; preparation: string; burr: string; sum: Summing }
   >();
   const best: BestBrew[] = [];
   const scale = grindScaleOf(mill);
@@ -154,13 +168,16 @@ export function millGrindStats(
     if (!isStoredObject(brew) || field(brew, 'mill', '') !== mill.config.uuid) {
       continue;
     }
+    const burr = burrIdOfBrew(mill, {
+      mill_burr: field(brew, 'mill_burr', ''),
+    });
     const entry = asBest(brew, scale);
     const bean = textOf(field(brew, 'bean', ''));
     const preparation = textOf(field(brew, 'method_of_preparation', ''));
-    const key = `${bean}\u0000${preparation}`;
+    const key = `${bean}\u0000${preparation}\u0000${burr}`;
     let row = rows.get(key);
     if (!row) {
-      row = { bean, preparation, sum: new Summing() };
+      row = { bean, preparation, burr, sum: new Summing() };
       rows.set(key, row);
     }
     row.sum.add(entry);
@@ -171,7 +188,7 @@ export function millGrindStats(
   return {
     rows: [...rows.values()]
       .sort((a, b) => b.sum.brews - a.sum.brews || b.sum.latest - a.sum.latest)
-      .map((row) => row.sum.summary(row.bean, row.preparation)),
+      .map((row) => row.sum.summary(row.bean, row.preparation, row.burr)),
     bestBrews: best
       .sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0))
       .slice(0, 3),

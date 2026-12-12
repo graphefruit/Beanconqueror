@@ -24,9 +24,10 @@ import {
       [attr.aria-describedby]="describedBy()"
       (click)="opened.emit()"
     >
-      <span class="label">{{ label() }}</span>&ngsp;<span class="value">{{
-        valueLabel()
-      }}</span>
+      <span class="text"
+        ><span class="label">{{ label() }}</span
+        >&ngsp;<span class="value">{{ valueLabel() }}</span></span
+      >
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M9 5l7 7-7 7" />
       </svg>
@@ -78,10 +79,22 @@ import {
       outline-offset: calc(-1 * var(--bq-focus-ring-width));
     }
 
-    /* The name wraps between words; only the value may break inside one. */
-    .label {
+    /*
+     * Name and value share a line while both fit; else the value moves below
+     * the name. Neither breaks inside a word unless the word alone is wider
+     * than the row.
+     */
+    .text {
+      display: flex;
       flex: 1;
+      flex-wrap: wrap;
+      column-gap: var(--bq-space-3);
       min-width: 0;
+    }
+
+    .label {
+      flex: 1 0 auto;
+      max-width: 100%;
       hyphens: manual;
       overflow-wrap: break-word;
     }
@@ -98,11 +111,12 @@ import {
 
     .value {
       flex: 0 1 auto;
-      max-width: 40%;
+      max-width: 100%;
+      margin-inline-start: auto;
       color: var(--bq-text-secondary);
       text-align: end;
       hyphens: auto;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
 
     svg {

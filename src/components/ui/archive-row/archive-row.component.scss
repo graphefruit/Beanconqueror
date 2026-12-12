@@ -1,0 +1,50 @@
+// A row of its own after the last card (V4 2.1): 8 below the card gap, as
+// a card of rows, 48 high.
+:host {
+  display: block;
+  margin-block: var(--bq-space-2) var(--bq-card-gap);
+  margin-inline: var(--bq-gutter);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--bq-space-12);
+  padding: var(--bq-space-2) var(--bq-card-pad);
+  border: 0;
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-card-edge);
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-caption);
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+
+  ion-icon {
+    flex: none;
+    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+    color: var(--bq-text-secondary);
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chevron:dir(rtl) {
+  transform: scaleX(-1);
+}

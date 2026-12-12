@@ -84,7 +84,7 @@ export function applyPatch(draft: ISettings, patch: SettingsPatch): void {
 }
 
 /** Empties the brew and bean filters of `draft` for its highest ratings. */
-function resetFilters(draft: ISettings): Settings {
+export function resetFilters(draft: ISettings): Settings {
   const fresh = new Settings();
   fresh.brew_rating = draft.brew_rating;
   fresh.bean_rating = draft.bean_rating;

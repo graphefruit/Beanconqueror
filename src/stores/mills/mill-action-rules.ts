@@ -30,13 +30,24 @@ export const MILL_CARD_BAR: readonly MillActionEntry[] = [
   },
 ];
 
+/** What the menu of a grinder depends on besides the grinder. */
+export interface MillMenuContext {
+  readonly brews: number;
+  /** Merging is offered: the grinder is current, and another one is. */
+  readonly merge?: boolean;
+  /** Burrs can be split off, or the archived grinder was merged. */
+  readonly split?: boolean;
+  /** The archived grinder was merged; it comes back by splitting only. */
+  readonly merged?: boolean;
+}
+
 /**
  * The "…" menu of a grinder card or of the grinder detail, in the order
  * shown.
  */
 export function millActions(
   mill: Pick<DeepReadonly<IMill>, 'finished'>,
-  context: { brews: number },
+  context: MillMenuContext,
 ): MillActionEntry[] {
   const A = MILL_ACTION;
   const entries: [MillActionEntry, boolean][] = [
@@ -60,10 +71,26 @@ export function millActions(
     [
       {
         role: A.UNARCHIVE,
-        translationKey: 'UNARCHIVE',
+        translationKey: 'MILL_UNARCHIVE',
         icon: 'beanconqueror-unfinish',
       },
-      mill.finished === true,
+      mill.finished === true && context.merged !== true,
+    ],
+    [
+      {
+        role: A.SPLIT,
+        translationKey: 'MILL_SPLIT',
+        icon: 'git-branch-outline',
+      },
+      context.split === true,
+    ],
+    [
+      {
+        role: A.MERGE,
+        translationKey: 'MILL_MERGE',
+        icon: 'git-merge-outline',
+      },
+      mill.finished === false && context.merge === true,
     ],
     [
       {

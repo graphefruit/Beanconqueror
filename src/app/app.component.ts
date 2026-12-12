@@ -97,6 +97,7 @@ import { UIStorage } from '../services/uiStorage';
 import { UIUpdate } from '../services/uiUpdate';
 import { UiVersionStorage } from '../services/uiVersionStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
+import { startupTarget } from '../stores/baristamode/barista-rules';
 import { DeleteCommands } from '../stores/delete-commands';
 import { DeviceState } from '../stores/devices/device-state';
 import {
@@ -104,6 +105,7 @@ import {
   recordConnected,
 } from '../stores/settings/known-device-rules';
 import { SettingsStore } from '../stores/settings/settings.store';
+import { preparationMachineLink } from './preparation/preparation-detail-page/preparation-detail-link';
 
 declare var window;
 
@@ -557,9 +559,18 @@ export class AppComponent implements AfterViewInit {
         settings.startup_view,
       );
     }
-    switch (settings.startup_view) {
+    const target = startupTarget(
+      settings.startup_view,
+      this.uiPreparationStorage.getAllEntries(),
+    );
+    switch (target.view) {
       case STARTUP_VIEW_ENUM.HOME_PAGE:
         this.router.navigate(['/home/dashboard'], { replaceUrl: true });
+        break;
+      case STARTUP_VIEW_ENUM.SANREMO_YOU:
+        await this.router.navigate(preparationMachineLink(target.preparation), {
+          replaceUrl: true,
+        });
         break;
       case STARTUP_VIEW_ENUM.BREW_PAGE:
         this.router.navigate(['/home/brews'], { replaceUrl: true });

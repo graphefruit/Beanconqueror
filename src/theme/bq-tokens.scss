@@ -67,6 +67,14 @@ $bq-on-action-primary: #ffffff;
   --bq-text-link: var(--bq-text-accent);
   --bq-nav-inactive: #75604f;
 
+  // A warning that is no error, e.g. a machine that does not answer (V4).
+  --bq-warn: #8a4b00;
+
+  // Lines of a profile preview (Sanremo YOU): pressure dashed, flow solid,
+  // each at least 3:1 on its card.
+  --bq-graph-pressure: #2f6f8f;
+  --bq-graph-flow: #9a6539;
+
   // Actions. The fill and its label, shade and tint are Ionic's `accent`.
   @include colour-set(
     '--bq-action-primary',
@@ -81,6 +89,25 @@ $bq-on-action-primary: #ffffff;
   // on cards, 3.20:1 on the page. The translucent espresso reached ~1.3:1.
   --bq-border-strong: #8a7464;
   --bq-border-card: rgba(33, 25, 20, 0.1);
+  // Cards and cards of rows stand off the page by a shadow in light mode and
+  // by an edge in dark mode (V4). The edge is drawn inside (inset shadow), so
+  // a card keeps its width in both modes; "0 0 transparent" instead of none
+  // keeps a list of shadows valid.
+  --bq-shadow-card: 0 1px 2px rgba(33, 25, 20, 0.08);
+  --bq-card-edge: transparent;
+  // An opened card, and the edge of a lifted one.
+  --bq-surface-card-open: var(--bq-surface-card);
+  --bq-shadow-card-open: 0 10px 24px rgba(33, 25, 20, 0.16);
+  --bq-card-edge-open: transparent;
+  // The "+" of a list over its cards.
+  --bq-shadow-fab: 0 4px 12px rgba(33, 25, 20, 0.22);
+  // Sheets and menus of the concept: between page and card, lighter than the
+  // page in light mode and darker than a card in dark mode.
+  --bq-surface-sheet: color-mix(
+    in srgb,
+    var(--bq-surface-page) 40%,
+    var(--bq-surface-card)
+  );
   // Keyboard focus: 3px ring 2px away from the element (12.5:1 on cream).
   // Coral fills only reach 3.31:1 against the ring, so they get a double ring:
   // the gap colour fills the offset and separates fill and ring.
@@ -133,6 +160,24 @@ $bq-on-action-primary: #ffffff;
   --bq-space-8: 32px;
   --bq-space-12: 48px;
 
+  // Spacing roles of the concept (V4 12.7) on the grid above. Structure
+  // spacing keeps its size at large text sizes; --bq-text-gap grows with the
+  // text.
+  // Page edge of titles, the search, section titles and the edge of cards:
+  // they all line up. 24 on tablets (below).
+  --bq-gutter: var(--bq-space-4);
+  // Inside cards and cards of rows.
+  --bq-card-pad: var(--bq-space-3);
+  // Between cards; leaves room for the focus ring.
+  --bq-card-gap: var(--bq-space-2);
+  // Between the parts of a card: head, action bar, values.
+  --bq-stack: var(--bq-space-2);
+  // Title to the line below it, label to value.
+  --bq-text-gap: 0.25em;
+  // Before a section title, and from it to its card.
+  --bq-section-gap: var(--bq-space-6);
+  --bq-head-gap: var(--bq-space-2);
+
   // Layout on tablets: shortest screen side from 600px (TabletLayoutService)
   // and a viewport from 768px wide. Phones never get these rules, not even in
   // landscape. Fixed px rather than rem: a larger text size should fill the
@@ -183,9 +228,31 @@ $bq-on-action-primary: #ffffff;
   --bq-radius-pill: 9999px;
   --bq-radius-control: 6px;
   --bq-radius-field: 14px;
+  // The tile of a picture on a card, the search field and the button beside
+  // it (V4 12.7).
+  --bq-radius-tile: 12px;
   --bq-radius-overlay: 14px;
   // Sheets are rounded at the top only; they sit on the bottom edge.
   --bq-radius-sheet: var(--bq-radius-card);
+
+  // Pictures of the preparation methods (V4 2.12): the SVGs fill their areas
+  // with these roles (style="fill:var(--il-holz,#B07A4F)"), so a picture
+  // follows the mode. Without them, e.g. as an image in a shared brew, the
+  // light colours stand in. The edge keeps the shapes 3:1 off their tile.
+  --il-kachel: #f3e9dc;
+  --il-glas: #ffffff;
+  --il-metall-hell: #d9c8b6;
+  --il-metall-dunkel: #b5a08c;
+  --il-holz: #b07a4f;
+  --il-holz-dunkel: #825634;
+  --il-akzent: #{$bq-action-primary};
+  --il-tinte: #211914;
+  --il-kante: #7a5f4a;
+}
+
+// Tablets keep the wider edge of their content column (TabletLayoutService).
+:root.bq-tablet {
+  --bq-gutter: var(--bq-content-gutter);
 }
 
 // ── Typography ──────────────────────────────────────────────────────────────
@@ -260,6 +327,19 @@ $bq-font-stack-base:
   --bq-type-screen-title: min(var(--bq-type-title), 28px);
   // Title of a sub page head (.bq-head), between a back button and actions.
   --bq-type-head-title: min(var(--bq-type-lead), 18px);
+  // Title of a sheet head (.bq-head--sheet), at the start beside Close.
+  --bq-type-sheet-title: min(var(--bq-type-subhead), 20px);
+  // Titles of a list (28) and of a detail (24) grow with the text size up to
+  // 1.25 times, never below the body text (V4 12.5): at 200 % the page keeps
+  // room for its content.
+  --bq-type-page-title: max(
+    var(--bq-type-body),
+    min(var(--bq-type-title), 35px)
+  );
+  --bq-type-detail-title: max(
+    var(--bq-type-body),
+    min(var(--bq-type-headline), 30px)
+  );
 
   // Line heights, unitless so they scale with the font size.
   --bq-leading-display: 1.2;
@@ -326,6 +406,9 @@ brew-timer,
 
   // 9.38:1 on the page, 7.89:1 on the tab bar.
   --bq-nav-inactive: #c4b5a6;
+  --bq-warn: #f2b866;
+  --bq-graph-pressure: #7fb8d6;
+  --bq-graph-flow: #d9a27a;
 
   --bq-action-secondary: #925c38;
 
@@ -334,6 +417,12 @@ brew-timer,
   // on the page, 3.84:1 on cards. Translucent white only reached ~1.3:1.
   --bq-border-strong: #8c7a6a;
   --bq-border-card: rgba(234, 217, 196, 0.14);
+  --bq-shadow-card: 0 0 transparent;
+  --bq-card-edge: var(--bq-border-card);
+  --bq-surface-card-open: #33291f;
+  --bq-shadow-card-open: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --bq-card-edge-open: rgba(234, 217, 196, 0.45);
+  --bq-shadow-fab: 0 4px 12px rgba(0, 0, 0, 0.5);
   --bq-focus-ring: var(--bq-palette-white);
   --bq-focus-ring-gap: var(--bq-palette-espresso-900);
 
@@ -356,6 +445,16 @@ brew-timer,
   // Card surface (white text 16.0:1); the overlay border keeps its edge on
   // the espresso page.
   --bq-toast-surface: var(--bq-palette-espresso-1000);
+
+  --il-kachel: #3a2f26;
+  --il-glas: #b9a694;
+  --il-metall-hell: #8a7464;
+  --il-metall-dunkel: #6e5b4c;
+  --il-holz: #d9a27a;
+  --il-holz-dunkel: #b07a4f;
+  --il-akzent: #ff7a88;
+  --il-tinte: #e1d1bf;
+  --il-kante: #c2af9c;
 }
 
 // ── Ionic base mapping ──────────────────────────────────────────────────────

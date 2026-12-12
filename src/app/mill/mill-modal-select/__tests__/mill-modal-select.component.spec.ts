@@ -32,6 +32,7 @@ describe('MillModalSelectComponent', () => {
   const byMill = signal<ReadonlyMap<string, EquipmentUsage>>(new Map());
   const settings = signal<DeepReadonly<ISettings>>(new Settings());
   let dismiss: jasmine.Spy;
+  let storedBrews: unknown[];
 
   beforeEach(() => {
     // Stored in this order, which is not the order by name.
@@ -39,13 +40,17 @@ describe('MillModalSelectComponent', () => {
     byMill.set(new Map());
     settings.set(new Settings());
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    storedBrews = [];
     TestBed.configureTestingModule({
       imports: [MillModalSelectComponent, TranslateModule.forRoot()],
       providers: [
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         { provide: MillStore, useValue: { entries } },
-        { provide: BrewUsageStore, useValue: { byMill } },
+        {
+          provide: BrewUsageStore,
+          useValue: { byMill, storedBrewsOf: () => storedBrews },
+        },
         { provide: SettingsStore, useValue: { settings } },
       ],
     });
@@ -58,6 +63,9 @@ describe('MillModalSelectComponent', () => {
     multiple?: boolean;
     selectedValues?: string[];
     showFinished?: boolean;
+    withBurrs?: boolean;
+    selectedBurr?: string;
+    keepsBurr?: boolean;
   }) {
     const fixture = TestBed.createComponent(MillModalSelectComponent);
     for (const [name, value] of Object.entries(inputs)) {
@@ -186,5 +194,143 @@ describe('MillModalSelectComponent', () => {
       undefined,
       MillModalSelectComponent.COMPONENT_ID,
     );
+  });
+
+  describe('with the burrs of the brew form', () => {
+    function df64(): DeepReadonly<IMill> {
+      const entry = JSON.parse(JSON.stringify(mill('DF64'))) as IMill;
+      entry.grind_scale = { kind: 'clicks', step: 1, min: 0, max: 90 };
+      entry.burrs = [
+        {
+          config: { uuid: 'df64', unix_timestamp: 1 },
+          name: 'Original',
+          archived: false,
+        },
+        {
+          config: { uuid: 'ssp', unix_timestamp: 2 },
+          name: 'SSP',
+          archived: false,
+        },
+      ];
+      return freezeInDev(entry);
+    }
+
+    beforeEach(() => {
+      entries.set([df64(), mill('Hand')]);
+      storedBrews = [
+        {
+          config: { uuid: 'b1', unix_timestamp: 5 },
+          mill: 'df64',
+          grind_size: '14',
+        },
+      ];
+    });
+
+    it('offers a row "grinder – burrs" per active burrs from two on', async () => {
+      const fixture = await render({ withBurrs: true });
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(labels(element)).toEqual([
+        'DF64 – Original',
+        'DF64 – SSP',
+        'Hand',
+      ]);
+      expect(element.querySelectorAll('ion-radio').length).toBe(3);
+      expect(element.textContent).toContain('14');
+    });
+
+    it('starts on the burrs of the brew, else on the installed ones', async () => {
+      let fixture = await render({
+        withBurrs: true,
+        selectedValues: ['df64'],
+        selectedBurr: 'ssp',
+      });
+      expect(fixture.componentInstance.radioSelection()).toBe('df64|ssp');
+
+      fixture = await render({ withBurrs: true, selectedValues: ['df64'] });
+      expect(fixture.componentInstance.radioSelection()).toBe('df64|df64');
+    });
+
+    it('chooses the grinder with its burrs', async () => {
+      const fixture = await render({ withBurrs: true });
+      fixture.componentInstance.radioSelection.set('df64|ssp');
+
+      fixture.componentInstance.choose();
+
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        {
+          selected_values: ['df64'],
+          selected_text: 'DF64 – SSP',
+          selected_burr: 'ssp',
+        },
+        undefined,
+        MillModalSelectComponent.COMPONENT_ID,
+      );
+    });
+
+    describe('for an edited brew whose burrs are archived', () => {
+      function withArchived(base: boolean): DeepReadonly<IMill> {
+        const entry = JSON.parse(JSON.stringify(df64())) as IMill;
+        entry.burrs[0].archived = base;
+        entry.burrs.push({
+          config: { uuid: 'old', unix_timestamp: 3 },
+          name: 'Old',
+          archived: true,
+        });
+        return freezeInDev(entry);
+      }
+
+      it('offers and keeps them though only one active burrs are left', async () => {
+        entries.set([withArchived(true), mill('Hand')]);
+        const fixture = await render({
+          withBurrs: true,
+          keepsBurr: true,
+          selectedValues: ['df64'],
+          selectedBurr: 'old',
+        });
+
+        expect(labels(fixture.nativeElement as HTMLElement)).toEqual([
+          'DF64 – SSP',
+          'DF64 – Old (archived)',
+          'Hand',
+        ]);
+        fixture.componentInstance.choose();
+        expect(dismiss.calls.mostRecent().args[0]).toEqual(
+          jasmine.objectContaining({ selected_burr: 'old' }),
+        );
+      });
+
+      it('starts on the archived base burrs rather than on the installed ones', async () => {
+        entries.set([withArchived(true), mill('Hand')]);
+        const fixture = await render({
+          withBurrs: true,
+          keepsBurr: true,
+          selectedValues: ['df64'],
+        });
+        expect(fixture.componentInstance.radioSelection()).toBe('df64|df64');
+      });
+
+      it('offers them only to the brew that has them', async () => {
+        entries.set([withArchived(false), mill('Hand')]);
+        const fixture = await render({
+          withBurrs: true,
+          selectedValues: ['df64'],
+          selectedBurr: 'old',
+        });
+        expect(labels(fixture.nativeElement as HTMLElement)).toEqual([
+          'DF64 – Original',
+          'DF64 – SSP',
+          'Hand',
+        ]);
+      });
+    });
+
+    it('shows one row per grinder outside the brew form', async () => {
+      const fixture = await render({});
+      expect(labels(fixture.nativeElement as HTMLElement)).toEqual([
+        'DF64',
+        'Hand',
+      ]);
+    });
   });
 });

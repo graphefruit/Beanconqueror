@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, Type } from '@angular/core';
 
 import {
   IonButton,
@@ -12,6 +12,7 @@ import {
   IonRadioGroup,
   IonTitle,
   IonToolbar,
+  ModalController,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -28,6 +29,28 @@ export interface ChoiceOption<T> {
 
 /** Role the sheet closes with when a value was chosen. */
 export const CHOSEN_ROLE = 'choose';
+
+/**
+ * Opens a sheet that closes with `CHOSEN_ROLE`: as high as its content on a
+ * phone, a centred dialog on a tablet. Resolves the chosen value, or
+ * undefined when the sheet was closed without one.
+ */
+export async function openChosen<T>(
+  modalController: ModalController,
+  tablet: boolean,
+  component: Type<unknown>,
+  componentProps: Record<string, unknown>,
+): Promise<T | undefined> {
+  const modal = await modalController.create({
+    component,
+    cssClass: 'bq-sheet',
+    ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+    componentProps,
+  });
+  await modal.present();
+  const { data, role } = await modal.onWillDismiss<T>();
+  return role === CHOSEN_ROLE ? data : undefined;
+}
 
 /**
  * The values of a choice as a group of radio buttons in a sheet (a centred
@@ -54,7 +77,7 @@ export const CHOSEN_ROLE = 'choose';
   ],
   template: `
     <ion-header>
-      <ion-toolbar class="bq-head">
+      <ion-toolbar class="bq-head bq-head--sheet">
         <ion-buttons slot="start">
           <ion-button
             [attr.aria-label]="'CLOSE' | translate"

@@ -36,6 +36,7 @@ import {
   describeBrewShareCard,
 } from '../../stores/brews/brew-share-card-rules';
 import { numberText } from '../../stores/core/number-text';
+import { shownBurrName } from '../../stores/mills/burr-rules';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { HeaderDismissButtonComponent } from '../header/header-dismiss-button.component';
 import { HeaderComponent } from '../header/header.component';
@@ -237,6 +238,7 @@ export class BrewShareComponent implements OnInit {
         : { bean: brew.getBean() }),
       preparation: brew.getPreparation(),
       millName: text(() => brew.getMill().name),
+      burrName: text(() => shownBurrName(brew.getMill(), brew)),
       listParameters: settings.visible_list_view_parameters,
       customRating: !ratingAsStars(
         settings.brew_rating,

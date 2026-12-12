@@ -1,0 +1,168 @@
+// The object card of the concept (V4 12.3): head, then the bar of an open
+// card, then the values, 8 apart, 12 inside, on the page gutter.
+:host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-stack);
+  margin-block: 0 var(--bq-card-gap);
+  margin-inline: var(--bq-gutter);
+  padding: var(--bq-card-pad);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-card-edge);
+  color: var(--bq-text-primary);
+}
+
+:host(.open) {
+  background: var(--bq-surface-card-open);
+  box-shadow:
+    var(--bq-shadow-card-open),
+    inset 0 0 0 1px var(--bq-card-edge-open);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bq-space-3);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  // The button takes a tap anywhere on the card; the bar lies above it.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--bq-radius-card);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::after {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.panel {
+  position: relative;
+  z-index: 1;
+}
+
+.lead {
+  flex: none;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--bq-text-gap);
+  min-width: 0;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-2);
+}
+
+.title {
+  font-size: var(--bq-type-lead);
+  line-height: var(--bq-leading-caption);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.side,
+.sub {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+// The values with the chevron at the end of their line; the words of the
+// first card move to a line of their own where they do not fit beside.
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--bq-space-2);
+}
+
+.shown {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--bq-stack);
+  min-width: min(100%, 6em);
+}
+
+// The values as blocks: a line of 14 is no higher than its text.
+.shown > span {
+  display: flex;
+  flex-direction: column;
+}
+
+// What an open card adds below its values lies above the button of the head.
+.extra {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-stack);
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  margin-inline-start: auto;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  font-weight: 600;
+  color: var(--bq-text-secondary);
+  white-space: nowrap;
+
+  ion-icon {
+    flex: none;
+    transition: transform 0.2s;
+  }
+}
+
+// With its words the chevron takes a line of its own, so the values keep
+// their width.
+.more.word {
+  flex-basis: 100%;
+  justify-content: flex-end;
+}
+
+.more.word.beside {
+  flex-basis: auto;
+}
+
+:host(.open) .more ion-icon {
+  transform: rotate(180deg);
+}
+
+// The card shown beside the list keeps its area and gets a 2px ink frame
+// inside its edge: a shape, not a colour alone (K14, every list beside its
+// detail).
+:host(.current) {
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 2px var(--bq-text-primary);
+}

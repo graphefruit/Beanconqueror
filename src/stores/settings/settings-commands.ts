@@ -1,9 +1,11 @@
 import { inject, Service } from '@angular/core';
 
+import { mergedFilter } from '../mills/merge-rules';
 import { ConnectedDevice, recordConnected } from './known-device-rules';
 import {
   applyPatch,
   repairImportedSettings,
+  resetFilters,
   SettingsPatch,
 } from './settings-rules';
 import { SettingsStore } from './settings.store';
@@ -31,6 +33,31 @@ export class SettingsCommands {
     return this.settings.update((draft) => {
       applyPatch(draft, patch);
       recordConnected(draft, device, nowSec);
+    });
+  }
+
+  /**
+   * Empties the brew and bean filters, which may name an entry that was just
+   * archived or deleted.
+   */
+  public resetFilters(): Promise<boolean> {
+    return this.settings.update((draft) => {
+      resetFilters(draft);
+    });
+  }
+
+  /** The brew filters name `target` instead of the grinders merged into it. */
+  public mergeMillFilters(
+    sources: ReadonlySet<string>,
+    target: string,
+  ): Promise<boolean> {
+    return this.settings.update((draft) => {
+      for (const filter of [
+        draft.brew_filter.OPEN,
+        draft.brew_filter.ARCHIVED,
+      ]) {
+        filter.mill = mergedFilter(filter.mill ?? [], sources, target);
+      }
     });
   }
 

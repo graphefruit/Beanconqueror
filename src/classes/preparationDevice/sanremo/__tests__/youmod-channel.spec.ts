@@ -1,0 +1,303 @@
+import { SanremoApiError } from '../sanremo-api';
+import {
+  encodeYoumodCommand,
+  encodeYoumodUpload,
+  YOUMOD_BYTE_TIMEOUT_MS,
+  YOUMOD_COMMAND_TIMEOUT_MS,
+  YOUMOD_KNOCK_TIMEOUT_MS,
+  YOUMOD_MAX_GROUP_CELSIUS,
+  youmodAllowedWhileBrewing,
+  youmodKeyTeaPath,
+  YoumodWriteQueue,
+} from '../youmod-channel';
+
+async function failure(run: Promise<unknown>): Promise<string> {
+  try {
+    await run;
+  } catch (error) {
+    return error instanceof SanremoApiError ? error.code : String(error);
+  }
+  return 'NONE';
+}
+
+describe('YOUmod command channel', () => {
+  describe('commands', () => {
+    it('sends 244, the command and its value', () => {
+      expect(encodeYoumodCommand({ kind: 'eco', mode: 'coffeeEco' })).toEqual([
+        244, 1, 2,
+      ]);
+      expect(encodeYoumodCommand({ kind: 'eco', mode: 'ready' })).toEqual([
+        244, 1, 0,
+      ]);
+      expect(encodeYoumodCommand({ kind: 'brewSlot', slot: 12 })).toEqual([
+        244, 2, 12,
+      ]);
+      expect(encodeYoumodCommand({ kind: 'stop' })).toEqual([244, 3, 1]);
+      expect(
+        encodeYoumodCommand({ kind: 'coffeeTemperature', celsius: 93.5 }),
+      ).toEqual([244, 4, 135]);
+      expect(
+        encodeYoumodCommand({ kind: 'groupTemperature', celsius: 92 }),
+      ).toEqual([244, 5, 120]);
+      expect(encodeYoumodCommand({ kind: 'deckLights', percent: 25 })).toEqual([
+        244, 7, 25,
+      ]);
+      expect(encodeYoumodCommand({ kind: 'backflush' })).toEqual([244, 8, 1]);
+      expect(encodeYoumodCommand({ kind: 'purge', seconds: 3 })).toEqual([
+        244, 9, 30,
+      ]);
+    });
+
+    it('refuses a value outside the range of its command instead of cutting it', () => {
+      const refused = [
+        { kind: 'brewSlot', slot: 28 },
+        { kind: 'brewSlot', slot: -1 },
+        { kind: 'brewSlot', slot: 1.5 },
+        { kind: 'coffeeTemperature', celsius: 120 },
+        { kind: 'coffeeTemperature', celsius: 70 },
+        { kind: 'coffeeTemperature', celsius: NaN },
+        { kind: 'deckLights', percent: 150 },
+        { kind: 'purge', seconds: 0.2 },
+        { kind: 'purge', seconds: 30 },
+      ] as const;
+
+      for (const command of refused) {
+        expect(() => encodeYoumodCommand(command))
+          .withContext(JSON.stringify(command))
+          .toThrowMatching(
+            (error) =>
+              error instanceof SanremoApiError && error.code === 'OUT_OF_RANGE',
+          );
+      }
+      expect(encodeYoumodCommand({ kind: 'brewSlot', slot: 27 })).toEqual([
+        244, 2, 27,
+      ]);
+      expect(
+        encodeYoumodCommand({ kind: 'coffeeTemperature', celsius: 100 }),
+      ).toEqual([244, 4, 200]);
+      expect(encodeYoumodCommand({ kind: 'purge', seconds: 1 })).toEqual([
+        244, 9, 10,
+      ]);
+    });
+
+    it('keeps the group below the values that start an upload', () => {
+      expect(YOUMOD_MAX_GROUP_CELSIUS).toBe(104);
+      expect(
+        encodeYoumodCommand({ kind: 'groupTemperature', celsius: 104 }),
+      ).toEqual([244, 5, 240]);
+      expect(() =>
+        encodeYoumodCommand({ kind: 'groupTemperature', celsius: 104.1 }),
+      ).toThrowError(SanremoApiError);
+      expect(() =>
+        encodeYoumodCommand({ kind: 'groupTemperature', celsius: 105 }),
+      ).toThrowError(SanremoApiError);
+    });
+
+    it('allows only the stop during a shot', () => {
+      expect(youmodAllowedWhileBrewing({ kind: 'stop' })).toBeTrue();
+      expect(
+        youmodAllowedWhileBrewing({ kind: 'brewSlot', slot: 1 }),
+      ).toBeFalse();
+      expect(
+        youmodAllowedWhileBrewing({ kind: 'purge', seconds: 3 }),
+      ).toBeFalse();
+    });
+
+    it('writes through the tea dose', () => {
+      expect(youmodKeyTeaPath(244)).toBe('/api/doses/keyTea/244');
+    });
+  });
+
+  describe('upload', () => {
+    it('knocks, sends 256 bytes with escapes and commits the slot', () => {
+      const image = new Uint8Array(256);
+      image[0] = 0x56;
+      image[3] = 245;
+      image[255] = 240;
+
+      const values = encodeYoumodUpload(image, 11);
+
+      expect(values.slice(0, 3)).toEqual([241, 242, 243]);
+      expect(values.slice(3, 8)).toEqual([0x56, 0, 0, 240, 5]);
+      expect(values.slice(-3)).toEqual([240, 0, 11]);
+      expect(values.length).toBe(3 + 256 + 2 + 1);
+      expect(values.every((value) => value >= 0 && value <= 243)).toBeTrue();
+    });
+
+    it('allows only slots 0 to 15 and a full image', () => {
+      const image = new Uint8Array(256);
+      expect(() => encodeYoumodUpload(image, 16)).toThrowError(SanremoApiError);
+      expect(() => encodeYoumodUpload(image, -1)).toThrowError(SanremoApiError);
+      expect(() => encodeYoumodUpload(image, 1.5)).toThrowError(
+        SanremoApiError,
+      );
+      expect(() => encodeYoumodUpload(image.slice(0, 56), 1)).toThrowError(
+        SanremoApiError,
+      );
+    });
+  });
+
+  describe('one queue for all writes', () => {
+    let written: [number, number][];
+    let brewing: boolean;
+    let gates: (() => void)[];
+    let slow: boolean;
+    let queue: YoumodWriteQueue;
+
+    beforeEach(() => {
+      written = [];
+      brewing = false;
+      gates = [];
+      slow = false;
+      queue = new YoumodWriteQueue({
+        write: (value, timeoutMs) => {
+          written.push([value, timeoutMs]);
+          return slow
+            ? new Promise<void>((resolve) => gates.push(resolve))
+            : Promise.resolve();
+        },
+        isBrewing: () => brewing,
+      });
+    });
+
+    async function release(count: number) {
+      for (let i = 0; i < count; i++) {
+        await new Promise((resolve) => setTimeout(resolve));
+        gates.shift()?.();
+      }
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+
+    it('sends the three values of a command in order', async () => {
+      await queue.command({ kind: 'deckLights', percent: 50 });
+
+      expect(written).toEqual([
+        [244, YOUMOD_COMMAND_TIMEOUT_MS],
+        [7, YOUMOD_COMMAND_TIMEOUT_MS],
+        [50, YOUMOD_COMMAND_TIMEOUT_MS],
+      ]);
+    });
+
+    it('never mixes two commands', async () => {
+      slow = true;
+      const first = queue.command({ kind: 'deckLights', percent: 50 });
+      const second = queue.command({ kind: 'eco', mode: 'lowReady' });
+
+      await release(6);
+      await Promise.all([first, second]);
+
+      expect(written.map(([value]) => value)).toEqual([244, 7, 50, 244, 1, 1]);
+    });
+
+    it('sends only the stop during a shot, checked when it is sent', async () => {
+      brewing = true;
+
+      expect(await failure(queue.command({ kind: 'backflush' }))).toBe(
+        'BREWING',
+      );
+      expect(written).toEqual([]);
+      await queue.command({ kind: 'stop' });
+      expect(written.map(([value]) => value)).toEqual([244, 3, 1]);
+    });
+
+    it('goes on after a failed command', async () => {
+      const failing = new YoumodWriteQueue({
+        write: (value) =>
+          value === 7
+            ? Promise.reject(new Error('timeout'))
+            : Promise.resolve(),
+        isBrewing: () => false,
+      });
+
+      expect(
+        await failure(failing.command({ kind: 'deckLights', percent: 5 })),
+      ).toBe('Error: timeout');
+      await expectAsync(failing.command({ kind: 'stop' })).toBeResolved();
+    });
+
+    it('uploads with short timeouts for the knock and reports progress', async () => {
+      const progress: number[] = [];
+      const image = new Uint8Array(256);
+
+      await queue.upload(image, 12, {
+        onProgress: (sent, total) => progress.push(sent / total),
+      });
+
+      expect(written.length).toBe(260);
+      expect(written.slice(0, 3)).toEqual([
+        [241, YOUMOD_KNOCK_TIMEOUT_MS],
+        [242, YOUMOD_KNOCK_TIMEOUT_MS],
+        [243, YOUMOD_KNOCK_TIMEOUT_MS],
+      ]);
+      expect(written[3]).toEqual([0, YOUMOD_BYTE_TIMEOUT_MS]);
+      expect(written[259]).toEqual([12, YOUMOD_BYTE_TIMEOUT_MS]);
+      expect(progress.length).toBe(260);
+      expect(progress[259]).toBe(1);
+      expect(queue.isUploading()).toBeFalse();
+    });
+
+    it('locks every other command during an upload except the stop', async () => {
+      slow = true;
+      const upload = queue.upload(new Uint8Array(256), 12);
+      expect(queue.isUploading()).toBeTrue();
+
+      expect(await failure(queue.command({ kind: 'backflush' }))).toBe(
+        'UPLOAD_RUNNING',
+      );
+      expect(await failure(queue.upload(new Uint8Array(256), 13))).toBe(
+        'UPLOAD_RUNNING',
+      );
+      const stop = queue.command({ kind: 'stop' });
+
+      await release(263);
+      await upload;
+      await stop;
+
+      expect(written.slice(-3).map(([value]) => value)).toEqual([244, 3, 1]);
+      expect(written.length).toBe(263);
+    });
+
+    it('stops the upload when a shot starts or it is cancelled', async () => {
+      const controller = new AbortController();
+      slow = true;
+      const cancelled = failure(
+        queue.upload(new Uint8Array(256), 12, { signal: controller.signal }),
+      );
+      await release(10);
+      controller.abort();
+      await release(1);
+      expect(await cancelled).toBe('ABORTED');
+      expect(queue.isUploading()).toBeFalse();
+      const sent = written.length;
+      expect(sent).toBeLessThan(15);
+
+      slow = false;
+      brewing = true;
+      expect(await failure(queue.upload(new Uint8Array(256), 12))).toBe(
+        'BREWING',
+      );
+      expect(written.length).toBe(sent);
+    });
+
+    it('waits for a running command before it uploads', async () => {
+      slow = true;
+      const command = queue.command({ kind: 'deckLights', percent: 50 });
+      const upload = queue.upload(new Uint8Array(256), 12);
+
+      await release(263);
+      await Promise.all([command, upload]);
+
+      expect(written.slice(0, 4).map(([value]) => value)).toEqual([
+        244, 7, 50, 241,
+      ]);
+    });
+
+    it('refuses a broken upload before it locks anything', async () => {
+      expect(await failure(queue.upload(new Uint8Array(10), 12))).toBe(
+        'INVALID_PROFILE',
+      );
+      expect(queue.isUploading()).toBeFalse();
+      await expectAsync(queue.command({ kind: 'backflush' })).toBeResolved();
+    });
+  });
+});

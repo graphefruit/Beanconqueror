@@ -61,10 +61,17 @@ export class Visualizer implements IVisualizer {
         : sharesText;
     }
   }
-  public mapMill(mill: Mill) {
+  /**
+   * Visualizer has no field for burrs: they follow the name in brackets,
+   * "DF64 Gen 2 (SSP MP)", when the brew shows them (`shownBurrName`).
+   */
+  public mapMill(mill: Mill, burrName = '') {
     Object.keys(this.mill).map((_key) => {
       this.mill[_key] = mill[_key];
     });
+    if (burrName !== '') {
+      this.mill.name = `${mill.name} (${burrName})`;
+    }
   }
   public mapPreparation(preparation: Preparation) {
     Object.keys(this.preparation).map((_key) => {

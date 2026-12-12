@@ -3,35 +3,35 @@
   <h1 class="visually-hidden">{{ "A11Y.FILTER_BREWS" | translate }}</h1>
   <ion-item>
     <ion-select label-placement="stacked" label='{{"BREW_DATA_PREPARATION_METHOD" | translate}}' [ngModel]="filter().method_of_preparation" (ngModelChange)="choosePreparations($event)"
-                [show-finished]="segment() !== 'open'"
+                [showFinished]="segment() !== 'open'"
                 [multiple]="true"
-                preparation-overlay />
+                appEntityPicker="preparation" />
   </ion-item>
   @if(preparationToolsExist()) {
     <ion-item>
       <ion-select label-placement="stacked" label='{{"BREW_DATA_PREPARATION_METHOD_TOOL" | translate}}' [ngModel]="filter().method_of_preparation_tools" (ngModelChange)="change('method_of_preparation_tools', $event)"
                   placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate}}"
-                [show-finished]="true"
+                [showFinished]="true"
                 [multiple]="true"
-                [preparation-ids]="filter().method_of_preparation"
-                preparation-tool-overlay />
+                [preparationIds]="filter().method_of_preparation"
+                appEntityPicker="preparation-tool" />
     </ion-item>
   }
   <ion-item>
     <ion-select label-placement="stacked" label='{{"BREW_DATA_BEAN_TYPE" | translate}}' [ngModel]="filter().bean" (ngModelChange)="change('bean', $event)"
                 [multiple]="true"
-                [show-finished]="segment() !== 'open'"
-                bean-overlay />
+                [showFinished]="segment() !== 'open'"
+                appEntityPicker="bean" />
   </ion-item>
   <ion-item>
     <ion-select label-placement="stacked" label='{{"BREW_DATA_MILL" | translate}}'  [ngModel]="filter().mill" (ngModelChange)="change('mill', $event)"
-                [show-finished]="segment() !== 'open'"
-                mill-overlay
+                [showFinished]="segment() !== 'open'"
+                appEntityPicker="mill"
                 [multiple]="true" />
   </ion-item>
   @if (filterParameterActive) {
     <ion-item>
-      <ion-select label-placement="stacked" label='{{"BREW_DATA_WATER" | translate}}' [ngModel]="filter().water" (ngModelChange)="change('water', $event)" water-overlay   [show-finished]="segment() !== 'open'" [multiple]="true"
+      <ion-select label-placement="stacked" label='{{"BREW_DATA_WATER" | translate}}' [ngModel]="filter().water" (ngModelChange)="change('water', $event)" appEntityPicker="water"   [showFinished]="segment() !== 'open'" [multiple]="true"
                   placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_WATER' | translate}}" />
     </ion-item>
   }

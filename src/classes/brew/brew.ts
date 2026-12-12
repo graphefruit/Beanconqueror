@@ -89,6 +89,8 @@ export class Brew implements IBrew {
   public method_of_preparation: string;
   // UUID
   public mill: string;
+  // Only set when stored, so brews of grinders without burrs keep none.
+  declare public mill_burr?: string;
   public mill_speed: number;
   public mill_timer: number;
   public mill_timer_milliseconds: number;

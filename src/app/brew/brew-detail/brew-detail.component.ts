@@ -99,8 +99,12 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
 
-/** Lays out a brew whose preparation method is gone, as `getPreparation()` does. */
-const NO_PREPARATION = new Preparation();
+/**
+ * Lays out a brew whose preparation method is gone, as `getPreparation()`
+ * does. Made on first use: the class of a method reaches this file through
+ * its helpers, so it may not be defined yet while this file loads.
+ */
+let noPreparation: Preparation | undefined;
 
 @Component({
   selector: 'brew-detail',
@@ -220,7 +224,7 @@ export class BrewDetailComponent {
     const uuid = this.data().method_of_preparation;
     const preparation =
       this.preparations().find((entry) => entry.config.uuid === uuid) ??
-      NO_PREPARATION;
+      (noPreparation ??= new Preparation());
     return brewFieldLayout(
       BREW_DETAIL_FIELDS,
       this.shownSettings(),

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
+import { SanremoMachines } from '../../../../app/sanremo/sanremo-machines.service';
 import { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceBrew } from '../../../../classes/brew/preparationDeviceBrew';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -75,6 +76,8 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
 
     TestBed.configureTestingModule({
       providers: [
+        // The profile screens borrow a connected Sanremo YOU.
+        { provide: SanremoMachines, useValue: { lend: () => () => undefined } },
         { provide: UIAlert, useValue: uiAlert },
         { provide: UILog, useValue: uiLog },
         {

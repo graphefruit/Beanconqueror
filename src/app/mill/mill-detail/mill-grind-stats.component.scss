@@ -1,0 +1,153 @@
+:host {
+  display: block;
+}
+
+.chips {
+  display: block;
+  padding: 0 var(--bq-gutter) var(--bq-space-2);
+}
+
+// A chart card: 8 above and below its rows, as the grind ladder of the frame.
+.bq-card.card {
+  padding-block: var(--bq-space-2);
+}
+
+.note,
+.legend {
+  margin: var(--bq-space-2) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.burr {
+  display: block;
+}
+
+// The second line of a row is quiet, as in every card of rows.
+ion-label p {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// A row of the statistics: bean and most used value, the bar, then the
+// numbers as text. At large text sizes the two text lines stack.
+.line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+  width: 100%;
+  min-height: var(--bq-touch-target);
+  padding: var(--bq-space-2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--bq-border-subtle);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.top,
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.bean {
+  font-size: var(--bq-type-body);
+  overflow-wrap: anywhere;
+}
+
+.most,
+.bottom {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// The shared axis: range as a bar, most used as a circle, best as a star.
+// Shapes, not colours alone, tell them apart.
+.track {
+  position: relative;
+  display: block;
+  height: var(--bq-space-3);
+  margin-block: var(--bq-space-1);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-surface-icon);
+}
+
+.range {
+  position: absolute;
+  inset-block: 0;
+  min-width: var(--bq-space-1);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-border-strong);
+}
+
+.dot,
+.star {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+}
+
+.dot {
+  width: var(--bq-space-3);
+  height: var(--bq-space-3);
+  border: 2px solid var(--bq-surface-card);
+  border-radius: 50%;
+  background: var(--bq-text-primary);
+}
+
+.star {
+  font-size: var(--bq-space-4);
+  color: var(--bq-text-accent);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bq-space-2);
+  padding-block: var(--bq-space-1) var(--bq-space-2);
+  font-size: var(--bq-type-micro);
+  color: var(--bq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+// Bean and date beside the value; at large text sizes the value moves below
+// instead of squeezing the date into a narrow column.
+.best {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-3);
+}
+
+.best-text {
+  flex: 1 1 10em;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.best-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  ion-icon {
+    color: var(--bq-text-accent);
+  }
+}

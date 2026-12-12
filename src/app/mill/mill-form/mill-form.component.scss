@@ -1,0 +1,61 @@
+// Save spans the width, as on every screen of the concept.
+ion-footer .bq-btnline {
+  padding: var(--bq-space-2) var(--bq-space-3);
+
+  ion-button {
+    flex: 1;
+  }
+}
+
+// The first card 4 below the head, photos, model and name 12 apart (K10).
+.bq-card.top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-3);
+  margin-top: var(--bq-space-1);
+
+  // The photos start at the card padding like the fields below.
+  photo-add {
+    padding: 0;
+  }
+}
+
+// The model is chosen in a sheet: a filled box like the name field below,
+// its value at the start, the arrow at the end.
+.model {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  width: 100%;
+  min-height: var(--bq-touch-target);
+  padding: 0 var(--bq-space-2) 0 var(--bq-card-pad);
+  border: 0;
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-surface-icon);
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  ion-icon {
+    flex: none;
+    color: var(--bq-text-secondary);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.model-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.taken {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

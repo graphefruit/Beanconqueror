@@ -1,0 +1,383 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { IonModalToken, ModalController } from '@ionic/angular';
+
+import { TranslateModule } from '@ngx-translate/core';
+import { of, Subject } from 'rxjs';
+
+import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { ISettings } from '../../../../interfaces/settings/iSettings';
+import { Announcer } from '../../../../services/a11y/announcer.service';
+import {
+  FoundMachine,
+  MachineLink,
+} from '../../../../services/machine-link.service';
+import { UIAlert } from '../../../../services/uiAlert';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { MachineWizardComponent } from '../machine-wizard.component';
+import { MachineWrites } from '../machine-writes';
+
+function method(type: string): IPreparation {
+  const preparation = new Preparation();
+  preparation.name = 'Espresso';
+  preparation.type = type as PREPARATION_TYPES;
+  preparation.config.uuid = 'm1';
+  return JSON.parse(JSON.stringify(preparation)) as IPreparation;
+}
+
+describe('MachineWizardComponent', () => {
+  let link: jasmine.SpyObj<MachineLink>;
+  let writes: jasmine.SpyObj<MachineWrites>;
+  let update: jasmine.Spy;
+  let settings: Partial<ISettings>;
+  let dismiss: jasmine.Spy;
+
+  beforeEach(() => {
+    link = jasmine.createSpyObj<MachineLink>('MachineLink', [
+      'reachable',
+      'searchProblem',
+      'searchMachines',
+    ]);
+    writes = jasmine.createSpyObj<MachineWrites>('MachineWrites', [
+      'connection',
+    ]);
+    writes.connection.and.resolveTo(true);
+    settings = {};
+    update = jasmine
+      .createSpy('update')
+      .and.callFake((change: (draft: ISettings) => void) => {
+        change(settings as ISettings);
+        return Promise.resolve(true);
+      });
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MachineLink, useValue: link },
+        { provide: MachineWrites, useValue: writes },
+        { provide: SettingsStore, useValue: { update } },
+        {
+          provide: UIAlert,
+          useValue: { showMessage: () => Promise.resolve() },
+        },
+        { provide: Announcer, useValue: { announce: () => undefined } },
+        { provide: IonModalToken, useValue: { dismiss } },
+      ],
+    });
+  });
+
+  function open(preparation: IPreparation): {
+    fixture: ComponentFixture<MachineWizardComponent>;
+    element: HTMLElement;
+  } {
+    const fixture = TestBed.createComponent(MachineWizardComponent);
+    fixture.componentRef.setInput('preparation', preparation);
+    fixture.detectChanges();
+    return { fixture, element: fixture.nativeElement as HTMLElement };
+  }
+
+  async function settle(fixture: ComponentFixture<MachineWizardComponent>) {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function buttonNamed(element: HTMLElement, text: string): HTMLButtonElement {
+    return [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === text,
+    );
+  }
+
+  /** The machine at 192.168.1.40 answers; every other address is silent. */
+  function sanremoAt(youmod: boolean) {
+    return spyOn(window, 'fetch').and.callFake((input) => {
+      const url = new URL(
+        input instanceof Request ? input.url : input.toString(),
+      );
+      if (url.hostname !== '192.168.1.40') {
+        return Promise.reject(new Error('silent'));
+      }
+      const answers: Record<string, unknown> = {
+        '/api/runtime': {
+          status: 1,
+          tempBoilerCoffe: 93,
+          pumpPress: 0,
+          doses: { keyTea: youmod ? 10924 : 40 },
+        },
+        '/api/name': { name: 'Küche' },
+        '/api/id': { fwBoard: '12.26', fwDisplay: '1.39' },
+      };
+      return Promise.resolve(Response.json(answers[url.pathname] ?? {}));
+    });
+  }
+
+  async function until(
+    fixture: ComponentFixture<MachineWizardComponent>,
+    done: () => boolean,
+  ) {
+    for (let i = 0; i < 200 && !done(); i++) {
+      await new Promise((resolve) => setTimeout(resolve));
+      await settle(fixture);
+    }
+  }
+
+  it('finds a Sanremo YOU in the Wi-Fi, proposes its firmware and stores only at Done', async () => {
+    sanremoAt(true);
+    const known = method('SANREMO_YOU');
+    known.connectedPreparationDevice.url = 'http://192.168.1.40';
+    const { fixture, element } = open(known);
+
+    await until(fixture, () => !!element.querySelector('[name=sanremo-found]'));
+    await until(
+      fixture,
+      () => !element.textContent.includes('SANREMO_MACHINE_STOP_SEARCH'),
+    );
+    expect(element.textContent).toContain('SANREMO_MACHINE_FOUND_IN_WIFI');
+    expect(element.textContent).toContain('Küche');
+    const radio = element.querySelector<HTMLInputElement>(
+      'input[name=sanremo-found]',
+    );
+    expect(radio.checked).toBeTrue();
+
+    buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
+    await until(fixture, () =>
+      element.textContent.includes('SANREMO_MACHINE_DETECTED'),
+    );
+
+    const custom = element.querySelector<HTMLInputElement>(
+      'app-sanremo-firmware input[value=custom]',
+    );
+    expect(custom.checked).toBeTrue();
+    expect(writes.connection.calls.count()).toBe(0);
+
+    buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
+    await settle(fixture);
+
+    const stored = writes.connection.calls.mostRecent().args[1];
+    expect(stored.type).toBe(PreparationDeviceType.SANREMO_YOU);
+    expect(stored.url).toBe('http://192.168.1.40');
+    expect(stored.customParams).toEqual(
+      jasmine.objectContaining({ firmware: 'custom' }),
+    );
+    expect(dismiss).toHaveBeenCalledWith(undefined, 'done');
+  });
+
+  it('asks for the address by hand when no Sanremo YOU answers, and keeps the standard firmware', async () => {
+    sanremoAt(false);
+    link.reachable.and.resolveTo('ok');
+    const { fixture, element } = open(method('SANREMO_YOU'));
+    expect(element.querySelector('.counter')?.textContent).toBe(
+      'PREPARATION_MACHINE_WIZARD_STEP',
+    );
+    await until(fixture, () =>
+      element.textContent.includes('SANREMO_MACHINE_NOTHING_TITLE'),
+    );
+    expect(element.querySelector('app-machine-problem')).not.toBeNull();
+
+    const input = element.querySelector<HTMLInputElement>(
+      'app-machine-address input',
+    );
+    input.value = '192.168.1.40';
+    input.dispatchEvent(new Event('input'));
+    buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+    await until(fixture, () =>
+      element.textContent.includes('SANREMO_MACHINE_FIRMWARE_LATER'),
+    );
+
+    expect(
+      element.querySelector<HTMLInputElement>(
+        'app-sanremo-firmware input[value=standard]',
+      ).checked,
+    ).toBeTrue();
+    expect(element.textContent).not.toContain('SANREMO_MACHINE_DETECTED');
+    const toggles = element.querySelectorAll('ion-toggle');
+    expect(toggles.length).toBe(3);
+    toggles[0].dispatchEvent(
+      new CustomEvent('ionChange', { detail: { checked: false } }),
+    );
+
+    buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
+    await settle(fixture);
+
+    const stored = writes.connection.calls.mostRecent().args[1];
+    expect(stored.url).toBe('http://192.168.1.40');
+    expect(stored.customParams).toEqual(
+      jasmine.objectContaining({ firmware: 'standard' }),
+    );
+    expect(settings).toEqual({
+      bluetooth_scale_stay_connected: true,
+      bluetooth_scale_espresso_stop_on_no_weight_change: true,
+    });
+  });
+
+  /** The rows of a list that go on when pressed, named by the list. */
+  function rowsOf(element: HTMLElement, list: string): HTMLButtonElement[] {
+    return [
+      ...element.querySelectorAll<HTMLButtonElement>(
+        `ul[aria-label=${list}] > li > button`,
+      ),
+    ];
+  }
+
+  function machineRow(
+    element: HTMLElement,
+    type: PreparationDeviceType,
+  ): HTMLButtonElement {
+    return rowsOf(element, 'PREPARATION_MACHINE_ROLE').find((row) =>
+      row.textContent.includes(`PREPARATION_DEVICE.TYPE.${type}`),
+    );
+  }
+
+  it('lists the machines as buttons, so arrow keys only move the focus and a press goes on', async () => {
+    const { fixture, element } = open(method('PORTAFILTER'));
+    expect(element.querySelector('[role=radiogroup], [role=radio]')).toBeNull();
+    expect(element.querySelector('input[type=radio]')).toBeNull();
+    const rows = rowsOf(element, 'PREPARATION_MACHINE_ROLE');
+    expect(rows.length).toBeGreaterThanOrEqual(4);
+    // The name says that the row goes on.
+    expect(rows[0].textContent).toContain('PREPARATION_MACHINE_NEXT_STEP');
+    expect(rows.some((row) => row.hasAttribute('aria-current'))).toBeFalse();
+
+    rows[0].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    await settle(fixture);
+    expect(rowsOf(element, 'PREPARATION_MACHINE_ROLE').length).toBe(
+      rows.length,
+    );
+
+    machineRow(element, PreparationDeviceType.XENIA).click();
+    await settle(fixture);
+    expect(element.querySelector('app-machine-address')).not.toBeNull();
+
+    // Back again, the chosen machine is marked as the current one.
+    element.querySelector<HTMLElement>('ion-buttons ion-button').click();
+    await settle(fixture);
+    const current = rowsOf(element, 'PREPARATION_MACHINE_ROLE').filter((row) =>
+      row.hasAttribute('aria-current'),
+    );
+    expect(current).toEqual([machineRow(element, PreparationDeviceType.XENIA)]);
+    expect(current[0].getAttribute('aria-current')).toBe('true');
+  });
+
+  it('lets the user choose the machine and finds a Move 2 over Bluetooth', async () => {
+    link.searchProblem.and.resolveTo(undefined);
+    link.searchMachines.and.returnValue(
+      of<FoundMachine>({ id: 'AA', name: 'MOVE2' }),
+    );
+    const { fixture, element } = open(method('PORTAFILTER'));
+    machineRow(element, PreparationDeviceType.MOVE2).click();
+    await settle(fixture);
+
+    const [found] = rowsOf(element, 'PREPARATION_MACHINE_FOUND_GROUP');
+    expect(found.textContent).toContain('MOVE2');
+    expect(found.textContent).toContain('PREPARATION_MACHINE_NEXT_STEP');
+    found.click();
+    await settle(fixture);
+    buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
+    await settle(fixture);
+
+    const stored = writes.connection.calls.mostRecent().args[1];
+    expect(stored.type).toBe(PreparationDeviceType.MOVE2);
+    expect(stored.bluetoothId).toBe('AA');
+    expect(stored.bluetoothName).toBe('MOVE2');
+  });
+
+  it('tells what keeps the search from finding a machine', async () => {
+    link.searchProblem.and.resolveTo('permission');
+    const { fixture, element } = open(method('MOVE2'));
+    await settle(fixture);
+
+    expect(element.querySelector('app-machine-problem h3')?.textContent).toBe(
+      'PREPARATION_MACHINE_ERROR_PERMISSION_TITLE',
+    );
+  });
+
+  it('starts no search once the wizard is closed during the permission check', async () => {
+    let allow: (problem: undefined) => void = () => undefined;
+    link.searchProblem.and.returnValue(
+      new Promise((resolve) => (allow = resolve)),
+    );
+    link.searchMachines.and.returnValue(new Subject<FoundMachine>());
+    const { fixture } = open(method('MOVE2'));
+
+    fixture.destroy();
+    allow(undefined);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(link.searchMachines.calls.count()).toBe(0);
+  });
+
+  it('says that nothing was found when the search ends empty', async () => {
+    link.searchProblem.and.resolveTo(undefined);
+    const search = new Subject<FoundMachine>();
+    link.searchMachines.and.returnValue(search);
+    const { fixture, element } = open(method('MOVE2'));
+    await settle(fixture);
+    expect(element.querySelector('[role=status]')).not.toBeNull();
+
+    search.complete();
+    await settle(fixture);
+
+    expect(element.querySelector('app-machine-problem h3')?.textContent).toBe(
+      'PREPARATION_MACHINE_ERROR_NOTHING_TITLE',
+    );
+  });
+
+  it('asks nothing for a machine that only imports', async () => {
+    link.reachable.and.resolveTo('ok');
+    const { fixture, element } = open(method('GAGGIMATE'));
+    buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+    await settle(fixture);
+    expect(element.querySelector('app-machine-problem')).not.toBeNull();
+
+    const input = element.querySelector('input');
+    input.value = 'gaggimate.local';
+    input.dispatchEvent(new Event('input'));
+    buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+    await settle(fixture);
+    expect(element.querySelector('ion-toggle')).toBeNull();
+
+    buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
+    await settle(fixture);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('goes back a step and closes without storing', async () => {
+    const { fixture, element } = open(method('PORTAFILTER'));
+    machineRow(element, PreparationDeviceType.XENIA).click();
+    await settle(fixture);
+    expect(element.querySelector('app-machine-address')).not.toBeNull();
+
+    element.querySelector<HTMLElement>('ion-buttons ion-button').click();
+    await settle(fixture);
+    expect(machineRow(element, PreparationDeviceType.XENIA)).toBeDefined();
+
+    element.querySelector<HTMLElement>('ion-buttons ion-button').click();
+    expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
+    expect(writes.connection.calls.count()).toBe(0);
+  });
+
+  it('opens over everything and tells whether a machine was connected', async () => {
+    const present = jasmine.createSpy('present').and.resolveTo();
+    const create = jasmine.createSpy('create').and.resolveTo({
+      present,
+      onWillDismiss: () => Promise.resolve({ role: 'done' }),
+    });
+
+    const connected = await MachineWizardComponent.open(
+      { create } as unknown as ModalController,
+      method('XENIA'),
+    );
+
+    expect(connected).toBeTrue();
+    expect(create.calls.mostRecent().args[0].component).toBe(
+      MachineWizardComponent,
+    );
+  });
+});

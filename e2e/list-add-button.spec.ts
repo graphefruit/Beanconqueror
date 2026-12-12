@@ -23,6 +23,8 @@ interface List {
   options: RegExp;
   /** The button that collapses the cards, if the list has one. */
   collapse?: string;
+  /** Opens a card whose options show only then. */
+  expand?: (card: Locator) => Promise<void>;
   /** A field of the form the button opens. */
   opens: (page: Page) => Locator;
 }
@@ -44,16 +46,21 @@ const LISTS: List[] = [
     name: 'grinders',
     open: (page) => openFromProfile(page, 'Grinders'),
     add: 'Add grinder',
-    card: 'mill mill-information-card',
+    card: 'mill app-mill-card',
     options: /^More actions for /,
+    // The opened card scrolls its bar clear of the add button (H8).
+    expand: (card) =>
+      card.getByRole('button', { expanded: false }).first().click(),
     opens: (page) => page.getByRole('textbox', { name: /^Name/ }),
   },
   {
     name: 'preparation methods',
     open: (page) => openFromProfile(page, 'Preparation methods'),
     add: 'Add preparation method',
-    card: 'preparation preparation-information-card',
+    card: 'preparation app-preparation-card',
     options: /^More actions for /,
+    expand: (card) =>
+      card.getByRole('button', { expanded: false }).first().click(),
     opens: (page) =>
       page.locator('ion-modal').getByText('V60', { exact: true }),
   },
@@ -157,6 +164,7 @@ for (const list of LISTS) {
       .last()
       .getByRole('button', { name: list.options, exact: true });
     await scrollToEnd(listOf(page, list));
+    await list.expand?.(cards.last());
     await expect(options).toBeInViewport();
     await expect.poll(() => isUncovered(options)).toBe(true);
   });

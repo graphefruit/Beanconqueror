@@ -5,6 +5,7 @@ import { AlertController, ModalController, Platform } from '@ionic/angular';
 import { FilePickerWeb } from '@capawesome/capacitor-file-picker/dist/esm/web';
 import { TranslateService } from '@ngx-translate/core';
 
+import { PhotoPopoverComponent } from '../../popover/photo-popover/photo-popover.component';
 import {
   createMockUIAlert,
   createMockUIFileHelper,
@@ -294,5 +295,66 @@ describe('UIImage choosing a photo on iOS', () => {
 
     await expectAsync(uiImage.choosePhoto()).toBeRejectedWith(cause);
     expect(uiAlert.showLoadingSpinner).not.toHaveBeenCalled();
+  });
+});
+
+describe('UIImage opening a photo of a form', () => {
+  let uiImage: UIImage;
+  let create: jasmine.Spy;
+  let closed: (detail: { data?: unknown }) => void;
+
+  beforeEach(() => {
+    const modal = {
+      present: jasmine.createSpy('present').and.resolveTo(),
+      onDidDismiss: () =>
+        new Promise<{ data?: unknown }>((resolve) => (closed = resolve)),
+    };
+    create = jasmine.createSpy('create').and.resolveTo(modal);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: UIFileHelper, useValue: createMockUIFileHelper() },
+        { provide: AlertController, useValue: {} },
+        { provide: ModalController, useValue: { create } },
+        { provide: Platform, useValue: {} },
+        { provide: TranslateService, useValue: {} },
+        { provide: UIAlert, useValue: {} },
+        { provide: UILog, useValue: createMockUILog() },
+        { provide: UISettingsStorage, useValue: {} },
+      ],
+    });
+    uiImage = TestBed.inject(UIImage);
+  });
+
+  it('shows that photo in full and tells what the user chose', async () => {
+    const chosen = uiImage.openPhoto(['a.jpg', 'b.jpg'], 1);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(create).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({
+        id: PhotoPopoverComponent.COMPONENT_ID,
+        componentProps: { photos: ['a.jpg', 'b.jpg'], index: 1 },
+      }),
+    );
+    closed({ data: { dismissed: true, action: 'delete' } });
+    expect(await chosen).toBe('delete');
+  });
+
+  it('tells nothing when the photo is closed with Back', async () => {
+    const chosen = uiImage.openPhoto(['a.jpg'], 0);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    closed({ data: { dismissed: true } });
+    expect(await chosen).toBeUndefined();
+  });
+
+  it('tells nothing when the photo is closed by the system', async () => {
+    const chosen = uiImage.openPhoto(['a.jpg'], 0);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    closed({});
+    expect(await chosen).toBeUndefined();
   });
 });

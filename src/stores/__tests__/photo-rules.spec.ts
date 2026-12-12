@@ -1,0 +1,53 @@
+import { withCover, withoutPhoto, withPhotoAt } from '../photo-rules';
+
+describe('photo rules', () => {
+  const photos: readonly string[] = ['a.jpg', 'b.jpg', 'c.jpg'];
+
+  describe('making a photo the cover photo', () => {
+    it('puts it first and keeps the order of the others', () => {
+      expect(withCover(photos, 1)).toEqual(['b.jpg', 'a.jpg', 'c.jpg']);
+      expect(withCover(photos, 2)).toEqual(['c.jpg', 'a.jpg', 'b.jpg']);
+    });
+
+    it('leaves the photos as they are for the cover photo itself', () => {
+      expect(withCover(photos, 0)).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+    });
+
+    it('leaves the photos as they are for a photo that is not there', () => {
+      expect(withCover(photos, 3)).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+      expect(withCover(photos, -1)).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+    });
+
+    it('returns a new list', () => {
+      expect(withCover(photos, 1)).not.toBe(photos);
+      expect(photos).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+    });
+  });
+
+  describe('taking a photo off', () => {
+    it('removes only that photo', () => {
+      expect(withoutPhoto(photos, 0)).toEqual(['b.jpg', 'c.jpg']);
+      expect(withoutPhoto(photos, 2)).toEqual(['a.jpg', 'b.jpg']);
+      expect(photos).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+    });
+
+    it('removes nothing for a photo that is not there', () => {
+      expect(withoutPhoto(photos, 5)).toEqual(['a.jpg', 'b.jpg', 'c.jpg']);
+    });
+  });
+
+  describe('putting a photo back', () => {
+    it('puts it where it was', () => {
+      expect(withPhotoAt(['b.jpg', 'c.jpg'], 0, 'a.jpg')).toEqual(photos);
+      expect(withPhotoAt(['a.jpg', 'c.jpg'], 1, 'b.jpg')).toEqual(photos);
+    });
+
+    it('puts it last when the list has become shorter', () => {
+      expect(withPhotoAt(['a.jpg'], 2, 'c.jpg')).toEqual(['a.jpg', 'c.jpg']);
+    });
+
+    it('puts it first for a place before the first', () => {
+      expect(withPhotoAt(['b.jpg'], -1, 'a.jpg')).toEqual(['a.jpg', 'b.jpg']);
+    });
+  });
+});
