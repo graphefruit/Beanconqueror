@@ -19,11 +19,13 @@ import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { IMill } from '../../interfaces/mill/iMill';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { IVessel } from '../../interfaces/vessel/iVessel';
 import { IWater } from '../../interfaces/water/iWater';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { UIVesselStorage } from '../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import {
   beanPartsOfBrew,
@@ -37,15 +39,17 @@ import { Config } from '../objectConfig/objectConfig';
 import { Preparation } from '../preparation/preparation';
 import { PreparationTool } from '../preparation/preparationTool';
 import type { StorageClass } from '../storageClass';
+import { Vessel } from '../vessel/vessel';
 import { Water } from '../water/water';
 import { CustomInformationBrew } from './customInformationBrew';
 import { PreparationDeviceBrew } from './preparationDeviceBrew';
 import { ReferenceGraph } from './referenceGraph';
 
-type BrewRelatedCache = 'preparations' | 'mills' | 'beans' | 'waters';
+type BrewRelatedCache =
+  'preparations' | 'mills' | 'beans' | 'waters' | 'vessels';
 
 /**
- * The bean, mill, preparation and water objects of the brews, one per uuid
+ * The bean, mill, preparation, water and vessel objects of the brews, one per uuid
  * and shared by all brews that use it.
  */
 export class BrewInstanceHelper {
@@ -55,12 +59,14 @@ export class BrewInstanceHelper {
   public static mills: any = {};
   public static beans: any = {};
   public static waters: any = {};
+  public static vessels: Record<string, Vessel | undefined> = {};
 
   public static setEntryAmountBackToZero() {
     this.preparations = {};
     this.mills = {};
     this.beans = {};
     this.waters = {};
+    this.vessels = {};
   }
 
   /**
@@ -121,8 +127,8 @@ export class Brew implements IBrew {
   public bean_weight_in: number;
   public bean_parts?: IBrewBeanPart[];
 
-  public vessel_weight: number;
-  public vessel_name: string;
+  // UUID
+  public vessel: string;
 
   public coordinates: IBrewCoordinates;
 
@@ -215,8 +221,7 @@ export class Brew implements IBrew {
     this.favourite = false;
     this.best_brew = false;
     this.water = '';
-    this.vessel_name = '';
-    this.vessel_weight = 0;
+    this.vessel = '';
 
     this.flow_profile = '';
     this.reference_flow_profile = new ReferenceGraph();
@@ -350,6 +355,25 @@ export class Brew implements IBrew {
       BrewInstanceHelper.mills[uniqueCachingID] = mill;
     }
     return BrewInstanceHelper.mills[uniqueCachingID];
+  }
+
+  /** The vessel of the brew; undefined without one or when it is gone. */
+  public getVessel(): Vessel | undefined {
+    const uuid = this.vessel;
+    if (!uuid) {
+      return undefined;
+    }
+    if (!Object.hasOwn(BrewInstanceHelper.vessels, uuid)) {
+      const stored = UIVesselStorage.getInstance()?.getByUUID(uuid) as
+        IVessel | undefined;
+      let vessel: Vessel | undefined;
+      if (stored) {
+        vessel = new Vessel();
+        vessel.initializeByObject(stored);
+      }
+      BrewInstanceHelper.vessels[uuid] = vessel;
+    }
+    return BrewInstanceHelper.vessels[uuid];
   }
 
   public getWater(): Water {

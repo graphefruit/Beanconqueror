@@ -96,4 +96,40 @@ describe('DeleteSheetComponent', () => {
       'Aus 1270 Brühungen entfernen',
     );
   });
+
+  it('offers "Cancel" as its last answer only where asked, which closes without one', async () => {
+    TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
+    });
+    const fixture = TestBed.createComponent(DeleteSheetComponent);
+    fixture.componentRef.setInput('brews', 2);
+    fixture.componentRef.setInput('deletePlural', 'VESSEL_DELETE');
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('ion-button.cancel')).toBeNull();
+
+    fixture.componentRef.setInput('cancel', true);
+    fixture.detectChanges();
+    // In ink, not in the red of "Delete": no second danger.
+    const styles = (
+      DeleteSheetComponent as unknown as { ɵcmp: { styles: string[] } }
+    ).ɵcmp.styles.join('');
+    expect(styles).toMatch(
+      /\.answers[^{]*ion-button\.cancel[^{]*\{\s*--(%NS%)?color:\s*var\(--(%NS%)?bq-text-primary\)/,
+    );
+    const modal = document.createElement('ion-modal');
+    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    (modal as unknown as { dismiss: typeof dismiss }).dismiss = dismiss;
+    modal.appendChild(element);
+    const buttons = [...element.querySelectorAll<HTMLElement>('ion-button')];
+
+    expect(buttons.map((button) => button.textContent.trim())).toEqual([
+      'DELETE_SHEET_ARCHIVE',
+      'VESSEL_DELETE_OTHER',
+      'CANCEL',
+    ]);
+    buttons[2].click();
+    await fixture.whenStable();
+    expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+  });
 });

@@ -14,6 +14,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { BrewListRow } from '../../../../stores/brews/brew-list-rules';
 import { FakeStoreSource } from '../../../../stores/core/__tests__/fake-store-source';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { WaterStore } from '../../../../stores/waters/water.store';
 import { AssociatedBrewsComponent } from '../associated-brews.component';
 
@@ -45,6 +46,7 @@ describe('AssociatedBrewsComponent', () => {
         { provide: UIPreparationStorage, useValue: new FakeStoreSource() },
         { provide: SettingsStore, useValue: { settings: signal({}) } },
         { provide: WaterStore, useValue: { entries: signal([]) } },
+        { provide: VesselStore, useValue: { entries: signal([]) } },
         { provide: ModalController, useValue: { dismiss } },
         { provide: UIAnalytics, useValue: { trackEvent } },
       ],

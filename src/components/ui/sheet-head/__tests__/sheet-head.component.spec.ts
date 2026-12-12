@@ -17,7 +17,8 @@ describe('SheetHeadComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
-    const [title, close] = [...element.children] as HTMLElement[];
+    const [text, close] = [...element.children] as HTMLElement[];
+    const title = text.firstElementChild as HTMLElement;
     expect(title.tagName).toBe('H1');
     expect(title.textContent).toBe('Leitungswasser gefiltert');
     expect(title.getAttribute('tabindex')).toBe('-1');

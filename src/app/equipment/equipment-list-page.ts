@@ -77,10 +77,17 @@ export interface EquipmentKind<E> {
   readonly texts: string;
   /** The brews and the last use of each entry, by uuid. */
   readonly usage: Signal<ReadonlyMap<string, EquipmentUsage>>;
+  /**
+   * A list with a custom sort as well (V5 T13): its sort is kept in the
+   * settings, "Custom sort" orders by `sorted`, and "Set sort order" in the
+   * sheet opens the page of `arrange`.
+   */
+  readonly ownOrder?: OwnOrder<E>;
 }
 
-/** The sorts of the sheet "Sort and filter" (V4 C6, K3). */
+/** The sorts of the sheet "Sort and filter" (V4 C6, K3), and the custom one. */
 const SORTS: readonly UsageSort[] = ['lastUsed', 'name', 'brews'];
+export type EquipmentSort = UsageSort | 'own';
 
 /** What the list shows, in the words of the sheet and of its chip. */
 const SHOW_KEYS: Record<ListShow, string> = {
@@ -94,10 +101,18 @@ const STATUS_PAUSE_MS = 600;
 /** Frames to wait for the archive row the list scrolls to (about a second). */
 const ROW_WITHIN_FRAMES = 60;
 
-/** The sort of the list and its direction. */
-interface ListOrder {
-  readonly sort: UsageSort;
+/** The sort of the list and its direction; the custom sort has none. */
+export interface ListOrder {
+  readonly sort: EquipmentSort;
   readonly reversed: boolean;
+}
+
+/** How a list with a custom sort keeps and shows it. */
+export interface OwnOrder<E> {
+  readonly order: Signal<ListOrder>;
+  save(order: ListOrder): void;
+  sorted(entries: readonly E[]): E[];
+  arrange(): Promise<void>;
 }
 
 /**
@@ -171,10 +186,13 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   private readonly announcer = inject(Announcer);
   private readonly chosen = signal<ListShow>('open');
   /** Used last first (V4 K3); the sheet changes it while the page is open. */
-  private readonly order = signal<ListOrder>({
+  private readonly localOrder = signal<ListOrder>({
     sort: 'lastUsed',
     reversed: false,
   });
+  private readonly order = computed(
+    () => this.kind.ownOrder?.order() ?? this.localOrder(),
+  );
   public readonly query = signal('');
   /** The uuids of the open cards. */
   public readonly open = signal<ReadonlySet<string>>(new Set());
@@ -210,6 +228,17 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       this.kind.entries().filter((entry) => !hidden.has(entry.config.uuid)),
     );
     const { sort, reversed } = this.order();
+    const own = this.kind.ownOrder;
+    if (sort === 'own') {
+      const all = [...lists.open, ...lists.archive];
+      return own
+        ? {
+            open: own.sorted(lists.open),
+            archive: own.sorted(lists.archive),
+            all: own.sorted(all),
+          }
+        : { ...lists, all };
+    }
     // By name the kind sorts in the language; the brews of the entries are
     // read only for a sort by use.
     const usage: ReadonlyMap<string, EquipmentUsage> =
@@ -279,7 +308,9 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     }
     const { sort, reversed } = this.order();
     return this.translate.instant('LIST_FILTER_SAY', {
-      order: this.translate.instant(orderKey(sort, reversed)),
+      order: this.translate.instant(
+        sort === 'own' ? 'LIST_SORT_OWN' : orderKey(sort, reversed),
+      ),
     }) as string;
   });
   /** The entries shown, by name. */
@@ -434,10 +465,19 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     if (!chosen) {
       return;
     }
-    this.order.set({
-      sort: chosen.sort as UsageSort,
-      reversed: chosen.reversed,
-    });
+    const order = {
+      sort: chosen.sort as EquipmentSort,
+      reversed: chosen.sort === 'own' ? false : chosen.reversed,
+    };
+    if (this.kind.ownOrder) {
+      this.kind.ownOrder.save(order);
+    } else {
+      this.localOrder.set(order);
+    }
+    if (chosen.arrange) {
+      await this.kind.ownOrder?.arrange();
+      return;
+    }
     if (chosen.show !== this.segment()) {
       this.showSegment(chosen.show as ListShow);
       return;
@@ -462,15 +502,27 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       archive: this.archiveCount(),
       all: this.lists().all.length,
     };
+    const own = this.kind.ownOrder
+      ? [{ value: 'own', label: t('LIST_SORT_OWN') }]
+      : [];
     return {
-      sorts: SORTS.map((value) => ({
-        value,
-        label: t(`PREPARATION_LIST_SORT_${value.toUpperCase()}`),
-      })),
-      orders: (value) => [
-        t(orderKey(value as UsageSort, false)),
-        t(orderKey(value as UsageSort, true)),
+      sorts: [
+        ...SORTS.map((value) => ({
+          value,
+          label: t(`PREPARATION_LIST_SORT_${value.toUpperCase()}`),
+        })),
+        ...own,
       ],
+      orders: (value) =>
+        value === 'own'
+          ? ['', '']
+          : [
+              t(orderKey(value as UsageSort, false)),
+              t(orderKey(value as UsageSort, true)),
+            ],
+      arrange: this.kind.ownOrder
+        ? { sort: 'own', label: t('LIST_SORT_SET') }
+        : undefined,
       shows: this.archiveShown()
         ? (['open', 'archive', 'all'] as const).map((value) => ({
             value,

@@ -98,6 +98,11 @@ ion-list.bq-rows {
   margin: 0;
 }
 
+// "Set sort order" in place of the order: 12 below the sort, as the order.
+ion-list.bq-rows.order {
+  margin-block-start: var(--bq-space-3);
+}
+
 // Radio 20 at the edge of the card, 12 before its word; hairlines from edge
 // to edge between the rows.
 ion-item:last-of-type {

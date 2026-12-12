@@ -106,9 +106,7 @@ let nextListId = 0;
     '(click)': 'onClick($event)',
   },
 })
-export class SuggestionListComponent<T = string>
-  implements AfterContentInit, OnDestroy
-{
+export class SuggestionListComponent implements AfterContentInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
@@ -117,10 +115,8 @@ export class SuggestionListComponent<T = string>
    * Every value to suggest from, in the order to suggest them. Called once
    * each time the field gets focus, not on every key.
    */
-  public readonly candidates = input.required<() => readonly T[]>();
-  /** How a candidate reads in the list and what typing matches. */
-  public readonly label = input<(value: T) => string>(String);
-  public readonly picked = output<T>();
+  public readonly candidates = input.required<() => readonly string[]>();
+  public readonly picked = output<string>();
 
   @ContentChild(IonInput) private field?: IonInput;
 
@@ -138,8 +134,7 @@ export class SuggestionListComponent<T = string>
   private readonly nativeInput = signal<HTMLInputElement | undefined>(
     undefined,
   );
-  /** The candidates by their label, which keeps the first of equal ones. */
-  private pool = new Map<string, T>();
+  private pool: readonly string[] = [];
   private focused = false;
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
   private announcement: ProgressAnnouncement | undefined;
@@ -197,14 +192,7 @@ export class SuggestionListComponent<T = string>
     }
     clearTimeout(this.closeTimer);
     this.focused = true;
-    const label = this.label();
-    this.pool = new Map();
-    for (const candidate of this.candidates()()) {
-      const text = label(candidate);
-      if (!this.pool.has(text)) {
-        this.pool.set(text, candidate);
-      }
-    }
+    this.pool = [...new Set(this.candidates()())];
   }
 
   public onInput(event: Event): void {
@@ -215,7 +203,7 @@ export class SuggestionListComponent<T = string>
     // A space typed first is dropped; one after the text still narrows the
     // suggestions to those with a following word.
     this.query.set(typeof value === 'string' ? value.trimStart() : '');
-    this.show(matchSuggestions([...this.pool.keys()], this.query()));
+    this.show(matchSuggestions(this.pool, this.query()));
   }
 
   public onBlur(event: Event): void {
@@ -281,12 +269,8 @@ export class SuggestionListComponent<T = string>
     }
   }
 
-  /** Picks the candidate shown as `label`. */
-  public pick(label: string): void {
-    const candidate = this.pool.get(label);
-    if (candidate !== undefined) {
-      this.picked.emit(candidate);
-    }
+  public pick(value: string): void {
+    this.picked.emit(value);
     this.close();
   }
 

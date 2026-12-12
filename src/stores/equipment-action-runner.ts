@@ -63,7 +63,8 @@ export abstract class EquipmentActionRunner {
   public readonly hidden = this.hiding.asReadonly();
 
   protected abstract readonly commands: ArchiveCommands;
-  protected abstract readonly tracking: EquipmentTracking;
+  /** None for a kind that is not tracked. */
+  protected abstract readonly tracking: EquipmentTracking | undefined;
   protected abstract readonly undoTexts: UndoTexts;
   /**
    * The filters may name the entry, which the lists no longer offer, once it
@@ -157,6 +158,9 @@ export abstract class EquipmentActionRunner {
   }
 
   private track(action: 'ARCHIVE' | 'DELETE'): void {
+    if (!this.tracking) {
+      return;
+    }
     this.analytics.trackEvent(
       this.tracking.TITLE,
       this.tracking.ACTIONS[action],

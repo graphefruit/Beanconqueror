@@ -15,6 +15,7 @@ import {
   openBrewParameterPage,
   saveBrew,
   setParameter,
+  vesselField,
   WATER,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
@@ -64,7 +65,6 @@ const HIDDEN_BY_DEFAULT = [
   'Grind Time',
   'Grind Speed (rpm)',
   'Profile',
-  'Vessel name',
   'Temperature Time',
   'First drip time',
   'Coffee Type',
@@ -95,6 +95,7 @@ test('a filter method shows the default fields, sorted by the default order', as
     await expect(brewField(page, name), name).toHaveCount(0);
   }
   await expect(page.getByRole('button', { name: /^Water, / })).toHaveCount(0);
+  await expect(vesselField(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Accessories/ })).toHaveCount(
     0,
   );
@@ -178,11 +179,10 @@ test('managed parameters hide and show fields in the brew form', async ({
     await expect(page.getByRole('heading', { name })).toHaveCount(0);
   }
   await expectVisualOrder([
-    brewField(page, 'Vessel name'),
+    vesselField(page),
     brewField(page, 'Profile'),
     brewField(page, 'Coffee Type'),
   ]);
-  await expect(brewField(page, 'Vessel weight')).toBeVisible();
   await expect(brewField(page, 'Total dissolved solids %')).toBeVisible();
   // Grind time additionally needs a grinder that has a timer; this one has none.
   await expect(brewField(page, 'Grind Time')).toHaveCount(0);
