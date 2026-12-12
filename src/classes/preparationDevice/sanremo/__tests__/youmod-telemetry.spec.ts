@@ -3,6 +3,9 @@ import {
   noteYoumodFrame,
   readKeyTea,
   YOUMOD_NOT_SEEN,
+  YOUMOD_REV_FINAL_WEIGHT,
+  YOUMOD_REV_WIFI_STOP,
+  youmodRevAtLeast,
 } from '../youmod-telemetry';
 
 describe('YOUmod telemetry in doses.keyTea', () => {
@@ -114,5 +117,47 @@ describe('YOUmod telemetry in doses.keyTea', () => {
     const state = noteYoumodFrame(YOUMOD_NOT_SEEN, { doses: { keyTea: 195 } });
 
     expect(state).toBe(YOUMOD_NOT_SEEN);
+  });
+
+  it('reads the Power revision and leaves the display version alone', () => {
+    expect(decodeYoumodTag(32156)).toEqual({ kind: 'powerRev', rev: 156 });
+    expect(decodeYoumodTag(32000)).toEqual({ kind: 'powerRev', rev: 0 });
+    expect(decodeYoumodTag(32999)).toEqual({ kind: 'powerRev', rev: 999 });
+    expect(decodeYoumodTag(33510)).toBeNull();
+    expect(decodeYoumodTag(31999)).toBeNull();
+  });
+
+  it('detects the custom firmware at its revision and keeps revision and temperature side by side', () => {
+    let state = noteYoumodFrame(YOUMOD_NOT_SEEN, {
+      doses: { keyTea: 32158 },
+    });
+    expect(state).toEqual({ detected: true, powerRev: 158 });
+
+    state = noteYoumodFrame(state, { doses: { keyTea: 10935 } });
+    expect(state).toEqual({
+      detected: true,
+      powerRev: 158,
+      groupCelsius: 93.5,
+      eco: 'ready',
+    });
+    expect(noteYoumodFrame(state, { doses: { keyTea: 32158 } })).toBe(state);
+  });
+
+  it('knows the Wi-Fi stop and 246 from rev 156 and the final weight from rev 158', () => {
+    expect(YOUMOD_REV_WIFI_STOP).toBe(156);
+    expect(YOUMOD_REV_FINAL_WEIGHT).toBe(158);
+    const rev = (powerRev?: number) => ({ detected: true, powerRev });
+    expect(youmodRevAtLeast(rev(156), YOUMOD_REV_WIFI_STOP)).toBeTrue();
+    expect(youmodRevAtLeast(rev(155), YOUMOD_REV_WIFI_STOP)).toBeFalse();
+    expect(youmodRevAtLeast(rev(157), YOUMOD_REV_FINAL_WEIGHT)).toBeFalse();
+    expect(youmodRevAtLeast(rev(158), YOUMOD_REV_FINAL_WEIGHT)).toBeTrue();
+    // Detected by its temperature, revision not reported yet.
+    expect(youmodRevAtLeast(rev(), YOUMOD_REV_WIFI_STOP)).toBeFalse();
+    expect(
+      youmodRevAtLeast(
+        { detected: false, powerRev: 200 },
+        YOUMOD_REV_WIFI_STOP,
+      ),
+    ).toBeFalse();
   });
 });

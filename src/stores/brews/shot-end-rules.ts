@@ -97,17 +97,6 @@ export function scaleShowsShotEnd(
   return weights.length > 40 && ((last >= 0 && last <= 0.5) || last <= -2);
 }
 
-/** The newest weight and flow, as the machine wants them. */
-export function latestWeightAndFlow(
-  weights: readonly IBrewWeightFlow[],
-  flows: readonly IBrewRealtimeWaterFlow[],
-): { weight: number | undefined; flow: number | undefined } {
-  return {
-    weight: weights[weights.length - 1]?.actual_weight,
-    flow: flows[flows.length - 1]?.flow_value,
-  };
-}
-
 /** A flow the machine measured replaces the flow from the weight. */
 export function machineFlow(
   measuredFlow: number | null | undefined,
