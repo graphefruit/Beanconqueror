@@ -8,6 +8,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
+import { BluetoothTypes } from '../../../../classes/devices/types';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
@@ -42,6 +43,7 @@ class BrewBrewingStubComponent {
 }
 
 interface FakeScale {
+  device_id?: string;
   flowChange: Subject<{ actual: number }>;
   tare: jasmine.Spy;
 }
@@ -338,7 +340,22 @@ describe('BaristaPage connections', () => {
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: DISCONNECTED',
     );
 
-    scale = { flowChange: new Subject(), tare: jasmine.createSpy('tare') };
+    settings.known_bluetooth_devices = [
+      {
+        kind: BluetoothTypes.SCALE,
+        type: 'LUNAR',
+        id: 'scale',
+        name: 'Pearl',
+        label: '',
+        last_connected: 0,
+        platform: '',
+      },
+    ];
+    scale = {
+      device_id: 'scale',
+      flowChange: new Subject(),
+      tare: jasmine.createSpy('tare'),
+    };
     bluetoothEvents.next(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
     fixture.detectChanges();
 
@@ -346,8 +363,9 @@ describe('BaristaPage connections', () => {
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: CONNECTED',
     );
     expect(scale.flowChange.observed).toBeTrue();
-    expect(announce).toHaveBeenCalledWith(
-      'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: CONNECTED',
+    // Said as the scale row and the connection message say it, so it is heard once.
+    expect(announce).toHaveBeenCalledOnceWith(
+      'Pearl, BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
     );
 
     const connected = scale;

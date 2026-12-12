@@ -1,4 +1,9 @@
-import { signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
@@ -149,6 +154,41 @@ describe('BrewScaleRowComponent', () => {
 
     expect(document.activeElement).toBe(rest.querySelector('button'));
     rest.remove();
+  });
+
+  it('hands the focus on to what appears after the row with the connection, as the buttons of the graph', async () => {
+    /** As the graph after the row: its buttons come with the connected scale. */
+    @Component({
+      selector: 'test-graph',
+      changeDetection: ChangeDetectionStrategy.OnPush,
+      template: `@if (scaleConnected()) {
+        <button type="button">Weight</button>
+      }`,
+    })
+    class GraphComponent {
+      protected readonly scaleConnected = inject(DeviceState).scaleConnected;
+    }
+    @Component({
+      changeDetection: ChangeDetectionStrategy.OnPush,
+      imports: [BrewScaleRowComponent, GraphComponent],
+      template: `<brew-scale-row /><test-graph /><button type="button">
+          Time
+        </button>`,
+    })
+    class FormComponent {}
+
+    deviceState.setScaleSearch({ id: F, state: 'not-found' });
+    const fixture = TestBed.createComponent(FormComponent);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    group(element)?.focus();
+
+    deviceState.setScaleSearch({ id: F, state: 'searching' });
+    await fixture.whenStable();
+    deviceState.setScale({ device_id: F } as BluetoothScale);
+    await fixture.whenStable();
+
+    expect(document.activeElement?.textContent).toBe('Weight');
   });
 
   it('skips what is hidden, disabled or out of the tab order, and takes an Ionic button', async () => {

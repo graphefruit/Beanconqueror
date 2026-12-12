@@ -186,6 +186,22 @@ describe('UIToast', () => {
     ]);
   });
 
+  it('says what it is told to say in place of the message it shows', async () => {
+    const uiToast = createService();
+
+    void uiToast.showInfoToast(
+      'Scale connected - Pearl / AA:BB',
+      false,
+      'Pearl, connected',
+    );
+    await drainMicrotasks();
+
+    expect(toasts[0].message).toBe('Scale connected - Pearl / AA:BB');
+    expect(liveRegion.heard).toEqual([
+      { message: 'Pearl, connected', politeness: 'polite' },
+    ]);
+  });
+
   it('announces a toast at the bottom the same way', async () => {
     const uiToast = createService();
 
