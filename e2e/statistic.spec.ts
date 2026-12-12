@@ -193,6 +193,7 @@ test('a custom period follows the chosen dates', async ({ page }) => {
     sheet.getByRole('button', { name: 'To Mar 15, 2026' }),
   ).toBeVisible();
   await from.click();
+  await expect(page.getByRole('dialog', { name: 'From' })).toBeVisible();
   const calendar = page.locator('ion-datetime').filter({ visible: true });
   await calendar.getByRole('button', { name: 'Previous month' }).click();
   await calendar.getByRole('button', { name: /February 10\b/ }).click();
