@@ -34,8 +34,10 @@
 
 // The first line after an import (V5 T8 point 4): the origin and "Undo",
 // on the page above the first card, its height a touch target.
+// At large text sizes "Undo" moves below the origin instead of squeezing it.
 .import-origin {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--bq-space-2);
   min-height: var(--bq-touch-target);
@@ -49,12 +51,13 @@
 }
 
 .import-origin-text {
-  flex: 1 1 auto;
+  flex: 1 1 10em;
   min-width: 0;
 }
 
 .import-undo {
   flex: none;
+  margin-inline-start: auto;
   min-height: var(--bq-touch-target);
   padding: 0 var(--bq-space-2);
   border: 0;
