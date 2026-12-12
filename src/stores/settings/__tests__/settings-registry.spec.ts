@@ -302,6 +302,11 @@ describe('settings registry', () => {
     );
     expect(path('logs.bluetooth')).toBe('/home/profile/info/logs');
     expect(settingEntry('logs.bluetooth')?.group).toBe('info');
+    for (const id of ['webhook.active', 'webhook.bearerToken']) {
+      expect(path(id))
+        .withContext(id)
+        .toBe('/home/profile/settings/datenschutz/webhook');
+    }
   });
 
   it('lets the search not switch the value filter that is fixed off', () => {

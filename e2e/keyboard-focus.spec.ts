@@ -360,7 +360,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page).toHaveURL(/\/home\/profile$/);
 
     for (const name of [
-      /^Preparation methods/,
+      /^Preparations/,
       /^Grinders/,
       /^Water/,
       /^Statistics/,

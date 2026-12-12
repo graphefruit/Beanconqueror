@@ -1,8 +1,10 @@
 // A choice sheet of V4: rows in a card on the gutter, the name 16 and its
 // facts 14 below it, the photo 40 at the end (K10).
-ion-segment {
-  margin: var(--bq-space-2) var(--bq-gutter) 0;
-  width: auto;
+// Nothing found: said once typing pauses, shown where the rows would be.
+.none {
+  margin: 0;
+  padding: var(--bq-space-3) var(--bq-gutter);
+  color: var(--bq-text-secondary);
 }
 
 ion-list.bq-rows {

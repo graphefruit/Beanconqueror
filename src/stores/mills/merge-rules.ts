@@ -169,7 +169,7 @@ export function mergedInto<M extends Mill>(
       mill.config.uuid !== uuid &&
       activeBurrs(mill).some((burr) => burr.config.uuid === uuid),
   );
-  return holders.find((mill) => mill.finished === false) ?? holders[0];
+  return holders.find((mill) => mill.finished !== true) ?? holders[0];
 }
 
 /**
@@ -306,7 +306,7 @@ export function mergedMillByName(
       return [];
     }
     const into = mergedInto(mills, mill.config.uuid);
-    return into && into.finished === false
+    return into && into.finished !== true
       ? [{ mill: into.config.uuid, burr: mill.config.uuid }]
       : [];
   });

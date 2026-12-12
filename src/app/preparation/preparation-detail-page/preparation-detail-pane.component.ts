@@ -12,9 +12,9 @@ import {
 } from '@angular/core';
 
 import {
-  ActionBarComponent,
-  BarAction,
-} from '../../../components/ui/action-bar/action-bar.component';
+  CardAction,
+  CardActionsComponent,
+} from '../../../components/ui/card-actions/card-actions.component';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
@@ -33,27 +33,24 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
 
 /**
  * The detail of a method in the right column beside the list on a wide
- * tablet: no head of its own, the title with its picture, then the bar
- * "Edit · Brew (Barista) · More" as a card; the menu has no "Details".
+ * tablet: no head of its own, the title with its picture, then
+ * "Edit · Brew (Barista) · …" on a card; the sheet of "…" has no "Details".
  * Edit and the machine settings open in that column, which the list page
  * decides (`edit`, `machine`); `gone` once the method has left the list.
  */
 @Component({
   selector: 'app-preparation-detail-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActionBarComponent, PreparationDetailViewComponent],
+  imports: [CardActionsComponent, PreparationDetailViewComponent],
   styles: `
     :host {
       display: block;
       padding-top: var(--bq-space-3);
     }
 
-    /* The cup draws itself in the grey of inactive icons, which is lost on a
-      dark card; it takes the colour of the other places. */
     .bar-card {
-      --beanconqueror-icon-color-inactive: var(--bq-text-secondary);
       margin: var(--bq-space-3) var(--bq-gutter) 0;
-      padding-inline: var(--bq-card-pad);
+      padding: var(--bq-card-pad);
       border-radius: var(--bq-radius-card);
       background: var(--bq-surface-card);
       box-shadow:
@@ -74,12 +71,12 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
       (fields)="fields()"
     >
       <div bqAfterTitle class="bar-card">
-        <app-action-bar
+        <app-card-actions
           [actions]="bar()"
           [name]="preparation().name"
           [menuOpen]="menuOpen()"
           (action)="act($event)"
-          (more)="more($event)"
+          (more)="more()"
         />
       </div>
     </app-preparation-detail-view>
@@ -101,11 +98,10 @@ export class PreparationDetailPaneComponent {
   protected readonly titleId = PREPARATION_PANE_TITLE;
   protected readonly menuOpen = signal(false);
   protected readonly power = signal<MachinePower>('checking');
-  protected readonly bar = computed((): BarAction[] =>
+  protected readonly bar = computed((): CardAction[] =>
     preparationBar(this.preparation()).map((entry) => ({
       id: entry.role,
       label: entry.translationKey,
-      icon: entry.icon,
     })),
   );
 
@@ -126,9 +122,9 @@ export class PreparationDetailPaneComponent {
     await this.run(role as PreparationRole | undefined);
   }
 
-  protected async more(event: MouseEvent): Promise<void> {
+  protected async more(): Promise<void> {
     this.menuOpen.set(true);
-    const role = await this.menu.pick(this.preparation(), event, 'more', true);
+    const role = await this.menu.pick(this.preparation(), true);
     this.menuOpen.set(false);
     await this.run(role as PreparationRole | undefined);
   }

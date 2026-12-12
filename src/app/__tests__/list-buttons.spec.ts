@@ -91,7 +91,7 @@ const LISTS: ListPage[] = [
   {
     name: 'preparation methods',
     page: PreparationPage,
-    add: { en: 'Add preparation method', de: 'Zubereitung hinzufügen' },
+    add: { en: 'Add preparation', de: 'Zubereitung hinzufügen' },
   },
   {
     name: 'water',
@@ -196,7 +196,9 @@ describe('the buttons of the lists', () => {
     return {
       page: fixture.componentInstance,
       header: element.querySelector('ion-header'),
-      fab: element.querySelectorAll<HTMLElement>('ion-fab ion-fab-button'),
+      fab: element.querySelectorAll<HTMLElement>(
+        'ion-fab ion-fab-button, app-add-button button',
+      ),
     };
   }
 

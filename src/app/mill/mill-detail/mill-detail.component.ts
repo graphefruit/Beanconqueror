@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
-import { IonItem, IonLabel, IonList } from '@ionic/angular';
+import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
@@ -30,6 +30,8 @@ import {
   countKey,
   lastUsedText,
   millCardFacts,
+  millIllustration,
+  millLead,
 } from '../../../stores/mills/mill-card-rules';
 import {
   DetailBurr,
@@ -42,11 +44,6 @@ import { SectionTitleComponent } from '../../settings/group/section-title.compon
 import { MillFormFocus } from '../mill-form/mill-form.component';
 import { MillGrindStatsComponent } from './mill-grind-stats.component';
 
-const KIND_KEYS = {
-  hand: 'MILL_KIND_HAND',
-  electric: 'MILL_KIND_ELECTRIC',
-} as const;
-
 /** A row that opens the form at its field. */
 interface FieldRow {
   readonly focus: MillFormFocus;
@@ -57,7 +54,7 @@ interface FieldRow {
 
 /**
  * What the grinder detail shows below its head: the first
- * photo, the values of its card, the burrs from the second one on, the grind
+ * photo or the drawing of the grinder, the values of its card, the burrs from the second one on, the grind
  * statistics and the rows Scale, Speed and Grind timer, which open the form
  * at their field (`edit`). A page on a phone, the right column on a wide
  * tablet and a modal over a brew give it its head.
@@ -71,6 +68,7 @@ interface FieldRow {
     AsyncImageComponent,
     ValueRowComponent,
     MillGrindStatsComponent,
+    IonIcon,
     IonItem,
     IonLabel,
     IonList,
@@ -91,6 +89,11 @@ interface FieldRow {
           >
         }
       </button>
+    } @else {
+      <!-- Without a photo the drawing on sand, never dark (V5 T10 §6). -->
+      <span class="art bq-illu bq-illu--76" aria-hidden="true"
+        ><ion-icon [name]="illustration()"
+      /></span>
     }
     @if (titleId()) {
       <h2 class="title" tabindex="-1" [id]="titleId()">{{ heading() }}</h2>
@@ -193,6 +196,9 @@ export class MillDetailComponent {
   protected readonly photo = computed(() =>
     this.photoCount() > 0 ? this.mill().attachments[0] : undefined,
   );
+  protected readonly illustration = computed(() =>
+    millIllustration(this.facts().kind),
+  );
   protected readonly photoSaid = computed(() =>
     this.t('MILL_DETAIL_PHOTO_SAY', {
       count: this.photoCount(),
@@ -200,24 +206,17 @@ export class MillDetailComponent {
     }),
   );
 
-  /** Kind, or the installed burrs, and the scale; where a merged one went. */
+  /** What the grinder is (V5 T10): its kind, the installed burrs or where it went. */
   protected readonly meta = computed(() => {
-    const facts = this.facts();
     const mill = this.mill();
     const into = mill.finished
       ? mergedInto(this.millStore.entries(), mill.config.uuid)
       : undefined;
-    return [
-      into ? this.t('MILL_CARD_MERGED', { name: into.name }) : '',
-      facts.installed
-        ? this.t('MILL_CARD_INSTALLED', { name: facts.installed })
-        : facts.kind
-          ? this.t(KIND_KEYS[facts.kind])
-          : '',
-      this.t(facts.scaleKey),
-    ]
-      .filter((part) => part !== '')
-      .join(' · ');
+    return (
+      millLead(this.facts(), into?.name ?? '', (key, params) =>
+        this.t(key, params),
+      ) ?? ''
+    );
   });
 
   protected readonly values = computed((): ValuePair[] => {
@@ -266,7 +265,7 @@ export class MillDetailComponent {
    * "0 brews" nor "0.0 kg".
    */
   private burrFacts(burr: DetailBurr): string[] {
-    const brews = countKey('MILL_CARD_SAY_BREWS', burr.brews);
+    const brews = countKey('MILL_CARD_SAY_BREWS', burr.brews, this.language());
     return [
       burr.brews > 0
         ? this.t(brews.key, { count: this.number(burr.brews) })

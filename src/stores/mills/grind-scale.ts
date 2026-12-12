@@ -1,6 +1,7 @@
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IGrindScale } from '../../interfaces/mill/iMill';
 import { numberText, stepDecimals } from '../core/number-text';
+import { pluralKey } from '../core/plural-key';
 import { TranslatedText } from '../delete-rules';
 
 /**
@@ -194,6 +195,21 @@ export function formatGrind(
   return decimalText(value, scale, language);
 }
 
+/**
+ * The ends of a range of settings as shown: "14" and "22", or only "14"
+ * when both ends show the same setting.
+ */
+export function grindRangeEnds(
+  min: number,
+  max: number,
+  scale: IGrindScale,
+  language = 'en',
+): readonly string[] {
+  const from = formatGrind(min, scale, language);
+  const to = formatGrind(max, scale, language);
+  return from === to ? [from] : [from, to];
+}
+
 /** The setting `steps` steps away, within the scale; negative is finer. */
 export function stepGrind(
   value: number,
@@ -233,6 +249,44 @@ export function hearGrind(
     default:
       return {
         key: 'MILL_GRIND_SAY_NUMBER',
+        params: { value: decimalText(value, scale, language) },
+      };
+  }
+}
+
+/**
+ * A setting explained in the way of its scale, the example below the scale
+ * of the grinder form (V4 K10): "“2.4.7” = 2 turns, number 4, mark 7",
+ * "“24 clicks”, counted from finest". Undefined for free text.
+ */
+export function grindExample(
+  value: number,
+  scale: IGrindScale,
+  language = 'en',
+): TranslatedText | undefined {
+  switch (scale.kind) {
+    case 'text':
+      return undefined;
+    case 'turns': {
+      const parts = turnParts(value, scale);
+      return {
+        key: pluralKey('MILL_SCALE_EXAMPLE_TURNS', parts.turn, language),
+        params: { value: formatGrind(value, scale), ...parts },
+      };
+    }
+    case 'clicks':
+      return {
+        key: scale.rc
+          ? 'MILL_SCALE_EXAMPLE_RED_CLIX'
+          : 'MILL_SCALE_EXAMPLE_CLICKS',
+        params: { value: decimalText(value, scale, language) },
+      };
+    default:
+      return {
+        key:
+          scale.kind === 'micron'
+            ? 'MILL_SCALE_EXAMPLE_MICRON'
+            : 'MILL_SCALE_EXAMPLE_NUMBER',
         params: { value: decimalText(value, scale, language) },
       };
   }

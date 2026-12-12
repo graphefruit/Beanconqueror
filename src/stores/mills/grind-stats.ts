@@ -26,6 +26,9 @@ export function brewSeconds(brew: Record<string, unknown>): number {
 /** A brew that ranks as one of the best of a grinder. */
 export interface BestBrew {
   readonly uuid: string;
+  /** Uuids of its bean and preparation; '' when none. */
+  readonly bean: string;
+  readonly preparation: string;
   readonly at: number;
   readonly trophy: boolean;
   readonly rating: number;
@@ -140,6 +143,8 @@ function asBest(brew: Record<string, unknown>, scale: IGrindScale): BestBrew {
   const config = field(brew, 'config', null) as { uuid?: unknown } | null;
   return {
     uuid: typeof config?.uuid === 'string' ? config.uuid : '',
+    bean: textOf(field(brew, 'bean', '')),
+    preparation: textOf(field(brew, 'method_of_preparation', '')),
     at,
     trophy: field(brew, 'best_brew', false) === true,
     rating: typeof rating === 'number' && Number.isFinite(rating) ? rating : 0,
@@ -172,8 +177,7 @@ export function millGrindStats(
       mill_burr: field(brew, 'mill_burr', ''),
     });
     const entry = asBest(brew, scale);
-    const bean = textOf(field(brew, 'bean', ''));
-    const preparation = textOf(field(brew, 'method_of_preparation', ''));
+    const { bean, preparation } = entry;
     const key = `${bean}\u0000${preparation}\u0000${burr}`;
     let row = rows.get(key);
     if (!row) {

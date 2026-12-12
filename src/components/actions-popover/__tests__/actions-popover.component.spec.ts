@@ -1,7 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController, PopoverController } from '@ionic/angular';
+import { ModalController } from '@ionic/angular';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
@@ -49,50 +49,6 @@ describe('ActionsPopoverComponent', () => {
       expect(await closedWith(role)).toBeUndefined();
     });
   }
-
-  it('stands below its anchor, flush with its end, when one is given', async () => {
-    const create = jasmine.createSpy('create').and.resolveTo({
-      present: () => Promise.resolve(),
-      onWillDismiss: () => Promise.resolve({ role: 'EDIT' }),
-    });
-    const sheet = jasmine.createSpy('sheet');
-    const card = document.createElement('article');
-
-    const picked = await ActionsPopoverComponent.pick(
-      { create: sheet } as unknown as ModalController,
-      {
-        id: 'menu',
-        items,
-        breakpoints: [0, 1],
-        initialBreakpoint: 1,
-        anchor: {
-          element: card,
-          popovers: { create } as unknown as PopoverController,
-          card: true,
-        },
-      },
-    );
-
-    expect(picked).toBe('EDIT');
-    expect(sheet).not.toHaveBeenCalled();
-    const options = create.calls.mostRecent().args[0];
-    expect(options.event.target).toBe(card);
-    expect(options).toEqual(
-      jasmine.objectContaining({
-        id: 'menu',
-        side: 'bottom',
-        alignment: 'end',
-        cssClass: ['bq-menu', 'bq-menu-card'],
-        componentProps: { componentId: 'menu', items, anchored: true },
-      }),
-    );
-  });
-
-  it('opens as a sheet from below while the text is large', () => {
-    expect(ActionsPopoverComponent.asSheet(16)).toBeFalse();
-    expect(ActionsPopoverComponent.asSheet(23)).toBeFalse();
-    expect(ActionsPopoverComponent.asSheet(24)).toBeTrue();
-  });
 
   it('takes the name of the button that opened it', async () => {
     const create = jasmine.createSpy('create').and.resolveTo({
@@ -247,10 +203,7 @@ describe('ActionsPopoverComponent', () => {
     function render() {
       TestBed.configureTestingModule({
         imports: [ActionsPopoverComponent, TranslateModule.forRoot()],
-        providers: [
-          { provide: ModalController, useValue: { dismiss } },
-          { provide: PopoverController, useValue: {} },
-        ],
+        providers: [{ provide: ModalController, useValue: { dismiss } }],
       });
       const fixture = TestBed.createComponent(ActionsPopoverComponent);
       fixture.componentRef.setInput('componentId', 'menu');
@@ -314,10 +267,7 @@ describe('ActionsPopoverComponent', () => {
     it('tells a state in a line that cannot be chosen and reads out its change', () => {
       TestBed.configureTestingModule({
         imports: [ActionsPopoverComponent, TranslateModule.forRoot()],
-        providers: [
-          { provide: ModalController, useValue: { dismiss } },
-          { provide: PopoverController, useValue: {} },
-        ],
+        providers: [{ provide: ModalController, useValue: { dismiss } }],
       });
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('en', {
@@ -360,39 +310,6 @@ describe('ActionsPopoverComponent', () => {
       fixture.detectChanges();
       expect(menu.querySelector('[role="status"]')).toBeNull();
       expect(menu.querySelectorAll('[role="menuitem"]').length).toBe(1);
-    });
-
-    it('closes a menu at its anchor with the role of the chosen action, without grip and close button', () => {
-      const popoverDismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
-      TestBed.configureTestingModule({
-        imports: [ActionsPopoverComponent, TranslateModule.forRoot()],
-        providers: [
-          { provide: ModalController, useValue: { dismiss } },
-          { provide: PopoverController, useValue: { dismiss: popoverDismiss } },
-        ],
-      });
-      const fixture = TestBed.createComponent(ActionsPopoverComponent);
-      fixture.componentRef.setInput('componentId', 'menu');
-      fixture.componentRef.setInput('items', [
-        ...items,
-        popoverAction({
-          role: 'GONE',
-          translationKey: 'GONE',
-          icon: 'delete',
-          danger: true,
-        }),
-      ]);
-      fixture.componentRef.setInput('anchored', true);
-      fixture.detectChanges();
-      const menu = fixture.nativeElement as HTMLElement;
-
-      expect(menu.querySelector('ion-header')).toBeNull();
-      expect(menu.querySelector('app-sheet-close-button')).toBeNull();
-      const entries = menu.querySelectorAll<HTMLElement>('[role="menuitem"]');
-      expect(entries[2].classList).toContain('danger');
-      entries[1].click();
-
-      expect(popoverDismiss).toHaveBeenCalledWith(undefined, 'DELETE', 'menu');
     });
 
     it('closes with the role of the chosen action', () => {

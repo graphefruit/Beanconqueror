@@ -2,7 +2,6 @@ import { IGrindScale, IMillBurr } from '../../../interfaces/mill/iMill';
 import { BurrUse } from '../burr-rules';
 import { GrindStatRow, MillGrindStats } from '../grind-stats';
 import {
-  axisPercent,
   detailBurrs,
   preparationChips,
   statSections,
@@ -125,10 +124,7 @@ describe('mill-detail-rules', () => {
       expect(all.name).toBeUndefined();
       expect(all.scale).toEqual(CLICKS);
       expect(all.rows).toEqual([v60, aero]);
-      // One step of room at each end, so no bar touches the edge.
-      expect(all.axis).toEqual({ min: 9, max: 25 });
       expect(only.rows).toEqual([aero]);
-      expect(only.axis).toEqual({ min: 9, max: 13 });
     });
 
     it('gives each burr its own section in the scale of the grinder, never mixing them', () => {
@@ -156,7 +152,6 @@ describe('mill-detail-rules', () => {
       ]);
       expect(sections[1].scale).toEqual(NUMBER);
       expect(sections[1].rows).toEqual([ssp]);
-      expect(sections[1].axis).toEqual({ min: 37.5, max: 40.5 });
       expect(sections[2].archived).toBeTrue();
     });
 
@@ -164,32 +159,6 @@ describe('mill-detail-rules', () => {
       const burrs = [burr('df64'), burr('ssp')];
       const sections = statSections(stats([row({})]), mill(burrs), '');
       expect(sections[1].rows).toEqual([]);
-      expect(sections[1].axis).toBeUndefined();
-    });
-
-    it('draws no axis when no grind size fits the scale', () => {
-      const text = row({ fitting: 0, min: undefined, max: undefined });
-      const [section] = statSections(
-        stats([text]),
-        mill(undefined, { kind: 'text' }),
-        '',
-      );
-      expect(section.rows).toEqual([text]);
-      expect(section.axis).toBeUndefined();
-    });
-  });
-
-  describe('axisPercent', () => {
-    it('places a setting on the axis', () => {
-      const axis = { min: 9, max: 25 };
-      expect(axisPercent(9, axis)).toBe(0);
-      expect(axisPercent(17, axis)).toBe(50);
-      expect(axisPercent(25, axis)).toBe(100);
-    });
-
-    it('stays inside the axis', () => {
-      expect(axisPercent(50, { min: 0, max: 10 })).toBe(100);
-      expect(axisPercent(5, { min: 5, max: 5 })).toBe(50);
     });
   });
 });

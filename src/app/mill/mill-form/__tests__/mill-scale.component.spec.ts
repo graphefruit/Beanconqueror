@@ -56,9 +56,22 @@ describe('MillScaleComponent', () => {
       MILL_SCALE_KIND_NUMBER: 'Number',
       MILL_SCALE_KIND_CLICKS: 'Clicks',
       MILL_SCALE_KIND_TURNS: 'Turns',
+      MILL_SCALE_KIND_MICRON: 'µm',
+      MILL_SCALE_KIND_TEXT: 'Free text',
+      MILL_SCALE_MORE: 'More scales',
+      MILL_SCALE_EXAMPLE: 'Example: {{example}}',
+      MILL_SCALE_EXAMPLE_MODEL: 'Example from the {{model}}: {{example}}',
+      MILL_SCALE_EXAMPLE_NUMBER: '“{{value}}”, smaller is finer',
+      MILL_SCALE_EXAMPLE_TURNS_OTHER:
+        '“{{value}}” = {{turn}} turns, number {{number}}, mark {{tick}}',
+      MILL_SCALE_SHOW_BREWS_ONE: 'Show {{count}} brew',
+      MILL_SCALE_SHOW_BREWS_OTHER: 'Show {{count}} brews',
       MILL_SCALE_TURNS: 'Turns',
-      MILL_SCALE_FIT: '{{fitting}} of {{total}} fit.',
-      MILL_SCALE_UNFIT: 'Kept as text: {{examples}}.',
+      MILL_SCALE_FITTING_ONE: 'fits',
+      MILL_SCALE_FITTING_OTHER: 'fit',
+      MILL_SCALE_UNFITTING_ONE: 'does not fit',
+      MILL_SCALE_UNFITTING_OTHER: 'do not fit',
+      MILL_SCALE_UNFIT: 'e.g. {{examples}}',
       MILL_SCALE_UNFIT_EXAMPLE: '“{{text}}” {{count}}×',
       MILL_SCALE_OLD_VALUES_OTHER: '{{count}} old values',
       A11Y: { STEPPER_INCREASE: '{{name}} {{value}}, increase' },
@@ -122,12 +135,25 @@ describe('MillScaleComponent', () => {
     fixture.componentRef.setInput('fit', {
       fitting: 20,
       unfitting: 10,
-      examples: [{ text: '24 fein', count: 9 }],
+      examples: [
+        { text: '24 fein', count: 9 },
+        { text: 'mittel', count: 1 },
+      ],
     });
     fixture.detectChanges();
-    expect(element().querySelector('.fit')?.textContent?.trim()).toBe(
-      '20 of 30 fit. Kept as text: “24 fein” 9×.',
-    );
+    // A count line with the numbers bold, the examples below it (V4 K10 frame 8).
+    const text = (selector: string) =>
+      element()
+        .querySelector(`.fit ${selector}`)
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+    expect(text('.count')).toBe('20 fit · 10 do not fit');
+    expect(
+      [...element().querySelectorAll('.fit .count b')].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(['20', '10']);
+    expect(text('.examples')).toBe('e.g. “24 fein” 9× · “mittel” 1×');
     // Under a title of their own, between the scale and the preview.
     expect(
       [...element().querySelectorAll('h2')].map((title) =>
@@ -140,9 +166,15 @@ describe('MillScaleComponent', () => {
       examples: [],
     });
     fixture.detectChanges();
-    expect(element().querySelector('.fit')?.textContent?.trim()).toBe(
-      '3 of 3 fit.',
-    );
+    expect(text('.count')).toBe('3 fit · 0 do not fit');
+    expect(element().querySelector('.fit .examples')).toBeNull();
+    fixture.componentRef.setInput('fit', {
+      fitting: 1,
+      unfitting: 1,
+      examples: [],
+    });
+    fixture.detectChanges();
+    expect(text('.count')).toBe('1 fits · 1 does not fit');
     fixture.componentRef.setInput('fit', {
       fitting: 0,
       unfitting: 0,
@@ -150,6 +182,87 @@ describe('MillScaleComponent', () => {
     });
     fixture.detectChanges();
     expect(element().querySelector('.fit')).toBeNull();
+  });
+
+  it('offers µm under "More scales" unless the model or the grinder has it (V4 K10 VL-83)', () => {
+    const kinds = () =>
+      [...element().querySelectorAll('[role="radio"]')]
+        .map((chip) => chip.textContent?.trim())
+        .filter((name) => !/^[0-9.]+$/.test(name ?? ''));
+    expect(kinds()).toEqual(['Number', 'Clicks', 'Turns', 'Free text']);
+    const more = [...element().querySelectorAll('button')].find(
+      (one) => one.textContent?.trim() === 'More scales',
+    );
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+
+    more.click();
+    fixture.detectChanges();
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      element().querySelector(`#${more.getAttribute('aria-controls')}`),
+    ).not.toBeNull();
+    radio('µm').click();
+    expect(scales.at(-1)?.kind).toBe('micron');
+
+    fixture.componentRef.setInput('storedKind', 'micron');
+    fixture.detectChanges();
+    expect(kinds()).toEqual(['Number', 'Clicks', 'Turns', 'µm', 'Free text']);
+    expect(element().textContent).not.toContain('More scales');
+  });
+
+  it('keeps µm in sight without a "More scales" button that cannot close while it is chosen', () => {
+    show({ kind: 'micron', step: 10, min: 0, max: 1000 });
+    expect(
+      [...element().querySelectorAll('button')].some(
+        (one) => one.textContent?.trim() === 'More scales',
+      ),
+    ).toBeFalse();
+    expect(radio('µm').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('explains the middle setting below the settings, from the model when it has this kind', () => {
+    expect(element().querySelector('.example')?.textContent?.trim()).toBe(
+      'Example: “25”, smaller is finer',
+    );
+    const jMax: IGrindScale = {
+      kind: 'turns',
+      turns: 5,
+      numbers: 9,
+      ticks: 10,
+    };
+    fixture.componentRef.setInput('model', {
+      name: '1Zpresso J-Max',
+      scale: jMax,
+    });
+    show(jMax);
+    expect(element().querySelector('.example')?.textContent?.trim()).toBe(
+      'Example from the 1Zpresso J-Max: “2.4.4” = 2 turns, number 4, mark 4',
+    );
+    show({ kind: 'text' });
+    expect(element().querySelector('.example')).toBeNull();
+  });
+
+  it('shows the brews whose grind size does not fit (V4 K10 §4)', () => {
+    let shown = 0;
+    fixture.componentInstance.showUnfit.subscribe(() => shown++);
+    fixture.componentRef.setInput('fit', {
+      fitting: 20,
+      unfitting: 10,
+      examples: [{ text: '24 fein', count: 9 }],
+    });
+    fixture.detectChanges();
+    const show10 = element().querySelector<HTMLElement>('ion-button.unfit');
+    expect(show10.textContent?.trim()).toBe('Show 10 brews');
+    show10.click();
+    expect(shown).toBe(1);
+
+    fixture.componentRef.setInput('fit', {
+      fitting: 3,
+      unfitting: 0,
+      examples: [],
+    });
+    fixture.detectChanges();
+    expect(element().textContent).not.toContain('Show');
   });
 
   it('previews only the grind size card, in the middle of the scale', () => {

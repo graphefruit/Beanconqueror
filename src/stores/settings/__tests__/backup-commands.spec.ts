@@ -116,6 +116,63 @@ function prepared() {
   };
 }
 
+describe('BackupCommands before the first order of the brew fields as one list', () => {
+  /** Commands over stored orders, which only back up through the helper. */
+  function commandsOver(
+    settingsOrder: object,
+    preparationOrders: object[],
+  ): { commands: BackupCommands; writeBackupBeforeChange: jasmine.Spy } {
+    const writeBackupBeforeChange = jasmine
+      .createSpy('writeBackupBeforeChange')
+      .and.resolveTo(true);
+    const commands = Object.assign(
+      Object.create(BackupCommands.prototype) as BackupCommands,
+      {
+        uiExportImportHelper: { writeBackupBeforeChange },
+        uiSettingsStorage: {
+          getSettings: () => ({ brew_order: settingsOrder }),
+        },
+        uiPreparationStorage: {
+          getAllEntries: () =>
+            preparationOrders.map((brew_order) => ({ brew_order })),
+        },
+      },
+    );
+    return { commands, writeBackupBeforeChange };
+  }
+
+  it('backs up all data while neither the settings nor a method hold the list', async () => {
+    const { commands, writeBackupBeforeChange } = commandsOver({}, [{}, {}]);
+
+    expect(await commands.backupBeforeFirstFlatBrewOrder()).toBeTrue();
+
+    expect(writeBackupBeforeChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells when that backup failed', async () => {
+    const { commands, writeBackupBeforeChange } = commandsOver({}, [{}]);
+    writeBackupBeforeChange.and.resolveTo(false);
+
+    expect(await commands.backupBeforeFirstFlatBrewOrder()).toBeFalse();
+  });
+
+  it('backs up only once per installation: not for a second method, nor in a fresh tab', async () => {
+    for (const [settingsOrder, preparationOrders] of [
+      [{ fields: [] }, [{}, {}]],
+      [{}, [{}, { fields: ['note'] }]],
+    ] as const) {
+      const { commands, writeBackupBeforeChange } = commandsOver(
+        settingsOrder,
+        [...preparationOrders],
+      );
+
+      expect(await commands.backupBeforeFirstFlatBrewOrder()).toBeTrue();
+
+      expect(writeBackupBeforeChange).not.toHaveBeenCalled();
+    }
+  });
+});
+
 describe('BackupCommands.importBeansFromExcel', () => {
   it('hands the bytes of a roasted or green bean file to the Excel import', async () => {
     const commands = Object.create(BackupCommands.prototype) as BackupCommands;

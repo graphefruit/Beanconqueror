@@ -29,7 +29,7 @@ interface PageView {
   power(): MachinePower;
   menuOpen(): boolean;
   act(role: string): Promise<void>;
-  more(event: MouseEvent): Promise<void>;
+  more(): Promise<void>;
   switchOn(): Promise<void>;
   machineSettings(): Promise<void>;
   fields(): Promise<void>;
@@ -137,9 +137,9 @@ describe('PreparationDetailPage', () => {
     actions.run.and.resolveTo(true);
 
     await page.act('BREW');
-    await page.more(new MouseEvent('click'));
+    await page.more();
 
-    expect(actions.pick.calls.first().args.slice(2)).toEqual(['more', true]);
+    expect(actions.pick.calls.first().args.slice(1)).toEqual([true]);
     expect(actions.run.calls.allArgs().map((args) => args[1])).toEqual([
       'BREW',
       PREPARATION_ACTION.TURN_MACHINE_ON,
@@ -255,7 +255,7 @@ describe('PreparationDetailPage', () => {
     const page = await open('gone');
 
     await page.act('BREW');
-    await page.more(new MouseEvent('click'));
+    await page.more();
     await page.switchOn();
     await page.machineSettings();
     await page.fields();

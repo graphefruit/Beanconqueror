@@ -1,69 +1,54 @@
 <ion-header>
-  <app-header [title]="'EDIT_PREPARATION_CUSTOM_PARAMETERS' | translate">
-    <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
+  <app-header singleLine [title]="'PREPARATION_DETAIL_FIELDS_SECTION' | translate">
+    <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="dismiss()">
+      <ion-icon slot="icon-only" name="beanconqueror-chevron-back" aria-hidden="true" />
+    </ion-button>
   </app-header>
 </ion-header>
 <ion-content>
-
-  <ion-card>
-    <ion-card-content>
+  <!-- The concept leaves it out; a method still needs to switch its own fields on. -->
+  <ng-template #own>
+    <ion-list class="bq-rows" inset>
       <ion-item lines="none">
-        <ion-checkbox label-placement='start' (ionChange)="save()" [(ngModel)]="data.use_custom_parameters" >
-          <div class='ion-label'>{{"ENABLE_PREPARATION_CUSTOM_PARAMETERS" | translate}}</div>
-        </ion-checkbox>
+        <ion-toggle justify="space-between" (ionChange)="save()" [(ngModel)]="data.use_custom_parameters">
+          {{ 'ENABLE_PREPARATION_CUSTOM_PARAMETERS' | translate }}
+        </ion-toggle>
       </ion-item>
-    </ion-card-content>
-  </ion-card>
-  @if (data.use_custom_parameters) {
-    <div>
-      <ion-segment scrollable="true" [ngModel]="segment()" (ngModelChange)="segment.set($event)"  class="ion-padding-vertical">
-        <ion-segment-button value="manage">
-          <ion-label>{{"CUSTOM_MANAGE_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="default">
-          <ion-label>{{"CUSTOM_DEFAULT_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="sort">
-          <ion-label>{{"CUSTOM_SORT_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="view">
-          <ion-label>{{"CUSTOM_LIST_VIEW_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="repeat">
-          <ion-label>{{"CUSTOM_REPEAT_PARAMETERS" | translate}}</ion-label>
-        </ion-segment-button>
-      </ion-segment>
-      <div appTabPanel>
-        @switch (segment()) {
-          @case ('manage') {
-            <div>
-              <manage-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('default') {
-            <div>
-              <default-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('sort') {
-            <div>
-              <sort-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('view') {
-            <div>
-              <list-view-custom-parameter [data]="data" />
-            </div>
-          }
-          @case ('repeat') {
-            <div>
-              <repeat-custom-parameter [data]="data" />
-            </div>
-          }
+    </ion-list>
+  </ng-template>
+  @if (split()) {
+    <!-- Tablet: the list and the form it gives side by side. -->
+    <div class="side-by-side">
+      <div>
+        <ng-container *ngTemplateOutlet="own" />
+        @if (data.use_custom_parameters) {
+          <app-brew-field-list [data]="data" (changed)="changed()" />
         }
       </div>
+      @if (data.use_custom_parameters) {
+        <section aria-labelledby="brew-field-preview-title"><app-brew-field-preview [data]="data" [version]="version()" /></section>
+      }
     </div>
+  } @else {
+    <ng-container *ngTemplateOutlet="own" />
+    @if (data.use_custom_parameters) {
+      <div class="segment">
+        <ion-segment [attr.aria-label]="'VIEW' | translate" [ngModel]="segment()" (ngModelChange)="segment.set($event)">
+          <ion-segment-button value="fields">
+            <ion-label>{{ 'PREPARATION_FORM_FIELDS' | translate }}</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="preview">
+            <ion-label>{{ 'PREPARATION_FIELDS_PREVIEW' | translate }}</ion-label>
+          </ion-segment-button>
+        </ion-segment>
+      </div>
+      <div appTabPanel>
+        @if (segment() === 'fields') {
+          <app-brew-field-list [data]="data" (changed)="changed()" />
+        } @else {
+          <app-brew-field-preview [data]="data" [version]="version()" />
+        }
+      </div>
+    }
   }
 </ion-content>
-<!--Needs to be empty-->
-<ion-footer />

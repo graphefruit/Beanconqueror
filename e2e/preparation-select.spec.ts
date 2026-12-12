@@ -22,7 +22,7 @@ import { readStoredValue } from './support/stored-values';
  */
 
 const methodSelect = (page: Page) =>
-  page.getByRole('button', { name: /^Preparation method, / });
+  page.getByRole('button', { name: /^Preparation, / });
 
 const chooser = (page: Page) => page.locator('preparation-modal-select');
 
@@ -49,7 +49,7 @@ async function openBrewFilterChooser(page: Page): Promise<void> {
   ).toBeVisible();
   await page.locator('ion-select[appentitypicker="preparation"]').click();
   await expect(
-    page.getByRole('dialog', { name: 'Select preparation methods' }),
+    page.getByRole('dialog', { name: 'Select preparations' }),
   ).toBeVisible();
 }
 
@@ -61,7 +61,7 @@ test('the brew form offers the current methods with their last use', async ({
   await openBrewFormChooser(page);
 
   await expect(
-    page.getByRole('dialog', { name: 'Select preparation method' }),
+    page.getByRole('dialog', { name: 'Select preparation' }),
   ).toBeVisible();
   // No archive tab: the brew form leaves the archived methods out.
   await expect(chooser(page).getByRole('tab')).toHaveCount(1);
@@ -85,10 +85,10 @@ test('the brew form offers the current methods with their last use', async ({
   await chooser(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(chooser(page)).toHaveCount(0);
   await expect(methodSelect(page)).toHaveAccessibleName(
-    `Preparation method, ${PREPARATIONS.jebena}`,
+    `Preparation, ${PREPARATIONS.jebena}`,
   );
 
-  await chooseInBrewSelect(page, 'Preparation method', PREPARATIONS.v60);
+  await chooseInBrewSelect(page, 'Preparation', PREPARATIONS.v60);
   await saveBrew(page);
   const brews =
     (await readStoredValue<

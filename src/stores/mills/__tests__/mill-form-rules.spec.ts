@@ -1,10 +1,17 @@
-import { IGrindScale, IMill, IMillBurr } from '../../../interfaces/mill/iMill';
+import {
+  GrindScaleKind,
+  IGrindScale,
+  IMill,
+  IMillBurr,
+} from '../../../interfaces/mill/iMill';
 import { TEXT_SCALE } from '../grind-scale';
 import {
   DEFAULT_SPEED,
   millDraft,
   savedMill,
+  scaleExample,
   scaleForKind,
+  scaleKinds,
   scaleSummary,
   withModel,
   withoutBurr,
@@ -155,7 +162,75 @@ describe('mill form rules', () => {
     });
   });
 
+  describe('scaleKinds', () => {
+    const MAIN: GrindScaleKind[] = ['number', 'clicks', 'turns', 'text'];
+
+    it('offers µm only under "More scales" for most grinders (V4 K10 VL-83)', () => {
+      expect(scaleKinds(undefined, undefined)).toEqual({
+        main: MAIN,
+        more: ['micron'],
+      });
+      expect(scaleKinds('turns', 'clicks')).toEqual({
+        main: MAIN,
+        more: ['micron'],
+      });
+    });
+
+    it('offers µm directly for a model in µm or a grinder that has µm', () => {
+      const direct: { main: GrindScaleKind[]; more: GrindScaleKind[] } = {
+        main: ['number', 'clicks', 'turns', 'micron', 'text'],
+        more: [],
+      };
+      expect(scaleKinds('micron', undefined)).toEqual(direct);
+      expect(scaleKinds(undefined, 'micron')).toEqual(direct);
+    });
+  });
+
+  describe('scaleExample', () => {
+    const J_MAX: IGrindScale = {
+      kind: 'turns',
+      turns: 5,
+      numbers: 9,
+      ticks: 10,
+    };
+
+    it('explains the middle setting, the one the preview starts at', () => {
+      expect(scaleExample(CLICKS, undefined, 'en')).toEqual({
+        key: 'MILL_SCALE_EXAMPLE',
+        example: { key: 'MILL_SCALE_EXAMPLE_CLICKS', params: { value: '20' } },
+      });
+    });
+
+    it("names the model only while the scale is the model's", () => {
+      expect(scaleExample(J_MAX, J_MAX, 'en')).toEqual({
+        key: 'MILL_SCALE_EXAMPLE_MODEL',
+        example: {
+          key: 'MILL_SCALE_EXAMPLE_TURNS_OTHER',
+          params: { value: '2.4.4', turn: 2, number: 4, tick: 4 },
+        },
+      });
+      expect(scaleExample(CLICKS, J_MAX, 'en')?.key).toBe('MILL_SCALE_EXAMPLE');
+      expect(scaleExample({ ...J_MAX, turns: 4 }, J_MAX, 'en')?.key).toBe(
+        'MILL_SCALE_EXAMPLE',
+      );
+    });
+
+    it('has none for free text', () => {
+      expect(scaleExample(TEXT_SCALE, undefined, 'en')).toBeUndefined();
+    });
+  });
+
   describe('scaleSummary', () => {
+    it('says a single turn in the singular', () => {
+      expect(
+        scaleSummary({ kind: 'turns', turns: 1, numbers: 9, ticks: 10 }, 'en'),
+      ).toEqual({ key: 'MILL_SCALE_SUMMARY_TURNS_ONE', params: { turns: 1 } });
+      expect(
+        scaleSummary({ kind: 'turns', turns: 3, numbers: 9, ticks: 10 }, 'pl')
+          .key,
+      ).toBe('MILL_SCALE_SUMMARY_TURNS_FEW');
+    });
+
     it('names kind and range, the step only when it is not 1', () => {
       expect(scaleSummary(CLICKS, 'en')).toEqual({
         key: 'MILL_SCALE_SUMMARY_CLICKS',
@@ -178,7 +253,10 @@ describe('mill form rules', () => {
       });
       expect(
         scaleSummary({ kind: 'turns', turns: 5, numbers: 9, ticks: 10 }, 'en'),
-      ).toEqual({ key: 'MILL_SCALE_SUMMARY_TURNS', params: { turns: 5 } });
+      ).toEqual({
+        key: 'MILL_SCALE_SUMMARY_TURNS_OTHER',
+        params: { turns: 5 },
+      });
       expect(scaleSummary(TEXT_SCALE, 'en')).toEqual({
         key: 'MILL_SCALE_SUMMARY_TEXT',
         params: {},

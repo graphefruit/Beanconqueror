@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { ModalController, NavController } from '@ionic/angular';
 
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -11,11 +11,12 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
-import { MachineLags } from '../machine-lags';
+import { SanremoMachines } from '../../../sanremo/sanremo-machines.service';
+import { MachineStops } from '../machine-stops';
 import { MachineWrites } from '../machine-writes';
 import { MachineGaggimateSectionComponent } from '../sections/gaggimate-section.component';
 import { MachineMeticulousSectionComponent } from '../sections/meticulous-section.component';
-import { MachineMove2SectionComponent } from '../sections/move2-section.component';
+import { MachineStopSectionComponent } from '../sections/stop-section.component';
 import { MachineXeniaSectionComponent } from '../sections/xenia-section.component';
 
 function method(
@@ -31,7 +32,6 @@ function method(
 
 describe('machine sections', () => {
   let writes: jasmine.SpyObj<MachineWrites>;
-  let lags: { open: jasmine.Spy; reset: jasmine.Spy };
   let link: jasmine.SpyObj<MachineLink>;
   let chosen: unknown;
 
@@ -48,6 +48,8 @@ describe('machine sections', () => {
         { provide: MachineLink, useValue: link },
         { provide: BaristamodeBrewStore, useValue: { entries: () => [] } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        { provide: SanremoMachines, useValue: { use: () => undefined } },
+        { provide: NavController, useValue: {} },
         {
           provide: ModalController,
           useValue: {
@@ -66,15 +68,7 @@ describe('machine sections', () => {
   function render<T>(
     component: Type<T>,
     preparation: IPreparation,
-    fakeLags = false,
   ): { fixture: ComponentFixture<T>; element: HTMLElement } {
-    if (fakeLags) {
-      const real = TestBed.inject(MachineLags);
-      lags = {
-        open: spyOn(real, 'open').and.resolveTo(),
-        reset: spyOn(real, 'reset').and.resolveTo(),
-      };
-    }
     const fixture = TestBed.createComponent(component);
     fixture.componentRef.setInput('preparation', preparation);
     fixture.detectChanges();
@@ -99,18 +93,14 @@ describe('machine sections', () => {
       ]);
     });
 
-    it('shows the lag preset and the switch for the logs', () => {
+    it('shows the switch for the logs', () => {
       const { element } = render(
         MachineXeniaSectionComponent,
-        method(PreparationDeviceType.XENIA, {
-          residualLagTime: 1.5,
-          saveLogfilesFromMachine: true,
-        }),
+        method(PreparationDeviceType.XENIA, { saveLogfilesFromMachine: true }),
       );
 
-      expect(element.querySelector('.m-navrow .m-label')?.textContent).toBe(
-        'PREPARATION_MACHINE_PRESET',
-      );
+      // "Stop at weight" has its own section on the page.
+      expect(element.querySelector('.m-navrow')).toBeNull();
       expect(element.querySelector('ion-toggle')?.checked).toBeTrue();
       element
         .querySelector('ion-toggle')
@@ -121,17 +111,6 @@ describe('machine sections', () => {
         'saveLogfilesFromMachine',
         false,
       ]);
-    });
-
-    it('opens the preset with a stepper', () => {
-      const { element } = render(
-        MachineXeniaSectionComponent,
-        method(PreparationDeviceType.XENIA, {}),
-        true,
-      );
-      element.querySelector<HTMLButtonElement>('.m-navrow').click();
-
-      expect(lags.open.calls.mostRecent().args[2]).toBeTrue();
     });
   });
 
@@ -206,25 +185,123 @@ describe('machine sections', () => {
     });
   });
 
-  describe('Move 2', () => {
-    it('shows its lag as set by the user, to change or to reset', () => {
-      const { element } = render(
-        MachineMove2SectionComponent,
-        method(PreparationDeviceType.MOVE2, { residualLagTime: 0.6 }),
-        true,
+  describe('Stop at weight', () => {
+    function stopSection(preparation: IPreparation) {
+      const real = TestBed.inject(MachineStops);
+      const open = spyOn(real, 'open').and.resolveTo();
+      const { fixture, element } = render(
+        MachineStopSectionComponent,
+        preparation,
       );
-      const buttons = element.querySelectorAll<HTMLButtonElement>(
-        'app-lag-card button',
+      return { fixture, element, open };
+    }
+
+    it('has one row for new brews of a machine without programs', () => {
+      const { element } = stopSection(
+        method(PreparationDeviceType.XENIA, {
+          brewStopAtWeight: 36,
+          residualLagTime: 1.2,
+        }),
       );
 
-      expect(element.querySelector('app-lag-card h3')?.textContent).toContain(
-        'PREPARATION_MACHINE_LAG_TITLE',
+      // One part only: no heading of it, the start says it is for new brews.
+      expect(element.querySelectorAll('h3').length).toBe(0);
+      expect(
+        [...element.querySelectorAll('.m-label')].map((label) =>
+          label.textContent.trim(),
+        ),
+      ).toEqual([
+        'PREPARATION_MACHINE_STOP_START',
+        'PREPARATION_MACHINE_STOP_WEIGHT',
+      ]);
+      const values = [...element.querySelectorAll('.m-value')].map(
+        (value) => value.textContent,
       );
-      buttons[0].click();
-      buttons[1].click();
+      expect(values).toEqual([
+        'PREPARATION_MACHINE_STOP_START_LAST',
+        '36.0\u00a0g · PREPARATION_MACHINE_LAG_SHORT',
+      ]);
+      // No barista mode, no statistics of it.
+      expect(element.textContent).not.toContain('STATISTICS');
+    });
 
-      expect(lags.open.calls.mostRecent().args[2]).toBeTrue();
-      expect(lags.reset.calls.mostRecent().args[1].seconds).toBe(0.6);
+    it('parts the barista mode and new brews of a Sanremo, its statistics under the barista mode', () => {
+      TestBed.overrideProvider(SanremoMachines, {
+        useValue: { use: () => undefined },
+      });
+      const { element } = stopSection(
+        method(PreparationDeviceType.SANREMO_YOU, { stopAtWeightP1: 36 }),
+      );
+
+      const order = [...element.querySelectorAll('h3, .m-navrow .m-label')].map(
+        (node) => node.textContent.trim().replace(/\s+/g, ' '),
+      );
+      expect(order.slice(0, 7)).toEqual([
+        'PREPARATION_MACHINE_STOP_BARISTA',
+        'PREPARATION_MACHINE_PROGRAM_P1 , PREPARATION_MACHINE_STOP_BARISTA',
+        'PREPARATION_MACHINE_PROGRAM_P2 , PREPARATION_MACHINE_STOP_BARISTA',
+        'PREPARATION_MACHINE_PROGRAM_P3 , PREPARATION_MACHINE_STOP_BARISTA',
+        'PREPARATION_MACHINE_PROGRAM_M , PREPARATION_MACHINE_STOP_BARISTA',
+        'NAV_STATISTICS , PREPARATION_MACHINE_STOP_BARISTA',
+        'PREPARATION_MACHINE_STOP_BREW',
+      ]);
+      // The mode is part of each row's name, as both parts have the programs.
+      expect(order[7]).toBe('PREPARATION_MACHINE_STOP_START_SHORT');
+      expect(order[8]).toBe(
+        'PREPARATION_MACHINE_PROGRAM_P1 , PREPARATION_MACHINE_STOP_BREW',
+      );
+      expect(element.querySelector('.m-label .visually-hidden')).not.toBeNull();
+    });
+
+    it('warns in the row when the programmed volume ends the shot first', async () => {
+      TestBed.overrideProvider(SanremoMachines, {
+        useValue: {
+          use: () => ({
+            device: { getDoses: () => Promise.resolve({ key1: 30 }) },
+          }),
+        },
+      });
+      const { fixture, element } = stopSection(
+        method(PreparationDeviceType.SANREMO_YOU, { stopAtWeightP1: 36 }),
+      );
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(element.querySelector('.m-navrow .m-warn').textContent).toContain(
+        'PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT',
+      );
+    });
+
+    it('opens a Sanremo program with the volume the machine is set to', async () => {
+      const getDoses = jasmine
+        .createSpy('getDoses')
+        .and.resolveTo({ key1: 45, key2: 38, key3: 60 });
+      TestBed.overrideProvider(SanremoMachines, {
+        useValue: { use: () => ({ device: { getDoses } }) },
+      });
+      const { fixture, element, open } = stopSection(
+        method(PreparationDeviceType.SANREMO_YOU, { stopAtWeightP1: 36 }),
+      );
+      await fixture.whenStable();
+
+      element.querySelector<HTMLButtonElement>('.m-navrow').click();
+
+      expect(getDoses).toHaveBeenCalledTimes(1);
+      expect(open.calls.mostRecent().args[1].entry.program).toBe('P1');
+      expect(open.calls.mostRecent().args[2]).toBe(45);
+    });
+
+    it('opens without a volume when the machine does not answer', () => {
+      TestBed.overrideProvider(SanremoMachines, {
+        useValue: { use: () => undefined },
+      });
+      const { element, open } = stopSection(
+        method(PreparationDeviceType.SANREMO_YOU, {}),
+      );
+
+      element.querySelector<HTMLButtonElement>('.m-navrow').click();
+
+      expect(open.calls.mostRecent().args[2]).toBeUndefined();
     });
   });
 });

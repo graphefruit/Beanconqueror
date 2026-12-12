@@ -44,7 +44,7 @@ import { closeMachineSheet } from './machine-sheet';
     IonContent,
     IonFooter,
   ],
-  styleUrl: './machine-lag-sheet.component.scss',
+  styleUrl: './machine-sheet.scss',
   template: `
     <ion-header>
       <ion-toolbar class="bq-head m-sheet-head">

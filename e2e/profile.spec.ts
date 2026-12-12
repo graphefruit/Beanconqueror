@@ -76,7 +76,7 @@ function entries(page: Page) {
 
 /** The entries of a fresh install; a settings group says its state. */
 const ENTRY_NAMES = [
-  'Preparation methods None added yet',
+  'Preparations None added yet',
   'Grinders None added yet',
   'Statistics Your brews and beans in numbers',
   'Calculations Brew ratio, water hardness',
@@ -212,9 +212,9 @@ test('the water entry counts the water recipes in its name', async ({
 
 for (const { entry, url, shows, back } of [
   {
-    entry: /^Preparation methods/,
+    entry: /^Preparations/,
     url: /\/home\/profile\/preparations$/,
-    shows: { role: 'button', name: 'Add preparation method' },
+    shows: { role: 'button', name: 'Add preparation' },
     back: 'button',
   },
   {

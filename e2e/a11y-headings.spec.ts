@@ -3,7 +3,11 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { axe } from './support/axe';
 import { BEANS } from './support/bean-data';
-import { showBeanSegment, startWithBeans } from './support/beans';
+import {
+  dialogsClosed,
+  showBeanSegment,
+  startWithBeans,
+} from './support/beans';
 import {
   headingOutline,
   headingsInButtons,
@@ -224,13 +228,19 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       await show(page, '/home/profile/preparations');
-      // The first card opens; its "All details" shows the method on a page of its own.
+      // The first card opens; "Details" in its sheet "More actions" shows the
+      // method on a page of its own.
       const card = preparationCards(page).first();
       await expect(card).toBeVisible();
       const [name] = await preparationNames(page);
       await card.getByRole('button').first().click();
-      await addBy(page, t('PREPARATION_LIST_ALL_DETAILS'));
+      await addBy(page, t('A11Y.OPTIONS_FOR', { name }));
+      await page
+        .getByRole('menuitem', { name: t('DETAIL'), exact: true })
+        .click();
       await expect(page).toHaveURL(/\/home\/profile\/preparations\/[^/]+$/);
+      // The sheet slides out after its action started.
+      await dialogsClosed(page);
       await expect(
         page.getByRole('heading', { level: 1, name, exact: true }),
       ).toBeVisible();
@@ -296,7 +306,7 @@ for (const language of ['en', 'de'] as const) {
         open: (page, t) => addBy(page, t('A11Y.FILTER_BREWS')),
       },
       {
-        name: 'add preparation method',
+        name: 'add preparation',
         route: '/home/profile/preparations',
         open: (page, t) => addBy(page, t('ADD_PREPARATION')),
       },

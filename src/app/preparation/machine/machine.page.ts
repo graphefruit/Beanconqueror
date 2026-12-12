@@ -58,8 +58,8 @@ import {
 import { MachineWrites } from './machine-writes';
 import { MachineGaggimateSectionComponent } from './sections/gaggimate-section.component';
 import { MachineMeticulousSectionComponent } from './sections/meticulous-section.component';
-import { MachineMove2SectionComponent } from './sections/move2-section.component';
 import { MachineSanremoSectionComponent } from './sections/sanremo-section.component';
+import { MachineStopSectionComponent } from './sections/stop-section.component';
 import { MachineXeniaSectionComponent } from './sections/xenia-section.component';
 
 const LINK_KEYS = {
@@ -71,11 +71,11 @@ const LINK_KEYS = {
 const SWITCH_TOASTS = {
   on: [
     'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
-    'TOAST_PREPARATION_MACHINE_TURNED_ON_UNSUCCESSFULLY',
+    'TOAST_PREPARATION_MACHINE_TURN_ON_FAILED_NETWORK',
   ],
   off: [
     'TOAST_PREPARATION_MACHINE_TURNED_OFF_SUCCESSFULLY',
-    'TOAST_PREPARATION_MACHINE_TURNED_OFF_UNSUCCESSFULLY',
+    'TOAST_PREPARATION_MACHINE_TURN_OFF_FAILED_NETWORK',
   ],
 } as const;
 
@@ -108,7 +108,7 @@ function testReading(type: PreparationDeviceType): TestReading {
     DeviceRowComponent,
     MachineProblemComponent,
     MachineSanremoSectionComponent,
-    MachineMove2SectionComponent,
+    MachineStopSectionComponent,
     MachineMeticulousSectionComponent,
     MachineXeniaSectionComponent,
     MachineGaggimateSectionComponent,

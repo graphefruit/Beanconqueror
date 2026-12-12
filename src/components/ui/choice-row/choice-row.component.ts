@@ -92,10 +92,11 @@ import {
       min-width: 0;
     }
 
+    /* A word wider than the row breaks with a hyphen, not anywhere. */
     .label {
       flex: 1 0 auto;
       max-width: 100%;
-      hyphens: manual;
+      hyphens: auto;
       overflow-wrap: break-word;
     }
 

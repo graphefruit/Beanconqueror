@@ -24,6 +24,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { wifiAddress } from '../../../../native/local-network-plugin';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { pluralKey } from '../../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { MachineAddressComponent } from '../machine-address.component';
 import { MachineProblemComponent } from '../machine-problem.component';
@@ -283,9 +284,11 @@ export class SanremoWifiSearchComponent implements OnInit {
     this.selected.update((selected) => selected ?? ip);
     this.announcer.announce(
       this.text(
-        this.found().length === 1
-          ? 'PREPARATION_MACHINE_FOUND_ONE'
-          : 'PREPARATION_MACHINE_FOUND_OTHER',
+        pluralKey(
+          'PREPARATION_MACHINE_FOUND',
+          this.found().length,
+          this.translate.getCurrentLang() ?? 'en',
+        ),
         { count: this.found().length },
       ),
     );

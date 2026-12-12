@@ -245,7 +245,7 @@ describe('devices group', () => {
 
       const empty = item('No machine connected');
       expect(empty.parentElement).toBe(
-        item('connected on its preparation method').parentElement,
+        item('connected on its preparation').parentElement,
       );
     });
 

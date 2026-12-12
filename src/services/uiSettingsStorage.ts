@@ -4,7 +4,11 @@ import { Settings } from '../classes/settings/settings';
 import { StorageClass } from '../classes/storageClass';
 import { EXPERIENCE_MODE_ENUM } from '../enums/settings/experienceMode';
 import { ISettings } from '../interfaces/settings/iSettings';
-import { NEW_INSTALL_SETTINGS } from '../stores/settings/settings-rules';
+import {
+  applyPatch,
+  NEW_INSTALL_SETTINGS,
+  newInstallationSettings,
+} from '../stores/settings/settings-rules';
 
 @Service()
 export class UISettingsStorage extends StorageClass {
@@ -113,11 +117,18 @@ export class UISettingsStorage extends StorageClass {
   /**
    * Settings created now start with the values of a new installation. When
    * the app picks the advanced mode on its own, the note about the mode is
-   * still to be shown.
+   * still to be shown. Only a new installation gets the brew fields sorted
+   * by topic: when just the settings went missing, the first sorting backs up
+   * the data first, which needs no flat list stored yet.
    */
   private async startNewSettings(): Promise<void> {
-    Object.assign(this.settings, NEW_INSTALL_SETTINGS);
     const mode = await this.experienceModeForNewSettings();
+    applyPatch(
+      this.settings,
+      mode === EXPERIENCE_MODE_ENUM.BEGINNER
+        ? newInstallationSettings()
+        : NEW_INSTALL_SETTINGS,
+    );
     this.settings.user.experience_mode = mode;
     this.settings.user.mode_hint_pending =
       mode === EXPERIENCE_MODE_ENUM.ADVANCED;

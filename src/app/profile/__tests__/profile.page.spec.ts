@@ -107,7 +107,7 @@ function entries(page: HTMLElement): HTMLElement[] {
 
 /** Names of the entries of a fresh install, title then state or description. */
 const ENTRY_NAMES = [
-  'Preparation methods None added yet',
+  'Preparations None added yet',
   'Grinders None added yet',
   'Statistics Your brews and beans in numbers',
   'Calculations Brew ratio, water hardness',
@@ -289,7 +289,7 @@ describe('ProfilePage', () => {
 
     const names = entries(page).map(accessibleName);
     for (const [index, term] of [
-      [0, 'Zubereitungsmethoden'],
+      [0, 'Zubereitungen'],
       [1, 'Mühlen'],
       [2, 'Statistiken'],
       [4, 'Geräte'],

@@ -1,6 +1,6 @@
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { ToggleCustomEvent } from '@ionic/angular';
 
@@ -470,6 +470,42 @@ describe('SettingsGeneralComponent', () => {
       await harness.call('changeTheme', THEME_MODE_ENUM.LIGHT);
 
       expect(theme.adjustTheme.calls.any()).toBeFalse();
+    });
+  });
+
+  describe('brew by weight webhook', () => {
+    const row = () =>
+      [...harness.element.querySelectorAll('ion-item')].find((each) =>
+        each.textContent.includes(
+          harness.t('PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION'),
+        ),
+      );
+
+    it('opens its own page from a row with its state', async () => {
+      await harness.render();
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+        true,
+      );
+
+      expect(row().textContent).toContain(harness.t('MILL_DETAIL_OFF'));
+      expect(harness.element.querySelector('#webhook\\.active')).toBeNull();
+      row().click();
+
+      expect(navigate.calls.mostRecent().args[0]).toEqual([
+        '/home/profile/settings/datenschutz/webhook',
+      ]);
+    });
+
+    it('says when it is on', async () => {
+      harness.given({
+        brew_by_weight_webhook: {
+          ...harness.initial.brew_by_weight_webhook,
+          active: true,
+        },
+      });
+      await harness.render();
+
+      expect(row().textContent).toContain(harness.t('MILL_DETAIL_ON'));
     });
   });
 

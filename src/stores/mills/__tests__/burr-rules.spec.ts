@@ -374,6 +374,14 @@ describe('burr rules', () => {
       expect(scaleChangeQuestion([], mill(), RED_CLIX).ask).toBeFalse();
       expect(scaleChangeQuestion(brews, mill(), { ...CLICKS }).ask).toBeFalse();
     });
+
+    it('does not ask "Rebuilt?" when going back to free text: the old settings stay text', () => {
+      expect(scaleChangeQuestion(brews, mill(), { kind: 'text' })).toEqual({
+        ask: false,
+        brews: 4,
+        unfitting: 0,
+      });
+    });
   });
 
   it('works out burrs and uses of 30,000 brews in well under 150 ms', () => {

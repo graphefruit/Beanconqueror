@@ -27,6 +27,7 @@ import { numberText, stepDecimals } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   formatGrind,
+  grindRangeEnds,
   grindScaleOf,
   hearGrind,
 } from '../../../stores/mills/grind-scale';
@@ -37,7 +38,6 @@ import {
 } from '../../../stores/mills/grind-stats';
 import { countKey } from '../../../stores/mills/mill-card-rules';
 import {
-  axisPercent,
   preparationChips,
   StatSection,
   statSections,
@@ -57,15 +57,6 @@ interface StatLine {
   readonly brews: string;
   readonly range: string;
   readonly best: string;
-  /** Bar, circle and star in percent of the axis; undefined without a fit. */
-  readonly bar:
-    | {
-        readonly from: number;
-        readonly width: number;
-        readonly most: number;
-        readonly star: number | undefined;
-      }
-    | undefined;
   readonly said: string;
 }
 
@@ -73,7 +64,6 @@ interface ShownSection {
   readonly section: StatSection;
   readonly heading: string | undefined;
   readonly lines: readonly StatLine[];
-  readonly axis: { readonly from: string; readonly to: string } | undefined;
 }
 
 interface BestLine {
@@ -90,10 +80,9 @@ const ALL = '';
 
 /**
  * "Grind size per bean and preparation" of the grinder detail:
- * chips per preparation, a row per bean with its range on a shared
- * axis, the most used setting (circle) and that of the best brew (star),
- * which the text names as well; a heading per burrs, each read in its own
- * scale. A row opens the brews it sums up. Below, the three best brews.
+ * chips per preparation, a row per bean as text, no slider (V5 T10): its
+ * most used setting, its range and that of the best brew; a heading per
+ * burrs, each read in its own scale. A row opens the brews it sums up. Below, the three best brews.
  * Computed when the detail opens, from the brews of the grinder only.
  */
 @Component({
@@ -133,9 +122,6 @@ const ALL = '';
         @if (!hasBrews()) {
           <p class="note">{{ 'MILL_STATS_NONE' | translate }}</p>
         } @else {
-          <p class="legend" aria-hidden="true">
-            {{ 'MILL_STATS_LEGEND' | translate }}
-          </p>
           @for (shown of sections(); track shown.section.burr) {
             @if (shown.heading) {
               <app-section-title class="burr" [level]="3">{{
@@ -155,26 +141,6 @@ const ALL = '';
                     <span class="most">{{ line.most }}</span>
                   }
                 </span>
-                @if (line.bar; as bar) {
-                  <span class="track" aria-hidden="true">
-                    <span
-                      class="range"
-                      [style.inset-inline-start.%]="bar.from"
-                      [style.width.%]="bar.width"
-                    ></span>
-                    <span
-                      class="dot"
-                      [style.inset-inline-start.%]="bar.most"
-                    ></span>
-                    @if (bar.star !== undefined) {
-                      <ion-icon
-                        class="star"
-                        name="star"
-                        [style.inset-inline-start.%]="bar.star"
-                      />
-                    }
-                  </span>
-                }
                 <span class="bottom" aria-hidden="true">
                   <span>{{ line.brews }}</span>
                   <span
@@ -194,13 +160,6 @@ const ALL = '';
                   ) | translate
                 }}
               </p>
-            }
-            @if (shown.axis; as axis) {
-              <span class="axis" aria-hidden="true">
-                <span>{{ axis.from }}</span>
-                <span>{{ 'MILL_STATS_AXIS' | translate }}</span>
-                <span>{{ axis.to }}</span>
-              </span>
             }
           }
         }
@@ -307,20 +266,14 @@ export class MillGrindStatsComponent {
       section,
       heading: section.name,
       lines: section.rows.map((row) => this.line(section, row)),
-      axis: section.axis && {
-        from: this.grind(Math.max(section.axis.min, 0), section.scale),
-        to: this.grind(section.axis.max, section.scale),
-      },
     }));
   });
 
   protected readonly best = computed((): BestLine[] => {
     const scale = grindScaleOf(this.mill());
-    const rows = this.stats().rows;
     return this.stats().bestBrews.map((brew) => {
-      const row = rows.find((one) => one.best?.uuid === brew.uuid);
-      const bean = this.beanName(row?.bean ?? '');
-      const preparation = this.preparationName(row?.preparation ?? '');
+      const bean = this.beanName(brew.bean);
+      const preparation = this.preparationName(brew.preparation);
       const date = moment.unix(brew.at).format(this.settings().date_format);
       const rating = this.rating(brew.rating);
       const grind = this.grindOf(brew, scale);
@@ -377,22 +330,25 @@ export class MillGrindStatsComponent {
     const bean = this.beanName(row.bean);
     const preparation = this.preparationName(row.preparation);
     const fits = row.min !== undefined && row.max !== undefined;
+    const ends = fits
+      ? grindRangeEnds(row.min, row.max, scale, this.language())
+      : [];
     const best = this.bestOf(row, scale);
-    const brews = countKey('MILL_CARD_SAY_BREWS', row.brews);
+    const brews = countKey('MILL_CARD_SAY_BREWS', row.brews, this.language());
     const said = [
       bean,
       preparation,
       section.name ? this.t('MILL_STATS_SAY_BURR', { name: section.name }) : '',
       this.t(brews.key, { count: this.number(row.brews) }),
-      fits && row.min === row.max
-        ? this.heard(row.max, scale)
-        : fits
-          ? this.t('MILL_STATS_SAY_RANGE', {
+      !fits
+        ? this.t('MILL_STATS_ONLY_TEXT')
+        : ends.length === 1
+          ? this.heard(row.max, scale)
+          : this.t('MILL_STATS_SAY_RANGE', {
               // "22 to 25 clicks": the unit once, with the second value.
-              min: this.grind(row.min, scale),
+              min: ends[0],
               max: this.heard(row.max, scale),
-            })
-          : this.t('MILL_STATS_ONLY_TEXT'),
+            }),
       row.mostFrequent !== undefined
         ? this.t('MILL_STATS_SAY_MOST', {
             value: this.heard(row.mostFrequent, scale),
@@ -412,11 +368,8 @@ export class MillGrindStatsComponent {
             })
           : '',
       brews: `${preparation} · ${this.number(row.brews)}×`,
-      range: fits
-        ? `${this.grind(row.min, scale)}–${this.grind(row.max, scale)}`
-        : this.t('MILL_STATS_ONLY_TEXT'),
+      range: fits ? ends.join('–') : this.t('MILL_STATS_ONLY_TEXT'),
       best: best?.shown ?? '',
-      bar: this.bar(section, row),
       said: said.filter((part) => part !== '').join(', '),
     };
   }
@@ -441,22 +394,6 @@ export class MillGrindStatsComponent {
         rating: rating.said,
         grind: grind.said,
       }),
-    };
-  }
-
-  /** Range, most used and best of a row in percent of the section's axis. */
-  private bar(section: StatSection, row: GrindStatRow): StatLine['bar'] {
-    const axis = section.axis;
-    if (!axis || row.min === undefined || row.max === undefined) {
-      return undefined;
-    }
-    const percent = (value: number) => axisPercent(value, axis);
-    const star = row.best?.grind;
-    return {
-      from: percent(row.min),
-      width: percent(row.max) - percent(row.min),
-      most: percent(row.mostFrequent ?? row.min),
-      star: star !== undefined ? percent(star) : undefined,
     };
   }
 

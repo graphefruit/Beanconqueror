@@ -117,7 +117,8 @@ describe('SanremoMachines', () => {
       alarms: 0,
       warnings: 1,
       tempBoilerCoffe: 71.4,
-      tempBolierService: 96,
+      tempBolierServices: 96,
+      pumpServicesPress: 87,
       groupStatus: 0,
       statusPhase: 0,
     } as ReturnType<SanremoYOUDevice['getActualShotData']>);
@@ -134,6 +135,7 @@ describe('SanremoMachines', () => {
       warnings: 1,
       coffeeCelsius: 71.4,
       steamCelsius: 96,
+      steamBar: 0.87,
       brewing: false,
     });
     expect(machine.youmod()).toEqual({

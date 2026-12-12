@@ -62,7 +62,7 @@ describe('MillModelSheetComponent', () => {
 
   it('puts "Other grinder" first, then every model by maker with its scale', () => {
     expect(radios().length).toBe(MILL_MODELS.length + 1);
-    expect(radios()[0].textContent).toContain('MILL_MODEL_OTHER');
+    expect(radios()[0].textContent).toContain('MILL_MODEL_OTHER_GRINDER');
     expect(
       [...element().querySelectorAll('h2')].map((head) => head.textContent),
     ).toContain('Comandante');
@@ -76,7 +76,7 @@ describe('MillModelSheetComponent', () => {
     search('mahlkoenig ek');
     expect(
       radios().map((radio) => radio.querySelector('.label')?.textContent),
-    ).toEqual(['MILL_MODEL_OTHER', 'Mahlkönig EK43']);
+    ).toEqual(['MILL_MODEL_OTHER_GRINDER', 'Mahlkönig EK43']);
     expect(announce).toHaveBeenCalledWith(
       '1 model found',
       'polite',

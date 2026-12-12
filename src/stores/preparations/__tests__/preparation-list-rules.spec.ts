@@ -161,14 +161,12 @@ describe('the rows of the list', () => {
   const kinds = (rows: readonly { kind: string }[]) =>
     rows.map((row) => row.kind);
 
-  it('ends the current methods with the archive row, the first card first', () => {
+  it('ends the current methods with the archive row', () => {
     const list = preparationList(PREPS, USAGE, DEFAULT_LIST_STATE);
     const rows = listRows(list, DEFAULT_LIST_STATE, true);
 
     expect(kinds(rows)).toEqual(['card', 'card', 'card', 'archiveRow']);
     expect(rows.map((row) => row.key)).toEqual(['b', 'a', 'c', 'archive-row']);
-    expect(rows[0]).toEqual(jasmine.objectContaining({ first: true }));
-    expect(rows[1]).toEqual(jasmine.objectContaining({ first: false }));
     expect(rows[3]).toEqual(jasmine.objectContaining({ count: 2 }));
   });
 
@@ -182,7 +180,7 @@ describe('the rows of the list', () => {
 
     expect(kinds(rows)).toEqual(['card', 'archiveHead', 'card']);
     expect(rows[1]).toEqual(jasmine.objectContaining({ count: 1 }));
-    expect(rows[2]).toEqual(jasmine.objectContaining({ first: false }));
+    expect(rows[2]).toEqual(jasmine.objectContaining({ kind: 'card' }));
   });
 
   it('leaves the archive out where the settings hide it', () => {

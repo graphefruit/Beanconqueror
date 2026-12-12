@@ -15,31 +15,36 @@ import { startWithFirstBrew } from '../support/first-brew';
 /**
  * The brew form per kind of preparation method, for `pnpm e2e:screens` (see
  * playwright.screens.config.ts): a filter method, an espresso method, one connected to a Sanremo
- * YOU and one whose own parameters hide "While brewing" and "After brewing".
+ * YOU and one whose own parameters hide every timed field and most of the others.
  */
 
-const heading = (page: Page, name: string) =>
-  page.getByRole('heading', { name, exact: true, level: 2 });
+/** Scrolls the content of the form, which holds `element`. */
+type ScrollableContent = HTMLElement & {
+  scrollToTop(): Promise<void>;
+  scrollToBottom(): Promise<void>;
+};
 
-/** Takes one picture per section of the open form, each section scrolled to the top. */
-async function shootSections(page: Page, name: string): Promise<void> {
-  for (const [section, suffix] of [
-    ['Before brewing', 'before'],
-    ['While brewing', 'while'],
-    ['After brewing', 'after'],
-  ] as const) {
-    const title = heading(page, section);
-    if ((await title.count()) === 0) {
-      continue;
-    }
-    await title.evaluate((element) => element.scrollIntoView());
-    // The brew time shows nothing at first and 00:00 shortly after.
-    const time = brewField(page, 'Time');
-    if ((await time.count()) > 0) {
-      await expect(time).toHaveValue('00:00');
-    }
-    await expect(page).toHaveScreenshot(`${name}-${suffix}.png`);
+/**
+ * Takes one picture at the top of the open form, one at its blocks with graph and timer, and one
+ * at its end. The form is one list without sections, so these places exist for every method.
+ */
+async function shootForm(page: Page, name: string): Promise<void> {
+  // The brew time shows nothing at first and 00:00 shortly after.
+  const time = brewField(page, 'Time');
+  if ((await time.count()) > 0) {
+    await expect(time).toHaveValue('00:00');
   }
+  const blocks = page.getByRole('group', { name: 'Devices' });
+  await blocks.evaluate((element) =>
+    (element.closest('ion-content') as ScrollableContent).scrollToTop(),
+  );
+  await expect(page).toHaveScreenshot(`${name}-top.png`);
+  await blocks.evaluate((element) => element.scrollIntoView());
+  await expect(page).toHaveScreenshot(`${name}-blocks.png`);
+  await blocks.evaluate((element) =>
+    (element.closest('ion-content') as ScrollableContent).scrollToBottom(),
+  );
+  await expect(page).toHaveScreenshot(`${name}-end.png`);
 }
 
 async function openAdd(page: Page): Promise<void> {
@@ -88,16 +93,16 @@ test('brew form per method', async ({ page }) => {
 
   // Kalita Wave sorts first.
   await openAdd(page);
-  await shootSections(page, 'add-custom');
+  await shootForm(page, 'add-custom');
   await chooseMethod(page, 'Portafilter');
-  await shootSections(page, 'add-espresso');
+  await shootForm(page, 'add-espresso');
   await chooseMethod(page, 'Sanremo');
   await expect(
     page.getByRole('img', { name: 'Device connection: Connected' }),
   ).toBeVisible();
-  await shootSections(page, 'add-sanremo');
+  await shootForm(page, 'add-sanremo');
   await chooseMethod(page, 'V60');
-  await shootSections(page, 'add-filter');
+  await shootForm(page, 'add-filter');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page
     .getByRole('alertdialog', { name: /^Are you sure\?/ })
@@ -107,7 +112,7 @@ test('brew form per method', async ({ page }) => {
 
   await brewAction(page, 'Edit');
   await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-  await shootSections(page, 'edit-filter');
+  await shootForm(page, 'edit-filter');
   await chooseMethod(page, 'Sanremo');
-  await shootSections(page, 'edit-sanremo');
+  await shootForm(page, 'edit-sanremo');
 });

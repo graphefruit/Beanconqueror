@@ -1,5 +1,6 @@
-// A row of its own after the last card (V4 2.1): 8 below the card gap, as
-// a card of rows, 48 high.
+// A row of its own after the last card (V4 2.1): 8 below the card gap, 56
+// high in the raster of the rows (V5 T10): the symbol in the middle of the
+// column of the pictures, the text at the text edge, the arrow as ⌄.
 :host {
   display: block;
   margin-block: var(--bq-space-2) var(--bq-card-gap);
@@ -12,8 +13,8 @@
   gap: var(--bq-space-3);
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--bq-space-12);
-  padding: var(--bq-space-2) var(--bq-card-pad);
+  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  padding: var(--bq-space-2) var(--bq-space-4);
   border: 0;
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
@@ -32,17 +33,35 @@
     outline-offset: var(--bq-focus-ring-offset);
   }
 
+  // The symbol grows with the text up to 30, in its column of 40.
   ion-icon {
+    --size: clamp(20px, 1.25rem, 30px);
+
     flex: none;
-    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+    box-sizing: content-box;
+    padding-inline: calc(
+      (var(--bq-space-8) + var(--bq-space-2) - var(--size)) / 2
+    );
+    font-size: var(--size);
     color: var(--bq-text-secondary);
+  }
+
+  .chevron {
+    --size: clamp(var(--bq-space-4), 1rem, var(--bq-space-6));
+
+    padding-inline: calc((var(--bq-space-6) - var(--size)) / 2);
   }
 }
 
+// Breaks between words, the number stays with its word ("1 preparation"
+// holds a no-break space); a word wider than the line is hyphenated
+// ("Zuberei-tung"), never broken without a hyphen.
 .text {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+  overflow-wrap: break-word;
 }
 
 .chevron:dir(rtl) {

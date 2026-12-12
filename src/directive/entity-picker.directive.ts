@@ -104,7 +104,10 @@ export class EntityPickerDirective implements DoCheck {
   public readonly appEntityPicker = input.required<EntityKind>();
   public readonly multiple = input<boolean>(false);
   public readonly showFinished = input<boolean>(true);
-  /** Tools: the method whose tools are offered. */
+  /**
+   * Tools: the method whose tools are offered. Grinders of the brew form:
+   * the method whose grinders are offered first.
+   */
   public readonly preparationId = input<string | undefined>(undefined);
   /** Tools: the methods whose tools are offered, when no single one is set. */
   public readonly preparationIds = input<readonly string[]>([]);
@@ -143,6 +146,7 @@ export class EntityPickerDirective implements DoCheck {
               withBurrs: true,
               selectedBurr: this.millBurr(),
               keepsBurr: this.keepsBurr(),
+              preparationId: this.preparationId(),
             }
           : {}),
       },

@@ -313,8 +313,9 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       );
       await checked;
 
+      // Not connected, and not known to be unreachable yet.
       expect(component.machine()).toEqual({
-        connected: false,
+        connected: undefined,
         type: PreparationDeviceType.SANREMO_YOU,
         deviceSet: true,
       });

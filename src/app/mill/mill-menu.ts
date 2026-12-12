@@ -1,15 +1,24 @@
-import { inject, Service } from '@angular/core';
+import { inject, Service, signal } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { gitBranchOutline, gitMergeOutline } from 'ionicons/icons';
+import {
+  archiveOutline,
+  arrowUndoOutline,
+  gitBranchOutline,
+  gitMergeOutline,
+  listOutline,
+  pencilOutline,
+  reorderThreeOutline,
+  trashOutline,
+} from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
 import {
-  ActionsPopoverComponent,
-  popoverAction,
-} from '../../components/actions-popover/actions-popover.component';
+  ActionSheetComponent,
+  sheetGroupsOf,
+} from '../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../components/ui/delete-sheet/delete-sheet.component';
 import MILL_TRACKING from '../../data/tracking/millTracking';
 import { MILL_ACTION } from '../../enums/mills/millActions';
@@ -25,7 +34,7 @@ import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteChoice } from '../../stores/delete-flow';
 import { burrUses } from '../../stores/mills/burr-rules';
 import { mergedInto, splitCandidates } from '../../stores/mills/merge-rules';
-import { millActions } from '../../stores/mills/mill-action-rules';
+import { millMenu } from '../../stores/mills/mill-action-rules';
 import {
   MillActionRunner,
   MillRef,
@@ -38,7 +47,8 @@ import { MillMergeComponent } from './mill-merge/mill-merge.component';
 
 /**
  * The menu "…" of a grinder, of its card and of its detail: shows the
- * entries of `millActions` at the button and carries out the one picked.
+ * entries of `millMenu` in the sheet "More actions" and carries out the one
+ * picked.
  */
 @Service()
 export class MillMenu {
@@ -55,7 +65,17 @@ export class MillMenu {
   private readonly chooseBurrs = openChoice();
 
   public constructor() {
-    addIcons({ gitBranchOutline, gitMergeOutline });
+    // The icons of the sheet (mill-action-rules).
+    addIcons({
+      archiveOutline,
+      arrowUndoOutline,
+      gitBranchOutline,
+      gitMergeOutline,
+      listOutline,
+      pencilOutline,
+      reorderThreeOutline,
+      trashOutline,
+    });
   }
 
   /** Whether grinders can be merged: two current ones are there. */
@@ -71,10 +91,10 @@ export class MillMenu {
   }
 
   /**
-   * The wizard "Merge grinders", with `target` as main grinder if given.
-   * Resolves the main grinder once merged; a toast names the way back.
+   * The wizard "Merge grinders", with `target` as main grinder. Resolves
+   * the main grinder once merged; a toast names the way back.
    */
-  public async merge(target?: string): Promise<string | undefined> {
+  private async merge(target: string): Promise<string | undefined> {
     const merged = await MillMergeComponent.open(
       this.modalController,
       this.tabletLayout.tablet(),
@@ -85,7 +105,11 @@ export class MillMenu {
       .find((entry) => entry.config.uuid === merged);
     if (mill) {
       const burrs = mill.burrs?.filter((burr) => !burr.archived).length ?? 0;
-      const text = countKey('MILL_MERGE_DONE', burrs);
+      const text = countKey(
+        'MILL_MERGE_DONE',
+        burrs,
+        this.translate.getCurrentLang() ?? 'en',
+      );
       void this.toast.showInfoToast(
         this.translate.instant(text.key, {
           name: mill.name,
@@ -97,10 +121,13 @@ export class MillMenu {
     return merged;
   }
 
-  /** Shows the menu at the button `event` came from; the entry picked. */
+  /**
+   * Shows the sheet "More actions" of `mill`; the role of the entry picked.
+   * `inDetail`: opened where the details show already.
+   */
   public async pick(
     mill: DeepReadonly<IMill>,
-    event: MouseEvent,
+    inDetail = false,
   ): Promise<string | undefined> {
     this.uiAnalytics.trackEvent(
       MILL_TRACKING.TITLE,
@@ -111,30 +138,22 @@ export class MillMenu {
     const mills = this.millStore.entries();
     const merged =
       mill.finished === true && !!mergedInto(mills, mill.config.uuid);
-    const context = {
+    const groups = millMenu(mill, {
       brews,
       merge: this.canMerge(),
       merged,
       split: this.splitFrom(mill, mills).candidates.length > 0,
-    };
-    const items = millActions(mill, context).map((entry) =>
-      popoverAction({
-        role: entry.role,
-        // "Show brews · 12": the menu's translate pipe keeps a text that is
-        // no key as it is.
-        translationKey:
-          entry.count === undefined
-            ? entry.translationKey
-            : `${this.translate.instant(entry.translationKey) as string} · ${numberText(entry.count, language, { max: 0 })}`,
-        icon: entry.icon,
-      }),
-    );
-    return ActionsPopoverComponent.pick(this.modalController, {
-      id: 'mill-popover-actions',
-      openedBy: event,
-      items,
-      breakpoints: [0, 0.5, 1],
-      initialBreakpoint: 0.5,
+      inDetail,
+    });
+    return ActionSheetComponent.pick(this.modalController, {
+      id: 'mill-actions',
+      title: mill.name,
+      groups: signal(
+        sheetGroupsOf(groups, (count) =>
+          numberText(count, language, { max: 0 }),
+        ),
+      ),
+      tablet: this.tabletLayout.tablet(),
     });
   }
 
@@ -275,6 +294,7 @@ export class MillMenu {
     const text = countKey(
       back ? 'MILL_SPLIT_TEXT_BACK' : 'MILL_SPLIT_TEXT_NEW',
       brews,
+      this.translate.getCurrentLang() ?? 'en',
     );
     const answer = await this.alert.showConfirmWithYesNoTranslation(
       text.key,
@@ -289,7 +309,11 @@ export class MillMenu {
 
   /** "12 brews · back to …" or "… · becomes the new grinder …". */
   private splitHint(name: string, brews: number, back?: string): string {
-    const count = countKey('MILL_CARD_SAY_BREWS', brews);
+    const count = countKey(
+      'MILL_CARD_SAY_BREWS',
+      brews,
+      this.translate.getCurrentLang() ?? 'en',
+    );
     return [
       this.t(count.key, count.params),
       back

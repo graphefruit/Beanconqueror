@@ -64,7 +64,7 @@ export class MillCommands {
   ): Promise<'merged' | 'moved' | 'unchanged'> {
     const mills = this.mills.entries();
     const target = mills.find(
-      (mill) => mill.config.uuid === targetUuid && mill.finished === false,
+      (mill) => mill.config.uuid === targetUuid && mill.finished !== true,
     );
     const sources = picks.map((pick) => ({
       mill: mills.find(

@@ -223,7 +223,7 @@ test('grinders: the list beside the detail, edited in the right column, asks bef
   );
   await startWithMills(page);
   const card = (name: string) =>
-    page.getByRole('button', { name: new RegExp(`^${name} ?, `) });
+    page.getByRole('button', { name: new RegExp(`^${name}( ?, |$)`) });
   const detail = page.getByRole('region', { name: MILLS.electric });
 
   // The first grinder by name is shown and marked in the list.

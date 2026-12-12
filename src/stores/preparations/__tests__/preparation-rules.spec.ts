@@ -19,6 +19,7 @@ import {
   toolChoices,
   toolsMatching,
   toolUses,
+  toolUsesAcross,
   withWaterRecorded,
 } from '../preparation-rules';
 
@@ -290,6 +291,49 @@ describe('toolUses', () => {
     ]);
 
     expect(uses.get('t1')).toBe(1);
+  });
+});
+
+describe('toolUsesAcross', () => {
+  const tool = (uuid: string) => ({ config: { uuid } });
+  const methods = [
+    { config: { uuid: 'p1' }, tools: [tool('t1'), tool('t2')] },
+    { config: { uuid: 'p2' }, tools: [tool('t3'), tool('shared')] },
+    { config: { uuid: 'p3' }, tools: [tool('shared')] },
+  ] as never[];
+  const brews: Record<string, unknown[]> = {
+    p1: [{ method_of_preparation: 'p1', method_of_preparation_tools: ['t2'] }],
+    p2: [
+      { method_of_preparation: 'p2', method_of_preparation_tools: ['t3'] },
+      {
+        method_of_preparation: 'p2',
+        method_of_preparation_tools: ['t3', 'shared'],
+      },
+    ],
+    p3: [
+      { method_of_preparation: 'p3', method_of_preparation_tools: ['shared'] },
+    ],
+  };
+
+  it('counts the brews with each tool over the methods, each from its own brews', () => {
+    const asked: string[] = [];
+    const uses = toolUsesAcross(methods, (uuid) => {
+      asked.push(uuid);
+      return brews[uuid] ?? [];
+    });
+
+    expect(asked).toEqual(['p1', 'p2', 'p3']);
+    expect(Object.fromEntries(uses)).toEqual({
+      t1: 0,
+      t2: 1,
+      t3: 2,
+      // One tool uuid in two methods (older data) adds the brews of both.
+      shared: 2,
+    });
+  });
+
+  it('is empty without methods', () => {
+    expect(toolUsesAcross([], () => []).size).toBe(0);
   });
 });
 

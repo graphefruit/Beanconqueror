@@ -34,6 +34,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
+import { pluralKey } from '../../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { profileCounts } from '../../../../stores/sanremo/profile-list-rules';
 import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
@@ -74,7 +75,6 @@ import { openSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
 import { appLanguage } from '../../../sanremo/sr-text';
 import { SrValueSheetComponent } from '../../../sanremo/sr-value-sheet.component';
 import { openChoice } from '../../../settings/group/open-choice';
-import { MachineLags, ShownLag } from '../machine-lags';
 import { MachineWrites } from '../machine-writes';
 import { SanremoFirmwareComponent } from '../sanremo/sanremo-firmware.component';
 import {
@@ -119,7 +119,7 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
 /**
  * The Sanremo YOU part of the machine page (concept K9 V4, k9-sanremo and
  * k9-sr-*): what the machine reports, its firmware, temperatures and steam,
- * the scheduler, the profiles, the lag per program, and care and energy.
+ * the scheduler, the profiles, and care and energy.
  * Profiles, care and energy belong to custom; care and energy wait for the
  * machine to report YOUmod. Unlike k9-sr-weg, what the machine cannot answer
  * now stays in view greyed out, and fills in once it answers. Every command
@@ -239,31 +239,6 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
       </div>
     }
 
-    <h2 class="bq-section-title">
-      {{ 'PREPARATION_MACHINE_LAG_PER_PROGRAM' | translate }}
-    </h2>
-    <div class="m-card">
-      @for (lag of lagRows(); track lag.entry.key) {
-        <button
-          type="button"
-          class="m-navrow"
-          aria-haspopup="dialog"
-          (click)="open(lag)"
-        >
-          <span class="m-texts">
-            <span class="m-label">{{ lag.texts.label }}</span>
-            <span class="m-value">{{ lag.texts.title }}</span>
-          </span>
-          <ion-icon
-            [flipRtl]="true"
-            name="chevron-forward-outline"
-            aria-hidden="true"
-          />
-        </button>
-      }
-    </div>
-    <p class="m-intro">{{ 'PREPARATION_MACHINE_TARGET_HINT' | translate }}</p>
-
     @if (parts().care !== 'hidden') {
       <h2 class="bq-section-title">
         {{ 'SANREMO_MACHINE_CARE' | translate }}
@@ -294,7 +269,6 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
   `,
 })
 export class MachineSanremoSectionComponent {
-  private readonly lags = inject(MachineLags);
   private readonly library = inject(SanremoLibraryStore);
   private readonly profiles = inject(SanremoProfileStore);
   private readonly machines = inject(SanremoMachines);
@@ -377,7 +351,6 @@ export class MachineSanremoSectionComponent {
     return typeof percent === 'number' ? percent : SANREMO_DECK_LIGHT_DEFAULT;
   });
 
-  protected readonly lagRows = computed(() => this.lags.of(this.preparation()));
   protected readonly counts = computed(() =>
     profileCounts(this.library.profiles(), this.profiles.profiles().length),
   );
@@ -446,9 +419,15 @@ export class MachineSanremoSectionComponent {
       {
         key: 'steam',
         label: this.text('SANREMO_MACHINE_STEAM'),
-        line:
-          actual.steam ??
-          `${decimal(SANREMO_STEAM_PRESSURE_RANGE.min)}–${decimal(SANREMO_STEAM_PRESSURE_RANGE.max)}\u00a0bar`,
+        line: [
+          this.withActual(
+            `${decimal(SANREMO_STEAM_PRESSURE_RANGE.min)}–${decimal(SANREMO_STEAM_PRESSURE_RANGE.max)}\u00a0bar`,
+            actual.steam,
+          ),
+          actual.boiler,
+        ]
+          .filter(Boolean)
+          .join(' · '),
         min: SANREMO_STEAM_PRESSURE_RANGE.min,
         max: SANREMO_STEAM_PRESSURE_RANGE.max,
         step: 0.1,
@@ -459,7 +438,7 @@ export class MachineSanremoSectionComponent {
     ];
   });
 
-  /** "Soll 93,0 · ist 93,1 °C", "Soll 1,5 bar · Boiler 133 °C". */
+  /** "Soll 93,0 · ist 93,1 °C", "Soll 0,7 · ist 0,8 bar · Boiler 117 °C". */
   protected readonly tempRows = computed(() => {
     const set = this.setpoints();
     const actual = this.actual();
@@ -480,13 +459,6 @@ export class MachineSanremoSectionComponent {
       } else if (held === undefined) {
         // While the machine is asked again, a gap says so instead of "not readable".
         value = this.text(asking ? 'SANREMO_MACHINE_READING' : waiting);
-      } else if (row.key === 'steam') {
-        value = [
-          this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(held) }),
-          actual.steam,
-        ]
-          .filter(Boolean)
-          .join(' · ');
       } else {
         value = actual[row.key]
           ? this.text('SANREMO_MACHINE_SET_ACTUAL', {
@@ -494,6 +466,9 @@ export class MachineSanremoSectionComponent {
               actual: actual[row.key],
             })
           : this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(held) });
+        if (row.key === 'steam' && actual.boiler) {
+          value += ` · ${actual.boiler}`;
+        }
       }
       return {
         key: row.key,
@@ -930,22 +905,25 @@ export class MachineSanremoSectionComponent {
     return true;
   }
 
-  protected open(lag: ShownLag): void {
-    void this.lags.open(this.preparation(), lag, !lag.entry.learned);
-  }
-
   /** What the machine reports now, as text with its unit. */
-  private actual(): Partial<Record<SanremoSetpointKey, string>> {
+  private actual(): Partial<Record<SanremoSetpointKey | 'boiler', string>> {
     const telemetry = this.telemetry();
     const group = this.youmod()?.groupCelsius;
+    const steamBar = telemetry?.steamBar;
+    const steamCelsius = telemetry?.steamCelsius;
     return {
       coffee: telemetry && this.celsius(telemetry.coffeeCelsius),
       group: group === undefined ? undefined : this.celsius(group),
       steam:
-        telemetry &&
-        this.text('SANREMO_MACHINE_STEAM_BOILER', {
-          celsius: `${Math.round(telemetry.steamCelsius)}\u00a0°C`,
-        }),
+        steamBar === undefined
+          ? undefined
+          : `${this.decimal()(steamBar)}\u00a0bar`,
+      boiler:
+        steamCelsius === undefined
+          ? undefined
+          : this.text('SANREMO_MACHINE_STEAM_BOILER', {
+              celsius: `${Math.round(steamCelsius)}\u00a0°C`,
+            }),
     };
   }
 
@@ -967,9 +945,7 @@ export class MachineSanremoSectionComponent {
           : 'SANREMO_MACHINE_SCHEDULE_OFF',
       ),
       this.text(
-        windows.length === 1
-          ? 'SANREMO_MACHINE_WINDOWS_ONE'
-          : 'SANREMO_MACHINE_WINDOWS_OTHER',
+        pluralKey('SANREMO_MACHINE_WINDOWS', windows.length, this.language()),
         { count: windows.length },
       ),
     ];

@@ -78,7 +78,6 @@
   "src/classes/preparationDevice/meticulous/meticulousDevice.ts",
   "src/classes/preparationDevice/move2/move2Device.ts",
   "src/classes/preparationDevice/preparationDevice.ts",
-  "src/classes/preparationDevice/sanremo/sanremoYOUDevice.ts",
   "src/classes/preparationDevice/xenia/xeniaDevice.ts",
   "src/classes/settings/brewByWeightWebhook.ts",
   "src/components/brew-graph-reference-card/brew-graph-reference-card.component.ts",

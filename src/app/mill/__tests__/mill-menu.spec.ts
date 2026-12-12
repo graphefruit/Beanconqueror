@@ -1,11 +1,12 @@
-import { signal } from '@angular/core';
+import { Signal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { Mill } from '../../../classes/mill/mill';
+import { SheetGroup } from '../../../components/ui/action-sheet/action-sheet.component';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { MILL_ACTION } from '../../../enums/mills/millActions';
 import { IMill, IMillBurr } from '../../../interfaces/mill/iMill';
@@ -46,6 +47,7 @@ describe('MillMenu', () => {
   const NICHE = mill('niche');
   const OLD = mill('old', { finished: true });
   const entries = signal<readonly DeepReadonly<IMill>[]>([]);
+  const byMill = signal<ReadonlyMap<string, { brews: number }>>(new Map());
   let menu: MillMenu;
   let created: {
     component: unknown;
@@ -58,6 +60,7 @@ describe('MillMenu', () => {
 
   beforeEach(() => {
     entries.set([DF64, SSP, NICHE, OLD]);
+    byMill.set(new Map());
     created = [];
     answers = [];
     runner = Object.assign(
@@ -81,7 +84,7 @@ describe('MillMenu', () => {
         {
           provide: BrewUsageStore,
           useValue: {
-            byMill: signal(new Map()),
+            byMill,
             storedBrewsOf: () => [
               { config: { uuid: 'b1' }, mill: 'df64', mill_burr: 'ssp' },
             ],
@@ -100,6 +103,7 @@ describe('MillMenu', () => {
               created.push(options);
               return Promise.resolve({
                 present: () => Promise.resolve(),
+                querySelector: () => null,
                 onWillDismiss: () => Promise.resolve(answers.shift() ?? {}),
               });
             },
@@ -110,24 +114,74 @@ describe('MillMenu', () => {
     menu = TestBed.inject(MillMenu);
   });
 
-  async function shown(entry: DeepReadonly<IMill>): Promise<string[]> {
-    await menu.pick(entry, new MouseEvent('click'));
-    const items = created.at(-1).componentProps.items as {
-      role: string;
-    }[];
-    return items.map((item) => item.role);
+  /** The roles of the sheet "More actions" of `entry`, after Edit. */
+  async function shown(
+    entry: DeepReadonly<IMill>,
+    inDetail = false,
+  ): Promise<string[]> {
+    await menu.pick(entry, inDetail);
+    const groups = created.at(-1).componentProps.groups as Signal<
+      readonly SheetGroup[]
+    >;
+    const roles = groups().flatMap((group) =>
+      group.actions.map((entry) => entry.role),
+    );
+    return roles.slice(roles.indexOf(MILL_ACTION.EDIT) + 1);
   }
+
+  it('shows the sheet under the name of the grinder, the details first', async () => {
+    answers.push({ role: MILL_ACTION.DETAIL });
+
+    expect(await menu.pick(NICHE)).toBe(MILL_ACTION.DETAIL);
+
+    const options = created.at(-1) as unknown as {
+      id: string;
+      componentProps: { title: string; groups: Signal<SheetGroup[]> };
+    };
+    expect(options.id).toBe('mill-actions');
+    expect(options.componentProps.title).toBe('niche');
+    expect(
+      options.componentProps.groups()[0].actions.map((entry) => entry.role),
+    ).toEqual([MILL_ACTION.DETAIL, MILL_ACTION.EDIT]);
+  });
+
+  it('leaves out the details in the detail', async () => {
+    await menu.pick(NICHE, true);
+    const groups = created.at(-1).componentProps.groups as Signal<
+      readonly SheetGroup[]
+    >;
+    expect(groups()[0].actions.map((entry) => entry.role)).toEqual([
+      MILL_ACTION.EDIT,
+    ]);
+  });
+
+  it('writes out the number of brews in the language of the app', async () => {
+    byMill.set(new Map([['niche', { brews: 1312 }]]));
+    TestBed.inject(TranslateService).use('de');
+
+    await menu.pick(NICHE);
+
+    const groups = created.at(-1).componentProps.groups as Signal<
+      readonly SheetGroup[]
+    >;
+    expect(groups()[1].actions[0]).toEqual(
+      jasmine.objectContaining({
+        role: MILL_ACTION.SHOW_BREWS,
+        count: '1.312',
+      }),
+    );
+  });
 
   it('offers splitting and merging for a current grinder with burrs', async () => {
     expect(await shown(DF64)).toEqual([
-      MILL_ACTION.ARCHIVE,
       MILL_ACTION.SPLIT,
       MILL_ACTION.MERGE,
+      MILL_ACTION.ARCHIVE,
       MILL_ACTION.DELETE,
     ]);
     expect(await shown(NICHE)).toEqual([
-      MILL_ACTION.ARCHIVE,
       MILL_ACTION.MERGE,
+      MILL_ACTION.ARCHIVE,
       MILL_ACTION.DELETE,
     ]);
   });

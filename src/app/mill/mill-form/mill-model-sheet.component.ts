@@ -129,7 +129,9 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
               justify="space-between"
               (click)="choose($event, other)"
             >
-              <span class="label">{{ 'MILL_MODEL_OTHER' | translate }}</span>
+              <span class="label">{{
+                'MILL_MODEL_OTHER_GRINDER' | translate
+              }}</span>
               <span class="hint">{{
                 'MILL_MODEL_OTHER_HINT' | translate
               }}</span>
@@ -219,7 +221,11 @@ export class MillModelSheetComponent {
 
   protected search(event: CustomEvent<{ value?: string | null }>): void {
     this.query.set(event.detail.value ?? '');
-    const found = countKey('MILL_MODEL_FOUND', this.matches().length);
+    const found = countKey(
+      'MILL_MODEL_FOUND',
+      this.matches().length,
+      this.language,
+    );
     this.announcer.announce(
       this.translate.instant(found.key, found.params) as string,
       'polite',

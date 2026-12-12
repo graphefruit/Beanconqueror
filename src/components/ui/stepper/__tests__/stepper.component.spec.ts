@@ -22,6 +22,7 @@ import {
     [step]="0.1"
     [value]="weight()"
     [off]="off()"
+    [fixedDecimals]="fixed()"
     (valueChange)="changed($event)"
     (announce)="heard.push($event)"
   />`,
@@ -29,6 +30,7 @@ import {
 class HostComponent {
   public readonly weight = signal(0.5);
   public readonly off = signal<boolean | null>(null);
+  public readonly fixed = signal(false);
   public readonly heard: string[] = [];
 
   public changed(next: number | null): void {
@@ -194,6 +196,16 @@ describe('StepperComponent', () => {
     host().off.set(true);
     await settle();
     expect(chars()).toBe(String(field().value.length));
+  });
+
+  it('shows all decimals of the step where asked, so its width stays', async () => {
+    host().weight.set(1);
+    await settle();
+    expect(field().value).toBe('1');
+
+    host().fixed.set(true);
+    await settle();
+    expect(field().value).toBe('1,0');
   });
 
   it('shows the current value again for a typed text that is no number', async () => {

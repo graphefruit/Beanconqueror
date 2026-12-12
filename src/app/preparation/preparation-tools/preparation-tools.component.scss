@@ -74,3 +74,16 @@ ion-toolbar ion-button.bq-text {
   font-weight: 600;
   letter-spacing: normal;
 }
+
+// Nothing found: said once typing pauses, shown where the rows would be.
+.none {
+  margin: 0;
+  padding: var(--bq-space-3) var(--bq-gutter) 0;
+  color: var(--bq-text-secondary);
+}
+
+// While searching, the archive row is the title of the archived hits.
+.archive-title {
+  margin: 0;
+  font: inherit;
+}

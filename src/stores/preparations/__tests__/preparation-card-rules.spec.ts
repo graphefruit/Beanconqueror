@@ -8,6 +8,7 @@ import {
   machineState,
   preparationCardFacts,
   preparationLastUsed,
+  spokenFormats,
   spokenName,
 } from '../preparation-card-rules';
 import { storedPreparation } from './preparation-fixtures';
@@ -158,6 +159,20 @@ describe('preparationLastUsed', () => {
   it('says nothing without a brew', () => {
     expect(preparationLastUsed(undefined, t, formats, now)).toBeUndefined();
     expect(preparationLastUsed(-1, t, formats, now)).toBeUndefined();
+  });
+});
+
+describe('spokenFormats', () => {
+  it('writes the month out for a screen reader ("Dec" said "December")', () => {
+    expect(spokenFormats({ date: 'D. MMM', withYear: 'MMM D, YYYY' })).toEqual({
+      date: 'D. MMMM',
+      withYear: 'MMMM D, YYYY',
+    });
+  });
+
+  it('leaves a month written out or in numbers as it is', () => {
+    const formats = { date: 'MMMM D', withYear: 'DD.MM.YYYY' };
+    expect(spokenFormats(formats)).toEqual(formats);
   });
 });
 

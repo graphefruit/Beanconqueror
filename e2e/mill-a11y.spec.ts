@@ -23,9 +23,10 @@ import { liveAnnouncer, toast } from './support/toast';
  */
 
 // The hidden spoken part of a card starts a word of its own: "Name , …".
-// The scale is the grinder's, whatever burrs are installed.
+// It says the line below the name: the installed burrs, the brews and the
+// last use.
 const HAND_CARD =
-  /^Hand grinder ?, installed SSP, Clicks, 5 brews, last used 26\.02\.2026, last grind size 40 clicks$/;
+  /^Hand grinder ?, installed: SSP, 5 brews, last used February\s26$/;
 
 async function showDetail(page: Page): Promise<void> {
   await millBarAction(page, MILLS.hand, 'Details');
@@ -34,7 +35,7 @@ async function showDetail(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-test('a card is one button with the values in words, opening a bar and a menu', async ({
+test('a card is one button with the line below its name in words, opening a bar, its values and a menu', async ({
   page,
 }) => {
   await startWithMills(page, createBurrMillDataSet());
@@ -43,7 +44,7 @@ test('a card is one button with the values in words, opening a bar and a menu', 
   await expect(card).toHaveAttribute('aria-expanded', 'false');
   await expect(
     page.getByRole('button', {
-      name: new RegExp(`^${MILLS.unused} ?, Free text, 0 brews$`),
+      name: new RegExp(`^${MILLS.unused} ?$`),
     }),
   ).toBeVisible();
 
@@ -53,10 +54,12 @@ test('a card is one button with the values in words, opening a bar and a menu', 
   for (const name of ['Edit', 'Details', `More actions for ${MILLS.hand}`]) {
     await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
   }
+  // The values follow the bar as text: the grind size in words.
+  await expect(page.getByText('40 clicks', { exact: true })).toBeAttached();
 
   await openMillMenu(page, MILLS.hand);
   await expect(
-    page.getByRole('menuitem', { name: 'Show brews · 5', exact: true }),
+    page.getByRole('menuitem', { name: /^Show brews ?, 5$/ }),
   ).toBeVisible();
 });
 

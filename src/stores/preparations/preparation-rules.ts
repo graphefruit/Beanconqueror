@@ -152,6 +152,23 @@ export function toolUses(
   return uses;
 }
 
+/**
+ * For each tool of the methods, the brews made with it, each method's from
+ * `brewsOf` (its brews in their stored form).
+ */
+export function toolUsesAcross(
+  methods: readonly PreparationFields<'config' | 'tools'>[],
+  brewsOf: (uuid: string) => readonly unknown[],
+): ReadonlyMap<string, number> {
+  const uses = new Map<string, number>();
+  for (const method of methods) {
+    for (const [tool, count] of toolUses(method, brewsOf(method.config.uuid))) {
+      uses.set(tool, (uses.get(tool) ?? 0) + count);
+    }
+  }
+  return uses;
+}
+
 /** The types behind a feature switch, offered only while it is on. */
 const SWITCHED_TYPES: readonly string[] = [
   PREPARATION_TYPES.SANREMO_YOU,

@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { EquipmentUsage } from '../brews/brew-usage.store';
+import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
 import { TranslatedText } from '../delete-rules';
@@ -12,7 +13,7 @@ import {
   hearGrind,
   parseGrind,
 } from './grind-scale';
-import { MILL_MODELS, MillKind, nameMatches } from './mill-models';
+import { MILL_MODELS, MillKind } from './mill-models';
 
 type Mill = DeepReadonly<IMill>;
 
@@ -101,6 +102,76 @@ function lastGrindOf(
   };
 }
 
+const KIND_KEYS: Readonly<Record<MillKind, string>> = {
+  hand: 'MILL_KIND_HAND',
+  electric: 'MILL_KIND_ELECTRIC',
+};
+
+type Translate = (key: string, params?: Record<string, unknown>) => string;
+
+/**
+ * What a grinder is: where a merged one went (`mergedName`), else its
+ * installed burrs from two active burrs on, else its kind; undefined when
+ * none is known, as the kind is never guessed.
+ */
+export function millLead(
+  facts: Pick<MillCardFacts, 'kind' | 'installed'>,
+  mergedName: string,
+  t: Translate,
+): string | undefined {
+  if (mergedName) {
+    return t('MILL_CARD_MERGED', { name: mergedName });
+  }
+  if (facts.installed) {
+    return t('MILL_CARD_INSTALLED', { name: facts.installed });
+  }
+  return facts.kind ? t(KIND_KEYS[facts.kind]) : undefined;
+}
+
+/**
+ * The line below the name in the grinder list (V5 T10): what the grinder is,
+ * its brews (`count` words them) and when it was used last, each part that
+ * is known.
+ */
+export function millSubline(
+  facts: Pick<MillCardFacts, 'kind' | 'installed' | 'brews'>,
+  lastUsed: string | undefined,
+  mergedName: string,
+  t: Translate,
+  count: (brews: number) => string,
+): string[] {
+  return [
+    millLead(facts, mergedName, t),
+    facts.brews > 0 ? count(facts.brews) : undefined,
+    lastUsed,
+  ].filter((part): part is string => !!part);
+}
+
+/**
+ * The line below a grinder in "Choose grinder" (V4 K10 frame 16): its kind
+ * when known, its kind of scale and its brews (`count` words them).
+ */
+export function millPickSubline(
+  mill: Pick<Mill, 'model' | 'grind_scale'>,
+  brews: number,
+  t: Translate,
+  count: (brews: number) => string,
+): string {
+  const kind = MILL_MODELS.find((model) => model.id === mill.model)?.kind;
+  return [
+    kind ? t(KIND_KEYS[kind]) : undefined,
+    t(scaleKindKey(grindScaleOf(mill))),
+    brews > 0 ? count(brews) : undefined,
+  ]
+    .filter((part): part is string => !!part)
+    .join(' · ');
+}
+
+/** The drawing of a grinder without a photo: its kind, else a neutral grinder. */
+export function millIllustration(kind: MillKind | undefined): string {
+  return kind ? `beanconqueror-mill-${kind}` : 'beanconqueror-mill';
+}
+
 /**
  * When a grinder was used last: "Today", "Yesterday", else the date of unix
  * seconds `at` in `dateFormat`; undefined without a brew.
@@ -123,20 +194,11 @@ export function lastUsedText(
     : day.format(dateFormat);
 }
 
-/** The grinders whose name has a word starting with `query`. */
-export function millMatches<M extends Pick<Mill, 'name'>>(
-  mills: readonly M[],
-  query: string,
-): readonly M[] {
-  return query.trim() === ''
-    ? mills
-    : mills.filter((mill) => nameMatches(mill.name ?? '', query));
-}
-
-/** `prefix_ONE` or `prefix_OTHER` with the count, for texts with a number. */
-export function countKey(prefix: string, count: number): TranslatedText {
-  return {
-    key: `${prefix}_${count === 1 ? 'ONE' : 'OTHER'}`,
-    params: { count },
-  };
+/** The plural form of `prefix` for `count` in `language`, with the count. */
+export function countKey(
+  prefix: string,
+  count: number,
+  language: string,
+): TranslatedText {
+  return { key: pluralKey(prefix, count, language), params: { count } };
 }

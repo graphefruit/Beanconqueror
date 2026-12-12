@@ -16,6 +16,7 @@ import { ListHeadComponent } from '../list-head.component';
     [searchable]="searchable()"
     [filterCount]="filters()"
     (searched)="searches.push($event)"
+    (typing)="typing.push($event)"
     (filter)="opened = opened + 1"
   >
     <button type="button" class="add">Mühle hinzufügen</button>
@@ -29,6 +30,7 @@ class HostComponent {
     'Sortieren und filtern, sortiert nach zuletzt benutzt zuerst',
   );
   public readonly searches: string[] = [];
+  public readonly typing: boolean[] = [];
   public opened = 0;
 }
 
@@ -160,5 +162,38 @@ describe('ListHeadComponent', () => {
       new CustomEvent('ionInput', { detail: { value: null } }),
     );
     expect(fixture.componentInstance.searches).toEqual(['nic', '']);
+  });
+
+  it('reports while the search is used, so the "+" can make room', async () => {
+    const search = element().querySelector('ion-searchbar');
+    const typing = fixture.componentInstance.typing;
+    search.dispatchEvent(new CustomEvent('ionFocus'));
+    window.dispatchEvent(new Event('keyboardWillShow'));
+    await settle();
+    search.dispatchEvent(new CustomEvent('ionBlur'));
+    await settle();
+    expect(typing).toEqual([true, false]);
+  });
+
+  it('gives the "+" back once the search is empty and the keyboard closed, though the field keeps the focus', async () => {
+    const search = element().querySelector('ion-searchbar');
+    const typing = fixture.componentInstance.typing;
+    search.dispatchEvent(new CustomEvent('ionFocus'));
+    await settle();
+    // Focus alone, e.g. with a hardware keyboard, is no use yet.
+    expect(typing).toEqual([]);
+
+    fixture.componentInstance.query.set('nic');
+    await settle();
+    expect(typing).toEqual([true]);
+
+    // Clear the search, then close the keyboard with Android back.
+    window.dispatchEvent(new Event('keyboardWillShow'));
+    fixture.componentInstance.query.set('');
+    await settle();
+    expect(typing).toEqual([true]);
+    window.dispatchEvent(new Event('keyboardWillHide'));
+    await settle();
+    expect(typing).toEqual([true, false]);
   });
 });

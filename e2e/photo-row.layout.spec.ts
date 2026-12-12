@@ -47,7 +47,7 @@ async function openFormWithPhotos(
     .click();
   const card = page.locator(`app-mill-card[data-mill="${mill.config.uuid}"]`);
   await card.getByRole('button').first().click();
-  const edit = card.locator('app-action-bar button.place').first();
+  const edit = card.locator('app-card-actions button.pill').first();
   const modal = page.locator('ion-modal');
   const row = modal.locator('photo-add [role="group"]');
   /* eslint-enable playwright/no-raw-locators */

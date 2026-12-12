@@ -2,26 +2,33 @@
   display: block;
 }
 
-// The photo lies over the icon, which shows while it loads and when it
-// cannot be read.
-.thumb {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: calc(var(--bq-space-8) + var(--bq-space-2));
-  height: calc(var(--bq-space-8) + var(--bq-space-2));
-  overflow: hidden;
-  border-radius: var(--bq-radius-tile);
-  background: var(--bq-surface-icon);
+// Label at the start, value at the end of each line, at the edge of the
+// tile like the buttons above; at large text sizes the value moves below.
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+  margin: 0;
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--bq-space-3);
+  }
+}
+
+dt {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
+}
 
-  ion-icon {
-    font-size: calc(var(--bq-space-4) + var(--bq-space-2));
-  }
-
-  async-image {
-    position: absolute;
-    inset: 0;
-    display: block;
-  }
+dd {
+  margin: 0;
+  margin-inline-start: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }

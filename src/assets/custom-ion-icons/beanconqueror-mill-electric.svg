@@ -1,0 +1,15 @@
+<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="60" y="16" width="80" height="11" rx="5.5" style="fill:var(--il-metall-schatten,#6B5A4C)"/>
+<path d="M62 27H138L120 74H80L62 27Z" style="fill:var(--il-holz-dunkel,#825634)"/>
+<path d="M62 27H138L134.6 36H65.4L62 27Z" style="fill:var(--il-metall-dunkel,#B5A08C)"/>
+<ellipse cx="86" cy="42" rx="7" ry="4.5" style="fill:var(--il-holz,#B07A4F)"/>
+<ellipse cx="102" cy="44" rx="7" ry="4.5" style="fill:var(--il-holz,#B07A4F)"/>
+<ellipse cx="118" cy="42" rx="7" ry="4.5" style="fill:var(--il-holz,#B07A4F)"/>
+<rect x="72" y="74" width="56" height="14" rx="4" style="fill:var(--il-metall-schatten,#6B5A4C)"/>
+<rect x="58" y="88" width="84" height="76" rx="12" style="fill:var(--il-metall-tief,#8C7A6B)"/>
+<path d="M70 88H76V164H70C63.4 164 58 158.6 58 152V100C58 93.4 63.4 88 70 88Z" style="fill:var(--il-metall-schatten,#6B5A4C)"/>
+<rect x="84" y="102" width="40" height="54" rx="8" style="fill:var(--il-metall-schatten,#6B5A4C)"/>
+<path d="M97 102H111V110C111 112.2 109.2 114 107 114H101C98.8 114 97 112.2 97 110V102Z" style="fill:var(--il-metall-hell,#D9C8B6)"/>
+<path d="M91 130H117L115.2 149.4C115 151.9 112.9 154 110.3 154H97.7C95.1 154 93 151.9 92.8 149.4L91 130Z" style="fill:var(--il-holz,#B07A4F)"/>
+<rect x="52" y="164" width="96" height="14" rx="7" style="fill:var(--il-metall-schatten,#6B5A4C)"/>
+</svg>

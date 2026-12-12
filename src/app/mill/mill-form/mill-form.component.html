@@ -52,7 +52,10 @@
     [scale]="draft().grind_scale"
     [fit]="fit()"
     [dialLabel]="draft().name"
+    [model]="model()"
+    [storedKind]="storedKind()"
     (scaleChange)="setScale($event)"
+    (showUnfit)="showUnfit()"
   />
 
   <h2 class="bq-section-title">{{ 'MILL_WHILE_BREWING' | translate }}</h2>

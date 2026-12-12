@@ -51,11 +51,13 @@
   max-width: 100%;
 }
 
+// Product names are not hyphenated ("Fellow Stagg Dripper"); they wrap at
+// spaces, and only a word wider than the tile breaks.
 .name {
   font-size: var(--bq-type-body);
   font-weight: 600;
   line-height: 1.4;
-  hyphens: auto;
+  hyphens: manual;
   overflow-wrap: break-word;
 }
 

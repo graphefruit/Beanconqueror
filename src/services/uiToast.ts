@@ -48,6 +48,16 @@ function turnOffOwnLiveRegion(toast: HTMLElement): void {
     .forEach((region) => region.setAttribute('aria-live', 'off'));
 }
 
+/** The "+" of the list shown, if it is there and not away. */
+function shownAddButton(doc: Document): HTMLElement | undefined {
+  return [
+    ...doc.querySelectorAll<HTMLElement>('app-add-button:not(.away)'),
+  ].find(
+    (button) =>
+      button.getClientRects().length > 0 && !button.closest('.ion-page-hidden'),
+  );
+}
+
 /**
  * Toasts are announced politely, errors included: they confirm what the user
  * has just done or report the state of a device, none of them needs an answer,
@@ -145,7 +155,8 @@ export class UIToast {
    * "Undo" was chosen. The message stays in the overlay, so it is not lost
    * when the page under it renders again. With `until`, it closes with that
    * screen, as there is nothing left there to take back; with `above`, it
-   * leaves that element free, e.g. the buttons at the foot of a form.
+   * leaves that element free, e.g. the buttons at the foot of a form, else
+   * the "+" of the list shown (V5 T4).
    */
   public async showUndoToast(
     _message: string,
@@ -158,7 +169,7 @@ export class UIToast {
       message: message,
       duration: this.undoSeconds() * 1000,
       position: 'bottom',
-      positionAnchor: above,
+      positionAnchor: above ?? shownAddButton(document),
       animated: false,
       buttons: [{ text: undo, role: 'undo' }, this.closeButton()],
     });

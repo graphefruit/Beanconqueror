@@ -31,7 +31,7 @@ interface Expected {
 const THIS_MONTH: Expected = {
   general: [
     'Grinders: 0',
-    'Preparation Methods: 1',
+    'Preparations: 1',
     'Total beans ground: 0.05 kg',
     'Money spent on beans: 9.5 €',
     'Total number of brews: 3',
@@ -51,8 +51,8 @@ const THIS_MONTH: Expected = {
     'Average Bean Rating by Country. Average Rating: Brazil 4',
   ],
   preparations: [
-    'Preparation method use. V60 1, AeroPress 2',
-    'Preparation method usage history. V60: March - 2026 1. AeroPress: March - 2026 2',
+    'Preparation use. V60 1, AeroPress 2',
+    'Preparation usage history. V60: March - 2026 1. AeroPress: March - 2026 2',
   ],
   grinders: [
     'Total beans ground (g). Total beans ground: March - 2026 49',
@@ -64,7 +64,7 @@ const EXPECTED: Record<StatisticRange, Expected> = {
   ALL: {
     general: [
       'Grinders: 2',
-      'Preparation Methods: 2',
+      'Preparations: 2',
       'Total beans ground: 0.15 kg',
       'Money spent on beans: 56.5 €',
       'Total number of brews: 9',
@@ -84,8 +84,8 @@ const EXPECTED: Record<StatisticRange, Expected> = {
       'Average Bean Rating by Country. Average Rating: Indonesia 5, Kenya 4, Colombia 3, Brazil 4',
     ],
     preparations: [
-      'Preparation method use. V60 7, AeroPress 2',
-      'Preparation method usage history. V60: May - 2025 1, November - 2025 1, December - 2025 1, January - 2026 1, February - 2026 2, March - 2026 1. AeroPress: May - 2025 0, November - 2025 0, December - 2025 0, January - 2026 0, February - 2026 0, March - 2026 2',
+      'Preparation use. V60 7, AeroPress 2',
+      'Preparation usage history. V60: May - 2025 1, November - 2025 1, December - 2025 1, January - 2026 1, February - 2026 2, March - 2026 1. AeroPress: May - 2025 0, November - 2025 0, December - 2025 0, January - 2026 0, February - 2026 0, March - 2026 2',
     ],
     grinders: [
       'Total beans ground (g). Total beans ground: May - 2025 15, November - 2025 16, December - 2025 17, January - 2026 18, February - 2026 38, March - 2026 49',
@@ -96,7 +96,7 @@ const EXPECTED: Record<StatisticRange, Expected> = {
   LAST_MONTH: {
     general: [
       'Grinders: 1',
-      'Preparation Methods: 0',
+      'Preparations: 0',
       'Total beans ground: 0.04 kg',
       'Money spent on beans: 15 €',
       'Total number of brews: 2',
@@ -117,8 +117,8 @@ const EXPECTED: Record<StatisticRange, Expected> = {
       'Average Bean Rating by Country. No data',
     ],
     preparations: [
-      'Preparation method use. V60 2',
-      'Preparation method usage history. V60: February - 2026 2. AeroPress: February - 2026 0',
+      'Preparation use. V60 2',
+      'Preparation usage history. V60: February - 2026 2. AeroPress: February - 2026 0',
     ],
     grinders: [
       'Total beans ground (g). Total beans ground: February - 2026 38',
@@ -128,7 +128,7 @@ const EXPECTED: Record<StatisticRange, Expected> = {
   THIS_YEAR: {
     general: [
       'Grinders: 1',
-      'Preparation Methods: 1',
+      'Preparations: 1',
       'Total beans ground: 0.11 kg',
       'Money spent on beans: 36.5 €',
       'Total number of brews: 6',
@@ -148,8 +148,8 @@ const EXPECTED: Record<StatisticRange, Expected> = {
       'Average Bean Rating by Country. Average Rating: Colombia 3, Brazil 4',
     ],
     preparations: [
-      'Preparation method use. V60 4, AeroPress 2',
-      'Preparation method usage history. V60: January - 2026 1, February - 2026 2, March - 2026 1. AeroPress: January - 2026 0, February - 2026 0, March - 2026 2',
+      'Preparation use. V60 4, AeroPress 2',
+      'Preparation usage history. V60: January - 2026 1, February - 2026 2, March - 2026 1. AeroPress: January - 2026 0, February - 2026 0, March - 2026 2',
     ],
     grinders: [
       'Total beans ground (g). Total beans ground: January - 2026 18, February - 2026 38, March - 2026 49',
@@ -205,7 +205,7 @@ test('a custom period follows the chosen dates', async ({ page }) => {
     .poll(() => generalNumbers(page))
     .toEqual([
       'Grinders: 1',
-      'Preparation Methods: 1',
+      'Preparations: 1',
       'Total beans ground: 0.07 kg',
       'Money spent on beans: 9.5 €',
       'Total number of brews: 4',

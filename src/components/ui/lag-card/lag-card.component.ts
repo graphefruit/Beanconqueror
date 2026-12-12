@@ -168,10 +168,13 @@ export function lagDots(misses: readonly number[]): LagDot[] {
       cursor: pointer;
     }
 
+    /* Its text in line with the text above; the padding keeps the target. */
     .text {
+      margin-inline-start: calc(-1 * var(--bq-space-2));
       padding: 0 var(--bq-space-2);
       color: var(--bq-text-accent);
       font-weight: 600;
+      text-align: start;
     }
 
     .outline {

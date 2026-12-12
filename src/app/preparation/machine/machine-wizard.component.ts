@@ -54,6 +54,7 @@ import {
   SearchProblem,
 } from '../../../services/machine-link.service';
 import { UIAlert } from '../../../services/uiAlert';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   chosenMachineSettings,
@@ -355,9 +356,11 @@ export class MachineWizardComponent implements OnInit {
       next: (machine) => {
         this.found.update((found) => [...found, machine]);
         this.announce(
-          this.found().length === 1
-            ? 'PREPARATION_MACHINE_FOUND_ONE'
-            : 'PREPARATION_MACHINE_FOUND_OTHER',
+          pluralKey(
+            'PREPARATION_MACHINE_FOUND',
+            this.found().length,
+            this.translate.getCurrentLang() ?? 'en',
+          ),
           { count: String(this.found().length) },
         );
       },

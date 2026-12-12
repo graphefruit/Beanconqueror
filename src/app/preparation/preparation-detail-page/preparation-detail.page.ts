@@ -100,12 +100,12 @@ import { PreparationDetailViewComponent } from './preparation-detail-view.compon
               />
             </ion-button>
             <ion-button
-              aria-haspopup="menu"
+              aria-haspopup="dialog"
               [attr.aria-expanded]="menuOpen()"
               [attr.aria-label]="
                 'A11Y.OPTIONS_FOR' | translate: { name: shown.name }
               "
-              (click)="more($event)"
+              (click)="more()"
             >
               <ion-icon
                 slot="icon-only"
@@ -221,13 +221,13 @@ export class PreparationDetailPage {
     await this.run(role);
   }
 
-  protected async more(event: MouseEvent): Promise<void> {
+  protected async more(): Promise<void> {
     const preparation = this.preparation();
     if (!preparation) {
       return;
     }
     this.menuOpen.set(true);
-    const role = await this.menu.pick(preparation, event, 'more', true);
+    const role = await this.menu.pick(preparation, true);
     this.menuOpen.set(false);
     await this.run(role);
   }

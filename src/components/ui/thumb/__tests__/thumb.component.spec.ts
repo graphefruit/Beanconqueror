@@ -1,0 +1,79 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { UIFileHelper } from '../../../../services/uiFileHelper';
+import { ThumbComponent } from '../thumb.component';
+
+@Component({
+  imports: [ThumbComponent],
+  template: `<app-thumb icon="beanconqueror-mill-hand" [photo]="photo()" />`,
+})
+class HostComponent {
+  public readonly photo = signal<string | undefined>(undefined);
+}
+
+describe('ThumbComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+
+  function thumb(): HTMLElement {
+    return (fixture.nativeElement as HTMLElement).querySelector('app-thumb');
+  }
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [
+        {
+          provide: UIFileHelper,
+          useValue: { getInternalFileSrc: () => Promise.resolve(undefined) },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(HostComponent);
+    await settle();
+  });
+
+  it('is a sand tile of 40 with corners of 10, hidden from screen readers', () => {
+    const style = getComputedStyle(thumb());
+    expect(style.width).toBe('40px');
+    expect(style.height).toBe('40px');
+    expect(style.borderRadius).toBe('10px');
+    expect(style.backgroundColor).toBe('rgb(243, 233, 220)');
+    expect(thumb().getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('draws in the light roles in either mode, never on a dark tile', () => {
+    document.documentElement.style.setProperty('--il-kachel', '#3a2f26');
+    document.documentElement.style.setProperty('--il-holz', '#d9a27a');
+    try {
+      const style = getComputedStyle(thumb());
+      expect(style.backgroundColor).toBe('rgb(243, 233, 220)');
+      expect(style.getPropertyValue('--il-holz').trim()).toBe('#b07a4f');
+      expect(style.getPropertyValue('--il-metall-tief').trim()).toBe('#8c7a6b');
+    } finally {
+      document.documentElement.style.removeProperty('--il-kachel');
+      document.documentElement.style.removeProperty('--il-holz');
+    }
+  });
+
+  it('shows the drawing, and the photo over it when there is one', async () => {
+    expect(thumb().querySelector('ion-icon').getAttribute('name')).toBe(
+      'beanconqueror-mill-hand',
+    );
+    expect(thumb().querySelector('async-image')).toBeNull();
+
+    fixture.componentInstance.photo.set('mill.jpg');
+    await settle();
+
+    const photo = thumb().querySelector('async-image');
+    expect(photo).not.toBeNull();
+    expect(getComputedStyle(photo).position).toBe('absolute');
+    // The drawing stays below: it shows while the photo loads or fails.
+    expect(thumb().querySelector('ion-icon')).not.toBeNull();
+  });
+});

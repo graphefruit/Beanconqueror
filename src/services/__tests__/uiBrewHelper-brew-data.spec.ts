@@ -20,6 +20,7 @@ import { StorageClass } from '../../classes/storageClass';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BeanStore } from '../../stores/beans/bean.store';
+import { MEASURED_BREW_FIELDS } from '../../stores/brews/brew-visibility-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { WaterStore } from '../../stores/waters/water.store';
@@ -335,9 +336,9 @@ describe('UIBrewHelper brew data', () => {
       expect(stored(brew)).toEqual(stored(recordedBrew()));
     });
 
-    // Saving an edited brew runs the same cleaning, so a value recorded while
-    // the parameter was shown is erased once the parameter is hidden.
-    describe('known gap: erases what was recorded before a parameter was hidden', () => {
+    // Saving a new brew empties what its hidden fields took over from the
+    // last brew.
+    describe('empties a value whose parameter is hidden', () => {
       for (const [parameter, cleared] of Object.entries(clearedBy)) {
         it(`${parameter} only empties ${Object.keys(cleared).join(', ')}`, () => {
           settings.manage_parameters[parameter] = false;
@@ -351,6 +352,51 @@ describe('UIBrewHelper brew data', () => {
           });
         });
       }
+    });
+
+    it('keeps what timer and devices measured in this brew, also when the field is off', () => {
+      settings.manage_parameters = allParameters(false);
+      const brew = link(recordedBrew());
+
+      helper.cleanInvisibleBrewData(
+        brew,
+        new Set(['brew_time', 'brew_beverage_quantity'] as const),
+      );
+
+      const original = stored(recordedBrew());
+      expect(stored(brew)).toEqual({
+        ...original,
+        ...everythingCleared,
+        brew_time: original.brew_time,
+        brew_time_milliseconds: original.brew_time_milliseconds,
+        brew_beverage_quantity: original.brew_beverage_quantity,
+      });
+    });
+
+    it('keeps every time and quantity that was measured, also when the field is off', () => {
+      settings.manage_parameters = allParameters(false);
+      const brew = link(recordedBrew());
+
+      helper.cleanInvisibleBrewData(brew, new Set(MEASURED_BREW_FIELDS));
+
+      const original = stored(recordedBrew());
+      expect(stored(brew)).toEqual({
+        ...original,
+        ...everythingCleared,
+        brew_time: original.brew_time,
+        brew_time_milliseconds: original.brew_time_milliseconds,
+        coffee_blooming_time: original.coffee_blooming_time,
+        coffee_blooming_time_milliseconds:
+          original.coffee_blooming_time_milliseconds,
+        coffee_first_drip_time: original.coffee_first_drip_time,
+        coffee_first_drip_time_milliseconds:
+          original.coffee_first_drip_time_milliseconds,
+        brew_temperature_time: original.brew_temperature_time,
+        brew_temperature_time_milliseconds:
+          original.brew_temperature_time_milliseconds,
+        brew_quantity: original.brew_quantity,
+        brew_beverage_quantity: original.brew_beverage_quantity,
+      });
     });
 
     it('empties nothing for the parameters that own no brew value', () => {
@@ -992,93 +1038,7 @@ describe('UIBrewHelper brew data', () => {
     });
   });
 
-  describe('sections of the brew form', () => {
-    const before = [
-      'grind_size',
-      'grind_weight',
-      'brew_temperature',
-      'method_of_preparation',
-      'bean_type',
-      'mill',
-      'mill_speed',
-      'mill_timer',
-      'water',
-      'bean_weight_in',
-      'vessel',
-    ];
-    const during = [
-      'pressure_profile',
-      'brew_temperature_time',
-      'brew_time',
-      'coffee_blooming_time',
-      'coffee_first_drip_time',
-    ];
-    const after = [
-      'brew_quantity',
-      'coffee_type',
-      'coffee_concentration',
-      'rating',
-      'note',
-      'set_custom_brew_time',
-      'attachments',
-      'tds',
-      'brew_beverage_quantity',
-    ];
-
-    function sections(): boolean[] {
-      return [
-        helper.showSectionBeforeBrew(preparation),
-        helper.showSectionWhileBrew(preparation),
-        helper.showSectionAfterBrew(preparation),
-      ];
-    }
-
-    it('shows no section with every parameter hidden', () => {
-      settings.manage_parameters = allParameters(false);
-
-      expect(sections()).toEqual([false, false, false]);
-    });
-
-    for (const parameter of Object.keys(new ManageBrewParameter())) {
-      const expected = [before, during, after].map((section) =>
-        section.includes(parameter),
-      );
-
-      it(`${parameter} alone shows before/while/after: ${expected.join('/')}`, () => {
-        settings.manage_parameters = onlyParameter(parameter);
-
-        expect(sections()).toEqual(expected);
-      });
-    }
-
-    it('follows the parameters of a preparation with custom parameters', () => {
-      preparation.use_custom_parameters = true;
-      preparation.manage_parameters = onlyParameter('brew_time');
-
-      expect(sections()).toEqual([false, true, false]);
-
-      preparation.manage_parameters = allParameters(false);
-      expect(sections()).toEqual([false, false, false]);
-    });
-
-    it('ignores the parameters of a preparation without custom parameters', () => {
-      preparation.use_custom_parameters = false;
-      preparation.manage_parameters = allParameters(false);
-
-      expect(sections()).toEqual([true, true, true]);
-    });
-
-    it('uses replaced settings once the settings storage announces them', () => {
-      const replaced = new Settings();
-      replaced.manage_parameters = allParameters(false);
-      settings = replaced;
-
-      expect(sections()).toEqual([true, true, true]);
-      settingsEvents.next();
-
-      expect(sections()).toEqual([false, false, false]);
-    });
-
+  describe('field switches', () => {
     it('picks the preparation value for a preparation with custom parameters', () => {
       expect(helper.fieldVisible(true, false, true)).toBeFalse();
       expect(helper.fieldVisible(true, false, false)).toBeTrue();

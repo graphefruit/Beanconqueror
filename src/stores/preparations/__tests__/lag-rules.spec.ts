@@ -1,4 +1,4 @@
-import { LAG_BAND_G, lagShots, lagState } from '../lag-rules';
+import { LAG_BAND_G, lagDiffers, lagShots, lagState } from '../lag-rules';
 import { storedBrew } from './preparation-fixtures';
 
 describe('lagState', () => {
@@ -119,5 +119,18 @@ describe('lagShots', () => {
   it('reads only the shots since the lag was last set', () => {
     expect(lagShots(shots, 'p1', 'P1', 300)).toEqual([0.4]);
     expect(lagShots(shots, 'p1', 'P1', 301)).toEqual([]);
+  });
+});
+
+describe('lagDiffers', () => {
+  it('tells a lag apart from its start value as the page shows both', () => {
+    expect(lagDiffers(0.65, 0.5)).toBeTrue();
+    expect(lagDiffers(0, 0.5)).toBeTrue();
+  });
+
+  it('takes values that read the same to two decimals as equal', () => {
+    expect(lagDiffers(0.9, 0.9)).toBeFalse();
+    expect(lagDiffers(0.1 + 0.8, 0.9)).toBeFalse();
+    expect(lagDiffers(0.901, 0.9)).toBeFalse();
   });
 });

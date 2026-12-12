@@ -104,16 +104,31 @@ describe('showsNote and ownFieldCount', () => {
     expect(showsNote({ note: 'Rinse the paper' })).toBeTrue();
   });
 
-  it('counts the own fields of the form, none for a method that follows the template', () => {
-    const own = storedPreparation('p1', { use_custom_parameters: true });
+  it('counts the own fields of the form as its page does, bean and method included', () => {
+    const own = storedPreparation('p1', {
+      use_custom_parameters: true,
+      style_type: PREPARATION_STYLE_TYPE.POUR_OVER,
+    });
     const template = storedPreparation('p2', { use_custom_parameters: false });
     const on = Object.entries(own.manage_parameters).filter(
-      ([key, value]) =>
-        value && key !== 'bean_type' && key !== 'method_of_preparation',
+      ([key, value]) => value && key !== 'set_last_coffee_brew',
     ).length;
 
     expect(ownFieldCount(own)).toBe(on);
     expect(ownFieldCount(template)).toBeUndefined();
+  });
+
+  it('does not count the water amount of an espresso, which its form does not show', () => {
+    const espresso = storedPreparation('p1', {
+      use_custom_parameters: true,
+      style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
+    });
+    const filter = storedPreparation('p2', {
+      use_custom_parameters: true,
+      style_type: PREPARATION_STYLE_TYPE.POUR_OVER,
+    });
+
+    expect(ownFieldCount(espresso)).toBe(ownFieldCount(filter) - 1);
   });
 });
 

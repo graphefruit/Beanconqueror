@@ -215,10 +215,11 @@
       </ion-card>
     } @else {
       @let sanremo = sanremoGroup();
+      <!-- Named by the first line of its card; the form has no heading but its title (V5 T6). -->
       <section class="sanremo-group" aria-labelledby="sanremo-group-title">
-        <h2 class="bq-section-title" id="sanremo-group-title"
-            [attr.aria-label]="'SANREMO_BREW.GROUP_SPOKEN' | translate">{{ 'SANREMO_BREW.GROUP' | translate }}</h2>
         <ion-list class="bq-rows" inset>
+          <p class="sanremo-name" id="sanremo-group-title"
+             [attr.aria-label]="'SANREMO_BREW.GROUP_SPOKEN' | translate">{{ 'SANREMO_BREW.GROUP' | translate }}</p>
           <!-- Named by aria-label: Ionic drops an aria-labelledby of its group on render. -->
           <p class="sanremo-legend" aria-hidden="true">{{ 'SANREMO_BREW.MODE' | translate }}</p>
           <ion-radio-group [attr.aria-label]="'SANREMO_BREW.MODE' | translate" [value]="sanremo.control"
@@ -329,4 +330,29 @@
         </ion-item>
       </ion-card>
   }
+} @else if (sanremoAway() && !baristamode) {
+  @let stop = sanremoGroup().control ? targets()?.stopAtWeight : 0;
+  <!-- The machine did not answer: nothing to choose, but the stop the brew starts with stays in sight. -->
+  <section class="sanremo-group" aria-labelledby="sanremo-group-title">
+    <ion-list class="bq-rows" inset>
+      <p class="sanremo-name" id="sanremo-group-title"
+         [attr.aria-label]="'SANREMO_BREW.GROUP_SPOKEN' | translate">{{ 'SANREMO_BREW.GROUP' | translate }}</p>
+      <ion-item class="sanremo-navrow" [lines]="stop ? 'full' : 'none'">
+        <ion-label>
+          <span class="sanremo-nav-label">{{ 'SANREMO_MACHINE_AWAY_TITLE' | translate }}</span>
+          <span class="sanremo-nav-value">{{ 'SANREMO_MACHINE_AWAY_CHECK' | translate }}</span>
+        </ion-label>
+      </ion-item>
+      @if (stop) {
+        @let weight = stop | appNumber: 1;
+        <ion-item class="sanremo-navrow" lines="none">
+          <ion-label>
+            <span class="sanremo-nav-label">{{ 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT' | translate }}</span>
+            <span class="sanremo-nav-value" aria-hidden="true">{{ weight }} g</span>
+            <span class="cdk-visually-hidden">{{ 'DEVICES.LIVE.WEIGHT_SPOKEN' | translate: { weight } }}</span>
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
+  </section>
 }

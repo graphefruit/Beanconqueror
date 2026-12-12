@@ -15,10 +15,11 @@ import { startWithFirstBrew, type FirstBrewData } from './support/first-brew';
 import { readStoredValue } from './support/stored-values';
 
 /**
- * Rare combinations of brew parameters that broke saving or the scale before: a section of the
- * brew form without any shown parameter, globally or by the custom parameters of a method, and a
- * method that hides a section being the one the form opens with. Each test starts with one bean,
- * a V60, one grinder and one brew. Page errors fail a test by the fixture.
+ * Rare combinations of brew parameters that broke saving or the scale before: a group of fields
+ * that were once a section of the brew form (timed while brewing, or after it) all hidden,
+ * globally or by the custom parameters of a method, and a method that hides every timed field
+ * being the one the form opens with. Each test starts with one bean, a V60, one grinder and one
+ * brew. Page errors fail a test by the fixture.
  */
 
 // Setup plus several page changes per test; under parallel load this can
@@ -28,7 +29,7 @@ test.describe.configure({ timeout: 60_000 });
 type Parameters = FirstBrewData['SETTINGS'][number]['manage_parameters'];
 type ParameterName = keyof Parameters;
 
-/** Every parameter that makes the section "While brewing" show (UIBrewHelper). */
+/** Every parameter that once made the section "While brewing" show. */
 const WHILE_PARAMETERS: readonly ParameterName[] = [
   'pressure_profile',
   'brew_temperature_time',
@@ -36,7 +37,7 @@ const WHILE_PARAMETERS: readonly ParameterName[] = [
   'coffee_blooming_time',
   'coffee_first_drip_time',
 ];
-/** Every parameter that makes the section "After brewing" show. */
+/** Every parameter that once made the section "After brewing" show. */
 const AFTER_PARAMETERS: readonly ParameterName[] = [
   'brew_quantity',
   'coffee_type',
@@ -53,20 +54,17 @@ const AFTER_PARAMETERS: readonly ParameterName[] = [
 const STORED_WHILE = { brew_time: 25, coffee_blooming_time: 5 };
 const STORED_AFTER = { brew_quantity: 300, note: 'Too bitter', rating: 3 };
 
+// Editing keeps every stored value, also of fields switched off since.
 const SECTIONS = [
   {
     hidden: 'While brewing',
-    shown: 'After brewing',
     parameters: WHILE_PARAMETERS,
-    // Editing empties the values of hidden parameters (cleanInvisibleBrewData),
-    // also those recorded before they were hidden.
-    afterEdit: { ...STORED_AFTER, brew_time: 0, coffee_blooming_time: 0 },
+    afterEdit: { ...STORED_WHILE, ...STORED_AFTER },
   },
   {
     hidden: 'After brewing',
-    shown: 'While brewing',
     parameters: AFTER_PARAMETERS,
-    afterEdit: { ...STORED_WHILE, brew_quantity: 0, note: '', rating: 0 },
+    afterEdit: { ...STORED_WHILE, ...STORED_AFTER },
   },
 ] as const;
 
@@ -101,12 +99,9 @@ function customParameters(data: FirstBrewData, method: Method): Parameters {
   return method.manage_parameters;
 }
 
-const heading = (page: Page, name: string) =>
-  page.getByRole('heading', { name, exact: true, level: 2 });
-
 /**
- * Opens the brew form by an action and waits until it has filled itself in. Without the section
- * "After brewing" the form has no creation date to wait for, so it waits for the bean.
+ * Opens the brew form by an action and waits until it has filled itself in. Without the fields
+ * after brewing the form has no creation date to wait for, so it waits for the bean.
  */
 async function openForm(page: Page, open: () => Promise<void>): Promise<void> {
   await open();
@@ -118,7 +113,7 @@ async function openForm(page: Page, open: () => Promise<void>): Promise<void> {
 
 for (const section of SECTIONS) {
   for (const scope of SCOPES) {
-    test(`without a shown parameter "${section.hidden}" ${scope}, a new brew and an edited one are saved`, async ({
+    test(`without a shown parameter of the former "${section.hidden}" ${scope}, a new brew and an edited one are saved`, async ({
       page,
     }) => {
       await startWithFirstBrew(page, BREW_TEST_START, (data) => {
@@ -138,8 +133,13 @@ for (const section of SECTIONS) {
           .filter({ visible: true })
           .click(),
       );
-      await expect(heading(page, section.hidden)).toHaveCount(0);
-      await expect(heading(page, section.shown)).toBeVisible();
+      // One list without sections; the timer stays with the graph.
+      await expect(
+        page.getByRole('heading', { name: section.hidden }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: 'Start timer' }),
+      ).toBeVisible();
       await fillBrewField(page, 'Ground Coffee (gr)', '16');
       await saveBrew(page);
       await expect.poll(async () => (await storedBrews(page)).length).toBe(2);
@@ -147,7 +147,6 @@ for (const section of SECTIONS) {
 
       // The new brew is listed first.
       await openForm(page, () => brewAction(page, 'Edit', 1));
-      await expect(heading(page, section.hidden)).toHaveCount(0);
       await saveBrew(page);
       await expect
         .poll(
@@ -162,7 +161,7 @@ for (const section of SECTIONS) {
   }
 }
 
-test('a scale records a brew after the method the form opened with hid "While brewing"', async ({
+test('a scale records a brew after the method the form opened with hid every timed field', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
@@ -170,7 +169,8 @@ test('a scale records a brew after the method the form opened with hid "While br
     addCustomMethod(data, (parameters) => hide(parameters, WHILE_PARAMETERS));
   });
 
-  // The form opens with the method that sorts first.
+  // The form opens with the method that sorts first. Graph and timer do not
+  // hang on a field: they are there without any timed field.
   await openForm(page, () =>
     page
       .getByRole('button', { name: 'Add brew' })
@@ -178,12 +178,16 @@ test('a scale records a brew after the method the form opened with hid "While br
       .click(),
   );
   await expect(
-    page.getByRole('button', { name: 'Preparation method, Kalita Wave' }),
+    page.getByRole('button', { name: 'Preparation, Kalita Wave' }),
   ).toBeVisible();
-  await expect(heading(page, 'While brewing')).toHaveCount(0);
+  await expect(brewField(page, 'Time')).toBeVisible();
 
-  await chooseInBrewSelect(page, 'Preparation method', 'V60');
-  await expect(heading(page, 'While brewing')).toBeVisible();
+  // Changing the method keeps graph and timer, and the devices stay
+  // connected to them.
+  await chooseInBrewSelect(page, 'Preparation', 'V60');
+  await expect(
+    page.getByRole('button', { name: 'Preparation, V60' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Start timer' }).click();
   await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();
   await page.clock.fastForward(5000);
@@ -203,4 +207,5 @@ test('a scale records a brew after the method the form opened with hid "While br
   await expect.poll(async () => (await storedBrews(page)).length).toBe(2);
   const [, saved] = await storedBrews(page);
   expect(saved.brew_quantity).toBeGreaterThan(0);
+  expect(saved.brew_time).toBeGreaterThan(0);
 });

@@ -339,7 +339,11 @@ export class MillRebuiltSheetComponent {
     count: number,
     params: Record<string, string> = {},
   ): string {
-    const text = countKey(prefix, count);
+    const text = countKey(
+      prefix,
+      count,
+      this.translate.getCurrentLang() ?? 'en',
+    );
     return this.translate.instant(text.key, {
       ...text.params,
       ...params,

@@ -25,6 +25,14 @@
   }
 }
 
+h2 {
+  margin: 0;
+  font-size: var(--bq-type-head-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+  color: var(--bq-text-primary);
+}
+
 p {
   margin: 0;
   font-size: var(--bq-type-body);

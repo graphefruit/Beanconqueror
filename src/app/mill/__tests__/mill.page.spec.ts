@@ -3,11 +3,14 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { Mill } from '../../../classes/mill/mill';
 import { Settings } from '../../../classes/settings/settings';
-import { ActionsPopoverComponent } from '../../../components/actions-popover/actions-popover.component';
+import {
+  ActionSheetComponent,
+  ActionSheetOptions,
+} from '../../../components/ui/action-sheet/action-sheet.component';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { FOCUS_LOST_EVENT } from '../../../services/a11y/page-focus.service';
@@ -132,7 +135,7 @@ describe('MillPage', () => {
     ]);
 
     expect(names(shown)).toEqual(['Hand grinder', 'Öl-Mühle']);
-    shown.toggleArchive();
+    shown.showArchive();
     expect(names(shown)).toEqual(['Comandante', 'Zassenhaus']);
     expect(shown.archiveCount()).toBe(2);
   });
@@ -145,25 +148,43 @@ describe('MillPage', () => {
     expect(names(shown)).toEqual(['Hand grinder']);
   });
 
-  it('shows the archive chip only while grinders are archived and the settings show them', () => {
+  it('ends the list with the archive while grinders are archived and the settings show them (V5 T10)', () => {
     const shown = page();
+    const kinds = () => shown.rows().map((row) => row.kind);
     entries.set([mill('Hand grinder')]);
-    expect(shown.showArchiveChip()).toBeFalse();
+    expect(kinds()).toEqual(['card']);
 
     entries.set([mill('Hand grinder'), mill('Zassenhaus', true)]);
-    expect(shown.showArchiveChip()).toBeTrue();
-    shown.toggleArchive();
+    expect(kinds()).toEqual(['card', 'archiveRow']);
+    shown.showArchive();
     expect(shown.segment()).toBe('archive');
+    // The page is titled "Archive", so no head of its own above the cards.
+    expect(kinds()).toEqual(['card']);
+    expect(shown.listTitle()).toBe('TAB_ARCHIVE');
 
     settings.set({ ...new Settings(), show_archived_mills: false });
-    expect(shown.showArchiveChip()).toBeFalse();
     expect(shown.segment()).toBe('open');
+    expect(kinds()).toEqual(['card']);
+    expect(shown.listTitle()).toBe('NAV_MILL');
+  });
+
+  it('leaves the archive first on Back to the profile', async () => {
+    const shown = page();
+    entries.set([mill('Hand grinder'), mill('Zassenhaus', true)]);
+    shown.showArchive();
+
+    // Back is named after where it goes: the current grinders first.
+    expect(shown.backTo()).toBe('NAV_MILL');
+    expect(await shown.mayLeave('/home/profile')).toBeFalse();
+    expect(shown.segment()).toBe('open');
+    expect(shown.backTo()).toBe('NAV_PROFILE');
+    expect(await shown.mayLeave('/home/profile')).toBeTrue();
   });
 
   it('goes back to the current grinders when the archive is emptied', () => {
     const shown = page();
     entries.set([mill('Hand grinder'), mill('Zassenhaus', true)]);
-    shown.toggleArchive();
+    shown.showArchive();
 
     entries.set([mill('Hand grinder'), mill('Zassenhaus')]);
 
@@ -177,11 +198,45 @@ describe('MillPage', () => {
     entries.set([mill('Grinder 1'), mill('Mahlkönig EK43', true)]);
     expect(shown.showSearch()).toBeTrue();
     shown.query.set('ek');
-    expect(names(shown)).toEqual([]);
+    expect(names(shown)).toEqual(['Mahlkönig EK43']);
+    expect(shown.rows()[0].kind).toBe('archiveHead');
     expect(shown.searching()).toBeTrue();
 
     entries.set([mill('Grinder 1'), mill('Mahlkönig EK43')]);
     expect(names(shown)).toEqual(['Mahlkönig EK43']);
+    expect(shown.rows()[0].kind).toBe('card');
+  });
+
+  it('finds archived grinders under their head while searching, and counts what it shows (V5-11)', () => {
+    TestBed.inject(TranslateService).setTranslation('en', {
+      TAB_ARCHIVE: 'Archive',
+      LIST_IN_ARCHIVE_HEAD: 'In the archive',
+      MILL_LIST_ARCHIVE_ROW_SAY_OTHER: 'Archive, {{count}} grinders',
+      MILL_LIST_ARCHIVE_ROW_SAY_ONE: 'Archive, 1 grinder',
+      MILL_LIST_IN_ARCHIVE_SAY_ONE: 'In the archive, 1 grinder',
+    });
+    TestBed.inject(TranslateService).use('en');
+    const shown = page();
+    entries.set([
+      mill('Comandante C40'),
+      mill('Zassenhaus', true),
+      mill('Kinu', true),
+      mill('Comandante MK3', true),
+    ]);
+
+    shown.query.set('zass');
+    expect(shown.rows().map((row) => row.kind)).toEqual([
+      'archiveHead',
+      'card',
+    ]);
+    expect(names(shown)).toEqual(['Zassenhaus']);
+    expect(shown.archiveTexts().head).toBe('In the archive');
+    expect(shown.archiveTexts().headSay).toBe('In the archive, 1 grinder');
+
+    shown.query.set('');
+    shown.showArchive();
+    shown.query.set('coman');
+    expect(shown.rows().map((row) => row.kind)).toEqual(['card']);
   });
 
   it('opens one card at a time', () => {
@@ -206,6 +261,18 @@ describe('MillPage', () => {
       '/home/profile/mills',
       'A',
     ]);
+  });
+
+  it('restores an archived grinder from the button of its card', async () => {
+    const shown = page();
+    entries.set([mill('A', true)]);
+
+    await shown.act(mill('A', true), 'UNARCHIVE');
+
+    expect(runner.unarchive.calls.allArgs()).toEqual([
+      [{ uuid: 'A', name: 'A' }],
+    ]);
+    expect(shown.open()).toBeNull();
   });
 
   describe('on a wide tablet', () => {
@@ -277,11 +344,43 @@ describe('MillPage', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       const element = fixture.nativeElement as HTMLElement;
-      expect(element.querySelector('ion-fab-button')).not.toBeNull();
+      expect(element.querySelector('app-add-button button')).not.toBeNull();
 
       withForm(fixture.componentInstance).edit(mill('B'));
       fixture.detectChanges();
-      expect(element.querySelector('ion-fab-button')).toBeNull();
+      expect(element.querySelector('app-add-button button')).toBeNull();
+    });
+
+    it('offers no "+" in the archive', async () => {
+      TestBed.overrideComponent(MillPage, {
+        remove: { imports: [MillDetailComponent, MillFormComponent] },
+        add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+      });
+      entries.set([mill('A'), mill('Z', true)]);
+      const fixture = TestBed.createComponent(MillPage);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('app-add-button button')).not.toBeNull();
+
+      fixture.componentInstance.showArchive();
+      fixture.detectChanges();
+      expect(element.querySelector('app-add-button button')).toBeNull();
+    });
+
+    it('edits in the right column from the sheet, which has no details there', async () => {
+      const pick = spyOn(ActionSheetComponent, 'pick').and.resolveTo('EDIT');
+      const shown = withForm(page());
+
+      await shown.more(mill('B'));
+
+      const roles = pick.calls
+        .mostRecent()
+        .args[1].groups()
+        .flatMap((group) => group.actions.map((entry) => entry.role));
+      expect(roles).not.toContain('DETAIL');
+      expect(shown.editing()?.name).toBe('B');
+      expect(helper.editMill.calls.count()).toBe(0);
     });
 
     it('keeps the form when the tablet is turned', () => {
@@ -303,19 +402,31 @@ describe('MillPage', () => {
     });
 
     it('shows the next grinder once the one shown has left the list', async () => {
-      const pick = spyOn(ActionsPopoverComponent, 'pick').and.resolveTo(
-        'ARCHIVE',
-      );
+      const pick = spyOn(ActionSheetComponent, 'pick').and.resolveTo('ARCHIVE');
       runner.archive.and.callFake(async () => {
         entries.set([mill('A'), mill('B', true), mill('C')]);
         return true;
       });
       const shown = page();
       await shown.choose(mill('B'));
-      await shown.more(mill('B'), new MouseEvent('click'));
+      await shown.more(mill('B'));
       expect(pick).toHaveBeenCalledTimes(1);
       expect(shown.selected()?.name).toBe('C');
     });
+  });
+
+  it('has no "…" in the head; merging is in the menu of a grinder (V4 K10)', async () => {
+    TestBed.overrideComponent(MillPage, {
+      remove: { imports: [MillDetailComponent, MillFormComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    entries.set([mill('A'), mill('B')]);
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-header ion-button')).toBeNull();
   });
 
   it('says that no grinder was added', () => {
@@ -323,15 +434,54 @@ describe('MillPage', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('PAGE_MILL_LIST_NO_MILL_EXISTING');
-    expect(element.querySelector('.archive-chip')).toBeNull();
+    expect(element.querySelector('app-archive-row')).toBeNull();
     expect(element.querySelector('ion-searchbar')).toBeNull();
+  });
+
+  it('shows the neutral grinder drawing when no grinder was added (V5 T10)', () => {
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const empty = element.querySelector('app-empty-state');
+    expect(
+      (empty.querySelector('ion-icon') as HTMLElement & { name: string }).name,
+    ).toBe('beanconqueror-mill');
+    // As in every list: a sentence and an outline button (V4 K9 frame 10).
+    expect(empty.querySelector('button.outline').textContent.trim()).toBe(
+      'MILL_LIST_ADD_FIRST',
+    );
+  });
+
+  it('beside an empty list offers adding as an outline button, the list only its title (V4 K10 frame 35)', async () => {
+    TestBed.overrideComponent(MillPage, {
+      remove: { imports: [MillDetailComponent, MillFormComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    split.set(true);
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    // In the middle of the column: drawing, title, sentence, outline Add (V4 K10 frame 35).
+    const pane = element.querySelector('app-empty-state.pane-empty');
+    expect(pane.querySelector('h2').id).toBe('mill-pane-title');
+    expect(pane.querySelector('h2').textContent.trim()).toBe('MILL_PANE_NONE');
+    expect(pane.querySelector('p').textContent.trim()).toBe(
+      'MILL_PANE_NONE_HINT',
+    );
+    expect(pane.querySelector('button.outline').textContent.trim()).toBe(
+      'ADD_MILL',
+    );
+    expect(element.querySelectorAll('app-empty-state').length).toBe(1);
+    expect(element.querySelector('app-add-button button')).not.toBeNull();
   });
 
   describe('the menu of a card', () => {
     let pick: jasmine.Spy;
 
     beforeEach(() => {
-      pick = spyOn(ActionsPopoverComponent, 'pick');
+      pick = spyOn(ActionSheetComponent, 'pick');
     });
 
     async function choose(
@@ -340,21 +490,30 @@ describe('MillPage', () => {
     ): Promise<void> {
       pick.and.resolveTo(role);
       const shown = page();
-      await shown.more(mill(name), new MouseEvent('click'));
+      await shown.more(mill(name));
     }
 
     it('names the brews and offers archiving for a current grinder', async () => {
       const shown = page();
       pick.and.resolveTo(undefined);
-      await shown.more(mill('Hand'), new MouseEvent('click'));
+      await shown.more(mill('Hand'));
 
-      const items = (
-        pick.calls.mostRecent().args[1] as {
-          items: { role: string }[];
-        }
-      ).items.map((item) => item.role);
-      expect(items).toEqual(['ARCHIVE', 'DELETE']);
+      const items = (pick.calls.mostRecent().args[1] as ActionSheetOptions)
+        .groups()
+        .flatMap((group) => group.actions.map((entry) => entry.role));
+      expect(items).toEqual(['DETAIL', 'EDIT', 'ARCHIVE', 'DELETE']);
       expect(shown.menuFor()).toBeNull();
+    });
+
+    it('carries out Edit and Details of the sheet as the buttons of the card do', async () => {
+      await choose('EDIT');
+      await choose('DETAIL');
+      expect(helper.editMill.calls.count()).toBe(1);
+      expect(navigateForward).toHaveBeenCalledOnceWith([
+        '/home/profile/mills',
+        'Hand',
+      ]);
+      expect(runner.archive.calls.count()).toBe(0);
     });
 
     it('shows the brews of the grinder', async () => {
@@ -401,15 +560,12 @@ describe('MillPage', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       const element = fixture.nativeElement as HTMLElement;
-      const fab = element.querySelector<HTMLElement>('ion-fab-button');
+      const fab = element.querySelector<HTMLElement>('app-add-button button');
       const focus = spyOn(fab, 'focus');
       pick.and.resolveTo('ARCHIVE');
       entries.set([]);
 
-      await fixture.componentInstance.more(
-        mill('Niche'),
-        new MouseEvent('click'),
-      );
+      await fixture.componentInstance.more(mill('Niche'));
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -423,13 +579,10 @@ describe('MillPage', () => {
       await fixture.whenStable();
       const fab = (
         fixture.nativeElement as HTMLElement
-      ).querySelector<HTMLElement>('ion-fab-button');
+      ).querySelector<HTMLElement>('app-add-button button');
       pick.and.resolveTo('ARCHIVE');
       entries.set([]);
-      await fixture.componentInstance.more(
-        mill('Niche'),
-        new MouseEvent('click'),
-      );
+      await fixture.componentInstance.more(mill('Niche'));
       const focus = spyOn(fab, 'focus');
 
       const lost = new Event(FOCUS_LOST_EVENT, { cancelable: true });
@@ -450,7 +603,7 @@ describe('MillPage', () => {
       await fixture.whenStable();
       const fab = (
         fixture.nativeElement as HTMLElement
-      ).querySelector<HTMLElement>('ion-fab-button');
+      ).querySelector<HTMLElement>('app-add-button button');
       spyOn(fab, 'focus').and.callFake(() => {
         Object.defineProperty(document, 'activeElement', {
           configurable: true,
@@ -459,10 +612,7 @@ describe('MillPage', () => {
       });
       pick.and.resolveTo('ARCHIVE');
       entries.set([]);
-      await fixture.componentInstance.more(
-        mill('Niche'),
-        new MouseEvent('click'),
-      );
+      await fixture.componentInstance.more(mill('Niche'));
       fixture.detectChanges();
       await fixture.whenStable();
       delete (document as { activeElement?: unknown }).activeElement;
@@ -479,13 +629,10 @@ describe('MillPage', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       const element = fixture.nativeElement as HTMLElement;
-      const fab = element.querySelector<HTMLElement>('ion-fab-button');
+      const fab = element.querySelector<HTMLElement>('app-add-button button');
       pick.and.resolveTo('ARCHIVE');
       entries.set([]);
-      await fixture.componentInstance.more(
-        mill('Niche'),
-        new MouseEvent('click'),
-      );
+      await fixture.componentInstance.more(mill('Niche'));
       const focus = spyOn(fab, 'focus');
       element.classList.add('ion-page-hidden');
 

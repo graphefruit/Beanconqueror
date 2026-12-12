@@ -150,9 +150,12 @@ describe('PreparationPage', () => {
     expect(page().chips()).toEqual([
       { key: 'show', label: 'PREPARATION_LIST_SHOW_ARCHIVE' },
     ]);
+    // Back is named after where it goes: the current methods first.
+    expect(page().backTo()).toBe('PREPARATION_LIST_TITLE');
     expect(page().mayLeave('/home/profile/preparations/Moka')).toBeTrue();
     expect(page().mayLeave('/home/profile')).toBeFalse();
     expect(kinds()[0]).toBe('card:Espresso');
+    expect(page().backTo()).toBe('NAV_PROFILE');
     expect(page().mayLeave('/home/profile')).toBeTrue();
   });
 
@@ -328,15 +331,10 @@ describe('PreparationPage', () => {
     expect(page().open()).toBeNull();
   });
 
-  it('opens the same menu by More and by a long press, and carries out the pick', async () => {
-    const event = new MouseEvent('click');
-    await page().more(entries()[0], event, 'longPress');
+  it('opens the sheet of a card and carries out the pick', async () => {
+    await page().more(entries()[0]);
 
-    expect(menu.pick.calls.allArgs()).toContain([
-      entries()[0],
-      event,
-      'longPress',
-    ]);
+    expect(menu.pick.calls.allArgs()).toContain([entries()[0], false]);
     expect(menu.run.calls.allArgs()).toContain([
       entries()[0],
       'ARCHIVE',
@@ -358,8 +356,33 @@ describe('PreparationPage', () => {
     expect(head.querySelector('h1')).not.toBeNull();
     // Title and search scroll with the list; only the bar stays (V4 2.1).
     expect(head.closest('ion-content')).not.toBeNull();
-    expect(head.lastElementChild.tagName).toBe('ION-FAB');
-    element.querySelector<HTMLElement>('ion-fab-button').click();
+    expect(head.lastElementChild.tagName).toBe('APP-ADD-BUTTON');
+    element.querySelector<HTMLElement>('app-add-button button').click();
     expect(helper.addPreparation.calls.count()).toBe(1);
+  });
+
+  it('moves the "+" out of every reach while the search is used', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const search = element.querySelector('app-list-head ion-searchbar');
+    const add = () => element.querySelector('app-add-button');
+    const settle = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    search.dispatchEvent(new CustomEvent('ionFocus'));
+    window.dispatchEvent(new Event('keyboardWillShow'));
+    await settle();
+    expect(add().classList).toContain('away');
+    expect(add().hasAttribute('inert')).toBe(true);
+
+    search.dispatchEvent(new CustomEvent('ionBlur'));
+    window.dispatchEvent(new Event('keyboardWillHide'));
+    await settle();
+    expect(add().classList).not.toContain('away');
+    expect(add().hasAttribute('inert')).toBe(false);
   });
 });

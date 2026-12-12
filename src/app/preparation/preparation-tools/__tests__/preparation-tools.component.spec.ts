@@ -15,9 +15,14 @@ import {
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
-import { ActionsPopoverComponent } from '../../../../components/actions-popover/actions-popover.component';
+import {
+  ActionSheetComponent,
+  ActionSheetOptions,
+} from '../../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../../components/ui/delete-sheet/delete-sheet.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { HITS_ANNOUNCE_DELAY_MS } from '../../../../services/a11y/announce-hits';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
@@ -50,6 +55,7 @@ describe('PreparationToolsComponent', () => {
   let dismiss: jasmine.Spy;
   let runner: jasmine.SpyObj<PreparationActionRunner>;
   let hidden: ReturnType<typeof signal<ReadonlySet<string>>>;
+  let announce: jasmine.Spy;
 
   const element = () => fixture.nativeElement as HTMLElement;
   const rows = () =>
@@ -58,6 +64,7 @@ describe('PreparationToolsComponent', () => {
     );
 
   beforeEach(() => {
+    announce = jasmine.createSpy('announce');
     entries = signal([
       storedPreparation('p1', {
         tools: [
@@ -113,6 +120,7 @@ describe('PreparationToolsComponent', () => {
         { provide: PopoverController, useValue: {} },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         { provide: UIToast, useValue: { undoSeconds: () => 8 } },
+        { provide: Announcer, useValue: { announce } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -138,6 +146,55 @@ describe('PreparationToolsComponent', () => {
     fixture.detectChanges();
 
     expect(rows()).toContain('Old filter 0 brews');
+  });
+
+  it('offers a search from 9 accessories on, archived ones included, which finds them in every state (V4 K9 §5)', async () => {
+    const tools = (count: number) =>
+      Array.from({ length: count }, (_, at) =>
+        tool(`Filter ${at + 1}`, `t${at + 1}`, at === 0),
+      );
+    entries.set([storedPreparation('p1', { tools: tools(8) })]);
+    fixture.detectChanges();
+    expect(element().querySelector('ion-searchbar')).toBeNull();
+
+    entries.set([
+      storedPreparation('p1', {
+        tools: [...tools(8), tool('Metal', 't9')],
+      }),
+    ]);
+    fixture.detectChanges();
+    const search =
+      element().querySelector<HTMLIonSearchbarElement>('ion-searchbar');
+    expect(search).not.toBeNull();
+    expect(search.placeholder).toBe('Search');
+
+    search.dispatchEvent(
+      new CustomEvent('ionInput', { detail: { value: 'filter 1' } }),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    // The archived "Filter 1" shows among the hits without opening the archive.
+    expect(rows()).toEqual(['Filter 1 1 brew']);
+    // Its row is then only their title: no button that would not close.
+    expect(
+      element().querySelector('.archive ion-item[aria-expanded]'),
+    ).toBeNull();
+    expect(element().querySelector('.archive h2')?.textContent?.trim()).toBe(
+      'Archive · 1 accessory',
+    );
+    await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
+    expect(announce).toHaveBeenCalledWith('1 result');
+
+    search.dispatchEvent(
+      new CustomEvent('ionInput', { detail: { value: 'grinder' } }),
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element().querySelector('.none')?.textContent?.trim()).toBe(
+      'No accessory matches “grinder”.',
+    );
+    await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
+    expect(announce).toHaveBeenCalledWith('No accessory matches “grinder”.');
   });
 
   it('opens the sheet of an accessory', () => {
@@ -208,6 +265,11 @@ describe('PreparationToolsComponent', () => {
   describe('menu of a row', () => {
     let pick: jasmine.Spy;
 
+    const roles = (options: ActionSheetOptions) =>
+      options
+        .groups()
+        .flatMap((group) => group.actions.map((entry) => entry.role));
+
     const more = (index: number) =>
       element().querySelectorAll<HTMLElement>('ion-button.more')[index];
 
@@ -219,7 +281,7 @@ describe('PreparationToolsComponent', () => {
     }
 
     beforeEach(() => {
-      pick = spyOn(ActionsPopoverComponent, 'pick');
+      pick = spyOn(ActionSheetComponent, 'pick');
     });
 
     it('names its More after the accessory and offers edit, archive and delete', async () => {
@@ -227,15 +289,9 @@ describe('PreparationToolsComponent', () => {
 
       await choose(0, undefined);
 
-      const items = pick.calls.mostRecent().args[1].items as {
-        itemType: string;
-        role?: string;
-        translationKey: string;
-      }[];
-      expect(items[0].translationKey).toBe('Paper');
-      expect(
-        items.filter((item) => item.itemType === 'action').map((i) => i.role),
-      ).toEqual(['EDIT', 'ARCHIVE', 'DELETE']);
+      const options = pick.calls.mostRecent().args[1] as ActionSheetOptions;
+      expect(options.title).toBe('Paper');
+      expect(roles(options)).toEqual(['EDIT', 'ARCHIVE', 'DELETE']);
       expect(runner.archiveTool.calls.count()).toBe(0);
     });
 
@@ -264,9 +320,7 @@ describe('PreparationToolsComponent', () => {
       await choose(2, 'UNARCHIVE');
 
       expect(
-        (pick.calls.mostRecent().args[1].items as { role?: string }[])
-          .map((item) => item.role)
-          .filter(Boolean),
+        roles(pick.calls.mostRecent().args[1] as ActionSheetOptions),
       ).toEqual(['EDIT', 'UNARCHIVE', 'DELETE']);
       expect(runner.archiveTool.calls.allArgs()).toEqual([
         ['p1', jasmine.objectContaining({ name: 'Old filter' }), false],

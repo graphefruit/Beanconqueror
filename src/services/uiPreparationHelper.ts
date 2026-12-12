@@ -57,7 +57,7 @@ export class UIPreparationHelper {
     }
   }
 
-  public async addPreparation(_hideToastMessage: boolean = false) {
+  public async addPreparation(_hideToastMessage = false) {
     const modal = await this.modalController.create({
       component: PreparationAddComponent,
       showBackdrop: true,
@@ -155,15 +155,21 @@ export class UIPreparationHelper {
     await modal.onWillDismiss();
   }
 
-  /** The fields of a stored method in their dialog, which stores them itself. */
-  public async editCustomParameters(_preparation: DeepReadonly<IPreparation>) {
+  /**
+   * The fields of a stored method in their dialog, which stores them itself;
+   * or of a method being added (`adding`), which it changes in place.
+   */
+  public async editCustomParameters(
+    _preparation: DeepReadonly<IPreparation>,
+    adding?: Preparation,
+  ) {
     this.uiAnalytics.trackEvent(
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.CUSTOM_PARAMETERS,
     );
     const modal = await this.modalController.create({
       component: PreparationCustomParametersComponent,
-      componentProps: { preparation: _preparation },
+      componentProps: { preparation: _preparation, adding },
       id: PreparationCustomParametersComponent.COMPONENT_ID,
     });
     await modal.present();

@@ -2,14 +2,16 @@ import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { brewFieldSummary } from '../../brews/brew-field-summary-rules';
 import {
   draftChanged,
-  fieldNameKey,
+  draftFieldSummary,
   newPreparationDraft,
+  ownFieldsOf,
   PreparationDraft,
   preparationDraft,
   presetFields,
-  presetSummary,
+  presetFieldSummary,
   savedPreparation,
   toggledTool,
   TOOL_CHIPS_MAX,
@@ -19,6 +21,8 @@ import {
   toolSuggestions,
   toolSummary,
   withChosenTools,
+  withOwnFields,
+  withPreset,
   withStoredTools,
   withType,
 } from '../preparation-form-rules';
@@ -248,23 +252,84 @@ describe('toolSuggestions', () => {
     },
   ];
 
+  const none = new Map<string, number>();
+
   it('suggests the tools of methods of the same style, once each, without pots and archived ones', () => {
-    expect(toolSuggestions(S.POUR_OVER, others, [])).toEqual([
+    expect(toolSuggestions(S.POUR_OVER, others, [], none)).toEqual([
       'Hario paper 02',
     ]);
   });
 
   it('leaves out what the method has already', () => {
     expect(
-      toolSuggestions(S.POUR_OVER, others, [tool('HARIO paper 02', 'x')]),
+      toolSuggestions(S.POUR_OVER, others, [tool('HARIO paper 02', 'x')], none),
     ).toEqual([]);
   });
 
   it('takes an older method without a stored style by the style of its type', () => {
     const older = { type: T.V60, tools: [tool('Kalita filter', 'f')] };
 
-    expect(toolSuggestions(S.POUR_OVER, [older], [])).toEqual([
+    expect(toolSuggestions(S.POUR_OVER, [older], [], none)).toEqual([
       'Kalita filter',
+    ]);
+  });
+
+  it('ranks by the brews made with a tool, then by the methods that have it', () => {
+    const methods = [
+      {
+        type: T.V60,
+        style_type: S.POUR_OVER,
+        tools: [tool('Melodrip', 'm1'), tool('Paper 02', 'p1')],
+      },
+      {
+        type: T.KALITA_WAVE,
+        style_type: S.POUR_OVER,
+        tools: [tool('Kalita filter', 'k1'), tool('paper 02', 'p2')],
+      },
+      {
+        type: T.ORIGAMI,
+        style_type: S.POUR_OVER,
+        tools: [tool('Cloth', 'c1'), tool('Gooseneck', 'g1')],
+      },
+    ];
+    const uses = new Map([
+      ['k1', 9],
+      ['p1', 2],
+      ['p2', 5],
+      ['g1', 1],
+    ]);
+
+    expect(toolSuggestions(S.POUR_OVER, methods, [], uses)).toEqual([
+      'Kalita filter',
+      'paper 02',
+      'Gooseneck',
+      'Melodrip',
+      'Cloth',
+    ]);
+  });
+
+  it('ranks tools without brews by the methods that have them', () => {
+    const methods = [
+      {
+        type: T.V60,
+        style_type: S.POUR_OVER,
+        tools: [tool('Melodrip', 'm1')],
+      },
+      {
+        type: T.V60,
+        style_type: S.POUR_OVER,
+        tools: [tool('Cloth', 'c1')],
+      },
+      {
+        type: T.V60,
+        style_type: S.POUR_OVER,
+        tools: [tool('cloth', 'c2')],
+      },
+    ];
+
+    expect(toolSuggestions(S.POUR_OVER, methods, [], none)).toEqual([
+      'Cloth',
+      'Melodrip',
     ]);
   });
 });
@@ -386,74 +451,128 @@ describe('savedPreparation', () => {
   });
 });
 
-describe('presetSummary', () => {
-  it('counts the fields of a preset and names the first six, the rest as a number', () => {
-    expect(presetSummary('minimal', S.POUR_OVER)).toEqual({
-      count: 8,
-      shown: [
-        'mill',
-        'grind_size',
-        'grind_weight',
+describe('the fields a new method records', () => {
+  let template: Settings;
+
+  beforeEach(() => {
+    template = new Settings();
+    template.manage_parameters.set_last_coffee_brew = true;
+  });
+
+  it('counts the fields of a preset with bean and method, and the preset ones', () => {
+    const summary = presetFieldSummary('minimal', S.POUR_OVER, template);
+
+    expect(summary.inForm).toBe(
+      presetFields('minimal', S.POUR_OVER).length + 2,
+    );
+    // All fields but the temperature time, which is off.
+    expect(summary.total).toBe(25);
+    // The defaults preset grinder, grind size, dose, water and temperature
+    // and the time; rating and note are not taken over.
+    expect([...summary.prefilled].sort() as string[]).toEqual(
+      [
+        'bean_type',
         'brew_quantity',
         'brew_temperature',
         'brew_time',
-      ],
-      more: 2,
-    });
-  });
-
-  it('names all fields of a preset with six or fewer', () => {
-    const fields = presetFields('minimal', S.PERCOLATION);
-
-    expect(fields.length).toBeLessThanOrEqual(7);
-    expect(presetSummary('minimal', S.PERCOLATION).more).toBe(
-      Math.max(0, fields.length - 6),
+        'grind_size',
+        'grind_weight',
+        'mill',
+      ].sort(),
     );
   });
 
-  it('has no fields of its own for "As template"', () => {
-    expect(presetSummary('template', S.ESPRESSO)).toEqual({
-      count: undefined,
-      shown: [],
-      more: 0,
-    });
-  });
-});
+  it('counts the fields of the template for "As template"', () => {
+    template.manage_parameters.tds = true;
 
-describe('fieldNameKey', () => {
-  it('names a field by its short key', () => {
-    expect(fieldNameKey('grind_weight', S.POUR_OVER)).toBe(
-      'PREPARATION_FORM_FIELD_GRIND_WEIGHT',
+    expect(presetFieldSummary('template', S.POUR_OVER, template)).toEqual(
+      brewFieldSummary(template, false),
     );
   });
 
-  it('names bloom, yield and profile as the style calls them', () => {
-    expect(fieldNameKey('coffee_blooming_time', S.ESPRESSO)).toBe(
-      'PREPARATION_FORM_FIELD_COFFEE_BLOOMING_TIME_ESPRESSO',
+  it('follows the fields changed on their page while adding, until another preset is chosen', () => {
+    const own = savedPreparation(
+      newPreparationDraft(T.V60, 'V60'),
+      storedPreparation(''),
+      template,
     );
-    expect(fieldNameKey('brew_beverage_quantity', S.ESPRESSO)).toBe(
-      'PREPARATION_FORM_FIELD_BREW_BEVERAGE_QUANTITY_ESPRESSO',
+    const opened = ownFieldsOf(own);
+    own.manage_parameters.tds = true;
+    const draft = withOwnFields(newPreparationDraft(T.V60, 'V60'), own, opened);
+
+    expect(draftFieldSummary(draft, template).inForm).toBe(
+      presetFieldSummary('minimal', S.POUR_OVER, template).inForm + 1,
     );
-    expect(fieldNameKey('pressure_profile', S.POUR_OVER)).toBe(
-      'PREPARATION_FORM_FIELD_PRESSURE_PROFILE_POUR_OVER',
+    expect(
+      savedPreparation(draft, storedPreparation(''), template).manage_parameters
+        .tds,
+    ).toBeTrue();
+
+    const other = withPreset(draft, 'all');
+    expect(other.fields).toBeUndefined();
+    expect(draftFieldSummary(other, template)).toEqual(
+      presetFieldSummary('all', S.POUR_OVER, template),
     );
-    expect(fieldNameKey('pressure_profile', S.FULL_IMMERSION)).toBe(
-      'PREPARATION_FORM_FIELD_PRESSURE_PROFILE',
+  });
+
+  it('keeps following the preset when the page of the fields closes unchanged', () => {
+    const own = savedPreparation(
+      newPreparationDraft(T.V60, 'V60'),
+      storedPreparation(''),
+      template,
     );
-    expect(fieldNameKey('coffee_blooming_time', S.POUR_OVER)).toBe(
-      'PREPARATION_FORM_FIELD_COFFEE_BLOOMING_TIME',
+    const draft = withOwnFields(
+      newPreparationDraft(T.V60, 'V60'),
+      own,
+      ownFieldsOf(own),
+    );
+
+    expect(draft.fields).toBeUndefined();
+    // So another style still gets the fields the preset has for it.
+    const espresso = { ...draft, style_type: S.ESPRESSO };
+    expect(draftFieldSummary(espresso, template)).toEqual(
+      presetFieldSummary('minimal', S.ESPRESSO, template),
+    );
+  });
+
+  it('takes only the fields of the method from their page, as a copy', () => {
+    const own = savedPreparation(
+      newPreparationDraft(T.V60, 'V60'),
+      storedPreparation(''),
+      template,
+    );
+    const opened = ownFieldsOf(own);
+    own.name = 'changed elsewhere';
+    own.manage_parameters.rating = !own.manage_parameters.rating;
+
+    const draft = withOwnFields(newPreparationDraft(T.V60, 'V60'), own, opened);
+    own.manage_parameters.tds = true;
+
+    expect(draft.name).toBe('V60');
+    expect(draft.fields?.manage_parameters.tds).toBeFalse();
+    expect(opened.manage_parameters.rating).not.toBe(
+      own.manage_parameters.rating,
+    );
+    expect(Object.keys(draft.fields).sort()).toEqual(
+      [
+        'brew_order',
+        'default_last_coffee_parameters',
+        'manage_parameters',
+        'repeat_coffee_parameters',
+        'use_custom_parameters',
+        'visible_list_view_parameters',
+      ].sort(),
     );
   });
 });
 
 describe('toolChips', () => {
-  it('shows the tools of the method, the current ones pressed, then the suggestions', () => {
+  it('shows the tools of the method, the current ones pressed; suggestions have their own line', () => {
     const tools = [tool('Paper', 'a'), tool('Cloth', 'b', true)];
 
-    expect(toolChips(tools, ['Melodrip'])).toEqual([
+    expect(toolChips(tools)).toEqual([
       { name: 'Paper', pressed: true },
       { name: 'Cloth', pressed: false },
-      { name: 'Melodrip', pressed: false },
     ]);
   });
 });

@@ -19,36 +19,41 @@ import {
   IonItem,
   IonList,
   IonModalToken,
+  IonSearchbar,
   IonTitle,
   IonToolbar,
   ModalController,
-  PopoverController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   add,
   archiveOutline,
+  arrowUndoOutline,
   chevronBackOutline,
   ellipsisHorizontal,
+  pencilOutline,
+  trashOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import {
-  ActionsPopoverComponent,
-  popoverAction,
-  popoverDivider,
-  popoverHeader,
-} from '../../../components/actions-popover/actions-popover.component';
+  ActionSheetComponent,
+  sheetGroupsOf,
+} from '../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
+import { SEARCH_FROM } from '../../../data/search';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
+import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   PreparationRole,
@@ -56,7 +61,10 @@ import {
 } from '../../../stores/preparations/preparation-action-rules';
 import { PreparationActionRunner } from '../../../stores/preparations/preparation-action-runner';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
-import { toolUses } from '../../../stores/preparations/preparation-rules';
+import {
+  toolsMatching,
+  toolUses,
+} from '../../../stores/preparations/preparation-rules';
 import {
   PreparationStore,
   toLegacyPreparation,
@@ -67,7 +75,8 @@ type Tool = DeepReadonly<IPreparationTool>;
 
 /**
  * "Accessories" of a stored method (V4 K09): its accessories with their
- * brews, the archived ones behind a row, their order, and a new one. A row
+ * brews, the archived ones behind a row, their order, and a new one; from 9
+ * accessories on a search, which finds them in every state. A row
  * opens the sheet that renames its accessory; its "More" also archives,
  * brings back or deletes it, with Undo. All of it is stored at once.
  */
@@ -78,6 +87,7 @@ type Tool = DeepReadonly<IPreparationTool>;
   imports: [
     NgTemplateOutlet,
     TranslatePipe,
+    PluralKeyPipe,
     IonButton,
     IonButtons,
     IonContent,
@@ -85,6 +95,7 @@ type Tool = DeepReadonly<IPreparationTool>;
     IonIcon,
     IonItem,
     IonList,
+    IonSearchbar,
     IonTitle,
     IonToolbar,
   ],
@@ -103,7 +114,6 @@ export class PreparationToolsComponent {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
   private readonly runner = inject(PreparationActionRunner);
-  private readonly popoverController = inject(PopoverController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -113,6 +123,7 @@ export class PreparationToolsComponent {
   public readonly uuid = input.required<string>();
 
   protected readonly archiveOpen = signal(false);
+  protected readonly query = signal('');
   private readonly preparation = computed(() =>
     this.preparations
       .entries()
@@ -133,13 +144,16 @@ export class PreparationToolsComponent {
       .map((tool) => {
         const count = this.uses().get(tool.config.uuid) ?? 0;
         const brews = this.translate.instant(
-          count === 1
-            ? 'PREPARATION_FORM_TOOLS_PAGE_BREWS_ONE'
-            : 'PREPARATION_FORM_TOOLS_PAGE_BREWS',
+          pluralKey(
+            'PREPARATION_FORM_TOOLS_PAGE_BREWS',
+            count,
+            this.translate.getCurrentLang() ?? 'en',
+          ),
           { count },
         ) as string;
         return {
           tool,
+          name: tool.name,
           brews,
           say: this.translate.instant('PREPARATION_FORM_TOOLS_PAGE_ROW', {
             name: tool.name,
@@ -151,40 +165,64 @@ export class PreparationToolsComponent {
         };
       }),
   );
+  protected readonly searchable = computed(
+    () => this.rows().length >= SEARCH_FROM,
+  );
+  protected readonly searchText = computed(() =>
+    this.searchable() ? this.query().trim() : '',
+  );
+  /** The rows found; while searching the archived hits show as well. */
+  protected readonly found = computed(() =>
+    toolsMatching(this.rows(), this.searchText()),
+  );
+  protected readonly archiveShown = computed(
+    () => this.archiveOpen() || this.searchText() !== '',
+  );
   protected readonly current = computed(() =>
-    this.rows().filter((row) => !row.tool.archived),
+    this.found().filter((row) => !row.tool.archived),
   );
   protected readonly archived = computed(() =>
-    this.rows().filter((row) => row.tool.archived),
+    this.found().filter((row) => row.tool.archived),
   );
 
   public constructor() {
-    addIcons({ add, archiveOutline, chevronBackOutline, ellipsisHorizontal });
+    addIcons({
+      add,
+      archiveOutline,
+      arrowUndoOutline,
+      chevronBackOutline,
+      ellipsisHorizontal,
+      pencilOutline,
+      trashOutline,
+    });
+    announceHits(
+      () => this.query(),
+      () => {
+        const query = this.searchText();
+        if (query === '') {
+          return undefined;
+        }
+        const count = this.found().length;
+        return count === 0
+          ? (this.translate.instant('PREPARATION_FORM_TOOLS_SEARCH_NONE', {
+              query,
+            }) as string)
+          : hitsText(this.translate, count);
+      },
+    );
   }
 
   protected async back(): Promise<void> {
     await this.hostModal?.dismiss(undefined, 'closed');
   }
 
-  /** The menu of "More" on a row, and the entry chosen carried out. */
-  protected async more(tool: Tool, event: Event): Promise<void> {
-    const groups = toolMenu(tool);
-    const role = await ActionsPopoverComponent.pick(this.modalController, {
-      id: 'preparation-tool-popover-actions',
-      openedBy: event,
-      anchor:
-        event.currentTarget instanceof Element
-          ? { element: event.currentTarget, popovers: this.popoverController }
-          : undefined,
-      items: [
-        popoverHeader({ translationKey: tool.name }),
-        ...groups.flatMap((group, index) => [
-          ...(index > 0 ? [popoverDivider()] : []),
-          ...group.map((entry) => popoverAction(entry)),
-        ]),
-      ],
-      breakpoints: [0, 0.5, 1],
-      initialBreakpoint: 0.5,
+  /** The sheet of "…" on a row, and the entry chosen carried out. */
+  protected async more(tool: Tool): Promise<void> {
+    const role = await ActionSheetComponent.pick(this.modalController, {
+      id: 'preparation-tool-actions',
+      title: tool.name,
+      groups: signal(sheetGroupsOf(toolMenu(tool), String)),
+      tablet: this.tabletLayout.tablet(),
     });
     const uuid = this.uuid();
     switch (role as PreparationRole | undefined) {

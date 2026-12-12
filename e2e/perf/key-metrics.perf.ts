@@ -83,8 +83,8 @@ const PAGES: Record<
     content: () => ({ selector: 'beans bean-information' }),
   },
   preparations: {
-    tab: 'Methods',
-    profile: /^Preparation methods/,
+    tab: 'Preparations',
+    profile: /^Preparations/,
     content: () => ({ selector: 'preparation app-preparation-card' }),
   },
   mills: {

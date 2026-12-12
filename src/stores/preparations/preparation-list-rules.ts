@@ -178,8 +178,6 @@ export type ListRow<P> =
       readonly kind: 'card';
       readonly key: string;
       readonly item: P;
-      /** The first card names the gestures. */
-      readonly first: boolean;
     }
   | {
       readonly kind: 'archiveHead';
@@ -214,11 +212,10 @@ export function listRows<P extends ListItem>(
   state: PreparationListState,
   archive: boolean,
 ): ListRow<P>[] {
-  const card = (item: P, index: number): ListRow<P> => ({
+  const card = (item: P): ListRow<P> => ({
     kind: 'card',
     key: item.config.uuid,
     item,
-    first: index === 0,
   });
   const rows = list.items.map(card);
   if (!archive) {
@@ -230,11 +227,7 @@ export function listRows<P extends ListItem>(
       key: 'archive-head',
       count: list.archiveHits.length,
     };
-    return [
-      ...rows,
-      head,
-      ...list.archiveHits.map((item) => card(item, rows.length + 1)),
-    ];
+    return [...rows, head, ...list.archiveHits.map(card)];
   }
   return showsArchiveRow(state, list.counts)
     ? [

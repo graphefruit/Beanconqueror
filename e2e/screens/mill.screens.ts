@@ -4,7 +4,7 @@ import { expect, test } from '../fixtures';
 import { BEAN_TEST_NOW, dialogsClosed } from '../support/beans';
 import { openAddBrew } from '../support/brew-form';
 import {
-  archiveChip,
+  archiveRow,
   createMillDataSet,
   millAction,
   millBarAction,
@@ -77,12 +77,12 @@ test('grinder page and dialogs', async ({ page }) => {
   await shot(page, 'delete-sheet');
   await closeDialog(page);
 
-  await millAction(page, MILLS.hand, 'Show brews · 5');
+  await millAction(page, MILLS.hand, 'Show brews, 5');
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   await shot(page, 'show-brews');
   await closeDialog(page);
 
-  await archiveChip(page).click();
+  await archiveRow(page).click();
   await shot(page, 'list-archive');
 });
 

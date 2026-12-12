@@ -108,6 +108,24 @@ describe('millGrindStats', () => {
     expect(stats.rows[0].best?.grind).toBe(21);
   });
 
+  it('names bean and preparation of each best brew, also of one not the best of its row', () => {
+    const brews = [
+      brew({ at: 1, grind: '20', rating: 5 }),
+      brew({ at: 2, grind: '21', rating: 4 }),
+      brew({ at: 3, grind: '22', rating: 3, bean: 'kenia', prep: 'aero' }),
+    ];
+
+    const stats = millGrindStats(brews, mill(CLICKS));
+
+    expect(
+      stats.bestBrews.map((best) => [best.bean, best.preparation]),
+    ).toEqual([
+      ['guji', 'v60'],
+      ['guji', 'v60'],
+      ['kenia', 'aero'],
+    ]);
+  });
+
   it('has no best brew without a trophy or a rating', () => {
     const stats = millGrindStats([brew({ at: 1, grind: '24' })], mill(CLICKS));
 

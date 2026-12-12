@@ -10,9 +10,11 @@ import {
   preparationForm,
   preparationNames,
   PREPARATIONS,
+  seededPreparation,
   startWithPreparations,
   storedPreparations,
   toolChips,
+  toolSuggestions,
 } from './support/preparations';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
@@ -29,12 +31,12 @@ interface StoredParameters {
   default_last_coffee_parameters: Record<string, boolean>;
 }
 
-const grid = (page: Page) => dialogTitled(page, 'New method');
+const grid = (page: Page) => dialogTitled(page, 'New preparation');
 
 async function openTypes(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Add preparation method' }).click();
+  await page.getByRole('button', { name: 'Add preparation' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'New method' }),
+    page.getByRole('heading', { level: 1, name: 'New preparation' }),
   ).toBeVisible();
 }
 
@@ -69,7 +71,7 @@ test('the type grid shows the types in their groups, the machines with how they 
   const own = grid(page)
     .getByRole('group', { name: 'Pot & machine' })
     .getByRole('button');
-  await expect(own.last()).toHaveAccessibleName('Own method');
+  await expect(own.last()).toHaveAccessibleName('Own preparation');
 
   // The search keeps the types a word of whose name starts with it.
   await page
@@ -96,6 +98,9 @@ test('a known type is added with its name, style, accessories and the fields of 
   page,
 }) => {
   const data = createPreparationDataSet();
+  // The metal filter hangs first on the V60, the paper filter made more brews.
+  const v60 = seededPreparation(data, PREPARATIONS.v60);
+  v60.tools = [...v60.tools].reverse();
   await startWithPreparations(page, data);
 
   await chooseType(page, 'Chemex');
@@ -106,30 +111,37 @@ test('a known type is added with its name, style, accessories and the fields of 
   await expect(
     preparationForm(page).getByRole('button', { name: /^Style, / }),
   ).toHaveAccessibleName('Style, Pourover');
-  // The tools of the pour-over V60 are offered, not chosen.
-  expect(await toolChips(page)).toEqual(['Paper filter', 'Metal filter']);
+  // The tools of the pour-over V60 are suggested, the most brewed first.
+  await expect.poll(() => toolChips(page)).toEqual([]);
+  await expect(
+    preparationForm(page).getByRole('group', {
+      name: 'Suggestions for Chemex',
+    }),
+  ).toBeVisible();
+  await expect
+    .poll(() => toolSuggestions(page))
+    .toEqual(['Add Paper filter', 'Add Metal filter']);
   await expect(
     preparationForm(page).getByRole('radio', {
-      name: /^The essentials, 8 fields: /,
+      name: 'The essentials, 10 fields',
     }),
   ).toBeChecked();
 
   await preparationForm(page)
-    .getByRole('button', { name: 'Paper filter' })
+    .getByRole('button', { name: 'Add Paper filter' })
     .click();
+  await expect(
+    preparationForm(page).getByRole('button', { name: 'Paper filter' }),
+  ).toBeFocused();
   await addToolInForm(page, 'Cloth');
-  // The tools of the method first, then the suggestions.
-  expect(await toolChips(page)).toEqual([
-    'Paper filter ✓',
-    'Cloth ✓',
-    'Metal filter',
-  ]);
+  await expect
+    .poll(() => toolChips(page))
+    .toEqual(['Paper filter ✓', 'Cloth ✓']);
+  await expect.poll(() => toolSuggestions(page)).toEqual(['Add Metal filter']);
   await formName(page).fill('Chemex 6 cups');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await expect(
-    toast(page, 'Preparation method added successfully'),
-  ).toBeVisible();
+  await expect(toast(page, 'Preparation added successfully')).toBeVisible();
   await dialogsClosed(page);
   // Unused, so after the used ones, by name.
   await expect
@@ -217,7 +229,7 @@ test('an own method needs a name; closing without changes adds nothing', async (
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);
 
-  await chooseType(page, 'Own method');
+  await chooseType(page, 'Own preparation');
   await expect(formName(page)).toHaveValue('');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(formName(page)).toHaveAttribute('aria-invalid', 'true');
@@ -243,7 +255,7 @@ test('an own method needs a name; closing without changes adds nothing', async (
   await chooseType(page, 'Chemex');
   await preparationForm(page).getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
-  expect(await storedPreparations(page)).toHaveLength(5);
+  await expect.poll(() => storedPreparations(page)).toHaveLength(5);
 });
 
 test('a machine goes on with connecting it after "Next: connect"', async ({

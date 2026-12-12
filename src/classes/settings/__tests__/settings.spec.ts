@@ -293,4 +293,32 @@ describe('Settings', () => {
     );
     expect(settings.graph_colors.pressure.active.light).toBe('#ff00ff');
   });
+
+  describe('lag of the brew by weight webhook', () => {
+    it('starts a new installation at half a second', () => {
+      expect(new Settings().brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+    });
+
+    it('starts settings saved before the webhook at half a second', () => {
+      const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
+      Reflect.deleteProperty(stored, 'brew_by_weight_webhook');
+      const settings = new Settings();
+
+      settings.initializeByObject(stored);
+
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+    });
+
+    for (const lag of [0, 0.65]) {
+      it(`keeps a stored lag of ${lag} s`, () => {
+        const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
+        stored.brew_by_weight_webhook.learnedLagTime = lag;
+        const settings = new Settings();
+
+        settings.initializeByObject(stored);
+
+        expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(lag);
+      });
+    }
+  });
 });

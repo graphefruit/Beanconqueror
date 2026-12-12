@@ -152,7 +152,7 @@ export async function pickMethod(
   name: string,
   radioName?: string,
 ): Promise<void> {
-  const select = page.getByRole('button', { name: /^Preparation method, / });
+  const select = page.getByRole('button', { name: /^Preparation, / });
   const radio = page.getByRole('radio', {
     name: new RegExp(
       `^${radioName ? escapeRegExp(radioName) : `${escapeRegExp(name)}(, connected to .+)?`} Last used: `,
@@ -174,7 +174,7 @@ export async function expectMethodChosen(
   name: string,
 ): Promise<void> {
   await expect(
-    page.getByRole('button', { name: `Preparation method, ${name}` }),
+    page.getByRole('button', { name: `Preparation, ${name}` }),
   ).toBeVisible();
   // Only the brew form is left.
   await expect(page.getByRole('dialog')).toHaveCount(1);
