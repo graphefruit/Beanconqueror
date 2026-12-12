@@ -45,18 +45,6 @@ class HostComponent {
   }
 }
 
-@Component({
-  imports: [StepperComponent],
-  template: `<app-stepper
-      label="Drehzahl von"
-      [value]="500"
-      [min]="0"
-      [max]="5000"
-    />
-    <app-stepper label="Drehzahl bis" [value]="1500" [min]="0" [max]="5000" />`,
-})
-class WithoutIdsComponent {}
-
 describe('StepperComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let deviceLanguage: jasmine.Spy<() => string>;
@@ -142,16 +130,25 @@ describe('StepperComponent', () => {
     );
   });
 
-  it('gives its field no id unless asked, so no two fields share "null"', async () => {
-    const without = TestBed.createComponent(WithoutIdsComponent);
-    await without.whenStable();
-    const fields = [
-      ...(without.nativeElement as HTMLElement).querySelectorAll('input'),
-    ];
-    expect(fields.length).toBe(2);
-    for (const input of fields) {
-      expect(input.hasAttribute('id')).toBeFalse();
-    }
+  it('gives the field no id without one', async () => {
+    @Component({
+      imports: [StepperComponent],
+      template: `<app-stepper
+        label="Drehzahl"
+        [value]="1500"
+        [min]="0"
+        [max]="3000"
+      />`,
+    })
+    class WithoutId {}
+    const plain = TestBed.createComponent(WithoutId);
+    await plain.whenStable();
+
+    expect(
+      (plain.nativeElement as HTMLElement)
+        .querySelector('input')
+        ?.hasAttribute('id'),
+    ).toBeFalse();
   });
 
   it('is operated in the order −, value, + with native buttons', () => {
