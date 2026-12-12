@@ -15,7 +15,10 @@
  */
 import type uPlot from 'uplot';
 
-import { measureTextScale } from '../../../classes/angular/text-scale';
+import {
+  ANDROID_TEXT_ZOOM_EVENT,
+  measureTextScale,
+} from '../../../classes/angular/text-scale';
 import { readableLine } from '../../../services/graphHelper/line-contrast';
 import {
   extentOf,
@@ -288,6 +291,7 @@ export class UplotRenderer implements BrewChartPort {
     this.opts = opts;
     this.dark = opts.dark;
     document.addEventListener('resume', this.onResume);
+    window.addEventListener(ANDROID_TEXT_ZOOM_EVENT, this.onResume);
     this.structureDirty = true;
     this.scheduleFrame();
   }
@@ -389,7 +393,8 @@ export class UplotRenderer implements BrewChartPort {
 
   /**
    * A graph of fixed size gets no resize when the user changes the text size
-   * outside the app, so it looks again when the app comes back.
+   * outside the app, so it looks again when the app comes back or Android
+   * passes on the new size.
    */
   private readonly onResume = (): void => {
     if (this.textScaleChanged()) {
@@ -481,6 +486,7 @@ export class UplotRenderer implements BrewChartPort {
   public destroy(): void {
     this.destroyed = true;
     document.removeEventListener('resume', this.onResume);
+    window.removeEventListener(ANDROID_TEXT_ZOOM_EVENT, this.onResume);
     this.unwatchBuffers();
     if (this.frameHandle !== null) {
       this.cancelFrame(this.frameHandle);

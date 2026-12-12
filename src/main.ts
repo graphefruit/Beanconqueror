@@ -21,6 +21,7 @@ import { provideAppStorage } from './classes/angular/app-storage';
 import { changeDetectionProviders } from './classes/angular/check-no-changes';
 import { provideErrorReporting } from './classes/angular/error-reporting';
 import { showStartFailure } from './classes/angular/start-failure';
+import { followAndroidTextZoom } from './classes/angular/text-scale';
 import { environment } from './environments/environment';
 import { AttachmentManifestService } from './services/attachmentManifest/attachment-manifest.service';
 import { PHOTO_REFERENCES } from './services/attachmentManifest/photo-references';
@@ -29,6 +30,8 @@ import { NonEmptyTranslateLoader } from './services/translate/non-empty-translat
 if (environment.production) {
   enableProdMode();
 }
+
+followAndroidTextZoom(window);
 
 bootstrapApplication(AppComponent, {
   providers: [

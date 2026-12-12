@@ -1,4 +1,3 @@
-/* stylelint-disable declaration-property-unit-disallowed-list -- Brew form card: its text is still sized in px on purpose. */
 :host {
   .brew-title {
     white-space: nowrap;
@@ -8,8 +7,8 @@
   ion-item {
     margin-left: 16px;
     margin-right: 0px;
-    line-height: 12px;
-    font-size: 12px;
+    line-height: 1;
+    font-size: var(--bq-type-micro);
   }
   ion-card-content {
     background: var(--ion-color-light);
