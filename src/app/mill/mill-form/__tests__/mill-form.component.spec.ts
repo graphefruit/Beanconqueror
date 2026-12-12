@@ -144,7 +144,7 @@ describe('MillFormComponent', () => {
     expect(trackEvent).toHaveBeenCalledWith('MILL', 'ADD');
   });
 
-  it('gives the scale the model and the stored kind, and shows the brews that do not fit over the form', async () => {
+  it('gives the scale the model, and shows the brews that do not fit over the form', async () => {
     show({
       ...MILL,
       model: 'bookoo-motto-80',
@@ -153,7 +153,6 @@ describe('MillFormComponent', () => {
     const scale = fixture.debugElement.query(
       (node) => node.name === 'app-mill-scale',
     );
-    expect(scale.properties['storedKind']).toBe('micron');
     expect(scale.properties['model']?.scale.kind).toBe('micron');
 
     scale.triggerEventHandler('showUnfit');

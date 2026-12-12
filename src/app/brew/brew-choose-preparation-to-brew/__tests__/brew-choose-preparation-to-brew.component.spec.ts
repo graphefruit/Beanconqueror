@@ -110,7 +110,8 @@ describe('BrewChoosePreparationToBrewComponent', () => {
     brews.change([...brews.entries, brew('unused', 900)]);
     await fixture.whenStable();
 
-    expect(names()[3]).toBe(`UNUSED (Last used: ${day(900)} )`);
+    // Now used last, it moves to the top.
+    expect(names()[0]).toBe(`UNUSED (Last used: ${day(900)} )`);
   });
 
   it('hands back the method chosen with the keyboard', () => {
@@ -129,6 +130,18 @@ describe('BrewChoosePreparationToBrewComponent', () => {
     ).preparation;
     expect(JSON.parse(JSON.stringify(chosen))).toEqual(methods[1]);
     expect(chosen).not.toBe(methods[1] as unknown as Preparation);
+  });
+
+  it('lists the methods as the method list does: last used first without a stored sort', async () => {
+    stored.set([methods[3], methods[1], methods[2], methods[0]]);
+    await fixture.whenStable();
+
+    expect(names().map((name) => name.split(' ')[0])).toEqual([
+      'V60',
+      'ESPRESSO',
+      'BROKEN',
+      'UNUSED',
+    ]);
   });
 
   it('follows the stored methods: archived ones leave, the list sort applies', async () => {

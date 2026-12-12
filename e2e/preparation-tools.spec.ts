@@ -350,7 +350,8 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
     .getByRole('button', { name: 'Add brew' })
     .filter({ visible: true })
     .click();
-  // First by language; its own parameters leave the tools out.
+  // Its own parameters leave the tools out.
+  await chooseInBrewSelect(page, 'Preparation', PREPARATIONS.jebena);
   await expect(
     page.getByRole('button', { name: /^Preparation, / }),
   ).toHaveAccessibleName(`Preparation, ${PREPARATIONS.jebena}`);
@@ -378,9 +379,11 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
     TOOLS.metal,
   ]);
   // The search narrows the tools of the tab.
-  await chooser.getByRole('searchbox', { name: 'Search tools' }).fill('metal');
+  await chooser
+    .getByRole('searchbox', { name: 'Search accessories' })
+    .fill('metal');
   await expect(chooser.locator('.choice-label')).toHaveText([TOOLS.metal]);
-  await chooser.getByRole('searchbox', { name: 'Search tools' }).fill('');
+  await chooser.getByRole('searchbox', { name: 'Search accessories' }).fill('');
   await expect(chooser.locator('.choice-label')).toHaveText([
     TOOLS.paper,
     TOOLS.metal,

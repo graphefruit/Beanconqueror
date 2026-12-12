@@ -130,6 +130,27 @@ describe('StepperComponent', () => {
     );
   });
 
+  it('gives the field no id without one', async () => {
+    @Component({
+      imports: [StepperComponent],
+      template: `<app-stepper
+        label="Drehzahl"
+        [value]="1500"
+        [min]="0"
+        [max]="3000"
+      />`,
+    })
+    class WithoutId {}
+    const plain = TestBed.createComponent(WithoutId);
+    await plain.whenStable();
+
+    expect(
+      (plain.nativeElement as HTMLElement)
+        .querySelector('input')
+        ?.hasAttribute('id'),
+    ).toBeFalse();
+  });
+
   it('is operated in the order −, value, + with native buttons', () => {
     const order = [...element().querySelectorAll('button, input')].map(
       (control) => control.tagName,

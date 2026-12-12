@@ -66,7 +66,13 @@ describe('PreparationCustomParametersComponent', () => {
         { provide: UISettingsStorage, useValue: {} },
         {
           provide: SettingsStore,
-          useValue: { settings: () => ({ brew_order: settingsOrder }) },
+          useValue: {
+            settings: () => ({
+              brew_order: settingsOrder,
+              manage_parameters: { brew_time: true },
+              default_last_coffee_parameters: {},
+            }),
+          },
         },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         {
@@ -98,7 +104,7 @@ describe('PreparationCustomParametersComponent', () => {
     return { fixture, element, tabs, dialog: fixture.componentInstance };
   }
 
-  it('is named "Fields and hints" and shows the fields only with custom parameters', async () => {
+  it('is named "Fields and hints" and offers the tabs only with custom parameters', async () => {
     const { element, tabs } = await render(storedMethod(false));
 
     // A redesigned page: its head and switches are the building blocks.
@@ -113,6 +119,33 @@ describe('PreparationCustomParametersComponent', () => {
       en.ENABLE_PREPARATION_CUSTOM_PARAMETERS,
     );
     expect(tabs()).toEqual([]);
+  });
+
+  it('shows the fields of the template, read only, while the method follows it', async () => {
+    const { fixture, dialog } = await render(storedMethod(false));
+    const preview = fixture.debugElement.query(
+      By.directive(BrewFieldPreviewComponent),
+    )?.componentInstance as BrewFieldPreviewComponent | undefined;
+
+    expect(
+      fixture.debugElement.query(By.directive(BrewFieldListComponent)),
+    ).toBeNull();
+    expect(preview?.data()).toBe(dialog.data);
+    expect(preview?.template()).toEqual(
+      jasmine.objectContaining({ brew_order: settingsOrder }),
+    );
+  });
+
+  it('shows the template beside the switch on a wide tablet', async () => {
+    split.set(true);
+    const { fixture } = await render(storedMethod(false));
+
+    expect(
+      fixture.debugElement.query(By.directive(BrewFieldListComponent)),
+    ).toBeNull();
+    expect(
+      fixture.debugElement.query(By.directive(BrewFieldPreviewComponent)),
+    ).not.toBeNull();
   });
 
   it('shows the one list of fields or its preview', async () => {

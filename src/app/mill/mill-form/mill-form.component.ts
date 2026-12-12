@@ -265,10 +265,6 @@ export class MillFormComponent implements OnInit {
       ? { name: preset.name, scale: preset.grind_scale }
       : undefined;
   });
-  protected readonly storedKind = computed(() => {
-    const mill = this.mill();
-    return mill ? grindScaleOf(mill).kind : undefined;
-  });
   protected readonly modelName = computed(
     () =>
       modelPreset(this.draft().model)?.name ??

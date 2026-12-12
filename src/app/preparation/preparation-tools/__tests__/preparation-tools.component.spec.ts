@@ -4,6 +4,7 @@ import '../../../../services/uiPreparationHelper';
 
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import {
   AlertController,
@@ -20,6 +21,7 @@ import {
   ActionSheetOptions,
 } from '../../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../../components/ui/delete-sheet/delete-sheet.component';
+import { SearchbarNameDirective } from '../../../../directive/searchbar-name.directive';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { HITS_ANNOUNCE_DELAY_MS } from '../../../../services/a11y/announce-hits';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -167,6 +169,12 @@ describe('PreparationToolsComponent', () => {
       element().querySelector<HTMLIonSearchbarElement>('ion-searchbar');
     expect(search).not.toBeNull();
     expect(search.placeholder).toBe('Search');
+    expect(
+      fixture.debugElement
+        .query(By.directive(SearchbarNameDirective))
+        ?.injector.get(SearchbarNameDirective)
+        .searchName(),
+    ).toBe('Search accessories');
 
     search.dispatchEvent(
       new CustomEvent('ionInput', { detail: { value: 'filter 1' } }),

@@ -171,6 +171,56 @@ describe('BrewFieldPreviewComponent', () => {
     ]);
   });
 
+  it('shows the fields of the template for a method without its own, and says so', async () => {
+    const preparation = method();
+    preparation.use_custom_parameters = false;
+    // The template has the note and the water, its last brew presets the water.
+    const template = method();
+    template.manage_parameters.grind_size = false;
+    template.manage_parameters.note = true;
+    template.manage_parameters.water = true;
+    template.manage_parameters.set_last_coffee_brew = true;
+    for (const key of BREW_ORDER_FIELDS) {
+      (
+        template.default_last_coffee_parameters as unknown as Record<
+          string,
+          boolean
+        >
+      )[key] = key === 'water';
+    }
+    const fixture = TestBed.createComponent(BrewFieldPreviewComponent);
+    fixture.componentRef.setInput('data', preparation);
+    fixture.componentRef.setInput('template', template);
+    await fixture.whenStable();
+
+    expect(texts(fixture, '.from')).toEqual([
+      `Felder wie in der Vorlage. Zum Ändern „${de.ENABLE_PREPARATION_CUSTOM_PARAMETERS}“ einschalten.`,
+    ]);
+    const labels = texts(fixture, '.field .label');
+    expect(labels).toContain(de.BREW_DATA_NOTES);
+    expect(labels).toContain(de.BREW_DATA_WATER);
+    expect(labels).not.toContain(de.BREW_DATA_GRIND_SIZE);
+    expect(texts(fixture, '.field .visually-hidden')).toContain(
+      `${de.BREW_DATA_WATER}: Volvic, vorbelegt`,
+    );
+    // The method stays the one of the preview.
+    expect(texts(fixture, '.field .value')).toContain('V60 02');
+  });
+
+  it('shows its own fields for a method with them, though a template is given', async () => {
+    const preparation = method();
+    preparation.use_custom_parameters = true;
+    const template = method();
+    template.manage_parameters.note = true;
+    const fixture = TestBed.createComponent(BrewFieldPreviewComponent);
+    fixture.componentRef.setInput('data', preparation);
+    fixture.componentRef.setInput('template', template);
+    await fixture.whenStable();
+
+    expect(texts(fixture, '.from')).toEqual([]);
+    expect(texts(fixture, '.field .label')).not.toContain(de.BREW_DATA_NOTES);
+  });
+
   it('follows a change of the method it is told of', async () => {
     const preparation = method();
     const fixture = await render(preparation);

@@ -29,7 +29,9 @@ ion-footer .bq-btnline {
   width: 100%;
   min-height: var(--bq-touch-target);
   padding: 0 var(--bq-space-2) 0 var(--bq-card-pad);
-  border: 0;
+  // Framed like the fields below it (.bq-field).
+  box-sizing: border-box;
+  border: var(--bq-field-border-width) solid var(--bq-border-strong);
   border-radius: var(--bq-radius-tile);
   background: var(--bq-surface-icon);
   color: var(--bq-text-primary);

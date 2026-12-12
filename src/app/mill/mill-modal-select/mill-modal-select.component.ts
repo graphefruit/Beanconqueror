@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -35,6 +36,7 @@ import { add, closeOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
+import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -57,6 +59,12 @@ import {
 } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 
+/** An ion-radio, which is a plain element until Ionic has loaded it. */
+interface TabbableRadio extends HTMLElement {
+  readonly value?: unknown;
+  setButtonTabindex?: (value: number) => Promise<void>;
+}
+
 /**
  * "Choose grinder" (V4 K10 frame 16): the grinders last used with the method
  * on top, below all others by use, a search from 9 grinders on, no tabs. One
@@ -73,6 +81,7 @@ import { MillStore } from '../../../stores/mills/mill.store';
     FormsModule,
     NgTemplateOutlet,
     AsyncImageComponent,
+    SearchbarNameDirective,
     TranslatePipe,
     IonHeader,
     IonToolbar,
@@ -277,6 +286,22 @@ export class MillModalSelectComponent {
           : hitsText(this.translate, count);
       },
     );
+    // Ionic picks the radio that takes Tab only when the value changes, so a
+    // search hiding the chosen row would leave no row in the tab order.
+    afterRenderEffect(() => {
+      this.groups();
+      const chosen = this.radioSelection();
+      const radios = [
+        ...this.host.nativeElement.querySelectorAll<TabbableRadio>(
+          'ion-radio-group ion-radio',
+        ),
+      ];
+      const tabbed =
+        radios.find((radio) => radio.value === chosen) ?? radios[0];
+      for (const radio of radios) {
+        void radio.setButtonTabindex?.(radio === tabbed ? 0 : -1);
+      }
+    });
   }
 
   /** Ionic calls it once the sheet is shown: the chosen row is in sight. */
@@ -354,8 +379,12 @@ export class MillModalSelectComponent {
     }
   }
 
+  /** The focus is on the row (ion-item), whose radio takes none. */
   protected pickByKey(event: KeyboardEvent): void {
-    const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
+    const target = event.target as HTMLElement | null;
+    const radio =
+      target?.closest('ion-radio') ??
+      target?.closest('ion-item')?.querySelector('ion-radio');
     if (radio && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       this.radioSelection.set(radio.value as string);

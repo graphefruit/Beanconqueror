@@ -418,7 +418,9 @@ export async function addToolInForm(page: Page, name: string): Promise<void> {
   const sheet = dialogTitled(page, 'Accessories');
   await sheet.getByText('New accessory').click();
   await sheet.getByRole('textbox', { name: 'New accessory' }).fill(name);
-  await sheet.getByRole('button', { name: 'New accessory' }).click();
+  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+  // The focus stays in the sheet, on the row of the value just added.
+  await expect(sheet.getByRole('checkbox', { name })).toBeFocused();
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toHaveCount(0);
 }
