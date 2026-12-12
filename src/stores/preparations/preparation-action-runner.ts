@@ -50,6 +50,7 @@ export class PreparationActionRunner {
   public readonly hidden = this.hiddenUuids.asReadonly();
 
   private readonly undoUi: DeleteWithUndoUi = {
+    showConfirm: (...question) => this.alert.showConfirm(...question),
     showMessage: (...message) => this.alert.showMessage(...message),
     withLoadingSpinner: (...run) => this.alert.withLoadingSpinner(...run),
     announceUndone: () => this.toast.announceUndone(),
@@ -84,29 +85,28 @@ export class PreparationActionRunner {
   }
 
   /**
-   * Deletes the method once Undo is gone, after a backup of all data. With
-   * brews it first asks `ask` (`deleteWithUndo`), which may archive instead.
-   * `hidden` is called once the method has left the lists.
+   * Deletes the method once Undo is gone, after a backup of all data. Without
+   * brews it asks the plain question first, with brews `ask`
+   * (`deleteWithUndo`), which may archive instead. `hidden` is called once
+   * the method has left the lists.
    */
-  public async delete(
+  public delete(
     preparation: PreparationRef,
     ask: (brews: number) => Promise<DeleteChoice>,
     hidden: () => void = () => undefined,
   ): Promise<UndoableDeletion> {
     const { uuid, name } = preparation;
     const brews = this.deletes.brewCount('preparation', uuid);
-    // `deleteWithUndo` backs up only before taking brews along.
-    if (brews === 0 && !(await this.backedUp())) {
-      return 'failed';
-    }
     return deleteWithUndo(this.undoUi, {
       dependents: brews,
+      name,
       dependentsNow: () => this.deletes.brewCount('preparation', uuid),
       ask: () => ask(brews),
       archiveInstead: async () => {
         await this.archive(preparation);
       },
       backup: () => this.backup.backupBeforeChange(),
+      backupAlways: true,
       hide: (hide) => {
         this.setHidden(uuid, hide);
         if (hide) {
@@ -153,7 +153,7 @@ export class PreparationActionRunner {
    * after a backup of all data. With brews (`brews` counts them as they are
    * then) it first asks `ask`, which may archive it instead.
    */
-  public async deleteTool(
+  public deleteTool(
     preparation: string,
     tool: Tool,
     brews: () => number,
@@ -161,9 +161,6 @@ export class PreparationActionRunner {
   ): Promise<UndoableDeletion> {
     const uuid = tool.config.uuid;
     const count = brews();
-    if (count === 0 && !(await this.backedUp())) {
-      return 'failed';
-    }
     return deleteWithUndo(this.undoUi, {
       dependents: count,
       dependentsNow: brews,
@@ -172,6 +169,7 @@ export class PreparationActionRunner {
         await this.archiveTool(preparation, tool, true);
       },
       backup: () => this.backup.backupBeforeChange(),
+      backupAlways: true,
       hide: (hide) => this.setHidden(uuid, hide),
       offerUndo: () =>
         this.toast.showUndoToast('PREPARATION_TOOL_DELETED_UNDO', {
@@ -189,22 +187,6 @@ export class PreparationActionRunner {
       },
       spinner: SPINNER,
     });
-  }
-
-  private async backedUp(): Promise<boolean> {
-    const done = await this.alert.withLoadingSpinner(
-      () => this.backup.backupBeforeChange(),
-      SPINNER,
-    );
-    if (!done) {
-      await this.alert.showMessage(
-        'DELETE_BACKUP_FAILED',
-        'CARE',
-        undefined,
-        true,
-      );
-    }
-    return done;
   }
 
   private async undoable(

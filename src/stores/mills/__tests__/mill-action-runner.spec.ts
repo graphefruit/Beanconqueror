@@ -22,6 +22,7 @@ describe('MillActionRunner', () => {
   let backup: jasmine.SpyObj<BackupCommands>;
   let toast: jasmine.SpyObj<UIToast>;
   let alert: jasmine.SpyObj<UIAlert>;
+  let answer: 'YES' | 'NO';
 
   function step<T = boolean>(name: string, result: T = true as T) {
     return () => {
@@ -34,6 +35,7 @@ describe('MillActionRunner', () => {
     steps = [];
     undo = false;
     brews = 0;
+    answer = 'YES';
     commands = jasmine.createSpyObj<MillCommands>('MillCommands', [
       'archive',
       'unarchive',
@@ -76,8 +78,13 @@ describe('MillActionRunner', () => {
     toast.announceUndone.and.callFake(() => steps.push('undone said'));
     alert = jasmine.createSpyObj<UIAlert>('UIAlert', [
       'showMessage',
+      'showConfirm',
       'withLoadingSpinner',
     ]);
+    alert.showConfirm.and.callFake((key, title, translate, params) => {
+      steps.push(`asked ${key} ${params?.name as string}`);
+      return Promise.resolve(answer);
+    });
     alert.showMessage.and.callFake((key) => {
       steps.push(`message ${key}`);
       return Promise.resolve();
@@ -154,7 +161,7 @@ describe('MillActionRunner', () => {
     ]);
   });
 
-  it('deletes a grinder without brews without asking, hidden while "Undo" is offered', async () => {
+  it('deletes a grinder without brews after the plain question, hidden while "Undo" is offered', async () => {
     const ask = jasmine.createSpy('ask');
     const gone = jasmine.createSpy('gone');
     toast.showUndoToast.and.callFake((key) => {
@@ -167,12 +174,26 @@ describe('MillActionRunner', () => {
     expect(ask).not.toHaveBeenCalled();
     expect(gone.calls.count()).toBe(1);
     expect(steps).toEqual([
+      'asked DELETE_NAMED_QUESTION Niche Zero',
       'track DELETE',
       'undo offered MILL_DELETED_UNDO, hidden true',
       'delete',
       'filters reset',
     ]);
     expect(runner.hidden().has('m1')).toBeFalse();
+  });
+
+  it('keeps a grinder without brews when the plain question is declined', async () => {
+    answer = 'NO';
+    const gone = jasmine.createSpy('gone');
+
+    expect(await runner.delete(NICHE, jasmine.createSpy('ask'), gone)).toBe(
+      'cancelled',
+    );
+
+    expect(steps).toEqual(['asked DELETE_NAMED_QUESTION Niche Zero']);
+    expect(gone).not.toHaveBeenCalled();
+    expect(deletes.deleteMill.calls.count()).toBe(0);
   });
 
   it('keeps a grinder a brew was saved with while "Undo" was offered', async () => {

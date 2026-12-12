@@ -1,4 +1,4 @@
-import type { UIAlert } from '../services/uiAlert';
+import type { ConfirmationDialogResult, UIAlert } from '../services/uiAlert';
 import type { UIToast } from '../services/uiToast';
 import type { Deletion } from './delete-commands';
 import type { TranslatedText } from './delete-rules';
@@ -70,6 +70,12 @@ export async function confirmAndDelete(
 
 /** What `deleteWithUndo` needs of the alerts and toasts. */
 export interface DeleteWithUndoUi {
+  showConfirm(
+    key: string,
+    title: string,
+    translate: true,
+    params: Record<string, unknown>,
+  ): Promise<ConfirmationDialogResult>;
   showMessage(
     key: string,
     title: string,
@@ -88,8 +94,10 @@ export type DeleteChoice = 'archive' | 'delete' | undefined;
  * cards that opt in use it; the others keep `confirmAndDelete`.
  */
 export interface UndoableDeleteFlow {
-  /** The brews the deletion takes along; without any there is no question. */
+  /** The brews the deletion takes along; without any only `name` is asked. */
   readonly dependents: number;
+  /** Without dependents the user is asked "Delete “name”?" first; unasked without a name. */
+  readonly name?: string;
   /**
    * The brews it would take along now. A brew saved while Undo is offered,
    * from a form that still offered the entry, is not deleted unasked: the
@@ -101,6 +109,8 @@ export interface UndoableDeleteFlow {
   readonly archiveInstead: () => Promise<void>;
   /** A backup of all data, before anything with dependents is deleted. */
   readonly backup: () => Promise<boolean>;
+  /** Backs up also before deleting an entry without dependents. */
+  readonly backupAlways?: boolean;
   /** Hides the entry while Undo is offered, or shows it again. */
   readonly hide: (hidden: boolean) => void;
   /** Offers Undo; resolves whether it was chosen. */
@@ -116,32 +126,53 @@ export type UndoableDeletion =
   'deleted' | 'undone' | 'archived' | 'cancelled' | 'failed';
 
 /**
+ * The question before deleting: with dependents the sheet, which may archive
+ * instead, without them the plain one. Resolves how it ended when the user
+ * did not agree.
+ */
+async function asked(
+  _ui: DeleteWithUndoUi,
+  _flow: UndoableDeleteFlow,
+): Promise<UndoableDeletion | undefined> {
+  if (_flow.dependents === 0) {
+    const agreed =
+      _flow.name === undefined ||
+      (await _ui.showConfirm('DELETE_NAMED_QUESTION', 'SURE_QUESTION', true, {
+        name: _flow.name,
+      })) === 'YES';
+    return agreed ? undefined : 'cancelled';
+  }
+  const choice = await _flow.ask();
+  if (choice === 'archive') {
+    await _flow.archiveInstead();
+    return 'archived';
+  }
+  return choice === 'delete' ? undefined : 'cancelled';
+}
+
+/**
  * Deletes after a time in which Undo is offered. Until then the entry is only
  * hidden: nothing is written, so an end of the app in that time keeps it.
  * With dependents, the user chooses between archiving and deleting first, and
  * all data is backed up before the first write; a failed backup stops it.
+ * Without them, the user is asked the plain question first.
  */
 export async function deleteWithUndo(
   _ui: DeleteWithUndoUi,
   _flow: UndoableDeleteFlow,
 ): Promise<UndoableDeletion> {
+  const backsUp = _flow.dependents > 0 || _flow.backupAlways === true;
   const spinner = <T>(action: () => Promise<T>): Promise<T> =>
-    _flow.dependents > 0 && _flow.spinner !== undefined
+    backsUp && _flow.spinner !== undefined
       ? _ui.withLoadingSpinner(action, _flow.spinner)
       : action();
-  if (_flow.dependents > 0) {
-    const choice = await _flow.ask();
-    if (choice === 'archive') {
-      await _flow.archiveInstead();
-      return 'archived';
-    }
-    if (choice !== 'delete') {
-      return 'cancelled';
-    }
-    if (!(await spinner(_flow.backup))) {
-      await _ui.showMessage('DELETE_BACKUP_FAILED', 'CARE', undefined, true);
-      return 'failed';
-    }
+  const declined = await asked(_ui, _flow);
+  if (declined !== undefined) {
+    return declined;
+  }
+  if (backsUp && !(await spinner(_flow.backup))) {
+    await _ui.showMessage('DELETE_BACKUP_FAILED', 'CARE', undefined, true);
+    return 'failed';
   }
   _flow.track?.();
   _flow.hide(true);

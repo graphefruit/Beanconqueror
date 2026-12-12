@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed } from './support/beans';
+import { answerDeleteQuestion, dialogsClosed } from './support/beans';
 import {
   cardAction,
   cardBarAction,
@@ -192,17 +192,13 @@ test('a vessel without brews is deleted after the plain question, with Undo', as
   page,
 }) => {
   await startWithVessels(page);
-  const question = page
-    .getByRole('alertdialog')
-    .filter({ hasText: `Delete “${VESSELS.mug}”?` });
 
   await cardAction(page, VESSELS.mug, 'Delete');
-  await question.getByRole('button', { name: 'No' }).click();
-  await dialogsClosed(page);
+  await answerDeleteQuestion(page, VESSELS.mug, 'No');
   expect(await listNames(page)).toContain(VESSELS.mug);
 
   await cardAction(page, VESSELS.mug, 'Delete');
-  await question.getByRole('button', { name: 'Yes' }).click();
+  await answerDeleteQuestion(page, VESSELS.mug, 'Yes');
   await expect(toast(page, `“${VESSELS.mug}” deleted`)).toBeVisible();
   expect(await listNames(page)).toEqual([VESSELS.carafe, VESSELS.typo]);
   await toastButton(page, `“${VESSELS.mug}” deleted`, 'Undo').click();
