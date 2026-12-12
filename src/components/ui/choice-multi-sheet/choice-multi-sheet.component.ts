@@ -8,6 +8,7 @@ import {
   linkedSignal,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 
 import {
@@ -115,20 +116,21 @@ export interface MultiChoiceResult {
               [placeholder]="'NAME' | translate"
               [value]="newName()"
               (ionInput)="newName.set($event.detail.value ?? '')"
-              (keyup.enter)="addNew()"
+              (keyup.enter)="add()"
               autocapitalize="sentences"
             />
             <ion-button
               slot="end"
               fill="clear"
-              [attr.aria-label]="addLabel()"
-              (click)="addNew()"
+              [attr.aria-label]="'ADD' | translate"
+              (click)="add()"
             >
               <ion-icon slot="icon-only" name="add" aria-hidden="true" />
             </ion-button>
           </ion-item>
         } @else {
           <ion-item
+            #newRow
             button
             detail="false"
             lines="none"
@@ -158,6 +160,7 @@ export interface MultiChoiceResult {
           @for (option of section.options; track option.value) {
             <ion-item lines="full">
               <ion-checkbox
+                #box
                 justify="start"
                 label-placement="end"
                 [checked]="option.checked"
@@ -195,6 +198,14 @@ export class ChoiceMultiSheetComponent {
   private readonly newField = viewChild('newField', {
     read: ElementRef<HTMLElement>,
   });
+  private readonly newRow = viewChild('newRow', {
+    read: ElementRef<HTMLElement>,
+  });
+  private readonly boxes = viewChildren('box', {
+    read: ElementRef<HTMLElement>,
+  });
+  /** What takes the focus once a value was added: its row, else "New …". */
+  private readonly focusAfterAdd = signal<{ value?: string } | null>(null);
   protected readonly picked = linkedSignal(() => [...this.chosen()]);
   /** Values added here, shown first among the chosen. */
   private readonly added = signal<string[]>([]);
@@ -253,6 +264,20 @@ export class ChoiceMultiSheetComponent {
         void focusControl(field);
       }
     });
+    afterRenderEffect(() => {
+      const added = this.focusAfterAdd();
+      if (!added) {
+        return;
+      }
+      this.focusAfterAdd.set(null);
+      const at = this.shown()
+        .flatMap((section) => section.options)
+        .findIndex((option) => option.value === added.value);
+      const target = this.boxes()[at] ?? this.newRow();
+      if (target) {
+        void focusControl(target.nativeElement);
+      }
+    });
   }
 
   protected toggle(value: string, checked: boolean): void {
@@ -267,20 +292,33 @@ export class ChoiceMultiSheetComponent {
     this.adding.set(true);
   }
 
-  /** Adds the typed name as chosen; a name already there is only chosen. */
-  protected addNew(): void {
+  /**
+   * Adds the typed name and keeps the focus in the sheet: on the row of the
+   * name, else (nothing typed, or hidden by the search) on "New …".
+   */
+  protected add(): void {
+    this.focusAfterAdd.set({ value: this.addNew() });
+  }
+
+  /**
+   * Adds the typed name as chosen; a name already there is only chosen.
+   * Returns the value chosen, if any.
+   */
+  private addNew(): string | undefined {
     const name = this.newName().trim();
-    if (name !== '') {
-      const known = this.all().find(
-        (value) => value.toLocaleLowerCase() === name.toLocaleLowerCase(),
-      );
-      if (known === undefined) {
-        this.added.update((added) => [...added, name]);
-      }
-      this.toggle(known ?? name, true);
-    }
     this.newName.set('');
     this.adding.set(false);
+    if (name === '') {
+      return undefined;
+    }
+    const known = this.all().find(
+      (value) => value.toLocaleLowerCase() === name.toLocaleLowerCase(),
+    );
+    if (known === undefined) {
+      this.added.update((added) => [...added, name]);
+    }
+    this.toggle(known ?? name, true);
+    return known ?? name;
   }
 
   /** A name typed but not yet added goes along as if added. */

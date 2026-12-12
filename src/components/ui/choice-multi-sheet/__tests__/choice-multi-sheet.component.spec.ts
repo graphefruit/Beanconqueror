@@ -100,9 +100,7 @@ describe('ChoiceMultiSheetComponent', () => {
         new CustomEvent('ionInput', { detail: { value: ' WDT ' } }),
       );
     host()
-      .querySelector<HTMLElement>(
-        'ion-item ion-button[aria-label="New accessory"]',
-      )
+      .querySelector<HTMLElement>('ion-item ion-button[aria-label="ADD"]')
       ?.click();
     fixture.detectChanges();
 
@@ -232,5 +230,68 @@ describe('ChoiceMultiSheetComponent', () => {
 
     expect(document.activeElement).toBe(native);
     native.remove();
+  });
+
+  /** Waits up to about three seconds for `done`, a frame at a time. */
+  async function frames(done: () => boolean): Promise<void> {
+    for (let frame = 0; frame < 180 && !done(); frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }
+
+  function typeNew(value: string): void {
+    host().querySelector<HTMLElement>('.new')?.click();
+    fixture.detectChanges();
+    host()
+      .querySelector('ion-input')
+      ?.dispatchEvent(new CustomEvent('ionInput', { detail: { value } }));
+  }
+
+  it('names the add button apart from the row for a new value', () => {
+    create(['Basket']);
+    host().querySelector<HTMLElement>('.new')?.click();
+    fixture.detectChanges();
+
+    const button = host().querySelector('ion-item ion-button');
+    expect(button?.getAttribute('aria-label')).toBe('ADD');
+  });
+
+  for (const how of ['the add button', 'Enter'] as const) {
+    it(`keeps the focus on the row of a value added with ${how}`, async () => {
+      create(['Basket', 'Leveler']);
+      typeNew(' WDT ');
+      if (how === 'Enter') {
+        host()
+          .querySelector('ion-input')
+          ?.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+      } else {
+        host().querySelector<HTMLElement>('ion-item ion-button')?.click();
+      }
+      fixture.detectChanges();
+      // Ionic does not load here: the box gets its setFocus by hand.
+      const box = checkboxes().find((each) =>
+        each.textContent?.includes('WDT'),
+      );
+      expect(box).toBeDefined();
+      const setFocus = jasmine.createSpy('setFocus').and.resolveTo();
+      Object.assign(box, { setFocus });
+
+      await frames(() => setFocus.calls.any());
+      expect(setFocus).toHaveBeenCalled();
+    });
+  }
+
+  it('keeps the focus on "New accessory" when no name was typed', async () => {
+    create(['Basket']);
+    typeNew('  ');
+    host().querySelector<HTMLElement>('ion-item ion-button')?.click();
+    fixture.detectChanges();
+    const row = host().querySelector<HTMLElement>('.new');
+    expect(row).not.toBeNull();
+    const setFocus = jasmine.createSpy('setFocus').and.resolveTo();
+    Object.assign(row, { setFocus });
+
+    await frames(() => setFocus.calls.any());
+    expect(setFocus).toHaveBeenCalled();
   });
 });

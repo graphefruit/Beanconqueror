@@ -124,6 +124,7 @@
     "DELETE": "Löschen",
     "FINISHED": "Fertig",
     "NOTES": "Notizen",
+    "ADD": "Hinzufügen",
     "ADD_PHOTO": "Foto hinzufügen",
     "PHOTO_TILE": "Foto",
     "PHOTOS_GROUP": "Fotos, {{count}}",

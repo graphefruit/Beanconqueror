@@ -281,6 +281,27 @@ describe('MillModalSelectComponent', () => {
     expect(announce).toHaveBeenCalledWith('No grinder matches “kinu”.');
   });
 
+  it('names the search for a screen reader after what it searches', async () => {
+    entries.set(Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)));
+    const fixture = await render({});
+    const search = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-searchbar',
+    );
+    // Where Ionic has not rendered its field into the searchbar, by hand.
+    if (!search?.querySelector('input.searchbar-input')) {
+      const field = document.createElement('input');
+      field.className = 'searchbar-input';
+      search?.append(field);
+    }
+    await fixture.whenStable();
+
+    expect(
+      search
+        ?.querySelector('input.searchbar-input')
+        ?.getAttribute('aria-label'),
+    ).toBe(en.MILL_SEARCH);
+  });
+
   it('keeps a row in the tab order when the search hides the chosen one', async () => {
     defineRadioGroup();
     defineRadio();

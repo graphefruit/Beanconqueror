@@ -36,6 +36,7 @@ import { add, closeOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
+import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -80,6 +81,7 @@ interface TabbableRadio extends HTMLElement {
     FormsModule,
     NgTemplateOutlet,
     AsyncImageComponent,
+    SearchbarNameDirective,
     TranslatePipe,
     IonHeader,
     IonToolbar,

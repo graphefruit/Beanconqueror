@@ -124,6 +124,7 @@
     "DELETE": "Delete",
     "FINISHED": "Archive",
     "NOTES": "Notes",
+    "ADD": "Add",
     "ADD_PHOTO": "Add Photo",
     "PHOTO_TILE": "Photo",
     "PHOTOS_GROUP": "Photos, {{count}}",
