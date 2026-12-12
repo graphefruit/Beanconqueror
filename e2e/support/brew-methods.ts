@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { SANREMO_RUNTIME_OFF } from './baristamode';
 import type { FirstBrewData } from './first-brew';
@@ -62,6 +62,16 @@ export function addSanremo(
 
 /** The address of the Gaggiuino of `addGaggiuino`, which a test answers with `page.route`. */
 export const GAGGIUINO_URL = 'http://gaggiuino.test';
+
+/**
+ * The sheet "Import brew" of a machine. Its dialog role sits in the shadow root
+ * of ion-modal, so a locator below the dialog would not find the slotted content.
+ */
+const SHOT_IMPORT_SHEET = 'app-brew-import-sheet';
+
+export function shotImportSheet(page: Page): Locator {
+  return page.locator(SHOT_IMPORT_SHEET);
+}
 
 /** An espresso method connected to a Gaggiuino, whose shots are imported. */
 export function addGaggiuino(data: FirstBrewData): Method {

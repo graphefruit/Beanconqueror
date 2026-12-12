@@ -6,6 +6,7 @@ import {
   addGaggiuino,
   chooseMethod,
   GAGGIUINO_URL,
+  shotImportSheet,
 } from './support/brew-methods';
 import { startWithFirstBrew } from './support/first-brew';
 
@@ -82,7 +83,7 @@ test('imports a shot of the Gaggiuino with the measured weight and takes it back
   ]);
 
   await bar(page).getByRole('button', { name: 'Import brew' }).click();
-  const sheet = page.getByRole('dialog').last();
+  const sheet = shotImportSheet(page);
   await expect(
     sheet.getByRole('heading', { name: 'Import brew', level: 1 }),
   ).toBeVisible();
@@ -96,7 +97,7 @@ test('imports a shot of the Gaggiuino with the measured weight and takes it back
   // The measured weight, not the stop weight of the profile.
   await expect(sheet.getByText('38.4 g', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'Take over' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(sheet).toHaveCount(0);
 
   // The form names the origin first; the bar saves the shot and never starts it again.
   const origin = page.getByText(/^Imported from Gaggiuino · /);
@@ -112,29 +113,43 @@ test('imports a shot of the Gaggiuino with the measured weight and takes it back
   await expect(bar(page).getByRole('button').last()).toHaveText('Import brew');
 });
 
-test('says when the Gaggiuino cannot be reached and tries again', async ({
-  page,
-}) => {
-  await page.clock.install({ time: BREW_TEST_START });
-  await answerAsGaggiuino(page);
-  await startWithFirstBrew(page, BREW_TEST_START, (data) => {
-    addGaggiuino(data);
+test.describe('an unreachable Gaggiuino', () => {
+  // The browser logs the refused requests, and the app the unreachable machine.
+  test.use({
+    // One pattern: Playwright reads a second entry as the option's settings.
+    allowedConsoleErrors: [
+      /^(Failed to load resource: .*ERR_CONNECTION_REFUSED|GaggiuinoDevice: Error in getLastShotId\(\):)/,
+    ],
   });
-  await openAddBrew(page);
-  await chooseMethod(page, 'Gaggiuino');
 
-  await page.unroute(`${GAGGIUINO_URL}/**`);
-  await page.route(`${GAGGIUINO_URL}/**`, (route) =>
-    route.abort('connectionrefused'),
-  );
-  await machineGroup(page).getByRole('button', { name: 'Import brew' }).click();
-  const sheet = page.getByRole('dialog').last();
-  await expect(sheet.getByRole('alert')).toContainText(
-    'Gaggiuino machine could not be established',
-  );
+  test('says when the Gaggiuino cannot be reached and tries again', async ({
+    page,
+  }) => {
+    await page.clock.install({ time: BREW_TEST_START });
+    await answerAsGaggiuino(page);
+    await startWithFirstBrew(page, BREW_TEST_START, (data) => {
+      addGaggiuino(data);
+    });
+    await openAddBrew(page);
+    await chooseMethod(page, 'Gaggiuino');
 
-  await page.unroute(`${GAGGIUINO_URL}/**`);
-  await answerAsGaggiuino(page);
-  await sheet.getByRole('button', { name: 'Try again' }).click();
-  await expect(sheet.getByRole('button', { name: /Adaptive 2/ })).toBeVisible();
+    await page.unroute(`${GAGGIUINO_URL}/**`);
+    await page.route(`${GAGGIUINO_URL}/**`, (route) =>
+      route.abort('connectionrefused'),
+    );
+    await machineGroup(page)
+      .getByRole('button', { name: 'Import brew' })
+      .click();
+    const sheet = shotImportSheet(page);
+    await expect(sheet.getByRole('alert')).toContainText(
+      'Gaggiuino machine could not be established',
+    );
+
+    await page.unroute(`${GAGGIUINO_URL}/**`);
+    await answerAsGaggiuino(page);
+    await sheet.getByRole('button', { name: 'Try again' }).click();
+    await expect(
+      sheet.getByRole('button', { name: /Adaptive 2/ }),
+    ).toBeVisible();
+  });
 });
