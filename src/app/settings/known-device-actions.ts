@@ -58,7 +58,9 @@ export class KnownDeviceActions {
           value: device.label,
           placeholder: device.name || device.type,
           attributes: {
-            'aria-label': this.translate.instant('KNOWN_DEVICES.LABEL'),
+            'aria-label': this.translate.instant(
+              'KNOWN_DEVICES.RENAME_INPUT_A11Y',
+            ),
             maxlength: 40,
           },
         },

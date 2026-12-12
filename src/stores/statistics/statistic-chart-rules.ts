@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import { IStatisticDateRange } from '../../services/statistic/statistic-date-range';
 import { isActiveBean } from '../beans/bean-list-rules';
+import { pluralKey } from '../core/plural-key';
 import { TranslatedText } from '../delete-rules';
 
 /** A bar or a column of a chart, and a row of its table. */
@@ -13,11 +14,6 @@ export interface ChartRow {
 /** What a chart of categories counts; it names the sentence and the rest line. */
 export type CategoryKind =
   'country' | 'processing' | 'roaster' | 'rating' | 'preparation' | 'mill';
-
-/** A key with the ending of its number: `_ONE` for 1, else `_OTHER`. */
-export function pluralKey(prefix: string, count: number): string {
-  return `${prefix}_${count === 1 ? 'ONE' : 'OTHER'}`;
-}
 
 const SAY: Readonly<Record<CategoryKind, string>> = {
   country: 'STATISTIC_SAY_COUNTRY',
@@ -113,9 +109,10 @@ export function restLine(
   kind: CategoryKind,
   rest: { readonly count: number; readonly sum?: number },
   total: TranslatedText | undefined,
+  language: string,
 ): TranslatedText {
   return {
-    key: pluralKey(REST[kind], rest.count),
+    key: pluralKey(REST[kind], rest.count, language),
     params:
       kind === 'rating' ? { count: rest.count } : { count: rest.count, total },
   };
@@ -131,6 +128,7 @@ export function chartSummary(
   rows: readonly ChartRow[],
   kind: CategoryKind,
   total: TranslatedText | undefined,
+  language: string,
   max?: number,
 ): TranslatedText {
   if (rows.length === 0) {
@@ -142,7 +140,7 @@ export function chartSummary(
       ? `${SAY[kind]}_POINTS`
       : SAY[kind];
   return {
-    key: tie ? `${say}_TIE` : pluralKey(say, rows.length),
+    key: tie ? `${say}_TIE` : pluralKey(say, rows.length, language),
     params: {
       total,
       count: rows.length,
@@ -165,6 +163,7 @@ export function seriesSummary(
   unit: 'month' | 'day',
   total: TranslatedText,
   amount: (value: number) => TranslatedText | number,
+  language: string,
   running = false,
 ): TranslatedText {
   const count = points.filter((point) => point.value > 0).length;
@@ -187,7 +186,10 @@ export function seriesSummary(
     return { key: `${prefix}_LAST`, params: said };
   }
   return {
-    key: running && count > 1 ? `${prefix}_NOW` : pluralKey(prefix, count),
+    key:
+      running && count > 1
+        ? `${prefix}_NOW`
+        : pluralKey(prefix, count, language),
     params: { ...said, last: last.label, lastValue: amount(last.value) },
   };
 }
@@ -201,6 +203,7 @@ export function historySummary(
   series: readonly { label: string; values: readonly number[] }[],
   months: readonly string[],
   total: TranslatedText,
+  language: string,
 ): TranslatedText {
   let top: { label: string; month: number; value: number } | undefined;
   for (const one of series) {
@@ -214,7 +217,7 @@ export function historySummary(
     return EMPTY;
   }
   return {
-    key: pluralKey('STATISTIC_SAY_HISTORY', series.length),
+    key: pluralKey('STATISTIC_SAY_HISTORY', series.length, language),
     params: {
       total,
       count: series.length,

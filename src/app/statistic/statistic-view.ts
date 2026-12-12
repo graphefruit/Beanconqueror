@@ -1,9 +1,9 @@
 import moment from 'moment';
 
 import { IStatisticDateRange } from '../../services/statistic/statistic-date-range';
+import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { TranslatedText } from '../../stores/delete-rules';
-import { countKey } from '../../stores/mills/mill-card-rules';
 import { StatisticPageId } from '../../stores/statistics/statistic-card-rules';
 import {
   CategoryKind,
@@ -177,8 +177,12 @@ const QUANTITY_KEYS: Readonly<Record<Quantity, string>> = {
 };
 
 /** "41 beans", "1 brew", "72.8 litres". */
-export function quantity(kind: Quantity, count: number): TranslatedText {
-  return countKey(QUANTITY_KEYS[kind], count);
+export function quantity(
+  kind: Quantity,
+  count: number,
+  language: string,
+): TranslatedText {
+  return countKey(QUANTITY_KEYS[kind], count, language);
 }
 
 const SERIES_QUANTITY: Readonly<Record<SeriesQuantity, Quantity>> = {
@@ -294,7 +298,11 @@ function named(texts: StatisticTexts, label: string): string {
 
 /** "41 beans", "41 available beans". */
 function beansText(context: ViewContext, count: number): TranslatedText {
-  return quantity(context.active ? 'ACTIVE_BEANS' : 'BEANS', count);
+  return quantity(
+    context.active ? 'ACTIVE_BEANS' : 'BEANS',
+    count,
+    context.texts.language,
+  );
 }
 
 /** What a chart of categories counts: the brews, or the beans with a value. */
@@ -311,6 +319,7 @@ function categoryTotal(
     return quantity(
       'BREWS',
       rows.reduce((sum, row) => sum + row.value, 0),
+      context.texts.language,
     );
   }
   return beansText(context, context.beans() - without);
@@ -361,7 +370,7 @@ function barRows(
           star ? 'STATISTIC_RATING_SAY' : 'STATISTIC_RATING_SAY_POINTS',
           { value: number(texts, value, 1), max: scale },
         )
-      : words(texts, quantity(unit, value));
+      : words(texts, quantity(unit, value, texts.language));
   return {
     rows: top.map((row, index) => ({
       key: `${index}`,
@@ -378,7 +387,12 @@ function barRows(
       rest &&
       words(
         texts,
-        restLine(kind, rest, rating ? undefined : quantity(unit, rest.sum)),
+        restLine(
+          kind,
+          rest,
+          rating ? undefined : quantity(unit, rest.sum, texts.language),
+          texts.language,
+        ),
       ),
   };
 }
@@ -414,6 +428,7 @@ function barsView(
           rows,
           kind,
           categoryTotal(kind, context, rows, without),
+          texts.language,
           context.ratingMax,
         ),
       );
@@ -533,9 +548,13 @@ function asShown(value: number): number {
 }
 
 /** An amount in words with its unit, rounded as shown. */
-function amountText(kind: SeriesQuantity, value: number): TranslatedText {
+function amountText(
+  kind: SeriesQuantity,
+  value: number,
+  language: string,
+): TranslatedText {
   const amount = amountOf(kind, value);
-  return quantity(amount.unit, asShown(amount.value));
+  return quantity(amount.unit, asShown(amount.value), language);
 }
 
 function valueSaid(
@@ -547,16 +566,17 @@ function valueSaid(
   const shown = number(texts, amount.value) + amount.short;
   return kind === 'brews'
     ? { shown }
-    : { shown, said: words(texts, amountText(kind, value)) };
+    : { shown, said: words(texts, amountText(kind, value, texts.language)) };
 }
 
 /** Brews in brackets as a bare count, as the sentences of the beans; amounts with their unit. */
 function bracketed(
   kind: SeriesQuantity,
+  language: string,
 ): (value: number) => TranslatedText | number {
   return kind === 'brews'
     ? (value) => value
-    : (value) => amountText(kind, value);
+    : (value) => amountText(kind, value, language);
 }
 
 /** Whether the time lies in the month that is still running. */
@@ -622,8 +642,9 @@ function columnsSay(
       : data.points
     ).map((point) => ({ label: label(point.at), value: point.value })),
     data.unit,
-    months.total(amountText(data.quantity, data.total)),
-    bracketed(data.quantity),
+    months.total(amountText(data.quantity, data.total, context.texts.language)),
+    bracketed(data.quantity, context.texts.language),
+    context.texts.language,
     data.unit === 'month' &&
       !empty &&
       runningMonth(times[times.length - 1], context.now),
@@ -691,8 +712,9 @@ function seriesViews(
       seriesSummary(
         one.values.map((value, index) => ({ label: months[index], value })),
         'month',
-        total(quantity('BREWS', one.total)),
+        total(quantity('BREWS', one.total, texts.language)),
         (value) => value,
+        texts.language,
         running,
       ),
     )}`,
@@ -732,8 +754,10 @@ function historyView(
           quantity(
             data.category === 'mill' ? 'MILLS' : 'PREPARATIONS',
             series.length,
+            texts.language,
           ),
         ),
+        texts.language,
       ),
     ),
     series: seriesViews(
@@ -781,7 +805,7 @@ function duration(texts: StatisticTexts, seconds: number): Said {
       hours: number(texts, hours),
       minutes: number(texts, minutes),
     }),
-    said: `${words(texts, quantity('HOURS', hours))} ${words(texts, quantity('MINUTES', minutes))}`,
+    said: `${words(texts, quantity('HOURS', hours, texts.language))} ${words(texts, quantity('MINUTES', minutes, texts.language))}`,
   };
 }
 
@@ -798,13 +822,16 @@ export function generalValue(
     case 'general.ground':
       shown = {
         shown: `${number(texts, value)}\u00a0kg`,
-        said: words(texts, quantity('KILOGRAMS', asShown(value))),
+        said: words(
+          texts,
+          quantity('KILOGRAMS', asShown(value), texts.language),
+        ),
       };
       break;
     case 'general.quantity':
       shown = {
         shown: `${number(texts, value)}\u00a0l`,
-        said: words(texts, quantity('LITRES', asShown(value))),
+        said: words(texts, quantity('LITRES', asShown(value), texts.language)),
       };
       break;
     case 'general.money':

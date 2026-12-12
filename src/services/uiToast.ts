@@ -60,14 +60,21 @@ function shownAddButton(doc: Document): HTMLElement | undefined {
   );
 }
 
-/** The head of the screen on top: modals come after the pages, a closed one is not shown. */
+/**
+ * The head of the screen on top: modals come after the pages, a closed one is
+ * not shown. Nor is one that is closing: Ionic takes the touches from it while
+ * it slides away, and the action chosen in a card's menu sheet runs then. Below
+ * that sheet's head, at the foot of the screen, the toast would be off screen.
+ */
 function shownHeader(doc: Document): HTMLElement | undefined {
   return [...doc.querySelectorAll<HTMLElement>('ion-header')]
     .reverse()
     .find(
       (header) =>
         header.getClientRects().length > 0 &&
-        !header.closest('.ion-page-hidden'),
+        !header.closest('.ion-page-hidden') &&
+        header.closest<HTMLElement>('ion-modal')?.style.pointerEvents !==
+          'none',
     );
 }
 

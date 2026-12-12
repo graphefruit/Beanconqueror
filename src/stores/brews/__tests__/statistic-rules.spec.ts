@@ -180,14 +180,12 @@ describe('statistic rules', () => {
       ]);
 
       expect(facts.map((fact) => fact.rating)).toEqual([4, 0]);
-      expect(brewTotals(facts)).toEqual(
-        jasmine.objectContaining({
-          grindWeight: 31.5,
-          brewTime: 30,
-          groundKg: 0.03,
-          drunk: 0.29,
-        }),
-      );
+      expect(facts.map((fact) => fact.grindWeight)).toEqual([16, 15.5]);
+      const totals = brewTotals(facts);
+      // The bean weight in counts where it is set, else the grind weight.
+      expect(totals.ground).toBe(34);
+      expect(totals.brewTime).toBe(30);
+      expect(totals.drunk).toBeCloseTo(0.2865, 4);
     });
 
     it('puts the brews without a time first, in stored order', () => {

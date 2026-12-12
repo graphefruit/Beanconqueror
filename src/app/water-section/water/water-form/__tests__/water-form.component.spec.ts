@@ -71,6 +71,7 @@ describe('WaterFormComponent', () => {
   let showMessage: jasmine.Spy;
   let report: jasmine.Spy;
   let deleteRemovedPhotos: jasmine.Spy;
+  let deleteAddedPhotos: jasmine.Spy;
   let trackEvent: jasmine.Spy;
   let create: jasmine.Spy;
   let closed: jasmine.Spy;
@@ -123,6 +124,7 @@ describe('WaterFormComponent', () => {
     deleteRemovedPhotos = jasmine
       .createSpy('deleteRemovedPhotos')
       .and.resolveTo();
+    deleteAddedPhotos = jasmine.createSpy('deleteAddedPhotos').and.resolveTo();
     trackEvent = jasmine.createSpy('trackEvent');
     create = jasmine.createSpy('create');
     TestBed.configureTestingModule({
@@ -145,7 +147,10 @@ describe('WaterFormComponent', () => {
         },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: ModalController, useValue: { create } },
-        { provide: UIImage, useValue: { deleteRemovedPhotos } },
+        {
+          provide: UIImage,
+          useValue: { deleteRemovedPhotos, deleteAddedPhotos },
+        },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         {
           provide: UIAnalytics,
@@ -369,6 +374,32 @@ describe('WaterFormComponent', () => {
   });
 
   describe('an existing water', () => {
+    it('deletes the files of photos added in it only once it goes away', async () => {
+      show({ water: entry('a') });
+      const photos = element().querySelector<HTMLElement & { data?: Water }>(
+        'photo-add',
+      )?.data;
+
+      // A tab change keeps the form, which may still be saved with its photos.
+      expect(await fixture.componentInstance.confirmLeave()).toBeTrue();
+      expect(deleteAddedPhotos).not.toHaveBeenCalled();
+
+      fixture.destroy();
+      expect(deleteAddedPhotos).toHaveBeenCalledOnceWith(photos);
+    });
+
+    it('deletes the files of photos added in it when it takes another water', () => {
+      show({ water: entry('a') });
+      const photos = element().querySelector<HTMLElement & { data?: Water }>(
+        'photo-add',
+      )?.data;
+
+      fixture.componentRef.setInput('water', undefined);
+      fixture.detectChanges();
+
+      expect(deleteAddedPhotos).toHaveBeenCalledOnceWith(photos);
+    });
+
     it('shows its values with their units and names each field with its unit', async () => {
       show({ water: entry('a') });
 

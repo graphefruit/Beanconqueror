@@ -86,22 +86,22 @@ describe('statistic chart rules', () => {
   describe('restLine', () => {
     it('names one more value in the singular and several in the plural', () => {
       const total = { key: 'STATISTIC_QTY_BEANS_OTHER', params: { count: 6 } };
-      expect(restLine('country', { count: 1, sum: 2 }, total)).toEqual({
+      expect(restLine('country', { count: 1, sum: 2 }, total, 'en')).toEqual({
         key: 'STATISTIC_REST_COUNTRY_ONE',
         params: { count: 1, total },
       });
-      expect(restLine('country', { count: 3, sum: 6 }, total)).toEqual({
+      expect(restLine('country', { count: 3, sum: 6 }, total, 'en')).toEqual({
         key: 'STATISTIC_REST_COUNTRY_OTHER',
         params: { count: 3, total },
       });
     });
 
     it('names the countries of the ratings without a sum, as ratings add up to nothing', () => {
-      expect(restLine('rating', { count: 1 }, undefined)).toEqual({
+      expect(restLine('rating', { count: 1 }, undefined, 'en')).toEqual({
         key: 'STATISTIC_REST_RATING_ONE',
         params: { count: 1 },
       });
-      expect(restLine('rating', { count: 3 }, undefined).key).toBe(
+      expect(restLine('rating', { count: 3 }, undefined, 'en').key).toBe(
         'STATISTIC_REST_RATING_OTHER',
       );
     });
@@ -131,7 +131,7 @@ describe('statistic chart rules', () => {
     const total = { key: 'STATISTIC_QTY_BEANS_OTHER', params: { count: 41 } };
 
     it('says the whole in one sentence with the largest value', () => {
-      expect(chartSummary(COUNTRIES, 'country', total)).toEqual({
+      expect(chartSummary(COUNTRIES, 'country', total, 'en')).toEqual({
         key: 'STATISTIC_SAY_COUNTRY_OTHER',
         params: { total, count: 8, top: 'Ethiopia', value: 11 },
       });
@@ -139,7 +139,12 @@ describe('statistic chart rules', () => {
 
     it('says a single value in the singular', () => {
       expect(
-        chartSummary([{ label: 'Washed', value: 3 }], 'processing', total),
+        chartSummary(
+          [{ label: 'Washed', value: 3 }],
+          'processing',
+          total,
+          'en',
+        ),
       ).toEqual({
         key: 'STATISTIC_SAY_PROCESSING_ONE',
         params: { total, count: 1, top: 'Washed', value: 3 },
@@ -163,6 +168,7 @@ describe('statistic chart rules', () => {
             ],
             kind,
             total,
+            'en',
           ),
         ).toEqual({
           key: `STATISTIC_SAY_${kind.toUpperCase()}_TIE`,
@@ -177,6 +183,7 @@ describe('statistic chart rules', () => {
           ],
           'rating',
           undefined,
+          'en',
           5,
         ).key,
       ).toBe('STATISTIC_SAY_RATING_TIE');
@@ -186,7 +193,7 @@ describe('statistic chart rules', () => {
       expect(ratingHasStar(5)).toBeTrue();
       expect(ratingHasStar(6)).toBeFalse();
       const rating = (rows: { label: string; value: number }[], max: number) =>
-        chartSummary(rows, 'rating', undefined, max).key;
+        chartSummary(rows, 'rating', undefined, 'en', max).key;
 
       expect(rating([{ label: 'Kenya', value: 8.5 }], 10)).toBe(
         'STATISTIC_SAY_RATING_POINTS_ONE',
@@ -209,7 +216,7 @@ describe('statistic chart rules', () => {
     });
 
     it('says that there is nothing without rows', () => {
-      expect(chartSummary([], 'roaster', total)).toEqual({
+      expect(chartSummary([], 'roaster', total, 'en')).toEqual({
         key: 'STATISTIC_SAY_EMPTY',
         params: {},
       });
@@ -224,6 +231,7 @@ describe('statistic chart rules', () => {
           ],
           'rating',
           undefined,
+          'en',
           5,
         ),
       ).toEqual({
@@ -257,6 +265,7 @@ describe('statistic chart rules', () => {
           'month',
           total,
           amount,
+          'en',
         ),
       ).toEqual({
         key: 'STATISTIC_SAY_MONTHS_OTHER',
@@ -281,6 +290,7 @@ describe('statistic chart rules', () => {
           'day',
           total,
           amount,
+          'en',
         ),
       ).toEqual({
         key: 'STATISTIC_SAY_DAYS_LAST',
@@ -298,6 +308,7 @@ describe('statistic chart rules', () => {
           'day',
           total,
           amount,
+          'en',
         ).params['top'],
       ).toBe('1');
     });
@@ -307,11 +318,12 @@ describe('statistic chart rules', () => {
         { label: 'October', value: 112 },
         { label: 'December', value: 2 },
       ];
-      expect(seriesSummary(points, 'month', total, amount, true).key).toBe(
-        'STATISTIC_SAY_MONTHS_NOW',
-      );
       expect(
-        seriesSummary(points.slice(0, 1), 'month', total, amount, true).key,
+        seriesSummary(points, 'month', total, amount, 'en', true).key,
+      ).toBe('STATISTIC_SAY_MONTHS_NOW');
+      expect(
+        seriesSummary(points.slice(0, 1), 'month', total, amount, 'en', true)
+          .key,
       ).toBe('STATISTIC_SAY_MONTHS_ONE');
     });
 
@@ -321,33 +333,41 @@ describe('statistic chart rules', () => {
         { label: 'February', value: 5 },
         { label: 'March', value: 0 },
       ];
-      expect(seriesSummary(points, 'month', total, amount, true)).toEqual({
-        key: 'STATISTIC_SAY_MONTHS_ONE',
-        params: {
-          total,
-          count: 1,
-          top: 'February',
-          value: amount(5),
-          last: 'March',
-          lastValue: amount(0),
+      expect(seriesSummary(points, 'month', total, amount, 'en', true)).toEqual(
+        {
+          key: 'STATISTIC_SAY_MONTHS_ONE',
+          params: {
+            total,
+            count: 1,
+            top: 'February',
+            value: amount(5),
+            last: 'March',
+            lastValue: amount(0),
+          },
         },
-      });
+      );
       expect(
         seriesSummary(
           points.map((point) => ({ ...point, value: 0 })),
           'month',
           total,
           amount,
+          'en',
         ).key,
       ).toBe('STATISTIC_SAY_EMPTY');
     });
 
     it('says a single day or month in the singular and nothing as empty', () => {
       expect(
-        seriesSummary([{ label: '10.03.2026', value: 2 }], 'day', total, amount)
-          .key,
+        seriesSummary(
+          [{ label: '10.03.2026', value: 2 }],
+          'day',
+          total,
+          amount,
+          'en',
+        ).key,
       ).toBe('STATISTIC_SAY_DAYS_ONE');
-      expect(seriesSummary([], 'month', total, amount).key).toBe(
+      expect(seriesSummary([], 'month', total, amount, 'en').key).toBe(
         'STATISTIC_SAY_EMPTY',
       );
     });
@@ -366,6 +386,7 @@ describe('statistic chart rules', () => {
           ],
           months,
           total,
+          'en',
         ),
       ).toEqual({
         key: 'STATISTIC_SAY_HISTORY_OTHER',
@@ -381,13 +402,23 @@ describe('statistic chart rules', () => {
 
     it('names a single one in the singular and nothing without brews', () => {
       expect(
-        historySummary([{ label: 'V60', values: [0, 3, 1] }], months, total)
-          .key,
+        historySummary(
+          [{ label: 'V60', values: [0, 3, 1] }],
+          months,
+          total,
+          'en',
+        ).key,
       ).toBe('STATISTIC_SAY_HISTORY_ONE');
-      expect(historySummary([], months, total).key).toBe('STATISTIC_SAY_EMPTY');
+      expect(historySummary([], months, total, 'en').key).toBe(
+        'STATISTIC_SAY_EMPTY',
+      );
       expect(
-        historySummary([{ label: 'V60', values: [0, 0, 0] }], months, total)
-          .key,
+        historySummary(
+          [{ label: 'V60', values: [0, 0, 0] }],
+          months,
+          total,
+          'en',
+        ).key,
       ).toBe('STATISTIC_SAY_EMPTY');
     });
   });

@@ -19,6 +19,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     spyOn(Date, 'now').and.callFake(() => now);
     const bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
       getScale: null,
+      scaleTarget: '',
       getPressureDevice: null,
       getTemperatureDevice: null,
     });

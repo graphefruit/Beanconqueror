@@ -40,6 +40,7 @@ import { SearchbarNameDirective } from '../../../directive/searchbar-name.direct
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import {
   burrChoices,
@@ -48,10 +49,7 @@ import {
   BurrMill,
 } from '../../../stores/mills/burr-rules';
 import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
-import {
-  countKey,
-  millPickSubline,
-} from '../../../stores/mills/mill-card-rules';
+import { millPickSubline } from '../../../stores/mills/mill-card-rules';
 import {
   MillChoice,
   millChoices,
