@@ -290,6 +290,29 @@ describe('PreparationMenu', () => {
     expect(navigateForward).toHaveBeenCalledTimes(1);
   });
 
+  it('goes on to the page of a Sanremo YOU the wizard just connected, not over a brew', async () => {
+    helper.connectDevice.and.resolveTo(PreparationDeviceType.SANREMO_YOU);
+    await menu.machineSettings(method());
+    await menu.machineSettings(method(), true);
+
+    expect(navigateForward).toHaveBeenCalledOnceWith([
+      '/home/profile/preparations',
+      'p1',
+      'machine',
+    ]);
+
+    // Only its wizard ends on "Changeable on the machine page".
+    for (const type of [
+      PreparationDeviceType.XENIA,
+      PreparationDeviceType.MOVE2,
+      PreparationDeviceType.NONE,
+    ]) {
+      helper.connectDevice.and.resolveTo(type);
+      await menu.machineSettings(method());
+    }
+    expect(navigateForward).toHaveBeenCalledTimes(1);
+  });
+
   it('archives, restores and deletes through the runner, the method gone after', async () => {
     const entry = method();
     const gone = jasmine.createSpy('gone');
