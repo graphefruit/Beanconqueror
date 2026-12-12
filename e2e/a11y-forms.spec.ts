@@ -409,6 +409,10 @@ for (const language of ['en', 'de'] as const) {
       const entry = pattern(t, 'A11Y.MOVE_DOWN').exec(
         (await moveDown.getAttribute('aria-label')) ?? '',
       )![1];
+      // The sheet takes the focus to its title once it is shown.
+      await expect(
+        page.getByRole('heading', { level: 1, name: entry, exact: true }),
+      ).toBeFocused();
       const stored = async () =>
         JSON.stringify(
           (await readStoredValue<{ brew_order: unknown }[]>(

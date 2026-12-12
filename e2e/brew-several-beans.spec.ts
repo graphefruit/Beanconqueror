@@ -185,9 +185,12 @@ test('repeating a brew of two beans with only the bean repeated takes both beans
   await openFieldsTemplate(page);
   // The sheet of the bean says how several beans are taken over.
   await openFieldSheet(page, 'Bean Type');
-  await expect(page.getByRole('dialog')).toContainText(
-    'If you brewed with multiple beans, they are all prefilled as long as all of them are still open.',
-  );
+  // Ionic slots the sheet into its dialog: its texts are found on the page.
+  await expect(
+    page.getByText(
+      'If you brewed with multiple beans, they are all prefilled as long as all of them are still open.',
+    ),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
   await setFieldSwitch(
     page,

@@ -82,7 +82,11 @@ test('a field switched on in the bean form is stored and shown there', async ({
 
   await page.getByRole('tab', { name: mainTabName('Beans') }).click();
   await openAddBean(page);
-  await expect(page.getByText('Buy date', { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('tabpanel', { name: 'General' })
+      .getByText('Buy date', { exact: true }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await dialogsClosed(page);
 
@@ -139,7 +143,8 @@ test('the bean card shows only the values chosen for it @date', async ({
   await expect(page).toHaveURL(/\/home\/beans\/fields$/);
   await page.getByRole('button', { name: /^On the card/ }).click();
   await field(page, 'Bean age').click();
-  await expect(field(page, 'Bean age')).not.toBeChecked();
+  // Off, it goes to the values never on the card, which are collapsed.
+  await expect(field(page, 'Bean age')).toHaveCount(0);
   await openBeansTab(page);
 
   await expect(beanCardHead(page, BEANS.alpha)).not.toHaveAccessibleName(

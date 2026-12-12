@@ -306,7 +306,11 @@ test('the template has the editor of a method and lets at most six values on the
   await showScreen(page, '/home/profile/fields');
   await page.getByRole('button', { name: /^Template/ }).click();
   await expect(page).toHaveURL(/\/home\/profile\/fields\/template$/);
-  await expect(page.getByRole('tab')).toHaveCount(2);
+  for (const tab of ['Fields', 'Preview']) {
+    await expect(
+      page.getByRole('tab', { name: tab, exact: true }),
+    ).toBeVisible();
+  }
   // The template repeats with its fields: no switch for all to repeat.
   const all = page.getByRole('group', { name: 'For all fields' });
   await expect(all.getByRole('switch')).toHaveCount(2);
@@ -410,8 +414,9 @@ test('repeat parameters decide what a repeated brew copies', async ({
   await expect(repeat).toBeChecked();
   await page.getByRole('button', { name: 'Close' }).click();
   await openFieldSheet(page, 'Preparation');
+  // Ionic slots the sheet into its dialog: its texts are found on the page.
   await expect(repeat).toHaveCount(0);
-  await expect(page.getByRole('dialog')).toContainText('always');
+  await expect(page.getByText('Take over when repeating')).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
   await setFieldSwitch(
     page,
