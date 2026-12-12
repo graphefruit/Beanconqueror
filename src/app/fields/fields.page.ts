@@ -24,6 +24,7 @@ import { ThumbComponent } from '../../components/ui/thumb/thumb.component';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import {
+  BEAN_FIELD_PAGES,
   beanFieldsCount,
   BeanFieldSetting,
 } from '../../stores/beans/bean-field-rows-rules';
@@ -101,18 +102,9 @@ export class FieldsPage {
 
   /** "In the form · 9 fields", "On the card · 6 values". */
   protected readonly beans = computed(() =>
-    (
-      [
-        ['beans/form', 'FIELDS_BEANS_FORM', 'bean_manage_parameters'],
-        [
-          'beans/card',
-          'FIELDS_BEANS_CARD',
-          'bean_visible_list_view_parameters',
-        ],
-      ] as const
-    ).map(([page, title, setting]) => ({
-      page,
-      title,
+    (Object.keys(BEAN_FIELD_PAGES) as BeanFieldSetting[]).map((setting) => ({
+      page: BEAN_FIELD_PAGES[setting].path,
+      title: BEAN_FIELD_PAGES[setting].title,
       state: this.count(setting),
     })),
   );
@@ -127,11 +119,10 @@ export class FieldsPage {
 
   private count(setting: BeanFieldSetting): string {
     const count = beanFieldsCount(setting, this.settings()[setting]);
-    const prefix =
-      setting === 'bean_manage_parameters'
-        ? 'FIELDS_BEANS_FORM_COUNT'
-        : 'FIELDS_BEANS_CARD_COUNT';
-    return this.t(pluralKey(prefix, count, this.language()), { count });
+    return this.t(
+      pluralKey(BEAN_FIELD_PAGES[setting].count, count, this.language()),
+      { count },
+    );
   }
 
   private t(key: string, params?: object): string {

@@ -9,9 +9,6 @@ import {
   brewFieldRows,
   brewFieldSheetChange,
   brewOrderEntries,
-  brewParameterRows,
-  DEFAULT_ROWS,
-  MANAGE_ROWS,
 } from '../brew-field-rows-rules';
 
 describe('brew order', () => {
@@ -38,44 +35,21 @@ describe('brew order', () => {
     ]);
   });
 
-  it('offers the fields of a tab in the order of the form', () => {
-    const order = writtenBrewOrder(['attachments', 'set_custom_brew_time']);
-
-    const manage = brewParameterRows(order, MANAGE_ROWS, false);
-    const preset = brewParameterRows(order, DEFAULT_ROWS, false);
-
-    expect(manage.length).toBe(26);
-    expect(manage.slice(0, 2).map((row) => row.key)).toEqual([
-      'attachments',
-      'set_custom_brew_time',
-    ]);
-    // Time of the brew and photos are not preset; the others follow in the
-    // order of the parts.
-    expect(preset.length).toBe(24);
-    expect(preset[0].key).toBe('grind_size');
-  });
-
   it('fixes the fields that are always there, the brew quantity of an espresso as well', () => {
-    const order = new OrderBrewParameter();
-    const fixed = (espresso: boolean) =>
-      brewParameterRows(order, MANAGE_ROWS, espresso)
-        .filter((row) => row.disabled)
+    const always = (espresso: boolean) =>
+      brewFieldRows(new Preparation(), espresso)
+        .filter((row) => row.always || row.formLocked)
         .map((row) => row.key);
 
-    expect(fixed(false)).toEqual([
-      'bean_type',
-      'mill',
-      'method_of_preparation',
-    ]);
-    expect(fixed(true)).toContain('brew_quantity');
+    expect(always(false)).toEqual(['bean_type', 'method_of_preparation']);
+    expect(always(true)).toContain('brew_quantity');
   });
 
   it('names the temperature time also as the surf time, with the hints of the field', () => {
-    const rows = brewParameterRows(
-      new OrderBrewParameter(),
-      MANAGE_ROWS,
-      false,
-    );
+    const method = new Preparation();
+    // Listed only while it is in the form.
+    method.manage_parameters.brew_temperature_time = true;
+    const rows = brewFieldRows(method, false);
     const row = (key: string) => rows.find((each) => each.key === key);
 
     expect(row('brew_temperature_time').alias).toBe('BREW_DATA_SURF_TIME');

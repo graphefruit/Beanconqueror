@@ -6,6 +6,8 @@ import {
   beanFieldPatch,
   beanFieldRows,
   beanFieldsCount,
+  beanFieldsMatching,
+  beanFormFields,
 } from '../bean-field-rows-rules';
 
 function set(on: readonly (keyof IBeanParameter)[]): IBeanParameter {
@@ -28,6 +30,32 @@ describe('bean field rows', () => {
       ]);
       expect(rows.on.every((row) => row.always && row.on)).toBeTrue();
       expect(rows.count).toBe(4);
+    });
+
+    it('show what a bean needs in its form also where an older version stored it off', () => {
+      const fields = beanFormFields(set(['cost']));
+      expect(fields.roaster).toBeTrue();
+      expect(fields.name && fields.roastingDate && fields.weight).toBeTrue();
+      expect(fields.cost).toBeTrue();
+      expect(fields.url).toBeFalse();
+    });
+
+    it('find the fields with a word starting with the search, ignoring case and accents', () => {
+      const rows = beanFieldRows('bean_manage_parameters', set([])).off;
+      const names: Readonly<Record<string, string>> = {
+        BEAN_DATA_COST: 'Preis',
+        BEAN_DATA_DECAFFEINATED: 'Entkoffeiniert',
+        BEAN_DATA_AROMATICS: 'Röstaromen',
+      };
+      const found = (query: string) =>
+        beanFieldsMatching(rows, query, (label) => names[label] ?? label).map(
+          (row) => row.key,
+        );
+      expect(found('pre')).toEqual(['cost']);
+      expect(found('roest')).toEqual(['aromatics']);
+      // Only the start of a word, not its middle.
+      expect(found('koff')).toEqual([]);
+      expect(found('  ').length).toBe(rows.length);
     });
 
     it('list the fields off in the order of the form, each with its hint', () => {
@@ -182,6 +210,33 @@ describe('bean field rows', () => {
           set([]),
         ),
       ).toEqual({ bean_visible_list_view_parameters: { rating: true } });
+    });
+
+    it('the variety off with the last of its values on the card', () => {
+      expect(
+        beanFieldPatch(
+          'bean_visible_list_view_parameters',
+          'region',
+          false,
+          set(['region', 'bean_information']),
+        ),
+      ).toEqual({
+        bean_visible_list_view_parameters: {
+          region: false,
+          bean_information: false,
+        },
+      });
+      expect(
+        beanFieldPatch(
+          'bean_visible_list_view_parameters',
+          'region',
+          false,
+          set(['region', 'farm', 'bean_information']),
+        ),
+      ).toEqual({ bean_visible_list_view_parameters: { region: false } });
+      expect(
+        beanFieldPatch('bean_manage_parameters', 'region', false, set([])),
+      ).toEqual({ bean_manage_parameters: { region: false } });
     });
   });
 });

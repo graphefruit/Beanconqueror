@@ -344,7 +344,7 @@ describe('BeanCardComponent', () => {
     expect(said()).not.toContain('Bohnenalter');
   });
 
-  it('keeps the heart of a favourite without the rating on the card', async () => {
+  it('keeps the heart of a favourite, unlabelled, without the rating on the card', async () => {
     settings.update((each) => ({
       ...each,
       bean_visible_list_view_parameters: card([]),
@@ -353,7 +353,8 @@ describe('BeanCardComponent', () => {
 
     expect(element().querySelector('.heart')).not.toBeNull();
     expect(element().querySelector('.star')).toBeNull();
-    expect(text('.grid .label')).toBe('Bewertung');
+    // The rating is not chosen: the heart takes no label "Rating".
+    expect(element().querySelector('.grid .label')).toBeNull();
     expect(said()).toContain('Favorit');
     expect(said()).not.toContain('Bewertung');
   });

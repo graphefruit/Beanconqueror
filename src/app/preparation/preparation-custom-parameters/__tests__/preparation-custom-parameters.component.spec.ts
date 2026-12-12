@@ -317,6 +317,25 @@ describe('PreparationCustomParametersComponent', () => {
     );
   });
 
+  it('keeps following the template when the first change could not be stored', async () => {
+    saveCustomParameters.and.resolveTo(false);
+    const { fixture, element, dialog } = await render(storedMethod(false));
+
+    await list(fixture).toggle('rating', 'manage_parameters', false);
+    await fixture.whenStable();
+
+    expect(showUndoToast).not.toHaveBeenCalled();
+    expect(dialog.data.use_custom_parameters).toBeFalse();
+    expect(sentence(element)).toBe(
+      'As the template. A change creates own fields for V60.',
+    );
+    expect(
+      list(fixture)
+        .rows()
+        .find((row) => row.key === 'rating')?.inForm,
+    ).toBeTrue();
+  });
+
   it('closes itself', async () => {
     const { dialog } = await render(storedMethod(true));
 

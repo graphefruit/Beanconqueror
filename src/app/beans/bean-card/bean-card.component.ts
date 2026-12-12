@@ -35,7 +35,7 @@ import {
   remainingText,
 } from '../../../stores/beans/bean-card-rules';
 import {
-  BeanCardKey,
+  BEAN_CARD_PLACED,
   beanCardLabel,
 } from '../../../stores/beans/bean-field-rows-rules';
 import { beanAgeInDays, hasPhotos } from '../../../stores/beans/bean-rules';
@@ -64,15 +64,6 @@ interface Fact {
 }
 
 const SEGMENTS = [1, 2, 3, 4] as const;
-
-/** The values with a place of their own: below the name, the bar, rating and age. */
-const PLACED: readonly BeanCardKey[] = [
-  'roaster',
-  'country',
-  'weight',
-  'rating',
-  'roastingDate',
-];
 
 /**
  * The card of a bean (V5 T1, Jan/Lars 11.12.): its photo or a bean, the
@@ -111,7 +102,7 @@ const PLACED: readonly BeanCardKey[] = [
         @if (traits()) {
           <p class="traits">{{ traits() }}</p>
         }
-        @let level = shown().has('weight') ? remaining().level : undefined;
+        @let level = barLevel();
         @if (level !== undefined) {
           <span class="bar" [class.low]="level <= 1">
             @for (segment of segments; track segment) {
@@ -122,7 +113,9 @@ const PLACED: readonly BeanCardKey[] = [
         <div class="grid">
           @if (rating(); as stars) {
             <div class="cell">
-              <span class="label">{{ labels().rating }}</span>
+              @if (stars.label) {
+                <span class="label">{{ stars.label }}</span>
+              }
               <span class="value">
                 @if (stars.stars) {
                   <ion-icon class="star" name="star" />
@@ -244,9 +237,13 @@ export class BeanCardComponent {
   );
 
   protected readonly labels = computed(() => ({
-    rating: this.t('BREW_DATA_RATING'),
-    age: this.t('BEAN_SORT_BEAN_AGE'),
+    rating: this.t(beanCardLabel('rating')),
+    age: this.t(beanCardLabel('roastingDate')),
   }));
+  /** The bar of what is left, while the weight is chosen for the card. */
+  protected readonly barLevel = computed(() =>
+    this.shown().has('weight') ? this.remaining().level : undefined,
+  );
 
   /** Roaster and country, or "Frozen" and the frozen id; a group counts its portions. */
   protected readonly subtitle = computed((): string[] => {
@@ -272,7 +269,10 @@ export class BeanCardComponent {
       .join(' · '),
   );
 
-  /** Rating and heart; the heart of a favourite shows without the rating. */
+  /**
+   * Rating and heart; the heart of a favourite shows without the rating, and
+   * without its label, as the rating is not chosen for the card.
+   */
   protected readonly rating = computed(() => {
     const settings = this.settings();
     const rated = this.shown().has('rating');
@@ -285,7 +285,9 @@ export class BeanCardComponent {
       settings.bean_rating_steps,
       this.language(),
     );
-    return rated ? display : { ...display, stars: false, text: '' };
+    return rated
+      ? { ...display, label: this.labels().rating }
+      : { ...display, stars: false, text: '', label: '' };
   });
 
   protected readonly age = computed(() => {
@@ -302,7 +304,7 @@ export class BeanCardComponent {
   /** The other chosen values, as shown and as said. */
   protected readonly cells = computed((): Fact[] =>
     [...this.shown()]
-      .filter((key) => !PLACED.includes(key))
+      .filter((key) => !BEAN_CARD_PLACED.includes(key))
       .map((key) => {
         const label = this.t(beanCardLabel(key));
         const value = beanCardValue(this.bean(), key);

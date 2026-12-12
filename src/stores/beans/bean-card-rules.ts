@@ -8,7 +8,7 @@ import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
 import { BEAN_CARD_KEYS, BeanCardKey } from './bean-field-rows-rules';
-import { isFrozen, isSelfRoasted } from './bean-rules';
+import { isFrozen, isSelfRoasted, roastShownAs } from './bean-rules';
 
 /** Shown instead of the roaster of a bean roasted from own green beans. */
 export const SELF_ROASTED_KEY = 'A11Y.SELF_ROASTED';
@@ -124,12 +124,17 @@ function known(value: string, prefix: string): CardValue | undefined {
 
 function roastValue(bean: CardBean): CardValue | undefined {
   const roast = bean.roast as string;
-  if (roast === 'CUSTOM_ROAST') {
-    return text(bean.roast_custom);
+  if (!roast) {
+    return undefined;
   }
-  return roast && roast !== 'UNKNOWN'
-    ? text(ROASTS_ENUM[roast as keyof typeof ROASTS_ENUM])
-    : undefined;
+  switch (roastShownAs(bean)) {
+    case 'custom':
+      return text(bean.roast_custom);
+    case 'named':
+      return text(ROASTS_ENUM[roast as keyof typeof ROASTS_ENUM]);
+    default:
+      return undefined;
+  }
 }
 
 const date =

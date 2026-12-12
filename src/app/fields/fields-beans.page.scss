@@ -10,29 +10,17 @@
   color: var(--bq-text-secondary);
 }
 
+// The frame keeps 8 pt between the search and what follows it.
+ion-searchbar + .note,
+ion-searchbar + ion-list {
+  margin-top: var(--bq-space-2);
+}
+
 .always {
   color: var(--bq-text-secondary);
 }
 
-ion-item {
-  --min-height: 52px;
-}
-
-// A row of an inset list, as the rows above it.
-.collapse {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--bq-space-2);
-  width: calc(100% - 2 * var(--bq-gutter));
-  min-height: 52px;
-  margin: var(--bq-space-4) var(--bq-gutter) var(--bq-space-2);
-  padding: var(--bq-space-2) var(--bq-card-pad);
-  border: 1px solid var(--bq-card-edge);
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
-  box-shadow: var(--bq-shadow-card);
-  color: var(--bq-text-primary);
-  font: inherit;
-  text-align: start;
+// The rows of the page keep no margin above; the frame has 16 pt here.
+ion-list.bq-rows.collapse {
+  margin-top: var(--bq-space-4);
 }

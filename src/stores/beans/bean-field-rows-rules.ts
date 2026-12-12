@@ -1,6 +1,7 @@
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import { cardFieldCount, cardSwitch } from '../core/card-field-rules';
+import { nameMatches } from '../mills/mill-models';
 import { SettingsPatch } from '../settings/settings-rules';
 
 export type BeanFieldKey = keyof IBeanParameter;
@@ -8,6 +9,38 @@ export type BeanFieldKey = keyof IBeanParameter;
 /** The settings that choose the fields of a bean: of the form, of the card. */
 export type BeanFieldSetting =
   'bean_manage_parameters' | 'bean_visible_list_view_parameters';
+
+/** A page of Fields › Beans: its path, its words, what it counts. */
+export interface BeanFieldPage {
+  readonly path: string;
+  /** The title and the head of the fields on. */
+  readonly title: string;
+  /** The head of the fields off. */
+  readonly off: string;
+  /** The plural key of "9 fields", "6 values". */
+  readonly count: string;
+  /** The card, of at most six values, not the form. */
+  readonly card: boolean;
+}
+
+export const BEAN_FIELD_PAGES: Readonly<
+  Record<BeanFieldSetting, BeanFieldPage>
+> = {
+  bean_manage_parameters: {
+    path: 'beans/form',
+    title: 'FIELDS_BEANS_FORM',
+    off: 'FIELDS_NOT_IN_FORM',
+    count: 'FIELDS_BEANS_FORM_COUNT',
+    card: false,
+  },
+  bean_visible_list_view_parameters: {
+    path: 'beans/card',
+    title: 'FIELDS_BEANS_CARD',
+    off: 'FIELDS_NEVER_ON_CARD',
+    count: 'FIELDS_BEANS_CARD_COUNT',
+    card: true,
+  },
+};
 
 /** A field on Fields › Beans, with its switch. */
 export interface BeanFieldRow {
@@ -85,6 +118,18 @@ const ALWAYS: readonly BeanFieldKey[] = [
   'weight',
 ];
 
+/**
+ * The fields the bean form shows: those switched on in `set`, and always
+ * those it needs, also where an older version stored them off.
+ */
+export function beanFormFields(set: Readonly<IBeanParameter>): IBeanParameter {
+  const fields = { ...set };
+  for (const key of ALWAYS) {
+    fields[key] = true;
+  }
+  return fields;
+}
+
 const VARIETY_KEYS: readonly BeanFieldKey[] = BEAN_VARIETY_FIELDS.map(
   ([key]) => key,
 );
@@ -127,6 +172,12 @@ export const BEAN_CARD_KEYS = [
 ] as const satisfies readonly BeanFieldKey[];
 
 export type BeanCardKey = (typeof BEAN_CARD_KEYS)[number];
+
+/** The values with a place of their own on the card: the first five. */
+export const BEAN_CARD_PLACED: readonly BeanCardKey[] = BEAN_CARD_KEYS.slice(
+  0,
+  5,
+);
 
 const LABELS = new Map([...FORM, ...BEAN_VARIETY_FIELDS]);
 /** The bar and the age carry the names the card gives them. */
@@ -172,7 +223,7 @@ export function beanFieldRows(
   setting: BeanFieldSetting,
   set: IBeanParameter,
 ): BeanFieldRows {
-  const card = setting === 'bean_visible_list_view_parameters';
+  const card = BEAN_FIELD_PAGES[setting].card;
   const count = card ? cardFieldCount(set, BEAN_CARD_KEYS) : 0;
   const rows = card ? cardRows(set, count) : formRows(set);
   const on = rows.filter((row) => row.on);
@@ -192,9 +243,19 @@ export function beanFieldsCount(
   return beanFieldRows(setting, set).count;
 }
 
+/** The rows whose name, as `nameOf` gives it, has a word starting with `query`. */
+export function beanFieldsMatching(
+  rows: readonly BeanFieldRow[],
+  query: string,
+  nameOf: (label: string) => string,
+): readonly BeanFieldRow[] {
+  return rows.filter((row) => nameMatches(nameOf(row.label), query));
+}
+
 /**
  * Switches the field `key` of `setting`. A value of the variety goes on the
- * card with the variety, which the details of a bean ask for as well.
+ * card with the variety, which the details of a bean ask for as well, and
+ * the variety goes off with the last of its values.
  */
 export function beanFieldPatch(
   setting: BeanFieldSetting,
@@ -202,15 +263,15 @@ export function beanFieldPatch(
   on: boolean,
   set: IBeanParameter,
 ): SettingsPatch {
-  const withVariety =
-    setting === 'bean_visible_list_view_parameters' &&
-    on &&
-    VARIETY_KEYS.includes(key) &&
-    !set.bean_information;
+  const variety = BEAN_FIELD_PAGES[setting].card && VARIETY_KEYS.includes(key);
+  const varietyOn =
+    on || VARIETY_KEYS.some((other) => other !== key && set[other] === true);
   return {
     [setting]: {
       [key]: on,
-      ...(withVariety ? { bean_information: true } : {}),
+      ...(variety && varietyOn !== set.bean_information
+        ? { bean_information: varietyOn }
+        : {}),
     },
   };
 }

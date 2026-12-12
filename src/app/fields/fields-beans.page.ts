@@ -1,8 +1,11 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   signal,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -25,31 +28,19 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import { provideSettingsEditor } from '../../components/parameter/custom-parameter-editor';
+import { ItemButtonDirective } from '../../directive/item-button.directive';
+import { Announcer } from '../../services/a11y/announcer.service';
 import {
+  BEAN_FIELD_PAGES,
   BeanFieldKey,
   beanFieldPatch,
   beanFieldRows,
   BeanFieldSetting,
+  beanFieldsMatching,
 } from '../../stores/beans/bean-field-rows-rules';
 import { CARD_FIELD_MAX } from '../../stores/core/card-field-rules';
-import { normalizeForSearch } from '../../stores/settings/settings-search';
+import { focusControl } from '../settings/group/focus-setting';
 import { SettingsEditor } from '../settings/settings-editor';
-
-/** The words of a page: of the fields of the form, of the values of the card. */
-const WORDS: Readonly<
-  Record<BeanFieldSetting, { title: string; on: string; off: string }>
-> = {
-  bean_manage_parameters: {
-    title: 'FIELDS_BEANS_FORM',
-    on: 'FIELDS_BEANS_FORM',
-    off: 'FIELDS_NOT_IN_FORM',
-  },
-  bean_visible_list_view_parameters: {
-    title: 'FIELDS_BEANS_CARD',
-    on: 'FIELDS_BEANS_CARD',
-    off: 'FIELDS_NEVER_ON_CARD',
-  },
-};
 
 /**
  * Fields › Beans: the fields of the bean form or the values of the bean
@@ -57,7 +48,9 @@ const WORDS: Readonly<
  * with a search (V5 K4, VL-30). The card takes at most six values; once
  * full, the values off are locked and the page says why. Each switch is
  * stored at once; when that fails, the user is told and the stored value
- * shows again.
+ * shows again. A switched field moves to its new place; the focus moves
+ * with it, or to "Never on the card" while that is collapsed or the field
+ * is locked there, and the new place is said.
  */
 @Component({
   selector: 'app-fields-beans-page',
@@ -78,18 +71,20 @@ const WORDS: Readonly<
     IonLabel,
     IonToggle,
     IonSearchbar,
+    ItemButtonDirective,
   ],
 })
 export class FieldsBeansPage {
   private readonly editor = inject(SettingsEditor);
   private readonly translate = inject(TranslateService);
+  private readonly announcer = inject(Announcer);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly setting = inject(ActivatedRoute).snapshot.data
     .setting as BeanFieldSetting;
 
-  protected readonly words = WORDS[this.setting];
+  protected readonly page = BEAN_FIELD_PAGES[this.setting];
   protected readonly cardMax = CARD_FIELD_MAX;
-  protected readonly card =
-    this.setting === 'bean_visible_list_view_parameters';
   protected readonly open = signal(false);
   protected readonly query = signal('');
 
@@ -97,16 +92,9 @@ export class FieldsBeansPage {
   protected readonly rows = computed(() =>
     beanFieldRows(this.setting, this.set()),
   );
-  /** The fields off whose name holds every word of the search. */
-  protected readonly off = computed(() => {
-    const words = normalizeForSearch(this.query()).split(/\s+/).filter(Boolean);
-    return this.rows().off.filter((row) => {
-      const name = normalizeForSearch(
-        this.translate.instant(row.label) as string,
-      );
-      return words.every((word) => name.includes(word));
-    });
-  });
+  protected readonly off = computed(() =>
+    beanFieldsMatching(this.rows().off, this.query(), (label) => this.t(label)),
+  );
 
   public constructor() {
     addIcons({ chevronDownOutline, chevronUpOutline });
@@ -114,6 +102,34 @@ export class FieldsBeansPage {
 
   protected toggle(key: BeanFieldKey, on: boolean): void {
     void this.editor.change(beanFieldPatch(this.setting, key, on, this.set()));
+    const rows = this.rows();
+    const row = [...rows.on, ...rows.off].find((each) => each.key === key);
+    this.announcer.announce(
+      this.t('FIELDS_MOVED', {
+        name: row ? this.t(row.label) : key,
+        head: this.t(on ? this.page.title : this.page.off),
+        count: on ? rows.count : rows.off.length,
+      }),
+    );
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        // A value locked by a full card takes no focus.
+        const target =
+          (row?.locked
+            ? null
+            : root.querySelector<HTMLElement>(`#bean-field-${key}`)) ??
+          root.querySelector<HTMLElement>('#bean-fields-off-head');
+        if (target) {
+          void focusControl(target);
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private t(key: string, params?: object): string {
+    return this.translate.instant(key, params) as string;
   }
 }
 

@@ -29,26 +29,25 @@ export function brewOrderEntries(order: StoredBrewOrder): BrewOrderEntry[] {
   }));
 }
 
-/** How a tab with switches shows a field beyond its label. */
-export interface BrewParameterRowSpec {
+/** How the list of fields shows a field beyond its label. */
+interface BrewParameterRowSpec {
   /** Texts below the label; the first one describes the switch. */
   readonly hints?: readonly string[];
   /** Always on: `true`, or only for an espresso, whose brew quantity is fixed. */
   readonly fixed?: true | 'espresso';
 }
 
-/** The fields a tab with switches offers, each with how it is shown. */
-export type BrewParameterRows = Partial<
+/** The fields a set of switches offers, each with how it is shown. */
+type BrewParameterRows = Partial<
   Readonly<Record<BrewOrderField, BrewParameterRowSpec>>
 >;
 
-/** A field as a tab with switches shows it. */
-export interface BrewParameterRow {
+/** A field of `rows`, with its label. */
+interface BrewParameterRow {
   readonly key: BrewOrderField;
   readonly label: string;
   /** A second name the field is known by, after a slash. */
   readonly alias?: string;
-  readonly hints: readonly string[];
   readonly disabled: boolean;
 }
 
@@ -56,7 +55,7 @@ export interface BrewParameterRow {
  * The fields of `rows` in the order of the brew form. `espresso` fixes the
  * fields that are fixed for an espresso.
  */
-export function brewParameterRows(
+function brewParameterRows(
   order: StoredBrewOrder,
   rows: BrewParameterRows,
   espresso: boolean,
@@ -64,13 +63,12 @@ export function brewParameterRows(
   return brewOrderEntries(order)
     .filter(({ key }) => rows[key] !== undefined)
     .map(({ key, label }) => {
-      const { hints = [], fixed } = rows[key];
+      const { fixed } = rows[key];
       return {
         key,
         label,
         alias:
           key === 'brew_temperature_time' ? 'BREW_DATA_SURF_TIME' : undefined,
-        hints,
         disabled: fixed === true || (fixed === 'espresso' && espresso),
       };
     });
@@ -109,14 +107,16 @@ const PRESET_ROWS: BrewParameterRows = {
   note: {},
 };
 
-/** The fields of the form; bean, grinder and method are always there. */
-export const MANAGE_ROWS: BrewParameterRows = {
+/**
+ * The one list of the fields of a method: only bean and method are always
+ * there; the grinder is switched like any field, as the presets do.
+ */
+const FIELD_LIST_ROWS: BrewParameterRows = {
   ...PRESET_ROWS,
   bean_type: { fixed: true },
   bean_weight_in: {
     hints: ['BEAN_WEIGHT_IN_PLACEHOLDER', 'BEAN_WEIGHT_IN_PLACEHOLDER_NO_BR'],
   },
-  mill: { fixed: true },
   brew_quantity: {
     hints: [
       'BREW_DATA_BREW_QUANTITY_TOOLTIP',
@@ -130,15 +130,6 @@ export const MANAGE_ROWS: BrewParameterRows = {
   set_custom_brew_time: {},
   attachments: {},
 };
-
-/** Presetting from the last brew and repeating offer the same fields. */
-export const DEFAULT_ROWS = PRESET_ROWS;
-
-/**
- * The one list of the fields of a method: only bean and method are always
- * there; the grinder is switched like any field, as the presets do.
- */
-const FIELD_LIST_ROWS: BrewParameterRows = { ...MANAGE_ROWS, mill: {} };
 
 /** The sets of brew parameters the one list of fields reads. */
 export interface BrewFieldListSets {
@@ -161,7 +152,7 @@ export interface BrewFieldRow {
   readonly key: BrewOrderField;
   readonly label: string;
   readonly alias?: string;
-  /** The hints the former tabs showed for the field, each once. */
+  /** The hints of the field and of its presetting, each once. */
   readonly hints: readonly string[];
   readonly inForm: boolean;
   /** Always in the form: no switch, "always". */
@@ -226,8 +217,8 @@ function cardFieldSwitch(
 }
 
 /**
- * All fields in the order of the brew form, each with what the former tabs
- * (manage, preset, list view, repeat) set for it, as one list. A field that
+ * All fields in the order of the brew form, each with what the sets of
+ * switches (form, preset, card, repeat) store for it, as one list. A field that
  * is not listed (`brewFieldListed`) is left out. The `template` repeats with
  * its fields whenever a method has none of its own: it has no switch for it.
  */
@@ -252,7 +243,7 @@ export function brewFieldRows(
         alias,
         hints: [
           ...new Set(
-            [FIELD_LIST_ROWS, DEFAULT_ROWS].flatMap(
+            [FIELD_LIST_ROWS, PRESET_ROWS].flatMap(
               (rows) => rows[key]?.hints ?? [],
             ),
           ),
@@ -264,7 +255,7 @@ export function brewFieldRows(
         onCard: card?.on ?? false,
         preset: presetting
           ? fieldSwitch(
-              DEFAULT_ROWS,
+              PRESET_ROWS,
               sets.default_last_coffee_parameters,
               key,
               espresso,
@@ -273,7 +264,7 @@ export function brewFieldRows(
         card,
         repeat: repeating
           ? fieldSwitch(
-              DEFAULT_ROWS,
+              PRESET_ROWS,
               sets.repeat_coffee_parameters,
               key,
               espresso,

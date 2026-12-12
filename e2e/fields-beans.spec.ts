@@ -72,6 +72,10 @@ test('a field switched on in the bean form is stored and shown there', async ({
   await expect(field(page, 'Buy date')).toHaveCount(0);
   await showFieldsOff(page);
   await expect(field(page, 'Bag open date')).toHaveCount(1);
+  await page.getByRole('searchbox').fill('xyz');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'No field found for “xyz”.' }),
+  ).toBeVisible();
   await page.getByRole('searchbox').fill('buy');
   await expect(field(page, 'Bag open date')).toHaveCount(0);
   await field(page, 'Buy date').click();
@@ -109,14 +113,24 @@ test('the card takes at most six values, a value of the variety with the variety
   await expect(page.getByText(/^The card is full/)).toBeVisible();
   await expect(field(page, 'Country')).toBeDisabled();
 
-  // Four values off make room for one.
-  for (const name of ['Bean mix', 'Cost', 'Flavour profile', 'Rating']) {
+  // Four values off make room for one. Still full, the card locks the
+  // first among the values off: the focus goes to their head.
+  await field(page, 'Bean mix$').click();
+  await expect(field(page, 'Bean mix$')).not.toBeChecked();
+  await expect(
+    page.getByRole('button', { name: /^Never on the card/ }),
+  ).toBeFocused();
+  for (const name of ['Cost', 'Flavour profile', 'Rating']) {
     await field(page, `${name}$`).click();
     await expect(field(page, `${name}$`)).not.toBeChecked();
   }
+  // With room on the card, the focus moves with the switch.
+  await expect(field(page, 'Rating$')).toBeFocused();
   await expect(page.getByText(/^The card is full/)).toHaveCount(0);
-  await field(page, 'Country').click();
+  await field(page, 'Country').focus();
+  await page.keyboard.press('Space');
   await expect(field(page, 'Country')).toBeChecked();
+  await expect(field(page, 'Country')).toBeFocused();
   await expect
     .poll(async () => stored(page, 'bean_visible_list_view_parameters'))
     .toMatchObject({ bean_information: true, country: true, cost: false });
@@ -143,8 +157,12 @@ test('the bean card shows only the values chosen for it @date', async ({
   await expect(page).toHaveURL(/\/home\/beans\/fields$/);
   await page.getByRole('button', { name: /^On the card/ }).click();
   await field(page, 'Bean age').click();
-  // Off, it goes to the values never on the card, which are collapsed.
+  // Off, it goes to the values never on the card, which are collapsed; the
+  // focus goes to them.
   await expect(field(page, 'Bean age')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /^Never on the card · \d+$/ }),
+  ).toBeFocused();
   await openBeansTab(page);
 
   await expect(beanCardHead(page, BEANS.alpha)).not.toHaveAccessibleName(

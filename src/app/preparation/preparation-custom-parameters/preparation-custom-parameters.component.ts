@@ -114,12 +114,18 @@ export class PreparationCustomParametersComponent
   }
 
   /** Before a change is stored: the shown fields become the method's own. */
-  public adopt(): void {
-    if (this.following()) {
-      this.data.use_custom_parameters = true;
-      this.following.set(false);
-      this.adopted = true;
+  public adopt(): () => void {
+    if (!this.following()) {
+      return () => undefined;
     }
+    this.data.use_custom_parameters = true;
+    this.following.set(false);
+    this.adopted = true;
+    return () => {
+      this.data.use_custom_parameters = false;
+      this.adopted = false;
+      this.showTemplate();
+    };
   }
 
   protected async changed(): Promise<void> {
@@ -182,6 +188,10 @@ export class PreparationCustomParametersComponent
   /** Shows the template's fields; the method keeps its own until a change. */
   private follow(): void {
     this.followed = ownFieldsOf(this.data);
+    this.showTemplate();
+  }
+
+  private showTemplate(): void {
     Object.assign(
       this.data,
       shownOwnFields(this.data, this.settingsStore.settings()),

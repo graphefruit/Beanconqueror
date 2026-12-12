@@ -474,6 +474,29 @@ describe('BrewInformationComponent', () => {
     expect(millName()).toBe('Electric grinder');
   });
 
+  it('shows the method always and the grinder speed with the grind size, as neither has a switch of its own', () => {
+    const column = (label: string) =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('ion-col'),
+      )
+        .find((col) => col.textContent.includes(label))
+        ?.querySelector('ion-text')
+        .textContent.replace(/\s+/g, ' ')
+        .trim();
+    Object.assign(settings.visible_list_view_parameters, {
+      method_of_preparation: false,
+      mill_speed: false,
+      grind_size: true,
+    });
+    const brew = makeBrew();
+    brew.grind_size = '12';
+    brew.mill_speed = 800;
+    render(brew);
+
+    expect(column('BREW_DATA_PREPARATION_METHOD')).toBe('Pour over');
+    expect(column('BREW_DATA_GRIND_SIZE')).toBe('12 @ 800');
+  });
+
   it('applies best-brew and favourite-brew classes on the card for brew layout', () => {
     const brew = makeBrew();
     brew.best_brew = true;

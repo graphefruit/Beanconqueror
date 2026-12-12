@@ -72,9 +72,10 @@ export interface MethodFieldsDialog {
   readonly adding: Signal<Preparation | undefined>;
   /**
    * Before a change of the method is stored: a method that follows the
-   * template takes the shown fields as its own.
+   * template takes the shown fields as its own. The function returned takes
+   * that back when storing failed.
    */
-  adopt(): void;
+  adopt(): () => void;
 }
 
 export const METHOD_FIELDS_DIALOG = new InjectionToken<MethodFieldsDialog>(
@@ -199,14 +200,18 @@ export class CustomParameterEditor {
     return this.backedUp;
   }
 
-  private store(preparation: Preparation): Promise<boolean> {
-    this.dialog?.adopt();
+  private async store(preparation: Preparation): Promise<boolean> {
+    const takeBack = this.dialog?.adopt();
     if (this.dialog?.adding()) {
-      return Promise.resolve(true);
+      return true;
     }
-    return storedOrReported(this.uiAlert, () =>
+    const stored = await storedOrReported(this.uiAlert, () =>
       this.preparationCommands.saveCustomParameters(preparation),
     );
+    if (!stored) {
+      takeBack?.();
+    }
+    return stored;
   }
 
   private settingsEditor(): SettingsEditor {
