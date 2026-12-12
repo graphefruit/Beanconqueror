@@ -106,8 +106,18 @@ export async function chooseInBrewSelect(
     page.getByRole('button', { name: `${label}, ${option}` }),
   ).toBeVisible();
   // While the chooser slides away it keeps the focus: what is typed into the
-  // form then is lost.
-  await expect(page.getByRole('dialog').filter({ has: radio })).toHaveCount(0);
+  // form then is lost. Ionic slots the chooser into its dialog, so the dialog
+  // holds no radio to filter by, and the modal stays after the dialog role
+  // has left the accessibility tree: the wait is for the modal element.
+  await expect(
+    // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+    page.locator('ion-modal').filter({
+      has: page.getByRole('radio', {
+        name: new RegExp(`^${option}\\b`),
+        includeHidden: true,
+      }),
+    }),
+  ).toHaveCount(0);
 }
 
 /**
