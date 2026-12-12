@@ -1605,7 +1605,7 @@
         "USE_OTHER_SCALE": "Use {{name}}",
         "USE_OTHER_A11Y": "Use {{name}} for this brew",
         "PREP_SCALE": "Scale: {{name}}",
-        "CONNECT_LEAVES_OTHER": "Connecting disconnects the other scale. Only one scale is connected at a time.",
+        "CONNECT_ONLY_ONE": "Connecting disconnects the other scale. Only one scale is connected at a time.",
         "PREP_SCALE_SAY": "Scale {{name}}",
         "FORGOTTEN_PROMOTED": "{{name}} forgotten. {{other}} is now used for: Everything"
     },

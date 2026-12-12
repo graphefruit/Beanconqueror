@@ -1605,7 +1605,7 @@
         "USE_OTHER_SCALE": "{{name}} verwenden",
         "USE_OTHER_A11Y": "{{name}} für diese Brühung verwenden",
         "PREP_SCALE": "Waage: {{name}}",
-        "CONNECT_LEAVES_OTHER": "Beim Verbinden wird die andere Waage getrennt. Verbunden ist immer nur eine Waage.",
+        "CONNECT_ONLY_ONE": "Beim Verbinden wird die andere Waage getrennt. Verbunden ist immer nur eine Waage.",
         "PREP_SCALE_SAY": "Waage {{name}}",
         "FORGOTTEN_PROMOTED": "{{name}} vergessen. {{other}} verwendet jetzt: Alles"
     },
