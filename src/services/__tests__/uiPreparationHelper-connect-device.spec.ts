@@ -79,16 +79,25 @@ describe('UIPreparationHelper.connectDevice', () => {
     );
   });
 
-  it('resolves whether the wizard connected a machine', async () => {
+  it('resolves the machine the wizard connected', async () => {
     const entry = JSON.parse(
       JSON.stringify(method(PreparationDeviceType.NONE)),
     ) as DeepReadonly<IPreparation>;
-    const open = spyOn(MachineWizardComponent, 'open');
+    const open = spyOn(MachineWizardComponent, 'open').and.callFake(() => {
+      entries = [
+        JSON.parse(
+          JSON.stringify(method(PreparationDeviceType.SANREMO_YOU)),
+        ) as IPreparation,
+      ];
+      return Promise.resolve(true);
+    });
 
-    open.and.resolveTo(true);
-    expect(await helper.connectDevice(entry)).toBeTrue();
+    expect(await helper.connectDevice(entry)).toBe(
+      PreparationDeviceType.SANREMO_YOU,
+    );
+    entries = [];
     open.and.resolveTo(false);
-    expect(await helper.connectDevice(entry)).toBeFalse();
+    expect(await helper.connectDevice(entry)).toBe(PreparationDeviceType.NONE);
   });
 
   it('opens the machine page of the stored method with a machine', async () => {
@@ -98,7 +107,7 @@ describe('UIPreparationHelper.connectDevice', () => {
     entries = [stored];
 
     expect(await helper.connectDevice(method(PreparationDeviceType.NONE))).toBe(
-      false,
+      PreparationDeviceType.NONE,
     );
 
     expect(create).toHaveBeenCalledOnceWith({

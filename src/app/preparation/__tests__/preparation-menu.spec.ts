@@ -311,8 +311,8 @@ describe('PreparationMenu', () => {
     expect(navigateForward).toHaveBeenCalledTimes(1);
   });
 
-  it('goes on to the page of a machine the wizard just connected, not over a brew', async () => {
-    helper.connectDevice.and.resolveTo(true);
+  it('goes on to the page of a Sanremo YOU the wizard just connected, not over a brew', async () => {
+    helper.connectDevice.and.resolveTo(PreparationDeviceType.SANREMO_YOU);
     await menu.machineSettings(method());
     await menu.machineSettings(method(), true);
 
@@ -322,8 +322,15 @@ describe('PreparationMenu', () => {
       'machine',
     ]);
 
-    helper.connectDevice.and.resolveTo(false);
-    await menu.machineSettings(method());
+    // Only its wizard ends on "Changeable on the machine page".
+    for (const type of [
+      PreparationDeviceType.XENIA,
+      PreparationDeviceType.MOVE2,
+      PreparationDeviceType.NONE,
+    ]) {
+      helper.connectDevice.and.resolveTo(type);
+      await menu.machineSettings(method());
+    }
     expect(navigateForward).toHaveBeenCalledTimes(1);
   });
 

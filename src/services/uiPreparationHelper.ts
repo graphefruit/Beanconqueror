@@ -87,12 +87,12 @@ export class UIPreparationHelper {
    * A method without a machine gets the wizard "Connect machine"; one with a
    * machine shows its machine page. Both store on their own. A `Preparation`
    * passed in takes the stored connection on afterwards: the barista mode
-   * holds the one of its brew, which its machine reads. Resolves whether the
-   * wizard connected a machine.
+   * holds the one of its brew, which its machine reads. Resolves the type of
+   * the machine the wizard connected, `NONE` when it connected none.
    */
   public async connectDevice(
     _preparation: DeepReadonly<IPreparation> | Preparation,
-  ): Promise<boolean> {
+  ): Promise<PreparationDeviceType> {
     this.uiAnalytics.trackEvent(
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.CONNECT_DEVICE,
@@ -128,7 +128,10 @@ export class UIPreparationHelper {
     if (_preparation instanceof Preparation && after) {
       _preparation.initializeByObject(toLegacyPreparation(after));
     }
-    return connected;
+    return (
+      (connected && after?.connectedPreparationDevice.type) ||
+      PreparationDeviceType.NONE
+    );
   }
 
   /** Resolves whether the dialog has stored the preparation. */
