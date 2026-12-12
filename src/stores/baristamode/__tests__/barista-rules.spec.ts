@@ -56,6 +56,22 @@ describe('baristaPreselection', () => {
     ).toEqual({ bean: 'c', preparation: 'first', mill: 'x' });
   });
 
+  it('starts with the method it was opened from when its Sanremo YOU is connected', () => {
+    const preparations = [
+      machine('first'),
+      machine('espresso', { type: PREPARATION_TYPES.PORTAFILTER }),
+      machine('archived', { finished: true }),
+      machine('unconnected', { device: PreparationDeviceType.NONE }),
+    ];
+    const chosen = (uuid: string) =>
+      baristaPreselection([], preparations, [], uuid).preparation;
+
+    expect(chosen('espresso')).toBe('espresso');
+    expect(chosen('archived')).toBe('first');
+    expect(chosen('unconnected')).toBe('first');
+    expect(chosen('gone')).toBe('first');
+  });
+
   it('leaves out what has no open entry', () => {
     expect(
       baristaPreselection(

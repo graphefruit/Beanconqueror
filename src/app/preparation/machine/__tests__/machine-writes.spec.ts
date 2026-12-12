@@ -10,7 +10,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIToast } from '../../../../services/uiToast';
-import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { MachineLagSheetComponent } from '../machine-lag-sheet.component';
 import { MachineLags } from '../machine-lags';
@@ -33,8 +33,10 @@ describe('MachineWrites and MachineLags', () => {
   let announceUndone: jasmine.Spy;
   let sheet: { data?: unknown; role?: string };
   let create: jasmine.Spy;
+  let baristaShots: unknown[];
 
   beforeEach(() => {
+    baristaShots = [];
     saveConnectedDevice = jasmine
       .createSpy('saveConnectedDevice')
       .and.resolveTo(true);
@@ -58,7 +60,10 @@ describe('MachineWrites and MachineLags', () => {
         { provide: UIToast, useValue: { showUndoToast, announceUndone } },
         { provide: ModalController, useValue: { create } },
         { provide: TabletLayoutService, useValue: { tablet: () => true } },
-        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        {
+          provide: BaristamodeBrewStore,
+          useValue: { entries: () => baristaShots },
+        },
       ],
     });
     TestBed.inject(TranslateService).use('de');
@@ -79,6 +84,7 @@ describe('MachineWrites and MachineLags', () => {
 
   it('resets a lag and stores the value before on Undo', async () => {
     showUndoToast.and.resolveTo(true);
+    spyOn(Date, 'now').and.returnValue(1_700_000_000_900);
     const writes = TestBed.inject(MachineWrites);
 
     await writes.resetLag(
@@ -92,7 +98,10 @@ describe('MachineWrites and MachineLags', () => {
     );
 
     expect(stored(0).customParams.residualLagTimeP1).toBe(0.9);
+    // From now on the card reads only the shots after this reset.
+    expect(stored(0).customParams.residualLagTimeP1SetAt).toBe(1_700_000_000);
     expect(stored(1).customParams.residualLagTimeP1).toBe(0.7);
+    expect(stored(1).customParams.residualLagTimeP1SetAt).toBeUndefined();
     expect(announceUndone).toHaveBeenCalled();
   });
 
@@ -151,6 +160,7 @@ describe('MachineWrites and MachineLags', () => {
     // A dialog on a tablet: no breakpoints of a sheet.
     expect(create.calls.mostRecent().args[0].breakpoints).toBeUndefined();
     expect(stored().customParams.residualLagTime).toBe(1.1);
+    expect(stored().customParams.residualLagTimeSetAt).toBeUndefined();
 
     sheet = { data: 'reset', role: SHEET_DONE };
     await lags.open(preparation, shown[1], false);
@@ -160,5 +170,28 @@ describe('MachineWrites and MachineLags', () => {
     const before = saveConnectedDevice.calls.count();
     await lags.open(preparation, shown[1], false);
     expect(saveConnectedDevice.calls.count()).toBe(before);
+  });
+
+  it('reads the programs of a Sanremo YOU from the shots of the barista mode the weight stopped', () => {
+    // Only the barista mode stores a shot with its program and target weight.
+    const shot = (at: number, weight: number, stopped: boolean) => ({
+      config: { uuid: `s${at}`, unix_timestamp: at },
+      method_of_preparation: 'm1',
+      pressure_profile: 'P1',
+      desired_beverage_quantity: 36,
+      brew_beverage_quantity: weight,
+      stopped_by_weight: stopped,
+    });
+    baristaShots = [
+      ...[1, 2, 3, 4, 5].map((at) => shot(at, 36.2, true)),
+      // Stopped by hand at 22 g: no shot of the lag.
+      shot(6, 22, false),
+    ];
+
+    const shown = TestBed.inject(MachineLags).of(method({}));
+
+    expect(shown[0].entry.misses).toEqual([0.2, 0.2, 0.2, 0.2, 0.2]);
+    expect(shown[0].entry.summary.state).toBe('settled');
+    expect(shown[1].entry.summary.state).toBe('learning');
   });
 });

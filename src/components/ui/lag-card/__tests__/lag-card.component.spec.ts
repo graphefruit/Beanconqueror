@@ -8,7 +8,6 @@ import { LagCardComponent, lagDots } from '../lag-card.component';
   template: `<app-lag-card
     cardId="p1"
     title="Nachlauf 0,90 s · eingespielt"
-    [program]="program()"
     origin="gelernt aus 12 Shots"
     [misses]="misses()"
     alt="Letzte 2 Shots: 1 innerhalb ±0,5 g, Mittel +0,1 g"
@@ -20,7 +19,6 @@ import { LagCardComponent, lagDots } from '../lag-card.component';
   />`,
 })
 class HostComponent {
-  public readonly program = signal('');
   public readonly misses = signal<readonly number[]>([0.8, -0.2]);
   public readonly hint = signal('');
   public readonly changeLabel = signal('');
@@ -68,17 +66,6 @@ describe('LagCardComponent', () => {
     expect(card.querySelectorAll('.dot').length).toBe(2);
     expect(card.querySelectorAll('.dot.hit').length).toBe(1);
     expect(card.textContent).toContain('Letzte 2 Shots');
-  });
-
-  it('heads the card with the program and puts the value below', () => {
-    const { fixture, element } = setup();
-    fixture.componentInstance.program.set('Programm 1');
-    fixture.detectChanges();
-
-    expect(element.querySelector('h3')?.textContent?.trim()).toBe('Programm 1');
-    expect(element.querySelector('.value')?.textContent?.trim()).toBe(
-      'Nachlauf 0,90 s · eingespielt',
-    );
   });
 
   it('leaves out the chart without shots and shows a hint', () => {

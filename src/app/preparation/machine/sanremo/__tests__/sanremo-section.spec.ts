@@ -21,7 +21,7 @@ import { IPreparation } from '../../../../../interfaces/preparation/iPreparation
 import { Announcer } from '../../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../../services/uiToast';
-import { BrewUsageStore } from '../../../../../stores/brews/brew-usage.store';
+import { BaristamodeBrewStore } from '../../../../../stores/baristamode/baristamode-brew.store';
 import { SanremoLibraryStore } from '../../../../../stores/sanremo/sanremo-library.store';
 import { SanremoTelemetry } from '../../../../../stores/sanremo/sanremo-machine-rules';
 import { SanremoProfileStore } from '../../../../../stores/sanremo/sanremo-profile.store';
@@ -52,6 +52,7 @@ const ON: SanremoTelemetry = {
   warnings: 0,
   coffeeCelsius: 93.1,
   steamCelsius: 133,
+  steamBar: 2.02,
   brewing: false,
 };
 
@@ -93,6 +94,7 @@ describe('MachineSanremoSectionComponent', () => {
   let announce: jasmine.Spy;
   let scheduler: ReturnType<typeof signal<SanremoScheduler | undefined>>;
   let readScheduler: () => Promise<void>;
+  let shots: unknown[];
 
   beforeEach(() => {
     device = jasmine.createSpyObj('SanremoYOUDevice', [
@@ -119,8 +121,11 @@ describe('MachineSanremoSectionComponent', () => {
     youmod = signal<YoumodState>({ detected: false });
     telemetry = signal<SanremoTelemetry | undefined>(ON);
     machineThere = true;
+    shots = [];
     modals = new FakeModals();
-    writes = { param: jasmine.createSpy('param').and.resolveTo(true) };
+    writes = {
+      param: jasmine.createSpy('param').and.resolveTo(true),
+    };
     toast = {
       showInfoToast: jasmine.createSpy('showInfoToast').and.resolveTo(),
     };
@@ -162,7 +167,7 @@ describe('MachineSanremoSectionComponent', () => {
         { provide: NavController, useValue: { navigateForward } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         { provide: Announcer, useValue: { announce } },
-        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: BaristamodeBrewStore, useValue: { entries: () => shots } },
         {
           provide: SanremoLibraryStore,
           useValue: { profiles: () => [{ group: 'builtin' }] },
@@ -230,13 +235,22 @@ describe('MachineSanremoSectionComponent', () => {
     );
     expect(textOf(rowNamed(element, 'Group'))).toContain('Set 92.0 °C');
     expect(textOf(rowNamed(element, 'Steam pressure'))).toContain(
-      'Set 1.5 bar · Boiler 133 °C',
+      'Set 1.5 · now 2.0 bar · Boiler 133 °C',
     );
     expect(textOf(rowNamed(element, 'Schedule'))).toContain(
       'on · 2 time windows · Mo–Fr 06:45',
     );
     expect(element.querySelector('#machine-sanremo-profiles')).toBeNull();
     expect(element.querySelector('[data-care]')).toBeNull();
+  });
+
+  it('shows no steam boiler value the machine did not send', async () => {
+    telemetry.set({ ...ON, steamCelsius: undefined, steamBar: undefined });
+    const { element } = await render();
+
+    const steam = textOf(rowNamed(element, 'Steam pressure'));
+    expect(steam).toContain('Set 1.5 bar');
+    expect(steam).not.toContain('Boiler');
   });
 
   it('stores the firmware chosen', async () => {
@@ -496,7 +510,7 @@ describe('MachineSanremoSectionComponent', () => {
     expect(rowNamed(element, 'Group').hasAttribute('aria-label')).toBeFalse();
     expect(textOf(rowNamed(element, 'Group'))).toContain('Set 87.0');
     expect(textOf(rowNamed(element, 'Steam pressure'))).toContain(
-      'Set 0.9 bar',
+      'Set 0.9 · now 2.0 bar',
     );
     expect(textOf(rowNamed(element, 'Schedule'))).toContain('on · 2 time');
     expect(textOf(element)).not.toContain('machine not reachable');
@@ -777,7 +791,6 @@ describe('MachineSanremoSectionComponent', () => {
     expect(
       rowNamed(element, 'Coffee boiler').getAttribute('aria-disabled'),
     ).toBe('true');
-    expect(element.querySelector('app-lag-card')).not.toBeNull();
 
     machineThere = true;
     fixture.componentRef.setInput('preparation', method({}));
@@ -824,7 +837,7 @@ describe('MachineSanremoSectionComponent', () => {
     expect(device.setSteamPressure).toHaveBeenCalledWith(1.2);
     fixture.detectChanges();
     expect(textOf(rowNamed(element, 'Steam pressure'))).toContain(
-      'Set 1.2 bar',
+      'Set 1.2 · now 2.0 bar',
     );
 
     // Taken, but the machine refuses to read it back: asked again on a tap.

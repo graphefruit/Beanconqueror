@@ -18,24 +18,33 @@ export interface BaristaPreselection {
 }
 
 /**
- * What a shot starts with: the first open bean and mill by name, and the first
- * open Sanremo YOU with its machine connected, in stored order.
+ * What a shot starts with: the first open bean and mill by name, and the
+ * method `chosen` the barista mode was opened from while its Sanremo YOU is
+ * connected, else the first open Sanremo YOU with its machine connected, in
+ * stored order.
  */
 export function baristaPreselection(
   beans: readonly DeepReadonly<IBean>[],
   preparations: readonly DeepReadonly<IPreparation>[],
   mills: readonly DeepReadonly<IMill>[],
+  chosen?: string,
 ): BaristaPreselection {
   const bean = beans
     .filter((entry) => !entry.finished)
     .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))[0];
+  const opened = firstSanremoMachine(
+    preparations.filter((entry) => entry.config.uuid === chosen),
+  );
   return {
     bean: bean?.config.uuid,
-    preparation: preparations.find(
-      (entry) =>
-        !entry.finished &&
-        hasDeviceConnection(entry) &&
-        entry.type === PREPARATION_TYPES.SANREMO_YOU,
+    preparation: (
+      opened ??
+      preparations.find(
+        (entry) =>
+          !entry.finished &&
+          hasDeviceConnection(entry) &&
+          entry.type === PREPARATION_TYPES.SANREMO_YOU,
+      )
     )?.config.uuid,
     mill: millLists(mills).open[0]?.config.uuid,
   };

@@ -10,7 +10,7 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
-import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
 import { MachineLags } from '../machine-lags';
 import { MachineWrites } from '../machine-writes';
 import { MachineGaggimateSectionComponent } from '../sections/gaggimate-section.component';
@@ -46,7 +46,7 @@ describe('machine sections', () => {
         provideZonelessChangeDetection(),
         { provide: MachineWrites, useValue: writes },
         { provide: MachineLink, useValue: link },
-        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: BaristamodeBrewStore, useValue: { entries: () => [] } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         {
           provide: ModalController,

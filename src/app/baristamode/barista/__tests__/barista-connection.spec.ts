@@ -1,5 +1,6 @@
 import { Component, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { ModalController, NavController, Platform } from '@ionic/angular';
 
@@ -56,6 +57,7 @@ describe('BaristaPage connections', () => {
   let announce: jasmine.Spy;
   let settings: Settings;
   let showMessage: jasmine.Spy;
+  let queryParams: Record<string, string>;
 
   function text(): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -93,6 +95,7 @@ describe('BaristaPage connections', () => {
   beforeEach(() => {
     machineOnline = false;
     onDevice = false;
+    queryParams = {};
     scale = undefined;
     bluetoothEvents = new Subject();
     announce = jasmine.createSpy('announce').and.returnValue(true);
@@ -108,6 +111,16 @@ describe('BaristaPage connections', () => {
       imports: [TranslateModule.forRoot()],
       providers: [
         { provide: Platform, useValue: { is: () => onDevice } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              get queryParamMap() {
+                return convertToParamMap(queryParams);
+              },
+            },
+          },
+        },
         { provide: NavController, useValue: {} },
         {
           provide: CoffeeBluetoothDevicesService,
@@ -158,6 +171,13 @@ describe('BaristaPage connections', () => {
                   connectedPreparationDevice: { type: 'SANREMO_YOU' },
                 }),
               ),
+              ingestPreparation(
+                JSON.stringify({
+                  config: { uuid: 'second' },
+                  type: PREPARATION_TYPES.SANREMO_YOU,
+                  connectedPreparationDevice: { type: 'SANREMO_YOU' },
+                }),
+              ),
             ]),
           },
         },
@@ -190,6 +210,14 @@ describe('BaristaPage connections', () => {
     expect([page.data.bean, page.data.method_of_preparation, page.data.mill])
       .withContext('bean, machine, grinder')
       .toEqual(['bean', 'you', 'mill']);
+  });
+
+  it('starts a shot with the machine of the method it was opened from', async () => {
+    queryParams = { preparation: 'second' };
+
+    await open();
+
+    expect(page.data.method_of_preparation).toBe('second');
   });
 
   it('follows the machine with its chip, the reconnect card and the brew card under OnPush', async () => {

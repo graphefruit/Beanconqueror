@@ -1,6 +1,6 @@
 import BaristamodeBrew from '../../../../classes/brew/baristamodeBrew';
 import { Brew } from '../../../../classes/brew/brew';
-import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { BrewFlow, IBrewByWeight } from '../../../../classes/brew/brewFlow';
 import { SanremoShotData } from '../../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
@@ -17,7 +17,7 @@ describe('BaristaPage recording a shot', () => {
   let settings: Settings;
   let page: BaristaPage;
 
-  const flow = new BrewFlow();
+  let flow: BrewFlow;
 
   function finished(): Parameters<BaristaPage['lastShotInformation']>[0] {
     const brew = new Brew();
@@ -57,6 +57,7 @@ describe('BaristaPage recording a shot', () => {
   }
 
   beforeEach(() => {
+    flow = new BrewFlow();
     (
       StorageClass as unknown as { refusedWriteReported: boolean }
     ).refusedWriteReported = false;
@@ -94,6 +95,22 @@ describe('BaristaPage recording a shot', () => {
       shot.method_of_preparation,
     ]).toEqual([27, 300, 36.2, 'GR', 'P1', 36, 93, 41, 'sanremo']);
     expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('records whether the weight stopped the shot, which only such a shot tells about the lag', async () => {
+    await record();
+    expect(recordShot.calls.mostRecent().args[0].stopped_by_weight)
+      .withContext('stopped by hand')
+      .toBeFalse();
+
+    flow.brewbyweight.push(
+      { calc_exceeds_weight: false } as IBrewByWeight,
+      { calc_exceeds_weight: true } as IBrewByWeight,
+    );
+    await record();
+    expect(recordShot.calls.mostRecent().args[0].stopped_by_weight)
+      .withContext('stopped by weight')
+      .toBeTrue();
   });
 
   it('uploads the recorded shot when the automatic upload is on', async () => {

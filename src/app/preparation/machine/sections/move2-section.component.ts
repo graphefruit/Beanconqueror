@@ -15,7 +15,8 @@ import { MachineLags } from '../machine-lags';
 
 /**
  * The lag of a Profitec Move 2: set by the user, as the machine does not
- * learn it, with how the shots of the method hit their target.
+ * learn it. A brew does not keep whether its weight stopped it, so no shots
+ * are shown.
  */
 @Component({
   selector: 'app-machine-move2-section',
