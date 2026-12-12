@@ -121,12 +121,12 @@ const SCREENS: {
 
 /**
  * The card components of the lists; a card in a bean group is level 3. The
- * redesigned cards (grinders, methods) are one button each, without heading.
+ * redesigned cards (grinders, methods, waters) are one button each, without
+ * heading.
  */
 const LIST_CARDS: Record<string, string> = {
   '/home/brews': 'brew-information',
   '/home/beans': 'bean-information:not(bean-information bean-information)',
-  '/home/profile/water': 'water-information-card',
   '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
   '/roasting-section/dashboard': 'green-bean-information',
@@ -324,14 +324,9 @@ for (const language of ['en', 'de'] as const) {
           ),
       },
       {
-        name: 'water details',
+        name: 'add water',
         route: '/home/profile/water',
-        open: (page, t) =>
-          details(
-            page,
-            startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-            t('DETAIL'),
-          ),
+        open: (page, t) => addBy(page, t('ADD_WATER')),
       },
       {
         name: 'grinder choice in the brew form',

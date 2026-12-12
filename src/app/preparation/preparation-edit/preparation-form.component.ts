@@ -105,7 +105,7 @@ import {
 } from '../../../stores/preparations/preparation-form-rules';
 import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import {
-  preparationIcon,
+  preparationPicture,
   toolUses,
   toolUsesAcross,
 } from '../../../stores/preparations/preparation-rules';
@@ -348,7 +348,9 @@ export class PreparationFormComponent implements OnInit {
     }) as string;
   });
 
-  protected readonly icon = computed(() => preparationIcon(this.draft().type));
+  protected readonly picture = computed(() =>
+    preparationPicture(this.draft().type),
+  );
   protected readonly typeName = computed(
     () =>
       this.translate.instant(`PREPARATION_TYPE_${this.draft().type}`) as string,

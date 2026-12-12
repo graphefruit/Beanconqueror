@@ -122,6 +122,9 @@ const FORMER_MENU_PAGES = [
     url: /\/home\/profile\/water$/,
     title: 'Water',
     switchOn: 'Water',
+    // The list head of the equipment: the title below the bar, Back named
+    // after the profile (V4 2.1).
+    listHead: true,
   },
   {
     entry: 'Graphs',
@@ -153,15 +156,27 @@ for (const target of FORMER_MENU_PAGES) {
 
     await openFromProfile(page, target.entry);
     await expect(page).toHaveURL(target.url);
-    const banner = page.getByRole('banner').filter({ hasText: target.title });
-    await expect(banner.getByText(target.title, { exact: true })).toBeVisible();
+    const listHead = 'listHead' in target;
+    const banner = listHead
+      ? page.getByRole('banner').filter({ visible: true })
+      : page.getByRole('banner').filter({ hasText: target.title });
+    await expect(
+      listHead
+        ? page.getByRole('heading', { level: 1, name: target.title })
+        : banner.getByText(target.title, { exact: true }),
+    ).toBeVisible();
     if (!('ownTabBar' in target)) {
       await expect(tabBar(page)).toBeVisible();
       await expectProfileTabSelected(page);
     }
 
     // The arrow in the header leads back to the profile.
-    await banner.getByRole('button', { name: 'Back', exact: true }).click();
+    await banner
+      .getByRole('button', {
+        name: listHead ? 'Back to Profile' : 'Back',
+        exact: true,
+      })
+      .click();
     await expect(page).toHaveURL(
       'backTo' in target ? target.backTo : /\/home\/profile$/,
     );
@@ -187,7 +202,7 @@ test('water is listed in the profile once the section is switched on', async ({
   await page.getByRole('button', { name: /^Water/ }).click();
   await expect(page).toHaveURL(/\/home\/profile\/water$/);
   await expect(
-    page.getByRole('button', { name: 'Add water recipe' }),
+    page.getByRole('button', { name: 'Add water', exact: true }),
   ).toBeVisible();
 });
 
@@ -265,8 +280,15 @@ for (const { from, to, title } of [
 
     await followInAppLink(page, from);
     await expect(page).toHaveURL(new RegExp(`${to}$`));
-    const banner = page.getByRole('banner').filter({ hasText: title });
-    await expect(banner.getByText(title, { exact: true })).toBeVisible();
+    // The water list titles itself below the bar, like every equipment list.
+    await expect(
+      to === '/home/profile/water'
+        ? page.getByRole('heading', { level: 1, name: title })
+        : page
+            .getByRole('banner')
+            .filter({ hasText: title })
+            .getByText(title, { exact: true }),
+    ).toBeVisible();
     await expect(tabBar(page)).toBeVisible();
     await expectProfileTabSelected(page);
   });

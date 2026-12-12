@@ -34,7 +34,7 @@ import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes'
 import { environment } from '../../../environments/environment';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { styleKey } from '../../../stores/preparations/preparation-list-rules';
-import { preparationIcon } from '../../../stores/preparations/preparation-rules';
+import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import {
   machineLink,
   typeGroups,
@@ -107,7 +107,7 @@ export class PreparationAddComponent {
                 `PREPARATION_FORM_LINK_${link.toUpperCase()}`,
               ) as string)
             : undefined,
-          icon: preparationIcon(type),
+          ...preparationPicture(type),
         };
       }),
     })),

@@ -38,14 +38,15 @@ test('the grinder page lists the current grinders by name with their last use', 
   ]);
   await expectScreenContract(page, { heading: 'Grinders' });
 
-  // Without a model the kind is not known: the brews and the last use only.
-  expect(await subline(page, MILLS.electric)).toEqual(['1 brew', 'yesterday']);
-  expect(await subline(page, MILLS.hand)).toEqual(['5 brews', 'Feb 26']);
+  // Without a model the kind is not known: the brews only; the last use is
+  // a value of the opened card (V5 3.2).
+  expect(await subline(page, MILLS.electric)).toEqual(['1 brew']);
+  expect(await subline(page, MILLS.hand)).toEqual(['5 brews']);
   expect(await subline(page, MILLS.unused)).toEqual([]);
 
   // A card is one button; its name says the line below the name in words.
   await expect(millCardButton(page, MILLS.hand)).toHaveAccessibleName(
-    new RegExp(`^${MILLS.hand} ?, 5 brews, last used February\\s26$`),
+    new RegExp(`^${MILLS.hand} ?, 5 brews$`),
   );
   await expect(millCardButton(page, MILLS.hand)).toHaveAttribute(
     'aria-expanded',
@@ -70,9 +71,9 @@ test('an opened card shows the bar, and each card opens on its own', async ({
   });
   await expect(bar.getByRole('button')).toHaveText(['Edit', 'Details', '']);
   expect(await facts(page, MILLS.hand)).toEqual([
-    'Brews: 5',
     'Kind of scale: Free text',
     'Last grind setting: 14',
+    'Last used: Feb 26',
   ]);
   await expect(
     bar.getByRole('button', { name: `More actions for ${MILLS.hand}` }),
@@ -112,26 +113,29 @@ test('the archive row counts the archived grinders, shows them and Back leaves t
   await archiveRow(page).click();
 
   await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
-  // The page is the archive: its title, no head of its own, no "+".
+  // A state of the same list: its title, the chip "Archive ×", no head of
+  // its own, and the "+" (V4 K10).
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Archive' }),
+    page.getByRole('heading', { level: 1, name: 'Grinders' }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Archive, remove filter' }),
+  ).toBeVisible();
+  await expect(page.getByText('1 of 4 grinders')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Add grinder', exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(millCardButton(page, MILLS.archived)).toBeFocused();
   await expect(millCardButton(page, MILLS.archived)).toHaveAccessibleName(
     /, archived$/,
   );
   await millCardButton(page, MILLS.archived).click();
-  // The values are drawn once the card is open.
-  await expect(millCardButton(page, MILLS.archived)).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
-  expect((await facts(page, MILLS.archived))[0]).toBe('Brews: 1');
-  expect((await facts(page, MILLS.archived))[2]).toBe('Last grind setting: 18');
+  // The values show with the next rendering after the tap.
+  await expect
+    .poll(async () => (await facts(page, MILLS.archived))[0])
+    .toMatch(/^Kind of scale: /);
+  expect((await facts(page, MILLS.archived))[1]).toBe('Last grind setting: 18');
 
   // Back is named after where it goes: the current grinders first.
   await page.getByRole('button', { name: 'Back to Grinders' }).click();
@@ -187,8 +191,9 @@ test('an empty list says that no grinder was added', async ({ page }) => {
   });
 
   await expect(millCards(page)).toHaveCount(0);
+  await expect(page.getByText('No grinder yet.')).toBeVisible();
   await expect(
-    page.getByText("You didn't add any grinders yet."),
+    page.getByRole('button', { name: 'Add the first grinder' }),
   ).toBeVisible();
   await archiveRow(page).click();
   await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
@@ -244,7 +249,7 @@ test('a search of the archive that finds nothing says so below its title', async
 
   await page.getByRole('searchbox', { name: 'Search grinders' }).fill('xyz');
 
-  const title = page.getByRole('heading', { level: 1, name: 'Archive' });
+  const title = page.getByRole('heading', { level: 1, name: 'Grinders' });
   const none = page.getByText('No grinder matches “xyz”.');
   await expect(none).toBeVisible();
   expect((await none.boundingBox())!.y).toBeGreaterThan(

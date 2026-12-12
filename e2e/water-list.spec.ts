@@ -1,95 +1,229 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './fixtures';
 import { expectScreenContract } from './support/a11y-contract';
-import { beanCardValue, showTab } from './support/beans';
-import { headingOutline } from './support/headings';
 import {
   createWaterDataSet,
+  openWaterCard,
   startWithWaters,
+  storedWater,
+  waterArchiveRow,
   waterCard,
+  waterCardButton,
   waterCards,
+  waterFacts,
   waterNames,
   WATERS,
-  waterSegment,
+  waterSubline,
 } from './support/waters';
 
 /**
- * Characterization of the water page as it works today: the tabs "Current" and "Archive", the
- * order of the cards and what a card shows about the use of its water.
+ * The water page in the list pattern of the equipment (V4 K3, V5 T1, T10,
+ * 3.2): two-line rows without a picture, hardness, alkalinity and brews
+ * below the name, the archive as the last row while waters are archived,
+ * and a card that is one button and shows its values once opened.
  */
 
-test('the water page lists the current waters by name with their use', async ({
+const subline = (page: Page, name: string) =>
+  waterSubline(waterCard(page, name));
+
+test('the water page lists the current waters used last first with hardness, alkalinity and brews', async ({
   page,
 }) => {
   await startWithWaters(page);
 
-  await expect(waterSegment(page, 'Current')).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  // Sorted by the language: "Öko-Quelle" comes with the O.
+  // Used last first (V4 K3); the unused one last.
   expect(await waterNames(page)).toEqual([
+    WATERS.tap,
     WATERS.bottled,
     WATERS.spring,
-    WATERS.tap,
   ]);
-  expect(
-    (await headingOutline(page)).filter(({ level }) => level <= 2),
-  ).toEqual(
-    expect.arrayContaining([
-      { level: 1, name: 'Water' },
-      { level: 2, name: WATERS.bottled },
-      { level: 2, name: WATERS.spring },
-      { level: 2, name: WATERS.tap },
-    ]),
-  );
-  await expectScreenContract(page, {
-    heading: 'Water',
-    items: [WATERS.bottled, WATERS.spring, WATERS.tap],
-  });
-
-  const values = (name: string) => {
-    const card = waterCard(page, name);
-    return Promise.all(
-      ['Times used', 'Used quantity'].map(async (label) =>
-        (await beanCardValue(card, label).innerText()).trim(),
-      ),
-    );
-  };
-  // The beverage quantity counts instead of the water put in (400 g).
-  expect(await values(WATERS.bottled)).toEqual(['3', '1,180.25']);
-  expect(await values(WATERS.tap)).toEqual(['1', '250']);
-  expect(await values(WATERS.spring)).toEqual(['0', '0']);
-
-  // A recipe shows its icon or picture; a custom water shows none.
   await expect(
-    waterCard(page, WATERS.bottled).locator('ion-icon.full-sized-icon'),
-  ).toHaveAttribute('name', 'beanconqueror-pure-coffee-water');
-  await expect(
-    waterCard(page, WATERS.spring).locator('img.empirical-water'),
-  ).toHaveAttribute('src', 'assets/img/empirical_water_spring.png');
-  await expect(
-    waterCard(page, WATERS.tap).locator(
-      'ion-icon.full-sized-icon, img.empirical-water',
-    ),
-  ).toHaveCount(0);
-
-  await showTab(waterSegment(page, 'Archive'));
-  expect(await waterNames(page)).toEqual([WATERS.archived]);
-  await expect(
-    beanCardValue(waterCard(page, WATERS.archived), 'Times used'),
-  ).toHaveText('1');
-});
-
-test('the profile counts the current waters', async ({ page }) => {
-  await startWithWaters(page);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-
-  await expect(
-    page.getByRole('button', { name: 'Water 3 waters', exact: true }),
+    page.getByRole('button', {
+      name: 'Sort and filter, sorted by Used last first',
+    }),
   ).toBeVisible();
+  await expectScreenContract(page, { heading: 'Water' });
+
+  // A unit shared by hardness and alkalinity is named once, at the end, in
+  // one part that does not leave "GH 65" without its unit on a line.
+  expect(await subline(page, WATERS.bottled)).toEqual([
+    'GH 65 · KH 45 mg/L',
+    '3 brews',
+  ]);
+  expect(await subline(page, WATERS.tap)).toEqual([
+    'GH 8.5 · KH 5 °dH',
+    '1 brew',
+  ]);
+  // Without values and brews there is no line below the name.
+  expect(await subline(page, WATERS.spring)).toEqual([]);
+  // Every water has a tile (V5-12 b), hidden from screen readers: the
+  // packing of its profile over the drawing of water, the drawing alone for
+  // a custom water.
+  const tiles = waterCards(page).locator('app-thumb');
+  await expect(tiles).toHaveCount(3);
+  expect(
+    await tiles.evaluateAll((thumbs) =>
+      thumbs.map((thumb) => [
+        thumb.getAttribute('aria-hidden'),
+        (thumb.querySelector('ion-icon') as unknown as { name: string }).name,
+        thumb.querySelector(':scope > img')?.getAttribute('src') ?? null,
+      ]),
+    ),
+  ).toEqual([
+    ['true', 'beanconqueror-water', null],
+    [
+      'true',
+      'beanconqueror-water',
+      'assets/img/water-presets/pure-coffee-water.png',
+    ],
+    [
+      'true',
+      'beanconqueror-water',
+      'assets/img/water-presets/empirical-water-spring.png',
+    ],
+  ]);
+
+  // A card is one button; its name says the line below the name in words,
+  // with a no-break space before each value.
+  await expect(waterCardButton(page, WATERS.bottled)).toHaveAccessibleName(
+    /^Bottled water ?, General\shardness\s65 milligrams per litre, Total\salkalinity\s45 milligrams per litre, 3 brews$/,
+  );
+  await expect(waterCardButton(page, WATERS.bottled)).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
 });
 
-test('without archived waters shown the page has no archive tab', async ({
+test('an opened card shows Edit, Details and "…", then its values, and each card opens on its own', async ({
+  page,
+}) => {
+  await startWithWaters(page);
+  const tap = waterCard(page, WATERS.tap);
+
+  await waterCardButton(page, WATERS.tap).click();
+
+  await expect(waterCardButton(page, WATERS.tap)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  const bar = tap.getByRole('group', { name: `Actions for ${WATERS.tap}` });
+  await expect(bar.getByRole('button')).toHaveText(['Edit', 'Details', '']);
+  await expect(
+    bar.getByRole('button', { name: `More actions for ${WATERS.tap}` }),
+  ).toHaveAttribute('aria-haspopup', 'dialog');
+  expect(await waterFacts(tap)).toEqual([
+    'Total dissolved solids: 150 ppm',
+    'Calcium: 40 mg/L',
+    'Magnesium: 12 mg/L',
+    expect.stringMatching(/^Last used: \S/),
+  ]);
+
+  // A second card opens beside the first; tapping one closes only that one.
+  await waterCardButton(page, WATERS.bottled).click();
+  await expect(waterCardButton(page, WATERS.bottled)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(waterCardButton(page, WATERS.tap)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(bar).toBeVisible();
+
+  await waterCardButton(page, WATERS.tap).click();
+  await expect(waterCardButton(page, WATERS.tap)).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(waterCardButton(page, WATERS.tap)).toBeFocused();
+  await expect(bar).toHaveCount(0);
+  await expect(waterCardButton(page, WATERS.bottled)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+});
+
+test('the archive row counts the archived waters, shows them and Back leaves them first', async ({
+  page,
+}) => {
+  await startWithWaters(page);
+
+  await expect(waterArchiveRow(page)).toHaveText('Archive · 1 water');
+  await waterArchiveRow(page).click();
+
+  await expect.poll(() => waterNames(page)).toEqual([WATERS.archived]);
+  // A state of the same list: its title, the chip "Archive ×" and the "+",
+  // which adds a current water (V4 K3).
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Water' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Archive, remove filter' }),
+  ).toBeVisible();
+  await expect(page.getByText('1 of 4 waters')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Add water', exact: true }),
+  ).toBeVisible();
+  await expect(waterCardButton(page, WATERS.archived)).toBeFocused();
+  await expect(waterCardButton(page, WATERS.archived)).toHaveAccessibleName(
+    /, 1 brew, archived$/,
+  );
+
+  // Back is named after where it goes: the current waters first.
+  await page.getByRole('button', { name: 'Back to Water' }).click();
+  await expect
+    .poll(() => waterNames(page))
+    .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
+  // The focus lands on the way back to the archive (V4 2.1).
+  await expect(waterArchiveRow(page)).toBeFocused();
+
+  // The chip leaves the archive, too.
+  await waterArchiveRow(page).click();
+  await page.getByRole('button', { name: 'Archive, remove filter' }).click();
+  await expect
+    .poll(() => waterNames(page))
+    .toEqual([WATERS.tap, WATERS.bottled, WATERS.spring]);
+});
+
+test('an archived water is restored from the bar of its card', async ({
+  page,
+}) => {
+  await startWithWaters(page);
+  await waterArchiveRow(page).click();
+  await openWaterCard(page, WATERS.archived);
+
+  // Edit · Restore · "…" (V4 K3): Restore in place of Details.
+  const card = waterCard(page, WATERS.archived);
+  await expect(card.getByRole('button', { name: 'Details' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Restore', exact: true }).click();
+
+  await expect
+    .poll(async () => (await storedWater(page, WATERS.archived))?.finished)
+    .toBe(false);
+  // The archive is empty: the current waters show.
+  await expect.poll(() => waterNames(page)).toContain(WATERS.archived);
+  await expect(waterArchiveRow(page)).toHaveCount(0);
+});
+
+test('the search finds archived waters, too, under their own head', async ({
+  page,
+}) => {
+  await startWithWaters(page);
+  const search = page.getByRole('searchbox', { name: 'Search waters' });
+
+  await search.fill('zis');
+  await expect.poll(() => waterNames(page)).toEqual([WATERS.archived]);
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'In the archive, 1 water' }),
+  ).toBeVisible();
+  await expect(waterArchiveRow(page)).toHaveCount(0);
+
+  await search.fill('xyz');
+  await expect(page.getByText('No water matches “xyz”.')).toBeVisible();
+});
+
+test('without archived waters shown the list has no archive row', async ({
   page,
 }) => {
   await startWithWaters(
@@ -97,55 +231,35 @@ test('without archived waters shown the page has no archive tab', async ({
     createWaterDataSet({ show_archived_waters: false }),
   );
 
-  await expect(waterSegment(page, 'Current')).toBeVisible();
-  await expect(waterSegment(page, 'Archive')).toHaveCount(0);
   expect(await waterNames(page)).toEqual([
+    WATERS.tap,
     WATERS.bottled,
     WATERS.spring,
-    WATERS.tap,
   ]);
+  await expect(waterArchiveRow(page)).toHaveCount(0);
 });
 
-test('known gap: the archive tab shows waters only while archived beans are shown', async ({
+test('an empty list says that no water was added and adds the first', async ({
   page,
 }) => {
   const data = createWaterDataSet();
-  data.SETTINGS[0].show_archived_beans = false;
-  await startWithWaters(page, data);
-
-  await showTab(waterSegment(page, 'Archive'));
-  await expect(waterCards(page)).toHaveCount(0);
-  await expect(page.getByText("You didn't archive any water yet")).toHaveCount(
-    0,
-  );
-});
-
-test('an empty current tab says that no water was added', async ({ page }) => {
-  const data = createWaterDataSet();
-  await startWithWaters(page, {
-    ...data,
-    WATER: data.WATER.filter((water) => water.finished),
-  });
+  await startWithWaters(page, { ...data, WATER: [] });
 
   await expect(waterCards(page)).toHaveCount(0);
-  await expect(page.getByText("You didn't add any water yet")).toBeVisible();
-
-  await showTab(waterSegment(page, 'Archive'));
-  expect(await waterNames(page)).toEqual([WATERS.archived]);
-});
-
-test('an empty archive tab says that no water was archived', async ({
-  page,
-}) => {
-  const data = createWaterDataSet();
-  await startWithWaters(page, {
-    ...data,
-    WATER: data.WATER.filter((water) => !water.finished),
-  });
-
-  await showTab(waterSegment(page, 'Archive'));
-  await expect(waterCards(page)).toHaveCount(0);
+  await expect(page.getByText('No water yet.')).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  // V4 C7: the first water is added right from the empty list.
+  await page.getByRole('button', { name: 'Add the first water' }).click();
   await expect(
-    page.getByText("You didn't archive any water yet"),
+    page.getByRole('heading', { name: 'New water', level: 1 }),
+  ).toBeVisible();
+});
+
+test('the profile counts the current waters', async ({ page }) => {
+  await startWithWaters(page);
+  await page.getByRole('button', { name: 'Back to Profile' }).click();
+
+  await expect(
+    page.getByRole('button', { name: 'Water 3 waters', exact: true }),
   ).toBeVisible();
 });

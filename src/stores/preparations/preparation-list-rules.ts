@@ -4,7 +4,8 @@ import { PREPARATION_SORT_ORDER } from '../../enums/preparations/preparationSort
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
-import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
+import { EquipmentUsage } from '../brews/brew-usage.store';
+import { usageComparator } from '../brews/usage-sort';
 import { preparationCounts, preparationView } from './preparation-rules';
 import { styleOf } from './preparation-type-rules';
 
@@ -70,24 +71,12 @@ function comparator<P extends ListItem>(
   sort: ListSort,
   usage: ReadonlyMap<string, EquipmentUsage>,
 ): (a: P, b: P) => number {
-  const byName = (a: P, b: P) => a.name.localeCompare(b.name);
-  const number = (key: (item: P) => number) => (a: P, b: P) =>
-    key(b) - key(a) || byName(a, b);
-  switch (sort) {
-    case 'name':
-      return byName;
-    case 'style':
-      return (a, b) =>
-        STYLE_ORDER.indexOf(styleOf(a)) - STYLE_ORDER.indexOf(styleOf(b)) ||
-        byName(a, b);
-    case 'brews':
-      return number((item) => usage.get(item.config.uuid)?.brews ?? 0);
-    default:
-      // Unused methods count as used before any other.
-      return number(
-        (item) => lastUseOf(usage.get(item.config.uuid)) ?? -Infinity,
-      );
+  if (sort !== 'style') {
+    return usageComparator<P>(sort, usage);
   }
+  return (a, b) =>
+    STYLE_ORDER.indexOf(styleOf(a)) - STYLE_ORDER.indexOf(styleOf(b)) ||
+    a.name.localeCompare(b.name);
 }
 
 /**

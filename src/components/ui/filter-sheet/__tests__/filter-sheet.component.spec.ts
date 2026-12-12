@@ -74,7 +74,8 @@ describe('FilterSheetComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       LIST_FILTER_TITLE: 'Sortieren und filtern',
-      LIST_FILTER_APPLY: '{{result}} zeigen',
+      LIST_FILTER_APPLY: '{{result}} anzeigen',
+      LIST_FILTER_SHOW_BUTTON: 'Anzeigen',
     });
     translate.use('de');
     fixture = TestBed.createComponent(FilterSheetComponent);
@@ -112,8 +113,14 @@ describe('FilterSheetComponent', () => {
     await settle();
     expect(chip('Espresso').getAttribute('aria-pressed')).toBe('true');
     expect(reset.disabled).toBeFalse();
-    expect(element().querySelector('.foot ion-button').textContent.trim()).toBe(
-      '8 Zubereitungen zeigen',
+    // "Show" in two words at most, what it shows above it (V5 3.2).
+    const apply = element().querySelector('.foot ion-button');
+    expect(apply.querySelector('[aria-hidden]').textContent).toBe('Anzeigen');
+    expect(apply.querySelector('.visually-hidden').textContent).toBe(
+      '8 Zubereitungen anzeigen',
+    );
+    expect(element().querySelector('.foot .result').textContent).toBe(
+      '8 Zubereitungen',
     );
     expect(element().querySelector('[role="status"]').textContent).toBe(
       '8 Zubereitungen',
@@ -172,7 +179,20 @@ describe('FilterSheetComponent', () => {
       await FilterSheetComponent.open(controller, false, MODEL, MODEL.defaults),
     ).toEqual(MODEL.defaults);
     expect(controller.create.calls.mostRecent().args[0]).toEqual(
-      jasmine.objectContaining({ breakpoints: [0, 1] }),
+      jasmine.objectContaining({
+        breakpoints: [0, 1],
+        cssClass: ['bq-sheet', 'bq-sheet--tall'],
+      }),
+    );
+    // Without filters as high as its content (V5 T2).
+    await FilterSheetComponent.open(
+      controller,
+      false,
+      { ...MODEL, groups: [] },
+      MODEL.defaults,
+    );
+    expect(controller.create.calls.mostRecent().args[0].cssClass).toBe(
+      'bq-sheet',
     );
 
     modal.onWillDismiss = () =>

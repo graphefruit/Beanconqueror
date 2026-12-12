@@ -95,7 +95,7 @@ const PAGES: Record<
   water: {
     profile: /^Water/,
     menu: 'Water',
-    content: () => ({ selector: 'app-water water-information-card' }),
+    content: () => ({ selector: 'app-water app-water-card' }),
   },
   statistics: {
     profile: /^Statistics/,

@@ -320,7 +320,11 @@ describe('SanremoLibraryStore', () => {
     const library = TestBed.inject(SanremoLibraryStore);
     expect(library.profiles()).toBeUndefined();
 
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // The data chunk loads in its own time: a busy CI runner takes longer
+    // than any fixed wait.
+    while (!library.profiles()) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
 
     expect(library.profiles().length).toBe(56);
     expect(library.builtinNames()[0]).toBe('Damian LRv3');

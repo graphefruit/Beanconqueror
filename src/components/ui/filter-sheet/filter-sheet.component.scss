@@ -217,6 +217,15 @@ ion-footer {
   box-shadow: none;
 }
 
+.result {
+  margin: 0 0 var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .foot {
   padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
   border-block-start: 1px solid var(--bq-border-card);

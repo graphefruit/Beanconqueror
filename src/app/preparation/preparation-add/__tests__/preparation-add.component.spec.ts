@@ -108,6 +108,12 @@ describe('PreparationAddComponent', () => {
       'Xenia, Machine, Wi-Fi',
     );
     expect(tile(fixture, 'V60')?.hasAttribute('aria-pressed')).toBeFalse();
+    // A machine with a photo shows it, not the portafilter.
+    expect(
+      tile(fixture, 'Xenia')
+        ?.querySelector('.bq-illu img')
+        ?.getAttribute('src'),
+    ).toBe('assets/custom-ion-icons/beanconqueror-preparation-xenia.svg');
     fixture.componentInstance.ionViewWillEnter();
     expect(trackEvent).toHaveBeenCalledOnceWith('PREPARATION', 'ADD');
   });

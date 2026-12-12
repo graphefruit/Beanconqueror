@@ -29,7 +29,6 @@ import { UIMillHelper } from '../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { UIWaterHelper } from '../../services/uiWaterHelper';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { brewReferences } from '../../stores/brews/brew-list-rules';
 import { BrewListStore } from '../../stores/brews/brew-list.store';
@@ -39,6 +38,7 @@ import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationActionRunner } from '../../stores/preparations/preparation-action-runner';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { WaterActionRunner } from '../../stores/waters/water-action-runner';
 import { WaterStore } from '../../stores/waters/water.store';
 import { BeansPage } from '../beans/beans.page';
 import { BrewPage } from '../brew/brew.page';
@@ -96,7 +96,7 @@ const LISTS: ListPage[] = [
   {
     name: 'water',
     page: WaterPage,
-    add: { en: 'Add water recipe', de: 'Wasserrezept hinzufügen' },
+    add: { en: 'Add water', de: 'Wasser hinzufügen' },
   },
 ];
 
@@ -137,6 +137,7 @@ function providers() {
       useValue: {
         byMill: signal(new Map()),
         byPreparation: signal(new Map()),
+        byWater: signal(new Map()),
         storedBrewsOf: () => [],
       },
     },
@@ -146,6 +147,7 @@ function providers() {
       useValue: { hidden: signal(new Set()) },
     },
     { provide: WaterStore, useValue: { entries: signal([]) } },
+    { provide: WaterActionRunner, useValue: { hidden: signal(new Set()) } },
     { provide: SettingsStore, useValue: { settings: signal(settings) } },
     {
       provide: BeanStore,
@@ -163,7 +165,6 @@ function providers() {
       UIBeanHelper,
       UIMillHelper,
       UIPreparationHelper,
-      UIWaterHelper,
       PreparationMenu,
       BeanSortFilterHelperService,
       QrScannerService,

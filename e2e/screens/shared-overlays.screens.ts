@@ -105,8 +105,8 @@ test.describe('automatic backups', () => {
 
 test('photo gallery', async ({ page, baseURL }) => {
   const { card } = await startWithBeanPhotos(page, [
-    `${baseURL}/assets/img/empirical_water_spring.png`,
-    `${baseURL}/assets/img/empirical_water_glacial.png`,
+    `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
+    `${baseURL}/assets/img/water-presets/empirical-water-glacial.png`,
   ]);
   await card.locator('async-image').click();
   await expect(photoSlides(page)).toHaveCount(2);
@@ -116,8 +116,8 @@ test('photo gallery', async ({ page, baseURL }) => {
 
 test('photos in the bean details', async ({ page, baseURL }) => {
   const { card } = await startWithBeanPhotos(page, [
-    `${baseURL}/assets/img/empirical_water_spring.png`,
-    `${baseURL}/assets/img/empirical_water_glacial.png`,
+    `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
+    `${baseURL}/assets/img/water-presets/empirical-water-glacial.png`,
   ]);
   await card.getByText(BEANS.blend).click();
   await expect(

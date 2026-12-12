@@ -5,9 +5,10 @@
         <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
       </ion-button>
     </ion-buttons>
-    <ion-title>
+    <!-- Not ion-title: the title grows with the text and may wrap (V5 3.2). -->
+    <div class="bq-form-title">
       <span id="mill-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ (mill() ? 'EDIT_MILL' : 'MILL_FORM_NEW') | translate }}</span>
-    </ion-title>
+    </div>
   </ion-toolbar>
 </ion-header>
 <ion-content>

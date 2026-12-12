@@ -2,17 +2,11 @@ import moment from 'moment';
 
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { EquipmentUsage } from '../brews/brew-usage.store';
-import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
 import { TranslatedText } from '../delete-rules';
 import { burrUses, installedBurr, showsBurrChoice } from './burr-rules';
-import {
-  formatGrind,
-  grindScaleOf,
-  hearGrind,
-  parseGrind,
-} from './grind-scale';
+import { grindScaleOf, hearGrind, parseGrind, shownGrind } from './grind-scale';
 import { MILL_MODELS, MillKind } from './mill-models';
 
 type Mill = DeepReadonly<IMill>;
@@ -85,20 +79,12 @@ function lastGrindOf(
   const raw = lastBrew ? field(lastBrew, 'grind_size', '') : '';
   const scale = grindScaleOf(mill);
   const value = parseGrind(raw, scale);
-  if (value !== undefined) {
-    return {
-      lastGrind: formatGrind(value, scale, language),
-      lastGrindHeard: hearGrind(value, scale, language),
-    };
-  }
-  const text =
-    typeof raw === 'string' || typeof raw === 'number'
-      ? String(raw).trim()
-      : '';
+  const text = shownGrind(raw, scale, language);
   // An old text is said as it is.
   return {
     lastGrind: text === '' ? undefined : text,
-    lastGrindHeard: undefined,
+    lastGrindHeard:
+      value === undefined ? undefined : hearGrind(value, scale, language),
   };
 }
 
@@ -129,13 +115,12 @@ export function millLead(
 }
 
 /**
- * The line below the name in the grinder list (V5 T10): what the grinder is,
- * its brews (`count` words them) and when it was used last, each part that
- * is known.
+ * The line below the name in the grinder list (V5 T10, 3.2): what the
+ * grinder is and its brews (`count` words them), each part that is known;
+ * the last use is a value of the opened card, as for every equipment.
  */
 export function millSubline(
   facts: Pick<MillCardFacts, 'kind' | 'installed' | 'brews'>,
-  lastUsed: string | undefined,
   mergedName: string,
   t: Translate,
   count: (brews: number) => string,
@@ -143,7 +128,6 @@ export function millSubline(
   return [
     millLead(facts, mergedName, t),
     facts.brews > 0 ? count(facts.brews) : undefined,
-    lastUsed,
   ].filter((part): part is string => !!part);
 }
 
@@ -192,13 +176,4 @@ export function lastUsedText(
   return day.isSame(now.clone().subtract(1, 'day'), 'day')
     ? t('YESTERDAY')
     : day.format(dateFormat);
-}
-
-/** The plural form of `prefix` for `count` in `language`, with the count. */
-export function countKey(
-  prefix: string,
-  count: number,
-  language: string,
-): TranslatedText {
-  return { key: pluralKey(prefix, count, language), params: { count } };
 }

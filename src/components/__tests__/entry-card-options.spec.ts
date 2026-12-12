@@ -7,7 +7,6 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { Graph } from '../../classes/graph/graph';
 import { Settings } from '../../classes/settings/settings';
-import { Water } from '../../classes/water/water';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
@@ -23,16 +22,13 @@ import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
-import { UIWaterHelper } from '../../services/uiWaterHelper';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { GraphCommands } from '../../stores/graphs/graph-commands';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
-import { WaterCommands } from '../../stores/waters/water-commands';
 import { GraphInformationCardComponent } from '../graph-information-card/graph-information-card.component';
-import { WaterInformationCardComponent } from '../water-information-card/water-information-card.component';
 
 /**
  * The options button of a list entry names the entry, so a screen reader
@@ -40,7 +36,6 @@ import { WaterInformationCardComponent } from '../water-information-card/water-i
  */
 describe('the options button of a list entry', () => {
   const cards: [string, Type<unknown>, string, () => { name: string }][] = [
-    ['water', WaterInformationCardComponent, 'water', () => new Water()],
     ['graph', GraphInformationCardComponent, 'graph', () => new Graph()],
   ];
 
@@ -58,9 +53,7 @@ describe('the options button of a list entry', () => {
       UIPreparationStorage,
       PreparationCommands,
       UIToast,
-      UIWaterHelper,
       DeleteCommands,
-      WaterCommands,
       GraphCommands,
       ModalController,
       Platform,

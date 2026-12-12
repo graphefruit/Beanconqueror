@@ -34,7 +34,6 @@ import {
   IonList,
   IonModalToken,
   IonTextarea,
-  IonTitle,
   IonToggle,
   IonToolbar,
   ModalController,
@@ -143,11 +142,10 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     IonLabel,
     IonList,
     IonTextarea,
-    IonTitle,
     IonToggle,
     IonToolbar,
   ],
-  styleUrl: './mill-form.component.scss',
+  styleUrl: '../../equipment/equipment-form.scss',
   templateUrl: './mill-form.component.html',
 })
 export class MillFormComponent implements OnInit {
