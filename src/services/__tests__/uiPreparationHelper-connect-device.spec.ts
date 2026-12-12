@@ -79,13 +79,27 @@ describe('UIPreparationHelper.connectDevice', () => {
     );
   });
 
+  it('resolves whether the wizard connected a machine', async () => {
+    const entry = JSON.parse(
+      JSON.stringify(method(PreparationDeviceType.NONE)),
+    ) as DeepReadonly<IPreparation>;
+    const open = spyOn(MachineWizardComponent, 'open');
+
+    open.and.resolveTo(true);
+    expect(await helper.connectDevice(entry)).toBeTrue();
+    open.and.resolveTo(false);
+    expect(await helper.connectDevice(entry)).toBeFalse();
+  });
+
   it('opens the machine page of the stored method with a machine', async () => {
     const stored = JSON.parse(
       JSON.stringify(method(PreparationDeviceType.XENIA)),
     ) as IPreparation;
     entries = [stored];
 
-    await helper.connectDevice(method(PreparationDeviceType.NONE));
+    expect(await helper.connectDevice(method(PreparationDeviceType.NONE))).toBe(
+      false,
+    );
 
     expect(create).toHaveBeenCalledOnceWith({
       component: MachinePage,

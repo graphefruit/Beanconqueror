@@ -311,6 +311,22 @@ describe('PreparationMenu', () => {
     expect(navigateForward).toHaveBeenCalledTimes(1);
   });
 
+  it('goes on to the page of a machine the wizard just connected, not over a brew', async () => {
+    helper.connectDevice.and.resolveTo(true);
+    await menu.machineSettings(method());
+    await menu.machineSettings(method(), true);
+
+    expect(navigateForward).toHaveBeenCalledOnceWith([
+      '/home/profile/preparations',
+      'p1',
+      'machine',
+    ]);
+
+    helper.connectDevice.and.resolveTo(false);
+    await menu.machineSettings(method());
+    expect(navigateForward).toHaveBeenCalledTimes(1);
+  });
+
   it('archives, restores and deletes through the runner, the method gone after', async () => {
     const entry = method();
     const gone = jasmine.createSpy('gone');

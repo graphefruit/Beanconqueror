@@ -340,17 +340,23 @@ export class PreparationMenu {
   /**
    * The settings of the machine: in the profile stack its page, over a brew
    * (`inModal`) and for a method without a machine the wizard as a modal.
+   * In the profile stack the wizard leads on to the page of the machine it
+   * connected, where that machine's values come.
    */
   public async machineSettings(
     preparation: PreparationEntry,
     inModal = false,
   ): Promise<void> {
+    const wizard =
+      preparation.connectedPreparationDevice.type ===
+      PreparationDeviceType.NONE;
     if (
-      inModal ||
-      preparation.connectedPreparationDevice.type === PreparationDeviceType.NONE
+      (inModal || wizard) &&
+      !(await this.uiPreparationHelper.connectDevice(preparation))
     ) {
-      await this.uiPreparationHelper.connectDevice(preparation);
-    } else {
+      return;
+    }
+    if (!inModal) {
       await this.navController.navigateForward(
         preparationMachineLink(preparation.config.uuid),
       );
