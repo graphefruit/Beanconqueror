@@ -49,6 +49,7 @@ import {
   BurrMill,
 } from '../../../stores/mills/burr-rules';
 import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
+import { withoutMerged } from '../../../stores/mills/merge-rules';
 import { millPickSubline } from '../../../stores/mills/mill-card-rules';
 import {
   MillChoice,
@@ -134,7 +135,10 @@ export class MillModalSelectComponent {
   );
 
   private readonly choices = computed(() =>
-    millChoices(this.millStore.entries(), this.brewUsageStore.byMill()),
+    millChoices(
+      withoutMerged(this.millStore.entries()),
+      this.brewUsageStore.byMill(),
+    ),
   );
   /** The grinders of the brews of the method, with their last use there. */
   private readonly recent = computed(() => {

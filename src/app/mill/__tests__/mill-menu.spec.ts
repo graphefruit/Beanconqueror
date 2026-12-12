@@ -194,6 +194,17 @@ describe('MillMenu', () => {
     ]);
   });
 
+  it('still splits off at an archived main grinder, as merged ones are hidden', async () => {
+    const archived = { ...DF64, finished: true };
+    entries.set([archived, SSP, NICHE]);
+
+    expect(await shown(archived)).toEqual([
+      MILL_ACTION.SPLIT,
+      MILL_ACTION.UNARCHIVE,
+      MILL_ACTION.DELETE,
+    ]);
+  });
+
   it('keeps the burrs of a merged grinder when the main grinder has no others in use', async () => {
     // Its base burrs are archived: splitting would leave it without burrs.
     entries.set([
