@@ -22,7 +22,7 @@ import {
 import { DeleteSheetComponent } from '../../components/ui/delete-sheet/delete-sheet.component';
 import MILL_TRACKING from '../../data/tracking/millTracking';
 import { MILL_ACTION } from '../../enums/mills/millActions';
-import { IMill, IMillBurr } from '../../interfaces/mill/iMill';
+import { IMill } from '../../interfaces/mill/iMill';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -34,7 +34,7 @@ import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteChoice } from '../../stores/delete-flow';
 import { burrUses } from '../../stores/mills/burr-rules';
-import { mergedInto, splitCandidates } from '../../stores/mills/merge-rules';
+import { mergedInto, splitSource } from '../../stores/mills/merge-rules';
 import { millMenu } from '../../stores/mills/mill-action-rules';
 import {
   MillActionRunner,
@@ -142,7 +142,7 @@ export class MillMenu {
       brews,
       merge: this.canMerge(),
       merged,
-      split: this.splitFrom(mill, mills).candidates.length > 0,
+      split: splitSource(mill, mills).candidates.length > 0,
       inDetail,
     });
     return ActionSheetComponent.pick(this.modalController, {
@@ -220,7 +220,7 @@ export class MillMenu {
    */
   private async split(mill: DeepReadonly<IMill>): Promise<boolean> {
     const mills = this.millStore.entries();
-    const { into, candidates } = this.splitFrom(mill, mills);
+    const { into, candidates } = splitSource(mill, mills);
     if (!into || candidates.length === 0) {
       return false;
     }
@@ -261,27 +261,6 @@ export class MillMenu {
     return (
       answer && (await this.runner.split(into.config.uuid, burr.config.uuid))
     );
-  }
-
-  /**
-   * The grinder burrs are split off from `mill` and the burrs that may go:
-   * of an archived grinder that was merged only its own, and only while the
-   * grinder it went to keeps current burrs (`splitCandidates`).
-   */
-  private splitFrom(
-    mill: DeepReadonly<IMill>,
-    mills: readonly DeepReadonly<IMill>[],
-  ): {
-    readonly into: DeepReadonly<IMill> | undefined;
-    readonly candidates: readonly DeepReadonly<IMillBurr>[];
-  } {
-    const into = mill.finished ? mergedInto(mills, mill.config.uuid) : mill;
-    const candidates = into
-      ? splitCandidates(into, mills).filter(
-          (burr) => !mill.finished || burr.config.uuid === mill.config.uuid,
-        )
-      : [];
-    return { into, candidates };
   }
 
   /** Says where the brews of the burrs go and asks to back up and split. */

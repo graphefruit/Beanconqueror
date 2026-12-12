@@ -214,6 +214,28 @@ export function splitCandidates(
 }
 
 /**
+ * Where burrs are split off when the user asks at `mill`, and which may go:
+ * at a merged grinder only its own burrs, at the grinder it went to; at any
+ * other grinder, archived or not, its burrs (`splitCandidates`). Merged
+ * grinders are listed nowhere, so an archived target must still offer it.
+ */
+export function splitSource<M extends Mill>(
+  mill: M,
+  mills: readonly M[],
+): {
+  readonly into: M | undefined;
+  readonly candidates: readonly DeepReadonly<IMillBurr>[];
+} {
+  const holder =
+    mill.finished === true ? mergedInto(mills, mill.config.uuid) : undefined;
+  const into = holder ?? mill;
+  const candidates = splitCandidates(into, mills).filter(
+    (burr) => !holder || burr.config.uuid === mill.config.uuid,
+  );
+  return { into, candidates };
+}
+
+/**
  * Splits burrs `burrUuid` off `target`, the way back of merging. Their brews
  * go to the archived grinder with that uuid, which is brought back, or to a
  * new grinder with that uuid made from the burrs, with the scale and speed

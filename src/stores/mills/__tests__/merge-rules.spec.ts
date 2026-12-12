@@ -7,6 +7,7 @@ import {
   mergedMillByName,
   splitCandidates,
   splitChanges,
+  splitSource,
   unfittingAfterMerge,
   withoutMerged,
 } from '../merge-rules';
@@ -479,6 +480,49 @@ describe('merge rules', () => {
         burrs: [burr('df64', { archived: true }), burr('ssp')],
       });
       expect(splitCandidates(baseArchived, [baseArchived])).toEqual([]);
+    });
+  });
+
+  describe('splitSource', () => {
+    const names = (found: ReturnType<typeof splitSource>) => ({
+      into: found.into?.config.uuid,
+      burrs: found.candidates.map((one) => one.config.uuid),
+    });
+    const target = mill('df64', {
+      burrs: [burr('df64'), burr('ssp'), burr('kit')],
+    });
+    const merged = mill('ssp', { finished: true });
+
+    it('splits a merged grinder off the grinder it went to, only its burrs', () => {
+      expect(names(splitSource(merged, [target, merged]))).toEqual({
+        into: 'df64',
+        burrs: ['ssp'],
+      });
+    });
+
+    it('offers all burrs at the grinder they went to', () => {
+      expect(names(splitSource(target, [target, merged]))).toEqual({
+        into: 'df64',
+        burrs: ['ssp', 'kit'],
+      });
+    });
+
+    it('still offers splitting at an archived target, the only way back', () => {
+      const archived = { ...target, finished: true };
+
+      expect(names(splitSource(archived, [archived, merged]))).toEqual({
+        into: 'df64',
+        burrs: ['ssp', 'kit'],
+      });
+    });
+
+    it('offers nothing at an archived grinder without burrs of others', () => {
+      const old = mill('old', { finished: true });
+
+      expect(names(splitSource(old, [old]))).toEqual({
+        into: 'old',
+        burrs: [],
+      });
     });
   });
 
