@@ -14,6 +14,8 @@ import com.getcapacitor.BridgeActivity;
 import org.apache.cordova.LOG;
 
 public class MainActivity extends BridgeActivity {
+  private boolean recreated;
+
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     NativeLog.start(this);
@@ -23,7 +25,10 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(WidgetPlugin.class);
     registerPlugin(LocalNetworkPlugin.class);
 
+    // A recreated activity (e.g. after a new system font size) gets the start intent once more.
+    recreated = savedInstanceState != null;
     super.onCreate(savedInstanceState);
+    recreated = false;
 
     resizeWebViewForKeyboard();
   }
@@ -32,14 +37,25 @@ public class MainActivity extends BridgeActivity {
    * A tag of our NDEF_DISCOVERED filter (AndroidManifest) carries the app's link as its data. The
    * NFC plugin reads tags only while "Scan pack" is open, so the link is handed on as a VIEW
    * intent: the App plugin then opens it like any other link, also for the tag that started the
-   * app (BridgeActivity passes the start intent through here).
+   * app (BridgeActivity passes the start intent through here). Its link was opened already when
+   * the activity is recreated, so it is not opened again.
    */
   @Override
   protected void onNewIntent(Intent intent) {
-    if (intent != null && NfcAdapter.ACTION_NDEF_DISCOVERED.equals(intent.getAction()) && intent.getData() != null) {
-      intent.setAction(Intent.ACTION_VIEW);
+    if (intent != null) {
+      intent.setAction(handedOnAction(intent.getAction(), intent.getData() != null, recreated));
     }
     super.onNewIntent(intent);
+  }
+
+  static String handedOnAction(String action, boolean hasData, boolean recreated) {
+    if (recreated) {
+      return Intent.ACTION_MAIN;
+    }
+    if (NfcAdapter.ACTION_NDEF_DISCOVERED.equals(action) && hasData) {
+      return Intent.ACTION_VIEW;
+    }
+    return action;
   }
 
   /**
