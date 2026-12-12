@@ -2174,26 +2174,17 @@
     }
   },
   "src/classes/preparationDevice/meticulous/meticulousDevice.ts": {
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    },
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "no-async-promise-executor": {
       "count": 1
     },
     "no-empty": {
       "count": 6
     },
     "no-var": {
-      "count": 2
+      "count": 1
     }
   },
   "src/classes/preparationDevice/move2/move2Device.ts": {
