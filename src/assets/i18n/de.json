@@ -2853,6 +2853,7 @@
     "PREPARATION_FIELD_POSITION": "Position {{position}} von {{count}}",
     "PREPARATION_FIELDS_PREVIEW_TITLE": "Vorschau · {{name}}",
     "PREPARATION_FIELDS_PREVIEW_INTRO": "So sieht „{{title}}“ aus.",
+    "PREPARATION_FIELDS_PREVIEW_FROM_TEMPLATE": "Felder wie in der Vorlage. Zum Ändern „{{switch}}“ einschalten.",
     "PREPARATION_FIELDS_PREVIEW_SOURCE_ONE": "Vorbelegt wie letzte Brühung · {{count}} Feld",
     "PREPARATION_FIELDS_PREVIEW_SOURCE_TWO": "Vorbelegt wie letzte Brühung · {{count}} Felder",
     "PREPARATION_FIELDS_PREVIEW_SOURCE_FEW": "Vorbelegt wie letzte Brühung · {{count}} Felder",

@@ -2853,6 +2853,7 @@
     "PREPARATION_FIELD_POSITION": "Position {{position}} of {{count}}",
     "PREPARATION_FIELDS_PREVIEW_TITLE": "Preview · {{name}}",
     "PREPARATION_FIELDS_PREVIEW_INTRO": "This is how “{{title}}” looks.",
+    "PREPARATION_FIELDS_PREVIEW_FROM_TEMPLATE": "Fields as in the template. To change them, switch on “{{switch}}”.",
     "PREPARATION_FIELDS_PREVIEW_SOURCE_ONE": "Preset as in the last brew · {{count}} field",
     "PREPARATION_FIELDS_PREVIEW_SOURCE_TWO": "Preset as in the last brew · {{count}} fields",
     "PREPARATION_FIELDS_PREVIEW_SOURCE_FEW": "Preset as in the last brew · {{count}} fields",
