@@ -70,9 +70,9 @@ const LISTS: ListPage[] = [
     page: BrewPage,
     add: { en: 'Add brew', de: 'Bezug hinzufügen' },
     gear: {
-      en: 'Brewing Parameters',
-      de: 'Bezugsparameter',
-      href: '/home/brews/brew-parameter',
+      en: 'Fields',
+      de: 'Felder',
+      href: '/home/brews/fields',
     },
   },
   {
@@ -80,9 +80,9 @@ const LISTS: ListPage[] = [
     page: BeansPage,
     add: { en: 'Add bean', de: 'Bohne hinzufügen' },
     gear: {
-      en: 'Bean parameters',
-      de: 'Bohnenparameter',
-      href: '/home/beans/bean-parameter',
+      en: 'Fields',
+      de: 'Felder',
+      href: '/home/beans/fields',
     },
   },
   {

@@ -10,8 +10,21 @@ import { isSettingsGroup } from '../../stores/profile-hub-rules';
 import { DEVICE_ROUTES } from '../profile/devices/devices.routes';
 
 const statistics = () => import('../statistic/statistic.page');
-const brewParameters = () => import('../brew-parameter/brew-parameter.routes');
-const beanParameters = () => import('../bean-parameter/bean-parameter.routes');
+const fields = () => import('../fields/fields.routes');
+
+/** The former parameter pages lead to Profile › Fields. */
+const formerFields: Routes = [
+  'brews/brew-parameter',
+  'beans/bean-parameter',
+  'profile/brew-parameter',
+  'profile/bean-parameter',
+].flatMap((path) =>
+  [path, `${path}/:page`].map((from) => ({
+    path: from,
+    redirectTo: '/home/profile/fields',
+    pathMatch: 'full' as const,
+  })),
+);
 
 /**
  * The guard of a list whose Back leaves its archive first: the page hears
@@ -57,12 +70,12 @@ export const routes: Routes = [
     loadComponent: statistics,
   },
   {
-    path: 'brews/brew-parameter',
-    loadChildren: brewParameters,
+    path: 'brews/fields',
+    loadChildren: fields,
   },
   {
-    path: 'beans/bean-parameter',
-    loadChildren: beanParameters,
+    path: 'beans/fields',
+    loadChildren: fields,
   },
   {
     path: 'profile/preparations',
@@ -120,20 +133,9 @@ export const routes: Routes = [
   },
   {
     path: 'profile/fields',
-    loadComponent: () => import('../fields/fields.page'),
+    loadChildren: fields,
   },
-  {
-    path: 'profile/fields/template',
-    loadComponent: () => import('../fields/fields-template.page'),
-  },
-  {
-    path: 'profile/brew-parameter',
-    loadChildren: brewParameters,
-  },
-  {
-    path: 'profile/bean-parameter',
-    loadChildren: beanParameters,
-  },
+  ...formerFields,
   // The settings are groups in the hub itself.
   {
     path: 'profile/settings',
