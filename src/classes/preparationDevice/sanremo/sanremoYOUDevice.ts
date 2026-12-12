@@ -607,8 +607,7 @@ export class SanremoYOUDevice extends PreparationDevice {
     const previousPhase = this.sanremoShotData.statusPhase;
     this.youmod.update((state) => noteYoumodFrame(state, responseJSON));
     //Valid sanremo shot data
-    let currentShotData = new SanremoShotData();
-    currentShotData = responseJSON;
+    const currentShotData: SanremoShotData = responseJSON;
 
     if (currentShotData.counterVol === 0) {
     } else {

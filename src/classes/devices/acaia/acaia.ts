@@ -337,8 +337,7 @@ export class AcaiaScale {
     return true;
   }
 
-  // @ts-ignore
-  public resetTimer() {
+  public resetTimer(): boolean | void {
     if (!this.connected) {
       return false;
     }
@@ -562,13 +561,11 @@ export class AcaiaScale {
     }
   }
 
-  // @ts-ignore
-  private heartbeat() {
+  private heartbeat(): false | void {
     if (!this.connected) {
       return false;
     }
-    // @ts-ignore
-    setTimeout(async () => {
+    setTimeout(async (): Promise<boolean | void> => {
       try {
         if (!this.connected) {
           return false;
