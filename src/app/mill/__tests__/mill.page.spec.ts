@@ -142,6 +142,20 @@ describe('MillPage', () => {
     expect(shown.archiveCount()).toBe(2);
   });
 
+  it('leaves a merged grinder out of the archive and its count', () => {
+    const shown = page();
+    const ssp = { config: { uuid: 'SSP', unix_timestamp: 1 }, name: 'SSP' };
+    entries.set([
+      { ...mill('DF64'), burrs: [{ ...ssp, archived: false }] },
+      mill('SSP', true),
+      mill('Comandante', true),
+    ]);
+
+    shown.showArchive();
+    expect(names(shown)).toEqual(['Comandante']);
+    expect(shown.archiveCount()).toBe(1);
+  });
+
   it('leaves out the grinders whose deletion can still be undone', () => {
     const shown = page();
     entries.set([mill('Hand grinder'), mill('Niche')]);

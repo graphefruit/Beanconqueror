@@ -328,6 +328,25 @@ describe('MillModalSelectComponent', () => {
     ).toEqual(['All', 'Archive']);
   });
 
+  it('never offers a grinder merged into another, not even in the archive', async () => {
+    entries.set([
+      {
+        ...mill('Hand'),
+        burrs: [
+          {
+            config: { uuid: 'old', unix_timestamp: 1 },
+            name: 'Old',
+            archived: false,
+          },
+        ],
+      },
+      mill('Old', true),
+    ]);
+
+    const fixture = await render({ multiple: true, showFinished: true });
+    expect(labels(fixture.nativeElement as HTMLElement)).toEqual(['Hand']);
+  });
+
   it('chooses one grinder by its uuid and name', async () => {
     const fixture = await render({ selectedValues: ['zassenhaus'] });
     fixture.componentInstance.radioSelection.set('hand');

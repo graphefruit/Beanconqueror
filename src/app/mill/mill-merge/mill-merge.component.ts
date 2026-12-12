@@ -50,8 +50,8 @@ import {
 import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import {
   mergeChanges,
-  mergedInto,
   unfittingAfterMerge,
+  withoutMerged,
 } from '../../../stores/mills/merge-rules';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
 import { lastUsedText } from '../../../stores/mills/mill-card-rules';
@@ -286,11 +286,8 @@ export class MillMergeComponent {
   /** Grinders that are not being deleted and were not merged before. */
   private readonly mills = computed(() => {
     const hidden = this.runner.hidden();
-    const all = this.millStore.entries();
-    return all.filter(
-      (mill) =>
-        !hidden.has(mill.config.uuid) &&
-        !(mill.finished && mergedInto(all, mill.config.uuid)),
+    return withoutMerged(this.millStore.entries()).filter(
+      (mill) => !hidden.has(mill.config.uuid),
     );
   });
   private readonly lists = computed(() => millLists(this.mills()));

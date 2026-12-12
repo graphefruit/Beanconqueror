@@ -312,3 +312,22 @@ export function mergedMillByName(
   });
   return found.length === 1 ? found[0] : undefined;
 }
+
+/**
+ * The grinders without those merged into another (archived, their uuid
+ * active burrs there, also for merges of older versions). They stay stored
+ * as the way back, but are listed nowhere; splitting the burrs off at the
+ * grinder they went to brings them back.
+ */
+export function withoutMerged<M extends Mill>(mills: readonly M[]): M[] {
+  const held = new Set(
+    mills.flatMap((mill) =>
+      activeBurrs(mill)
+        .map((burr) => burr.config.uuid)
+        .filter((uuid) => uuid !== mill.config.uuid),
+    ),
+  );
+  return mills.filter(
+    (mill) => mill.finished !== true || !held.has(mill.config.uuid),
+  );
+}

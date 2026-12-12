@@ -8,6 +8,7 @@ import {
   splitCandidates,
   splitChanges,
   unfittingAfterMerge,
+  withoutMerged,
 } from '../merge-rules';
 
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -287,6 +288,63 @@ describe('merge rules', () => {
         ),
       ).toBeUndefined();
       expect(mergedInto([target], 'df64')).toBeUndefined();
+    });
+  });
+
+  describe('withoutMerged', () => {
+    const archived = mill('old', { finished: true });
+
+    it('leaves out a merged grinder, but lists other archived ones', () => {
+      const merged = mergeChanges(
+        df64,
+        [{ mill: ssp, name: 'SSP MP' }],
+        'Original',
+        brews,
+      );
+      const mills = [merged.target, ...merged.sources, archived];
+
+      expect(withoutMerged(mills)).toEqual([merged.target, archived]);
+      // Kept as data for splitting off again.
+      expect(mills).toContain(merged.sources[0]);
+    });
+
+    it('recognises grinders merged before by the burrs alone', () => {
+      const target = mill('df64', { burrs: [burr('df64'), burr('ssp')] });
+      const before = mill('ssp', { finished: true });
+
+      expect(withoutMerged([target, before])).toEqual([target]);
+    });
+
+    it('lists the grinder again once it is split off', () => {
+      const merged = mergeChanges(
+        df64,
+        [{ mill: ssp, name: 'SSP MP' }],
+        'Original',
+        brews,
+      );
+      const mills = [merged.target, ...merged.sources];
+      const split = splitChanges(merged.target, 'ssp', mills, brews, () =>
+        mill('blank'),
+      );
+
+      expect(withoutMerged([split.target, split.mill])).toEqual([
+        split.target,
+        split.mill,
+      ]);
+    });
+
+    it('keeps a current grinder and one whose burrs are archived', () => {
+      const target = mill('df64', {
+        burrs: [burr('df64'), burr('ssp', { archived: true }), burr('kit')],
+      });
+      const current = mill('kit');
+      const back = mill('ssp', { finished: true });
+
+      expect(withoutMerged([target, current, back])).toEqual([
+        target,
+        current,
+        back,
+      ]);
     });
   });
 
