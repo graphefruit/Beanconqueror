@@ -11,7 +11,6 @@ import {
   brewOrderEntries,
   brewParameterRows,
   DEFAULT_ROWS,
-  LIST_VIEW_ROWS,
   MANAGE_ROWS,
 } from '../brew-field-rows-rules';
 
@@ -69,17 +68,6 @@ describe('brew order', () => {
       'method_of_preparation',
     ]);
     expect(fixed(true)).toContain('brew_quantity');
-    expect(
-      brewParameterRows(order, LIST_VIEW_ROWS, false)
-        .filter((row) => row.disabled)
-        .map((row) => row.key),
-    ).toEqual([
-      'bean_type',
-      'grind_weight',
-      'brew_quantity',
-      'brew_beverage_quantity',
-      'tds',
-    ]);
   });
 
   it('names the temperature time also as the surf time, with the hints of the field', () => {

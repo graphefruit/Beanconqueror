@@ -76,15 +76,11 @@ export function brewParameterRows(
     });
 }
 
-const BEAN_WEIGHT_IN = { hints: ['BEAN_WEIGHT_IN_PLACEHOLDER'] };
-const GRIND_WEIGHT = { hints: ['GRIND_WEIGHT_PLACEHOLDER'] };
-const BREW_QUANTITY = { hints: ['BREW_DATA_BREW_QUANTITY_TOOLTIP'] };
-
 /** The fields that can be preset and repeated: all but time and photos. */
 const PRESET_ROWS: BrewParameterRows = {
   bean_type: { hints: ['BREW_PARAMETER_SEVERAL_BEANS_HINT'] },
-  bean_weight_in: BEAN_WEIGHT_IN,
-  grind_weight: GRIND_WEIGHT,
+  bean_weight_in: { hints: ['BEAN_WEIGHT_IN_PLACEHOLDER'] },
+  grind_weight: { hints: ['GRIND_WEIGHT_PLACEHOLDER'] },
   mill: {},
   grind_size: {},
   mill_timer: {},
@@ -103,7 +99,10 @@ const PRESET_ROWS: BrewParameterRows = {
   coffee_blooming_time: {},
   coffee_type: {},
   coffee_concentration: {},
-  brew_quantity: { ...BREW_QUANTITY, fixed: 'espresso' },
+  brew_quantity: {
+    hints: ['BREW_DATA_BREW_QUANTITY_TOOLTIP'],
+    fixed: 'espresso',
+  },
   brew_beverage_quantity: {},
   tds: {},
   rating: {},
@@ -134,19 +133,6 @@ export const MANAGE_ROWS: BrewParameterRows = {
 
 /** Presetting from the last brew and repeating offer the same fields. */
 export const DEFAULT_ROWS = PRESET_ROWS;
-export const REPEAT_ROWS = PRESET_ROWS;
-
-/** The fields of the brew list; bean, dose, quantities and TDS are always there. */
-export const LIST_VIEW_ROWS: BrewParameterRows = {
-  ...PRESET_ROWS,
-  bean_type: { fixed: true },
-  bean_weight_in: BEAN_WEIGHT_IN,
-  grind_weight: { ...GRIND_WEIGHT, fixed: true },
-  method_of_preparation: {},
-  brew_quantity: { ...BREW_QUANTITY, fixed: true },
-  brew_beverage_quantity: { fixed: true },
-  tds: { fixed: true },
-};
 
 /**
  * The one list of the fields of a method: only bean and method are always
@@ -266,7 +252,7 @@ export function brewFieldRows(
         alias,
         hints: [
           ...new Set(
-            [FIELD_LIST_ROWS, DEFAULT_ROWS, LIST_VIEW_ROWS].flatMap(
+            [FIELD_LIST_ROWS, DEFAULT_ROWS].flatMap(
               (rows) => rows[key]?.hints ?? [],
             ),
           ),
@@ -287,7 +273,7 @@ export function brewFieldRows(
         card,
         repeat: repeating
           ? fieldSwitch(
-              REPEAT_ROWS,
+              DEFAULT_ROWS,
               sets.repeat_coffee_parameters,
               key,
               espresso,
