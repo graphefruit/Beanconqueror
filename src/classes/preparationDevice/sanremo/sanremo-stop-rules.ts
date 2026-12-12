@@ -71,8 +71,8 @@ export function isSanremoShotRunning(groupStatus: number): boolean {
 
 /**
  * Whether a status shows the shot a stop is for. Key 220 needs the program,
- * its id. A slot shot started with cmd 2 may report no program, so for cmd 3,
- * which never toggles, a running phase counts too.
+ * its id. A slot shot started with cmd 2 may report no program, so for 245 and
+ * cmd 3, which never toggle, a running phase counts too.
  */
 export function isSanremoShotShown(
   route: SanremoStopRoute | undefined,
@@ -81,7 +81,8 @@ export function isSanremoShotShown(
 ): boolean {
   return (
     isSanremoShotRunning(groupStatus) ||
-    (route === 'youmodStop' &&
+    (route !== undefined &&
+      route !== 'key220' &&
       groupStatus !== 5 &&
       groupStatus !== 6 &&
       Number.isFinite(statusPhase) &&

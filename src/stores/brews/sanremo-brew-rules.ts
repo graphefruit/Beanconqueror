@@ -201,3 +201,44 @@ export function sanremoProgramTarget(
     ? { program: reference.program, targetWeight: targets[index] }
     : undefined;
 }
+
+/**
+ * The app stops this shot at a weight: a mode that is not only recording, a
+ * scale and a target. In the barista mode the program of the running shot
+ * decides; before it shows, any program with a target. While this holds,
+ * YOUmod is told the app keeps the target (heartbeat 246), so a shot the app
+ * would not stop keeps the machine's own volumetric limit.
+ */
+export function sanremoWeightStopArmed(input: {
+  readonly mode: SanremoYOUMode | undefined;
+  readonly baristaMode: boolean;
+  readonly scaleConnected: boolean;
+  readonly params: Pick<
+    ISanremoYOUParams,
+    | 'stopAtWeight'
+    | 'stopAtWeightP1'
+    | 'stopAtWeightP2'
+    | 'stopAtWeightP3'
+    | 'stopAtWeightM'
+  >;
+  /** The running shot; undefined before it shows. */
+  readonly shot: SanremoShotReference | undefined;
+}): boolean {
+  if (
+    !input.scaleConnected ||
+    input.mode === undefined ||
+    input.mode === SanremoYOUMode.LISTENING
+  ) {
+    return false;
+  }
+  if (!input.baristaMode) {
+    return input.params.stopAtWeight > 0;
+  }
+  const { stopAtWeightP1, stopAtWeightP2, stopAtWeightP3, stopAtWeightM } =
+    input.params;
+  return input.shot
+    ? (sanremoProgramTarget(input.shot, input.params)?.targetWeight ?? 0) > 0
+    : [stopAtWeightP1, stopAtWeightP2, stopAtWeightP3, stopAtWeightM].some(
+        (target) => target > 0,
+      );
+}

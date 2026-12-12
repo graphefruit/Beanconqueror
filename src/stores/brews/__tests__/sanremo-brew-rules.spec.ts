@@ -11,6 +11,7 @@ import {
   sanremoProgramTarget,
   sanremoShotLabel,
   sanremoStartLabel,
+  sanremoWeightStopArmed,
 } from '../sanremo-brew-rules';
 
 /** A record of the slot journal: slot 0–15 is place 1–16. */
@@ -255,5 +256,88 @@ describe('sanremoProgramTarget', () => {
       undefined,
     );
     expect(sanremoProgramTarget({ kind: 'unknown' }, params)).toBe(undefined);
+  });
+});
+
+describe('sanremoWeightStopArmed', () => {
+  const params = {
+    stopAtWeight: 36,
+    stopAtWeightP1: 0,
+    stopAtWeightP2: 40,
+    stopAtWeightP3: 0,
+    stopAtWeightM: 0,
+  };
+  const brew = {
+    mode: SanremoYOUMode.PROFILE_P1_CONTROLLING,
+    baristaMode: false,
+    scaleConnected: true,
+    params,
+    shot: undefined,
+  };
+
+  it('holds the target of a brew that stops at a weight with a scale', () => {
+    expect(sanremoWeightStopArmed(brew)).toBeTrue();
+    expect(
+      sanremoWeightStopArmed({
+        ...brew,
+        mode: SanremoYOUMode.LISTENING_AND_CONTROLLING,
+        shot: { kind: 'slot', slot: 12 },
+      }),
+    ).toBeTrue();
+  });
+
+  it('does not while the app only records, without a scale or without a target', () => {
+    expect(
+      sanremoWeightStopArmed({ ...brew, mode: SanremoYOUMode.LISTENING }),
+    ).toBeFalse();
+    expect(sanremoWeightStopArmed({ ...brew, mode: undefined })).toBeFalse();
+    expect(
+      sanremoWeightStopArmed({ ...brew, scaleConnected: false }),
+    ).toBeFalse();
+    expect(
+      sanremoWeightStopArmed({
+        ...brew,
+        params: { ...params, stopAtWeight: 0 },
+      }),
+    ).toBeFalse();
+  });
+
+  it('holds it in the barista mode while any program has a target, before the shot shows', () => {
+    const barista = {
+      ...brew,
+      baristaMode: true,
+      mode: SanremoYOUMode.LISTENING_AND_CONTROLLING,
+    };
+    expect(sanremoWeightStopArmed(barista)).toBeTrue();
+    expect(
+      sanremoWeightStopArmed({
+        ...barista,
+        params: { ...params, stopAtWeightP2: 0 },
+      }),
+    ).toBeFalse();
+  });
+
+  it('follows the target of the running program in the barista mode', () => {
+    const barista = {
+      ...brew,
+      baristaMode: true,
+      mode: SanremoYOUMode.LISTENING_AND_CONTROLLING,
+    };
+    expect(
+      sanremoWeightStopArmed({
+        ...barista,
+        shot: { kind: 'program', program: 2 },
+      }),
+    ).toBeTrue();
+    // The app does not stop this shot, so the machine keeps its own limit.
+    expect(
+      sanremoWeightStopArmed({
+        ...barista,
+        shot: { kind: 'program', program: 1 },
+      }),
+    ).toBeFalse();
+    expect(
+      sanremoWeightStopArmed({ ...barista, shot: { kind: 'slot', slot: 12 } }),
+    ).toBeFalse();
   });
 });
