@@ -21,6 +21,7 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { toggled, without } from '../../../components/ui/list-row/open-cards';
 import { IMillBurr } from '../../../interfaces/mill/iMill';
 import {
   addedBurrs,
@@ -216,13 +217,7 @@ export class MillBurrsComponent {
   }
 
   protected toggle(uuid: string): void {
-    this.open.update((open) => {
-      const next = new Set(open);
-      if (!next.delete(uuid)) {
-        next.add(uuid);
-      }
-      return next;
-    });
+    this.open.update((open) => toggled(open, uuid));
   }
 
   protected add(): void {
@@ -265,9 +260,7 @@ export class MillBurrsComponent {
 
   /** The row moves to its other card closed, and keeps the focus there. */
   protected archive(uuid: string, archived: boolean): void {
-    this.open.update(
-      (open) => new Set([...open].filter((one) => one !== uuid)),
-    );
+    this.open.update((open) => without(open, uuid));
     this.change(uuid, { archived });
     this.focusLater(this.headId(uuid));
   }

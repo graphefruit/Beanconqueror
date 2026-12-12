@@ -40,6 +40,7 @@ import {
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
+import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
 import {
@@ -106,8 +107,8 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
 /**
  * The methods (K9): a head with title, search and "Sort and filter", the
  * cards, archived hits of a search under their own head and the archive row
- * at the end. The archive is a state of the list: Back leaves it first. One
- * card is open at a time; More and a long press open the same menu.
+ * at the end. The archive is a state of the list: Back leaves it first. Each
+ * card opens on its own; More and a long press open the same menu.
  */
 @Component({
   selector: 'preparation',
@@ -159,8 +160,8 @@ export class PreparationPage {
 
   /** The search and the filters; the sort is stored in the settings. */
   private readonly state = signal<PreparationListState>(DEFAULT_LIST_STATE);
-  /** The uuid of the open card. */
-  public readonly open = signal<string | null>(null);
+  /** The uuids of the open cards. */
+  public readonly open = signal<ReadonlySet<string>>(new Set());
   /** The uuid of the card whose menu is open. */
   public readonly menuFor = signal<string | null>(null);
   /** List and detail side by side on a wide tablet (K11). */
@@ -318,7 +319,7 @@ export class PreparationPage {
 
   public search(query: string): void {
     this.state.update((state) => ({ ...state, query }));
-    this.open.set(null);
+    this.open.set(new Set());
     this.list()?.scrollToTop();
   }
 
@@ -344,20 +345,20 @@ export class PreparationPage {
       return;
     }
     this.state.set({ ...fromFilterState(chosen), query: state.query });
-    this.open.set(null);
+    this.open.set(new Set());
     this.list()?.scrollToTop();
   }
 
   public showArchive(): void {
     this.state.update((state) => ({ ...state, show: 'archive' }));
-    this.open.set(null);
+    this.open.set(new Set());
     this.list()?.scrollToTop();
     this.focusAfterRender('app-active-chips .chip');
   }
 
   public removeChip(key: string): void {
     this.state.update((state) => withoutChip(state, key as ListChip['key']));
-    this.open.set(null);
+    this.open.set(new Set());
     this.focusAfterRender('app-list-head .filter');
   }
 
@@ -381,9 +382,8 @@ export class PreparationPage {
 
   public toggle(preparation: PreparationEntry): void {
     const uuid = preparation.config.uuid;
-    const opening = this.open() !== uuid;
-    this.open.set(opening ? uuid : null);
-    if (opening) {
+    this.open.update((open) => toggled(open, uuid));
+    if (this.open().has(uuid)) {
       afterNextRender(
         () =>
           void revealCard(
@@ -410,8 +410,12 @@ export class PreparationPage {
 
   /** A button of an opened card, or an entry of its sheet. */
   public async act(preparation: PreparationEntry, role: string): Promise<void> {
-    const next = this.neighbour(preparation.config.uuid);
-    await this.menu.run(preparation, role, () => this.moveFocus(next));
+    const uuid = preparation.config.uuid;
+    const next = this.neighbour(uuid);
+    await this.menu.run(preparation, role, () => {
+      this.open.update((open) => without(open, uuid));
+      this.moveFocus(next);
+    });
   }
 
   /** "…" of a card or a long press on it: its sheet "More actions". */
@@ -434,7 +438,7 @@ export class PreparationPage {
       return true;
     }
     this.state.set(back);
-    this.open.set(null);
+    this.open.set(new Set());
     this.focusAfterRender('app-list-head .filter');
     return false;
   }
@@ -488,7 +492,6 @@ export class PreparationPage {
 
   /** Once a card has left the list: the card `uuid`, else the search. */
   private moveFocus(uuid: string | undefined): void {
-    this.open.set(null);
     afterNextRender(
       () => {
         const root = this.host.nativeElement;
