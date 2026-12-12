@@ -1,3 +1,4 @@
+import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import { cardFieldCount, cardSwitch } from '../core/card-field-rules';
 import { SettingsPatch } from '../settings/settings-rules';
@@ -58,7 +59,10 @@ const FORM: readonly (readonly [BeanFieldKey, string])[] = [
 ];
 
 /** The fields of the variety, in the form only while the variety is. */
-const VARIETY: readonly (readonly [BeanFieldKey, string])[] = [
+export const BEAN_VARIETY_FIELDS: readonly (readonly [
+  keyof IBeanInformation & BeanFieldKey,
+  string,
+])[] = [
   ['country', 'BEAN_DATA_COUNTRY'],
   ['region', 'BEAN_DATA_REGION'],
   ['farm', 'BEAN_DATA_FARM'],
@@ -81,7 +85,9 @@ const ALWAYS: readonly BeanFieldKey[] = [
   'weight',
 ];
 
-const VARIETY_KEYS: readonly BeanFieldKey[] = VARIETY.map(([key]) => key);
+const VARIETY_KEYS: readonly BeanFieldKey[] = BEAN_VARIETY_FIELDS.map(
+  ([key]) => key,
+);
 
 /**
  * The values a bean card can show, in the order of the card: roaster and
@@ -122,7 +128,7 @@ export const BEAN_CARD_KEYS = [
 
 export type BeanCardKey = (typeof BEAN_CARD_KEYS)[number];
 
-const LABELS = new Map([...FORM, ...VARIETY]);
+const LABELS = new Map([...FORM, ...BEAN_VARIETY_FIELDS]);
 /** The bar and the age carry the names the card gives them. */
 const CARD_LABELS = new Map<BeanFieldKey, string>([
   ['weight', 'BEAN_SORT_WEIGHT_REMAINING'],
@@ -135,7 +141,9 @@ export function beanCardLabel(key: BeanCardKey): string {
 }
 
 function formRows(set: IBeanParameter): BeanFieldRow[] {
-  const fields = set.bean_information ? [...FORM, ...VARIETY] : FORM;
+  const fields = set.bean_information
+    ? [...FORM, ...BEAN_VARIETY_FIELDS]
+    : FORM;
   return fields.map(([key, label]) => {
     const always = ALWAYS.includes(key);
     return {
