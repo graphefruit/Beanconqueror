@@ -113,6 +113,35 @@ describe('ChoiceMultiSheetComponent', () => {
     expect(dismissed[0].data).toEqual({ chosen: ['Basket', 'WDT'] });
   });
 
+  it('takes a typed new value along on "Done" without its add button', async () => {
+    create(['Basket', 'Leveler']);
+    const type = (value: string) => {
+      host().querySelector<HTMLElement>('.new')?.click();
+      fixture.detectChanges();
+      host()
+        .querySelector('ion-input')
+        ?.dispatchEvent(new CustomEvent('ionInput', { detail: { value } }));
+    };
+
+    type(' WDT ');
+    host().querySelector<HTMLElement>('.done')?.click();
+    await fixture.whenStable();
+    create(['Basket', 'Leveler']);
+    type(' leveler ');
+    host().querySelector<HTMLElement>('.done')?.click();
+    await fixture.whenStable();
+    create(['Basket', 'Leveler']);
+    type('   ');
+    host().querySelector<HTMLElement>('.done')?.click();
+    await fixture.whenStable();
+
+    expect(dismissed.map(({ data }) => data)).toEqual([
+      { chosen: ['Basket', 'WDT'] },
+      { chosen: ['Basket', 'Leveler'] },
+      { chosen: ['Basket'] },
+    ]);
+  });
+
   it('offers a search from nine values that keeps the matching ones', () => {
     create(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8']);
     expect(host().querySelector('ion-searchbar')).toBeNull();

@@ -56,7 +56,8 @@ export interface MultiChoiceResult {
  * Several values of a choice as boxes in sections of a sheet (a centred
  * dialog on tablets), with a row to add a new value first. A value may stand
  * in two sections; its boxes go together. "Done" closes the sheet with the
- * chosen values (role `choose`), the close button without.
+ * chosen values (role `choose`), a typed new one among them, the close
+ * button without.
  */
 @Component({
   selector: 'app-choice-multi-sheet',
@@ -282,7 +283,9 @@ export class ChoiceMultiSheetComponent {
     this.adding.set(false);
   }
 
+  /** A name typed but not yet added goes along as if added. */
   protected done(from: EventTarget | null): Promise<void> {
+    this.addNew();
     const picked = new Set(this.picked());
     return this.close(
       from,

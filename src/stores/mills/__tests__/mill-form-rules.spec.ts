@@ -1,9 +1,4 @@
-import {
-  GrindScaleKind,
-  IGrindScale,
-  IMill,
-  IMillBurr,
-} from '../../../interfaces/mill/iMill';
+import { IGrindScale, IMill, IMillBurr } from '../../../interfaces/mill/iMill';
 import { TEXT_SCALE } from '../grind-scale';
 import {
   DEFAULT_SPEED,
@@ -11,7 +6,6 @@ import {
   savedMill,
   scaleExample,
   scaleForKind,
-  scaleKinds,
   scaleSummary,
   withModel,
   withoutBurr,
@@ -177,30 +171,6 @@ describe('mill form rules', () => {
         min: 0,
         max: 50,
       });
-    });
-  });
-
-  describe('scaleKinds', () => {
-    const MAIN: GrindScaleKind[] = ['number', 'clicks', 'turns', 'text'];
-
-    it('offers µm only under "More scales" for most grinders (V4 K10 VL-83)', () => {
-      expect(scaleKinds(undefined, undefined)).toEqual({
-        main: MAIN,
-        more: ['micron'],
-      });
-      expect(scaleKinds('turns', 'clicks')).toEqual({
-        main: MAIN,
-        more: ['micron'],
-      });
-    });
-
-    it('offers µm directly for a model in µm or a grinder that has µm', () => {
-      const direct: { main: GrindScaleKind[]; more: GrindScaleKind[] } = {
-        main: ['number', 'clicks', 'turns', 'micron', 'text'],
-        more: [],
-      };
-      expect(scaleKinds('micron', undefined)).toEqual(direct);
-      expect(scaleKinds(undefined, 'micron')).toEqual(direct);
     });
   });
 

@@ -48,18 +48,32 @@ const STEPS: Readonly<Record<string, number>> = {
     </div>
   `,
   styles: `
-    /* Room above and below for the targets of the outer chips. */
+    /* The lines stand apart by the chips' margins, not by a row gap, so an
+       empty line (the break below) takes no room. */
     [role='radiogroup'] {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--bq-space-2);
-      padding-block: var(--bq-space-1);
+      column-gap: var(--bq-space-2);
     }
 
-    /* The target reaches into the gap above and below. */
+    /* A parent may end the first line after the third chip, three over two
+       instead of four over one: --bq-chip-group-break: block. */
+    [role='radiogroup']::after {
+      content: '';
+      display: var(--bq-chip-group-break, none);
+      flex-basis: 100%;
+      order: 1;
+    }
+
+    button:nth-of-type(n + 4) {
+      order: 2;
+    }
+
+    /* Room above and below for the targets; the target reaches into it. */
     button {
       position: relative;
       display: inline-flex;
+      margin-block: var(--bq-space-1);
       align-items: center;
       min-height: var(--bq-space-8);
       padding: var(--bq-space-1) var(--bq-space-3);

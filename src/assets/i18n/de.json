@@ -2347,7 +2347,6 @@
     "MILL_SCALE_UNFITTING_MANY": "passen nicht",
     "MILL_SCALE_UNFIT": "z. B. {{examples}}",
     "MILL_SCALE_UNFIT_EXAMPLE": "„{{text}}“ {{count}}×",
-    "MILL_SCALE_MORE": "Weitere Skalen",
     "MILL_SCALE_EXAMPLE": "Beispiel: {{example}}",
     "MILL_SCALE_EXAMPLE_MODEL": "Beispiel aus dem Modell {{model}}: {{example}}",
         "MILL_SCALE_EXAMPLE_TURNS_ONE": "„{{value}}“ = {{turn}} Umdrehung, Zahl {{number}}, Strich {{tick}}",

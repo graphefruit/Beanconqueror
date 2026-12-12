@@ -2347,7 +2347,6 @@
     "MILL_SCALE_UNFITTING_MANY": "do not fit",
     "MILL_SCALE_UNFIT": "e.g. {{examples}}",
     "MILL_SCALE_UNFIT_EXAMPLE": "“{{text}}” {{count}}×",
-    "MILL_SCALE_MORE": "More scales",
     "MILL_SCALE_EXAMPLE": "Example: {{example}}",
     "MILL_SCALE_EXAMPLE_MODEL": "Example from the {{model}}: {{example}}",
         "MILL_SCALE_EXAMPLE_TURNS_ONE": "“{{value}}” = {{turn}} turn, number {{number}}, mark {{tick}}",
