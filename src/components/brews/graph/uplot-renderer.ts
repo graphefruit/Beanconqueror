@@ -38,7 +38,7 @@ import type {
 } from './brew-chart-port';
 import { markExtent, marksOnAxis } from './brew-marks';
 import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
-import { graphFontPx } from './graph-text';
+import { graphFontPx, graphShortLabels } from './graph-text';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
 import { BrewMarksPlugin, markTapBox } from './overlays/brew-marks-plugin';
 import type {
@@ -758,6 +758,10 @@ export class UplotRenderer implements BrewChartPort {
     const palette = look.dark ? CHART_PALETTE.dark : CHART_PALETTE.light;
     const fontPx = graphFontPx(look.textScale);
     const font = `${Math.round(fontPx * k)}px ${FONT}`;
+    const outside = graphShortLabels(look.textScale);
+    // Half of "0:00" is about 1.1 times the text size.
+    const timeRoom: uPlot.PaddingSide = (_u, side, withAxes) =>
+      (outside ? (withAxes[side] ? 0 : 1.25) : 1) * fontPx * k;
     const identity: uPlot.Scale.Range = (_u, min, max) => [min, max];
     const scales: uPlot.Scales = {
       x: { time: false, auto: false, range: identity },
@@ -806,6 +810,7 @@ export class UplotRenderer implements BrewChartPort {
       fontPx,
       format: (value) => lib.fmtNum(value),
       k,
+      outside,
     });
     const linear = lib.paths.linear?.();
     const series: uPlot.Series[] = [
@@ -839,7 +844,7 @@ export class UplotRenderer implements BrewChartPort {
       ...this.layout.axes.map((axisId): uPlot.Axis => ({
         scale: axisId,
         side: insetSide(axisId) === 'left' ? 3 : 1,
-        size: 0,
+        size: inset.size,
         space: Math.max(24, 1.7 * fontPx) * k,
         grid: { show: false },
         ticks: { show: false },
@@ -852,8 +857,9 @@ export class UplotRenderer implements BrewChartPort {
       mode: 2,
       width,
       height,
-      // Room for the half time label at either end and the top value.
-      padding: [8 * k, fontPx * k, 0, fontPx * k],
+      // Room for the half time label at either end and the top value; values
+      // beside the plot give that room already.
+      padding: [8 * k, timeRoom, 0, timeRoom],
       legend: { show: false },
       cursor: { show: false, drag: { x: false, y: false, setScale: false } },
       scales,

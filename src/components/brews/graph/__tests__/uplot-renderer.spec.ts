@@ -645,6 +645,23 @@ describe('UplotRenderer', () => {
     }
   });
 
+  it('puts the values beside the plot at a large text size, so they cover no line', async () => {
+    document.documentElement.style.fontSize = '32px';
+    try {
+      await mount();
+      feed(buffer, 0, 10);
+      await frames.run();
+      const ratio = plot().ctx.canvas.width / 400;
+      const { left, width } = plot().bbox;
+
+      // At the normal size the plot starts 14 px in, under the weight values.
+      expect(left / ratio).toBeGreaterThan(2 * GRAPH_FONT_PX);
+      expect(400 - (left + width) / ratio).toBeGreaterThan(2 * GRAPH_FONT_PX);
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
+  });
+
   it('takes another text size when the app resumes at the same size, until destroyed', async () => {
     await mount();
     feed(buffer, 0, 1);

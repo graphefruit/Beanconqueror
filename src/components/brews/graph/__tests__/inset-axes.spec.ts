@@ -1,6 +1,7 @@
 import type uPlot from 'uplot';
 
 import {
+  columnGap,
   groundOf,
   insetAxesPlugin,
   insetColumns,
@@ -98,13 +99,14 @@ function fakeChart(shown: Record<number, boolean>): {
     ctx,
     width: 200,
     bbox: { left: 20, top: 10, width: 360, height: 160 },
-    axes: [0, 1, 2, 3].map((i) => ({
+    axes: [0, 1, 2, 3, 4].map((i) => ({
       show: shown[i] ?? true,
     })),
     scales: {
       weight: { min: 0, max: 100 },
       flow: { min: 0, max: 10 },
       pressure: { min: 0, max: 12 },
+      temperature: { min: 0, max: 100 },
     },
     // Value v of any scale at 170 - v canvas px.
     valToPos: (v: number) => 170 - v,
@@ -112,12 +114,17 @@ function fakeChart(shown: Record<number, boolean>): {
   return { u, calls, lines, images, measured, ctx };
 }
 
-function pluginWith(halo: string | null = '#ffffff', fontPx = 11) {
+function pluginWith(
+  halo: string | null = '#ffffff',
+  fontPx = 11,
+  outside = false,
+) {
   return insetAxesPlugin({
     axes: [
       { index: 1, axisId: 'weight', colour: () => '#aa0000' },
       { index: 2, axisId: 'pressure', colour: () => '#00aa00' },
       { index: 3, axisId: 'flow', colour: () => '#0000aa' },
+      { index: 4, axisId: 'temperature', colour: () => '#aaaa00' },
     ],
     halo,
     baseline: '#767676',
@@ -125,6 +132,7 @@ function pluginWith(halo: string | null = '#ffffff', fontPx = 11) {
     fontPx,
     format: (v) => String(v),
     k: 1,
+    outside,
   });
 }
 
@@ -133,7 +141,7 @@ function drawWith(
   halo: string | null = '#ffffff',
 ): Call[] {
   const { plugin, values } = pluginWith(halo);
-  const { u, calls } = fakeChart(shown);
+  const { u, calls } = fakeChart({ 4: false, ...shown });
   expect(values(u, [0, 50, 100], 1, 0, 0)).toEqual([null, null, null]);
   values(u, [0, 6, 12], 2, 0, 0);
   values(u, [0, 5], 3, 0, 0);
@@ -155,13 +163,57 @@ describe('inset axes', () => {
   });
 
   it('lines the columns up from the edge inwards', () => {
-    expect(insetColumns([20, 10, 30], 300, 'right', 1)).toEqual([
+    expect(insetColumns([20, 10, 30], 300, 'right', 1, 6)).toEqual([
       296, 270, 254,
     ]);
-    expect(insetColumns([20, 10], 14, 'left', 1)).toEqual([18, 44]);
+    expect(insetColumns([20, 10], 14, 'left', 1, 6)).toEqual([18, 44]);
     // An exported picture scales the gaps.
-    expect(insetColumns([60, 30], 900, 'right', 3)).toEqual([888, 810]);
-    expect(insetColumns([], 300, 'right', 1)).toEqual([]);
+    expect(insetColumns([60, 30], 900, 'right', 3, 6)).toEqual([888, 810]);
+    expect(insetColumns([20, 10], 300, 'right', 1, 12)).toEqual([296, 264]);
+    expect(insetColumns([], 300, 'right', 1, 6)).toEqual([]);
+  });
+
+  it('widens the gap between columns with a large text only', () => {
+    expect(columnGap(11)).toBe(6);
+    expect(columnGap(14)).toBe(6);
+    expect(columnGap(28)).toBe(12);
+  });
+
+  it('stands beside the plot at a large text size, with two columns on the right at most', () => {
+    const { plugin, values, size } = pluginWith('#ffffff', 28, true);
+    const { u, calls } = fakeChart({});
+    values(u, [0, 50, 100], 1, 0, 0);
+    values(u, [0, 6, 12], 2, 0, 0);
+    values(u, [0, 5], 3, 0, 0);
+    values(u, [0, 50, 100], 4, 0, 0);
+    const sizes = [1, 2, 3, 4].map((i) => size(u, [], i));
+    (plugin.hooks.draw as (u: uPlot) => void)(u);
+
+    const fills = calls.filter((c) => c.op === 'fill');
+    const column = (style: string): number[] => [
+      ...new Set(fills.filter((c) => c.style === style).map((c) => c.x)),
+    ];
+    // Ratio 2: the edge 8 px out, the gap 2 × 12 px; weight right-aligned
+    // left of the plot, flow and pressure left-aligned right of it.
+    expect(column('#aa0000')).toEqual([20 - 8]);
+    expect(column('#0000aa')).toEqual([380 + 8]);
+    expect(column('#00aa00')).toEqual([380 + 8 + 6 + 24]);
+    // A third column on the right would squeeze the lines.
+    expect(column('#aaaa00')).toEqual([]);
+    // Each axis takes its widest value and its gaps in CSS px, the third none.
+    expect(sizes).toEqual([9 + 4 + 12, 6 + 12, 3 + 4 + 12, 0]);
+    // No value lies on the plot.
+    expect(
+      valueBoxes(u).every((b) => b.x + b.w <= 10 || b.x >= 190),
+    ).toBeTrue();
+  });
+
+  it('takes no room beside the plot at a normal text size', () => {
+    const { values, size } = pluginWith();
+    const { u } = fakeChart({});
+    values(u, [0, 50, 100], 1, 0, 0);
+
+    expect(size(u, [], 1)).toBe(0);
   });
 
   it('centres a value on its height, inside the plot', () => {
@@ -374,6 +426,21 @@ describe('inset axes', () => {
       expect(new Set(images.map((i) => i.image)).size).toBe(1);
       const picture = images[0].image as HTMLCanvasElement;
       expect([picture.width, picture.height]).toEqual([400, 340]);
+    });
+
+    it('beside the plot come from the strips between plot and canvas edges', () => {
+      const { plugin, values } = pluginWith('#ffffff', 28, true);
+      const { u, images } = fakeChart({});
+      const draw = plugin.hooks.draw as (u: uPlot) => void;
+      for (let frame = 0; frame < 2; frame++) {
+        values(u, WEIGHT, 1, 0, 0);
+        values(u, PRESSURE, 2, 0, 0);
+        values(u, FLOW, 3, 0, 0);
+        draw(u);
+      }
+
+      const strip = (x: number, w: number) => [x, 0, w, 340, x, 0, w, 340];
+      expect(images.map((i) => i.area)).toEqual([strip(0, 20), strip(380, 20)]);
     });
 
     for (const [count, pictured] of [

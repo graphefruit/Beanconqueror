@@ -313,8 +313,11 @@ export class BrewMarksPlugin implements UplotOverlayPlugin {
     const size = (k * graphFontPx(state.textScale)) / FONT_PX;
     const weight = u.axes.find((axis) => axis.scale === 'weight');
     const max = u.scales.weight?.max;
+    // At a large text size the values stand beside the plot (inset axes).
     const inset =
-      weight?.show && typeof max === 'number'
+      weight?.show &&
+      typeof max === 'number' &&
+      !graphShortLabels(state.textScale)
         ? this.textWidth(u.ctx, String(Math.round(max)), false, ratio) * size +
           AXIS_GAP * k
         : 0;
