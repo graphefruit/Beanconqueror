@@ -142,6 +142,9 @@ export const identifyCommand = () =>
 export const notificationRequestCommand = () =>
   command(0x0c, [0x09, 0x00, 0x01, 0x01, 0x02, 0x02, 0x05, 0x03, 0x04]);
 
+/** The scale answers with one status message (section 5.6). */
+export const statusRequestCommand = () => command(0x06, [0x00]);
+
 export const tareCommand = () => command(0x04, [0x00]);
 
 export const timerCommand = (counter: number, action: TimerAction) =>

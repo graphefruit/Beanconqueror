@@ -8,6 +8,7 @@ import {
   notificationRequestCommand,
   parseEvent,
   parseStatus,
+  statusRequestCommand,
   tareCommand,
   TimerAction,
   timerCommand,
@@ -42,6 +43,7 @@ describe('Acaia Open Protocol', () => {
       heartbeat: heartbeatCommand,
       identify: identifyCommand,
       notification_request: notificationRequestCommand,
+      status_request: statusRequestCommand,
       tare: tareCommand,
     };
 
@@ -55,7 +57,7 @@ describe('Acaia Open Protocol', () => {
         if (frame) {
           expect(hex(frame)).toBe(vector.frame);
         } else {
-          // Other intervals and the status request are not sent by the app; the frame still
+          // Other intervals are not sent by the app; the frame still
           // follows the format the encoders use.
           expect(vector.frame).toBe(
             hex([

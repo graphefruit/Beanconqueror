@@ -26,6 +26,7 @@ import {
   parseEvent,
   parseStatus,
   STATUS_MESSAGE,
+  statusRequestCommand,
   tareCommand,
   TimerAction,
   timerCommand,
@@ -87,6 +88,8 @@ const SUBSCRIBE_DELAY_MS = 150;
 const HEARTBEAT_MS = 2000;
 const NOTIFICATION_REQUEST_DELAY_MS = 150;
 const SILENCE_MS = 1000;
+// The new Pyxis showed no battery from what it sends unasked; the status answer carries it.
+const STATUS_REQUEST_MS = 20000;
 const TIMER_SPACING_MS = 250;
 const TIMER_ECHO_MS = 1000;
 const SAME_PRESS_MS = 500;
@@ -274,6 +277,7 @@ export class AcaiaOpenScale {
       );
     }
     this.identify();
+    this.later(() => this.requestStatus(), STATUS_REQUEST_MS);
   }
 
   /** The plugin reported the disconnect; the notification must not be stopped any more (#266). */
@@ -339,11 +343,16 @@ export class AcaiaOpenScale {
   private identify(): void {
     this.lastIdentifyAt = Date.now();
     this.send(identifyCommand());
-    this.later(
-      () => this.send(notificationRequestCommand()),
-      NOTIFICATION_REQUEST_DELAY_MS,
-    );
+    this.later(() => {
+      this.send(notificationRequestCommand());
+      this.send(statusRequestCommand());
+    }, NOTIFICATION_REQUEST_DELAY_MS);
     this.later(() => this.checkSilence(), SILENCE_MS);
+  }
+
+  private requestStatus(): void {
+    this.send(statusRequestCommand());
+    this.later(() => this.requestStatus(), STATUS_REQUEST_MS);
   }
 
   private checkSilence(): void {
@@ -526,6 +535,7 @@ export class AcaiaOpenScale {
   private setBattery(percent: number): void {
     const level = Math.min(percent, 100);
     if (level !== this.battery) {
+      this.logger.info('Battery', level);
       this.battery = level;
       this.callback(EventType.BATTERY, level);
     }
