@@ -2,6 +2,8 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
+import { defineCustomElement as defineRadioGroup } from '@ionic/core/components/ion-radio-group.js';
+import { defineCustomElement as defineRadio } from '@ionic/core/components/ion-radio.js';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
@@ -277,6 +279,39 @@ describe('MillModalSelectComponent', () => {
     );
     await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
     expect(announce).toHaveBeenCalledWith('No grinder matches “kinu”.');
+  });
+
+  it('keeps a row in the tab order when the search hides the chosen one', async () => {
+    defineRadioGroup();
+    defineRadio();
+    entries.set(
+      Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)).concat(
+        mill('Comandante'),
+        mill('Commandeur'),
+      ),
+    );
+    const fixture = await render({ selectedValues: ['niche 3'] });
+    const element = fixture.nativeElement as HTMLElement;
+    const tabbed = async () => {
+      await fixture.whenStable();
+      const radios = [
+        ...element.querySelectorAll<HTMLIonRadioElement>('ion-radio'),
+      ];
+      // Ionic renders its radios a frame or two later.
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+      return radios
+        .filter((radio) => radio.getAttribute('tabindex') === '0')
+        .map((radio) => radio.value as string);
+    };
+    expect(await tabbed()).toEqual(['niche 3']);
+
+    fixture.componentInstance.query.set('com');
+    expect(await tabbed()).toEqual(['comandante']);
+
+    fixture.componentInstance.query.set('comm');
+    expect(await tabbed()).toEqual(['commandeur']);
   });
 
   it('brings the chosen row into sight when the sheet has opened (V5 6.15)', async () => {

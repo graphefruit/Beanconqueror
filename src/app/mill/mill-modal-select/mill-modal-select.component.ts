@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -56,6 +57,12 @@ import {
   millsUsedWith,
 } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
+
+/** An ion-radio, which is a plain element until Ionic has loaded it. */
+interface TabbableRadio extends HTMLElement {
+  readonly value?: unknown;
+  setButtonTabindex?: (value: number) => Promise<void>;
+}
 
 /**
  * "Choose grinder" (V4 K10 frame 16): the grinders last used with the method
@@ -277,6 +284,22 @@ export class MillModalSelectComponent {
           : hitsText(this.translate, count);
       },
     );
+    // Ionic picks the radio that takes Tab only when the value changes, so a
+    // search hiding the chosen row would leave no row in the tab order.
+    afterRenderEffect(() => {
+      this.groups();
+      const chosen = this.radioSelection();
+      const radios = [
+        ...this.host.nativeElement.querySelectorAll<TabbableRadio>(
+          'ion-radio-group ion-radio',
+        ),
+      ];
+      const tabbed =
+        radios.find((radio) => radio.value === chosen) ?? radios[0];
+      for (const radio of radios) {
+        void radio.setButtonTabindex?.(radio === tabbed ? 0 : -1);
+      }
+    });
   }
 
   /** Ionic calls it once the sheet is shown: the chosen row is in sight. */
