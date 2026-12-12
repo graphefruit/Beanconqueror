@@ -44,6 +44,7 @@ import {
 } from '../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
 import { SEARCH_FROM } from '../../../data/search';
+import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
@@ -88,6 +89,7 @@ type Tool = DeepReadonly<IPreparationTool>;
     NgTemplateOutlet,
     TranslatePipe,
     PluralKeyPipe,
+    SearchbarNameDirective,
     IonButton,
     IonButtons,
     IonContent,
