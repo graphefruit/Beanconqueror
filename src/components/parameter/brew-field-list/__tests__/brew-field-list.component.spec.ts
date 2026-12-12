@@ -190,6 +190,19 @@ describe('BrewFieldListComponent', () => {
     expect(list.rows()[1].preset).toEqual({ on: true, locked: false });
   });
 
+  it('greys a field out of the form at its place in the list', async () => {
+    const preparation = method();
+    preparation.manage_parameters.grind_size = false;
+    const rows = items(await render(preparation));
+
+    expect(rows[1].querySelector('.name')?.textContent).toBe(
+      de.BREW_DATA_GRIND_SIZE,
+    );
+    expect(rows[1].classList).toContain('off');
+    expect(rows[0].classList).not.toContain('off');
+    expect(rows[2].classList).not.toContain('off');
+  });
+
   it('switches a field out of the form on with its preset, in one write', async () => {
     const preparation = method();
     preparation.manage_parameters.set_last_coffee_brew = true;

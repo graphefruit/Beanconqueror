@@ -6,7 +6,8 @@
 <ion-list class="bq-rows fields" inset role="list" aria-labelledby="brew-field-list-head">
   <ion-reorder-group [disabled]="false" (ionReorderEnd)="reorder($event)">
     @for (row of rows(); track row.key; let last = $last) {
-      <ion-item role="listitem" [id]="'brew-field-' + row.key" [lines]="last ? 'none' : 'full'">
+      <!-- A field out of the form keeps its place, its name grey. -->
+      <ion-item role="listitem" [id]="'brew-field-' + row.key" [lines]="last ? 'none' : 'full'" [class.off]="!row.inForm">
         <button
           type="button"
           class="open"
