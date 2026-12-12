@@ -390,6 +390,10 @@ test('a machine is connected in a wizard and stored only at Done', async ({
         )?.connectedPreparationDevice,
     )
     .toMatchObject({ type: 'GAGGIUINO', url: 'http://192.168.1.20' });
+  // Done leads on to the page of the machine, where its settings are.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Gaggiuino' }),
+  ).toBeVisible();
   // A machine that only imports turns on nothing for the scale.
   const [settings] =
     (await readStoredValue<Record<string, unknown>[]>(page, 'SETTINGS')) ?? [];
