@@ -236,6 +236,31 @@ describe('UIToast', () => {
     }
   });
 
+  it('places a toast below the head of the page, not of a sheet that is closing', async () => {
+    const uiToast = createService();
+    const place = (parent: HTMLElement, tag: string) => {
+      const element = document.createElement(tag);
+      element.style.display = 'block';
+      element.style.height = '56px';
+      parent.append(element);
+      return element;
+    };
+    const page = place(document.body, 'div');
+    const pageHead = place(page, 'ion-header');
+    // The menu of a card: a sheet at the foot of the screen. The action
+    // chosen in it runs while it slides away, which Ionic marks this way.
+    const sheet = place(document.body, 'ion-modal');
+    place(sheet, 'ion-header');
+    sheet.style.pointerEvents = 'none';
+    try {
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[0].positionAnchor).toBe(pageHead);
+    } finally {
+      [page, sheet].forEach((element) => element.remove());
+    }
+  });
+
   it('announces a toast at the bottom the same way', async () => {
     const uiToast = createService();
 
