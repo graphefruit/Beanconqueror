@@ -48,7 +48,13 @@ export function createMockUILog(): jasmine.SpyObj<any> & {
   const errors: string[] = [];
   const debugLogs: string[] = [];
 
-  const spy = jasmine.createSpyObj('UILog', ['log', 'info', 'error', 'debug']);
+  const spy = jasmine.createSpyObj('UILog', [
+    'log',
+    'info',
+    'error',
+    'debug',
+    'warn',
+  ]);
   spy.log.and.callFake((msg: string) => logs.push(msg));
   spy.error.and.callFake((msg: string) => errors.push(msg));
   spy.debug.and.callFake((msg: string) => debugLogs.push(msg));

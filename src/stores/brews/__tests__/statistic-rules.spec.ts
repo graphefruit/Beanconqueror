@@ -163,6 +163,33 @@ describe('statistic rules', () => {
       expect(fact.at).toBe(1700000000);
     });
 
+    it('reads numbers stored as text, so that the totals add them up', () => {
+      const facts = toBrewFacts([
+        {
+          grind_weight: '16',
+          brew_quantity: '250',
+          brew_time: '30',
+          rating: '4',
+        },
+        {
+          grind_weight: '15,5',
+          bean_weight_in: '18',
+          brew_beverage_quantity: '36.5',
+          rating: '',
+        },
+      ]);
+
+      expect(facts.map((fact) => fact.rating)).toEqual([4, 0]);
+      expect(brewTotals(facts)).toEqual(
+        jasmine.objectContaining({
+          grindWeight: 31.5,
+          brewTime: 30,
+          groundKg: 0.03,
+          drunk: 0.29,
+        }),
+      );
+    });
+
     it('puts the brews without a time first, in stored order', () => {
       const facts = toBrewFacts([
         storedBrew(300, { mill: 'c' }),

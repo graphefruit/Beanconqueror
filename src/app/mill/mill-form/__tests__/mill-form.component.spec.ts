@@ -57,6 +57,8 @@ describe('MillFormComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  let deleteAddedPhotos: jasmine.Spy;
+
   function form(): {
     draft: () => MillDraft;
     chooseModel(): Promise<void>;
@@ -81,6 +83,7 @@ describe('MillFormComponent', () => {
   }
 
   beforeEach(() => {
+    deleteAddedPhotos = jasmine.createSpy('deleteAddedPhotos').and.resolveTo();
     create = jasmine.createSpy('create');
     announce = jasmine.createSpy('announce').and.returnValue(true);
     trackEvent = jasmine.createSpy('trackEvent');
@@ -96,7 +99,7 @@ describe('MillFormComponent', () => {
         { provide: TabletLayoutService, useValue: { tablet: () => tablet } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         { provide: MillCommands, useValue: {} },
-        { provide: UIImage, useValue: {} },
+        { provide: UIImage, useValue: { deleteAddedPhotos } },
         { provide: UIToast, useValue: {} },
         { provide: UIAlert, useValue: {} },
         { provide: RequiredFields, useValue: {} },
@@ -295,6 +298,33 @@ describe('MillFormComponent', () => {
 
     show();
     expect(photoField()?.data?.config.uuid).toBe('');
+  });
+
+  it('deletes the files of photos added in it only once it goes away', async () => {
+    show(MILL);
+    const photos = element().querySelector<HTMLElement & { data?: Mill }>(
+      'photo-add',
+    )?.data;
+
+    // Leaving is allowed, but a tab change keeps the form, which may still
+    // be saved with its photos.
+    expect(await fixture.componentInstance.confirmLeave()).toBeTrue();
+    expect(deleteAddedPhotos).not.toHaveBeenCalled();
+
+    fixture.destroy();
+    expect(deleteAddedPhotos).toHaveBeenCalledOnceWith(photos);
+  });
+
+  it('deletes the files of photos added in it when it takes another grinder', () => {
+    show(MILL);
+    const photos = element().querySelector<HTMLElement & { data?: Mill }>(
+      'photo-add',
+    )?.data;
+
+    fixture.componentRef.setInput('mill', undefined);
+    fixture.detectChanges();
+
+    expect(deleteAddedPhotos).toHaveBeenCalledOnceWith(photos);
   });
 
   it('opens the row of the burrs it is asked to focus', () => {

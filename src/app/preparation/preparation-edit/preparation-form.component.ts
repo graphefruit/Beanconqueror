@@ -486,6 +486,7 @@ export class PreparationFormComponent implements OnInit {
       JSON.stringify(this.draft()) !== this.initial().draft ||
       JSON.stringify(this.photos().attachments) !== this.initial().photos,
     close: () => this.leave(false),
+    discarded: () => this.uiImage.deleteAddedPhotos(this.photos()),
   });
 
   private t(key: string, params?: object): string {

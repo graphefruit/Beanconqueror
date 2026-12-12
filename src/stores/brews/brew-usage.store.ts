@@ -4,7 +4,11 @@ import { Brew } from '../../classes/brew/brew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { collectionVersion, readSettled, StoreHub } from '../core/store-hub';
-import { field, isStoredObject } from '../core/stored-entry-fields';
+import {
+  field,
+  isStoredObject,
+  numberField,
+} from '../core/stored-entry-fields';
 import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
 
 /**
@@ -82,14 +86,14 @@ export function buildEquipmentUsage(
       sum.lastAt = at;
     }
     sum.brews++;
-    sum.speedUsed ||= above0(field(brew, 'mill_speed', 0));
+    sum.speedUsed ||= numberField(brew, 'mill_speed') > 0;
     sum.timerUsed ||=
-      above0(field(brew, 'mill_timer', 0)) ||
-      above0(field(brew, 'mill_timer_milliseconds', 0));
-    sum.grindWeight += field(brew, 'grind_weight', 0) as number;
-    const beverage = field(brew, 'brew_beverage_quantity', 0) as number;
+      numberField(brew, 'mill_timer') > 0 ||
+      numberField(brew, 'mill_timer_milliseconds') > 0;
+    sum.grindWeight += numberField(brew, 'grind_weight');
+    const beverage = numberField(brew, 'brew_beverage_quantity');
     sum.quantity +=
-      beverage > 0 ? beverage : (field(brew, 'brew_quantity', 0) as number);
+      beverage > 0 ? beverage : numberField(brew, 'brew_quantity');
     if (hasBeanParts(brew)) {
       for (const bean of beanUuidsOfBrew(brew)) {
         sum.beans.add(bean);
@@ -99,10 +103,6 @@ export function buildEquipmentUsage(
     }
   }
   return usage;
-}
-
-function above0(value: unknown): boolean {
-  return typeof value === 'number' && value > 0;
 }
 
 /**
