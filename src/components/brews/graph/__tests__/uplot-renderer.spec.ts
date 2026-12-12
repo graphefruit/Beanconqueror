@@ -568,6 +568,19 @@ describe('UplotRenderer', () => {
       expect(renderer.markBox('bloom')).toBeNull();
     });
 
+    it('draws a mark after a timer pause where the clock of the graph stands', async () => {
+      await mount('detail');
+      feed(buffer, 0, 30);
+      renderer.setAnnotations([{ ...drip, t: 17 }]);
+      await frames.run();
+      const unpaused = renderer.markBox('firstDrip');
+
+      buffer.addPause({ start: 10, duration: 5 });
+      renderer.setAnnotations([{ ...drip, t: 12 }]);
+      await frames.run();
+      expect(renderer.markBox('firstDrip')).toEqual(unpaused);
+    });
+
     it('draws the marks of a picture at its scale', async () => {
       await mount('detail');
       feed(buffer, 0, 2);

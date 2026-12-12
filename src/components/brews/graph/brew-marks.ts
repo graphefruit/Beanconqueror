@@ -1,7 +1,9 @@
+import type { IBrewTimerPause } from '../../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
+import { axisSeconds } from '../../../stores/brews/timer-pause-rules';
 import { numberText } from '../../../stores/core/number-text';
 import type { Extent } from './axis-scale';
 import type { ChartAnnotation } from './brew-chart-port';
@@ -185,6 +187,26 @@ export function brewMarksIn(
     (key, params) => String(translate.instant(key, params)),
     translate.getCurrentLang() ?? 'en',
     options,
+  );
+}
+
+/**
+ * The marks at their place on the time axis: their times are timer times,
+ * the axis also runs through the pauses of the timer.
+ */
+export function marksOnAxis(
+  marks: readonly ChartAnnotation[],
+  pauses: readonly IBrewTimerPause[],
+): readonly ChartAnnotation[] {
+  if (pauses.length === 0) {
+    return marks;
+  }
+  const onAxis = (t: number | undefined) =>
+    t === undefined ? undefined : axisSeconds(t, pauses);
+  return marks.map((mark) =>
+    mark.kind === 'hline'
+      ? mark
+      : { ...mark, t: onAxis(mark.t), t2: onAxis(mark.t2) },
   );
 }
 
