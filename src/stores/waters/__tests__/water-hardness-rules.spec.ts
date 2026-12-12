@@ -130,5 +130,7 @@ describe('khAgainstSca', () => {
     expect(khAgainstSca(undefined)).toBeUndefined();
     expect(khAgainstSca({ value: 125, unit: undefined })).toBeUndefined();
     expect(khAgainstSca({ value: 125, unit: 'MG_L' })).toBeUndefined();
+    // An empty field of the form is 0: nothing entered, not too little.
+    expect(khAgainstSca({ value: 0, unit: 'PPM' })).toBeUndefined();
   });
 });

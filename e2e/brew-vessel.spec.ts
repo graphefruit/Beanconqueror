@@ -77,7 +77,7 @@ test('the vessel is chosen in its field, the vessels of the method first, and a 
   await vesselField(page).click();
   await expect(chooser(page)).toBeVisible();
   const recent = page.getByRole('radiogroup', {
-    name: 'Last used with this method',
+    name: 'Last used with this preparation',
   });
   await expect(
     recent.getByRole('radio', { name: 'Carafe, 238 grams' }),

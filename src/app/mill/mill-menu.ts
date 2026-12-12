@@ -200,7 +200,7 @@ export class MillMenu {
         // on then, not once the deletion is done.
         const result = await this.runner.delete(
           ref,
-          (count) => this.askDelete(count),
+          (count) => this.askDelete(count, mill.finished),
           gone,
         );
         if (result === 'archived') {
@@ -326,12 +326,12 @@ export class MillMenu {
     return this.translate.instant(key, params) as string;
   }
 
-  private askDelete(brews: number): Promise<DeleteChoice> {
+  private askDelete(brews: number, archived: boolean): Promise<DeleteChoice> {
     return DeleteSheetComponent.ask(
       this.modalController,
       this.translate,
       this.tabletLayout.tablet(),
-      { brews, deletePlural: 'MILL_DELETE_SHEET_DELETE' },
+      { brews, deletePlural: 'MILL_DELETE_SHEET_DELETE', archived },
     );
   }
 }

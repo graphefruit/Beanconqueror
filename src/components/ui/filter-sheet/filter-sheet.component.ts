@@ -19,7 +19,6 @@ import {
   IonRadioGroup,
   IonSegment,
   IonSegmentButton,
-  IonTitle,
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
@@ -88,7 +87,6 @@ const APPLIED = 'apply';
     IonButtons,
     IonButton,
     IonIcon,
-    IonTitle,
     IonContent,
     IonFooter,
     IonList,

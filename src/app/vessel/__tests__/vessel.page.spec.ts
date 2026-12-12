@@ -3,8 +3,9 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
+import en from '../../../assets/i18n/en.json';
 import { Settings } from '../../../classes/settings/settings';
 import { Vessel } from '../../../classes/vessel/vessel';
 import {
@@ -311,6 +312,7 @@ describe('VesselPage', () => {
         textPlural: 'VESSEL.DELETE_SHEET_TEXT',
         params: { name: 'Carafe' },
         cancel: true,
+        archived: false,
       });
 
       sheetAnswer = { data: 'archive', role: 'chosen' };
@@ -320,5 +322,42 @@ describe('VesselPage', () => {
       expect(await runner.delete.calls.all()[1].returnValue).toBe('archived');
       expect(await runner.delete.calls.all()[2].returnValue).toBe('cancelled');
     });
+
+    it('offers no archiving when deleting a vessel in the archive', async () => {
+      pick.and.resolveTo('DELETE');
+      await page().more(vessel('Old', 0, true));
+
+      const options = modals.create.calls.mostRecent().args[0] as {
+        componentProps: { textPlural: string; archived: boolean };
+      };
+      expect(options.componentProps.archived).toBeTrue();
+      expect(options.componentProps.textPlural).toBe(
+        'VESSEL.DELETE_SHEET_TEXT_ARCHIVED',
+      );
+    });
+  });
+
+  it('shows the archive with its chip, the count and "+" as the other lists do', async () => {
+    TestBed.inject(TranslateService).setTranslation('en', {
+      PREPARATION_LIST_SHOW_ARCHIVE: 'Archive',
+      VESSEL: { LIST_STATUS_OTHER: '{{shown}} of {{total}} vessels' },
+    });
+    TestBed.inject(TranslateService).use('en');
+    entries.set([vessel('Mug'), vessel('Old', 0, true)]);
+    const fixture = TestBed.createComponent(VesselPage);
+    fixture.detectChanges();
+    fixture.componentInstance.showArchive();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(fixture.componentInstance.status()).toBe('1 of 2 vessels');
+    expect(element.querySelector('app-active-chips')).not.toBeNull();
+    expect(element.querySelector('app-add-button')).not.toBeNull();
+  });
+
+  it('says "preparation" in English, not "method"', () => {
+    expect(en.VESSEL.PREPARATIONS).toBe('Preparations');
+    expect(en.VESSEL.RECENT).not.toMatch(/method/i);
   });
 });

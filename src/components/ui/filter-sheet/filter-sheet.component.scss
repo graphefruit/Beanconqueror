@@ -23,13 +23,28 @@ ion-buttons[slot='start'] ion-button {
   margin: 0;
 }
 
-ion-title {
-  padding-inline: var(--bq-space-1) 0;
-  text-align: start;
+// Close stays beside the first line of the title when the head wraps.
+ion-buttons[slot='start'] {
+  flex: none;
+  align-self: flex-start;
+}
+
+// The title takes 6em before Reset beside it; with less room (large text)
+// Reset wraps below it, at the end.
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .title {
+  flex: 1 1 6em;
+  min-width: 0;
   margin: 0;
+  padding-inline-start: var(--bq-space-1);
+  overflow-wrap: break-word;
+  hyphens: auto;
   font-size: var(--bq-type-subhead);
   font-weight: 700;
   line-height: var(--bq-leading-heading);

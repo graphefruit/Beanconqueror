@@ -103,6 +103,15 @@ describe('FilterSheetComponent', () => {
     ).toBe('Archiv, 4');
   });
 
+  it('lets the title wrap and Reset move below it instead of cutting the title', () => {
+    // ion-title keeps one line: at 200 % it was cut to "S…" beside Reset.
+    // The wrapping itself is measured in e2e/water-list.spec.ts.
+    expect(element().querySelector('ion-title')).toBeNull();
+    const head = element().querySelector<HTMLElement>('ion-toolbar .head');
+    expect(head.querySelector('h1')).not.toBeNull();
+    expect(head.querySelector('ion-button.reset')).not.toBeNull();
+  });
+
   it('resets the filters only once one is set, and keeps the sort', async () => {
     const reset = element().querySelector<HTMLElement & { disabled: boolean }>(
       'ion-button.reset',

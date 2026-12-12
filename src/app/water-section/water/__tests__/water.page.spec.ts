@@ -824,6 +824,7 @@ describe('WaterPage', () => {
         titlePlural: 'WATER_DELETE_SHEET_TITLE',
         textPlural: 'WATER_DELETE_SHEET_TEXT',
         params: { name: 'Hand' },
+        archived: false,
       });
       // Named for the water (V4 B2), the brews in the text.
       expect(options.htmlAttributes['aria-label']).toBe(

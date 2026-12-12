@@ -28,6 +28,9 @@
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
+        @if (chips().length > 0) {
+          <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip()" />
+        }
         @if (shownEntries().length === 0) {
           <!-- V4 C7: the first one is added right here; nothing found is said. -->
           <app-empty-state
@@ -128,8 +131,8 @@
     (typing)="typing.set($event)"
     (titleAway)="titleAway.set($event)"
   >
-    <!-- After the search when tabbing; it floats over the bottom end of the list, not beside an open form nor in the archive. -->
-    @if (!paneForming() && segment() !== 'archive') {
+    <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too (V4 2.8), not beside an open form. -->
+    @if (!paneForming()) {
       <app-add-button [label]="'VESSEL.ADD' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
     }
   </app-list-head>

@@ -15,6 +15,7 @@ describe('WaterActionRunner', () => {
   const TAP = { uuid: 'w1', name: 'Tap water' };
   let steps: string[];
   let undo: boolean;
+  let answer: 'YES' | 'NO';
   const usage = signal<ReadonlyMap<string, Partial<EquipmentUsage>>>(new Map());
   let runner: WaterActionRunner;
   let deletes: jasmine.SpyObj<DeleteCommands>;
@@ -29,6 +30,7 @@ describe('WaterActionRunner', () => {
   beforeEach(() => {
     steps = [];
     undo = false;
+    answer = 'YES';
     usage.set(new Map());
     const commands = jasmine.createSpyObj<WaterCommands>('WaterCommands', [
       'archive',
@@ -51,8 +53,13 @@ describe('WaterActionRunner', () => {
     toast.announceUndone.and.callFake(() => steps.push('undone said'));
     const alert = jasmine.createSpyObj<UIAlert>('UIAlert', [
       'showMessage',
+      'showConfirm',
       'withLoadingSpinner',
     ]);
+    alert.showConfirm.and.callFake((key, title, translate, params) => {
+      steps.push(`asked ${key} ${params?.name as string}`);
+      return Promise.resolve(answer);
+    });
     alert.showMessage.and.callFake((key) => {
       steps.push(`message ${key}`);
       return Promise.resolve();
@@ -116,7 +123,7 @@ describe('WaterActionRunner', () => {
     ]);
   });
 
-  it('deletes a water without brews at once, without a backup, once Undo is gone', async () => {
+  it('deletes a water without brews after the plain question, without a backup, once Undo is gone', async () => {
     const ask = jasmine.createSpy('ask');
     const gone = jasmine.createSpy('gone');
 
@@ -125,11 +132,23 @@ describe('WaterActionRunner', () => {
     expect(ask).not.toHaveBeenCalled();
     expect(gone).toHaveBeenCalledTimes(1);
     expect(steps).toEqual([
+      'asked DELETE_NAMED_QUESTION Tap water',
       'track DELETE',
       'undo offered WATER_DELETED_UNDO Tap water',
       'delete',
       'filters forget w1',
     ]);
+  });
+
+  it('keeps a water without brews when the plain question is declined', async () => {
+    answer = 'NO';
+
+    expect(await runner.delete(TAP, jasmine.createSpy('ask'))).toBe(
+      'cancelled',
+    );
+
+    expect(steps).toEqual(['asked DELETE_NAMED_QUESTION Tap water']);
+    expect(deletes.deleteWater.calls.count()).toBe(0);
   });
 
   it('asks with the number of its brews, backs up first and keeps the brews', async () => {
@@ -141,6 +160,7 @@ describe('WaterActionRunner', () => {
     expect(await runner.delete(TAP, ask)).toBe('deleted');
 
     expect(ask).toHaveBeenCalledWith(13);
+    expect(steps).not.toContain('asked DELETE_NAMED_QUESTION Tap water');
     expect(steps.slice(0, 3)).toEqual([
       'backup',
       'track DELETE',

@@ -41,9 +41,10 @@ export class VesselActionRunner extends EquipmentActionRunner {
   }
 
   /**
-   * Deletes the vessel once Undo is gone; with brews only after `ask` and a
-   * backup of all data. `hidden` is called once the vessel has left the
-   * lists, while Undo is offered.
+   * Deletes the vessel once Undo is gone. Without brews it asks the plain
+   * question first; with brews only after `ask` and a backup of all data.
+   * `hidden` is called once the vessel has left the lists, while Undo is
+   * offered.
    */
   public delete(
     vessel: EquipmentRef,

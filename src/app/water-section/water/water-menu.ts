@@ -118,7 +118,7 @@ export class WaterMenu {
         // on then, not once the deletion is done.
         const result = await this.runner.delete(
           ref,
-          (brews) => this.askDelete(water.name, brews),
+          (brews) => this.askDelete(water, brews),
           gone,
         );
         if (result === 'archived') {
@@ -132,7 +132,10 @@ export class WaterMenu {
   }
 
   /** "Delete “Tap”?" (V4 B2): its N brews keep their values without it. */
-  private askDelete(name: string, brews: number): Promise<DeleteChoice> {
+  private askDelete(
+    water: DeepReadonly<IWater>,
+    brews: number,
+  ): Promise<DeleteChoice> {
     return DeleteSheetComponent.ask(
       this.modalController,
       this.translate,
@@ -142,7 +145,8 @@ export class WaterMenu {
         deletePlural: 'WATER_DELETE_SHEET_DELETE',
         titlePlural: 'WATER_DELETE_SHEET_TITLE',
         textPlural: 'WATER_DELETE_SHEET_TEXT',
-        params: { name },
+        params: { name: water.name },
+        archived: water.finished,
       },
     );
   }

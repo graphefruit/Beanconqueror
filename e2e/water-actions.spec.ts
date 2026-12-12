@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed } from './support/beans';
+import { answerDeleteQuestion, dialogsClosed } from './support/beans';
 import { sheetEntryNames } from './support/list-cards';
 import { localDateTime } from './support/local-time';
 import { readStoredValue } from './support/stored-values';
@@ -23,7 +23,7 @@ import {
 /**
  * The sheet "More actions" of a water card (V5 T2): details, editing, the
  * brews, duplicating, archiving and restoring with Undo, deleting a water
- * without brews at once with Undo, and before deleting one with brews the
+ * without brews after the plain question with Undo, and before deleting one with brews the
  * sheet that offers to archive it instead (Brain 2: the brews stay).
  */
 
@@ -181,7 +181,7 @@ test('restoring an archived water brings it back to the current ones', async ({
     .toBe(false);
 });
 
-test('a water without brews is deleted without a question once Undo is gone', async ({
+test('a water without brews is deleted after the plain question once Undo is gone', async ({
   page,
 }) => {
   const data = createWaterDataSet();
@@ -189,8 +189,11 @@ test('a water without brews is deleted without a question once Undo is gone', as
   const spring = data.WATER.find((water) => water.name === WATERS.spring)!;
 
   await waterAction(page, WATERS.spring, 'Delete');
+  await answerDeleteQuestion(page, WATERS.spring, 'No');
+  await expect.poll(() => waterNames(page)).toContain(WATERS.spring);
 
-  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await waterAction(page, WATERS.spring, 'Delete');
+  await answerDeleteQuestion(page, WATERS.spring, 'Yes');
   await expect(toast(page, `“${WATERS.spring}” deleted`)).toBeVisible();
   // The last card left: the focus goes to the one before it.
   expect(await waterNames(page)).toEqual([WATERS.tap, WATERS.bottled]);
@@ -219,6 +222,7 @@ test('Undo keeps a water that was to be deleted', async ({ page }) => {
   await startWithWaters(page, data);
 
   await waterAction(page, WATERS.spring, 'Delete');
+  await answerDeleteQuestion(page, WATERS.spring, 'Yes');
   await toastButton(page, `“${WATERS.spring}” deleted`, 'Undo').click();
 
   await expect.poll(() => waterNames(page)).toContain(WATERS.spring);
