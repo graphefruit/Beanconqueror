@@ -7,9 +7,16 @@ import {
 } from '@angular/router';
 
 import { isSettingsGroup } from '../../stores/profile-hub-rules';
+import { isStatisticPage } from '../../stores/statistics/statistic-card-rules';
+import { StatisticRangeStore } from '../../stores/statistics/statistic-range.store';
 import { DEVICE_ROUTES } from '../profile/devices/devices.routes';
+import { statisticBase } from '../statistic/statistic-base';
 
 const statistics = () => import('../statistic/statistic.page');
+const statisticPage = () =>
+  import('../statistic/section/statistic-section.page');
+const statisticCustomize = () =>
+  import('../statistic/customize/statistic-customize.page');
 const brewParameters = () => import('../brew-parameter/brew-parameter.routes');
 const beanParameters = () => import('../bean-parameter/bean-parameter.routes');
 
@@ -33,6 +40,41 @@ const knownGroup: CanActivateFn = (route) =>
   isSettingsGroup(route.paramMap.get('group')) ||
   inject(Router).parseUrl('/home/profile');
 
+/**
+ * The period of the statistics starts with all time when they are entered
+ * from outside (the profile, Home); between their pages it stays.
+ */
+const enterStatistics: CanActivateFn = () => {
+  inject(StatisticRangeStore).enter(inject(Router).url);
+  return true;
+};
+
+/** One of the five pages of the statistics; any other leads to the overview. */
+const knownStatisticPage: CanActivateFn = (route, state) =>
+  isStatisticPage(route.paramMap.get('page')) ||
+  inject(Router).parseUrl(statisticBase(state.url));
+
+/** The overview, its pages and their settings in the stack of a tab. */
+function statisticRoutes(tab: string): Routes {
+  return [
+    {
+      path: `${tab}/statistic`,
+      loadComponent: statistics,
+      canActivate: [enterStatistics],
+    },
+    {
+      path: `${tab}/statistic/:page`,
+      loadComponent: statisticPage,
+      canActivate: [knownStatisticPage, enterStatistics],
+    },
+    {
+      path: `${tab}/statistic/:page/customize`,
+      loadComponent: statisticCustomize,
+      canActivate: [knownStatisticPage, enterStatistics],
+    },
+  ];
+}
+
 export const routes: Routes = [
   {
     path: 'dashboard',
@@ -52,10 +94,7 @@ export const routes: Routes = [
   },
   // A page lives in the stack of the tab it is opened from, so the tab bar
   // stays, that tab stays selected and back returns to where it was opened.
-  {
-    path: 'dashboard/statistic',
-    loadComponent: statistics,
-  },
+  ...statisticRoutes('dashboard'),
   {
     path: 'brews/brew-parameter',
     loadChildren: brewParameters,
@@ -114,10 +153,7 @@ export const routes: Routes = [
     redirectTo: 'profile/settings/allgemein',
     pathMatch: 'full',
   },
-  {
-    path: 'profile/statistic',
-    loadComponent: statistics,
-  },
+  ...statisticRoutes('profile'),
   {
     path: 'profile/brew-parameter',
     loadChildren: brewParameters,

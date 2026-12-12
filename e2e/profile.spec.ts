@@ -232,7 +232,7 @@ for (const { entry, url, shows, back } of [
   {
     entry: /^Statistics/,
     url: /\/home\/profile\/statistic$/,
-    shows: { role: 'tab', name: 'General' },
+    shows: { role: 'button', name: /^General \d+ key figures/ },
     back: 'history',
   },
   {

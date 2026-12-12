@@ -203,6 +203,7 @@ export default defineConfig(
       'src/app/preparation/preparation-detail-page/**/*.ts',
       'src/app/preparation/machine/**/*.ts',
       'src/app/sanremo/**/*.ts',
+      'src/app/statistic/**/*.ts',
     ],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {

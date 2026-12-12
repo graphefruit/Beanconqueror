@@ -83,7 +83,7 @@ describe('BrewFieldListComponent', () => {
 
   const items = (fixture: ComponentFixture<unknown>) => [
     ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-      'ion-list.fields ion-item',
+      'ion-list.toggle-rows ion-item',
     ),
   ];
 
@@ -113,7 +113,9 @@ describe('BrewFieldListComponent', () => {
       `Felder ${inForm} von 25 im Formular`,
     );
     expect(
-      element.querySelector('ion-list.fields')?.getAttribute('aria-labelledby'),
+      element
+        .querySelector('ion-list.toggle-rows')
+        ?.getAttribute('aria-labelledby'),
     ).toBe(head?.id);
   });
 
