@@ -2137,9 +2137,6 @@
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
-    "@typescript-eslint/prefer-for-of": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
