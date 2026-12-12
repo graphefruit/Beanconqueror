@@ -91,8 +91,9 @@ interface MineralRow {
     }
 
     /* The note above is text without a margin; the row keeps off it as a
-       card keeps off the card before it. */
-    .add-photo {
+       card keeps off the card before it. :host outweighs the cards' margin
+       of the theme. */
+    :host .add-photo {
       margin-top: var(--bq-space-3);
     }
 
