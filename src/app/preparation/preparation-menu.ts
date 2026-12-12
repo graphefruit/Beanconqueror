@@ -280,7 +280,9 @@ export class PreparationMenu {
 
   /**
    * The settings of the machine: in the profile stack its page, over a brew
-   * (`inModal`) and for a method without a machine the wizard as a modal.
+   * (`inModal`) and for a method without a machine the wizard as a modal,
+   * which in the profile stack leads on to the page of the machine it
+   * connected.
    */
   public async machineSettings(
     preparation: PreparationEntry,
@@ -292,9 +294,7 @@ export class PreparationMenu {
     ) {
       const connected =
         await this.uiPreparationHelper.connectDevice(preparation);
-      // Only the Sanremo YOU's wizard ends on "Changeable on the machine
-      // page", so in the profile stack it leads on to that page.
-      if (inModal || connected !== PreparationDeviceType.SANREMO_YOU) {
+      if (inModal || connected === PreparationDeviceType.NONE) {
         return;
       }
     }

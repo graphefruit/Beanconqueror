@@ -87,6 +87,8 @@ describe('PreparationMenu', () => {
       'connectDevice',
       'editCustomParameters',
     ]);
+    // The wizard closed without a machine.
+    helper.connectDevice.and.resolveTo(PreparationDeviceType.NONE);
     brewHelper = jasmine.createSpyObj<UIBrewHelper>('BrewHelper', [
       'showAssociatedBrews',
       'addBrewWithPreparation',
@@ -290,27 +292,27 @@ describe('PreparationMenu', () => {
     expect(navigateForward).toHaveBeenCalledTimes(1);
   });
 
-  it('goes on to the page of a Sanremo YOU the wizard just connected, not over a brew', async () => {
-    helper.connectDevice.and.resolveTo(PreparationDeviceType.SANREMO_YOU);
-    await menu.machineSettings(method());
-    await menu.machineSettings(method(), true);
-
-    expect(navigateForward).toHaveBeenCalledOnceWith([
-      '/home/profile/preparations',
-      'p1',
-      'machine',
-    ]);
-
-    // Only its wizard ends on "Changeable on the machine page".
+  it('goes on to the page of any machine the wizard just connected, not over a brew', async () => {
+    const link = ['/home/profile/preparations', 'p1', 'machine'];
     for (const type of [
+      PreparationDeviceType.SANREMO_YOU,
       PreparationDeviceType.XENIA,
+      PreparationDeviceType.METICULOUS,
+      PreparationDeviceType.GAGGIMATE,
+      PreparationDeviceType.GAGGIUINO,
       PreparationDeviceType.MOVE2,
-      PreparationDeviceType.NONE,
     ]) {
+      navigateForward.calls.reset();
       helper.connectDevice.and.resolveTo(type);
       await menu.machineSettings(method());
+      await menu.machineSettings(method(), true);
+      expect(navigateForward).withContext(type).toHaveBeenCalledOnceWith(link);
     }
-    expect(navigateForward).toHaveBeenCalledTimes(1);
+
+    navigateForward.calls.reset();
+    helper.connectDevice.and.resolveTo(PreparationDeviceType.NONE);
+    await menu.machineSettings(method());
+    expect(navigateForward).not.toHaveBeenCalled();
   });
 
   it('archives, restores and deletes through the runner, the method gone after', async () => {
