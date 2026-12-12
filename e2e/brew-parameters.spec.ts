@@ -19,6 +19,7 @@ import {
   WATER,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
+import { showScreen } from './support/navigation';
 import { openPreparationDetailRow } from './support/preparations';
 
 /**
@@ -234,9 +235,12 @@ test('custom parameters of a method replace the global ones for that method only
   await openPreparationDetailRow(page, 'V60', /^Fields/);
   // Ionic projects modal content into the dialog through a slot, so locators
   // cannot be chained below the dialog; the page behind it is hidden anyway.
-  await setParameter(page, 'Use custom parameters', true, 'switch');
-  // One list of all fields, each with its switch "in the form". A method
-  // added "As template" starts with the global set.
+  // A method added "As template" shows the template's fields and says so;
+  // its first change stores them as its own.
+  await expect(
+    page.getByText('As the template. A change creates own fields for V60.'),
+  ).toBeVisible();
+  // One list of all fields, each with its switch "in the form".
   const inForm = (name: string) =>
     page.getByRole('switch', { name: `${name} in the form` });
   await expect(inForm('First drip time')).toBeChecked();
@@ -266,6 +270,8 @@ test('custom parameters of a method replace the global ones for that method only
   }
   await inForm('Brew Temperature').click();
   await expect(inForm('Brew Temperature')).not.toBeChecked();
+  await expect(page.getByText('Own fields created for V60')).toBeVisible();
+  await expect(page.getByText(/^As the template\. A change/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await addPreparationMethod(page, 'Espresso Machine');
@@ -282,6 +288,37 @@ test('custom parameters of a method replace the global ones for that method only
   // With custom parameters, first drip time also shows for a filter method.
   await expect(brewField(page, 'First drip time')).toBeVisible();
   await expect(page.getByText(/Coffee Brew Time:/)).toBeVisible();
+});
+
+// Profile › Fields: the template is changed in the same editor as a method.
+test('the template has the editor of a method and lets at most six values on the card', async ({
+  page,
+}) => {
+  await showScreen(page, '/home/profile/fields');
+  await page.getByRole('button', { name: /^Template/ }).click();
+  await expect(page).toHaveURL(/\/home\/profile\/fields\/template$/);
+  await expect(page.getByRole('tab')).toHaveCount(2);
+  // The template repeats with its fields: no switch for all to repeat.
+  const all = page.getByRole('group', { name: 'For all fields' });
+  await expect(all.getByRole('switch')).toHaveCount(2);
+
+  // The defaults have more than six values on the card: a value on the card
+  // can go off, one off the card is locked with the reason.
+  await page.getByRole('button', { name: /^Water(,|$)/ }).click();
+  const card = page.getByRole('switch', { name: /^Show on the card/ });
+  await expect(card).toBeDisabled();
+  await expect(card).toContainText('The card is full');
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  // A field out of the form stays at its place, its name grey.
+  const temperature = page.getByRole('switch', {
+    name: 'Brew Temperature in the form',
+  });
+  await temperature.click();
+  await expect(temperature).not.toBeChecked();
+  await expect(
+    page.getByRole('listitem').filter({ has: temperature }),
+  ).toHaveClass(/\boff\b/);
 });
 
 test('without preset values a new brew starts empty', async ({ page }) => {
