@@ -41,7 +41,7 @@ import type {
 } from './brew-chart-port';
 import { markExtent, marksOnAxis } from './brew-marks';
 import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
-import { graphFontPx } from './graph-text';
+import { graphFontPx, graphShortLabels } from './graph-text';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
 import { BrewMarksPlugin, markTapBox } from './overlays/brew-marks-plugin';
 import type {
@@ -156,7 +156,10 @@ export function viewportRange(viewport: Viewport, end: number): Range {
     case 'fitAll':
       return [0, Math.max(end, 1)];
     case 'grow':
-      return liveTimeRange(end, viewport.startSec);
+      return liveTimeRange(
+        Math.max(end, viewport.nowSec ?? 0),
+        viewport.startSec,
+      );
   }
 }
 
@@ -327,9 +330,19 @@ export class UplotRenderer implements BrewChartPort {
     }
   }
 
+  /** Draws only when the visible time range changes, not on every timer tick. */
   public setViewport(viewport: Viewport): void {
+    const end = this.viewEnd();
+    const [from, to] = viewportRange(this.viewport, end);
+    const [nextFrom, nextTo] = viewportRange(viewport, end);
+    const moved =
+      viewport.mode !== this.viewport.mode ||
+      from !== nextFrom ||
+      to !== nextTo;
     this.viewport = viewport;
-    this.markState();
+    if (moved) {
+      this.markState();
+    }
   }
 
   public setVisible(seriesId: SeriesId, visible: boolean): void {
@@ -706,11 +719,14 @@ export class UplotRenderer implements BrewChartPort {
         return [axisId, range];
       }),
     );
-    let end = this.live?.endTime() ?? 0;
-    if (!live) {
-      end = Math.max(end, this.ref?.endTime() ?? 0);
-    }
-    this.xRange = viewportRange(this.viewport, end);
+    this.xRange = viewportRange(this.viewport, this.viewEnd());
+  }
+
+  private viewEnd(): number {
+    const end = this.live?.endTime() ?? 0;
+    return this.opts?.mode === 'live'
+      ? end
+      : Math.max(end, this.ref?.endTime() ?? 0);
   }
 
   private buildData(): uPlot.AlignedData {
@@ -748,6 +764,10 @@ export class UplotRenderer implements BrewChartPort {
     const palette = look.dark ? CHART_PALETTE.dark : CHART_PALETTE.light;
     const fontPx = graphFontPx(look.textScale);
     const font = `${Math.round(fontPx * k)}px ${FONT}`;
+    const outside = graphShortLabels(look.textScale);
+    // Half of "0:00" is about 1.1 times the text size.
+    const timeRoom: uPlot.PaddingSide = (_u, side, withAxes) =>
+      (outside ? (withAxes[side] ? 0 : 1.25) : 1) * fontPx * k;
     const identity: uPlot.Scale.Range = (_u, min, max) => [min, max];
     const scales: uPlot.Scales = {
       x: { time: false, auto: false, range: identity },
@@ -796,6 +816,8 @@ export class UplotRenderer implements BrewChartPort {
       fontPx,
       format: (value) => lib.fmtNum(value),
       k,
+      outside,
+      live: this.opts?.mode === 'live',
     });
     const linear = lib.paths.linear?.();
     const series: uPlot.Series[] = [
@@ -829,7 +851,7 @@ export class UplotRenderer implements BrewChartPort {
       ...this.layout.axes.map((axisId): uPlot.Axis => ({
         scale: axisId,
         side: insetSide(axisId) === 'left' ? 3 : 1,
-        size: 0,
+        size: inset.size,
         space: Math.max(24, 1.7 * fontPx) * k,
         grid: { show: false },
         ticks: { show: false },
@@ -842,8 +864,9 @@ export class UplotRenderer implements BrewChartPort {
       mode: 2,
       width,
       height,
-      // Room for the half time label at either end and the top value.
-      padding: [8 * k, fontPx * k, 0, fontPx * k],
+      // Room for the half time label at either end and the top value; values
+      // beside the plot give that room already.
+      padding: [8 * k, timeRoom, 0, timeRoom],
       legend: { show: false },
       cursor: { show: false, drag: { x: false, y: false, setScale: false } },
       scales,

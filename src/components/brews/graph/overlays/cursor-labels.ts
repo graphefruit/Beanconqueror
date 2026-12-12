@@ -1,7 +1,9 @@
 import type uPlot from 'uplot';
 
+import type { Box } from '../brew-chart-port';
 import { lowerBound } from '../flow-series-buffer';
 import { graphFontPx, graphShortLabels, TextWidths } from '../graph-text';
+import { valueBoxes } from '../inset-axes';
 import {
   facetOf,
   pixelRatio,
@@ -171,6 +173,58 @@ export function boxLeft(
 ): number {
   const at = side === 'right' ? x : x - w;
   return Math.max(left, Math.min(at, right - w));
+}
+
+/**
+ * "Name: value" within `maxWidth`: the name shortened with an ellipsis where
+ * the whole does not fit, the value alone where not even that fits.
+ */
+export function fitLabel(
+  label: string,
+  value: string,
+  maxWidth: number,
+  width: (text: string) => number,
+): string {
+  if (!label) {
+    return value;
+  }
+  const full = `${label}: ${value}`;
+  if (width(full) <= maxWidth) {
+    return full;
+  }
+  for (let n = label.length - 1; n > 0; n--) {
+    const text = `${label.slice(0, n).trimEnd()}…: ${value}`;
+    if (width(text) <= maxWidth) {
+      return text;
+    }
+  }
+  return value;
+}
+
+/**
+ * The part of the plot [left, right] between the value columns drawn inside
+ * it, `gap` away from them; the whole plot where they leave no room.
+ */
+export function freeSpan(
+  values: readonly Box[],
+  left: number,
+  right: number,
+  gap: number,
+): { left: number; right: number } {
+  const middle = (left + right) / 2;
+  let from = left;
+  let to = right;
+  for (const box of values) {
+    if (box.x < left || box.x + box.w > right) {
+      continue;
+    }
+    if (box.x + box.w / 2 < middle) {
+      from = Math.max(from, box.x + box.w + gap);
+    } else {
+      to = Math.min(to, box.x - gap);
+    }
+  }
+  return to > from ? { left: from, right: to } : { left, right };
 }
 
 export interface CursorLabelsOptions {
@@ -347,6 +401,18 @@ export class CursorLabelsPlugin implements UplotOverlayPlugin {
       candidates.map((c) => this.state?.defAt(c.index)?.unit ?? ''),
       graphShortLabels(this.state?.textScale),
     );
+    // The boxes keep clear of the values the axes draw inside the plot.
+    const free = freeSpan(
+      valueBoxes(u).map((b) => ({
+        x: b.x * ratio,
+        y: b.y * ratio,
+        w: b.w * ratio,
+        h: b.h * ratio,
+      })),
+      left,
+      left + width,
+      2 * ratio,
+    );
     const side = labelSide(cx, left, width);
     const dir = side === 'right' ? 1 : -1;
     ctx.font = `${fontPx * ratio}px Inter, sans-serif`;
@@ -361,14 +427,15 @@ export class CursorLabelsPlugin implements UplotOverlayPlugin {
       const px = u.valToPos(c.t, 'x', true);
       const py = pointYs[i];
       const ly = labelYs[i];
-      const text = formatLabel(
+      const text = fitLabel(
         named[i] ? (def?.label ?? '') : '',
-        c.y,
-        def?.unit ?? '',
+        formatLabel('', c.y, def?.unit ?? ''),
+        free.right - free.left - 2 * pad,
+        (t) => this.widths.of(ctx, t),
       );
       const boxW = this.widths.of(ctx, text) + 2 * pad;
       const anchorX = px + dir * LABEL_OFFSET * ratio;
-      const boxX = boxLeft(anchorX, boxW, side, left, left + width);
+      const boxX = boxLeft(anchorX, boxW, side, free.left, free.right);
 
       ctx.strokeStyle = colour;
       ctx.fillStyle = colour;

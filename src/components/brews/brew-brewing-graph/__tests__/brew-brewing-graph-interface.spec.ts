@@ -372,7 +372,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       });
     });
 
-    it('starts weight and time from the last brews of the method', async () => {
+    it('starts the weight from the last brews of the method and the time from the setting', async () => {
       methodBrews = [30, 36, 40].map((time, index) => ({
         config: { unix_timestamp: index },
         brew_time: time,
@@ -381,7 +381,10 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
       await draw();
 
-      expect(lastViewport()).toEqual({ mode: 'grow', startSec: 40 });
+      expect(lastViewport()).toEqual({
+        mode: 'grow',
+        startSec: settings.graph_time.ESPRESSO.NORMAL_SCREEN,
+      });
       const mounted = port.mount.calls.mostRecent().args[1] as {
         axisSettings: Settings;
       };

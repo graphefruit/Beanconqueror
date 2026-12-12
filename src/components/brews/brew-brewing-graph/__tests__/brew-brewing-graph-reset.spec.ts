@@ -123,4 +123,29 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     expect(component.data.flow_profile).toBe('');
     expect(readReference).not.toHaveBeenCalled();
   });
+
+  it('clears blooming and first drip, also in barista mode without a scale', async () => {
+    const bloomingField = jasmine.createSpyObj('TimerComponent', ['setTime']);
+    const firstDripField = jasmine.createSpyObj('TimerComponent', ['setTime']);
+    Object.assign(component, {
+      baristamode: true,
+      brewComponent: {
+        brewCoffeeBloomingTime: bloomingField,
+        brewFirstDripTime: firstDripField,
+      },
+    });
+    component.data.coffee_blooming_time = 10;
+    component.data.coffee_blooming_time_milliseconds = 300;
+    component.data.coffee_first_drip_time = 7;
+    component.data.coffee_first_drip_time_milliseconds = 200;
+
+    await component.timerReset(undefined);
+
+    expect(component.data.coffee_blooming_time).toBe(0);
+    expect(component.data.coffee_blooming_time_milliseconds).toBe(0);
+    expect(component.data.coffee_first_drip_time).toBe(0);
+    expect(component.data.coffee_first_drip_time_milliseconds).toBe(0);
+    expect(bloomingField.setTime).toHaveBeenCalledOnceWith(0, 0);
+    expect(firstDripField.setTime).toHaveBeenCalledOnceWith(0, 0);
+  });
 });

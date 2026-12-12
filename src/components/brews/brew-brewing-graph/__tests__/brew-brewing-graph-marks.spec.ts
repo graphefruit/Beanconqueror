@@ -366,7 +366,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     expect(setTime).toHaveBeenCalledOnceWith(0, 0);
   });
 
-  it('clears the first drip of the run before a reset with a scale alone', async () => {
+  it('clears the first drip of the run before a reset', async () => {
     await component.timerReset(undefined);
 
     expect(drip()).toEqual([0, 0]);
@@ -380,7 +380,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
 
     style = PREPARATION_STYLE_TYPE.ESPRESSO;
     component.brewComponent.weightDelivered.set(false);
-    await component.timerReset(undefined);
+    await component.timerStarted(undefined);
     expect(drip()).withContext('no weight').toEqual([8, 300]);
 
     component.brewComponent.weightDelivered.set(true);

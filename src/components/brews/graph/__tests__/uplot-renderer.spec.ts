@@ -258,6 +258,23 @@ describe('UplotRenderer', () => {
     expect(splits.every((t) => t % 15 === 0)).toBeTrue();
   });
 
+  it('runs the time axis with the timer while no sample comes, drawing only when it moves', async () => {
+    await mount();
+    renderer.setViewport({ mode: 'grow', startSec: 20 });
+    await frames.run();
+    const drawn = probe.draws;
+
+    // Within the first window the axis stands still: no frame per tick.
+    renderer.setViewport({ mode: 'grow', startSec: 20, nowSec: 10 });
+    expect(frames.pending).toBe(0);
+
+    renderer.setViewport({ mode: 'grow', startSec: 20, nowSec: 40 });
+    expect(frames.pending).toBe(1);
+    await frames.run();
+    expect(probe.draws).toBe(drawn + 1);
+    expect(plot().scales.x.max).toBe(50);
+  });
+
   it('grows the live axes with live samples only, starting from the settings', async () => {
     await mount();
     const reference = new FlowSeriesBuffer();
@@ -623,6 +640,23 @@ describe('UplotRenderer', () => {
       await frames.run();
       expect(plot()).not.toBe(before);
       expect(font()).toContain(`${2 * GRAPH_FONT_PX}px`);
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
+  });
+
+  it('puts the values beside the plot at a large text size, so they cover no line', async () => {
+    document.documentElement.style.fontSize = '32px';
+    try {
+      await mount();
+      feed(buffer, 0, 10);
+      await frames.run();
+      const ratio = plot().ctx.canvas.width / 400;
+      const { left, width } = plot().bbox;
+
+      // At the normal size the plot starts 14 px in, under the weight values.
+      expect(left / ratio).toBeGreaterThan(2 * GRAPH_FONT_PX);
+      expect(400 - (left + width) / ratio).toBeGreaterThan(2 * GRAPH_FONT_PX);
     } finally {
       document.documentElement.style.fontSize = '';
     }
@@ -1153,6 +1187,13 @@ describe('UplotRenderer', () => {
       expect(viewportRange({ mode: 'grow', startSec: 20 }, 30)).toEqual([
         0, 37.5,
       ]);
+      // The timer carries the axis past the last sample.
+      expect(
+        viewportRange({ mode: 'grow', startSec: 20, nowSec: 40 }, 30),
+      ).toEqual([0, 50]);
+      expect(
+        viewportRange({ mode: 'grow', startSec: 20, nowSec: 10 }, 30),
+      ).toEqual([0, 37.5]);
     });
 
     it('starts the live window with its length and then grows it with the brew', () => {

@@ -2,7 +2,9 @@ import {
   boxLeft,
   contrastText,
   CursorLabelsPlugin,
+  fitLabel,
   formatLabel,
+  freeSpan,
   labelSide,
   layoutLabels,
   namedLabels,
@@ -102,6 +104,40 @@ describe('cursor labels', () => {
     expect(boxLeft(20, 40, 'left', 10, 300)).toBe(10);
   });
 
+  it('shortens the name of a label that does not fit, then leaves it out', () => {
+    const width = (text: string) => text.length * 6;
+    expect(fitLabel('Weight', '36.0 g', 200, width)).toBe('Weight: 36.0 g');
+    expect(fitLabel('Flow (Realtime)', '3.6 g/s', 96, width)).toBe(
+      'Flow (…: 3.6 g/s',
+    );
+    expect(fitLabel('Flow (Realtime)', '3.6 g/s', 60, width)).toBe('3.6 g/s');
+    expect(fitLabel('', '3.6 g/s', 10, width)).toBe('3.6 g/s');
+  });
+
+  it('keeps the boxes between the value columns inside the plot', () => {
+    const boxes = [
+      { x: 2, y: 0, w: 20, h: 10 },
+      { x: 270, y: 0, w: 20, h: 10 },
+      { x: 250, y: 50, w: 10, h: 10 },
+      // Beside the plot: no part of it.
+      { x: 305, y: 0, w: 20, h: 10 },
+    ];
+    expect(freeSpan(boxes, 0, 300, 4)).toEqual({ left: 26, right: 246 });
+    expect(freeSpan([], 0, 300, 4)).toEqual({ left: 0, right: 300 });
+    // No room left between them: the whole plot.
+    expect(
+      freeSpan(
+        [
+          { x: 0, y: 0, w: 160, h: 10 },
+          { x: 150, y: 0, w: 150, h: 10 },
+        ],
+        0,
+        300,
+        4,
+      ),
+    ).toEqual({ left: 0, right: 300 });
+  });
+
   describe('on a chart', () => {
     let chart: PluginChart;
     let texts: string[];
@@ -134,6 +170,47 @@ describe('cursor labels', () => {
         'BREW_FLOW_WEIGHT: 10.0 g',
         'BREW_PRESSURE_FLOW: 9.0 bar',
       ]);
+    });
+
+    it('covers none of the values with its boxes', async () => {
+      const values: { x0: number; x1: number; y: number }[] = [];
+      const boxes: { x: number; y: number; w: number; h: number }[] = [];
+      (CanvasRenderingContext2D.prototype.fillText as jasmine.Spy).and.callFake(
+        function (
+          this: CanvasRenderingContext2D,
+          text: string,
+          x: number,
+          y: number,
+        ) {
+          if (/^\d+$/.test(text)) {
+            const w = this.measureText(text).width;
+            const x0 = this.textAlign === 'right' ? x - w : x;
+            values.push({ x0, x1: x0 + w, y });
+          }
+        },
+      );
+      spyOn(CanvasRenderingContext2D.prototype, 'fillRect').and.callFake(
+        (x: number, y: number, w: number, h: number) => {
+          boxes.push({ x, y, w, h });
+        },
+      );
+      await chart.mount('detail');
+      values.length = 0;
+      chart.renderer.setCursor(5);
+      await chart.frame();
+
+      expect(values.length).toBeGreaterThan(0);
+      expect(boxes.length).toBe(2);
+      for (const box of boxes) {
+        for (const value of values) {
+          const apart =
+            value.x1 <= box.x ||
+            value.x0 >= box.x + box.w ||
+            value.y < box.y ||
+            value.y > box.y + box.h;
+          expect(apart).withContext(JSON.stringify({ box, value })).toBeTrue();
+        }
+      }
     });
 
     it('labels a cursor right of 70 % on the left side too', async () => {
