@@ -325,6 +325,16 @@ describe('DashboardPage', () => {
       expect(page.beansLeft()).toBe('250 g');
     });
 
+    it('shows what is left in the language of the app', () => {
+      const t = setUp();
+      const german = new Settings();
+      german.language = 'de';
+      t.settings.set(german);
+      t.beans.set([bean('open', 2260)]);
+
+      expect(t.page().beansLeft()).toBe('2,26 kg');
+    });
+
     it('knows whether beans are frozen', () => {
       const t = setUp();
       const page = t.page();

@@ -22,6 +22,7 @@ import {
   notUploadedToVisualizer,
   rangePin,
   repairImportedSettings,
+  storedLanguage,
   visualizerServerChange,
   webhookDefaultWeight,
   webhookLag,
@@ -433,5 +434,17 @@ describe('webhookTarget', () => {
         webhook: { ...brew.webhook, defaultTargetWeight: 0 },
       }),
     ).toBe(0);
+  });
+});
+
+describe('storedLanguage', () => {
+  it('reads the language of the stored settings', () => {
+    expect(storedLanguage([{ language: 'de' }])).toBe('de');
+  });
+
+  it('gives undefined without stored settings or a language', () => {
+    for (const stored of [null, undefined, [], [{}], [{ language: '' }], {}]) {
+      expect(storedLanguage(stored)).toBeUndefined();
+    }
   });
 });

@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -59,7 +58,6 @@ import { GraphDisplayCardComponent } from '../graph-display-card/graph-display-c
     NgxStarsModule,
     StarsNameDirective,
     GraphDisplayCardComponent,
-    DecimalPipe,
     TranslatePipe,
     FormatDatePipe,
     ToFixedPipe,

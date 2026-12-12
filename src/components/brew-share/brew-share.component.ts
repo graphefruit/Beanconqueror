@@ -248,7 +248,9 @@ export class BrewShareComponent implements OnInit {
       texts: {
         date: this.formatDate.transform(timestamp, [settings.date_format]),
         time: this.formatDate.transform(timestamp, ['HH:mm']),
-        ratio: text(() => brew.getBrewRatio()),
+        ratio: text(() =>
+          brew.getBrewRatio(this.translate.getCurrentLang() ?? 'en'),
+        ),
         brewTime: text(() => brew.getFormattedTotalCoffeeBrewTime()),
         extractionYield: text(() => brew.getExtractionYield()),
         temperatureTime: text(() =>

@@ -196,6 +196,24 @@ export function formatGrind(
 }
 
 /**
+ * A stored grind size as shown in `language`: a setting of `scale` in its
+ * form, an old text as it is; '' for none.
+ */
+export function shownGrind(
+  raw: unknown,
+  scale: IGrindScale,
+  language: string,
+): string {
+  const value = parseGrind(raw, scale);
+  if (value !== undefined) {
+    return formatGrind(value, scale, language);
+  }
+  return typeof raw === 'string' || typeof raw === 'number'
+    ? String(raw).trim()
+    : '';
+}
+
+/**
  * The ends of a range of settings as shown: "14" and "22", or only "14"
  * when both ends show the same setting.
  */

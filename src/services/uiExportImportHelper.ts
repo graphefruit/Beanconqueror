@@ -3,6 +3,7 @@ import { inject, Injector, Service } from '@angular/core';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { Directory } from '@capacitor/filesystem';
+import { TranslateService } from '@ngx-translate/core';
 /**
  * Handles every helping functionalities
  */
@@ -17,6 +18,7 @@ import {
 } from '@zip.js/zip.js';
 import * as zip from '@zip.js/zip.js';
 import moment from 'moment';
+import { firstValueFrom } from 'rxjs';
 
 import { CHANGE_TRACKED_COLLECTIONS } from '../classes/changeTracking/changeTracking';
 import {
@@ -31,6 +33,7 @@ import {
 } from '../interfaces/changeTracking/iRestoreNote';
 import { DataCorruptionFoundComponent } from '../popover/data-corruption-found/data-corruption-found.component';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
+import { storedLanguage } from '../stores/settings/settings-rules';
 import {
   AttachmentExportService,
   ExportFolder,
@@ -820,6 +823,7 @@ export class UIExportImportHelper {
     _actualUIStorageDataObj: BackupCounts | undefined,
     _backupDataObj: BackupEntries,
   ) {
+    await this.__useStoredLanguage();
     const modal = await this.modalController.create({
       component: DataCorruptionFoundComponent,
       id: DataCorruptionFoundComponent.POPOVER_ID,
@@ -838,6 +842,23 @@ export class UIExportImportHelper {
       return true;
     }
     return false;
+  }
+
+  /**
+   * The check runs at the start before the settings are loaded and their
+   * language is in use, so the dialog would be in English. If the language
+   * cannot be read or loaded, it stays English.
+   */
+  private async __useStoredLanguage(): Promise<void> {
+    try {
+      const language = storedLanguage(await this.uiStorage.get('SETTINGS'));
+      const translate = this.injector.get(TranslateService);
+      if (language && language !== translate.getCurrentLang()) {
+        await firstValueFrom(translate.use(language));
+      }
+    } catch (ex) {
+      this.uiLog.log('Data corruption - language could not be set', ex);
+    }
   }
 
   public async checkBackup(): Promise<void> {
