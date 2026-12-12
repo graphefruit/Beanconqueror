@@ -7,12 +7,10 @@ import { VISUALIZER_SERVER_ENUM } from '../../../enums/settings/visualizerServer
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../../core/read-only';
 import {
-  activeDeviceLogs,
   aiProviderChange,
   applyPatch,
   forgottenDevice,
   graphColorReset,
-  isDeviceLogWanted,
   isPlainHttpUrl,
   modelPlaceholder,
   normalizedVisualizerUrl,
@@ -227,48 +225,6 @@ describe('settings rules', () => {
       refractometer_type: null,
     });
     expect(forgottenDevice(BluetoothTypes.MACHINE)).toEqual({});
-  });
-
-  it('writes the device log while any device asks for it', () => {
-    const none = plain({
-      scale_log: false,
-      pressure_log: false,
-      temperature_log: false,
-      refractometer_log: false,
-    }) as DeepReadonly<ISettings>;
-
-    expect(isDeviceLogWanted(none)).toBeFalse();
-    for (const key of [
-      'scale_log',
-      'pressure_log',
-      'temperature_log',
-      'refractometer_log',
-    ] as const) {
-      expect(isDeviceLogWanted({ ...none, [key]: true }))
-        .withContext(key)
-        .toBeTrue();
-    }
-  });
-
-  it('names the devices whose log is on, in the order of the switches', () => {
-    const settings = plain({
-      scale_log: false,
-      pressure_log: true,
-      temperature_log: false,
-      refractometer_log: true,
-    }) as DeepReadonly<ISettings>;
-
-    expect(activeDeviceLogs(settings)).toEqual([
-      'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE',
-      'PAGE_SETTINGS_TAB_BLUETOOTH_REFRACTOMETER',
-    ]);
-    expect(
-      activeDeviceLogs({
-        ...settings,
-        pressure_log: false,
-        refractometer_log: false,
-      }),
-    ).toEqual([]);
   });
 
   it('shows a slider value with at most two decimals and 0 for what is no number', () => {

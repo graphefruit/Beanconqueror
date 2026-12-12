@@ -1121,32 +1121,12 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ]),
   ...rows('info', 'logs', [
     {
-      id: 'logs.scale',
+      id: 'logs.bluetooth',
       onlyInPlace: true,
       kind: 'toggle',
-      field: 'scale_log',
-      labelKey: 'SMART_SCALE_LOG',
-    },
-    {
-      id: 'logs.pressure',
-      onlyInPlace: true,
-      kind: 'toggle',
-      field: 'pressure_log',
-      labelKey: 'PRESSURE_LOG',
-    },
-    {
-      id: 'logs.temperature',
-      onlyInPlace: true,
-      kind: 'toggle',
-      field: 'temperature_log',
-      labelKey: 'TEMPERATURE.LOG',
-    },
-    {
-      id: 'logs.refractometer',
-      onlyInPlace: true,
-      kind: 'toggle',
-      field: 'refractometer_log',
-      labelKey: 'REFRACTOMETER.LOG',
+      field: 'bluetooth_log',
+      labelKey: 'SETTINGS_ROW.BLUETOOTH_LOG',
+      descKey: 'SETTINGS_ROW.BLUETOOTH_LOG_HINT',
     },
   ]),
 ];
@@ -1159,7 +1139,7 @@ export function settingEntry(id: string): SettingEntry | undefined {
 
 export const SETTINGS_PATH = '/home/profile/settings';
 
-/** The page with the four log switches in Info & help. */
+/** The page with the Bluetooth log switch in Info & help. */
 export const LOGS_PATH = '/home/profile/info/logs';
 
 /** Sections whose controls are on a page of their own, not on the group page. */

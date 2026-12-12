@@ -43,7 +43,7 @@
       </ion-label>
     </ion-item>
     <ion-list slot="content" class="bq-rows" inset>
-      <app-device-log-link [kind]="kind" />
+      <app-device-log-link />
       <app-device-reset [kind]="kind" (changed)="applyToConnected($event)" />
     </ion-list>
   </ion-accordion>

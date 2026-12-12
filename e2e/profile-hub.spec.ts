@@ -210,7 +210,6 @@ test.describe('wide tablet', () => {
       [/^Refractometer/, 'Refractometer'],
       [/^Known devices/, 'Known devices'],
       [/^Live graph/, 'Live graph'],
-      [/^Device logs/, 'Logs'],
     ] as const) {
       await pane.getByRole('button', { name: row }).click();
       await expect(title(heading)).toBeFocused();
@@ -260,7 +259,7 @@ test('every settings group, the logs and the folded rows of the devices pass axe
   await expectNoAxeViolations(page);
 });
 
-test('the hint of a Sanremo graph is readable and the log switches fill in ink', async ({
+test('the hint of a Sanremo graph is readable and the log switch fills in ink', async ({
   page,
 }) => {
   await startWithSkippedFirstRun(page);
@@ -281,17 +280,14 @@ test('the hint of a Sanremo graph is readable and the log switches fill in ink',
   await devicePage(page)
     .getByRole('button', { name: 'Back', exact: true })
     .click();
-  await settingsPage(page)
-    .getByRole('button', { name: /^Device logs/ })
-    .click();
-  const scale = logPage(page).getByRole('switch', {
-    name: 'Bluetooth scale',
+  const log = settingsPage(page).getByRole('switch', {
+    name: /^Bluetooth log file active/,
   });
-  await scale.click();
-  await expect(scale).toBeChecked();
+  await log.click();
+  await expect(log).toBeChecked();
   // The coral is kept for the one call to action.
   const fillAndInk = () =>
-    scale.evaluate((toggle) => {
+    log.evaluate((toggle) => {
       const probe = document.createElement('div');
       probe.style.color = 'var(--bq-text-primary)';
       document.body.append(probe);

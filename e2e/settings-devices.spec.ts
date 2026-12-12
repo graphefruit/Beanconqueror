@@ -119,8 +119,8 @@ test('the devices group lists the devices by kind and opens a page per device', 
   ).toHaveAccessibleName(/Not set up/);
   await expect(group.getByText('No machine connected')).toBeVisible();
   await expect(
-    group.getByRole('button', { name: /^Device logs/ }),
-  ).toHaveAccessibleName(/All off/);
+    group.getByRole('switch', { name: /^Bluetooth log file active/ }),
+  ).not.toBeChecked();
   await expectNoAxeViolations(page);
 
   // Saved, not connected: there is nothing to disconnect, only to connect.
@@ -132,18 +132,18 @@ test('the devices group lists the devices by kind and opens a page per device', 
     devicePage(page).getByRole('button', { name: 'Disconnect', exact: true }),
   ).toHaveCount(0);
   await expectNoAxeViolations(page);
-  // The log of the scale is switched on the logs page, with focus on it.
+  // The one Bluetooth log is switched on the logs page, with focus on it.
   await devicePage(page)
     .getByRole('button', { name: /^Troubleshooting & expert/ })
     .click();
   await devicePage(page)
-    .getByRole('button', { name: /^Log of this device/ })
+    .getByRole('button', { name: /^Bluetooth log file/ })
     .click();
   await expect(page).toHaveURL(
-    /\/home\/profile\/info\/logs\?focus=logs\.scale$/,
+    /\/home\/profile\/info\/logs\?focus=logs\.bluetooth$/,
   );
   await expect(
-    logPage(page).getByRole('switch', { name: 'Bluetooth scale' }),
+    logPage(page).getByRole('switch', { name: /^Bluetooth log file active/ }),
   ).toBeFocused();
 
   // At 200 % text nothing is cut off sideways.

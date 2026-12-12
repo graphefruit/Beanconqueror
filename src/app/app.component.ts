@@ -617,12 +617,7 @@ export class AppComponent implements AfterViewInit {
         _dataUpdate,
       );
     }
-    if (
-      settings.scale_log === true ||
-      settings.pressure_log === true ||
-      settings.temperature_log === true ||
-      settings.refractometer_log === true
-    ) {
+    if (settings.bluetooth_log) {
       Logger.enableLog();
     } else {
       Logger.disableLog();

@@ -220,7 +220,7 @@ describe('device rules', () => {
         bluetooth_command_delay: 400,
         bluetooth_scale_tare_on_brew: false,
         scale_id: 'S1',
-        scale_log: true,
+        bluetooth_log: true,
         bluetooth_scale_maximize_on_start_timer: true,
         bluetooth_ignore_anomaly_values: true,
       });
@@ -237,7 +237,7 @@ describe('device rules', () => {
       expect(undo.bluetooth_scale_tare_on_brew).toBeFalse();
       for (const kept of [
         'scale_id',
-        'scale_log',
+        'bluetooth_log',
         'known_bluetooth_devices',
         'bluetooth_scale_maximize_on_start_timer',
         'bluetooth_ignore_anomaly_values',
