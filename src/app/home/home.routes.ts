@@ -119,6 +119,14 @@ export const routes: Routes = [
     loadComponent: statistics,
   },
   {
+    path: 'profile/fields',
+    loadComponent: () => import('../fields/fields.page'),
+  },
+  {
+    path: 'profile/fields/template',
+    loadComponent: () => import('../fields/fields-template.page'),
+  },
+  {
     path: 'profile/brew-parameter',
     loadChildren: brewParameters,
   },
