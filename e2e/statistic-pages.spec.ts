@@ -225,6 +225,14 @@ test('a chart opens its values as a table', async ({ page }) => {
     'Count',
     'Mean per day',
   ]);
+  // The same months as "Total brews", those without a brew with 0.
+  const months = await table.getByRole('rowheader').allTextContents();
+  await expect(perDay.getByRole('table').getByRole('rowheader')).toHaveText(
+    months,
+  );
+  await expect(
+    perDay.getByRole('table').getByRole('row').nth(2).getByRole('cell').first(),
+  ).toHaveText('0');
   await expectNoAxeViolations(page);
 });
 
