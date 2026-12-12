@@ -6,6 +6,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import {
   BREW_ORDER_FIELDS,
@@ -44,7 +45,7 @@ describe('BrewFieldPreviewComponent', () => {
   }
 
   async function render(
-    data: Preparation,
+    data: Preparation | Settings,
   ): Promise<ComponentFixture<BrewFieldPreviewComponent>> {
     const fixture = TestBed.createComponent(BrewFieldPreviewComponent);
     fixture.componentRef.setInput('data', data);
@@ -81,6 +82,25 @@ describe('BrewFieldPreviewComponent', () => {
       '–',
     ]);
     expect(texts(fixture, '.src')).toEqual([]);
+  });
+
+  it('shows the form of the template, which has no method and no machine', async () => {
+    const template = new Settings();
+    for (const key of BREW_ORDER_FIELDS) {
+      (template.manage_parameters as unknown as Record<string, boolean>)[key] =
+        ['bean_type', 'method_of_preparation', 'brew_time'].includes(key);
+    }
+    const fixture = await render(template);
+
+    expect(texts(fixture, 'h2')).toEqual([`Vorschau · ${de.FIELDS_TEMPLATE}`]);
+    expect(texts(fixture, '.field .label')).toEqual([
+      de.BREW_DATA_BEAN_TYPE,
+      de.BREW_DATA_PREPARATION_METHOD,
+      de.PREPARATION_MACHINE_DEVICES,
+      de.BREW_DATA_TIME,
+    ]);
+    // The method is the one each brew chooses.
+    expect(texts(fixture, '.field .value')).toEqual(['–', '–', '–', '–']);
   });
 
   it('names each field once for screen readers, as an entry of a list', async () => {

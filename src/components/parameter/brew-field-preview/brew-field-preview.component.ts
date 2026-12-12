@@ -19,6 +19,7 @@ import {
 } from '../../../brew-session/rules/brewFieldLayout';
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import {
   BrewOrderField,
   isBrewOrderField,
@@ -26,6 +27,7 @@ import {
 import { brewFieldPrefilled } from '../../../stores/brews/brew-field-summary-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 import { pluralKey } from '../../../stores/core/plural-key';
+import { CustomParameters } from '../custom-parameter-editor';
 
 /**
  * Example values of preset fields, as the concept shows them; the others are
@@ -108,9 +110,17 @@ interface PreviewField {
 export class BrewFieldPreviewComponent {
   private readonly translate = inject(TranslateService);
 
-  public readonly data = input.required<Preparation>();
+  /** A method, or the template, which belongs to no method. */
+  public readonly data = input.required<CustomParameters>();
   /** Changes with every change of the method, which keeps the same object. */
   public readonly version = input(0);
+
+  /** The method, or "Template". */
+  protected readonly name = computed(() => {
+    this.version();
+    const data = this.data();
+    return data instanceof Preparation ? data.name : this.t('FIELDS_TEMPLATE');
+  });
 
   protected readonly fields = computed(() => {
     this.version();
@@ -118,6 +128,10 @@ export class BrewFieldPreviewComponent {
     const layout = brewFieldLayout(BREW_FORM_FIELDS, data, {
       ...data,
       use_custom_parameters: true,
+      style_type:
+        data instanceof Preparation
+          ? data.style_type
+          : PREPARATION_STYLE_TYPE.POUR_OVER,
     });
     const cards = (groups: readonly BrewFieldGroup[]) =>
       groups.map((group) => ({
@@ -138,7 +152,11 @@ export class BrewFieldPreviewComponent {
   protected readonly blocks = computed(() => {
     this.version();
     const devices = this.t('PREPARATION_MACHINE_DEVICES');
-    const machine = this.data().connectedPreparationDevice?.type;
+    const data = this.data();
+    const machine =
+      data instanceof Preparation
+        ? data.connectedPreparationDevice?.type
+        : undefined;
     return machine && hasPreparationDevice(machine)
       ? `${this.t('PREPARATION_FORM_MACHINE')} · ${devices}`
       : devices;
@@ -160,14 +178,16 @@ export class BrewFieldPreviewComponent {
         );
   });
 
-  private field(key: BrewFieldKey, data: Preparation): PreviewField {
+  private field(key: BrewFieldKey, data: CustomParameters): PreviewField {
     const prefilled = isBrewOrderField(key) && brewFieldPrefilled(data, key);
     const label = this.t(
       isBrewOrderField(key) ? LABELS.getLabel(key) : (CALCULATED[key] ?? key),
     );
     const value =
       key === 'method_of_preparation'
-        ? data.name
+        ? data instanceof Preparation
+          ? data.name
+          : ''
         : key === 'brew_ratio'
           ? this.exampleRatio(data)
           : prefilled
@@ -191,7 +211,7 @@ export class BrewFieldPreviewComponent {
   }
 
   /** "1:16,7" when the examples of ground coffee and water are preset. */
-  private exampleRatio(data: Preparation): string {
+  private exampleRatio(data: CustomParameters): string {
     if (
       !brewFieldPrefilled(data, 'grind_weight') ||
       !brewFieldPrefilled(data, 'brew_quantity')

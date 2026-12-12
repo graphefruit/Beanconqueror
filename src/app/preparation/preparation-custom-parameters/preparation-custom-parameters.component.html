@@ -6,49 +6,18 @@
   </app-header>
 </ion-header>
 <ion-content>
-  <!-- The concept leaves it out; a method still needs to switch its own fields on. -->
-  <ng-template #own>
-    <ion-list class="bq-rows" inset>
-      <ion-item lines="none">
-        <ion-toggle justify="space-between" (ionChange)="save()" [(ngModel)]="data.use_custom_parameters">
-          {{ 'ENABLE_PREPARATION_CUSTOM_PARAMETERS' | translate }}
-        </ion-toggle>
-      </ion-item>
-    </ion-list>
-  </ng-template>
-  @if (split()) {
-    <!-- Tablet: the list and the form it gives side by side. -->
-    <div class="side-by-side">
-      <div>
-        <ng-container *ngTemplateOutlet="own" />
-        @if (data.use_custom_parameters) {
-          <app-brew-field-list [data]="data" (changed)="changed()" />
-        }
-      </div>
-      @if (data.use_custom_parameters) {
-        <section aria-labelledby="brew-field-preview-title"><app-brew-field-preview [data]="data" [version]="version()" /></section>
-      }
-    </div>
-  } @else {
-    <ng-container *ngTemplateOutlet="own" />
-    @if (data.use_custom_parameters) {
-      <div class="segment">
-        <ion-segment [attr.aria-label]="'VIEW' | translate" [ngModel]="segment()" (ngModelChange)="segment.set($event)">
-          <ion-segment-button value="fields">
-            <ion-label>{{ 'PREPARATION_FORM_FIELDS' | translate }}</ion-label>
-          </ion-segment-button>
-          <ion-segment-button value="preview">
-            <ion-label>{{ 'PREPARATION_FIELDS_PREVIEW' | translate }}</ion-label>
-          </ion-segment-button>
-        </ion-segment>
-      </div>
-      <div appTabPanel>
-        @if (segment() === 'fields') {
-          <app-brew-field-list [data]="data" (changed)="changed()" />
-        } @else {
-          <app-brew-field-preview [data]="data" [version]="version()" />
-        }
-      </div>
+  <app-brew-fields-editor
+    [data]="data"
+    [follows]="follows()"
+    [version]="version()"
+    (changed)="changed()"
+  >
+    @if (!following()) {
+      <ion-list class="bq-rows back-to-template" inset>
+        <ion-item lines="none" button (click)="backToTemplate()">
+          {{ 'FIELDS_BACK_TO_TEMPLATE' | translate }}
+        </ion-item>
+      </ion-list>
     }
-  }
+  </app-brew-fields-editor>
 </ion-content>

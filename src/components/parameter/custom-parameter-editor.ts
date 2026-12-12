@@ -70,6 +70,11 @@ export function isBrewQuantityFixed(data: CustomParameters): boolean {
 export interface MethodFieldsDialog {
   /** A method being added: changed in place, stored by its form on "Save". */
   readonly adding: Signal<Preparation | undefined>;
+  /**
+   * Before a change of the method is stored: a method that follows the
+   * template takes the shown fields as its own.
+   */
+  adopt(): void;
 }
 
 export const METHOD_FIELDS_DIALOG = new InjectionToken<MethodFieldsDialog>(
@@ -195,6 +200,7 @@ export class CustomParameterEditor {
   }
 
   private store(preparation: Preparation): Promise<boolean> {
+    this.dialog?.adopt();
     if (this.dialog?.adding()) {
       return Promise.resolve(true);
     }

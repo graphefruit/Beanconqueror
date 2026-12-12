@@ -111,12 +111,14 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   public readonly data = input.required<CustomParameters>();
+  /** Changes with every change of a method made beside the list. */
+  public readonly version = input(0);
   /** A field was switched or moved; a method changes in place. */
   public readonly changed = output<void>();
 
   private readonly editor = new CustomParameterEditor();
   /** Counts the changes of a method, which keeps the same object. */
-  private readonly version = signal(0);
+  private readonly changes = signal(0);
   private readonly espresso = computed(() => isBrewQuantityFixed(this.data()));
   /** The settings: the template of every method without fields of its own. */
   protected readonly template = computed(
@@ -132,6 +134,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   private writes = 0;
   /** The shown rows: moved at once, read again once all moves are done. */
   public readonly rows = computed<readonly ShownBrewField[]>(() => {
+    this.changes();
     this.version();
     const rows = brewFieldRows(
       this.data(),
@@ -150,6 +153,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   });
   protected readonly cardMax = CARD_FIELD_MAX;
   public readonly cardCount = computed(() => {
+    this.changes();
     this.version();
     return brewFieldCardCount(this.data(), this.espresso());
   });
@@ -162,6 +166,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   );
   /** The switches for all fields, below the list. */
   protected readonly all = computed(() => {
+    this.changes();
     this.version();
     const data = this.data();
     return {
@@ -263,7 +268,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   }
 
   private done(): void {
-    this.version.update((version) => version + 1);
+    this.changes.update((changes) => changes + 1);
     this.changed.emit();
   }
 

@@ -301,7 +301,10 @@ describe('the custom parameter tabs of a method', () => {
     const adding = method();
     const injector = Injector.create({
       providers: [
-        { provide: METHOD_FIELDS_DIALOG, useValue: { adding: signal(adding) } },
+        {
+          provide: METHOD_FIELDS_DIALOG,
+          useValue: { adding: signal(adding), adopt: () => undefined },
+        },
       ],
       parent: TestBed.inject(Injector),
     });
