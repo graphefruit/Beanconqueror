@@ -14,6 +14,8 @@ export interface UplotOverlayState {
   mode: ChartMode;
   /** Size factor of fonts and lines, for a picture at another scale; 1 when left out. */
   k?: number;
+  /** The user's text size (1 = 16px), which the texts follow; 1 when left out. */
+  textScale?: number;
   /** uPlot scale key of an axis, undefined when no series uses it. */
   scaleOf(axisId: AxisId): string | undefined;
   /** uPlot series index of a series, undefined when it is not drawn. */

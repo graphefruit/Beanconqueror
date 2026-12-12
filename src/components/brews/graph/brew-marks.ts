@@ -1,7 +1,9 @@
+import type { IBrewTimerPause } from '../../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
+import { axisSeconds } from '../../../stores/brews/timer-pause-rules';
 import { numberText } from '../../../stores/core/number-text';
 import type { Extent } from './axis-scale';
 import type { ChartAnnotation } from './brew-chart-port';
@@ -112,10 +114,14 @@ export function brewMarks(
   );
   if (bloom > 0) {
     const label = t('BREW_DATA_COFFEE_BLOOMING_TIME');
+    const espresso = style === PREPARATION_STYLE_TYPE.ESPRESSO;
+    const short = t(
+      espresso ? 'GRAPH_MARK_PREINFUSION_SHORT' : 'GRAPH_MARK_BLOOM_SHORT',
+    );
     marks.push(
-      style === PREPARATION_STYLE_TYPE.ESPRESSO
-        ? { id: 'bloom', kind: 'range', t: 0, t2: bloom, label }
-        : { id: 'bloom', kind: 'vline', t: bloom, label },
+      espresso
+        ? { id: 'bloom', kind: 'range', t: 0, t2: bloom, label, short }
+        : { id: 'bloom', kind: 'vline', t: bloom, label, short },
     );
   }
   const drip = seconds(
@@ -128,19 +134,20 @@ export function brewMarks(
       kind: 'vline',
       t: drip,
       label: t('BREW_DATA_COFFEE_FIRST_DRIP_TIME'),
+      symbol: 'drop',
       ...(options.firstDripTappable ? { tappable: true } : {}),
     });
   }
   const target = brewTargetWeight(brew.preparationDeviceBrew, options);
   if (target !== undefined) {
+    const weight = numberText(target, language, { min: 1, max: 1 });
     marks.push({
       id: 'target',
       kind: 'hline',
       y: target,
       axisId: 'weight',
-      label: t('GRAPH_MARK_STOP_AT_WEIGHT', {
-        weight: numberText(target, language, { min: 1, max: 1 }),
-      }),
+      label: t('GRAPH_MARK_STOP_AT_WEIGHT', { weight }),
+      short: t('GRAPH_MARK_STOP_SHORT', { weight }),
     });
   }
   return marks;
@@ -180,6 +187,26 @@ export function brewMarksIn(
     (key, params) => String(translate.instant(key, params)),
     translate.getCurrentLang() ?? 'en',
     options,
+  );
+}
+
+/**
+ * The marks at their place on the time axis: their times are timer times,
+ * the axis also runs through the pauses of the timer.
+ */
+export function marksOnAxis(
+  marks: readonly ChartAnnotation[],
+  pauses: readonly IBrewTimerPause[],
+): readonly ChartAnnotation[] {
+  if (pauses.length === 0) {
+    return marks;
+  }
+  const onAxis = (t: number | undefined) =>
+    t === undefined ? undefined : axisSeconds(t, pauses);
+  return marks.map((mark) =>
+    mark.kind === 'hline'
+      ? mark
+      : { ...mark, t: onAxis(mark.t), t2: onAxis(mark.t2) },
   );
 }
 

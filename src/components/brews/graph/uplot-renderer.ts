@@ -15,6 +15,7 @@
  */
 import type uPlot from 'uplot';
 
+import { measureTextScale } from '../../../classes/angular/text-scale';
 import { readableLine } from '../../../services/graphHelper/line-contrast';
 import {
   extentOf,
@@ -35,8 +36,9 @@ import type {
   MountOptions,
   Viewport,
 } from './brew-chart-port';
-import { markExtent } from './brew-marks';
+import { markExtent, marksOnAxis } from './brew-marks';
 import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
+import { graphFontPx } from './graph-text';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
 import { BrewMarksPlugin, markTapBox } from './overlays/brew-marks-plugin';
 import type {
@@ -211,6 +213,8 @@ interface Look {
   ink?: string;
   /** Size factor for fonts and lines, for an export at another scale. */
   k: number;
+  /** The user's text size, which the texts follow; a picture for others keeps 1. */
+  textScale?: number;
   /** Ground the axis values stand on; null on a picture without ground. */
   ground: string | null;
 }
@@ -228,6 +232,8 @@ export class UplotRenderer implements BrewChartPort {
   private paused = false;
 
   private dark = false;
+  /** The user's text size when the chart was built. */
+  private textScale = 1;
   private layout: Layout = { drawn: [], axes: [] };
   private signature = '';
   private live: FlowSeriesBuffer | null = null;
@@ -284,6 +290,7 @@ export class UplotRenderer implements BrewChartPort {
     this.el = el;
     this.opts = opts;
     this.dark = opts.dark;
+    document.addEventListener('resume', this.onResume);
     this.structureDirty = true;
     this.scheduleFrame();
   }
@@ -386,7 +393,25 @@ export class UplotRenderer implements BrewChartPort {
     }
     this.size = next;
     this.sizeDirty = true;
-    this.markState();
+    if (this.textScaleChanged()) {
+      this.markStructure();
+    } else {
+      this.markState();
+    }
+  }
+
+  /**
+   * A graph of fixed size gets no resize when the user changes the text size
+   * outside the app, so it looks again when the app comes back.
+   */
+  private readonly onResume = (): void => {
+    if (this.textScaleChanged()) {
+      this.markStructure();
+    }
+  };
+
+  private textScaleChanged(): boolean {
+    return !!this.el && measureTextScale(document) !== this.textScale;
   }
 
   /**
@@ -415,6 +440,7 @@ export class UplotRenderer implements BrewChartPort {
       ...this.overlayState(),
       dark: options.theme === 'dark',
       k,
+      textScale: 1,
     });
     const host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:-100000px;top:0;';
@@ -467,6 +493,7 @@ export class UplotRenderer implements BrewChartPort {
 
   public destroy(): void {
     this.destroyed = true;
+    document.removeEventListener('resume', this.onResume);
     this.unwatchBuffers();
     if (this.frameHandle !== null) {
       this.cancelFrame(this.frameHandle);
@@ -570,12 +597,14 @@ export class UplotRenderer implements BrewChartPort {
       return;
     }
     this.prepare();
+    this.textScale = measureTextScale(document);
     this.u = new lib(
       this.buildOptions(
         lib,
         {
           dark: this.dark,
           k: 1,
+          textScale: this.textScale,
           ground:
             groundOf(el) ??
             CHART_PALETTE[this.dark ? 'dark' : 'light'].background,
@@ -727,7 +756,8 @@ export class UplotRenderer implements BrewChartPort {
   ): uPlot.Options {
     const { k } = look;
     const palette = look.dark ? CHART_PALETTE.dark : CHART_PALETTE.light;
-    const font = `${Math.round(11 * k)}px ${FONT}`;
+    const fontPx = graphFontPx(look.textScale);
+    const font = `${Math.round(fontPx * k)}px ${FONT}`;
     const identity: uPlot.Scale.Range = (_u, min, max) => [min, max];
     const scales: uPlot.Scales = {
       x: { time: false, auto: false, range: identity },
@@ -773,6 +803,7 @@ export class UplotRenderer implements BrewChartPort {
       halo: look.ground,
       baseline: look.ink ?? palette.axis,
       font: FONT,
+      fontPx,
       format: (value) => lib.fmtNum(value),
       k,
     });
@@ -797,8 +828,9 @@ export class UplotRenderer implements BrewChartPort {
         scale: 'x',
         stroke: look.ink ?? palette.text,
         font,
-        size: 28 * k,
-        space: 40 * k,
+        // Ticks, gap and text; as far apart as three digits and a colon need.
+        size: (17 + fontPx) * k,
+        space: Math.max(40, 3 * fontPx) * k,
         incrs: TIME_INCRS,
         grid: { show: false },
         ticks: { stroke: look.ink ?? palette.axis, width: k, size: 5 * k },
@@ -808,7 +840,7 @@ export class UplotRenderer implements BrewChartPort {
         scale: axisId,
         side: insetSide(axisId) === 'left' ? 3 : 1,
         size: 0,
-        space: 24 * k,
+        space: Math.max(24, 1.7 * fontPx) * k,
         grid: { show: false },
         ticks: { show: false },
         values: inset.values,
@@ -821,7 +853,7 @@ export class UplotRenderer implements BrewChartPort {
       width,
       height,
       // Room for the half time label at either end and the top value.
-      padding: [8 * k, 14 * k, 0, 14 * k],
+      padding: [8 * k, fontPx * k, 0, fontPx * k],
       legend: { show: false },
       cursor: { show: false, drag: { x: false, y: false, setScale: false } },
       scales,
@@ -914,9 +946,10 @@ export class UplotRenderer implements BrewChartPort {
     return {
       cursor: this.cursor,
       cut: this.cut,
-      annotations: this.annotations,
+      annotations: marksOnAxis(this.annotations, this.live?.pauses ?? []),
       dark: this.dark,
       mode: this.opts?.mode ?? 'static',
+      textScale: this.textScale,
       scaleOf: (axisId) =>
         this.layout.axes.includes(axisId) ? axisId : undefined,
       seriesIndexOf: (seriesId, kind = 'live') => {

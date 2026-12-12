@@ -7,6 +7,7 @@
 import type uPlot from 'uplot';
 
 import type { Box } from './brew-chart-port';
+import { TextWidths } from './graph-text';
 import { pixelRatio } from './overlays/uplot-plugin';
 import type { AxisId } from './series-def';
 
@@ -19,7 +20,6 @@ const RIGHT_ORDER: readonly AxisId[] = [
   'temperature',
   'water',
 ];
-const FONT_PX = 11;
 /** CSS pixels between the edge and the first column, and between columns. */
 const EDGE_PX = 4;
 const COLUMN_GAP_PX = 6;
@@ -62,15 +62,15 @@ export function insetColumns(
 }
 
 /**
- * Where a value's text stands: centred on the height it marks (baseline
- * middle), kept inside the plot.
+ * Where a value's text of height `size` stands: centred on the height it
+ * marks (baseline middle), kept inside the plot.
  */
 export function labelY(
   pos: number,
   plot: { top: number; bottom: number },
-  px: number,
+  size: number,
 ): number {
-  const half = (FONT_PX * px) / 2;
+  const half = size / 2;
   return Math.min(Math.max(pos, plot.top + half), plot.bottom - half);
 }
 
@@ -117,6 +117,8 @@ export interface InsetAxesSpec {
   /** Colour of the x and y base lines along the bottom and left plot edge. */
   baseline: string;
   font: string;
+  /** Text size in CSS px at k 1. */
+  fontPx: number;
   format: (value: number) => string;
   k: number;
 }
@@ -131,6 +133,7 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
   values: uPlot.Axis.DynamicValues;
 } {
   const splitsOf = new Map<number, number[]>();
+  const textWidths = new TextWidths();
   const values: uPlot.Axis.DynamicValues = (_u, splits, axisIdx) => {
     splitsOf.set(axisIdx, splits);
     return splits.map((): string | null => null);
@@ -154,7 +157,7 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
           colour: a.colour(),
           labels: (splitsOf.get(a.index) ?? []).map((v) => ({
             text: spec.format(v),
-            y: labelY(u.valToPos(v, a.axisId, true), plot, px),
+            y: labelY(u.valToPos(v, a.axisId, true), plot, spec.fontPx * px),
           })),
         })),
     }));
@@ -173,14 +176,15 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
     const ratio = pixelRatio(u);
     const boxes: Box[] = [];
     const reach = { left: 0, right: 0 };
+    const size = spec.fontPx * px;
     ctx.save();
-    ctx.font = `${Math.round(FONT_PX * px)}px ${spec.font}`;
+    ctx.font = `${Math.round(size)}px ${spec.font}`;
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3 * px;
     ctx.strokeStyle = spec.halo ?? 'transparent';
     for (const { side, columns } of sides) {
       const widths = columns.map((c) =>
-        Math.max(0, ...c.labels.map((l) => ctx.measureText(l.text).width)),
+        Math.max(0, ...c.labels.map((l) => textWidths.of(ctx, l.text))),
       );
       const edge = side === 'right' ? bbox.left + bbox.width : bbox.left;
       const xs = insetColumns(widths, edge, side, px);
@@ -194,12 +198,12 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
       columns.forEach((column, i) => {
         ctx.fillStyle = column.colour;
         for (const label of column.labels) {
-          const w = ctx.measureText(label.text).width;
+          const w = textWidths.of(ctx, label.text);
           boxes.push({
             x: (side === 'left' ? xs[i] : xs[i] - w) / ratio,
-            y: (label.y - (FONT_PX * px) / 2) / ratio,
+            y: (label.y - size / 2) / ratio,
             w: w / ratio,
-            h: (FONT_PX * px) / ratio,
+            h: size / ratio,
           });
           if (spec.halo) {
             ctx.strokeText(label.text, xs[i], label.y);

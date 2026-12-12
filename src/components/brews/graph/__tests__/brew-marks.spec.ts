@@ -7,6 +7,7 @@ import {
   brewTargetWeight,
   firstDripReached,
   markExtent,
+  marksOnAxis,
   type MarkedBrew,
 } from '../brew-marks';
 
@@ -14,6 +15,9 @@ const TEXTS: Record<string, string> = {
   BREW_DATA_COFFEE_BLOOMING_TIME: 'Bloom time',
   BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'First drip time',
   GRAPH_MARK_STOP_AT_WEIGHT: 'Stop at weight {{weight}} g',
+  GRAPH_MARK_STOP_SHORT: 'Stop {{weight}} g',
+  GRAPH_MARK_BLOOM_SHORT: 'Bloom',
+  GRAPH_MARK_PREINFUSION_SHORT: 'Pre-infusion',
 };
 
 function t(key: string, params: Record<string, string> = {}): string {
@@ -35,6 +39,23 @@ const ESPRESSO = PREPARATION_STYLE_TYPE.ESPRESSO;
 const POUR_OVER = PREPARATION_STYLE_TYPE.POUR_OVER;
 
 describe('brew marks', () => {
+  it('places blooming and first drip after a timer pause on the axis, the stop weight stays', () => {
+    const marks = brewMarks(
+      brew({ coffee_blooming_time: 30, coffee_first_drip_time: 8 }),
+      ESPRESSO,
+      t,
+      'en',
+      { programTarget: 36 },
+    );
+    const pauses = [{ start: 10, duration: 5 }];
+    expect(marksOnAxis(marks, pauses)).toEqual([
+      jasmine.objectContaining({ id: 'bloom', t: 0, t2: 35 }),
+      jasmine.objectContaining({ id: 'firstDrip', t: 8 }),
+      marks[2],
+    ]);
+    expect(marksOnAxis(marks, [])).toBe(marks);
+  });
+
   it('marks nothing on a brew without blooming, first drip and stop weight', () => {
     expect(brewMarks(brew(), ESPRESSO, t, 'en')).toEqual([]);
   });
@@ -51,14 +72,29 @@ describe('brew marks', () => {
         'en',
       ),
     ).toEqual([
-      { id: 'bloom', kind: 'range', t: 0, t2: 6.5, label: 'Bloom time' },
+      {
+        id: 'bloom',
+        kind: 'range',
+        t: 0,
+        t2: 6.5,
+        label: 'Bloom time',
+        short: 'Pre-infusion',
+      },
     ]);
   });
 
   it('marks the blooming of a filter brew as a moment', () => {
     expect(
       brewMarks(brew({ coffee_blooming_time: 40 }), POUR_OVER, t, 'en'),
-    ).toEqual([{ id: 'bloom', kind: 'vline', t: 40, label: 'Bloom time' }]);
+    ).toEqual([
+      {
+        id: 'bloom',
+        kind: 'vline',
+        t: 40,
+        label: 'Bloom time',
+        short: 'Bloom',
+      },
+    ]);
   });
 
   it('marks the first drip, tappable only where it can be changed', () => {
@@ -68,7 +104,13 @@ describe('brew marks', () => {
     });
 
     expect(brewMarks(dripped, ESPRESSO, t, 'en')).toEqual([
-      { id: 'firstDrip', kind: 'vline', t: 7.25, label: 'First drip time' },
+      {
+        id: 'firstDrip',
+        kind: 'vline',
+        t: 7.25,
+        label: 'First drip time',
+        symbol: 'drop',
+      },
     ]);
     expect(
       brewMarks(dripped, ESPRESSO, t, 'en', { firstDripTappable: true }),
@@ -78,6 +120,7 @@ describe('brew marks', () => {
         kind: 'vline',
         t: 7.25,
         label: 'First drip time',
+        symbol: 'drop',
         tappable: true,
       },
     ]);
@@ -96,6 +139,7 @@ describe('brew marks', () => {
         y: 36,
         axisId: 'weight',
         label: 'Stop at weight 36,0 g',
+        short: 'Stop 36,0 g',
       },
     ]);
   });
