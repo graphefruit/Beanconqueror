@@ -290,12 +290,17 @@ export class PreparationMenu {
       inModal ||
       preparation.connectedPreparationDevice.type === PreparationDeviceType.NONE
     ) {
-      await this.uiPreparationHelper.connectDevice(preparation);
-    } else {
-      await this.navController.navigateForward(
-        preparationMachineLink(preparation.config.uuid),
-      );
+      const connected =
+        await this.uiPreparationHelper.connectDevice(preparation);
+      // Only the Sanremo YOU's wizard ends on "Changeable on the machine
+      // page", so in the profile stack it leads on to that page.
+      if (inModal || connected !== PreparationDeviceType.SANREMO_YOU) {
+        return;
+      }
     }
+    await this.navController.navigateForward(
+      preparationMachineLink(preparation.config.uuid),
+    );
   }
 
   /** Switches the machine and tells the user whether it worked. */
