@@ -148,4 +148,13 @@ test('the start view Sanremo YOU opens the machine page after a restart', async 
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sanremo YOU' }),
   ).toBeVisible();
+
+  // Nothing came before the page, so the way back leads up to the method.
+  await page
+    .getByRole('button', { name: `Back to ${PREPARATIONS.espresso}` })
+    .click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: PREPARATIONS.espresso }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/home\/profile\/preparations\/[^/]+$/);
 });

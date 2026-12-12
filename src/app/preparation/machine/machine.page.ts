@@ -43,6 +43,10 @@ import {
 } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SrPageHeadComponent } from '../../sanremo/sr-page-head.component';
+import {
+  preparationDetailLink,
+  PREPARATIONS_PATH,
+} from '../preparation-detail-page/preparation-detail-link';
 import { MachineAddressSheetComponent } from './machine-address-sheet.component';
 import {
   DisconnectAnswer,
@@ -314,7 +318,12 @@ export class MachinePage implements OnInit {
     if (this.hostModal) {
       await this.hostModal.dismiss(undefined, 'closed');
     } else {
-      this.navController.back();
+      // Up to the method rather than back in the history: the start view
+      // opens this page with nothing before it.
+      const uuid = this.uuid() ?? this.routeUuid;
+      await this.navController.navigateBack(
+        uuid ? preparationDetailLink(uuid) : PREPARATIONS_PATH,
+      );
     }
   }
 
