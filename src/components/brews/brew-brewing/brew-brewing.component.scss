@@ -1,3 +1,5 @@
+@use '../value-grid';
+
 :host {
   ion-item {
     --border-width: 0px;
@@ -25,4 +27,7 @@
       order: 10000;
     }
   }
+
+  // Below 30em the labels beside the scale buttons are cut off ("Kaff..").
+  @include value-grid.cards(30em);
 }

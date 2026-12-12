@@ -8,14 +8,8 @@
 @if(loaded()) {
 <ion-content>
   <!-- One list of fields without sections; the machine stands before the first measured field, like in the brew form. -->
-  @if(fields().before.length > 0) {
-    <ion-card class="popover brew-fields"
-              style="display:flex; flex-direction: column;">
-      @for(field of fields().before; track field) {
-        <ng-container [ngTemplateOutlet]="brewField" [ngTemplateOutletContext]="{field: field}" />
-      }
-      <div class="last-item"></div>
-    </ion-card>
+  @for(group of fields().before; track $index) {
+    <ng-container [ngTemplateOutlet]="fieldCard" [ngTemplateOutletContext]="{group: group}" />
   }
   @if(machineShown()) {
     <ion-card class="popover" style="display:flex; flex-direction: column;">
@@ -57,10 +51,20 @@
       }
     </ion-card>
   }
+  @for(group of fields().after; track $index) {
+    @if(group.kind === 'grid') {
+      <ng-container [ngTemplateOutlet]="fieldCard" [ngTemplateOutletContext]="{group: group}" />
+    }
+    @if(group.kind === 'rows' && !$last) {
+      <ng-container [ngTemplateOutlet]="fieldCard" [ngTemplateOutletContext]="{group: group}" />
+    }
+  }
   <ion-card class="popover brew-fields"
             style="display:flex; flex-direction: column;">
-    @for(field of fields().after; track field) {
-      <ng-container [ngTemplateOutlet]="brewField" [ngTemplateOutletContext]="{field: field}" />
+    @if(lastRows(); as rows) {
+      @for(field of rows; track field) {
+        <ng-container [ngTemplateOutlet]="brewField" [ngTemplateOutletContext]="{field: field}" />
+      }
     }
     <!-- The creation date has no sort order of its own and always comes last. -->
     <ion-item lines="none">
@@ -123,6 +127,27 @@
     </ion-col>
   </ion-row>
 </ion-footer>
+<!-- A card of fields: rows, or values side by side in a grid (one column with large text). -->
+<ng-template #fieldCard let-group="group">
+  @if(group.kind === 'grid') {
+    <ion-card class="popover brew-fields value-grid">
+      <div class="grid">
+        @for(field of group.keys; track field) {
+          <div class="cell">
+            <ng-container [ngTemplateOutlet]="brewField" [ngTemplateOutletContext]="{field: field}" />
+          </div>
+        }
+      </div>
+    </ion-card>
+  } @else {
+    <ion-card class="popover brew-fields" style="display:flex; flex-direction: column;">
+      @for(field of group.keys; track field) {
+        <ng-container [ngTemplateOutlet]="brewField" [ngTemplateOutletContext]="{field: field}" />
+      }
+      <div class="last-item"></div>
+    </ion-card>
+  }
+</ng-template>
 <ng-template #brewField let-field="field">
   @switch(field) {
     @case ('grind_size') {

@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -74,6 +76,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
       measured: new Set(),
+      timerSeconds: signal(0),
       settings,
       touchedGrind: new Set(),
       baristamode: false,

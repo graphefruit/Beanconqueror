@@ -49,8 +49,9 @@ import { Chart, ChartConfiguration } from 'chart.js';
 import moment from 'moment';
 
 import {
-  aroundBlocks,
+  aroundBlockGroups,
   BREW_DETAIL_FIELDS,
+  brewFieldGroups,
   brewFieldLayout,
 } from '../../../brew-session/rules/brewFieldLayout';
 import { Brew } from '../../../classes/brew/brew';
@@ -235,11 +236,20 @@ export class BrewDetailComponent {
    * The fields before and after the machine; without it they are one card,
    * as in the form (V5 T6 point 4).
    */
-  protected readonly fields = computed(() => {
-    const around = aroundBlocks(this.brewFields());
-    return this.machineShown()
-      ? around
-      : { before: [], after: [...around.before, ...around.after] };
+  protected readonly fields = computed(() =>
+    this.machineShown()
+      ? aroundBlockGroups(brewFieldGroups(this.brewFields()))
+      : {
+          before: [],
+          after: brewFieldGroups(
+            this.brewFields().filter((key) => key !== 'blocks'),
+          ),
+        },
+  );
+  /** The rows the creation date ends, unless the last card is a grid. */
+  protected readonly lastRows = computed(() => {
+    const last = this.fields().after.at(-1);
+    return last?.kind === 'rows' ? last.keys : [];
   });
 
   constructor() {

@@ -260,10 +260,11 @@ describe('BrewDetailComponent field order', () => {
     const cards: HTMLElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('ion-card.brew-fields'),
     );
+    // A grid of values holds its fields in cells.
     return cards.flatMap((card) =>
-      Array.from(card.children).filter(
-        (row) => !row.classList.contains('last-item'),
-      ),
+      Array.from(
+        card.querySelector(':scope > .grid')?.children ?? card.children,
+      ).filter((row) => !row.classList.contains('last-item')),
     );
   }
 
@@ -321,6 +322,38 @@ describe('BrewDetailComponent field order', () => {
   });
 
   // Fields on one surface: a new card only where the machine stands between.
+  it('shows ground coffee and water side by side with the ratio, and the ratio only there', () => {
+    layout.set([
+      'bean_type',
+      'brew_ratio',
+      'grind_weight',
+      'brew_quantity',
+      'brew_temperature',
+    ]);
+    fixture.detectChanges();
+
+    const grid = fixture.nativeElement.querySelector('ion-card.value-grid');
+    expect(
+      [...grid.querySelectorAll('.field-label')].map((label: Element) =>
+        label.textContent.trim(),
+      ),
+    ).toEqual([
+      'BREW_DATA_GRIND_WEIGHT:',
+      'BREW_DATA_BREW_QUANTITY:',
+      'BREW_INFORMATION_BREW_RATIO:',
+      'BREW_DATA_BREW_TEMPERATURE:',
+    ]);
+    // The last card is the grid, so the creation date gets a card of its own.
+    expect(labels()).toEqual([
+      'BREW_DATA_BEAN_TYPE:',
+      'BREW_DATA_GRIND_WEIGHT:',
+      'BREW_DATA_BREW_QUANTITY:',
+      'BREW_INFORMATION_BREW_RATIO:',
+      'BREW_DATA_BREW_TEMPERATURE:',
+      'BREW_CREATION_DATE',
+    ]);
+  });
+
   it('keeps the fields in one card without a machine between them', () => {
     expect(
       (

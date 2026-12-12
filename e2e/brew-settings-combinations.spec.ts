@@ -189,7 +189,7 @@ test('a scale records a brew after the method the form opened with hid every tim
     page.getByRole('button', { name: 'Preparation, V60' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
   await page.clock.fastForward(5000);
 
   // The web build simulates a scale while the timer runs: its weight lands in
@@ -198,7 +198,7 @@ test('a scale records a brew after the method the form opened with hid every tim
   await expect(
     page.getByRole('button', { name: 'Download flow profile' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Pause timer' }).click();
+  await page.getByRole('button', { name: /^Done\b/ }).click();
   await expect(
     page.getByRole('button', { name: 'Resume timer' }),
   ).toBeVisible();

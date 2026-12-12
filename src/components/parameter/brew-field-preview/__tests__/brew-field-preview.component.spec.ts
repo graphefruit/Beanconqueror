@@ -7,7 +7,10 @@ import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
-import { BREW_ORDER_FIELDS } from '../../../../stores/brews/brew-field-order-rules';
+import {
+  BREW_ORDER_FIELDS,
+  newInstallBrewOrder,
+} from '../../../../stores/brews/brew-field-order-rules';
 import { BrewFieldPreviewComponent } from '../brew-field-preview.component';
 
 describe('BrewFieldPreviewComponent', () => {
@@ -151,6 +154,47 @@ describe('BrewFieldPreviewComponent', () => {
     expect(value(de.BREW_DATA_WATER)).toBe('Volvic');
     expect(value(de.BREW_DATA_VESSEL)).not.toBe('–');
     expect(texts(fixture, '.field .meta')).toEqual([]);
+  });
+
+  it('shows ground coffee, water and brew temperature side by side with the ratio of the examples', async () => {
+    const preparation = method();
+    Object.assign(preparation.brew_order, newInstallBrewOrder());
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    for (const key of ['grind_weight', 'brew_quantity', 'brew_temperature']) {
+      (preparation.manage_parameters as unknown as Record<string, boolean>)[
+        key
+      ] = true;
+      (
+        preparation.default_last_coffee_parameters as unknown as Record<
+          string,
+          boolean
+        >
+      )[key] = true;
+    }
+    const fixture = await render(preparation);
+
+    expect(texts(fixture, '.card.grid .field .label')).toEqual([
+      de.BREW_DATA_GRIND_WEIGHT,
+      de.BREW_DATA_BREW_QUANTITY,
+      de.BREW_INFORMATION_BREW_RATIO,
+      de.BREW_DATA_BREW_TEMPERATURE,
+    ]);
+    expect(texts(fixture, '.card.grid .field .value')).toEqual([
+      '15 g',
+      '250 g',
+      '1:16,7',
+      '94 °C',
+    ]);
+
+    (
+      preparation.default_last_coffee_parameters as unknown as Record<
+        string,
+        boolean
+      >
+    )['brew_quantity'] = false;
+    fixture.componentRef.setInput('version', 1);
+    await fixture.whenStable();
+    expect(texts(fixture, '.card.grid .field .value')[2]).toBe('–');
   });
 
   it('says one field where one is preset', async () => {

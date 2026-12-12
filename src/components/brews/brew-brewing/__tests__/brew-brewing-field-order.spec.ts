@@ -376,8 +376,10 @@ describe('BrewBrewingComponent field order', () => {
     );
   }
 
+  /** The rows of a card, or the cells of a grid of values. */
   function rowsOf(_card: HTMLElement | undefined): Element[] {
-    return Array.from(_card?.children ?? []).filter(
+    const grid = _card?.querySelector(':scope > .grid');
+    return Array.from((grid ?? _card)?.children ?? []).filter(
       (row) => !row.classList.contains('last-item'),
     );
   }
@@ -642,6 +644,29 @@ describe('BrewBrewingComponent field order', () => {
       expect(row).toBe(rowsBefore[index]);
     }
     expect(BrewBrewingGraphStubComponent.created).toBe(1);
+  });
+
+  it('offers only "Start" in the bar before the brew without a scale', () => {
+    expect(component.barButtons()).toEqual({
+      phase: 'before',
+      side: [],
+      main: 'start',
+    });
+    expect(component.barClock()).toBe('0:00');
+    expect(component.barIgnored()).toBeFalse();
+  });
+
+  it('shows the brew ratio with the grams per litre in the grid, which the water no longer shows there', () => {
+    brew.grind_weight = 15;
+    brew.brew_quantity = 250;
+    layOut(['grind_weight', 'brew_quantity', 'blocks']);
+    const grid = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-card.value-grid',
+    );
+    const values = Array.from(grid.querySelectorAll('.field-value')).map(
+      (value) => value.textContent.trim(),
+    );
+    expect(values).toEqual([jasmine.stringMatching(/ · 60 g\/l$/)]);
   });
 
   it('lays out the fields of a newly chosen preparation with custom parameters', () => {
