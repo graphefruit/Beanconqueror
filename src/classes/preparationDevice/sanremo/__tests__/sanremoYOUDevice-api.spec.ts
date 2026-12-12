@@ -106,7 +106,7 @@ describe('SanremoYOUDevice Local API and YOUmod', () => {
 
     answer({ result: true });
     fetch.calls.reset();
-    await device.setApiTemperature('coffeBoiler', 93.5);
+    await device.setApiTemperature('coffeeBoiler', 93.5);
     await device.setSteamPressure(1.5);
     await device.setSchedulerEnabled(true);
     await device.setSchedulerSlot(2, {
@@ -120,7 +120,7 @@ describe('SanremoYOUDevice Local API and YOUmod', () => {
     await device.paddle('start');
 
     expect(urls()).toEqual([
-      'http://192.168.1.20/api/temperature/coffeBoiler/935',
+      'http://192.168.1.20/api/temperature/coffeeBoiler/935',
       'http://192.168.1.20/api/pressure/steamPressure/15',
       'http://192.168.1.20/api/scheduler/on',
       'http://192.168.1.20/api/scheduler/slot2/7/0/9/30/31/0',

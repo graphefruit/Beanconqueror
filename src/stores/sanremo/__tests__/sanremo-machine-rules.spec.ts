@@ -1,5 +1,10 @@
-import { SanremoScheduler } from '../../../classes/preparationDevice/sanremo/sanremo-api';
 import {
+  SanremoApiError,
+  SanremoApiErrorCode,
+  SanremoScheduler,
+} from '../../../classes/preparationDevice/sanremo/sanremo-api';
+import {
+  careLock,
   careState,
   changedSetpoints,
   clockText,
@@ -7,10 +12,15 @@ import {
   firmwareOf,
   firmwareState,
   freeWindow,
+  goesAway,
   machineReport,
+  readIncomplete,
+  readsAgain,
+  sanremoParts,
   sanremoTelemetry,
   scheduleWindows,
   setpointOutcome,
+  setpointsRead,
   suggestedFirmware,
 } from '../sanremo-machine-rules';
 
@@ -43,6 +53,87 @@ describe('sanremo machine rules', () => {
     it('suggests custom when the machine sends YOUmod values', () => {
       expect(suggestedFirmware(true)).toBe('custom');
       expect(suggestedFirmware(false)).toBe('standard');
+    });
+  });
+
+  describe('reach', () => {
+    it('keeps every part of the standard firmware in view, greyed out while the machine is away', () => {
+      expect(sanremoParts('standard', 'read')).toEqual({
+        temperatures: 'open',
+        schedule: 'open',
+        profiles: 'hidden',
+        care: 'hidden',
+      });
+      expect(sanremoParts('standard', 'reading')).toEqual({
+        temperatures: 'locked',
+        schedule: 'open',
+        profiles: 'hidden',
+        care: 'hidden',
+      });
+      expect(sanremoParts('standard', 'away')).toEqual({
+        temperatures: 'locked',
+        schedule: 'locked',
+        profiles: 'hidden',
+        care: 'hidden',
+      });
+    });
+
+    it('shows the profiles of custom at once and care greyed out until YOUmod reported', () => {
+      expect(sanremoParts('notDetected', 'away')).toEqual({
+        temperatures: 'locked',
+        schedule: 'locked',
+        profiles: 'open',
+        care: 'locked',
+      });
+      expect(sanremoParts('detected', 'read')).toEqual({
+        temperatures: 'open',
+        schedule: 'open',
+        profiles: 'open',
+        care: 'open',
+      });
+    });
+
+    it('locks care while the machine is away, even after YOUmod reported', () => {
+      expect(sanremoParts('detected', 'away').care).toBe('locked');
+      expect(sanremoParts('detected', 'reading').care).toBe('open');
+    });
+
+    it('names the machine being away before YOUmod as the reason care waits', () => {
+      expect(careLock('notDetected', 'away')).toBe('SANREMO_MACHINE_AWAY');
+      expect(careLock('detected', 'away')).toBe('SANREMO_MACHINE_AWAY');
+      expect(careLock('notDetected', 'read')).toBe(
+        'SANREMO_MACHINE_CARE_NOT_DETECTED',
+      );
+      expect(careLock('notDetected', 'reading')).toBe(
+        'SANREMO_MACHINE_CARE_NOT_DETECTED',
+      );
+      expect(careLock('detected', 'read')).toBe('');
+    });
+
+    it('takes what was read as gone once the socket drops', () => {
+      expect(goesAway('read', true)).toBeTrue();
+      expect(goesAway('read', false)).toBeFalse();
+      expect(goesAway('reading', true)).toBeFalse();
+      expect(goesAway('away', true)).toBeFalse();
+    });
+
+    it('reads again when the machine was away or left something out, never while reading', () => {
+      expect(readsAgain('away', false)).toBeTrue();
+      expect(readsAgain('read', true)).toBeTrue();
+      expect(readsAgain('read', false)).toBeFalse();
+      expect(readsAgain('reading', true)).toBeFalse();
+    });
+
+    it('counts a missing setpoint or an unreadable scheduler as incomplete', () => {
+      expect(readIncomplete({ group: 87, steam: 0.9 }, false)).toBeTrue();
+      expect(
+        readIncomplete({ coffee: 93, group: 87, steam: 0.9 }, true),
+      ).toBeTrue();
+      expect(
+        readIncomplete({ coffee: 93, group: 87, steam: 0.9 }, false),
+      ).toBeFalse();
+      // Nothing read yet is not a gap: the machine is being asked or away.
+      expect(readIncomplete(undefined, false)).toBeFalse();
     });
   });
 
@@ -148,12 +239,73 @@ describe('sanremo machine rules', () => {
       expect(
         changedSetpoints(before, { coffee: 94, group: 92, steam: 1.2 }),
       ).toEqual(['coffee', 'steam']);
+      expect(
+        changedSetpoints({ group: 92 }, { coffee: 94, group: 93 }),
+      ).toEqual(['group']);
+    });
+
+    it('keeps each value the machine gave and calls it away only when it answered nothing', () => {
+      const ok = (value: number): PromiseSettledResult<number> => ({
+        status: 'fulfilled',
+        value,
+      });
+      const failed = (
+        code: 'UNREACHABLE' | 'REJECTED' | 'HTTP_STATUS' | 'BAD_ANSWER',
+      ): PromiseSettledResult<number> => ({
+        status: 'rejected',
+        reason: new SanremoApiError(code),
+      });
+
+      expect(
+        setpointsRead({
+          coffee: failed('REJECTED'),
+          group: ok(87),
+          steam: ok(0.9),
+        }),
+      ).toEqual({ reach: 'read', values: { group: 87, steam: 0.9 } });
+      // A Sanremo refusing every value with {"result":false} is still an answer.
+      expect(
+        setpointsRead({
+          coffee: failed('REJECTED'),
+          group: failed('HTTP_STATUS'),
+          steam: failed('UNREACHABLE'),
+        }),
+      ).toEqual({ reach: 'read', values: {} });
+      // Another device at the address answers, but not as a Sanremo.
+      expect(
+        setpointsRead({
+          coffee: failed('HTTP_STATUS'),
+          group: failed('BAD_ANSWER'),
+          steam: failed('BAD_ANSWER'),
+        }),
+      ).toEqual({ reach: 'away', values: {} });
+      expect(
+        setpointsRead({
+          coffee: failed('UNREACHABLE'),
+          group: failed('UNREACHABLE'),
+          steam: { status: 'rejected', reason: new Error('socket') },
+        }),
+      ).toEqual({ reach: 'away', values: {} });
     });
 
     it('tells a value read back as sent from one the machine holds otherwise', () => {
-      expect(setpointOutcome(93.5, 93.5)).toBe('accepted');
-      expect(setpointOutcome(93.5, 93.54)).toBe('accepted');
-      expect(setpointOutcome(93.5, 93)).toBe('differs');
+      const read = (value: number) => ({
+        status: 'fulfilled' as const,
+        value,
+      });
+      const failed = (code: SanremoApiErrorCode) => ({
+        status: 'rejected' as const,
+        reason: new SanremoApiError(code),
+      });
+      expect(setpointOutcome(93.5, read(93.5))).toBe('accepted');
+      expect(setpointOutcome(93.5, read(93.54))).toBe('accepted');
+      expect(setpointOutcome(93.5, read(93))).toBe('differs');
+      // Taken, but the read after it was refused.
+      expect(setpointOutcome(93.5, failed('REJECTED'))).toBe('unconfirmed');
+      // Taken, but the read after it did not get through.
+      expect(setpointOutcome(93.5, failed('UNREACHABLE'))).toBe('unverified');
+      expect(setpointOutcome(93.5, failed('HTTP_STATUS'))).toBe('unverified');
+      expect(setpointOutcome(93.5, failed('BAD_ANSWER'))).toBe('unverified');
     });
   });
 

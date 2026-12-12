@@ -1,5 +1,6 @@
 import {
   sanremoAlarmKeys,
+  SanremoApiError,
   SanremoScheduler,
   SanremoSchedulerSlot,
   sanremoWarningKeys,
@@ -21,8 +22,8 @@ export function firmwareOf(
 }
 
 /**
- * Profiles, care and energy show only when custom is chosen and the machine
- * has reported YOUmod on this connection; until then the page says so.
+ * Care and energy work only when custom is chosen and the machine has
+ * reported YOUmod on this connection; until then the page says so.
  */
 export type SanremoFirmwareState = 'standard' | 'notDetected' | 'detected';
 
@@ -39,6 +40,68 @@ export function firmwareState(
 /** The wizard proposes custom when the machine sends YOUmod values. */
 export function suggestedFirmware(detected: boolean): SanremoFirmware {
   return detected ? 'custom' : 'standard';
+}
+
+/** Whether the setpoints were read: the page shows only what the machine said. */
+export type SanremoReach = 'reading' | 'read' | 'away';
+
+/** A part of the page: usable, greyed out with the reason, or not there. */
+export type SanremoPartState = 'open' | 'locked' | 'hidden';
+
+export interface SanremoParts {
+  readonly temperatures: SanremoPartState;
+  readonly schedule: SanremoPartState;
+  readonly profiles: SanremoPartState;
+  readonly care: SanremoPartState;
+}
+
+/**
+ * Every part stays in view, greyed out while the machine cannot answer, so
+ * the page does not change its shape when it connects. Profiles live in
+ * BeanConqueror and are open with custom chosen; only loading one onto the
+ * machine waits for YOUmod, and care waits for it and for the machine.
+ */
+export function sanremoParts(
+  firmware: SanremoFirmwareState,
+  reach: SanremoReach,
+): SanremoParts {
+  const custom = firmware !== 'standard';
+  let care: SanremoPartState = 'hidden';
+  if (custom) {
+    care = careLock(firmware, reach) ? 'locked' : 'open';
+  }
+  return {
+    temperatures: reach === 'read' ? 'open' : 'locked',
+    schedule: reach === 'away' ? 'locked' : 'open',
+    profiles: custom ? 'open' : 'hidden',
+    care,
+  };
+}
+
+/** Why care waits, as a text key; empty when it may send. Away is said first. */
+export function careLock(
+  firmware: SanremoFirmwareState,
+  reach: SanremoReach,
+): string {
+  if (reach === 'away') {
+    return 'SANREMO_MACHINE_AWAY';
+  }
+  return firmware === 'detected' ? '' : 'SANREMO_MACHINE_CARE_NOT_DETECTED';
+}
+
+/** A dropped socket makes what was read old: it may have changed at the machine. */
+export function goesAway(reach: SanremoReach, wentOffline: boolean): boolean {
+  return reach === 'read' && wentOffline;
+}
+
+/**
+ * Whether a signal (the socket coming up, Check again, a tap on a value it
+ * could not read) asks the machine again: when nothing answered or something
+ * is missing. Only signals ask, so a machine that keeps refusing is not
+ * asked in a loop.
+ */
+export function readsAgain(reach: SanremoReach, incomplete: boolean): boolean {
+  return reach === 'away' || (reach === 'read' && incomplete);
 }
 
 /** What the page shows of the latest socket status. */
@@ -126,27 +189,75 @@ const SETPOINT_KEYS: readonly SanremoSetpointKey[] = [
   'steam',
 ];
 
+/** A setpoint or the scheduler the machine did not give; nothing read yet is no gap. */
+export function readIncomplete(
+  setpoints: Partial<SanremoSetpoints> | undefined,
+  scheduleUnreadable: boolean,
+): boolean {
+  return (
+    scheduleUnreadable ||
+    (!!setpoints && SETPOINT_KEYS.some((key) => setpoints[key] === undefined))
+  );
+}
+
+/**
+ * The three setpoints are read one by one: a value the machine refuses or
+ * answers unreadably stays out, the others are shown. It counts as reached
+ * only with a value or a Sanremo refusal ({"result":false}); another device
+ * at the address answers too, but not like that.
+ */
+export function setpointsRead(
+  results: Readonly<Record<SanremoSetpointKey, PromiseSettledResult<number>>>,
+): { reach: 'read' | 'away'; values: Partial<SanremoSetpoints> } {
+  const values: Partial<Record<SanremoSetpointKey, number>> = {};
+  let answered = false;
+  for (const key of SETPOINT_KEYS) {
+    const result = results[key];
+    if (result.status === 'fulfilled') {
+      values[key] = result.value;
+      answered = true;
+    } else {
+      const reason: unknown = result.reason;
+      answered ||=
+        reason instanceof SanremoApiError && reason.code === 'REJECTED';
+    }
+  }
+  return { reach: answered ? 'read' : 'away', values };
+}
+
 /** Steps are tenths; anything smaller is no change. */
 const SAME = 0.05;
 
+/** Only values both sides hold; a value the machine did not give is never sent. */
 export function changedSetpoints(
-  before: SanremoSetpoints,
-  after: SanremoSetpoints,
+  before: Partial<SanremoSetpoints>,
+  after: Partial<SanremoSetpoints>,
 ): SanremoSetpointKey[] {
   return SETPOINT_KEYS.filter(
-    (key) => Math.abs(after[key] - before[key]) >= SAME,
+    (key) =>
+      before[key] !== undefined &&
+      after[key] !== undefined &&
+      Math.abs(after[key] - before[key]) >= SAME,
   );
 }
 
 /**
  * After the machine took a value, BeanConqueror reads it back: what it now
- * holds is either what was sent, or something else that the sheet names.
+ * holds is either what was sent, or something else that the sheet names. A
+ * read back the machine refuses leaves the value taken but unconfirmed; one
+ * that fails otherwise, e.g. over the connection, leaves it unverified.
  */
 export function setpointOutcome(
   sent: number,
-  readBack: number,
-): 'accepted' | 'differs' {
-  return Math.abs(readBack - sent) < SAME ? 'accepted' : 'differs';
+  readBack: PromiseSettledResult<number>,
+): 'accepted' | 'differs' | 'unconfirmed' | 'unverified' {
+  if (readBack.status === 'rejected') {
+    const reason: unknown = readBack.reason;
+    return reason instanceof SanremoApiError && reason.code === 'REJECTED'
+      ? 'unconfirmed'
+      : 'unverified';
+  }
+  return Math.abs(readBack.value - sent) < SAME ? 'accepted' : 'differs';
 }
 
 /** "06:45". */

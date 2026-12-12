@@ -44,14 +44,21 @@ export async function sanremoGet<T>(
   return parse(answer.data);
 }
 
-/** The module does not always send a JSON content type; text that is no JSON stays text. */
+/**
+ * The module does not always send a JSON content type, and its scheduler
+ * answer carries a trailing comma (`"ecoMode":0,}`); text that is no JSON
+ * even without it stays text.
+ */
 function json(data: unknown): unknown {
   if (typeof data !== 'string') {
     return data;
   }
-  try {
-    return JSON.parse(data);
-  } catch {
-    return data;
+  for (const text of [data, data.replace(/,\s*([}\]])/g, '$1')]) {
+    try {
+      return JSON.parse(text);
+    } catch {
+      // Tried as it came; next without trailing commas.
+    }
   }
+  return data;
 }
