@@ -109,7 +109,8 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
             { name: 'Kenya', finished: false, config: { uuid: 'K' } },
             { name: 'Old', finished: true, config: { uuid: 'F' } },
           ],
-          getEntryByUUID: () => ({ name: 'Daterra' }),
+          getEntryByUUID: (_uuid: string) =>
+            ({ A: { name: 'Daterra' }, K: { name: 'Kenya' } })[_uuid],
           addAndConfirm,
         },
         uiAlert: {
@@ -192,6 +193,10 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     expect(imported.time).not.toBe('');
     const grind = imported.rows.find((row) => row.field === 'grind_size');
     expect(grind.before).toBe('15');
+    // The bean the machine set is named at its field as well.
+    expect(imported.rows.find((row) => row.field === 'bean_type')).toEqual(
+      jasmine.objectContaining({ value: 'Kenya', before: 'Daterra' }),
+    );
     expect(checkChanges).toHaveBeenCalled();
   });
 
@@ -256,6 +261,46 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     expect(form.measured.size).toBe(0);
     expect(form.shotImport()).toBeUndefined();
     expect(timer.setTime).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('keeps nothing of the first shot that the second does not give', async () => {
+    await component.importShot();
+    choice = {
+      shot: {
+        ...SHOT,
+        id: 8,
+        grindSize: undefined,
+        grindWeight: undefined,
+        notes: undefined,
+        rating: undefined,
+        firstDripMs: undefined,
+        beanName: undefined,
+      },
+    };
+
+    await component.importShot();
+
+    expect(formBrew.grind_size).toBe('15');
+    expect(formBrew.note).toBe('Old');
+    expect(formBrew.bean).toBe('A');
+    expect(formBrew.rating).toBe(new Brew().rating);
+    const drip = form.brewFirstDripTime as unknown as { setTime: jasmine.Spy };
+    expect(drip.setTime).toHaveBeenCalledWith(0, 0);
+    expect(form.shotImport().rows.map((row) => row.field)).not.toContain(
+      'note',
+    );
+  });
+
+  it('shows the rating of before after "Undo"', async () => {
+    await component.importShot();
+    const changedRating = (form as unknown as { changedRating: jasmine.Spy })
+      .changedRating;
+    changedRating.calls.reset();
+
+    component.undoShotImport();
+
+    expect(formBrew.rating).toBe(new Brew().rating);
+    expect(changedRating).toHaveBeenCalled();
   });
 
   it('keeps the profile the Meticulous starts', async () => {

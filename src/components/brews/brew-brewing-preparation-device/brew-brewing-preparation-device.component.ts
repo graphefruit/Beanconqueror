@@ -124,6 +124,7 @@ import {
   importedBefore,
   ShotImport,
   shotImportFormat,
+  ShotImportRow,
   shotImportRows,
   shotTimeOfDay,
 } from '../../../stores/brews/shot-import-rules';
@@ -1496,7 +1497,10 @@ export class BrewBrewingPreparationDeviceComponent
     const form = this.brewComponent;
     const data = form.data;
     const params = this.data.preparationDeviceBrew.params as ImportedShotParams;
-    if (!form.shotImport()) {
+    if (this.beforeImport) {
+      // Another shot replaces the first: nothing of the first one stays.
+      this.restoreBeforeImport(this.beforeImport);
+    } else {
       this.beforeImport = {
         values: pickImported(data),
         custom: form.customCreationDate,
@@ -1587,12 +1591,29 @@ export class BrewBrewingPreparationDeviceComponent
     form.shotImport.set({
       machine: _machine,
       time: shotTimeOfDay(_shot.timestamp, lang),
-      rows: shotImportRows(
-        _shot,
-        this.beforeImport?.values ?? {},
-        shotImportFormat(lang),
-      ).filter((row) => taken.has(row.field)),
+      rows: [
+        ...shotImportRows(
+          _shot,
+          this.beforeImport?.values ?? {},
+          shotImportFormat(lang),
+        ).filter((row) => taken.has(row.field)),
+        ...(taken.has('bean_type') ? [this.importedBeanRow(_bean)] : []),
+      ],
     });
+  }
+
+  /** The bean the import set, named at its field like the other values. */
+  private importedBeanRow(_bean: string): ShotImportRow {
+    const value = this.uiBeanStorage.getEntryByUUID(_bean)?.name ?? '';
+    const before =
+      this.uiBeanStorage.getEntryByUUID(this.beforeImport?.values.bean)?.name ??
+      '';
+    return {
+      field: 'bean_type',
+      label: 'BREW_DATA_BEAN_TYPE',
+      value,
+      ...(before !== '' && before !== value ? { before } : {}),
+    };
   }
 
   /** "Undo" of the origin line: the form as before the first import. */
@@ -1603,7 +1624,17 @@ export class BrewBrewingPreparationDeviceComponent
       return;
     }
     this.beforeImport = undefined;
+    this.restoreBeforeImport(before);
+    form.brewBrewingGraphEl?.showShot(before.flow ?? new BrewFlow());
+    form.shotImport.set(undefined);
+    form.checkChanges();
+  }
+
+  /** Puts the values of the form back as they were before the first import. */
+  private restoreBeforeImport(before: BeforeShotImport): void {
+    const form = this.brewComponent;
     Object.assign(form.data, before.values);
+    form.changedRating();
     form.customCreationDate = before.custom;
     const params = this.data.preparationDeviceBrew.params as ImportedShotParams;
     for (const key of Object.keys(params)) {
@@ -1625,9 +1656,6 @@ export class BrewBrewingPreparationDeviceComponent
       before.values.coffee_first_drip_time_milliseconds ?? 0,
     );
     form.brewFirstDripTime?.changeEvent();
-    form.brewBrewingGraphEl?.showShot(before.flow ?? new BrewFlow());
-    form.shotImport.set(undefined);
-    form.checkChanges();
   }
 
   public getPreparationDeviceType() {
