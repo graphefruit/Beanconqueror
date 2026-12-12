@@ -14,8 +14,6 @@ import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-b
 import { OnDeviceAIBeanImportService } from '../../services/aiBeanImport/on-device-ai-bean-import.service';
 import { BeanSortFilterHelperService } from '../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
-import { NfcService } from '../../services/nfcService/nfc-service.service';
-import { QrScannerService } from '../../services/qrScanner/qr-scanner.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
@@ -38,6 +36,7 @@ import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationActionRunner } from '../../stores/preparations/preparation-action-runner';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { VesselStore } from '../../stores/vessels/vessel.store';
 import { WaterActionRunner } from '../../stores/waters/water-action-runner';
 import { WaterStore } from '../../stores/waters/water.store';
 import { BeansPage } from '../beans/beans.page';
@@ -147,6 +146,7 @@ function providers() {
       useValue: { hidden: signal(new Set()) },
     },
     { provide: WaterStore, useValue: { entries: signal([]) } },
+    { provide: VesselStore, useValue: { entries: signal([]) } },
     { provide: WaterActionRunner, useValue: { hidden: signal(new Set()) } },
     { provide: SettingsStore, useValue: { settings: signal(settings) } },
     {
@@ -167,9 +167,7 @@ function providers() {
       UIPreparationHelper,
       PreparationMenu,
       BeanSortFilterHelperService,
-      QrScannerService,
       IntentHandlerService,
-      NfcService,
       OnDeviceAIBeanImportService,
       CloudAIBeanImportService,
     ].map((provide) => ({ provide, useValue: {} })),
@@ -247,16 +245,16 @@ describe('the buttons of the lists', () => {
     }
   }
 
-  it('beans: the import stays in the header', () => {
+  it('beans: "Scan pack" stays in the header', () => {
     useLanguage('en');
     const { page, header } = render(BeansPage);
 
-    const importBeans = header.querySelector<HTMLElement>(
-      'app-header ion-button[aria-label="Import beans"]',
+    const scan = header.querySelector<HTMLElement>(
+      'app-header ion-button[aria-label="Scan pack, camera"]',
     );
-    expect(importBeans).not.toBeNull();
-    const open = spyOn(page, 'openImportMenu').and.resolveTo();
-    importBeans.click();
+    expect(scan).not.toBeNull();
+    const open = spyOn(page, 'scan').and.resolveTo();
+    scan.click();
     expect(open).toHaveBeenCalledTimes(1);
   });
 });

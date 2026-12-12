@@ -1385,7 +1385,10 @@ describe('BeanInformationComponent', () => {
 
       it("keeps the uuid and the user's own entries", async () => {
         alert.showConfirm.and.resolveTo('YES');
-        server.getBeanInformation.and.resolveTo({ error: null });
+        server.getBeanInformation.and.resolveTo({
+          ok: true,
+          bean: { error: null },
+        });
         const fromServer = new Bean();
         fromServer.name = 'From server';
         spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
@@ -1405,7 +1408,10 @@ describe('BeanInformationComponent', () => {
 
       it('reports an error of the server', async () => {
         alert.showConfirm.and.resolveTo('YES');
-        server.getBeanInformation.and.resolveTo({ error: 'gone' });
+        server.getBeanInformation.and.resolveTo({
+          ok: true,
+          bean: { error: 'gone' },
+        });
 
         await card.showBeanActions(event());
 
@@ -1414,7 +1420,10 @@ describe('BeanInformationComponent', () => {
 
       it('reports a failed request', async () => {
         alert.showConfirm.and.resolveTo('YES');
-        server.getBeanInformation.and.rejectWith(new Error('offline'));
+        server.getBeanInformation.and.resolveTo({
+          ok: false,
+          reason: 'offline',
+        });
 
         await card.showBeanActions(event());
 
@@ -1425,7 +1434,10 @@ describe('BeanInformationComponent', () => {
       /** The roaster's answer, as the mapper makes a bean of it. */
       function serverSends(name: string): void {
         alert.showConfirm.and.resolveTo('YES');
-        server.getBeanInformation.and.resolveTo({ error: null });
+        server.getBeanInformation.and.resolveTo({
+          ok: true,
+          bean: { error: null },
+        });
         const fromServer = new Bean();
         fromServer.name = name;
         fromServer.roaster = 'Roastery';
@@ -1491,7 +1503,10 @@ describe('BeanInformationComponent', () => {
 
       it('reports an answer it cannot read and keeps the bean', async () => {
         alert.showConfirm.and.resolveTo('YES');
-        server.getBeanInformation.and.resolveTo({ error: null });
+        server.getBeanInformation.and.resolveTo({
+          ok: true,
+          bean: { error: null },
+        });
         spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
           null,
         );
@@ -1509,7 +1524,10 @@ describe('BeanInformationComponent', () => {
 
       it('reports success only once the bean is saved', async () => {
         alert.showConfirm.and.resolveTo('YES');
-        server.getBeanInformation.and.resolveTo({ error: null });
+        server.getBeanInformation.and.resolveTo({
+          ok: true,
+          bean: { error: null },
+        });
         spyOn(BeanMapper.prototype, 'mapServerToClientBean').and.resolveTo(
           new Bean(),
         );

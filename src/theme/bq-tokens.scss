@@ -405,7 +405,7 @@ brew-timer,
 
   // 9.38:1 on the page, 7.89:1 on the tab bar.
   --bq-nav-inactive: #c4b5a6;
-  --bq-warn: #f2b866;
+  --bq-warn: #{mode.$warn-dark};
   --bq-graph-pressure: #7fb8d6;
   --bq-graph-flow: #d9a27a;
   // 7.06:1 on the card, 5.82:1 on the track.

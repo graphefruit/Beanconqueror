@@ -1,13 +1,14 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { settle } from './support/axe';
 import { startWithFirstBrew } from './support/first-brew';
 import { startWithSkippedFirstRun } from './support/first-run';
 import {
   measureLayout,
   measureSheet,
   measureSplit,
-  openImportSheet,
+  openBeanMenuSheet,
   shortenViewportForKeyboard,
   waitForAnimations,
 } from './support/layout';
@@ -19,6 +20,7 @@ import {
   startWithPreparations,
 } from './support/preparations';
 import { openFromProfile, profileHub, showProfileHub } from './support/profile';
+import { fakeCamera, fakeNfc, openScan } from './support/scan';
 
 /**
  * Tablet layout rules (tablet projects in playwright.config.ts): content sits in a centred
@@ -148,8 +150,8 @@ test('settings keep their content in the centred column, or beside the hub on a 
 test('a sheet opens as a centred panel narrower than the screen', async ({
   page,
 }) => {
-  await startWithSkippedFirstRun(page);
-  await openImportSheet(page);
+  await startWithFirstBrew(page);
+  await openBeanMenuSheet(page);
 
   const panel = await measureSheet(page);
   expect(panel.width).toBeLessThanOrEqual(panel.sheetMaxWidth + 1);
@@ -198,7 +200,7 @@ test('a single full-width action in a sheet stops at the button limit', async ({
 test('the column and the sheet panel stay while the keyboard shortens the viewport', async ({
   page,
 }) => {
-  await startWithSkippedFirstRun(page);
+  await startWithFirstBrew(page);
   await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
   // An open on-screen keyboard shrinks the viewport height, not the screen. Ionic sizes
   // overlays only from a 600px tall viewport, so the panel width must come from the rule.
@@ -206,7 +208,7 @@ test('the column and the sheet panel stay while the keyboard shortens the viewpo
 
   await expectTabletLayout(page);
 
-  await openImportSheet(page);
+  await openBeanMenuSheet(page);
   const panel = await measureSheet(page);
   expect(panel.width).toBeLessThanOrEqual(panel.sheetMaxWidth + 1);
   expect(
@@ -297,4 +299,93 @@ test('methods: the list beside the detail, a card chooses the method shown', asy
   await expect(head(1)).toHaveAttribute('aria-current', 'true');
   await expect(head(0)).not.toHaveAttribute('aria-current');
   await expect(page.getByRole('region', { name: second })).toBeVisible();
+});
+
+test('"Scan pack" dims the whole camera picture around the finder, not only the column', async ({
+  page,
+  native,
+}) => {
+  await fakeCamera(native);
+  await fakeNfc(native, 'none');
+  await startWithSkippedFirstRun(page);
+  await openScan(page, 'Scan pack, camera');
+  await expect(
+    page.getByText('Point the camera at the QR code on the pack.'),
+  ).toBeAttached();
+  // The page fades in inside the shadow root of ion-modal, which
+  // waitForAnimations does not see; half faded, the dimming reads too light.
+  await settle(page);
+
+  // The camera lies behind the transparent page; the browser shows white
+  // there. Beside the column, as beside the finder, the picture is dimmed.
+  // The finder is a picture without a role.
+  const box = await page.evaluate(() => {
+    const { x, y, width, height } = document
+      .querySelector('app-bean-scan .finder')!
+      .getBoundingClientRect();
+    return { x, y, width, height };
+  });
+  const viewport = page.viewportSize()!;
+  const shot = await page.screenshot({
+    clip: { x: 0, y: box.y + box.height / 2, width: viewport.width, height: 1 },
+  });
+  const brightness = await page.evaluate(
+    async ({ data, xs }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const scale = image.width / innerWidth;
+      return xs.map((x) => {
+        const [r, g, b] = context.getImageData(
+          Math.round(x * scale),
+          0,
+          1,
+          1,
+        ).data;
+        return (r + g + b) / 3;
+      });
+    },
+    {
+      data: shot.toString('base64'),
+      xs: [8, box.x - 8, box.x + box.width / 2, viewport.width - 8],
+    },
+  );
+  const [edge, besideFinder, inFinder, otherEdge] = brightness;
+  expect(inFinder, 'the finder stays clear').toBeGreaterThan(200);
+  expect(besideFinder).toBeLessThan(100);
+  expect(edge).toBeLessThan(100);
+  expect(otherEdge).toBeLessThan(100);
+});
+
+test('"Enter code" over the camera dims it like any dialog and keeps its edge', async ({
+  page,
+  native,
+}) => {
+  await fakeCamera(native);
+  await fakeNfc(native, 'none');
+  await startWithSkippedFirstRun(page);
+  await openScan(page, 'Scan pack, camera');
+  await page.getByRole('button', { name: 'Enter code' }).click();
+  await expect(
+    page.getByRole('textbox', { name: 'Code or link', disabled: false }),
+  ).toBeFocused();
+  await waitForAnimations(page);
+
+  // Ionic drops the backdrop of a modal over another modal.
+  const dialog = await page.evaluate(() => {
+    const modal = document.querySelector('ion-modal#bean-scan-code-sheet')!;
+    const backdrop = modal.shadowRoot!.querySelector('ion-backdrop')!;
+    const content = modal.shadowRoot!.querySelector('[part~="content"]')!;
+    return {
+      dimming: Number(getComputedStyle(backdrop).opacity),
+      edge: getComputedStyle(content).borderTopWidth,
+    };
+  });
+  expect(dialog.dimming).toBeGreaterThan(0.3);
+  expect(dialog.edge).toBe('1px');
 });

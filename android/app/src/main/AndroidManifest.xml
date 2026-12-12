@@ -76,7 +76,7 @@
             <!-- ionic-plugin-deeplinks end -->
             <!-- NFC tags written by the app. Android checks this filter before it opens the link in
                  the browser, so it needs no verified App Link and also works for debug builds.
-                 The NFC plugin hands the tag to NfcService. -->
+                 MainActivity hands its link on as a VIEW intent, so the app opens it like any link. -->
             <intent-filter>
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
 
