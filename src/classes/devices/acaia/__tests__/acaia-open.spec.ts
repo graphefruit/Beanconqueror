@@ -27,6 +27,7 @@ const SHORT_1820_CHARACTERISTICS = [
 
 const IDENTIFY = 'EF DD 0B 30 31 32 33 34 35 36 37 38 39 30 31 32 33 34 9A 6D';
 const NOTIFICATION_REQUEST = 'EF DD 0C 09 00 01 01 02 02 05 03 04 15 06';
+const STATUS_REQUEST = 'EF DD 06 00 00 00';
 const HEARTBEAT = 'EF DD 00 02 00 02 00';
 const TARE = 'EF DD 04 00 00 00';
 
@@ -237,7 +238,7 @@ describe('Acaia Open Protocol scale', () => {
     }
 
     describe('connection sequence', () => {
-      it('subscribes, identifies and asks for notifications 150 ms later', async () => {
+      it('subscribes, identifies and asks for notifications and the status 150 ms later', async () => {
         const subscribe = spyOn(api, 'startNotification').and.callThrough();
         start('ACAIAS-P1A2B');
         await settle(300);
@@ -247,8 +248,13 @@ describe('Acaia Open Protocol scale', () => {
           FE40.toLowerCase(),
           '0000fe42-8e22-4541-9d4c-21edae82ed19',
         ]);
-        expect(sent()).toEqual([IDENTIFY, NOTIFICATION_REQUEST]);
+        expect(sent()).toEqual([
+          IDENTIFY,
+          NOTIFICATION_REQUEST,
+          STATUS_REQUEST,
+        ]);
         expect(writes[1].at - writes[0].at).toBe(150);
+        expect(writes[2].at).toBe(writes[1].at);
         expect(api.write).not.toHaveBeenCalled();
       });
 
@@ -258,7 +264,11 @@ describe('Acaia Open Protocol scale', () => {
         await receive([0xef, 0xdd, 0x0c, 0x03, 0x06, 0x50, 0x00, 0x00]);
         await settle(1000);
 
-        expect(sent()).toEqual([IDENTIFY, NOTIFICATION_REQUEST]);
+        expect(sent()).toEqual([
+          IDENTIFY,
+          NOTIFICATION_REQUEST,
+          STATUS_REQUEST,
+        ]);
         expect(events).toEqual([]);
       });
 
@@ -271,7 +281,11 @@ describe('Acaia Open Protocol scale', () => {
 
         await settle(1200);
 
-        expect(sent()).toEqual([IDENTIFY, NOTIFICATION_REQUEST]);
+        expect(sent()).toEqual([
+          IDENTIFY,
+          NOTIFICATION_REQUEST,
+          STATUS_REQUEST,
+        ]);
       });
 
       it('sends no heartbeat to a Pyxis2', async () => {
@@ -317,7 +331,11 @@ describe('Acaia Open Protocol scale', () => {
         await settle(300);
 
         expect(order).toEqual(['mtu 247', 'subscribe']);
-        expect(sent()).toEqual([IDENTIFY, NOTIFICATION_REQUEST]);
+        expect(sent()).toEqual([
+          IDENTIFY,
+          NOTIFICATION_REQUEST,
+          STATUS_REQUEST,
+        ]);
       });
 
       it('goes on when requesting the MTU throws', async () => {
@@ -329,7 +347,11 @@ describe('Acaia Open Protocol scale', () => {
         start('ACAIAS-P1A2B');
         await settle(300);
 
-        expect(sent()).toEqual([IDENTIFY, NOTIFICATION_REQUEST]);
+        expect(sent()).toEqual([
+          IDENTIFY,
+          NOTIFICATION_REQUEST,
+          STATUS_REQUEST,
+        ]);
       });
 
       it('disconnects when subscribing fails', async () => {
@@ -367,7 +389,7 @@ describe('Acaia Open Protocol scale', () => {
         start('ACAIAS-P1A2B');
         await settle(300);
 
-        expect(calls).toBe(2);
+        expect(calls).toBe(3);
         expect(scale.isConnected()).toBeTrue();
       });
     });
@@ -498,6 +520,35 @@ describe('Acaia Open Protocol scale', () => {
         );
 
         expect(events).toEqual([[EventType.BATTERY, 100]]);
+      });
+
+      it('asks a Pyxis2 for its status every 20 s and reports the battery of the answer', async () => {
+        await connect('ACAIAS-P1A2B');
+        const keepTalking = async (ms: number) => {
+          for (let t = 0; t < ms; t += 500) {
+            await receive(event(weightOf(10, 1)));
+            await settle(500);
+          }
+        };
+
+        await keepTalking(20000);
+        expect(sent()).toEqual([STATUS_REQUEST]);
+        await receive(frame(0x08, [0x05, 0x4b, 0x00, 0x01, 0x02]));
+        await keepTalking(20000);
+
+        expect(sent()).toEqual([STATUS_REQUEST, STATUS_REQUEST]);
+        expect(events.filter(([type]) => type === EventType.BATTERY)).toEqual([
+          [EventType.BATTERY, 75],
+        ]);
+      });
+
+      it('asks for the status no more after the disconnect', async () => {
+        await connect('ACAIAS-P1A2B');
+        scale.disconnect();
+
+        await settle(60000);
+
+        expect(sent()).toEqual([]);
       });
 
       it('reports the battery from items and status, at most 100 and only when it changes', async () => {
