@@ -142,6 +142,13 @@ function knownScale(
               <span>{{ state[0] }}</span>
               <span class="bq-oneline" [title]="s.name">{{ s.name }}</span>
               <span>{{ state[1] }}</span>
+              @if (s.battery !== undefined) {
+                <span class="visually-hidden">, </span>
+                <span aria-hidden="true"> ·&nbsp;</span>
+                <span>{{
+                  'DEVICES.STATE.BATTERY' | translate: { percent: s.battery }
+                }}</span>
+              }
             </p>
             @if (s.searchKey) {
               <p class="bq-state bq-state--value">
@@ -380,6 +387,7 @@ export class ScaleSetupComponent {
       roleKey: ROLE_NAME_KEYS[setup.role],
       alone: this.setups().length === 1,
       connected,
+      battery: connected ? this.deviceState.scale()?.battery() : undefined,
       searching: searchState === 'searching',
       searchKey: searchState && SEARCH_KEYS[searchState],
       stateKey: connected ? DEVICE_STATE_KEY.connected : DEVICE_STATE_KEY.saved,

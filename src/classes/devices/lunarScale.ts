@@ -123,10 +123,7 @@ export class LunarScale extends BluetoothScale {
         });
       case EventType.SETTINGS:
       case EventType.BATTERY:
-        if (typeof data === 'number') {
-          this.batteryLevel = Math.min(data, 100);
-        }
-        return;
+        return this.setBattery(data);
     }
   }
 }
