@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, showTab } from './support/beans';
+import { answerDeleteQuestion, dialogsClosed, showTab } from './support/beans';
 import {
   backToBrews,
   brewAction,
@@ -32,7 +32,7 @@ import {
   toolUuid,
 } from './support/preparations';
 import { readStoredValue } from './support/stored-values';
-import { toast } from './support/toast';
+import { toast, toastButton } from './support/toast';
 
 interface StoredConfig {
   uuid: string;
@@ -193,6 +193,32 @@ test('deleting an accessory removes it from the brews that used it', async ({
     (await readStoredValue<StoredPreparation[]>(page, 'PREPARATION')) ?? [];
   expect(storedPreparation.tools).toEqual([]);
   expect(storedPreparation.config.rev).toBe(preparation.config.rev! + 1);
+});
+
+test('an accessory without brews is deleted only after the question, with Undo', async ({
+  page,
+}) => {
+  const data = createPreparationDataSet();
+  await startWithPreparations(page, data);
+  const seeded = seededPreparation(data, PREPARATIONS.v60);
+
+  await openToolsPage(page, PREPARATIONS.v60);
+  await toolsPage(page).getByText('Archive · 1 accessory').click();
+  await toolAction(page, TOOLS.cloth, 'Delete');
+  await answerDeleteQuestion(page, TOOLS.cloth, 'No');
+  await expect.poll(() => toolNames(page)).toContain(TOOLS.cloth);
+
+  await toolAction(page, TOOLS.cloth, 'Delete');
+  await answerDeleteQuestion(page, TOOLS.cloth, 'Yes');
+  const deleted = `“${TOOLS.cloth}” deleted`;
+  await expect(toast(page, deleted)).toBeVisible();
+  expect(await toolNames(page)).not.toContain(TOOLS.cloth);
+  // Nothing is deleted while Undo is offered.
+  expect(await storedPreparation(page, PREPARATIONS.v60)).toEqual(seeded);
+
+  await toastButton(page, deleted, 'Undo').click();
+  await expect.poll(() => toolNames(page)).toContain(TOOLS.cloth);
+  expect(await storedPreparation(page, PREPARATIONS.v60)).toEqual(seeded);
 });
 
 test('the page lists the current accessories with their brews, the archived ones behind a row', async ({

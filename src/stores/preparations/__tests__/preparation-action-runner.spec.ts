@@ -311,7 +311,7 @@ describe('PreparationActionRunner', () => {
       ]);
     });
 
-    it('backs up before deleting one without brews, hidden while Undo is offered', async () => {
+    it('asks before deleting one without brews, then backs up, hidden while Undo is offered', async () => {
       let hiddenWhileOffered = false;
       const toast = TestBed.inject(UIToast) as jasmine.SpyObj<UIToast>;
       toast.showUndoToast.and.callFake((key, params) => {
@@ -323,6 +323,7 @@ describe('PreparationActionRunner', () => {
       expect(await deleteRun(0)).toBe('deleted');
 
       expect(steps).toEqual([
+        'asked DELETE_NAMED_QUESTION Paper',
         'spinner',
         'backup',
         'track PREPARATION TOOL_DELETED',
@@ -332,6 +333,15 @@ describe('PreparationActionRunner', () => {
         'filters reset',
       ]);
       expect(hiddenWhileOffered).toBeTrue();
+      expect(runner.hidden().has('t1')).toBeFalse();
+    });
+
+    it('keeps one without brews, unhidden and not backed up, when the question is declined', async () => {
+      answer = 'NO';
+
+      expect(await deleteRun(0)).toBe('cancelled');
+
+      expect(steps).toEqual(['asked DELETE_NAMED_QUESTION Paper']);
       expect(runner.hidden().has('t1')).toBeFalse();
     });
 

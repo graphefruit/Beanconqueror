@@ -150,8 +150,9 @@ export class PreparationActionRunner {
 
   /**
    * Takes an accessory out of the method and its brews once Undo is gone,
-   * after a backup of all data. With brews (`brews` counts them as they are
-   * then) it first asks `ask`, which may archive it instead.
+   * after a backup of all data. Without brews it asks the plain question
+   * first, with brews (`brews` counts them as they are then) `ask`, which may
+   * archive it instead.
    */
   public deleteTool(
     preparation: string,
@@ -163,6 +164,7 @@ export class PreparationActionRunner {
     const count = brews();
     return deleteWithUndo(this.undoUi, {
       dependents: count,
+      name: tool.name,
       dependentsNow: brews,
       ask: () => ask(count),
       archiveInstead: async () => {
