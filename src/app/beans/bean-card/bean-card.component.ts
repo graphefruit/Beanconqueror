@@ -25,12 +25,19 @@ import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { beanBar } from '../../../stores/beans/bean-action-rules';
 import {
+  beanCardKeys,
+  beanCardValue,
   beanRemaining,
   beanSubline,
   beanTraits,
+  CardValue,
   Part,
   remainingText,
 } from '../../../stores/beans/bean-card-rules';
+import {
+  BeanCardKey,
+  beanCardLabel,
+} from '../../../stores/beans/bean-field-rows-rules';
 import { beanAgeInDays, hasPhotos } from '../../../stores/beans/bean-rules';
 import {
   BeanUsageStore,
@@ -58,12 +65,22 @@ interface Fact {
 
 const SEGMENTS = [1, 2, 3, 4] as const;
 
+/** The values with a place of their own: below the name, the bar, rating and age. */
+const PLACED: readonly BeanCardKey[] = [
+  'roaster',
+  'country',
+  'weight',
+  'rating',
+  'roastingDate',
+];
+
 /**
  * The card of a bean (V5 T1, Jan/Lars 11.12.): its photo or a bean, the
  * name, roaster or "Self-roasted" and country below it, decaffeinated and
  * thawed in a line of their own, the bar of what is left of the bag (only
  * the bar; the words are said and shown in the detail), then rating with
- * the heart and the bean age. Opened, roast date, brews and last use follow,
+ * the heart, the bean age and the other values. Which values it shows the
+ * user chooses on Fields › Beans › On the card, at most six. Opened, roast date, brews and last use follow,
  * then Edit · Brew (Thaw, Restore) · "…" as the last line (V5-01 b); a long
  * press opens the sheet of "…" as well. The frozen portions of one bag
  * (`portions`) share one card, which lists them opened; each portion opens
@@ -94,7 +111,7 @@ const SEGMENTS = [1, 2, 3, 4] as const;
         @if (traits()) {
           <p class="traits">{{ traits() }}</p>
         }
-        @let level = remaining().level;
+        @let level = shown().has('weight') ? remaining().level : undefined;
         @if (level !== undefined) {
           <span class="bar" [class.low]="level <= 1">
             @for (segment of segments; track segment) {
@@ -103,22 +120,32 @@ const SEGMENTS = [1, 2, 3, 4] as const;
           </span>
         }
         <div class="grid">
-          <div class="cell">
-            <span class="label">{{ labels().rating }}</span>
-            <span class="value">
-              @if (rating().stars) {
-                <ion-icon class="star" name="star" />
-              }
-              {{ rating().text }}
-              @if (bean().favourite) {
-                <ion-icon class="heart" name="heart" />
-              }
-            </span>
-          </div>
-          <div class="cell">
-            <span class="label">{{ labels().age }}</span>
-            <span class="value">{{ age().shown }}</span>
-          </div>
+          @if (rating(); as stars) {
+            <div class="cell">
+              <span class="label">{{ labels().rating }}</span>
+              <span class="value">
+                @if (stars.stars) {
+                  <ion-icon class="star" name="star" />
+                }
+                {{ stars.text }}
+                @if (bean().favourite) {
+                  <ion-icon class="heart" name="heart" />
+                }
+              </span>
+            </div>
+          }
+          @if (age(); as days) {
+            <div class="cell">
+              <span class="label">{{ labels().age }}</span>
+              <span class="value">{{ days.shown }}</span>
+            </div>
+          }
+          @for (cell of cells(); track cell.label) {
+            <div class="cell">
+              <span class="label">{{ cell.label }}</span>
+              <span class="value">{{ cell.value }}</span>
+            </div>
+          }
         </div>
       </div>
       @if (portions().length > 1) {
@@ -191,6 +218,16 @@ export class BeanCardComponent {
   private readonly usage = computed(
     () => this.usageStore.usage().get(this.bean().config.uuid) ?? NO_USAGE,
   );
+  /** The values chosen for the card that this bean has. */
+  protected readonly shown = computed(
+    () =>
+      new Set(
+        beanCardKeys(
+          this.settings().bean_visible_list_view_parameters,
+          this.bean(),
+        ),
+      ),
+  );
   protected readonly remaining = computed(() =>
     beanRemaining(this.bean(), this.usage()),
   );
@@ -213,7 +250,9 @@ export class BeanCardComponent {
 
   /** Roaster and country, or "Frozen" and the frozen id; a group counts its portions. */
   protected readonly subtitle = computed((): string[] => {
-    const parts = beanSubline(this.bean()).map((part) => this.part(part));
+    const parts = beanSubline(this.bean(), this.shown()).map((part) =>
+      this.part(part),
+    );
     const count = this.portions().length;
     if (count > 1) {
       const text = countKey('BEAN_CARD_PORTIONS', count, this.language());
@@ -233,20 +272,26 @@ export class BeanCardComponent {
       .join(' · '),
   );
 
+  /** Rating and heart; the heart of a favourite shows without the rating. */
   protected readonly rating = computed(() => {
     const settings = this.settings();
-    return ratingDisplay(
+    const rated = this.shown().has('rating');
+    if (!rated && !this.bean().favourite) {
+      return undefined;
+    }
+    const display = ratingDisplay(
       this.bean().rating,
       settings.bean_rating,
       settings.bean_rating_steps,
       this.language(),
     );
+    return rated ? display : { ...display, stars: false, text: '' };
   });
 
   protected readonly age = computed(() => {
     const bean = this.bean();
-    if (!bean.roastingDate) {
-      return { shown: '–', heard: '' };
+    if (!this.shown().has('roastingDate')) {
+      return undefined;
     }
     const days = beanAgeInDays(bean, Date.now(), this.usage().lastBrewAt);
     const text = countKey('BEAN_AGE.DAYS', days, this.language());
@@ -254,8 +299,26 @@ export class BeanCardComponent {
     return { shown, heard: `${this.labels().age} ${shown}` };
   });
 
+  /** The other chosen values, as shown and as said. */
+  protected readonly cells = computed((): Fact[] =>
+    [...this.shown()]
+      .filter((key) => !PLACED.includes(key))
+      .map((key) => {
+        const label = this.t(beanCardLabel(key));
+        const value = beanCardValue(this.bean(), key);
+        return {
+          label,
+          value: this.value(value, this.dateFormats()),
+          heard: `${label} ${this.value(value, spokenFormats(this.dateFormats()))}`,
+        };
+      }),
+  );
+
   /** "Remaining, enough for 12 brews": said, and shown only in the detail. */
   private readonly remainingSaid = computed(() => {
+    if (!this.shown().has('weight')) {
+      return '';
+    }
     const text = remainingText(this.remaining(), this.language());
     return text ? this.t(text.key, text.params) : '';
   });
@@ -325,11 +388,14 @@ export class BeanCardComponent {
       ...this.subtitle(),
       ...beanTraits(this.bean()).map((key) => this.t(key)),
       this.remainingSaid(),
-      rating.empty ? undefined : `${this.labels().rating} ${rating.text}`,
+      !rating || rating.empty || rating.text === ''
+        ? undefined
+        : `${this.labels().rating} ${rating.text}`,
       this.bean().favourite
         ? this.t('POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE')
         : undefined,
-      this.age().heard,
+      this.age()?.heard,
+      ...this.cells().map((cell) => cell.heard),
       this.side(),
     ]);
     return name ? `, ${name}` : '';
@@ -337,6 +403,15 @@ export class BeanCardComponent {
 
   private part(part: Part): string {
     return 'key' in part ? this.t(part.key) : part.text;
+  }
+
+  private value(
+    value: CardValue,
+    formats: { date: string; withYear: string },
+  ): string {
+    return 'date' in value
+      ? this.date(moment(value.date).unix(), formats)
+      : this.part(value);
   }
 
   private date(

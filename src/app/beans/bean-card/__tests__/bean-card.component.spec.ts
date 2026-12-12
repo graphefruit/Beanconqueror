@@ -4,9 +4,15 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../../classes/bean/bean';
+import { BeanListViewParameter } from '../../../../classes/parameter/beanListViewParameter';
 import { Settings } from '../../../../classes/settings/settings';
 import { IBean } from '../../../../interfaces/bean/iBean';
+import { IBeanParameter } from '../../../../interfaces/parameter/iBeanParameter';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
+import {
+  BEAN_CARD_KEYS,
+  BeanCardKey,
+} from '../../../../stores/beans/bean-field-rows-rules';
 import {
   BeanUsage,
   BeanUsageStore,
@@ -32,6 +38,23 @@ function stored(fields: Partial<IBean> = {}): IBean {
   bean.bean_information = [{ country: 'Kenia' } as never];
   bean.config.uuid = fields.config?.uuid ?? 'kiambu';
   return JSON.parse(JSON.stringify(bean)) as IBean;
+}
+
+/** The values of the card as the concept draws it. */
+const CONCEPT: readonly BeanCardKey[] = [
+  'roaster',
+  'country',
+  'weight',
+  'rating',
+  'roastingDate',
+];
+
+function card(keys: readonly BeanCardKey[]): IBeanParameter {
+  const set = new BeanListViewParameter();
+  for (const key of BEAN_CARD_KEYS) {
+    set[key] = keys.includes(key);
+  }
+  return toPlainData<IBeanParameter>(set);
 }
 
 describe('BeanCardComponent', () => {
@@ -87,6 +110,7 @@ describe('BeanCardComponent', () => {
     settings.set({
       ...toPlainData<ISettings>(new Settings()),
       freeze_coffee_beans: true,
+      bean_visible_list_view_parameters: card(CONCEPT),
     });
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
@@ -172,7 +196,7 @@ describe('BeanCardComponent', () => {
     expect(said()).toContain('Restmenge 250 g');
   });
 
-  it('shows self-roasted instead of the roaster, the traits in their own line, and a dash without rating or roast date', async () => {
+  it('shows self-roasted instead of the roaster, the traits in their own line, and leaves out rating and age without a value', async () => {
     await show(
       stored({
         decaffeinated: true,
@@ -190,7 +214,7 @@ describe('BeanCardComponent', () => {
 
     expect(sub()).toBe('Selbst geröstet · Kenia');
     expect(text('.traits')).toBe('Entkoffeiniert · Aufgetaut');
-    expect(text('.grid')).toContain('–');
+    expect(text('.grid')).toBe('');
     expect(element().querySelector('.heart')).toBeNull();
     expect(said()).toContain(
       'Selbst geröstet, Kenia, Entkoffeiniert, Aufgetaut',
@@ -282,5 +306,55 @@ describe('BeanCardComponent', () => {
     expect(element().querySelector('app-card-actions')).toBeNull();
     rows[1].click();
     expect(opened).toEqual(['P2']);
+  });
+
+  it('shows the values chosen for the card, at most six, in the order of the card', async () => {
+    settings.update((each) => ({
+      ...each,
+      bean_visible_list_view_parameters: card([
+        'rating',
+        'aromatics',
+        'buyDate',
+      ]),
+    }));
+    TestBed.inject(TranslateService).setTranslation(
+      'de',
+      { BEAN_DATA_AROMATICS: 'Aromen', BEAN_DATA_BUY_DATE: 'Kaufdatum' },
+      true,
+    );
+    await show(
+      stored({
+        aromatics: 'Kirsche',
+        buyDate: '2026-02-10T10:00:00.000Z',
+      }),
+    );
+
+    // Off the card: roaster, country, the bar and the age.
+    expect(sub()).toBe('');
+    expect(element().querySelector('.bar')).toBeNull();
+    const labels = [...element().querySelectorAll('.grid .label')].map(
+      (label) => label.textContent,
+    );
+    expect(labels).toEqual(['Bewertung', 'Kaufdatum', 'Aromen']);
+    expect(text('.grid')).toContain('Kirsche');
+    // The date as the other dates of the card; the format is the language's.
+    expect(text('.grid')).toContain('Kaufdatum10.');
+    expect(said()).toMatch(/Kaufdatum 10\. .+, Aromen Kirsche$/);
+    expect(said()).not.toContain('Restmenge');
+    expect(said()).not.toContain('Bohnenalter');
+  });
+
+  it('keeps the heart of a favourite without the rating on the card', async () => {
+    settings.update((each) => ({
+      ...each,
+      bean_visible_list_view_parameters: card([]),
+    }));
+    await show(stored());
+
+    expect(element().querySelector('.heart')).not.toBeNull();
+    expect(element().querySelector('.star')).toBeNull();
+    expect(text('.grid .label')).toBe('Bewertung');
+    expect(said()).toContain('Favorit');
+    expect(said()).not.toContain('Bewertung');
   });
 });

@@ -1,4 +1,10 @@
+import { Bean } from '../../../classes/bean/bean';
+import { BeanListViewParameter } from '../../../classes/parameter/beanListViewParameter';
+import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
+import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
+  beanCardKeys,
+  beanCardValue,
   beanRemaining,
   beanSubline,
   beanTraits,
@@ -7,6 +13,27 @@ import {
   SELF_ROASTED_KEY,
   THAWED_KEY,
 } from '../bean-card-rules';
+import { BEAN_CARD_KEYS, BeanCardKey } from '../bean-field-rows-rules';
+
+const BOTH = new Set<BeanCardKey>(['roaster', 'country']);
+
+function origin(changes: Partial<IBeanInformation> = {}): IBeanInformation {
+  return {
+    country: '',
+    region: '',
+    farm: '',
+    farmer: '',
+    elevation: '',
+    harvest_time: '',
+    variety: '',
+    processing: '',
+    certification: '',
+    percentage: 0,
+    purchasing_price: 0,
+    fob_price: 0,
+    ...changes,
+  };
+}
 
 describe('bean-card-rules', () => {
   describe('beanRemaining', () => {
@@ -77,7 +104,7 @@ describe('bean-card-rules', () => {
     });
 
     it('names roaster and country', () => {
-      expect(beanSubline(bean())).toEqual([
+      expect(beanSubline(bean(), BOTH)).toEqual([
         { text: 'The Barn' },
         { text: 'Kenia' },
       ]);
@@ -85,7 +112,10 @@ describe('bean-card-rules', () => {
 
     it('names a self roasted bean instead of its roaster', () => {
       expect(
-        beanSubline(bean({ bean_roast_information: { bean_uuid: 'green-1' } })),
+        beanSubline(
+          bean({ bean_roast_information: { bean_uuid: 'green-1' } }),
+          BOTH,
+        ),
       ).toEqual([{ key: SELF_ROASTED_KEY }, { text: 'Kenia' }]);
     });
 
@@ -102,13 +132,14 @@ describe('bean-card-rules', () => {
               {},
             ],
           }),
+          BOTH,
         ),
       ).toEqual([{ text: 'Brasilien, Kenia' }]);
     });
 
     it('is empty for a bean without roaster and country, also of stored beans without varieties', () => {
       expect(
-        beanSubline(bean({ roaster: '', bean_information: undefined })),
+        beanSubline(bean({ roaster: '', bean_information: undefined }), BOTH),
       ).toEqual([]);
     });
 
@@ -116,11 +147,130 @@ describe('bean-card-rules', () => {
       expect(
         beanSubline(
           bean({ frozenDate: '2026-12-01T10:00:00.000Z', frozenId: 'KO1' }),
+          BOTH,
         ),
       ).toEqual([{ key: 'FROZEN_BEANS' }, { text: 'KO1' }]);
       expect(
-        beanSubline(bean({ frozenDate: '2026-12-01T10:00:00.000Z' })),
+        beanSubline(bean({ frozenDate: '2026-12-01T10:00:00.000Z' }), BOTH),
       ).toEqual([{ key: 'FROZEN_BEANS' }]);
+    });
+
+    it('names only what the card shows', () => {
+      expect(beanSubline(bean(), new Set(['country']))).toEqual([
+        { text: 'Kenia' },
+      ]);
+      expect(beanSubline(bean(), new Set(['roaster']))).toEqual([
+        { text: 'The Barn' },
+      ]);
+      expect(
+        beanSubline(
+          bean({ frozenDate: '2026-12-01T10:00:00.000Z' }),
+          new Set(),
+        ),
+      ).toEqual([{ key: 'FROZEN_BEANS' }]);
+    });
+  });
+
+  describe('beanCardKeys', () => {
+    function chosen(keys: readonly BeanCardKey[]): IBeanParameter {
+      const set = new BeanListViewParameter();
+      for (const key of BEAN_CARD_KEYS) {
+        set[key] = keys.includes(key);
+      }
+      return set;
+    }
+    function filled(): Bean {
+      const bean = new Bean();
+      bean.roaster = 'The Barn';
+      bean.weight = 250;
+      bean.rating = 4;
+      bean.roastingDate = '2026-12-01T10:00:00.000Z';
+      bean.cost = 12;
+      bean.aromatics = 'Cherry';
+      bean.bean_information = [origin({ country: 'Kenia', region: 'Nyeri' })];
+      return bean;
+    }
+
+    it('shows the chosen values in the order of the card', () => {
+      expect(
+        beanCardKeys(chosen(['rating', 'cost', 'roaster']), filled()),
+      ).toEqual(['roaster', 'rating', 'cost']);
+    });
+
+    it('leaves out a chosen value the bean has not', () => {
+      const bean = filled();
+      bean.rating = 0;
+      bean.roastingDate = '';
+      expect(
+        beanCardKeys(chosen(['rating', 'roastingDate', 'weight']), bean),
+      ).toEqual(['weight']);
+    });
+
+    it('shows the first six with a value of a stored choice of more', () => {
+      // A new bean is a single origin: the mix has a value.
+      const keys = beanCardKeys(new BeanListViewParameter(), filled());
+      expect(keys).toEqual([
+        'roaster',
+        'weight',
+        'rating',
+        'roastingDate',
+        'beanMix',
+        'cost',
+      ]);
+    });
+
+    it('names neither roaster nor country of a frozen bag', () => {
+      const bean = filled();
+      bean.frozenDate = '2026-12-01T10:00:00.000Z';
+      expect(beanCardKeys(chosen(['roaster', 'country']), bean)).toEqual([]);
+    });
+  });
+
+  describe('beanCardValue', () => {
+    it('gives the text, the key or the date of a value', () => {
+      const bean = new Bean();
+      bean.aromatics = ' Cherry ';
+      bean.beanMix = 'BLEND' as Bean['beanMix'];
+      bean.bean_roasting_type = 'FILTER' as Bean['bean_roasting_type'];
+      bean.roast = 'CUSTOM_ROAST' as Bean['roast'];
+      bean.roast_custom = 'Nordic';
+      bean.buyDate = '2026-11-01T10:00:00.000Z';
+      bean.roast_range = 3;
+      expect(beanCardValue(bean, 'aromatics')).toEqual({ text: 'Cherry' });
+      expect(beanCardValue(bean, 'beanMix')).toEqual({ key: 'BEAN_MIX_BLEND' });
+      expect(beanCardValue(bean, 'bean_roasting_type')).toEqual({
+        key: 'BEAN_ROASTING_TYPE_FILTER',
+      });
+      expect(beanCardValue(bean, 'roast')).toEqual({ text: 'Nordic' });
+      expect(beanCardValue(bean, 'buyDate')).toEqual({
+        date: '2026-11-01T10:00:00.000Z',
+      });
+      expect(beanCardValue(bean, 'roast_range')).toEqual({ text: '3' });
+    });
+
+    it('gives a named roast by its name', () => {
+      const bean = new Bean();
+      bean.roast = 'CITY_ROAST' as Bean['roast'];
+      expect(beanCardValue(bean, 'roast')).toEqual({ text: 'City roast' });
+    });
+
+    it('gives nothing for an unknown or empty value', () => {
+      const bean = new Bean();
+      bean.beanMix = 'UNKNOWN' as Bean['beanMix'];
+      bean.bean_information = [origin()];
+      for (const key of BEAN_CARD_KEYS) {
+        expect(beanCardValue(bean, key)).withContext(key).toBeUndefined();
+      }
+    });
+
+    it('names each value of the origins of a blend once', () => {
+      const bean = new Bean();
+      bean.bean_information = [
+        origin({ variety: 'SL28' }),
+        origin({ variety: ' SL28 ' }),
+        origin({ variety: 'Batian' }),
+      ];
+      expect(beanCardValue(bean, 'variety')).toEqual({ text: 'SL28, Batian' });
     });
   });
 

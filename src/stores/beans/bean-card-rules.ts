@@ -1,8 +1,13 @@
+import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
+import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
+import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
+import { CARD_FIELD_MAX } from '../core/card-field-rules';
 import { numberText } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
+import { BEAN_CARD_KEYS, BeanCardKey } from './bean-field-rows-rules';
 import { isFrozen, isSelfRoasted } from './bean-rules';
 
 /** Shown instead of the roaster of a bean roasted from own green beans. */
@@ -55,37 +60,153 @@ type SublineFields = Pick<
   'roaster' | 'frozenDate' | 'unfrozenDate' | 'frozenId'
 > & {
   readonly bean_roast_information?: { readonly bean_uuid?: string };
-  readonly bean_information?: readonly { readonly country?: string }[];
+  readonly bean_information?: readonly Partial<IBeanInformation>[];
 };
+
+type Origin = keyof IBeanInformation;
+
+/** Each stored value `key` of the origins once, in their order. */
+function originValues(
+  bean: { readonly bean_information?: readonly Partial<IBeanInformation>[] },
+  key: Origin,
+): string {
+  const values = (bean.bean_information ?? []).map((origin) =>
+    String(origin[key] ?? '').trim(),
+  );
+  return [
+    ...new Set(values.filter((value) => value !== '' && value !== '0')),
+  ].join(', ');
+}
+
+function roasterPart(bean: SublineFields): Part | undefined {
+  if (isSelfRoasted(bean)) {
+    return { key: SELF_ROASTED_KEY };
+  }
+  return bean.roaster ? { text: bean.roaster } : undefined;
+}
 
 /**
  * The line below the name (V5 3.3): roaster, or "Self-roasted", and the
- * countries once each; a frozen bag says it is frozen, with its frozen id.
+ * countries once each, as far as the card `shown`s them; a frozen bag says
+ * it is frozen, with its frozen id.
  */
-export function beanSubline(bean: SublineFields): Part[] {
+export function beanSubline(
+  bean: SublineFields,
+  shown: ReadonlySet<BeanCardKey>,
+): Part[] {
   if (isFrozen(bean)) {
     return [
       { key: 'FROZEN_BEANS' },
       ...(bean.frozenId ? [{ text: bean.frozenId }] : []),
     ];
   }
-  const countries = [
-    ...new Set(
-      (bean.bean_information ?? [])
-        .map((information) => information.country?.trim() ?? '')
-        .filter((country) => country !== ''),
-    ),
+  const roaster = shown.has('roaster') ? roasterPart(bean) : undefined;
+  const countries = shown.has('country') ? originValues(bean, 'country') : '';
+  return [
+    ...(roaster ? [roaster] : []),
+    ...(countries ? [{ text: countries }] : []),
   ];
-  const parts: Part[] = [];
-  if (isSelfRoasted(bean)) {
-    parts.push({ key: SELF_ROASTED_KEY });
-  } else if (bean.roaster) {
-    parts.push({ text: bean.roaster });
+}
+
+/** A value of the card: a key to translate, a stored text or a date. */
+export type CardValue = Part | { readonly date: string };
+
+type CardBean = DeepReadonly<IBean>;
+
+function text(value: string | number): CardValue | undefined {
+  const shown = String(value).trim();
+  return shown === '' ? undefined : { text: shown };
+}
+
+function known(value: string, prefix: string): CardValue | undefined {
+  return value && value !== 'UNKNOWN' ? { key: prefix + value } : undefined;
+}
+
+function roastValue(bean: CardBean): CardValue | undefined {
+  const roast = bean.roast as string;
+  if (roast === 'CUSTOM_ROAST') {
+    return text(bean.roast_custom);
   }
-  if (countries.length > 0) {
-    parts.push({ text: countries.join(', ') });
-  }
-  return parts;
+  return roast && roast !== 'UNKNOWN'
+    ? text(ROASTS_ENUM[roast as keyof typeof ROASTS_ENUM])
+    : undefined;
+}
+
+const date =
+  (key: 'roastingDate' | 'buyDate' | 'bestDate' | 'openDate') =>
+  (bean: CardBean): CardValue | undefined =>
+    bean[key] ? { date: bean[key] } : undefined;
+const positive =
+  (key: 'weight' | 'rating' | 'roast_range' | 'cost') =>
+  (bean: CardBean): CardValue | undefined =>
+    bean[key] > 0 ? text(bean[key]) : undefined;
+const stored =
+  (key: 'aromatics' | 'cupping_points' | 'url' | 'ean_article_number') =>
+  (bean: CardBean): CardValue | undefined =>
+    text(bean[key] ?? '');
+const origin =
+  (key: Origin) =>
+  (bean: CardBean): CardValue | undefined =>
+    text(originValues(bean, key));
+
+/**
+ * The value of each key on the card. Roaster and country say nothing for a
+ * frozen bag, whose line names its freezing.
+ */
+const VALUES: Readonly<
+  Record<BeanCardKey, (bean: CardBean) => CardValue | undefined>
+> = {
+  roaster: (bean) => (isFrozen(bean) ? undefined : roasterPart(bean)),
+  country: (bean) => (isFrozen(bean) ? undefined : origin('country')(bean)),
+  weight: positive('weight'),
+  rating: positive('rating'),
+  roastingDate: date('roastingDate'),
+  roast: roastValue,
+  roast_range: positive('roast_range'),
+  bean_roasting_type: (bean) =>
+    known(bean.bean_roasting_type, 'BEAN_ROASTING_TYPE_'),
+  beanMix: (bean) => known(bean.beanMix, 'BEAN_MIX_'),
+  buyDate: date('buyDate'),
+  bestDate: date('bestDate'),
+  openDate: date('openDate'),
+  cost: positive('cost'),
+  aromatics: stored('aromatics'),
+  cupping_points: stored('cupping_points'),
+  url: stored('url'),
+  ean_article_number: stored('ean_article_number'),
+  region: origin('region'),
+  farm: origin('farm'),
+  farmer: origin('farmer'),
+  elevation: origin('elevation'),
+  variety: origin('variety'),
+  processing: origin('processing'),
+  harvest_time: origin('harvest_time'),
+  percentage: origin('percentage'),
+  certification: origin('certification'),
+  purchasing_price: origin('purchasing_price'),
+  fob_price: origin('fob_price'),
+};
+
+/** The value `key` of `bean` on its card, undefined without one. */
+export function beanCardValue(
+  bean: CardBean,
+  key: BeanCardKey,
+): CardValue | undefined {
+  return VALUES[key](bean);
+}
+
+/**
+ * The values the card of `bean` shows (Lars 12.12.): of those chosen in
+ * `visible`, the ones it has, in the order of the card, at most six. A
+ * stored choice of more stays as it is.
+ */
+export function beanCardKeys(
+  visible: Readonly<IBeanParameter>,
+  bean: CardBean,
+): BeanCardKey[] {
+  return BEAN_CARD_KEYS.filter(
+    (key) => visible[key] === true && beanCardValue(bean, key) !== undefined,
+  ).slice(0, CARD_FIELD_MAX);
 }
 
 /**
