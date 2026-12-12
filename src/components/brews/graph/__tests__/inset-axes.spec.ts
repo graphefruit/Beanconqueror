@@ -118,6 +118,7 @@ function pluginWith(
   halo: string | null = '#ffffff',
   fontPx = 11,
   outside = false,
+  live = false,
 ) {
   return insetAxesPlugin({
     axes: [
@@ -133,6 +134,7 @@ function pluginWith(
     format: (v) => String(v),
     k: 1,
     outside,
+    live,
   });
 }
 
@@ -216,6 +218,34 @@ describe('inset axes', () => {
     values(u, [0, 5], 1, 0, 0);
 
     expect(size(u, [], 1)).toBe(wide);
+  });
+
+  it('keeps room for three digits of a live weight from the start, so the plot does not jump once', () => {
+    const live = pluginWith('#ffffff', 28, true, true);
+    const { u } = fakeChart({});
+    live.values(u, [0, 20, 40], 1, 0, 0);
+    live.values(u, [0, 6, 12], 2, 0, 0);
+    const stored = pluginWith('#ffffff', 28, true);
+    stored.values(u, [0, 20, 40], 1, 0, 0);
+
+    // "100" is 18 canvas px at ratio 2, "40" only 12.
+    expect(live.size(u, [], 1)).toBe(9 + 4 + 12);
+    expect(stored.size(u, [], 1)).toBe(6 + 4 + 12);
+    // Pressure, here the first right column, does not count up during a brew.
+    expect(live.size(u, [], 2)).toBe(6 + 4 + 12);
+  });
+
+  it('measures its room anew in another font, as before the canvas has its size', () => {
+    const { values, size } = pluginWith('#ffffff', 28, true);
+    const { u } = fakeChart({});
+    // Pixel ratio 1 until the canvas is sized.
+    (u as unknown as { width: number }).width = 400;
+    values(u, [0, 50, 100], 1, 0, 0);
+    size(u, [], 1);
+    (u as unknown as { width: number }).width = 200;
+    values(u, [0, 5], 1, 0, 0);
+
+    expect(size(u, [], 1)).toBe(3 + 4 + 12);
   });
 
   it('takes no room beside the plot at a normal text size', () => {

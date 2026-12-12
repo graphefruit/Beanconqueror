@@ -35,6 +35,10 @@ const OUTSIDE_RIGHT = 2;
  * with the strips, so below this it keeps its texts.
  */
 const PICTURE_FROM = 40;
+/** Axes whose values count up during a brew, past 99 g or ml. */
+const COUNTING: readonly AxisId[] = ['weight', 'water'];
+/** Their room: the widest of these, as digits differ in width. */
+const HUNDREDS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 
 export function insetSide(axisId: AxisId): InsetSide {
   return axisId === 'weight' ? 'left' : 'right';
@@ -134,6 +138,11 @@ export interface InsetAxesSpec {
   k: number;
   /** Values beside the plot instead of over its lines. */
   outside: boolean;
+  /**
+   * A running brew: the columns of the axes that count up keep room for
+   * three digits from the start.
+   */
+  live: boolean;
 }
 
 /**
@@ -148,8 +157,8 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
   size: (u: uPlot, values: unknown, axisIdx: number) => number;
 } {
   const splitsOf = new Map<number, number[]>();
-  /** Widest value per axis so far, in canvas px. */
-  const widest = new Map<number, number>();
+  /** Widest value per axis and font so far, in canvas px. */
+  const widest = new Map<string, number>();
   const textWidths = new TextWidths();
   const gap = columnGap(spec.fontPx);
   const values: uPlot.Axis.DynamicValues = (_u, splits, axisIdx) => {
@@ -184,15 +193,21 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
     ctx.save();
     ctx.font = fontOf(spec.k * ratio);
     // Only grows: a live scale that changes its values must not move the
-    // plot, its lines and marks back and forth.
+    // plot, its lines and marks back and forth, nor once at 100 g.
+    const reserved =
+      spec.live && COUNTING.includes(axis.axisId)
+        ? Math.max(...HUNDREDS.map((v) => textWidths.of(ctx, spec.format(v))))
+        : 0;
+    const key = `${axisIdx}|${ctx.font}`;
     const width = Math.max(
-      widest.get(axisIdx) ?? 0,
+      reserved,
+      widest.get(key) ?? 0,
       ...(splitsOf.get(axisIdx) ?? []).map((v) =>
         textWidths.of(ctx, spec.format(v)),
       ),
     );
     ctx.restore();
-    widest.set(axisIdx, width);
+    widest.set(key, width);
     // The first column keeps the edge distance before it, every column a gap
     // after it, so the outermost one does not touch the canvas edge.
     return width / ratio + ((rank === 0 ? EDGE_PX : 0) + gap) * spec.k;

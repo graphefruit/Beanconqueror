@@ -811,6 +811,7 @@ export class UplotRenderer implements BrewChartPort {
       format: (value) => lib.fmtNum(value),
       k,
       outside,
+      live: this.opts?.mode === 'live',
     });
     const linear = lib.paths.linear?.();
     const series: uPlot.Series[] = [
