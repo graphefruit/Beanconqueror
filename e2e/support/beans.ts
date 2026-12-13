@@ -204,6 +204,20 @@ function beanHeadOf(scope: Page | Locator, name: string): Locator {
   });
 }
 
+/**
+ * Opens the first bean card from the keyboard and returns its "More actions" button, which only
+ * an open card shows. On a phone turned sideways the tab bar covers the card.
+ */
+export async function openFirstBeanCard(page: Page): Promise<Locator> {
+  const head = beanCards(page).first().getByRole('button').first();
+  await head.focus();
+  await page.keyboard.press('Enter');
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+  return beanCards(page)
+    .first()
+    .getByRole('button', { name: /^More actions for / });
+}
+
 /** The head of the card of `name`, which opens and closes it. */
 export function beanCardHead(page: Page, name: string): Locator {
   return beanHeadOf(beanCard(page, name).first(), name);
