@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -181,6 +181,23 @@ describe('machine sections', () => {
       expect(link.profileCount.calls.count()).toBe(2);
       expect(element.querySelector('.m-value')?.textContent).toBe(
         'PREPARATION_MACHINE_PROFILES_UNREACHABLE',
+      );
+    });
+  });
+
+  describe('Meticulous in an app language with a region', () => {
+    it('shows when it read the profiles, as in Traditional Chinese', async () => {
+      TestBed.inject(TranslateService).use('zh_TW');
+      link.profileCount.and.resolveTo(40);
+      const { fixture, element } = render(
+        MachineMeticulousSectionComponent,
+        method(PreparationDeviceType.METICULOUS, {}),
+      );
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(element.querySelector('.m-value')?.textContent).toBe(
+        'PREPARATION_MACHINE_PROFILES_AT',
       );
     });
   });

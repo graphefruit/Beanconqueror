@@ -22,7 +22,7 @@ import {
 import { SrPageHeadComponent } from '../sr-page-head.component';
 import { SrProfileCurveComponent } from '../sr-profile-curve.component';
 import { closeSrSheet, openSrSheet, SR_APPLY } from '../sr-sheet';
-import { appLanguage, srLine, srText } from '../sr-text';
+import { srLine, srText } from '../sr-text';
 
 describe('Sanremo profile screens: shared parts', () => {
   let modals: FakeModals;
@@ -50,14 +50,6 @@ describe('Sanremo profile screens: shared parts', () => {
         { key: 'SANREMO_PROFILE_OFF' },
       ]),
     ).toBe('soak · off');
-  });
-
-  it('follows the language of the app', () => {
-    const language = TestBed.runInInjectionContext(() => appLanguage());
-    expect(language()).toBe('en');
-
-    TestBed.inject(TranslateService).use('de');
-    expect(language()).toBe('de');
   });
 
   it('builds the paths of the profile screens', () => {

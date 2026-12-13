@@ -1,3 +1,5 @@
+import { roundGrams } from './brew-bean-rules';
+
 /**
  * How the brew form takes the weight of one bean of several from the scale.
  * The beans are usually weighed one after the other in the same cup without
@@ -42,7 +44,7 @@ export interface ScaleTake {
 export const NO_SCALE_TAKES: ScaleTakes = { stand: 0, starts: {}, low: 0 };
 
 function grams(value: number): number {
-  return Number.isFinite(value) ? Math.round(value * 100) / 100 : 0;
+  return Number.isFinite(value) ? roundGrams(value) : 0;
 }
 
 /**

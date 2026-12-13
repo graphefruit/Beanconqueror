@@ -24,7 +24,7 @@ import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { ToFixedPipe } from '../../../pipes/toFixed';
-import { rangePin } from '../../../stores/settings/settings-rules';
+import { rangePin } from '../../../stores/core/number-text';
 import {
   offStepperPatch,
   offStepperStates,
