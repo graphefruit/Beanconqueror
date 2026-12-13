@@ -817,6 +817,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         }
 
         this.applyBeanPreset();
+        this.changeDetectorRef.markForCheck();
 
         /**
          * We removed this line, because we loaded the preparation device element twice, because it was already loaded fron the last brew
@@ -2372,6 +2373,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
     this.data.flow_profile = '';
     this.data.reference_flow_profile = new ReferenceGraph();
+    // The values are plain fields; a tick during the await below would
+    // otherwise skip the form and leave it showing the empty brew.
+    this.changeDetectorRef.markForCheck();
 
     if (this.brewBrewingPreparationDeviceEl) {
       await this.brewBrewingPreparationDeviceEl.instancePreparationDevice(

@@ -28,6 +28,7 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
   let beans: Record<string, { finished: boolean; config: { uuid: string } }>;
   let mills: Record<string, { finished: boolean; config: { uuid: string } }>;
   let brews: Brew[];
+  let markForCheck: jasmine.Spy;
 
   beforeEach(() => {
     settings = new Settings();
@@ -42,6 +43,7 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
     beans = {};
     mills = {};
     brews = [];
+    markForCheck = jasmine.createSpy('markForCheck');
 
     const data = new Brew();
     spyOn(data, 'getPreparation').and.returnValue(preparation);
@@ -53,6 +55,7 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
       millStore: { entries: () => Object.values(mills) },
       uiBrewStorage: { getAllEntries: () => brews },
       uiPreparationStorage: { getByUUID: () => undefined },
+      changeDetectorRef: { markForCheck },
     });
   });
 
@@ -352,6 +355,26 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
       } finally {
         jasmine.clock().uninstall();
       }
+    });
+
+    it('refreshes the form with the values before the preparation device loads', async () => {
+      // The method stays the same, so no signal tells the form; a tick
+      // during the device's await found it stale (NG0100).
+      switchOn(settings.repeat_coffee_parameters, 'grind_weight');
+      let markedWhenDeviceLoads = false;
+      Object.assign(component, {
+        brewBrewingPreparationDeviceEl: {
+          instancePreparationDevice: async () => {
+            markedWhenDeviceLoads =
+              markForCheck.calls.count() > 0 &&
+              component.data.grind_weight === 18;
+          },
+        },
+      });
+
+      await repeat(source({}));
+
+      expect(markedWhenDeviceLoads).toBeTrue();
     });
   });
 });

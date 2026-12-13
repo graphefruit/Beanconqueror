@@ -72,6 +72,7 @@ describe('BrewBrewingComponent vessel', () => {
       isEdit: false,
       vesselChosenByHand: false,
       choosenPreparation: preparation,
+      changeDetectorRef: { markForCheck: () => undefined },
       beverageNote: signal(''),
       measured: new Set(),
       beverageInput: () => ({
