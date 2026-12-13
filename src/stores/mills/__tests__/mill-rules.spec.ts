@@ -112,11 +112,11 @@ describe('millChoices', () => {
       'comandante',
       'Zassenhaus',
       undefined,
+      'Archived',
       'Öl-Mühle',
     ]);
-    // Anything truthy is archived, as in the chooser before.
+    // Only a real true archives; 1 from an old backup stays current.
     expect(choices.archive.map((choice) => choice.mill.name)).toEqual([
-      'Archived',
       'Baratza',
     ]);
     expect(stored[0].name).toBe('Zassenhaus');
