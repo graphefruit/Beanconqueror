@@ -1,0 +1,66 @@
+import { Type } from '@angular/core';
+
+import { ModalController } from '@ionic/angular';
+
+export interface SheetOptions {
+  readonly component: Type<unknown>;
+  readonly props: Record<string, unknown>;
+  readonly tablet: boolean;
+  /** Dialog name, for sheets whose title alone does not name them. */
+  readonly label?: string;
+  readonly canDismiss?: () => Promise<boolean>;
+  /** Focus the element marked `data-sr-focus` once the sheet is shown. */
+  readonly focus?: boolean;
+}
+
+export interface SheetResult<T> {
+  readonly data?: T;
+  readonly role?: string;
+}
+
+/**
+ * Opens a sheet: as high as its content on a phone, a centred dialog on a
+ * tablet. Resolves its answer and the role it closed with.
+ */
+export async function openSheet<T>(
+  modalController: ModalController,
+  options: SheetOptions,
+): Promise<SheetResult<T>> {
+  const modal = await modalController.create({
+    component: options.component,
+    cssClass: 'bq-sheet',
+    ...(options.tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+    componentProps: options.props,
+    ...(options.label
+      ? { htmlAttributes: { 'aria-label': options.label } }
+      : {}),
+    ...(options.canDismiss ? { canDismiss: options.canDismiss } : {}),
+  });
+  await modal.present();
+  if (options.focus) {
+    focusTarget(modal.querySelector<HTMLElement>('[data-sr-focus]'));
+  }
+  const { data, role } = await modal.onWillDismiss<T>();
+  return { data, role };
+}
+
+/** Closes the sheet the element sits in. */
+export async function closeSheet(
+  from: EventTarget | null,
+  data?: unknown,
+  role = 'cancel',
+): Promise<void> {
+  const modal = (from as HTMLElement | null)?.closest('ion-modal');
+  await modal?.dismiss(data, role);
+}
+
+/**
+ * Focuses the control of the element: the native button of an Ionic button,
+ * the field or first button of a stepper, or the element itself.
+ */
+function focusTarget(element: HTMLElement | null): void {
+  const inner =
+    element?.shadowRoot?.querySelector<HTMLElement>('button, input') ??
+    element?.querySelector<HTMLElement>('input, button');
+  (inner ?? element)?.focus();
+}

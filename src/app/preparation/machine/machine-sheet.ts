@@ -2,6 +2,8 @@ import { Type } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
+import { openSheet } from '../../../components/ui/sheet/open-sheet';
+
 /** Role a sheet of the machine page closes with when its answer was chosen. */
 export const SHEET_DONE = 'done';
 
@@ -17,15 +19,12 @@ export async function openMachineSheet<T>(
   componentProps: Record<string, unknown>,
   label: string,
 ): Promise<T | undefined> {
-  const modal = await modalController.create({
+  const { data, role } = await openSheet<T>(modalController, {
     component,
-    cssClass: 'bq-sheet',
-    ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
-    componentProps,
-    htmlAttributes: { 'aria-label': label },
+    props: componentProps,
+    tablet,
+    label,
   });
-  await modal.present();
-  const { data, role } = await modal.onWillDismiss<T>();
   return role === SHEET_DONE ? data : undefined;
 }
 
