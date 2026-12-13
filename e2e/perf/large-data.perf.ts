@@ -629,7 +629,7 @@ for (const tier of TIERS) {
         { selector: 'statistic-section app-statistic-card .bars' },
         'input',
       );
-      await page.getByRole('radio', { name: 'Available' }).click();
+      await page.getByRole('radio', { name: 'In stock' }).click();
       const activeCharts = await waitUntilSettled(
         page,
         { selector: 'statistic-section .stock-value' },

@@ -97,7 +97,7 @@ test('the available beans replace the period on the page Beans and stay chosen',
   await openStatisticPage(page, 'Beans');
   const beans = statisticScreen(page, 'page');
   const which = beans.getByRole('radiogroup', { name: 'Which beans' });
-  const available = which.getByRole('radio', { name: 'Available' });
+  const available = which.getByRole('radio', { name: 'In stock' });
   await expect(
     which.getByRole('radio', { name: 'In the period' }),
   ).toHaveAttribute('aria-checked', 'true');
@@ -120,7 +120,7 @@ test('the available beans replace the period on the page Beans and stay chosen',
       'Rated in 3 countries, the best with 4 of 5 stars.',
     ]);
   await expect(liveAnnouncer(page)).toHaveText(
-    'Available: 3 beans, 0.6 kilograms, not archived, not frozen. The period does not apply here.',
+    'In stock: 3 beans, 0.6 kilograms, not archived, not frozen. The period does not apply here.',
   );
   await expect
     .poll(async () => (await storedStatistics(page))?.bean_scope)
