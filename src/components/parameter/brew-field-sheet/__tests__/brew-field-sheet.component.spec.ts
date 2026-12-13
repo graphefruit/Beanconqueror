@@ -5,7 +5,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -68,8 +68,9 @@ describe('BrewFieldSheetComponent', () => {
   beforeEach(() => {
     heard = [];
     TestBed.configureTestingModule({
-      imports: [BrewFieldSheetComponent, TranslateModule.forRoot()],
+      imports: [BrewFieldSheetComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: LIVE_REGION,
@@ -339,8 +340,9 @@ describe('BrewFieldSheetComponent with the live region of the app', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [BrewFieldSheetComponent, TranslateModule.forRoot()],
+      imports: [BrewFieldSheetComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ScreenReaderState, useValue: { on: signal(false) } },
       ],

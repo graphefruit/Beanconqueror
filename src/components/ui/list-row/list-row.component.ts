@@ -13,6 +13,16 @@ import { chevronDownOutline } from 'ionicons/icons';
 import { LongPressDirective } from '../../../directive/long-press.directive';
 
 /**
+ * A part of the line below the title made of pieces that share a unit
+ * named once, at the end: "GH 150 · KH 125 ppm". With large text each piece
+ * takes a line of its own, then with the unit: "GH 150 ppm".
+ */
+export interface SublineGroup {
+  readonly pieces: readonly string[];
+  readonly unit: string;
+}
+
+/**
  * The card of an entry in a list (V5 T1, T10): one button with a picture
  * (`[bqLead]`), the name, a line below it in parts, which wrap as a whole,
  * and the arrow at its end, which
@@ -63,11 +73,12 @@ import { LongPressDirective } from '../../../directive/long-press.directive';
             <span class="side" aria-hidden="true">{{ side() }}</span>
           }
         </span>
-        @if (subtitle().length > 0) {
+        @if (parts().length > 0) {
           <span class="sub" aria-hidden="true"
             ><span class="parts">
-              @for (part of subtitle(); track $index) {
-                <span class="part">{{ part }}</span>
+              @for (part of parts(); track $index) {
+                <!-- prettier-ignore -->
+                <span class="part">@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}</span>
               }
             </span></span
           >
@@ -95,7 +106,7 @@ import { LongPressDirective } from '../../../directive/long-press.directive';
 export class ListRowComponent {
   public readonly title = input.required<string>();
   /** The parts of the line below the title: "Hand grinder", "yesterday". */
-  public readonly subtitle = input<readonly string[]>([]);
+  public readonly subtitle = input<readonly (string | SublineGroup)[]>([]);
   /** Short text at the end of the title line, e.g. "Archived". */
   public readonly side = input('');
   /** Said after the title, starting with ', '. */
@@ -111,6 +122,12 @@ export class ListRowComponent {
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();
+
+  protected readonly parts = computed((): readonly SublineGroup[] =>
+    this.subtitle().map((part) =>
+      typeof part === 'string' ? { pieces: [part], unit: '' } : part,
+    ),
+  );
 
   protected readonly words = computed(() => {
     const [first, ...rest] = this.title().split(' ');

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
@@ -39,8 +39,8 @@ describe('BrewMenu', () => {
     ]);
     runner.run.and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: BrewActionRunner, useValue: runner },
         {
           provide: SettingsStore,
@@ -72,7 +72,8 @@ describe('BrewMenu', () => {
 
     const options = pick.calls.mostRecent().args[1];
     expect(options.title).toBe('Kiambu AA');
-    expect(options.subtitle).toBe('Heute · 08:14');
+    expect(options.subtitle).toEqual(['Heute', '08:14']);
+    expect(options.subtitleSaid).toBe('Heute · 08:14');
     expect(options.tablet).toBeTrue();
     expect(
       options.groups().map((group) => group.actions.map((one) => one.role)),

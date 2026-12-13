@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { HeadSuggestion, ListHeadComponent } from '../list-head.component';
 
@@ -23,6 +23,7 @@ import { HeadSuggestion, ListHeadComponent } from '../list-head.component';
     (recentCleared)="cleared = cleared + 1"
     [suggestions]="suggestions()"
     (suggested)="suggested.push($event)"
+    (titleAway)="away.push($event)"
   >
     <button type="button" class="add">Mühle hinzufügen</button>
   </app-list-head>`,
@@ -41,6 +42,7 @@ class HostComponent {
   public readonly suggested: string[] = [];
   public cleared = 0;
   public readonly typing: boolean[] = [];
+  public readonly away: boolean[] = [];
   public opened = 0;
 }
 
@@ -68,6 +70,9 @@ describe('ListHeadComponent', () => {
 
   /** What the field does when its width changes. */
   let resized: () => void;
+  /** Whether the title is in view, as the test tells it. */
+  let seen: (inView: boolean) => void;
+  let watched: Element[];
 
   beforeEach(async () => {
     spyOn(window, 'ResizeObserver').and.callFake(
@@ -83,11 +88,44 @@ describe('ListHeadComponent', () => {
         }
       } as unknown as (callback: ResizeObserverCallback) => ResizeObserver,
     );
+    watched = [];
+    spyOn(window, 'IntersectionObserver').and.callFake(
+      class {
+        public constructor(callback: IntersectionObserverCallback) {
+          seen = (inView) =>
+            callback(
+              [{ isIntersecting: inView } as IntersectionObserverEntry],
+              this as unknown as IntersectionObserver,
+            );
+        }
+        public observe(target: Element): void {
+          watched.push(target);
+        }
+        public disconnect(): void {
+          // Nothing to stop.
+        }
+      } as unknown as (
+        callback: IntersectionObserverCallback,
+      ) => IntersectionObserver,
+    );
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
     });
     fixture = TestBed.createComponent(HostComponent);
     await settle();
+  });
+
+  it('reports when its title scrolls away and comes back, for the bar to name the page (V5 T3)', () => {
+    expect(watched).toEqual([element().querySelector('h1')]);
+    const away = fixture.componentInstance.away;
+    seen(true);
+    expect(away).toEqual([]);
+    seen(false);
+    seen(false);
+    expect(away).toEqual([true]);
+    seen(true);
+    expect(away).toEqual([true, false]);
   });
 
   it('heads the list with its title, then the search, then what the page adds', () => {

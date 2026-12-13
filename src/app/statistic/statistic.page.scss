@@ -1,30 +1,60 @@
-:host {
-  ion-card-header {
-    padding: 8px;
-  }
-  .card-background {
-    background-color: var(--ion-color-accent) !important;
-    color: var(--ion-color-accent-contrast);
-  }
+// The overview (V5 T11): a large title that scrolls with the rows; only the
+// bar with Back stays.
+.page-title {
+  margin: 0;
+  padding: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
+  font-size: var(--bq-type-page-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-display);
+  color: var(--bq-text-primary);
+  overflow-wrap: anywhere;
+}
 
-  // Time-range controls: a distinct tinted band so the range picker reads as
-  // a control panel rather than a second row of navigation tabs.
-  .range-panel {
-    background-color: var(--ion-color-light);
-    border-radius: 10px;
-    padding: 6px 8px;
-    margin: 0 8px 8px;
+// The period follows the title as closely as the rows follow it.
+.page-title + app-statistic-range-row {
+  margin-block-start: 0;
+}
 
-    .range-segment {
-      font-size: 0.8em;
+ion-list.pages {
+  margin-block: var(--bq-space-3) var(--bq-space-6);
+}
 
-      ion-segment-button {
-        min-width: auto;
-      }
-    }
+ion-list.pages ion-item {
+  --min-height: 62px;
+}
 
-    ion-datetime-button::part(native) {
-      font-size: 0.85em;
-    }
+ion-item.current {
+  --background: var(--bq-surface-card-open);
+}
+
+// Beside the overview on a wide tablet: the page in one column of at most
+// 640, its title the heading of the region.
+.pane {
+  height: 100%;
+}
+
+.pane-column {
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+.pane-title {
+  margin: 0;
+  padding: var(--bq-space-3) var(--bq-gutter) 0;
+  font-size: var(--bq-type-head-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-heading);
+  color: var(--bq-text-primary);
+}
+
+// At large text Back keeps its symbol only, its name stays (V5 T10).
+app-header {
+  display: block;
+  container-type: inline-size;
+}
+
+@container (max-width: 19em) {
+  ion-back-button.bq-backlink::part(text) {
+    display: none;
   }
 }

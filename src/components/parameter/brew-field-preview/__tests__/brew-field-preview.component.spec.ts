@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -17,8 +17,8 @@ import { BrewFieldPreviewComponent } from '../brew-field-preview.component';
 describe('BrewFieldPreviewComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [BrewFieldPreviewComponent, TranslateModule.forRoot()],
-      providers: [provideZonelessChangeDetection()],
+      imports: [BrewFieldPreviewComponent],
+      providers: [provideTranslateService(), provideZonelessChangeDetection()],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', de);

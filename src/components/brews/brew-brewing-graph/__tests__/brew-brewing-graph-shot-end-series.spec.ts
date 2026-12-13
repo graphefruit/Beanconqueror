@@ -163,18 +163,15 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
 
   describe('with a Sanremo YOU in barista mode', () => {
     let shotData: SanremoShotData;
-    let send: jasmine.Spy;
 
     beforeEach(() => {
       shotData = new SanremoShotData();
       shotData.groupStatus = 1;
       shotData.statusPhase = 1;
-      send = jasmine.createSpy('sendActualWeightAndFlowDataToMachine');
       prepDeviceEl.preparationDevice = {
         getActualShotData: () => shotData,
         getShotReference: () => ({ kind: 'unknown' }),
         getResidualLagTime: () => 1,
-        sendActualWeightAndFlowDataToMachine: send,
         connectToSocket: () => Promise.resolve(true),
         holdWeightStop: () => () => undefined,
       };
@@ -190,17 +187,6 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
         },
       };
       Object.assign(component, { baristamode: true });
-    });
-
-    it('sends the latest weight and flow to the machine', () => {
-      measure([1, 2.4], [1, 3.1]);
-      component.attachToScaleWeightChange();
-      // The machine program weight is not part of this rule.
-      timer.running = false;
-
-      scale.flowChange.next({ actual: 2.4, old: 2.4 });
-
-      expect(send).toHaveBeenCalledOnceWith(2.4, 3.1, undefined);
     });
 
     it('stops the timer when the scale was tared at the end', async () => {

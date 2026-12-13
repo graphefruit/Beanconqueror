@@ -57,12 +57,17 @@
 
 .more {
   flex: none;
+  // Round at every text size (V5 T1, T13): 40 × 40, the dots at most 1.5
+  // times their 22 (O10).
   width: 40px;
+  height: 40px;
   margin-inline-start: auto;
   padding: 0;
 
+  --more-icon: min(1.375rem, 33px);
+
   ion-icon {
-    font-size: 1.375rem;
+    font-size: var(--more-icon);
     color: inherit;
   }
 }

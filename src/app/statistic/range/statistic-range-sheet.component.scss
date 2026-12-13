@@ -1,0 +1,12 @@
+// Close stands at the end, so the title starts at the edge of the content.
+:host ion-toolbar.bq-head--sheet ion-title {
+  padding-inline-start: var(--bq-gutter);
+}
+
+app-choice-rows {
+  margin-block: var(--bq-space-2) var(--bq-space-3);
+}
+
+ion-list.custom {
+  margin-block-end: var(--bq-space-4);
+}

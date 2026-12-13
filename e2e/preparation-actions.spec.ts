@@ -1,7 +1,11 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, NO_BEAN_FILTER } from './support/beans';
+import {
+  answerDeleteQuestion,
+  dialogsClosed,
+  NO_BEAN_FILTER,
+} from './support/beans';
 import { localDateTime } from './support/local-time';
 import {
   createPreparationDataSet,
@@ -214,7 +218,7 @@ test('"Duplicate" opens a copy without machine and photos, which "Save" adds wit
   );
 });
 
-test('a method without brews is deleted without a question once Undo is gone', async ({
+test('a method without brews is deleted after the plain question once Undo is gone', async ({
   page,
 }) => {
   const data = createPreparationDataSet();
@@ -222,8 +226,13 @@ test('a method without brews is deleted without a question once Undo is gone', a
   const jebena = seededPreparation(data, PREPARATIONS.jebena);
 
   await preparationAction(page, PREPARATIONS.jebena, 'Delete');
+  await answerDeleteQuestion(page, PREPARATIONS.jebena, 'No');
+  await expect
+    .poll(() => preparationNames(page))
+    .toContain(PREPARATIONS.jebena);
 
-  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await preparationAction(page, PREPARATIONS.jebena, 'Delete');
+  await answerDeleteQuestion(page, PREPARATIONS.jebena, 'Yes');
   await expect(toast(page, `“${PREPARATIONS.jebena}” deleted`)).toBeVisible();
   await expect
     .poll(() => preparationNames(page))
@@ -254,6 +263,7 @@ test('Undo keeps a method that was to be deleted', async ({ page }) => {
   await startWithPreparations(page, data);
 
   await preparationAction(page, PREPARATIONS.jebena, 'Delete');
+  await answerDeleteQuestion(page, PREPARATIONS.jebena, 'Yes');
   await toastButton(page, `“${PREPARATIONS.jebena}” deleted`, 'Undo').click();
 
   await expect
@@ -380,6 +390,10 @@ test('a machine is connected in a wizard and stored only at Done', async ({
         )?.connectedPreparationDevice,
     )
     .toMatchObject({ type: 'GAGGIUINO', url: 'http://192.168.1.20' });
+  // Done leads on to the page of the machine, where its settings are.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Gaggiuino' }),
+  ).toBeVisible();
   // A machine that only imports turns on nothing for the scale.
   const [settings] =
     (await readStoredValue<Record<string, unknown>[]>(page, 'SETTINGS')) ?? [];

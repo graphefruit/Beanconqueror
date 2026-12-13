@@ -8,6 +8,8 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { SanremoProfileLinks } from '../../../app/sanremo/sanremo-profile-links.service';
 import { Settings } from '../../../classes/settings/settings';
+import IntentHandlerTracking from '../../../data/tracking/intentHandlerTracking';
+import QR_TRACKING from '../../../data/tracking/qrTracking';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import type { IHandoffEnvelope } from '../../../interfaces/brew/IHandoff';
 import {
@@ -674,6 +676,75 @@ describe('IntentHandlerService', () => {
 
       expect(sanremoLinks.open).toHaveBeenCalledOnceWith(LINK);
       expect(JSON.stringify(uiLog.log.calls.allArgs())).not.toContain('WU1SMQ');
+    });
+  });
+
+  describe('the bean of a roaster code', () => {
+    const BEAN = { error: null } as never;
+
+    it('opens the loaded bean to be added', async () => {
+      serverCommunicationService.getBeanInformation.and.resolveTo({
+        ok: true,
+        bean: BEAN,
+      });
+      uiBeanHelper.addScannedQRBean.and.resolveTo();
+
+      await service.addBeanFromServer('ROASTER1');
+
+      expect(uiAlert.showLoadingSpinner.calls.count()).toBe(1);
+      expect(uiBeanHelper.addScannedQRBean.calls.allArgs()).toEqual([[BEAN]]);
+      expect(uiAlert.showMessage.calls.count()).toBe(0);
+    });
+
+    it('tracks and tells when it does not load', async () => {
+      serverCommunicationService.getBeanInformation.and.resolveTo({
+        ok: false,
+        reason: 'offline',
+      });
+
+      await service.addBeanFromServer('ROASTER1');
+
+      expect(uiAnalytics.trackEvent.calls.allArgs()).toEqual([
+        [
+          IntentHandlerTracking.TITLE,
+          IntentHandlerTracking.ACTIONS.IMPORT_ROASTER_BEAN,
+          'ROASTER1',
+        ],
+        [QR_TRACKING.TITLE, QR_TRACKING.ACTIONS.SCAN_FAILED],
+      ]);
+      expect(uiAlert.hideLoadingSpinner.calls.any()).toBeTrue();
+      expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+        ['QR.SERVER.ERROR_OCCURED', 'ERROR_OCCURED', undefined, true],
+      ]);
+    });
+
+    it('tells when the roaster has not approved the bean yet', async () => {
+      serverCommunicationService.getBeanInformation.and.resolveTo({
+        ok: false,
+        reason: 'notApproved',
+      });
+
+      await service.addBeanFromServer('ROASTER1');
+
+      expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+        ['QR.SERVER.BEAN_NOT_APPROVED', 'ERROR_OCCURED', undefined, true],
+      ]);
+    });
+
+    it('tells when the loaded bean cannot be opened', async () => {
+      serverCommunicationService.getBeanInformation.and.resolveTo({
+        ok: true,
+        bean: BEAN,
+      });
+      uiBeanHelper.addScannedQRBean.and.rejectWith(new Error('map'));
+
+      await service.addBeanFromServer('ROASTER1');
+
+      expect(uiAnalytics.trackEvent.calls.allArgs()).toContain([
+        QR_TRACKING.TITLE,
+        QR_TRACKING.ACTIONS.SCAN_FAILED,
+      ]);
+      expect(uiAlert.showMessage.calls.count()).toBe(1);
     });
   });
 

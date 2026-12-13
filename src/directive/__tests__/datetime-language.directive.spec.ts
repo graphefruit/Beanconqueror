@@ -1,7 +1,7 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { DatetimeLanguageDirective } from '../datetime-language.directive';
 
@@ -32,7 +32,8 @@ describe('DatetimeLanguageDirective', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
     });
     TestBed.overrideDirective(DatetimeLanguageDirective, {
       set: { selector: 'test-datetime' },

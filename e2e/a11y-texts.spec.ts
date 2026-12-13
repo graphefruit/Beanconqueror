@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { beanCards } from './support/beans';
 import { seedDatabase } from './support/seed';
 import { settingsPage } from './support/settings';
+import { statisticScreen } from './support/statistics';
 import { readStoredValue } from './support/stored-values';
 import { generateDataSet } from './support/synthetic-data';
 import { mainTabName, startsWith, text, type Language } from './support/texts';
@@ -198,7 +199,8 @@ for (const language of ['en', 'de'] as const) {
         message,
       );
       const close = toast.getByRole('button', { name: t('CLOSE') });
-      await expect(close).toHaveText('X');
+      // The close symbol, not a letter X (V5 4 #13).
+      await expect(close).toHaveText('');
       await close.click();
       await expect(toast).toHaveCount(0);
     });
@@ -208,8 +210,12 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       await openFromProfile(page, language, 'NAV_STATISTICS');
-      // The host takes the tap; Playwright would wait for the inner tab.
-      await page.locator('ion-segment-button[value="CUSTOM"]').click();
+      await statisticScreen(page, 'overview')
+        .getByRole('button', { name: startsWith(t('STATISTIC_RANGE')) })
+        .click();
+      await statisticScreen(page, 'period sheet')
+        .getByRole('radio', { name: startsWith(t('STATISTIC_RANGE_CUSTOM')) })
+        .click();
       await visible(page.locator('ion-datetime-button')).first().click();
 
       const calendar = visible(page.locator('ion-datetime'));

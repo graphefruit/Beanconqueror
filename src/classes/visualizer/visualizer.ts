@@ -47,6 +47,10 @@ export class Visualizer implements IVisualizer {
     // rest would name the brew and the device, and a copy keeps the brew
     // itself from being changed through the upload data.
     this.brew.config = { unix_timestamp: brew.config.unix_timestamp };
+    // Visualizer keeps name and empty weight of the vessel with the brew.
+    const vessel = brew instanceof Brew ? brew.getVessel() : undefined;
+    this.brew.vessel_name = vessel?.name ?? '';
+    this.brew.vessel_weight = vessel?.weight ?? 0;
   }
   public mapBean(bean: Bean) {
     Object.keys(this.bean).map((_key) => {

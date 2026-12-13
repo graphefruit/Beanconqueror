@@ -46,12 +46,12 @@ describe('AddButtonComponent', () => {
     expect(fixture.componentInstance.pressed).toBe(1);
   });
 
-  it('floats 56 square with corners of 16 in the bottom end corner', () => {
+  it('floats round, 56 wide, in the bottom end corner (V5 T4)', () => {
     const button = host().querySelector('button');
     const style = getComputedStyle(button);
     expect(style.width).toBe('56px');
     expect(style.height).toBe('56px');
-    expect(style.borderRadius).toBe('16px');
+    expect(style.borderRadius).toBe('50%');
     expect(getComputedStyle(host()).position).toBe('fixed');
   });
 

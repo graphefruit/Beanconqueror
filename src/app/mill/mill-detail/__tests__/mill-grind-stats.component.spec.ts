@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Mill } from '../../../../classes/mill/mill';
@@ -56,8 +56,9 @@ describe('MillGrindStatsComponent', () => {
       .createSpy('showAssociatedBrews')
       .and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [MillGrindStatsComponent, TranslateModule.forRoot()],
+      imports: [MillGrindStatsComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => brews } },
         {

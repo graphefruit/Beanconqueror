@@ -29,7 +29,7 @@ function addBrew(page: Page) {
   });
 }
 
-test('the add button floats at the bottom right above the tab bar', async ({
+test('the add button floats 16 from the bottom right above the tab bar', async ({
   page,
 }) => {
   await startWithFirstBrew(page);
@@ -41,9 +41,9 @@ test('the add button floats at the bottom right above the tab bar', async ({
   const viewport = page.viewportSize()!;
   expect(button.width).toBeGreaterThanOrEqual(44);
   expect(button.height).toBeGreaterThanOrEqual(44);
-  expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
-  expect(button.x).toBeGreaterThan(viewport.width / 2);
-  expect(button.x + button.width).toBeLessThanOrEqual(viewport.width);
+  // 16 from the end edge and above the tab bar, as on every list (V5 T4).
+  expect(bar.y - (button.y + button.height)).toBeCloseTo(16, 0);
+  expect(viewport.width - (button.x + button.width)).toBeCloseTo(16, 0);
 
   await addBrew(page).click();
   await expect(

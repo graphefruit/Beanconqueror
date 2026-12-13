@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -33,8 +33,9 @@ describe('BrewFieldListComponent', () => {
     });
     changes = 0;
     TestBed.configureTestingModule({
-      imports: [BrewFieldListComponent, TranslateModule.forRoot()],
+      imports: [BrewFieldListComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: PreparationCommands, useValue: { saveCustomParameters } },
         {
@@ -84,7 +85,7 @@ describe('BrewFieldListComponent', () => {
 
   const items = (fixture: ComponentFixture<unknown>) => [
     ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-      'ion-list.fields ion-item',
+      'ion-list.toggle-rows ion-item',
     ),
   ];
 
@@ -114,7 +115,9 @@ describe('BrewFieldListComponent', () => {
       `Felder ${inForm} von 25 im Formular`,
     );
     expect(
-      element.querySelector('ion-list.fields')?.getAttribute('aria-labelledby'),
+      element
+        .querySelector('ion-list.toggle-rows')
+        ?.getAttribute('aria-labelledby'),
     ).toBe(head?.id);
   });
 

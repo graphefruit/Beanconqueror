@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { cloneDeep } from 'lodash';
 
 import { Bean } from '../../../classes/bean/bean';
@@ -19,27 +19,31 @@ import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { ISettings } from '../../../interfaces/settings/iSettings';
+import type { ServerBean } from '../../../models/bean/serverBean';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
-import { AppleIntelligenceAIBeanImportService } from '../../../services/aiBeanImport/apple-intelligence-ai-bean-import.service';
 import { CloudAIBeanImportService } from '../../../services/aiBeanImport/cloud-ai-bean-import.service';
+import { OnDeviceAIBeanImportService } from '../../../services/aiBeanImport/on-device-ai-bean-import.service';
 import { IntentHandlerService } from '../../../services/intentHandler/intent-handler.service';
-import { NfcService } from '../../../services/nfcService/nfc-service.service';
-import { QrScannerService } from '../../../services/qrScanner/qr-scanner.service';
+import { NFC_PORT } from '../../../services/ports/nfc-port';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
-import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { DeepReadonly, toPlainData } from '../../../stores/core/read-only';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { FakeNfcPort } from '../../../test-utils/fake-nfc-port';
 import { BeanMenu } from '../bean-menu';
+import {
+  BeanScanComponent,
+  BeanScanResult,
+} from '../bean-scan/bean-scan.component';
 import { BeansPage } from '../beans.page';
 
 const FROZEN = '2025-08-13T08:00:00.000Z';
@@ -75,6 +79,13 @@ describe('BeansPage', () => {
   let toast: jasmine.SpyObj<UIToast>;
   let helper: jasmine.SpyObj<UIBeanHelper>;
   let announce: jasmine.Spy;
+  let nfc: FakeNfcPort;
+  let trackEvent: jasmine.Spy;
+  let intentHandler: {
+    handleQRCodeLink: jasmine.Spy;
+    openLink: jasmine.Spy;
+    addRoasterBean: jasmine.Spy;
+  };
   let fixture: ComponentFixture<BeansPage>;
 
   beforeEach(() => {
@@ -109,12 +120,20 @@ describe('BeansPage', () => {
     ]);
     helper.addBean.and.resolveTo();
     announce = jasmine.createSpy('announce');
+    nfc = new FakeNfcPort();
+    nfc.current = 'none';
+    trackEvent = jasmine.createSpy('trackEvent');
+    intentHandler = {
+      handleQRCodeLink: jasmine.createSpy('handleQRCodeLink').and.resolveTo(),
+      openLink: jasmine.createSpy('openLink'),
+      addRoasterBean: jasmine.createSpy('addRoasterBean').and.resolveTo(),
+    };
     const byUuid = computed(
       () => new Map(entries().map((bean) => [bean.config.uuid, bean])),
     );
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideRouter([]),
         { provide: BeanStore, useValue: { entries, byUuid } },
         { provide: SettingsStore, useValue: { settings, update } },
@@ -133,15 +152,20 @@ describe('BeansPage', () => {
         },
         { provide: ReducedMotion, useValue: { on: signal(false) } },
         { provide: Announcer, useValue: { announce } },
+        { provide: NFC_PORT, useValue: nfc },
+        { provide: UIAnalytics, useValue: { trackEvent } },
+        { provide: IntentHandlerService, useValue: intentHandler },
+        {
+          provide: UILog,
+          useValue: {
+            log: () => undefined,
+            warn: () => undefined,
+            error: () => undefined,
+          },
+        },
         ...[
-          UILog,
-          UIAnalytics,
-          QrScannerService,
-          IntentHandlerService,
           ModalController,
-          NfcService,
-          UIImage,
-          AppleIntelligenceAIBeanImportService,
+          OnDeviceAIBeanImportService,
           CloudAIBeanImportService,
           UIAlert,
           UIFileHelper,
@@ -424,5 +448,128 @@ describe('BeansPage', () => {
   it('adds a bean with the "+"', async () => {
     await page().add();
     expect(helper.addBean.calls.count()).toBe(1);
+  });
+
+  describe('"Scan pack"', () => {
+    const LINK = 'https://beanconqueror.com/?qr=e7ada0a6';
+
+    async function enter(): Promise<ComponentFixture<BeansPage>> {
+      const entered = TestBed.createComponent(BeansPage);
+      entered.autoDetectChanges();
+      await entered.whenStable();
+      return entered;
+    }
+
+    async function scanEnding(result: BeanScanResult | undefined) {
+      const open = spyOn(BeanScanComponent, 'open').and.resolveTo(result);
+      const fixture = await enter();
+      await fixture.componentInstance.scan();
+      return { open, page: fixture.componentInstance };
+    }
+
+    it('names NFC only where the device reads tags', async () => {
+      const fixture = await enter();
+      expect(fixture.componentInstance.scanLabel()).toBe('SCAN_PACK_CAMERA');
+
+      nfc.current = 'off';
+      const withNfc = await enter();
+      expect(withNfc.componentInstance.scanLabel()).toBe(
+        'SCAN_PACK_CAMERA_NFC',
+      );
+    });
+
+    it('opens the camera page and loads a scanned code as before, tracked as before', async () => {
+      const { open } = await scanEnding({ kind: 'scanned', link: LINK });
+
+      expect(open).toHaveBeenCalledOnceWith(jasmine.anything(), {
+        aiImport: false,
+      });
+      expect(trackEvent).toHaveBeenCalledWith('QR', 'SCANNED_LINK', LINK);
+      expect(intentHandler.handleQRCodeLink).toHaveBeenCalledOnceWith(LINK);
+    });
+
+    it('loads a typed code without tracking its content', async () => {
+      await scanEnding({ kind: 'typed', link: LINK });
+
+      expect(intentHandler.handleQRCodeLink).toHaveBeenCalledOnceWith(LINK);
+      expect(trackEvent).not.toHaveBeenCalledWith(
+        jasmine.anything(),
+        jasmine.anything(),
+        LINK,
+      );
+    });
+
+    it('opens the link of a tag like a tag held to the closed app', async () => {
+      const tagLink = 'https://beanconqueror.com/app/nfc/#3E95E1/START_BREW';
+      await scanEnding({ kind: 'tag', link: tagLink });
+
+      expect(intentHandler.openLink).toHaveBeenCalledOnceWith(tagLink);
+      expect(trackEvent).toHaveBeenCalledWith('BEAN', 'NFC_SCAN');
+      expect(intentHandler.handleQRCodeLink).not.toHaveBeenCalled();
+    });
+
+    it('opens the roaster bean the page loaded, tracked as before', async () => {
+      const bean = { error: null } as unknown as ServerBean;
+
+      await scanEnding({ kind: 'scanned', link: LINK, bean });
+
+      expect(trackEvent).toHaveBeenCalledWith('QR', 'SCANNED_LINK', LINK);
+      expect(intentHandler.addRoasterBean).toHaveBeenCalledOnceWith(bean);
+      expect(intentHandler.handleQRCodeLink).not.toHaveBeenCalled();
+    });
+
+    it('opens the roaster bean of a tag the page loaded', async () => {
+      const bean = { error: null } as unknown as ServerBean;
+
+      await scanEnding({ kind: 'tag', link: LINK, bean });
+
+      expect(trackEvent).toHaveBeenCalledWith('BEAN', 'NFC_SCAN');
+      expect(intentHandler.addRoasterBean).toHaveBeenCalledOnceWith(bean);
+      expect(intentHandler.openLink).not.toHaveBeenCalled();
+    });
+
+    it('adds a bean by hand from a code that loads none', async () => {
+      const addBean = jasmine.createSpy('addBean').and.resolveTo();
+      Object.assign(TestBed.inject(UIBeanHelper), { addBean });
+
+      await scanEnding({ kind: 'manual' });
+
+      expect(addBean).toHaveBeenCalledTimes(1);
+      expect(intentHandler.handleQRCodeLink).not.toHaveBeenCalled();
+    });
+
+    it('starts the AI import with one photo', async () => {
+      const single = spyOn(BeansPage.prototype, 'aiImportBean').and.resolveTo();
+
+      await scanEnding({ kind: 'ai' });
+
+      expect(single).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts the AI import with several photos', async () => {
+      const multi = spyOn(
+        BeansPage.prototype,
+        'aiImportBeanMulti',
+      ).and.resolveTo();
+
+      await scanEnding({ kind: 'aiMulti' });
+
+      expect(multi).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing after Close', async () => {
+      await scanEnding(undefined);
+
+      expect(intentHandler.handleQRCodeLink).not.toHaveBeenCalled();
+      expect(intentHandler.openLink).not.toHaveBeenCalled();
+    });
+
+    it('keeps the list when a code cannot be handled', async () => {
+      intentHandler.handleQRCodeLink.and.rejectWith(new Error('offline'));
+
+      await expectAsync(
+        scanEnding({ kind: 'scanned', link: LINK }),
+      ).toBeResolved();
+    });
   });
 });

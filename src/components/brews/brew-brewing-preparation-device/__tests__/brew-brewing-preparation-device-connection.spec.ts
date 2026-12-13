@@ -77,7 +77,15 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     TestBed.configureTestingModule({
       providers: [
         // The profile screens borrow a connected Sanremo YOU.
-        { provide: SanremoMachines, useValue: { lend: () => () => undefined } },
+        {
+          provide: SanremoMachines,
+          useValue: {
+            hold: (device: SanremoYOUDevice) => ({
+              device,
+              release: () => undefined,
+            }),
+          },
+        },
         { provide: UIAlert, useValue: uiAlert },
         { provide: UILog, useValue: uiLog },
         {

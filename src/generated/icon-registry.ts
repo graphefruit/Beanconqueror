@@ -55,10 +55,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-brew-rating-full.svg',
   },
   {
-    name: 'beanconqueror-brew-ratio',
-    path: 'beanconqueror-brew-ratio.svg',
-  },
-  {
     name: 'beanconqueror-brew',
     path: 'beanconqueror-brew.svg',
   },
@@ -241,10 +237,6 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-pause',
     path: 'beanconqueror-pause.svg',
-  },
-  {
-    name: 'beanconqueror-percentage',
-    path: 'beanconqueror-percentage.svg',
   },
   {
     name: 'beanconqueror-person',
@@ -455,10 +447,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-profitec-logo.svg',
   },
   {
-    name: 'beanconqueror-pure-coffee-water',
-    path: 'beanconqueror-pure-coffee-water.svg',
-  },
-  {
     name: 'beanconqueror-qr-code-button',
     path: 'beanconqueror-qr-code-button.svg',
   },
@@ -523,32 +511,8 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-sort-inactive.svg',
   },
   {
-    name: 'beanconqueror-third-wave-water-classic-light-roast-profile',
-    path: 'beanconqueror-third-wave-water-classic-light-roast-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-cold-brew-profile',
-    path: 'beanconqueror-third-wave-water-cold-brew-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-dark-roast-profile',
-    path: 'beanconqueror-third-wave-water-dark-roast-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-espresso-machine-profile',
-    path: 'beanconqueror-third-wave-water-espresso-machine-profile.svg',
-  },
-  {
     name: 'beanconqueror-third-wave-water-logo',
     path: 'beanconqueror-third-wave-water-logo.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-low-acid-profile',
-    path: 'beanconqueror-third-wave-water-low-acid-profile.svg',
-  },
-  {
-    name: 'beanconqueror-third-wave-water-medium-roast-profile',
-    path: 'beanconqueror-third-wave-water-medium-roast-profile.svg',
   },
   {
     name: 'beanconqueror-unfinish',
@@ -565,6 +529,10 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-water-drop',
     path: 'beanconqueror-water-drop.svg',
+  },
+  {
+    name: 'beanconqueror-water',
+    path: 'beanconqueror-water.svg',
   },
   {
     name: 'beanconqueror-website',

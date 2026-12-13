@@ -6,6 +6,7 @@ import {
   beanListRows,
   beansByName,
   countBySegment,
+  isActiveBean,
   perSegment,
   segmentOf,
 } from '../bean-list-rules';
@@ -40,6 +41,17 @@ describe('bean list rules', () => {
       const bean = Object.assign(new Bean(), fields);
       expect(segmentOf(bean) === 'frozen').toBe(bean.isFrozen());
     }
+  });
+
+  it('takes a bean as available that is neither archived nor frozen, as the list does', () => {
+    expect(isActiveBean(entry('a'))).toBeTrue();
+    expect(
+      isActiveBean(
+        entry('a', { frozenDate: FROZEN_AT, unfrozenDate: THAWED_AT }),
+      ),
+    ).toBeTrue();
+    expect(isActiveBean(entry('a', { frozenDate: FROZEN_AT }))).toBeFalse();
+    expect(isActiveBean(entry('a', { finished: true }))).toBeFalse();
   });
 
   it('counts the beans of each tab', () => {

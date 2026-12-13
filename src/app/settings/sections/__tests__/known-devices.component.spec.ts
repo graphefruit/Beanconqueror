@@ -7,7 +7,10 @@ import { AlertController, AlertOptions } from '@ionic/angular';
 import { BluetoothTypes } from '../../../../classes/devices';
 import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBluetoothDevice';
 import { UIToast } from '../../../../services/uiToast';
-import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
+import {
+  FakePressure,
+  FakeScale,
+} from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { KnownDeviceRow } from '../../../../stores/settings/known-device-rules';
 import {
@@ -193,7 +196,7 @@ describe('KnownDevicesComponent', () => {
       },
       ['android'],
     );
-    TestBed.inject(DeviceState).setPressureDevice(new FakePressure());
+    TestBed.inject(DeviceState).setPressureDevice(new FakePressure('P1'));
     await harness.settle();
 
     expect(rowText(0)).toMatch(
@@ -320,6 +323,35 @@ describe('KnownDevicesComponent', () => {
     ).toEqual(['T1', 'T2', 'P1', 'T9']);
   });
 
+  it('says connected for the one of two scales that is, and asks to disconnect only that one', async () => {
+    const scale = (id: string, name: string) =>
+      known({ id, name, kind: BluetoothTypes.SCALE, type: 'LUNAR' });
+    await show(AllKnownDevicesPage, {
+      scale_id: 'S1',
+      scale_type: 'LUNAR',
+      scale_setups: [
+        { id: 'S1', role: 'all' },
+        { id: 'S2', role: 'espresso' },
+      ],
+      known_bluetooth_devices: [scale('S1', 'LUNAR-1'), scale('S2', 'LUNAR-2')],
+    });
+    TestBed.inject(DeviceState).setScale(new FakeScale('S2'));
+    await harness.settle();
+    harness.showConfirm.and.resolveTo('NO');
+
+    expect(rowText(0)).toMatch(/^LUNAR-1, LUNAR not connected, /);
+    expect(rowText(1)).toMatch(/^LUNAR-2, LUNAR connected, /);
+
+    await tap(button(0, 'forget'));
+    expect(harness.showConfirm.calls.mostRecent().args[0]).toBe(
+      'KNOWN_DEVICES.FORGET_QUESTION',
+    );
+    await tap(button(1, 'forget'));
+    expect(harness.showConfirm.calls.mostRecent().args[0]).toBe(
+      'KNOWN_DEVICES.FORGET_ACTIVE_QUESTION',
+    );
+  });
+
   it('puts focus on the note that none is left when the last known device is forgotten', async () => {
     await show(AllKnownDevicesPage, {
       known_bluetooth_devices: [THERMOMETERS[0]],
@@ -334,7 +366,7 @@ describe('KnownDevicesComponent', () => {
     expect(document.activeElement).toBe(note);
   });
 
-  it('forgets the thermometer in use that is offline: disconnected by its id, cleared and gone from the list', async () => {
+  it('forgets the thermometer in use that is offline without saying it is disconnected: disconnected by its id, cleared and gone from the list', async () => {
     await show(TemperatureDeviceComponent, {
       temperature_id: 'T1',
       temperature_type: 'MEATER',
@@ -350,7 +382,7 @@ describe('KnownDevicesComponent', () => {
     await until(() => harness.bluetooth.disconnectById.calls.any());
 
     expect(harness.showConfirm.calls.mostRecent().args[0]).toBe(
-      'KNOWN_DEVICES.FORGET_ACTIVE_QUESTION',
+      'KNOWN_DEVICES.FORGET_QUESTION',
     );
     // Stops the native connecting that still waits for it.
     expect(harness.bluetooth.disconnectById.calls.allArgs()).toEqual([['T1']]);
@@ -377,7 +409,7 @@ describe('KnownDevicesComponent', () => {
       pressure_type: 'POPSICLE',
       known_bluetooth_devices: THERMOMETERS,
     });
-    harness.bluetooth.getPressureDevice.and.returnValue(new FakePressure());
+    harness.bluetooth.getPressureDevice.and.returnValue(new FakePressure('P1'));
     harness.bluetooth.disconnectPressureDevice.and.resolveTo(false);
 
     await devices().forget(shownRows()[0], 0);
@@ -399,7 +431,7 @@ describe('KnownDevicesComponent', () => {
       pressure_type: 'POPSICLE',
       known_bluetooth_devices: THERMOMETERS,
     });
-    harness.bluetooth.getPressureDevice.and.returnValue(new FakePressure());
+    harness.bluetooth.getPressureDevice.and.returnValue(new FakePressure('P1'));
 
     await devices().forget(shownRows()[0], 0);
 

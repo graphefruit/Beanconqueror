@@ -1,0 +1,95 @@
+// Measures of the concept (V5 T11): the choice under its caption, the
+// numbers of General in two columns, one per row at large text.
+:host {
+  display: block;
+  padding-block-end: var(--bq-space-8);
+  container-type: inline-size;
+}
+
+// The period follows the large title as closely as on the overview.
+:host > app-statistic-range-row:first-child {
+  margin-block-start: 0;
+}
+
+.which {
+  margin: var(--bq-space-2) var(--bq-gutter) var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+ion-list.stock {
+  margin-block-start: var(--bq-space-3);
+}
+
+.stock-value {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.values {
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  padding: var(--bq-space-3) var(--bq-card-pad);
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--bq-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bq-text-gap);
+    min-width: 0;
+  }
+}
+
+.value-label {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+.value {
+  font-size: var(--bq-type-lead);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  margin: var(--bq-space-6) var(--bq-gutter) 0;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+  color: var(--bq-text-secondary);
+  text-align: center;
+}
+
+ion-list.customize {
+  margin-block-start: var(--bq-space-4);
+}
+
+@container (max-width: 18em) {
+  .values ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Where the choice turns from a pill into rows (choice-rows, 16em), its
+// caption heads them as the caption of a group.
+@container (width < 16em) {
+  .which {
+    font-weight: 600;
+  }
+}

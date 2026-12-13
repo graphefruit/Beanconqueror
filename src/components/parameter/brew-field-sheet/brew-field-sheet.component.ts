@@ -27,10 +27,8 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import { CARD_FIELD_MAX } from '../../../stores/core/card-field-rules';
-import {
-  ReorderButtonsComponent,
-  ReorderMove,
-} from '../../reorder-buttons/reorder-buttons.component';
+import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
+import { MoveGroupComponent } from '../../ui/move-group/move-group.component';
 import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.component';
 
 /**
@@ -55,7 +53,7 @@ import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.comp
     IonList,
     IonItem,
     IonToggle,
-    ReorderButtonsComponent,
+    MoveGroupComponent,
   ],
   host: { class: 'bq-page' },
   templateUrl: './brew-field-sheet.component.html',

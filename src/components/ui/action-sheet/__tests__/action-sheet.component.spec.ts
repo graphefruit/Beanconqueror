@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   ActionSheetComponent,
@@ -54,9 +54,7 @@ describe('ActionSheetComponent', () => {
   }
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-    });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       DETAIL: 'Details',
@@ -89,21 +87,35 @@ describe('ActionSheetComponent', () => {
     );
   });
 
-  it('shows a line under the name only where one is given', () => {
+  it('shows no line below the title unless it is given', async () => {
     expect(element.querySelector('.subtitle')).toBeNull();
-    fixture.componentRef.setInput('subtitle', 'Sa., 6. Dez. · 8:14');
+
+    fixture.componentRef.setInput('subtitle', ['238 g', '312 Brühungen']);
+    fixture.componentRef.setInput('subtitleSaid', '238 Gramm, 312 Brühungen');
     fixture.detectChanges();
-    expect(element.querySelector('.subtitle').textContent.trim()).toBe(
-      'Sa., 6. Dez. · 8:14',
+    await fixture.whenStable();
+
+    // In the head, right below the title.
+    const line = element.querySelector('app-sheet-head h1 + .subtitle');
+    expect(
+      [...line.querySelectorAll('[aria-hidden="true"] .part')].map(
+        (part) => part.textContent,
+      ),
+    ).toEqual(['238 g', '312 Brühungen']);
+    expect(line.querySelector('.visually-hidden').textContent).toBe(
+      '238 Gramm, 312 Brühungen',
     );
   });
 
   it('shows the entries in their groups, deleting last as a danger', () => {
     const menu = element.querySelector('[role="menu"]');
     expect(menu.getAttribute('aria-label')).toBe('Comandante C40');
+    // The name of an entry: a pause between word and count, said only.
     const shown = [...element.querySelectorAll('[role="group"]')].map((group) =>
-      [...group.querySelectorAll('[role="menuitem"]')].map((entry) =>
-        entry.textContent.replace(/\s+/g, ' ').trim(),
+      [...group.querySelectorAll('[role="menuitem"]')].map(
+        (entry) =>
+          entry.getAttribute('aria-label') ??
+          entry.textContent.replace(/\s+/g, ' ').trim(),
       ),
     );
     expect(shown).toEqual([
@@ -181,9 +193,16 @@ describe('ActionSheetComponent.pick', () => {
     heading.tabIndex = -1;
     element.appendChild(heading);
     document.body.appendChild(element);
+    // Ionic gives the role of the dialog to a wrapper in its shadow root.
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.appendChild(document.createElement('slot'));
+    element.attachShadow({ mode: 'open' }).appendChild(dialog);
     return {
       element,
       heading,
+      dialog,
+      shadowRoot: element.shadowRoot,
       present: jasmine.createSpy('present').and.resolveTo(),
       onWillDismiss: jasmine.createSpy('onWillDismiss').and.resolveTo({ role }),
       querySelector: (selector: string) => element.querySelector(selector),
@@ -221,10 +240,38 @@ describe('ActionSheetComponent.pick', () => {
     expect(options.breakpoints).toEqual([0, 1]);
     expect(options.initialBreakpoint).toBe(1);
     expect(options.htmlAttributes).toEqual({ 'aria-label': 'Niche Zero' });
+    expect(modal.dialog.hasAttribute('aria-description')).toBeFalse();
     expect(options.componentProps).toEqual({
       title: 'Niche Zero',
-      subtitle: '',
       groups: jasmine.anything(),
+    });
+  });
+
+  it('names the dialog by its title and describes it by the line below', async () => {
+    const modal = fakeModal('EDIT');
+    const modals = jasmine.createSpyObj<ModalController>('ModalController', {
+      create: Promise.resolve(modal as unknown as HTMLIonModalElement),
+    });
+
+    await ActionSheetComponent.pick(modals, {
+      id: 'vessel-actions',
+      title: 'Hario-Kanne',
+      subtitle: ['238 g', '312 Brühungen'],
+      subtitleSaid: '238 Gramm, 312 Brühungen',
+      groups: signal(GROUPS),
+      tablet: false,
+    });
+
+    const options = modals.create.calls.mostRecent().args[0];
+    expect(options.htmlAttributes).toEqual({ 'aria-label': 'Hario-Kanne' });
+    expect(modal.dialog.getAttribute('aria-description')).toBe(
+      '238 Gramm, 312 Brühungen',
+    );
+    expect(options.componentProps).toEqual({
+      title: 'Hario-Kanne',
+      groups: jasmine.anything(),
+      subtitle: ['238 g', '312 Brühungen'],
+      subtitleSaid: '238 Gramm, 312 Brühungen',
     });
   });
 

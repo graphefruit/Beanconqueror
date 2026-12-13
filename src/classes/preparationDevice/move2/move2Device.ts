@@ -331,7 +331,7 @@ export class Move2Device extends BluetoothPreparationDevice {
         this.notificationAttached = true;
         const pressureData = new Uint8Array(_data);
         const val = (pressureData[0] << 8) + pressureData[1];
-        let actualPressure: any = 0;
+        let actualPressure: number;
         if (val >= 0x8000) {
           //Negative value
           actualPressure = -1 * (0xffff - val + 1);

@@ -2,6 +2,12 @@ ion-content > ion-list.bq-rows:first-child {
   margin-top: var(--bq-space-3);
 }
 
+// Below the search as on the list pages (V4 2.1).
+.search + ion-list.bq-rows,
+.none + ion-list.bq-rows {
+  margin-top: var(--bq-space-2);
+}
+
 ion-list.archive {
   margin-top: var(--bq-space-3);
 }
