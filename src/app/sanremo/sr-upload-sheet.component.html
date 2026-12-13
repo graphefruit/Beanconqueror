@@ -1,15 +1,8 @@
-<ion-header class="ion-no-border">
-  <ion-toolbar class="sr-sheet-head">
-    @if (!running()) {
-      <ion-buttons slot="start">
-        <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close($event.target)">
-          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-        </ion-button>
-      </ion-buttons>
-    }
-    <h1 class="sr-sheet-title" [class.alone]="running()">{{ title() }}</h1>
-  </ion-toolbar>
-</ion-header>
+<app-sheet-head
+  [title]="title()"
+  [closable]="!running()"
+  (closed)="close($event)"
+/>
 <ion-content>
   <div class="sr-body">
     @switch (phase().kind) {

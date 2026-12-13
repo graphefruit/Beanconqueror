@@ -9,22 +9,16 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonDatetime,
   IonDatetimeButton,
   IonFooter,
-  IonHeader,
-  IonIcon,
   IonItem,
   IonList,
   IonPopover,
   IonRadio,
   IonRadioGroup,
-  IonToolbar,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -32,6 +26,7 @@ import {
   SanremoSchedulerEnd,
   SanremoSchedulerSlot,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
+import { SheetHeadComponent } from '../../../../components/ui/sheet-head/sheet-head.component';
 import { DatetimeButtonLabelDirective } from '../../../../directive/datetime-button-label.directive';
 import { DatetimeLanguageDirective } from '../../../../directive/datetime-language.directive';
 import { appLanguage } from '../../../../services/i18n/app-language';
@@ -51,48 +46,30 @@ import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
     DatetimeButtonLabelDirective,
     DatetimeLanguageDirective,
     IonButton,
-    IonButtons,
     IonContent,
     IonDatetime,
     IonDatetimeButton,
     IonFooter,
-    IonHeader,
-    IonIcon,
     IonItem,
     IonList,
     IonPopover,
     IonRadio,
     IonRadioGroup,
-    IonToolbar,
   ],
   styleUrls: [
     '../../../sanremo/sr-sheet.scss',
     './sanremo-window-sheet.component.scss',
   ],
   template: `
-    <ion-header class="ion-no-border">
-      <ion-toolbar class="sr-sheet-head">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target)"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <h1 class="sr-sheet-title">
-          {{ 'SANREMO_MACHINE_WINDOW_TITLE' | translate: { slot: slot() } }}
-        </h1>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="'SANREMO_MACHINE_WINDOW_TITLE' | translate: { slot: slot() }"
+      (closed)="close($event)"
+    />
     <ion-content>
       <div class="sr-body">
         <ion-list class="bq-rows" inset>
@@ -233,10 +210,6 @@ export class SanremoWindowSheetComponent {
       on: (this.days() & (1 << index)) !== 0,
     }));
   });
-
-  public constructor() {
-    addIcons({ closeOutline });
-  }
 
   /** "07:30" from the value of ion-datetime, which may carry a date before the time. */
   protected timeOf(value: string | string[] | null | undefined): string {

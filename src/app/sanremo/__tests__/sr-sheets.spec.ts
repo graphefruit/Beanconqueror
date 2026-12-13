@@ -42,8 +42,8 @@ async function render<T>(component: Type<T>, inputs: Record<string, unknown>) {
 
 /** A button by its text; "Close" is the icon button in the head. */
 function buttons(element: HTMLElement, text: string): HTMLElement {
-  if (text === 'Close' && element.querySelector('ion-buttons ion-button')) {
-    return element.querySelector<HTMLElement>('ion-buttons ion-button');
+  if (text === 'Close') {
+    return element.querySelector<HTMLElement>('app-sheet-head button.close');
   }
   return [
     ...element.querySelectorAll<HTMLElement>('ion-button, button, ion-item'),
@@ -68,6 +68,55 @@ describe('Sanremo profile sheets', () => {
     share.shareLink.calls.reset();
     share.shareFile.calls.reset();
     dismiss = dismissed;
+  });
+
+  describe('heads', () => {
+    const heads: [string, Type<unknown>, Record<string, unknown>, string][] = [
+      [
+        'question',
+        SrConfirmSheetComponent,
+        { title: 'Overwrite P1?', text: 'x', confirm: 'Overwrite' },
+        'Overwrite P1?',
+      ],
+      ['end condition', SrExitSheetComponent, {}, 'End condition'],
+      [
+        'profile from a link',
+        SrImportSheetComponent,
+        { reading: { ok: false, error: 'CHECKSUM' }, language: 'en' },
+        'Link damaged',
+      ],
+      ['share', SrShareSheetComponent, { recipe: RECIPE }, 'Share profile'],
+      [
+        'value',
+        SrValueSheetComponent,
+        { title: 'Name', field: { kind: 'text', value: 'A', maxLength: 9 } },
+        'Name',
+      ],
+      [
+        'stage',
+        SrStageSheetComponent,
+        {
+          stage: sanremoTestProfile().stages[0],
+          index: 0,
+          count: 2,
+          language: 'en',
+        },
+        'Stage 1',
+      ],
+    ];
+
+    for (const [name, component, inputs, title] of heads) {
+      it(`gives the ${name} sheet its title as heading and closes it on ✕ without an answer`, async () => {
+        const { element } = await render(component, inputs);
+
+        expect(textOf(element.querySelector('app-sheet-head h1'))).toBe(title);
+        expect(element.querySelector('ion-header')).toBeNull();
+        element
+          .querySelector<HTMLButtonElement>('app-sheet-head button.close')
+          .click();
+        expect(dismiss.calls.allArgs()).toEqual([[undefined, 'cancel']]);
+      });
+    }
   });
 
   describe('the question', () => {

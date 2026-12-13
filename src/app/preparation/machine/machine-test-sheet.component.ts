@@ -7,27 +7,17 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModalToken,
-  IonSpinner,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/angular';
+import { IonContent, IonIcon, IonModalToken, IonSpinner } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   checkmarkOutline,
-  closeOutline,
   ellipseOutline,
   warningOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { appText } from '../../../services/i18n/app-language';
@@ -69,37 +59,13 @@ const STATE_ICONS: Record<Exclude<TestStepState, 'running'>, string> = {
   selector: 'app-machine-test-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [
-    TranslatePipe,
-    IonHeader,
-    IonToolbar,
-    IonButtons,
-    IonButton,
-    IonIcon,
-    IonTitle,
-    IonContent,
-    IonSpinner,
-  ],
+  imports: [SheetHeadComponent, TranslatePipe, IonIcon, IonContent, IonSpinner],
   styleUrl: './machine-test-sheet.component.scss',
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head m-sheet-head">
-        <ion-buttons slot="start">
-          <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{
-            'PREPARATION_MACHINE_TEST_TITLE' | translate: { name: name() }
-          }}</span>
-        </ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="'PREPARATION_MACHINE_TEST_TITLE' | translate: { name: name() }"
+      (closed)="close()"
+    />
     <ion-content>
       <ul [attr.aria-label]="'PREPARATION_MACHINE_TEST_STEPS' | translate">
         @for (step of steps(); track step.key) {
@@ -181,7 +147,6 @@ export class MachineTestSheetComponent {
 
   public constructor() {
     addIcons({
-      closeOutline,
       checkmarkOutline,
       ellipseOutline,
       warningOutline,

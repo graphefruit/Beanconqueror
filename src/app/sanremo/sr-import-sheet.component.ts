@@ -8,21 +8,16 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonFooter,
-  IonHeader,
-  IonIcon,
   IonItem,
   IonLabel,
   IonList,
-  IonToolbar,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { numberText } from '../../stores/core/number-text';
 import { SanremoImport } from '../../stores/sanremo/own-profile-rules';
 import { sanremoProfileProblemKey } from '../../stores/sanremo/profile-rules';
@@ -47,38 +42,19 @@ import { srLine, srText } from './sr-text';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
     SrProfileCurveComponent,
     IonButton,
-    IonButtons,
     IonContent,
     IonFooter,
-    IonHeader,
-    IonIcon,
     IonItem,
     IonLabel,
     IonList,
-    IonToolbar,
   ],
   styleUrl: './sr-sheet.scss',
   template: `
-    <ion-header class="ion-no-border">
-      <ion-toolbar class="sr-sheet-head">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target)"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <h1 class="sr-sheet-title">{{ title() | translate }}</h1>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head [title]="title() | translate" (closed)="close($event)" />
     <ion-content>
       <div class="sr-body">
         @if (preview(); as shown) {
@@ -216,10 +192,6 @@ export class SrImportSheetComponent {
         : sanremoLinkErrorKey(reading.error);
     return `${this.translate.instant(why) as string} ${this.translate.instant('SANREMO_PROFILE_IMPORT_NOTHING_SAVED') as string}`;
   });
-
-  public constructor() {
-    addIcons({ closeOutline });
-  }
 
   /** What saving changes, and what would keep it off the machine. */
   private notes(reading: Extract<SanremoImport, { ok: true }>): string[] {

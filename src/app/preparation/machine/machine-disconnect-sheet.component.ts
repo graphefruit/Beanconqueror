@@ -6,21 +6,13 @@ import {
   input,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModalToken,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/angular';
+import { IonContent, IonIcon, IonModalToken } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmarkOutline, closeOutline } from 'ionicons/icons';
+import { checkmarkOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { MachineLink as Link } from '../../../stores/preparations/preparation-type-rules';
 import { closeMachineSheet } from './machine-sheet';
 
@@ -35,39 +27,15 @@ export type DisconnectAnswer = 'disconnect' | 'forget';
   selector: 'app-machine-disconnect-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [
-    TranslatePipe,
-    IonHeader,
-    IonToolbar,
-    IonButtons,
-    IonButton,
-    IonIcon,
-    IonTitle,
-    IonContent,
-  ],
+  imports: [SheetHeadComponent, TranslatePipe, IonIcon, IonContent],
   styleUrl: './machine-test-sheet.component.scss',
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head m-sheet-head">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="answer()"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{
-            'PREPARATION_MACHINE_DISCONNECT_TITLE' | translate: { name: name() }
-          }}</span>
-        </ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="
+        'PREPARATION_MACHINE_DISCONNECT_TITLE' | translate: { name: name() }
+      "
+      (closed)="answer()"
+    />
     <ion-content>
       <ul>
         @for (key of lines(); track key) {
@@ -116,7 +84,7 @@ export class MachineDisconnectSheetComponent {
   );
 
   public constructor() {
-    addIcons({ closeOutline, checkmarkOutline });
+    addIcons({ checkmarkOutline });
   }
 
   protected answer(answer?: DisconnectAnswer): void {

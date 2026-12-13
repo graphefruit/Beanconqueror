@@ -18,10 +18,8 @@ import { trashOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { PluralKeyPipe } from '../../../pipes/plural-key';
-import {
-  hideSheetHandle,
-  SheetHeadComponent,
-} from '../sheet-head/sheet-head.component';
+import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
+import { closeSheet, openSheet } from '../sheet/open-sheet';
 
 /** The answer chosen; undefined when the sheet was closed. */
 type DeleteChoice = 'archive' | 'delete' | undefined;
@@ -168,22 +166,16 @@ export class DeleteSheetComponent {
       props.titlePlural ?? 'DELETE_SHEET_TITLE',
       props.brews,
     );
-    const modal = await modalController.create({
+    const { data, role } = await openSheet<DeleteChoice>(modalController, {
       component: DeleteSheetComponent,
-      cssClass: 'bq-sheet',
-      ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
-      componentProps: props,
+      props: { ...props },
+      tablet,
       // The title in the head is a heading, not the dialog's name.
-      htmlAttributes: {
-        'aria-label': translate.instant(title, {
-          ...props.params,
-          count: props.brews,
-        }) as string,
-      },
+      label: translate.instant(title, {
+        ...props.params,
+        count: props.brews,
+      }) as string,
     });
-    await modal.present();
-    hideSheetHandle(modal);
-    const { data, role } = await modal.onWillDismiss<DeleteChoice>();
     return role === CHOSEN ? data : undefined;
   }
 
@@ -191,7 +183,6 @@ export class DeleteSheetComponent {
     from: EventTarget | null,
     choice: DeleteChoice,
   ): Promise<void> {
-    const modal = (from as HTMLElement | null)?.closest('ion-modal');
-    await modal?.dismiss(choice, choice ? CHOSEN : 'cancel');
+    await closeSheet(from, choice, choice ? CHOSEN : 'cancel');
   }
 }
