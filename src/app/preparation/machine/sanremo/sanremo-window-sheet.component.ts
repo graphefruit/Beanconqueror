@@ -34,6 +34,7 @@ import {
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
 import { DatetimeButtonLabelDirective } from '../../../../directive/datetime-button-label.directive';
 import { DatetimeLanguageDirective } from '../../../../directive/datetime-language.directive';
+import { languageTag } from '../../../../stores/core/number-text';
 import { clockText } from '../../../../stores/sanremo/sanremo-machine-rules';
 import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
 import { appLanguage } from '../../../sanremo/sr-text';
@@ -221,7 +222,9 @@ export class SanremoWindowSheetComponent {
     const short = (
       this.translate.instant('SANREMO_MACHINE_DAY_NAMES') as string
     ).split(',');
-    const long = new Intl.DateTimeFormat(this.language(), { weekday: 'long' });
+    const long = new Intl.DateTimeFormat(languageTag(this.language()), {
+      weekday: 'long',
+    });
     // 5 January 2026 was a Monday.
     return short.map((name, index) => ({
       index,
