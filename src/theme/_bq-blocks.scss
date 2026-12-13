@@ -618,15 +618,23 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // ── Sheet: ion-modal.bq-sheet (opened by data-backup.component.ts) ────────
-  // As high as its content, at most the screen; an ion-content inside sizes to
-  // its content because --height is auto.
+  // As high as its content, at most 90 % of the screen, so the page above
+  // stays in sight on a small phone; an ion-content inside sizes to its
+  // content because --height is auto. In dark mode a hairline marks its top
+  // edge against the dimmed page.
   ion-modal.bq-sheet {
     --height: auto;
-    --max-height: calc(100% - var(--bq-space-8));
+    --max-height: 90%;
     --background: var(--bq-surface-sheet);
 
     :is(ion-content, ion-toolbar) {
       --background: var(--bq-surface-sheet);
+    }
+
+    // Drawn above the edge: an inset shadow would lie under the head, a
+    // border would add to the height.
+    &::part(content) {
+      box-shadow: var(--bq-sheet-edge);
     }
   }
 
@@ -642,19 +650,19 @@ $bq-page: ':where(.bq-page):is(html *)';
     --max-height: 90%;
   }
 
-  // Tablets: an input sheet is a centred dialog. It opens without
-  // breakpoints there, so it is no .modal-sheet.
-  // Over another modal (e.g. "Enter code" over "Scan pack") Ionic takes the
-  // dimming away; a dialog always dims what lies behind it. Its hairline keeps
-  // its edge where the scrim and the dialog are close (dark mode).
+  // Tablets: an input sheet is a centred dialog. It opens without breakpoints
+  // there, so it is no .modal-sheet. It keeps 32 above and below on a short
+  // screen. Over another modal (e.g. "Enter code" over "Scan pack") Ionic
+  // takes the dimming away; a dialog always dims what lies behind it.
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
     --width: min(480px, calc(100% - 2 * var(--bq-content-gutter)));
-    --max-height: 80%;
+    --max-height: min(90%, calc(100% - 2 * var(--bq-space-8)));
     --backdrop-opacity: var(--ion-backdrop-opacity);
 
-    // A sheet with the shared head keeps the 16 of a phone, not the
-    // edge and reading column of a tablet page.
-    .ion-page:has(> app-sheet-head) {
+    // A sheet keeps the 16 of a phone, not the edge of a tablet page (the
+    // reading column of app.scss leaves sheets out), so its title and content
+    // start at the same edge.
+    .ion-page {
       --bq-gutter: var(--bq-space-4);
       --bq-content-inset: 0px;
     }
@@ -662,7 +670,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     // app.scss squares every modal on wide screens (--border-radius with
     // !important), so the dialog is rounded on its part.
     &::part(content) {
-      border: 1px solid var(--bq-overlay-border);
       border-radius: var(--bq-radius-card);
     }
   }
