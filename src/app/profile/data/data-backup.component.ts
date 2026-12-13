@@ -58,6 +58,7 @@ import {
   BackupContent,
   BrewByWeightMachine,
   hasMachine,
+  importKind,
 } from '../../../stores/settings/backup-rules';
 import {
   backupDay,
@@ -220,12 +221,8 @@ export class DataBackupComponent {
     if (!picked) {
       return;
     }
-    const mode = picked.mimeType.includes('zip')
-      ? 'zip'
-      : picked.mimeType.includes('json')
-        ? 'json'
-        : undefined;
-    if (mode === undefined) {
+    const mode = importKind(picked.name, picked.mimeType);
+    if (mode !== 'zip' && mode !== 'json') {
       await this.uiAlert.showMessage(
         this.translate.instant('INVALID_FILE_FORMAT'),
       );
@@ -477,11 +474,7 @@ export class DataBackupComponent {
     if (!picked) {
       return;
     }
-    if (
-      picked.mimeType.indexOf(
-        'openxmlformats-officedocument.spreadsheetml.sheet',
-      ) <= 0
-    ) {
+    if (importKind(picked.name, picked.mimeType) !== 'xlsx') {
       await this.uiAlert.showMessage(
         this.translate.instant('INVALID_FILE_FORMAT'),
       );
@@ -538,10 +531,7 @@ export class DataBackupComponent {
   }
 
   private async importInBrowser(file: File): Promise<void> {
-    if (
-      file.name.substring(file.name.lastIndexOf('.') + 1).toLowerCase() !==
-      'zip'
-    ) {
+    if (importKind(file.name) !== 'zip') {
       await this.uiAlert.showMessage(
         this.translate.instant('INVALID_FILE_FORMAT'),
       );
