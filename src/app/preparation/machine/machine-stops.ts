@@ -2,9 +2,8 @@ import { inject, Injectable } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateService } from '@ngx-translate/core';
-
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { BaristamodeBrewStore } from '../../../stores/baristamode/baristamode-brew.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -81,7 +80,8 @@ const START_KEYS: Record<
 @Injectable({ providedIn: 'root' })
 export class MachineStops {
   private readonly shots = inject(BaristamodeBrewStore);
-  private readonly translate = inject(TranslateService);
+  private readonly language = appLanguage();
+  private readonly t = appText();
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService);
   private readonly writes = inject(MachineWrites);
@@ -195,17 +195,6 @@ export class MachineStops {
             },
           }
         : undefined,
-    );
-  }
-
-  private readonly t = (key: string, params?: Record<string, unknown>) =>
-    this.translate.instant(key, params) as string;
-
-  private language(): string {
-    return (
-      this.translate.getCurrentLang() ||
-      this.translate.getFallbackLang() ||
-      'en'
     );
   }
 }

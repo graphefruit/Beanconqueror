@@ -30,6 +30,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { appText } from '../../../services/i18n/app-language';
 import { MachineLink } from '../../../services/machine-link.service';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -145,6 +146,7 @@ export class MachineTestSheetComponent {
   private readonly link = inject(MachineLink);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly hostModal = inject(IonModalToken, { optional: true });
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
@@ -237,10 +239,6 @@ export class MachineTestSheetComponent {
       default:
         return (await this.link.lastShotReadable(preparation)) ? '' : undefined;
     }
-  }
-
-  private text(key: string, params?: Record<string, string>): string {
-    return this.translate.instant(key, params) as string;
   }
 
   private say(key: string): void {

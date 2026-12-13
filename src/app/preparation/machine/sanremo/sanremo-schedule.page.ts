@@ -30,7 +30,7 @@ import {
   sanremoErrorKey,
   SanremoSchedulerSlot,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
-import { appLanguage } from '../../../../services/i18n/app-language';
+import { appLanguage, appText } from '../../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
 import {
@@ -167,6 +167,7 @@ export class SanremoSchedulePage implements OnInit {
   private readonly tablet = inject(TabletLayoutService);
   private readonly toast = inject(UIToast);
   private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly language = appLanguage();
@@ -356,10 +357,6 @@ export class SanremoSchedulePage implements OnInit {
     } finally {
       this.busy.set(false);
     }
-  }
-
-  private text(key: string, params?: Record<string, unknown>): string {
-    return this.translate.instant(key, params) as string;
   }
 
   protected back(): void {

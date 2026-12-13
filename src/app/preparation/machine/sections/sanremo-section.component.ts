@@ -20,7 +20,7 @@ import {
 import { addIcons } from 'ionicons';
 import { chevronForwardOutline, warningOutline } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import {
   SANREMO_STEAM_PRESSURE_RANGE,
@@ -32,7 +32,7 @@ import { YoumodCommand } from '../../../../classes/preparationDevice/sanremo/you
 import { YoumodEcoMode } from '../../../../classes/preparationDevice/sanremo/youmod-telemetry';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
-import { appLanguage } from '../../../../services/i18n/app-language';
+import { appLanguage, appText } from '../../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
 import { numberText } from '../../../../stores/core/number-text';
@@ -275,7 +275,7 @@ export class MachineSanremoSectionComponent {
   private readonly machines = inject(SanremoMachines);
   private readonly writes = inject(MachineWrites);
   private readonly toast = inject(UIToast);
-  private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly announcer = inject(Announcer);
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService);
@@ -965,9 +965,5 @@ export class MachineSanremoSectionComponent {
     return actual
       ? this.text('SANREMO_MACHINE_RANGE_ACTUAL', { range, actual })
       : range;
-  }
-
-  private text(key: string, params?: Record<string, unknown>): string {
-    return this.translate.instant(key, params) as string;
   }
 }
