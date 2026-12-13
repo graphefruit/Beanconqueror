@@ -20,17 +20,9 @@ import * as zip from '@zip.js/zip.js';
 import moment from 'moment';
 import { firstValueFrom } from 'rxjs';
 
-import { CHANGE_TRACKED_COLLECTIONS } from '../classes/changeTracking/changeTracking';
-import {
-  DELETION_JOURNAL_STORAGE_KEY,
-  LAST_RESTORE_STORAGE_KEY,
-  LOCAL_ONLY_STORAGE_KEYS,
-} from '../classes/changeTracking/localStorageKeys';
+import { LOCAL_ONLY_STORAGE_KEYS } from '../classes/changeTracking/localStorageKeys';
 import { withoutSettingsSecrets } from '../classes/settings/settingsSecrets';
-import {
-  IRestoreNote,
-  RESTORE_SOURCE,
-} from '../interfaces/changeTracking/iRestoreNote';
+import { RESTORE_SOURCE } from '../interfaces/changeTracking/iRestoreNote';
 import { DataCorruptionFoundComponent } from '../popover/data-corruption-found/data-corruption-found.component';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
 import { storedLanguage } from '../stores/settings/settings-rules';
@@ -40,9 +32,17 @@ import {
   FullExportResult,
   PickedFolderResult,
 } from './attachmentManifest/attachment-export.service';
-import { EXPORT_CHUNKING_CONFIG, NotABackupError } from './backup-format-rules';
 import {
-  canBeImportedAgain,
+  BACKUP_COUNTED,
+  BackupCounts,
+  backupCountsOf,
+  EXPORT_CHUNKING_CONFIG,
+  holdsDataToSave,
+  holdsMoreThanDevice,
+  holdsUnchangedImport,
+  NotABackupError,
+} from './backup-format-rules';
+import {
   PreImportBackupError,
   PreImportBackupService,
 } from './preImportBackup/pre-import-backup.service';
@@ -60,9 +60,6 @@ const INTERNAL_BACKUP_PART = 'Beanconqueror.zip.part';
 const INTERNAL_BACKUP_SUMMARY = 'Beanconqueror.zip.meta.json';
 const INTERNAL_BACKUP_SUMMARY_PART = 'Beanconqueror.zip.meta.json.part';
 const INTERNAL_BACKUP_SUMMARY_VERSION = 1;
-/** The collections the check at start-up compares with the database. */
-const BACKUP_COUNTED = ['BEANS', 'BREWS', 'PREPARATION', 'MILL'] as const;
-export type BackupCounts = Record<(typeof BACKUP_COUNTED)[number], number>;
 /** The counted collections of a backup file. */
 export type BackupEntries = Partial<
   Record<keyof BackupCounts, readonly unknown[]>
@@ -82,102 +79,6 @@ interface InternalBackupSummary {
 
 function chunkFileName(fileName: string, index: number): string {
   return `Beanconqueror_${fileName}_${index}.json`;
-}
-
-/**
- * Whether the internal backup holds more beans, brews, preparations or
- * grinders than the device, whose counts are those of
- * UIStorage.hasCorruptedData(); always when they are not known.
- */
-function holdsMoreThanDevice(
-  _backup: Partial<BackupCounts>,
-  _device: BackupCounts | undefined,
-): boolean {
-  return (
-    !_device || BACKUP_COUNTED.some((_key) => _backup[_key] > _device[_key])
-  );
-}
-
-/**
- * The entries of each counted collection in stored values (UIStorage.export())
- * as the backup file of them holds them, none when one is no list. Copies of
- * an entry count as well: the check at start-up removes identical copies
- * from the file before it counts, so the file never holds more than this,
- * and holding no more than the device means the same for the file.
- */
-function backupCountsOf(
-  _stored: Record<string, unknown>,
-): BackupCounts | undefined {
-  const counts: Partial<BackupCounts> = {};
-  for (const key of BACKUP_COUNTED) {
-    const entries: unknown = _stored?.[key];
-    if (entries !== undefined && !Array.isArray(entries)) {
-      return undefined;
-    }
-    counts[key] = Array.isArray(entries) ? entries.length : 0;
-  }
-  return counts as BackupCounts;
-}
-
-/** Whether stored values (UIStorage.export()) hold settings or entries. */
-function holdsDataToSave(_stored: any): boolean {
-  return ['SETTINGS', ...CHANGE_TRACKED_COLLECTIONS].some(
-    (_key) => Array.isArray(_stored?.[_key]) && _stored[_key].length > 0,
-  );
-}
-
-/**
- * Whether stored values (UIStorage.export()) are what the last import of a
- * file chosen in the settings stored, while that file can still be imported
- * again at `_now` (canBeImportedAgain): no entry was added, changed or
- * deleted since, as their change info and the deletion journal tell.
- * Settings carry no change info and do not count. An entry the app adds
- * itself counts as well, like the standard mill for imported brews without
- * one. Data restored from the internal backup never counts as unchanged, as
- * the automatic backups replace that file.
- *
- * The times compared come from the clock of the device, so a change made
- * after the clock was set back can look older than the import. Two checks
- * that do not depend on the times of the entries are made first, and in
- * doubt the data counts as changed: the import must not lie in the future,
- * and the number of entries must still be the one the import stored.
- */
-function holdsUnchangedImport(_stored: any, _now: number): boolean {
-  const note: Partial<IRestoreNote> | undefined =
-    _stored?.[LAST_RESTORE_STORAGE_KEY];
-  const restoredAt = note?.last_restore_at;
-  if (
-    note?.source !== 'import' ||
-    typeof restoredAt !== 'number' ||
-    !Number.isFinite(restoredAt) ||
-    restoredAt > _now ||
-    !canBeImportedAgain(note.file_name, restoredAt, _now)
-  ) {
-    return false;
-  }
-  let recordCount = 0;
-  for (const collection of CHANGE_TRACKED_COLLECTIONS) {
-    if (Array.isArray(_stored[collection])) {
-      recordCount += _stored[collection].length;
-    }
-  }
-  if (recordCount !== note.record_count) {
-    return false;
-  }
-  const isLater = (_time: unknown) =>
-    typeof _time === 'number' && _time > restoredAt;
-  const changed = CHANGE_TRACKED_COLLECTIONS.some(
-    (_collection) =>
-      Array.isArray(_stored[_collection]) &&
-      _stored[_collection].some((_entry: any) =>
-        isLater(_entry?.config?.updated_at),
-      ),
-  );
-  const journal = _stored[DELETION_JOURNAL_STORAGE_KEY];
-  const deleted =
-    Array.isArray(journal) &&
-    journal.some((_note: any) => isLater(_note?.deleted_at));
-  return !changed && !deleted;
 }
 
 /**
