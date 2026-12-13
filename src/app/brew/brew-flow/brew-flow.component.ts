@@ -32,7 +32,6 @@ import { chevronBackOutline, optionsOutline } from 'ionicons/icons';
 import { Capacitor, PluginListenerHandle } from '@capacitor/core';
 import { CameraPreview } from '@capgo/camera-preview';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
 
 import { UIHelper } from 'src/services/uiHelper';
 import { UILog } from 'src/services/uiLog';
@@ -59,6 +58,7 @@ import {
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { dismissOnHardwareBack } from '../../../services/discardGuard/dismiss-on-hardware-back';
 import { appLanguage } from '../../../services/i18n/app-language';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { brewBarClock } from '../../../stores/brews/brew-bar-rules';
@@ -158,7 +158,11 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
 
   public settings: Settings;
 
-  private backButton: Subscription | undefined;
+  private readonly releaseBack = dismissOnHardwareBack(
+    this.platform,
+    this.destroyRef,
+    () => this.dismiss(),
+  );
   /** Sizes the graph whenever the view, the values or the camera change. */
   private graphSizes: ResizeObserver | null = null;
   protected readonly locateFirstDrip = (): Box | null =>
@@ -279,13 +283,6 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
 
   public ngOnInit() {
     this.title.set(this.brew?.getPreparation().name ?? '');
-    try {
-      this.backButton = this.platform.backButton.subscribeWithPriority(
-        9999,
-        () => this.dismiss(),
-      );
-      this.destroyRef.onDestroy(() => this.backButton?.unsubscribe());
-    } catch (ex) {}
   }
 
   public async ionViewDidEnter() {
@@ -581,7 +578,7 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
 
   public dismiss() {
     this.releaseGraph();
-    this.backButton?.unsubscribe();
+    this.releaseBack();
     void this.stopCamera();
     this.modalController.dismiss(
       {
