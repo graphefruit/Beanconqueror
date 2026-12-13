@@ -410,7 +410,7 @@ describe('UplotRenderer', () => {
         }
       },
     );
-    await mount();
+    await mount('detail');
     renderer.setSeries(
       defs('live', 'waterDispensed', 'waterDispensedFlowSecond'),
     );
@@ -648,7 +648,7 @@ describe('UplotRenderer', () => {
   it('puts the values beside the plot at a large text size, so they cover no line', async () => {
     document.documentElement.style.fontSize = '32px';
     try {
-      await mount();
+      await mount('detail');
       feed(buffer, 0, 10);
       await frames.run();
       const ratio = plot().ctx.canvas.width / 400;
@@ -840,11 +840,12 @@ describe('UplotRenderer', () => {
       texts.length = 0;
       halos.length = 0;
       buffer = new FlowSeriesBuffer();
-      await mount('live', dark);
+      await mount('detail', dark);
       feed(buffer, 0, 2);
       await frames.run();
 
-      const values = texts.filter((t) => /^\d+$/.test(t.text));
+      // A saved brew of 2 s has halves on its weight axis.
+      const values = texts.filter((t) => /^[\d.,]+$/.test(t.text));
       expect(values.length).withContext(ground).toBeGreaterThan(4);
       for (const { text, style } of values) {
         expect(contrastRatio(style, ground))
@@ -882,6 +883,123 @@ describe('UplotRenderer', () => {
     await frames.run();
 
     expect(plot().axes[2].show).withContext('pressure axis').toBeTrue();
+  });
+
+  describe('axes of the live graph', () => {
+    interface Text {
+      text: string;
+      x: number;
+      y: number;
+      align: CanvasTextAlign;
+    }
+    let texts: Text[];
+
+    beforeEach(() => {
+      texts = [];
+      spyOn(CanvasRenderingContext2D.prototype, 'fillText').and.callFake(
+        function (this: CanvasRenderingContext2D, text: string, x, y) {
+          texts.push({ text, x, y, align: this.textAlign });
+        },
+      );
+    });
+
+    async function brew(): Promise<void> {
+      await mount();
+      renderer.setSeries(
+        defs('live', 'weight', 'flowPerSecond', 'pressure', 'temperature'),
+      );
+      feed(buffer, 0, 10);
+      buffer.append('flowPerSecond', 0, 1);
+      buffer.append('temperature', 0, 93);
+      await frames.run();
+      // The first frame shows the axes and draws again; a sample draws once.
+      buffer.append('weight', 10, 10);
+      texts = [];
+      await frames.run();
+    }
+
+    const time = (): Text[] => texts.filter((t) => /^\d+:\d\d$/.test(t.text));
+    const units = (): Text[] => texts.filter((t) => / (g|bar)$/.test(t.text));
+
+    it('writes two axes, their highest values with the unit in a row above the plot at the margin', async () => {
+      await brew();
+      const u = plot();
+      const ratio = u.ctx.canvas.width / 400;
+      const pressureMax = u.scales.pressure.max ?? NaN;
+
+      expect(units().map((t) => t.text)).toEqual([
+        `${u.scales.weight.max} g`,
+        `${pressureMax} bar`,
+      ]);
+      const [weight, pressure] = units();
+      expect(weight.align).toBe('left');
+      expect(weight.x).toBe(16 * ratio);
+      expect(pressure.align).toBe('right');
+      expect(pressure.x).toBe(u.ctx.canvas.width - 16 * ratio);
+      expect(weight.y).toBeLessThan(u.bbox.top);
+      // Flow and temperature have curves but no values.
+      const values = texts.filter((t) => /^[\d.,]+$/.test(t.text));
+      const number = (v: number): string =>
+        new Intl.NumberFormat(navigator.language).format(v);
+      expect(values.map((t) => t.text)).toEqual([
+        '0',
+        number((u.scales.weight.max ?? NaN) / 2),
+        '0',
+        number(pressureMax / 2),
+      ]);
+    });
+
+    it('writes the middle and zero values beside the plot, never over a line', async () => {
+      await brew();
+      const { left, width } = plot().bbox;
+      const values = texts.filter((t) => /^[\d.,]+$/.test(t.text));
+
+      for (const v of values.slice(0, 2)) {
+        expect(v.align).toBe('right');
+        expect(v.x).toBeLessThan(left);
+      }
+      for (const v of values.slice(2)) {
+        expect(v.align).toBe('left');
+        expect(v.x).toBeGreaterThan(left + width);
+      }
+    });
+
+    it('names start and end of the time axis inside the plot width', async () => {
+      await brew();
+      const u = plot();
+      const { left, top, width, height } = u.bbox;
+
+      expect(time().map((t) => [t.text, t.align, t.x])).toEqual([
+        ['0:00', 'left', left],
+        [formatSeconds(u.scales.x.max ?? NaN), 'right', left + width],
+      ]);
+      expect(time()[0].y).toBeGreaterThan(top + height);
+      expect(time()[0].y).toBeLessThan(u.ctx.canvas.height);
+    });
+
+    it('writes only the highest values at a large text size, the lines take the width', async () => {
+      document.documentElement.style.fontSize = '32px';
+      try {
+        await brew();
+        const ratio = plot().ctx.canvas.width / 400;
+
+        expect(units().length).toBe(2);
+        expect(texts.filter((t) => /^[\d.,]+$/.test(t.text))).toEqual([]);
+        expect(plot().bbox.left).toBe(Math.round(16 * ratio));
+      } finally {
+        document.documentElement.style.fontSize = '';
+      }
+    });
+
+    it('keeps the axes of a saved brew inside the plot', async () => {
+      await mount('detail');
+      feed(buffer, 0, 10);
+      texts = [];
+      await frames.run();
+
+      expect(units()).toEqual([]);
+      expect(time().length).toBeGreaterThan(2);
+    });
   });
 
   it('exports a PNG data URL at its own size, scale and theme', async () => {
@@ -1074,8 +1192,9 @@ describe('UplotRenderer', () => {
     expect(plot().axes[2].show).toBeTrue();
     expect(plot().bbox).toEqual(empty);
     const ratio = plot().ctx.canvas.width / 400;
-    expect(plot().bbox.left).toBe(Math.round(14 * ratio));
-    expect(plot().bbox.left + plot().bbox.width).toBe(Math.round(386 * ratio));
+    // The room beside the plot stands from the start, axis or not.
+    expect(plot().bbox.left).toBe(Math.round(48 * ratio));
+    expect(plot().bbox.left + plot().bbox.width).toBe(Math.round(348 * ratio));
   });
 
   it('exports a live graph in one ink without temperature and water axes', async () => {

@@ -321,10 +321,12 @@ export class BrewMarksPlugin implements UplotOverlayPlugin {
     const size = (k * graphFontPx(state.textScale)) / FONT_PX;
     const weight = u.axes.find((axis) => axis.scale === 'weight');
     const max = u.scales.weight?.max;
-    // At a large text size the values stand beside the plot (inset axes).
+    // At a large text size the values stand beside the plot (inset axes),
+    // in the live graph always.
     const inset =
       weight?.show &&
       typeof max === 'number' &&
+      state.mode !== 'live' &&
       !graphShortLabels(state.textScale)
         ? this.textWidth(u.ctx, String(Math.round(max)), false, ratio) * size +
           AXIS_GAP * k
@@ -392,6 +394,7 @@ export class BrewMarksPlugin implements UplotOverlayPlugin {
       text: (k * graphFontPx(this.state?.textScale)) / FONT_PX,
       r: pixelRatio(u),
       colours: MARK_COLOURS[this.state?.dark ? 'dark' : 'light'],
+      grounded: this.state?.mode !== 'live',
     };
     const { ctx, bbox } = u;
     ctx.save();
@@ -412,6 +415,11 @@ interface Look {
   /** Canvas pixels per CSS pixel. */
   r: number;
   colours: (typeof MARK_COLOURS)['light' | 'dark'];
+  /**
+   * Labels on a ground; the live graph's stand free like its other texts,
+   * placed clear of lines and values.
+   */
+  grounded: boolean;
 }
 
 /**
@@ -455,8 +463,8 @@ function drawLines(u: uPlot, placed: readonly PlacedMark[], look: Look): void {
 }
 
 /**
- * Labels on a ground in the colour of the lines; a tappable one, text or
- * symbol, in the accent colour, its text semibold.
+ * Labels in the colour of the lines, on a ground where the look wants one; a
+ * tappable one, text or symbol, in the accent colour, its text semibold.
  */
 function drawLabels(
   ctx: CanvasRenderingContext2D,
@@ -467,9 +475,11 @@ function drawLabels(
   const labelled = placed.filter(
     (p): p is PlacedMark & { label: LabelBox } => !!p.label,
   );
-  ctx.fillStyle = colours.ground;
-  for (const { label: box } of labelled) {
-    ctx.fillRect(box.x * r, box.y * r, box.w * r, box.h * r);
+  if (look.grounded) {
+    ctx.fillStyle = colours.ground;
+    for (const { label: box } of labelled) {
+      ctx.fillRect(box.x * r, box.y * r, box.w * r, box.h * r);
+    }
   }
   ctx.textBaseline = 'middle';
   // uPlot leaves the alignment of the last axis it drew on the context.
