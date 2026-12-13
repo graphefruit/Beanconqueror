@@ -9,6 +9,7 @@ import {
 import {
   IonButton,
   IonButtons,
+  IonCheckbox,
   IonContent,
   IonFooter,
   IonHeader,
@@ -17,8 +18,6 @@ import {
   IonList,
   IonRadio,
   IonRadioGroup,
-  IonSegment,
-  IonSegmentButton,
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
@@ -33,11 +32,12 @@ export interface FilterOption {
   readonly label: string;
 }
 
-/** What the sheet sets: sort, its order, what shows and the values picked. */
+/** What the sheet sets: sort, its order, the states ticked and the values picked. */
 export interface FilterState {
   readonly sort: string;
   readonly reversed: boolean;
-  readonly show: string;
+  /** The states the list keeps to, e.g. the archive; none for the start. */
+  readonly only: readonly string[];
   readonly picked: readonly string[];
   /** Chosen through "Set sort order": its page opens next. */
   readonly arrange?: boolean;
@@ -48,8 +48,8 @@ export interface FilterSheetModel {
   readonly sorts: readonly FilterOption[];
   /** The two orders of a sort: "Used last first", "Unused longest first". */
   readonly orders: (sort: string) => readonly [string, string];
-  /** Current, archive, all with their counts; none for a list without archive. */
-  readonly shows: readonly (FilterOption & { readonly count: number })[];
+  /** The states to keep to, e.g. the archive, with their counts. */
+  readonly only: readonly (FilterOption & { readonly count: number })[];
   /** Groups of values to pick several of, e.g. the styles. */
   readonly groups: readonly {
     readonly title: string;
@@ -60,8 +60,6 @@ export interface FilterSheetModel {
    * it on a page of its own.
    */
   readonly arrange?: { readonly sort: string; readonly label: string };
-  /** What a reset goes back to; the sort stays. */
-  readonly defaults: FilterState;
   /** The words of the button for `state`: "7 methods". */
   readonly result: (state: FilterState) => string;
 }
@@ -71,10 +69,10 @@ const APPLIED = 'apply';
 
 /**
  * The one sheet "Sort and filter" of a list (V4 2.2): sort as radio rows,
- * below it the order in the words of the sort, what shows as a segment with
- * the counts, values as chips to pick several. Nothing changes until its
- * button "Show 7 methods"; × closes without. Reset sets the filters back,
- * not the sort.
+ * below it the order in the words of the sort, the states under "Filter" as
+ * boxes with their counts (V5-11 b), values as chips to pick several.
+ * Nothing changes until its button "Show 7 methods"; × closes without.
+ * Reset sets the filters back, not the sort.
  */
 @Component({
   selector: 'app-filter-sheet',
@@ -93,8 +91,7 @@ const APPLIED = 'apply';
     IonItem,
     IonRadioGroup,
     IonRadio,
-    IonSegment,
-    IonSegmentButton,
+    IonCheckbox,
   ],
   styleUrl: './filter-sheet.component.scss',
   templateUrl: './filter-sheet.component.html',
@@ -105,13 +102,13 @@ export class FilterSheetComponent {
 
   protected readonly sort = linkedSignal(() => this.state().sort);
   protected readonly reversed = linkedSignal(() => this.state().reversed);
-  protected readonly show = linkedSignal(() => this.state().show);
+  protected readonly only = linkedSignal(() => this.state().only);
   protected readonly picked = linkedSignal(() => this.state().picked);
 
   protected readonly current = computed((): FilterState => ({
     sort: this.sort(),
     reversed: this.reversed(),
-    show: this.show(),
+    only: this.only(),
     picked: this.picked(),
   }));
   protected readonly orders = computed(() => this.model().orders(this.sort()));
@@ -124,9 +121,16 @@ export class FilterSheetComponent {
     this.model().result(this.current()),
   );
   /** Whether a filter differs from the start; the sort is no filter. */
-  protected readonly dirty = computed(() => {
-    const defaults = this.model().defaults;
-    return this.show() !== defaults.show || this.picked().length > 0;
+  protected readonly dirty = computed(
+    () => this.only().length > 0 || this.picked().length > 0,
+  );
+  /** The states of the model, each with whether it is ticked. */
+  protected readonly states = computed(() => {
+    const only = this.only();
+    return this.model().only.map((state) => ({
+      ...state,
+      checked: only.includes(state.value),
+    }));
   });
   /** The groups of the model, each value with whether it is picked. */
   protected readonly groups = computed(() => {
@@ -139,12 +143,6 @@ export class FilterSheetComponent {
       })),
     }));
   });
-  /** "7 · 4 · 11" under the segment. */
-  protected readonly counts = computed(() =>
-    this.model()
-      .shows.map((show) => show.count)
-      .join(' · '),
-  );
 
   public constructor() {
     addIcons({ closeOutline });
@@ -182,10 +180,10 @@ export class FilterSheetComponent {
     this.reversed.set(value === '1');
   }
 
-  protected chooseShow(value: unknown): void {
-    if (typeof value === 'string') {
-      this.show.set(value);
-    }
+  protected tick(value: string, checked: boolean): void {
+    this.only.update((only) =>
+      checked ? [...only, value] : only.filter((one) => one !== value),
+    );
   }
 
   protected toggle(value: string): void {
@@ -198,7 +196,7 @@ export class FilterSheetComponent {
   }
 
   protected reset(): void {
-    this.show.set(this.model().defaults.show);
+    this.only.set([]);
     this.picked.set([]);
   }
 

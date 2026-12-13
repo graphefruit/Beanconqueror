@@ -169,7 +169,7 @@ describe('VesselPage', () => {
       const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
         sort: 'own',
         reversed: true,
-        show: 'open',
+        only: [],
         picked: [],
       });
       const shown = page();
@@ -197,7 +197,7 @@ describe('VesselPage', () => {
       spyOn(FilterSheetComponent, 'open').and.resolveTo({
         sort: 'own',
         reversed: false,
-        show: 'open',
+        only: [],
         picked: [],
         arrange: true,
       });
