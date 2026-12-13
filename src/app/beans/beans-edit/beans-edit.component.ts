@@ -114,6 +114,7 @@ export class BeansEditComponent {
     question: 'PAGE_BEANS_DISCARD_CONFIRM',
     changed: () => JSON.stringify(this.data()) !== this.opened().print,
     close: () => this.dismiss(),
+    discarded: () => this.uiImage.deleteAddedPhotos(this.data()),
   });
 
   public ionViewWillEnter(): void {

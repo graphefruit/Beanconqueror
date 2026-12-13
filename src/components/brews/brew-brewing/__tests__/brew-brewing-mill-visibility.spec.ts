@@ -32,7 +32,7 @@ import {
   Platform,
 } from '@ionic/angular';
 
-import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { EMPTY } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
@@ -66,6 +66,7 @@ import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { MillStore } from '../../../../stores/mills/mill.store';
+import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -159,8 +160,9 @@ describe('BrewBrewingComponent mill visibility', () => {
     });
 
     await TestBed.configureTestingModule({
-      imports: [BrewBrewingComponent, TranslateModule.forRoot()],
+      imports: [BrewBrewingComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         {
@@ -176,6 +178,7 @@ describe('BrewBrewingComponent mill visibility', () => {
           useValue: jasmine.createSpyObj('UIMillStorage', ['getAllEntries']),
         },
         { provide: MillStore, useValue: { entries: () => [] } },
+        { provide: VesselStore, useValue: { entries: () => [] } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         {
           provide: UIBeanStorage,
@@ -298,7 +301,7 @@ describe('BrewBrewingComponent mill visibility', () => {
 
   function millSpeedFieldPresent(): boolean {
     // The real template renders: <ion-input label='{{'BREW_DATA_MILL_SPEED' | translate}}' ...>
-    // With TranslateModule.forRoot() (no loader), the key resolves to itself.
+    // With provideTranslateService() (no loader), the key resolves to itself.
     // Ionic sets `label` as a DOM property, not an HTML attribute.
     const inputs = fixture.nativeElement.querySelectorAll('ion-input');
     return Array.from(inputs).some(

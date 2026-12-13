@@ -4,7 +4,11 @@ import { Brew } from '../../classes/brew/brew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { collectionVersion, readSettled, StoreHub } from '../core/store-hub';
-import { field, isStoredObject } from '../core/stored-entry-fields';
+import {
+  field,
+  isStoredObject,
+  numberField,
+} from '../core/stored-entry-fields';
 import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
 
 /**
@@ -31,9 +35,12 @@ export interface EquipmentUsage {
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
-type EquipmentKey = 'mill' | 'method_of_preparation' | 'water';
+type EquipmentKey = 'mill' | 'method_of_preparation' | 'water' | 'vessel';
 
-/** The field of a stored brew that names its bean, grinder, method or water. */
+/**
+ * The field of a stored brew that names its bean, grinder, method, water or
+ * vessel.
+ */
 export type BrewRefKey = 'bean' | EquipmentKey;
 
 /**
@@ -79,14 +86,14 @@ export function buildEquipmentUsage(
       sum.lastAt = at;
     }
     sum.brews++;
-    sum.speedUsed ||= above0(field(brew, 'mill_speed', 0));
+    sum.speedUsed ||= numberField(brew, 'mill_speed') > 0;
     sum.timerUsed ||=
-      above0(field(brew, 'mill_timer', 0)) ||
-      above0(field(brew, 'mill_timer_milliseconds', 0));
-    sum.grindWeight += field(brew, 'grind_weight', 0) as number;
-    const beverage = field(brew, 'brew_beverage_quantity', 0) as number;
+      numberField(brew, 'mill_timer') > 0 ||
+      numberField(brew, 'mill_timer_milliseconds') > 0;
+    sum.grindWeight += numberField(brew, 'grind_weight');
+    const beverage = numberField(brew, 'brew_beverage_quantity');
     sum.quantity +=
-      beverage > 0 ? beverage : (field(brew, 'brew_quantity', 0) as number);
+      beverage > 0 ? beverage : numberField(brew, 'brew_quantity');
     if (hasBeanParts(brew)) {
       for (const bean of beanUuidsOfBrew(brew)) {
         sum.beans.add(bean);
@@ -96,10 +103,6 @@ export function buildEquipmentUsage(
     }
   }
   return usage;
-}
-
-function above0(value: unknown): boolean {
-  return typeof value === 'number' && value > 0;
 }
 
 /**
@@ -169,6 +172,7 @@ export class BrewUsageStore {
   public readonly byMill = this.usageBy('mill');
   public readonly byPreparation = this.usageBy('method_of_preparation');
   public readonly byWater = this.usageBy('water');
+  public readonly byVessel = this.usageBy('vessel');
 
   private readonly brewsByRef: Record<
     BrewRefKey,
@@ -178,6 +182,7 @@ export class BrewUsageStore {
     mill: this.brewsBy('mill'),
     method_of_preparation: this.brewsBy('method_of_preparation'),
     water: this.brewsBy('water'),
+    vessel: this.brewsBy('vessel'),
   };
 
   /**

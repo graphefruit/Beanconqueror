@@ -108,9 +108,11 @@ describe('shot loaders', () => {
       ).toBeRejected();
     });
 
-    it('names the firmware when no shot could be read', async () => {
+    it('says the shots could not be read when none of them can be read', async () => {
       device.getRecentShots.and.resolveTo(JSON.stringify([indexShot(1)]));
-      device.getShotSlog.and.rejectWith(new Error('version'));
+      device.getShotSlog.and.rejectWith(
+        new Error('Header size mismatch for v9'),
+      );
       spyOn(console, 'error');
 
       const page = await gaggimateLoader(device, OPTIONS).list(
@@ -119,7 +121,9 @@ describe('shot loaders', () => {
       );
 
       expect(page.entries).toEqual([]);
-      expect(page.problem.key).toContain('POSSIBLE_VERSION_MISMATCH');
+      expect(page.problem).toEqual({
+        key: 'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOTS_UNREADABLE',
+      });
     });
 
     it('has nothing to list for an empty history', async () => {

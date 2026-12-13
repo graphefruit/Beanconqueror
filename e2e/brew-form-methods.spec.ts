@@ -8,6 +8,7 @@ import {
   brewField,
   leaveBrewForm,
   openAddBrew,
+  vesselField,
   WATER,
 } from './support/brew-form';
 import {
@@ -191,8 +192,12 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
     addSanremo(data);
   });
 
-  // A new brew opens with the method that sorts first.
+  // A new brew opens with the method used last, the V60.
   await openAdd(page);
+  await expect(
+    page.getByRole('button', { name: 'Preparation, V60' }),
+  ).toBeVisible();
+  await chooseMethod(page, 'Portafilter');
   await expect(
     page.getByRole('button', { name: 'Preparation, Portafilter' }),
   ).toBeVisible();
@@ -407,9 +412,10 @@ test('the parameters of a method hide its fields but keep graph and timer until 
   });
 
   const expectOwnParameters = async () => {
-    for (const name of ['Profile', 'Vessel name', 'Coffee Type']) {
+    for (const name of ['Profile', 'Coffee Type']) {
       await expect(brewField(page, name), name).toHaveCount(0);
     }
+    await expect(vesselField(page)).toHaveCount(0);
     // Without any timed field the graph and the timer stay with the devices.
     await expect(button(page, 'Start timer')).toBeVisible();
     await expect(button(page, 'Choose reference graph')).toBeVisible();
@@ -420,16 +426,15 @@ test('the parameters of a method hide its fields but keep graph and timer until 
     // The suggestion fields in the stored order: profile and vessel of the
     // recipe, the coffee type after the time.
     await expectAbove(page, [
-      brewField(page, 'Vessel name'),
+      vesselField(page),
       brewField(page, 'Profile'),
       brewField(page, 'Time'),
       brewField(page, 'Coffee Type'),
     ]);
-    await expect(brewField(page, 'Vessel weight')).toBeVisible();
   };
 
-  // Kalita Wave sorts before the V60, so a new brew opens with it.
   await openAdd(page);
+  await chooseMethod(page, 'Kalita Wave');
   await expect(
     page.getByRole('button', { name: 'Preparation, Kalita Wave' }),
   ).toBeVisible();
@@ -438,7 +443,8 @@ test('the parameters of a method hide its fields but keep graph and timer until 
   await expectGlobalParameters();
   await chooseMethod(page, 'Kalita Wave');
   await expectOwnParameters();
-  await cancelForm(page, false);
+  // The form opened with the V60, used last.
+  await cancelForm(page, true);
 
   await openForm(page, () => brewAction(page, 'Edit'));
   await expectGlobalParameters();

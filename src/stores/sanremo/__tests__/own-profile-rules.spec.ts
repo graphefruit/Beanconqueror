@@ -180,6 +180,24 @@ describe('Sanremo profile links and files', () => {
     expect(read.ok && read.recipe.name).toBe('Blooming 18 g');
   });
 
+  it('keeps author and notes out of the file, which is shared like the link', () => {
+    const read = readSanremoProfileFile(
+      sanremoProfileFile({
+        ...RECIPE,
+        author: 'Anna Example',
+        notes: 'For Max.',
+      }),
+    );
+
+    expect(read.ok && read.recipe).toEqual(
+      jasmine.objectContaining({
+        name: 'Blooming 18 g',
+        author: '',
+        notes: '',
+      }),
+    );
+  });
+
   it('reads a file that holds only a link and refuses anything else', () => {
     expect(readSanremoProfileFile(link + '\n').ok).toBeTrue();
     expect(readSanremoProfileFile('{"name":"x"}')).toEqual({

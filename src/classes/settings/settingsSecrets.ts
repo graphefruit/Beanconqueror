@@ -80,7 +80,8 @@ export function withoutSettingsSecrets<T>(settings: T): T {
 /**
  * Returns a copy of the imported settings object in which every empty
  * credential field is filled with the value stored on the device. Credentials
- * contained in the imported object (e.g. from older backups) are kept.
+ * contained in the imported object (e.g. from older backups) are kept. A
+ * nested object the imported file lacks is taken over from the device.
  */
 export function withDeviceSettingsSecrets<T>(imported: T, device: unknown): T {
   if (!isPlainObject(imported) || !isPlainObject(device)) {
@@ -94,6 +95,12 @@ export function withDeviceSettingsSecrets<T>(imported: T, device: unknown): T {
     for (const key of path.slice(0, -1)) {
       const child = parent[key];
       const deviceChild = deviceParent[key];
+      if (!isPlainObject(child) && isPlainObject(deviceChild)) {
+        // Files from before the webhook hold none: the import would reset it.
+        parent[key] = { ...deviceChild };
+        usable = false;
+        break;
+      }
       if (!isPlainObject(child) || !isPlainObject(deviceChild)) {
         usable = false;
         break;

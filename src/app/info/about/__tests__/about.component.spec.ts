@@ -10,7 +10,7 @@ import { NavController, Platform } from '@ionic/angular';
 
 import { App, AppInfo } from '@capacitor/app';
 import { AppWeb } from '@capacitor/app/dist/esm/web';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -35,8 +35,9 @@ describe('AboutComponent', () => {
     copyToClipboard = jasmine.createSpy('copyToClipboard').and.resolveTo();
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     TestBed.configureTestingModule({
-      imports: [AboutComponent, TranslateModule.forRoot()],
+      imports: [AboutComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         provideRouter([]),
         {

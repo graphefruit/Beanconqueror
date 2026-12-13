@@ -3,11 +3,12 @@ import moment from 'moment';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
+import { ListPicture, listPicture } from '../core/list-picture';
 import { DeepReadonly } from '../core/read-only';
 import { lastUsedText } from '../mills/mill-card-rules';
 import { MachinePower, switchesMachinePower } from './preparation-device-rules';
 import { styleKey } from './preparation-list-rules';
-import { preparationIcon } from './preparation-rules';
+import { preparationPicture } from './preparation-rules';
 import { styleOf } from './preparation-type-rules';
 
 /** A machine as its card names it: "on", "standby" or "not reachable". */
@@ -29,7 +30,8 @@ export function machineState(power: MachinePower): MachineState | undefined {
 
 /** What the card of a method shows, before it is translated. */
 export interface PreparationCardFacts {
-  readonly icon: string;
+  /** Its photo, else the picture of its type. */
+  readonly picture: ListPicture;
   /** Translation key of the style: pour-over, immersion, espresso, pot & machine. */
   readonly styleKey: string;
   /** The connected machine, named instead of the style. */
@@ -59,7 +61,7 @@ export function preparationCardFacts(
       ? device.type
       : undefined;
   return {
-    icon: preparationIcon(preparation.type),
+    picture: listPicture(preparationPicture(preparation.type), preparation),
     styleKey: styleKey(styleOf(preparation)),
     machine,
     machineState: switchesMachinePower(device)

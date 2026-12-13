@@ -61,6 +61,19 @@ const GRAPH_HEIGHT = 150;
  * what is seen is what is shared. It holds no Ionic components: their shadow
  * DOM does not come out in the picture.
  */
+/**
+ * As the brew card's pipe: a value the brew cannot work out, e.g. with its
+ * water gone, stays empty instead of breaking the picture.
+ */
+function text(read: () => string | number | undefined): string {
+  try {
+    const value = read();
+    return value === undefined || value === null ? '' : String(value);
+  } catch {
+    return '';
+  }
+}
+
 @Component({
   selector: 'brew-share',
   templateUrl: './brew-share.component.html',
@@ -213,16 +226,6 @@ export class BrewShareComponent implements OnInit {
 
   private source(brew: Brew): BrewShareSource {
     const settings = this.settingsStorage.getSettings();
-    // As the brew card's pipe: a value the brew cannot work out, e.g. with
-    // its water gone, stays empty instead of breaking the picture.
-    const text = (read: () => string | number | undefined): string => {
-      try {
-        const value = read();
-        return value === undefined || value === null ? '' : String(value);
-      } catch {
-        return '';
-      }
-    };
     const timestamp = brew.config.unix_timestamp;
     const beans = this.beanNames.view(brew);
     return {
@@ -238,6 +241,7 @@ export class BrewShareComponent implements OnInit {
         : { bean: brew.getBean() }),
       preparation: brew.getPreparation(),
       millName: text(() => brew.getMill().name),
+      vessel: brew.getVessel(),
       burrName: text(() => shownBurrName(brew.getMill(), brew)),
       listParameters: settings.visible_list_view_parameters,
       customRating: !ratingAsStars(
@@ -247,7 +251,9 @@ export class BrewShareComponent implements OnInit {
       texts: {
         date: this.formatDate.transform(timestamp, [settings.date_format]),
         time: this.formatDate.transform(timestamp, ['HH:mm']),
-        ratio: text(() => brew.getBrewRatio()),
+        ratio: text(() =>
+          brew.getBrewRatio(this.translate.getCurrentLang() ?? 'en'),
+        ),
         brewTime: text(() => brew.getFormattedTotalCoffeeBrewTime()),
         extractionYield: text(() => brew.getExtractionYield()),
         temperatureTime: text(() =>

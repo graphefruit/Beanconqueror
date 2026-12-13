@@ -116,10 +116,7 @@ export function gaggimateLoader(
         : {
             entries,
             problem: {
-              key: 'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH',
-              params: {
-                maxShotVersionSupported: _device.maxShotVersionSupported,
-              },
+              key: 'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOTS_UNREADABLE',
             },
           };
     },

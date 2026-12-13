@@ -7,7 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 
 import { CameraWeb } from '@capacitor/camera/dist/esm/web';
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { UIAlert } from '../../../services/uiAlert';
 import { UIFileHelper } from '../../../services/uiFileHelper';
@@ -43,8 +43,9 @@ describe('AiImportPhotoGalleryComponent', () => {
     mockUILog = createMockUILog();
 
     await TestBed.configureTestingModule({
-      imports: [AiImportPhotoGalleryComponent, TranslateModule.forRoot()],
+      imports: [AiImportPhotoGalleryComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: mockModalCtrl },
         { provide: UIImage, useValue: mockUIImage },
@@ -206,6 +207,40 @@ describe('AiImportPhotoGalleryComponent', () => {
 
       expect(component.photoPaths()).toEqual(['a.jpg', 'b.jpg']);
       expect(slideTo).toHaveBeenCalledOnceWith(1);
+    });
+
+    it('leaves no timer behind once the gallery is closed', async () => {
+      installFakeClock();
+      mockUIFileHelper.deleteInternalFile.and.resolveTo();
+      component.photoPaths.set(['a.jpg', 'b.jpg']);
+      withSwiper();
+
+      await component.removePhoto(0);
+      fixture.destroy();
+      await advance(300);
+
+      expect(update).not.toHaveBeenCalled();
+      expect(slideTo).not.toHaveBeenCalled();
+    });
+
+    it('removes a photo quietly when the gallery closes while the file is deleted', async () => {
+      installFakeClock();
+      let deleted!: () => void;
+      mockUIFileHelper.deleteInternalFile.and.returnValue(
+        new Promise<void>((resolve) => (deleted = resolve)),
+      );
+      component.photoPaths.set(['a.jpg', 'b.jpg']);
+      withSwiper();
+
+      const removal = component.removePhoto(0);
+      await drainMicrotasks();
+      fixture.destroy();
+      deleted();
+
+      await expectAsync(removal).toBeResolved();
+      await advance(300);
+      expect(update).not.toHaveBeenCalled();
+      expect(slideTo).not.toHaveBeenCalled();
     });
   });
 

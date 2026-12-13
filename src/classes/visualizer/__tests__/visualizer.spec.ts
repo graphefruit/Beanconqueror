@@ -1,6 +1,7 @@
 import BaristamodeBrew from '../../brew/baristamodeBrew';
-import { Brew } from '../../brew/brew';
+import { Brew, BrewInstanceHelper } from '../../brew/brew';
 import { Mill } from '../../mill/mill';
+import { Vessel } from '../../vessel/vessel';
 import { Visualizer } from '../visualizer';
 
 describe('Visualizer', () => {
@@ -45,6 +46,31 @@ describe('Visualizer', () => {
 
       expect(visualizer.brew.config).not.toBe(brew.config);
       expect({ ...brew.config }).toEqual({ ...before });
+    });
+
+    it('sends name and empty weight of the vessel of the brew', () => {
+      const brew = new Brew();
+      brew.vessel = 'v1';
+      const vessel = new Vessel();
+      vessel.name = 'Carafe';
+      vessel.weight = 238.5;
+      BrewInstanceHelper.vessels.v1 = vessel;
+      const visualizer = new Visualizer();
+
+      visualizer.mapBrew(brew);
+      BrewInstanceHelper.setEntryAmountBackToZero();
+
+      expect(visualizer.brew.vessel_name).toBe('Carafe');
+      expect(visualizer.brew.vessel_weight).toBe(238.5);
+    });
+
+    it('sends no vessel for a brew without one', () => {
+      const visualizer = new Visualizer();
+
+      visualizer.mapBrew(new Brew());
+
+      expect(visualizer.brew.vessel_name).toBe('');
+      expect(visualizer.brew.vessel_weight).toBe(0);
     });
   });
   describe('mapBeanShares', () => {

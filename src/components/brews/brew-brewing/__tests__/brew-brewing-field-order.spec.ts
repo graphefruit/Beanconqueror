@@ -38,7 +38,7 @@ import {
   Platform,
 } from '@ionic/angular';
 
-import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 import { EMPTY, Subject } from 'rxjs';
 
@@ -80,6 +80,7 @@ import {
 } from '../../../../stores/brews/brew-field-order-rules';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { MillStore } from '../../../../stores/mills/mill.store';
+import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { TimerComponent } from '../../../timer/timer.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
@@ -217,8 +218,9 @@ describe('BrewBrewingComponent field order', () => {
     });
 
     await TestBed.configureTestingModule({
-      imports: [BrewBrewingComponent, TranslateModule.forRoot()],
+      imports: [BrewBrewingComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         {
@@ -241,6 +243,7 @@ describe('BrewBrewingComponent field order', () => {
           useValue: jasmine.createSpyObj('UIMillStorage', ['getAllEntries']),
         },
         { provide: MillStore, useValue: { entries: () => [] } },
+        { provide: VesselStore, useValue: { entries: () => [] } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         {
           provide: UIBeanStorage,
@@ -668,6 +671,41 @@ describe('BrewBrewingComponent field order', () => {
     graph().deviceSilenceHints.set(['SCALE_SILENT']);
     fixture.detectChanges();
     expect(blocksGroup().hidden).toBeFalse();
+  });
+
+  it('shows the blocks with the row of the scale when two scales have different roles', () => {
+    expect(blocksGroup().hidden).toBeTrue();
+    expect(blocksCard().querySelector('brew-scale-row')).toBeNull();
+
+    settings.known_bluetooth_devices = [
+      {
+        kind: 'SCALE',
+        type: 'DECENT',
+        id: 'E',
+        name: 'Decent Scale',
+        label: '',
+        last_connected: 1,
+        platform: '',
+      },
+      {
+        kind: 'SCALE',
+        type: 'LUNAR',
+        id: 'F',
+        name: 'LUNAR-F',
+        label: '',
+        last_connected: 1,
+        platform: '',
+      },
+    ] as Settings['known_bluetooth_devices'];
+    settings.scale_id = 'E';
+    settings.scale_setups = [
+      { id: 'E', role: 'espresso' },
+      { id: 'F', role: 'filter' },
+    ];
+    sendSettings();
+
+    expect(blocksGroup().hidden).toBeFalse();
+    expect(blocksCard().querySelector('brew-scale-row')).not.toBeNull();
   });
 
   it('keeps the graph and a timer with it when every timed field is off', () => {
@@ -1104,23 +1142,5 @@ describe('BrewBrewingComponent field order', () => {
 
     expect(component.storedPressureProfiles()).toEqual(['Turbo']);
     expect(component.storedCoffeeTypes()).toEqual(['Lungo']);
-  });
-
-  it('suggests the vessels of the stored brews with their weight', () => {
-    const stored = Object.assign(new Brew(), {
-      vessel_name: 'Carafe',
-      vessel_weight: 300,
-    });
-    const brewStorage = TestBed.inject(
-      UIBrewStorage,
-    ) as jasmine.SpyObj<UIBrewStorage>;
-    brewStorage.getAllEntries.and.returnValue([stored, new Brew()]);
-
-    expect(component.storedVessels()).toEqual([
-      { name: 'Carafe', weight: 300 },
-    ]);
-    expect(component.vesselLabel(component.storedVessels()[0])).toBe(
-      'Carafe – 300 g',
-    );
   });
 });

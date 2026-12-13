@@ -3,8 +3,8 @@ import { ConnectedPreparationDevice } from '../../classes/preparationDevice/conn
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
-import { nameMatches } from '../mills/mill-models';
 import { isPreparationTypeOffered } from './preparation-rules';
 
 /**

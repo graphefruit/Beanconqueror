@@ -2,7 +2,7 @@ import { Injector, runInInjectionContext, signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
@@ -57,8 +57,8 @@ describe('the custom parameter tabs of a method', () => {
       .createSpy('backupBeforeFirstFlatBrewOrder')
       .and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: PreparationCommands, useValue: { saveCustomParameters } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
