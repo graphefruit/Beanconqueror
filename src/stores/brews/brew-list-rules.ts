@@ -86,7 +86,11 @@ const BEAN_INFORMATION_SEARCHED = [
   'processing',
 ] as const;
 
+/** Older stores hold some text fields as a number, read as the brew class does. */
 function text(value: unknown): string {
+  if (typeof value === 'number') {
+    return String(value);
+  }
   return typeof value === 'string' ? value : '';
 }
 
@@ -192,7 +196,7 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
       favourite: value('favourite'),
       best_brew: value('best_brew'),
       rating: value('rating'),
-      hasFlow: flow !== '' && flow !== undefined,
+      hasFlow: text(flow) !== '',
       note: text(value('note')).toLowerCase(),
       coffeeType: text(value('coffee_type')).toLowerCase(),
     });

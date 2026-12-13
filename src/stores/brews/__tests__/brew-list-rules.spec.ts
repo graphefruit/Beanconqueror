@@ -97,6 +97,12 @@ describe('toListRows', () => {
     expect(rows[0].hasFlow).toBeTrue();
   });
 
+  it('reads a graph stored as null as none', () => {
+    const [row] = toListRows([stored('a', { flow_profile: null })]);
+
+    expect(row.hasFlow).toBeFalse();
+  });
+
   it('gives every stored brew its own key, also brews of one uuid', () => {
     const rows = toListRows([stored('a'), stored('b'), stored('a')]);
 
@@ -104,7 +110,7 @@ describe('toListRows', () => {
     expect(uuids(rows)).toEqual(['a', 'b', 'a']);
   });
 
-  it('reads brews without config or with texts that are none', () => {
+  it('reads brews without config, with texts as numbers or that are none', () => {
     const [first] = toListRows([
       {
         config: null,
@@ -116,7 +122,8 @@ describe('toListRows', () => {
 
     expect(first.uuid).toBe('');
     expect(first.at).toBeUndefined();
-    expect(first.note).toBe('');
+    // As the brew class reads it.
+    expect(first.note).toBe('5');
     expect(first.coffeeType).toBe('');
     expect(first.method_of_preparation_tools).toEqual([]);
   });
