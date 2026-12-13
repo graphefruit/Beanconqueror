@@ -1,5 +1,5 @@
-// A time row: the label at the start, the system's time field at the end;
-// at large text sizes the field wraps below the label, as a stepper does.
+// A time row: the label at the start, the time button at the end; at large
+// text sizes the button wraps below the label, as a stepper does.
 .time-row {
   display: flex;
   flex: 1;
@@ -11,22 +11,6 @@
   min-height: var(--bq-space-12);
   padding-block: var(--bq-space-1);
 
-  input {
-    max-width: 100%;
-    min-height: var(--bq-touch-target);
-    padding: 0 var(--bq-space-2);
-    border: 1px solid var(--bq-border-strong);
-    border-radius: var(--bq-radius-tile);
-    background: transparent;
-    color: var(--bq-text-primary);
-    font: inherit;
-    font-size: var(--bq-type-body);
-  }
-
-  input:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: 0;
-  }
 }
 
 .bq-fgroup-title {

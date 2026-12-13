@@ -23,13 +23,28 @@ ion-buttons[slot='start'] ion-button {
   margin: 0;
 }
 
-ion-title {
-  padding-inline: var(--bq-space-1) 0;
-  text-align: start;
+// Close stays beside the first line of the title when the head wraps.
+ion-buttons[slot='start'] {
+  flex: none;
+  align-self: flex-start;
+}
+
+// The title takes 6em before Reset beside it; with less room (large text)
+// Reset wraps below it, at the end.
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .title {
+  flex: 1 1 6em;
+  min-width: 0;
   margin: 0;
+  padding-inline-start: var(--bq-space-1);
+  overflow-wrap: break-word;
+  hyphens: auto;
   font-size: var(--bq-type-subhead);
   font-weight: 700;
   line-height: var(--bq-leading-heading);
@@ -96,6 +111,11 @@ fieldset {
 // The rows reach the edges of the content, which has the gutter already.
 ion-list.bq-rows {
   margin: 0;
+}
+
+// "Set sort order" in place of the order: 12 below the sort, as the order.
+ion-list.bq-rows.order {
+  margin-block-start: var(--bq-space-3);
 }
 
 // Radio 20 at the edge of the card, 12 before its word; hairlines from edge
@@ -185,6 +205,15 @@ ion-checkbox {
 // The foot stands off the content by its hairline only; its button is 48.
 ion-footer {
   box-shadow: none;
+}
+
+.result {
+  margin: 0 0 var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .foot {

@@ -155,7 +155,11 @@ export class SettingsWebhookComponent {
   }
 
   private language(): string {
-    return this.translate.currentLang || this.translate.defaultLang || 'en';
+    return (
+      this.translate.getCurrentLang() ||
+      this.translate.getFallbackLang() ||
+      'en'
+    );
   }
 
   protected async chooseAuthType(): Promise<void> {

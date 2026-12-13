@@ -65,6 +65,11 @@ export class BrewMenu {
 
   /** "Today · 08:14", "04.12.2026 · 17:05". */
   public whenOf(brew: Brew): string {
+    return this.whenParts(brew).join(' · ');
+  }
+
+  /** Date and time of `brew`, apart: ["Today", "08:14"]. */
+  public whenParts(brew: Brew): readonly string[] {
     const { date, time } = brewWhen(
       brew.config.unix_timestamp,
       this.settings().date_format,
@@ -73,7 +78,7 @@ export class BrewMenu {
         yesterday: this.translate.instant('YESTERDAY') as string,
       },
     );
-    return `${date} · ${time}`;
+    return [date, time];
   }
 
   /** Shows the sheet of `brew`; the role of the entry picked. */
@@ -96,7 +101,8 @@ export class BrewMenu {
     return (await ActionSheetComponent.pick(this.modalController, {
       id: 'brew-actions',
       title: this.nameOf(brew),
-      subtitle: this.whenOf(brew),
+      subtitle: this.whenParts(brew),
+      subtitleSaid: this.whenOf(brew),
       groups: signal(groups),
       tablet: this.tabletLayout.tablet(),
     })) as BREW_ACTION | undefined;

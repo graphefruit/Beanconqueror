@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { IonModalToken } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -55,8 +55,8 @@ describe('machine sheets', () => {
     ]);
     announce = jasmine.createSpy('announce');
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: IonModalToken, useValue: { dismiss } },
         { provide: MachineLink, useValue: link },

@@ -202,6 +202,10 @@ export class MachineStops {
     this.translate.instant(key, params) as string;
 
   private language(): string {
-    return this.translate.currentLang || this.translate.defaultLang || 'en';
+    return (
+      this.translate.getCurrentLang() ||
+      this.translate.getFallbackLang() ||
+      'en'
+    );
   }
 }

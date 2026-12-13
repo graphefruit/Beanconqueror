@@ -10,6 +10,7 @@ import { UILog } from '../../../services/uiLog';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UIStorage } from '../../../services/uiStorage';
+import { UIVesselStorage } from '../../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import {
   createMockTranslateService,
@@ -25,6 +26,7 @@ describe('BrewInstanceHelper', () => {
   let mills: UIMillStorage;
   let preparations: UIPreparationStorage;
   let waters: UIWaterStorage;
+  let vessels: UIVesselStorage;
   let brews: UIBrewStorage;
   let subscriptions: Subscription[];
 
@@ -41,6 +43,7 @@ describe('BrewInstanceHelper', () => {
     brew.mill = 'mill-1';
     brew.method_of_preparation = 'preparation-1';
     brew.water = 'water-1';
+    brew.vessel = 'vessel-1';
     return brew;
   };
 
@@ -53,6 +56,7 @@ describe('BrewInstanceHelper', () => {
       ['MILL', [raw('mill-1', 'Hand grinder')]],
       ['PREPARATION', [raw('preparation-1', 'V60')]],
       ['WATER', [raw('water-1', 'Tap')]],
+      ['VESSEL', [raw('vessel-1', 'Carafe')]],
       ['BREWS', [raw('brew-x', 'Brew')]],
     ]);
     const uiStorage = {
@@ -75,14 +79,23 @@ describe('BrewInstanceHelper', () => {
     mills = create(() => new UIMillStorage());
     preparations = create(() => new UIPreparationStorage());
     waters = create(() => new UIWaterStorage());
+    vessels = create(() => new UIVesselStorage());
     brews = create(() => new UIBrewStorage());
-    for (const storage of [beans, mills, preparations, waters, brews]) {
+    for (const storage of [
+      beans,
+      mills,
+      preparations,
+      waters,
+      vessels,
+      brews,
+    ]) {
       await storage.initializeStorage();
     }
     (UIBeanStorage as any).instance = beans;
     UIMillStorage.instance = mills;
     UIPreparationStorage.instance = preparations;
     UIWaterStorage.instance = waters;
+    UIVesselStorage.instance = vessels;
 
     BrewInstanceHelper.setEntryAmountBackToZero();
     subscriptions = BrewInstanceHelper.forgetOnChange({
@@ -90,6 +103,7 @@ describe('BrewInstanceHelper', () => {
       mills,
       preparations,
       waters,
+      vessels,
     });
   });
 
@@ -99,6 +113,7 @@ describe('BrewInstanceHelper', () => {
     UIMillStorage.instance = undefined;
     UIPreparationStorage.instance = undefined;
     UIWaterStorage.instance = undefined;
+    UIVesselStorage.instance = undefined;
     BrewInstanceHelper.setEntryAmountBackToZero();
   });
 
@@ -124,13 +139,14 @@ describe('BrewInstanceHelper', () => {
     expect(brew.getBean().name).toBe('Kenya');
   });
 
-  it('shows the new values of a changed bean, mill, preparation and water', async () => {
+  it('shows the new values of a changed bean, mill, preparation, water and vessel', async () => {
     const brew = brewOf('bean-1');
     const other = brewOf('bean-2').getBean();
     expect(brew.getBean().name).toBe('Ethiopia');
     expect(brew.getMill().name).toBe('Hand grinder');
     expect(brew.getPreparation().name).toBe('V60');
     expect(brew.getWater().name).toBe('Tap');
+    expect(brew.getVessel()?.name).toBe('Carafe');
 
     const bean = beans.getEntryByUUID('bean-1');
     bean.name = 'Ethiopia washed';
@@ -142,11 +158,13 @@ describe('BrewInstanceHelper', () => {
       await preparations.update({ ...raw('preparation-1', 'Chemex') }),
     ).toBeTrue();
     expect(await waters.update({ ...raw('water-1', 'Bottled') })).toBeTrue();
+    expect(await vessels.update({ ...raw('vessel-1', 'Cup') })).toBeTrue();
 
     expect(brew.getBean().name).toBe('Ethiopia washed');
     expect(brew.getMill().name).toBe('Electric grinder');
     expect(brew.getPreparation().name).toBe('Chemex');
     expect(brew.getWater().name).toBe('Bottled');
+    expect(brew.getVessel()?.name).toBe('Cup');
     // A change of one bean leaves the other beans as they are.
     expect(brewOf('bean-2').getBean()).toBe(other);
   });
@@ -186,6 +204,7 @@ describe('BrewInstanceHelper', () => {
     const mill = brew.getMill();
     const preparation = brew.getPreparation();
     const water = brew.getWater();
+    const vessel = brew.getVessel();
 
     const changed = brews.getEntryByUUID('brew-x');
     changed.note = 'changed';
@@ -195,6 +214,7 @@ describe('BrewInstanceHelper', () => {
     expect(brew.getMill()).toBe(mill);
     expect(brew.getPreparation()).toBe(preparation);
     expect(brew.getWater()).toBe(water);
+    expect(brew.getVessel()).toBe(vessel);
   });
 
   it('shows the new preparation on barista mode brews', async () => {

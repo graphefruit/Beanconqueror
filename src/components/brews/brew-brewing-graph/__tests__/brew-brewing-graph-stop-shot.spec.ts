@@ -63,7 +63,7 @@ describe('BrewBrewingGraphComponent stop shot', () => {
     });
   }
 
-  for (const result of ['not_running', 'aborted'] as const) {
+  for (const result of ['not_running', 'aborted', 'sent_over_http'] as const) {
     it(`shows nothing when the stop ends as ${result}`, async () => {
       setup(result);
       component.triggerStopShotOnSanremoYOU(36);

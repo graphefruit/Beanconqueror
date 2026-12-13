@@ -1,4 +1,4 @@
-import { DecimalPipe, NgClass, NgTemplateOutlet } from '@angular/common';
+import { NgClass, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -45,6 +45,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
+import { VesselTextPipe } from '../../app/vessel/vessel-text.pipe';
 import { Brew } from '../../classes/brew/brew';
 import { ChipButtonDirective } from '../../directive/chip-button.directive';
 import { LongPressDirective } from '../../directive/long-press.directive';
@@ -93,7 +94,6 @@ import { GraphDisplayCardComponent } from '../graph-display-card/graph-display-c
     AsyncImageComponent,
     NgxStarsModule,
     StarsNameDirective,
-    DecimalPipe,
     TranslatePipe,
     FormatDatePipe,
     ToFixedPipe,
@@ -115,6 +115,7 @@ import { GraphDisplayCardComponent } from '../graph-display-card/graph-display-c
     IonCol,
     IonChip,
     ChipButtonDirective,
+    VesselTextPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],

@@ -36,30 +36,51 @@ export function sanremoShotReference(input: {
     : { kind: 'unknown' };
 }
 
-/** 245 (YOUmod weight stop), cmd 3 (YOUmod stop) or key 220 (the YOU button). */
-export type SanremoStopRoute = 'youmodWeightStop' | 'youmodStop' | 'key220';
+/**
+ * Key 220 with value 0 over the socket (YOUmod from Power rev 156, which
+ * takes it at once, never toggling), 245 (YOUmod weight stop, its fallback),
+ * cmd 3 (YOUmod stop) or key 220 (the YOU button).
+ */
+export type SanremoStopRoute =
+  'youmodWsStop' | 'youmodWeightStop' | 'youmodStop' | 'key220';
 
 /**
- * YOUmod stops with 245, which never toggles, once it has reported itself on
- * this connection; on the standard firmware keyTea is the tea dose. A YOUmod
- * that ignored 245 stops with cmd 3 at once, not 3 s late. Key 220
- * toggles the program of its id and could start P1 again for a slot shot, so a
- * slot shot stops with cmd 3 while YOUmod is not seen (the tags pause during a
- * shot): it was started with cmd 2 on the same machine.
+ * A YOUmod from rev 156 stops over the socket; one with an older or not yet
+ * reported revision (the tags pause during a shot) with cmd 3, which every
+ * YOUmod knows. On the standard firmware keyTea is the tea dose. Key 220
+ * toggles the program of its id there and could start P1 again for a slot
+ * shot, so a slot shot stops with cmd 3 while YOUmod is not seen: it was
+ * started with cmd 2 on the same machine.
  */
 export function sanremoStopRoute(input: {
   readonly youmodDetected: boolean;
-  /** A 245 got through on this machine and the shot ran on: its YOUmod predates 245. */
-  readonly weightStopIgnored: boolean;
+  /** Power rev 156 or newer reported on this connection. */
+  readonly wifiStop: boolean;
   readonly reference: SanremoShotReference;
 }): SanremoStopRoute {
   if (input.youmodDetected) {
-    return input.weightStopIgnored ? 'youmodStop' : 'youmodWeightStop';
+    return input.wifiStop ? 'youmodWsStop' : 'youmodStop';
   }
   return input.reference.kind === 'slot' ? 'youmodStop' : 'key220';
 }
 
-/** The second stop: a YOUmod older than 245 takes only cmd 3. */
+/** The second stop: 245 after the socket, which goes another way into the machine. */
 export function sanremoResendRoute(route: SanremoStopRoute): SanremoStopRoute {
-  return route === 'youmodWeightStop' ? 'youmodStop' : route;
+  return route === 'youmodWsStop' ? 'youmodWeightStop' : route;
+}
+
+/**
+ * The stop over the socket. Its id is the running program; a slot shot may
+ * report none, and YOUmod stops any shot with P1.
+ */
+export function sanremoStopFrame(groupStatus: number): {
+  key: 220;
+  id: number;
+  value: 0;
+} {
+  return {
+    key: 220,
+    id: groupStatus >= 1 && groupStatus <= 4 ? groupStatus : 1,
+    value: 0,
+  };
 }

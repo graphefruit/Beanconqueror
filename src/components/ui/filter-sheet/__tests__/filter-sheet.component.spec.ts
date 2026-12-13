@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   FilterFacet,
@@ -103,11 +103,12 @@ describe('FilterSheetComponent', () => {
         onWillDismiss: () => Promise.resolve(picked),
       } as unknown as HTMLIonModalElement),
     );
-    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       LIST_FILTER_TITLE: 'Sortieren und filtern',
-      LIST_FILTER_APPLY: '{{result}} zeigen',
+      LIST_FILTER_APPLY: '{{result}} anzeigen',
+      LIST_FILTER_SHOW_BUTTON: 'Anzeigen',
       LIST_FILTER_STATES: 'Filter',
     });
     translate.use('de');
@@ -145,6 +146,15 @@ describe('FilterSheetComponent', () => {
     expect(box('Archiv').checked).toBeFalse();
   });
 
+  it('lets the title wrap and Reset move below it instead of cutting the title', () => {
+    // ion-title keeps one line: at 200 % it was cut to "S…" beside Reset.
+    // The wrapping itself is measured in e2e/water-list.spec.ts.
+    expect(element().querySelector('ion-title')).toBeNull();
+    const head = element().querySelector<HTMLElement>('ion-toolbar .head');
+    expect(head.querySelector('h1')).not.toBeNull();
+    expect(head.querySelector('ion-button.reset')).not.toBeNull();
+  });
+
   it('resets the filters only once one is set, and keeps the sort', async () => {
     const reset = element().querySelector<HTMLElement & { disabled: boolean }>(
       'ion-button.reset',
@@ -155,8 +165,14 @@ describe('FilterSheetComponent', () => {
     await settle();
     expect(chip('Espresso').getAttribute('aria-pressed')).toBe('true');
     expect(reset.disabled).toBeFalse();
-    expect(element().querySelector('.foot ion-button').textContent.trim()).toBe(
-      '8 Zubereitungen zeigen',
+    // "Show" in two words at most, what it shows above it (V5 3.2).
+    const apply = element().querySelector('.foot ion-button');
+    expect(apply.querySelector('[aria-hidden]').textContent).toBe('Anzeigen');
+    expect(apply.querySelector('.visually-hidden').textContent).toBe(
+      '8 Zubereitungen anzeigen',
+    );
+    expect(element().querySelector('.foot .result').textContent).toBe(
+      '8 Zubereitungen',
     );
     expect(element().querySelector('[role="status"]').textContent).toBe(
       '8 Zubereitungen',
@@ -331,7 +347,20 @@ describe('FilterSheetComponent', () => {
       await FilterSheetComponent.open(controller, false, MODEL, START),
     ).toEqual(START);
     expect(controller.create.calls.mostRecent().args[0]).toEqual(
-      jasmine.objectContaining({ breakpoints: [0, 1] }),
+      jasmine.objectContaining({
+        breakpoints: [0, 1],
+        cssClass: ['bq-sheet', 'bq-sheet--tall'],
+      }),
+    );
+    // Without filters as high as its content (V5 T2).
+    await FilterSheetComponent.open(
+      controller,
+      false,
+      { ...MODEL, groups: [] },
+      MODEL.defaults,
+    );
+    expect(controller.create.calls.mostRecent().args[0].cssClass).toBe(
+      'bq-sheet',
     );
 
     modal.onWillDismiss = () =>
@@ -342,5 +371,40 @@ describe('FilterSheetComponent', () => {
     expect(
       controller.create.calls.mostRecent().args[0].breakpoints,
     ).toBeUndefined();
+  });
+
+  it('puts "Set sort order" in place of the order for the custom sort, which closes to open its page', async () => {
+    fixture.componentRef.setInput('model', {
+      ...MODEL,
+      sorts: [...MODEL.sorts, { value: 'own', label: 'Eigene Sortierung' }],
+      arrange: { sort: 'own', label: 'Sortierung festlegen' },
+    });
+    await settle();
+    expect(element().querySelector('.arrange')).toBeNull();
+
+    element()
+      .querySelector('ion-radio-group')
+      .dispatchEvent(
+        new CustomEvent('ionChange', { detail: { value: 'own' } }),
+      );
+    await settle();
+
+    expect(element().querySelector('fieldset.order')).toBeNull();
+    const arrange = element().querySelector<HTMLElement>('.arrange');
+    expect(arrange.textContent.trim()).toBe('Sortierung festlegen');
+    arrange.click();
+    await settle();
+    expect(dismissed).toEqual([
+      {
+        data: {
+          sort: 'own',
+          reversed: false,
+          show: 'active',
+          picked: [],
+          arrange: true,
+        },
+        role: 'apply',
+      },
+    ]);
   });
 });

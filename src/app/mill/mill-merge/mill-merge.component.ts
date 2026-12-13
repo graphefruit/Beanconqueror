@@ -38,6 +38,7 @@ import { map } from 'rxjs';
 
 import { IMill } from '../../../interfaces/mill/iMill';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { TranslatedText } from '../../../stores/delete-rules';
@@ -49,11 +50,11 @@ import {
 import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import {
   mergeChanges,
-  mergedInto,
   unfittingAfterMerge,
+  withoutMerged,
 } from '../../../stores/mills/merge-rules';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
-import { countKey, lastUsedText } from '../../../stores/mills/mill-card-rules';
+import { lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { scaleSummary } from '../../../stores/mills/mill-form-rules';
 import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
@@ -285,11 +286,8 @@ export class MillMergeComponent {
   /** Grinders that are not being deleted and were not merged before. */
   private readonly mills = computed(() => {
     const hidden = this.runner.hidden();
-    const all = this.millStore.entries();
-    return all.filter(
-      (mill) =>
-        !hidden.has(mill.config.uuid) &&
-        !(mill.finished && mergedInto(all, mill.config.uuid)),
+    return withoutMerged(this.millStore.entries()).filter(
+      (mill) => !hidden.has(mill.config.uuid),
     );
   });
   private readonly lists = computed(() => millLists(this.mills()));

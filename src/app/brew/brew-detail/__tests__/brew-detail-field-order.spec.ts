@@ -18,7 +18,7 @@ import { By } from '@angular/platform-browser';
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import {
-  TranslateModule,
+  provideTranslateService,
   TranslatePipe,
   TranslateService,
 } from '@ngx-translate/core';
@@ -60,6 +60,7 @@ import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
+import { VesselTextPipe } from '../../../vessel/vessel-text.pipe';
 import { BrewDetailComponent } from '../brew-detail.component';
 
 /** Stands in for the graph of the flow profile and counts its instances. */
@@ -148,6 +149,7 @@ describe('BrewDetailComponent field order', () => {
           ToFixedPipe,
           BrewFunction,
           MillFunction,
+          VesselTextPipe,
           ItemButtonDirective,
         ],
         schemas: [NO_ERRORS_SCHEMA],
@@ -155,8 +157,9 @@ describe('BrewDetailComponent field order', () => {
     });
 
     await TestBed.configureTestingModule({
-      imports: [BrewDetailComponent, TranslateModule.forRoot()],
+      imports: [BrewDetailComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         { provide: SettingsStore, useValue: { settings: storedSettings } },

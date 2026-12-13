@@ -37,7 +37,7 @@ import {
   toolUuid,
 } from './support/preparations';
 import { readStoredValue } from './support/stored-values';
-import { toast } from './support/toast';
+import { toast, toastButton } from './support/toast';
 
 interface StoredConfig {
   uuid: string;
@@ -200,6 +200,55 @@ test('deleting an accessory removes it from the brews that used it', async ({
   expect(storedPreparation.config.rev).toBe(preparation.config.rev! + 1);
 });
 
+/** The tools page is itself a modal, so only the question has to close, not every dialog. */
+async function answerQuestionOnPage(
+  page: Page,
+  name: string,
+  answer: 'Yes' | 'No',
+): Promise<void> {
+  const question = page
+    .getByRole('alertdialog')
+    .filter({ hasText: `Delete “${name}”?` });
+  await question.getByRole('button', { name: answer }).click();
+  await expect(question).toHaveCount(0);
+}
+
+test('an accessory without brews is deleted only after the question, with Undo', async ({
+  page,
+}) => {
+  const base = createPreparationDataSet();
+  // In the data set the archived cloth filter is used in one brew.
+  const data = {
+    ...base,
+    BREWS: base.BREWS.map((brew) => ({
+      ...brew,
+      method_of_preparation_tools: brew.method_of_preparation_tools.filter(
+        (uuid) => uuid !== toolUuid(3),
+      ),
+    })),
+  };
+  await startWithPreparations(page, data);
+  const seeded = seededPreparation(data, PREPARATIONS.v60);
+
+  await openToolsPage(page, PREPARATIONS.v60);
+  await toolsPage(page).getByText('Archive · 1 accessory').click();
+  await toolAction(page, TOOLS.cloth, 'Delete');
+  await answerQuestionOnPage(page, TOOLS.cloth, 'No');
+  await expect.poll(() => toolNames(page)).toContain(TOOLS.cloth);
+
+  await toolAction(page, TOOLS.cloth, 'Delete');
+  await answerQuestionOnPage(page, TOOLS.cloth, 'Yes');
+  const deleted = `“${TOOLS.cloth}” deleted`;
+  await expect(toast(page, deleted)).toBeVisible();
+  expect(await toolNames(page)).not.toContain(TOOLS.cloth);
+  // Nothing is deleted while Undo is offered.
+  expect(await storedPreparation(page, PREPARATIONS.v60)).toEqual(seeded);
+
+  await toastButton(page, deleted, 'Undo').click();
+  await expect.poll(() => toolNames(page)).toContain(TOOLS.cloth);
+  expect(await storedPreparation(page, PREPARATIONS.v60)).toEqual(seeded);
+});
+
 test('the page lists the current accessories with their brews, the archived ones behind a row', async ({
   page,
 }) => {
@@ -355,7 +404,8 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
     .getByRole('button', { name: 'Add brew' })
     .filter({ visible: true })
     .click();
-  // First by language; its own parameters leave the tools out.
+  // Its own parameters leave the tools out.
+  await chooseInBrewSelect(page, 'Preparation', PREPARATIONS.jebena);
   await expect(
     page.getByRole('button', { name: /^Preparation, / }),
   ).toHaveAccessibleName(`Preparation, ${PREPARATIONS.jebena}`);
@@ -383,9 +433,11 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
     TOOLS.metal,
   ]);
   // The search narrows the tools of the tab.
-  await chooser.getByRole('searchbox', { name: 'Search tools' }).fill('metal');
+  await chooser
+    .getByRole('searchbox', { name: 'Search accessories' })
+    .fill('metal');
   await expect(chooser.locator('.choice-label')).toHaveText([TOOLS.metal]);
-  await chooser.getByRole('searchbox', { name: 'Search tools' }).fill('');
+  await chooser.getByRole('searchbox', { name: 'Search accessories' }).fill('');
   await expect(chooser.locator('.choice-label')).toHaveText([
     TOOLS.paper,
     TOOLS.metal,

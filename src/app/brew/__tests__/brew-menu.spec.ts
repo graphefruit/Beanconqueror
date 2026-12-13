@@ -72,7 +72,8 @@ describe('BrewMenu', () => {
 
     const options = pick.calls.mostRecent().args[1];
     expect(options.title).toBe('Kiambu AA');
-    expect(options.subtitle).toBe('Heute · 08:14');
+    expect(options.subtitle).toEqual(['Heute', '08:14']);
+    expect(options.subtitleSaid).toBe('Heute · 08:14');
     expect(options.tablet).toBeTrue();
     expect(
       options.groups().map((group) => group.actions.map((one) => one.role)),

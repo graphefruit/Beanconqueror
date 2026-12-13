@@ -1,6 +1,9 @@
 import type uPlot from 'uplot';
 
+import type { Box } from '../brew-chart-port';
 import { lowerBound } from '../flow-series-buffer';
+import { graphFontPx, graphShortLabels, TextWidths } from '../graph-text';
+import { valueBoxes } from '../inset-axes';
 import {
   facetOf,
   pixelRatio,
@@ -15,7 +18,6 @@ export const LABEL_EDGE = 15;
 export const LABEL_OFFSET = 55;
 export const FLIP_AT = 0.7;
 const CURSOR_COLOUR = '#ff3b30';
-const FONT_PX = 11;
 const PAD_PX = 4;
 
 /**
@@ -47,15 +49,19 @@ export function nearestSample(
 }
 
 /**
- * Label centres (same order as `targets`) at least `minGap` apart, pushed
- * into [top, bottom] where possible.
+ * Label centres (same order as `targets`) at least `gap` apart, pushed
+ * into [top, bottom]; closer together where the plot is too small for that gap.
  */
 export function layoutLabels(
   targets: readonly number[],
   top: number,
   bottom: number,
-  minGap = LABEL_MIN_GAP,
+  gap = LABEL_MIN_GAP,
 ): number[] {
+  const minGap =
+    targets.length > 1
+      ? Math.min(gap, (bottom - top) / (targets.length - 1))
+      : gap;
   const order = targets
     .map((_, i) => i)
     .sort((a, b) => targets[a] - targets[b]);
@@ -133,12 +139,92 @@ export function timeAtPixel(
   return min + frac * (max - min);
 }
 
+/** "Weight: 36.0 g"; without a label only the value. */
 export function formatLabel(
   label: string,
   value: number,
   unit: string,
 ): string {
-  return `${label}: ${value.toFixed(1)}${unit ? ' ' + unit : ''}`;
+  const text = `${value.toFixed(1)}${unit ? ' ' + unit : ''}`;
+  return label ? `${label}: ${text}` : text;
+}
+
+/**
+ * Which boxes name their series: all, or at a large text size only those whose
+ * unit is missing or shared, so no two boxes tell their series apart by colour alone.
+ */
+export function namedLabels(
+  units: readonly string[],
+  short: boolean,
+): boolean[] {
+  return units.map(
+    (unit) =>
+      !short || unit === '' || units.indexOf(unit) !== units.lastIndexOf(unit),
+  );
+}
+
+/** x of a box of width `w` anchored at `x` on `side`, kept inside [left, right]. */
+export function boxLeft(
+  x: number,
+  w: number,
+  side: 'left' | 'right',
+  left: number,
+  right: number,
+): number {
+  const at = side === 'right' ? x : x - w;
+  return Math.max(left, Math.min(at, right - w));
+}
+
+/**
+ * "Name: value" within `maxWidth`: the name shortened with an ellipsis where
+ * the whole does not fit, the value alone where not even that fits.
+ */
+export function fitLabel(
+  label: string,
+  value: string,
+  maxWidth: number,
+  width: (text: string) => number,
+): string {
+  if (!label) {
+    return value;
+  }
+  const full = `${label}: ${value}`;
+  if (width(full) <= maxWidth) {
+    return full;
+  }
+  for (let n = label.length - 1; n > 0; n--) {
+    const text = `${label.slice(0, n).trimEnd()}…: ${value}`;
+    if (width(text) <= maxWidth) {
+      return text;
+    }
+  }
+  return value;
+}
+
+/**
+ * The part of the plot [left, right] between the value columns drawn inside
+ * it, `gap` away from them; the whole plot where they leave no room.
+ */
+export function freeSpan(
+  values: readonly Box[],
+  left: number,
+  right: number,
+  gap: number,
+): { left: number; right: number } {
+  const middle = (left + right) / 2;
+  let from = left;
+  let to = right;
+  for (const box of values) {
+    if (box.x < left || box.x + box.w > right) {
+      continue;
+    }
+    if (box.x + box.w / 2 < middle) {
+      from = Math.max(from, box.x + box.w + gap);
+    } else {
+      to = Math.min(to, box.x - gap);
+    }
+  }
+  return to > from ? { left: from, right: to } : { left, right };
 }
 
 export interface CursorLabelsOptions {
@@ -169,6 +255,7 @@ export class CursorLabelsPlugin implements UplotOverlayPlugin {
   private stateCursor: number | null = null;
   private cursor: number | null = null;
   private state: UplotOverlayState | null = null;
+  private readonly widths = new TextWidths();
 
   constructor(private readonly options: CursorLabelsOptions = {}) {}
 
@@ -300,18 +387,35 @@ export class CursorLabelsPlugin implements UplotOverlayPlugin {
 
     const candidates = this.candidates(u, t);
     const pointYs = candidates.map((c) => u.valToPos(c.y, c.scale, true));
-    const edge = LABEL_EDGE * ratio;
+    const fontPx = graphFontPx(this.state?.textScale);
+    const pad = PAD_PX * ratio;
+    const boxH = fontPx * ratio + 2 * pad;
+    const edge = Math.max(LABEL_EDGE * ratio, boxH / 2);
     const labelYs = layoutLabels(
       pointYs,
       top + edge,
       top + height - edge,
-      LABEL_MIN_GAP * ratio,
+      Math.max(LABEL_MIN_GAP * ratio, boxH + 8 * ratio),
+    );
+    const named = namedLabels(
+      candidates.map((c) => this.state?.defAt(c.index)?.unit ?? ''),
+      graphShortLabels(this.state?.textScale),
+    );
+    // The boxes keep clear of the values the axes draw inside the plot.
+    const free = freeSpan(
+      valueBoxes(u).map((b) => ({
+        x: b.x * ratio,
+        y: b.y * ratio,
+        w: b.w * ratio,
+        h: b.h * ratio,
+      })),
+      left,
+      left + width,
+      2 * ratio,
     );
     const side = labelSide(cx, left, width);
     const dir = side === 'right' ? 1 : -1;
-    const pad = PAD_PX * ratio;
-    const boxH = FONT_PX * ratio + 2 * pad;
-    ctx.font = `${FONT_PX * ratio}px Inter, sans-serif`;
+    ctx.font = `${fontPx * ratio}px Inter, sans-serif`;
     ctx.textBaseline = 'middle';
     // uPlot leaves the alignment of the last axis it drew on the context.
     ctx.textAlign = 'left';
@@ -323,10 +427,15 @@ export class CursorLabelsPlugin implements UplotOverlayPlugin {
       const px = u.valToPos(c.t, 'x', true);
       const py = pointYs[i];
       const ly = labelYs[i];
-      const text = formatLabel(def?.label ?? '', c.y, def?.unit ?? '');
-      const boxW = ctx.measureText(text).width + 2 * pad;
+      const text = fitLabel(
+        named[i] ? (def?.label ?? '') : '',
+        formatLabel('', c.y, def?.unit ?? ''),
+        free.right - free.left - 2 * pad,
+        (t) => this.widths.of(ctx, t),
+      );
+      const boxW = this.widths.of(ctx, text) + 2 * pad;
       const anchorX = px + dir * LABEL_OFFSET * ratio;
-      const boxX = side === 'right' ? anchorX : anchorX - boxW;
+      const boxX = boxLeft(anchorX, boxW, side, free.left, free.right);
 
       ctx.strokeStyle = colour;
       ctx.fillStyle = colour;

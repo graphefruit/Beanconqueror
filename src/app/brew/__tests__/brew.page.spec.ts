@@ -10,7 +10,7 @@ import { provideRouter } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Observable, Subject } from 'rxjs';
 
 import de from '../../../assets/i18n/de.json';
@@ -33,6 +33,7 @@ import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UIToast } from '../../../services/uiToast';
+import { UIVesselStorage } from '../../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { toPlainData } from '../../../stores/core/read-only';
@@ -104,6 +105,7 @@ describe('BrewPage', () => {
   let toast: jasmine.SpyObj<UIToast>;
   let menu: jasmine.SpyObj<BrewMenu>;
   let waters: FakeStoreSource;
+  let vessels: FakeStoreSource;
 
   beforeEach(async () => {
     brews = new FakeBrews();
@@ -111,6 +113,7 @@ describe('BrewPage', () => {
     const mills = new FakeStoreSource();
     const preparations = new FakeStoreSource();
     waters = new FakeStoreSource();
+    vessels = new FakeStoreSource();
     settings = signal(toPlainData(new Settings()) as ISettings);
     saved = true;
     addBrew = jasmine.createSpy('addBrew').and.resolveTo();
@@ -127,14 +130,15 @@ describe('BrewPage', () => {
       add: { imports: [BrewCardStubComponent] },
     });
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideRouter([]),
         { provide: UIBrewStorage, useValue: brews },
         { provide: UIBeanStorage, useValue: beans },
         { provide: UIMillStorage, useValue: mills },
         { provide: UIPreparationStorage, useValue: preparations },
         { provide: UIWaterStorage, useValue: waters },
+        { provide: UIVesselStorage, useValue: vessels },
         {
           provide: SettingsStore,
           useValue: {
@@ -178,6 +182,7 @@ describe('BrewPage', () => {
       { name: 'V60', config: { uuid: 'prep' }, tools: [] },
     ]);
     await waters.load([{ name: 'Tap', config: { uuid: 'water' } }]);
+    await vessels.load([{ name: 'Carafe', config: { uuid: 'vessel' } }]);
   });
 
   function useLanguage(language: 'en' | 'de'): void {
@@ -452,6 +457,11 @@ describe('BrewPage', () => {
 
     waters.change([{ name: 'Spring', config: { uuid: 'water' } }]);
     expect(shown.shownWith()).not.toBe(second);
+    const third = shown.shownWith();
+
+    // A vessel edited elsewhere shows at once on every card.
+    vessels.change([{ name: 'Jug', config: { uuid: 'vessel' } }]);
+    expect(shown.shownWith()).not.toBe(third);
   });
 
   it('stops listening when the page is destroyed', () => {

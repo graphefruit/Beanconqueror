@@ -1,3 +1,5 @@
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+
 /**
  * Whether a brew form holds input of the user. The form fills itself while
  * it opens (last brew, preparation device, graph), so its state once loaded
@@ -52,4 +54,13 @@ export function brewFormChanged(
     start !== undefined &&
     (start.data !== now.data || start.flowPoints !== now.flowPoints)
   );
+}
+
+/** The title of a new brew: a shot for espresso, otherwise a brew. */
+export function addBrewTitle(
+  style: PREPARATION_STYLE_TYPE | undefined,
+): string {
+  return style === PREPARATION_STYLE_TYPE.ESPRESSO
+    ? 'BREW_ADD_TITLE_SHOT'
+    : 'BREW_ADD_TITLE_BREW';
 }

@@ -19,9 +19,9 @@ import { ListRowComponent } from '../../../components/ui/list-row/list-row.compo
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { countKey } from '../../../stores/mills/mill-card-rules';
 import { preparationBar } from '../../../stores/preparations/preparation-action-rules';
 import {
   preparationCardFacts,
@@ -41,9 +41,9 @@ const MACHINE_STATE_KEYS = {
  * The card of a method (V5 T10): its picture, name and in one line its style,
  * or its machine with the state the menu learned, its brews and last use.
  * Opened, its tools follow, then Edit · Brew (Barista, Restore) · "…" as
- * the last line. A long press opens the sheet of "…" as well. Screen readers reach
- * the sheet by "…" only: a web view gives an element no named actions. The
- * page carries out the actions.
+ * the last line. A long press opens the sheet of "…" as well. Screen readers
+ * reach the sheet by "…" only: a web view gives an element no named actions.
+ * The page carries out the actions.
  */
 @Component({
   selector: 'app-preparation-card',
@@ -65,7 +65,12 @@ const MACHINE_STATE_KEYS = {
       (toggled)="toggled.emit()"
       (held)="more.emit()"
     >
-      <app-thumb bqLead [icon]="facts().icon" />
+      <app-thumb
+        bqLead
+        [icon]="facts().picture.icon"
+        [image]="facts().picture.image"
+        [photo]="facts().picture.photo"
+      />
       <!-- The list row shows it only on an open card. -->
       @if (tools()) {
         <p bqExtra class="tools">{{ tools() }}</p>

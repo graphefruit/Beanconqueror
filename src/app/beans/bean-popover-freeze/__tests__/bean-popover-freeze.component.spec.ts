@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
@@ -135,8 +135,9 @@ describe('BeanPopoverFreezeComponent', () => {
     platformSpy.is.and.returnValue(false);
 
     TestBed.configureTestingModule({
-      imports: [BeanPopoverFreezeComponent, TranslateModule.forRoot()],
+      imports: [BeanPopoverFreezeComponent],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: modalCtrlSpy },
         { provide: UIBeanStorage, useValue: uiBeanStorageSpy },
         { provide: UIBeanHelper, useValue: uiBeanHelperSpy },
@@ -1521,8 +1522,9 @@ describe('BeanPopoverFreezeComponent on the real bean storage', () => {
     settingsStorageSpy.getSettings.and.returnValue(new Settings());
 
     TestBed.configureTestingModule({
-      imports: [BeanPopoverFreezeComponent, TranslateModule.forRoot()],
+      imports: [BeanPopoverFreezeComponent],
       providers: [
+        provideTranslateService(),
         ...db.providers(),
         { provide: ModalController, useValue: modalCtrlSpy },
         { provide: UIBeanHelper, useValue: uiBeanHelperSpy },

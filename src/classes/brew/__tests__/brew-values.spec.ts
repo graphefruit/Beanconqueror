@@ -63,6 +63,15 @@ describe('Brew values shown in the brew form', () => {
     );
   });
 
+  it('shows ratio and grams per litre with the decimal sign of the app language', () => {
+    const shown = brew({ grind_weight: 15, brew_quantity: 250 });
+    const thin = brew({ grind_weight: 20, brew_quantity: 300 });
+
+    expect(shown.getBrewRatio('de')).toBe('1 / 16,67');
+    expect(thin.getGramsPerLiter('de')).toBe('66,67 g/l');
+    expect(brew({}).getBrewRatio('de')).toBe('1 / ?');
+  });
+
   it('ignores the unit of the amount of water', () => {
     const inMillilitres = brew({
       grind_weight: 16.5,
