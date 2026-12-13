@@ -30,6 +30,7 @@ import {
   sanremoErrorKey,
   SanremoSchedulerSlot,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
+import { appLanguage } from '../../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
 import {
@@ -47,7 +48,6 @@ import {
 } from '../../../sanremo/sanremo-machines.service';
 import { SrPageHeadComponent } from '../../../sanremo/sr-page-head.component';
 import { openSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
-import { appLanguage } from '../../../sanremo/sr-text';
 import { SanremoWindowSheetComponent } from './sanremo-window-sheet.component';
 
 /** What a new window starts with: weekdays 7 to 9, then standby. */

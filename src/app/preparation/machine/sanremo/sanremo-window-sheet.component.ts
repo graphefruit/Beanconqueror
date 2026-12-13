@@ -34,10 +34,10 @@ import {
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
 import { DatetimeButtonLabelDirective } from '../../../../directive/datetime-button-label.directive';
 import { DatetimeLanguageDirective } from '../../../../directive/datetime-language.directive';
+import { appLanguage } from '../../../../services/i18n/app-language';
 import { languageTag } from '../../../../stores/core/number-text';
 import { clockText } from '../../../../stores/sanremo/sanremo-machine-rules';
 import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
-import { appLanguage } from '../../../sanremo/sr-text';
 
 /**
  * One window of the scheduler (concept K9, k9-sr-fenster): switch on and

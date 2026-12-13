@@ -32,6 +32,7 @@ import { YoumodCommand } from '../../../../classes/preparationDevice/sanremo/you
 import { YoumodEcoMode } from '../../../../classes/preparationDevice/sanremo/youmod-telemetry';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { appLanguage } from '../../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
 import { numberText } from '../../../../stores/core/number-text';
@@ -73,7 +74,6 @@ import {
 } from '../../../sanremo/sanremo-paths';
 import { SrConfirmSheetComponent } from '../../../sanremo/sr-confirm-sheet.component';
 import { openSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
-import { appLanguage } from '../../../sanremo/sr-text';
 import { SrValueSheetComponent } from '../../../sanremo/sr-value-sheet.component';
 import { openChoice } from '../../../settings/group/open-choice';
 import { MachineWrites } from '../machine-writes';
