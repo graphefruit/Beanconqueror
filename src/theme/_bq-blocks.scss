@@ -615,9 +615,10 @@ $bq-page: ':where(.bq-page):is(html *)';
       --background: var(--bq-surface-sheet);
     }
 
-    // A border, not an inset shadow: the head would paint over the shadow.
+    // Drawn above the edge: an inset shadow would lie under the head, a
+    // border would add to the height.
     &::part(content) {
-      border-top: var(--bq-sheet-edge);
+      box-shadow: var(--bq-sheet-edge);
     }
   }
 

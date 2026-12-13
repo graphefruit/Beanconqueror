@@ -218,7 +218,7 @@ $bq-on-action-primary: #ffffff;
   // the overlay surface are close (dark mode).
   --bq-overlay-border: var(--bq-border-card);
   // The top edge of a sheet: none on cream, a light hairline in dark mode.
-  --bq-sheet-edge: 0 solid transparent;
+  --bq-sheet-edge: 0 0 transparent;
   // Scrim behind dialogs: espresso, as in the handoff (rgba(33,25,20,.45)).
   // Colour and opacity are separate because Ionic's backdrop takes them apart;
   // --bq-overlay-scrim is the same value for surfaces that need one colour.
@@ -448,7 +448,7 @@ brew-timer,
   --bq-shadow-segment: 0 0 0 transparent;
 
   --bq-shadow-overlay: 0 4px 16px rgba(0, 0, 0, 0.4);
-  --bq-sheet-edge: 1px solid rgba(234, 217, 196, 0.35);
+  --bq-sheet-edge: 0 -1px 0 rgba(234, 217, 196, 0.35);
   // An espresso scrim would vanish on the espresso page; black still dims it.
   --bq-overlay-scrim-color: #000000;
   --bq-overlay-scrim-opacity: 0.6;

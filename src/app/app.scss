@@ -532,7 +532,8 @@ ion-alert {
   }
 
   @media (min-width: 768px) {
-    ion-content {
+    // Sheets keep the edges of a phone sheet; :where adds no weight.
+    ion-content:where(:not(ion-modal.bq-sheet *)) {
       --padding-start: 2.5%;
       --padding-end: 2.5%;
     }
@@ -543,7 +544,7 @@ ion-alert {
       padding-right: 2.5%;
     }
 
-    ion-footer {
+    ion-footer:where(:not(ion-modal.bq-sheet *)) {
       padding-left: 2.5%;
       padding-right: 2.5%;
     }
@@ -561,9 +562,8 @@ ion-alert {
         app-barista,
         app-baristamode-brews,
         app-baristamode-statistics,
-        brew-flow,
-        ion-modal.bq-sheet *
-      ) {
+        brew-flow
+      ):where(:not(ion-modal.bq-sheet *)) {
         // Resolved where it is used: the percentage is the page width.
         --bq-content-inset: max(
           var(--bq-content-gutter),
