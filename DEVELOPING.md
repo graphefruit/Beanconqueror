@@ -954,6 +954,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                  |
 | Equipment list page (grinders, water, vessels)             | `EquipmentListPage`                        | `src/app/equipment/equipment-list-page.ts`         |
 | Archive, delete, undo for equipment                        | `EquipmentActionRunner`                    | `src/stores/equipment-action-runner.ts`            |
+| Shared actions of an equipment menu; can it merge          | `runCommonAction()`, `canMerge()`          | `common-action.ts`, `archive-rules.ts`             |
 | Ask before discarding unsaved input                        | `DiscardGuard`                             | `src/services/discardGuard/discard-guard.ts`       |
 | Equipment form in a modal or beside the list               | `injectEquipmentForm()`, `openFormModal()` | `src/app/equipment/equipment-form.ts`              |
 | Sheet title and hiding the drag handle from screen readers | `app-sheet-head`, `hideSheetHandle()`      | `src/components/ui/sheet-head/`                    |

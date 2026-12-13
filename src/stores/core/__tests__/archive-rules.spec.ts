@@ -1,4 +1,4 @@
-import { archiveLists, byName, nameOrder } from '../archive-rules';
+import { archiveLists, byName, canMerge, nameOrder } from '../archive-rules';
 
 describe('archive rules', () => {
   const entry = (name: string | undefined, finished?: unknown) => ({
@@ -53,6 +53,44 @@ describe('archive rules', () => {
         'Comandante',
         'Damaged',
       ]);
+    });
+  });
+
+  describe('canMerge', () => {
+    const stored = (uuid: string, finished = false) => ({
+      name: uuid,
+      finished,
+      config: { uuid },
+    });
+    const lists = (entries: readonly ReturnType<typeof stored>[]) =>
+      archiveLists(entries, (e) => e.finished);
+
+    it('needs two current entries', () => {
+      expect(canMerge([stored('a'), stored('b')], new Set(), lists)).toBeTrue();
+      expect(canMerge([stored('a')], new Set(), lists)).toBeFalse();
+    });
+
+    it('leaves out archived entries', () => {
+      expect(
+        canMerge([stored('a'), stored('b', true)], new Set(), lists),
+      ).toBeFalse();
+    });
+
+    it('leaves out entries hidden while their deletion can be undone', () => {
+      expect(
+        canMerge(
+          [stored('a'), stored('b'), stored('c')],
+          new Set(['b', 'c']),
+          lists,
+        ),
+      ).toBeFalse();
+      expect(
+        canMerge(
+          [stored('a'), stored('b'), stored('c')],
+          new Set(['c']),
+          lists,
+        ),
+      ).toBeTrue();
     });
   });
 });

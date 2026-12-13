@@ -31,3 +31,20 @@ export function archiveLists<T extends Named>(
     archive: sorted.filter((entry) => isArchived(entry)),
   };
 }
+
+/**
+ * Whether entries can be merged: two current ones are there, leaving out
+ * those hidden while Undo of their deletion is offered.
+ */
+export function canMerge<
+  T extends { readonly config: { readonly uuid: string } },
+>(
+  entries: readonly T[],
+  hidden: ReadonlySet<string>,
+  lists: (entries: readonly T[]) => Record<ListSegment, T[]>,
+): boolean {
+  return (
+    lists(entries.filter((entry) => !hidden.has(entry.config.uuid))).open
+      .length >= 2
+  );
+}
