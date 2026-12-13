@@ -646,9 +646,6 @@
     "no-async-promise-executor": {
       "count": 1
     },
-    "no-empty": {
-      "count": 1
-    },
     "no-var": {
       "count": 1
     },
@@ -704,9 +701,6 @@
       "count": 1
     },
     "no-async-promise-executor": {
-      "count": 1
-    },
-    "no-empty": {
       "count": 1
     },
     "prefer-const": {
@@ -3068,7 +3062,7 @@
   },
   "src/services/uiExportImportHelper.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 10
+      "count": 6
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 5
