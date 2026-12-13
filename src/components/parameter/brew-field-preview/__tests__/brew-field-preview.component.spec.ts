@@ -7,7 +7,10 @@ import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
-import { BREW_ORDER_FIELDS } from '../../../../stores/brews/brew-field-order-rules';
+import {
+  BREW_ORDER_FIELDS,
+  newInstallBrewOrder,
+} from '../../../../stores/brews/brew-field-order-rules';
 import { BrewFieldPreviewComponent } from '../brew-field-preview.component';
 
 describe('BrewFieldPreviewComponent', () => {
@@ -153,6 +156,60 @@ describe('BrewFieldPreviewComponent', () => {
     expect(texts(fixture, '.field .meta')).toEqual([]);
   });
 
+  /** The method with ground coffee, water and brew temperature preset. */
+  function withRatioExamples(): Preparation {
+    const preparation = method();
+    Object.assign(preparation.brew_order, newInstallBrewOrder());
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    for (const key of ['grind_weight', 'brew_quantity', 'brew_temperature']) {
+      (preparation.manage_parameters as unknown as Record<string, boolean>)[
+        key
+      ] = true;
+      (
+        preparation.default_last_coffee_parameters as unknown as Record<
+          string,
+          boolean
+        >
+      )[key] = true;
+    }
+    return preparation;
+  }
+
+  it('shows ground coffee, water and brew temperature side by side with the ratio of the examples', async () => {
+    const preparation = withRatioExamples();
+    const fixture = await render(preparation);
+
+    expect(texts(fixture, '.card.grid .field .label')).toEqual([
+      de.BREW_DATA_GRIND_WEIGHT,
+      de.BREW_DATA_BREW_QUANTITY,
+      de.BREW_INFORMATION_BREW_RATIO,
+      de.BREW_DATA_BREW_TEMPERATURE,
+    ]);
+    expect(texts(fixture, '.card.grid .field .value')).toEqual([
+      '15 g',
+      '250 g',
+      '1:16,7',
+      '94 °C',
+    ]);
+
+    (
+      preparation.default_last_coffee_parameters as unknown as Record<
+        string,
+        boolean
+      >
+    ).brew_quantity = false;
+    fixture.componentRef.setInput('version', 1);
+    await fixture.whenStable();
+    expect(texts(fixture, '.card.grid .field .value')[2]).toBe('–');
+  });
+
+  it('shows the ratio in Traditional Chinese, whose app language Intl does not take as it is', async () => {
+    TestBed.inject(TranslateService).use('zh_TW');
+    const fixture = await render(withRatioExamples());
+
+    expect(texts(fixture, '.card.grid .field .value')[2]).toBe('1:16.7');
+  });
+
   it('says one field where one is preset', async () => {
     const preparation = method();
     preparation.manage_parameters.set_last_coffee_brew = true;
@@ -205,6 +262,35 @@ describe('BrewFieldPreviewComponent', () => {
     );
     // The method stays the one of the preview.
     expect(texts(fixture, '.field .value')).toContain('V60 02');
+  });
+
+  it('takes the ratio of the examples from the template a method follows', async () => {
+    const preparation = method();
+    preparation.use_custom_parameters = false;
+    Object.assign(preparation.brew_order, newInstallBrewOrder());
+    const template = method();
+    Object.assign(template.brew_order, newInstallBrewOrder());
+    template.manage_parameters.set_last_coffee_brew = true;
+    for (const key of ['grind_weight', 'brew_quantity']) {
+      (template.manage_parameters as unknown as Record<string, boolean>)[key] =
+        true;
+      (
+        template.default_last_coffee_parameters as unknown as Record<
+          string,
+          boolean
+        >
+      )[key] = true;
+    }
+    const fixture = TestBed.createComponent(BrewFieldPreviewComponent);
+    fixture.componentRef.setInput('data', preparation);
+    fixture.componentRef.setInput('template', template);
+    await fixture.whenStable();
+
+    expect(texts(fixture, '.card.grid .field .value')).toEqual([
+      '15 g',
+      '250 g',
+      '1:16,7',
+    ]);
   });
 
   it('shows its own fields for a method with them, though a template is given', async () => {
