@@ -1,6 +1,11 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -12,13 +17,16 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { storedPreparation } from '../../../stores/preparations/__tests__/preparation-fixtures';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { JUMP_TARGET_CLASS } from '../../settings/group/focus-setting';
 import { FieldsPage } from '../fields.page';
 
 describe('FieldsPage', () => {
   let entries: ReturnType<typeof signal<IPreparation[]>>;
   let editCustomParameters: jasmine.Spy;
+  let focus: string | null;
 
   beforeEach(() => {
+    focus = null;
     entries = signal<IPreparation[]>([]);
     editCustomParameters = jasmine
       .createSpy('editCustomParameters')
@@ -29,6 +37,18 @@ describe('FieldsPage', () => {
         provideTranslateService(),
         provideZonelessChangeDetection(),
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            get snapshot() {
+              return {
+                queryParamMap: convertToParamMap(
+                  focus === null ? {} : { focus },
+                ),
+              };
+            },
+          },
+        },
         { provide: PreparationStore, useValue: { entries } },
         { provide: UIPreparationHelper, useValue: { editCustomParameters } },
         {
@@ -133,5 +153,23 @@ describe('FieldsPage', () => {
       `${en.FIELDS_BEANS_FORM} 13 fields`,
       `${en.FIELDS_BEANS_CARD} 9 values`,
     ]);
+  });
+
+  it('opens at the fields of a bean when a bean way leads here', async () => {
+    entries.set([storedPreparation('v', { name: 'V60' })]);
+    focus = 'fields.beans';
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(element);
+
+    try {
+      await fixture.componentInstance.ionViewDidEnter();
+
+      const row = element.querySelector('[id="fields.beans"]');
+      expect(row?.textContent).toContain(de.FIELDS_BEANS_FORM);
+      expect(row?.classList).toContain(JUMP_TARGET_CLASS);
+    } finally {
+      element.remove();
+    }
   });
 });

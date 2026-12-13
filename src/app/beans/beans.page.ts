@@ -12,18 +12,15 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
-  IonButton,
   IonContent,
   IonHeader,
-  IonIcon,
   ModalController,
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { scanOutline, settingsOutline } from 'ionicons/icons';
+import { scanOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import { countBy, omit } from 'lodash';
@@ -142,7 +139,6 @@ const ROASTER = 'roaster:';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
-    RouterLink,
     NgTemplateOutlet,
     VirtualListComponent,
     VirtualRowDirective,
@@ -156,8 +152,6 @@ const ROASTER = 'roaster:';
     AddButtonComponent,
     IonHeader,
     IonContent,
-    IonIcon,
-    IonButton,
   ],
 })
 export class BeansPage {
@@ -352,7 +346,7 @@ export class BeansPage {
   public readonly scanLabel = computed(() => scanButtonLabel(this.nfcState()));
 
   public constructor() {
-    addIcons({ scanOutline, settingsOutline });
+    addIcons({ scanOutline });
     void inject(NFC_PORT)
       .state()
       .then((state) => this.nfcState.set(state));

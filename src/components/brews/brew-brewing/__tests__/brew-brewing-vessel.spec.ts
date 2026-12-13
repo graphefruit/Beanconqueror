@@ -54,6 +54,8 @@ describe('BrewBrewingComponent vessel', () => {
     }
     preparation.use_custom_parameters = false;
     settings.manage_parameters.set_last_coffee_brew = true;
+    settings.manage_parameters.vessel = true;
+    preparation.manage_parameters.vessel = true;
     settings.default_last_coffee_parameters.vessel = true;
     settings.repeat_coffee_parameters.vessel = true;
     scaleWeight = 0;

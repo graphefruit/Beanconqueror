@@ -1,5 +1,6 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 
 /**
@@ -43,6 +44,20 @@ export function managedBrewParameters(
   return _preparation.use_custom_parameters === true
     ? _preparation.manage_parameters
     : _settings.manage_parameters;
+}
+
+/**
+ * Whether a new brew takes the value of a field from another brew: `_wanted`
+ * (presetting with the last brew, or repeating) switches it on and the field
+ * is in the form. A field out of the form keeps its switch for when it is
+ * back. The brew quantity of an espresso follows its switch, as saving
+ * does, though its form hides it.
+ */
+export function takenFromBrew(
+  _wanted: Readonly<Partial<IBrewParameter>>,
+  _inForm: Readonly<Partial<IManageBrewParameter>>,
+): (_key: keyof IBrewParameter) => boolean {
+  return (_key) => !!_wanted[_key] && !!_inForm[_key];
 }
 
 export function brewFieldVisible(

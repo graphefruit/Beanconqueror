@@ -3,6 +3,7 @@ import { WATER_UNIT } from '../../enums/water/waterUnit';
 import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IWater } from '../../interfaces/water/iWater';
 import { Config } from '../objectConfig/objectConfig';
+import { storedFields } from '../storedFields';
 
 export class Water implements IWater {
   public name: string;
@@ -68,7 +69,7 @@ export class Water implements IWater {
   }
 
   public initializeByObject(_obj: IWater): void {
-    Object.assign(this, _obj);
+    Object.assign(this, storedFields(this, _obj));
   }
 
   public hasPhotos() {

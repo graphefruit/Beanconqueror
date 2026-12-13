@@ -35,7 +35,7 @@ import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIMillHelper } from '../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { analyticsAnswer } from '../../stores/settings/analytics-rules';
-import { SettingsStore } from '../../stores/settings/settings.store';
+import { SettingsCommands } from '../../stores/settings/settings-commands';
 
 @Component({
   selector: 'welcome-popover',
@@ -58,7 +58,7 @@ import { SettingsStore } from '../../stores/settings/settings.store';
 export class WelcomePopoverComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly settingsStore = inject(SettingsStore);
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiAlert = inject(UIAlert);
   private readonly platform = inject(Platform);
   private readonly uiBeanHelper = inject(UIBeanHelper);
@@ -114,9 +114,7 @@ export class WelcomePopoverComponent implements OnInit {
    */
   private answerAnalytics(consent: boolean): Promise<boolean> {
     return storedOrReported(this.uiAlert, () =>
-      this.settingsStore.update((draft) =>
-        Object.assign(draft, analyticsAnswer(consent)),
-      ),
+      this.settingsCommands.change(analyticsAnswer(consent)),
     );
   }
 
@@ -173,9 +171,7 @@ export class WelcomePopoverComponent implements OnInit {
   /** Closes also when it was not saved; the welcome then shows again. */
   public async finish() {
     await storedOrReported(this.uiAlert, () =>
-      this.settingsStore.update((draft) => {
-        draft.welcome_page_showed = true;
-      }),
+      this.settingsCommands.change({ welcome_page_showed: true }),
     );
     this.modalController.dismiss(
       {

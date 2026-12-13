@@ -30,13 +30,11 @@ describe('the routes of the fields', () => {
     });
   });
 
-  it('open in the stack of the profile, the brews and the beans', async () => {
-    for (const path of ['profile/fields', 'brews/fields', 'beans/fields']) {
-      const route = homeRoutes.find((one) => one.path === path);
-      expect(await route?.loadChildren?.())
-        .withContext(path)
-        .toEqual(jasmine.objectContaining({ default: routes }));
-    }
+  it('open in the stack of the profile', async () => {
+    const route = homeRoutes.find((one) => one.path === 'profile/fields');
+    expect(await route?.loadChildren?.()).toEqual(
+      jasmine.objectContaining({ default: routes }),
+    );
   });
 
   it('take the former parameter pages to Profile › Fields', () => {
@@ -46,6 +44,9 @@ describe('the routes of the fields', () => {
       'profile/bean-parameter',
       'brews/brew-parameter/:page',
       'beans/bean-parameter',
+      // The former gears of the brew and bean lists.
+      'brews/fields',
+      'beans/fields/:page',
     ]) {
       expect(homeRoutes.find((one) => one.path === path))
         .withContext(path)

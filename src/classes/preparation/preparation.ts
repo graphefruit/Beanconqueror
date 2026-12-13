@@ -13,6 +13,7 @@ import { PreparationDeviceType } from '../preparationDevice';
 import { BluetoothPreparationDevice } from '../preparationDevice/bluetoothPreparationDevice';
 import { ConnectedPreparationDevice } from '../preparationDevice/connectedPreparationDevice';
 import { PreparationDevice } from '../preparationDevice/preparationDevice';
+import { storedFields } from '../storedFields';
 import { PreparationTool } from './preparationTool';
 
 export class Preparation implements IPreparation {
@@ -58,10 +59,7 @@ export class Preparation implements IPreparation {
   }
 
   public initializeByObject(preparationObj: IPreparation): void {
-    Object.assign(this, preparationObj);
-    // Older versions stored a numeric name as a number or none at all; the
-    // stored entry stays as it is, only the model reads it as text.
-    this.name = String(preparationObj.name ?? '');
+    Object.assign(this, storedFields(this, preparationObj));
 
     // We need to reassign brew order here, else the class would be dismissed.
     this.brew_order = new OrderBrewParameter();

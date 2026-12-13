@@ -952,12 +952,16 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Open / archive list with archive row                       | `archiveListRows()`, `ListShow`, `ListRow` | `src/stores/core/archive-list.ts`                  |
 | Store for a collection                                     | `CollectionStore`                          | `src/stores/core/collection-store.ts`              |
 | Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                  |
+| Read a stored entry into its model (legacy null, numbers)  | `storedFields()`                           | `src/classes/storedFields.ts`                      |
 | Equipment list page (grinders, water, vessels)             | `EquipmentListPage`                        | `src/app/equipment/equipment-list-page.ts`         |
 | Archive, delete, undo for equipment                        | `EquipmentActionRunner`                    | `src/stores/equipment-action-runner.ts`            |
+| Shared actions of an equipment menu; can it merge          | `runCommonAction()`, `canMerge()`          | `common-action.ts`, `archive-rules.ts`             |
 | Ask before discarding unsaved input                        | `DiscardGuard`                             | `src/services/discardGuard/discard-guard.ts`       |
+| Equipment form in a modal or beside the list               | `injectEquipmentForm()`, `openFormModal()` | `src/app/equipment/equipment-form.ts`              |
 | Sheet title and hiding the drag handle from screen readers | `app-sheet-head`, `hideSheetHandle()`      | `src/components/ui/sheet-head/`                    |
 | Choose one or several values in a sheet                    | `choice-sheet`, `choice-multi-sheet`       | `src/components/ui/`                               |
 | Pick a bean, grinder, preparation … in a form              | `EntityPickerDirective`                    | `src/directive/entity-picker.directive.ts`         |
+| Ticks, chosen row and result of an equipment chooser       | `selectionState()`, `selectResult()`       | `src/app/equipment/selection-state.ts`             |
 | Rows, chips, empty state, list head, split view            | the building blocks                        | `src/components/ui/`                               |
 
 The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from

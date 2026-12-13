@@ -417,6 +417,8 @@ describe('BrewBrewingComponent mill visibility', () => {
       ]) {
         (component as any)[child] = undefined;
       }
+      settings.manage_parameters.grind_size = true;
+      settings.manage_parameters.method_of_preparation_tool = true;
     });
 
     function template(): Brew {

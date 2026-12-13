@@ -3,6 +3,8 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../../enums/brews/brewQuantityTypes';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import type { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 type Switches = Settings['default_last_coffee_parameters'];
@@ -212,6 +214,92 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
     });
   });
 
+  describe('a field switched out of the form', () => {
+    it('is not preset, and is again once it is back in the form', async () => {
+      switchOn(settings.default_last_coffee_parameters, 'grind_size', 'note');
+      settings.manage_parameters.grind_size = false;
+
+      await presetFromLastBrew(source({}));
+
+      expect(component.data.grind_size).toBe('');
+      expect(component.data.note).toBe('Sweet');
+      expect(settings.default_last_coffee_parameters.grind_size).toBeTrue();
+
+      settings.manage_parameters.grind_size = true;
+      await presetFromLastBrew(source({}));
+
+      expect(component.data.grind_size).toBe('12');
+    });
+
+    it('is not repeated', async () => {
+      switchOn(settings.repeat_coffee_parameters, 'grind_weight', 'note');
+      settings.manage_parameters.grind_weight = false;
+
+      await repeat(source({}));
+
+      expect(component.data.grind_weight).toBe(0);
+      expect(component.data.note).toBe('Sweet');
+    });
+
+    it('takes no bean when the bean is out of the form', async () => {
+      switchOn(settings.default_last_coffee_parameters, 'bean_type');
+      settings.manage_parameters.bean_type = false;
+      beans['bean-a'] = { finished: false, config: { uuid: 'bean-a' } };
+      component.data.bean = 'bean-new';
+
+      await presetFromLastBrew(source({ bean: 'bean-a' }));
+
+      expect(component.data.bean).toBe('bean-new');
+    });
+
+    it('follows the form of a preparation with its own parameters', async () => {
+      preparation.use_custom_parameters = true;
+      preparation.repeat_coffee_parameters.repeat_coffee_active = true;
+      switchOn(preparation.repeat_coffee_parameters, 'note', 'grind_size');
+      preparation.manage_parameters.note = false;
+      settings.manage_parameters.grind_size = false;
+
+      await repeat(source({}));
+
+      expect(component.data.note).toBe('');
+      expect(component.data.grind_size).toBe('12');
+    });
+
+    it('follows the switches stored by an old preparation', async () => {
+      const old = new Preparation();
+      old.initializeByObject({
+        use_custom_parameters: true,
+        style_type: PREPARATION_STYLE_TYPE.POUR_OVER,
+        // Stored before the vessel and the note could be switched.
+        manage_parameters: { grind_size: true, set_last_coffee_brew: true },
+        default_last_coffee_parameters: { grind_size: true, note: true },
+        repeat_coffee_parameters: { repeat_coffee_active: false },
+      } as unknown as IPreparation);
+      component.choosenPreparation = old;
+      (component.data.getPreparation as jasmine.Spy).and.returnValue(old);
+
+      await presetFromLastBrew(source({}));
+
+      expect(component.data.grind_size).toBe('12');
+      expect(component.data.note).toBe('');
+    });
+
+    it('keeps the water of an espresso, which its form hides but whose switch is on', async () => {
+      preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+      switchOn(settings.repeat_coffee_parameters, 'brew_quantity');
+
+      await repeat(source({}));
+
+      expect(component.data.brew_quantity).toBe(250);
+
+      settings.manage_parameters.brew_quantity = false;
+      component.data.brew_quantity = 0;
+      await repeat(source({}));
+
+      expect(component.data.brew_quantity).toBe(0);
+    });
+  });
+
   describe('"Brew" at a method', () => {
     let v60: Preparation;
     let chosen: jasmine.Spy;
@@ -323,6 +411,11 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
     });
 
     it('sets no timer whose field the repeated brew has taken away meanwhile', async () => {
+      switchOn(
+        settings.manage_parameters,
+        'mill_timer',
+        'brew_temperature_time',
+      );
       switchOn(
         settings.repeat_coffee_parameters,
         'mill_timer',

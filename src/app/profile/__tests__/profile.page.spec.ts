@@ -110,6 +110,7 @@ function entries(page: HTMLElement): HTMLElement[] {
 /** Names of the entries of a fresh install, title then state or description. */
 const ENTRY_NAMES = [
   'Preparations None added yet',
+  'Fields What a brew and a bean record',
   'Grinders None added yet',
   'Statistics Your brews and beans in numbers',
   'Calculations Brew ratio, water hardness',
@@ -272,7 +273,7 @@ describe('ProfilePage', () => {
     }
   });
 
-  it('lists water as third entry of the equipment once switched on', () => {
+  it('lists water after the grinders once switched on', () => {
     settings.show_water_section = true;
     const page = render();
 
@@ -281,9 +282,9 @@ describe('ProfilePage', () => {
         .map(accessibleName)
         .slice(0, ENTRY_NAMES.length + 1),
     ).toEqual([
-      ...ENTRY_NAMES.slice(0, 2),
+      ...ENTRY_NAMES.slice(0, 3),
       'Water None added yet',
-      ...ENTRY_NAMES.slice(2),
+      ...ENTRY_NAMES.slice(3),
     ]);
   });
 
@@ -294,10 +295,11 @@ describe('ProfilePage', () => {
     const names = entries(page).map(accessibleName);
     for (const [index, term] of [
       [0, 'Zubereitungen'],
-      [1, 'Mühlen'],
-      [2, 'Statistiken'],
-      [4, 'Geräte'],
-      [11, 'Info'],
+      [1, 'Felder'],
+      [2, 'Mühlen'],
+      [3, 'Statistiken'],
+      [5, 'Geräte'],
+      [12, 'Info'],
     ] as const) {
       expect(names[index]).toMatch(new RegExp(`^${term} `));
     }
@@ -496,6 +498,7 @@ describe('ProfilePage', () => {
 
     const texts = en as Translations;
     for (const entry of [
+      page.fields,
       page.baristaMode(),
       ...page.roasting(),
       ...page.insights(),
@@ -538,6 +541,22 @@ describe('ProfilePage', () => {
     );
     expect(rows.length).toBe(1);
     expect(page.querySelector('app-settings-group')).toBeNull();
+  });
+
+  it('opens the fields of brews and beans from an entry of their own', () => {
+    const page = render();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+      true,
+    );
+
+    entries(page)
+      .find((item) => accessibleName(item).startsWith('Fields '))
+      ?.click();
+
+    expect(navigate).toHaveBeenCalledOnceWith(
+      ['/home/profile/fields'],
+      undefined,
+    );
   });
 
   it('shows the chosen group beside the hub on a wide tablet', () => {
@@ -862,6 +881,6 @@ describe('ProfilePage', () => {
     saved();
     fixture.detectChanges();
 
-    expect(entries(page).map(accessibleName)[2]).toBe('Water 1 water');
+    expect(entries(page).map(accessibleName)[3]).toBe('Water 1 water');
   });
 });

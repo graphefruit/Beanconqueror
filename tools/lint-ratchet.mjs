@@ -1,7 +1,8 @@
 // Fails when eslint-suppressions.json holds more suppressions of a rule than on
 // the base branch. Growth is allowed only where the base branch did not report
-// the rule as an error yet: that is the freeze of a newly enabled rule, made in
-// its own commit (DEVELOPING.md, "Lint suppressions").
+// the rule as an error yet, or with other options: that is the freeze of a newly
+// enabled or tightened rule, made in its own commit (DEVELOPING.md, "Lint
+// suppressions").
 import { rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -35,8 +36,35 @@ export function totalCount(suppressions) {
 }
 
 /**
+ * Whether new suppressions of a rule must be fixed instead: the rule was an
+ * error on the base with the same options. A rule that gained patterns or
+ * selectors may freeze its new violations. Arrays compare as sets, so that a
+ * reordered pattern list does not pass as a tightened rule.
+ */
+export function blocksGrowth(baseEntry, currentEntry) {
+  const [level, ...options] = [baseEntry].flat();
+  if (level !== 2 && level !== 'error') {
+    return false;
+  }
+  const [, ...currentOptions] = [currentEntry].flat();
+  return canonical(options) === canonical(currentOptions);
+}
+
+function canonical(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonical).sort().join(',')}]`;
+  }
+  if (value !== null && typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/**
  * The problems of the growth. `wasError(file, rule)` tells whether the base
- * configuration reported the rule as an error for the file.
+ * configuration reported the rule as an error for the file, with the options
+ * it has today.
  */
 export async function checkGrowth(growth, wasError) {
   const problems = [];
@@ -55,13 +83,14 @@ export async function checkGrowth(growth, wasError) {
   return { problems, frozen: [...new Set(frozen)] };
 }
 
-/** Loads the base branch's ESLint configuration to ask it about rules. */
-async function baseSeverity() {
+/** Loads the base and the current ESLint configuration to compare rules. */
+async function baseRules() {
   const config = readBaseFile(CONFIG);
   if (config === null) {
     return async () => false;
   }
   const { ESLint } = await import('eslint');
+  const current = new ESLint({ cwd: REPOSITORY });
   // Next to the current one, so that its imports resolve.
   const configFile = join(REPOSITORY, '.eslint-ratchet-base.config.mjs');
   writeFileSync(configFile, config);
@@ -70,11 +99,13 @@ async function baseSeverity() {
     cwd: REPOSITORY,
     overrideConfigFile: configFile,
   });
-  return async (file, rule) => {
-    const severity = (await eslint.calculateConfigForFile(file))?.rules?.[rule];
-    const level = Array.isArray(severity) ? severity[0] : severity;
-    return level === 2 || level === 'error';
-  };
+  const ruleOf = async (linter, file, rule) =>
+    (await linter.calculateConfigForFile(file))?.rules?.[rule];
+  return async (file, rule) =>
+    blocksGrowth(
+      await ruleOf(eslint, file, rule),
+      await ruleOf(current, file, rule),
+    );
 }
 
 async function main() {
@@ -85,7 +116,7 @@ async function main() {
   const base = baseText === null ? {} : JSON.parse(baseText);
   const { problems, frozen } = await checkGrowth(
     findGrowth(base, current),
-    await baseSeverity(),
+    await baseRules(),
   );
   console.log(
     `Lint suppressions: ${totalCount(current)} (${baseLabel()}: ${totalCount(base)}).`,

@@ -24,10 +24,10 @@ import { HeaderComponent } from '../../../components/header/header.component';
 import { RoastingMachineInformationCardComponent } from '../../../components/roasting-machine-information-card/roasting-machine-information-card.component';
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { UIRoastingMachineHelper } from '../../../services/uiRoastingMachineHelper';
+import { ListSegment } from '../../../stores/core/archive-list';
 import {
   byArchive,
   byName,
-  RoastingMachineSegment,
 } from '../../../stores/roasting-machines/roasting-machine-rules';
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -57,7 +57,7 @@ export class RoastingMachinePage {
   private readonly settings = inject(SettingsStore).settings;
   private readonly uiRoastingMachineHelper = inject(UIRoastingMachineHelper);
 
-  public readonly segment = signal<RoastingMachineSegment>('open');
+  public readonly segment = signal<ListSegment>('open');
   // The archive follows the setting of the grinders, as it always has.
   public readonly showArchive = computed(
     () => this.settings().show_archived_mills,

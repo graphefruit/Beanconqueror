@@ -174,7 +174,9 @@ import {
   dripTimerShown,
   hasActivePreparationTools,
   hasChoosableWater,
+  managedBrewParameters,
   MeasuredBrewField,
+  takenFromBrew,
 } from '../../../stores/brews/brew-visibility-rules';
 import {
   beanAsGroup,
@@ -2105,11 +2107,19 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       checkData = this.settings;
     }
 
-    const previousBeans = beansFromPreviousBrew(
-      brew,
+    const takes = takenFromBrew(
       _template === true
         ? checkData.repeat_coffee_parameters
         : checkData.default_last_coffee_parameters,
+      managedBrewParameters(this.getPreparation(), this.settings),
+    );
+    const previousBeans = beansFromPreviousBrew(
+      brew,
+      {
+        bean_type: takes('bean_type'),
+        grind_weight: takes('grind_weight'),
+        bean_weight_in: takes('bean_weight_in'),
+      },
       (_uuid) => {
         const bean: IBean = this.uiBeanStorage.getByUUID(_uuid);
         return !!bean && !bean.finished;
@@ -2119,25 +2129,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.data.bean = previousBeans.bean;
     }
 
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.grind_size) ||
-      (_template === true && checkData.repeat_coffee_parameters.grind_size)
-    ) {
+    if (takes('grind_size')) {
       this.data.grind_size = brew.grind_size;
     }
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.grind_weight) ||
-      (_template === true && checkData.repeat_coffee_parameters.grind_weight)
-    ) {
+    if (takes('grind_weight')) {
       this.data.grind_weight = brew.grind_weight;
     }
 
-    if (
-      (_template === false && checkData.default_last_coffee_parameters.mill) ||
-      (_template === true && checkData.repeat_coffee_parameters.mill)
-    ) {
+    if (takes('mill')) {
       if (brew.mill) {
         const brewMill = this.millStore
           .entries()
@@ -2149,11 +2148,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
 
     if (this.brewMillTimer) {
-      if (
-        (_template === false &&
-          checkData.default_last_coffee_parameters.mill_timer) ||
-        (_template === true && checkData.repeat_coffee_parameters.mill_timer)
-      ) {
+      if (takes('mill_timer')) {
         this.data.mill_timer = brew.mill_timer;
         if (this.settings.brew_milliseconds) {
           this.data.mill_timer_milliseconds = brew.mill_timer_milliseconds;
@@ -2168,37 +2163,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       }
     }
 
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.mill_speed) ||
-      (_template === true && checkData.repeat_coffee_parameters.mill_speed)
-    ) {
+    if (takes('mill_speed')) {
       this.data.mill_speed = brew.mill_speed;
     }
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.pressure_profile) ||
-      (_template === true &&
-        checkData.repeat_coffee_parameters.pressure_profile)
-    ) {
+    if (takes('pressure_profile')) {
       this.data.pressure_profile = brew.pressure_profile;
     }
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.brew_temperature) ||
-      (_template === true &&
-        checkData.repeat_coffee_parameters.brew_temperature)
-    ) {
+    if (takes('brew_temperature')) {
       this.data.brew_temperature = brew.brew_temperature;
     }
 
     if (this.brewTemperatureTime) {
-      if (
-        (_template === false &&
-          checkData.default_last_coffee_parameters.brew_temperature_time) ||
-        (_template === true &&
-          checkData.repeat_coffee_parameters.brew_temperature_time)
-      ) {
+      if (takes('brew_temperature_time')) {
         this.data.brew_temperature_time = brew.brew_temperature_time;
         if (this.settings.brew_milliseconds) {
           this.data.brew_temperature_time_milliseconds =
@@ -2214,11 +2190,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
 
     if (this.timer) {
-      if (
-        (_template === false &&
-          checkData.default_last_coffee_parameters.brew_time) ||
-        (_template === true && checkData.repeat_coffee_parameters.brew_time)
-      ) {
+      if (takes('brew_time')) {
         this.data.brew_time = brew.brew_time;
         if (this.settings.brew_milliseconds) {
           this.data.brew_time_milliseconds = brew.brew_time_milliseconds;
@@ -2232,35 +2204,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       }
     }
 
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.brew_quantity) ||
-      (_template === true && checkData.repeat_coffee_parameters.brew_quantity)
-    ) {
+    if (takes('brew_quantity')) {
       this.data.brew_quantity = brew.brew_quantity;
       this.data.brew_quantity_type = brew.brew_quantity_type;
     }
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.coffee_type) ||
-      (_template === true && checkData.repeat_coffee_parameters.coffee_type)
-    ) {
+    if (takes('coffee_type')) {
       this.data.coffee_type = brew.coffee_type;
     }
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.coffee_concentration) ||
-      (_template === true &&
-        checkData.repeat_coffee_parameters.coffee_concentration)
-    ) {
+    if (takes('coffee_concentration')) {
       this.data.coffee_concentration = brew.coffee_concentration;
     }
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.coffee_first_drip_time) ||
-      (_template === true &&
-        checkData.repeat_coffee_parameters.coffee_first_drip_time)
-    ) {
+    if (takes('coffee_first_drip_time')) {
       this.data.coffee_first_drip_time = brew.coffee_first_drip_time;
       if (this.settings.brew_milliseconds) {
         this.data.coffee_first_drip_time_milliseconds =
@@ -2276,12 +2230,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         }
       }, 250);
     }
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.coffee_blooming_time) ||
-      (_template === true &&
-        checkData.repeat_coffee_parameters.coffee_blooming_time)
-    ) {
+    if (takes('coffee_blooming_time')) {
       this.data.coffee_blooming_time = brew.coffee_blooming_time;
       if (this.settings.brew_milliseconds) {
         this.data.coffee_blooming_time_milliseconds =
@@ -2298,40 +2247,20 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       }, 250);
     }
 
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.rating) ||
-      (_template === true && checkData.repeat_coffee_parameters.rating)
-    ) {
+    if (takes('rating')) {
       this.data.rating = brew.rating;
     }
-    if (
-      (_template === false && checkData.default_last_coffee_parameters.note) ||
-      (_template === true && checkData.repeat_coffee_parameters.note)
-    ) {
+    if (takes('note')) {
       this.data.note = brew.note;
     }
-    if (
-      (_template === false && checkData.default_last_coffee_parameters.tds) ||
-      (_template === true && checkData.repeat_coffee_parameters.tds)
-    ) {
+    if (takes('tds')) {
       this.data.tds = brew.tds;
     }
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.brew_beverage_quantity) ||
-      (_template === true &&
-        checkData.repeat_coffee_parameters.brew_beverage_quantity)
-    ) {
+    if (takes('brew_beverage_quantity')) {
       this.data.brew_beverage_quantity = brew.brew_beverage_quantity;
       this.data.brew_beverage_quantity_type = brew.brew_beverage_quantity_type;
     }
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.method_of_preparation_tool) ||
-      (_template === true &&
-        checkData.repeat_coffee_parameters.method_of_preparation_tool)
-    ) {
+    if (takes('method_of_preparation_tool')) {
       const repeatTools = brew.method_of_preparation_tools;
       this.data.method_of_preparation_tools = [];
       for (const id of repeatTools) {
@@ -2344,27 +2273,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         }
       }
     }
-    if (
-      (_template === false && checkData.default_last_coffee_parameters.water) ||
-      (_template === true && checkData.repeat_coffee_parameters.water)
-    ) {
+    if (takes('water')) {
       this.data.water = brew.water;
     }
 
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.vessel) ||
-      (_template === true && checkData.repeat_coffee_parameters.vessel)
-    ) {
+    if (takes('vessel')) {
       // Repeat takes the vessel of the brew; a new brew the one last used
       // with its method (V5 T13).
       this.data.vessel = _template ? brew.vessel : this.vesselOfTheMethod();
     }
-    if (
-      (_template === false &&
-        checkData.default_last_coffee_parameters.bean_weight_in) ||
-      (_template === true && checkData.repeat_coffee_parameters.bean_weight_in)
-    ) {
+    if (takes('bean_weight_in')) {
       this.data.bean_weight_in = brew.bean_weight_in;
     }
     if (previousBeans?.parts) {

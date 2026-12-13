@@ -180,6 +180,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     const parts = [
       row.prefilled ? this.t('PREPARATION_FIELDS_PREFILLED') : '',
       row.onCard ? this.t('PREPARATION_FIELDS_ON_CARD') : '',
+      row.repeated ? this.t('PREPARATION_FIELDS_REPEATED') : '',
     ].filter((part) => part !== '');
     return {
       ...row,

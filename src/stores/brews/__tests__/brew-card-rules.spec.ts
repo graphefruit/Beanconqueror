@@ -5,15 +5,29 @@ import {
   BrewCardField,
   brewCardFields,
   brewCardLabel,
+  brewCardNoteShown,
   brewCardParams,
   brewWhen,
 } from '../brew-card-rules';
+import { BREW_ORDER_FIELDS } from '../brew-field-order-rules';
 
 const all = () => true;
+/** Every field in the form. */
+const form = {
+  manage_parameters: Object.fromEntries(
+    BREW_ORDER_FIELDS.map((key) => [key, true]),
+  ),
+};
+/** The form without `off`. */
+const formWithout = (...off: string[]) => ({
+  manage_parameters: Object.fromEntries(
+    BREW_ORDER_FIELDS.map((key) => [key, !off.includes(key)]),
+  ),
+});
 
 describe('brew-card-rules', () => {
   it('shows the first six chosen values closed and four more open, in the order of the card', () => {
-    expect(brewCardFields(all, all, false)).toEqual({
+    expect(brewCardFields(all, all, form, false)).toEqual({
       // The ratio stands with dose and quantity, the yield with the TDS; neither is chosen itself.
       short: [
         'rating',
@@ -39,6 +53,7 @@ describe('brew-card-rules', () => {
     const { short, more } = brewCardFields(
       (param) => !off.has(param),
       all,
+      form,
       false,
     );
     expect(short).toEqual([
@@ -61,7 +76,12 @@ describe('brew-card-rules', () => {
 
   it('leaves out a field without a value', () => {
     const empty = new Set<BrewCardField>(['rating', 'ratio', 'grind_size']);
-    const { short } = brewCardFields(all, (field) => !empty.has(field), false);
+    const { short } = brewCardFields(
+      all,
+      (field) => !empty.has(field),
+      form,
+      false,
+    );
     expect(short).toEqual([
       'grind_weight',
       'quantity',
@@ -74,14 +94,19 @@ describe('brew-card-rules', () => {
   });
 
   it('shows dose and quantity only when they are chosen, as every other value', () => {
-    const { short, more } = brewCardFields(() => false, all, false);
+    const { short, more } = brewCardFields(() => false, all, form, false);
     expect(short).toEqual([]);
     expect(more).toEqual([]);
   });
 
   it('shows the ratio only with both dose and quantity on the card', () => {
     const chosen = new Set(['grind_weight', 'brew_time']);
-    const { short } = brewCardFields((param) => chosen.has(param), all, false);
+    const { short } = brewCardFields(
+      (param) => chosen.has(param),
+      all,
+      form,
+      false,
+    );
     expect(short).toEqual(['grind_weight', 'brew_time']);
   });
 
@@ -97,6 +122,7 @@ describe('brew-card-rules', () => {
     const { short, more } = brewCardFields(
       (param) => chosen.has(param),
       all,
+      form,
       false,
     );
     expect(short).toEqual([
@@ -113,10 +139,10 @@ describe('brew-card-rules', () => {
   it('takes the quantity of an espresso from its beverage and the other from the water', () => {
     const chosen = new Set(['brew_beverage_quantity']);
     expect(
-      brewCardFields((param) => chosen.has(param), all, true).short,
+      brewCardFields((param) => chosen.has(param), all, form, true).short,
     ).toEqual(['quantity']);
     expect(
-      brewCardFields((param) => chosen.has(param), all, false).short,
+      brewCardFields((param) => chosen.has(param), all, form, false).short,
     ).toEqual(['other_quantity']);
   });
 
@@ -128,6 +154,89 @@ describe('brew-card-rules', () => {
     expect(new Set(brewCardParams(false)).size).toBe(
       brewCardParams(false).length,
     );
+  });
+
+  it('shows no value of a field that is not in the form, and moves the next one up', () => {
+    const { short, more } = brewCardFields(
+      all,
+      all,
+      formWithout('grind_weight', 'rating'),
+      false,
+    );
+    // Without the dose there is no ratio and no yield either.
+    expect(short).toEqual([
+      'quantity',
+      'brew_time',
+      'grind_size',
+      'brew_temperature',
+      'tds',
+      'mill',
+    ]);
+    expect(more).toEqual([
+      'coffee_first_drip_time',
+      'coffee_blooming_time',
+      'other_quantity',
+      'bean_weight_in',
+    ]);
+  });
+
+  it('shows the value again once its field is back in the form', () => {
+    expect(
+      brewCardFields(all, all, formWithout('rating'), false).short,
+    ).not.toContain('rating');
+    expect(brewCardFields(all, all, form, false).short).toContain('rating');
+  });
+
+  it('takes the beverage of an espresso from its field and shows no water amount', () => {
+    const espresso = brewCardFields(all, all, form, true);
+    expect(espresso.short).toContain('quantity');
+    expect([...espresso.short, ...espresso.more]).not.toContain(
+      'other_quantity',
+    );
+    const noBeverage = brewCardFields(
+      all,
+      all,
+      formWithout('brew_beverage_quantity'),
+      true,
+    );
+    expect(noBeverage.short).not.toContain('quantity');
+    expect(noBeverage.short).not.toContain('ratio');
+    expect(noBeverage.short).not.toContain('ey');
+  });
+
+  it('shows the bean age only with the bean in the form', () => {
+    const shown = (sets: { manage_parameters: object }) => {
+      const { short, more } = brewCardFields(
+        (param) => param === 'bean_age_by_brew_date',
+        (field) => field === 'bean_age_by_brew_date',
+        sets,
+        false,
+      );
+      return [...short, ...more];
+    };
+    expect(shown(form)).toEqual(['bean_age_by_brew_date']);
+    expect(shown(formWithout('bean_type'))).toEqual([]);
+  });
+
+  it('reads the fields of an older method that lacks newer switches as not in the form', () => {
+    // A method stored before water, vessel and dose in were fields.
+    const older = { manage_parameters: { ...formWithout().manage_parameters } };
+    for (const key of ['water', 'vessel', 'bean_weight_in']) {
+      delete (older.manage_parameters as Record<string, boolean>)[key];
+    }
+    const { short, more } = brewCardFields(
+      (param) => ['water', 'vessel', 'bean_weight_in'].includes(param),
+      all,
+      older,
+      false,
+    );
+    expect([...short, ...more]).toEqual([]);
+  });
+
+  it('shows the note only while it is switched on and in the form', () => {
+    expect(brewCardNoteShown(true, form)).toBeTrue();
+    expect(brewCardNoteShown(false, form)).toBeFalse();
+    expect(brewCardNoteShown(true, formWithout('note'))).toBeFalse();
   });
 
   it('names every value', () => {

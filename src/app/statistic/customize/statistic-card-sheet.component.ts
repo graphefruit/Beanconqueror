@@ -26,20 +26,16 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { ReorderMove } from '../../../components/reorder-buttons/reorder-buttons.component';
 import { MoveGroupComponent } from '../../../components/ui/move-group/move-group.component';
-import { ToggleListRow } from '../../../components/ui/toggle-list/toggle-list.component';
 import { WordsPipe } from '../../../pipes/words';
-
-/** What the sheet of a card reads and changes through its list. */
-export interface StatisticCardSheetHost {
-  rows(): readonly ToggleListRow[];
-  switchCard(key: string, on: boolean): Promise<void>;
-  move(move: ReorderMove): Promise<void>;
-}
+import { StatisticPageId } from '../../../stores/statistics/statistic-card-rules';
+import { injectStatisticTexts } from '../statistic-texts';
+import { CARD_TITLES } from '../statistic-view';
+import { statisticCardList } from './statistic-card-list';
 
 /**
  * The sheet of a card in "… customize" (V5 T11): whether it shows on the
- * page, and its place with "Up" and "Down". It changes the card through the
- * list at once and follows it to its new place.
+ * page, and its place with "Up" and "Down". It changes the card in the
+ * settings at once and follows it to its new place.
  */
 @Component({
   selector: 'app-statistic-card-sheet',
@@ -69,7 +65,7 @@ export interface StatisticCardSheetHost {
           role="heading"
           aria-level="1"
           tabindex="-1"
-        >@for (word of row().name | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="bq-word">{{ word }}</span>}</div>
+        >@for (word of name() | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="bq-word">{{ word }}</span>}</div>
         <ion-buttons slot="end">
           <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
             <ion-icon
@@ -96,7 +92,7 @@ export interface StatisticCardSheetHost {
       <app-move-group
         [index]="index()"
         [count]="count()"
-        [name]="row().name"
+        [name]="name()"
         (moved)="move($event)"
       />
     </ion-content>
@@ -116,16 +112,20 @@ export class StatisticCardSheetComponent {
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  public readonly list = input.required<StatisticCardSheetHost>();
+  private readonly texts = injectStatisticTexts();
+
+  public readonly page = input.required<StatisticPageId>();
   public readonly key = input.required<string>();
 
+  private readonly cards = statisticCardList(() => this.page());
   protected readonly index = computed(() =>
-    this.list()
-      .rows()
-      .findIndex((row) => row.key === this.key()),
+    this.cards.order().findIndex((card) => card.id === this.key()),
   );
-  protected readonly row = computed(() => this.list().rows()[this.index()]);
-  protected readonly count = computed(() => this.list().rows().length);
+  protected readonly row = computed(() => this.cards.order()[this.index()]);
+  protected readonly name = computed(() =>
+    this.texts().translate(CARD_TITLES[this.row().id]),
+  );
+  protected readonly count = computed(() => this.cards.order().length);
 
   public constructor() {
     addIcons({ closeOutline });
@@ -146,11 +146,11 @@ export class StatisticCardSheetComponent {
   }
 
   protected switchCard(on: boolean): void {
-    void this.list().switchCard(this.key(), on);
+    void this.cards.switchCard(this.key(), on);
   }
 
   protected move(move: ReorderMove): void {
-    void this.list().move(move);
+    void this.cards.move(move);
   }
 
   protected async close(): Promise<void> {

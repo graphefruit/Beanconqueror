@@ -296,6 +296,39 @@ describe('BrewPage', () => {
     expect(shown.suggestions()[0].field).toBe('Bean Type');
   });
 
+  it('suggests and offers entries older versions stored with names as number or null', async () => {
+    const source = (token: unknown) =>
+      TestBed.inject(
+        token as typeof UIBeanStorage,
+      ) as unknown as FakeStoreSource;
+    await source(UIBeanStorage).load([
+      { name: 1910, config: { uuid: 'bean' } },
+      { name: null, config: { uuid: 'nameless' } },
+    ]);
+    await source(UIMillStorage).load([
+      { name: 1905, config: { uuid: 'mill' } },
+    ]);
+    await source(UIPreparationStorage).load([
+      { name: null, config: { uuid: 'prep' }, tools: [] },
+    ]);
+    const shown = page();
+    brews.change([storedBrew('a', 1), storedBrew('b', 2, 'nameless')]);
+
+    shown.search('19');
+    expect(shown.suggestions().map((one) => one.match)).toEqual(['19', '19']);
+
+    const open = spyOn(FilterSheetComponent, 'open').and.resolveTo(undefined);
+    await shown.openFilter();
+    const [, , model] = open.calls.mostRecent().args;
+    const labels = (key: string) =>
+      model.facets
+        ?.find((facet) => facet.key === key)
+        ?.options.map((option) => option.label);
+    expect(labels('bean')).toEqual(['', '1910']);
+    expect(labels('mill')).toEqual(['1905']);
+    expect(labels('method_of_preparation')).toEqual(['']);
+  });
+
   it('keeps what the sheet chose: filter and sort stored, the archive for this visit', async () => {
     const shown = page();
     brews.change([storedBrew('a', 1), storedBrew('b', 2, 'done')]);

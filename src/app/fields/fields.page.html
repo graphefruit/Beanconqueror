@@ -28,8 +28,9 @@
   </ion-list>
   <app-section-title>{{ 'NAV_BEANS' | translate }}</app-section-title>
   <ion-list class="bq-rows" inset>
-    @for (entry of beans(); track entry.page; let last = $last) {
-      <ion-item button detail="true" [lines]="last ? 'none' : 'full'" (click)="go(entry.page)">
+    @for (entry of beans(); track entry.page; let first = $first, last = $last) {
+      <!-- A way from the beans opens the page here (?focus=fields.beans). -->
+      <ion-item button detail="true" [id]="first ? 'fields.beans' : null" [lines]="last ? 'none' : 'full'" (click)="go(entry.page)">
         <ion-label class="ion-text-wrap">
           {{ entry.title | translate }}
           <p class="bq-state">{{ entry.state }}</p>

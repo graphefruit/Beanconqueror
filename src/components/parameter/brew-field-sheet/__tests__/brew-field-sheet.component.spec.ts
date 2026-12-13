@@ -198,11 +198,27 @@ describe('BrewFieldSheetComponent', () => {
     const fixture = await render(host(preparation, ['bean_type']), 'bean_type');
 
     expect(texts(fixture, '.fixed')).toEqual([
-      `${de.PREPARATION_FIELD_IN_FORM} ${de.PREPARATION_FIELDS_ALWAYS}`,
+      `${de.PREPARATION_FIELD_IN_FORM} ${de.PREPARATION_FIELDS_ALWAYS} ${de.PREPARATION_FIELD_ALWAYS_HINT}`,
     ]);
     expect(texts(fixture, 'ion-toggle .label')).toEqual([
       de.PREPARATION_FIELD_PRESET,
     ]);
+    // "Always" beside switches that still work: says what they are for.
+    expect(texts(fixture, '.fixed .sub')).toEqual([
+      de.PREPARATION_FIELD_ALWAYS_HINT,
+    ]);
+  });
+
+  it('says only "always" for the bean while nothing is preset or repeated', async () => {
+    const fixture = await render(
+      host(new Preparation(), ['bean_type']),
+      'bean_type',
+    );
+
+    expect(texts(fixture, '.fixed')).toEqual([
+      `${de.PREPARATION_FIELD_IN_FORM} ${de.PREPARATION_FIELDS_ALWAYS}`,
+    ]);
+    expect(texts(fixture, 'ion-toggle')).toEqual([]);
   });
 
   /** A method with exactly `on` on the card. */

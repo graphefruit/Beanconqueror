@@ -455,6 +455,30 @@ describe('MillModalSelectComponent', () => {
     );
   });
 
+  it('ticks and unticks a grinder by its checkbox', async () => {
+    const fixture = await render({ multiple: true, selectedValues: ['hand'] });
+    const element = fixture.nativeElement as HTMLElement;
+    const boxes = () => [
+      ...element.querySelectorAll<HTMLIonCheckboxElement>('ion-checkbox'),
+    ];
+    const toggle = async (index: number, checked: boolean) => {
+      boxes()[index].dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked } }),
+      );
+      await fixture.whenStable();
+    };
+    expect(boxes().map((box) => box.checked)).toEqual([true, false]);
+
+    await toggle(1, true);
+    await toggle(0, false);
+
+    expect(fixture.componentInstance.multipleSelection()).toEqual({
+      hand: false,
+      zassenhaus: true,
+    });
+    expect(boxes().map((box) => box.checked)).toEqual([false, true]);
+  });
+
   it('closes as its own dialog without a choice', async () => {
     const fixture = await render({});
 

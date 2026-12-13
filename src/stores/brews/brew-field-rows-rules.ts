@@ -167,6 +167,8 @@ export interface BrewFieldRow {
   /** A new brew takes the value over from the last brew. */
   readonly prefilled: boolean;
   readonly onCard: boolean;
+  /** Repeating a brew takes the value over. */
+  readonly repeated: boolean;
   /** "Preset": only while presetting from the last brew is on. */
   readonly preset?: BrewFieldSwitch;
   /** "Show on the card": the values the user chooses, at most six. */
@@ -243,6 +245,10 @@ export function brewFieldRows(
       const card = inForm
         ? cardFieldSwitch(sets, key, espresso, onCard)
         : undefined;
+      const repeat =
+        inForm && repeating
+          ? presetSwitch(sets.repeat_coffee_parameters, key)
+          : undefined;
       return {
         key,
         label,
@@ -259,15 +265,13 @@ export function brewFieldRows(
         formLocked: disabled && !inForm,
         prefilled: inForm && brewFieldPrefilled(sets, key),
         onCard: card?.on ?? false,
+        repeated: repeat?.on ?? false,
         preset:
           inForm && presetting
             ? presetSwitch(sets.default_last_coffee_parameters, key)
             : undefined,
         card,
-        repeat:
-          inForm && repeating
-            ? presetSwitch(sets.repeat_coffee_parameters, key)
-            : undefined,
+        repeat,
       };
     });
 }
