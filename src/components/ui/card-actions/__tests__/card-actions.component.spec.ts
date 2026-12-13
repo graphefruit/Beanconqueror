@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { CardAction, CardActionsComponent } from '../card-actions.component';
 
@@ -36,7 +36,8 @@ describe('CardActionsComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
@@ -86,5 +87,22 @@ describe('CardActionsComponent', () => {
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
     expect(buttons()[2].getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('keeps "…" round at large text: 40 × 40, its dots at most 1.5 times (V5 T13, O10)', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.fontSize = '32px';
+    document.documentElement.style.fontSize = '32px';
+    try {
+      await fixture.whenStable();
+      const more = buttons()[2];
+      const box = more.getBoundingClientRect();
+      expect([box.width, box.height]).toEqual([40, 40]);
+      expect(getComputedStyle(more.querySelector('ion-icon')).fontSize).toBe(
+        '33px',
+      );
+    } finally {
+      document.documentElement.style.removeProperty('font-size');
+    }
   });
 });

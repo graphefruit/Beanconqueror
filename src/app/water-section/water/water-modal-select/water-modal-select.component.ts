@@ -90,7 +90,7 @@ export class WaterModalSelectComponent {
     waterLists(this.waterStore.entries()),
   );
   public readonly openWaters = computed(() => this.choices().open);
-  public readonly archivedWaters = computed(() => this.choices().archiv);
+  public readonly archivedWaters = computed(() => this.choices().archive);
   public readonly showArchive = computed(
     () => this.showFinished() === true && this.archivedWaters().length > 0,
   );

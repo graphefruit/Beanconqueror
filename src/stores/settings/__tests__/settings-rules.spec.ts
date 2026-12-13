@@ -11,12 +11,10 @@ import {
 } from '../../brews/brew-field-order-rules';
 import { DeepReadonly } from '../../core/read-only';
 import {
-  activeDeviceLogs,
   aiProviderChange,
   applyPatch,
   forgottenDevice,
   graphColorReset,
-  isDeviceLogWanted,
   isPlainHttpUrl,
   modelPlaceholder,
   newInstallationSettings,
@@ -24,6 +22,7 @@ import {
   notUploadedToVisualizer,
   rangePin,
   repairImportedSettings,
+  storedLanguage,
   visualizerServerChange,
   webhookDefaultWeight,
   webhookLag,
@@ -260,48 +259,6 @@ describe('settings rules', () => {
     expect(forgottenDevice(BluetoothTypes.MACHINE)).toEqual({});
   });
 
-  it('writes the device log while any device asks for it', () => {
-    const none = plain({
-      scale_log: false,
-      pressure_log: false,
-      temperature_log: false,
-      refractometer_log: false,
-    }) as DeepReadonly<ISettings>;
-
-    expect(isDeviceLogWanted(none)).toBeFalse();
-    for (const key of [
-      'scale_log',
-      'pressure_log',
-      'temperature_log',
-      'refractometer_log',
-    ] as const) {
-      expect(isDeviceLogWanted({ ...none, [key]: true }))
-        .withContext(key)
-        .toBeTrue();
-    }
-  });
-
-  it('names the devices whose log is on, in the order of the switches', () => {
-    const settings = plain({
-      scale_log: false,
-      pressure_log: true,
-      temperature_log: false,
-      refractometer_log: true,
-    }) as DeepReadonly<ISettings>;
-
-    expect(activeDeviceLogs(settings)).toEqual([
-      'PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE',
-      'PAGE_SETTINGS_TAB_BLUETOOTH_REFRACTOMETER',
-    ]);
-    expect(
-      activeDeviceLogs({
-        ...settings,
-        pressure_log: false,
-        refractometer_log: false,
-      }),
-    ).toEqual([]);
-  });
-
   it('shows a slider value with at most two decimals and 0 for what is no number', () => {
     expect(rangePin(0.1 + 0.2)).toBe('0.3');
     expect(rangePin(0.60000001)).toBe('0.6');
@@ -477,5 +434,17 @@ describe('webhookTarget', () => {
         webhook: { ...brew.webhook, defaultTargetWeight: 0 },
       }),
     ).toBe(0);
+  });
+});
+
+describe('storedLanguage', () => {
+  it('reads the language of the stored settings', () => {
+    expect(storedLanguage([{ language: 'de' }])).toBe('de');
+  });
+
+  it('gives undefined without stored settings or a language', () => {
+    for (const stored of [null, undefined, [], [{}], [{ language: '' }], {}]) {
+      expect(storedLanguage(stored)).toBeUndefined();
+    }
   });
 });

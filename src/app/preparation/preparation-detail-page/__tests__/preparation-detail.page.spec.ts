@@ -4,7 +4,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { IonModalToken, NavController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import PREPARATION_TRACKING from '../../../../data/tracking/preparationTracking';
@@ -77,8 +77,8 @@ describe('PreparationDetailPage', () => {
       storedPreparation('c', { name: 'Chemex', finished: true }),
     ]);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: PreparationStore, useValue: { entries } },
         { provide: NavController, useValue: { navigateBack, navigateForward } },

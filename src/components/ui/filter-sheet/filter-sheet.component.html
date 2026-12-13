@@ -5,12 +5,14 @@
         <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
       </ion-button>
     </ion-buttons>
-    <ion-title>
+    <!-- In place of ion-title, which keeps one line: the title wraps, and
+         Reset moves below it once both no longer fit side by side. -->
+    <div class="head">
       <h1 class="title">{{ 'LIST_FILTER_TITLE' | translate }}</h1>
-    </ion-title>
-    <ion-buttons slot="end">
-      <ion-button class="reset bq-text" [disabled]="!dirty()" (click)="reset()">{{ 'LIST_FILTER_RESET' | translate }}</ion-button>
-    </ion-buttons>
+      <ion-button class="reset bq-text" fill="clear" [disabled]="!dirty()" (click)="reset()">{{
+        'LIST_FILTER_RESET' | translate
+      }}</ion-button>
+    </div>
   </ion-toolbar>
 </ion-header>
 <ion-content>
@@ -26,18 +28,27 @@
       </ion-radio-group>
     </ion-list>
   </fieldset>
-  <fieldset class="order">
-    <legend class="legend">{{ 'LIST_FILTER_ORDER' | translate }}</legend>
-    <ion-list class="bq-rows">
-      <ion-radio-group [value]="order()" (ionChange)="chooseOrder($event.detail.value)">
-        @for (label of orders(); track $index) {
-          <ion-item lines="full">
-            <ion-radio [value]="'' + $index" justify="start" labelPlacement="end">{{ label }}</ion-radio>
-          </ion-item>
-        }
-      </ion-radio-group>
+  @if (arranging()) {
+    <!-- The custom sort has no order; it is set on a page of its own (V5 T13). -->
+    <ion-list class="bq-rows order">
+      <ion-item lines="full" button detail="true" class="arrange" (click)="close($event.target, true, true)">
+        {{ model().arrange?.label }}
+      </ion-item>
     </ion-list>
-  </fieldset>
+  } @else {
+    <fieldset class="order">
+      <legend class="legend">{{ 'LIST_FILTER_ORDER' | translate }}</legend>
+      <ion-list class="bq-rows">
+        <ion-radio-group [value]="order()" (ionChange)="chooseOrder($event.detail.value)">
+          @for (label of orders(); track $index) {
+            <ion-item lines="full">
+              <ion-radio [value]="'' + $index" justify="start" labelPlacement="end">{{ label }}</ion-radio>
+            </ion-item>
+          }
+        </ion-radio-group>
+      </ion-list>
+    </fieldset>
+  }
   @if (model().shows.length > 0) {
     <fieldset class="apart">
       <legend class="legend">{{ 'LIST_FILTER_SHOW' | translate }}</legend>
@@ -72,8 +83,12 @@
 </ion-content>
 <ion-footer>
   <div class="foot">
+    <!-- What it shows above "Show" (V5 3.2: two words at most), which is
+         named with it; Ionic reads an aria-label once, the text follows. -->
+    <p class="result" aria-hidden="true">{{ result() }}</p>
     <ion-button class="bq-primary" color="accent" expand="block" (click)="close($event.target, true)">
-      {{ 'LIST_FILTER_APPLY' | translate: { result: result() } }}
+      <span class="visually-hidden">{{ 'LIST_FILTER_APPLY' | translate: { result: result() } }}</span>
+      <span aria-hidden="true">{{ 'LIST_FILTER_SHOW_BUTTON' | translate }}</span>
     </ion-button>
     <span class="visually-hidden" role="status">{{ result() }}</span>
   </div>

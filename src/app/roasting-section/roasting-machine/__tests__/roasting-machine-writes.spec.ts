@@ -83,7 +83,13 @@ describe('Saving roasting machines', () => {
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: ModalController, useValue: { dismiss } },
-        { provide: UIImage, useValue: { deleteRemovedPhotos } },
+        {
+          provide: UIImage,
+          useValue: {
+            deleteRemovedPhotos,
+            deleteAddedPhotos: () => Promise.resolve(),
+          },
+        },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         { provide: RequiredFields, useValue: { report } },
         { provide: UIRoastingMachineHelper, useValue: {} },

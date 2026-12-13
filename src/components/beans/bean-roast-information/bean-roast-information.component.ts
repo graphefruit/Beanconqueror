@@ -32,6 +32,7 @@ import { TransformDateDirective } from '../../../directive/transform-date';
 import { IBeanRoastInformation } from '../../../interfaces/bean/iBeanRoastInformation';
 import { DatetimePopoverComponent } from '../../../popover/datetime-popover/datetime-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { ScaleSwitch } from '../../../services/scale-switch.service';
 import {
   roastSeconds,
   roastTimeOfDay,
@@ -118,6 +119,8 @@ export class BeanRoastInformationComponent {
   private timePickerShown = false;
 
   constructor() {
+    // With two scales one is connected for weighing beans when none is.
+    inject(ScaleSwitch).forBeans();
     this.bleManager
       .attachOnEvent()
       .pipe(takeUntilDestroyed())

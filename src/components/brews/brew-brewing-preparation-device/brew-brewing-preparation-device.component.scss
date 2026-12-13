@@ -1,4 +1,4 @@
-/* stylelint-disable declaration-property-unit-disallowed-list -- Brew form device section: its text is still sized in px on purpose. */
+/* stylelint-disable declaration-property-unit-disallowed-list -- Sanremo slot tiles: their large numbers are sized in px to fit the tile. */
 :host {
   ion-item {
     --border-width: 0px;
@@ -13,7 +13,7 @@
     gap: 8px;
     margin: 2px 16px;
     color: var(--ion-color-medium);
-    font-size: 12px;
+    font-size: var(--bq-type-micro);
 
     &::before,
     &::after {
@@ -70,7 +70,7 @@
 
       .sanremo-ml-unit {
         text-align: center;
-        font-size: 18px;
+        font-size: var(--bq-type-lead);
         font-style: italic;
       }
 

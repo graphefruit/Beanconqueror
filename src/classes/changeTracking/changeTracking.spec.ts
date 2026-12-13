@@ -29,6 +29,7 @@ describe('changeTracking', () => {
           'MILL',
           'PREPARATION',
           'ROASTING_MACHINES',
+          'VESSEL',
           'WATER',
         ].sort(),
       );

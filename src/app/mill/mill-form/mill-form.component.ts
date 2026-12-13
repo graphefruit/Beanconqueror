@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -34,7 +35,6 @@ import {
   IonList,
   IonModalToken,
   IonTextarea,
-  IonTitle,
   IonToggle,
   IonToolbar,
   ModalController,
@@ -143,11 +143,10 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
     IonLabel,
     IonList,
     IonTextarea,
-    IonTitle,
     IonToggle,
     IonToolbar,
   ],
-  styleUrl: './mill-form.component.scss',
+  styleUrl: '../../equipment/equipment-form.scss',
   templateUrl: './mill-form.component.html',
 })
 export class MillFormComponent implements OnInit {
@@ -266,10 +265,6 @@ export class MillFormComponent implements OnInit {
       ? { name: preset.name, scale: preset.grind_scale }
       : undefined;
   });
-  protected readonly storedKind = computed(() => {
-    const mill = this.mill();
-    return mill ? grindScaleOf(mill).kind : undefined;
-  });
   protected readonly modelName = computed(
     () =>
       modelPreset(this.draft().model)?.name ??
@@ -294,6 +289,13 @@ export class MillFormComponent implements OnInit {
 
   public constructor() {
     addIcons({ chevronDownOutline, closeOutline });
+    // Only when the form goes away or takes another grinder: beside the list
+    // it stays on a tab change even after "discard", and may still be saved.
+    // A saved photo is kept, as a stored entry refers to it.
+    effect((onCleanup) => {
+      const photos = this.photos();
+      onCleanup(() => void this.uiImage.deleteAddedPhotos(photos));
+    });
     // In a modal, Ionic moves the focus to the modal once it is presented
     // (ionViewDidEnter); beside the list nothing does.
     afterNextRender(() => {

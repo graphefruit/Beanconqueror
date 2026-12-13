@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  OnInit,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
@@ -41,12 +36,10 @@ import { HeaderComponent } from '../../components/header/header.component';
     IonFooter,
   ],
 })
-export class BrewParameterPage implements OnInit {
+export class BrewParameterPage {
   navCtrl = inject(NavController);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-
-  public ngOnInit() {}
 
   public openManageParameters(): void {
     this.open('manage');

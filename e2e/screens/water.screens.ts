@@ -1,16 +1,17 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { dialogsClosed, showTab } from '../support/beans';
+import { dialogsClosed } from '../support/beans';
 import { openAddBrew } from '../support/brew-form';
 import {
   createWaterDataSet,
+  openWaterCard,
   openWaterMenu,
   startWithWaters,
   waterAction,
-  waterCard,
+  waterArchiveRow,
+  waterBarAction,
   WATERS,
-  waterSegment,
 } from '../support/waters';
 
 /** The screens of the water area, for `pnpm e2e:screens` (see playwright.screens.config.ts). */
@@ -27,6 +28,9 @@ test('water page and dialogs', async ({ page }) => {
   await startWithWaters(page);
   await shot(page, 'list-current');
 
+  await openWaterCard(page, WATERS.tap);
+  await shot(page, 'card-open');
+
   await openWaterMenu(page, WATERS.tap);
   await expect(
     page.getByRole('menuitem', { name: 'Delete', exact: true }),
@@ -34,50 +38,39 @@ test('water page and dialogs', async ({ page }) => {
   await shot(page, 'card-menu');
   await closeDialog(page);
 
-  await waterCard(page, WATERS.tap).locator('ion-card').click();
-  await expect(page.getByRole('dialog', { name: 'Details' })).toBeVisible();
+  await waterBarAction(page, WATERS.tap, 'Details');
+  await expect(
+    page.getByRole('heading', { level: 1, name: WATERS.tap }),
+  ).toBeVisible();
   await shot(page, 'detail');
-  await closeDialog(page);
+  await page
+    .getByRole('button', { name: 'Back', exact: true })
+    .filter({ visible: true })
+    .last()
+    .click();
 
-  await waterAction(page, WATERS.tap, 'Edit');
-  await expect(page.getByRole('dialog', { name: 'Edit' })).toBeVisible();
+  await waterBarAction(page, WATERS.tap, 'Edit');
+  await expect(page.getByRole('dialog', { name: 'Edit water' })).toBeVisible();
   await shot(page, 'edit');
   await closeDialog(page);
 
-  await page.getByRole('button', { name: 'Add water recipe' }).click();
-  await expect(page.getByRole('dialog', { name: 'Add water' })).toBeVisible();
-  await shot(page, 'add');
-  await page
-    .locator('app-water-add ion-card')
-    .filter({ hasText: 'Custom water' })
-    .click();
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-  await shot(page, 'add-type');
+  await page.getByRole('button', { name: 'Add water', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'New water' })).toBeVisible();
+  await shot(page, 'add-profiles');
+  await page.getByRole('button', { name: /^Custom water,/ }).click();
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(
-    page.locator('water-add-type').getByText('Please enter a name.'),
-  ).toBeVisible();
-  await shot(page, 'add-type-without-name');
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.locator('water-add-type')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await shot(page, 'add-without-name');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
 
   await waterAction(page, WATERS.bottled, 'Delete');
-  await expect(page.getByRole('alertdialog')).toBeVisible();
-  await shot(page, 'delete-question');
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'No' })
-    .click();
-  await dialogsClosed(page);
-
-  await waterAction(page, WATERS.bottled, 'Show brews');
-  await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
-  await shot(page, 'show-brews');
+  await expect(
+    page.getByRole('dialog', { name: 'Used in 3 brews' }),
+  ).toBeVisible();
+  await shot(page, 'delete-sheet');
   await closeDialog(page);
 
-  await showTab(waterSegment(page, 'Archive'));
+  await waterArchiveRow(page).click();
   await shot(page, 'list-archive');
 });
 

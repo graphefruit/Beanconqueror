@@ -73,13 +73,20 @@ export interface Budget {
    * once without the water.
    */
   waterDeleteWithBrews: number;
-  /** Profile > Statistics until the general numbers are shown and the main thread is quiet. */
+  /** Profile > Statistics until the overview counts the brews and the main thread is quiet. */
   statisticsOpen: number;
-  /**
-   * The "Brews" segment until all of its charts are painted, nothing paints on them any more and
-   * the main thread is quiet.
-   */
+  /** The page Brews of the statistics until its charts show and the main thread is quiet. */
   statisticsBrewCharts: number;
+  /**
+   * "As a table" of the brews per day over all time (summed up per month) until the table shows
+   * and the main thread is quiet. Provisional until the first runs on an idle machine.
+   */
+  statisticsDayTable: number;
+  /**
+   * The page Beans of the statistics until its charts show, and again after choosing the
+   * available beans. Provisional until the first runs on an idle machine.
+   */
+  statisticsBeanCharts: number;
   /**
    * Settings > Export, from the tap until the app hands the ZIP to the browser, without the delay
    * before the download.
@@ -118,6 +125,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     waterDeleteWithBrews: 700, // 508 / 533
     statisticsOpen: 140, // 74 / 81
     statisticsBrewCharts: 330, // 228 / 250
+    statisticsDayTable: 200, // provisional
+    statisticsBeanCharts: 330, // provisional
     export: 1_000, // 748 / 763
     import: 2_000, // 1,138 / 1,515
   },
@@ -135,6 +144,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     waterDeleteWithBrews: 1_100, // 766 / 789
     statisticsOpen: 160, // 85 / 101
     statisticsBrewCharts: 450, // 320 / 340
+    statisticsDayTable: 250, // provisional
+    statisticsBeanCharts: 450, // provisional
     export: 1_900, // 1,364 / 1,395
     import: 3_600, // 1,892 / 2,716 (once; otherwise at most 2,028)
   },
@@ -152,6 +163,8 @@ export const BUDGETS: Record<PerfTier, Budget> = {
     waterDeleteWithBrews: 1_700, // 1,254 / 1,265
     statisticsOpen: 210, // 112 / 154
     statisticsBrewCharts: 710, // 531 / 541
+    statisticsDayTable: 300, // provisional
+    statisticsBeanCharts: 710, // provisional
     export: 2_300, // 1,588 / 1,760
     import: 5_300, // 3,420 / 4,009
   },

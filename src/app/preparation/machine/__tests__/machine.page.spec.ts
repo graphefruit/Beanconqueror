@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { IonModalToken, ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -48,7 +48,7 @@ describe('MachinePage', () => {
   let writes: jasmine.SpyObj<MachineWrites>;
   let create: jasmine.Spy;
   let sheetAnswer: { data?: unknown; role?: string };
-  let back: jasmine.Spy;
+  let navigateBack: jasmine.Spy;
   let navigateForward: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
 
@@ -82,12 +82,12 @@ describe('MachinePage', () => {
         onWillDismiss: () => Promise.resolve(sheetAnswer),
       }),
     );
-    back = jasmine.createSpy('back');
+    navigateBack = jasmine.createSpy('navigateBack').and.resolveTo(true);
     navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: PreparationStore, useValue: { entries } },
         // No machine to ask: the Sanremo section shows what is kept on the phone.
@@ -95,7 +95,7 @@ describe('MachinePage', () => {
         { provide: MachineLink, useValue: link },
         { provide: MachineWrites, useValue: writes },
         { provide: ModalController, useValue: { create } },
-        { provide: NavController, useValue: { back, navigateForward } },
+        { provide: NavController, useValue: { navigateBack, navigateForward } },
         { provide: SanremoLibraryStore, useValue: { profiles: () => [] } },
         { provide: SanremoProfileStore, useValue: { profiles: () => [] } },
         { provide: UIToast, useValue: { showInfoToast } },
@@ -152,11 +152,16 @@ describe('MachinePage', () => {
       'PREPARATION_MACHINE_THIS_DEVICE',
     );
 
+    // Up to the method, also after the start view opened the page without
+    // a page before it.
     backButton.click();
-    expect(back).toHaveBeenCalled();
+    expect(navigateBack).toHaveBeenCalledWith([
+      '/home/profile/preparations',
+      'm1',
+    ]);
   });
 
-  it('keeps the way back when the method is not there', async () => {
+  it('leads back to the list when the method is not there', async () => {
     const other = {
       ...method(PreparationDeviceType.XENIA),
       config: { uuid: 'm2' },
@@ -167,7 +172,16 @@ describe('MachinePage', () => {
     const backButton = element.querySelector<HTMLButtonElement>('.bar .icon');
     expect(backButton.getAttribute('aria-label')).toBe('BACK');
     backButton.click();
-    expect(back).toHaveBeenCalled();
+    expect(navigateBack).toHaveBeenCalledWith('/home/profile/preparations');
+  });
+
+  it('leads back to the list once the method is deleted', async () => {
+    const { fixture } = setup(method(PreparationDeviceType.XENIA));
+    await settle(fixture);
+
+    entries.set([]);
+    await settle(fixture);
+    expect(navigateBack).toHaveBeenCalledWith('/home/profile/preparations');
   });
 
   it('turns a machine in standby on and asks it again', async () => {
@@ -320,7 +334,10 @@ describe('MachinePage', () => {
 
     entries.set([method(PreparationDeviceType.NONE)]);
     await settle(fixture);
-    expect(back).toHaveBeenCalled();
+    expect(navigateBack).toHaveBeenCalledWith([
+      '/home/profile/preparations',
+      'm1',
+    ]);
   });
 
   it('changes nothing when the disconnect sheet is closed', async () => {

@@ -9,10 +9,10 @@ import { UIAlert } from '../uiAlert';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { AIImportStep, createAIBeanImportError } from './ai-bean-import-error';
-import { AIReadinessResult } from './apple-intelligence-ai-bean-import.service';
 import { CameraOcrService, MultiPassOcrResult } from './camera-ocr.service';
 import { CloudFieldExtractionService } from './cloud-field-extraction.service';
 import { OcrMetadataService } from './ocr-metadata.service';
+import { AIReadinessResult } from './on-device-ai-bean-import.service';
 
 @Service()
 export class CloudAIBeanImportService {

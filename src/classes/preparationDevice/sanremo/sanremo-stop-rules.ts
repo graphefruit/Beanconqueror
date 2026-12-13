@@ -11,6 +11,11 @@ import { SanremoStopRoute } from './sanremo-shot-reference';
 
 /** By now a machine that took the stop shows it; only a firmware that ignores it still runs. */
 export const SANREMO_STOP_DEADLINE_MS = 3000;
+/**
+ * The Wi-Fi stop of YOUmod takes ~200 ms and never toggles, so a fresh status
+ * that still runs after this time is an ignored stop and 245 follows.
+ */
+export const SANREMO_WS_STOP_RESEND_MS = 1000;
 /** A status received earlier than this after the stop may still show the old running shot. */
 export const SANREMO_FRESH_STATUS_MS = 900;
 /**
@@ -51,10 +56,15 @@ export function nextSanremoStopStep(
   }
   // An ended shot is always a fresh value, so running after it is a real restart.
   if (!watch.sawEnd && !hasSanremoVolumeRestarted(watch)) {
-    if (elapsedMs < SANREMO_STOP_DEADLINE_MS) {
+    const fresh = isFreshSanremoStatus(watch);
+    const resendDue =
+      watch.route === 'youmodWsStop' &&
+      fresh &&
+      elapsedMs >= SANREMO_WS_STOP_RESEND_MS;
+    if (elapsedMs < SANREMO_STOP_DEADLINE_MS && !resendDue) {
       return 'wait';
     }
-    if (!isFreshSanremoStatus(watch)) {
+    if (!fresh) {
       return 'failed';
     }
   }

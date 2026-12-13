@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
+import { SanremoMachines } from '../../../../app/sanremo/sanremo-machines.service';
 import { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { StorageClass } from '../../../../classes/storageClass';
@@ -57,6 +58,7 @@ describe('BrewBrewingPreparationDeviceComponent - settings of the last brew with
   };
   const sanremo = {
     deviceConnected: () => Promise.reject(new Error('not reachable')),
+    usePreparation: () => undefined,
   };
   const move2 = {
     connect: (_connected: () => void, failed: () => void) => failed(),
@@ -94,6 +96,12 @@ describe('BrewBrewingPreparationDeviceComponent - settings of the last brew with
           },
         },
         { provide: UIPreparationHelper, useValue: {} },
+        {
+          provide: SanremoMachines,
+          useValue: {
+            hold: (device: unknown) => ({ device, release: () => undefined }),
+          },
+        },
         { provide: UIBeanStorage, useValue: {} },
         { provide: UIToast, useValue: {} },
         { provide: UISettingsStorage, useValue: {} },

@@ -31,7 +31,7 @@ import {
   isBlank,
   RequiredFields,
 } from '../../../services/a11y/required-fields.service';
-import { countKey } from '../../../stores/mills/mill-card-rules';
+import { countKey } from '../../../stores/core/count-key';
 import { focusControl } from '../../settings/group/focus-setting';
 
 /** How "Rebuilt?" was answered; cancelling answers nothing. */
