@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import {
   BREW_TEST_START,
   brewAction,
+  leaveBrewForm,
   openAddBrew,
   saveBrew,
   vesselField,
@@ -166,7 +167,7 @@ test('repeating a brew takes its vessel', async ({ page }) => {
   // Without presetting the vessel, a new brew has none.
   await openAddBrew(page);
   await expect(vesselField(page)).toHaveAccessibleName('Vessel, No vessel');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await brewAction(page, 'Repeat');
