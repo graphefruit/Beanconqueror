@@ -279,7 +279,7 @@
   },
   "e2e/perf/large-data.perf.ts": {
     "playwright/no-raw-locators": {
-      "count": 9
+      "count": 8
     }
   },
   "e2e/preparation-actions.spec.ts": {
