@@ -110,6 +110,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { ISettings } from '../../../interfaces/settings/iSettings';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
 import { KeysPipe } from '../../../pipes/keys';
 import { MillFunction } from '../../../pipes/mill/millFunction';
@@ -182,6 +183,7 @@ import {
   millChangeFill,
   prefillIndex,
 } from '../../../stores/brews/prefill-rules';
+import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   activeBurrs,
   burrUses,
@@ -190,6 +192,7 @@ import {
 } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import {
   brewScaleStyle,
   differentRoles,
@@ -200,6 +203,7 @@ import {
   webhookLearns,
 } from '../../../stores/settings/settings-rules';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
   beverageFromScale,
   BeverageNote,
@@ -233,6 +237,9 @@ const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
   grind_weight: NO_SCALE_TAKES,
   bean_weight_in: NO_SCALE_TAKES,
 };
+
+/** Shared by every brew form without a stored method; it is only read. */
+let noPreparation: Preparation | undefined;
 
 @Component({
   selector: 'brew-brewing',
@@ -386,7 +393,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public maxBrewRating: number = 5;
 
   public refractometerDeviceSubscription: Subscription = undefined;
-  private preparationMethodFocusedSubscription: Subscription = undefined;
 
   public brewFlowGraphSubject: EventEmitter<any> = new EventEmitter();
   public brewFlowGraphSecondSubject: EventEmitter<any> = new EventEmitter();
@@ -408,24 +414,29 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly MILL_FUNCTION_PIPE_ENUM = MILL_FUNCTION_PIPE_ENUM;
 
   /**
-   * The settings and the chosen preparation the form is laid out by, until
-   * the settings are available as a signal. Both are changed in place, so
-   * setting the same object again counts as a change as well.
+   * The settings and the chosen preparation the form is laid out by. They
+   * follow changes while the form is open, e.g. connecting a refractometer
+   * switches TDS on.
    */
-  private readonly layoutSettings = signal<Settings>(undefined, {
-    equal: () => false,
-  });
+  private readonly layoutSettings = inject(SettingsStore).settings;
   /** With two scales for different roles the devices show which one the brew looks for. */
   protected readonly scaleRowShown = computed(() => {
-    const settings = this.layoutSettings();
-    return (
-      !this.isEdit &&
-      settings !== undefined &&
-      differentRoles(readSetups(settings))
-    );
+    return !this.isEdit && differentRoles(readSetups(this.layoutSettings()));
   });
-  private readonly preparation = signal<Preparation>(undefined, {
-    equal: () => false,
+  private readonly preparations = inject(PreparationStore).entries;
+  /** Undefined until the form takes the preparation of its brew. */
+  private readonly preparationUuid = signal<string | undefined>(undefined);
+  private readonly preparation = computed(() => {
+    const uuid = this.preparationUuid();
+    if (uuid === undefined) {
+      return undefined;
+    }
+    // A brew without a stored method is laid out as with a new one, as
+    // Brew.getPreparation() hands it out.
+    return (
+      this.preparations().find((entry) => entry.config.uuid === uuid) ??
+      (noPreparation ??= new Preparation())
+    );
   });
   protected readonly ratingStars = computed(() => {
     const settings = this.layoutSettings();
@@ -696,11 +707,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
   private withLayout(
-    rule: (preparation: Preparation, settings: Settings) => boolean,
+    rule: (
+      preparation: DeepReadonly<IPreparation>,
+      settings: DeepReadonly<ISettings>,
+    ) => boolean,
   ): boolean {
-    const settings = this.layoutSettings();
     const preparation = this.preparation();
-    return !!settings && !!preparation && rule(preparation, settings);
+    return !!preparation && rule(preparation, this.layoutSettings());
   }
 
   public setUIParams() {
@@ -944,30 +957,23 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public ngOnDestroy() {
     this.deattachToRefractometerChange();
-    this.deattachToPreparationMethodFocused();
     try {
       this.brewBrewingGraphEl?.destroy();
     } catch (ex) {}
   }
 
-  public preparationMethodFocused() {
-    this.deattachToPreparationMethodFocused();
-    const eventSubs = this.eventQueue.on(
-      AppEventType.PREPARATION_SELECTION_CHANGED,
-    );
-    this.preparationMethodFocusedSubscription = eventSubs.subscribe((next) => {
-      // The graph follows the method on its own, see followGraphDevices.
-      this.setChoosenPreparation();
-      this.resetPreparationTools();
-      if (
-        !this.isEdit &&
-        !this.vesselChosenByHand &&
-        prefillsVessel(this.getPreparation(), this.settings)
-      ) {
-        this.data.vessel = this.vesselOfTheMethod();
-      }
-      this.deattachToPreparationMethodFocused();
-    });
+  /** The method was chosen in its select. */
+  public preparationChosen() {
+    // The graph follows the method on its own, see followGraphDevices.
+    this.setChoosenPreparation();
+    this.resetPreparationTools();
+    if (
+      !this.isEdit &&
+      !this.vesselChosenByHand &&
+      prefillsVessel(this.getPreparation(), this.settings)
+    ) {
+      this.data.vessel = this.vesselOfTheMethod();
+    }
   }
 
   public refractometerConnected() {
@@ -1322,13 +1328,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public deattachToPreparationMethodFocused() {
-    if (this.preparationMethodFocusedSubscription) {
-      this.preparationMethodFocusedSubscription.unsubscribe();
-      this.preparationMethodFocusedSubscription = undefined;
-    }
-  }
-
   /**
    * With two scales the one of the method connects (brewScaleStyle), on
    * opening and on every change of the method; within a recording only after
@@ -1354,18 +1353,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public ngOnInit(): void {
     this.settings = this.uiSettingsStorage.getSettings();
-    this.layoutSettings.set(this.settings);
-    // Parameters can change while the form is open, e.g. connecting a
-    // refractometer switches TDS on. Settings and preparations are changed in
-    // place, so the fields are laid out again with the objects at hand.
-    this.uiSettingsStorage
-      .attachOnEvent()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.layoutSettings.set(this.settings));
-    this.uiPreparationStorage
-      .attachOnEvent()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.preparation.set(this.choosenPreparation));
     if (!this.data.config.uuid) {
       this.customCreationDate = moment().toISOString();
     } else {
@@ -1882,7 +1869,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public setChoosenPreparation() {
     this.choosenPreparation = this.data.getPreparation();
-    this.preparation.set(this.choosenPreparation);
+    this.preparationUuid.set(this.data.method_of_preparation ?? '');
     this.setUIParams();
   }
   public getPreparation(): Preparation {

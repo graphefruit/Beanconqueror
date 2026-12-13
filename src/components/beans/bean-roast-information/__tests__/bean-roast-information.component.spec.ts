@@ -1,6 +1,7 @@
 import {
   CUSTOM_ELEMENTS_SCHEMA,
   provideZonelessChangeDetection,
+  signal,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -13,8 +14,8 @@ import { Bean } from '../../../../classes/bean/bean';
 import { DatetimePopoverComponent } from '../../../../popover/datetime-popover/datetime-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { ScaleSwitch } from '../../../../services/scale-switch.service';
-import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
 import { roastTimeOfDay } from '../../../../stores/beans/bean-form-rules';
+import { RoastingMachineStore } from '../../../../stores/roasting-machines/roasting-machine.store';
 import { BeanRoastInformationComponent } from '../bean-roast-information.component';
 
 describe('BeanRoastInformationComponent', () => {
@@ -50,8 +51,12 @@ describe('BeanRoastInformationComponent', () => {
         { provide: Platform, useValue: { is: () => onDevice } },
         { provide: ModalController, useValue: { create: modalCreate } },
         {
-          provide: UIRoastingMachineStorage,
-          useValue: { getByUUID: () => ({ name: 'Aillio Bullet' }) },
+          provide: RoastingMachineStore,
+          useValue: {
+            entries: signal([
+              { name: 'Aillio Bullet', config: { uuid: 'machine-1' } },
+            ]),
+          },
         },
         {
           provide: ScaleSwitch,
