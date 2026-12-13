@@ -929,6 +929,16 @@
       "count": 2
     }
   },
+  "src/app/brew/brew-flow/live-view-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/app/brew/brew-import-sheet/brew-import-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/app/brew/brew-maximize-controls/brew-maximize-controls.component.ts": {
     "@angular-eslint/prefer-signals": {
       "count": 4
@@ -991,12 +1001,32 @@
       "count": 2
     }
   },
-  "src/app/mill/mill-merge/mill-merge.component.ts": {
+  "src/app/mill/mill-form/mill-model-sheet.component.ts": {
     "no-restricted-syntax": {
       "count": 1
     }
   },
+  "src/app/mill/mill-form/mill-rebuilt-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/app/mill/mill-merge/mill-merge.component.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
   "src/app/profile/data/data-backup.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/app/profile/data/import-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/app/profile/devices/scale-role-sheet.component.ts": {
     "no-restricted-syntax": {
       "count": 1
     }
@@ -1011,6 +1041,11 @@
       "count": 1
     }
   },
+  "src/app/sanremo/sr-upload-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/app/settings/sections/rating-scale.component.ts": {
     "no-restricted-imports": {
       "count": 2
@@ -1019,6 +1054,11 @@
   "src/app/settings/sections/settings-visualizer.component.ts": {
     "no-restricted-imports": {
       "count": 1
+    }
+  },
+  "src/app/statistic/customize/statistic-card-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 2
     }
   },
   "src/app/statistic/customize/statistic-customize.page.ts": {
@@ -1031,14 +1071,24 @@
       "count": 1
     }
   },
+  "src/app/statistic/range/statistic-range-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/app/unwrapped/unwrapped-modal.component.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "src/app/vessel/vessel-merge/vessel-merge.component.ts": {
+  "src/app/vessel/vessel-chooser/vessel-chooser.component.ts": {
     "no-restricted-syntax": {
       "count": 1
+    }
+  },
+  "src/app/vessel/vessel-merge/vessel-merge.component.ts": {
+    "no-restricted-syntax": {
+      "count": 2
     }
   },
   "src/classes/__tests__/storageClass.spec.ts": {
@@ -2416,6 +2466,11 @@
       "count": 1
     }
   },
+  "src/components/brews/brew-brewing-preparation-device/sanremo-place-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/components/brews/brew-brewing/__tests__/brew-brewing-field-order.spec.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -2559,8 +2614,18 @@
       "count": 1
     }
   },
+  "src/components/parameter/brew-field-sheet/brew-field-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
   "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "src/components/sheet-close-button/sheet-close-button.component.ts": {
+    "no-restricted-syntax": {
       "count": 1
     }
   },
@@ -2591,12 +2656,17 @@
   },
   "src/components/ui/action-sheet/action-sheet.component.ts": {
     "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/components/ui/choice-multi-sheet/choice-multi-sheet.component.ts": {
+    "no-restricted-syntax": {
       "count": 1
     }
   },
   "src/components/ui/filter-sheet/filter-sheet.component.ts": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 3
     }
   },
   "src/components/virtual-list/virtual-list.component.ts": {
@@ -2814,6 +2884,9 @@
     },
     "no-empty": {
       "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
     }
   },
   "src/popover/loading-popover/loading-popover.component.ts": {
@@ -2842,6 +2915,9 @@
     },
     "no-empty": {
       "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
     }
   },
   "src/services/__tests__/backupCountCheck.spec.ts": {

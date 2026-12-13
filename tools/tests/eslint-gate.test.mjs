@@ -93,3 +93,18 @@ test('names the sheet class only in the sheet helper', async () => {
   assert.ok(helper.includes('CallExpression[callee.name="inject"]'));
   assert.ok(helper.includes('NewExpression[callee.name="EventEmitter"]'));
 });
+
+test('looks up the sheet of an element only in the sheet helper', async () => {
+  const banned =
+    'CallExpression[callee.property.name="closest"][arguments.0.value="ion-modal"]';
+  const file =
+    'src/components/sheet-close-button/sheet-close-button.component.ts';
+  assert.ok(
+    selectors((await rules(file))['no-restricted-syntax']).includes(banned),
+  );
+  assert.ok(
+    !selectors((await rules(SHEET_HELPER))['no-restricted-syntax']).includes(
+      banned,
+    ),
+  );
+});

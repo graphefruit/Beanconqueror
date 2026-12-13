@@ -79,6 +79,12 @@ const REDESIGN_SYNTAX = [
     message:
       'Open a sheet with openSheet() (src/components/ui/sheet/open-sheet.ts), which sets its class.',
   },
+  {
+    selector:
+      'CallExpression[callee.property.name="closest"][arguments.0.value="ion-modal"]',
+    message:
+      'Close the sheet an element sits in with closeSheet() (src/components/ui/sheet/open-sheet.ts).',
+  },
 ];
 
 /** What a building block in src/components/ui does without, on top of REDESIGN_SYNTAX. */
@@ -97,7 +103,10 @@ const BUILDING_BLOCK_SYNTAX = [
 ];
 
 /** The sheet helper is the one place that may build a sheet by hand. */
-const SHEET_HELPER_ALLOWS = new Set(['Literal[value="bq-sheet"]']);
+const SHEET_HELPER_ALLOWS = new Set([
+  'Literal[value="bq-sheet"]',
+  'CallExpression[callee.property.name="closest"][arguments.0.value="ion-modal"]',
+]);
 
 export default defineConfig(
   {
