@@ -133,4 +133,27 @@ describe('VesselCardComponent', () => {
 
     expect(facts()).toEqual([]);
   });
+
+  it('puts the actions after the values, as the last line of an open card', async () => {
+    usage.set(new Map([['v1', { brews: 4, lastBrew: BREWS[3] }]]));
+    await show(carafe(), true);
+
+    const actions = element().querySelector('app-card-actions');
+    const list = element().querySelector('.bq-facts');
+    expect(
+      actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+  });
+
+  it('opens the sheet of "…" on a long press', async () => {
+    await show(carafe());
+    let more = 0;
+    fixture.componentInstance.more.subscribe(() => more++);
+
+    fixture.debugElement
+      .query((node) => node.name === 'app-list-row')
+      .triggerEventHandler('held');
+
+    expect(more).toBe(1);
+  });
 });
