@@ -2,6 +2,18 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { BEANS, createBeanDataSet, type BeanDataSet } from './bean-data';
 import { BEAN_TEST_NOW } from './beans';
+import {
+  cardAction,
+  cardBarAction,
+  cardFacts,
+  cardSubline,
+  listCard,
+  listCardButton,
+  listCards,
+  listNames,
+  openCardMenu,
+  openListCard,
+} from './list-cards';
 import { openFromProfile } from './profile';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
@@ -118,44 +130,21 @@ export async function openMillPage(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Add grinder' })).toBeVisible();
 }
 
-/** The cards of the grinder page. A card has neither a role nor a name, so it is found by its element. */
-export function millCards(page: Page): Locator {
-  return page.locator('mill-information-card').filter({ visible: true });
-}
+/** The cards of the grinder page, as every equipment list has them. */
+export const millCards = listCards;
+export const millCard = listCard;
+export const millCardButton = listCardButton;
+export const millNames = listNames;
+export const millSubline = cardSubline;
+export const millFacts = cardFacts;
+export const openMillCard = openListCard;
+export const openMillMenu = openCardMenu;
+export const millAction = cardAction;
+export const millBarAction = cardBarAction;
 
-export function millCard(page: Page, name: string): Locator {
-  return millCards(page).filter({
-    has: page.getByRole('heading', { level: 2, name, exact: true }),
-  });
-}
-
-/** The names of the cards on screen, from top to bottom. */
-export async function millNames(page: Page): Promise<string[]> {
-  return (await millCards(page).getByRole('heading').allInnerTexts()).map(
-    (name) => name.trim(),
-  );
-}
-
-/** One of the tabs "Current" and "Archive" above the list. */
-export function millSegment(page: Page, name: 'Current' | 'Archive'): Locator {
-  return page.locator('mill').getByRole('tab', { name, exact: true });
-}
-
-/** Opens the menu of a grinder card. */
-export async function openMillMenu(page: Page, name: string): Promise<void> {
-  await millCard(page, name)
-    .getByRole('button', { name: `More actions for ${name}` })
-    .click();
-}
-
-/** Opens the menu of a grinder card and picks an entry. */
-export async function millAction(
-  page: Page,
-  name: string,
-  action: string,
-): Promise<void> {
-  await openMillMenu(page, name);
-  await page.getByRole('menuitem', { name: action, exact: true }).click();
+/** The last row of the list, "Archive · 1 grinder", there only while grinders are archived. */
+export function archiveRow(page: Page): Locator {
+  return page.getByRole('button', { name: /^Archive, \d+ grinders?$/ });
 }
 
 /** A text field of a grinder dialog; see `beanField` for the disabled copy. */
@@ -176,4 +165,63 @@ export async function storedMill(
   name: string,
 ): Promise<SyntheticMill | undefined> {
   return (await storedMills(page)).find((mill) => mill.name === name);
+}
+
+const CLICKS = { kind: 'clicks', step: 1, min: 0, max: 40, rc: false };
+
+/**
+ * The grinder data set with burrs on the hand grinder (clicks 0–40): the
+ * base burrs "Original", "SSP" (installed, its two newest brews at 38 and
+ * 40) and archived "Old".
+ */
+export function createBurrMillDataSet() {
+  const data = createMillDataSet();
+  const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
+  const uuid = hand.config.uuid;
+  const at = hand.config.unix_timestamp;
+  const handBrews = data.BREWS.filter((brew) => brew.mill === uuid).sort(
+    (a, b) => b.config.unix_timestamp - a.config.unix_timestamp,
+  );
+  const ssp = new Map([
+    [handBrews[0].config.uuid, '40'],
+    [handBrews[1].config.uuid, '38'],
+  ]);
+  return {
+    ...data,
+    MILL: data.MILL.map((mill) =>
+      mill === hand
+        ? {
+            ...mill,
+            grind_scale: CLICKS,
+            burrs: [
+              {
+                config: { uuid, unix_timestamp: at },
+                name: 'Original',
+                archived: false,
+              },
+              {
+                config: { uuid: 'burr-ssp', unix_timestamp: at + 10 },
+                name: 'SSP',
+                archived: false,
+                installed_at: at + 10,
+              },
+              {
+                config: { uuid: 'burr-old', unix_timestamp: at + 5 },
+                name: 'Old',
+                archived: true,
+              },
+            ],
+          }
+        : mill,
+    ),
+    BREWS: data.BREWS.map((brew) =>
+      ssp.has(brew.config.uuid)
+        ? {
+            ...brew,
+            mill_burr: 'burr-ssp',
+            grind_size: ssp.get(brew.config.uuid)!,
+          }
+        : brew,
+    ),
+  };
 }

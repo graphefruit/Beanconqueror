@@ -63,11 +63,20 @@
     }
 
     @if ((showListeningButton === true && !s.started) || ((settings.bluetooth_scale_listening_threshold_active === false || (uiSmartScaleConnected() === false && settings.bluetooth_scale_listening_threshold_active === true)) && !s.started)) {
-      <ion-button (click)="__startTimer($event)"
-        [attr.aria-label]="'A11Y.START_TIMER' | translate"
-        class="big-icon-only" fill="clear" slot="end" tappable>
-        <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-play" slot="icon-only" />
-      </ion-button>
+      @if (startLabel(); as start) {
+        <ion-button (click)="__startTimer($event)"
+          [attr.aria-label]="start.spokenKey | translate: start.params"
+          class="start-place" fill="clear" slot="end" tappable>
+          <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-play" slot="start" />
+          {{ start.key | translate: start.params }}
+        </ion-button>
+      } @else {
+        <ion-button (click)="__startTimer($event)"
+          [attr.aria-label]="'A11Y.START_TIMER' | translate"
+          class="big-icon-only" fill="clear" slot="end" tappable>
+          <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-play" slot="icon-only" />
+        </ion-button>
+      }
     }
   }
   @if (uiSmartScaleConnected() && uiSmartScaleSupportsTaring()) {

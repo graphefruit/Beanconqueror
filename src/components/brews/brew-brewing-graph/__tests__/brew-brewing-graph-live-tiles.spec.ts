@@ -2,6 +2,7 @@ import { Subject } from 'rxjs';
 
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { CoveredText } from '../covered-text';
 
 /** The average flow and the live pressure tile above the graph. */
 describe('BrewBrewingGraphComponent live tiles', () => {
@@ -30,6 +31,7 @@ describe('BrewBrewingGraphComponent live tiles', () => {
       Object.create(BrewBrewingGraphComponent.prototype),
       {
         flow_profile_raw: new BrewFlow(),
+        formText: new CoveredText(),
         pressureEl: { nativeElement: tile },
         brewComponent,
         bleManager: { getPressureDevice: () => pressureDevice },

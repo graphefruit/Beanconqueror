@@ -85,6 +85,15 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   @Output() public timerResumedPressed = new EventEmitter();
 
   public readonly baristamode = input(false);
+  /** The start of a Sanremo YOU place names that place ("Start Platz 12"). */
+  public readonly startLabel = input<
+    | {
+        readonly key: string;
+        readonly spokenKey: string;
+        readonly params: Readonly<Record<string, unknown>>;
+      }
+    | undefined
+  >(undefined);
 
   // Scale events, the timer's ticks and the brew form change what the timer
   // shows from outside of its template's events, so it is held in signals.

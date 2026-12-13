@@ -46,7 +46,7 @@ const START = 'DEVICES.LIVE.START_REACHED';
           {{ 'A11Y.TARE_SCALE' | translate }}
         </ion-button>
         <ion-button fill="clear" size="small" (click)="announce()">
-          {{ 'DEVICES.LIVE.ANNOUNCE' | translate }}
+          {{ 'DEVICES.LIVE.ANNOUNCE_WEIGHT_BUTTON' | translate }}
         </ion-button>
       </div>
       <div class="bar" aria-hidden="true">

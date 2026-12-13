@@ -140,22 +140,35 @@ test.describe('a bean with a photo', () => {
   /** Shows the bean with the photo as the only card and returns the card. */
   async function startWithPhoto(page: Page, baseURL: string | undefined) {
     const data = await startWithBeans(page, {
-      photoUrl: `${baseURL}/assets/img/empirical_water_spring.png`,
+      photoUrl: `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
     });
     return { card: await findBean(page, BEANS.blend), data };
   }
 
-  async function deletePhotoInForm(page: Page, card: Locator): Promise<void> {
+  async function editBean(page: Page, card: Locator): Promise<void> {
     await card.getByRole('button', { name: /^More actions for / }).click();
     await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await expect(beanField(page, /^Name/)).toHaveValue(BEANS.blend);
-    await expect(photoSlides(page)).toHaveCount(1);
-    // Known defect: the buttons on a photo (move left, move right, delete)
-    // have no names; "delete" is the third.
-    await photoSlides(page).getByRole('button').nth(2).click();
+  }
+
+  /** Opens a photo of the form in full, where it can be deleted or made the cover photo. */
+  async function openFormPhoto(page: Page, name: string): Promise<void> {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Delete photo' }),
+    ).toBeVisible();
+  }
+
+  async function deletePhotoInForm(page: Page, card: Locator): Promise<void> {
+    await editBean(page, card);
+    await expect(page.getByRole('group', { name: 'Photos, 1' })).toBeVisible();
+    await openFormPhoto(page, 'Photo 1 of 1, cover photo, open');
+    await page.getByRole('button', { name: 'Delete photo' }).click();
     // Only the form loses the photo here; the file is left to the save.
-    await expect(toast(page, 'Image has been deleted')).toBeVisible();
-    await expect(photoSlides(page)).toHaveCount(0);
+    await expect(toast(page, 'Photo removed')).toBeVisible();
+    await expect(
+      page.getByRole('group', { name: 'Photos, none yet' }),
+    ).toBeVisible();
   }
 
   test('its first photo is shown on the card and opens the gallery', async ({
@@ -184,9 +197,10 @@ test.describe('a bean with a photo', () => {
     page,
     baseURL,
   }) => {
-    const photos = ['empirical_water_spring', 'empirical_water_glacial'].map(
-      (_name) => `${baseURL}/assets/img/${_name}.png`,
-    );
+    const photos = [
+      'water-presets/empirical-water-spring',
+      'water-presets/empirical-water-glacial',
+    ].map((_name) => `${baseURL}/assets/img/${_name}.png`);
     const { card, data } = await startWithBeanPhotos(page, photos);
 
     await card.locator('async-image').click();
@@ -234,4 +248,53 @@ test.describe('a bean with a photo', () => {
     expect((await storedBean(page, BEANS.blend)).attachments).toEqual([]);
     await expect(card.locator('async-image')).toHaveCount(0);
   });
+
+  test('a photo deleted in the form comes back with Undo', async ({
+    page,
+    baseURL,
+  }) => {
+    const { card, data } = await startWithPhoto(page, baseURL);
+    const { attachments } = data.BEANS.find(
+      (bean) => bean.name === BEANS.blend,
+    )!;
+
+    await deletePhotoInForm(page, card);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(page.getByRole('group', { name: 'Photos, 1' })).toBeVisible();
+    await saveBean(page);
+
+    expect((await storedBean(page, BEANS.blend)).attachments).toEqual(
+      attachments,
+    );
+  });
+});
+
+test('the photo made the cover photo in the form comes first once saved', async ({
+  page,
+  baseURL,
+}) => {
+  const photos = [
+    'water-presets/empirical-water-spring',
+    'water-presets/empirical-water-glacial',
+  ].map((_name) => `${baseURL}/assets/img/${_name}.png`);
+  const { card } = await startWithBeanPhotos(page, photos);
+  await card.getByRole('button', { name: /^More actions for / }).click();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+
+  await page
+    .getByRole('button', { name: 'Photo 2 of 2, open', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Make cover photo' }).click();
+  await expect(
+    page.getByRole('button', {
+      name: 'Photo 1 of 2, cover photo, open',
+      exact: true,
+    }),
+  ).toBeFocused();
+  await saveBean(page);
+
+  expect((await storedBean(page, BEANS.blend)).attachments).toEqual([
+    photos[1],
+    photos[0],
+  ]);
 });

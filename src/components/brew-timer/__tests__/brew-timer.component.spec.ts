@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { Subject } from 'rxjs';
 
@@ -46,8 +46,9 @@ describe('BrewTimerComponent', () => {
   beforeEach(() => {
     installFakeClock();
     TestBed.configureTestingModule({
-      imports: [BrewTimerComponent, TranslateModule.forRoot()],
+      imports: [BrewTimerComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: {} },
         // The web build: no capacitor, no iOS.
@@ -172,6 +173,22 @@ describe('BrewTimerComponent', () => {
     press('Start timer');
     await settle(3);
     expect(shownTime()).toBe('00:03');
+    await stop();
+  });
+
+  it('names the start after the place of the Sanremo YOU it starts', async () => {
+    await open(false);
+    fixture.componentRef.setInput('startLabel', {
+      key: 'SANREMO_BREW.START_PLACE',
+      spokenKey: 'SANREMO_BREW.START_PLACE_NAMED_SPOKEN',
+      params: { place: 12, name: 'Turbo 6 bar' },
+    });
+    fixture.detectChanges();
+
+    expect(buttons()).toContain('Start, place 12, Turbo 6 bar');
+    expect(element.querySelector('.start-place')?.textContent.trim()).toBe(
+      'Start place 12',
+    );
     await stop();
   });
 
@@ -301,8 +318,9 @@ describe('BrewTimerComponent without zone.js', () => {
     settings = new Settings();
     picked = undefined;
     TestBed.configureTestingModule({
-      imports: [BrewTimerComponent, TranslateModule.forRoot()],
+      imports: [BrewTimerComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: ModalController,

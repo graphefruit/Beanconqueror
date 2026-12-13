@@ -1,9 +1,13 @@
 import {
+  boxLeft,
   contrastText,
   CursorLabelsPlugin,
+  fitLabel,
   formatLabel,
+  freeSpan,
   labelSide,
   layoutLabels,
+  namedLabels,
   nearestSample,
   timeAtPixel,
 } from '../cursor-labels';
@@ -45,9 +49,11 @@ describe('cursor labels', () => {
       expect(layoutLabels([390, 395], 0, 380)).toEqual([352, 380]);
     });
 
-    it('keeps the top edge when the plot is too small for all labels', () => {
-      const ys = layoutLabels([10, 10, 10], 15, 50);
-      expect(ys).toEqual([15, 43, 71]);
+    it('moves labels closer together when the plot is too small for the gap', () => {
+      expect(layoutLabels([10, 10, 10], 15, 50)).toEqual([15, 32.5, 50]);
+      const ys = layoutLabels([0, 10, 20, 30, 40], 18, 150, 44);
+      expect(Math.min(...ys)).toBe(18);
+      expect(Math.max(...ys)).toBe(150);
     });
 
     it('handles no labels', () => {
@@ -78,6 +84,58 @@ describe('cursor labels', () => {
   it('formats a label with the unit of its series', () => {
     expect(formatLabel('Weight', 18.26, 'g')).toBe('Weight: 18.3 g');
     expect(formatLabel('TDS', 1, '')).toBe('TDS: 1.0');
+    expect(formatLabel('', 36, 'g')).toBe('36.0 g');
+  });
+
+  it('names the series at a large text size only where units leave them alike', () => {
+    expect(namedLabels(['g', 'g/s', 'bar'], false)).toEqual([true, true, true]);
+    expect(namedLabels(['g', 'g/s', 'g/s', ''], true)).toEqual([
+      false,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it('keeps a label box inside the plot', () => {
+    expect(boxLeft(100, 40, 'right', 0, 300)).toBe(100);
+    expect(boxLeft(100, 40, 'left', 0, 300)).toBe(60);
+    expect(boxLeft(280, 40, 'right', 0, 300)).toBe(260);
+    expect(boxLeft(20, 40, 'left', 10, 300)).toBe(10);
+  });
+
+  it('shortens the name of a label that does not fit, then leaves it out', () => {
+    const width = (text: string) => text.length * 6;
+    expect(fitLabel('Weight', '36.0 g', 200, width)).toBe('Weight: 36.0 g');
+    expect(fitLabel('Flow (Realtime)', '3.6 g/s', 96, width)).toBe(
+      'Flow (…: 3.6 g/s',
+    );
+    expect(fitLabel('Flow (Realtime)', '3.6 g/s', 60, width)).toBe('3.6 g/s');
+    expect(fitLabel('', '3.6 g/s', 10, width)).toBe('3.6 g/s');
+  });
+
+  it('keeps the boxes between the value columns inside the plot', () => {
+    const boxes = [
+      { x: 2, y: 0, w: 20, h: 10 },
+      { x: 270, y: 0, w: 20, h: 10 },
+      { x: 250, y: 50, w: 10, h: 10 },
+      // Beside the plot: no part of it.
+      { x: 305, y: 0, w: 20, h: 10 },
+    ];
+    expect(freeSpan(boxes, 0, 300, 4)).toEqual({ left: 26, right: 246 });
+    expect(freeSpan([], 0, 300, 4)).toEqual({ left: 0, right: 300 });
+    // No room left between them: the whole plot.
+    expect(
+      freeSpan(
+        [
+          { x: 0, y: 0, w: 160, h: 10 },
+          { x: 150, y: 0, w: 150, h: 10 },
+        ],
+        0,
+        300,
+        4,
+      ),
+    ).toEqual({ left: 0, right: 300 });
   });
 
   describe('on a chart', () => {
@@ -114,6 +172,47 @@ describe('cursor labels', () => {
       ]);
     });
 
+    it('covers none of the values with its boxes', async () => {
+      const values: { x0: number; x1: number; y: number }[] = [];
+      const boxes: { x: number; y: number; w: number; h: number }[] = [];
+      (CanvasRenderingContext2D.prototype.fillText as jasmine.Spy).and.callFake(
+        function (
+          this: CanvasRenderingContext2D,
+          text: string,
+          x: number,
+          y: number,
+        ) {
+          if (/^\d+$/.test(text)) {
+            const w = this.measureText(text).width;
+            const x0 = this.textAlign === 'right' ? x - w : x;
+            values.push({ x0, x1: x0 + w, y });
+          }
+        },
+      );
+      spyOn(CanvasRenderingContext2D.prototype, 'fillRect').and.callFake(
+        (x: number, y: number, w: number, h: number) => {
+          boxes.push({ x, y, w, h });
+        },
+      );
+      await chart.mount('detail');
+      values.length = 0;
+      chart.renderer.setCursor(5);
+      await chart.frame();
+
+      expect(values.length).toBeGreaterThan(0);
+      expect(boxes.length).toBe(2);
+      for (const box of boxes) {
+        for (const value of values) {
+          const apart =
+            value.x1 <= box.x ||
+            value.x0 >= box.x + box.w ||
+            value.y < box.y ||
+            value.y > box.y + box.h;
+          expect(apart).withContext(JSON.stringify({ box, value })).toBeTrue();
+        }
+      }
+    });
+
     it('labels a cursor right of 70 % on the left side too', async () => {
       await chart.mount('detail');
       texts = [];
@@ -121,6 +220,31 @@ describe('cursor labels', () => {
       await chart.frame();
 
       expect(texts).toContain('BREW_FLOW_WEIGHT: 18.0 g');
+    });
+
+    it('grows with the text size and then shows only the values', async () => {
+      const fonts: string[] = [];
+      (CanvasRenderingContext2D.prototype.fillText as jasmine.Spy).and.callFake(
+        function (this: CanvasRenderingContext2D, text: string) {
+          texts.push(text);
+          fonts.push(this.font);
+        },
+      );
+      document.documentElement.style.fontSize = '32px';
+      try {
+        await chart.mount('detail');
+        texts = [];
+        fonts.length = 0;
+        chart.renderer.setCursor(5);
+        await chart.frame();
+      } finally {
+        document.documentElement.style.fontSize = '';
+      }
+
+      expect(texts).toEqual(jasmine.arrayContaining(['10.0 g', '9.0 bar']));
+      expect(texts.some((t) => t.includes(': '))).toBeFalse();
+      const ratio = window.devicePixelRatio || 1;
+      expect(fonts[texts.indexOf('10.0 g')]).toContain(`${28 * ratio}px`);
     });
 
     it('draws nothing without a cursor or outside the time axis', async () => {

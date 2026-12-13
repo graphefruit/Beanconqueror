@@ -12,6 +12,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 
 import {
   IonBackButton,
@@ -71,10 +72,12 @@ import {
   BaristamodeBrewCommands,
   RecordedShot,
 } from '../../../stores/baristamode/baristamode-brew-commands';
+import { stoppedByWeight } from '../../../stores/baristamode/baristamode-brew-rules';
 import { toLegacyShot } from '../../../stores/baristamode/baristamode-brew.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { scaleTitle } from '../../../stores/settings/scale-role-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { baristaGraphHeight } from './barista-graph-height';
 
@@ -175,6 +178,8 @@ export class BaristaPage implements OnInit, OnDestroy {
       inject(BeanStore).entries(),
       inject(PreparationStore).entries(),
       inject(MillStore).entries(),
+      inject(ActivatedRoute).snapshot.queryParamMap.get('preparation') ??
+        undefined,
     );
     this.data.bean = preselection.bean;
     this.data.method_of_preparation = preselection.preparation;
@@ -215,8 +220,6 @@ export class BaristaPage implements OnInit, OnDestroy {
     }, 1000);
     setTimeout(() => {
       this.showLagTime();
-
-      this.checkIfHintShallBeShown();
     }, 5000);
 
     let updateSanremoYouTicker = 0;
@@ -276,10 +279,14 @@ export class BaristaPage implements OnInit, OnDestroy {
     if (!connected) {
       this.deattachToFlowChange();
     }
+    // A connection is said as the scale row and the connection message say
+    // it, so the announcer drops the repeats.
     this.announceChange(
       this.scaleConnected,
       connected,
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE',
+      () =>
+        `${scaleTitle(this.settings, this.bleManager.getScale()?.device_id ?? this.settings.scale_id)}, ${this.translate.instant('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')}`,
     );
   }
 
@@ -287,10 +294,13 @@ export class BaristaPage implements OnInit, OnDestroy {
     connection: WritableSignal<boolean | undefined>,
     next: boolean,
     nameKey: string,
+    connectedSaid?: () => string,
   ): void {
     const status = connectionAnnouncement(connection(), next);
     connection.set(next);
-    if (status !== undefined) {
+    if (status === 'CONNECTED' && connectedSaid) {
+      this.announcer.announce(connectedSaid());
+    } else if (status !== undefined) {
       this.announcer.announce(
         `${this.translate.instant(nameKey)}: ${this.translate.instant(status)}`,
       );
@@ -413,10 +423,8 @@ export class BaristaPage implements OnInit, OnDestroy {
 
     this.uiHelper.deviceAllowSleepAgain();
 
-    (
-      this.brewBrewing?.brewBrewingPreparationDeviceEl
-        ?.preparationDevice as SanremoYOUDevice
-    )?.disconnectSocket();
+    // Gives the machine back; the socket stays while the machine page uses it.
+    void this.brewBrewing?.brewBrewingPreparationDeviceEl?.ngOnDestroy();
 
     /**Ok, this is a very strange issue, somehow if we swapped out
      *  from the barista mode and swapped in again, the timer was not destroyed and kept running... so we delete the whole element with the references...
@@ -471,6 +479,7 @@ export class BaristaPage implements OnInit, OnDestroy {
 
     brewObj.pressure_profile = _data.usedProfile;
     brewObj.desired_beverage_quantity = _data.desiredWeight;
+    brewObj.stopped_by_weight = stoppedByWeight(_data.flowProfile);
 
     brewObj.brew_temperature = _data.brew.brew_temperature;
     brewObj.water_volume_intake = _data.shotData.counterVol;
@@ -557,34 +566,8 @@ export class BaristaPage implements OnInit, OnDestroy {
   public async showPreparationEdit() {
     const preparation: Preparation = this.data.getPreparation();
     await this.uiPreparationHelper.connectDevice(preparation);
-  }
-
-  private async checkIfHintShallBeShown() {
-    if (!this.isSanremoConnected()) {
-      return;
-    }
-
-    const device = this.brewBrewing?.brewBrewingPreparationDeviceEl
-      ?.preparationDevice as SanremoYOUDevice;
-    if (!device.showInformationHintForBrewByWeightMode()) {
-      //Nothing to do we already showed it
-      return;
-    }
-
-    //We got no scale, so ask user to connect one.
-    const choice = await this.uiAlert.showConfirmWithYesNoTranslation(
-      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.BREW_BY_WEIGHT_HINT',
-      'INFORMATION',
-      'DONT_SHOW_AGAIN',
-      'SKIP',
-      true,
-    );
-    if (choice !== 'YES') {
-      return;
-    }
-
-    //Barista pressed don't show again.
-    await this.brewBrewing?.brewBrewingPreparationDeviceEl.setBaristaHintHasBeenShown();
+    // The machine page sets the same weights per program.
+    this.brewBrewing?.brewBrewingPreparationDeviceEl?.baristaWeightsFromMachine();
   }
 
   private async checkIfScaleIsConnected() {

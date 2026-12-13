@@ -41,8 +41,6 @@ import { TimemoreDotScale } from './timemoreDotScale';
 import { TimemoreScale } from './timemoreScale';
 import { TransducerDirectPressure } from './transducerDirectPressure';
 import {
-  BluetoothTypes,
-  MachineType,
   PressureType,
   RefractometerType,
   ScaleType,

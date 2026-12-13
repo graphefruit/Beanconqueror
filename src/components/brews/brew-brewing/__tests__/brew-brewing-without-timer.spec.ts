@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -14,8 +16,10 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
       Object.create(BrewBrewingComponent.prototype),
       {
         data: new Brew(),
+        measured: new Set(),
         settings: { brew_timer_start_delay_active: false },
         brewBrewingGraphEl: graph,
+        scaleRecording: signal(false),
         timer: timer && {
           ...timer,
           isTimerRunning: () => false,

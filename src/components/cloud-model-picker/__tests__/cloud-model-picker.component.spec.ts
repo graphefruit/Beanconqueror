@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, provideIonicAngular } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
 import { CloudModelPickerComponent } from '../cloud-model-picker.component';
@@ -15,8 +15,9 @@ describe('CloudModelPickerComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     fetchModels = spyOn(window, 'fetch');
     TestBed.configureTestingModule({
-      imports: [CloudModelPickerComponent, TranslateModule.forRoot()],
+      imports: [CloudModelPickerComponent],
       providers: [
+        provideTranslateService(),
         provideIonicAngular(),
         { provide: ModalController, useValue: { dismiss } },
       ],

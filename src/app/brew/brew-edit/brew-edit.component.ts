@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   HostListener,
   inject,
   Input,
@@ -51,7 +52,10 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
-import { reconcileFormBeans } from '../../../stores/brews/brew-bean-form-rules';
+import {
+  reconcileFormBeans,
+  writeBeansToSave,
+} from '../../../stores/brews/brew-bean-form-rules';
 import {
   brewFormChanged,
   BrewFormState,
@@ -103,12 +107,15 @@ export class BrewEditComponent implements OnInit {
   public settings: Settings;
   /** The keyboard covers the footer, so it goes while the keyboard is shown. */
   public readonly showFooter = signal(true);
-  private formStart: BrewFormState | undefined;
+  private readonly formStart = signal<BrewFormState | undefined>(undefined);
+  /** Until the form has filled itself in, it is marked busy. */
+  public readonly filling = computed(() => this.formStart() === undefined);
   private enteredWhileLoading = false;
   private readonly discardGuard = injectDiscardGuard({
     question: 'PAGE_BREW_DISCARD_CONFIRM',
     changed: () => this.formChanged(),
     close: () => this.dismiss(),
+    discarded: () => this.uiImage.deleteAddedPhotos(this.data),
   });
   @Input('brew') public brew: IBrew;
   constructor() {
@@ -137,14 +144,14 @@ export class BrewEditComponent implements OnInit {
   }
 
   public brewLoaded(): void {
-    this.formStart = this.formState();
+    this.formStart.set(this.formState());
   }
 
   // Typing and choosing fire these events, values set by the form do not.
   @HostListener('input')
   @HostListener('ionChange')
   public noteInput(): void {
-    if (this.formStart === undefined) {
+    if (this.filling()) {
       this.enteredWhileLoading = true;
     }
   }
@@ -157,7 +164,7 @@ export class BrewEditComponent implements OnInit {
   }
 
   private formChanged(): boolean {
-    return brewFormChanged(this.formStart, this.formState(), {
+    return brewFormChanged(this.formStart(), this.formState(), {
       timerRunning: this.brewBrewing?.timer?.isTimerRunning() === true,
       enteredWhileLoading: this.enteredWhileLoading,
     });
@@ -214,7 +221,8 @@ export class BrewEditComponent implements OnInit {
     if (newUnix !== this.data.config.unix_timestamp) {
       this.data.config.unix_timestamp = newUnix;
     }
-    this.uiBrewHelper.cleanInvisibleBrewData(this.data);
+    // Editing empties nothing: a value stays when its field is off by now.
+    writeBeansToSave(this.data);
 
     if (
       this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.weight.length >

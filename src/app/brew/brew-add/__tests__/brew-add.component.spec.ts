@@ -146,7 +146,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     await component.handleVoiceOverMagicTap();
 
     expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
-      'TEXT_TO_SPEECH.MAGIC_TAP_STARTED',
+      'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED',
     );
   });
 

@@ -29,6 +29,29 @@ const REDESIGN_IMPORTS = [
     group: ['@angular/animations', '@angular/animations/**'],
     message: 'Motion is CSS on transform and opacity (R12).',
   },
+  // Libraries that leave with the redesign. Anchored, so a local file such as './regression'
+  // stays allowed. A <swiper-container> in a template is not caught here.
+  {
+    regex: '^lodash(/|$)',
+    message: 'Use native Array and Object methods or structuredClone.',
+  },
+  {
+    regex: '^ngx-stars$',
+    message:
+      'Show and edit a rating with a building block in src/components/ui.',
+  },
+  {
+    regex: '^swiper(/|$)',
+    message: 'Page through content with CSS scroll snapping.',
+  },
+  {
+    regex: '^regression$',
+    message: 'Fit a trend line with a tested pure function next to the graph.',
+  },
+  {
+    regex: '^javascript-color-gradient$',
+    message: 'Colours come from the tokens in src/theme/bq-tokens.scss (R11).',
+  },
 ];
 
 /** Code the redesigned screens and building blocks do without. */
@@ -144,6 +167,26 @@ export default defineConfig(
     },
   },
   {
+    // Every grinder screen has moved, so all UI code reads MillStore and writes through
+    // MillCommands (R2). The app start alone still opens the storage, as for every collection.
+    // Comes before the redesigned folders, whose stricter list replaces it there.
+    files: ['src/app/**/*.ts', 'src/components/**/*.ts', 'src/popover/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**', 'src/app/app.component.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/uiMillStorage', '**/uiMillStorage.*'],
+              message: 'Read MillStore and write through MillCommands (R2).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Redesigned screens read stores and write through store commands (R2, R3, R4 in
     // DEVELOPING.md); building blocks get their data only through inputs (R1, R2).
     files: [
@@ -154,6 +197,16 @@ export default defineConfig(
       'src/app/info/info-help.component.ts',
       'src/app/info/log/log-content.component.ts',
       'src/app/mill/**/*.ts',
+      'src/app/equipment/**/*.ts',
+      'src/app/water-section/water/**/*.ts',
+      'src/app/vessel/**/*.ts',
+      'src/app/preparation/preparation-add/**/*.ts',
+      'src/app/preparation/preparation-edit/**/*.ts',
+      'src/app/preparation/preparation-tools/**/*.ts',
+      'src/app/preparation/preparation-detail-page/**/*.ts',
+      'src/app/preparation/machine/**/*.ts',
+      'src/app/sanremo/**/*.ts',
+      'src/app/statistic/**/*.ts',
     ],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {
@@ -230,6 +283,11 @@ export default defineConfig(
       // test.fixme quarantines a flaky test with its cause (CLAUDE.md), so it stays visible only.
       'playwright/no-skipped-test': ['warn'],
     },
+  },
+  {
+    // Concept checks compare the app with drawn frames by their markup: the frames have no roles.
+    files: ['e2e/concept/**/*.ts'],
+    rules: { 'playwright/no-raw-locators': ['off'] },
   },
   {
     files: ['**/*.html'],

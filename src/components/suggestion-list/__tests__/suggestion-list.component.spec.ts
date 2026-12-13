@@ -8,7 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { IonInput } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   AnnouncementPoliteness,
@@ -99,16 +99,17 @@ describe('SuggestionListComponent', () => {
   beforeEach(() => {
     liveRegion = new FakeLiveRegion();
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      imports: [HostComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: LIVE_REGION, useValue: liveRegion },
       ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
-      SUGGESTIONS: 'Suggestions',
-      SUGGESTIONS_COUNT_ONE: '1 suggestion',
+      SUGGESTIONS_LIST_A11Y: 'Suggestions',
+      SUGGESTIONS_COUNT_ONE: '{{count}} suggestion',
       SUGGESTIONS_COUNT_OTHER: '{{count}} suggestions',
     });
     translate.use('en');
@@ -329,18 +330,9 @@ describe('SuggestionListComponent', () => {
   );
 });
 
-interface Vessel {
-  name: string;
-  weight: number;
-}
-
 @Component({
   template: `
-    <suggestion-list
-      (picked)="picked.push($event)"
-      [candidates]="candidates"
-      [label]="label"
-    >
+    <suggestion-list (picked)="picked.push($event)" [candidates]="candidates">
       <ion-input class="name" />
       <ion-input class="weight" />
     </suggestion-list>
@@ -349,14 +341,12 @@ interface Vessel {
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 class PairHostComponent {
-  public readonly candidates = (): Vessel[] => [
-    { name: 'Carafe', weight: 300 },
-    { name: 'Carafe', weight: 350 },
-    { name: 'Carafe', weight: 300 },
+  public readonly candidates = (): string[] => [
+    'Carafe',
+    'Carafe 350',
+    'Carafe',
   ];
-  public readonly label = (vessel: Vessel): string =>
-    `${vessel.name} ${vessel.weight}`;
-  public readonly picked: Vessel[] = [];
+  public readonly picked: string[] = [];
 }
 
 describe('SuggestionListComponent with a name and a weight field', () => {
@@ -364,8 +354,9 @@ describe('SuggestionListComponent with a name and a weight field', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [PairHostComponent, TranslateModule.forRoot()],
+      imports: [PairHostComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: LIVE_REGION, useValue: new FakeLiveRegion() },
       ],
@@ -393,19 +384,17 @@ describe('SuggestionListComponent with a name and a weight field', () => {
     );
   }
 
-  it('suggests each candidate once by its label and picks the whole candidate', () => {
+  it('suggests each candidate once for the first field and picks it', () => {
     send('name', 'ionFocus');
     send('name', 'ionInput', 'car');
 
-    expect(options()).toEqual(['Carafe 300', 'Carafe 350']);
+    expect(options()).toEqual(['Carafe', 'Carafe 350']);
 
     (fixture.nativeElement as HTMLElement)
       .querySelectorAll<HTMLElement>('[role="option"]')[1]
       .click();
 
-    expect(fixture.componentInstance.picked).toEqual([
-      { name: 'Carafe', weight: 350 },
-    ]);
+    expect(fixture.componentInstance.picked).toEqual(['Carafe 350']);
   });
 
   it('suggests nothing for what is typed into the other field', () => {
@@ -467,8 +456,9 @@ describe('SuggestionListComponent around an Ionic text field', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [IonicHostComponent, TranslateModule.forRoot()],
+      imports: [IonicHostComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: LIVE_REGION, useValue: new FakeLiveRegion() },
       ],

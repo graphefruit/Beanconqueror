@@ -147,17 +147,13 @@
 }
 
 .bean-parts-total {
-  display: flex;
-  align-items: center;
-  gap: var(--bq-space-2);
-  padding: var(--bq-space-1) 0 var(--bq-space-1) var(--bq-space-4);
+  padding: var(--bq-space-1) var(--bq-space-4);
   border-top: 1px solid var(--bq-border-subtle);
   background: rgba(var(--ion-color-accent-rgb), 0.06);
 }
 
 .bean-parts-sums {
   display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
 }
@@ -171,9 +167,4 @@
 .bean-parts-sum-value {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-// Without the ratio button the values keep the same inset as the labels.
-.bean-parts-sums:last-child {
-  margin-right: var(--bq-space-4);
 }

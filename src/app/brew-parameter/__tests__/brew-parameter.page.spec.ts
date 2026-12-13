@@ -12,7 +12,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { NavController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { filter, firstValueFrom } from 'rxjs';
 
 import { accessibleName } from '../../../test-utils';
@@ -25,8 +25,12 @@ class SubPage {}
 describe('BrewParameterPage', () => {
   it('links to the preparation methods in the profile tab', () => {
     TestBed.configureTestingModule({
-      imports: [BrewParameterPage, TranslateModule.forRoot()],
-      providers: [provideRouter([]), { provide: NavController, useValue: {} }],
+      imports: [BrewParameterPage],
+      providers: [
+        provideTranslateService(),
+        provideRouter([]),
+        { provide: NavController, useValue: {} },
+      ],
     });
     const fixture = TestBed.createComponent(BrewParameterPage);
     fixture.detectChanges();
@@ -44,23 +48,28 @@ describe('BrewParameterPage', () => {
  */
 describe('the parameter pages', () => {
   async function openAt<T>(page: Type<T>, base: string, sub: string) {
+    const harness = await harnessFor(page, base, sub);
+    return harness.navigateByUrl(base, page);
+  }
+
+  /** A router with `page` at `base` and the pages `subs` below it. */
+  function harnessFor<T>(page: Type<T>, base: string, ...subs: string[]) {
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: NavController, useValue: {} },
         provideRouter([
           {
             path: base.slice(1),
             children: [
               { path: '', component: page },
-              { path: sub, component: SubPage },
+              ...subs.map((path) => ({ path, component: SubPage })),
             ],
           },
         ]),
       ],
     });
-    const harness = await RouterTestingHarness.create();
-    return harness.navigateByUrl(base, page);
+    return RouterTestingHarness.create();
   }
 
   /** Runs `open` and waits for the navigation it starts. */
@@ -101,6 +110,33 @@ describe('the parameter pages', () => {
     );
   });
 
+  it('open each brew page from its tile', async () => {
+    const base = '/home/brews/brew-parameter';
+    const tiles: Record<string, string> = {
+      NAV_MANAGE_PARAMETERS: 'manage',
+      NAV_SORT_PARAMETERS: 'sort',
+      NAV_DEFAULT_PARAMETERS: 'default',
+      NAV_REPEAT_PARAMETERS: 'repeat',
+      NAV_LIST_VIEW_CUSTOM_PARAMETERS: 'listview',
+    };
+    const harness = await harnessFor(
+      BrewParameterPage,
+      base,
+      ...Object.values(tiles),
+    );
+
+    for (const [name, sub] of Object.entries(tiles)) {
+      await harness.navigateByUrl(base, BrewParameterPage);
+      const tile = [
+        ...harness.routeNativeElement.querySelectorAll<HTMLElement>(
+          'ion-card[button]',
+        ),
+      ].find((card) => accessibleName(card) === name);
+
+      expect(await urlAfter(() => tile.click())).toBe(`${base}/${sub}`);
+    }
+  });
+
   it('open the bean pages in the Beans tab', async () => {
     const page = await openAt(
       BeanParameterPage,
@@ -122,7 +158,7 @@ describe('the parameter pages, as read', () => {
       BrewParameterPage,
       [
         'BREW_PARAMETER_CUSTOMIZE_TITLE',
-        'BREW_PARAMETER_CUSTOMIZE_DESCRIPTION',
+        'BREW_PARAMETER_CUSTOMIZE_PER_METHOD_HINT',
       ],
       [
         'NAV_MANAGE_PARAMETERS',
@@ -146,8 +182,9 @@ describe('the parameter pages, as read', () => {
   for (const [name, page, description, tiles] of pages) {
     it(`describes the tiles of the ${name} parameters without headings`, () => {
       TestBed.configureTestingModule({
-        imports: [page, TranslateModule.forRoot()],
+        imports: [page],
         providers: [
+          provideTranslateService(),
           provideRouter([]),
           { provide: NavController, useValue: {} },
         ],

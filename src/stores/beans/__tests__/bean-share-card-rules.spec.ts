@@ -54,6 +54,7 @@ describe('bean share card rules', () => {
       customRating: false,
       usage: { brews: 3, grams: 54.5, lastBrewAt: undefined },
       now: NOW,
+      language: 'en',
       formatDate: (date) => `date(${date.slice(0, 10)})`,
       formatNumber: (value) => String(value),
       t,
@@ -77,7 +78,7 @@ describe('bean share card rules', () => {
     expect(rows()).toEqual([
       ['BEAN_DATA_ROASTING_DATE', `date(${bean.roastingDate.slice(0, 10)})`],
       ['PAGE_HOME_TOTAL_BREWS', '3'],
-      ['ROASTED_BEFORE', '10 DAYS_OLD'],
+      ['ROASTED_BEFORE', 'BEAN_AGE.DAYS_OLD_OTHER {"count":10}'],
       [
         'BEANS_AMOUNT_USED',
         'BEAN_WEIGHT_ALREADY_USED {"gramUsed":"54.5","gramTotal":250,"leftOver":"195.5"}',
@@ -164,9 +165,20 @@ describe('bean share card rules', () => {
     );
   });
 
+  it('says the age of the roast in the plural form of the language', () => {
+    bean.roastingDate = new Date(NOW - 5 * DAY).toISOString();
+    expect(rows({ language: 'pl' })).toContain([
+      'ROASTED_BEFORE',
+      'BEAN_AGE.DAYS_OLD_MANY {"count":5}',
+    ]);
+  });
+
   it('counts the age of the roast in days, one as a day', () => {
     bean.roastingDate = new Date(NOW - DAY).toISOString();
-    expect(rows()).toContain(['ROASTED_BEFORE', '1 DAY_OLD']);
+    expect(rows()).toContain([
+      'ROASTED_BEFORE',
+      'BEAN_AGE.DAYS_OLD_ONE {"count":1}',
+    ]);
 
     parameters.roastingDate = false;
     expect(rows().map(([label]) => label)).not.toContain('ROASTED_BEFORE');

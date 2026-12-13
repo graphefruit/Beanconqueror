@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
@@ -101,8 +101,9 @@ function setUp(
   };
 
   TestBed.configureTestingModule({
-    imports: [TranslateModule.forRoot(), ...imports],
+    imports: [...imports],
     providers: [
+      provideTranslateService(),
       provideRouter([]),
       DashboardPage,
       { provide: BrewOverviewStore, useValue: { overview } },
@@ -184,14 +185,20 @@ describe('DashboardPage', () => {
       const t = setUp();
       const page = t.page();
 
-      expect(page.withoutCoffee()).toEqual({ amount: 0, unit: 'DAYS' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 0,
+        key: 'DASHBOARD.WITHOUT_COFFEE_DAYS_OTHER',
+      });
 
       t.overview.set({
         count: 1,
         lastBrewAt: nowUnix() - 3 * 3600,
         recent: [],
       });
-      expect(page.withoutCoffee()).toEqual({ amount: 3, unit: 'HOURS' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 3,
+        key: 'DASHBOARD.WITHOUT_COFFEE_HOURS_OTHER',
+      });
     });
 
     it('reads the clock again on each visit', () => {
@@ -199,22 +206,34 @@ describe('DashboardPage', () => {
       t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
       const page = t.page();
 
-      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 1,
+        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
+      });
 
       jasmine.clock().tick(2 * 3600 * 1000);
       page.ionViewWillEnter();
-      expect(page.withoutCoffee()).toEqual({ amount: 2, unit: 'HOURS' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 2,
+        key: 'DASHBOARD.WITHOUT_COFFEE_HOURS_OTHER',
+      });
     });
 
     it('reads the clock again when the app comes back from the background', () => {
       const t = setUp();
       t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
       const page = t.page();
-      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 1,
+        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
+      });
 
       jasmine.clock().tick(2 * 3600 * 1000);
       TestBed.inject(Platform).resume.next();
-      expect(page.withoutCoffee()).toEqual({ amount: 2, unit: 'HOURS' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 2,
+        key: 'DASHBOARD.WITHOUT_COFFEE_HOURS_OTHER',
+      });
     });
 
     it('reads the clock once a minute while the page is shown', () => {
@@ -223,14 +242,23 @@ describe('DashboardPage', () => {
       const page = t.page();
       page.ionViewWillEnter();
       page.ionViewDidEnter();
-      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 1,
+        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
+      });
 
       jasmine.clock().tick(60 * 1000);
-      expect(page.withoutCoffee()).toEqual({ amount: 2, unit: 'MINUTES' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 2,
+        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_OTHER',
+      });
 
       page.ionViewWillLeave();
       jasmine.clock().tick(5 * 60 * 1000);
-      expect(page.withoutCoffee()).toEqual({ amount: 2, unit: 'MINUTES' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 2,
+        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_OTHER',
+      });
     });
 
     it('keeps a single minute timer over repeated visits', () => {
@@ -239,11 +267,17 @@ describe('DashboardPage', () => {
       const page = t.page();
       page.ionViewDidEnter();
       page.ionViewDidEnter();
-      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 1,
+        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
+      });
 
       page.ionViewWillLeave();
       jasmine.clock().tick(5 * 60 * 1000);
-      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 1,
+        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
+      });
     });
 
     it('stops the minute timer with the page', () => {
@@ -251,11 +285,17 @@ describe('DashboardPage', () => {
       t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
       const page = t.page();
       page.ionViewDidEnter();
-      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 1,
+        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
+      });
 
       TestBed.resetTestingModule();
       jasmine.clock().tick(5 * 60 * 1000);
-      expect(page.withoutCoffee()).toEqual({ amount: 1, unit: 'ONE_MINUTE' });
+      expect(page.withoutCoffee()).toEqual({
+        amount: 1,
+        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
+      });
     });
 
     it('sums what is left of the open and of the frozen beans', () => {
@@ -284,6 +324,16 @@ describe('DashboardPage', () => {
       expect(page.beansLeft()).toBe('196.5 g');
       t.usage.set(new Map());
       expect(page.beansLeft()).toBe('250 g');
+    });
+
+    it('shows what is left in the language of the app', () => {
+      const t = setUp();
+      const german = new Settings();
+      german.language = 'de';
+      t.settings.set(german);
+      t.beans.set([bean('open', 2260)]);
+
+      expect(t.page().beansLeft()).toBe('2,26 kg');
     });
 
     it('knows whether beans are frozen', () => {
@@ -572,8 +622,8 @@ describe('DashboardPage - rendering', () => {
       ]),
     ).toEqual([['2', 'PAGE_HOME_LAST_BREWS']]);
     // The figures are shown, as text.
-    expect(content.textContent).toContain('PAGE_HOME_TOTAL_BREWS');
-    expect(content.textContent).toContain('PAGE_HOME_BEANS_EXPLORED');
+    expect(content.textContent).toContain('DASHBOARD.BREWS_OTHER');
+    expect(content.textContent).toContain('DASHBOARD.BEANS_EXPLORED_OTHER');
     expect(content.textContent).toContain('PAGE_BREWS_NO_ENTRIES');
   });
 
@@ -586,8 +636,19 @@ describe('DashboardPage - rendering', () => {
     t.fixture.detectChanges();
 
     expect(t.titles()).toEqual(['1', '0', '1', '250 g']);
-    expect(t.content.textContent).toMatch(/PAGE_HOME_TOTAL_BREW(?!S)/);
-    expect(t.content.textContent).toMatch(/PAGE_HOME_BEAN_EXPLORED(?!S)/);
+    expect(t.content.textContent).toContain('DASHBOARD.BREWS_ONE');
+    expect(t.content.textContent).toContain('DASHBOARD.BEANS_EXPLORED_ONE');
+  });
+
+  it('names brews and beans in the plural form of the app language', () => {
+    const t = render();
+    TestBed.inject(TranslateService).use('ru');
+    t.overview.set({ count: 2, lastBrewAt: undefined, recent: [] });
+    t.beans.set(['a', 'b', 'c', 'd', 'e'].map((id) => bean(id, 250)));
+    t.fixture.detectChanges();
+
+    expect(t.content.textContent).toContain('DASHBOARD.BREWS_FEW');
+    expect(t.content.textContent).toContain('DASHBOARD.BEANS_EXPLORED_MANY');
   });
 
   it('shows the frozen beans apart when freezing is on', () => {

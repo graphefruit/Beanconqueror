@@ -5,7 +5,6 @@ import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBeanInformation } from '../bean/iBeanInformation';
-import { IConfig } from '../objectConfig/iObjectConfig';
 
 export interface IBeanVisualizer {
   name: string;

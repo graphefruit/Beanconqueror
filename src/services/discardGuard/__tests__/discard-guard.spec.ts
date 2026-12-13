@@ -10,6 +10,7 @@ describe('DiscardGuard', () => {
   let unsubscribe: jasmine.Spy;
   let dismissTop: jasmine.Spy;
   let close: jasmine.Spy;
+  let discarded: jasmine.Spy;
   let changed: boolean;
   let modal: HTMLIonModalElement;
   let guard: DiscardGuard;
@@ -28,6 +29,7 @@ describe('DiscardGuard', () => {
       .and.returnValue({ unsubscribe });
     dismissTop = jasmine.createSpy('dismiss').and.resolveTo(true);
     close = jasmine.createSpy('close').and.resolveTo();
+    discarded = jasmine.createSpy('discarded');
     changed = true;
     modal = document.createElement('div') as unknown as HTMLIonModalElement;
     guard = new DiscardGuard(
@@ -36,7 +38,7 @@ describe('DiscardGuard', () => {
       {
         getTop: () => Promise.resolve({ dismiss: dismissTop }),
       } as unknown as AlertController,
-      { question: 'QUESTION', changed: () => changed, close },
+      { question: 'QUESTION', changed: () => changed, close, discarded },
       modal,
     );
   });
@@ -185,5 +187,60 @@ describe('DiscardGuard', () => {
     await alone.confirmDismiss();
 
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a form be left at once without input, else on yes, without closing it', async () => {
+    changed = false;
+    expect(await guard.confirmLeave()).toBeTrue();
+    expect(showConfirm).not.toHaveBeenCalled();
+
+    changed = true;
+    const leaving = guard.confirmLeave();
+    // A second choice while asking is not asked about again.
+    expect(await guard.confirmLeave()).toBeFalse();
+    await Promise.resolve();
+    answer('NO');
+    expect(await leaving).toBeFalse();
+
+    const again = guard.confirmLeave();
+    await Promise.resolve();
+    answer('YES');
+    expect(await again).toBeTrue();
+    expect(showConfirm).toHaveBeenCalledTimes(2);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('gives up the input only when the form is left without saving', async () => {
+    const no = guard.confirmDismiss();
+    await Promise.resolve();
+    answer('NO');
+    await no;
+    expect(discarded).not.toHaveBeenCalled();
+
+    const yes = guard.confirmDismiss();
+    await Promise.resolve();
+    answer('YES');
+    await yes;
+    expect(discarded).toHaveBeenCalledBefore(close);
+  });
+
+  // A tab left by "discard" keeps its page and the form in it, which can
+  // still be saved; whoever replaces the form gives up its input.
+  it('gives up nothing when the form may only be left', async () => {
+    const yes = guard.confirmLeave();
+    await Promise.resolve();
+    answer('YES');
+    expect(await yes).toBeTrue();
+    expect(discarded).not.toHaveBeenCalled();
+  });
+
+  it('gives up nothing when the form closes itself while asking', async () => {
+    const closing = guard.confirmDismiss();
+    await Promise.resolve();
+    modal.dispatchEvent(new CustomEvent('ionModalWillDismiss'));
+    answer('YES');
+    await closing;
+
+    expect(discarded).not.toHaveBeenCalled();
   });
 });

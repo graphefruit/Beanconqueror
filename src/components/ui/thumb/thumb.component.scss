@@ -1,0 +1,43 @@
+@use '../../../theme/bq-mode-colours' as mode;
+
+// 40 with a radius of 10 at every text size, no frame, no shadow. Sand and
+// the light roles of the drawings in both modes: never a dark tile.
+:host {
+  @include mode.illustration-light;
+
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--il-kachel);
+  // An outline drawn in the colour of the icons, as the drop, in ink: the
+  // light icons of dark mode would vanish on the sand.
+  --beanconqueror-icon-color: var(--il-tinte);
+}
+
+ion-icon {
+  width: 34px;
+  height: 34px;
+}
+
+ion-icon.covered {
+  visibility: hidden;
+}
+
+async-image,
+img {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+// Whole, as the photos of the machines are wider or taller than the tile.
+img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

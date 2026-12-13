@@ -19,6 +19,7 @@ export const DATA_UPDATES: readonly string[] = [
   'UPDATE_17',
   'UPDATE_18',
   'UPDATE_19',
+  'UPDATE_20',
 ];
 
 /**
@@ -105,4 +106,25 @@ export function dataUpdateSignal(
     return 'backup_failed';
   }
   return _firstOpen === undefined ? 'done' : `open:${_firstOpen}`;
+}
+
+/**
+ * The highest position in a brew order, `undefined` without one. Positions
+ * that are null, undefined or NaN are skipped.
+ */
+export function highestOrderPosition(
+  _order: Record<string, number>,
+): number | undefined {
+  let highest: number | undefined;
+  for (const position of Object.values(_order)) {
+    if (
+      position !== null &&
+      position !== undefined &&
+      !Number.isNaN(position) &&
+      (highest === undefined || position > highest)
+    ) {
+      highest = position;
+    }
+  }
+  return highest;
 }

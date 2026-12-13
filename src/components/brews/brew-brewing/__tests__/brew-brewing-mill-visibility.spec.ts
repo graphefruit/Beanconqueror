@@ -1,5 +1,10 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
+  Component,
   CUSTOM_ELEMENTS_SCHEMA,
+  input,
+  model,
   NO_ERRORS_SCHEMA,
   provideZonelessChangeDetection,
   signal,
@@ -27,7 +32,7 @@ import {
   Platform,
 } from '@ionic/angular';
 
-import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { EMPTY } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
@@ -59,14 +64,36 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { MillStore } from '../../../../stores/mills/mill.store';
+import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { BrewBrewingComponent } from '../brew-brewing.component';
+
+/** The graph of the blocks, which the form reads; inert here. */
+@Component({
+  // eslint-disable-next-line @angular-eslint/component-selector -- the selector of the real graph
+  selector: 'brew-brewing-graph',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+})
+class BrewBrewingGraphStubComponent {
+  public readonly isEdit = input<boolean>();
+  public readonly brewComponent = input<unknown>();
+  public readonly data = model<unknown>();
+  public readonly hasFlowProfile = signal(false);
+  public uiSmartScaleConnected = false;
+
+  public shallFlowProfileBeHidden(): boolean {
+    return true;
+  }
+}
 
 /**
  * Tests brew field visibility using the REAL brew-brewing template.
  *
- * Child components (timer, brew-timer, brew-brewing-graph, etc.) and
- * directives (mill-overlay, bean-overlay, etc.) are excluded from imports
+ * Child components (timer, brew-timer, etc.) and
+ * directives (appEntityPicker etc.) are excluded from imports
  * and rendered as inert custom elements via CUSTOM_ELEMENTS_SCHEMA.
  * ngAfterViewInit is spied out to prevent @ViewChild NPEs.
  *
@@ -103,6 +130,8 @@ describe('BrewBrewingComponent mill visibility', () => {
         imports: [
           // Forms
           FormsModule,
+          NgTemplateOutlet,
+          BrewBrewingGraphStubComponent,
           // Ionic components (needed for ControlValueAccessor on ngModel bindings)
           IonBadge,
           IonButton,
@@ -131,18 +160,14 @@ describe('BrewBrewingComponent mill visibility', () => {
     });
 
     await TestBed.configureTestingModule({
-      imports: [BrewBrewingComponent, TranslateModule.forRoot()],
+      imports: [BrewBrewingComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         {
           provide: UIBrewHelper,
-          useValue: jasmine.createSpyObj('UIBrewHelper', [
-            'fieldVisible',
-            'showSectionBeforeBrew',
-            'showSectionWhileBrew',
-            'showSectionAfterBrew',
-          ]),
+          useValue: jasmine.createSpyObj('UIBrewHelper', ['fieldVisible']),
         },
         {
           provide: UIBrewStorage,
@@ -152,6 +177,9 @@ describe('BrewBrewingComponent mill visibility', () => {
           provide: UIMillStorage,
           useValue: jasmine.createSpyObj('UIMillStorage', ['getAllEntries']),
         },
+        { provide: MillStore, useValue: { entries: () => [] } },
+        { provide: VesselStore, useValue: { entries: () => [] } },
+        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         {
           provide: UIBeanStorage,
           useValue: jasmine.createSpyObj('UIBeanStorage', ['getAllEntries']),
@@ -273,7 +301,7 @@ describe('BrewBrewingComponent mill visibility', () => {
 
   function millSpeedFieldPresent(): boolean {
     // The real template renders: <ion-input label='{{'BREW_DATA_MILL_SPEED' | translate}}' ...>
-    // With TranslateModule.forRoot() (no loader), the key resolves to itself.
+    // With provideTranslateService() (no loader), the key resolves to itself.
     // Ionic sets `label` as a DOM property, not an HTML attribute.
     const inputs = fixture.nativeElement.querySelectorAll('ion-input');
     return Array.from(inputs).some(

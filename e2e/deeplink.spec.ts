@@ -40,10 +40,10 @@ test('a link opens the grinder sheet and the grinder is saved', async ({
 }) => {
   await openLink(page, 'beanconqueror://NEW_MILL');
 
-  const name = millField(page, 'Name*');
+  const name = millField(page, 'Name');
   await expect(name).toBeVisible();
   await name.fill('Kinu M47');
-  await page.getByRole('checkbox', { name: 'Has timer' }).click();
+  await page.getByRole('switch', { name: 'Grind timer' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Grinder added successfully')).toBeVisible();

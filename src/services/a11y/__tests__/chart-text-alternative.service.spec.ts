@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
 
 import {
@@ -11,7 +11,7 @@ import {
 const texts: Record<string, string> = {
   'A11Y.CHART': 'Diagramm',
   'A11Y.CHART_NO_DATA': 'Keine Daten',
-  'A11Y.CHART_RANGE':
+  'A11Y.CHART_RANGE_OTHER':
     '{{count}} Werte von {{first}} bis {{last}}, Höchstwert {{max}} ({{maxLabel}}), Tiefstwert {{min}} ({{minLabel}})',
 };
 
@@ -73,7 +73,7 @@ describe('ChartTextAlternative', () => {
   let card: HTMLElement;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', { A11Y: { CHART: 'Diagramm' } });
     translate.use('de');

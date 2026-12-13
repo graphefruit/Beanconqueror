@@ -13,7 +13,8 @@ type Fields = Record<string, unknown>;
  * lacks is an empty one, the filters are the empty ones for the highest
  * ratings of `current`, as the imported ones can name entries that are
  * gone, the brew view is text, and an order of the brew fields in the
- * structure before `before` gives way to the one of this version.
+ * structure before `before` gives way to the one of this version; a flat
+ * list of the brew fields that is no list of texts is left out.
  * `backup` stays as it is. Throws a TypeError when it holds no settings.
  */
 export function backupToImport(
@@ -33,7 +34,8 @@ export function backupToImport(
   fresh.brew_rating = current.brew_rating;
   fresh.bean_rating = current.bean_rating;
   const imported = settings as Fields;
-  const order = imported.brew_order as { before?: unknown } | undefined;
+  const order = imported.brew_order as
+    { before?: unknown; fields?: unknown } | undefined;
   content.SETTINGS = [
     {
       ...imported,
@@ -50,11 +52,23 @@ export function backupToImport(
       brew_order:
         order?.before === undefined
           ? toPlainData(new Settings().brew_order)
-          : order,
+          : withTextFields(order),
     },
     ...others,
   ];
   return content;
+}
+
+/**
+ * `order` with its flat list of the brew fields only when that is a list of
+ * texts; otherwise the parts give the order.
+ */
+function withTextFields(order: { fields?: unknown }): object {
+  const { fields, ...parts } = order;
+  return Array.isArray(fields) &&
+    fields.every((field) => typeof field === 'string')
+    ? order
+    : parts;
 }
 
 /** The machines whose brews can be exported with what stopped them. */

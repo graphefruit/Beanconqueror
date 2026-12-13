@@ -24,7 +24,7 @@ Contents:
 | Framework        | Angular 22, standalone components, bootstrapped without NgModules                                  | `package.json`, `src/main.ts`                                                    |
 | Language         | TypeScript 6, with the defaults of TypeScript 5 (`strict: false`, …)                               | `tsconfig.json`                                                                  |
 | UI kit           | Ionic 9, `md` mode on every platform (iOS included)                                                | `src/main.ts` (`provideIonicAngular({ mode: 'md' })`)                            |
-| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE, NFC)                                  | `capacitor.config.ts`, `package.json`                                            |
+| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE)                                       | `capacitor.config.ts`, `package.json`                                            |
 | Storage          | Ionic Storage (IndexedDB first)                                                                    | `src/main.ts`, `src/services/uiStorage.ts`                                       |
 | i18n             | ngx-translate, JSON files per language                                                             | `src/main.ts`, `src/assets/i18n/`                                                |
 | Charts           | Chart.js                                                                                           | `src/app/app.component.ts` (`Chart.register`)                                    |
@@ -215,7 +215,7 @@ UIStorage                            (src/services/uiStorage.ts)
    get/set by key with retries, export/import, STORAGE_CHANGED event
         │
         ▼
-@ionic/storage  ─ driver order: IndexedDB → localStorage   (src/main.ts)
+@ionic/storage  ─ driver order: IndexedDB → localStorage   (src/classes/angular/app-storage.ts)
    database name "__baristaDB"
 ```
 
@@ -620,6 +620,20 @@ new code ◀─signal── CollectionStore      entries
   and statistic facts keep `beans` only for a brew of several, built once;
   filter, search and ratings read it, so a filter pass creates nothing per
   row. Legacy code with brew instances asks `Brew.getBeans()`.
+- The statistics (`src/stores/statistics/statistic.store.ts`) have one
+  `computed` per number and per chart, keyed by the fixed card ids of
+  `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
+  switched off is not worked out. Places and switches are stored in
+  `statistics.cards` as an object by card id (`cardOrder` ignores unknown ids
+  and appends new cards shown), the choice of beans in
+  `statistics.bean_scope` ("available" is `isActiveBean`, the rule of the
+  bean list and the widget). Sentences and tables come from
+  `statistic-chart-rules.ts`; the brews per day are summed up per month in the
+  table from 62 days on. General and the overview count the grinders and
+  preparation methods its pages Grinders and Preparations chart, those used
+  in the period (archived ones only when counted in); the profile counts the
+  ones not archived, whatever the period. The period is not stored: entering the
+  statistics from outside starts with all time (`StatisticRangeStore.enter`).
 - Rules on store data are pure functions with the time as a parameter
   (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
   name, the rule gives its result.
@@ -627,12 +641,17 @@ new code ◀─signal── CollectionStore      entries
   their input, so they also follow changes their host has not passed on
   (the details after an edit). Its actions hand the legacy
   dialogs a changeable copy (`toLegacyBean`), taken when the action starts.
+- A field that opens a chooser (bean, grinder, water, method, tool, roasting
+  machine) carries one directive, `EntityPickerDirective`
+  (`src/directive/entity-picker.directive.ts`, `appEntityPicker="<kind>"` on an
+  `ngModel` or `formControl`): it opens the chooser of that kind and shows the
+  names of the chosen uuids in the field; a new kind is one entry in its table.
 - `MillStore` (`src/stores/mills/mill.store.ts`) holds the grinders; the
   grinder page (`src/app/mill/mill.page.ts`), its cards and the grinder
   details read it. The page sorts a copy by name in the order of the language
   (`src/stores/mills/mill-rules.ts`); the list that `UIMillStorage` hands to
   legacy code keeps its stored order unless legacy code sorts it. The grinder
-  chooser (`mill-modal-select`, opened only by `mill-overlay.directive.ts`)
+  chooser (`mill-modal-select`, opened only by `appEntityPicker="mill"`)
   reads the store too, but sorts by the character codes of the upper-case
   name, as it always has (`millChoices`); several chosen grinders come back
   in stored order. Showing the
@@ -641,10 +660,19 @@ new code ◀─signal── CollectionStore      entries
   through `MillCommands` (`src/stores/mills/mill-commands.ts`: add, edit,
   archive) and deletes through `DeleteCommands`; a write that fails tells
   the user once (`storedOrReported`) and shows no success.
+  The brew form picks the grinder with `withBurrs`: from two active burrs
+  on, the chooser lists a row "Grinder – Burrs" per burrs (`burrChoices`)
+  and hands the burrs back in `millBurr`. Choosing a grinder or burrs for a
+  new brew sets grind size, speed and timer from `millChangeFill`
+  (`prefill-rules.ts`, read from the brews of that grinder), leaves the
+  fields the user has changed or that are hidden, lets only the grind size
+  follow when a brew is repeated, and announces the result once; an edited
+  brew keeps its values. No UI file but the app start imports
+  `UIMillStorage` (ESLint).
 - `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
   holds the roasting machines; their page, cards, details, edit form and the
   chooser (`roasting-machine-modal-select`, opened only by
-  `roasting-machine-overlay.directive.ts`) read it. The page sorts a copy by
+  `appEntityPicker="roasting-machine"`) read it. The page sorts a copy by
   name, the chooser keeps the stored order (`roasting-machine-rules.ts`). A
   card counts the roasts from the `BeanStore`. The roasting machine area
   writes only through `RoastingMachineCommands`
@@ -666,7 +694,7 @@ new code ◀─signal── CollectionStore      entries
   water details read it. The page sorts a copy by name
   (`src/stores/waters/water-rules.ts`), and the cards take brew count and
   quantity from `BrewUsageStore`. The water chooser (`water-modal-select`,
-  opened only by `water-overlay.directive.ts`) reads the store too and lists
+  opened only by `appEntityPicker="water"`) reads the store too and lists
   the waters by name like the page (`waterLists`), as users saw once the page
   had sorted the shared legacy list; several chosen waters come back by name
   as well. Showing the photos hands legacy code a
@@ -696,7 +724,7 @@ new code ◀─signal── CollectionStore      entries
   from `SettingsStore` and shows the stored order when no sort is chosen,
   whatever order legacy code leaves in the list of `UIPreparationStorage`.
   The method chooser (`preparation-modal-select`, opened only by
-  `preparation-overlay.directive.ts`) reads the store too, in the order of
+  `appEntityPicker="preparation"`) reads the store too, in the order of
   the page for each segment (`preparationChoices`); several chosen methods
   come back by name. The edit form takes the entry and edits a copy of its
   own; the other dialogs of the card get a changeable copy
@@ -710,7 +738,7 @@ new code ◀─signal── CollectionStore      entries
   the method lose the tool as stored (`brewsWithoutTool`), nothing else of
   them changes. Sorting the tools changes the form's copy, which its "Save"
   stores. The tool chooser (`preparation-tool-modal-select`, opened only by
-  `preparation-tool-overlay.directive.ts`) reads the store and returns the
+  `appEntityPicker="preparation-tool"`) reads the store and returns the
   tools in their stored order. The custom parameters dialog
   (`preparation-custom-parameters`) edits a copy of the entry; it and its
   tabs (`src/components/parameter`, shared with the brew parameters of the
@@ -1398,6 +1426,9 @@ stores, toggles a class on the document or talks to a device needs none of them.
 | `window` `resize` (`TabletLayoutService`)                                                     | toggles `bq-tablet` on the document element; CSS does the rest                                                    | none                                                                                                        |
 | `colorScheme` `change` (`ThemeService`)                                                       | applies the theme                                                                                                 | signal `dark`                                                                                               |
 | `stateChange`, `Platform.resume` (`ScreenReaderState`)                                        | reads whether a screen reader is on                                                                               | signal `on`                                                                                                 |
+| `CameraPreview` `barcodeScanned`, `barcodeScanError` (`BeanScanComponent`)                    | closes "Scan pack" with the code; counts read errors                                                              | signals `cannotRead`, `noCode`; the page closes                                                             |
+| `CapacitorNfc` `nfcEvent`, `nfcSessionEnd`, `nfcStateChange` (`CapacitorNfcAdapter`)          | hands tags and the end of a reading to the reading that runs; NFC on or off to its listeners                      | "Scan pack": signals `nfcEvent`, `nfcState`; "Code for the tin": `written`                                  |
+| `Platform.resume` (`BeanScanComponent`)                                                       | starts the camera once it is allowed in the settings                                                              | signal `camera`                                                                                             |
 | `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message, preparation changed, automatic save and close of the brew form | loading popover: signal (`shownMessage`); brew filter and brew form: plain fields, moved with the brew form |
 
 The five popovers with an empty back handler are data corruption found, analytics,

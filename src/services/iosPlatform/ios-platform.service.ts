@@ -2,8 +2,6 @@ import { inject, Service } from '@angular/core';
 
 import { Platform } from '@ionic/angular';
 
-import moment from 'moment';
-
 import { AutomaticBackupService } from '../automaticBackup/automatic-backup.service';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';

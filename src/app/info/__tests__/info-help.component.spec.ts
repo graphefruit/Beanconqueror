@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Settings } from '../../../classes/settings/settings';
 import { ShareService } from '../../../services/shareService/share-service.service';
@@ -29,8 +29,9 @@ describe('InfoHelpComponent', () => {
     shareLogs = jasmine.createSpy('shareLogs').and.resolveTo();
     settings = signal(new Settings());
     TestBed.configureTestingModule({
-      imports: [InfoHelpComponent, TranslateModule.forRoot()],
+      imports: [InfoHelpComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         provideRouter([]),
         { provide: ShareService, useValue: { shareLogs } },
@@ -64,19 +65,16 @@ describe('InfoHelpComponent', () => {
     ]);
   });
 
-  it('says which device logs are on, or that all are off', async () => {
+  it('says whether the Bluetooth log is on', async () => {
     const logsLine = () => texts('.bq-state')[1];
-    expect(logsLine()).toBe('INFO_HELP.LOGS_ALL_OFF');
+    expect(logsLine()).toBe('PROFILE_HUB.BLUETOOTH_LOG_OFF');
 
     const on = new Settings();
-    on.scale_log = true;
-    on.temperature_log = true;
+    on.bluetooth_log = true;
     settings.set(on);
     await fixture.whenStable();
 
-    expect(logsLine()).toBe(
-      'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE, PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE',
-    );
+    expect(logsLine()).toBe('PROFILE_HUB.BLUETOOTH_LOG_ON');
   });
 
   it('shares the logs, which tells first what is in them', () => {
@@ -90,8 +88,9 @@ describe('InfoHelpComponent', () => {
 describe('InfoHelpComponent beside the hub on a wide tablet', () => {
   it('opens the logs in the pane, as a button instead of a link', async () => {
     TestBed.configureTestingModule({
-      imports: [InfoHelpComponent, TranslateModule.forRoot()],
+      imports: [InfoHelpComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         provideRouter([]),
         ProfilePane,

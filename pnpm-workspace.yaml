@@ -3,6 +3,10 @@
 # See https://pnpm.io/settings#minimumreleaseage and
 # https://pnpm.io/supply-chain-security
 minimumReleaseAge: 10080
+# One-off for Ionic 9.1.0; remove after 2026-12-16 when the release is 7 days old.
+minimumReleaseAgeExclude:
+  - '@ionic/angular@9.1.0'
+  - '@ionic/core@9.1.0'
 
 # Print an error for unreviewed build scripts
 strictDepBuilds: true
@@ -26,6 +30,6 @@ patchedDependencies:
   'skwas-cordova-plugin-datetimepicker@3.0.2': patches/skwas-cordova-plugin-datetimepicker@3.0.2.patch
 
 overrides:
-  # engine.io-client (via @meticulous-home/espresso-api) and engine.io (karma) still
-  # pin ws ~8.21, which has a memory-exhaustion DoS fixed in 8.23 (same major).
+  # engine.io-client (via @meticulous-home/espresso-api) still pins ws ~8.21, which
+  # has a memory-exhaustion DoS fixed in 8.23 (same major).
   'ws@^8': ^8.23.0

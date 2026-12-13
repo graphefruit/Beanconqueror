@@ -1,17 +1,23 @@
 import { inject, Service } from '@angular/core';
 
 import { Mill } from '../../classes/mill/mill';
+import { Vessel } from '../../classes/vessel/vessel';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import {
   beanUuidsOfBrew,
   hasBeanParts,
 } from '../../stores/brews/brew-bean-rules';
+import {
+  assignVessels,
+  vesselsToAdd,
+} from '../../stores/vessels/vessel-migration-rules';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
 import { UILog } from '../uiLog';
 import { UIMillStorage } from '../uiMillStorage';
 import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
+import { UIVesselStorage } from '../uiVesselStorage';
 import {
   brewsLeftWithoutStandardMill,
   STANDARD_MILL_NAME,
@@ -44,6 +50,7 @@ export class BrewReferencesService {
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly uiVesselStorage = inject(UIVesselStorage);
   private readonly uiLog = inject(UILog);
 
   /**
@@ -216,6 +223,61 @@ export class BrewReferencesService {
       },
     );
     return saved;
+  }
+
+  /**
+   * Moves the vessels the brews kept as name and weight of their own into
+   * the list of vessels (rules in vessel-migration-rules.ts): adds the
+   * missing vessels with one save, then points the brews at them with one
+   * save that keeps their change info. The backup before it is written by
+   * UIUpdate.checkUpdate().
+   *
+   * The vessels are stored first: a run after a failed save of the brews
+   * finds them and adds none twice. Resolves true when everything is stored
+   * or nothing had to be; false when the brews or the vessels are not read
+   * or a save failed.
+   */
+  public async moveVesselsIntoList(): Promise<boolean> {
+    const start = performance.now();
+    if (!this.uiBrewStorage.isRead() || !this.uiVesselStorage.isRead()) {
+      this.uiLog.info(
+        'Vessels - brews or vessels are not read, nothing was changed',
+      );
+      return false;
+    }
+    try {
+      const toAdd = vesselsToAdd(
+        this.uiBrewStorage.getRawEntries(),
+        this.uiVesselStorage.getRawEntries(),
+      );
+      const added =
+        toAdd.length === 0 ||
+        (
+          await this.uiVesselStorage.addMany(
+            toAdd.map((_new) => Object.assign(new Vessel(), _new)),
+          )
+        ).saved;
+      let moved = 0;
+      const saved =
+        added &&
+        (await this.uiBrewStorage.backfillWithoutTouch((_brews: unknown[]) => {
+          moved = assignVessels(_brews, this.uiVesselStorage.getRawEntries());
+          return moved;
+        }));
+      // Numbers only: names stay out of the log.
+      this.uiLog.info(
+        `Vessels - ${saved ? 'done' : 'not finished'} in ${Math.round(performance.now() - start)} ms`,
+        {
+          brews: this.uiBrewStorage.getRawEntries().length,
+          vessels_added: added ? toAdd.length : 0,
+          brews_changed: saved ? moved : 0,
+        },
+      );
+      return saved;
+    } catch (ex) {
+      this.uiLog.error('Vessels - Unsuccessfully', ex);
+      return false;
+    }
   }
 
   /**

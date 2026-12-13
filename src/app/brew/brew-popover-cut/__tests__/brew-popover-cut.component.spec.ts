@@ -303,7 +303,10 @@ describe('BrewPopoverCutComponent', () => {
     create(legacyShot());
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
-      A11Y: { CUT_RESULT: 'neue Dauer {{duration}}, neues Gewicht {{weight}}' },
+      A11Y: {
+        CUT_FLOW_PROFILE_RESULT:
+          'neue Dauer {{duration}}, neues Gewicht {{weight}}',
+      },
     });
     translate.use('de');
 

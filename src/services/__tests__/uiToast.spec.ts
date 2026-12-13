@@ -1,3 +1,8 @@
+import {
+  createEnvironmentInjector,
+  DestroyRef,
+  EnvironmentInjector,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ToastButton, ToastController } from '@ionic/angular';
@@ -35,8 +40,8 @@ const TRANSLATIONS: Record<string, string> = {
   CANCEL: 'Cancel',
   SAVE_NOW: 'Save now',
   CLOSE: 'Schließen',
-  UNDO: 'Undo',
-  UNDONE: 'Undone',
+  TOAST_UNDO_BUTTON: 'Undo',
+  TOAST_UNDONE_A11Y: 'Undone',
   RESET_DONE: 'Reset: {{name}}',
 };
 
@@ -61,6 +66,8 @@ interface FakeToast extends HTMLElement {
   /** aria-live of the toast's own live region when present() was called. */
   liveWhenPresented?: string | null;
   close(role: string): void;
+  dismiss: (data?: unknown, role?: string) => Promise<boolean>;
+  positionAnchor?: HTMLElement;
 }
 
 function createToast(withShadowRoot = true): FakeToast {
@@ -82,6 +89,10 @@ function createToast(withShadowRoot = true): FakeToast {
   });
   toast.onDidDismiss = () => dismissed;
   toast.close = (role) => close({ role });
+  toast.dismiss = (_data, role) => {
+    close({ role });
+    return Promise.resolve(true);
+  };
   return toast;
 }
 
@@ -125,9 +136,11 @@ describe('UIToast', () => {
               message: string;
               buttons?: ToastButton[];
               duration: number;
+              positionAnchor?: HTMLElement;
             }) => {
               const toast = createToast(withShadowRoot);
               toast.message = options.message;
+              toast.positionAnchor = options.positionAnchor;
               toast.buttons = options.buttons;
               toast.duration = options.duration;
               toasts.push(toast);
@@ -173,6 +186,81 @@ describe('UIToast', () => {
     ]);
   });
 
+  it('says what it is told to say in place of the message it shows', async () => {
+    const uiToast = createService();
+
+    void uiToast.showInfoToast(
+      'Scale connected - Pearl / AA:BB',
+      false,
+      'Pearl, connected',
+    );
+    await drainMicrotasks();
+
+    expect(toasts[0].message).toBe('Scale connected - Pearl / AA:BB');
+    expect(liveRegion.heard).toEqual([
+      { message: 'Pearl, connected', politeness: 'polite' },
+    ]);
+  });
+
+  it('leaves the head of the screen on top free, title and close button', async () => {
+    const uiToast = createService();
+    const place = (parent: HTMLElement, tag: string, className = '') => {
+      const element = document.createElement(tag);
+      element.className = className;
+      element.style.display = 'block';
+      element.style.height = '56px';
+      parent.append(element);
+      return element;
+    };
+    const page = place(document.body, 'div', 'ion-page');
+    const pageHead = place(page, 'ion-header');
+    const hiddenPage = place(document.body, 'div', 'ion-page ion-page-hidden');
+    place(hiddenPage, 'ion-header');
+    // A modal comes after the pages; one that is closed is not shown.
+    const modal = place(document.body, 'div', 'modal');
+    const modalHead = place(modal, 'ion-header');
+    const closed = place(document.body, 'div', 'modal');
+    closed.style.display = 'none';
+    place(closed, 'ion-header');
+    try {
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[0].positionAnchor).toBe(modalHead);
+
+      modal.remove();
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[1].positionAnchor).toBe(pageHead);
+    } finally {
+      [page, hiddenPage, modal, closed].forEach((element) => element.remove());
+    }
+  });
+
+  it('places a toast below the head of the page, not of a sheet that is closing', async () => {
+    const uiToast = createService();
+    const place = (parent: HTMLElement, tag: string) => {
+      const element = document.createElement(tag);
+      element.style.display = 'block';
+      element.style.height = '56px';
+      parent.append(element);
+      return element;
+    };
+    const page = place(document.body, 'div');
+    const pageHead = place(page, 'ion-header');
+    // The menu of a card: a sheet at the foot of the screen. The action
+    // chosen in it runs while it slides away, which Ionic marks this way.
+    const sheet = place(document.body, 'ion-modal');
+    place(sheet, 'ion-header');
+    sheet.style.pointerEvents = 'none';
+    try {
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[0].positionAnchor).toBe(pageHead);
+    } finally {
+      [page, sheet].forEach((element) => element.remove());
+    }
+  });
+
   it('announces a toast at the bottom the same way', async () => {
     const uiToast = createService();
 
@@ -186,7 +274,7 @@ describe('UIToast', () => {
     ]);
   });
 
-  it('names the close button of info toasts in the app language', async () => {
+  it('closes info toasts with a symbol named in the app language, not a letter X', async () => {
     const uiToast = createService();
 
     void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
@@ -196,7 +284,7 @@ describe('UIToast', () => {
     for (const toast of toasts) {
       expect(toast.buttons).toEqual([
         jasmine.objectContaining({
-          text: 'X',
+          icon: 'close-outline',
           role: 'cancel',
           htmlAttributes: { 'aria-label': 'Schließen' },
         }),
@@ -279,6 +367,117 @@ describe('UIToast', () => {
     expect(await undone).toBeFalse();
   });
 
+  describe('an undo toast for a screen', () => {
+    it('closes without Undo when the screen closes', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+
+      const undone = uiToast.showUndoToast('RESET_DONE', undefined, {
+        until: injector.get(DestroyRef),
+      });
+      await drainMicrotasks();
+      injector.destroy();
+
+      expect(await undone).toBeFalse();
+    });
+
+    it('leaves the screen alone once the toast is gone', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const until = injector.get(DestroyRef);
+
+      const undone = uiToast.showUndoToast('RESET_DONE', undefined, { until });
+      await drainMicrotasks();
+      toasts[0].close('undo');
+      expect(await undone).toBeTrue();
+      const dismiss = spyOn(toasts[0], 'dismiss');
+      injector.destroy();
+
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+
+    it('leaves the buttons at the foot of the screen free', async () => {
+      const uiToast = createService();
+      const footer = document.createElement('ion-footer');
+
+      void uiToast.showUndoToast('RESET_DONE', undefined, { above: footer });
+      await drainMicrotasks();
+
+      expect(toasts[0].positionAnchor).toBe(footer);
+    });
+
+    it('stands above the "+" of the list shown, not above one away or hidden', async () => {
+      const uiToast = createService();
+      const page = (hidden: boolean) => {
+        const element = document.createElement('div');
+        element.className = hidden ? 'ion-page ion-page-hidden' : 'ion-page';
+        const add = document.createElement('app-add-button');
+        add.style.display = 'block';
+        add.style.height = '56px';
+        element.append(add);
+        document.body.append(element);
+        return { element, add };
+      };
+      const below = page(true);
+      const shown = page(false);
+      try {
+        void uiToast.showUndoToast('RESET_DONE');
+        await drainMicrotasks();
+        expect(toasts[0].positionAnchor).toBe(shown.add);
+
+        shown.add.classList.add('away');
+        void uiToast.showUndoToast('RESET_DONE');
+        await drainMicrotasks();
+        expect(toasts[1].positionAnchor).toBeUndefined();
+      } finally {
+        below.element.remove();
+        shown.element.remove();
+      }
+    });
+
+    it('shows no toast for a screen that is already closed', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const until = injector.get(DestroyRef);
+      injector.destroy();
+
+      expect(
+        await uiToast.showUndoToast('RESET_DONE', undefined, { until }),
+      ).toBeFalse();
+      expect(toasts.filter((toast) => toast.present.calls.any())).toEqual([]);
+    });
+
+    it('shows no toast for a screen that closes while the toast is made', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const controller = TestBed.inject(ToastController);
+      const create = controller.create.bind(controller);
+      spyOn(controller, 'create').and.callFake((options) => {
+        injector.destroy();
+        return create(options);
+      });
+
+      expect(
+        await uiToast.showUndoToast('RESET_DONE', undefined, {
+          until: injector.get(DestroyRef),
+        }),
+      ).toBeFalse();
+      expect(toasts[0].present).not.toHaveBeenCalled();
+    });
+  });
+
   describe('with a screen reader', () => {
     let stateChange: StateChangeListener | undefined;
 
@@ -347,6 +546,17 @@ describe('UIToast', () => {
         INFO_TOAST_DURATION_MS,
         INFO_TOAST_DURATION_MS,
       ]);
+    });
+
+    it('tells in seconds how long Undo is offered, off and on', async () => {
+      const uiToast = createService(
+        screenReader(Promise.resolve({ value: false })),
+      );
+      await drainMicrotasks();
+      expect(uiToast.undoSeconds()).toBe(UNDO_TOAST_MS / 1000);
+
+      stateChange({ value: true });
+      expect(uiToast.undoSeconds()).toBe(UNDO_TOAST_SCREEN_READER_MS / 1000);
     });
 
     it('keeps the undo toast longer while it is on', async () => {

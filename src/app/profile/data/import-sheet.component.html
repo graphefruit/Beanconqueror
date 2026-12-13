@@ -18,8 +18,8 @@
       <thead>
         <tr>
           <td></td>
-          <th scope="col">{{ 'DATA_CORRUPTION_FOUND.DEVICE' | translate }}</th>
-          <th scope="col">{{ 'DATA_BACKUP.IN_FILE' | translate }}</th>
+          <th scope="col">{{ 'DATA_BACKUP.COMPARE_COLUMN_DEVICE' | translate }}</th>
+          <th scope="col">{{ 'DATA_BACKUP.COMPARE_COLUMN_FILE' | translate }}</th>
         </tr>
       </thead>
       <tbody>
@@ -37,7 +37,7 @@
               @if (when) {
                 <span class="date">{{ when.dayKey ? (when.dayKey | translate) : when.date }} </span><span class="date">{{ when.time }}</span>
               } @else {
-                {{ 'DATA_BACKUP.UNKNOWN' | translate }}
+                {{ 'DATA_BACKUP.COMPARE_DATE_UNKNOWN' | translate }}
               }
             </td>
           }
@@ -75,12 +75,12 @@
         <p class="details">{{ 'TECHNICAL_DETAILS' | translate }} {{ details }}</p>
       }
       @if (result.skipped > 0) {
-        <p>{{ 'FULL_IMPORT_UNCHANGED_SKIPPED' | translate: { count: result.skipped } }}</p>
+        <p>{{ 'DATA_BACKUP.IMPORT_UNCHANGED_SKIPPED' | pluralKey: result.skipped | translate: { count: result.skipped } }}</p>
       }
     }
     @if (phase() === 'done') {
       <div class="actions bq-btnline">
-        <ion-button class="bq-primary" (click)="close()" color="accent">{{ 'DATA_BACKUP.DONE' | translate }}</ion-button>
+        <ion-button class="bq-primary" (click)="close()" color="accent">{{ 'DATA_BACKUP.IMPORT_DONE_BUTTON' | translate }}</ion-button>
         @if (savesBackup()) {
           <ion-button class="bq-text" (click)="close(true)" fill="clear">{{ 'DATA_BACKUP.RESTORE_PREVIOUS' | translate }}</ion-button>
         }

@@ -21,7 +21,7 @@ import 'moment/locale/el';
 import 'moment/locale/cs';
 import 'moment/locale/ja';
 
-import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
+import { DomSanitizer } from '@angular/platform-browser';
 
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { AppLauncher } from '@capacitor/app-launcher';

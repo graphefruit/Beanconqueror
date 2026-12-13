@@ -57,6 +57,7 @@ import { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../../interfaces/bean/iBeanPageSort';
 import { BeanFunction } from '../../../pipes/bean/beanFunction';
 import { FormatDatePipe } from '../../../pipes/formatDate';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
@@ -98,6 +99,7 @@ const SETTINGS_KEY = {
     VirtualRowDirective,
     AsyncImageComponent,
     DecimalPipe,
+    PluralKeyPipe,
     TranslatePipe,
     FormatDatePipe,
     BeanFunction,

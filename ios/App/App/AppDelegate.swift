@@ -242,6 +242,42 @@ class NativeLogPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+/// The private IPv4 address of the phone in its Wi-Fi (en0), so a machine can be searched there.
+@objc(LocalNetworkPlugin)
+class LocalNetworkPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "LocalNetworkPlugin"
+    let jsName = "LocalNetwork"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "wifiAddress", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func wifiAddress(_ call: CAPPluginCall) {
+        if let address = LocalNetworkPlugin.wifiAddress() {
+            call.resolve(["address": address])
+        } else {
+            call.resolve([:])
+        }
+    }
+
+    private static func wifiAddress() -> String? {
+        var first: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&first) == 0 else { return nil }
+        defer { freeifaddrs(first) }
+        var pointer = first
+        while let entry = pointer?.pointee {
+            defer { pointer = entry.ifa_next }
+            guard let address = entry.ifa_addr, address.pointee.sa_family == UInt8(AF_INET),
+                  String(cString: entry.ifa_name) == "en0" else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            if getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count),
+                           nil, 0, NI_NUMERICHOST) == 0 {
+                return String(cString: host)
+            }
+        }
+        return nil
+    }
+}
+
 @objc(VoiceOverMagicTapPlugin)
 class VoiceOverMagicTapPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "VoiceOverMagicTapPlugin"
@@ -316,6 +352,7 @@ class MagicTapContainerViewController: UIViewController {
         capacitorViewController.bridge?.registerPluginInstance(WidgetPlugin())
         capacitorViewController.bridge?.registerPluginInstance(CaffeineHealthPlugin())
         capacitorViewController.bridge?.registerPluginInstance(PickedFolderPlugin())
+        capacitorViewController.bridge?.registerPluginInstance(LocalNetworkPlugin())
     }
 
     override var childForStatusBarStyle: UIViewController? {

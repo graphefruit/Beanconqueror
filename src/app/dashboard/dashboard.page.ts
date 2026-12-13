@@ -31,6 +31,7 @@ import { BrewInformationComponent } from '../../components/brew-information/brew
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { environment } from '../../environments/environment';
+import { PluralKeyPipe } from '../../pipes/plural-key';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UnwrappedService } from '../../services/unwrapped/unwrapped.service';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
@@ -63,6 +64,7 @@ import { UnwrappedModalComponent } from '../unwrapped/unwrapped-modal.component'
     RouterLink,
     BrewInformationComponent,
     TranslatePipe,
+    PluralKeyPipe,
     HeaderComponent,
     HeaderButtonComponent,
     IonHeader,
@@ -106,15 +108,25 @@ export class DashboardPage {
 
   public readonly withoutCoffee = computed(() => {
     this.clock();
-    return timeSinceLastBrew(this.overview().lastBrewAt, moment().unix());
+    return timeSinceLastBrew(
+      this.overview().lastBrewAt,
+      moment().unix(),
+      this.settings().language,
+    );
   });
 
   public readonly beansLeft = computed(() =>
-    formatWeight(leftOverWeight(this.beans(), this.usage(), false)),
+    formatWeight(
+      leftOverWeight(this.beans(), this.usage(), false),
+      this.settings().language,
+    ),
   );
 
   public readonly frozenBeansLeft = computed(() =>
-    formatWeight(leftOverWeight(this.beans(), this.usage(), true)),
+    formatWeight(
+      leftOverWeight(this.beans(), this.usage(), true),
+      this.settings().language,
+    ),
   );
 
   /**
@@ -131,10 +143,7 @@ export class DashboardPage {
   public readonly showUnwrappedButton = computed(() => {
     this.clock();
     return showUnwrapped({
-      forced: !!(
-        environment.SHOW_UNWRAPPED ??
-        environment.FEATURES_ACTIVE?.SHOW_UNWRAPPED
-      ),
+      forced: !!environment.SHOW_UNWRAPPED,
       now: new Date(),
       hasDataInYear: (year) => this.unwrappedService.hasUnwrappedData(year),
     });
@@ -172,11 +181,7 @@ export class DashboardPage {
 
   public async openUnwrapped(year: number) {
     let stats = this.unwrappedService.getUnwrappedData(year);
-    if (
-      !stats &&
-      (environment.SHOW_UNWRAPPED ??
-        environment.FEATURES_ACTIVE?.SHOW_UNWRAPPED)
-    ) {
+    if (!stats && environment.SHOW_UNWRAPPED) {
       const availableYears = this.unwrappedService.getAvailableYears();
       if (availableYears.length > 0) {
         stats = this.unwrappedService.getUnwrappedData(availableYears[0]);

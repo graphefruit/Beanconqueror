@@ -123,8 +123,8 @@ function buildProviderConfig(
 
     case AI_PROVIDER_ENUM.GOOGLE:
       return {
-        url: `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`,
-        headers: {},
+        url: 'https://generativelanguage.googleapis.com/v1beta/models',
+        headers: { 'x-goog-api-key': apiKey },
         responseKey: 'models',
         filter: (raw: unknown) => {
           const m = raw as RawGeminiModel;

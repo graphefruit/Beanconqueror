@@ -1,11 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 
+import { CapgoLLM } from '@capgo/capacitor-llm';
+import { CapgoLLMWeb } from '@capgo/capacitor-llm/dist/esm/web';
 import { Subject } from 'rxjs';
 
 import { AI_PROVIDER_ENUM } from '../../../../enums/settings/aiProvider';
 import { VISUALIZER_SERVER_ENUM } from '../../../../enums/settings/visualizerServer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../../enums/settings/webhookAuthType';
 import { environment } from '../../../../environments/environment';
+import {
+  GEMINI_NANO,
+  GeminiNano,
+} from '../../../../services/aiBeanImport/gemini-nano';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -274,9 +280,12 @@ describe('settings sections of the general tab', () => {
     let get: jasmine.Spy;
     const toast = jasmine.createSpyObj<UIToast>('UIToast', {
       showInfoToastBottom: Promise.resolve(),
+      showUndoToast: Promise.resolve(false),
+      announceUndone: undefined,
     });
 
     beforeEach(async () => {
+      toast.showUndoToast.and.resolveTo(false);
       harness = new SectionHarness(SettingsWebhookComponent, [
         { provide: UIToast, useValue: toast },
       ]);
@@ -343,6 +352,123 @@ describe('settings sections of the general tab', () => {
         undefined,
         true,
       ]);
+    });
+
+    const titles = () =>
+      [...harness.element.querySelectorAll('app-section-title')].map((each) =>
+        each.textContent.trim(),
+      );
+
+    it('parts the connection from the stop at weight', async () => {
+      expect(titles()).toEqual([
+        harness.t('DEVICES.SECTION.CONNECTION'),
+        harness.t('PREPARATION_MACHINE_STOP_AT_WEIGHT'),
+      ]);
+
+      await harness.field<SettingsEditor>('editor').change({
+        brew_by_weight_webhook: { active: false },
+      });
+      await harness.settle();
+
+      expect(titles()).toEqual([harness.t('DEVICES.SECTION.CONNECTION')]);
+    });
+
+    it('says what it is for and when it does not fire', () => {
+      const text = harness.element.textContent;
+      expect(text).toContain(
+        harness.t('BREW_BY_WEIGHT_WEBHOOK.ACTIVATE_TOOLTIP'),
+      );
+      expect(text).toContain(harness.t('BREW_BY_WEIGHT_WEBHOOK.NOT_FIRING'));
+    });
+
+    it('sets the default target weight with a stepper, which switches it off', async () => {
+      const name = harness.t('BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT');
+      const field = harness.stepper(name);
+      expect(field.id).toBe('webhook.defaultTargetWeight');
+
+      await harness.typeInto(field, '36,5');
+      expect(harness.stored().brew_by_weight_webhook.defaultTargetWeight).toBe(
+        36.5,
+      );
+
+      harness.element
+        .querySelector<HTMLButtonElement>('app-stepper .switch-off')
+        .click();
+      await harness.settle();
+      expect(harness.stored().brew_by_weight_webhook.defaultTargetWeight).toBe(
+        0,
+      );
+      expect(harness.stepper(name).value).toBe(harness.t('STEPPER.VALUE_OFF'));
+    });
+
+    it('reads a default target weight stored as text', async () => {
+      await harness.field<SettingsEditor>('editor').change({
+        brew_by_weight_webhook: { defaultTargetWeight: '38' as never },
+      });
+      await harness.settle();
+
+      expect(
+        harness.stepper(
+          harness.t('BREW_BY_WEIGHT_WEBHOOK.DEFAULT_TARGET_WEIGHT'),
+        ).value,
+      ).toBe('38.0');
+    });
+
+    it('shows the learned lag of the predictive stop as its card and resets it', async () => {
+      await harness.field<SettingsEditor>('editor').change({
+        brew_by_weight_webhook: { predictiveMode: true, learnedLagTime: 0.65 },
+      });
+      await harness.settle();
+      const card = () => harness.element.querySelector('app-lag-card');
+      const reset = () => card()?.querySelector<HTMLButtonElement>('.text');
+      expect(card().querySelector('h3').textContent).toContain(
+        'Lag 0.65\u00a0s',
+      );
+      expect(reset().textContent.trim()).toBe('Reset to 0.50\u00a0s');
+      const focus = spyOn(HTMLElement.prototype, 'focus');
+
+      reset().click();
+      await harness.settle();
+
+      expect(harness.stored().brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+      expect(reset()).toBeNull();
+      // The button goes; the focus moves to the lag instead of being lost.
+      expect((focus.calls.mostRecent().object as HTMLElement).tagName).toBe(
+        'APP-LAG-CARD',
+      );
+      expect(toast.showUndoToast.calls.mostRecent().args).toEqual([
+        'PREPARATION_MACHINE_LAG_RESET_UNDO',
+        { seconds: '0.50\u00a0s' },
+      ]);
+    });
+
+    it('takes a reset of the learned lag back with Undo', async () => {
+      toast.showUndoToast.and.resolveTo(true);
+      await harness.field<SettingsEditor>('editor').change({
+        brew_by_weight_webhook: { predictiveMode: true, learnedLagTime: 0.65 },
+      });
+      await harness.settle();
+
+      await harness.call('resetLag');
+      await harness.settle();
+
+      expect(harness.stored().brew_by_weight_webhook.learnedLagTime).toBe(0.65);
+      expect(toast.announceUndone.calls.count()).toBeGreaterThan(0);
+    });
+
+    it('shows a stored lag of 0 s as the stop uses it', async () => {
+      // Installations before 0.5 s became the start value stored 0; the
+      // stop always read it as 0 s.
+      await harness.field<SettingsEditor>('editor').change({
+        brew_by_weight_webhook: { predictiveMode: true, learnedLagTime: 0 },
+      });
+      await harness.settle();
+
+      expect(harness.element.textContent).toContain('Lag 0.00\u00a0s');
+    });
+
+    it('shows no lag without the predictive stop', () => {
+      expect(harness.element.querySelector('app-lag-card')).toBeNull();
     });
 
     it('tests nothing without an address', async () => {
@@ -434,7 +560,7 @@ describe('settings sections of the general tab', () => {
 
       await harness.typeInto(
         harness.stepper(harness.t('SETTINGS_STEPPER.SPEAK_WEIGHT')),
-        harness.t('STEPPER.OFF'),
+        harness.t('STEPPER.VALUE_OFF'),
       );
       expect(harness.stored().text_to_speech_weight).toBeFalse();
       expect(harness.switch(harness.t('TEXT_TO_SPEECH.WHOLE_GRAMS'))).toBe(
@@ -491,9 +617,24 @@ describe('settings sections of the general tab', () => {
 
   describe('AI provider', () => {
     let harness: SectionHarness<SettingsAiComponent>;
+    let nano: jasmine.SpyObj<GeminiNano>;
+    let appleReadiness: jasmine.Spy;
+
+    // The plugin loads its web part on the first call, which takes longer than rendering waits.
+    beforeAll(() => CapgoLLM.getReadiness());
 
     beforeEach(() => {
-      harness = new SectionHarness(SettingsAiComponent);
+      nano = jasmine.createSpyObj<GeminiNano>('GeminiNano', {
+        status: Promise.resolve('available'),
+        download: Promise.resolve(),
+      });
+      appleReadiness = spyOn(
+        CapgoLLMWeb.prototype,
+        'getReadiness',
+      ).and.resolveTo({ readiness: 'ready' });
+      harness = new SectionHarness(SettingsAiComponent, [
+        { provide: GEMINI_NANO, useValue: nano },
+      ]);
       harness.configure();
       harness.given({
         ai_provider: AI_PROVIDER_ENUM.ANTHROPIC,
@@ -513,16 +654,97 @@ describe('settings sections of the general tab', () => {
       expect(placeholder()).toBe('claude-sonnet-4-20250514');
     });
 
-    it('offers Apple Intelligence only in the iOS app', async () => {
+    async function offeredProviders(): Promise<unknown[]> {
       await harness.render();
       await harness.choose(harness.t('AI_PROVIDER'));
-      expect(harness.offered().options.length).toBe(7);
-      harness.fixture.destroy();
+      return harness.offered().options.map(({ value }) => value);
+    }
 
+    it('offers no on-device model outside the app', async () => {
+      const offered = await offeredProviders();
+
+      expect(offered.length).toBe(7);
+      expect(offered).not.toContain(AI_PROVIDER_ENUM.APPLE_INTELLIGENCE);
+      expect(offered).not.toContain(AI_PROVIDER_ENUM.GEMINI_NANO);
+    });
+
+    it('offers Apple Intelligence on an iPhone that has it, also while it is off', async () => {
       harness.platforms = ['ios', 'capacitor'];
+      appleReadiness.and.resolveTo({
+        readiness: 'Apple Intelligence is not enabled',
+      });
+
+      const offered = await offeredProviders();
+
+      expect(offered.length).toBe(8);
+      expect(offered).toContain(AI_PROVIDER_ENUM.APPLE_INTELLIGENCE);
+    });
+
+    it('hides Apple Intelligence on iPhones without it', async () => {
+      harness.platforms = ['ios', 'capacitor'];
+      appleReadiness.and.resolveTo({
+        readiness: 'Device is not eligible for Apple Intelligence',
+      });
+
+      expect(await offeredProviders()).not.toContain(
+        AI_PROVIDER_ENUM.APPLE_INTELLIGENCE,
+      );
+    });
+
+    it('offers Gemini Nano in the Android app where the device has it', async () => {
+      harness.platforms = ['android', 'capacitor'];
+
+      const offered = await offeredProviders();
+
+      expect(offered).toContain(AI_PROVIDER_ENUM.GEMINI_NANO);
+      expect(offered).not.toContain(AI_PROVIDER_ENUM.APPLE_INTELLIGENCE);
+    });
+
+    it('offers Gemini Nano while its model still has to be downloaded', async () => {
+      harness.platforms = ['android', 'capacitor'];
+      nano.status.and.resolveTo('downloadable');
+
+      expect(await offeredProviders()).toContain(AI_PROVIDER_ENUM.GEMINI_NANO);
+    });
+
+    it('hides Gemini Nano on Android devices without it, such as a Pixel 2 XL', async () => {
+      harness.platforms = ['android', 'capacitor'];
+      nano.status.and.resolveTo('unavailable');
+
+      expect(await offeredProviders()).not.toContain(
+        AI_PROVIDER_ENUM.GEMINI_NANO,
+      );
+    });
+
+    it('hides Gemini Nano when the device cannot tell', async () => {
+      harness.platforms = ['android', 'capacitor'];
+      nano.status.and.rejectWith(new Error('AICore not installed'));
+
+      expect(await offeredProviders()).not.toContain(
+        AI_PROVIDER_ENUM.GEMINI_NANO,
+      );
+    });
+
+    it('never asks for Gemini Nano outside the Android app', async () => {
+      harness.platforms = ['ios', 'capacitor'];
+
+      expect(await offeredProviders()).not.toContain(
+        AI_PROVIDER_ENUM.GEMINI_NANO,
+      );
+      expect(nano.status).not.toHaveBeenCalled();
+    });
+
+    it('names a chosen Gemini Nano and asks for no key', async () => {
+      harness.given({ ai_provider: AI_PROVIDER_ENUM.GEMINI_NANO });
+
       await harness.render();
-      await harness.choose(harness.t('AI_PROVIDER'));
-      expect(harness.offered().options.length).toBe(8);
+
+      expect(
+        accessibleName(harness.choiceRow(harness.t('AI_PROVIDER'))),
+      ).toContain('Gemini Nano (on-device)');
+      expect(
+        harness.element.querySelector('ion-input[name="cloud_ai_api_key"]'),
+      ).toBeNull();
     });
 
     it('stores the model chosen in the list', async () => {

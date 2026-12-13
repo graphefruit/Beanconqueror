@@ -1,7 +1,6 @@
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { IConfig } from '../../interfaces/objectConfig/iObjectConfig';
 import { IBrewVisualizer } from '../../interfaces/visualizer/iBrewVisualizer';
-import { BrewFlow } from '../brew/brewFlow';
 
 export class BrewVisualizer implements IBrewVisualizer {
   public grind_size: string;

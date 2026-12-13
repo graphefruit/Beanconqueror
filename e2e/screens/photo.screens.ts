@@ -15,16 +15,16 @@ const shot = (page: Page, name: string) =>
 
 test('photo field of the bean form', async ({ page, baseURL }) => {
   await startWithBeans(page, {
-    photoUrl: `${baseURL}/assets/img/empirical_water_spring.png`,
+    photoUrl: `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
   });
   const card = await findBean(page, BEANS.blend);
   await card.getByRole('button', { name: /^More actions for / }).click();
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   await expect(beanField(page, /^Name/)).toHaveValue(BEANS.blend);
 
-  const slide = page.getByRole('group', { name: /^\d+ \/ \d+$/ });
-  await expect(slide.getByRole('img')).toBeVisible();
-  await slide.scrollIntoViewIfNeeded();
+  const photos = page.getByRole('group', { name: 'Photos, 1' });
+  await expect(photos.getByRole('img', { includeHidden: true })).toBeVisible();
+  await photos.scrollIntoViewIfNeeded();
   await shot(page, 'bean-form-with-photo');
 });
 

@@ -72,11 +72,12 @@ test('a bean tapped while the chooser slides in stays chosen', async ({
   await page.evaluate(() => {
     const state = window as unknown as { chooserEntered: boolean };
     state.chooserEntered = false;
-    document.addEventListener(
-      'ionModalDidPresent',
-      () => (state.chooserEntered = true),
-      { once: true },
-    );
+    // Only the chooser: the brew form itself may finish presenting meanwhile.
+    document.addEventListener('ionModalDidPresent', (event) => {
+      if ((event.target as HTMLElement).id === 'bean-modal-select') {
+        state.chooserEntered = true;
+      }
+    });
   });
   const entered = () =>
     page.evaluate(

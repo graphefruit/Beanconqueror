@@ -9,6 +9,7 @@ import {
   leftAloneInFrozenGroup,
   needsFrozenId,
   newFrozenId,
+  parseBagGrams,
   roastSeconds,
   roastTimeOfDay,
   storedVarietyValues,
@@ -236,5 +237,30 @@ describe('bean form rules', () => {
         'Peru',
       ]);
     });
+  });
+
+  describe('parseBagGrams', () => {
+    const cases: [string | number | null | undefined, number][] = [
+      ['2,5', 2.5],
+      ['2.5', 2.5],
+      [' 12,25 ', 12.25],
+      [5, 5],
+      ['abc', 0],
+      ['0', 0],
+      ['-3', 0],
+      ['', 0],
+      [undefined, 0],
+      [null, 0],
+      [NaN, 0],
+      [Infinity, 0],
+    ];
+    it('reads what is neither text nor number as 0', () => {
+      expect(parseBagGrams({ grams: 5 })).toBe(0);
+    });
+    for (const [value, expected] of cases) {
+      it(`reads ${String(value)} as ${expected}`, () => {
+        expect(parseBagGrams(value)).toBe(expected);
+      });
+    }
   });
 });

@@ -50,6 +50,21 @@ export interface CopyFileDirectoryToSafDirectoryOptions {
   toSafTreeUri: string;
 }
 
+export interface GeminiNanoGenerateOptions {
+  /**
+   * The prompt to send to the on-device model.
+   */
+  prompt: string;
+
+  /**
+   * System-level instructions that take priority over the prompt content.
+   */
+  instructions?: string;
+
+  /** Milliseconds after which the generation is cancelled. */
+  timeoutMs?: number;
+}
+
 /** What the scale search may use; Android only. */
 export interface BluetoothPermissions {
   location: boolean;
@@ -92,6 +107,27 @@ export interface BCAndroidNativeCalls {
    * the given #rrggbb colour.
    */
   setBackgroundColor(options: { color: string }): Promise<void>;
+
+  /**
+   * Get the availability of Gemini Nano on this device, as ML Kit's
+   * FeatureStatus; `unavailable` also when the device cannot tell.
+   */
+  geminiNanoStatus(): Promise<{
+    status: 'available' | 'downloadable' | 'downloading' | 'unavailable';
+  }>;
+
+  /**
+   * Start the download of the Gemini Nano model through AICore; resolves once
+   * it has started, the progress shows in `geminiNanoStatus`.
+   */
+  geminiNanoDownload(): Promise<void>;
+
+  /**
+   * Generate a complete text response with the on-device Gemini Nano model.
+   */
+  geminiNanoGenerate(
+    options: GeminiNanoGenerateOptions,
+  ): Promise<{ text: string }>;
 
   checkBluetoothPermissions(): Promise<BluetoothPermissions>;
 

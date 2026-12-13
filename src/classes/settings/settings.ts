@@ -25,11 +25,13 @@ import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
 import { IGraphColors } from '../../interfaces/settings/iGraphColors';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
+import { IScaleSetup } from '../../interfaces/settings/iScaleSetup';
 import {
   BrewByWeightWebhookConfig,
   ISettings,
 } from '../../interfaces/settings/iSettings';
 import { IUserProfile } from '../../interfaces/settings/iUserProfile';
+import { storedBluetoothLog } from '../../stores/settings/bluetooth-log-rules';
 import { storedKnownDevices } from '../../stores/settings/known-device-rules';
 import {
   PressureType,
@@ -46,6 +48,24 @@ import { ManageBrewParameter } from '../parameter/manageBrewParameter';
 import { OrderBrewParameter } from '../parameter/orderBrewParameter';
 import { RepeatBrewParameter } from '../parameter/repeatBrewParameter';
 import { StatisticsSettings } from './statisticsSettings';
+import { WEBHOOK_LAG } from './webhook-lag';
+
+/** The webhook of a new installation; a stored lag stays as it is. */
+function newWebhook(): BrewByWeightWebhookConfig {
+  return {
+    active: false,
+    url: '',
+    authType: WEBHOOK_AUTH_TYPE_ENUM.NONE,
+    bearerToken: '',
+    basicUsername: '',
+    basicPassword: '',
+    customHeaderName: '',
+    customHeaderValue: '',
+    defaultTargetWeight: 0,
+    predictiveMode: false,
+    learnedLagTime: WEBHOOK_LAG,
+  };
+}
 
 export class Settings implements ISettings {
   public graph_colors: IGraphColors;
@@ -90,6 +110,7 @@ export class Settings implements ISettings {
   public show_archived_preparations: boolean;
   public show_archived_green_beans: boolean;
   public show_archived_waters: boolean;
+  public vessel_list_order: ISettings['vessel_list_order'];
   public show_archived_brews_on_dashboard: boolean;
   public show_archived_graphs: boolean;
   public brew_timer_start_delay_time: number;
@@ -208,7 +229,6 @@ export class Settings implements ISettings {
 
   public scale_id: string;
   public scale_type: ScaleType;
-  public scale_log: boolean;
 
   public bluetooth_scale_stay_connected: boolean;
   public bluetooth_scale_tare_on_brew: boolean;
@@ -233,7 +253,6 @@ export class Settings implements ISettings {
 
   public pressure_id: string;
   public pressure_type: PressureType;
-  public pressure_log: boolean;
   public pressure_threshold_active: boolean;
   public pressure_threshold_bar: number;
   public pressure_stay_connected: boolean;
@@ -243,7 +262,6 @@ export class Settings implements ISettings {
 
   public temperature_id: string;
   public temperature_type: TemperatureType;
-  public temperature_log: boolean;
   public temperature_threshold_active: boolean;
   public temperature_threshold_temp: number;
   public temperature_stay_connected: boolean;
@@ -254,9 +272,10 @@ export class Settings implements ISettings {
   public refractometer_auto_test: boolean;
   public refractometer_test_number: number;
   public refractometer_stay_connected: boolean;
-  public refractometer_log: boolean;
 
   public known_bluetooth_devices: IKnownBluetoothDevice[];
+  /** Left out until a second scale is set up; see readSetups. */
+  public scale_setups?: IScaleSetup[];
 
   public currency: string;
   public brew_display_image_type: BREW_DISPLAY_IMAGE_TYPE;
@@ -298,6 +317,7 @@ export class Settings implements ISettings {
   public brew_timer_show_hours: boolean;
   public brew_timer_show_minutes: boolean;
   public bluetooth_devices_show_connection_messages: boolean;
+  public bluetooth_log: boolean;
   public GET_BEAN_FILTER(): IBeanPageFilter {
     const upperRating: number = this.bean_rating;
     return {
@@ -390,6 +410,7 @@ export class Settings implements ISettings {
     this.show_archived_preparations = true;
     this.show_archived_green_beans = true;
     this.show_archived_waters = true;
+    this.vessel_list_order = { sort: 'name', reversed: false };
     this.show_archived_brews_on_dashboard = true;
     this.show_archived_graphs = true;
     this.brew_timer_start_delay_time = 1;
@@ -599,11 +620,8 @@ export class Settings implements ISettings {
 
     this.maximize_hide_value_cards_on_maximize_screen = false;
 
-    this.scale_log = false;
-
     this.pressure_id = '';
     this.pressure_type = null;
-    this.pressure_log = false;
     this.pressure_threshold_active = false;
     this.pressure_threshold_bar = 0.5;
     this.pressure_stay_connected = false;
@@ -612,7 +630,6 @@ export class Settings implements ISettings {
 
     this.temperature_id = '';
     this.temperature_type = null;
-    this.temperature_log = false;
     this.temperature_threshold_active = false;
     this.temperature_threshold_temp = 92;
     this.temperature_stay_connected = false;
@@ -623,7 +640,6 @@ export class Settings implements ISettings {
     this.refractometer_auto_test = false;
     this.refractometer_test_number = 4;
     this.refractometer_stay_connected = false;
-    this.refractometer_log = false;
     this.known_bluetooth_devices = [];
 
     this.currency = 'EUR';
@@ -637,19 +653,7 @@ export class Settings implements ISettings {
     this.visualizer_password = '';
     this.visualizer_upload_automatic = false;
 
-    this.brew_by_weight_webhook = {
-      active: false,
-      url: '',
-      authType: WEBHOOK_AUTH_TYPE_ENUM.NONE,
-      bearerToken: '',
-      basicUsername: '',
-      basicPassword: '',
-      customHeaderName: '',
-      customHeaderValue: '',
-      defaultTargetWeight: 0,
-      predictiveMode: false,
-      learnedLagTime: 0,
-    };
+    this.brew_by_weight_webhook = newWebhook();
 
     this.ai_provider = AI_PROVIDER_ENUM.NO_PROVIDER;
     this.cloud_ai_api_key = '';
@@ -678,6 +682,7 @@ export class Settings implements ISettings {
     this.brew_timer_show_minutes = true;
 
     this.bluetooth_devices_show_connection_messages = true;
+    this.bluetooth_log = false;
 
     this.brew_display_image_type = BREW_DISPLAY_IMAGE_TYPE.PREPARATION;
     this.theme_mode = THEME_MODE_ENUM.LIGHT;
@@ -689,6 +694,7 @@ export class Settings implements ISettings {
   public initializeByObject(settingsObj: ISettings): void {
     Object.assign(this, settingsObj);
     this.known_bluetooth_devices = storedKnownDevices(settingsObj);
+    this.bluetooth_log = storedBluetoothLog(settingsObj);
     // Backups leave the address empty (SETTINGS_SECRET_PATHS); the uploads
     // need one, so a device without its own gets the default server again.
     if (!this.visualizer_url) {
@@ -793,19 +799,7 @@ export class Settings implements ISettings {
     // Field does not exist in any previously-released settings version —
     // initialize with safe defaults for users upgrading from an older build.
     if (!settingsObj.brew_by_weight_webhook) {
-      this.brew_by_weight_webhook = {
-        active: false,
-        url: '',
-        authType: WEBHOOK_AUTH_TYPE_ENUM.NONE,
-        bearerToken: '',
-        basicUsername: '',
-        basicPassword: '',
-        customHeaderName: '',
-        customHeaderValue: '',
-        defaultTargetWeight: 0,
-        predictiveMode: false,
-        learnedLagTime: 0,
-      };
+      this.brew_by_weight_webhook = newWebhook();
     } else {
       if (this.brew_by_weight_webhook.defaultTargetWeight === undefined) {
         this.brew_by_weight_webhook.defaultTargetWeight = 0;
@@ -814,7 +808,8 @@ export class Settings implements ISettings {
         this.brew_by_weight_webhook.predictiveMode = false;
       }
       if (this.brew_by_weight_webhook.learnedLagTime === undefined) {
-        this.brew_by_weight_webhook.learnedLagTime = 0.5;
+        this.brew_by_weight_webhook.learnedLagTime =
+          newWebhook().learnedLagTime;
       }
     }
   }

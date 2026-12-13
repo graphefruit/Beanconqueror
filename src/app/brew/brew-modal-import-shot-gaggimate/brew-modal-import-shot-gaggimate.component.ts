@@ -24,7 +24,7 @@ import {
   ModalController,
 } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { GaggimateDevice } from '../../../classes/preparationDevice/gaggimate/gaggimateDevice';
 import { GaggimateShotData } from '../../../classes/preparationDevice/gaggimate/gaggimateShotData';
@@ -67,7 +67,6 @@ import { UIHelper } from '../../../services/uiHelper';
 })
 export class BrewModalImportShotGaggimateComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly translate = inject(TranslateService);
 
   readonly uiHelper = inject(UIHelper);
   private readonly uiAlert = inject(UIAlert);
@@ -135,6 +134,7 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
         'OK',
         true,
       );
+      return;
     } else {
       const shotsToFetch = recentShotsArray.slice(
         0,
@@ -212,12 +212,7 @@ export class BrewModalImportShotGaggimateComponent implements OnInit {
       }
     } else {
       await this.uiAlert.showMessage(
-        this.translate.instant(
-          'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH',
-          {
-            maxShotVersionSupported: gaggimateDevice.maxShotVersionSupported,
-          },
-        ),
+        'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOTS_UNREADABLE',
         'CARE',
         'OK',
         true,

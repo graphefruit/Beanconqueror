@@ -71,6 +71,45 @@ describe('SettingsCommands', () => {
     );
   });
 
+  it('empties the brew and bean filters in one write', async () => {
+    legacy.getSettings().brew_filter.OPEN.mill = ['m1'];
+    legacy.getSettings().bean_filter.FROZEN.favourite = true;
+    await legacy.saveSettings(legacy.getSettings());
+
+    expect(await commands.resetFilters()).toBeTrue();
+
+    expect(stored().brew_filter.OPEN.mill).toEqual([]);
+    expect(stored().bean_filter.FROZEN.favourite).toBeFalse();
+  });
+
+  it('lets the brew filters name the grinder others were merged into', async () => {
+    legacy.getSettings().brew_filter.OPEN.mill = ['ssp', 'niche'];
+    legacy.getSettings().brew_filter.ARCHIVED.mill = ['ssp', 'df64'];
+    await legacy.saveSettings(legacy.getSettings());
+
+    expect(
+      await commands.mergeMillFilters(new Set(['ssp']), 'df64'),
+    ).toBeTrue();
+
+    expect(stored().brew_filter.OPEN.mill).toEqual(['df64', 'niche']);
+    expect(stored().brew_filter.ARCHIVED.mill).toEqual(['df64']);
+  });
+
+  it('takes a water out of the brew filters and keeps the rest of them', async () => {
+    legacy.getSettings().brew_filter.OPEN.water = ['tap', 'bottled'];
+    legacy.getSettings().brew_filter.OPEN.favourite = true;
+    legacy.getSettings().brew_filter.ARCHIVED.water = ['tap'];
+    legacy.getSettings().bean_filter.FROZEN.favourite = true;
+    await legacy.saveSettings(legacy.getSettings());
+
+    expect(await commands.forgetWater('tap')).toBeTrue();
+
+    expect(stored().brew_filter.OPEN.water).toEqual(['bottled']);
+    expect(stored().brew_filter.OPEN.favourite).toBeTrue();
+    expect(stored().brew_filter.ARCHIVED.water).toEqual([]);
+    expect(stored().bean_filter.FROZEN.favourite).toBeTrue();
+  });
+
   it('stores the filters that follow from a new highest rating', async () => {
     legacy.getSettings().brew_filter.OPEN.favourite = true;
 

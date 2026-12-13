@@ -41,6 +41,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
+import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
 import LINK_TRACKING from '../../data/tracking/linkTracking';
 import { RowLinkDirective } from '../../directive/row-link.directive';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
@@ -78,6 +79,8 @@ import {
   SettingsGroup,
 } from '../../stores/settings/settings-registry';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { vesselsSectionShown } from '../../stores/vessels/vessel-rules';
+import { VesselStore } from '../../stores/vessels/vessel.store';
 import { WaterStore } from '../../stores/waters/water.store';
 import { LogContentComponent } from '../info/log/log-content.component';
 import {
@@ -92,6 +95,11 @@ import {
   DEVICE_PAGE_TITLES,
   DeviceContentComponent,
 } from './devices/device-content.component';
+import {
+  devicePageTitle,
+  DEVICES_PATH,
+  scaleSettingTarget,
+} from './devices/devices';
 import { HubSearchComponent } from './hub-search/hub-search.component';
 import {
   PANE_PAGE_ATTRIBUTE,
@@ -159,6 +167,7 @@ const SOCIAL_LINKS: SocialLink[] = [
   // Hub and group side by side take the full width, not the reading column.
   host: { class: 'bq-page', '[class.bq-split-page]': 'split()' },
   imports: [
+    SplitViewComponent,
     NgTemplateOutlet,
     RouterLink,
     RowLinkDirective,
@@ -185,6 +194,7 @@ export class ProfilePage {
   private readonly preparationEntries = inject(PreparationStore).entries;
   private readonly millEntries = inject(MillStore).entries;
   private readonly waterEntries = inject(WaterStore).entries;
+  private readonly vesselEntries = inject(VesselStore).entries;
   private readonly deviceState = inject(DeviceState);
   private readonly speechAvailable = inject(TextToSpeechService).available;
   private readonly backup = inject(BackupCommands);
@@ -219,7 +229,9 @@ export class ProfilePage {
     if (page === undefined) {
       return GROUP_LABEL_KEYS[this.selected()];
     }
-    return page === 'logs' ? 'NAV_LOGS' : DEVICE_PAGE_TITLES[page];
+    return page === 'logs'
+      ? 'NAV_LOGS'
+      : devicePageTitle(page, this.settings(), DEVICE_PAGE_TITLES);
   });
 
   public readonly query = signal('');
@@ -232,6 +244,20 @@ export class ProfilePage {
   /** Water is an opt-in section; it is listed only once it is switched on in the settings. */
   public readonly waterSectionVisible = computed(
     () => this.settings().show_water_section,
+  );
+  /**
+   * Vessels are listed once there is one, or the field is on for a current
+   * preparation method; there is no switch of their own.
+   */
+  public readonly vesselsVisible = computed(() =>
+    vesselsSectionShown(
+      this.vesselEntries(),
+      this.preparationEntries(),
+      this.settings(),
+    ),
+  );
+  public readonly vessels = computed(() =>
+    countLine('VESSEL.PROFILE', this.vesselEntries(), this.settings().language),
   );
   public readonly roasting = computed(() => roastingEntries(this.settings()));
   /** Listed while an active Sanremo YOU preparation method exists. */
@@ -247,13 +273,17 @@ export class ProfilePage {
    * entry concerned says why.
    */
   public readonly preparations = computed(() =>
-    countLine('PROFILE_PREPARATIONS', this.preparationEntries()),
+    countLine(
+      'PROFILE_PREPARATIONS',
+      this.preparationEntries(),
+      this.settings().language,
+    ),
   );
   public readonly mills = computed(() =>
-    countLine('PROFILE_MILLS', this.millEntries()),
+    countLine('PROFILE_MILLS', this.millEntries(), this.settings().language),
   );
   public readonly waters = computed(() =>
-    countLine('PROFILE_WATERS', this.waterEntries()),
+    countLine('PROFILE_WATERS', this.waterEntries(), this.settings().language),
   );
 
   public readonly groupRows = computed<GroupRow[]>(() => {
@@ -261,12 +291,13 @@ export class ProfilePage {
     const states: Record<SettingsGroup, StateLine> = {
       geraete: devicesState(
         devicesOverview(settings, this.preparationEntries(), (kind) =>
-          this.deviceState.connected(kind),
+          this.deviceState.connectedId(kind),
         ),
+        settings.language,
       ),
       bruehen: brewingState(settings),
       bohnen: beansState(settings),
-      daten: backupState(this.backupAt(), this.now()),
+      daten: backupState(this.backupAt(), this.now(), settings.language),
       allgemein: generalState(settings),
       darstellung: appearanceState(settings, this.speechAvailable),
       datenschutz: privacyState(settings),
@@ -346,21 +377,23 @@ export class ProfilePage {
     if (entry === undefined) {
       return;
     }
-    const path = settingPath(entry);
+    const scale = scaleSettingTarget(id, this.settings());
+    const path = scale ? `${DEVICES_PATH}/${scale.page}` : settingPath(entry);
+    const focus = scale?.control ?? id;
     const page = panePageOf(path);
     if (
       !this.split() ||
       (page === undefined && path !== `${SETTINGS_PATH}/${entry.group}`)
     ) {
-      await this.router.navigate([path], { queryParams: { focus: id } });
+      await this.router.navigate([path], { queryParams: { focus } });
       return;
     }
     this.selected.set(entry.group);
     this.pane.close();
     if (page === undefined) {
-      await this.focusInPane(id);
+      await this.focusInPane(focus);
     } else {
-      this.pane.open(page, id);
+      this.pane.open(page, focus);
     }
   }
 

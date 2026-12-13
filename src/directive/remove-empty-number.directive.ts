@@ -11,8 +11,6 @@ export class RemoveEmptyNumberDirective {
   @HostListener('ionFocus')
   public focus(): void {
     const val: any = this.model.value;
-    // Emit worked aswell but I don't know what its doing in depth
-    // this.ngModelChange.emit(parseFloat(val));
 
     if (
       val === null ||

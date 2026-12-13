@@ -1,28 +1,21 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { IonCard, IonCheckbox, IonItem, IonTitle } from '@ionic/angular';
+import { IonCard, IonCheckbox, IonItem } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
+import { DEFAULT_ROWS } from '../../../stores/brews/brew-field-rows-rules';
+import { BrewParameterSwitchesComponent } from '../brew-parameter-switches/brew-parameter-switches.component';
 import {
-  BrewParameters,
-  BrewParameterSection,
   CustomParameterEditor,
   CustomParameters,
-  isBrewQuantityFixed,
 } from '../custom-parameter-editor';
 
 @Component({
   selector: 'default-custom-parameter',
   templateUrl: './default-custom-parameter.component.html',
-  styleUrls: ['./default-custom-parameter.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
@@ -31,22 +24,21 @@ import {
     IonItem,
     IonCheckbox,
     ControlDescriptionDirective,
-    IonTitle,
+    BrewParameterSwitchesComponent,
   ],
 })
 export class DefaultCustomParameterComponent {
   public readonly data = input.required<CustomParameters>();
 
   private readonly editor = new CustomParameterEditor();
-  protected readonly brewQuantityDisabled = computed(() =>
-    isBrewQuantityFixed(this.data()),
-  );
+  protected readonly rows = DEFAULT_ROWS;
 
-  protected toggle<S extends BrewParameterSection>(
-    section: S,
-    key: keyof BrewParameters[S] & string,
-    value: boolean,
-  ): void {
-    void this.editor.toggle(this.data(), section, key, value);
+  protected togglePreset(value: boolean): void {
+    void this.editor.toggle(
+      this.data(),
+      'manage_parameters',
+      'set_last_coffee_brew',
+      value,
+    );
   }
 }

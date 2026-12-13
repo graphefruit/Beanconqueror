@@ -41,13 +41,4 @@ export class GreenBean implements IGreenBean {
   public initializeByObject(beanObj: IGreenBean): void {
     Object.assign(this, beanObj);
   }
-
-  public beanAgeInDays(): number {
-    const today = Date.now();
-    let millisecondsSinceRoasting = today - Date.parse(this.date);
-    if (isNaN(millisecondsSinceRoasting)) {
-      millisecondsSinceRoasting = 0;
-    }
-    return Math.floor(millisecondsSinceRoasting / (1000 * 60 * 60 * 24));
-  }
 }

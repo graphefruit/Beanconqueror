@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { LIVE_REGION } from '../../../../services/a11y/live-region';
 import { ImportOutcome } from '../../../../stores/settings/backup-commands';
@@ -104,8 +104,9 @@ describe('ImportSheetComponent', () => {
         }),
     );
     TestBed.configureTestingModule({
-      imports: [ImportSheetComponent, TranslateModule.forRoot()],
+      imports: [ImportSheetComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         {
@@ -120,9 +121,9 @@ describe('ImportSheetComponent', () => {
         STEP_BACKUP: 'Save current data',
         STEP_REPLACE: 'Replace data',
         STEP_FILES: 'Copy photos',
-        STEP_STARTED: '{{next}} …',
-        STEP_DONE_NEXT: '{{done}}: done. {{next}} …',
-        STEP_FAILED: '{{step}} failed.',
+        IMPORT_STEP_STARTED_A11Y: '{{next}} …',
+        IMPORT_STEP_DONE_NEXT_A11Y: '{{done}}: done. {{next}} …',
+        IMPORT_STEP_FAILED_A11Y: '{{step}} failed.',
         FILE_LACKS: 'Lacks {{brews}} brews and {{beans}} beans.',
       },
       PRE_IMPORT_BACKUP_FAILED: 'Not enough free storage.',
@@ -223,9 +224,9 @@ describe('ImportSheetComponent', () => {
       'Replace data: done. Copy photos …',
     ]);
     expect(steps()).toEqual([
-      'Save current data DATA_BACKUP.STATE.done',
-      'Replace data DATA_BACKUP.STATE.done',
-      'Copy photos DATA_BACKUP.STATE.running',
+      'Save current data DATA_BACKUP.IMPORT_STEP_STATE_DONE',
+      'Replace data DATA_BACKUP.IMPORT_STEP_STATE_DONE',
+      'Copy photos DATA_BACKUP.IMPORT_STEP_STATE_RUNNING',
     ]);
   });
 
@@ -242,7 +243,9 @@ describe('ImportSheetComponent', () => {
     expect(modal.canDismiss).toBeTrue();
     expect(element().textContent).toContain('IMPORT_SUCCESSFULLY');
     expect(
-      steps().every((step) => step.endsWith('DATA_BACKUP.STATE.done')),
+      steps().every((step) =>
+        step.endsWith('DATA_BACKUP.IMPORT_STEP_STATE_DONE'),
+      ),
     ).toBeTrue();
 
     button('DATA_BACKUP.RESTORE_PREVIOUS').click();
@@ -268,9 +271,9 @@ describe('ImportSheetComponent', () => {
     expect(title().textContent).toBe('DATA_BACKUP.NOTHING_CHANGED_TITLE');
     expect(document.activeElement).toBe(title());
     expect(steps()).toEqual([
-      'Save current data DATA_BACKUP.STATE.failed',
-      'Replace data DATA_BACKUP.STATE.notRun',
-      'Copy photos DATA_BACKUP.STATE.notRun',
+      'Save current data DATA_BACKUP.IMPORT_STEP_STATE_FAILED',
+      'Replace data DATA_BACKUP.IMPORT_STEP_STATE_NOT_RUN',
+      'Copy photos DATA_BACKUP.IMPORT_STEP_STATE_NOT_RUN',
     ]);
     expect(element().textContent).toContain('Not enough free storage.');
     expect(element().querySelector('.details').textContent).toBe(

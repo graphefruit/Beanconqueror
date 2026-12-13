@@ -14,7 +14,7 @@ export class SanremoShotData implements ISanremoShotData {
   public alarms: number;
   public warnings: number;
   public tempBoilerCoffe: number;
-  public tempBolierService: number;
+  public tempBolierServices: number;
   public pumpServicesPress: number;
   public pumpPress: number;
   public counterVol: number;
@@ -35,7 +35,7 @@ export class SanremoShotData implements ISanremoShotData {
     this.alarms = 0;
     this.warnings = 0;
     this.tempBoilerCoffe = 0;
-    this.tempBolierService = 0;
+    this.tempBolierServices = 0;
     this.pumpServicesPress = 0;
     this.pumpPress = 0;
     this.counterVol = 0;

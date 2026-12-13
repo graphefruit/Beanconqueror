@@ -36,16 +36,23 @@ async function chosenBean(page: Page): Promise<string> {
   return /"Bean Type, (.+)"/.exec(await select.ariaSnapshot())![1];
 }
 
-/** The tab of a bean, named by the bean and its dose. */
-function beanTab(page: Page, name: string) {
+/** The name of a tab and its panel: the bean, then its dose. */
+function beanName(name: string): RegExp {
   const bean = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return page.getByRole('tab', { name: new RegExp(`^${bean}(, |$)`) });
+  return new RegExp(`^${bean}(, |$)`);
 }
 
-/** The dose of the bean whose tab is chosen. */
-function shownDose(page: Page) {
+function beanTab(page: Page, name: string) {
+  return page.getByRole('tab', { name: beanName(name) });
+}
+
+/**
+ * The dose of a bean in the panel of its chosen tab. The panel is drawn after
+ * the tab is chosen; until then the panel of the tab before is still there.
+ */
+function shownDose(page: Page, name: string) {
   return page
-    .getByRole('tabpanel')
+    .getByRole('tabpanel', { name: beanName(name) })
     .getByRole('textbox', { name: DOSE, disabled: false });
 }
 
@@ -74,14 +81,8 @@ test('a brew of two beans is made with the keyboard and saved with the dose of e
   const first = await chosenBean(page);
   const before = (await storedBrews(page)).map((brew) => brew.config.uuid);
 
-  await page
-    .getByRole('button', { name: 'Use another bean in this brew' })
-    .click();
-  const choice = page.locator('bean-modal-select .choice-label').first();
-  const second = (await choice.textContent())!.trim();
+  const second = await useSecondBean(page);
   expect(second).not.toBe(first);
-  await page.locator('bean-modal-select').getByRole('radio').first().click();
-  await page.getByRole('button', { name: 'Choose', exact: true }).click();
 
   // The new bean is chosen and focused, before a keyboard opens on a field.
   await expect(beanTab(page, second)).toBeFocused();
@@ -94,10 +95,10 @@ test('a brew of two beans is made with the keyboard and saved with the dose of e
   await page.keyboard.press('ArrowLeft');
   await expect(beanTab(page, first)).toBeFocused();
   await expect(beanTab(page, first)).toHaveAttribute('aria-selected', 'true');
-  await shownDose(page).fill('9');
+  await shownDose(page, first).fill('9');
   await page.keyboard.press('Tab');
   await beanTab(page, second).click();
-  await shownDose(page).fill('8,5');
+  await shownDose(page, second).fill('8,5');
   await page.keyboard.press('Tab');
 
   await expect(beanTab(page, first)).toHaveAccessibleName(`${first}, 9 grams`);
@@ -128,8 +129,8 @@ test('removing a bean in the form and leaving it keeps the stored brew', async (
   const first = await chosenBean(page);
   await useSecondBean(page);
   await beanTab(page, first).click();
-  await shownDose(page).fill('9');
-  await shownDose(page).blur();
+  await shownDose(page, first).fill('9');
+  await shownDose(page, first).blur();
   await saveBrew(page);
   const stored = JSON.stringify(await storedBrews(page));
 
@@ -137,7 +138,10 @@ test('removing a bean in the form and leaving it keeps the stored brew', async (
   await brewAction(page, 'Edit');
   await expect(page.getByText('Edit brew')).toBeVisible();
   // The form takes its starting point once it has filled itself in.
-  await page.waitForTimeout(1_000);
+  await expect(page.locator('brew-brewing')).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
   const remove = page.getByRole('button', {
     name: `Remove this bean (${first})`,
   });
@@ -170,7 +174,7 @@ test('repeating a brew of two beans with only the bean repeated takes both beans
     [second, '8,5'],
   ] as const) {
     await beanTab(page, name).click();
-    await shownDose(page).fill(grams);
+    await shownDose(page, name).fill(grams);
     await page.keyboard.press('Tab');
   }
   await saveBrew(page);
@@ -191,7 +195,7 @@ test('repeating a brew of two beans with only the bean repeated takes both beans
   // 0 g shows as an empty field with its placeholder, like the single dose.
   for (const name of [first, second]) {
     await beanTab(page, name).click();
-    await expect(shownDose(page)).toHaveValue('');
+    await expect(shownDose(page, name)).toHaveValue('');
   }
   await saveBrew(page);
 
@@ -251,7 +255,7 @@ test('the last values of a brew of two open beans prefill both beans with their 
     [second, '8,5'],
   ] as const) {
     await beanTab(page, name).click();
-    await shownDose(page).fill(grams);
+    await shownDose(page, name).fill(grams);
     await page.keyboard.press('Tab');
   }
   await saveBrew(page);

@@ -20,8 +20,9 @@ describe('BrewBrewingComponent maximized graph', () => {
       {
         modalController,
         maximizeFlowGraphIsShown: false,
-        brewBrewingGraphEl: {},
+        brewBrewingGraphEl: { closeMaximized: () => undefined },
         brewRatio: signal('1 / ?'),
+        translate: { getCurrentLang: () => 'de' },
         data: { getBrewRatio: () => '1 / 2.00' },
       },
     );
@@ -38,13 +39,52 @@ describe('BrewBrewingComponent maximized graph', () => {
     expect(component.brewRatio()).toBe('1 / 2.00');
   });
 
+  it('shows the form graph and tiles as soon as the view starts closing, also when closed by the automatic save', async () => {
+    let willDismiss: () => void = () => undefined;
+    const modal = {
+      present: jasmine.createSpy('present').and.resolveTo(),
+      onWillDismiss: () =>
+        new Promise<void>((resolve) => {
+          willDismiss = resolve;
+        }),
+    };
+    const closeMaximized = jasmine.createSpy('closeMaximized');
+    const component: BrewBrewingComponent = Object.assign(
+      Object.create(BrewBrewingComponent.prototype),
+      {
+        modalController: jasmine.createSpyObj('ModalController', {
+          create: Promise.resolve(modal),
+        }),
+        maximizeFlowGraphIsShown: false,
+        brewBrewingGraphEl: { closeMaximized },
+        brewRatio: signal('1 / ?'),
+        translate: { getCurrentLang: () => 'de' },
+        data: { getBrewRatio: () => '1 / 2.00' },
+      },
+    );
+
+    const shown = component.maximizeFlowGraph();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(closeMaximized).not.toHaveBeenCalled();
+
+    // The automatic save dismisses the modal by its id, past the view's own close.
+    willDismiss();
+    await shown;
+
+    expect(closeMaximized).toHaveBeenCalledTimes(1);
+  });
+
   it('publishes the ratio with every change of the scale weight', () => {
     let yieldRatio = '1 / 2.00';
     const component: BrewBrewingComponent = Object.assign(
       Object.create(BrewBrewingComponent.prototype),
       {
         brewRatio: signal('1 / ?'),
-        data: { getBrewRatio: () => yieldRatio },
+        translate: { getCurrentLang: () => 'de' },
+        data: {
+          getBrewRatio: (language: string) =>
+            language === 'de' ? yieldRatio : 'not in the app language',
+        },
         changeDetectorRef: {
           detectChanges: () => undefined,
           markForCheck: () => undefined,

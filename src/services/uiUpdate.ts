@@ -5,7 +5,6 @@ import { ModalController, Platform } from '@ionic/angular';
 import { App } from '@capacitor/app';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { TranslateService } from '@ngx-translate/core';
-import { keys, maxBy } from 'lodash';
 
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
@@ -26,6 +25,7 @@ import {
   DATA_UPDATES,
   DataUpdateSignal,
   dataUpdateSignal,
+  highestOrderPosition,
   keepsEarlierMigrationBackup,
   nextFailedDataUpdate,
   showsFailedDataUpdateHint,
@@ -43,6 +43,12 @@ import { UIPreparationStorage } from './uiPreparationStorage';
 import { UISettingsStorage } from './uiSettingsStorage';
 import { UIStorage } from './uiStorage';
 import { UiVersionStorage } from './uiVersionStorage';
+
+/**
+ * The updates that run on every imported backup, also when its VERSION
+ * entry lists them as done: brews of an older app can be in it.
+ */
+const REOPENED_AFTER_IMPORT = ['UPDATE_18', 'UPDATE_20'];
 
 @Service()
 export class UIUpdate {
@@ -78,14 +84,14 @@ export class UIUpdate {
   /**
    * `_afterImport`: the stored data was just replaced by a backup chosen
    * in the settings. Its VERSION entry tells which updates the installation
-   * it comes from had run, but UPDATE_18 runs on each of these backups. A
-   * backup restored at the start goes by its VERSION entry alone.
+   * it comes from had run, but UPDATE_18 and UPDATE_20 run on each of these
+   * backups. A backup restored at the start goes by its VERSION entry alone.
    *
    * Before the first open update the current data is written into a backup
    * file, once; whether one of an earlier start is kept, see
    * keepsEarlierMigrationBackup(), after an import never. When it cannot be
    * written, none of them runs and the next start tries again. Not for an
-   * empty database, and not for UPDATE_18 opened again by an import: the
+   * empty database, and not for the updates opened again by an import: the
    * imported file holds that data, and the data before the import was
    * backed up already.
    *
@@ -116,7 +122,9 @@ export class UIUpdate {
     try {
       let backupPending = openAtStart;
       if (_afterImport) {
-        await this.__reopenDataVersion('UPDATE_18');
+        for (const update of REOPENED_AFTER_IMPORT) {
+          await this.__reopenDataVersion(update);
+        }
       }
       const version: Version = this.uiVersionStorage.getVersion();
       const _silentUpdate = hasData;
@@ -309,11 +317,7 @@ export class UIUpdate {
               settings.brew_order.after.tds === undefined
             ) {
               const settingsAfter = settings.brew_order.after;
-              const maxKey = maxBy(
-                keys(settingsAfter),
-                (o) => settingsAfter[o],
-              );
-              const highestNumber = settingsAfter[maxKey];
+              const highestNumber = highestOrderPosition(settingsAfter);
               settings.brew_order.after.tds = highestNumber + 1;
               this.__stored(
                 await this.uiSettingsStorage.saveSettings(settings),
@@ -324,11 +328,7 @@ export class UIUpdate {
               settings.brew_order.after.brew_beverage_quantity === undefined
             ) {
               const settingsAfter = settings.brew_order.after;
-              const maxKey = maxBy(
-                keys(settingsAfter),
-                (o) => settingsAfter[o],
-              );
-              const highestNumber = settingsAfter[maxKey];
+              const highestNumber = highestOrderPosition(settingsAfter);
               settings.brew_order.after.brew_beverage_quantity =
                 highestNumber + 1;
               this.__stored(
@@ -342,11 +342,7 @@ export class UIUpdate {
                 undefined
             ) {
               const settingsBefore = settings.brew_order.before;
-              const maxKey = maxBy(
-                keys(settingsBefore),
-                (o) => settingsBefore[o],
-              );
-              const highestNumber = settingsBefore[maxKey];
+              const highestNumber = highestOrderPosition(settingsBefore);
               settings.brew_order.before.method_of_preparation_tool =
                 highestNumber + 1;
 
@@ -539,11 +535,7 @@ export class UIUpdate {
               settings_v5.brew_order.before.water === undefined
             ) {
               const settings_v5Before = settings_v5.brew_order.before;
-              const maxKey = maxBy(
-                keys(settings_v5Before),
-                (o) => settings_v5Before[o],
-              );
-              const highestNumber = settings_v5Before[maxKey];
+              const highestNumber = highestOrderPosition(settings_v5Before);
 
               settings_v5.brew_order.before.water = highestNumber + 1;
               settings_v5.brew_order.before.bean_weight_in = highestNumber + 2;
@@ -802,6 +794,14 @@ export class UIUpdate {
               return;
             }
             break;
+          case 'UPDATE_20':
+            // Moves the vessels the brews kept as name and weight of their
+            // own into the list of vessels.
+            if (!(await this.brewReferences.moveVesselsIntoList())) {
+              resolve(false);
+              return;
+            }
+            break;
           default:
             break;
         }
@@ -930,8 +930,9 @@ export class UIUpdate {
     }
   }
 
-  public async checkUpdateScreen(): Promise<any> {
-    const promise = new Promise(async (resolve, reject) => {
+  /** Never rejects: the start goes on without the update screen. */
+  public async checkUpdateScreen(): Promise<void> {
+    try {
       let versionCode: string;
       if (this.platform.is('capacitor')) {
         versionCode = (await App.getInfo()).version;
@@ -951,10 +952,9 @@ export class UIUpdate {
         }
         await this.uiVersionStorage.saveVersion(version);
       }
-
-      resolve(undefined);
-    });
-    return promise;
+    } catch (ex) {
+      this.uiLog.error('Update screen - not shown', ex);
+    }
   }
 
   private async __showUpdateScreen(showingVersions: Array<string>) {

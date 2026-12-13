@@ -80,7 +80,7 @@
               size="{{graphIconColSize()}}" style="padding-right:5px;">
               <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series?.realtime_flow?.color || '#09485d'">
                 <ion-card-header>
-                  <span class="visually-hidden">{{ 'A11Y.FLOW' | translate }}</span>
+                  <span class="visually-hidden">{{ 'A11Y.FLOW_RATE_TILE' | translate }}</span>
                   <div class='information-tile-no-overflow'><span #smartScaleWeightPerSecondDetail>?</span> g/s</div>
                   <div class='information-tile-no-overflow'><span #smartScaleAvgFlowPerSecondDetail>?</span> g/s</div>
                   @if(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnectedSupportsTwoWeights) {
@@ -145,7 +145,14 @@
     <ion-grid class="ion-no-padding ion-no-margin-important">
 
       <ion-row>
-        <ion-col [size]="cameraVisible()?7:12"><div #brewFlowContainer></div></ion-col>
+        <ion-col [size]="cameraVisible()?7:12">
+          <div class="graph-host">
+            <div #brewFlowContainer role="img" [attr.aria-label]="brewComponent?.brewBrewingGraphEl?.graphLabel()"></div>
+            @if (brewComponent?.brewBrewingGraphEl?.firstDripButton(); as name) {
+              <app-graph-mark-button [name]="name" [locate]="locateFirstDrip" (pressed)="brewComponent.brewBrewingGraphEl.correctFirstDrip($event)" />
+            }
+          </div>
+        </ion-col>
         @if(cameraVisible()) {
           <ion-col size="5"> <div style="width:100%;height:100%" id="cameraPreview"></div></ion-col>
         }

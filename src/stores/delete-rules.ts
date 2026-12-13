@@ -6,6 +6,7 @@ import {
   KnownBeans,
   normalizeBeanParts,
 } from './brews/brew-bean-rules';
+import { pluralKey } from './core/plural-key';
 
 /**
  * What is deleted along with an entry, as pure functions of the stored
@@ -152,16 +153,17 @@ export interface TranslatedText {
 export function deleteBeanQuestion(
   _question: 'DELETE_BEAN_QUESTION' | 'DELETE_GREEN_BEAN_QUESTION',
   _brews: { deleted: number; kept: number },
+  _language: string,
 ): TranslatedText[] {
   const texts: TranslatedText[] = [
     {
-      key: deleteQuestion(_question, _brews.deleted),
+      key: deleteQuestion(_question, _brews.deleted, _language),
       params: { count: _brews.deleted },
     },
   ];
   if (_brews.kept > 0) {
     texts.push({
-      key: `DELETE_BEAN_KEEPS_BREWS_${_brews.kept === 1 ? 'ONE' : 'OTHER'}`,
+      key: pluralKey('DELETE_BEAN_KEEPS_BREWS', _brews.kept, _language),
       params: { count: _brews.kept },
     });
   }
@@ -170,9 +172,15 @@ export function deleteBeanQuestion(
 
 /**
  * The translation key of the question before deleting, by the number of
- * brews deleted along: `_NONE`, `_ONE` or `_OTHER` appended to `_question`.
+ * brews deleted along: `_NONE` without any (French counts 0 as one), else
+ * the plural form of `_language`.
  */
-export function deleteQuestion(_question: string, _brews: number): string {
-  const form = _brews === 0 ? 'NONE' : _brews === 1 ? 'ONE' : 'OTHER';
-  return `${_question}_${form}`;
+export function deleteQuestion(
+  _question: string,
+  _brews: number,
+  _language: string,
+): string {
+  return _brews === 0
+    ? `${_question}_NONE`
+    : pluralKey(_question, _brews, _language);
 }

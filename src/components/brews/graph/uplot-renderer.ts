@@ -15,6 +15,10 @@
  */
 import type uPlot from 'uplot';
 
+import {
+  ANDROID_TEXT_ZOOM_EVENT,
+  measureTextScale,
+} from '../../../classes/angular/text-scale';
 import { readableLine } from '../../../services/graphHelper/line-contrast';
 import {
   extentOf,
@@ -27,14 +31,19 @@ import {
   type Range,
 } from './axis-scale';
 import type {
+  Box,
   BrewChartPort,
   ChartAnnotation,
   ExportImageOptions,
+  MarkId,
   MountOptions,
   Viewport,
 } from './brew-chart-port';
+import { markExtent, marksOnAxis } from './brew-marks';
 import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
+import { graphFontPx, graphShortLabels } from './graph-text';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
+import { BrewMarksPlugin, markTapBox } from './overlays/brew-marks-plugin';
 import type {
   UplotOverlayPlugin,
   UplotOverlayState,
@@ -147,7 +156,10 @@ export function viewportRange(viewport: Viewport, end: number): Range {
     case 'fitAll':
       return [0, Math.max(end, 1)];
     case 'grow':
-      return liveTimeRange(end, viewport.startSec);
+      return liveTimeRange(
+        Math.max(end, viewport.nowSec ?? 0),
+        viewport.startSec,
+      );
   }
 }
 
@@ -204,6 +216,8 @@ interface Look {
   ink?: string;
   /** Size factor for fonts and lines, for an export at another scale. */
   k: number;
+  /** The user's text size, which the texts follow; a picture for others keeps 1. */
+  textScale?: number;
   /** Ground the axis values stand on; null on a picture without ground. */
   ground: string | null;
 }
@@ -218,8 +232,11 @@ export class UplotRenderer implements BrewChartPort {
   private u: uPlot | null = null;
   private frameHandle: number | null = null;
   private destroyed = false;
+  private paused = false;
 
   private dark = false;
+  /** The user's text size when the chart was built. */
+  private textScale = 1;
   private layout: Layout = { drawn: [], axes: [] };
   private signature = '';
   private live: FlowSeriesBuffer | null = null;
@@ -245,10 +262,15 @@ export class UplotRenderer implements BrewChartPort {
   private xRange: Range = [0, 1];
   private yRanges = new Map<AxisId, Range>();
 
+  /** The marks of the brew, under the other overlays (cursor, cut). */
+  private readonly marks = new BrewMarksPlugin();
+  private readonly plugins: readonly UplotOverlayPlugin[];
+
   constructor(
-    private readonly plugins: readonly UplotOverlayPlugin[] = [],
+    plugins: readonly UplotOverlayPlugin[] = [],
     options: UplotRendererOptions = {},
   ) {
+    this.plugins = [this.marks, ...plugins];
     this.requestFrame =
       options.requestFrame ?? ((cb) => window.requestAnimationFrame(cb));
     this.cancelFrame =
@@ -271,6 +293,8 @@ export class UplotRenderer implements BrewChartPort {
     this.el = el;
     this.opts = opts;
     this.dark = opts.dark;
+    document.addEventListener('resume', this.onResume);
+    window.addEventListener(ANDROID_TEXT_ZOOM_EVENT, this.onResume);
     this.structureDirty = true;
     this.scheduleFrame();
   }
@@ -306,9 +330,19 @@ export class UplotRenderer implements BrewChartPort {
     }
   }
 
+  /** Draws only when the visible time range changes, not on every timer tick. */
   public setViewport(viewport: Viewport): void {
+    const end = this.viewEnd();
+    const [from, to] = viewportRange(this.viewport, end);
+    const [nextFrom, nextTo] = viewportRange(viewport, end);
+    const moved =
+      viewport.mode !== this.viewport.mode ||
+      from !== nextFrom ||
+      to !== nextTo;
     this.viewport = viewport;
-    this.markState();
+    if (moved) {
+      this.markState();
+    }
   }
 
   public setVisible(seriesId: SeriesId, visible: boolean): void {
@@ -348,6 +382,14 @@ export class UplotRenderer implements BrewChartPort {
     this.markState();
   }
 
+  /**
+   * The tap target of a tappable mark's label in CSS pixels of the host,
+   * at least 44 by 44, or null while it is not drawn.
+   */
+  public markBox(id: MarkId): Box | null {
+    return this.u ? markTapBox(this.marks, this.u, id) : null;
+  }
+
   public resize(width: number, height: number): void {
     const next = { width: Math.floor(width), height: Math.floor(height) };
     if (next.width === this.size.width && next.height === this.size.height) {
@@ -355,7 +397,40 @@ export class UplotRenderer implements BrewChartPort {
     }
     this.size = next;
     this.sizeDirty = true;
-    this.markState();
+    if (this.textScaleChanged()) {
+      this.markStructure();
+    } else {
+      this.markState();
+    }
+  }
+
+  /**
+   * A graph of fixed size gets no resize when the user changes the text size
+   * outside the app, so it looks again when the app comes back or Android
+   * passes on the new size.
+   */
+  private readonly onResume = (): void => {
+    if (this.textScaleChanged()) {
+      this.markStructure();
+    }
+  };
+
+  private textScaleChanged(): boolean {
+    return !!this.el && measureTextScale(document) !== this.textScale;
+  }
+
+  /**
+   * A paused graph draws nothing, e.g. the brew form's graph while the
+   * maximized view covers it; on resuming, one frame draws what came meanwhile.
+   */
+  public setPaused(paused: boolean): void {
+    if (paused === this.paused) {
+      return;
+    }
+    this.paused = paused;
+    if (!paused) {
+      this.scheduleFrame();
+    }
   }
 
   public async exportImage(options: ExportImageOptions): Promise<string> {
@@ -365,11 +440,13 @@ export class UplotRenderer implements BrewChartPort {
     }
     this.prepare();
     // The overlays are drawn in the picture's theme, the app's graph stays in its own.
+    const k = options.scale / (lib.pxRatio || window.devicePixelRatio || 1);
     this.applyOverlays({
       ...this.overlayState(),
       dark: options.theme === 'dark',
+      k,
+      textScale: 1,
     });
-    const k = options.scale / (lib.pxRatio || window.devicePixelRatio || 1);
     const host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:-100000px;top:0;';
     document.body.appendChild(host);
@@ -421,6 +498,8 @@ export class UplotRenderer implements BrewChartPort {
 
   public destroy(): void {
     this.destroyed = true;
+    document.removeEventListener('resume', this.onResume);
+    window.removeEventListener(ANDROID_TEXT_ZOOM_EVENT, this.onResume);
     this.unwatchBuffers();
     if (this.frameHandle !== null) {
       this.cancelFrame(this.frameHandle);
@@ -468,12 +547,20 @@ export class UplotRenderer implements BrewChartPort {
 
   /** Requests a frame for the next change; collects several into one. */
   private scheduleFrame(): void {
-    if (this.destroyed || this.frameHandle !== null || !this.lib) {
+    if (
+      this.destroyed ||
+      this.paused ||
+      this.frameHandle !== null ||
+      !this.lib
+    ) {
       return;
     }
     this.frameHandle = this.requestFrame(() => {
       this.frameHandle = null;
-      this.tick();
+      // A frame requested before the pause draws nothing.
+      if (!this.paused) {
+        this.tick();
+      }
     });
   }
 
@@ -516,12 +603,14 @@ export class UplotRenderer implements BrewChartPort {
       return;
     }
     this.prepare();
+    this.textScale = measureTextScale(document);
     this.u = new lib(
       this.buildOptions(
         lib,
         {
           dark: this.dark,
           k: 1,
+          textScale: this.textScale,
           ground:
             groundOf(el) ??
             CHART_PALETTE[this.dark ? 'dark' : 'light'].background,
@@ -551,7 +640,7 @@ export class UplotRenderer implements BrewChartPort {
   }
 
   /**
-   * Extent of the data on an axis. A fitted axis leaves hidden series out; a
+   * Extent of the data and the dashed lines on an axis. A fitted axis leaves hidden series out; a
    * live axis does not, so a series shown again later is not clipped.
    * `from` gives the first sample index to look at per series.
    */
@@ -573,7 +662,8 @@ export class UplotRenderer implements BrewChartPort {
       const { y } = buffer.view(def.id);
       extent = mergeExtents(extent, extentOf(from ? y.subarray(from(def)) : y));
     }
-    return extent;
+    // The stop weight stays in view, from the start of a live brew on.
+    return mergeExtents(extent, markExtent(this.annotations, axisId));
   }
 
   /** Computes x and y ranges; a live axis grows with the new live samples only. */
@@ -629,11 +719,14 @@ export class UplotRenderer implements BrewChartPort {
         return [axisId, range];
       }),
     );
-    let end = this.live?.endTime() ?? 0;
-    if (!live) {
-      end = Math.max(end, this.ref?.endTime() ?? 0);
-    }
-    this.xRange = viewportRange(this.viewport, end);
+    this.xRange = viewportRange(this.viewport, this.viewEnd());
+  }
+
+  private viewEnd(): number {
+    const end = this.live?.endTime() ?? 0;
+    return this.opts?.mode === 'live'
+      ? end
+      : Math.max(end, this.ref?.endTime() ?? 0);
   }
 
   private buildData(): uPlot.AlignedData {
@@ -669,7 +762,12 @@ export class UplotRenderer implements BrewChartPort {
   ): uPlot.Options {
     const { k } = look;
     const palette = look.dark ? CHART_PALETTE.dark : CHART_PALETTE.light;
-    const font = `${Math.round(11 * k)}px ${FONT}`;
+    const fontPx = graphFontPx(look.textScale);
+    const font = `${Math.round(fontPx * k)}px ${FONT}`;
+    const outside = graphShortLabels(look.textScale);
+    // Half of "0:00" is about 1.1 times the text size.
+    const timeRoom: uPlot.PaddingSide = (_u, side, withAxes) =>
+      (outside ? (withAxes[side] ? 0 : 1.25) : 1) * fontPx * k;
     const identity: uPlot.Scale.Range = (_u, min, max) => [min, max];
     const scales: uPlot.Scales = {
       x: { time: false, auto: false, range: identity },
@@ -715,8 +813,11 @@ export class UplotRenderer implements BrewChartPort {
       halo: look.ground,
       baseline: look.ink ?? palette.axis,
       font: FONT,
+      fontPx,
       format: (value) => lib.fmtNum(value),
       k,
+      outside,
+      live: this.opts?.mode === 'live',
     });
     const linear = lib.paths.linear?.();
     const series: uPlot.Series[] = [
@@ -739,8 +840,9 @@ export class UplotRenderer implements BrewChartPort {
         scale: 'x',
         stroke: look.ink ?? palette.text,
         font,
-        size: 28 * k,
-        space: 40 * k,
+        // Ticks, gap and text; as far apart as three digits and a colon need.
+        size: (17 + fontPx) * k,
+        space: Math.max(40, 3 * fontPx) * k,
         incrs: TIME_INCRS,
         grid: { show: false },
         ticks: { stroke: look.ink ?? palette.axis, width: k, size: 5 * k },
@@ -749,8 +851,8 @@ export class UplotRenderer implements BrewChartPort {
       ...this.layout.axes.map((axisId): uPlot.Axis => ({
         scale: axisId,
         side: insetSide(axisId) === 'left' ? 3 : 1,
-        size: 0,
-        space: 24 * k,
+        size: inset.size,
+        space: Math.max(24, 1.7 * fontPx) * k,
         grid: { show: false },
         ticks: { show: false },
         values: inset.values,
@@ -762,8 +864,9 @@ export class UplotRenderer implements BrewChartPort {
       mode: 2,
       width,
       height,
-      // Room for the half time label at either end and the top value.
-      padding: [8 * k, 14 * k, 0, 14 * k],
+      // Room for the half time label at either end and the top value; values
+      // beside the plot give that room already.
+      padding: [8 * k, timeRoom, 0, timeRoom],
       legend: { show: false },
       cursor: { show: false, drag: { x: false, y: false, setScale: false } },
       scales,
@@ -856,9 +959,10 @@ export class UplotRenderer implements BrewChartPort {
     return {
       cursor: this.cursor,
       cut: this.cut,
-      annotations: this.annotations,
+      annotations: marksOnAxis(this.annotations, this.live?.pauses ?? []),
       dark: this.dark,
       mode: this.opts?.mode ?? 'static',
+      textScale: this.textScale,
       scaleOf: (axisId) =>
         this.layout.axes.includes(axisId) ? axisId : undefined,
       seriesIndexOf: (seriesId, kind = 'live') => {

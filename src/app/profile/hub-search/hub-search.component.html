@@ -6,7 +6,7 @@
         @if (row.toggle; as toggle) {
           <ion-item>
             <ion-toggle justify="space-between" [checked]="toggle.on"
-              [helperText]="row.path + (row.also ? ' · ' + ('PROFILE_HUB.ALSO' | translate: { word: row.also }) : '')"
+              [helperText]="row.path + (row.also ? ' · ' + ('PROFILE_HUB.SEARCH_ALSO_MATCHES' | translate: { word: row.also }) : '')"
               (ionChange)="switchInPlace(toggle.field, $event.detail.checked)">
               <span [attr.lang]="row.lang"><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: row.labelParts }" /></span>
             </ion-toggle>
@@ -22,7 +22,7 @@
               <span [attr.lang]="row.lang"><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: row.labelParts }" /></span>
               <p>{{ row.path }}</p>
               @if (row.also) {
-                <p>{{ "PROFILE_HUB.ALSO" | translate: { word: row.also } }}</p>
+                <p>{{ "PROFILE_HUB.SEARCH_ALSO_MATCHES" | translate: { word: row.also } }}</p>
               }
             </ion-label>
           </ion-item>

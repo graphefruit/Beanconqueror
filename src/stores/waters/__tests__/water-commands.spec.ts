@@ -89,6 +89,13 @@ describe('WaterCommands', () => {
     expect(storedOne('a').note).toBe('old');
   });
 
+  it('brings an archived water back and keeps the rest', async () => {
+    expect(await commands.unarchive('b')).toBeTrue();
+
+    expect(storedOne('b').finished).toBeFalse();
+    expect(storedOne('b').name).toBe('Glacial');
+  });
+
   it('stores nothing for a water that is not stored', async () => {
     const writes = db.writes('WATER');
     const form = new Water();

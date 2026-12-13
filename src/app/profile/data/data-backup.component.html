@@ -21,7 +21,7 @@
 </ion-list>
 
 @if (isAndroid || canPickFolderIos) {
-  <app-section-title>{{ 'DATA_BACKUP.SECTION_SAVE' | translate }}</app-section-title>
+  <app-section-title>{{ 'DATA_BACKUP.SECTION_BACK_UP' | translate }}</app-section-title>
   <ion-list class="bq-rows" inset>
     @if (isAndroid) {
       <ion-item id="data.folderExport" (click)="exportToSafDirectoryAndroid()" button>

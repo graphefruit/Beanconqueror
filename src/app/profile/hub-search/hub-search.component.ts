@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   output,
@@ -27,7 +26,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { combineLatest, map, startWith, switchMap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { Announcer } from '../../../services/a11y/announcer.service';
+import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -43,9 +42,6 @@ import {
 } from '../../../stores/settings/settings-search';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { SearchDictionaries } from './search-dictionaries';
-
-/** The count of hits is said once typing has paused this long. */
-export const HITS_ANNOUNCE_DELAY_MS = 500;
 
 /**
  * The hits of the settings search in the profile hub, grouped. A plain switch
@@ -70,7 +66,6 @@ export const HITS_ANNOUNCE_DELAY_MS = 500;
 export class HubSearchComponent {
   private readonly translate = inject(TranslateService);
   private readonly texts = inject(SearchDictionaries);
-  private readonly announcer = inject(Announcer);
   private readonly platform = inject(Platform);
   private readonly scale = inject(DeviceState).scale;
   private readonly speech = inject(TextToSpeechService);
@@ -134,24 +129,16 @@ export class HubSearchComponent {
         () => this.health.set(true),
         () => this.health.set(false),
       );
-    // Said once typing pauses: a count after every key would be noise. A
-    // switch changed in a hit changes no count and says nothing.
-    effect((onCleanup) => {
-      this.query();
-      if (this.dictionaries() === undefined) {
-        return;
-      }
-      const timer = setTimeout(() => {
-        const count = this.hitCount();
-        this.announcer.announce(
-          this.translate.instant(
-            count === 1 ? 'PROFILE_HUB.HITS_ONE' : 'PROFILE_HUB.HITS_OTHER',
-            { count },
-          ),
-        );
-      }, HITS_ANNOUNCE_DELAY_MS);
-      onCleanup(() => clearTimeout(timer));
-    });
+    // A switch changed in a hit changes no count and says nothing.
+    announceHits(
+      () => [this.query(), this.dictionaries()],
+      () => {
+        if (this.dictionaries() === undefined) {
+          return undefined;
+        }
+        return hitsText(this.translate, this.hitCount());
+      },
+    );
   }
 
   public switchInPlace(field: SettingsField, on: boolean): Promise<boolean> {

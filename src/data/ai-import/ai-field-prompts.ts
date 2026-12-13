@@ -1,18 +1,14 @@
 import moment from 'moment';
 
+import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
+import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { MergedExamples } from '../../services/aiBeanImport/ai-import-examples.service';
 import {
   elevationExistsInOcrText,
   sanitizeElevation,
   weightExistsInOcrText,
 } from '../../services/aiBeanImport/text-normalization.service';
-import {
-  MAX_BLEND_PERCENTAGE,
-  MAX_CUPPING_SCORE,
-  MIN_CUPPING_SCORE,
-} from './ai-import-constants';
-import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
-import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
+import { MAX_CUPPING_SCORE, MIN_CUPPING_SCORE } from './ai-import-constants';
 
 /**
  * System-level instructions for all bean-field extraction calls.

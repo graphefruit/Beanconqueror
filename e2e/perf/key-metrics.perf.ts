@@ -1,5 +1,6 @@
 import { test, type Page, type TestInfo } from '@playwright/test';
 
+import { tapAddBrew } from '../support/brew-form';
 import {
   generateDataSet,
   type SyntheticDataSet,
@@ -82,9 +83,9 @@ const PAGES: Record<
     content: () => ({ selector: 'beans bean-information' }),
   },
   preparations: {
-    tab: 'Methods',
-    profile: /^Preparation methods/,
-    content: () => ({ selector: 'preparation preparation-information-card' }),
+    tab: 'Preparations',
+    profile: /^Preparations/,
+    content: () => ({ selector: 'preparation app-preparation-card' }),
   },
   mills: {
     tab: 'Grinders',
@@ -94,13 +95,14 @@ const PAGES: Record<
   water: {
     profile: /^Water/,
     menu: 'Water',
-    content: () => ({ selector: 'app-water water-information-card' }),
+    content: () => ({ selector: 'app-water app-water-card' }),
   },
   statistics: {
     profile: /^Statistics/,
     menu: 'Statistics',
     content: (tier) => ({
-      selector: 'statistic ion-card-header',
+      // 8.8.2 counts the brews on a card, the relaunch beside the page Brews.
+      selector: 'statistic ion-card-header, statistic ion-list.pages ion-label',
       text: tier.toLocaleString('en-US'),
     }),
   },
@@ -209,10 +211,7 @@ for (const tier of TIERS) {
 
     test('brew form for a new brew', async ({ page }, testInfo) => {
       await startWithData(page, tier, testInfo);
-      await page
-        .getByRole('button', { name: 'Add brew' })
-        .filter({ visible: true })
-        .click();
+      await tapAddBrew(page);
       const form = await waitUntilSettled(
         page,
         { selector: 'brew-add brew-brewing' },

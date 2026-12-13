@@ -22,6 +22,7 @@ import { BluetoothTypes } from '../../../classes/devices/types';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { rangePin } from '../../../stores/settings/settings-rules';
 import {
@@ -30,7 +31,10 @@ import {
 } from '../../../stores/settings/settings-view-rules';
 import { announceStep } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import {
+  SectionHeadingsDirective,
+  SectionTitleComponent,
+} from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { DeviceConnectionComponent } from './device-connection.component';
@@ -47,11 +51,13 @@ import { DEVICES_PATH, liveGraphStateKey } from './devices';
   imports: [
     SaveOnReleaseDirective,
     SectionTitleComponent,
+    SectionHeadingsDirective,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,
     DeviceResetComponent,
     StepperComponent,
     RowLinkDirective,
+    PluralKeyPipe,
     TranslatePipe,
     ToFixedPipe,
     RangeNameDirective,

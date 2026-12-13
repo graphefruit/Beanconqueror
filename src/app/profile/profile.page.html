@@ -3,11 +3,11 @@
 </ion-header>
 <ion-content [scrollEvents]="split()" (ionScrollStart)="scroll.start()" (ionScrollEnd)="scroll.end()">
   @if (split()) {
-    <div class="bq-split">
-      <div class="pane">
+    <app-split-view labelledBy="profile-group-title">
+      <div bqList class="pane">
         <ng-container [ngTemplateOutlet]="hub" />
       </div>
-      <section class="pane group-pane" aria-labelledby="profile-group-title">
+      <div bqDetail class="pane group-pane">
         <div class="pane-head">
           @if (panePage()) {
             <ion-button fill="clear" class="pane-action" [attr.aria-label]="'BACK' | translate" (click)="closePage()">
@@ -26,8 +26,8 @@
             <app-settings-group [group]="selected()" [scrolling]="scroll.scrolling()" />
           }
         </div>
-      </section>
-    </div>
+      </div>
+    </app-split-view>
   } @else {
     <ng-container [ngTemplateOutlet]="hub" />
   }
@@ -61,7 +61,7 @@
         </ion-item>
         <ion-item rowLink="/home/profile/mills" detail="true">
           <span class="bq-iconcircle" slot="start" aria-hidden="true">
-            <ion-icon aria-hidden="true" name="beanconqueror-pepper-mill" />
+            <ion-icon aria-hidden="true" name="beanconqueror-mill" />
           </span>
           <ion-label>
             {{ "NAV_MILL" | translate }}
@@ -82,6 +82,21 @@
             <ion-label>
               {{ "NAV_WATER_SECTION" | translate }}
               @if (waters(); as line) {
+                <p>{{ line.key | translate: line.params }}</p>
+              } @else {
+                <p>{{ "PROFILE_NONE_ADDED_YET" | translate }}</p>
+              }
+            </ion-label>
+          </ion-item>
+        }
+        @if (vesselsVisible()) {
+          <ion-item rowLink="/home/profile/vessels" detail="true">
+            <span class="bq-iconcircle" slot="start" aria-hidden="true">
+              <ion-icon aria-hidden="true" name="beanconqueror-cup" />
+            </span>
+            <ion-label>
+              {{ "VESSEL.NAV" | translate }}
+              @if (vessels(); as line) {
                 <p>{{ line.key | translate: line.params }}</p>
               } @else {
                 <p>{{ "PROFILE_NONE_ADDED_YET" | translate }}</p>
@@ -155,6 +170,6 @@
   </span>
   <ion-label>
     {{ row.title | translate }}
-    <p>@for (part of row.state; track $index) {@if (!$first) {<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>}<span>{{ part.key | translate: part.params }}</span>}@if (current) {<span class="visually-hidden">, {{ "PROFILE_HUB.CURRENT" | translate }}</span>}</p>
+    <p>@for (part of row.state; track $index) {@if (!$first) {<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>}<span>{{ part.key | translate: part.params }}</span>}@if (current) {<span class="visually-hidden">, {{ "PROFILE_HUB.ROW_CURRENT_A11Y" | translate }}</span>}</p>
   </ion-label>
 </ng-template>

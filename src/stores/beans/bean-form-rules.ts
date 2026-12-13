@@ -170,3 +170,18 @@ export function storedVarietyValues(
   }
   return values;
 }
+
+/**
+ * The grams of a bag as typed: the input turns a decimal comma into a number
+ * only when it loses the focus, and a tap on a button can come first. No
+ * weight is 0.
+ */
+export function parseBagGrams(value: unknown): number {
+  let grams = NaN;
+  if (typeof value === 'number') {
+    grams = value;
+  } else if (typeof value === 'string') {
+    grams = parseFloat(value.replace(/,/g, '.'));
+  }
+  return Number.isFinite(grams) && grams > 0 ? grams : 0;
+}

@@ -3,7 +3,11 @@ import { describe, test } from 'node:test';
 
 import type { JSONReport, JSONReportSuite } from '@playwright/test/reporter';
 
-import { shardWeights, testsInRunOrder } from './shard-weights.ts';
+import {
+  medianDurations,
+  shardWeights,
+  testsInRunOrder,
+} from './shard-weights.ts';
 
 type Test = [line: number, project: string, duration: number, status?: string];
 
@@ -112,6 +116,115 @@ describe('testsInRunOrder', () => {
       tests.map(({ duration }) => duration),
       [10],
     );
+  });
+});
+
+describe('medianDurations', () => {
+  const durations = (runs: JSONReport[][]) =>
+    medianDurations(runs.map((reports) => testsInRunOrder(reports))).map(
+      ({ duration }) => duration,
+    );
+
+  test('takes the median duration of each test over the runs, in run order', () => {
+    assert.deepEqual(
+      durations([
+        [
+          report(
+            file('a.spec.ts', [
+              [1, 'phone', 10],
+              [2, 'phone', 30],
+            ]),
+          ),
+        ],
+        [
+          report(
+            file('a.spec.ts', [
+              [1, 'phone', 90],
+              [2, 'phone', 10],
+            ]),
+          ),
+        ],
+        [
+          report(
+            file('a.spec.ts', [
+              [1, 'phone', 20],
+              [2, 'phone', 40],
+            ]),
+          ),
+        ],
+      ]),
+      [20, 30],
+    );
+  });
+
+  test('sets a test missing from some runs to its median over the runs that have it', () => {
+    // b is new in the second run, c skipped in the last one.
+    assert.deepEqual(
+      durations([
+        [
+          report(
+            file('a.spec.ts', [
+              [1, 'phone', 10],
+              [3, 'phone', 10],
+            ]),
+          ),
+        ],
+        [
+          report(
+            file('a.spec.ts', [
+              [1, 'phone', 20],
+              [2, 'phone', 40],
+              [3, 'phone', 30],
+            ]),
+          ),
+        ],
+        [
+          report(
+            file('a.spec.ts', [
+              [1, 'phone', 30],
+              [2, 'phone', 60],
+              [3, 'phone', 0, 'skipped'],
+            ]),
+          ),
+        ],
+      ]),
+      [20, 50, 20],
+    );
+  });
+
+  test('matches a test by project, file and title, not by line', () => {
+    // An edit above the test moved it from line 2 to line 5; the test with the same line in the
+    // other project is another one.
+    const moved = (line: number, duration: number) => {
+      const suite = file('a.spec.ts', [[2, 'phone', duration]]);
+      suite.specs[0].line = line;
+      return suite;
+    };
+    const tests = medianDurations([
+      testsInRunOrder([
+        report(moved(2, 10), file('b.spec.ts', [[2, 'tablet', 70]])),
+      ]),
+      testsInRunOrder([report(moved(5, 30))]),
+    ]);
+
+    assert.deepEqual(
+      tests.map(({ duration }) => duration),
+      [20, 70],
+    );
+  });
+
+  test('keeps a single run as it is', () => {
+    const run = testsInRunOrder([
+      report(file('b.spec.ts', [[3, 'phone', 30]])),
+      report(
+        file('a.spec.ts', [
+          [9, 'tablet', 90],
+          [2, 'phone', 20],
+        ]),
+      ),
+    ]);
+
+    assert.deepEqual(medianDurations([run]), run);
   });
 });
 

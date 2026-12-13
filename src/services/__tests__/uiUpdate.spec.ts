@@ -992,12 +992,12 @@ describe('UIUpdate standard grinder', () => {
   });
 });
 
-describe('UIUpdate backup before the data updates 16 to 19', () => {
+describe('UIUpdate backup before the data updates 16 to 20', () => {
   let version: Version;
   let dataState: 'data' | 'empty' | 'unknown';
   let saveVersion: jasmine.Spy;
   let uiUpdate: UIUpdate;
-  /** The backup and the four updates, in the order they were called. */
+  /** The backup and the updates, in the order they were called. */
   let calls: string[];
   let backedUp: boolean;
   let backup: jasmine.Spy;
@@ -1048,6 +1048,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
           useValue: {
             removeForeignTools: step('UPDATE_18', () => true),
             repairStandardMill: step('UPDATE_19', () => true),
+            moveVesselsIntoList: step('UPDATE_20', () => true),
           },
         },
         {
@@ -1116,14 +1117,8 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
 
     await uiUpdate.checkUpdate();
 
-    expect(calls).toEqual([
-      'backup',
-      'UPDATE_16',
-      'UPDATE_17',
-      'UPDATE_18',
-      'UPDATE_19',
-    ]);
-    expect(version.checkIfDataVersionWasUpdated('UPDATE_19')).toBeTrue();
+    expect(calls).toEqual(['backup', ...UPDATES]);
+    expect(version.checkIfDataVersionWasUpdated('UPDATE_20')).toBeTrue();
   });
 
   it('writes the backup before the first one still open', async () => {
@@ -1131,7 +1126,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
 
     await uiUpdate.checkUpdate();
 
-    expect(calls).toEqual(['backup', 'UPDATE_19']);
+    expect(calls).toEqual(['backup', 'UPDATE_19', 'UPDATE_20']);
     expect(backup).toHaveBeenCalledOnceWith('UPDATE_19', true);
   });
 
@@ -1170,7 +1165,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
   });
 
   it('writes no backup when they are all done', async () => {
-    markDone(19);
+    markDone(20);
 
     await uiUpdate.checkUpdate();
 
@@ -1213,6 +1208,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
       Promise.resolve(true),
       Promise.resolve(true),
       Promise.resolve(true),
+      Promise.resolve(true),
     );
 
     expect(await uiUpdate.checkUpdate()).toBe('done');
@@ -1233,7 +1229,7 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
   });
 
   it('reports nothing when no update was open, the data is empty or cannot be read', async () => {
-    markDone(19);
+    markDone(20);
     expect(await uiUpdate.checkUpdate()).toBeUndefined();
 
     version = new Version();
@@ -1247,12 +1243,12 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
     expect(await uiUpdate.checkUpdate()).toBeUndefined();
   });
 
-  it('writes no backup for UPDATE_18 opened again by an import', async () => {
-    markDone(19);
+  it('writes no backup for UPDATE_18 and UPDATE_20 opened again by an import', async () => {
+    markDone(20);
 
     await uiUpdate.checkUpdate(true);
 
-    expect(calls).toEqual(['UPDATE_18']);
+    expect(calls).toEqual(['UPDATE_18', 'UPDATE_20']);
   });
 
   it('writes one backup after an import of data with updates still open', async () => {
@@ -1260,7 +1256,13 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
 
     await uiUpdate.checkUpdate(true);
 
-    expect(calls).toEqual(['backup', 'UPDATE_17', 'UPDATE_18', 'UPDATE_19']);
+    expect(calls).toEqual([
+      'backup',
+      'UPDATE_17',
+      'UPDATE_18',
+      'UPDATE_19',
+      'UPDATE_20',
+    ]);
   });
 
   it('writes a new backup after an import, a kept one holds other data', async () => {
@@ -1380,4 +1382,100 @@ describe('UIUpdate backup before the data updates 16 to 19', () => {
   });
 });
 
-const UPDATES = ['UPDATE_16', 'UPDATE_17', 'UPDATE_18', 'UPDATE_19'];
+const UPDATES = [
+  'UPDATE_16',
+  'UPDATE_17',
+  'UPDATE_18',
+  'UPDATE_19',
+  'UPDATE_20',
+];
+
+describe('UIUpdate update screen at the start', () => {
+  let version: Version;
+  let createModal: jasmine.Spy;
+  let saveVersion: jasmine.Spy;
+  let logError: jasmine.Spy;
+  let native: boolean;
+
+  /** 'hangs' when the check does not settle: the start would stop there. */
+  function outcome(_check: Promise<void>): Promise<string> {
+    return Promise.race([
+      _check.then(
+        () => 'resolved',
+        () => 'rejected',
+      ),
+      new Promise<string>((resolve) => setTimeout(() => resolve('hangs'), 500)),
+    ]);
+  }
+
+  beforeEach(() => {
+    version = new Version();
+    native = false;
+    createModal = jasmine.createSpy('ModalController.create').and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({}),
+    });
+    saveVersion = jasmine.createSpy('saveVersion').and.resolveTo(true);
+    logError = jasmine.createSpy('error');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        UIUpdate,
+        {
+          provide: UiVersionStorage,
+          useValue: { getVersion: () => version, saveVersion },
+        },
+        { provide: ModalController, useValue: { create: createModal } },
+        { provide: Platform, useValue: { is: () => native } },
+        {
+          provide: UILog,
+          useValue: { log: () => undefined, error: logError },
+        },
+        ...[
+          UIBrewStorage,
+          UIMillStorage,
+          UIBeanStorage,
+          UIPreparationStorage,
+          UISettingsStorage,
+          UIFileHelper,
+          UIAlert,
+          TranslateService,
+          UIStorage,
+          UIHelper,
+          ChangeTrackingMigrationService,
+          DuplicateEntriesMigrationService,
+        ].map((token) => ({ provide: token, useValue: {} })),
+      ],
+    });
+  });
+
+  it('shows the screens not seen yet and stores them as seen', async () => {
+    await TestBed.inject(UIUpdate).checkUpdateScreen();
+
+    expect(createModal).toHaveBeenCalledTimes(1);
+    expect(saveVersion).toHaveBeenCalledOnceWith(version);
+    expect(version.whichUpdateScreensShallBeDisplayed('8.8.0')).toEqual([]);
+  });
+
+  it('lets the start go on and logs when the screen cannot be opened', async () => {
+    createModal.and.rejectWith(new Error('no modal'));
+
+    expect(await outcome(TestBed.inject(UIUpdate).checkUpdateScreen())).toBe(
+      'resolved',
+    );
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(saveVersion).not.toHaveBeenCalled();
+  });
+
+  it('lets the start go on and logs when the app version cannot be read', async () => {
+    // The web build of the App plugin throws on getInfo.
+    native = true;
+
+    expect(await outcome(TestBed.inject(UIUpdate).checkUpdateScreen())).toBe(
+      'resolved',
+    );
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(createModal).not.toHaveBeenCalled();
+  });
+});

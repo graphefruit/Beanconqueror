@@ -1,28 +1,28 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateLoader, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 
 import {
   createMockTranslateService,
   MockTranslateService,
 } from '../../../test-utils';
-import {
-  AIImportExamplesService,
-  MergedExamples,
-} from '../ai-import-examples.service';
+import { AIImportExamplesService } from '../ai-import-examples.service';
 
 describe('AIImportExamplesService', () => {
   let service: AIImportExamplesService;
   let mockTranslate: MockTranslateService;
+  let loader: { getTranslation: jasmine.Spy };
 
   beforeEach(() => {
     mockTranslate = createMockTranslateService();
+    loader = jasmine.createSpyObj('TranslateLoader', ['getTranslation']);
 
     TestBed.configureTestingModule({
       providers: [
         AIImportExamplesService,
         { provide: TranslateService, useValue: mockTranslate },
+        { provide: TranslateLoader, useValue: loader },
       ],
     });
     service = TestBed.inject(AIImportExamplesService);
@@ -35,21 +35,15 @@ describe('AIImportExamplesService', () => {
   describe('getMergedExamples', () => {
     it('should deduplicate language list before loading', async () => {
       // Arrange
-      mockTranslate.currentLoader.getTranslation.and.returnValue(of({}));
+      loader.getTranslation.and.returnValue(of({}));
 
       // Act
       await service.getMergedExamples(['en', 'en', 'de', 'de']);
 
       // Assert - each unique language should be loaded only once
-      expect(mockTranslate.currentLoader.getTranslation).toHaveBeenCalledTimes(
-        2,
-      );
-      expect(mockTranslate.currentLoader.getTranslation).toHaveBeenCalledWith(
-        'en',
-      );
-      expect(mockTranslate.currentLoader.getTranslation).toHaveBeenCalledWith(
-        'de',
-      );
+      expect(loader.getTranslation).toHaveBeenCalledTimes(2);
+      expect(loader.getTranslation).toHaveBeenCalledWith('en');
+      expect(loader.getTranslation).toHaveBeenCalledWith('de');
     });
 
     it('should load examples from each unique language', async () => {
@@ -66,13 +60,11 @@ describe('AIImportExamplesService', () => {
           VARIETIES: 'Bourbon, Caturra',
         },
       };
-      mockTranslate.currentLoader.getTranslation.and.callFake(
-        (lang: string) => {
-          if (lang === 'en') return of(enTranslations);
-          if (lang === 'de') return of(deTranslations);
-          return of({});
-        },
-      );
+      loader.getTranslation.and.callFake((lang: string) => {
+        if (lang === 'en') return of(enTranslations);
+        if (lang === 'de') return of(deTranslations);
+        return of({});
+      });
 
       // Act
       const result = await service.getMergedExamples(['en', 'de']);
@@ -89,13 +81,11 @@ describe('AIImportExamplesService', () => {
           ORIGINS: 'Colombia',
         },
       };
-      mockTranslate.currentLoader.getTranslation.and.callFake(
-        (lang: string) => {
-          if (lang === 'en') return of(enTranslations);
-          // 'fr' fails to load
-          return throwError(() => new Error('Language not found'));
-        },
-      );
+      loader.getTranslation.and.callFake((lang: string) => {
+        if (lang === 'en') return of(enTranslations);
+        // 'fr' fails to load
+        return throwError(() => new Error('Language not found'));
+      });
 
       // Act
       const result = await service.getMergedExamples(['en', 'fr']);
@@ -108,7 +98,7 @@ describe('AIImportExamplesService', () => {
   describe('loadExamplesForLanguage (via getMergedExamples)', () => {
     it('should return empty examples when translation file not found', async () => {
       // Arrange
-      mockTranslate.currentLoader.getTranslation.and.returnValue(
+      loader.getTranslation.and.returnValue(
         throwError(() => new Error('Not found')),
       );
 
@@ -122,9 +112,7 @@ describe('AIImportExamplesService', () => {
 
     it('should return empty examples when AI_IMPORT_PROMPT_EXAMPLES not in translations', async () => {
       // Arrange
-      mockTranslate.currentLoader.getTranslation.and.returnValue(
-        of({ OTHER_KEY: 'value' }),
-      );
+      loader.getTranslation.and.returnValue(of({ OTHER_KEY: 'value' }));
 
       // Act
       const result = await service.getMergedExamples(['en']);
@@ -135,7 +123,7 @@ describe('AIImportExamplesService', () => {
 
     it('should return empty examples when AI_IMPORT_PROMPT_EXAMPLES is not an object', async () => {
       // Arrange
-      mockTranslate.currentLoader.getTranslation.and.returnValue(
+      loader.getTranslation.and.returnValue(
         of({ AI_IMPORT_PROMPT_EXAMPLES: 'string value' }),
       );
 
@@ -148,7 +136,7 @@ describe('AIImportExamplesService', () => {
 
     it('should filter out empty strings after splitting', async () => {
       // Arrange - input has extra commas creating empty strings
-      mockTranslate.currentLoader.getTranslation.and.returnValue(
+      loader.getTranslation.and.returnValue(
         of({
           AI_IMPORT_PROMPT_EXAMPLES: {
             ORIGINS: 'Colombia,, Ethiopia, , Kenya',
@@ -168,31 +156,29 @@ describe('AIImportExamplesService', () => {
     it('should return formatted keyword lines and examples, skipping languages without keywords or with load errors', async () => {
       // Arrange — mixed set of locales: 2 valid, 1 wrong key, 1 load error
       mockTranslate.getLangs.and.returnValue(['de', 'en', 'fr', 'es']);
-      mockTranslate.currentLoader.getTranslation.and.callFake(
-        (lang: string) => {
-          if (lang === 'de') {
-            return of({
-              AI_IMPORT_LANG_DETECT: {
-                KEYWORDS: 'Röstung, Aufbereitung',
-                EXAMPLE: 'Röstfrisch, Herkunft: Äthiopien',
-              },
-            });
-          }
-          if (lang === 'en') {
-            return of({
-              AI_IMPORT_LANG_DETECT: {
-                KEYWORDS: 'roasted, harvest',
-                EXAMPLE: 'Freshly roasted, single origin',
-              },
-            });
-          }
-          if (lang === 'fr') {
-            return of({ someOtherKey: 'foo' });
-          }
-          // 'es' fails to load
-          return throwError(() => new Error('Language not found'));
-        },
-      );
+      loader.getTranslation.and.callFake((lang: string) => {
+        if (lang === 'de') {
+          return of({
+            AI_IMPORT_LANG_DETECT: {
+              KEYWORDS: 'Röstung, Aufbereitung',
+              EXAMPLE: 'Röstfrisch, Herkunft: Äthiopien',
+            },
+          });
+        }
+        if (lang === 'en') {
+          return of({
+            AI_IMPORT_LANG_DETECT: {
+              KEYWORDS: 'roasted, harvest',
+              EXAMPLE: 'Freshly roasted, single origin',
+            },
+          });
+        }
+        if (lang === 'fr') {
+          return of({ someOtherKey: 'foo' });
+        }
+        // 'es' fails to load
+        return throwError(() => new Error('Language not found'));
+      });
 
       // Act
       const result = await service.getLanguageDetectionKeywords();
@@ -224,13 +210,11 @@ describe('AIImportExamplesService', () => {
           PROCESSING_METHODS: 'natural, WASHED, Honey',
         },
       };
-      mockTranslate.currentLoader.getTranslation.and.callFake(
-        (lang: string) => {
-          if (lang === 'en') return of(enTranslations);
-          if (lang === 'de') return of(deTranslations);
-          return of({});
-        },
-      );
+      loader.getTranslation.and.callFake((lang: string) => {
+        if (lang === 'en') return of(enTranslations);
+        if (lang === 'de') return of(deTranslations);
+        return of({});
+      });
 
       // Act
       const result = await service.getMergedExamples(['en', 'de']);
@@ -245,7 +229,7 @@ describe('AIImportExamplesService', () => {
 
     it('should return empty strings when no examples provided', async () => {
       // Arrange
-      mockTranslate.currentLoader.getTranslation.and.returnValue(of({}));
+      loader.getTranslation.and.returnValue(of({}));
 
       // Act
       const result = await service.getMergedExamples(['en']);

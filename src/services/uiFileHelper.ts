@@ -3,7 +3,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
 import { Platform } from '@ionic/angular';
 
-import { Capacitor, CapacitorException } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import {
   Directory,
   Encoding,

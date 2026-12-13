@@ -276,6 +276,7 @@ export class GreenBeanInformationComponent {
         question: deleteBeanQuestion(
           'DELETE_GREEN_BEAN_QUESTION',
           this.deleteCommands.beanBrewCounts('greenBean', uuid),
+          this.settingsStore.settings().language,
         ),
         track: () =>
           this.uiAnalytics.trackEvent(

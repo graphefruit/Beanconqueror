@@ -9,6 +9,7 @@ import { NEVER } from 'rxjs';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { MeticulousDevice } from '../../../../classes/preparationDevice/meticulous/meticulousDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
@@ -108,6 +109,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     setViewport: jasmine.Spy;
     setDark: jasmine.Spy;
     resize: jasmine.Spy;
+    setPaused: jasmine.Spy;
     destroy: jasmine.Spy;
   };
   let timerRunning: boolean;
@@ -204,6 +206,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
             getScale: () => undefined,
+            scaleTarget: () => '',
             getPressureDevice: () => undefined,
             getTemperatureDevice: () => undefined,
             attachOnEvent: () => NEVER,
@@ -221,6 +224,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       setViewport: spyOn(UplotRenderer.prototype, 'setViewport'),
       setDark: spyOn(UplotRenderer.prototype, 'setDark'),
       resize: spyOn(UplotRenderer.prototype, 'resize'),
+      setPaused: spyOn(UplotRenderer.prototype, 'setPaused'),
       destroy: spyOn(UplotRenderer.prototype, 'destroy'),
     };
 
@@ -368,7 +372,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       });
     });
 
-    it('starts weight and time from the last brews of the method', async () => {
+    it('starts the weight from the last brews of the method and the time from the setting', async () => {
       methodBrews = [30, 36, 40].map((time, index) => ({
         config: { unix_timestamp: index },
         brew_time: time,
@@ -377,7 +381,10 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
       await draw();
 
-      expect(lastViewport()).toEqual({ mode: 'grow', startSec: 40 });
+      expect(lastViewport()).toEqual({
+        mode: 'grow',
+        startSec: settings.graph_time.ESPRESSO.NORMAL_SCREEN,
+      });
       const mounted = port.mount.calls.mostRecent().args[1] as {
         axisSettings: Settings;
       };
@@ -630,6 +637,65 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       expect(port.resize).toHaveBeenCalledTimes(1);
     });
 
+    /** The pauses and resumptions the renderer of the form got. */
+    function formPauses(): unknown[][] {
+      const form = port.mount.calls
+        .all()
+        .find((call) => call.args[0] === plot)?.object;
+      return port.setPaused.calls
+        .all()
+        .filter((call) => call.object === form)
+        .map((call) => call.args as unknown[]);
+    }
+
+    it('pauses the hidden graph of the form while maximized and resumes it when closed', async () => {
+      await draw();
+      await component.showMaximized(host, 800, 400);
+      expect(formPauses().at(-1)).toEqual([true]);
+
+      component.closeMaximized();
+      expect(formPauses().at(-1)).toEqual([false]);
+    });
+
+    it('leaves the covered tiles of the form alone while maximized and brings them up to date when closed', async () => {
+      const pressure = document.createElement('span');
+      const temperature = document.createElement('span');
+      Object.assign(internals(), {
+        pressureEl: { nativeElement: pressure },
+        temperatureEl: { nativeElement: temperature },
+      });
+      await draw();
+      component.setActualPressureInformation(1);
+      await component.showMaximized(host, 800, 400);
+
+      component.setActualPressureInformation(8.5);
+      component.setActualTemperatureInformation(92);
+      component.setActualPressureInformation(9);
+      expect(pressure.textContent).toBe('1 bar');
+      expect(temperature.textContent).toBe('');
+
+      component.closeMaximized();
+      expect(pressure.textContent).toBe('9 bar');
+      expect(temperature.textContent).toBe('92 °C');
+    });
+
+    it('keeps the graph of the form drawing when the maximized graph does not come', async () => {
+      await draw();
+      port.mount.and.rejectWith(new Error('offline'));
+      await component.showMaximized(host, 800, 400);
+      expect(formPauses()).not.toContain([true]);
+
+      let loaded: () => void = () => undefined;
+      port.mount.and.returnValue(
+        new Promise<void>((resolve) => (loaded = resolve)),
+      );
+      const shown = component.showMaximized(host, 800, 400);
+      component.closeMaximized();
+      loaded();
+      await shown;
+      expect(formPauses()).not.toContain([true]);
+    });
+
     it('lets go of a graph closed before its library loaded', async () => {
       let loaded: () => void = () => undefined;
       await draw();
@@ -684,6 +750,23 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     expect(shown).toHaveBeenCalledTimes(1);
     expect(graph.style.display).toBe('none');
+  });
+
+  it('leaves the Sanremo YOU connection to the method, which may share it with the machine page', () => {
+    const disconnectSocket = jasmine.createSpy('disconnectSocket');
+    Object.assign(internals(), {
+      brewComponent: {
+        brewBrewingPreparationDeviceEl: {
+          preparationDeviceConnected: () => true,
+          getPreparationDeviceType: () => PreparationDeviceType.SANREMO_YOU,
+          preparationDevice: { disconnectSocket },
+        },
+      },
+    });
+
+    component.destroy();
+
+    expect(disconnectSocket).not.toHaveBeenCalled();
   });
 
   it('mounts the chart once and lets go of it when destroyed', async () => {

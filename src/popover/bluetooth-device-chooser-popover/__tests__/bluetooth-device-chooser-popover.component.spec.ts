@@ -195,7 +195,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
 
       expect(chooser.searchRunning()).toBeFalse();
       expect(announce).not.toHaveBeenCalledWith(
-        'text of NO_DEVICES_FOUND_PLEASE_TRY_AGAIN',
+        'text of BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT',
       );
       chooser.ngOnDestroy();
       await advance(8000);
@@ -309,7 +309,7 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
   });
 
   describe('no devices found', () => {
-    const NO_DEVICES = 'text of NO_DEVICES_FOUND_PLEASE_TRY_AGAIN';
+    const NO_DEVICES = 'text of BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT';
 
     it(
       'is announced when the search ends without a device',
@@ -676,13 +676,15 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     const fixture = await render(BluetoothTypes.SCALE);
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).not.toContain(
-      'NO_DEVICES_FOUND_PLEASE_TRY_AGAIN',
+      'BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT',
     );
 
     scan.complete();
     await fixture.whenStable();
 
-    expect(element.textContent).toContain('NO_DEVICES_FOUND_PLEASE_TRY_AGAIN');
+    expect(element.textContent).toContain(
+      'BLUETOOTH_DEVICE_CHOOSER.NO_DEVICES_FOUND_HINT',
+    );
     fixture.destroy();
   });
 
@@ -800,7 +802,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       fixture.componentInstance.deviceSelection.set('kitchen');
       await fixture.whenStable();
       expect(button().textContent?.trim()).toBe(
-        'BLUETOOTH_DEVICE_CHOOSER.SWITCH',
+        'BLUETOOTH_DEVICE_CHOOSER.SWITCH_DEVICE_BUTTON',
       );
 
       void fixture.componentInstance.connect();

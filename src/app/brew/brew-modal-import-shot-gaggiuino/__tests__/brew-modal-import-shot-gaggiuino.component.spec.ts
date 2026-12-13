@@ -9,7 +9,6 @@ import { ModalController, provideIonicAngular } from '@ionic/angular';
 
 import { provideTranslateService } from '@ngx-translate/core';
 
-import { GaggiuinoDevice } from '../../../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
 import { GraphDisplayCardComponent } from '../../../../components/graph-display-card/graph-display-card.component';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIHelper } from '../../../../services/uiHelper';

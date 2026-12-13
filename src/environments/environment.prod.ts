@@ -7,6 +7,5 @@ export const environment = {
   FEATURES_ACTIVE: {
     SANREMO_YOU: true,
     MOVE2: true,
-    SHOW_UNWRAPPED: false,
   },
 };

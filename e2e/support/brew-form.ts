@@ -37,17 +37,30 @@ export async function fillBrewField(
   await field.blur();
 }
 
+/** The vessel of the brew: one row, "Vessel, <name>, <weight>", that opens its chooser. */
+export function vesselField(page: Page): Locator {
+  return page.getByRole('button', { name: /^Vessel, / });
+}
+
 /** "Amount of water" carries the live brew ratio in its accessible name. */
 export const WATER = /^Amount of water/;
 /** For espresso methods the ratio moves to "Beverage quantity". */
 export const BEVERAGE = /^Beverage quantity/;
 
-export async function openAddBrew(page: Page): Promise<void> {
-  // Every tab page has its own add button; use the one on screen.
-  await page
+/**
+ * Every tab page has its own "Add brew". While the router still leaves the
+ * previous tab, both are on screen; tap once only one is left.
+ */
+export async function tapAddBrew(page: Page): Promise<void> {
+  const add = page
     .getByRole('button', { name: 'Add brew' })
-    .filter({ visible: true })
-    .click();
+    .filter({ visible: true });
+  await expect(add).toHaveCount(1);
+  await add.click();
+}
+
+export async function openAddBrew(page: Page): Promise<void> {
+  await tapAddBrew(page);
   // A trial click waits until the modal has finished sliding in.
   await page.getByRole('button', { name: 'Save' }).click({ trial: true });
   await expect(brewField(page, 'Creation Date')).toBeVisible();
@@ -84,10 +97,27 @@ export async function chooseInBrewSelect(
     await expect(radio).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 20_000 });
   await radio.click();
-  await page.getByRole('button', { name: 'Choose', exact: true }).click();
+  // The grinder chooser takes a row at once; the others wait for "Choose".
+  const choose = page.getByRole('button', { name: 'Choose', exact: true });
+  if (await choose.isVisible()) {
+    await choose.click();
+  }
   await expect(
     page.getByRole('button', { name: `${label}, ${option}` }),
   ).toBeVisible();
+  // While the chooser slides away it keeps the focus: what is typed into the
+  // form then is lost. Ionic slots the chooser into its dialog, so the dialog
+  // holds no radio to filter by, and the modal stays after the dialog role
+  // has left the accessibility tree: the wait is for the modal element.
+  await expect(
+    // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+    page.locator('ion-modal').filter({
+      has: page.getByRole('radio', {
+        name: new RegExp(`^${option}\\b`),
+        includeHidden: true,
+      }),
+    }),
+  ).toHaveCount(0);
 }
 
 /**
@@ -99,28 +129,6 @@ export async function chooseInBrewSelect(
  */
 export function topDialog(page: Page): Locator {
   return page.getByRole('dialog').last();
-}
-
-/**
- * The question to show the brew time. The web build counts a scale as
- * connected, so a brew form without the brew time asks it once.
- */
-export function timeParameterHint(page: Page): Locator {
-  return page.getByRole('alertdialog', { name: 'Show the brew time?' });
-}
-
-/** Opens the brew form without the brew time and answers its question. */
-export async function openAddBrewWithoutTime(
-  page: Page,
-  answer: 'Not now' | 'Show time',
-): Promise<void> {
-  await page
-    .getByRole('button', { name: 'Add brew' })
-    .filter({ visible: true })
-    .click();
-  await timeParameterHint(page).getByRole('button', { name: answer }).click();
-  await expect(timeParameterHint(page)).toHaveCount(0);
-  await expect(brewField(page, 'Creation Date')).toBeVisible();
 }
 
 /** The brew cards of the Brews tab (the page's main region). */
@@ -150,9 +158,11 @@ export async function addPreparationMethod(
   type: string,
 ): Promise<void> {
   await mainNavItem(page, 'Profile').click();
-  await page.getByRole('button', { name: /^Preparation methods/ }).click();
-  await page.getByRole('button', { name: 'Add preparation method' }).click();
+  await page.getByRole('button', { name: /^Preparations/ }).click();
+  await page.getByRole('button', { name: 'Add preparation' }).click();
   await page.getByRole('button', { name: type, exact: true }).click();
+  // The brew tests start from the fields of the template.
+  await page.getByRole('radio', { name: /^As template/ }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await showBrewsTab(page);
@@ -261,13 +271,14 @@ export async function showBrewsTab(page: Page): Promise<void> {
   ).toHaveCount(1);
 }
 
-/** Sets or clears a parameter checkbox; the label starts with the parameter name. */
+/** Sets or clears a parameter checkbox or switch; the label starts with the parameter name. */
 export async function setParameter(
   page: Page,
   name: string,
   checked: boolean,
+  role: 'checkbox' | 'switch' = 'checkbox',
 ): Promise<void> {
-  const box = page.getByRole('checkbox', {
+  const box = page.getByRole(role, {
     name: new RegExp(`^${escapeRegExp(name)}`),
   });
   // A click during the page transition can get lost; click until it sticks.

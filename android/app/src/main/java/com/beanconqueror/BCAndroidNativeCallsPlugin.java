@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
@@ -13,10 +14,14 @@ import android.provider.DocumentsContract;
 import android.util.Log;
 import android.view.View;
 import android.webkit.MimeTypeMap;
+import android.webkit.WebSettings;
 
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
 import androidx.documentfile.provider.DocumentFile;
+import androidx.webkit.ScriptHandler;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -27,6 +32,17 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import com.google.mlkit.genai.common.DownloadCallback;
+import com.google.mlkit.genai.common.FeatureStatus;
+import com.google.mlkit.genai.common.GenAiException;
+import com.google.mlkit.genai.prompt.Candidate;
+import com.google.mlkit.genai.prompt.Generation;
+import com.google.mlkit.genai.prompt.GenerateContentRequest;
+import com.google.mlkit.genai.prompt.GenerateContentResponse;
+import com.google.mlkit.genai.prompt.GenerativeModel;
+import com.google.mlkit.genai.prompt.SystemInstruction;
+import com.google.mlkit.genai.prompt.TextPart;
+import com.google.mlkit.genai.prompt.java.GenerativeModelFutures;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -42,11 +58,15 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @CapacitorPlugin(
   name = "BCAndroidNativeCalls",
@@ -58,6 +78,74 @@ import java.util.Set;
   })
 public class BCAndroidNativeCallsPlugin extends Plugin {
   private static final String TAG = BCAndroidNativeCallsPlugin.class.getSimpleName();
+  private GenerativeModel geminiNanoModel;
+
+  /** Null without document-start scripts: the WebView then keeps its own text zoom. */
+  private ScriptHandler textZoomScript;
+  private int textZoom;
+
+  /**
+   * The WebView's text zoom (the system font size) grows glyphs but not rem, em or container
+   * queries, so rem-sized layouts break at a large text size. Hand the zoom to the page as its
+   * root font size instead (see applyAndroidTextZoom). Runs before the app loads.
+   */
+  @Override
+  public void load() {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+      return;
+    }
+    textZoom = textZoomFor(getContext().getResources().getConfiguration().fontScale);
+    textZoomScript = addTextZoomScript(textZoom);
+    getBridge().getWebView().getSettings().setTextZoom(webViewTextZoom(true, textZoom));
+  }
+
+  /**
+   * The WebView takes the system font scale only once, when it is created. Since fontScale is in
+   * the activity's configChanges, the activity and its WebView stay, so pass a new size on: to the
+   * open page and to the script of the next load.
+   */
+  @Override
+  protected void handleOnConfigurationChanged(Configuration newConfig) {
+    int newTextZoom = textZoomFor(newConfig.fontScale);
+    WebSettings settings = getBridge().getWebView().getSettings();
+    int webViewZoom = webViewTextZoom(textZoomScript != null, newTextZoom);
+    if (settings.getTextZoom() != webViewZoom) {
+      settings.setTextZoom(webViewZoom);
+    }
+    if (textZoomScript == null || newTextZoom == textZoom) {
+      return;
+    }
+    textZoom = newTextZoom;
+    textZoomScript.remove();
+    textZoomScript = addTextZoomScript(textZoom);
+    getBridge().eval(textZoomJs(textZoom) + "window.dispatchEvent(new Event('bqandroidtextzoom'));",
+      null);
+  }
+
+  private ScriptHandler addTextZoomScript(int zoom) {
+    // Only the app's own origin, as Capacitor does for its script: other pages never learn the
+    // font size.
+    String appOrigin = Uri.parse(getBridge().getAppUrl())
+      .buildUpon().path(null).fragment(null).clearQuery().build().toString();
+    return WebViewCompat.addDocumentStartJavaScript(
+      getBridge().getWebView(), textZoomJs(zoom), Collections.singleton(appOrigin));
+  }
+
+  private static String textZoomJs(int zoom) {
+    return "window.bqAndroidTextZoom=" + zoom + ";";
+  }
+
+  static int textZoomFor(float fontScale) {
+    return Math.round(fontScale * 100);
+  }
+
+  /**
+   * Where the page takes the size as its root font size, a WebView zoom on top would apply it
+   * twice.
+   */
+  static int webViewTextZoom(boolean pageTakesSize, int textZoom) {
+    return pageTakesSize ? 100 : textZoom;
+  }
 
   @PluginMethod()
   public void pickDirectory(PluginCall call) {
@@ -566,5 +654,106 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
     while ((bytesRead = in.read(buffer)) != -1) {
       out.write(buffer, 0, bytesRead);
     }
+  }
+
+  private synchronized GenerativeModelFutures getGeminiNanoModel() {
+    if (geminiNanoModel == null) {
+      geminiNanoModel = Generation.INSTANCE.getClient();
+    }
+    return GenerativeModelFutures.from(geminiNanoModel);
+  }
+
+  @Override
+  protected void handleOnDestroy() {
+    if (geminiNanoModel != null) {
+      geminiNanoModel.close();
+    }
+    super.handleOnDestroy();
+  }
+
+  /** Raw threads: an exception escaping one would end the app, so each catches all. */
+  @PluginMethod
+  public void geminiNanoStatus(PluginCall call) {
+    new Thread(() -> {
+      String status = "unavailable";
+      try {
+        int featureStatus = getGeminiNanoModel().checkStatus().get(10, TimeUnit.SECONDS);
+        if (featureStatus == FeatureStatus.AVAILABLE) {
+          status = "available";
+        } else if (featureStatus == FeatureStatus.DOWNLOADING) {
+          status = "downloading";
+        } else if (featureStatus == FeatureStatus.DOWNLOADABLE) {
+          status = "downloadable";
+        }
+      } catch (Exception | LinkageError e) {
+        Log.e(TAG, "Error while checking Gemini Nano status.", e);
+      }
+      JSObject result = new JSObject();
+      result.put("status", status);
+      call.resolve(result);
+    }).start();
+  }
+
+  @PluginMethod
+  public void geminiNanoDownload(PluginCall call) {
+    try {
+      getGeminiNanoModel().download(new DownloadCallback() {
+        @Override
+        public void onDownloadFailed(GenAiException e) {
+          Log.e(TAG, "Gemini Nano download failed.", e);
+        }
+      });
+      call.resolve();
+    } catch (Exception | LinkageError e) {
+      Log.e(TAG, "Could not start the Gemini Nano download.", e);
+      call.reject("Could not start the Gemini Nano download: " + e);
+    }
+  }
+
+  @PluginMethod
+  public void geminiNanoGenerate(PluginCall call) {
+    String prompt = call.getString("prompt");
+    String instructions = call.getString("instructions");
+    long timeoutMs = call.getInt("timeoutMs", 15000);
+
+    if (prompt == null) {
+      call.reject("prompt was null");
+      return;
+    }
+
+    new Thread(() -> {
+      // One budget for the whole call, so it ends when the app stops waiting for it.
+      long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+      Future<GenerateContentResponse> response = null;
+      try {
+        GenerativeModelFutures model = getGeminiNanoModel();
+        TextPart promptPart = new TextPart(prompt);
+        GenerateContentRequest.Builder builder;
+        if (instructions == null) {
+          builder = new GenerateContentRequest.Builder(promptPart);
+        } else if (model.isSystemPromptAvailable().get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) {
+          builder = new GenerateContentRequest.Builder(new SystemInstruction(instructions), promptPart);
+        } else {
+          builder = new GenerateContentRequest.Builder(new TextPart(instructions + "\n\n" + prompt));
+        }
+        builder.setTemperature(0.1f);
+        builder.setMaxOutputTokens(512);
+
+        response = model.generateContent(builder.build());
+        List<Candidate> candidates = response.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS).getCandidates();
+        JSObject result = new JSObject();
+        result.put("text", candidates.isEmpty() ? "" : candidates.get(0).getText());
+        call.resolve(result);
+      } catch (TimeoutException e) {
+        // Frees AICore for the next prompt instead of letting it queue behind this one.
+        if (response != null) {
+          response.cancel(true);
+        }
+        call.reject("Gemini Nano did not answer in time", "TIMEOUT");
+      } catch (Exception | LinkageError e) {
+        Log.e(TAG, "Error while generating with Gemini Nano.", e);
+        call.reject("An error occurred while generating: " + e);
+      }
+    }).start();
   }
 }

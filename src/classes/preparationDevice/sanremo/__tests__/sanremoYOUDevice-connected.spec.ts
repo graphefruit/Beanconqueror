@@ -57,4 +57,25 @@ describe('SanremoYOUDevice connection check', () => {
       'connection refused',
     );
   });
+
+  it('detects the custom firmware from the keyTea tag of the runtime', async () => {
+    fetch.and.callFake(() =>
+      Promise.resolve(
+        Response.json({ status: 1, doses: { keyTea: 10924 } }, { status: 200 }),
+      ),
+    );
+    expect(device.isYoumodDetected()).toBeFalse();
+    await device.deviceConnected();
+    expect(device.isYoumodDetected()).toBeTrue();
+  });
+
+  it('keeps the standard firmware for a tea dose in the runtime', async () => {
+    fetch.and.callFake(() =>
+      Promise.resolve(
+        Response.json({ status: 1, doses: { keyTea: 40 } }, { status: 200 }),
+      ),
+    );
+    await device.deviceConnected();
+    expect(device.isYoumodDetected()).toBeFalse();
+  });
 });

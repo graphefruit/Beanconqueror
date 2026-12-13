@@ -1,4 +1,9 @@
-import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
+import {
+  IGrindScale,
+  IMill,
+  IMillBurr,
+  ISpeedRange,
+} from '../../interfaces/mill/iMill';
 import { Config } from '../objectConfig/objectConfig';
 
 export class Mill implements IMill {
@@ -12,7 +17,8 @@ export class Mill implements IMill {
   // Only set when stored, so older grinders keep none.
   declare public model?: string;
   declare public grind_scale?: IGrindScale;
-  declare public speed_range?: { min: number; max: number; step: number };
+  declare public speed_range?: ISpeedRange;
+  declare public burrs?: IMillBurr[];
   declare public bluetooth?: boolean;
 
   constructor() {

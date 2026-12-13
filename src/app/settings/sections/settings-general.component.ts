@@ -44,8 +44,13 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
+import { startupViewOptions } from '../../../stores/baristamode/barista-rules';
+import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { LANGUAGES } from '../../../stores/profile-hub-rules';
-import { SettingsGroup } from '../../../stores/settings/settings-registry';
+import {
+  SettingsGroup,
+  WEBHOOK_PATH,
+} from '../../../stores/settings/settings-registry';
 import { SettingsPatch } from '../../../stores/settings/settings-rules';
 import {
   offStepperPatch,
@@ -62,7 +67,6 @@ import { SettingsEditor } from '../settings-editor';
 import { RatingScaleComponent } from './rating-scale.component';
 import { SettingsAiComponent } from './settings-ai.component';
 import { SettingsVisualizerComponent } from './settings-visualizer.component';
-import { SettingsWebhookComponent } from './settings-webhook.component';
 
 const DATE_FORMATS: readonly ChoiceOption<string>[] = [
   'DD.MM.YYYY',
@@ -72,13 +76,6 @@ const DATE_FORMATS: readonly ChoiceOption<string>[] = [
   'YYYY-MM-DD',
   'YYYY/MM/DD',
 ].map((format) => ({ value: format, label: format }));
-
-const STARTUP_VIEWS: readonly ChoiceOption<STARTUP_VIEW_ENUM>[] = [
-  { value: STARTUP_VIEW_ENUM.HOME_PAGE, label: 'NAV_HOME' },
-  { value: STARTUP_VIEW_ENUM.BREW_PAGE, label: 'NAV_BREWS' },
-  { value: STARTUP_VIEW_ENUM.ADD_BREW, label: 'ADD_BREW' },
-  { value: STARTUP_VIEW_ENUM.BEANS_PAGE, label: 'NAV_BEANS' },
-];
 
 const THEMES: readonly ChoiceOption<THEME_MODE_ENUM>[] = [
   { value: THEME_MODE_ENUM.LIGHT, label: 'SETTINGS_THEME.LIGHT' },
@@ -138,7 +135,6 @@ export type GeneralSettingsGroup = Exclude<SettingsGroup, 'geraete' | 'info'>;
     SectionTitleComponent,
     SettingsVisualizerComponent,
     SettingsAiComponent,
-    SettingsWebhookComponent,
     ControlDescriptionDirective,
     IonList,
     IonItem,
@@ -173,7 +169,17 @@ export class SettingsGeneralComponent {
   protected readonly announce = announceStep();
   protected readonly offPatch = offStepperPatch;
   protected readonly themes = THEMES;
+  protected readonly webhookPath = WEBHOOK_PATH;
+  protected readonly webhookState = computed(() =>
+    this.settings().brew_by_weight_webhook.active
+      ? 'MILL_DETAIL_ON'
+      : 'MILL_DETAIL_OFF',
+  );
 
+  private readonly preparations = inject(PreparationStore).entries;
+  private readonly startupViews = computed(() =>
+    startupViewOptions(this.preparations(), this.settings().startup_view),
+  );
   private readonly languages: readonly ChoiceOption<string>[] = LANGUAGES.map(
     ({ code, key }) => ({ value: code, label: key }),
   );
@@ -185,31 +191,31 @@ export class SettingsGeneralComponent {
       PlainChoice,
       {
         titleKey: string;
-        options: readonly ChoiceOption<string>[];
+        options: () => readonly ChoiceOption<string>[];
         patch: (value: string) => SettingsPatch;
       }
     >
   > = {
     dateFormat: {
       titleKey: 'PAGE_SETTINGS_DATE_FORMAT',
-      options: DATE_FORMATS,
+      options: () => DATE_FORMATS,
       patch: (date_format) => ({ date_format }),
     },
     startupView: {
       titleKey: 'PAGE_SETTINGS_STARTUP_VIEW',
-      options: STARTUP_VIEWS,
+      options: () => this.startupViews(),
       patch: (view) => ({ startup_view: view as STARTUP_VIEW_ENUM }),
     },
     imageType: {
       titleKey: 'SETTINGS_ROW.BREW_CARD_IMAGE',
-      options: IMAGE_TYPES,
+      options: () => IMAGE_TYPES,
       patch: (type) => ({
         brew_display_image_type: type as BREW_DISPLAY_IMAGE_TYPE,
       }),
     },
     currency: {
       titleKey: 'PAGE_SETTINGS_CURRENCY',
-      options: this.currencies,
+      options: () => this.currencies,
       patch: (currency) => ({ currency }),
     },
   };
@@ -219,7 +225,7 @@ export class SettingsGeneralComponent {
     const settings = this.settings();
     return {
       language: choiceLabel(this.languages, settings.language),
-      startupView: choiceLabel(STARTUP_VIEWS, settings.startup_view),
+      startupView: choiceLabel(this.startupViews(), settings.startup_view),
       imageType: choiceLabel(IMAGE_TYPES, settings.brew_display_image_type),
       currency: choiceLabel(this.currencies, settings.currency),
       timeDecimals: TIME_DECIMAL_KEYS[timeDecimalsOf(settings)],
@@ -248,7 +254,7 @@ export class SettingsGeneralComponent {
     }[choice];
     const value = await this.openChoice(
       this.translate.instant(titleKey),
-      options,
+      options(),
       current,
     );
     if (value !== undefined && value !== current) {

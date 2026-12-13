@@ -10,6 +10,7 @@ import {
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { CoveredText } from '../covered-text';
 
 describe('BrewBrewingGraphComponent spoken scale weight', () => {
   let component: BrewBrewingGraphComponent;
@@ -43,6 +44,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       {
         textToSpeech,
         bleManager,
+        formText: new CoveredText(),
         flowProfileShown: signal(false),
         brewComponent: {
           timer: {

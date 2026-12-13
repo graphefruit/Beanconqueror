@@ -9,7 +9,7 @@
 <ion-content>
   <div class="filter">
     <ion-segment [value]="filter()" (ionChange)="choose($any($event.detail.value))">
-      <ion-segment-button value="all"><ion-label>{{ 'INFO_HELP.LOG_FILTER_ALL' | translate }}</ion-label></ion-segment-button>
+      <ion-segment-button value="all"><ion-label>{{ 'INFO_HELP.LOG_FILTER_ALL_ENTRIES' | translate }}</ion-label></ion-segment-button>
       <ion-segment-button value="errors"><ion-label>{{ 'INFO_HELP.LOG_FILTER_ERRORS' | translate }}</ion-label></ion-segment-button>
     </ion-segment>
   </div>

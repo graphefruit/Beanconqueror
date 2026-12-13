@@ -215,16 +215,21 @@ describe('readers of brews with more than one bean', () => {
 
     it('asks with both numbers when brews keep their other beans', () => {
       expect(
-        deleteBeanQuestion('DELETE_BEAN_QUESTION', { deleted: 1, kept: 1 }),
+        deleteBeanQuestion(
+          'DELETE_BEAN_QUESTION',
+          { deleted: 1, kept: 1 },
+          'en',
+        ),
       ).toEqual([
         { key: 'DELETE_BEAN_QUESTION_ONE', params: { count: 1 } },
         { key: 'DELETE_BEAN_KEEPS_BREWS_ONE', params: { count: 1 } },
       ]);
       expect(
-        deleteBeanQuestion('DELETE_GREEN_BEAN_QUESTION', {
-          deleted: 0,
-          kept: 2,
-        }),
+        deleteBeanQuestion(
+          'DELETE_GREEN_BEAN_QUESTION',
+          { deleted: 0, kept: 2 },
+          'en',
+        ),
       ).toEqual([
         { key: 'DELETE_GREEN_BEAN_QUESTION_NONE', params: { count: 0 } },
         { key: 'DELETE_BEAN_KEEPS_BREWS_OTHER', params: { count: 2 } },
@@ -246,7 +251,11 @@ describe('readers of brews with more than one bean', () => {
 
     it('asks as before when no brew keeps other beans', () => {
       expect(
-        deleteBeanQuestion('DELETE_BEAN_QUESTION', { deleted: 3, kept: 0 }),
+        deleteBeanQuestion(
+          'DELETE_BEAN_QUESTION',
+          { deleted: 3, kept: 0 },
+          'en',
+        ),
       ).toEqual([{ key: 'DELETE_BEAN_QUESTION_OTHER', params: { count: 3 } }]);
     });
   });

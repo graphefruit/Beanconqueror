@@ -9,6 +9,7 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import type { IHandoffEnvelope } from '../../../interfaces/brew/IHandoff';
+import { hasLegacyVessel } from '../../../stores/vessels/vessel-migration-rules';
 import { decodeHandoffPayload } from '../../intentHandler/brew-handoff.decoder';
 import { UIAlert } from '../../uiAlert';
 import { UIBeanStorage } from '../../uiBeanStorage';
@@ -377,6 +378,13 @@ describe('BrewImportService', () => {
     expect(result.brew.coffee_blooming_time).toBe(35);
     expect(result.brew.note).toBe('A completed brew');
     expect(result.brew.config.unix_timestamp).toBe(1789907696);
+  });
+
+  it('gives the brew no vessel: a shared brew carries none', () => {
+    const { brew } = service.build(envelope());
+
+    expect(brew.vessel).toBe('');
+    expect(hasLegacyVessel(JSON.parse(JSON.stringify(brew)))).toBeFalse();
   });
 
   it('carries a rating across and leaves an unrated brew at zero', () => {
@@ -1164,6 +1172,60 @@ describe('BrewImportService', () => {
     expect(result.brew.note).toContain('Any grinder');
     expect(result.brew.note).toContain('Grinder not linked');
     expect(millStorage.add.calls.count()).toBe(0);
+  });
+
+  it('takes a merged grinder by its name to the grinder it went to, with its burrs', () => {
+    const target = entry(new Mill(), 'DF64 Gen 2', 'mill-df64');
+    target.burrs = [
+      {
+        config: { uuid: 'mill-df64', unix_timestamp: 1 },
+        name: 'Original',
+        archived: false,
+      },
+      {
+        config: { uuid: 'mill-ssp', unix_timestamp: 1 },
+        name: 'SSP',
+        archived: false,
+      },
+    ] as Mill['burrs'];
+    const merged = entry(new Mill(), 'Any grinder', 'mill-ssp');
+    merged.finished = true;
+    mills = [target, merged];
+
+    const result = service.build(envelope());
+
+    expect(result.brew.mill).toBe('mill-df64');
+    expect(result.brew.mill_burr).toBe('mill-ssp');
+    expect(result.brew.note).not.toContain('Grinder');
+    expect(service.canCreateMillFromHandoff(envelope())).toBeFalse();
+  });
+
+  it('prefers the merged grinder of that exact name over a longer active name', () => {
+    // "Any grinder" was merged into "Any grinder Studio"; the widened model
+    // search would find the target, but only with its built-in burrs.
+    const target = entry(new Mill(), 'Any grinder Studio', 'mill-studio');
+    target.burrs = [
+      {
+        config: { uuid: 'mill-studio', unix_timestamp: 1 },
+        name: 'Original',
+        archived: false,
+      },
+      {
+        config: { uuid: 'mill-any', unix_timestamp: 1 },
+        name: 'Any',
+        archived: false,
+        grind_scale: { kind: 'text' },
+      },
+    ] as Mill['burrs'];
+    const merged = entry(new Mill(), 'Any grinder', 'mill-any');
+    merged.finished = true;
+    mills = [target, merged];
+
+    const result = service.build(envelope());
+
+    expect(result.brew.mill).toBe('mill-studio');
+    expect(result.brew.mill_burr).toBe('mill-any');
+    expect(result.brew.note).not.toContain('Grinder');
   });
 
   it('links a grinder the user named with the model, from a maker-only hint', () => {

@@ -16,7 +16,7 @@ import {
 import { defineCustomElement as defineCheckbox } from '@ionic/core/components/ion-checkbox.js';
 import { defineCustomElement as defineToggle } from '@ionic/core/components/ion-toggle.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { NEVER, of } from 'rxjs';
 
 import en from '../../../assets/i18n/en.json';
@@ -123,8 +123,8 @@ describe('SettingsGroupPage rendered', () => {
     db = new MemoryDatabase();
     db.values.set('SETTINGS', [JSON.parse(JSON.stringify(new Settings()))]);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         ...db
           .providers()
           .filter(
@@ -213,10 +213,10 @@ describe('SettingsGroupPage rendered', () => {
     ],
     daten: ['SETTINGS_SECTION.STORAGE'],
     allgemein: [
-      'SETTINGS_SECTION.YOU',
+      'SETTINGS_SECTION.YOU_PERSONAL_DETAILS',
       'SETTINGS_SECTION.LANGUAGE',
-      'SETTINGS_SECTION.START',
-      'SETTINGS_SECTION.SECTIONS',
+      'SETTINGS_SECTION.START_SCREEN',
+      'SETTINGS_SECTION.APP_SECTIONS',
       'PAGE_SETTINGS_MANAGE_ARCHIVE',
       'PAGE_SETTINGS_MANAGE_STATISTICS',
     ],
@@ -230,7 +230,6 @@ describe('SettingsGroupPage rendered', () => {
       'SETTINGS_SECTION.LEAVES_DEVICE',
       'PAGE_SETTINGS_VISUALIZER_SECTION',
       'AI_PROVIDER_SETTINGS_TITLE',
-      'PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION',
       'SETTINGS_SECTION.STAYS_ON_DEVICE',
     ],
   };
