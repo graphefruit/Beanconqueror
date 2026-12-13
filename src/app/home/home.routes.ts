@@ -19,10 +19,12 @@ const statisticCustomize = () =>
   import('../statistic/customize/statistic-customize.page');
 const fields = () => import('../fields/fields.routes');
 
-/** The former parameter pages lead to Profile › Fields. */
+/** The former parameter pages and list gears lead to Profile › Fields. */
 const formerFields: Routes = [
   'brews/brew-parameter',
   'beans/bean-parameter',
+  'brews/fields',
+  'beans/fields',
   'profile/brew-parameter',
   'profile/bean-parameter',
 ].flatMap((path) =>
@@ -108,14 +110,6 @@ export const routes: Routes = [
   // A page lives in the stack of the tab it is opened from, so the tab bar
   // stays, that tab stays selected and back returns to where it was opened.
   ...statisticRoutes('dashboard'),
-  {
-    path: 'brews/fields',
-    loadChildren: fields,
-  },
-  {
-    path: 'beans/fields',
-    loadChildren: fields,
-  },
   {
     path: 'profile/preparations',
     loadComponent: () => import('../preparation/preparation.page'),

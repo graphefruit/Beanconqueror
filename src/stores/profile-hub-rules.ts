@@ -118,6 +118,14 @@ export function countLine(
   return count === 0 ? undefined : plural(`${prefix}_COUNT`, count, language);
 }
 
+/** The fields a brew and a bean record, for every method and the beans. */
+export const FIELDS: HubEntry = {
+  link: '/home/profile/fields',
+  icon: 'list-outline',
+  title: 'FIELDS_TITLE',
+  description: 'PROFILE_HUB.FIELDS_DESCRIPTION',
+};
+
 export const BARISTA_MODE: HubEntry = {
   link: '/baristamode',
   icon: 'beanconqueror-preparation-sanremo-you',

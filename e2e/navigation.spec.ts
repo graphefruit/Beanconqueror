@@ -7,7 +7,6 @@ import { startWithSkippedFirstRun } from './support/first-run';
 import type { NativeBoundary } from './support/native';
 import { openFromProfile } from './support/profile';
 import { chooseLanguage, settingSwitch } from './support/settings';
-import { mainTabName } from './support/texts';
 
 /**
  * The tab bar holds Home, Brews, Beans and Profile. Preparation methods,
@@ -588,22 +587,6 @@ test.describe('the Android back key', () => {
     await expect(page).toHaveURL(/\/home\/profile\/fields$/);
     await pressHardwareBack(page);
     await expect(page).toHaveURL(/\/home\/profile$/);
-    expect(await minimizeCalls(native)).toEqual([]);
-  });
-
-  test('returns from the gear on Beans to the bean list', async ({
-    page,
-    native,
-  }) => {
-    await page.getByRole('tab', { name: mainTabName('Beans') }).click();
-    await page
-      .getByRole('banner')
-      .getByRole('link', { name: 'Fields', exact: true })
-      .filter({ visible: true })
-      .click();
-    await expect(page).toHaveURL(/\/home\/beans\/fields$/);
-    await pressHardwareBack(page);
-    await expect(page).toHaveURL(/\/home\/beans$/);
     expect(await minimizeCalls(native)).toEqual([]);
   });
 

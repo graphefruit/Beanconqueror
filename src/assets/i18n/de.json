@@ -3783,6 +3783,7 @@
         "NUMERIC_KEYBOARD_SYNONYMS": "Zahlentastatur, Ziffern"
     },
     "PROFILE_HUB": {
+        "FIELDS_DESCRIPTION": "Was eine Brühung und eine Bohne erfassen",
         "SEARCH": "Einstellungen durchsuchen",
         "INSIGHTS": "Auswerten",
         "GREEN_BEANS": "Rohkaffee",

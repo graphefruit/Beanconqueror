@@ -44,7 +44,8 @@ async function openBeanFields(
   entry: 'In the form' | 'On the card',
 ): Promise<void> {
   await openFromProfile(page, 'Bean fields');
-  await expect(page).toHaveURL(/\/home\/profile\/fields$/);
+  // The way from the beans opens the page at their fields.
+  await expect(page).toHaveURL(/\/home\/profile\/fields\?focus=fields\.beans$/);
   await page.getByRole('button', { name: new RegExp(`^${entry}`) }).click();
   await expect(page.getByRole('switch').first()).toBeVisible();
 }
@@ -148,13 +149,9 @@ test('the bean card shows only the values chosen for it @date', async ({
     /, Bean age 10 Days$/,
   );
 
-  // The gear of the bean list leads to the fields as well.
-  await page
-    .getByRole('banner')
-    .getByRole('link', { name: 'Fields', exact: true })
-    .filter({ visible: true })
-    .click();
-  await expect(page).toHaveURL(/\/home\/beans\/fields$/);
+  // The entry of the profile leads to the fields as well.
+  await openFromProfile(page, 'Fields');
+  await expect(page).toHaveURL(/\/home\/profile\/fields$/);
   await page.getByRole('button', { name: /^On the card/ }).click();
   await field(page, 'Bean age').click();
   // Off, it goes to the values never on the card, which are collapsed; the

@@ -3,9 +3,9 @@ import { writeFileSync } from 'node:fs';
 import type { Page, TestInfo } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { openBeansTab } from '../support/beans';
 import { SKIPPED_FIRST_RUN_DATA } from '../support/first-run';
 import { waitForAnimations } from '../support/layout';
+import { openFromProfile } from '../support/profile';
 import { seedDatabase } from '../support/seed';
 import { compare } from './compare';
 import { conceptFile, measure, openFrame, type Targets } from './measure';
@@ -70,13 +70,8 @@ test('bean card fields against the concept frames', async ({
     SETTINGS: [{ ...SKIPPED_FIRST_RUN_DATA.SETTINGS[0], theme_mode: 'DEVICE' }],
   });
   await page.goto('/');
-  // The gear of the bean list: the same way on phones and on the tablet.
-  await openBeansTab(page);
-  await page
-    .getByRole('banner')
-    .getByRole('link', { name: 'Fields', exact: true })
-    .filter({ visible: true })
-    .click();
+  // The entry of the profile: the same way on phones and on the tablet.
+  await openFromProfile(page, 'Fields');
   await page.getByRole('button', { name: /^On the card/ }).click();
   const dark = testInfo.project.use.colorScheme === 'dark';
   await expect(page.locator('html')).toHaveClass(

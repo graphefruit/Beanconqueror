@@ -34,6 +34,7 @@ import { fieldsOverview } from '../../stores/preparations/fields-overview-rules'
 import { preparationPicture } from '../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { focusOnEnter } from '../settings/group/focus-on-enter';
 import { SectionTitleComponent } from '../settings/group/section-title.component';
 
 /**
@@ -41,7 +42,8 @@ import { SectionTitleComponent } from '../settings/group/section-title.component
  * template, the template, which every method without its own follows, and
  * the fields of a bean in its form and on its card. A method opens its
  * fields in the same dialog as from its page; the other pages open in the
- * stack of the tab the page is in.
+ * stack of the tab the page is in. A way from the beans opens it at their
+ * fields.
  */
 @Component({
   selector: 'app-fields-page',
@@ -108,6 +110,12 @@ export class FieldsPage {
       state: this.count(setting),
     })),
   );
+
+  private readonly focusTarget = focusOnEnter();
+
+  public ionViewDidEnter(): Promise<void> {
+    return this.focusTarget();
+  }
 
   protected go(page: string): void {
     void this.router.navigate([page], { relativeTo: this.route });
