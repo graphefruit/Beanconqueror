@@ -23,14 +23,7 @@ import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-/** A curve of the live graph as the sheet lists it. */
-export interface LiveCurve {
-  /** The key `toggleChartLines` takes. */
-  readonly key: string;
-  readonly name: string;
-  readonly color: string | undefined;
-  readonly visible: boolean;
-}
+import type { LiveCurve } from '../../../components/brews/brew-brewing-graph/live-series-state';
 
 /** What the sheet "View" shows and changes in the live view. */
 export interface LiveViewControls {

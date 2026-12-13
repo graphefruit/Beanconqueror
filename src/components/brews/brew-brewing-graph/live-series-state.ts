@@ -79,6 +79,30 @@ export function liveSeriesState(
   return { ...state, custom };
 }
 
+/** A curve of the live graph as the sheet "View" lists it. */
+export interface LiveCurve {
+  /** The key `toggleChartLines` takes. */
+  readonly key: string;
+  readonly name: string;
+  readonly color: string | undefined;
+  readonly visible: boolean;
+}
+
+/** The curves the graph has chips for, the fixed series before the custom metrics. */
+export function liveCurves(state: LiveSeriesState): LiveCurve[] {
+  const fixed = Object.keys(LIVE_SERIES_IDS).map(
+    (key) => [key, state[key as ToggleKey]] as const,
+  );
+  return [...fixed, ...Object.entries(state.custom)]
+    .filter(([, chip]) => !!chip?.name)
+    .map(([key, chip]) => ({
+      key,
+      name: chip.name,
+      color: chip.color,
+      visible: chip.visible,
+    }));
+}
+
 /** Series the brew form starts with hidden, per settings.graph of its preparation style. */
 export function initiallyHidden(
   defs: readonly SeriesDef[],

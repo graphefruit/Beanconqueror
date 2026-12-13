@@ -42,7 +42,10 @@ import { sleep } from '../../../classes/devices';
 import { PressureDevice } from '../../../classes/devices/pressureBluetoothDevice';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
-import { LIVE_SERIES_IDS } from '../../../components/brews/brew-brewing-graph/live-series-state';
+import {
+  LiveCurve,
+  liveCurves,
+} from '../../../components/brews/brew-brewing-graph/live-series-state';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import type { Box } from '../../../components/brews/graph/brew-chart-port';
 import { GraphMarkButtonComponent } from '../../../components/brews/graph/graph-mark-button/graph-mark-button.component';
@@ -71,7 +74,6 @@ import { openMachineSheet } from '../../preparation/machine/machine-sheet';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import {
-  LiveCurve,
   LiveViewControls,
   LiveViewSheetComponent,
 } from './live-view-sheet.component';
@@ -264,20 +266,7 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   /** The curves of the sheet "View", as the graph has them. */
   private readonly curves = computed<LiveCurve[]>(() => {
     const series = this.brewComponent?.graph()?.seriesState();
-    if (!series) {
-      return [];
-    }
-    const fixed = Object.keys(LIVE_SERIES_IDS).map(
-      (key) => [key, series[key as keyof typeof LIVE_SERIES_IDS]] as const,
-    );
-    return [...fixed, ...Object.entries(series.custom)]
-      .filter(([, chip]) => !!chip?.name)
-      .map(([key, chip]) => ({
-        key,
-        name: chip.name,
-        color: chip.color,
-        visible: chip.visible,
-      }));
+    return series ? liveCurves(series) : [];
   });
 
   constructor() {

@@ -13,6 +13,7 @@ import {
 import {
   awaitedLiveSeries,
   initiallyHidden,
+  liveCurves,
   liveSeriesId,
   liveSeriesState,
   liveViewport,
@@ -91,6 +92,120 @@ describe('liveSeriesState', () => {
       liveSeriesState(fixed('reference', 'weight'), new Set(), false),
     ).toEqual({ custom: {} });
     expect(liveSeriesState([], new Set(), false)).toEqual({ custom: {} });
+  });
+});
+
+describe('liveCurves', () => {
+  const curves = (defs: SeriesDef[], hidden: SeriesId[] = []) =>
+    liveCurves(liveSeriesState(defs, new Set(hidden), false));
+
+  it('lists the water of a GaggiMate', () => {
+    expect(
+      curves(fixed('live', 'pressure', 'temperature', 'waterDispensed')),
+    ).toEqual([
+      {
+        key: 'pressure',
+        name: 't(BREW_PRESSURE_FLOW)',
+        color: DEFAULT_GRAPH_COLORS.pressure.active.light,
+        visible: true,
+      },
+      {
+        key: 'temperature',
+        name: 't(BREW_TEMPERATURE_REALTIME)',
+        color: DEFAULT_GRAPH_COLORS.temperature.active.light,
+        visible: true,
+      },
+      {
+        key: 'waterDispensed',
+        name: 't(BREW_FLOW_WATER_DISPENSED_VOLUME)',
+        color: DEFAULT_GRAPH_COLORS.waterDispensed.active.light,
+        visible: true,
+      },
+    ]);
+  });
+
+  it('lists the water and its flow of a Sanremo YOU', () => {
+    const keys = curves(
+      fixed(
+        'live',
+        'pressure',
+        'temperature',
+        'waterDispensed',
+        'waterDispensedFlowSecond',
+      ),
+    ).map((curve) => curve.key);
+
+    expect(keys).toEqual([
+      'pressure',
+      'temperature',
+      'waterDispensed',
+      'waterDispensedFlowSecond',
+    ]);
+  });
+
+  it('lists the weight, flow and pressure of a Meticulous', () => {
+    const keys = curves(
+      fixed('live', 'weight', 'flowPerSecond', 'realtimeFlow', 'pressure'),
+    ).map((curve) => curve.key);
+
+    expect(keys).toEqual(['weight', 'calc_flow', 'realtime_flow', 'pressure']);
+  });
+
+  it('lists the second weight and its flow, hidden ones included', () => {
+    const list = curves(
+      fixed('live', 'weight', 'weightSecond', 'realtimeFlowSecond'),
+      ['weightSecond'],
+    );
+
+    expect(list.map(({ key, visible }) => ({ key, visible }))).toEqual([
+      { key: 'weight', visible: true },
+      { key: 'weightSecond', visible: false },
+      { key: 'realtimeFlowSecond', visible: true },
+    ]);
+  });
+
+  it('puts the custom metrics after the fixed series, also one with a fixed key', () => {
+    const list = curves(
+      [
+        custom('live', 'boiler'),
+        custom('live', 'waterDispensed'),
+        ...fixed('live', 'waterDispensed', 'weight'),
+      ],
+      ['custom:waterDispensed'],
+    );
+
+    expect(list).toEqual([
+      {
+        key: 'weight',
+        name: 't(BREW_FLOW_WEIGHT)',
+        color: DEFAULT_GRAPH_COLORS.weight.active.light,
+        visible: true,
+      },
+      {
+        key: 'waterDispensed',
+        name: 't(BREW_FLOW_WATER_DISPENSED_VOLUME)',
+        color: DEFAULT_GRAPH_COLORS.waterDispensed.active.light,
+        visible: true,
+      },
+      { key: 'boiler', name: 't(boiler)', color: '#010101', visible: true },
+      {
+        key: 'waterDispensed',
+        name: 't(waterDispensed)',
+        color: '#010101',
+        visible: false,
+      },
+    ]);
+  });
+
+  it('leaves out series without a definition, references and nameless chips', () => {
+    expect(curves([])).toEqual([]);
+    expect(curves(fixed('reference', 'weight', 'pressure'))).toEqual([]);
+    expect(
+      liveCurves({
+        weight: { visible: true, color: '#000', name: undefined },
+        custom: { boiler: { visible: true, color: '#000', name: '' } },
+      }),
+    ).toEqual([]);
   });
 });
 

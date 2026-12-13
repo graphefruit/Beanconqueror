@@ -3,8 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 
+import type { LiveCurve } from '../../../../components/brews/brew-brewing-graph/live-series-state';
 import {
-  LiveCurve,
   LiveViewControls,
   LiveViewSheetComponent,
 } from '../live-view-sheet.component';
