@@ -25,6 +25,10 @@
         <!-- Fixed in the form: said in words, not as a switch that cannot move. -->
         <div class="fixed">
           <span class="label">{{ 'PREPARATION_FIELD_IN_FORM' | translate }}</span>&ngsp;<span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
+          @if (row().preset || row().repeat) {
+            <!-- Switches below a field that cannot be hidden: says what they still do. -->
+            &ngsp;<span class="sub">{{ 'PREPARATION_FIELD_ALWAYS_HINT' | translate }}</span>
+          }
         </div>
       } @else {
         <ion-toggle

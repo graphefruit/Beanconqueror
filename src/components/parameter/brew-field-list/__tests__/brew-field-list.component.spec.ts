@@ -135,17 +135,18 @@ describe('BrewFieldListComponent', () => {
     ).toBe('true');
   });
 
-  it('tells in the row what is preset and on the card, and in its name', async () => {
+  it('tells in the row what is preset, on the card and repeated, and in its name', async () => {
     const preparation = method();
     preparation.manage_parameters.set_last_coffee_brew = true;
+    preparation.repeat_coffee_parameters.repeat_coffee_active = true;
     const grind = items(await render(preparation))[1];
 
     expect(grind.querySelector('.hint')?.textContent?.trim()).toBe(
-      'vorbelegt · auf der Karte',
+      'vorbelegt · auf der Karte · beim Wiederholen',
     );
     const open = grind.querySelector('button.open');
     expect(open?.getAttribute('aria-label')).toBe(
-      'Mahlgrad, vorbelegt, auf der Karte',
+      'Mahlgrad, vorbelegt, auf der Karte, beim Wiederholen',
     );
     expect(open?.getAttribute('aria-haspopup')).toBe('dialog');
   });

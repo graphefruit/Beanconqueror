@@ -154,6 +154,28 @@ describe('brew order', () => {
       expect(grind().preset).toBeUndefined();
     });
 
+    it('tells a field repeated only while repeating is on and the field is in the form, like preset and card', () => {
+      const preparation = method();
+      preparation.repeat_coffee_parameters.grind_size = true;
+      const grind = () =>
+        brewFieldRows(preparation, false).find(
+          (row) => row.key === 'grind_size',
+        );
+
+      preparation.repeat_coffee_parameters.repeat_coffee_active = false;
+      expect(grind().repeated).toBeFalse();
+
+      preparation.repeat_coffee_parameters.repeat_coffee_active = true;
+      expect(grind().repeated).toBeTrue();
+
+      preparation.repeat_coffee_parameters.grind_size = false;
+      expect(grind().repeated).toBeFalse();
+
+      preparation.repeat_coffee_parameters.grind_size = true;
+      preparation.manage_parameters.grind_size = false;
+      expect(grind().repeated).toBeFalse();
+    });
+
     it('offers the switches of the sheet the old tabs had', () => {
       const preparation = method();
       preparation.manage_parameters.set_last_coffee_brew = true;
@@ -312,6 +334,7 @@ describe('brew order', () => {
             inForm: false,
             prefilled: false,
             onCard: false,
+            repeated: false,
             preset: undefined,
             card: undefined,
             repeat: undefined,
@@ -323,6 +346,7 @@ describe('brew order', () => {
         expect(grind()).toEqual(
           jasmine.objectContaining({
             onCard: true,
+            repeated: true,
             preset: { on: true },
             card: jasmine.objectContaining({ on: true }),
             repeat: { on: true },
