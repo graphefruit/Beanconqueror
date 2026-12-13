@@ -297,6 +297,19 @@ describe('MillActionRunner', () => {
       ]);
     });
 
+    it('still reports a done merge when only the filters could not follow, and logs why', async () => {
+      const settings = TestBed.inject(
+        SettingsCommands,
+      ) as jasmine.SpyObj<SettingsCommands>;
+      settings.mergeMillFilters.and.rejectWith(new TypeError('DF64 SSP'));
+
+      expect(await runner.merge('df64', PICKS, 'Original')).toBe('merged');
+      expect(steps).toEqual(['backup', 'merge']);
+      expect(log.error.calls.allArgs()).toEqual([
+        ['Moving the grinder filters failed: TypeError'],
+      ]);
+    });
+
     it('lets the filters follow brews that moved, though merging did not end', async () => {
       commands.merge.and.callFake(step('merge', 'moved' as const));
 

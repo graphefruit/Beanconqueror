@@ -78,21 +78,29 @@ export class MillActionRunner extends EquipmentActionRunner {
     if (!(await this.backup.backupBeforeChange())) {
       return 'backup';
     }
+    let merged: 'merged' | 'moved' | 'unchanged';
     try {
-      const merged = await this.commands.merge(target, picks, baseName);
-      if (merged === 'unchanged') {
-        return 'failed';
-      }
-      // The brews are with the target now, also when the picks stay current.
-      await this.settings.mergeMillFilters(
-        new Set(picks.map((pick) => pick.uuid)),
-        target,
-      );
-      return merged === 'merged' ? 'merged' : 'failed';
+      merged = await this.commands.merge(target, picks, baseName);
     } catch (error) {
       this.uiLog.error(`Merging grinders failed: ${errorSummary(error)}`);
       return 'failed';
     }
+    if (merged === 'unchanged') {
+      return 'failed';
+    }
+    // The brews are with the target now, also when the picks stay current.
+    // Stale filters only narrow a list, so they do not undo a done merge.
+    try {
+      await this.settings.mergeMillFilters(
+        new Set(picks.map((pick) => pick.uuid)),
+        target,
+      );
+    } catch (error) {
+      this.uiLog.error(
+        `Moving the grinder filters failed: ${errorSummary(error)}`,
+      );
+    }
+    return merged === 'merged' ? 'merged' : 'failed';
   }
 
   /**
