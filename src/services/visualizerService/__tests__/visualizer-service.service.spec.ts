@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import BaristamodeBrew from '../../../classes/brew/baristamodeBrew';
 import { Brew, BrewInstanceHelper } from '../../../classes/brew/brew';
+import { BrewFlow, IBrewWeightFlow } from '../../../classes/brew/brewFlow';
 import { Settings } from '../../../classes/settings/settings';
 import { StorageClass } from '../../../classes/storageClass';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
@@ -286,6 +287,25 @@ describe('VisualizerService', () => {
       ]);
     });
 
+    it('names the burrs of the brew with the grinder when the grinder has several', async () => {
+      database.values.set('MILL', [
+        {
+          config: { uuid: 'mill-1' },
+          name: 'Mill',
+          burrs: [
+            { config: { uuid: 'mill-1' }, name: 'Stock', archived: false },
+            { config: { uuid: 'burr-2' }, name: 'SSP', archived: false },
+          ],
+        },
+      ]);
+      await TestBed.inject(UIMillStorage).initializeStorage();
+      const brew = await storedBrew({ mill_burr: 'burr-2' });
+
+      await service.uploadToVisualizer(brew);
+
+      expect((await uploaded()).mill).toEqual({ name: 'Mill (SSP)' });
+    });
+
     it('sends a grind setting of 0', async () => {
       const brew = await storedBrew({ grind_size: 0 as unknown as string });
 
@@ -467,21 +487,17 @@ describe('VisualizerService', () => {
       expect(storedBrews()[1].customInformation.visualizer_id).toBe('shot-1');
     });
 
-    it('known gap: uploads an empty graph when the brew cannot be put together', async () => {
+    it('uploads nothing and fails when the brew cannot be put together', async () => {
       const brew = await storedBrew();
       spyOn(Brew.prototype, 'getMill').and.throwError('storage not ready');
 
-      await service.uploadToVisualizer(brew);
+      await expectAsync(service.uploadToVisualizer(brew)).toBeRejectedWithError(
+        NO_FLOW_ERROR,
+      );
 
-      const sent = await uploaded();
-      // The graph is never read, the empty one of a new upload goes out.
-      expect(readFlow).not.toHaveBeenCalled();
-      expect(sent.brewFlow.weight).toEqual([]);
-      expect(sent.mill.name).toBe('');
-      expect(storedBrews()[1].customInformation.visualizer_id).toBe('shot-1');
-      expect(showInfoToastBottom.calls.allArgs()).toEqual([
-        ['VISUALIZER.SHOT.UPLOAD_SUCCESSFULLY'],
-      ]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(database.set).not.toHaveBeenCalled();
+      expect(showInfoToastBottom).not.toHaveBeenCalled();
     });
 
     for (const [name, body] of [
@@ -583,6 +599,27 @@ describe('VisualizerService', () => {
       expect(showInfoToastBottom.calls.allArgs()).toEqual([
         ['VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY'],
       ]);
+    });
+  });
+
+  describe('the shot of a brew', () => {
+    it('holds the brew with its bean, grinder, method, water and the given graph, without reading or sending', async () => {
+      const brew = await storedBrew({ tds: 9 });
+      const flow = new BrewFlow();
+      flow.weight = [{ actual_weight: 40 } as IBrewWeightFlow];
+
+      const shot = service.toVisualizer(brew, flow);
+
+      expect(shot.brewFlow).toBe(flow);
+      expect(shot.brew.grind_size).toBe('2.5');
+      expect(shot.brew.ey).toBe(Number(brew.getExtractionYield()));
+      expect(shot.bean.name).toBe('Alpha');
+      expect(shot.mill.name).toBe('Mill');
+      expect(shot.preparation.name).toBe('Espresso machine');
+      expect(shot.water.name).toBe('Tap');
+      expect(shot.visualizerId).toBe('');
+      expect(readFlow).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 
