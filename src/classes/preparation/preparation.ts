@@ -59,6 +59,9 @@ export class Preparation implements IPreparation {
 
   public initializeByObject(preparationObj: IPreparation): void {
     Object.assign(this, preparationObj);
+    // Older versions stored a numeric name as a number or none at all; the
+    // stored entry stays as it is, only the model reads it as text.
+    this.name = String(preparationObj.name ?? '');
 
     // We need to reassign brew order here, else the class would be dismissed.
     this.brew_order = new OrderBrewParameter();
