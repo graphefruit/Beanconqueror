@@ -67,6 +67,7 @@ export interface GeminiNanoGenerateOptions {
 
 /** What the scale search may use; Android only. */
 export interface BluetoothPermissions {
+  /** ACCESS_FINE_LOCATION up to Android 11; always true later, as the search needs none there. */
   location: boolean;
   /** BLUETOOTH and BLUETOOTH_ADMIN up to Android 11, BLUETOOTH_SCAN and BLUETOOTH_CONNECT later. */
   bluetooth: boolean;

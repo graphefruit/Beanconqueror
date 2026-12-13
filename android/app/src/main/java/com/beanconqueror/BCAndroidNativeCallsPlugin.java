@@ -225,8 +225,12 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
       call.reject("permission must be location or bluetooth");
       return;
     }
-    // Up to Android 11 Bluetooth is granted on install; there is nothing to ask for.
-    if ("bluetooth".equals(permission) && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+    // Up to Android 11 Bluetooth is granted on install, from 12 on the search needs no location;
+    // there is nothing to ask for then.
+    boolean needed = "bluetooth".equals(permission)
+      ? Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+      : BluetoothPermissionRules.searchNeedsLocation(Build.VERSION.SDK_INT);
+    if (!needed) {
       call.resolve(bluetoothPermissions());
       return;
     }
@@ -242,7 +246,8 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
 
   private JSObject bluetoothPermissions() {
     JSObject result = new JSObject();
-    result.put("location", granted(Manifest.permission.ACCESS_FINE_LOCATION));
+    result.put("location", !BluetoothPermissionRules.searchNeedsLocation(Build.VERSION.SDK_INT)
+      || granted(Manifest.permission.ACCESS_FINE_LOCATION));
     result.put("bluetooth", granted(BluetoothPermissionRules.bluetooth(Build.VERSION.SDK_INT)));
     return result;
   }

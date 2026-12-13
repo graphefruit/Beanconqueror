@@ -16,4 +16,12 @@ final class BluetoothPermissionRules {
       ? new String[] {Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}
       : new String[] {Manifest.permission.BLUETOOTH, Manifest.permission.BLUETOOTH_ADMIN};
   }
+
+  /**
+   * Up to Android 11 a BLE scan finds nothing without ACCESS_FINE_LOCATION. From Android 12 on
+   * BLUETOOTH_SCAN is enough: a Pixel 9a found the scale with the location denied.
+   */
+  static boolean searchNeedsLocation(int sdk) {
+    return sdk < 31;
+  }
 }
