@@ -89,7 +89,7 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
 
   // The card shows dose, water in its unit and the ratio apart (V5 T1).
   await expect(brewList(page)).toContainText(
-    'Ground coffee 16.5 g, Amount of water 250 ml, Brew Ratio 1 / 15.15',
+    'Dose 16.5 g, Amount of water 250 ml, Brew ratio 1 / 15.15',
   );
 });
 

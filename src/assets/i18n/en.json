@@ -2536,7 +2536,7 @@
     "LIST_FILTER_SAY_SET_MANY": "{{count}} filters set",
     "BREW_CARD_NO_BEAN": "Brew",
     "BREW_CARD_FAVOURITE": "Favourite, {{name}}",
-    "BREW_CARD_GRIND_WEIGHT": "Ground coffee",
+    "BREW_CARD_GRIND_WEIGHT": "Dose",
     "BREW_CARD_EXTRACTION_YIELD": "Extraction yield",
     "BREW_CARD_BEAN_WEIGHT_IN": "Bean weight",
     "LIST_HEAD_SUGGESTIONS": "Suggestions",

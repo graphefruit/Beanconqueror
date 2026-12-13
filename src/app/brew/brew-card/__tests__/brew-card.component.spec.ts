@@ -136,7 +136,7 @@ describe('BrewCardComponent', () => {
     ).toEqual(['Heute 08:14', 'V60 02']);
     expect(values()).toEqual([
       'Bewertung: ★ 4,5',
-      'Kaffeemehl: 15 g',
+      'Dosis: 15 g',
       'Wassermenge: 250 g',
       'Brühverhältnis: 1 / 16.67',
       'Brühzeit: 03:10',
@@ -152,7 +152,7 @@ describe('BrewCardComponent', () => {
     render(makeBrew());
     const said = element().querySelector('.title .visually-hidden');
     expect(said.textContent).toContain(
-      'Heute, 08:14, V60 02, Bewertung 4,5, Kaffeemehl 15 g',
+      'Heute, 08:14, V60 02, Bewertung 4,5, Dosis 15 g',
     );
     // The values are only shown; the heart among them is a button.
     expect(
@@ -187,7 +187,7 @@ describe('BrewCardComponent', () => {
 
     expect(values().slice(0, 3)).toEqual([
       'Bewertung: 8/10',
-      'Kaffeemehl: 15 g',
+      'Dosis: 15 g',
       'Getränkemenge: 36,2 g',
     ]);
   });
@@ -255,7 +255,9 @@ describe('BrewCardComponent', () => {
     expect(values().map((value) => value.split(':')[0])).not.toContain(
       'Bewertung',
     );
-    expect(values().map((value) => value.split(':')[0])).not.toContain('Zeit');
+    expect(values().map((value) => value.split(':')[0])).not.toContain(
+      'Brühzeit',
+    );
     expect(element().querySelector('.note')).toBeNull();
   });
 });

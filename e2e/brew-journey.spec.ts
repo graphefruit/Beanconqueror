@@ -68,7 +68,7 @@ test('a new brew shows its entered values in the list and in the details', async
   // Newest brew first; the card names rating, dose, water, brew ratio,
   // grind setting; the temperature follows on the open card (V5 T1).
   await expect(brewList(page)).toContainText(
-    'Rating 3, Ground coffee 15.5 g, Amount of water 250 g, Brew ratio 1 / 16.13, Grind Setting 14 clicks',
+    'Rating 3, Dose 15.5 g, Amount of water 250 g, Brew ratio 1 / 16.13, Grind Setting 14 clicks',
   );
 
   await brewAction(page, 'Details');
@@ -127,7 +127,7 @@ test('editing a brew opens it with its values and saves the change', async ({
   await expect(toast(page, 'Brew has been edited')).toBeVisible();
   await expect(brewCards(page)).toHaveCount(1);
   await expect(brewList(page)).toContainText(
-    'Ground coffee 20 g, Amount of water 300 g, Brew ratio 1 / 15.00',
+    'Dose 20 g, Amount of water 300 g, Brew ratio 1 / 15.00',
   );
 });
 
@@ -146,8 +146,7 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
   await expect(brewCards(page)).toHaveCount(2);
   await expect(
     brewCards(page).filter({
-      hasText:
-        'Ground coffee 18 g, Amount of water 300 g, Brew ratio 1 / 16.67',
+      hasText: 'Dose 18 g, Amount of water 300 g, Brew ratio 1 / 16.67',
     }),
   ).toHaveCount(2);
 });
@@ -220,7 +219,7 @@ test('leaving an edited brew asks first', async ({ page }) => {
   await question.getByRole('button', { name: 'Yes' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(brewList(page)).toContainText(
-    'Ground coffee 18 g, Amount of water 300 g',
+    'Dose 18 g, Amount of water 300 g',
   );
 });
 

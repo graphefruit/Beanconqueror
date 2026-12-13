@@ -2536,7 +2536,7 @@
     "LIST_FILTER_SAY_SET_MANY": "{{count}} Filter aktiv",
     "BREW_CARD_NO_BEAN": "Brühung",
     "BREW_CARD_FAVOURITE": "Favorit, {{name}}",
-    "BREW_CARD_GRIND_WEIGHT": "Kaffeemehl",
+    "BREW_CARD_GRIND_WEIGHT": "Dosis",
     "BREW_CARD_EXTRACTION_YIELD": "Extraktionsausbeute",
     "BREW_CARD_BEAN_WEIGHT_IN": "Bohnenmenge",
     "LIST_HEAD_SUGGESTIONS": "Vorschläge",
