@@ -4,6 +4,7 @@ import { GreenBean } from '../../../classes/green-bean/green-bean';
 import { IGreenBean } from '../../../interfaces/green-bean/iGreenBean';
 import { UIGreenBeanStorage } from '../../../services/uiGreenBeanStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
+import { greenBeanView } from '../green-bean-rules';
 import {
   GreenBeanStore,
   ingestGreenBean,
@@ -34,6 +35,32 @@ describe('ingestGreenBean', () => {
       ean_article_number: '',
       rating: 0,
     } as IGreenBean);
+  });
+  it('reads text fields that older versions stored as numbers or null as text, so a search finds them', () => {
+    const older = {
+      name: 1904,
+      note: null,
+      aromatics: null,
+      url: null,
+      ean_article_number: 4006040,
+      cupping_points: 86,
+      config: { uuid: 'a', unix_timestamp: 1 },
+    };
+
+    const greenBean = ingestGreenBean(JSON.stringify(older));
+
+    expect(greenBean).toEqual(
+      jasmine.objectContaining({
+        name: '1904',
+        note: '',
+        aromatics: '',
+        url: '',
+        ean_article_number: '4006040',
+        cupping_points: '86',
+      }),
+    );
+    const unsorted = { sort_after: 0, sort_order: 0 } as never;
+    expect(greenBeanView([greenBean], '400604', unsorted)).toEqual([greenBean]);
   });
 });
 
