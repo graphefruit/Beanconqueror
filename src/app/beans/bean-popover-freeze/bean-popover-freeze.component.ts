@@ -374,7 +374,9 @@ export class BeanPopoverFreezeComponent implements OnInit {
               img.src = fileBase64;
             });
           }
-        } catch (error) {}
+        } catch (error) {
+          this.uiLog.error('Freeze bean - Photo not read', error);
+        }
       }
     }
 

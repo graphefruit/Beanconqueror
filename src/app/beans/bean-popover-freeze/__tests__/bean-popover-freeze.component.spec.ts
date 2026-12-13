@@ -84,8 +84,10 @@ describe('BeanPopoverFreezeComponent', () => {
   let settingsStorageSpy: jasmine.SpyObj<UISettingsStorage>;
   let platformSpy: jasmine.SpyObj<Platform>;
   let uiAnalyticsSpy: jasmine.SpyObj<UIAnalytics>;
+  let uiLogError: jasmine.Spy;
 
   beforeEach(() => {
+    uiLogError = jasmine.createSpy('error');
     modalCtrlSpy = jasmine.createSpyObj('ModalController', [
       'dismiss',
       'create',
@@ -151,7 +153,7 @@ describe('BeanPopoverFreezeComponent', () => {
         { provide: UIHelper, useValue: uiHelperSpy },
         { provide: UISettingsStorage, useValue: settingsStorageSpy },
         { provide: Platform, useValue: platformSpy },
-        { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
+        { provide: UILog, useValue: { error: uiLogError } },
         { provide: UIAnalytics, useValue: uiAnalyticsSpy },
         ChangeDetectorRef,
       ],
@@ -1129,6 +1131,9 @@ describe('BeanPopoverFreezeComponent', () => {
         expect(storedCopies()[0].attachments).toEqual(['photo-1.png']);
         expect(storedOriginal().weight).toBe(150);
         expect(steps).toContain('list shown');
+        expect(uiLogError.calls.allArgs()).toEqual([
+          ['Freeze bean - Photo not read', jasmine.any(Error)],
+        ]);
       });
 
       it('gives every bag files of its own', async () => {
