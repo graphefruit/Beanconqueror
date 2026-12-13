@@ -171,6 +171,16 @@ describe('PreparationDetailViewComponent', () => {
     );
   });
 
+  it('names a type of a newer app as an own method', async () => {
+    const root = (
+      await render(v60({ type: 'NEW_DRIPPER' as PREPARATION_TYPES }))
+    ).nativeElement as HTMLElement;
+
+    expect(text(root.querySelector('.type [aria-hidden]'))).toBe(
+      'Type: Own preparation · Pourover',
+    );
+  });
+
   it('shows the drawing of the type in the head, the photo of a machine in its place', async () => {
     let root = (await render(v60())).nativeElement as HTMLElement;
     expect(root.querySelector('.illu ion-icon')?.getAttribute('name')).toBe(
