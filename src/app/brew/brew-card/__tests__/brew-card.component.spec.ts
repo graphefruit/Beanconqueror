@@ -138,8 +138,8 @@ describe('BrewCardComponent', () => {
       'Bewertung: ★ 4,5',
       'Kaffeemehl: 15 g',
       'Wassermenge: 250 g',
-      'Brührate: 1 / 16.67',
-      'Zeit: 03:10',
+      'Brühverhältnis: 1 / 16.67',
+      'Brühzeit: 03:10',
       'Mahlgrad: 24',
       'Brühtemperatur: 93',
     ]);
