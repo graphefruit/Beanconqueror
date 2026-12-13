@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import {
   IonBackButton,
@@ -15,7 +7,6 @@ import {
   IonHeader,
   IonIcon,
   ModalController,
-  NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { ellipsisHorizontal, pencilOutline } from 'ionicons/icons';
@@ -24,9 +15,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../../components/header/header.component';
 import WATER_TRACKING from '../../../../data/tracking/waterTracking';
-import { WATER_ACTION } from '../../../../enums/water/waterActions';
-import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { IWater } from '../../../../interfaces/water/iWater';
+import { DeepReadonly } from '../../../../stores/core/read-only';
 import { WaterStore } from '../../../../stores/waters/water.store';
+import { EquipmentDetailPage } from '../../../equipment/equipment-detail-page';
 import { WaterFormComponent } from '../water-form/water-form.component';
 import { WaterMenu } from '../water-menu';
 import { WaterDetailComponent } from './water-detail.component';
@@ -97,38 +89,18 @@ import { WaterDetailComponent } from './water-detail.component';
     </ion-content>
   `,
 })
-export class WaterDetailPage {
-  private readonly waterStore = inject(WaterStore);
+export class WaterDetailPage extends EquipmentDetailPage<DeepReadonly<IWater>> {
   private readonly modalController = inject(ModalController);
-  private readonly uiAnalytics = inject(UIAnalytics);
   private readonly menu = inject(WaterMenu);
-  private readonly navController = inject(NavController);
-  private readonly uuid =
-    inject(ActivatedRoute).snapshot.paramMap.get('uuid') ?? undefined;
 
-  protected readonly menuOpen = signal(false);
-  protected readonly water = computed(() =>
-    this.waterStore.entries().find((entry) => entry.config.uuid === this.uuid),
-  );
-  private shown = false;
+  protected readonly entries = inject(WaterStore).entries;
+  protected readonly listRoute = '/home/profile/water';
+  protected override readonly tracking = WATER_TRACKING;
+  protected readonly water = this.entry;
 
   public constructor() {
+    super();
     addIcons({ ellipsisHorizontal, pencilOutline });
-    // Deleted, here or on another device: nothing is left to show.
-    effect(() => {
-      if (this.water()) {
-        this.shown = true;
-      } else if (this.shown) {
-        void this.leave();
-      }
-    });
-  }
-
-  public ionViewWillEnter(): void {
-    this.uiAnalytics.trackEvent(
-      WATER_TRACKING.TITLE,
-      WATER_TRACKING.ACTIONS.DETAIL,
-    );
   }
 
   protected async edit(): Promise<void> {
@@ -138,23 +110,16 @@ export class WaterDetailPage {
     }
   }
 
-  protected async more(): Promise<void> {
-    const water = this.water();
-    if (!water) {
-      return;
-    }
-    this.menuOpen.set(true);
-    const role = await this.menu.pick(water, true);
-    this.menuOpen.set(false);
-    if (role === (WATER_ACTION.EDIT as string)) {
-      await this.edit();
-      return;
-    }
-    await this.menu.run(water, role, () => void this.leave());
+  protected pick(water: DeepReadonly<IWater>): Promise<string | undefined> {
+    return this.menu.pick(water, true);
   }
 
-  protected async leave(): Promise<void> {
-    await this.navController.navigateBack('/home/profile/water');
+  protected run(
+    water: DeepReadonly<IWater>,
+    role: string | undefined,
+    gone: () => void,
+  ): Promise<void> {
+    return this.menu.run(water, role, gone);
   }
 }
 
