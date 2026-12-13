@@ -484,6 +484,18 @@ describe('BrewPage', () => {
     expect(event.defaultPrevented).toBeTrue();
   });
 
+  it('searches only once typing pauses, not on every keystroke', async () => {
+    brews.change([storedBrew('a', 1)]);
+    const { fixture, element } = render();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const field = element.querySelector<HTMLElement & { debounce?: number }>(
+      'app-list-head ion-searchbar',
+    );
+    expect(field?.debounce).toBeGreaterThanOrEqual(250);
+  });
+
   it('names its head, its search and its filter button with the sort', async () => {
     useLanguage('de');
     brews.change([storedBrew('a', 1)]);
