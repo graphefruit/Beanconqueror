@@ -168,7 +168,13 @@ export class DeleteSheetComponent {
     const modal = await modalController.create({
       component: DeleteSheetComponent,
       cssClass: 'bq-sheet',
-      ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      ...(tablet
+        ? {}
+        : {
+            breakpoints: [0, 1],
+            initialBreakpoint: 1,
+            handleBehavior: 'none',
+          }),
       componentProps: props,
       // The title in the head is a heading, not the dialog's name.
       htmlAttributes: {

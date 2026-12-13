@@ -6,10 +6,11 @@ import { TranslateService } from '@ngx-translate/core';
 import { translateIonicLabels } from './ionic-labels';
 
 /**
- * Translates Ionic's English labels in every modal, when it opens and when
- * the app language changes. The grip of a sheet is decoration and hidden
- * from screen readers: the sheet closes with its close button, so a button
- * "resize dialog" would only be one more stop.
+ * Gives the grip of sheet modals the app's name instead of Ionic's English
+ * one, for every modal, when it opens and when the app language changes.
+ * Where the grip does nothing (handleBehavior 'none', which Ionic leaves out
+ * of the tab order), screen readers skip it instead of offering a button
+ * without function.
  */
 @Service()
 export class IonicLabelsService {
@@ -51,7 +52,9 @@ export class IonicLabelsService {
       return;
     }
     const handle = root.querySelector<HTMLElement>('.modal-handle');
-    handle?.setAttribute('aria-hidden', 'true');
+    if (handle && handle.tabIndex < 0) {
+      handle.setAttribute('aria-hidden', 'true');
+    }
     translateIonicLabels(root, this.translate);
   }
 }

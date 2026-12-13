@@ -29,7 +29,11 @@ export async function openSheet<T>(
   const modal = await modalController.create({
     component: options.component,
     cssClass: 'bq-sheet',
-    ...(options.tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+    // One size only, so the grip has nothing to cycle: 'none' takes it out
+    // of the tab order and the labels service hides it from screen readers.
+    ...(options.tablet
+      ? {}
+      : { breakpoints: [0, 1], initialBreakpoint: 1, handleBehavior: 'none' }),
     componentProps: options.props,
     ...(options.label
       ? { htmlAttributes: { 'aria-label': options.label } }

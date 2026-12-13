@@ -60,6 +60,7 @@ describe('IonicLabelsService', () => {
     const handle = openModal();
 
     expect(handle.getAttribute('aria-label')).toBe('Dialoggröße ändern');
+    expect(handle.hasAttribute('aria-hidden')).toBeFalse();
   });
 
   it('names the grips of open modals again when the language changes', () => {
@@ -71,12 +72,16 @@ describe('IonicLabelsService', () => {
     expect(handle.getAttribute('aria-label')).toBe('Resize dialog');
   });
 
-  it('hides the grip of every sheet from screen readers', () => {
-    const draggable = openModal(0);
-    const fixed = openModal(-1);
+  it('hides a grip without function from screen readers', () => {
+    const handle = openModal(-1);
 
-    expect(draggable.getAttribute('aria-hidden')).toBe('true');
-    expect(fixed.getAttribute('aria-hidden')).toBe('true');
+    expect(handle.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('leaves a grip that keyboard focus reaches visible to screen readers', () => {
+    const handle = openModal(0);
+
+    expect(handle.hasAttribute('aria-hidden')).toBeFalse();
   });
 
   it('stops listening when the app is destroyed', () => {
