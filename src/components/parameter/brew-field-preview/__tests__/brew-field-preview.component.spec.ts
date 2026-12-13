@@ -176,7 +176,8 @@ describe('BrewFieldPreviewComponent', () => {
     expect(texts(fixture, '.field .meta')).toEqual([]);
   });
 
-  it('shows ground coffee, water and brew temperature side by side with the ratio of the examples', async () => {
+  /** The method with ground coffee, water and brew temperature preset. */
+  function withRatioExamples(): Preparation {
     const preparation = method();
     Object.assign(preparation.brew_order, newInstallBrewOrder());
     preparation.manage_parameters.set_last_coffee_brew = true;
@@ -191,6 +192,11 @@ describe('BrewFieldPreviewComponent', () => {
         >
       )[key] = true;
     }
+    return preparation;
+  }
+
+  it('shows ground coffee, water and brew temperature side by side with the ratio of the examples', async () => {
+    const preparation = withRatioExamples();
     const fixture = await render(preparation);
 
     expect(texts(fixture, '.card.grid .field .label')).toEqual([
@@ -215,6 +221,13 @@ describe('BrewFieldPreviewComponent', () => {
     fixture.componentRef.setInput('version', 1);
     await fixture.whenStable();
     expect(texts(fixture, '.card.grid .field .value')[2]).toBe('–');
+  });
+
+  it('shows the ratio in Traditional Chinese, whose app language Intl does not take as it is', async () => {
+    TestBed.inject(TranslateService).use('zh_TW');
+    const fixture = await render(withRatioExamples());
+
+    expect(texts(fixture, '.card.grid .field .value')[2]).toBe('1:16.7');
   });
 
   it('says one field where one is preset', async () => {

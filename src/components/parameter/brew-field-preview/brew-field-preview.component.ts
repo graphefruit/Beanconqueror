@@ -26,6 +26,7 @@ import {
 } from '../../../stores/brews/brew-field-order-rules';
 import { brewFieldPrefilled } from '../../../stores/brews/brew-field-summary-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
+import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { CustomParameters } from '../custom-parameter-editor';
 
@@ -218,9 +219,10 @@ export class BrewFieldPreviewComponent {
     ) {
       return '';
     }
-    const ratio = EXAMPLE_RATIO.toLocaleString(
+    const ratio = numberText(
+      EXAMPLE_RATIO,
       this.translate.getCurrentLang() ?? 'en',
-      { maximumFractionDigits: 1 },
+      { max: 1 },
     );
     return `1:${ratio}`;
   }
