@@ -6,15 +6,13 @@ import {
   input,
   output,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 
 import { IonButton, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronForwardOutline, star } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
-import { map } from 'rxjs';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
 import {
@@ -23,6 +21,7 @@ import {
 } from '../../../components/ui/value-row/value-row.component';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIImage } from '../../../services/uiImage';
 import { BeanStore } from '../../../stores/beans/bean.store';
@@ -305,7 +304,7 @@ export class PreparationDetailViewComponent {
   private readonly usage = inject(BrewUsageStore);
   private readonly beans = inject(BeanStore);
   private readonly settings = inject(SettingsStore).settings;
-  private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiImage = inject(UIImage);
 
@@ -322,10 +321,7 @@ export class PreparationDetailViewComponent {
   public readonly manageTools = output();
   public readonly fields = output();
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
 
   private readonly brews = computed(() =>
     this.usage.storedBrewsOf(
@@ -568,10 +564,5 @@ export class PreparationDetailViewComponent {
 
   private number(value: number, max: number): string {
     return numberText(value, this.language(), { max });
-  }
-
-  private t(key: string, params?: Record<string, unknown>): string {
-    this.language();
-    return this.translate.instant(key, params) as string;
   }
 }

@@ -620,6 +620,10 @@ describe('secondsText', () => {
     expect(secondsText(0.9, 'de')).toBe('0,90 s');
     expect(secondsText(1.35, 'en')).toBe('1.35 s');
   });
+
+  it('writes seconds for an app language with a region, as Traditional Chinese', () => {
+    expect(secondsText(0.9, 'zh_TW')).toBe('0.90\u00a0s');
+  });
 });
 
 describe('powerOutdated', () => {

@@ -3,7 +3,7 @@ import { inject, Service } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { Chart, type Plugin } from 'chart.js';
 
-import { numberText } from '../../stores/core/number-text';
+import { languageTag, numberText } from '../../stores/core/number-text';
 import { pluralKey } from '../../stores/core/plural-key';
 
 /** The part of a Chart.js data set a text alternative needs. */
@@ -27,7 +27,7 @@ function labelText(label: unknown, language: string): string {
     return label.map((part) => labelText(part, language)).join(' ');
   }
   if (label instanceof Date) {
-    return label.toLocaleDateString(language);
+    return label.toLocaleDateString(languageTag(language));
   }
   return typeof label === 'string' || typeof label === 'number'
     ? String(label).trim()

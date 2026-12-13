@@ -1,5 +1,6 @@
 import { WATER_UNIT } from '../../enums/water/waterUnit';
 import { IWater } from '../../interfaces/water/iWater';
+import { positiveDecimal } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 
 /** What the card, the detail and the form show of a water, as pure functions. */
@@ -78,13 +79,9 @@ export function waterUnitKey(
     : undefined;
 }
 
-/**
- * A typed value as a number: a decimal comma counts as a point; anything
- * that is no number, or below 0, is no value (0), as for a new water.
- */
+/** A typed value as a number; no value is 0, as for a new water. */
 export function parseAmount(text: string): number {
-  const value = parseFloat(text.trim().replace(',', '.'));
-  return Number.isFinite(value) && value > 0 ? value : 0;
+  return positiveDecimal(text);
 }
 
 /**

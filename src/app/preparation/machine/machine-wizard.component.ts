@@ -48,6 +48,7 @@ import { storedOrReported } from '../../../classes/storedOrReported';
 import { environment } from '../../../environments/environment';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { appText } from '../../../services/i18n/app-language';
 import {
   FoundMachine,
   MachineLink,
@@ -132,6 +133,7 @@ export class MachineWizardComponent implements OnInit {
   private readonly alert = inject(UIAlert);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly injector = inject(Injector);
   private readonly hostModal = inject(IonModalToken, { optional: true });
 
@@ -433,9 +435,5 @@ export class MachineWizardComponent implements OnInit {
 
   private announce(key: string, params?: Record<string, string>): void {
     this.announcer.announce(this.text(key, params));
-  }
-
-  private text(key: string, params?: Record<string, unknown>): string {
-    return this.translate.instant(key, params) as string;
   }
 }

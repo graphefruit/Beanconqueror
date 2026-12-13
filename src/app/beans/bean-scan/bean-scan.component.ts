@@ -48,6 +48,7 @@ import {
 import { ServerBean } from '../../../models/bean/serverBean';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { HapticService } from '../../../services/hapticService/haptic.service';
+import { appText } from '../../../services/i18n/app-language';
 import { IntentHandlerService } from '../../../services/intentHandler/intent-handler.service';
 import { NFC_PORT, NfcState, NfcTag } from '../../../services/ports/nfc-port';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
@@ -135,6 +136,7 @@ export class BeanScanComponent {
   private readonly modalController = inject(ModalController);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly haptics = inject(HapticService);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly uiLog = inject(UILog);
@@ -879,9 +881,5 @@ export class BeanScanComponent {
 
   private say(key: string, politeness: 'polite' | 'assertive' = 'polite') {
     this.announcer.announce(this.text(key), politeness);
-  }
-
-  private text(key: string): string {
-    return this.translate.instant(key) as string;
   }
 }

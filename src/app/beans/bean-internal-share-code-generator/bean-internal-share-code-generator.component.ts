@@ -42,6 +42,7 @@ import { BEAN_CODE_ACTION } from '../../../enums/beans/beanCodeAction';
 import { environment } from '../../../environments/environment';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { appText } from '../../../services/i18n/app-language';
 import { nfcTagLink } from '../../../services/nfcService/nfc-tag-link';
 import { NFC_PORT, NfcState } from '../../../services/ports/nfc-port';
 import { ShareService } from '../../../services/shareService/share-service.service';
@@ -89,6 +90,7 @@ export class BeanInternalShareCodeGeneratorComponent {
   private readonly platform = inject(Platform);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly beanCommands = inject(BeanCommands);
 
@@ -221,10 +223,6 @@ export class BeanInternalShareCodeGeneratorComponent {
 
   private say(key: string, politeness: 'polite' | 'assertive'): void {
     this.announcer.announce(this.text(key), politeness);
-  }
-
-  private text(key: string): string {
-    return this.translate.instant(key) as string;
   }
 
   public copyNotesToClipboard() {
