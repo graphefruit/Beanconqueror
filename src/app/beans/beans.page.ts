@@ -93,8 +93,8 @@ import {
   noBeanFilter,
 } from '../../stores/beans/bean-sheet-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
-import { DeepReadonly } from '../../stores/core/read-only';
 import { countKey } from '../../stores/core/count-key';
+import { DeepReadonly } from '../../stores/core/read-only';
 import { RecentSearches } from '../../stores/recent-searches';
 import {
   isAiImportOffered,

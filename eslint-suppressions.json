@@ -24,7 +24,7 @@
   },
   "e2e/a11y-texts.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 13
+      "count": 12
     },
     "playwright/no-wait-for-timeout": {
       "count": 1
