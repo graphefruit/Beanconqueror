@@ -5,10 +5,8 @@ import {
   effect,
   inject,
   input,
-  signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 
 import {
@@ -54,6 +52,7 @@ import { varietiesForMix } from '../../../stores/beans/bean-form-rules';
 import { roastShownAs } from '../../../stores/beans/bean-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { rangePin } from '../../../stores/core/number-text';
+import { DeviceState } from '../../../stores/devices/device-state';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
@@ -132,6 +131,7 @@ export class BeanGeneralInformationComponent {
   private readonly beanStore = inject(BeanStore);
   private readonly valuePicker = inject(VALUE_PICKER_PORT);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
+  private readonly devices = inject(DeviceState);
 
   /** The bean being added or edited; the tab changes it in place. */
   public readonly data = input.required<Bean>();
@@ -157,7 +157,9 @@ export class BeanGeneralInformationComponent {
   /** Only a stored bean can be finished. */
   protected readonly stored = computed(() => this.data().config.uuid !== '');
   /** In the browser there is no scale to connect, so the button always shows. */
-  protected readonly scaleConnected = signal(this.hasScale());
+  protected readonly scaleConnected = computed(
+    () => !this.platform.is('capacitor') || this.devices.scaleConnected(),
+  );
 
   protected readonly roastsEnum = ROASTS_ENUM;
   protected readonly mixEnum = BEAN_MIX_ENUM;
@@ -182,10 +184,6 @@ export class BeanGeneralInformationComponent {
   constructor() {
     // With two scales one is connected for weighing beans when none is.
     inject(ScaleSwitch).forBeans();
-    this.bleManager
-      .attachOnEvent()
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.scaleConnected.set(this.hasScale()));
     // The stars take their input only when they are created.
     effect(() => this.beanStars()?.setRating(this.value().roast_range));
     effect(() => this.beanRating()?.setRating(this.value().rating));
@@ -218,9 +216,5 @@ export class BeanGeneralInformationComponent {
       bean.beanMix,
       bean.bean_information,
     );
-  }
-
-  private hasScale(): boolean {
-    return !this.platform.is('capacitor') || !!this.bleManager.getScale();
   }
 }
