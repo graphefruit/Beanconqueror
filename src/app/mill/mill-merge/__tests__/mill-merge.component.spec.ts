@@ -302,6 +302,39 @@ describe('MillMergeComponent', () => {
     expect(modal.dismiss).not.toHaveBeenCalled();
   });
 
+  it('cannot be closed while merging, so the outcome is always told', async () => {
+    let finish: (result: 'failed') => void = () => undefined;
+    merge.and.returnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const dialog = modal as unknown as HTMLIonModalElement;
+    await show('df64');
+    await next();
+    await tick(0);
+    await next();
+    nextButton().click();
+    fixture.detectChanges();
+
+    expect(dialog.canDismiss).toBeFalse();
+    expect(dialog.backdropDismiss).toBeFalse();
+    element()
+      .querySelector('ion-header ion-button')
+      ?.dispatchEvent(new Event('click'));
+    await fixture.whenStable();
+    expect(modal.dismiss).not.toHaveBeenCalled();
+
+    finish('failed');
+    await render();
+    expect(dialog.canDismiss).toBeTrue();
+    expect(dialog.backdropDismiss).toBeTrue();
+    expect(text('[role="alert"]')).toBe('MILL_MERGE_FAILED');
+    expect(
+      (nextButton() as HTMLElement & { disabled?: boolean }).disabled,
+    ).toBeFalse();
+  });
+
   it('clears the ticks when another main grinder is chosen', async () => {
     await show('df64');
     await next();

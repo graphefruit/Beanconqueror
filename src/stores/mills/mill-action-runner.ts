@@ -2,7 +2,9 @@ import { inject, Service } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { errorSummary } from '../../classes/log/logSummary';
 import MILL_TRACKING from '../../data/tracking/millTracking';
+import { UILog } from '../../services/uiLog';
 import { DeleteCommands } from '../delete-commands';
 import { DeleteChoice, UndoableDeletion } from '../delete-flow';
 import {
@@ -31,6 +33,7 @@ export class MillActionRunner extends EquipmentActionRunner {
   protected readonly commands = inject(MillCommands);
   private readonly deletes = inject(DeleteCommands);
   private readonly translate = inject(TranslateService);
+  private readonly uiLog = inject(UILog);
 
   protected readonly tracking = MILL_TRACKING;
   protected readonly undoTexts = {
@@ -65,7 +68,7 @@ export class MillActionRunner extends EquipmentActionRunner {
   /**
    * Backs up all data, then merges `picks` into `target` and lets the brew
    * filters name the target. Resolves `backup` when the backup failed: then
-   * nothing is written.
+   * nothing is written. A write that throws is logged and resolves `failed`.
    */
   public async merge(
     target: string,
@@ -75,16 +78,21 @@ export class MillActionRunner extends EquipmentActionRunner {
     if (!(await this.backup.backupBeforeChange())) {
       return 'backup';
     }
-    const merged = await this.commands.merge(target, picks, baseName);
-    if (merged === 'unchanged') {
+    try {
+      const merged = await this.commands.merge(target, picks, baseName);
+      if (merged === 'unchanged') {
+        return 'failed';
+      }
+      // The brews are with the target now, also when the picks stay current.
+      await this.settings.mergeMillFilters(
+        new Set(picks.map((pick) => pick.uuid)),
+        target,
+      );
+      return merged === 'merged' ? 'merged' : 'failed';
+    } catch (error) {
+      this.uiLog.error(`Merging grinders failed: ${errorSummary(error)}`);
       return 'failed';
     }
-    // The brews are with the target now, also when the picks stay current.
-    await this.settings.mergeMillFilters(
-      new Set(picks.map((pick) => pick.uuid)),
-      target,
-    );
-    return merged === 'merged' ? 'merged' : 'failed';
   }
 
   /**

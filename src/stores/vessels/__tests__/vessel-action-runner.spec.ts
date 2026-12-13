@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
+import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore, EquipmentUsage } from '../../brews/brew-usage.store';
 import { DeleteCommands } from '../../delete-commands';
@@ -21,6 +22,8 @@ describe('VesselActionRunner', () => {
   let deletes: jasmine.SpyObj<DeleteCommands>;
   let analytics: jasmine.SpyObj<UIAnalytics>;
   let alert: jasmine.SpyObj<UIAlert>;
+  let log: jasmine.SpyObj<UILog>;
+  let commands: jasmine.SpyObj<VesselCommands>;
 
   function step<T = boolean>(name: string, result: T = true as T) {
     return () => {
@@ -34,7 +37,7 @@ describe('VesselActionRunner', () => {
     backup = true;
     merged = 'merged';
     usage.set(new Map());
-    const commands = jasmine.createSpyObj<VesselCommands>('VesselCommands', [
+    commands = jasmine.createSpyObj<VesselCommands>('VesselCommands', [
       'archive',
       'unarchive',
       'merge',
@@ -70,6 +73,7 @@ describe('VesselActionRunner', () => {
     analytics = jasmine.createSpyObj<UIAnalytics>('UIAnalytics', [
       'trackEvent',
     ]);
+    log = jasmine.createSpyObj<UILog>('UILog', ['error']);
     TestBed.configureTestingModule({
       providers: [
         { provide: VesselCommands, useValue: commands },
@@ -88,6 +92,7 @@ describe('VesselActionRunner', () => {
         { provide: UIToast, useValue: toast },
         { provide: UIAlert, useValue: alert },
         { provide: UIAnalytics, useValue: analytics },
+        { provide: UILog, useValue: log },
       ],
     });
     runner = TestBed.inject(VesselActionRunner);
@@ -164,5 +169,14 @@ describe('VesselActionRunner', () => {
     backup = true;
     merged = 'moved';
     expect(await runner.merge('v1', ['v2'])).toBe('failed');
+  });
+
+  it('reports a write that throws as failed and logs why', async () => {
+    commands.merge.and.rejectWith(new TypeError('Carafe'));
+
+    expect(await runner.merge('v1', ['v2'])).toBe('failed');
+    expect(log.error.calls.allArgs()).toEqual([
+      ['Merging vessels failed: TypeError'],
+    ]);
   });
 });
