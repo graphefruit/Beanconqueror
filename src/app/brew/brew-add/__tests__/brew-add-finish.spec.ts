@@ -174,6 +174,54 @@ describe('BrewAddComponent finish', () => {
     expect(dismiss).toHaveBeenCalled();
   });
 
+  it('uploads the stored brew with its graph to the Visualizer when set to upload on its own', async () => {
+    component = createComponent(false);
+    const upload = jasmine.createSpy('uploadToVisualizer');
+    Object.assign(component, {
+      visualizerService: { uploadToVisualizer: upload },
+    });
+    component.settings.visualizer_active = true;
+    component.settings.visualizer_upload_automatic = true;
+
+    await component.finish();
+
+    const [stored] = brewStorage.getAllEntries();
+    expect(upload).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ flow_profile: stored.flow_profile }),
+    );
+  });
+
+  it('uploads nothing to the Visualizer for a brew without a graph', async () => {
+    brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+    component = createComponent(false);
+    const upload = jasmine.createSpy('uploadToVisualizer');
+    Object.assign(component, {
+      visualizerService: { uploadToVisualizer: upload },
+    });
+    component.settings.visualizer_active = true;
+    component.settings.visualizer_upload_automatic = true;
+
+    await component.finish();
+
+    expect(brewStorage.getAllEntries().length).toBe(1);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('pauses a running timer before it stores the brew', async () => {
+    let running = true;
+    const pauseTimer = jasmine.createSpy('pauseTimer').and.callFake(() => {
+      running = false;
+      expect(brewStorage.getAllEntries().length).toBe(0);
+    });
+    brewing.timer = { isTimerRunning: () => running, pauseTimer };
+    component = createComponent(false);
+
+    await component.finish();
+
+    expect(pauseTimer).toHaveBeenCalledOnceWith('click');
+    expect(brewStorage.getAllEntries().length).toBe(1);
+  });
+
   it('asks about the package of each bean of the brew that looks consumed', async () => {
     const kenya = { name: 'Kenya' };
     const brazil = { name: 'Brazil' };
