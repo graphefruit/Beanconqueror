@@ -18,10 +18,7 @@ import { trashOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { PluralKeyPipe } from '../../../pipes/plural-key';
-import {
-  hideSheetHandle,
-  SheetHeadComponent,
-} from '../sheet-head/sheet-head.component';
+import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 
 /** The answer chosen; undefined when the sheet was closed. */
 type DeleteChoice = 'archive' | 'delete' | undefined;
@@ -182,7 +179,6 @@ export class DeleteSheetComponent {
       },
     });
     await modal.present();
-    hideSheetHandle(modal);
     const { data, role } = await modal.onWillDismiss<DeleteChoice>();
     return role === CHOSEN ? data : undefined;
   }

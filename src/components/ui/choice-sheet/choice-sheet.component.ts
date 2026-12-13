@@ -12,10 +12,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import {
-  hideSheetHandle,
-  SheetHeadComponent,
-} from '../sheet-head/sheet-head.component';
+import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
 
 /** One value of a choice; `label` and `hint` are translated text keys or text. */
 export interface ChoiceOption<T> {
@@ -71,7 +68,6 @@ export async function openChosen<T>(
     ...(label ? { htmlAttributes: { 'aria-label': label } } : {}),
   });
   await modal.present();
-  hideSheetHandle(modal);
   const { data, role } = await modal.onWillDismiss<T>();
   return role === CHOSEN_ROLE ? data : undefined;
 }
