@@ -87,7 +87,7 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
 };
 
 /**
- * The bar "Brewing" at the foot of a brew (V5 T5/T6): always one line, the
+ * The bar "Brewing" at the foot of a brew and of the live view: always one line, the
  * buttons 48 high, the main button last and filling the rest. The buttons
  * beside it carry their word while it fits and their symbol with the full
  * name otherwise (320 pt, large text); then the clock of "Done" goes too.

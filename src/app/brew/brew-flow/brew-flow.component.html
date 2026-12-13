@@ -6,7 +6,7 @@
 </ion-header>
 <ion-content #brewFlowContent [class.camera-visible]="cameraVisible()" class="brew-flow-content">
   <div id="main-content">
-    <!-- The measure row (V5 T5 point 2): the readings are written into their elements, many times a second. -->
+    <!-- The measure row: the readings are written into their elements, many times a second. -->
     <div #informationContainer class="measure" [hidden]="graphOnly()">
       @let row = measureRow();
       <div class="first">

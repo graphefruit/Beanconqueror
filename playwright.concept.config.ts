@@ -1,7 +1,13 @@
 import { homedir } from 'node:os';
 
-import { defineConfig, devices, type Project } from '@playwright/test';
+import {
+  defineConfig,
+  devices,
+  type PlaywrightTestOptions,
+  type Project,
+} from '@playwright/test';
 
+import type { HarnessOptions } from './e2e/fixtures';
 import base from './playwright.config';
 
 const day = new Date().toISOString().slice(0, 10);
@@ -9,7 +15,7 @@ const day = new Date().toISOString().slice(0, 10);
 process.env['CONCEPT_DIR'] ||=
   `${homedir()}/.local/state/bq-concept/${process.env['CONCEPT_LABEL'] ?? day}`;
 
-const SCREENS: Project[] = [
+const SCREENS: Project<PlaywrightTestOptions & HarnessOptions>[] = [
   // iPhone SE (1st gen.), as in the layout projects of playwright.config.ts.
   {
     name: '320-webkit',
@@ -18,6 +24,24 @@ const SCREENS: Project[] = [
       viewport: { width: 320, height: 568 },
       screen: { width: 320, height: 568 },
       deviceScaleFactor: 2,
+    },
+  },
+  // The same screen in Chromium, and at 200 % text as the concept draws its 320 frames.
+  {
+    name: '320-chromium',
+    use: {
+      ...devices['Pixel 7'],
+      viewport: { width: 320, height: 568 },
+      screen: { width: 320, height: 568 },
+    },
+  },
+  {
+    name: '320-chromium-text200',
+    use: {
+      ...devices['Pixel 7'],
+      viewport: { width: 320, height: 568 },
+      screen: { width: 320, height: 568 },
+      textSize: '200%',
     },
   },
   {
@@ -61,7 +85,7 @@ const SCREENS: Project[] = [
  * the repository. Each screen runs light and dark; the app follows the scheme with its theme
  * setting on "device" (see e2e/concept/measure.ts).
  */
-export default defineConfig({
+export default defineConfig<HarnessOptions>({
   ...base,
   testDir: './e2e/concept',
   testMatch: /\.concept\.ts$/,

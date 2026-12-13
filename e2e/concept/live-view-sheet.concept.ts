@@ -69,6 +69,22 @@ test('sheet "View" against the concept frame', async ({ page }, testInfo) => {
     key.endsWith('tablet') ? null : key,
   );
   expect(app['sheetTitle'], 'the app is measured').not.toBeNull();
+  // Scrolled to its end, the last card keeps 16 off the bottom edge of the sheet, as in the frame.
+  await page
+    .locator('app-live-view-sheet ion-content')
+    .evaluate(
+      (content: HTMLElement & { scrollToBottom(ms: number): Promise<void> }) =>
+        content.scrollToBottom(0),
+    );
+  const sheetBox = (await page.locator('app-live-view-sheet').boundingBox())!;
+  const lastBox = (await page
+    .locator('app-live-view-sheet ion-list')
+    .last()
+    .boundingBox())!;
+  expect(
+    sheetBox.y + sheetBox.height - (lastBox.y + lastBox.height),
+    'space under the last card',
+  ).toBeGreaterThanOrEqual(15.5);
   // Without a frame only the app is measured.
   expect(
     frame ? frame['sheetTitle'] : 'no frame',
