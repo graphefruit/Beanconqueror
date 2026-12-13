@@ -461,6 +461,49 @@ describe('BackupCommands importing a backup', () => {
   });
 });
 
+describe('BackupCommands collections', () => {
+  it('reads a backup into and reloads every collection, in one order', async () => {
+    const { commands } = commandsWith({});
+    const storages = Object.values(commands).filter(
+      (field): field is { getDBPath: () => string } =>
+        typeof (field as { getDBPath?: unknown })?.getDBPath === 'function',
+    );
+    const prepared: string[] = [];
+    for (const storage of storages) {
+      const path = storage.getDBPath();
+      storage.getDBPath = () => {
+        prepared.push(path);
+        return path;
+      };
+    }
+    const reloaded: string[] = [];
+    for (const storage of storages as unknown as {
+      getDBPath: () => string;
+      reinitializeStorage: () => Promise<void>;
+    }[]) {
+      const path = storage.getDBPath();
+      storage.reinitializeStorage = () => {
+        reloaded.push(path);
+        return Promise.resolve();
+      };
+    }
+    prepared.length = 0;
+
+    commands.prepare({ SETTINGS: [{}] });
+    await (
+      commands as unknown as { reinitializeStorages(): Promise<void> }
+    ).reinitializeStorages();
+
+    // A collection missing in one of them would keep the data from before
+    // the import, or be stored over the imported one.
+    expect([...reloaded].sort()).toEqual(
+      storages.map((storage) => storage.getDBPath()).sort(),
+    );
+    expect(reloaded).toContain('VESSEL');
+    expect(prepared.slice(0, reloaded.length)).toEqual(reloaded);
+  });
+});
+
 describe('BackupCommands reading a backup', () => {
   it('fills in the lists the file lacks and takes the filters for the current ratings', () => {
     const { commands } = commandsWith({});
