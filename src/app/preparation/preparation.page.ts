@@ -81,6 +81,7 @@ import {
 } from '../../stores/preparations/preparation-list-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { RecentSearches } from '../../stores/recent-searches';
+import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { PreparationCardComponent } from './preparation-card/preparation-card.component';
 import {
@@ -151,6 +152,7 @@ export class PreparationPage {
   private readonly reducedMotion = inject(ReducedMotion);
   private readonly announcer = inject(Announcer);
   private readonly injector = inject(Injector);
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly list =
@@ -353,9 +355,7 @@ export class PreparationPage {
     const sort = storedSortOf(fromFilterState(chosen));
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.settingsStore.update((settings) => {
-          settings.preparation_sort.OPEN = sort;
-        }),
+        this.settingsCommands.change({ preparation_sort: { OPEN: sort } }),
       ))
     ) {
       return;

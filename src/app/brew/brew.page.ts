@@ -99,6 +99,7 @@ import { MillStore } from '../../stores/mills/mill.store';
 import { ListRow } from '../../stores/preparations/preparation-list-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { RecentSearches } from '../../stores/recent-searches';
+import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
 import { BrewCardComponent } from './brew-card/brew-card.component';
@@ -219,6 +220,7 @@ export class BrewPage {
   private readonly brewList = inject(BrewListStore);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settings = this.settingsStore.settings;
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly beans = inject(BeanStore);
   private readonly mills = inject(MillStore);
   private readonly preparations = inject(PreparationStore);
@@ -615,9 +617,9 @@ export class BrewPage {
     sort = this.sort(),
   ): Promise<boolean> {
     return storedOrReported(this.uiAlert, () =>
-      this.settingsStore.update((settings) => {
-        settings.brew_filter.OPEN = filter;
-        settings.brew_sort.OPEN = { ...sort };
+      this.settingsCommands.change({
+        brew_filter: { OPEN: filter },
+        brew_sort: { OPEN: sort },
       }),
     );
   }

@@ -99,6 +99,7 @@ import {
   isAiImportOffered,
   isCloudAiProvider,
 } from '../../stores/settings/ai-provider-rules';
+import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { BeanCardComponent } from './bean-card/bean-card.component';
 import { BeanMenu } from './bean-menu';
@@ -163,6 +164,7 @@ export class BeansPage {
   private readonly beanStore = inject(BeanStore);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settings = this.settingsStore.settings;
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly intenthandler = inject(IntentHandlerService);
   private readonly uiBeanHelper = inject(UIBeanHelper);
@@ -503,9 +505,12 @@ export class BeansPage {
     sort: IBeanPageSort,
   ): Promise<boolean> {
     return storedOrReported(this.uiAlert, () =>
-      this.settingsStore.update((settings) => {
-        settings.bean_filter.OPEN = filter;
-        settings.bean_sort.OPEN = sort;
+      this.settingsCommands.change({
+        bean_filter: {
+          // A patch keeps what it leaves out; no roaster means none filtered.
+          OPEN: { ...filter, bean_roaster: filter.bean_roaster },
+        },
+        bean_sort: { OPEN: sort },
       }),
     );
   }
