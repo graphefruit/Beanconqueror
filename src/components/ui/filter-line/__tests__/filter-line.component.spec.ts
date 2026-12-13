@@ -21,7 +21,9 @@ describe('FilterLineComponent', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService()],
+    });
     fixture = TestBed.createComponent(FilterLineComponent);
   });
 

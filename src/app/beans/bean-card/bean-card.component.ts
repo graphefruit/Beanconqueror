@@ -43,9 +43,9 @@ import {
   BeanUsageStore,
   NO_USAGE,
 } from '../../../stores/beans/bean-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { countKey } from '../../../stores/mills/mill-card-rules';
 import {
   preparationLastUsed,
   spokenFormats,

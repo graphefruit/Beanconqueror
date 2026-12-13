@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { BeanListViewParameter } from '../../../../classes/parameter/beanListViewParameter';
@@ -113,8 +113,8 @@ describe('BeanCardComponent', () => {
       bean_visible_list_view_parameters: card(CONCEPT),
     });
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: BeanUsageStore, useValue: { usage } },
         { provide: SettingsStore, useValue: { settings } },
       ],
