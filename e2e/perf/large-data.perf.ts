@@ -272,9 +272,11 @@ for (const tier of TIERS) {
       const searchField = brewList(page).getByRole('searchbox');
       // The budget starts after the field's debounce, so FIXED_DELAYS has to match it.
       expect(
-        (await page
-          .locator('ion-searchbar', { has: searchField })
-          .evaluate((field) => (field as { debounce?: number }).debounce)) ?? 0,
+        await searchField.evaluate(
+          (field) =>
+            (field.closest('ion-searchbar') as { debounce?: number } | null)
+              ?.debounce ?? 0,
+        ),
       ).toBe(FIXED_DELAYS.search);
       await searchField.fill(NOTE_SEARCH_TERM);
       // The line below the search shows up with the hits; before, nothing narrowed the list.
