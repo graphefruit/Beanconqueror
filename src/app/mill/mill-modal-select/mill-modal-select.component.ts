@@ -9,7 +9,6 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
@@ -79,7 +78,6 @@ interface TabbableRadio extends HTMLElement {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
-    FormsModule,
     NgTemplateOutlet,
     AsyncImageComponent,
     SearchbarNameDirective,

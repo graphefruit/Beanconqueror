@@ -437,9 +437,7 @@ export class MillFormComponent implements OnInit {
             ...fields,
             attachments,
           })
-        : this.millCommands.add(
-            Object.assign(new Mill(), fields, { attachments }),
-          ),
+        : this.millCommands.add({ ...fields, attachments }),
     );
     if (!saved) {
       return;
