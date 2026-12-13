@@ -16,15 +16,9 @@
   }
 }
 
-// The bar keeps the gutter of the page on a tablet too, not the 2.5 % of the
-// legacy footers (app.scss).
-:host-context(.bq-tablet) ion-footer {
-  padding-inline: 0;
-}
-
 .measure {
   container-type: inline-size;
-  padding: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
   color: var(--bq-text-primary);
 
   p,
@@ -48,7 +42,7 @@
 
   // With large text, weight and time stay on one line (V5 T5: graph >= 300 pt at 320 pt / 200 %).
   .big {
-    font-size: min(var(--bq-type-live), 12vw);
+    font-size: min(var(--bq-type-display), 12vw);
     font-weight: 700;
     line-height: var(--bq-leading-display);
   }
@@ -80,24 +74,22 @@
 .side {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
-  gap: var(--bq-space-1) var(--bq-space-2);
+  gap: var(--bq-space-1) var(--bq-space-3);
   margin-top: var(--bq-space-2);
   list-style: none;
 
-  // 17/600 on one line, the name 12 (V5 T5).
   .value {
     display: block;
-    font-size: var(--bq-type-live-value);
+    font-size: var(--bq-type-subhead);
     font-weight: 600;
-    white-space: nowrap;
   }
 
   .label {
     display: block;
     color: var(--bq-text-secondary);
-    font-size: var(--bq-type-micro);
+    font-size: var(--bq-type-caption);
     line-height: var(--bq-leading-caption);
-    overflow-wrap: break-word;
+    hyphens: auto;
   }
 
 }

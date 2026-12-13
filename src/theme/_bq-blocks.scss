@@ -194,22 +194,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // The head of the live view (V5 T5): on the page, Back and View 44 × 44
-  // beside the preparation in 17/600.
-  app-header.bq-live-head ion-toolbar.bq-head {
-    --background: var(--bq-surface-page);
-
-    ion-buttons ion-button.button-has-icon-only {
-      width: var(--bq-touch-target);
-      height: var(--bq-touch-target);
-    }
-
-    ion-title {
-      font-size: var(--bq-type-backlink);
-      font-weight: 600;
-    }
-  }
-
   // ── Head: ion-toolbar.bq-head ─────────────────────────────────────────────
   // One line in every width: a long title ends in an ellipsis instead of
   // wrapping into the buttons. Bar chrome keeps its size at large text sizes

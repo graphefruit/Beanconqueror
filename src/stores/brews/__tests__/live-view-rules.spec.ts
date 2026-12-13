@@ -3,7 +3,6 @@ import {
   LiveDevices,
   liveDripSeconds,
   liveMeasureRow,
-  liveReadingText,
   liveRecordingRow,
   liveSources,
   liveViewOnStart,
@@ -198,24 +197,6 @@ describe('live view rules', () => {
 
     it('needs a device that delivers values', () => {
       expect(liveRecordingRow(NONE, 'running', false)).toBe(false);
-    });
-  });
-  describe('liveReadingText', () => {
-    it('writes weight, flow and pressure with one decimal in the language of the app', () => {
-      expect(liveReadingText('weight', 36, 'de')).toBe('36,0');
-      expect(liveReadingText('flow', 1.64, 'en')).toBe('1.6');
-      expect(liveReadingText('pressure', 12.42, 'en')).toBe('12.4');
-    });
-
-    it('writes the temperature with at most one decimal', () => {
-      expect(liveReadingText('temperature', 71.49, 'en')).toBe('71.5');
-      expect(liveReadingText('temperature', 93, 'de')).toBe('93');
-    });
-
-    it('takes a reading sent as text and leaves a missing one as a dash', () => {
-      expect(liveReadingText('weight', '18.25', 'en')).toBe('18.3');
-      expect(liveReadingText('weight', undefined, 'en')).toBe('–');
-      expect(liveReadingText('pressure', 'abc', 'en')).toBe('–');
     });
   });
 });

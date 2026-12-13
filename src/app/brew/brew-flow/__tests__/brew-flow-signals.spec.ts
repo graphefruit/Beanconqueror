@@ -257,23 +257,8 @@ describe('BrewFlowComponent from signals', () => {
     shown.set({ scale: true, pressure: true, temperature: false });
     fixture.detectChanges();
 
-    expect(text('.first .big')).toContain('– g');
-    expect(text('.side .value')).toBe('– g/s');
-  });
-
-  it('writes the readings with one decimal', () => {
-    shown.set({ scale: true, pressure: true, temperature: false });
-    fixture.detectChanges();
-
-    fixture.componentInstance.setActualScaleInformation({
-      scaleWeight: 18.25,
-      smoothedWeight: 1.64,
-    });
-    fixture.componentInstance.setActualPressureInformation({ pressure: 12.42 });
-
-    expect(text('[data-value=weight]')).toBe('18.3');
-    expect(text('[data-value=flow]')).toBe('1.6');
-    expect(text('[data-value=pressure]')).toBe('12.4');
+    expect(text('.first .big')).toContain('? g');
+    expect(text('.side .value')).toBe('? g/s');
   });
 
   it('weighs with the Meticulous and shows its pressure', () => {
