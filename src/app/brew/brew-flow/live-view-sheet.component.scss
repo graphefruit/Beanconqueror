@@ -10,3 +10,9 @@
   width: 24px;
   border-top: 3px solid var(--bq-text-primary);
 }
+
+// The last card keeps off the bottom edge and the home indicator: the sheet is
+// as high as its content.
+ion-list.bq-rows:last-child {
+  margin-bottom: calc(var(--bq-space-4) + var(--ion-safe-area-bottom));
+}

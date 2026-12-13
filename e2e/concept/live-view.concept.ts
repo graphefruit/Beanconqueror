@@ -50,4 +50,23 @@ test('live view in the shot against the concept frame', async ({
   );
   expect(app['graph'], 'the app is measured').not.toBeNull();
   expect(frame?.['graph'], 'the frame is measured').not.toBeNull();
+  // The frame names each value on one line, so all values share a line and the graph keeps its
+  // place; a name that wraps pushes its value and the graph down.
+  const lines = await page.locator(LIVE_APP.cellLabel).evaluateAll((labels) =>
+    labels.map((label) => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return range.getClientRects().length;
+    }),
+  );
+  expect(lines, 'each name of a value takes one line').toEqual(
+    lines.map(() => 1),
+  );
+  // The weight lines up with the side button of the bar, as in the frame.
+  const side = page.locator(LIVE_APP.barSide).first();
+  if (await side.isVisible()) {
+    const weightX = (await page.locator(LIVE_APP.weight).boundingBox())!.x;
+    const sideX = (await side.boundingBox())!.x;
+    expect(Math.abs(weightX - sideX), 'weight and bar line up').toBeLessThan(1);
+  }
 });

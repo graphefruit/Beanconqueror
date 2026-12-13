@@ -14,12 +14,18 @@
     background: var(--bq-surface-page);
     box-shadow: none;
   }
-}
 
-// The bar keeps the gutter of the page on a tablet too, not the 2.5 % of the
-// legacy footers (app.scss).
-:host-context(.bq-tablet) ion-footer {
-  padding-inline: 0;
+  // On wide screens the measure row and the bar keep the gutter of the page,
+  // not the 2.5 % of the legacy pages (app.scss), so the weight lines up with
+  // the side button of the bar and the graph spans the screen.
+  ion-content {
+    --padding-start: 0;
+    --padding-end: 0;
+  }
+
+  ion-footer {
+    padding-inline: 0;
+  }
 }
 
 .measure {
@@ -46,7 +52,8 @@
   justify-content: space-between;
   gap: 0 var(--bq-space-3);
 
-  // With large text, weight and time stay on one line (the graph keeps at least 300 pt at 320 pt and 200 %).
+  // With large text, weight and time stay on one line, so the graph keeps
+  // its height at 320 pt and 200 % text.
   .big {
     font-size: min(var(--bq-type-live), 12vw);
     font-weight: 700;
@@ -79,14 +86,18 @@
 // Line 2: up to four values in cells of the same width, the name above.
 .side {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, auto));
   gap: var(--bq-space-1) var(--bq-space-2);
   margin-top: var(--bq-space-2);
   list-style: none;
 
-  // 17/600 on one line, the name 12.
+  // 17/600 on one line, the name 12. A column is as wide as its name, so all
+  // values stand on one line; a value adds no width, so a column does not move
+  // while its value grows by a digit.
   .value {
     display: block;
+    width: 0;
+    min-width: 100%;
     font-size: var(--bq-type-live-value);
     font-weight: 600;
     white-space: nowrap;
@@ -97,9 +108,8 @@
     color: var(--bq-text-secondary);
     font-size: var(--bq-type-micro);
     line-height: var(--bq-leading-caption);
-    overflow-wrap: break-word;
+    white-space: nowrap;
   }
-
 }
 
 // The pressure of a pressure sensor, first or below, is set to zero by a tap.
