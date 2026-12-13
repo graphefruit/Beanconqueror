@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
+import { doubleTextSize } from '../support/axe';
 import { waitForAnimations } from '../support/layout';
 import {
   createPreparationDataSet,
@@ -24,8 +25,9 @@ import { conceptFile } from './measure';
 
 /**
  * The frame every sheet shares in the concept, whatever its content: on a tablet a centred dialog
- * 480 wide, on a phone at most 90 % of the screen high; title and content start at the same
- * edge; a box is 20; in dark mode a light hairline marks the top edge.
+ * 480 wide and at most min(90 %, 100 % − 64) high, on a phone at most 90 % of the screen high;
+ * title and content start at the same edge; a box is 1.25 em (20 at 16); no border, and in dark
+ * mode only a light hairline marks the top edge.
  */
 
 interface SheetFrame {
@@ -37,8 +39,11 @@ interface SheetFrame {
   readonly titleStart: number;
   readonly contentStart: number | null;
   readonly box: number | null;
-  /** The top edge as drawn: an inset shadow or a border, `none` without. */
-  readonly topEdge: string;
+  /** 1rem in px: the user's text size. */
+  readonly rootFont: number;
+  /** The shadow and the border of the sheet, as computed. */
+  readonly shadow: string;
+  readonly border: string;
 }
 
 const MODAL = 'ion-modal:last-of-type';
@@ -87,8 +92,6 @@ async function readFrame(page: Page, content: string): Promise<SheetFrame> {
     );
     const icon = checkbox?.shadowRoot?.querySelector('.checkbox-icon');
     const style = getComputedStyle(wrapper);
-    const shadow = style.boxShadow;
-    const border = style.borderTopWidth;
     const round = (value: number) => Math.round(value * 10) / 10;
     return {
       viewport: { width: innerWidth, height: innerHeight },
@@ -99,12 +102,9 @@ async function readFrame(page: Page, content: string): Promise<SheetFrame> {
         ? round(contentElement.getBoundingClientRect().left - sheet.left)
         : null,
       box: icon ? round(icon.getBoundingClientRect().width) : null,
-      topEdge:
-        shadow !== 'none'
-          ? shadow
-          : border !== '0px'
-            ? `${border} ${style.borderTopColor}`
-            : 'none',
+      rootFont: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      shadow: style.boxShadow,
+      border: `${style.borderTopWidth} ${style.borderTopColor}`,
     };
   }, content);
 }
@@ -126,37 +126,50 @@ async function record(
 /** The edge of a phone sheet, on a tablet dialog too. */
 const EDGE = 16;
 
+/** A tablet by its shortest side, as TabletLayoutService decides. */
+const isTabletScreen = ({ width, height }: { width: number; height: number }) =>
+  Math.min(width, height) >= 600;
+
+/** A drawn shadow: not `none` and not only transparent ones. */
+const drawn = (shadow: string) =>
+  shadow !== 'none' &&
+  shadow.split(/,(?![^(]*\))/).some((part) => !/rgba\(0, 0, 0, 0\)/.test(part));
+
+interface FrameOptions {
+  /** A head with "✕" at the start puts the title after it. */
+  readonly closeAtStart?: boolean;
+  /** A sheet that scrolls takes the whole height it may have. */
+  readonly tall?: boolean;
+}
+
 function expectConceptFrame(
   frame: SheetFrame,
   dark: boolean,
-  closeAtStart: boolean,
+  { closeAtStart = false, tall = false }: FrameOptions,
 ): void {
-  const tablet = frame.viewport.width > 600;
-  if (tablet) {
+  const { height } = frame.viewport;
+  const dialog = isTabletScreen(frame.viewport);
+  if (dialog) {
     expect(frame.width, 'a dialog of 480').toBe(480);
   }
-  // A border on the start side moves everything by its width.
-  const border = tablet ? 1 : 0;
-  expect(
-    frame.shown / frame.viewport.height,
-    'at most 90 % high',
-  ).toBeLessThanOrEqual(0.9);
-  if (frame.contentStart !== null) {
-    expect(frame.contentStart - border, 'content on the edge').toBeCloseTo(
-      EDGE,
-      0,
-    );
+  const most = dialog ? Math.min(0.9 * height, height - 64) : 0.9 * height;
+  expect(frame.shown, 'at most its share of the height').toBeLessThanOrEqual(
+    most + 0.5,
+  );
+  if (tall) {
+    expect(frame.shown, 'as high as it may be').toBeCloseTo(most, 0);
   }
-  // A head with "✕" at the start puts the title after it.
+  expect(frame.border, 'no border').toMatch(/^0px /);
+  if (frame.contentStart !== null) {
+    expect(frame.contentStart, 'content on the edge').toBeCloseTo(EDGE, 0);
+  }
   if (!closeAtStart) {
-    expect(frame.titleStart - border, 'title on the edge').toBeCloseTo(EDGE, 0);
+    expect(frame.titleStart, 'title on the edge').toBeCloseTo(EDGE, 0);
   }
   if (frame.box !== null) {
-    expect(frame.box, 'a box of 20').toBe(20);
+    expect(frame.box, 'a box of 1.25 em').toBeCloseTo(1.25 * frame.rootFont, 0);
   }
-  if (dark) {
-    expect(frame.topEdge, 'a hairline on top').not.toBe('none');
-  }
+  expect(drawn(frame.shadow), 'a hairline on top in dark mode only').toBe(dark);
 }
 
 async function expectSheetFrame(
@@ -164,14 +177,14 @@ async function expectSheetFrame(
   testInfo: TestInfo,
   name: string,
   content: string,
-  { closeAtStart = false } = {},
+  options: FrameOptions = {},
 ): Promise<void> {
   const frame = await readFrame(page, content);
   await record(page, testInfo, name, frame);
   expectConceptFrame(
     frame,
     testInfo.project.use.colorScheme === 'dark',
-    closeAtStart,
+    options,
   );
 }
 
@@ -181,17 +194,21 @@ function followingScheme<T extends { SETTINGS: object[] }>(data: T): T {
   return data;
 }
 
-const isTablet = (page: Page) => page.viewportSize()!.width > 600;
+/** List and detail side by side, as splitLayout decides. */
+const isSplit = (page: Page) => {
+  const viewport = page.viewportSize()!;
+  return isTabletScreen(viewport) && viewport.width >= 900;
+};
 
 /**
  * Opens an action of a preparation method: from its card on a phone, from its detail beside the
- * list on a tablet.
+ * list on a wide tablet.
  */
 async function preparationEntry(
   page: Page,
   action: 'Edit' | 'More actions',
 ): Promise<void> {
-  if (!isTablet(page)) {
+  if (!isSplit(page)) {
     if (action === 'Edit') {
       await openEditForm(page, PREPARATIONS.v60);
     } else {
@@ -217,62 +234,114 @@ async function preparationEntry(
 
 test.describe.configure({ timeout: 90_000 });
 
-test('the sheet "Period" of the statistics', async ({ page }, testInfo) => {
-  await startWithStatistics(page, followingScheme(createStatisticDataSet()));
-  await openRangeSheet(statisticScreen(page, 'overview'));
-  await expectSheetFrame(
-    page,
-    testInfo,
-    'statistic-range',
-    'app-choice-rows > *',
-  );
-});
-
-test('the sheet "Sort and filter"', async ({ page }, testInfo) => {
-  await startWithPreparations(
-    page,
-    followingScheme(createPreparationDataSet()),
-  );
-  await openPreparationFilter(page);
-  await expectSheetFrame(page, testInfo, 'filter', 'ion-content ion-list', {
-    closeAtStart: true,
+/**
+ * The four sheets; `suffix` names the screen in the file names, `prepare` runs once the app is
+ * started.
+ */
+function sheetTests(
+  suffix = '',
+  prepare: (page: Page) => Promise<void> = async () => {},
+): void {
+  test('the sheet "Period" of the statistics', async ({ page }, testInfo) => {
+    await startWithStatistics(page, followingScheme(createStatisticDataSet()));
+    await prepare(page);
+    await openRangeSheet(statisticScreen(page, 'overview'));
+    await expectSheetFrame(
+      page,
+      testInfo,
+      `statistic-range${suffix}`,
+      'app-choice-rows > *',
+    );
   });
-});
 
-test('the sheet "Accessories" of a preparation method', async ({
-  page,
-}, testInfo) => {
-  await startWithPreparations(
-    page,
-    followingScheme(createPreparationDataSetWithTools()),
-  );
-  await preparationEntry(page, 'Edit');
-  const form: Locator = dialogTitled(page, 'Edit preparation');
-  await form.getByRole('button', { name: 'Add accessory' }).click();
-  await expect(
-    dialogTitled(page, 'Accessories').getByRole('checkbox').first(),
-  ).toBeVisible();
-  await expectSheetFrame(
-    page,
-    testInfo,
-    'accessories',
-    'ion-content ion-list',
-    {
-      closeAtStart: true,
-    },
-  );
-});
+  test('the sheet "Sort and filter"', async ({ page }, testInfo) => {
+    await startWithPreparations(
+      page,
+      followingScheme(createPreparationDataSet()),
+    );
+    await prepare(page);
+    await openPreparationFilter(page);
+    await expectSheetFrame(
+      page,
+      testInfo,
+      `filter${suffix}`,
+      'ion-content ion-list',
+      {
+        closeAtStart: true,
+        tall: true,
+      },
+    );
+  });
 
-test("the sheet of a card's actions", async ({ page }, testInfo) => {
-  await startWithPreparations(
+  test('the sheet "Accessories" of a preparation method', async ({
     page,
-    followingScheme(createPreparationDataSet()),
-  );
-  await preparationEntry(page, 'More actions');
-  await expectSheetFrame(
-    page,
-    testInfo,
-    'card-actions',
-    'ion-content ion-list',
-  );
+  }, testInfo) => {
+    await startWithPreparations(
+      page,
+      followingScheme(createPreparationDataSetWithTools()),
+    );
+    await prepare(page);
+    await preparationEntry(page, 'Edit');
+    const form: Locator = dialogTitled(page, 'Edit preparation');
+    await form.getByRole('button', { name: 'Add accessory' }).click();
+    await expect(
+      dialogTitled(page, 'Accessories').getByRole('checkbox').first(),
+    ).toBeVisible();
+    await expectSheetFrame(
+      page,
+      testInfo,
+      `accessories${suffix}`,
+      'ion-content ion-list',
+      {
+        closeAtStart: true,
+      },
+    );
+  });
+
+  test("the sheet of a card's actions", async ({ page }, testInfo) => {
+    await startWithPreparations(
+      page,
+      followingScheme(createPreparationDataSet()),
+    );
+    await prepare(page);
+    await preparationEntry(page, 'More actions');
+    await expectSheetFrame(
+      page,
+      testInfo,
+      `card-actions${suffix}`,
+      'ion-content ion-list',
+    );
+  });
+}
+
+sheetTests();
+
+/** A screen of another size than the project's, run by the projects named. */
+function onScreen(
+  title: string,
+  projects: RegExp,
+  size: { width: number; height: number },
+): void {
+  test.describe(title, () => {
+    test.use({ viewport: size, screen: size });
+
+    test.beforeEach(({}, testInfo) => {
+      test.skip(!projects.test(testInfo.project.name), 'other screen');
+    });
+
+    sheetTests(`-${size.width}x${size.height}`);
+  });
+}
+
+// From 768 wide the reading edge of a page goes: a phone in landscape keeps the sheet of a
+// phone, a tablet in portrait the dialog.
+onScreen('a phone in landscape', /^390-/, { width: 844, height: 390 });
+onScreen('a tablet in portrait', /^tablet-/, { width: 768, height: 1024 });
+
+test.describe('the largest text size', () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(!/^(390|tablet)-/.test(testInfo.project.name), 'other screen');
+  });
+
+  sheetTests('-text200', doubleTextSize);
 });

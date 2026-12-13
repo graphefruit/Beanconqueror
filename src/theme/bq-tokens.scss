@@ -128,7 +128,8 @@ $bq-on-action-primary: #ffffff;
   --bq-control-border: var(--bq-text-secondary);
   --bq-control-border-width: 2px;
   --bq-control-surface: var(--bq-palette-white);
-  --bq-control-size: 20px;
+  // Grows with the text, so a box keeps its line at a large text size.
+  --bq-control-size: calc(1.25 * var(--bq-type-body));
   // Placeholder text at full opacity: 6.76:1, 4.90:1 on the page (dark 7.44:1).
   --bq-text-placeholder: #6a5849;
   // Error border and message, the text accent: 7.20:1 (dark 6.30:1).
