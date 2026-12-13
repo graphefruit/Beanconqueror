@@ -42,7 +42,7 @@ export const APP_SHEET: Targets = {
   foot: 'ion-footer',
 };
 
-/** The same parts in a sheet of the concept (V3/V4 `.bq-head--sheet`, V5 `.bq-sheet5-*`). */
+/** The same parts in a sheet of the concept (the older and the newer frame classes). */
 /** A sheet of the concept, not the page behind it. */
 export const DIALOG = '.bq-sheet:is([role="dialog"], [role="alertdialog"])';
 

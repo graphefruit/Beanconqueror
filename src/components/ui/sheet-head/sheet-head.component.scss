@@ -16,7 +16,7 @@
   --sheet-title: min(1.0625rem, 24px);
 }
 
-// On a phone the grip lies above the head, not in it (V5 T2).
+// On a phone the grip lies above the head, not in it.
 :host-context(ion-modal.modal-sheet) {
   margin-top: var(--bq-space-3);
 }
