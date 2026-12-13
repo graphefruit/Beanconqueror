@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 
 import {
   LiveCurve,
@@ -24,7 +24,8 @@ describe('LiveViewSheetComponent', () => {
 
   function show(): void {
     TestBed.configureTestingModule({
-      imports: [LiveViewSheetComponent, TranslateModule.forRoot()],
+      imports: [LiveViewSheetComponent],
+      providers: [provideTranslateService()],
     });
     // Plain elements instead of the Ionic components, which would load icons.
     TestBed.overrideComponent(LiveViewSheetComponent, {

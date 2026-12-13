@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   choiceLabel,
@@ -25,7 +25,8 @@ describe('ChoiceSheetComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [ChoiceSheetComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [ChoiceSheetComponent],
     });
     TestBed.overrideComponent(ChoiceSheetComponent, {
       set: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
@@ -57,9 +58,7 @@ describe('ChoiceSheetComponent', () => {
   });
 
   it('shows the setting as title and its values as radio buttons, the chosen one marked', () => {
-    expect(element().querySelector('[role="heading"]')?.textContent).toBe(
-      'Appearance',
-    );
+    expect(element().querySelector('h1')?.textContent).toBe('Appearance');
     const radios = [...element().querySelectorAll('ion-radio')];
     expect(
       radios.map((radio) =>
@@ -112,7 +111,7 @@ describe('ChoiceSheetComponent', () => {
   }
 
   it('closes without a value from its close button', () => {
-    const close = element().querySelector('ion-buttons ion-button');
+    const close = element().querySelector('app-sheet-head button.close');
     expect(close.getAttribute('aria-label')).toBe('Close');
     (close as HTMLElement).click();
 

@@ -22,6 +22,11 @@ const NFC_PAGE = 'https://beanconqueror.com/app/nfc/#';
 const NFC_PAGE_LINK =
   /^https:\/\/(?:www\.)?beanconqueror\.com\/app\/nfc\/?#([^/?#]+)\/([^/?#]+)\/?$/i;
 
+/** Whether a link is the app's own: its scheme or the BeanConqueror website. */
+export function isAppLink(url: string): boolean {
+  return APP_LINK.test(url);
+}
+
 /** The link written to a tag; the OS opens the app or the web page with it. */
 export function nfcTagLink(code: string, action: string): string {
   return `${NFC_PAGE}${code}/${action}`;
@@ -59,7 +64,7 @@ export function appLinkFromNdefMessage(
 ): string | undefined {
   for (const record of records ?? []) {
     const content = decodeRecord(record);
-    if (content !== undefined && APP_LINK.test(content)) {
+    if (content !== undefined && isAppLink(content)) {
       return content;
     }
   }

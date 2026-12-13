@@ -54,6 +54,27 @@ describe('nextSanremoStopStep', () => {
     );
   });
 
+  it('resends after 1 s on the Wi-Fi stop of YOUmod, which never toggles, once a fresh status still runs', () => {
+    const ws = (options: Partial<SanremoStopWatch>) =>
+      watch(1, { route: 'youmodWsStop', ...options });
+    expect(nextSanremoStopStep(ws({ statusAfterMs: 950 }), 999)).toBe('wait');
+    expect(nextSanremoStopStep(ws({ statusAfterMs: 950 }), 1000)).toBe(
+      'resend',
+    );
+    expect(nextSanremoStopStep(ws({ statusAfterMs: 800 }), 1500)).toBe('wait');
+    expect(nextSanremoStopStep(ws({ statusAfterMs: 800 }), 3000)).toBe(
+      'failed',
+    );
+  });
+
+  for (const route of ['key220', 'youmodStop', 'youmodWeightStop'] as const) {
+    it(`keeps the 3 s for ${route}`, () => {
+      expect(
+        nextSanremoStopStep(watch(1, { route, statusAfterMs: 1500 }), 2999),
+      ).toBe('wait');
+    });
+  }
+
   it('never resends without a status from 900 ms after the stop', () => {
     expect(nextSanremoStopStep(watch(2), 3000)).toBe('failed');
     expect(nextSanremoStopStep(watch(2, { statusAfterMs: 899 }), 5000)).toBe(
@@ -148,6 +169,12 @@ describe('the shot a stop watches', () => {
     expect(isSanremoShotShown('youmodStop', 0, 3)).toBeTrue();
     expect(isSanremoShotShown('youmodStop', 1, 0)).toBeTrue();
     expect(isSanremoShotShown('youmodStop', 0, 0)).toBeFalse();
+  });
+
+  it('counts a running phase for the Wi-Fi stop of YOUmod, which carries value 0 and never toggles', () => {
+    expect(isSanremoShotShown('youmodWsStop', 0, 3)).toBeTrue();
+    expect(isSanremoShotShown('youmodWsStop', 0, 0)).toBeFalse();
+    expect(isSanremoShotShown('youmodWsStop', 6, 2)).toBeFalse();
   });
 
   it('counts a running phase for 245 like for cmd 3, as neither toggles', () => {

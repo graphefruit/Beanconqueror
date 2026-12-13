@@ -249,6 +249,22 @@ describe('liveViewport', () => {
     ).toEqual({ mode: 'grow', startSec: 20 });
   });
 
+  it('lets the time axis run with the timer, also without samples', () => {
+    expect(liveViewport({ ...base, hasSamples: false, timerSec: 26 })).toEqual({
+      mode: 'grow',
+      startSec: 20,
+      nowSec: 26,
+    });
+    expect(
+      liveViewport({
+        ...base,
+        timerRunning: false,
+        hasSamples: false,
+        timerSec: 26,
+      }),
+    ).toEqual({ mode: 'grow', startSec: 20 });
+  });
+
   it('shows a stopped brew whole, e.g. while editing it', () => {
     expect(liveViewport({ ...base, timerRunning: false })).toEqual({
       mode: 'fitAll',

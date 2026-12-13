@@ -44,6 +44,8 @@ import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
 import { LIVE_SERIES_IDS } from '../../../components/brews/brew-brewing-graph/live-series-state';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
+import type { Box } from '../../../components/brews/graph/brew-chart-port';
+import { GraphMarkButtonComponent } from '../../../components/brews/graph/graph-mark-button/graph-mark-button.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { timerDisplayFormat } from '../../../components/timer/timer-status';
@@ -107,6 +109,7 @@ const LIVE_UNIT: Readonly<Record<LiveValue, string>> = {
     IonCol,
     IonContent,
     IonFooter,
+    GraphMarkButtonComponent,
   ],
 })
 export class BrewFlowComponent implements OnDestroy, OnInit {
@@ -156,6 +159,8 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   private backButton: Subscription | undefined;
   /** Sizes the graph whenever the view, the values or the camera change. */
   private graphSizes: ResizeObserver | null = null;
+  protected readonly locateFirstDrip = (): Box | null =>
+    this.brewComponent?.brewBrewingGraphEl?.firstDripBox(true) ?? null;
 
   public readonly isIOS = Capacitor.getPlatform() === 'ios';
 

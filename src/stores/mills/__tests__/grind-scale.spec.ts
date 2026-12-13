@@ -11,6 +11,7 @@ import {
   hearGrind,
   hearGrindSetting,
   parseGrind,
+  shownGrind,
   stepGrind,
   TEXT_SCALE,
 } from '../grind-scale';
@@ -184,6 +185,21 @@ describe('formatGrind', () => {
     ] as const) {
       expect(parseGrind(formatGrind(value, scale), scale)).toBe(value);
     }
+  });
+});
+
+describe('shownGrind', () => {
+  it('shows a stored setting in the form of the language', () => {
+    expect(shownGrind('2.6', { ...NICHE, step: 0.1 }, 'de')).toBe('2,6');
+    expect(shownGrind(2.8, { ...NICHE, step: 0.1 }, 'de')).toBe('2,8');
+    expect(shownGrind('2.4.7', J_MAX, 'de')).toBe('2.4.7');
+  });
+
+  it('keeps an old text as it is and shows nothing for none', () => {
+    expect(shownGrind(' fine ', NICHE, 'de')).toBe('fine');
+    expect(shownGrind('2.6', TEXT_SCALE, 'de')).toBe('2.6');
+    expect(shownGrind(null, NICHE, 'de')).toBe('');
+    expect(shownGrind(undefined, NICHE, 'de')).toBe('');
   });
 });
 

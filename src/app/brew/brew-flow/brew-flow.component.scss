@@ -1,6 +1,11 @@
 // The live view (V5 T5): head, measure row, the graph takes the rest, the
 // bar "Brewing" stays one line.
 :host {
+  // The button of a mark lies on its label, in the coordinates of the graph.
+  .graph-host {
+    position: relative;
+  }
+
   ion-content {
     --background: var(--bq-surface-page);
   }

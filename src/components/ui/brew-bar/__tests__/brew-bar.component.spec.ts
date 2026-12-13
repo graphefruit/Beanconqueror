@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
@@ -70,7 +70,8 @@ describe('BrewBarComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      imports: [HostComponent],
+      providers: [provideTranslateService()],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
@@ -233,7 +234,8 @@ describe('BrewBarComponent names in the shipped texts', () => {
   ] as const) {
     it(`contains the visible word in each name (${language})`, async () => {
       TestBed.configureTestingModule({
-        imports: [HostComponent, TranslateModule.forRoot()],
+        imports: [HostComponent],
+        providers: [provideTranslateService()],
       });
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation(language, texts);

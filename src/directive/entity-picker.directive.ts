@@ -13,6 +13,8 @@ import { NgControl, NgModel } from '@angular/forms';
 
 import { ModalController } from '@ionic/angular';
 
+import { TranslateService } from '@ngx-translate/core';
+
 import { BeanModalSelectComponent } from '../app/beans/bean-modal-select/bean-modal-select.component';
 import { MillModalSelectComponent } from '../app/mill/mill-modal-select/mill-modal-select.component';
 import { PreparationModalSelectComponent } from '../app/preparation/preparation-modal-select/preparation-modal-select.component';
@@ -27,7 +29,12 @@ import { UIMillStorage } from '../services/uiMillStorage';
 import { UIPreparationStorage } from '../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../services/uiRoastingMachineStorage';
 import { UIWaterStorage } from '../services/uiWaterStorage';
-import { burrChoices, burrLabel, BurrMill } from '../stores/mills/burr-rules';
+import {
+  burrChoices,
+  burrIdOfBrew,
+  burrLabel,
+  BurrMill,
+} from '../stores/mills/burr-rules';
 
 export type EntityKind =
   | 'bean'
@@ -219,17 +226,31 @@ export class EntityPickerDirective implements DoCheck {
     return (this.burrsOffered() && this.burrName(entry)) || (entry?.name ?? '');
   }
 
-  /** "Grinder – Burrs" while the grinder offers a choice of burrs. */
+  /**
+   * "Grinder – Burrs" while the grinder offers a choice of burrs, marked as
+   * archived for the archived burrs an edited brew keeps. An edited brew
+   * without burrs has the base burrs.
+   */
   private burrName(_mill: NamedEntry | undefined): string {
     const mill = _mill as (BurrMill & NamedEntry) | undefined;
-    const burr = mill
-      ? burrChoices(
-          mill,
-          [],
-          this.keepsBurr() ? this.millBurr() : undefined,
-        ).find((_row) => _row.burr === this.millBurr())
+    if (!mill) {
+      return '';
+    }
+    const kept = this.keepsBurr()
+      ? burrIdOfBrew(mill, { mill_burr: this.millBurr() })
       : undefined;
-    return burr && mill ? burrLabel(mill.name ?? '', burr.name) : '';
+    const burr = burrChoices(mill, [], kept).find(
+      (_row) => _row.burr === (kept ?? this.millBurr()),
+    );
+    if (!burr) {
+      return '';
+    }
+    const label = burrLabel(mill.name ?? '', burr.name);
+    return burr.archived
+      ? (this.injector
+          .get(TranslateService)
+          .instant('MILL_BURR_ARCHIVED_ROW', { label }) as string)
+      : label;
   }
 
   private toolName(

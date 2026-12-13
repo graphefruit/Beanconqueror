@@ -103,27 +103,29 @@ const KIND_DEFAULTS: Readonly<Record<GrindScaleKind, IGrindScale>> = {
   text: TEXT_SCALE,
 };
 
-/** The scale when `kind` is chosen: `current` if of that kind, else a start. */
+/**
+ * The scale when `kind` is chosen: `current` if of that kind, else that of
+ * the model (`model`) if of that kind, else a start.
+ */
 export function scaleForKind(
   kind: GrindScaleKind,
   current: IGrindScale,
+  model?: IGrindScale,
 ): IGrindScale {
-  return current.kind === kind ? current : { ...KIND_DEFAULTS[kind] };
+  if (current.kind === kind) {
+    return current;
+  }
+  return { ...(model?.kind === kind ? model : KIND_DEFAULTS[kind]) };
 }
 
-/**
- * The kinds of scale the grinder form offers as chips (V4 K10 VL-83): µm
- * only directly for a model in µm (`model`) or a grinder that has µm
- * (`stored`), else under "More scales".
- */
-export function scaleKinds(
-  model: GrindScaleKind | undefined,
-  stored: GrindScaleKind | undefined,
-): { main: GrindScaleKind[]; more: GrindScaleKind[] } {
-  return model === 'micron' || stored === 'micron'
-    ? { main: ['number', 'clicks', 'turns', 'micron', 'text'], more: [] }
-    : { main: ['number', 'clicks', 'turns', 'text'], more: ['micron'] };
-}
+/** The kinds of scale the grinder form offers as chips, µm among them. */
+export const SCALE_KINDS: readonly GrindScaleKind[] = [
+  'number',
+  'clicks',
+  'turns',
+  'micron',
+  'text',
+];
 
 /**
  * The example below the scale: its middle setting, where the preview

@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../../assets/i18n/en.json';
 import { Preparation } from '../../../../../classes/preparation/preparation';
@@ -158,8 +158,8 @@ describe('MachineSanremoSectionComponent', () => {
         : undefined,
     );
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: MachineWrites, useValue: writes },
         { provide: UIToast, useValue: toast },

@@ -17,9 +17,6 @@ project(':capacitor-app').projectDir = new File('../node_modules/.pnpm/@capacito
 include ':capacitor-app-launcher'
 project(':capacitor-app-launcher').projectDir = new File('../node_modules/.pnpm/@capacitor+app-launcher@8.0.1_@capacitor+core@8.6.3/node_modules/@capacitor/app-launcher/android')
 
-include ':capacitor-barcode-scanner'
-project(':capacitor-barcode-scanner').projectDir = new File('../node_modules/.pnpm/@capacitor+barcode-scanner@3.1.4_@capacitor+core@8.6.3/node_modules/@capacitor/barcode-scanner/android')
-
 include ':capacitor-camera'
 project(':capacitor-camera').projectDir = new File('../node_modules/.pnpm/@capacitor+camera@8.2.6_@capacitor+core@8.6.3/node_modules/@capacitor/camera/android')
 
@@ -64,3 +61,6 @@ project(':capgo-camera-preview').projectDir = new File('../node_modules/.pnpm/@c
 
 include ':capgo-capacitor-llm'
 project(':capgo-capacitor-llm').projectDir = new File('../node_modules/.pnpm/@capgo+capacitor-llm@8.2.4_@capacitor+core@8.6.3_@mediapipe+tasks-genai@0.10.30/node_modules/@capgo/capacitor-llm/android')
+
+include ':capgo-capacitor-nfc'
+project(':capgo-capacitor-nfc').projectDir = new File('../node_modules/.pnpm/@capgo+capacitor-nfc@8.3.12_@capacitor+core@8.6.3/node_modules/@capgo/capacitor-nfc/android')

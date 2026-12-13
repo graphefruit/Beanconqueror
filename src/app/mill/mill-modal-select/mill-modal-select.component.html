@@ -23,6 +23,7 @@
     <ion-searchbar
       class="search bq-field"
       [placeholder]="'MILL_SEARCH' | translate"
+      [searchName]="'MILL_SEARCH' | translate"
       [value]="query()"
       (ionInput)="query.set($event.detail.value ?? '')"
     />

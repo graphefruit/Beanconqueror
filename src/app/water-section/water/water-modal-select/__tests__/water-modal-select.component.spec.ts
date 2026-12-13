@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../../assets/i18n/en.json';
 import { Water } from '../../../../../classes/water/water';
@@ -32,8 +32,9 @@ describe('WaterModalSelectComponent', () => {
     entries.set([water('Tap'), water('Old', true), water('Bottled')]);
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [WaterModalSelectComponent, TranslateModule.forRoot()],
+      imports: [WaterModalSelectComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         { provide: WaterStore, useValue: { entries } },

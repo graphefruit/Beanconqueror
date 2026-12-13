@@ -30,7 +30,8 @@ async function openFormWithPhotos(
   // Each photo its own address: the row tells photos apart by it.
   mill.attachments = Array.from(
     { length: PHOTO_COUNT },
-    (_, index) => `${baseURL}/assets/img/empirical_water_spring.png?${index}`,
+    (_, index) =>
+      `${baseURL}/assets/img/water-presets/empirical-water-spring.png?${index}`,
   );
   await page.clock.install({ time: BEAN_TEST_NOW });
   await seedDatabase(page, data);

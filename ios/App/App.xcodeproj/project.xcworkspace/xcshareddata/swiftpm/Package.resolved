@@ -1,5 +1,5 @@
 {
-  "originHash" : "36cd2e107cac3de47766afbe83c0c5b6e44586c6a62a23e5d2d4f999a0bf3113",
+  "originHash" : "9b126d87003c959143d24f4741a7d27634a9cb11d95651935be6caaffa41abc8",
   "pins" : [
     {
       "identity" : "capacitor-swift-pm",
@@ -35,15 +35,6 @@
       "state" : {
         "revision" : "37e808a624268af58bbd5a804c92fee487449de8",
         "version" : "3.0.0"
-      }
-    },
-    {
-      "identity" : "osbarcodelib-ios",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/OutSystems/OSBarcodeLib-iOS.git",
-      "state" : {
-        "revision" : "c4cfe4de0d8e9803478e4624bafcf1e914d9eaf2",
-        "version" : "3.0.1"
       }
     }
   ],

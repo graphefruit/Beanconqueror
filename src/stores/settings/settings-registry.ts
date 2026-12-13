@@ -3,6 +3,8 @@ import { TEST_TYPE_ENUM } from '../../enums/settings/refractometer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../enums/settings/webhookAuthType';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
+import { isCloudAiProvider } from './ai-provider-rules';
+import { globalScaleValueShown } from './scale-role-rules';
 import { scaleTimerOnOpen } from './settings-view-rules';
 
 /** The groups of the settings in the profile hub. */
@@ -90,9 +92,7 @@ const webhookAuth =
   (type: WEBHOOK_AUTH_TYPE_ENUM) =>
   (s: SettingsView): boolean =>
     webhookOn(s) && s.brew_by_weight_webhook.authType === type;
-const cloudAi = (s: SettingsView): boolean =>
-  s.ai_provider !== AI_PROVIDER_ENUM.APPLE_INTELLIGENCE &&
-  s.ai_provider !== AI_PROVIDER_ENUM.NO_PROVIDER;
+const cloudAi = (s: SettingsView): boolean => isCloudAiProvider(s.ai_provider);
 
 const DEVICES = 'PAGE_SETTINGS_TAB_BLUETOOTH_';
 const AXES = 'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_';
@@ -120,6 +120,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'scale.stayConnected',
       kind: 'toggle',
+      visible: (s) => globalScaleValueShown(s, false),
+      parent: 'devices.scale',
       field: 'bluetooth_scale_stay_connected',
       labelKey: 'SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE',
     },
@@ -215,6 +217,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'scale.commandDelay',
       kind: 'number',
+      visible: (s) => globalScaleValueShown(s, false),
+      parent: 'devices.scale',
       field: 'bluetooth_command_delay',
       labelKey: 'SMART_SCALE_COMMAND_DELAY',
       descKey: 'SMART_SCALE_COMMAND_DELAY_TOOLTIP',
@@ -223,6 +227,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       id: 'scale.acaiaConnectionMode',
       requires: 'ios',
       kind: 'select',
+      visible: (s) => globalScaleValueShown(s, true),
+      parent: 'devices.scale',
       field: 'bluetooth_scale_acaia_connection_mode',
       labelKey: 'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE',
       descKey: 'SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION',
@@ -230,6 +236,8 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'scale.acaiaHeartbeat',
       kind: 'number',
+      visible: (s) => globalScaleValueShown(s, true),
+      parent: 'devices.scale',
       field: 'acaia_heartbeat_command_delay',
       labelKey: 'SMART_SCALE_ACAIA_HEARTBEAT_TIMER',
       descKey: 'SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP',
@@ -1121,32 +1129,12 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   ]),
   ...rows('info', 'logs', [
     {
-      id: 'logs.scale',
+      id: 'logs.bluetooth',
       onlyInPlace: true,
       kind: 'toggle',
-      field: 'scale_log',
-      labelKey: 'SMART_SCALE_LOG',
-    },
-    {
-      id: 'logs.pressure',
-      onlyInPlace: true,
-      kind: 'toggle',
-      field: 'pressure_log',
-      labelKey: 'PRESSURE_LOG',
-    },
-    {
-      id: 'logs.temperature',
-      onlyInPlace: true,
-      kind: 'toggle',
-      field: 'temperature_log',
-      labelKey: 'TEMPERATURE.LOG',
-    },
-    {
-      id: 'logs.refractometer',
-      onlyInPlace: true,
-      kind: 'toggle',
-      field: 'refractometer_log',
-      labelKey: 'REFRACTOMETER.LOG',
+      field: 'bluetooth_log',
+      labelKey: 'SETTINGS_ROW.BLUETOOTH_LOG',
+      descKey: 'SETTINGS_ROW.BLUETOOTH_LOG_HINT',
     },
   ]),
 ];
@@ -1159,7 +1147,7 @@ export function settingEntry(id: string): SettingEntry | undefined {
 
 export const SETTINGS_PATH = '/home/profile/settings';
 
-/** The page with the four log switches in Info & help. */
+/** The page with the Bluetooth log switch in Info & help. */
 export const LOGS_PATH = '/home/profile/info/logs';
 
 /** The page of the brew by weight webhook, below Privacy & connections. */

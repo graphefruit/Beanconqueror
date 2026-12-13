@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { LIVE_REGION } from '../../../services/a11y/live-region';
 import {
@@ -57,8 +57,9 @@ describe('ReorderButtonsComponent', () => {
   beforeEach(async () => {
     heard = [];
     TestBed.configureTestingModule({
-      imports: [ListComponent, TranslateModule.forRoot()],
+      imports: [ListComponent],
       providers: [
+        provideTranslateService(),
         {
           provide: LIVE_REGION,
           useValue: { announce: (message: string) => heard.push(message) },

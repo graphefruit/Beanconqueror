@@ -117,7 +117,13 @@ describe('Saving grinders', () => {
         { provide: UIAlert, useValue: { showMessage, showConfirm } },
         { provide: ModalController, useValue: { create } },
         { provide: IonModalToken, useValue: modal },
-        { provide: UIImage, useValue: { deleteRemovedPhotos } },
+        {
+          provide: UIImage,
+          useValue: {
+            deleteRemovedPhotos,
+            deleteAddedPhotos: () => Promise.resolve(),
+          },
+        },
         {
           provide: UIAnalytics,
           useValue: { trackEvent, trackContentImpression: () => undefined },

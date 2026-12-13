@@ -113,14 +113,16 @@
 </ng-template>
 <ng-template #preparationThumbnailCard let-choice='choice'>
   <ion-thumbnail slot="end">
-    @if (!choice.photos) {
-      <ion-icon aria-hidden="true" class="full-sized-icon"
-      [name]="choice.icon" />
-    } @else {
+    @if (choice.picture.photo; as path) {
       <div
         style="margin: 0 auto;height: 100%;display: flex;align-items: center;" tappable>
-        <async-image [filePath]="choice.preparation.attachments[0]" class="bean-slider" />
+        <async-image [filePath]="path" class="bean-slider" />
       </div>
+    } @else if (choice.picture.image; as src) {
+      <img aria-hidden="true" class="full-sized-icon" alt="" [src]="src" />
+    } @else {
+      <ion-icon aria-hidden="true" class="full-sized-icon"
+      [name]="choice.picture.icon" />
     }
   </ion-thumbnail>
 </ng-template>

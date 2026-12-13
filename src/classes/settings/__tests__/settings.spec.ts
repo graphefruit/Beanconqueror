@@ -37,6 +37,39 @@ describe('Settings', () => {
     expect(settings.wake_lock).toBeFalse();
   });
 
+  describe('Bluetooth log', () => {
+    function stored(fields: Record<string, unknown>): Settings {
+      const saved = JSON.parse(JSON.stringify(new Settings())) as Record<
+        string,
+        unknown
+      >;
+      delete saved.bluetooth_log;
+      return { ...saved, ...fields } as unknown as Settings;
+    }
+
+    it('is off for a new installation', () => {
+      expect(new Settings().bluetooth_log).toBeFalse();
+    });
+
+    it('stays on for settings stored while a device log was on, also from a backup', () => {
+      const settings = new Settings();
+
+      settings.initializeByObject(stored({ temperature_log: true }));
+
+      expect(settings.bluetooth_log).toBeTrue();
+    });
+
+    it('stays off when it was switched off, whatever the device logs say', () => {
+      const settings = new Settings();
+
+      settings.initializeByObject(
+        stored({ scale_log: true, bluetooth_log: false }),
+      );
+
+      expect(settings.bluetooth_log).toBeFalse();
+    });
+  });
+
   for (const url of ['', undefined]) {
     it(`gives settings with the Visualizer address ${JSON.stringify(url)} the default server`, () => {
       const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;

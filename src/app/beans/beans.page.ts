@@ -27,7 +27,7 @@ import {
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, settingsOutline } from 'ionicons/icons';
+import { add, scanOutline, settingsOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import _ from 'lodash';
@@ -35,11 +35,6 @@ import _ from 'lodash';
 import { Bean } from '../../classes/bean/bean';
 import { errorSummary } from '../../classes/log/logSummary';
 import { Settings } from '../../classes/settings/settings';
-import {
-  ActionsPopoverComponent,
-  popoverAction,
-  PopoverAction,
-} from '../../components/actions-popover/actions-popover.component';
 import { AiImportPhotoGalleryComponent } from '../../components/ai-import-photo-gallery/ai-import-photo-gallery.component';
 import {
   BeanActionEvent,
@@ -48,31 +43,30 @@ import {
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { SegmentLabelComponent } from '../../components/segment-label/segment-label.component';
+import { toggled } from '../../components/ui/list-row/open-cards';
 import { ListAnchor } from '../../components/virtual-list/virtual-list-anchor';
 import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
 import BEAN_TRACKING from '../../data/tracking/beanTracking';
+import QR_TRACKING from '../../data/tracking/qrTracking';
 import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
-import { BEAN_IMPORT_ACTION } from '../../enums/beans/beanImportAction';
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
-import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 import { BeanGroup } from '../../interfaces/bean/beanGroup';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
-import { AppleIntelligenceAIBeanImportService } from '../../services/aiBeanImport/apple-intelligence-ai-bean-import.service';
 import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-bean-import.service';
+import { OnDeviceAIBeanImportService } from '../../services/aiBeanImport/on-device-ai-bean-import.service';
+import { OnDeviceAiCapability } from '../../services/aiBeanImport/on-device-ai-capability';
 import { BeanSortFilterHelperService } from '../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
-import { NfcService } from '../../services/nfcService/nfc-service.service';
-import { QrScannerService } from '../../services/qrScanner/qr-scanner.service';
+import { NFC_PORT, NfcState } from '../../services/ports/nfc-port';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIFileHelper } from '../../services/uiFileHelper';
-import { UIImage } from '../../services/uiImage';
 import { UILog } from '../../services/uiLog';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import {
@@ -81,7 +75,16 @@ import {
   countBySegment,
   perSegment,
 } from '../../stores/beans/bean-list-rules';
+import { scanButtonLabel } from '../../stores/beans/bean-scan-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
+import {
+  isAiImportOffered,
+  isCloudAiProvider,
+} from '../../stores/settings/ai-provider-rules';
+import {
+  BeanScanComponent,
+  BeanScanResult,
+} from './bean-scan/bean-scan.component';
 import { BeansAddComponent } from './beans-add/beans-add.component';
 
 type BeanRow = Bean | BeanGroup;
@@ -148,17 +151,13 @@ export class BeansPage {
   private readonly beanStore = inject(BeanStore);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly qrScannerService = inject(QrScannerService);
   private readonly intenthandler = inject(IntentHandlerService);
   private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly platform = inject(Platform);
   private readonly modalController = inject(ModalController);
   private readonly beanSortFilterHelper = inject(BeanSortFilterHelperService);
-  private readonly nfcService = inject(NfcService);
-  private readonly uiImage = inject(UIImage);
-  private readonly appleIntelligenceImportService = inject(
-    AppleIntelligenceAIBeanImportService,
-  );
+  private readonly onDeviceImportService = inject(OnDeviceAIBeanImportService);
+  private readonly onDeviceAi = inject(OnDeviceAiCapability);
   private readonly cloudAiBeanImportService = inject(CloudAIBeanImportService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiFileHelper = inject(UIFileHelper);
@@ -270,12 +269,19 @@ export class BeansPage {
     );
   });
 
+  /** Whether this device reads NFC tags, for the name of "Scan pack". */
+  private readonly nfcState = signal<NfcState>('none');
+  public readonly scanLabel = computed(() => scanButtonLabel(this.nfcState()));
+
   /** Where each segment was left, to return to it. */
   private readonly anchors = perSegment<ListAnchor | null>(() => null);
   private shownSegment: BeanSegment = 'open';
 
   public constructor() {
-    addIcons({ add, settingsOutline });
+    addIcons({ add, scanOutline, settingsOutline });
+    void inject(NFC_PORT)
+      .state()
+      .then((state) => this.nfcState.set(state));
     this.beanStore.changes
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.loadBeans());
@@ -329,13 +335,7 @@ export class BeansPage {
   }
 
   public toggleGroup(frozenGroupId: string): void {
-    this.openGroups.update((groups) => {
-      const next = new Set(groups);
-      if (!next.delete(frozenGroupId)) {
-        next.add(frozenGroupId);
-      }
-      return next;
-    });
+    this.openGroups.update((groups) => toggled(groups, frozenGroupId));
   }
 
   private async __saveCollapseFilter() {
@@ -415,116 +415,69 @@ export class BeansPage {
     this.loadBeans();
   }
 
-  public async scanNFC() {
-    if (this.platform.is('capacitor')) {
-      try {
-        this.uiAnalytics.trackEvent(
-          BEAN_TRACKING.TITLE,
-          BEAN_TRACKING.ACTIONS.NFC_SCAN,
-        );
-        await this.nfcService.readNFCTag();
-      } catch (error) {
-        // Just log and do nothing else, it's likely the user just cancelled
-        this.uiLog.warn('NFC scan error:', error);
-      }
-    } else {
-    }
-    this.loadBeans();
-  }
-  public async scanBean() {
-    if (this.platform.is('capacitor')) {
-      try {
-        const hasPermission = await this.uiImage.checkCameraPermission();
-        if (hasPermission) {
-          const scannedCode = await this.qrScannerService.scan();
-          await this.intenthandler.handleQRCodeLink(scannedCode);
-        }
-      } catch (error) {
-        // Just log and do nothing else, it's likely the user just cancelled
-        this.uiLog.warn('Bean QR code scan error:', error);
-      }
-    } else {
-      // Test sample for development
-      // await this.intenthandler.handleQRCodeLink('https://beanconqueror.com/?qr=e7ada0a6');
-    }
-    this.loadBeans();
-  }
-
-  public async openImportMenu(event: Event) {
+  /** "Scan pack": the camera page; what it recognised goes on as before. */
+  public async scan(): Promise<void> {
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.IMPORT_MENU_OPENED,
     );
-    const role = await ActionsPopoverComponent.pick(this.modalController, {
-      id: 'bean-import-popover',
-      openedBy: event,
-      items: this.buildImportActions(),
-      breakpoints: [0, 0.45],
-      initialBreakpoint: 0.45,
+    const result = await BeanScanComponent.open(this.modalController, {
+      aiImport: this.isAiImportAvailable(),
     });
-    if (role !== undefined) {
-      switch (role as BEAN_IMPORT_ACTION) {
-        case BEAN_IMPORT_ACTION.QR_SCAN:
-          await this.scanBean();
-          break;
-        case BEAN_IMPORT_ACTION.NFC_SCAN:
-          await this.scanNFC();
-          break;
-        case BEAN_IMPORT_ACTION.AI_IMPORT:
-          await this.aiImportBean();
-          break;
-        case BEAN_IMPORT_ACTION.AI_IMPORT_MULTI:
-          await this.aiImportBeanMulti();
-          break;
-      }
+    if (result !== undefined) {
+      await this.carryOn(result);
     }
+    this.loadBeans();
   }
 
-  private buildImportActions(): PopoverAction[] {
-    const isAiImportAvailable = this.isAiImportAvailable();
-
-    return [
-      popoverAction({
-        role: BEAN_IMPORT_ACTION.QR_SCAN,
-        translationKey: 'SCAN_BEAN_QR',
-        icon: 'qr-code-outline',
-      }),
-      popoverAction({
-        role: BEAN_IMPORT_ACTION.NFC_SCAN,
-        translationKey: 'SCAN_BEAN_NFC',
-        icon: 'beanconqueror-nfc-scan',
-      }),
-      popoverAction({
-        role: BEAN_IMPORT_ACTION.AI_IMPORT,
-        translationKey: 'AI_BEAN_IMPORT',
-        icon: 'camera-outline',
-        visible: isAiImportAvailable,
-      }),
-      popoverAction({
-        role: BEAN_IMPORT_ACTION.AI_IMPORT_MULTI,
-        translationKey: 'AI_BEAN_IMPORT_MULTI',
-        subtitleTranslationKey: 'AI_BEAN_IMPORT_MULTI_HINT',
-        icon: 'images-outline',
-        visible: isAiImportAvailable,
-      }),
-    ];
+  private async carryOn(result: BeanScanResult): Promise<void> {
+    switch (result.kind) {
+      case 'ai':
+        await this.aiImportBean();
+        return;
+      case 'aiMulti':
+        await this.aiImportBeanMulti();
+        return;
+      case 'manual':
+        await this.uiBeanHelper.addBean();
+        return;
+      case 'tag':
+        this.uiAnalytics.trackEvent(
+          BEAN_TRACKING.TITLE,
+          BEAN_TRACKING.ACTIONS.NFC_SCAN,
+        );
+        if (result.bean === undefined) {
+          this.intenthandler.openLink(result.link);
+          return;
+        }
+        break;
+      case 'scanned':
+        this.uiAnalytics.trackEvent(
+          QR_TRACKING.TITLE,
+          QR_TRACKING.ACTIONS.SCANNED_LINK.CATEGORY,
+          result.link,
+        );
+        break;
+    }
+    if (result.bean !== undefined) {
+      await this.intenthandler.addRoasterBean(result.bean);
+      return;
+    }
+    try {
+      await this.intenthandler.handleQRCodeLink(result.link);
+    } catch (error) {
+      this.uiLog.warn('Bean code could not be handled', error);
+    }
   }
 
   private isAiImportAvailable(): boolean {
-    if (!this.platform.is('capacitor')) {
-      return false;
-    }
-
-    const settings = this.uiSettingsStorage.getSettings();
-    if (settings.ai_provider === AI_PROVIDER_ENUM.NO_PROVIDER) {
-      return false;
-    }
-
-    if (settings.ai_provider === AI_PROVIDER_ENUM.APPLE_INTELLIGENCE) {
-      return this.platform.is('ios');
-    }
-
-    return !!settings.cloud_ai_api_key && !!settings.cloud_ai_model;
+    return (
+      this.platform.is('capacitor') &&
+      isAiImportOffered(
+        this.uiSettingsStorage.getSettings(),
+        this.onDeviceAi.onDevice(),
+      )
+    );
   }
 
   public async aiImportBean() {
@@ -548,8 +501,7 @@ export class BeansPage {
         BEAN_TRACKING.ACTIONS.AI_IMPORT_START,
       );
 
-      const readiness =
-        await this.appleIntelligenceImportService.checkReadiness();
+      const readiness = await this.onDeviceImportService.checkReadiness();
       if (!readiness.ready) {
         this.uiAnalytics.trackEvent(
           BEAN_TRACKING.TITLE,
@@ -564,8 +516,7 @@ export class BeansPage {
         return;
       }
 
-      const bean =
-        await this.appleIntelligenceImportService.captureAndExtractBeanData();
+      const bean = await this.onDeviceImportService.captureAndExtractBeanData();
 
       if (bean !== null) {
         this.uiAnalytics.trackEvent(
@@ -679,8 +630,7 @@ export class BeansPage {
         BEAN_TRACKING.ACTIONS.AI_IMPORT_START,
       );
 
-      const readiness =
-        await this.appleIntelligenceImportService.checkReadiness();
+      const readiness = await this.onDeviceImportService.checkReadiness();
       if (!readiness.ready) {
         this.uiAnalytics.trackEvent(
           BEAN_TRACKING.TITLE,
@@ -715,7 +665,7 @@ export class BeansPage {
       await this.uiAlert.showLoadingSpinner('AI_IMPORT_STEP_EXTRACTING', true);
       try {
         const result =
-          await this.appleIntelligenceImportService.extractBeanDataFromImages(
+          await this.onDeviceImportService.extractBeanDataFromImages(
             data.photoPaths,
             data.attachPhotos,
           );
@@ -902,11 +852,7 @@ export class BeansPage {
   }
 
   private isCloudProvider(): boolean {
-    const settings = this.uiSettingsStorage.getSettings();
-    return (
-      settings.ai_provider !== AI_PROVIDER_ENUM.APPLE_INTELLIGENCE &&
-      settings.ai_provider !== AI_PROVIDER_ENUM.NO_PROVIDER
-    );
+    return isCloudAiProvider(this.uiSettingsStorage.getSettings().ai_provider);
   }
 
   private async __saveBeanFilter() {

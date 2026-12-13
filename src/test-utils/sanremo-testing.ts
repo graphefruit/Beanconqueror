@@ -7,7 +7,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { SanremoMachines } from '../app/sanremo/sanremo-machines.service';
 import en from '../assets/i18n/en.json';
@@ -149,8 +149,8 @@ export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
   const detected = signal(true);
   const upload = jasmine.createSpy('upload').and.resolveTo();
   TestBed.configureTestingModule({
-    imports: [TranslateModule.forRoot()],
     providers: [
+      provideTranslateService(),
       provideZonelessChangeDetection(),
       { provide: ModalController, useValue: modals },
       { provide: NavController, useValue: nav },

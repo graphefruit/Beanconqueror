@@ -155,10 +155,7 @@ const INVENTORY = [
   'graph_colors.temperature',
   'graph_colors.waterDispensed',
   'graph_colors.waterDispensedFlowSecond',
-  'scale_log',
-  'pressure_log',
-  'temperature_log',
-  'refractometer_log',
+  'bluetooth_log',
   'manage_parameters',
   'default_last_coffee_parameters',
   'repeat_coffee_parameters',
@@ -303,8 +300,8 @@ describe('settings registry', () => {
     expect(path('graph.colorWeight')).toBe(
       '/home/profile/settings/geraete/live-graph',
     );
-    expect(path('logs.scale')).toBe('/home/profile/info/logs');
-    expect(settingEntry('logs.scale')?.group).toBe('info');
+    expect(path('logs.bluetooth')).toBe('/home/profile/info/logs');
+    expect(settingEntry('logs.bluetooth')?.group).toBe('info');
     for (const id of ['webhook.active', 'webhook.bearerToken']) {
       expect(path(id))
         .withContext(id)

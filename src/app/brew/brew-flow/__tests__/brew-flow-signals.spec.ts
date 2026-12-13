@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
@@ -77,8 +77,9 @@ describe('BrewFlowComponent from signals', () => {
     ]);
     settingsStorage.getSettings.and.returnValue(new Settings());
     TestBed.configureTestingModule({
-      imports: [BrewFlowComponent, TranslateModule.forRoot()],
+      imports: [BrewFlowComponent],
       providers: [
+        provideTranslateService(),
         {
           provide: ModalController,
           useValue: { dismiss, create },
@@ -163,6 +164,8 @@ describe('BrewFlowComponent from signals', () => {
       data: new Brew(),
       PREPARATION_DEVICE_TYPE_ENUM: PreparationDeviceType,
       closeMaximized: () => undefined,
+      graphLabel: signal('Graph'),
+      firstDripButton: signal<string | null>(null),
     };
     const brewComponent = {
       brewBrewingGraphEl: graph,

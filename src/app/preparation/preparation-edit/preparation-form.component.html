@@ -226,7 +226,13 @@
         [attr.aria-label]="('PREPARATION_FORM_TYPE' | translate) + ', ' + typeName()"
         (click)="changeType()"
       >
-        <span class="bq-illu bq-illu--40" aria-hidden="true"><ion-icon [name]="icon()" /></span>
+        <span class="bq-illu bq-illu--40" aria-hidden="true">
+          @if (picture().image; as src) {
+            <img alt="" [src]="src" />
+          } @else {
+            <ion-icon [name]="picture().icon" />
+          }
+        </span>
         <span class="tt" aria-hidden="true">
           <span class="label">{{ 'PREPARATION_FORM_TYPE' | translate }}</span>
           <span class="value">{{ typeName() }}</span>
@@ -240,12 +246,15 @@
         class="navrow"
         id="preparation-form-style"
         aria-haspopup="dialog"
-        [attr.aria-label]="('PREPARATION_FORM_STYLE' | translate) + ', ' + styleName()"
+        [attr.aria-label]="styleLabel()"
         (click)="chooseStyle()"
       >
         <span class="tt" aria-hidden="true">
-          <span class="label">{{ 'PREPARATION_FORM_STYLE' | translate }}</span>
+          <span class="label">{{ 'PREPARATION_TYPE_STYLE' | translate }}</span>
           <span class="value">{{ styleName() }}</span>
+          @if (styleScale()) {
+            <span class="meta">{{ 'SCALE_ROLE.PREP_SCALE' | translate: { name: styleScale() } }}</span>
+          }
         </span>
         <ng-container *ngTemplateOutlet="chevron" />
       </button>

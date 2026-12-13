@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   ActionsPopoverComponent,
@@ -49,6 +49,36 @@ describe('ActionsPopoverComponent', () => {
       expect(await closedWith(role)).toBeUndefined();
     });
   }
+
+  it('keeps the drag handle out of reach where the sheet has one height only', async () => {
+    const create = jasmine.createSpy('create').and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({ role: 'backdrop' }),
+    });
+    const modalController = { create } as unknown as ModalController;
+
+    await ActionsPopoverComponent.pick(modalController, {
+      id: 'menu',
+      items,
+      breakpoints: [0, 0.45],
+      initialBreakpoint: 0.45,
+    });
+    await ActionsPopoverComponent.pick(modalController, {
+      id: 'menu',
+      items,
+      breakpoints: [0, 0.75, 1],
+      initialBreakpoint: 0.75,
+    });
+
+    expect(
+      create.calls
+        .allArgs()
+        .map(
+          ([options]) =>
+            (options as { handleBehavior?: string }).handleBehavior,
+        ),
+    ).toEqual(['none', 'cycle']);
+  });
 
   it('takes the name of the button that opened it', async () => {
     const create = jasmine.createSpy('create').and.resolveTo({
@@ -202,8 +232,11 @@ describe('ActionsPopoverComponent', () => {
 
     function render() {
       TestBed.configureTestingModule({
-        imports: [ActionsPopoverComponent, TranslateModule.forRoot()],
-        providers: [{ provide: ModalController, useValue: { dismiss } }],
+        imports: [ActionsPopoverComponent],
+        providers: [
+          provideTranslateService(),
+          { provide: ModalController, useValue: { dismiss } },
+        ],
       });
       const fixture = TestBed.createComponent(ActionsPopoverComponent);
       fixture.componentRef.setInput('componentId', 'menu');
@@ -266,8 +299,11 @@ describe('ActionsPopoverComponent', () => {
 
     it('tells a state in a line that cannot be chosen and reads out its change', () => {
       TestBed.configureTestingModule({
-        imports: [ActionsPopoverComponent, TranslateModule.forRoot()],
-        providers: [{ provide: ModalController, useValue: { dismiss } }],
+        imports: [ActionsPopoverComponent],
+        providers: [
+          provideTranslateService(),
+          { provide: ModalController, useValue: { dismiss } },
+        ],
       });
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('en', {
