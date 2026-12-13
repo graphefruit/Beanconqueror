@@ -57,7 +57,7 @@ describe('bean-split-rules', () => {
       const { rest, bags } = splitBean(
         {
           weight: 100,
-          cost: undefined as unknown as number,
+          cost: undefined,
           greenWeight: 0,
         },
         [10],

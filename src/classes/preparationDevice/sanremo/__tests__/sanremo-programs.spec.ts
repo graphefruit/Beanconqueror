@@ -18,7 +18,7 @@ describe('sanremo-programs', () => {
 
     for (const [mode, path] of before) {
       it(`keeps the start and stop paths of ${mode}`, () => {
-        const button = sanremoProgramOfMode(mode)!.button;
+        const button = sanremoProgramOfMode(mode).button;
         expect(sanremoActionPath(button, 'start')).toBe(path + 'start');
         expect(sanremoActionPath(button, 'stop')).toBe(path + 'stop');
       });
@@ -37,7 +37,7 @@ describe('sanremo-programs', () => {
           SanremoYOUMode.PROFILE_P3_CONTROLLING,
           SanremoYOUMode.MANUAL_CONTROLLING,
         ].map((mode) => {
-          const program = sanremoProgramOfMode(mode)!;
+          const program = sanremoProgramOfMode(mode);
           return [program.program, program.number, program.lagParam];
         }),
       ).toEqual([
