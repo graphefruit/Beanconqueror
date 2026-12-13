@@ -1,16 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 
 import { SettingsScaleGraphsComponent } from '../../../app/settings/sections/settings-scale-graphs.component';
-import { SettingsDevices as DeviceCommands } from '../../../app/settings/settings-devices';
-import { SettingsEditor } from '../../../app/settings/settings-editor';
 import {
   BluetoothScale,
   BluetoothTypes,
   ScaleType,
 } from '../../../classes/devices';
 import { Logger } from '../../../classes/devices/common/logger';
+import { StorageClass } from '../../../classes/storageClass';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { SectionHarness } from '../../../test-utils/settings-section-harness';
+import { DeviceCommands } from '../device-commands';
 
 const E = 'AA:BB:CC:DD:EE:0E';
 const F = 'AA:BB:CC:DD:EE:0F';
@@ -44,9 +44,7 @@ describe('DeviceCommands', () => {
     harness.configure();
     harness.given(fields);
     await harness.render();
-    devices = TestBed.runInInjectionContext(
-      () => new DeviceCommands(new SettingsEditor()),
-    );
+    devices = TestBed.inject(DeviceCommands);
     steps = [];
     const bluetooth = harness.bluetooth;
     const store = (name: string) => () => {
@@ -127,6 +125,22 @@ describe('DeviceCommands', () => {
       expect(harness.stored().scale_id).toBe('scale-1');
       expect(harness.showMessage.calls.mostRecent().args[0]).toBe(
         'BLUETOOTH_DISCONNECT_FAILED',
+      );
+    });
+
+    it('tells the user when the forgotten scale could not be saved and the storage stayed silent', async () => {
+      harness.bluetooth.getScale.and.returnValue({} as BluetoothScale);
+      harness.db.failingWrites.add('SETTINGS');
+      spyOn(StorageClass, 'getMessagesShown').and.returnValue(0);
+
+      expect(await devices.disconnect(BluetoothTypes.SCALE)).toBeFalse();
+
+      expect(harness.stored().scale_id).toBe('scale-1');
+      expect(harness.showMessage).toHaveBeenCalledOnceWith(
+        'STORAGE_SAVE_FAILED',
+        undefined,
+        undefined,
+        true,
       );
     });
 

@@ -13,6 +13,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { AroundPipe, SLOT } from '../../../pipes/around';
 import { FormatDatePipe } from '../../../pipes/formatDate';
+import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
   activeDeviceLastConnected,
@@ -20,7 +21,6 @@ import {
   deviceConnection,
 } from '../../../stores/settings/device-rules';
 import { KnownDevicesComponent } from '../../settings/sections/known-devices.component';
-import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { DEVICE_SETTING_ID } from './devices';
 
@@ -130,7 +130,7 @@ export class DeviceConnectionComponent {
   protected readonly slot = SLOT;
   private readonly deviceState = inject(DeviceState);
   private readonly editor = new SettingsEditor();
-  protected readonly devices = new SettingsDevices(this.editor);
+  protected readonly devices = inject(DeviceCommands);
 
   protected readonly connection = computed(() =>
     deviceConnection(

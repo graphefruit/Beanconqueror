@@ -11,11 +11,11 @@ import {
 } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { UIAlert } from '../../services/uiAlert';
 import { UIToast } from '../../services/uiToast';
+import { DeviceCommands } from '../../stores/devices/device-commands';
 import {
   scaleTitle,
   withoutScaleSetup,
 } from '../../stores/settings/scale-role-rules';
-import { SettingsDevices } from './settings-devices';
 import { SettingsEditor } from './settings-editor';
 
 /** What renaming and forgetting read of a known device. */
@@ -36,11 +36,9 @@ export class KnownDeviceActions {
   private readonly translate = inject(TranslateService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
+  private readonly devices = inject(DeviceCommands);
 
-  public constructor(
-    private readonly editor: SettingsEditor,
-    private readonly devices: SettingsDevices,
-  ) {}
+  public constructor(private readonly editor: SettingsEditor) {}
 
   public async rename(
     kind: KnownDeviceKind,

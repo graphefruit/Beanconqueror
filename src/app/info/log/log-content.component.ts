@@ -15,8 +15,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { ShareService } from '../../../services/shareService/share-service.service';
+import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
-import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 
 /**
@@ -43,7 +43,7 @@ export class LogContentComponent {
   private readonly shareService = inject(ShareService);
   private readonly editor = new SettingsEditor();
   // Turns the Bluetooth log on and off with the switch.
-  protected readonly devices = new SettingsDevices(this.editor);
+  protected readonly devices = inject(DeviceCommands);
   protected readonly settings = this.editor.settings;
 
   protected readonly viewLink = '/home/profile/info/logs/view';
