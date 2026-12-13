@@ -8,17 +8,11 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonFooter,
-  IonHeader,
-  IonIcon,
   IonItem,
   IonList,
-  IonToolbar,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -26,6 +20,7 @@ import {
   SanremoApiError,
   sanremoErrorKey,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
+import { SheetHeadComponent } from '../../../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../../../components/ui/stepper/stepper.component';
 import { appText } from '../../../../services/i18n/app-language';
 import {
@@ -87,42 +82,24 @@ interface Outcome {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
     StepperComponent,
     IonButton,
-    IonButtons,
     IonContent,
     IonFooter,
-    IonHeader,
-    IonIcon,
     IonItem,
     IonList,
-    IonToolbar,
   ],
   styleUrls: [
     '../../../sanremo/sr-sheet.scss',
     './sanremo-temp-sheet.component.scss',
   ],
   template: `
-    <ion-header class="ion-no-border">
-      <ion-toolbar class="sr-sheet-head">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target)"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <h1 class="sr-sheet-title">
-          {{ 'SANREMO_MACHINE_TEMPERATURES' | translate }}
-        </h1>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="'SANREMO_MACHINE_TEMPERATURES' | translate"
+      (closed)="close($event)"
+    />
     <ion-content>
       <div class="sr-body">
         <ion-list class="bq-rows" inset>
@@ -195,10 +172,6 @@ export class SanremoTempSheetComponent {
   protected readonly sending = signal(false);
   /** What the machine holds now; the next Apply starts from it. */
   private held: Partial<SanremoSetpoints> | undefined;
-
-  public constructor() {
-    addIcons({ closeOutline });
-  }
 
   protected pick(key: SanremoSetpointKey, value: number | null): void {
     if (value !== null) {

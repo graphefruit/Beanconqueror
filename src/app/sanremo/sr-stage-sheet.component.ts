@@ -9,10 +9,8 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonFooter,
-  IonHeader,
   IonIcon,
   IonItem,
   IonLabel,
@@ -20,15 +18,15 @@ import {
   IonRadio,
   IonRadioGroup,
   IonToggle,
-  IonToolbar,
   ModalController,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { addOutline, closeOutline, trashOutline } from 'ionicons/icons';
+import { addOutline, trashOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../components/ui/stepper/stepper.component';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import {
@@ -96,13 +94,12 @@ interface StepperField {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
     StepperComponent,
     IonButton,
-    IonButtons,
     IonContent,
     IonFooter,
-    IonHeader,
     IonIcon,
     IonItem,
     IonLabel,
@@ -110,7 +107,6 @@ interface StepperField {
     IonRadio,
     IonRadioGroup,
     IonToggle,
-    IonToolbar,
   ],
   styleUrl: './sr-sheet.scss',
   templateUrl: './sr-stage-sheet.component.html',
@@ -236,7 +232,7 @@ export class SrStageSheetComponent {
   );
 
   public constructor() {
-    addIcons({ addOutline, closeOutline, trashOutline });
+    addIcons({ addOutline, trashOutline });
   }
 
   private stepper(

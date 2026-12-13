@@ -36,18 +36,22 @@ export function hideSheetHandle(modal: HTMLElement): void {
       <h1 class="title" tabindex="-1">{{ title() }}</h1>
       <ng-content />
     </div>
-    <button
-      type="button"
-      class="close"
-      [attr.aria-label]="'CLOSE' | translate"
-      (click)="closed.emit($event.currentTarget)"
-    >
-      <ion-icon name="close-outline" aria-hidden="true" />
-    </button>
+    @if (closable()) {
+      <button
+        type="button"
+        class="close"
+        [attr.aria-label]="'CLOSE' | translate"
+        (click)="closed.emit($event.currentTarget)"
+      >
+        <ion-icon name="close-outline" aria-hidden="true" />
+      </button>
+    }
   `,
 })
 export class SheetHeadComponent {
   public readonly title = input.required<string>();
+  /** False while the sheet must not close, e.g. while it sends to a machine. */
+  public readonly closable = input(true);
   public readonly closed = output<EventTarget | null>();
 
   public constructor() {

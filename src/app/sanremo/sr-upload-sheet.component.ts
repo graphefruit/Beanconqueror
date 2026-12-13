@@ -10,17 +10,14 @@ import {
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonFooter,
-  IonHeader,
   IonIcon,
   IonItem,
   IonLabel,
   IonList,
   IonRadio,
   IonRadioGroup,
-  IonToolbar,
   ModalController,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
@@ -28,13 +25,13 @@ import { addIcons } from 'ionicons';
 import {
   arrowUpOutline,
   checkmarkCircleOutline,
-  closeOutline,
   warningOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { sanremoErrorKey } from '../../classes/preparationDevice/sanremo/sanremo-api';
+import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UILog } from '../../services/uiLog';
@@ -83,19 +80,17 @@ type Phase =
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
     IonButton,
-    IonButtons,
     IonContent,
     IonFooter,
-    IonHeader,
     IonIcon,
     IonItem,
     IonLabel,
     IonList,
     IonRadio,
     IonRadioGroup,
-    IonToolbar,
   ],
   styleUrls: ['./sr-sheet.scss', './sr-upload-sheet.component.scss'],
   templateUrl: './sr-upload-sheet.component.html',
@@ -218,7 +213,6 @@ export class SrUploadSheetComponent {
     addIcons({
       arrowUpOutline,
       checkmarkCircleOutline,
-      closeOutline,
       warningOutline,
     });
   }
