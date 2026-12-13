@@ -358,9 +358,15 @@ export class DeviceCommands {
     return storedOrReported(this.uiAlert, () => this.commands.change(change));
   }
 
-  /** Switches the Bluetooth log; logging follows what was stored. */
-  public async switchLog(on: boolean): Promise<void> {
-    await this.change({ bluetooth_log: on });
+  /**
+   * Switches the Bluetooth log through the editor of the switch, which shows
+   * it as stored again when saving fails; logging follows what was stored.
+   */
+  public async switchLog(
+    on: boolean,
+    editor: { change(change: SettingsChange): Promise<boolean> },
+  ): Promise<void> {
+    await editor.change({ bluetooth_log: on });
     if (this.settings().bluetooth_log) {
       Logger.enableLog();
     } else {

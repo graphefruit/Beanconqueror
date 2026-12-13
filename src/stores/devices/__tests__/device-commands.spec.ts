@@ -181,11 +181,13 @@ describe('DeviceCommands', () => {
       const enable = spyOn(Logger, 'enableLog');
       const disable = spyOn(Logger, 'disableLog');
 
-      await devices.switchLog(true);
+      const editor = TestBed.runInInjectionContext(() => new SettingsEditor());
+
+      await devices.switchLog(true, editor);
       expect(harness.stored().bluetooth_log).toBeTrue();
       expect(enable.calls.count()).toBe(1);
 
-      await devices.switchLog(false);
+      await devices.switchLog(false, editor);
       expect(harness.stored().bluetooth_log).toBeFalse();
       expect(disable.calls.count()).toBe(1);
     });

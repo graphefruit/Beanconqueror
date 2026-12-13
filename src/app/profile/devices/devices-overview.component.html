@@ -71,7 +71,7 @@
   <ion-item lines="none">
     <ion-toggle justify="space-between" [checked]="settings().bluetooth_log"
       [helperText]="'SETTINGS_ROW.BLUETOOTH_LOG_HINT' | translate"
-      (ionChange)="devices.switchLog($event.detail.checked)">
+      (ionChange)="devices.switchLog($event.detail.checked, editor)">
       {{ "SETTINGS_ROW.BLUETOOTH_LOG" | translate }}
     </ion-toggle>
   </ion-item>

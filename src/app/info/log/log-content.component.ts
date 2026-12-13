@@ -41,7 +41,7 @@ import { SettingsEditor } from '../../settings/settings-editor';
 })
 export class LogContentComponent {
   private readonly shareService = inject(ShareService);
-  private readonly editor = new SettingsEditor();
+  protected readonly editor = new SettingsEditor();
   // Turns the Bluetooth log on and off with the switch.
   protected readonly devices = inject(DeviceCommands);
   protected readonly settings = this.editor.settings;
