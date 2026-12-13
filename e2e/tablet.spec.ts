@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { settle } from './support/axe';
+import { setDarkTheme, settle } from './support/axe';
 import { startWithFirstBrew } from './support/first-brew';
 import { startWithSkippedFirstRun } from './support/first-run';
 import {
@@ -377,15 +377,26 @@ test('"Enter code" over the camera dims it like any dialog and keeps its edge', 
   await waitForAnimations(page);
 
   // Ionic drops the backdrop of a modal over another modal.
-  const dialog = await page.evaluate(() => {
-    const modal = document.querySelector('ion-modal#bean-scan-code-sheet')!;
-    const backdrop = modal.shadowRoot!.querySelector('ion-backdrop')!;
-    const content = modal.shadowRoot!.querySelector('[part~="content"]')!;
-    return {
-      dimming: Number(getComputedStyle(backdrop).opacity),
-      edge: getComputedStyle(content).borderTopWidth,
-    };
-  });
-  expect(dialog.dimming).toBeGreaterThan(0.3);
-  expect(dialog.edge).toBe('1px');
+  const dialog = () =>
+    page.evaluate(() => {
+      const modal = document.querySelector('ion-modal#bean-scan-code-sheet')!;
+      const backdrop = modal.shadowRoot!.querySelector('ion-backdrop')!;
+      const content = modal.shadowRoot!.querySelector('[part~="content"]')!;
+      const style = getComputedStyle(content);
+      return {
+        dimming: Number(getComputedStyle(backdrop).opacity),
+        border: style.borderTopWidth,
+        edge: style.boxShadow,
+      };
+    });
+  const light = await dialog();
+  expect(light.dimming).toBeGreaterThan(0.3);
+  expect(light.border).toBe('0px');
+
+  // In dark mode the scrim and the dialog are close, so a hairline on top
+  // keeps its edge without adding to its height.
+  await setDarkTheme(page, true);
+  const dark = await dialog();
+  expect(dark.border).toBe('0px');
+  expect(dark.edge).toMatch(/0px -1px 0px/);
 });
