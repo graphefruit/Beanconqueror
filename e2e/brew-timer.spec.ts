@@ -49,11 +49,10 @@ async function tick(page: Page, seconds: number): Promise<void> {
   await page.clock.fastForward(seconds * 1000);
 }
 
-/** mm:ss of at least `seconds` and at most two seconds of drift more. */
+/** m:ss of at least `seconds` and at most two seconds of drift more. */
 function about(seconds: number): RegExp {
   const allowed = [seconds, seconds + 1, seconds + 2].map(
-    (s) =>
-      `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`,
+    (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`,
   );
   return new RegExp(`^(${allowed.join('|')})$`);
 }
@@ -72,8 +71,8 @@ async function expectAboutText(
   return (await tile.textContent()) ?? '';
 }
 
-function seconds(mmss: string): number {
-  const [m, s] = mmss.split(':').map(Number);
+function seconds(mss: string): number {
+  const [m, s] = mss.split(':').map(Number);
   return m * 60 + s;
 }
 
@@ -125,8 +124,8 @@ test.describe(() => {
   }) => {
     // The graph takes readings from the start, so the timer starts right away.
     await openAddBrew(page);
-    // Empty when the form opens, filled with 00:00 shortly after.
-    await expect(timeField(page)).toHaveValue(/^(00:00)?$/);
+    // Empty when the form opens, filled with 0:00 shortly after.
+    await expect(timeField(page)).toHaveValue(/^(0:00)?$/);
 
     await startTimer(page);
     await tick(page, 5);
@@ -169,9 +168,10 @@ test.describe(() => {
 
     await saveBrew(page);
     await brewAction(page, 'Details');
-    // Details show the brew time with hours, in the list without sections.
+    // Details show the brew time with hours and keep their leading zeros, in
+    // the list without sections.
     await expect(topDialog(page)).toMatchAriaSnapshot(`
-    - text: "/Brew time: 00:${total} Bloom Time \\\\/ Pre-infusion: ${bloom}/"
+    - text: "/Brew time: 00:0${total} Bloom Time \\\\/ Pre-infusion: 0${bloom}/"
   `);
   });
 
@@ -195,7 +195,7 @@ test.describe(() => {
       page.getByRole('button', { name: 'Set first drip time' }),
     ).toHaveCount(0);
     const dripField = brewField(page, 'First drip time');
-    await expect(dripField).toHaveValue(/^00:(0[1-9]|[1-5]\d)$/);
+    await expect(dripField).toHaveValue(/^0:(0[1-9]|[1-5]\d)$/);
     const drip = await dripField.inputValue();
 
     await tick(page, 22);
@@ -216,7 +216,7 @@ test.describe(() => {
     // Its mark in the graph is a button that opens the time input.
     await page
       .getByRole('button', {
-        name: `First drip time ${Number(drip.slice(0, 2))}:${drip.slice(3)}, change`,
+        name: `First drip time ${drip}, change`,
       })
       .focus();
     await page.keyboard.press('Enter');
@@ -235,7 +235,7 @@ test.describe(() => {
     await timeInput(page, 'Minutes').fill('0');
     await timeInput(page, 'Seconds').fill(String(chosen));
     await page.getByRole('button', { name: 'Choose', exact: true }).click();
-    await expect(dripField).toHaveValue(`00:0${chosen}`);
+    await expect(dripField).toHaveValue(`0:0${chosen}`);
     await expect(
       page.getByRole('button', {
         name: `First drip time 0:0${chosen}, change`,
@@ -313,7 +313,7 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue(saved);
 
     await page.getByRole('button', { name: 'Reset timer' }).click();
-    await expect(timeField(page)).toHaveValue('00:00');
+    await expect(timeField(page)).toHaveValue('0:00');
     await startTimer(page);
     await tick(page, 5);
     await page.getByRole('button', { name: DONE }).click();
@@ -342,7 +342,7 @@ test.describe(() => {
     await startTimer(page);
     await tick(page, 5);
     // Three decimal places unless the settings ask for fewer.
-    await expect(timeField(page)).toHaveValue(/^00:0[5-7]\.\d{3}$/);
+    await expect(timeField(page)).toHaveValue(/^0:0[5-7]\.\d{3}$/);
     await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
@@ -352,7 +352,7 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue(shown);
     await saveBrew(page);
 
-    const [, secondsShown, millisShown] = /^00:(\d\d)\.(\d{3})$/.exec(shown)!;
+    const [, secondsShown, millisShown] = /^0:(\d\d)\.(\d{3})$/.exec(shown)!;
     await expect
       .poll(async () =>
         (await storedBrews(page)).map((brew) => [

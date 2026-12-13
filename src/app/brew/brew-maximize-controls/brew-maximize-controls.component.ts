@@ -91,30 +91,30 @@ export class BrewMaximizeControlsComponent implements OnInit {
   }
 
   public ionViewDidEnter() {
-    const wantedDisplayFormat = timerDisplayFormat(
-      this.brew.brew_time >= 3600,
-      this.settings,
-    );
-    this.__writeTimeNative(wantedDisplayFormat);
+    this.__writeTimeNative();
     // The time changes with every tick of the timer; it is written into the
     // element directly so that the ticks need no change detection.
     this.brewTimerTickedEvent
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.__writeTimeNative(wantedDisplayFormat));
+      .subscribe(() => this.__writeTimeNative());
   }
 
-  private __writeTimeNative(_wantedDisplayFormat: string) {
+  private __writeTimeNative() {
+    const format = timerDisplayFormat(
+      this.brew.brew_time >= 3600,
+      this.settings,
+    );
     let writingVal = '';
     if (this.settings.brew_milliseconds === false) {
       writingVal = String(
-        this.uiHelper.formatSeconds(this.brew.brew_time, 'mm:ss'),
+        this.uiHelper.formatSeconds(this.brew.brew_time, format),
       );
     } else {
       writingVal = String(
         this.uiHelper.formatSecondsAndMilliseconds(
           this.brew.brew_time,
           this.brew.brew_time_milliseconds,
-          _wantedDisplayFormat,
+          format,
         ),
       );
     }

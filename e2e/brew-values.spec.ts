@@ -211,16 +211,16 @@ test('grind time and brew time keep their stored value when their fields are sho
   });
 
   await brewAction(page, 'Edit');
-  await expect(brewField(page, 'Grind Time')).toHaveValue('00:12');
-  await expect(brewField(page, 'Brew time')).toHaveValue('00:30');
+  await expect(brewField(page, 'Grind Time')).toHaveValue('0:12');
+  await expect(brewField(page, 'Brew time')).toHaveValue('0:30');
 
   await chooseInBrewSelect(page, 'Preparation', 'Kalita Wave');
   await expect(brewField(page, 'Grind Time')).toHaveCount(0);
   // The timer stays with the graph and keeps the stored time.
-  await expect(brewField(page, 'Brew time')).toHaveValue('00:30');
+  await expect(brewField(page, 'Brew time')).toHaveValue('0:30');
   await chooseInBrewSelect(page, 'Preparation', 'V60');
-  await expect(brewField(page, 'Grind Time')).toHaveValue('00:12');
-  await expect(brewField(page, 'Brew time')).toHaveValue('00:30');
+  await expect(brewField(page, 'Grind Time')).toHaveValue('0:12');
+  await expect(brewField(page, 'Brew time')).toHaveValue('0:30');
   await saveBrew(page);
 
   await expect

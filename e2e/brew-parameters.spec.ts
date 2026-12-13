@@ -355,8 +355,8 @@ test('without preset values a new brew starts empty', async ({ page }) => {
   await expect(brewField(page, 'Dose (g)')).toHaveValue('0');
   await expect(brewField(page, WATER)).toHaveValue('0');
   await expect(brewField(page, 'Grind Setting')).toHaveValue('');
-  // The timer shows nothing at first and 00:00 shortly after.
-  await expect(brewField(page, 'Brew time')).toHaveValue(/^(00:00)?$/);
+  // The timer shows nothing at first and 0:00 shortly after.
+  await expect(brewField(page, 'Brew time')).toHaveValue(/^(0:00)?$/);
 });
 
 test('preset values copy the chosen fields of the last brew into a new brew', async ({

@@ -34,10 +34,10 @@ type ScrollableContent = HTMLElement & {
  * at its end. The form is one list without sections, so these places exist for every method.
  */
 async function shootForm(page: Page, name: string): Promise<void> {
-  // The brew time shows nothing at first and 00:00 shortly after.
+  // The brew time shows nothing at first and 0:00 shortly after.
   const time = brewField(page, 'Brew time');
   if ((await time.count()) > 0) {
-    await expect(time).toHaveValue('00:00');
+    await expect(time).toHaveValue('0:00');
   }
   const blocks = page.getByRole('group', { name: 'Devices' });
   await blocks.evaluate((element) =>

@@ -51,7 +51,7 @@ test.describe('the time dialog', () => {
   test('sets the brew time, keeps it on cancel and empties it with delete', async ({
     page,
   }) => {
-    await expect(timeField(page)).toHaveValue('00:00');
+    await expect(timeField(page)).toHaveValue('0:00');
     await openTimeDialog(page);
     for (const name of ALL_TIME_FIELDS) {
       await expect(timeInput(page, name)).toHaveValue('0');
@@ -67,7 +67,7 @@ test.describe('the time dialog', () => {
     await timeInput(page, 'Seconds').fill('5');
     await choose(page);
     await expect(timeInput(page, 'Seconds')).toHaveCount(0);
-    await expect(timeField(page)).toHaveValue('02:05');
+    await expect(timeField(page)).toHaveValue('2:05');
 
     // The dialog starts with the time of the field.
     await openTimeDialog(page);
@@ -76,7 +76,7 @@ test.describe('the time dialog', () => {
     await timeInput(page, 'Seconds').fill('40');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(timeInput(page, 'Seconds')).toHaveCount(0);
-    await expect(timeField(page)).toHaveValue('02:05');
+    await expect(timeField(page)).toHaveValue('2:05');
 
     // "Delete" only empties the fields; the time changes on "Choose".
     await openTimeDialog(page);
@@ -85,7 +85,7 @@ test.describe('the time dialog', () => {
       await expect(timeInput(page, name)).toHaveValue('0');
     }
     await choose(page);
-    await expect(timeField(page)).toHaveValue('00:00');
+    await expect(timeField(page)).toHaveValue('0:00');
   });
 
   test('Enter moves to the next field and chooses in the last', async ({
@@ -101,7 +101,7 @@ test.describe('the time dialog', () => {
     await timeInput(page, 'Seconds').fill('9');
     await page.keyboard.press('Enter');
     await expect(timeInput(page, 'Seconds')).toHaveCount(0);
-    await expect(timeField(page)).toHaveValue('01:09');
+    await expect(timeField(page)).toHaveValue('1:09');
   });
 
   test('hiding hours and minutes takes their fields away and is saved', async ({

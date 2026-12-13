@@ -169,7 +169,7 @@ describe('BrewTimerComponent', () => {
 
   it('resets the time and offers a new start', async () => {
     await open(false);
-    expect(shownTime()).toBe('00:00');
+    expect(shownTime()).toBe('0:00');
     // Nothing to reset before the first start.
     expect(buttons()).toEqual(['start']);
 
@@ -177,7 +177,7 @@ describe('BrewTimerComponent', () => {
     await settle(12);
     press('finish');
     await settle(0);
-    expect(shownTime()).toBe('00:12');
+    expect(shownTime()).toBe('0:12');
     expect(buttons()).toEqual(['reset', 'resume', 'save']);
 
     const resets = jasmine.createSpy('timerReset');
@@ -186,21 +186,21 @@ describe('BrewTimerComponent', () => {
     await afterReset();
 
     expect(resets).toHaveBeenCalledTimes(1);
-    expect(shownTime()).toBe('00:00');
+    expect(shownTime()).toBe('0:00');
     expect(fixture.componentInstance.getSeconds()).toBe(0);
     expect(buttons()).toEqual(['start']);
 
     // The new start counts from zero.
     press('start');
     await settle(3);
-    expect(shownTime()).toBe('00:03');
+    expect(shownTime()).toBe('0:03');
     await stop();
   });
 
   it('starts with the stored time of a field that is shown again', async () => {
     await open(false, { seconds: 95, milliseconds: 120 });
 
-    expect(shownTime()).toBe('01:35');
+    expect(shownTime()).toBe('1:35');
     expect(fixture.componentInstance.getSeconds()).toBe(95);
     expect(fixture.componentInstance.getMilliseconds()).toBe(120);
     // A stored time is not run on, as when editing a brew.
@@ -244,7 +244,7 @@ describe('BrewTimerComponent', () => {
   it('starts at zero without a stored time', async () => {
     await open(false, { seconds: undefined });
 
-    expect(shownTime()).toBe('00:00');
+    expect(shownTime()).toBe('0:00');
     expect(fixture.componentInstance.getSeconds()).toBe(0);
     await stop();
   });
@@ -287,7 +287,7 @@ describe('BrewTimerComponent', () => {
     await settle(22);
     press('finish');
     await settle(0);
-    expect(shownTime()).toBe('00:30');
+    expect(shownTime()).toBe('0:30');
     expect(fixture.componentInstance.getSeconds()).toBe(30);
     await stop();
   });
@@ -393,7 +393,7 @@ describe('BrewTimerComponent without zone.js', () => {
     expect(buttons()).toEqual(['reset', 'resume', 'save']);
     // The time field is written in the next frame.
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    expect(element.querySelector('input').value).toBe('00:01');
+    expect(element.querySelector('input').value).toBe('0:01');
   });
 
   it('counts milliseconds outside Angular and resets without telling the form', async () => {
@@ -414,7 +414,7 @@ describe('BrewTimerComponent without zone.js', () => {
     await fromCallback(() => component.pauseTimer('scale'));
     expect(buttons()).toEqual(['reset', 'resume', 'save']);
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    expect(element.querySelector('input').value).toMatch(/^00:01\.\d$/);
+    expect(element.querySelector('input').value).toMatch(/^0:01\.\d$/);
     expect(component.getSeconds()).toBe(1);
 
     // The brew form resets the timer itself when a scale or machine resets.
