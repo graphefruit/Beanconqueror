@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../assets/i18n/de.json';
+import en from '../../../assets/i18n/en.json';
 import { BeanListViewParameter } from '../../../classes/parameter/beanListViewParameter';
 import { Settings } from '../../../classes/settings/settings';
 import { Announcer } from '../../../services/a11y/announcer.service';
@@ -119,6 +120,29 @@ describe('FieldsBeansPage', () => {
     await fixture.whenStable();
     expect(toggles(fixture).slice(1).map(words)).toEqual([
       de.BEAN_SORT_BEAN_AGE,
+    ]);
+  });
+
+  it('searches the names in the language of the app after a change', async () => {
+    onCard(['roaster']);
+    const fixture = await render('bean_visible_list_view_parameters');
+    collapse(fixture).click();
+    await fixture.whenStable();
+    element(fixture)
+      .querySelector('ion-searchbar')
+      .dispatchEvent(
+        new CustomEvent('ionInput', { detail: { value: 'bean age' } }),
+      );
+    await fixture.whenStable();
+    expect(toggles(fixture).length).toBe(1);
+
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
+    await fixture.whenStable();
+
+    expect(toggles(fixture).slice(1).map(words)).toEqual([
+      en.BEAN_SORT_BEAN_AGE,
     ]);
   });
 

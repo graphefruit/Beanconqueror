@@ -284,6 +284,18 @@ describe('BrewPage', () => {
     expect(shown.suggestions()).toEqual([]);
   });
 
+  it('names the field of a suggestion anew when the language of the app changes', () => {
+    useLanguage('de');
+    const shown = page();
+    brews.change([storedBrew('a', 1), storedBrew('b', 2)]);
+    shown.search('op');
+    expect(shown.suggestions()[0].field).toBe('Bohnensorte');
+
+    useLanguage('en');
+
+    expect(shown.suggestions()[0].field).toBe('Bean Type');
+  });
+
   it('keeps what the sheet chose: filter and sort stored, the archive for this visit', async () => {
     const shown = page();
     brews.change([storedBrew('a', 1), storedBrew('b', 2, 'done')]);

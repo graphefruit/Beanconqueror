@@ -47,7 +47,6 @@ import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
@@ -59,6 +58,7 @@ import {
   reconcileFormBeans,
   writeBeansToSave,
 } from '../../../stores/brews/brew-bean-form-rules';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
 import {
   brewFormChanged,
   BrewFormState,
@@ -89,7 +89,7 @@ declare var window;
 })
 export class BrewEditComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly brewCommands = inject(BrewCommands);
   private readonly uiHelper = inject(UIHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiBrewHelper = inject(UIBrewHelper);
@@ -242,7 +242,7 @@ export class BrewEditComponent implements OnInit {
 
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.uiBrewStorage.update(this.data),
+        this.brewCommands.update(this.data),
       ))
     ) {
       // The form stays open with what was entered.

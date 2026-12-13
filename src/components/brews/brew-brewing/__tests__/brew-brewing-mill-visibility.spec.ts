@@ -66,6 +66,8 @@ import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { MillStore } from '../../../../stores/mills/mill.store';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { BrewBrewingComponent } from '../brew-brewing.component';
@@ -165,6 +167,10 @@ describe('BrewBrewingComponent mill visibility', () => {
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
+        // Each test changes the settings before the form reads them.
+        { provide: SettingsStore, useValue: { settings: () => settings } },
+        // The brew has no stored method.
+        { provide: PreparationStore, useValue: { entries: signal([]) } },
         {
           provide: UIBrewHelper,
           useValue: jasmine.createSpyObj('UIBrewHelper', ['fieldVisible']),
@@ -196,7 +202,6 @@ describe('BrewBrewingComponent mill visibility', () => {
           provide: UIPreparationStorage,
           useValue: jasmine.createSpyObj('UIPreparationStorage', {
             getAllEntries: undefined,
-            attachOnEvent: EMPTY,
           }),
         },
         {

@@ -7,14 +7,12 @@ import {
   input,
   output,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { heart, heartOutline, trophy } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { Brew } from '../../../classes/brew/brew';
 import { GraphDisplayCardComponent } from '../../../components/graph-display-card/graph-display-card.component';
@@ -27,6 +25,7 @@ import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../../enums/brews/brewDisplayImageType';
 import { brewQuantityTypeName } from '../../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBar } from '../../../stores/brews/brew-action-rules';
 import {
   BrewCardField,
@@ -186,7 +185,7 @@ const GRAPH_HEIGHT = 120;
 export class BrewCardComponent {
   private readonly settings = inject(SettingsStore).settings;
   private readonly menu = inject(BrewMenu);
-  private readonly translate = inject(TranslateService);
+  private readonly t = appText();
 
   /** A new instance after every change of the brew or what it names. */
   public readonly brew = input.required<Brew>();
@@ -206,10 +205,7 @@ export class BrewCardComponent {
     label: entry.translationKey,
   }));
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
 
   private readonly preparation = computed(() => this.brew().getPreparation());
   private readonly espresso = computed(
@@ -430,9 +426,5 @@ export class BrewCardComponent {
     return [size, burr ? `· ${burr}` : '', speed]
       .filter((part) => !!part)
       .join(' ');
-  }
-
-  private t(key: string): string {
-    return this.translate.instant(key) as string;
   }
 }

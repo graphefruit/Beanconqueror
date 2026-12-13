@@ -4,7 +4,6 @@ import {
   computed,
   inject,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
@@ -16,12 +15,12 @@ import {
   IonList,
 } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import { ThumbComponent } from '../../components/ui/thumb/thumb.component';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { appLanguage, appText } from '../../services/i18n/app-language';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import {
   BEAN_FIELD_PAGES,
@@ -62,23 +61,19 @@ import { SectionTitleComponent } from '../settings/group/section-title.component
   ],
 })
 export class FieldsPage {
-  private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly preparationStore = inject(PreparationStore);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly settings = inject(SettingsStore).settings;
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
   private readonly overview = computed(() =>
     fieldsOverview(this.preparationStore.entries(), this.language()),
   );
   /** Each method with its picture and "10 of 25 in the form" or "as the template". */
   protected readonly methods = computed(() => {
-    this.language();
     return this.overview().methods.map(({ uuid, preparation, fields }) => ({
       uuid,
       preparation,
@@ -93,7 +88,6 @@ export class FieldsPage {
   });
   /** "applies to AeroPress, Chemex". */
   protected readonly templateFor = computed(() => {
-    this.language();
     const names = this.overview().templateFor;
     return names.length === 0
       ? this.t('FIELDS_TEMPLATE_FOR_NONE')
@@ -123,10 +117,6 @@ export class FieldsPage {
       pluralKey(BEAN_FIELD_PAGES[setting].count, count, this.language()),
       { count },
     );
-  }
-
-  private t(key: string, params?: object): string {
-    return this.translate.instant(key, params) as string;
   }
 }
 

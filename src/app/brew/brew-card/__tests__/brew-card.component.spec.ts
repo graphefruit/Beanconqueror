@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew, BrewInstanceHelper } from '../../../../classes/brew/brew';
 import { Mill } from '../../../../classes/mill/mill';
@@ -146,6 +147,18 @@ describe('BrewCardComponent', () => {
     // Opened only: more values, the note and the actions.
     expect(element().querySelector('.note')).toBeNull();
     expect(element().querySelector('app-card-actions')).toBeNull();
+  });
+
+  it('shows the values anew when the language of the app changes', () => {
+    render(makeBrew());
+    expect(values()[0]).toBe('Bewertung: ★ 4,5');
+
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
+    fixture.detectChanges();
+
+    expect(values()[0]).toBe(`${en.BREW_DATA_RATING}: ★ 4.5`);
   });
 
   it('says the values after the name, the star of the scale left out', () => {

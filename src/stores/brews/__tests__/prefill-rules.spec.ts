@@ -4,6 +4,7 @@ import {
   GrindChoice,
   GrindField,
   millChangeFill,
+  newestBrew,
   prefillIndex,
 } from '../prefill-rules';
 
@@ -332,5 +333,52 @@ describe('millChangeFill', () => {
       grind_size: '22',
       grindRule: 'group-mill-preparation',
     });
+  });
+});
+
+describe('newestBrew', () => {
+  const at = (uuid: string, unix_timestamp: number, prep = 'espresso') => ({
+    uuid,
+    prep,
+    config: { unix_timestamp },
+  });
+
+  it('compares old millisecond times with second times', () => {
+    // 2019 in milliseconds is older than 2024 in seconds.
+    const brews = [at('old-ms', 1_560_000_000_000), at('new-s', 1_710_000_000)];
+    expect(newestBrew(brews)?.uuid).toBe('new-s');
+    expect(newestBrew([...brews].reverse())?.uuid).toBe('new-s');
+    expect(
+      newestBrew([
+        at('older-s', 1_500_000_000),
+        at('newer-ms', 1_710_000_000_000),
+      ])?.uuid,
+    ).toBe('newer-ms');
+  });
+
+  it('takes only brews matching the predicate', () => {
+    const brews = [
+      at('filter', 1_710_000_300, 'v60'),
+      at('espresso', 1_710_000_000),
+      at('older', 1_700_000_000),
+    ];
+    expect(newestBrew(brews, (brew) => brew.prep === 'espresso')?.uuid).toBe(
+      'espresso',
+    );
+    expect(newestBrew(brews, () => false)).toBeUndefined();
+    expect(newestBrew([])).toBeUndefined();
+  });
+
+  it('keeps the brew stored first of the same time and leaves the order', () => {
+    const brews = [at('first', 1_710_000_000), at('second', 1_710_000_000)];
+    expect(newestBrew(brews)?.uuid).toBe('first');
+    expect(brews.map((brew) => brew.uuid)).toEqual(['first', 'second']);
+  });
+
+  it('counts a brew without a time as the oldest', () => {
+    expect(newestBrew([at('none', Number.NaN), at('dated', 1_000)])?.uuid).toBe(
+      'dated',
+    );
+    expect(newestBrew([at('none', Number.NaN)])?.uuid).toBe('none');
   });
 });

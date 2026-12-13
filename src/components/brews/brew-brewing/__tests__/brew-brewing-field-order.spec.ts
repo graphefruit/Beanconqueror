@@ -15,7 +15,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgModel } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 
 import {
@@ -40,7 +40,7 @@ import {
 
 import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
-import { EMPTY, Subject } from 'rxjs';
+import { EMPTY } from 'rxjs';
 
 import {
   BREW_FORM_FIELDS,
@@ -80,6 +80,8 @@ import {
 } from '../../../../stores/brews/brew-field-order-rules';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { MillStore } from '../../../../stores/mills/mill.store';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { TimerComponent } from '../../../timer/timer.component';
@@ -135,6 +137,9 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   }
 }
 
+/** The uuid of the method of the brew. */
+const METHOD = 'method';
+
 /** The switches of the fields, to switch them by name. */
 function switchesOf(_target: Settings | Preparation): Record<string, boolean> {
   return _target.manage_parameters as unknown as Record<string, boolean>;
@@ -153,10 +158,11 @@ describe('BrewBrewingComponent field order', () => {
   let settings: Settings;
   let brew: Brew;
   let preparation: Preparation;
-  let settingsEvents: Subject<unknown>;
-  let preparationEvents: Subject<unknown>;
-  /** The preparation select reports a newly chosen method through these. */
-  let preparationSelections: Subject<unknown>;
+  /** Counts the saves of the settings and of the methods. */
+  let settingsSaves: WritableSignal<number>;
+  let preparationSaves: WritableSignal<number>;
+  /** Stored methods besides `preparation`, which the brew has, by uuid. */
+  let otherMethods: Record<string, Preparation>;
   /** The layout a test sets in place of the one of the settings. */
   let layout: WritableSignal<BrewFieldLayout | undefined>;
 
@@ -178,12 +184,11 @@ describe('BrewBrewingComponent field order', () => {
     BrewBrewingGraphStubComponent.flowProfileHidden.set(true);
     BrewBrewingGraphStubComponent.destroyed = 0;
 
-    settingsEvents = new Subject();
-    preparationEvents = new Subject();
-    preparationSelections = new Subject();
+    settingsSaves = signal(0);
+    preparationSaves = signal(0);
+    otherMethods = {};
     const mockUISettingsStorage = createMockUISettingsStorage();
     mockUISettingsStorage.getSettings.and.returnValue(settings);
-    mockUISettingsStorage.attachOnEvent.and.returnValue(settingsEvents);
 
     TestBed.overrideComponent(BrewBrewingComponent, {
       set: {
@@ -227,8 +232,32 @@ describe('BrewBrewingComponent field order', () => {
           provide: UIPreparationStorage,
           useValue: jasmine.createSpyObj('UIPreparationStorage', {
             getAllEntries: [],
-            attachOnEvent: preparationEvents,
           }),
+        },
+        // As the stores hand them out: a new object after every save.
+        {
+          provide: SettingsStore,
+          useValue: {
+            settings: computed(() => {
+              settingsSaves();
+              return { ...settings };
+            }),
+          },
+        },
+        {
+          provide: PreparationStore,
+          useValue: {
+            entries: computed(() => {
+              preparationSaves();
+              return Object.entries({
+                [METHOD]: preparation,
+                ...otherMethods,
+              }).map(([uuid, method]) => ({
+                ...method,
+                config: { ...method.config, uuid },
+              }));
+            }),
+          },
         },
         {
           provide: UIBrewHelper,
@@ -303,7 +332,6 @@ describe('BrewBrewingComponent field order', () => {
           provide: EventQueueService,
           useValue: jasmine.createSpyObj('EventQueueService', {
             dispatch: undefined,
-            on: preparationSelections,
           }),
         },
         {
@@ -349,7 +377,10 @@ describe('BrewBrewingComponent field order', () => {
     brew = new Brew();
     preparation = new Preparation();
     preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
-    spyOn(brew, 'getPreparation').and.callFake(() => preparation);
+    brew.method_of_preparation = METHOD;
+    spyOn(brew, 'getPreparation').and.callFake(
+      () => otherMethods[brew.method_of_preparation] ?? preparation,
+    );
     component.data = brew;
     fixture.detectChanges();
   });
@@ -433,8 +464,14 @@ describe('BrewBrewingComponent field order', () => {
   }
 
   function sendSettings(): void {
-    settingsEvents.next({ type: 'UPDATE' });
+    settingsSaves.update((saves) => saves + 1);
     fixture.detectChanges();
+  }
+
+  /** Saves the changed method of the brew, or takes another one. */
+  function sendPreparation(): void {
+    preparationSaves.update((saves) => saves + 1);
+    component.setChoosenPreparation();
   }
 
   /**
@@ -476,7 +513,7 @@ describe('BrewBrewingComponent field order', () => {
   function chooseEspressoMethod(): void {
     settings.manage_parameters.coffee_first_drip_time = true;
     preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
-    component.setChoosenPreparation();
+    sendPreparation();
     fixture.detectChanges();
   }
 
@@ -798,7 +835,7 @@ describe('BrewBrewingComponent field order', () => {
     });
     preparation = custom;
 
-    component.setChoosenPreparation();
+    sendPreparation();
     fixture.detectChanges();
 
     const around = rowsAround();
@@ -823,12 +860,12 @@ describe('BrewBrewingComponent field order', () => {
     for (const key of Object.keys(preparation.manage_parameters)) {
       switchesOf(preparation)[key] = false;
     }
-    component.setChoosenPreparation();
+    sendPreparation();
     fixture.detectChanges();
     expect(labels()).toEqual([]);
 
     preparation.manage_parameters.tds = true;
-    preparationEvents.next({ type: 'UPDATE' });
+    preparationSaves.update((saves) => saves + 1);
     fixture.detectChanges();
 
     expect(labels()).toEqual(['BREW_DATA_TDS']);
@@ -853,7 +890,7 @@ describe('BrewBrewingComponent field order', () => {
 
     it('rates in half steps with half stars', () => {
       settings.brew_rating_steps = 0.5;
-      settingsEvents.next(undefined);
+      sendSettings();
 
       const slider = ratingSlider();
 
@@ -863,7 +900,7 @@ describe('BrewBrewingComponent field order', () => {
 
     it('rates in finer steps as a number without stars', () => {
       settings.brew_rating_steps = 0.25;
-      settingsEvents.next(undefined);
+      sendSettings();
 
       const slider = ratingSlider();
 
@@ -971,7 +1008,7 @@ describe('BrewBrewingComponent field order', () => {
       brew_temperature_time: 3,
     });
     preparation = custom;
-    component.setChoosenPreparation();
+    sendPreparation();
     fixture.detectChanges();
 
     expect(labels()).toEqual([
@@ -986,7 +1023,7 @@ describe('BrewBrewingComponent field order', () => {
     }
 
     preparation = filter;
-    component.setChoosenPreparation();
+    sendPreparation();
     fixture.detectChanges();
 
     expect(labels()).toEqual([
@@ -1043,14 +1080,49 @@ describe('BrewBrewingComponent field order', () => {
     beforeEach(() => {
       // It reads the tools of the method a moment later.
       spyOn(component, 'resetPreparationTools').and.stub();
-      component.preparationMethodFocused();
     });
 
     /** The select reports the method. */
     function chooseMethod(_style = PREPARATION_STYLE_TYPE.POUR_OVER): void {
       preparation.style_type = _style;
-      preparationSelections.next(undefined);
+      preparationSaves.update((saves) => saves + 1);
+      component.preparationChosen();
     }
+
+    it('lays out the fields of the method chosen in its select', () => {
+      const filter = new Preparation();
+      const espresso = new Preparation();
+      espresso.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+      for (const method of [filter, espresso]) {
+        method.use_custom_parameters = true;
+        for (const key of Object.keys(method.manage_parameters)) {
+          switchesOf(method)[key] = false;
+        }
+        method.manage_parameters.method_of_preparation = true;
+      }
+      filter.manage_parameters.coffee_blooming_time = true;
+      espresso.manage_parameters.brew_temperature = true;
+      preparation = filter;
+      otherMethods = { espresso };
+      sendPreparation();
+      fixture.detectChanges();
+      expect(labels()).toContain('BREW_DATA_COFFEE_BLOOMING_TIME');
+
+      preparationSaves.update((saves) => saves + 1);
+      const select = fixture.debugElement
+        .queryAll(By.directive(NgModel))
+        .find(
+          (_field) =>
+            (_field.nativeElement as { label?: string }).label ===
+            'BREW_DATA_PREPARATION_METHOD',
+        );
+      select.injector.get(NgModel).viewToModelUpdate('espresso');
+      fixture.detectChanges();
+
+      expect(brew.method_of_preparation).toBe('espresso');
+      expect(labels()).toContain('BREW_DATA_BREW_TEMPERATURE');
+      expect(labels()).not.toContain('BREW_DATA_COFFEE_BLOOMING_TIME');
+    });
 
     /** As on opening the form, which connects the devices of the graph. */
     function devicesConnected(): void {

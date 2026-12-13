@@ -30,6 +30,8 @@ import { UILog } from '../../../../services/uiLog';
 import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { UIToast } from '../../../../services/uiToast';
+import { BaristamodeBrewCommands } from '../../../../stores/baristamode/baristamode-brew-commands';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -52,6 +54,8 @@ describe('BrewDetailComponent graph', () => {
   let exportBrewFlowProfile: jasmine.Spy;
   let exportJSON: jasmine.Spy;
   let detailBrewGraph: jasmine.Spy;
+  let logError: jasmine.Spy;
+  let showMessageWithDetails: jasmine.Spy;
   let editBrew: jasmine.Spy;
   let repeatBrew: jasmine.Spy;
   let file: BrewFlow | null;
@@ -94,6 +98,10 @@ describe('BrewDetailComponent graph', () => {
       .and.resolveTo();
     exportJSON = jasmine.createSpy('exportJSON').and.resolveTo();
     detailBrewGraph = jasmine.createSpy('detailBrewGraph').and.resolveTo();
+    logError = jasmine.createSpy('error');
+    showMessageWithDetails = jasmine
+      .createSpy('showMessageWithDetails')
+      .and.resolveTo();
     editBrew = jasmine.createSpy('editBrew').and.resolveTo(undefined);
     repeatBrew = jasmine.createSpy('repeatBrew').and.resolveTo();
     spyOn(Brew.prototype, 'getBean').and.returnValue(new Bean());
@@ -129,10 +137,12 @@ describe('BrewDetailComponent graph', () => {
         { provide: PreparationStore, useValue: { entries: signal([]) } },
         { provide: ModalController, useValue: {} },
         { provide: Platform, useValue: { is: () => true } },
-        { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
+        { provide: UILog, useValue: { error: logError } },
         { provide: UIFileHelper, useValue: {} },
         { provide: BrewCommands, useValue: {} },
-        { provide: UIAlert, useValue: {} },
+        { provide: UIAlert, useValue: { showMessageWithDetails } },
+        { provide: UIToast, useValue: {} },
+        { provide: BaristamodeBrewCommands, useValue: {} },
         { provide: UIBeanHelper, useValue: {} },
         { provide: UIPreparationHelper, useValue: {} },
         { provide: UIMillHelper, useValue: {} },
@@ -226,6 +236,55 @@ describe('BrewDetailComponent graph', () => {
     expect(written.brewFlow).toEqual(
       JSON.parse(JSON.stringify(new BrewFlow())),
     );
+  });
+
+  it('downloads the burrs of the brew with the grinder when the grinder has several', async () => {
+    const mill = new Mill();
+    mill.config.uuid = 'mill-1';
+    mill.name = 'Mill';
+    mill.burrs = [
+      { config: { uuid: 'mill-1' }, name: 'Stock', archived: false },
+      { config: { uuid: 'burr-2' }, name: 'SSP', archived: false },
+    ] as Mill['burrs'];
+    (Brew.prototype.getMill as jasmine.Spy).and.returnValue(mill);
+    const entry = brew();
+    entry.mill_burr = 'burr-2';
+    fixture.componentRef.setInput('brew', entry);
+    await component.ionViewDidEnter();
+
+    await component.downloadVisualizerProfile();
+
+    const written = JSON.parse(
+      exportJSON.calls.mostRecent().args[1] as string,
+    ) as Visualizer;
+    expect(written.mill.name).toBe('Mill (SSP)');
+  });
+
+  it('logs and reports a download that cannot be written', async () => {
+    const error = new Error('No space left');
+    exportJSON.and.rejectWith(error);
+    await component.ionViewDidEnter();
+
+    await component.downloadVisualizerProfile();
+
+    expect(logError).toHaveBeenCalledWith(
+      'Visualizer profile export failed',
+      error,
+    );
+    expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+      'EXPORT_FAILED',
+      error,
+    );
+  });
+
+  it('stays silent when sharing the download is cancelled', async () => {
+    exportJSON.and.rejectWith(new Error('Share canceled'));
+    await component.ionViewDidEnter();
+
+    await component.downloadVisualizerProfile();
+
+    expect(showMessageWithDetails).not.toHaveBeenCalled();
+    expect(logError).not.toHaveBeenCalled();
   });
 
   it('shows and downloads the graph of the edited brew right after editing', async () => {

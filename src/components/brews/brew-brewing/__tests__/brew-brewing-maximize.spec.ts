@@ -23,7 +23,7 @@ describe('BrewBrewingComponent maximized graph', () => {
         liveOpen: signal(false),
         brewBrewingGraphEl: { closeMaximized: () => undefined },
         brewRatio: signal('1 / ?'),
-        translate: { getCurrentLang: () => 'de' },
+        language: () => 'de',
         data: { getBrewRatio: () => '1 / 2.00' },
       },
     );
@@ -60,7 +60,7 @@ describe('BrewBrewingComponent maximized graph', () => {
         liveOpen: signal(false),
         brewBrewingGraphEl: { closeMaximized },
         brewRatio: signal('1 / ?'),
-        translate: { getCurrentLang: () => 'de' },
+        language: () => 'de',
         data: { getBrewRatio: () => '1 / 2.00' },
       },
     );
@@ -82,7 +82,7 @@ describe('BrewBrewingComponent maximized graph', () => {
       Object.create(BrewBrewingComponent.prototype),
       {
         brewRatio: signal('1 / ?'),
-        translate: { getCurrentLang: () => 'de' },
+        language: () => 'de',
         data: {
           getBrewRatio: (language: string) =>
             language === 'de' ? yieldRatio : 'not in the app language',

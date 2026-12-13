@@ -10,6 +10,7 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UILog } from '../../../../services/uiLog';
 import { UIStorage } from '../../../../services/uiStorage';
+import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import {
   createMockTranslateService,
   createMockUIAlert,
@@ -69,7 +70,7 @@ describe('BrewAddComponent finish', () => {
         visualizer_active: false,
         track_caffeine_consumption: false,
       },
-      uiBrewStorage: brewStorage,
+      brewCommands: TestBed.inject(BrewCommands),
       uiBrewHelper,
       uiPreparationStorage: {
         getByUUID: () => ({ use_custom_parameters: false }),
@@ -110,7 +111,7 @@ describe('BrewAddComponent finish', () => {
       ],
     });
     spyOn(UIAlert, 'getInstance').and.returnValue(createMockUIAlert());
-    brewStorage = TestBed.runInInjectionContext(() => new UIBrewStorage());
+    brewStorage = TestBed.inject(UIBrewStorage);
     await brewStorage.initializeStorage();
     events = [];
     brewStorage.attachOnEvent().subscribe((event) => events.push(event));
@@ -350,25 +351,21 @@ describe('BrewAddComponent finish', () => {
   });
 
   describe('opening date of the beans', () => {
-    let opened: { openDate: string };
-    let unopened: { openDate: string };
-    let update: jasmine.Spy;
+    let setOpenDate: jasmine.Spy;
 
     beforeEach(() => {
-      opened = { openDate: '2023-12-24T10:00:00.000Z' };
-      unopened = { openDate: '' };
       spyOn(Brew.prototype, 'getBeans').and.returnValue([
-        unopened,
-        opened,
+        { config: { uuid: 'unopened' }, openDate: '' },
+        { config: { uuid: 'opened' }, openDate: '2023-12-24T10:00:00.000Z' },
       ] as any);
-      update = jasmine.createSpy('update').and.resolveTo();
+      setOpenDate = jasmine.createSpy('setOpenDate').and.resolveTo(true);
     });
 
     function withOpenDateField(shown: boolean, customDate = CUSTOM_DATE) {
       component = createComponent(false);
       brewing.customCreationDate = customDate;
       component.settings.bean_manage_parameters.openDate = shown;
-      Object.assign(component, { uiBeanStorage: { update } });
+      Object.assign(component, { beanCommands: { setOpenDate } });
     }
 
     it('is set to the brew date for a bean not opened yet', async () => {
@@ -376,9 +373,7 @@ describe('BrewAddComponent finish', () => {
 
       await component.finish();
 
-      expect(unopened.openDate).toBe(CUSTOM_DATE);
-      expect(opened.openDate).toBe('2023-12-24T10:00:00.000Z');
-      expect(update.calls.allArgs()).toEqual([[unopened]]);
+      expect(setOpenDate.calls.allArgs()).toEqual([['unopened', CUSTOM_DATE]]);
     });
 
     it('is set to now without a brew date', async () => {
@@ -387,10 +382,12 @@ describe('BrewAddComponent finish', () => {
 
       await component.finish();
 
-      expect(moment(unopened.openDate).valueOf()).toBeGreaterThanOrEqual(
-        before - 1000,
+      expect(setOpenDate).toHaveBeenCalledOnceWith(
+        'unopened',
+        jasmine.any(String),
       );
-      expect(update).toHaveBeenCalledOnceWith(unopened);
+      const [, openDate] = setOpenDate.calls.mostRecent().args as string[];
+      expect(moment(openDate).valueOf()).toBeGreaterThanOrEqual(before - 1000);
     });
 
     it('stays empty while the opening date field is turned off', async () => {
@@ -398,8 +395,7 @@ describe('BrewAddComponent finish', () => {
 
       await component.finish();
 
-      expect(unopened.openDate).toBe('');
-      expect(update).not.toHaveBeenCalled();
+      expect(setOpenDate).not.toHaveBeenCalled();
     });
   });
 

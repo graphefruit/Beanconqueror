@@ -6,15 +6,12 @@ import {
   input,
   output,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { heart, star } from 'ionicons/icons';
 
-import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
-import { map } from 'rxjs';
 
 import {
   CardAction,
@@ -23,6 +20,7 @@ import {
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IBean } from '../../../interfaces/bean/iBean';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { beanBar } from '../../../stores/beans/bean-action-rules';
 import {
   beanCardKeys,
@@ -187,7 +185,7 @@ const SEGMENTS = [1, 2, 3, 4] as const;
 export class BeanCardComponent {
   private readonly usageStore = inject(BeanUsageStore);
   private readonly settings = inject(SettingsStore).settings;
-  private readonly translate = inject(TranslateService);
+  private readonly t = appText();
 
   public readonly bean = input.required<BeanEntry>();
   /** The frozen portions of one bag, the bean among them; empty for one bean. */
@@ -204,10 +202,7 @@ export class BeanCardComponent {
 
   protected readonly segments = SEGMENTS;
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
 
   private readonly usage = computed(
     () => this.usageStore.usage().get(this.bean().config.uuid) ?? NO_USAGE,
@@ -435,12 +430,6 @@ export class BeanCardComponent {
     formats: { date: string; withYear: string },
   ): string {
     return preparationLastUsed(at, (key) => this.t(key), formats) ?? '';
-  }
-
-  private t(key: string, params?: Record<string, unknown>): string {
-    // Read, so a change of the language says the card anew.
-    this.language();
-    return this.translate.instant(key, params) as string;
   }
 
   public constructor() {
