@@ -116,7 +116,7 @@ describe('ListHeadComponent', () => {
     await settle();
   });
 
-  it('reports when its title scrolls away and comes back, for the bar to name the page (V5 T3)', () => {
+  it('reports when its title scrolls away and comes back, for the bar to name the page', () => {
     expect(watched).toEqual([element().querySelector('h1')]);
     const away = fixture.componentInstance.away;
     seen(true);

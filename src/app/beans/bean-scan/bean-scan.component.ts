@@ -105,7 +105,7 @@ export const NO_CODE_HINT_MS = 10_000;
 const LARGE_TEXT_PX = 24;
 
 /**
- * "Scan pack" (K12): the camera reads QR codes at once; below it the NFC row
+ * "Scan pack": the camera reads QR codes at once; below it the NFC row
  * (Android reads along, the iPhone with "Read NFC", none without NFC) and
  * "Enter code". The page stays dark like the system camera. It closes with
  * what was recognised; Close only closes.

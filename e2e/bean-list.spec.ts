@@ -21,7 +21,7 @@ import {
 import { isUncovered, scrollToEnd, VIRTUAL_LIST } from './support/virtual-list';
 
 /**
- * The bean list of V5 (T1–T3): the beans in stock by name, frozen, archived
+ * The bean list: the beans in stock by name, frozen, archived
  * and favourite beans by the boxes under "Filter" in the sheet "Sort and
  * filter", one line while filters are set, a search over all states, and
  * the card with its bar, its actions at the end and the sheet "More

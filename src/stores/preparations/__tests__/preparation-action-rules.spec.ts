@@ -105,7 +105,7 @@ describe('preparationMenu', () => {
     ).toEqual([[A.EDIT], ['BREW', A.REPEAT], [A.ARCHIVE, A.DELETE]]);
   });
 
-  // Nothing of the former menu falls away (V5 T2): fields, photos and the
+  // Nothing of the former menu falls away: fields, photos and the
   // machine, which the detail shows as rows of its own.
   it('opens the fields, the photos and the machine of a method, except in its detail', () => {
     const espresso = prep(PreparationDeviceType.NONE, {

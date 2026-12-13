@@ -182,7 +182,7 @@ test.describe('a bean with a photo', () => {
     await expect(
       thumbnail.getByRole('img', { includeHidden: true }),
     ).toBeVisible();
-    // The gallery opens from the sheet "More actions" (V5 T2).
+    // The gallery opens from the sheet "More actions".
     await beanAction(page, BEANS.blend, 'Photo Gallery');
     await expect(photoSlides(page)).toHaveCount(1);
   });

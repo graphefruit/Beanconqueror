@@ -102,7 +102,7 @@ function knownScale(
 }
 
 /**
- * The page of a scale (V5 T12): its state as words, what it is used for (to
+ * The page of a scale: its state as words, what it is used for (to
  * choose only beside a second one), keeping it connected in the background, connecting or disconnecting it now
  * (it keeps its role) and "Switch device" (the new one takes the role), the
  * live weight, the values that differ by brand (those of Acaia only for an
@@ -242,7 +242,7 @@ function knownScale(
           {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
         </ion-button>
       </div>
-      <!-- Only one scale is connected at a time (V5-16 a). An id here would not reach
+      <!-- Only one scale is connected at a time. An id here would not reach
            the button inside the shadow root of ion-button, so Connect carries the
            sentence as its description. -->
       @if (!s.alone && !s.connected) {

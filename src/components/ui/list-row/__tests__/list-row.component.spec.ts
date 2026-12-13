@@ -105,7 +105,7 @@ describe('ListRowComponent', () => {
     expect(element().querySelector('#mill-1-actions .added')).not.toBeNull();
   });
 
-  it('breaks the name between words; only a word wider than its line is hyphenated (V5 T10)', async () => {
+  it('breaks the name between words; only a word wider than its line is hyphenated', async () => {
     fixture.componentInstance.title.set('Eureka Mignon Specialita');
     await settle();
     const title = head().querySelector('.title');
@@ -153,7 +153,7 @@ describe('ListRowComponent', () => {
     ).toBeFalse();
   });
 
-  it('puts the actions last, at the end of an open card, 16 below what it adds (V5-01 b)', async () => {
+  it('puts the actions last, at the end of an open card, 16 below what it adds', async () => {
     const values = element().querySelector('.values');
     expect(head().contains(values)).toBeFalse();
     expect(values.getAttribute('aria-hidden')).toBe('true');
@@ -286,7 +286,7 @@ describe('ListRowComponent', () => {
     );
   });
 
-  it('keeps values of a shared unit on one line, and a line each with the unit at large text sizes (V5 3.2)', async () => {
+  it('keeps values of a shared unit on one line, and a line each with the unit at large text sizes', async () => {
     const shared = {
       pieces: ['GH\u00a0150', 'KH\u00a0125\u00a0ppm'],
       unit: 'ppm',

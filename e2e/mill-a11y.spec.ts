@@ -23,7 +23,7 @@ import { liveAnnouncer, toast } from './support/toast';
  */
 
 // The name of a card says the line below the name: the installed burrs and
-// the brews; the last use is a value of the opened card (V5 3.2).
+// the brews; the last use is a value of the opened card.
 // A browser may put a space before the first comma (list-row).
 const HAND_CARD = /^Hand grinder ?, installed:\sSSP, 5\sbrews$/;
 

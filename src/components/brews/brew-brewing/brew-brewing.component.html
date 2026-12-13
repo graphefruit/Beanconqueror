@@ -12,7 +12,7 @@
 @if(choosenPreparation && baristamode === false) {
   <!-- One list of fields without sections. The machine and the devices with the graph are blocks, no fields: they stay at their
        place before the first measured field, so a new layout never creates them anew. -->
-  <!-- After an import its origin stands first, where the form names how it was filled (V5 T8 point 4). -->
+  <!-- After an import its origin stands first, where the form names how it was filled. -->
   @if(importOrigin(); as origin) {
     <div class="import-origin">
       <ion-icon aria-hidden="true" name="download-outline" />

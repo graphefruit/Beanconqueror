@@ -75,7 +75,7 @@ interface Row {
 }
 
 /**
- * The profiles of a Sanremo YOU (K9 "Profile"): own ones, the built-in ones
+ * The profiles of a Sanremo YOU: own ones, the built-in ones
  * and the library by group, with search, "New profile" and the import from
  * a file. Where a profile lies comes from the slot journal of this machine.
  */

@@ -117,7 +117,7 @@ export function lagTexts(
       summary.state === 'unstable'
         ? translate('PREPARATION_MACHINE_LAG_UNSTABLE_HINT')
         : '',
-    // Offered only where it changes something (V5 T7 point 2).
+    // Offered only where it changes something.
     reset: lagDiffers(entry.seconds, entry.reset)
       ? translate('PREPARATION_MACHINE_LAG_RESET', {
           seconds: secondsText(entry.reset, language),

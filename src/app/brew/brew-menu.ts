@@ -30,7 +30,7 @@ import { brewFieldVisible } from '../../stores/brews/brew-visibility-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
 
 /**
- * The sheet "More actions" of a brew card (V5 T2), of "…" and of a long
+ * The sheet "More actions" of a brew card, of "…" and of a long
  * press on the card, and what an entry or a button of the card does.
  */
 @Service()

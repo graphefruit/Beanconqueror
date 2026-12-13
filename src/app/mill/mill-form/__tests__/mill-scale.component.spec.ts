@@ -140,7 +140,7 @@ describe('MillScaleComponent', () => {
       ],
     });
     fixture.detectChanges();
-    // A count line with the numbers bold, the examples below it (V4 K10 frame 8).
+    // A count line with the numbers bold, the examples below it.
     const text = (selector: string) =>
       element()
         .querySelector(`.fit ${selector}`)
@@ -218,7 +218,7 @@ describe('MillScaleComponent', () => {
     expect(element().querySelector('.example')).toBeNull();
   });
 
-  it('shows the brews whose grind size does not fit (V4 K10 §4)', () => {
+  it('shows the brews whose grind size does not fit', () => {
     let shown = 0;
     fixture.componentInstance.showUnfit.subscribe(() => shown++);
     fixture.componentRef.setInput('fit', {

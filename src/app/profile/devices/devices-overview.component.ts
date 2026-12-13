@@ -34,7 +34,7 @@ import {
 } from './devices';
 
 /**
- * The devices group (K5 section 4): the Bluetooth devices by kind, the
+ * The devices group: the Bluetooth devices by kind, the
  * machines of the methods and what holds for all devices. The content of
  * the group page; a device row opens its page below DEVICES_PATH.
  */

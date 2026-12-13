@@ -42,7 +42,7 @@ interface Fact {
 }
 
 /**
- * The row of a grinder (V5 T10): its photo or drawing, the name and below
+ * The row of a grinder: its photo or drawing, the name and below
  * it what it is and when it was used last. Opened, brews, kind of scale and
  * the last grind size follow, then Edit · Details (Restore when archived)
  * · "…" as the last line; a long press opens the sheet of "…" as well.

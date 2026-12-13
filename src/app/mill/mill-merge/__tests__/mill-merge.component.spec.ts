@@ -235,7 +235,7 @@ describe('MillMergeComponent', () => {
       'Original',
       'DF64 SSP',
     ]);
-    // Fields of V4: each is labelled by the name shown above its box.
+    // Redesigned fields: each is labelled by the name shown above its box.
     expect(
       inputs.map((input) => {
         // Ionic moves the name to its native input once it is drawn.

@@ -288,7 +288,7 @@ export function keepsFormStop(
   );
 }
 
-/** What a shot does without "Stop at weight" (V5 T7 point 12). */
+/** What a shot does without "Stop at weight". */
 export type StopOff = 'hand' | 'program' | 'volume' | 'script';
 
 /**

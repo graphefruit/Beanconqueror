@@ -142,7 +142,7 @@ export class BeansDetailComponent {
   private readonly usageStore = inject(BeanUsageStore);
   private readonly t = appText();
   private readonly language = appLanguage();
-  /** The words of the bar of the card (Jan/Lars 11.12.), only here in text. */
+  /** The words of the bar of the card, only here in text. */
   protected readonly remaining = computed(() => {
     const bean = this.shown();
     const text = remainingText(

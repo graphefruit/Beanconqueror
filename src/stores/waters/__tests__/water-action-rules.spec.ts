@@ -7,14 +7,14 @@ const roles = (entries: readonly { role: WATER_ACTION }[]) =>
 const groups = (entries: { role: WATER_ACTION }[][]) => entries.map(roles);
 
 describe('waterCardBar', () => {
-  it('offers edit and details, the main action of a water (V5 T1), never deleting', () => {
+  it('offers edit and details, the main action of a water, never deleting', () => {
     expect(roles(waterCardBar({ finished: false }))).toEqual([
       A.EDIT,
       A.DETAIL,
     ]);
   });
 
-  it('offers edit and restoring for an archived water (V4 K3)', () => {
+  it('offers edit and restoring for an archived water', () => {
     const bar = waterCardBar({ finished: true });
     expect(roles(bar)).toEqual([A.EDIT, A.UNARCHIVE]);
     expect(bar[1].translationKey).toBe('WATER_UNARCHIVE');
@@ -22,7 +22,7 @@ describe('waterCardBar', () => {
 });
 
 describe('waterMenu', () => {
-  it('has details and editing on top, then the brews and duplicating, then archiving and deleting (V4 K3)', () => {
+  it('has details and editing on top, then the brews and duplicating, then archiving and deleting', () => {
     const entries = waterMenu({ finished: false }, { brews: 1204 });
 
     expect(groups(entries)).toEqual([
@@ -50,7 +50,7 @@ describe('waterMenu', () => {
     ).toEqual([[A.EDIT], [A.DUPLICATE], [A.ARCHIVE, A.DELETE]]);
   });
 
-  it('offers changing the photo next to editing in the detail of a water with a photo (V5-12)', () => {
+  it('offers changing the photo next to editing in the detail of a water with a photo', () => {
     const entries = waterMenu(
       { finished: false, attachments: ['a.jpg'] },
       { brews: 0, inDetail: true },

@@ -94,7 +94,7 @@ export function moveInMenu(event: KeyboardEvent): void {
 }
 
 /**
- * The sheet "More actions" of an object (V5 T2): from below over the full
+ * The sheet "More actions" of an object: from below over the full
  * width, a dialog in the middle on a tablet. Its head names the object and
  * closes it; the entries follow in their groups, deleting last. "…" and a
  * long press on a card open the same sheet. It closes with the role of the

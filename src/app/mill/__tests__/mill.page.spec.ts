@@ -164,7 +164,7 @@ describe('MillPage', () => {
     expect(names(shown)).toEqual(['Hand grinder']);
   });
 
-  it('ends the list with the archive while grinders are archived and the settings show them (V5 T10)', () => {
+  it('ends the list with the archive while grinders are archived and the settings show them', () => {
     const shown = page();
     const kinds = () => shown.rows().map((row) => row.kind);
     entries.set([mill('Hand grinder')]);
@@ -174,7 +174,7 @@ describe('MillPage', () => {
     expect(kinds()).toEqual(['card', 'archiveRow']);
     shown.showArchive();
     expect(shown.segment()).toBe('archive');
-    // The same head with the chip "Archive ×", no head above the cards (V4 K10).
+    // The same head with the chip "Archive ×", no head above the cards.
     expect(kinds()).toEqual(['card']);
     expect(shown.chips()).toEqual([
       { key: 'show', label: 'PREPARATION_LIST_SHOW_ARCHIVE' },
@@ -225,7 +225,7 @@ describe('MillPage', () => {
     expect(shown.rows()[0].kind).toBe('card');
   });
 
-  it('finds archived grinders under their head while searching, and counts what it shows (V5-11)', () => {
+  it('finds archived grinders under their head while searching, and counts what it shows', () => {
     TestBed.inject(TranslateService).setTranslation('en', {
       TAB_ARCHIVE: 'Archive',
       LIST_IN_ARCHIVE_HEAD: 'In the archive',
@@ -368,7 +368,7 @@ describe('MillPage', () => {
       expect(element.querySelector('app-add-button button')).toBeNull();
     });
 
-    it('offers the "+" in the archive, too (V4 2.8)', async () => {
+    it('offers the "+" in the archive, too', async () => {
       TestBed.overrideComponent(MillPage, {
         remove: { imports: [MillDetailComponent, MillFormComponent] },
         add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
@@ -432,7 +432,7 @@ describe('MillPage', () => {
     });
   });
 
-  it('has no "…" in the head; merging is in the menu of a grinder (V4 K10)', async () => {
+  it('has no "…" in the head; merging is in the menu of a grinder', async () => {
     TestBed.overrideComponent(MillPage, {
       remove: { imports: [MillDetailComponent, MillFormComponent] },
       add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
@@ -453,7 +453,7 @@ describe('MillPage', () => {
     expect(element.textContent).toContain('MILL_LIST_EMPTY');
     expect(element.querySelector('app-archive-row')).toBeNull();
     expect(element.querySelector('ion-searchbar')).toBeNull();
-    // V4 C7: the first one is added from the empty list, too.
+    // The first one is added from the empty list, too.
     const first = element.querySelector<HTMLElement>('app-empty-state button');
     expect(first?.textContent?.trim()).toBe('MILL_LIST_EMPTY_ADD');
     const add = spyOn(fixture.componentInstance, 'add').and.resolveTo();
@@ -461,7 +461,7 @@ describe('MillPage', () => {
     expect(add).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the neutral grinder drawing when no grinder was added (V5 T10)', () => {
+  it('shows the neutral grinder drawing when no grinder was added', () => {
     const fixture = TestBed.createComponent(MillPage);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
@@ -469,7 +469,7 @@ describe('MillPage', () => {
       'app-empty-state ion-icon',
     );
     expect(icon?.name).toBe('beanconqueror-mill');
-    // As in every list: a sentence and an outline button (V4 K9 frame 10).
+    // As in every list: a sentence and an outline button.
     expect(
       element
         .querySelector('app-empty-state button.outline')
@@ -477,7 +477,7 @@ describe('MillPage', () => {
     ).toBe('MILL_LIST_EMPTY_ADD');
   });
 
-  it('beside an empty list offers adding as an outline button, the list only its title (V4 K10 frame 35)', async () => {
+  it('beside an empty list offers adding as an outline button, the list only its title', async () => {
     TestBed.overrideComponent(MillPage, {
       remove: { imports: [MillDetailComponent, MillFormComponent] },
       add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
@@ -488,7 +488,7 @@ describe('MillPage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    // In the middle of the column: drawing, title, sentence, outline Add (V4 K10 frame 35).
+    // In the middle of the column: drawing, title, sentence, outline Add.
     const pane = element.querySelector('app-empty-state.pane-empty');
     expect(pane.querySelector('h2').id).toBe('mill-pane-title');
     expect(pane.querySelector('h2').textContent.trim()).toBe('MILL_PANE_NONE');
@@ -725,7 +725,7 @@ describe('MillPage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('app-list-head h1')).not.toBeNull();
-    // Title and search scroll with the list; only the bar stays (V4 2.1).
+    // Title and search scroll with the list; only the bar stays.
     expect(element.querySelector('ion-header app-list-head')).toBeNull();
     expect(element.querySelector('ion-content app-list-head')).not.toBeNull();
     element

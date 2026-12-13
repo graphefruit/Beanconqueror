@@ -125,7 +125,7 @@ describe('MillDetailComponent', () => {
     expect(texts(element, 'h2')).not.toContain('Burrs');
   });
 
-  it('shows the drawing of the grinder on sand without a photo, hidden from screen readers (V5 T10)', async () => {
+  it('shows the drawing of the grinder on sand without a photo, hidden from screen readers', async () => {
     let element = (
       await render(entry({ name: 'Niche Zero', model: 'niche-zero' }))
     ).nativeElement as HTMLElement;
@@ -140,7 +140,7 @@ describe('MillDetailComponent', () => {
     expect(element.querySelector('.art')).toBeNull();
   });
 
-  it('says below the name what the grinder is, not its scale (V5 T10)', async () => {
+  it('says below the name what the grinder is, not its scale', async () => {
     let fixture = await render(
       entry({ name: 'Niche Zero', model: 'niche-zero' }),
     );

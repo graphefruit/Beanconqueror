@@ -8,7 +8,7 @@ import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { inOwnOrder, vesselLists } from './vessel-rules';
 
-/** Rules of the vessel in the brew form (V5 T13), as pure functions. */
+/** Rules of the vessel in the brew form, as pure functions. */
 
 type ChoosableVessel = Pick<
   DeepReadonly<IVessel>,

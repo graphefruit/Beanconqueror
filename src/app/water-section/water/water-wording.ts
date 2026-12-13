@@ -51,7 +51,7 @@ export class WaterWording {
 
   /**
    * "Minerals · mg/L", said "Minerals in milligrams per litre", with the unit
-   * all minerals share (V4 K3); "Minerals" while it is unknown or differs.
+   * all minerals share; "Minerals" while it is unknown or differs.
    */
   public mineralsTitle(unit: string | undefined): {
     shown: string;
@@ -76,7 +76,7 @@ export class WaterWording {
     });
   }
 
-  /** The parts of the line below a name, as shown (V5 3.2). */
+  /** The parts of the line below a name, as shown. */
   public shown(): WaterWords {
     return {
       gh: this.t('WATER_GH_SHORT'),

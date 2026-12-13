@@ -75,7 +75,7 @@ import { PreparationSortToolsComponent } from '../preparation-sort-tools/prepara
 type Tool = DeepReadonly<IPreparationTool>;
 
 /**
- * "Accessories" of a stored method (V4 K09): its accessories with their
+ * "Accessories" of a stored method: its accessories with their
  * brews, the archived ones behind a row, their order, and a new one; from 9
  * accessories on a search, which finds them in every state. A row
  * opens the sheet that renames its accessory; its "More" also archives,

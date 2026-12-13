@@ -57,7 +57,7 @@ function byLastUse(
 /**
  * The current and the archived grinders of the grinder chooser, each by use:
  * the last used first, unused ones by name in the order of the language
- * (V4 K10 frame 16). `usage` is keyed by grinder uuid.
+ *. `usage` is keyed by grinder uuid.
  */
 export function millChoices<
   M extends MillFields &
@@ -135,7 +135,7 @@ export interface MillPickSections<C> {
 }
 
 /**
- * The grinder chooser (V4 K10 frame 16): on top the grinders last used with
+ * The grinder chooser: on top the grinders last used with
  * the method (`recent`, uuid to time), below all others by use, no tabs
  * (X29). A single choice offers an archived grinder only when it is chosen
  * already, at its place; several choices offer the archive as a section of

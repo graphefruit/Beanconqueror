@@ -1,6 +1,6 @@
 /**
  * The limit of the fields shown on a card, shared by the brew and the bean
- * card: a user chooses the fields himself, at most six (Lars 12.12.). Stored
+ * card: a user chooses the fields himself, at most six. Stored
  * choices with more are kept as they are; they lock further fields until
  * one goes off.
  */

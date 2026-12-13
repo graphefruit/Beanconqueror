@@ -283,7 +283,7 @@ for (const language of ['en', 'de'] as const) {
         name: 'brew details',
         route: '/home/brews',
         open: async (page, t) => {
-          // "…" is at the end of an opened card (V5 T1).
+          // "…" is at the end of an opened card.
           await brewCardHead(brewCards(page).first()).click();
           await details(
             page,

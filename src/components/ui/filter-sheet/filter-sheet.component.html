@@ -29,7 +29,7 @@
     </ion-list>
   </fieldset>
   @if (arranging()) {
-    <!-- The custom sort has no order; it is set on a page of its own (V5 T13). -->
+    <!-- The custom sort has no order; it is set on a page of its own. -->
     <ion-list class="bq-rows order">
       <ion-item lines="full" button detail="true" class="arrange" (click)="close($event.target, true, true)">
         {{ model().arrange?.label }}
@@ -102,7 +102,7 @@
 </ion-content>
 <ion-footer>
   <div class="foot">
-    <!-- What it shows above "Show" (V5 3.2: two words at most), which is
+    <!-- What it shows above "Show" (two words at most), which is
          named with it; Ionic reads an aria-label once, the text follows. -->
     <p class="result" aria-hidden="true">{{ result() }}</p>
     <ion-button class="bq-primary" color="accent" expand="block" (click)="close($event.target, true)">

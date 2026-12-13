@@ -66,7 +66,7 @@ interface TabbableRadio extends HTMLElement {
 }
 
 /**
- * "Choose grinder" (V4 K10 frame 16): the grinders last used with the method
+ * "Choose grinder": the grinders last used with the method
  * on top, below all others by use, a search from 9 grinders on, no tabs. One
  * grinder is chosen by its row, in the brew form one row per active burrs;
  * several are ticked and chosen with "Choose", the archive as a section.
@@ -355,7 +355,7 @@ export class MillModalSelectComponent {
     );
   }
 
-  /** A tapped row chooses; an arrow key only moves the focus (V5 6.15). */
+  /** A tapped row chooses; an arrow key only moves the focus. */
   protected pick(event: RadioGroupCustomEvent<string>): void {
     if (event.detail.event instanceof KeyboardEvent) {
       return;

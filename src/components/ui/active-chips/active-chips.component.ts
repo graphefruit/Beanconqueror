@@ -19,7 +19,7 @@ export interface ActiveChip {
 }
 
 /**
- * What narrows a list, under its search (V4 2.1): a chip for each, which
+ * What narrows a list, under its search: a chip for each, which
  * removes it, and how many entries show, "4 of 11 methods". Only while the
  * list is narrowed; the page says the count when it changes.
  */

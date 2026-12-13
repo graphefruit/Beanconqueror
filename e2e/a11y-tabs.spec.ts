@@ -177,7 +177,7 @@ for (const language of ['en', 'de'] as const) {
       await start(page, language);
 
       // The bean and brew lists have no segments any more: their archive is
-      // a filter (V5 T3, V5-11 b).
+      // a filter.
       await show(page, '/roasting-section/roasting-machine');
       await expect(
         page

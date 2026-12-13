@@ -241,7 +241,7 @@ test('the order of the fields of the template is the order of the brew form', as
   ]);
 });
 
-// The fields of a method open from "Fields and hints" of its detail (K9).
+// The fields of a method open from "Fields and hints" of its detail.
 test('custom parameters of a method replace the global ones for that method only', async ({
   page,
 }) => {

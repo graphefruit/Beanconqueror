@@ -18,7 +18,7 @@ app-lag-card.m-gap,
   outline-offset: calc(-1 * var(--bq-focus-ring-width));
 }
 
-// A warning in the text colour with its symbol (V5 T7 point 11), no box.
+// A warning in the text colour with its symbol, no box.
 .warn {
   color: var(--bq-text-primary);
 
@@ -36,7 +36,7 @@ app-lag-card.m-gap,
   color: var(--bq-text-secondary);
 }
 
-// The volume beside its name, bold and on its first line (V5 T7 point 11);
+// The volume beside its name, bold and on its first line;
 // at large text sizes it moves below the name instead of off the card.
 .m-row.volume {
   align-items: flex-start;

@@ -35,7 +35,7 @@ import { clockText } from '../../../../stores/sanremo/sanremo-machine-rules';
 import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
 
 /**
- * One window of the scheduler (concept K9, k9-sr-fenster): switch on and
+ * One window of the scheduler: switch on and
  * off at a time shown in the app language (the system's time field would
  * follow the system language), the days, and what the machine does
  * afterwards. Save closes with the window; the schedule page writes it.

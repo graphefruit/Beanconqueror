@@ -9,7 +9,7 @@ import {
 /**
  * What BeanConqueror loads onto a Sanremo YOU. The hard checks are those of
  * the firmware (`profile_ok`); on top of them no pressure may go above 9.0 bar
- * (Lars, 05.12.). The editor limits of the YOUmod app are no import check:
+ *. The editor limits of the YOUmod app are no import check:
  * factory profiles ramp up to 115 s and flow up to 12 ml/s, so they would be
  * refused or silently cut.
  */

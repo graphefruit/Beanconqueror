@@ -70,7 +70,7 @@ type Phase =
   | { readonly kind: 'failed'; readonly error: string };
 
 /**
- * "Auf die Maschine laden" (K9): choose a key or a slot, asked before any
+ * "Auf die Maschine laden": choose a key or a slot, asked before any
  * other content is overwritten, sent value by value with a way to stop, and
  * the result "sent, not confirmed". The journal holds the slot as unknown
  * from the first value on and as sent only once all went through.

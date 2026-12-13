@@ -603,7 +603,7 @@ for (const tier of TIERS) {
         { selector: 'statistic-section app-statistic-card .columns' },
         'input',
       );
-      // "Custom" over the whole stock (V5 T11 point 31): every day with brews as a column, the
+      // "Custom" over the whole stock: every day with brews as a column, the
       // table by month.
       await chooseWholeStock(page, data.BREWS);
       const customCharts = await waitUntilSettled(

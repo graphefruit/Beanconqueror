@@ -31,7 +31,7 @@ export interface LiveViewControls {
 }
 
 /**
- * The sheet "View" of the live view (V5 T5 point 1): the curves as boxes with
+ * The sheet "View" of the live view: the curves as boxes with
  * a short line in their colour, then "Graph only", the reference graph and
  * the camera on cards of their own. A change shows at once behind the sheet.
  */

@@ -65,13 +65,13 @@ interface Fact {
 const SEGMENTS = [1, 2, 3, 4] as const;
 
 /**
- * The card of a bean (V5 T1, Jan/Lars 11.12.): its photo or a bean, the
+ * The card of a bean: its photo or a bean, the
  * name, roaster or "Self-roasted" and country below it, decaffeinated and
  * thawed in a line of their own, the bar of what is left of the bag (only
  * the bar; the words are said and shown in the detail), then rating with
  * the heart, the bean age and the other values. Which values it shows the
  * user chooses on Fields › Beans › On the card, at most six. Opened, roast date, brews and last use follow,
- * then Edit · Brew (Thaw, Restore) · "…" as the last line (V5-01 b); a long
+ * then Edit · Brew (Thaw, Restore) · "…" as the last line; a long
  * press opens the sheet of "…" as well. The frozen portions of one bag
  * (`portions`) share one card, which lists them opened; each portion opens
  * its own sheet. The page carries out the actions.
@@ -379,7 +379,7 @@ export class BeanCardComponent {
     })),
   );
 
-  /** Said after the name, one stop per card, in the order shown (V5 3.3). */
+  /** Said after the name, one stop per card, in the order shown. */
   protected readonly said = computed(() => {
     const rating = this.rating();
     const name = spokenName([

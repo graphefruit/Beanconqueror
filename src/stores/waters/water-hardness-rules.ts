@@ -33,7 +33,7 @@ function hardnessIn(
 }
 
 /**
- * The general hardness the form can take from calcium and magnesium (V4 K3):
+ * The general hardness the form can take from calcium and magnesium:
  * in the unit of the hardness field, rounded as it is shown; mg/l of calcium
  * carbonate are ppm, and a hardness without a unit is given in mg/l.
  * Undefined when calcium or magnesium is missing or not in mg/l, when the
@@ -73,12 +73,12 @@ export function hardnessFromIons(
     : { value, unit };
 }
 
-/** The units the calculator gives the hardness in, in its order (V5 T14). */
+/** The units the calculator gives the hardness in, in its order. */
 const CALCULATOR_UNITS = ['DH', 'MMOL_L', 'PPM'] as const;
 
 /**
  * The hardness the calculator gives for calcium and magnesium in mg/l as
- * typed (V5 T14), in °dH, mmol/l and ppm as CaCO₃, rounded as shown. A
+ * typed, in °dH, mmol/l and ppm as CaCO₃, rounded as shown. A
  * missing mineral counts as nothing; undefined while neither is entered.
  */
 export function calculatedHardness(
@@ -101,7 +101,7 @@ const SCA_KH = { low: 40, high: 75 };
 
 /**
  * Where the alkalinity `kh` is against the SCA recommendation of 40 to 75
- * ppm as CaCO₃ (V4 K3), compared in ppm whatever its unit; undefined inside
+ * ppm as CaCO₃, compared in ppm whatever its unit; undefined inside
  * it, or without a value (an empty field is 0) or a unit of hardness.
  */
 export function khAgainstSca(

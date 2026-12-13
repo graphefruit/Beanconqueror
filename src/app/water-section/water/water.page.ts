@@ -53,8 +53,7 @@ import { WaterMenu } from './water-menu';
 type WaterEntry = DeepReadonly<IWater>;
 
 /**
- * The waters in the list pattern of the equipment (`EquipmentListPage`,
- * V4 K3, V5 T10): the current ones, ending with the row of the archive, a
+ * The waters in the list pattern of the equipment (`EquipmentListPage`): the current ones, ending with the row of the archive, a
  * search, the card of each water and on a wide tablet its detail beside the
  * list.
  */

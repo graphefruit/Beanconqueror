@@ -77,14 +77,14 @@ export interface EquipmentKind<E> {
   /** The brews and the last use of each entry, by uuid. */
   readonly usage: Signal<ReadonlyMap<string, EquipmentUsage>>;
   /**
-   * A list with a custom sort as well (V5 T13): its sort is kept in the
+   * A list with a custom sort as well: its sort is kept in the
    * settings, "Custom sort" orders by `sorted`, and "Set sort order" in the
    * sheet opens the page of `arrange`.
    */
   readonly ownOrder?: OwnOrder<E>;
 }
 
-/** The sorts of the sheet "Sort and filter" (V4 C6, K3), and the custom one. */
+/** The sorts of the sheet "Sort and filter", and the custom one. */
 const SORTS: readonly UsageSort[] = ['lastUsed', 'name', 'brews'];
 export type EquipmentSort = UsageSort | 'own';
 
@@ -134,10 +134,10 @@ type Pane<E, F> =
 const KEEPS_FORM: ReadonlySet<string> = new Set(['SHOW_BREWS']);
 
 /**
- * An equipment list (V5 T10), such as the grinders and the waters: the
+ * An equipment list, such as the grinders and the waters: the
  * current entries, ending with the row of the archive while entries are
  * archived, or the archive under the same head with its
- * chip ("Archive ×", V4 K3), which Back leaves first; a search as soon as
+ * chip ("Archive ×"), which Back leaves first; a search as soon as
  * there is an entry. On a phone each card opens on its own and Details
  * opens a page. On a wide tablet a card chooses the entry shown in the right
  * column, where it is edited and added, too; leaving changes there asks
@@ -183,7 +183,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   private readonly announcer = inject(Announcer);
   private readonly chosen = signal<ListSegment>('open');
-  /** Used last first (V4 K3); the sheet changes it while the page is open. */
+  /** Used last first; the sheet changes it while the page is open. */
   private readonly localOrder = signal<ListOrder>({
     sort: 'lastUsed',
     reversed: false,
@@ -266,7 +266,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       ? []
       : [{ key: 'show', label: this.translate.instant(SHOW_KEYS[segment]) }];
   });
-  /** The search is there as soon as there is a entry (V4 2.1). */
+  /** The search is there as soon as there is a entry. */
   public readonly showSearch = computed(
     () => this.lists().open.length + this.lists().archive.length > 0,
   );
@@ -376,7 +376,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   private leftFocus: string | undefined | null = null;
 
   public constructor() {
-    // The "…" of a list head is the outline one (V5 3.2).
+    // The "…" of a list head is the outline one.
     addIcons({ ellipsisHorizontal, ellipsisHorizontalOutline, pencilOutline });
     const destroyRef = inject(DestroyRef);
     afterNextRender(
@@ -427,9 +427,9 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   }
 
   /**
-   * The sheet "Sort and filter" (V4 C6): the sort, its order and, while
+   * The sheet "Sort and filter": the sort, its order and, while
    * entries are archived and the settings show them, the box "Archive"
-   * under "Filter" (V5-11 b). Nothing changes before its button; the sort is
+   * under "Filter". Nothing changes before its button; the sort is
    * kept while the page is open.
    */
   public async openFilter(): Promise<void> {
@@ -570,7 +570,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
 
   /**
    * Back from the archive: the current ones, with the focus
-   * on the archive row that leads back (V4 2.1).
+   * on the archive row that leads back.
    */
   private backToOpen(): void {
     this.chosen.set('open');
@@ -599,7 +599,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   /**
    * A new entry, or a copy of `copyOf`: beside the list on a wide tablet.
    * Added from the archive, it is current: the current entries show once it
-   * is saved (V4 K3).
+   * is saved.
    */
   public async add(copyOf?: E): Promise<void> {
     const before = new Set(

@@ -15,7 +15,7 @@ import { add } from 'ionicons/icons';
 const TURN_PX = 8;
 
 /**
- * Whether the "+" of a list is away (V5 T4): it goes while the list scrolls
+ * Whether the "+" of a list is away: it goes while the list scrolls
  * down and comes back as soon as it scrolls up, and at its top. Only a change
  * of direction of more than 8 px counts; the first reading starts at the top.
  */
@@ -60,7 +60,7 @@ export class ScrollAway {
 }
 
 /**
- * The "+" of a list (V5 T4, answer c): floating in the bottom end corner of
+ * The "+" of a list: floating in the bottom end corner of
  * its page on every platform, 16 from the edges, named for its list ("Add
  * grinder"). `away` while the list scrolls down or the search is used
  * (`typing`): it slides out and leaves the reach of touch, keyboard and

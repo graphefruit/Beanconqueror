@@ -110,7 +110,7 @@ export function preparationLastUsed(
 
 /**
  * The date formats of `preparationLastUsed` with the month written out, as a
- * screen reader says it: "Dec 3" is shown, "December 3" said (V5 T10).
+ * screen reader says it: "Dec 3" is shown, "December 3" said.
  */
 export function spokenFormats(formats: DateFormats): DateFormats {
   const full = (format: string) => format.replace(/M{3,4}/g, 'MMMM');

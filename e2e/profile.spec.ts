@@ -257,7 +257,7 @@ for (const { entry, url, shows, back } of [
       page.getByRole(shows.role, { name: shows.name }),
     ).toBeVisible();
     if (back === 'button') {
-      // The V4 lists name the page they lead back to.
+      // The redesigned lists name the page they lead back to.
       await page.getByRole('button', { name: /^Back( to Profile)?$/ }).click();
     } else {
       await page.goBack();

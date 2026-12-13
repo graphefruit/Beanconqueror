@@ -24,7 +24,7 @@ export interface ChoiceRowsOption<T> {
 let nextId = 0;
 
 /**
- * A single choice as rows with a radio mark (V5 bqChoiceRows), for a sheet
+ * A single choice as rows with a radio mark, for a sheet
  * or a choice that has no room for a pill. A tap, Space or Enter chooses a
  * row; the arrow keys only move the focus between the rows, so nothing is
  * chosen while a keyboard or switch control reads them (WCAG 3.2.2). Ionic's

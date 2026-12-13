@@ -13,7 +13,7 @@ import { LongPressTime } from '../services/long-press-time';
 
 declare var window;
 /**
- * A long press of the time of the platform (V5-02), or the context menu key
+ * A long press of the time of the platform, or the context menu key
  * or Shift+F10 on a keyboard, which ask for the same menu.
  */
 @Directive({

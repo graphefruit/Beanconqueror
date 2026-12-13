@@ -146,7 +146,7 @@ for (const language of ['en', 'de'] as const) {
       await expect(
         visible(page.getByRole('searchbox', { name: t('A11Y.SEARCH_BREWS') })),
       ).toHaveCount(1);
-      // The one sheet "Sort and filter" (V5 T3); each property has a sheet.
+      // The one sheet "Sort and filter"; each property has a sheet.
       await visible(
         page.getByRole('button', {
           name: startsWith(t('LIST_FILTER_TITLE')),
@@ -176,7 +176,7 @@ for (const language of ['en', 'de'] as const) {
     }) => {
       await start(page, language);
       await openTab(page, language, 'NAV_BREWS');
-      // The heart of the first card (V5 T1).
+      // The heart of the first card.
       await visible(
         page.getByRole('button', {
           name: startsWith(t('BREW_CARD_FAVOURITE', { name: '' })),
@@ -199,7 +199,7 @@ for (const language of ['en', 'de'] as const) {
         message,
       );
       const close = toast.getByRole('button', { name: t('CLOSE') });
-      // The close symbol, not a letter X (V5 4 #13).
+      // The close symbol, not a letter X.
       await expect(close).toHaveText('');
       await close.click();
       await expect(toast).toHaveCount(0);

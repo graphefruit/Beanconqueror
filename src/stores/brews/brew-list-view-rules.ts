@@ -8,7 +8,7 @@ import { BrewListRow, BrewSegment } from './brew-list-rules';
 import { SearchFacet } from './brew-search-rules';
 
 /**
- * The brew list of V5 (T1–T3) as pure functions: one list of the current
+ * The brew list as pure functions: one list of the current
  * brews with the archive as a filter, its archived hits of a search apart,
  * and the one sheet "Sort and filter" over the stored filter and sort.
  */
@@ -101,7 +101,7 @@ export function brewListView(
 /**
  * The rows of the list: the cards, then the archived hits of a search under
  * their head, else at the end the row "Archive · 12 brews", which counts with
- * the same filters and is left out without an archived match (V5 T3). Where
+ * the same filters and is left out without an archived match. Where
  * the filters (`filtered`) leave no current brew, the empty list says what
  * the archive holds instead of the row.
  */

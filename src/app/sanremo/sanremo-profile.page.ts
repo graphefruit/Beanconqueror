@@ -144,7 +144,7 @@ interface Shown {
 }
 
 /**
- * One profile (K9 "Profil bearbeiten"): its preview, where it lies on the
+ * One profile: its preview, where it lies on the
  * machine, its values and stages. An own profile is edited here and saved
  * with each confirmed change; a shipped one is read and copied with "Save as
  * own". Loading onto the machine is offered once the custom firmware has

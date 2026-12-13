@@ -168,7 +168,7 @@ export interface BrewMenuEntry extends BrewActionEntry {
   readonly danger?: true;
 }
 
-/** The bar of an opened brew card before its "…" (V5 T1). */
+/** The bar of an opened brew card before its "…". */
 export function brewBar(): BrewActionEntry[] {
   return [
     {
@@ -198,8 +198,8 @@ const NOT_OWN: readonly BREW_ACTION[] = [
 ];
 
 /**
- * The sheet "More actions" of "…" and of a long press on a brew card (V5
- * T2): details and editing, then the entries of the former menu in their
+ * The sheet "More actions" of "…" and of a long press on a brew card:
+ * details and editing, then the entries of the former menu in their
  * order, then deleting. The favourite is the heart of the card, so it is no
  * entry; nothing else falls away.
  */

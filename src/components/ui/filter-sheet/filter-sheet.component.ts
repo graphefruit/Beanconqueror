@@ -56,7 +56,7 @@ export interface FilterState {
 
 /**
  * A property with many values, e.g. the beans: a row that names what is
- * chosen and opens a sheet of its own (V5 T3) with boxes, or with radio
+ * chosen and opens a sheet of its own with boxes, or with radio
  * rows for a `single` value.
  */
 export interface FilterFacet {
@@ -98,9 +98,9 @@ export interface FilterSheetModel {
 const APPLIED = 'apply';
 
 /**
- * The one sheet "Sort and filter" of a list (V4 2.2): sort as radio rows,
+ * The one sheet "Sort and filter" of a list: sort as radio rows,
  * below it the order in the words of the sort, the states under "Filter" as
- * boxes with their counts (V5-11 b), values as chips to pick several.
+ * boxes with their counts, values as chips to pick several.
  * Nothing changes until its button "Show 7 methods"; × closes without.
  * Reset sets the filters back, not the sort.
  */
@@ -208,7 +208,7 @@ export class FilterSheetComponent {
   ): Promise<FilterState | undefined> {
     const modal = await modalController.create({
       component: FilterSheetComponent,
-      // As high as its content (V5 T2); with filters one size, which keeps
+      // As high as its content; with filters one size, which keeps
       // the foot with its button in view.
       cssClass:
         model.groups.length > 0 ? ['bq-sheet', 'bq-sheet--tall'] : 'bq-sheet',
@@ -286,7 +286,7 @@ export interface FacetWords {
 }
 
 /**
- * Opens the sheet of a property (V5 T3): boxes with a search from nine
+ * Opens the sheet of a property: boxes with a search from nine
  * values, radio rows for a `single` value with "All" first. Resolves the
  * values chosen; undefined when it was closed without.
  */

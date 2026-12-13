@@ -20,7 +20,7 @@ export type NfcPlatform = 'android' | 'ios';
 /** What the reader saw last on the page "Scan pack". */
 export type NfcReaderEvent = 'idle' | 'reading' | 'foreign' | 'notRead';
 
-/** The fixed NFC row at the foot of the page "Scan pack" (K12). */
+/** The fixed NFC row at the foot of the page "Scan pack". */
 export interface NfcRow {
   /** Translation key of the line. */
   readonly text: string;

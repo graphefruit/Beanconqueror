@@ -52,11 +52,11 @@ interface MineralRow {
 }
 
 /**
- * What the water detail shows below its head (V4 K3): the first photo,
+ * What the water detail shows below its head: the first photo,
  * hardness, alkalinity and dissolved solids, where the alkalinity stands
  * against the SCA recommendation, the minerals as values with their shared
  * unit in the heading (changed through Edit), the brews with the water and
- * the note. Without a photo, a row at the end adds one (V5-12). A page on
+ * the note. Without a photo, a row at the end adds one. A page on
  * a phone and the right column on a wide tablet give it its head.
  */
 @Component({
@@ -75,13 +75,13 @@ interface MineralRow {
   // The details of the equipment look alike.
   styleUrl: '../../../equipment/equipment-detail.scss',
   // The labels of hardness, alkalinity and dissolved solids stay on one line
-  // (V5 3.2): two columns where three would wrap them.
+  //: two columns where three would wrap them.
   styles: `
     .values {
       --value-min: 9em;
     }
 
-    /* A mineral 16/600 in ink, as in the opened card (V4 C3, V5 3.2); the
+    /* A mineral 16/600 in ink, as in the opened card; the
        name of the row of brews, too. */
     .minerals .field-value,
     .use .field > :first-child {
@@ -252,7 +252,7 @@ export class WaterDetailComponent {
     }),
   );
 
-  /** Only outside the SCA recommendation (V4 K3). */
+  /** Only outside the SCA recommendation. */
   protected readonly khHint = computed(() => {
     const sca = khAgainstSca(waterAmount(this.water(), 'total_alkalinity'));
     return sca === 'above'
@@ -262,7 +262,7 @@ export class WaterDetailComponent {
         : '';
   });
 
-  /** The unit all minerals share, named once in the heading (V4 K3). */
+  /** The unit all minerals share, named once in the heading. */
   private readonly mineralUnit = computed(() => {
     const units = new Set(
       WATER_MINERALS.map((field) => waterUnitKey(this.water(), field)),

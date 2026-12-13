@@ -15,7 +15,7 @@ import { KnownDevicesComponent } from '../../settings/sections/known-devices.com
 import { DEVICE_KIND_TITLE } from './devices';
 
 /**
- * The known devices of every kind on one page (K5-13): the list of each kind
+ * The known devices of every kind on one page: the list of each kind
  * as on its device page, headed by the kind; a kind without devices shows
  * nothing.
  */

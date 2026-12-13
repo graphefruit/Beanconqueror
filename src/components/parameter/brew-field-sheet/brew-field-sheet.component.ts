@@ -32,7 +32,7 @@ import { MoveGroupComponent } from '../../ui/move-group/move-group.component';
 import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.component';
 
 /**
- * The sheet of a field of the one list (V5 T9): whether a new brew takes it
+ * The sheet of a field of the one list: whether a new brew takes it
  * over from the last brew, shows it on the card and repeats it, and its
  * place with "Up" and "Down", the way to sort for keyboards and screen
  * readers. It changes the field through the list right away and follows the

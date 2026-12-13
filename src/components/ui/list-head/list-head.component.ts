@@ -23,7 +23,7 @@ type StencilElement = HTMLElement & {
 };
 
 /**
- * A value the typed text names, offered as a filter (V5 T3): its field
+ * A value the typed text names, offered as a filter: its field
  * ("Bean"), its name in three parts around the match, and its brews.
  */
 export interface HeadSuggestion {
@@ -63,10 +63,10 @@ function fitsField(field: HTMLElement, text: string): boolean {
 }
 
 /**
- * The head of a list (V4 2.1): its title, the search and beside it the one
+ * The head of a list: its title, the search and beside it the one
  * button to sort and filter, named with the sorting (`filterSay`) and
  * counting the filters set. While the field has the focus and is empty, the
- * terms searched last in this list (`recent`) show below it (V5 T3).
+ * terms searched last in this list (`recent`) show below it.
  * What the page adds, e.g. its "+" button, follows right after the search,
  * so it comes next when tabbing.
  */
@@ -203,7 +203,7 @@ export class ListHeadComponent {
   public readonly suggested = output<string>();
   /**
    * Whether the title has scrolled out of the content under the bar, which
-   * then names the page (V5 T3 point 1). Emitted when it changes.
+   * then names the page. Emitted when it changes.
    */
   public readonly titleAway = output<boolean>();
 

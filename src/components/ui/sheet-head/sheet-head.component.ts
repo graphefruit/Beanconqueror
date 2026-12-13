@@ -12,7 +12,7 @@ import { closeOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 /**
- * The handle Ionic gives a sheet is decoration (V5 T2): out of the reading
+ * The handle Ionic gives a sheet is decoration: out of the reading
  * tree, where it was a button "adjust the size of the dialog".
  */
 export function hideSheetHandle(modal: HTMLElement): void {
@@ -36,7 +36,7 @@ export function setSheetDismissible(
 }
 
 /**
- * The head of every sheet (V5 T2): the title on the start side as a heading
+ * The head of every sheet: the title on the start side as a heading
  * of level 1, which wraps and is never cut off, "✕" at the end. `closed`
  * passes the button, from which the sheet finds its modal.
  */

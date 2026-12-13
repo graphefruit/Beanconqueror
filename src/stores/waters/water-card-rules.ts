@@ -16,7 +16,7 @@ export type WaterField =
   | 'chloride'
   | 'sulfate';
 
-/** Hardness, alkalinity and dissolved solids, in the order of the concept (V4 K3). */
+/** Hardness, alkalinity and dissolved solids, in the order of the concept. */
 export const WATER_HARDNESS: readonly WaterField[] = [
   'general_hardness',
   'total_alkalinity',
@@ -131,7 +131,7 @@ export function waterPartText(part: WaterPart): string {
 }
 
 /**
- * The line below the name of a water card (V5 3.2): "GH 150 · KH 125 ppm ·
+ * The line below the name of a water card: "GH 150 · KH 125 ppm ·
  * 13 brews", each part only when known. Hardness and alkalinity in the same
  * unit name it once, at the end, in one part that wraps after "·" only; at
  * large text each takes a line of its own with the unit (`unit`), so "GH
@@ -159,7 +159,7 @@ export function waterSubline(
 }
 
 /**
- * The values an opened card shows below its actions (V5 T1 point 4): the
+ * The values an opened card shows below its actions: the
  * dissolved solids, calcium and magnesium that were entered.
  */
 export function waterCardValues(

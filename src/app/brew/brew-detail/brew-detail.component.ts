@@ -241,7 +241,7 @@ export class BrewDetailComponent {
   );
   /**
    * The fields before and after the machine; without it they are one card,
-   * as in the form (V5 T6 point 4).
+   * as in the form.
    */
   protected readonly fields = computed(() =>
     this.machineShown()

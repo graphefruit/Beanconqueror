@@ -46,7 +46,7 @@ import { SettingsEditor } from '../settings/settings-editor';
 /**
  * Fields › Beans: the fields of the bean form or the values of the bean
  * card (route data `setting`), those on first, those off collapsed below
- * with a search (V5 K4, VL-30). The card takes at most six values; once
+ * with a search. The card takes at most six values; once
  * full, the values off are locked and the page says why. Each switch is
  * stored at once; when that fails, the user is told and the stored value
  * shows again. A switched field moves to its new place; the focus moves

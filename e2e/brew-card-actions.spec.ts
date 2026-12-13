@@ -132,7 +132,7 @@ test('a half rating on the five-star scale shows one star and the number', async
   data.BREWS.find((brew) => brew.config.uuid === BREWS.favourite)!.rating = 4.5;
   await startWithBrews(page, data);
 
-  // No stars over 5 and no half star drawn (V5 A4): "★ 4.5".
+  // No stars over 5 and no half star drawn: "★ 4.5".
   await expect(
     brewCard(page, 'favourite').locator('[bqValues] .value').first(),
   ).toHaveText(/★ 4\.5/);
@@ -142,7 +142,7 @@ test('choosing the preparation method of a new brew shows when each was last use
   page,
 }) => {
   await startWithBrews(page);
-  // A long press on "+", a quiet shortcut (V5 T4).
+  // A long press on "+", a quiet shortcut.
   // A handle: once the sheet opens, the "+" behind it is no longer visible.
   const add = await page
     .getByRole('button', { name: 'New brew' })

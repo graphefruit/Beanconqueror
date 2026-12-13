@@ -66,7 +66,7 @@ test('a new brew shows its entered values in the list and in the details', async
   await expect(toast(page, 'Brew added successfully')).toBeVisible();
   await expect(brewCards(page)).toHaveCount(2);
   // Newest brew first; the card names rating, dose, water, brew ratio,
-  // grind setting; the temperature follows on the open card (V5 T1).
+  // grind setting; the temperature follows on the open card.
   await expect(brewList(page)).toContainText(
     'Rating 3, Dose 15.5 g, Amount of water 250 g, Brew ratio 1 / 16.13, Grind Setting 14 clicks',
   );

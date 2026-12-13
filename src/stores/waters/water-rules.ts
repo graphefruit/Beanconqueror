@@ -25,7 +25,7 @@ export function waterLists<W extends WaterFields<'name' | 'finished'>>(
 
 /**
  * The picture of a profile on its tile, over the drawing of water: its
- * packing, made small for lists (V4 K3: 96 px); custom water has none and
+ * packing, made small for lists (96 px); custom water has none and
  * shows the drawing alone.
  */
 export function waterPicture(type: WATER_TYPES | undefined): TypePicture {

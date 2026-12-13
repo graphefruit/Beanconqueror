@@ -98,7 +98,7 @@ const SETTINGS: readonly {
 ];
 
 /**
- * "Connect machine" (concept K9, frames 10–13): choose the machine, connect
+ * "Connect machine": choose the machine, connect
  * it over Bluetooth or the Wi-Fi, and choose what to turn on for it. The
  * choice falls away when the method is the machine. Nothing is stored before
  * "Done"; closing leaves the method as it was.

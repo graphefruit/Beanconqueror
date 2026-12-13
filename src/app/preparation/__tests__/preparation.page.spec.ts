@@ -459,7 +459,7 @@ describe('PreparationPage', () => {
     const element = fixture.nativeElement as HTMLElement;
     const head = element.querySelector('app-list-head');
     expect(head.querySelector('h1')).not.toBeNull();
-    // Title and search scroll with the list; only the bar stays (V4 2.1).
+    // Title and search scroll with the list; only the bar stays.
     expect(head.closest('ion-content')).not.toBeNull();
     expect(head.lastElementChild.tagName).toBe('APP-ADD-BUTTON');
     element.querySelector<HTMLElement>('app-add-button button').click();

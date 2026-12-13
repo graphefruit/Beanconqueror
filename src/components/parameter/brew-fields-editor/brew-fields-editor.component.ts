@@ -22,7 +22,7 @@ import { CustomParameters } from '../custom-parameter-editor';
 
 /**
  * The fields of a method or of the template and the form they give: "Fields
- * · Preview" on a phone, side by side on a wide tablet (V5 T9). A method that
+ * · Preview" on a phone, side by side on a wide tablet. A method that
  * follows the template says so above. What a host adds goes below the list.
  */
 @Component({

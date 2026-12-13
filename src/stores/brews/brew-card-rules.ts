@@ -4,7 +4,7 @@ import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParamete
 import { CARD_FIELD_MAX } from '../core/card-field-rules';
 
 /**
- * The values of a brew card (V5 T1), as pure functions: the values the user
+ * The values of a brew card, as pure functions: the values the user
  * chose, at most six, on the closed card; the rest is in the detail.
  */
 
@@ -43,7 +43,7 @@ export type CardParam = keyof IListViewBrewParameter;
 const MORE = 4;
 
 /**
- * The values in the order of the card (V5 T1: "Kiambu AA", rating, dose,
+ * The values in the order of the card (name, e.g. "Kiambu AA", rating, dose,
  * quantity, ratio, time, grind size; open temperature, TDS, yield, grinder).
  * Quantities follow the method: of an espresso `quantity` is the beverage.
  */

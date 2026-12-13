@@ -35,7 +35,7 @@ describe('DeleteSheetComponent', () => {
     expect(element.querySelector('p').textContent).toBe(
       'Löschen entfernt auch diese 3 Brühungen.',
     );
-    // The text right below the head (V4 B2), not 16 + 16 further down;
+    // The text right below the head, not 16 + 16 further down;
     // copies on the page, as the modal does not draw what it holds here.
     const [text, content] = ['p', 'ion-content'].map((selector) =>
       document.body.appendChild(element.querySelector(selector).cloneNode()),
@@ -52,7 +52,7 @@ describe('DeleteSheetComponent', () => {
     ];
     expect(archive.textContent.trim()).toBe('Stattdessen archivieren');
     expect(remove.textContent.trim()).toBe('Mühle und 3 Brühungen löschen');
-    // V4 B2: the main answer over the full width, deleting with the bin.
+    // The main answer over the full width, deleting with the bin.
     expect(archive.getAttribute('expand')).toBe('block');
     expect(remove.querySelector('ion-icon')?.getAttribute('name')).toBe(
       'trash-outline',

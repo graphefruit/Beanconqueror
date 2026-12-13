@@ -52,7 +52,7 @@ describe('waterLists', () => {
 describe('waterPicture', () => {
   const drawing = 'beanconqueror-water';
 
-  it('shows the small packing of every profile over the drawing, the drawing alone for custom water (V4 K3: 96 px for lists)', () => {
+  it('shows the small packing of every profile over the drawing, the drawing alone for custom water (96 px for lists)', () => {
     const pictures = Object.values(WATER_TYPES).map(
       (type) => waterPicture(type).image,
     );

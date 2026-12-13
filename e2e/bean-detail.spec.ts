@@ -23,7 +23,7 @@ test('a tap on a card shows the details of the bean on three tabs', async ({
 }) => {
   await startWithBeans(page);
 
-  // Details are the first entry of the sheet "More actions" (V5 T1).
+  // Details are the first entry of the sheet "More actions".
   await findBean(page, BEANS.blend);
   await beanAction(page, BEANS.blend, 'Details');
   await expect(

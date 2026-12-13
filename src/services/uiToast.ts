@@ -21,7 +21,7 @@ export const INFO_TOAST_DURATION_SCREEN_READER_MS = 7000;
 
 /**
  * A message with "Undo" stays this long, and longer while a screen reader is
- * on: the user has to reach the button before it is gone (W12, WCAG 2.2.1).
+ * on: the user has to reach the button before it is gone (WCAG 2.2.1).
  */
 export const UNDO_TOAST_MS = 8000;
 export const UNDO_TOAST_SCREEN_READER_MS = 15000;
@@ -183,7 +183,7 @@ export class UIToast {
    * when the page under it renders again. With `until`, it closes with that
    * screen, as there is nothing left there to take back; with `above`, it
    * leaves that element free, e.g. the buttons at the foot of a form, else
-   * the "+" of the list shown (V5 T4).
+   * the "+" of the list shown.
    */
   public async showUndoToast(
     _message: string,
@@ -252,7 +252,7 @@ export class UIToast {
   }
 
   /**
-   * Closes with the symbol of every other "✕" (V5 4 #13); screen readers
+   * Closes with the symbol of every other "✕"; screen readers
    * say what it does, in the app language.
    */
   private closeButton(): ToastButton {

@@ -32,7 +32,7 @@ interface PreparationRow {
 }
 
 /**
- * What the vessel detail shows below its head (V5 T13): its name as the
+ * What the vessel detail shows below its head: its name as the
  * title of the page, or of the column by `titleId`, then empty weight,
  * brews and last use, the preparation methods with their brews, and the
  * way to its brews. A page on a phone and the right column on a wide

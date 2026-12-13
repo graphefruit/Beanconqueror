@@ -152,7 +152,7 @@ describe('WaterPage', () => {
     expect(names(shown)).toEqual(['Hand water']);
   });
 
-  it('ends the list with the archive while waters are archived and the settings show them (V5 T10)', () => {
+  it('ends the list with the archive while waters are archived and the settings show them', () => {
     const shown = page();
     const kinds = () => shown.rows().map((row) => row.kind);
     entries.set([water('Hand water')]);
@@ -163,7 +163,7 @@ describe('WaterPage', () => {
     expect(shown.chips()).toEqual([]);
     shown.showArchive();
     expect(shown.segment()).toBe('archive');
-    // The same head with the chip "Archive ×", no head above the cards (V4 K3).
+    // The same head with the chip "Archive ×", no head above the cards.
     expect(kinds()).toEqual(['card']);
     expect(shown.chips()).toEqual([
       { key: 'show', label: 'PREPARATION_LIST_SHOW_ARCHIVE' },
@@ -181,7 +181,7 @@ describe('WaterPage', () => {
     expect(shown.chips()).toEqual([]);
   });
 
-  it('says how many waters the archive shows of all (V4 K3 "1 of 2 waters")', () => {
+  it('says how many waters the archive shows of all ("1 of 2 waters")', () => {
     TestBed.inject(TranslateService).setTranslation('en', {
       PREPARATION_LIST_SHOW_ARCHIVE: 'Archive',
       WATER_LIST_STATUS_OTHER: '{{shown}} of {{total}} waters',
@@ -195,7 +195,7 @@ describe('WaterPage', () => {
   });
 
   it(
-    'says the status of the archive politely once the list has settled, and nothing without a chip (V4 2.1)',
+    'says the status of the archive politely once the list has settled, and nothing without a chip',
     withMockClock(async () => {
       TestBed.inject(TranslateService).setTranslation('en', {
         WATER_LIST_STATUS_OTHER: '{{shown}} of {{total}} waters',
@@ -264,7 +264,7 @@ describe('WaterPage', () => {
     expect(toTop).toHaveBeenCalledTimes(1);
   });
 
-  it('brings the archive row on the screen on Back from the archive, where the focus goes (V4 2.1)', async () => {
+  it('brings the archive row on the screen on Back from the archive, where the focus goes', async () => {
     entries.set([water('Hand water'), water('Zassenhaus', true)]);
     const fixture = TestBed.createComponent(WaterPage);
     fixture.detectChanges();
@@ -318,7 +318,7 @@ describe('WaterPage', () => {
     expect(shown.rows()[0].kind).toBe('card');
   });
 
-  it('finds archived waters under their head while searching, and counts what it shows (V5-11)', () => {
+  it('finds archived waters under their head while searching, and counts what it shows', () => {
     TestBed.inject(TranslateService).setTranslation('en', {
       TAB_ARCHIVE: 'Archive',
       LIST_IN_ARCHIVE_HEAD: 'In the archive',
@@ -368,7 +368,7 @@ describe('WaterPage', () => {
     expect(shown.open().size).toBe(0);
   });
 
-  it('restores an archived water from the bar of its card (V4 K3)', async () => {
+  it('restores an archived water from the bar of its card', async () => {
     const shown = page();
     entries.set([water('A'), water('Z', true)]);
     shown.showArchive();
@@ -491,7 +491,7 @@ describe('WaterPage', () => {
       expect(element.querySelector('app-add-button button')).toBeNull();
     });
 
-    it('offers the "+" in the archive, too, which adds a current water (V4 K3 2.8)', async () => {
+    it('offers the "+" in the archive, too, which adds a current water', async () => {
       TestBed.overrideComponent(WaterPage, {
         remove: { imports: [WaterDetailComponent, WaterFormComponent] },
         add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
@@ -609,8 +609,8 @@ describe('WaterPage', () => {
     });
   });
 
-  describe('sort and filter (V4 C6)', () => {
-    it('sorts by last use first, then as the sheet sets it: by brews, by name, the archive (V4 K3, V5-11 b)', async () => {
+  describe('sort and filter', () => {
+    it('sorts by last use first, then as the sheet sets it: by brews, by name, the archive', async () => {
       usage.set(
         new Map([
           [
@@ -701,7 +701,7 @@ describe('WaterPage', () => {
     expect(element.textContent).toContain('WATER_LIST_EMPTY');
     expect(element.querySelector('app-archive-row')).toBeNull();
     expect(element.querySelector('ion-searchbar')).toBeNull();
-    // V4 C7: the first one is added from the empty list, too.
+    // The first one is added from the empty list, too.
     const first = element.querySelector<HTMLElement>('app-empty-state button');
     expect(first?.textContent?.trim()).toBe('WATER_LIST_EMPTY_ADD');
     const add = spyOn(fixture.componentInstance, 'add').and.resolveTo();
@@ -808,7 +808,7 @@ describe('WaterPage', () => {
         params: { name: 'Hand' },
         archived: false,
       });
-      // Named for the water (V4 B2), the brews in the text.
+      // Named for the water, the brews in the text.
       expect(options.htmlAttributes['aria-label']).toBe(
         'WATER_DELETE_SHEET_TITLE_OTHER',
       );
@@ -931,7 +931,7 @@ describe('WaterPage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('app-list-head h1')).not.toBeNull();
-    // Title and search scroll with the list; only the bar stays (V4 2.1).
+    // Title and search scroll with the list; only the bar stays.
     expect(element.querySelector('ion-header app-list-head')).toBeNull();
     expect(element.querySelector('ion-content app-list-head')).not.toBeNull();
     element
@@ -941,7 +941,7 @@ describe('WaterPage', () => {
     expect(names(fixture.componentInstance)).toEqual(['Niche']);
   });
 
-  it('names the page in the bar once its title has scrolled away, and leads to the top (V5 T3)', async () => {
+  it('names the page in the bar once its title has scrolled away, and leads to the top', async () => {
     entries.set([water('Niche'), water('Hand')]);
     const fixture = TestBed.createComponent(WaterPage);
     fixture.detectChanges();

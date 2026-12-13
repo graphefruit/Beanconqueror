@@ -51,7 +51,7 @@ interface Row {
 }
 
 /**
- * "Merge vessels" in one sheet (V5 T13): the vessel it was opened from
+ * "Merge vessels" in one sheet: the vessel it was opened from
  * stays, the others ticked go into it. After a full backup their brews
  * point at the vessel that stays, and they are archived. The way to clean up
  * vessels the update made twice from typos. A dialog on a tablet.

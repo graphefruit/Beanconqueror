@@ -11,7 +11,7 @@
           defaultHref="/home/profile"
         />
       }
-      <!-- The title once it has scrolled away; to the top (V5 T3 point 1). -->
+      <!-- The title once it has scrolled away; to the top. -->
       @if (titleAway()) {
         <button type="button" class="bq-bar-title" (click)="toTop()">
           {{ kind.title | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
@@ -24,7 +24,7 @@
 <app-split-view [show]="layout()" [labelledBy]="paneForming() ? 'water-form-title' : 'water-pane-title'">
   <div bqList class="column">
     <ion-content>
-      <!-- Title and search scroll with the list; only the bar stays (V4 2.1). -->
+      <!-- Title and search scroll with the list; only the bar stays. -->
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
@@ -32,7 +32,7 @@
           <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip()" />
         }
         @if (shownEntries().length === 0) {
-          <!-- V4 C7: the first one is added right here; nothing found is said. -->
+          <!-- The first one is added right here; nothing found is said. -->
           <app-empty-state
             icon="water-outline"
             [text]="(searching() ? 'WATER_SEARCH_NONE' : segment() === 'open' ? 'WATER_LIST_EMPTY' : 'WATER_SECTION.YOU_GOT_NO_ARCHIVED_WATER') | translate: { query: query() }"
@@ -83,7 +83,7 @@
       } @else if (selected(); as water) {
         <div class="ion-page">
           <ion-header>
-            <!-- Edit and "…" at the end; the name is the title below the photo (K10). -->
+            <!-- Edit and "…" at the end; the name is the title below the photo. -->
             <div class="pane-head bq-head-symbols">
               <ion-button fill="clear" class="pane-edit" [attr.aria-label]="'EDIT' | translate" (click)="edit(water)">
                 <ion-icon slot="icon-only" name="pencil-outline" aria-hidden="true" />
@@ -119,7 +119,7 @@
 </app-split-view>
 
 <ng-template #listHead>
-  <!-- The head of the V4 lists: the title, the search while there are waters. -->
+  <!-- The head of the redesigned lists: the title, the search while there are waters. -->
   <app-list-head
     [title]="kind.title | translate"
     titleId="water-list-title"
@@ -132,7 +132,7 @@
     (typing)="typing.set($event)"
     (titleAway)="titleAway.set($event)"
   >
-    <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too (V4 2.8), not beside an open form. -->
+    <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too, not beside an open form. -->
     @if (!paneForming()) {
       <app-add-button [label]="'ADD_WATER' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
     }

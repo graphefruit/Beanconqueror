@@ -59,11 +59,11 @@ function filled(value: string | undefined): string {
   return (value ?? '').trim();
 }
 
-/** Height of the graph of an open card, without its box (V5 T1). */
+/** Height of the graph of an open card, without its box. */
 const GRAPH_HEIGHT = 120;
 
 /**
- * The card of a brew (V5 T1): the picture of its method, the beans as its
+ * The card of a brew: the picture of its method, the beans as its
  * name, when and with what below, and at most six values; the heart in the
  * rating cell is a button of its own, away from the arrow of the head.
  * Opened, up to four more values, the note and the graph follow, then

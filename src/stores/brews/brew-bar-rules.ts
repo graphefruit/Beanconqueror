@@ -1,5 +1,5 @@
 /**
- * The buttons of the bar "Brewing" at the foot of the brew form (V5 T5/T6):
+ * The buttons of the bar "Brewing" at the foot of the brew form:
  * always one line, the main button last. Pure, so the live view and the
  * import of a shot show the same buttons for the same state.
  */
@@ -101,8 +101,8 @@ export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
 
 /**
  * A machine whose shots are imported: "Import brew" before the start with
- * "Start timer" beside it, so the time by hand stays possible (V5 T8 point
- * 1); an imported shot is only saved, as "Start" would start it again.
+ * "Start timer" beside it, so the time by hand stays possible;
+ * an imported shot is only saved, as "Start" would start it again.
  */
 function shotImportButtons(
   _input: BrewBarInput,

@@ -1,4 +1,4 @@
-// Measures of the concept (V5 bqChoiceRows): rows of at least 60 in a card,
+// Measures of the design: rows of at least 60 in a card,
 // the mark at the start on the line of the name, the name in the body size
 // with its hint below; the content stands in the middle of the row.
 :host {
@@ -97,7 +97,7 @@
   }
 }
 
-// The pill (V5 T11 "Which beans"): a segment of two words while each has the
+// The pill (as in "Which beans"): a segment of two words while each has the
 // room of about eight letters; else the rows above.
 @container (min-width: 16em) {
   :host(.pill) .rows {

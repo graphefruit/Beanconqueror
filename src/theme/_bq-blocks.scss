@@ -1,4 +1,4 @@
-// Building blocks of the redesigned screens (Bausteine V2.1), mapped onto
+// Building blocks of the redesigned screens, mapped onto
 // Ionic. A screen opts in through the classes below; legacy screens keep their
 // look. Values come from bq-tokens.scss only.
 //
@@ -17,7 +17,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     hyphens: auto;
 
     // A word of a name as its own box (pipe `words`): it moves down whole and
-    // is hyphenated only when it alone is wider than its line (V5 6.13).
+    // is hyphenated only when it alone is wider than its line.
     .bq-word {
       display: inline-block;
       max-width: 100%;
@@ -87,7 +87,7 @@ $bq-page: ':where(.bq-page):is(html *)';
       font-weight: 600;
       letter-spacing: normal;
 
-      // Its symbol in the colour of its word, e.g. the bin of "Delete" (T2).
+      // Its symbol in the colour of its word, e.g. the bin of "Delete".
       ion-icon {
         color: inherit;
       }
@@ -122,7 +122,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     padding-inline-end: calc(var(--bq-space-3) + 1.375rem + var(--bq-space-2));
   }
 
-  // The search of a list head (app-list-head, V4 2.1): as high as the button
+  // The search of a list head (app-list-head): as high as the button
   // beside it plus its 1px edge, the magnifier 20 at 12 from the edge and 8
   // before the text, 4 at the end; the clear button (44) only with a text.
   // Ionic renders the field in the light DOM.
@@ -172,13 +172,13 @@ $bq-page: ':where(.bq-page):is(html *)';
     height: clamp(var(--bq-touch-target), 3rem, var(--bq-space-12));
   }
 
-  // The bar of a V4 list above its title: Back in one row of 44.
+  // The bar of a redesigned list above its title: Back in one row of 44.
   app-header.bq-list-bar ion-toolbar.bq-head {
     --min-height: var(--bq-touch-target);
   }
 
   // A symbol at the end of the bar is 44 × 44 like Back, so the bar stays 44
-  // (V4 2.1); a symbol alone grows with the text, at most to 36.
+  //; a symbol alone grows with the text, at most to 36.
   app-header.bq-list-bar ion-toolbar.bq-head ion-button {
     --padding-start: 0;
     --padding-end: 0;
@@ -227,7 +227,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // The title of a form grows with the text and wraps instead of ending in
-  // an ellipsis (V5 3.2): in place of ion-title, which keeps one line.
+  // an ellipsis: in place of ion-title, which keeps one line.
   ion-toolbar.bq-head .bq-form-title {
     flex: 1;
     min-width: 0;
@@ -247,8 +247,8 @@ $bq-page: ':where(.bq-page):is(html *)';
     --icon-font-size: calc(var(--bq-space-4) + var(--bq-space-1));
   }
 
-  // The V4 lists name the page Back leads to: "‹ Profile" in 17/400 in the
-  // ink, as written, not in capitals (V5 3.2). At large text sizes it stays
+  // The redesigned lists name the page Back leads to: "‹ Profile" in 17/400 in the
+  // ink, as written, not in capitals. At large text sizes it stays
   // below the title of the page.
   // The chevron (20) 4 from its edge, 2 before the word, 8 after it.
   ion-toolbar.bq-head ion-back-button.bq-backlink {
@@ -261,8 +261,8 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-size: var(--bq-type-backlink);
   }
 
-  // The title of a list in its bar once it has scrolled away (V5 T3 point
-  // 1): 17/600 after Back, one line; it leads to the top.
+  // The title of a list in its bar once it has scrolled away :
+  // 17/600 after Back, one line; it leads to the top.
   ion-toolbar.bq-head .bq-bar-title {
     min-width: 0;
     min-height: var(--bq-touch-target);
@@ -291,7 +291,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-transform: none;
   }
 
-  // The symbols of a detail head (V5 T10): one outline set at 24 with a
+  // The symbols of a detail head: one outline set at 24 with a
   // stroke of 1.75 (on the 512 grid of Ionicons), each in a target of 44;
   // Back takes beanconqueror-chevron-back, as Ionicons fix the stroke of
   // their chevrons.
@@ -330,7 +330,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-align: start;
   }
 
-  // ── Head above a card of rows, its count at the end (V5 T9, T11) ──────────
+  // ── Head above a card of rows, its count at the end ──────────
   .bq-rows-head {
     display: flex;
     flex-wrap: wrap;
@@ -371,7 +371,7 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // ── A card of content that is no rows, e.g. a chart or a choice ─────────
   // On the page gutter with the card padding and the shadow of the cards of
-  // rows (V4 12.7); in dark mode its edge.
+  // rows; in dark mode its edge.
   .bq-card {
     margin: 0 var(--bq-gutter);
     padding: var(--bq-card-pad);
@@ -495,7 +495,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     // The value of a row in the letters of the concept, e.g. "for espresso ·
-    // connected" below the name of a scale (V5 T12: 14).
+    // connected" below the name of a scale (14).
     .bq-state.bq-state--value {
       font-size: var(--bq-type-caption);
     }
@@ -642,7 +642,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     --max-height: 90%;
   }
 
-  // Tablets: an input sheet is a centred dialog (W14). It opens without
+  // Tablets: an input sheet is a centred dialog. It opens without
   // breakpoints there, so it is no .modal-sheet.
   // Over another modal (e.g. "Enter code" over "Scan pack") Ionic takes the
   // dimming away; a dialog always dims what lies behind it. Its hairline keeps
@@ -723,7 +723,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     vertical-align: bottom;
   }
 
-  // ── Picture of a preparation method (V4 2.12) ─────────────────────────────
+  // ── Picture of a preparation method ─────────────────────────────
   // An ion-icon or the photo of a machine on its tile: 56 by default, 40 in a row, 76 in
   // the type grid. It keeps its size at large text sizes and is never
   // mirrored; the name beside it says what it shows (aria-hidden).
@@ -764,7 +764,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     height: 76px;
   }
 
-  // ── Photo in the head of a detail (V4 8.6) ────────────────────────────────
+  // ── Photo in the head of a detail ────────────────────────────────
   // The first photo as a rounded area on the gutter, a button that shows all
   // of them; 160 high, 200 on a tablet held upright. Without a photo there is
   // no area.
@@ -810,7 +810,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-variant-numeric: tabular-nums;
   }
 
-  // ── Values of an opened card (V5 T1 point 4) ──────────────────────────────
+  // ── Values of an opened card ──────────────────────────────
   // A list of terms: label at the start, value at the end of each line, at
   // the edge of the buttons below; at large text sizes the value moves below.
   .bq-facts {
@@ -842,7 +842,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
-  // ── Field of the redesigned forms (V4 12.8) ───────────────────────────────
+  // ── Field of the redesigned forms ───────────────────────────────
   // Its name above it, the field labelled by it (aria-labelledby); filled and
   // framed, 44 high. The frame lies inside the box and keeps the field 3:1 off
   // the page; the focused field gets a 2px coral one.
@@ -938,10 +938,10 @@ $bq-page: ':where(.bq-page):is(html *)';
     overflow-wrap: break-word;
   }
 
-  // Room between the handle of a sheet and its title (V5 T11/T12, 16 at
-  // every text size): the handle ends 10 below the top of the sheet, the
+  // Room between the handle of a sheet and its title (16 at every
+  // text size): the handle ends 10 below the top of the sheet, the
   // title has 8 above it. Only where a sheet asks for it, until every sheet
-  // is measured again (V5 6.15).
+  // is measured again.
   ion-modal.modal-sheet:not(.modal-no-handle) ion-toolbar.bq-head--handle-room {
     --padding-top: calc(var(--bq-space-4) + 10px - var(--bq-space-2));
   }
@@ -1023,7 +1023,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 }
 
-// The "+" of a list keeps 16 from the edges (V5 T4) on the legacy lists, too,
+// The "+" of a list keeps 16 from the edges on the legacy lists, too,
 // not Ionic's 10.
 :root ion-fab.fab-vertical-bottom:not(.fab-edge) {
   bottom: var(--bq-space-4);

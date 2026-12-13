@@ -160,7 +160,7 @@ describe('millLead and millSubline', () => {
     params ? `${key}(${params.name as string})` : key;
   const count = (brews: number) => `${brews} brews`;
 
-  it('says what the grinder is and its brews, not when it was used last (V5 T10, 3.2)', () => {
+  it('says what the grinder is and its brews, not when it was used last', () => {
     expect(
       millSubline(
         { kind: 'hand', installed: undefined, brews: 1312 },
@@ -220,7 +220,7 @@ describe('millPickSubline', () => {
   const t = (key: string) => key;
   const count = (brews: number) => `${brews} brews`;
 
-  it('says kind, kind of scale and brews in one line (V4 K10 frame 16)', () => {
+  it('says kind, kind of scale and brews in one line', () => {
     expect(
       millPickSubline(
         mill({

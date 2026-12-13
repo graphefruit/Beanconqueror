@@ -89,7 +89,7 @@ describe('CardActionsComponent', () => {
     expect(buttons()[2].getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('keeps "…" round at large text: 40 × 40, its dots at most 1.5 times (V5 T13, O10)', async () => {
+  it('keeps "…" round at large text: 40 × 40, its dots at most 1.5 times', async () => {
     const host = fixture.nativeElement as HTMLElement;
     host.style.fontSize = '32px';
     document.documentElement.style.fontSize = '32px';

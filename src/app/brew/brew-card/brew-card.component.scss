@@ -8,7 +8,7 @@
 }
 
 // The values in three columns, two on a narrow card or with large text
-// (V5 T1, 3.2): the name above, the value below, one edge.
+//: the name above, the value below, one edge.
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -46,7 +46,7 @@
 }
 
 // The heart takes a tap of its own (44 × 44) above the button of the card,
-// in the rating cell, below the head and away from its arrow (Jan 11.12.).
+// in the rating cell, below the head and away from its arrow.
 .heart {
   position: relative;
   z-index: 1;

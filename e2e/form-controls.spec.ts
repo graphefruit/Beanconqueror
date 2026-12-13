@@ -113,7 +113,7 @@ for (const dark of [false, true]) {
   test(`the chosen segment is an outlined pill on the track (${theme})`, async ({
     page,
   }) => {
-    // The lists and the statistics have no segments any more (V5 T3, V5-11 b);
+    // The lists and the statistics have no segments any more;
     // the fields of the template still switch between list and preview.
     await showScreen(page, '/home/profile/fields/template');
     await setDark(page, dark);

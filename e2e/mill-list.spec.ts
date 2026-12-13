@@ -17,7 +17,7 @@ import {
 import { mainNavItem } from './support/navigation';
 
 /**
- * The grinder page (V5 T10): the current grinders as two-line rows, the
+ * The grinder page: the current grinders as two-line rows, the
  * archive as the last row while grinders are archived, and per grinder a
  * card that is one button and shows its values once opened.
  */
@@ -39,7 +39,7 @@ test('the grinder page lists the current grinders by name with their last use', 
   await expectScreenContract(page, { heading: 'Grinders' });
 
   // Without a model the kind is not known: the brews only; the last use is
-  // a value of the opened card (V5 3.2).
+  // a value of the opened card.
   expect(await subline(page, MILLS.electric)).toEqual(['1 brew']);
   expect(await subline(page, MILLS.hand)).toEqual(['5 brews']);
   expect(await subline(page, MILLS.unused)).toEqual([]);
@@ -121,7 +121,7 @@ test('the archive row counts the archived grinders, shows them and Back leaves t
 
   await expect.poll(() => millNames(page)).toEqual([MILLS.archived]);
   // A state of the same list: its title, the chip "Archive ×", no head of
-  // its own, and the "+" (V4 K10).
+  // its own, and the "+".
   await expect(
     page.getByRole('heading', { level: 1, name: 'Grinders' }),
   ).toBeVisible();

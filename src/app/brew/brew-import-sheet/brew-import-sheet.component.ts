@@ -74,7 +74,7 @@ interface ListRow {
 }
 
 /**
- * "Import brew" (V5 T8): one sheet for the Meticulous, the GaggiMate and the
+ * "Import brew": one sheet for the Meticulous, the GaggiMate and the
  * Gaggiuino. Step 1 lists the shots of the machine by day, step 2 ("Taken
  * over") shows what the brew takes over and what it replaces, with the
  * questions for a missing bean and a shot imported before as rows instead

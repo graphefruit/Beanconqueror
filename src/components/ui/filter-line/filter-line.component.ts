@@ -12,7 +12,7 @@ import { closeOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 /**
- * The one line of a narrowed list under its search (V5 T3 point 2), never
+ * The one line of a narrowed list under its search, never
  * chips: "3 filters · 4 of 312 beans", of the same height however many
  * filters are set. The line opens the sheet "Sort and filter", × beside it
  * resets the filters; the page offers to undo that.

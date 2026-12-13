@@ -80,7 +80,7 @@ export function beanBar(
 
 /**
  * The sheet "More actions" of "…" and of a long press on a bean card, in
- * groups (V5 T2): details and editing, then what is done with the bean in
+ * groups: details and editing, then what is done with the bean in
  * the order of the former menu, then archiving or taking back and deleting.
  * Nothing of the former menu falls away; "Repeat" is "Buy again" now.
  */

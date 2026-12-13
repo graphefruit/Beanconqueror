@@ -1,4 +1,4 @@
-// The buttons of an opened card (V5 T1): outlined pills 40 high, 15/500,
+// The buttons of an opened card: outlined pills 40 high, 15/500,
 // then the round "…" of 40 at the end of the line; 8 apart, no lines. Each
 // keeps a touch target of 44.
 .actions {
@@ -16,8 +16,8 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  // 40 that grows with the text only, not twice through rem (V5 T1: 46 at
-  // the largest text).
+  // 40 that grows with the text only, not twice through rem (46 at the
+  // largest text).
   min-height: 40px;
   border: 1px solid var(--bq-border-strong);
   border-radius: var(--bq-radius-pill);
@@ -57,7 +57,7 @@
 
 .more {
   flex: none;
-  // Round at every text size (V5 T1, T13): 40 × 40, the dots at most 1.5
+  // Round at every text size: 40 × 40, the dots at most 1.5
   // times their 22 (O10).
   width: 40px;
   height: 40px;

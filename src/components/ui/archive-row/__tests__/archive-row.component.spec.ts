@@ -31,7 +31,7 @@ describe('ArchiveRowComponent', () => {
     expect(opened).toBe(1);
   });
 
-  it('lies in the raster of the rows: symbol in the picture column, text at the text edge (V5 T10)', () => {
+  it('lies in the raster of the rows: symbol in the picture column, text at the text edge', () => {
     const tokens: Record<string, string> = {
       '--bq-space-1': '4px',
       '--bq-space-2': '8px',

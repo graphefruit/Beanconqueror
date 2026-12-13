@@ -186,12 +186,12 @@ import {
   newestBrew,
   prefillIndex,
 } from '../../../stores/brews/prefill-rules';
-import { rangePin } from '../../../stores/core/number-text';
-import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   FormShotImport,
   withShotTime,
 } from '../../../stores/brews/shot-import-rules';
+import { rangePin } from '../../../stores/core/number-text';
+import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   activeBurrs,
   burrUses,
@@ -532,7 +532,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       !!this.shotImport(),
     );
   });
-  /** The shot imported into this brew (V5 T8); undefined without one. */
+  /** The shot imported into this brew; undefined without one. */
   public readonly shotImport = signal<FormShotImport | undefined>(undefined);
   /** "Imported from GaggiMate · 8:12", the first line of the form. */
   protected readonly importOrigin = computed(() => {
@@ -1321,7 +1321,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /**
    * The scale less the vessel, unless the scale was tared with the vessel
-   * on it (V5 T13); the line below the field says which.
+   * on it; the line below the field says which.
    */
   public bluetoothScaleSetBrewBeverageQuantityWeight() {
     const vesselWeight = this.vesselWeight();
@@ -2440,7 +2440,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       (_template === true && checkData.repeat_coffee_parameters.vessel)
     ) {
       // Repeat takes the vessel of the brew; a new brew the one last used
-      // with its method (V5 T13).
+      // with its method.
       this.data.vessel = _template ? brew.vessel : this.vesselOfTheMethod();
     }
     if (

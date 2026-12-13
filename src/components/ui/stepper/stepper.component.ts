@@ -227,7 +227,7 @@ function documentLanguage(): string {
       color: var(--bq-text-secondary);
     }
 
-    /* class="outline", the machine sheets (K9): − and + in a ring, the
+    /* class="outline", the machine sheets: − and + in a ring, the
        value in a field, 8 apart. */
     :host(.outline) {
       gap: var(--bq-space-2);

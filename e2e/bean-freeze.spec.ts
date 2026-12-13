@@ -235,7 +235,7 @@ test('thawing a part of a frozen bean splits it', async ({ page }) => {
   await expect.poll(() => beanStateCount(page, 'Available')).toBe(8);
   await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(4);
   // A search finds over all states: what was left of the bag, the thawed
-  // part, and the card of the frozen portions (V5 T3).
+  // part, and the card of the frozen portions.
   await showBeanSegment(page, 'Available');
   await searchBeans(page, 'Zeta');
   await expect(beanCards(page)).toHaveCount(3);

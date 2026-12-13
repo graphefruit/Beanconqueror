@@ -106,7 +106,7 @@ export function lagShots(
 
 /**
  * Whether a lag differs from its start value as the page shows both, to two
- * decimals: only then is "Reset" offered (V5 T7 point 2).
+ * decimals: only then is "Reset" offered.
  */
 export function lagDiffers(seconds: number, reset: number): boolean {
   return Math.round(seconds * 100) !== Math.round(reset * 100);

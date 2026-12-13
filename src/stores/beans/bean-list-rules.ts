@@ -59,7 +59,7 @@ export function countBySegment(
   return count;
 }
 
-/** The states of a bean the list shows besides those in stock (V5-11 b). */
+/** The states of a bean the list shows besides those in stock. */
 export type BeanState = 'frozen' | 'archive';
 
 /** What the list shows of the beans that pass the filters. */
@@ -94,7 +94,7 @@ export interface BeanListResult<T> {
 }
 
 /**
- * The cards of the bean list (V5 T3) from `beans`, which passed search and
+ * The cards of the bean list from `beans`, which passed search and
  * filters in their order: a search finds over all states, otherwise only
  * the states ticked show, the beans in stock without one. The portions of
  * a frozen bag share the card of the first of them.
@@ -149,7 +149,7 @@ function frozenBags<T extends ListBean>(beans: readonly T[]): BeanRow<T>[] {
 }
 
 /**
- * The filters set (V5 T3): favourites, each state ticked, and each property
+ * The filters set: favourites, each state ticked, and each property
  * that differs from the start `none`; the sort is no filter.
  */
 export function beanFilterCount(

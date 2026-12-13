@@ -31,8 +31,8 @@ export interface BeanRemaining {
 }
 
 /**
- * What is left of the bag of `bean` after the grams of its brews (V5,
- * Jan/Lars 11.12.: one scale of four segments). Any rest shows at least
+ * What is left of the bag of `bean` after the grams of its brews (one
+ * scale of four segments). Any rest shows at least
  * one segment, so only an empty bag shows none; a bean without a weight
  * has no bar.
  */
@@ -88,7 +88,7 @@ function roasterPart(bean: SublineFields): Part | undefined {
 }
 
 /**
- * The line below the name (V5 3.3): roaster, or "Self-roasted", and the
+ * The line below the name: roaster, or "Self-roasted", and the
  * countries once each, as far as the card `shown`s them; a frozen bag says
  * it is frozen, with its frozen id.
  */
@@ -219,7 +219,7 @@ export function beanCardValue(
 }
 
 /**
- * The values the card of `bean` shows (Lars 12.12.): of those chosen in
+ * The values the card of `bean` shows: of those chosen in
  * `visible`, the ones it has, in the order of the card, at most six. A
  * stored choice of more stays as it is.
  */
@@ -233,7 +233,7 @@ export function beanCardKeys(
 }
 
 /**
- * The traits of a bean shown in their own line (V5 3.3), in this order:
+ * The traits of a bean shown in their own line, in this order:
  * decaffeinated, thawed. Keys to translate.
  */
 export function beanTraits(
@@ -249,7 +249,7 @@ export function beanTraits(
 }
 
 /**
- * The words of the bar (Jan/Lars 11.12.), said with the card and shown in
+ * The words of the bar, said with the card and shown in
  * the detail: the brews the rest is enough for, else its grams, or empty.
  * Nothing for a bean without a weight.
  */

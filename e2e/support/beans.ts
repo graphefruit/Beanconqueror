@@ -127,7 +127,7 @@ export async function openBeanFilter(page: Page): Promise<Page> {
 
 /**
  * Shows the beans of one state: in stock with no box ticked, else only the box of `name` under
- * "Filter" in the sheet "Sort and filter" (V5-11 b).
+ * "Filter" in the sheet "Sort and filter".
  */
 export async function showBeanSegment(
   page: Page,

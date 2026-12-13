@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
- * The cards of an equipment list (V5 T1, T10): the rows of its list, each
+ * The cards of an equipment list: the rows of its list, each
  * one button named with the values of its entry (R14), opening to a bar
  * "Edit · Details · …" and the values of the entry.
  */

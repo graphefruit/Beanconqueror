@@ -1,13 +1,13 @@
-// The object card (V5 T1): head with the arrow at its end, the values, then
+// The object card: head with the arrow at its end, the values, then
 // what an open card adds and its actions as the last line, each group 16
-// below the one before (V5-01 b); 8 apart, 12 inside, on the page gutter, no
+// below the one before; 8 apart, 12 inside, on the page gutter, no
 // lines.
-// A closed row without values is 72 high (V5 T10): 8 above and below a
+// A closed row without values is 72 high: 8 above and below a
 // head of at least 56, 16 at the sides; an open one keeps 16 below.
 :host {
-  // 16 grows with the text up to 24 (V5 T1, large text).
+  // 16 grows with the text up to 24 (large text).
   --chevron-size: clamp(var(--bq-space-4), 1rem, var(--bq-space-6));
-  // The title 17/600 (V5 T1, T10, T13).
+  // The title 17/600.
   --title-size: 1.0625rem;
 
   position: relative;
@@ -32,7 +32,7 @@
   box-shadow: var(--bq-shadow-card-open);
 }
 
-// Picture and arrow on the middle of the text (V5 T10).
+// Picture and arrow on the middle of the text.
 .head {
   display: flex;
   align-items: center;
@@ -70,7 +70,7 @@
 .extra {
   position: relative;
   z-index: 1;
-  // Groups are 16 apart (V5 T1 point 6): 8 more than the stack.
+  // Groups are 16 apart: 8 more than the stack.
   margin-block-start: var(--bq-space-2);
 }
 
@@ -103,7 +103,7 @@
 .lead {
   flex: none;
 
-  // A list without pictures, such as the waters (V5-12 a): the text starts
+  // A list without pictures, such as the waters: the text starts
   // at the edge of the card.
   &:empty {
     display: none;
@@ -135,7 +135,7 @@
 }
 
 // The name breaks between words; only a word wider than its line is
-// hyphenated (V5 T10): each further word is a box no wider than the line,
+// hyphenated: each further word is a box no wider than the line,
 // so it moves down whole, and is hyphenated inside only when it does not
 // fit a line. The first word stays inline, as it may start beside the
 // picture at large text. A word without hyphens still breaks anywhere.
@@ -195,7 +195,7 @@
 
 // The card shown beside the list keeps its area and gets a 2px ink frame
 // inside its edge and the fill of a chosen row: a shape, not a colour alone
-// (K14, Brain 2.2: frame and fill; every list beside its detail).
+// (frame and fill; every list beside its detail).
 :host(.current) {
   background: var(--bq-surface-icon);
   box-shadow:
@@ -265,7 +265,7 @@
     }
   }
 
-  // "GH 150 · KH 125 ppm" becomes "GH 150 ppm" over "KH 125 ppm" (V5 3.2).
+  // "GH 150 · KH 125 ppm" becomes "GH 150 ppm" over "KH 125 ppm".
   .piece {
     display: block;
   }

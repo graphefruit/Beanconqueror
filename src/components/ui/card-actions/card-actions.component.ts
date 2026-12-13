@@ -18,7 +18,7 @@ export interface CardAction {
 }
 
 /**
- * The buttons of an opened card (V5 T1): "Edit" and the main action of the
+ * The buttons of an opened card: "Edit" and the main action of the
  * entry as outlined words, then the round "…", which opens the sheet "More
  * actions" of the entry named `name`. No lines, no filled button; with large
  * text "Edit" takes a line of its own. Deleting never has a button here.

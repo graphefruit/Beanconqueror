@@ -98,7 +98,7 @@ function testReading(type: PreparationDeviceType): TestReading {
 }
 
 /**
- * The machine of a method (concept K9 V4, machine pages): its connection
+ * The machine of a method: its connection
  * with the device row, the address, Test and Disconnect, then what belongs
  * to this machine, and that it applies on this device. A page of the
  * profile tab, or a modal over the barista mode and the devices. Each change

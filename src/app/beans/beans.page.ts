@@ -126,10 +126,10 @@ const TYPE = 'type:';
 const ROASTER = 'roaster:';
 
 /**
- * The beans (V5 T1–T3): a head with title, search and "Sort and filter",
+ * The beans: a head with title, search and "Sort and filter",
  * one line while filters are set, the cards of the beans in stock. Frozen,
  * archived and favourite beans show by the boxes under "Filter" in the
- * sheet (V5-11 b); a search finds over all states, each card naming its
+ * sheet; a search finds over all states, each card naming its
  * state. One card is open at a time; "…" and a long press open the sheet
  * "More actions". The sort and the filters are stored as those of the
  * beans in stock were, the states are not.
@@ -303,7 +303,7 @@ export class BeansPage {
 
   /**
    * What shows without a card: no bean yet, none in stock, or nothing found
-   * with a sentence about matching archived beans (V5 T3, Jan 11.12.).
+   * with a sentence about matching archived beans.
    */
   public readonly empty = computed(() => {
     const list = this.rows();

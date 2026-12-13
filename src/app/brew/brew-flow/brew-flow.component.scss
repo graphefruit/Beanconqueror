@@ -46,7 +46,7 @@
   justify-content: space-between;
   gap: 0 var(--bq-space-3);
 
-  // With large text, weight and time stay on one line (V5 T5: graph >= 300 pt at 320 pt / 200 %).
+  // With large text, weight and time stay on one line (the graph keeps at least 300 pt at 320 pt and 200 %).
   .big {
     font-size: min(var(--bq-type-live), 12vw);
     font-weight: 700;

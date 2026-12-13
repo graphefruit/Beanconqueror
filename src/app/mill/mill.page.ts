@@ -55,8 +55,7 @@ import { MillMenu } from './mill-menu';
 type MillEntry = DeepReadonly<IMill>;
 
 /**
- * The grinders in the list pattern of the equipment (`EquipmentListPage`,
- * V5 T10); merging starts in a grinder's menu.
+ * The grinders in the list pattern of the equipment (`EquipmentListPage`); merging starts in a grinder's menu.
  */
 @Component({
   selector: 'mill',

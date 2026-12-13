@@ -11,7 +11,7 @@ import { addIcons } from 'ionicons';
 import { warningOutline } from 'ionicons/icons';
 
 /**
- * One device as a row (V4 12.9): its symbol, its name, below it role and
+ * One device as a row: its symbol, its name, below it role and
  * state as words ("Machine · standby"), and at most one button at the end,
  * which moves below the name when it does not fit beside it. A screen
  * reader hears "name, role, state" as one text. All texts come translated.

@@ -19,7 +19,7 @@ export type OpenChoice = <T>(
 
 /**
  * Opens the choice of a choice row: a sheet as high as its content on a
- * phone, a centred dialog on a tablet (W14). Resolves the chosen value, or
+ * phone, a centred dialog on a tablet. Resolves the chosen value, or
  * undefined when the sheet was closed without one. Call in an injection
  * context.
  */

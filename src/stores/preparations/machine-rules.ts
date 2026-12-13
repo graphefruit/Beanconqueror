@@ -36,7 +36,7 @@ import {
 type Connection = DeepReadonly<IConnectedPreparationDevice>;
 type Params = Record<string, unknown>;
 
-/** The machines in the order the wizard offers them (concept K9 V3, frame 10). */
+/** The machines in the order the wizard offers them. */
 const MACHINES: readonly PreparationDeviceType[] = [
   PreparationDeviceType.SANREMO_YOU,
   PreparationDeviceType.MOVE2,
@@ -239,7 +239,7 @@ export function machinePageSections(
     link,
     address: link !== 'bluetooth',
     stop: stopModes(type).length > 0,
-    // The Sanremo YOU keeps temperatures and schedule itself (concept K9 V4).
+    // The Sanremo YOU keeps temperatures and schedule itself.
     foot:
       type === PreparationDeviceType.SANREMO_YOU
         ? 'SANREMO_MACHINE_THIS_DEVICE'

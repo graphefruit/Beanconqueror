@@ -134,7 +134,7 @@ describe('WaterDetailComponent', () => {
     );
   });
 
-  it('tells where the alkalinity stands against the SCA recommendation, only outside it (V4 K3)', async () => {
+  it('tells where the alkalinity stands against the SCA recommendation, only outside it', async () => {
     await show(
       entry({
         total_alkalinity: 125,
@@ -154,7 +154,7 @@ describe('WaterDetailComponent', () => {
     expect(element().querySelector('.hint')).toBeNull();
   });
 
-  it('lists every mineral as a value, the unit they share once in the heading (V4 K3)', async () => {
+  it('lists every mineral as a value, the unit they share once in the heading', async () => {
     const minerals = {
       calcium_type: 'MG_L' as WATER_UNIT,
       magnesium_type: 'MG_L' as WATER_UNIT,
@@ -180,7 +180,7 @@ describe('WaterDetailComponent', () => {
       'Calcium, 40 milligrams per litre',
     );
     expect(rows[0].querySelector('.field-value')?.textContent).toBe('40');
-    // A value 600 as in the opened card (V4 C3).
+    // A value 600 as in the opened card.
     expect(
       getComputedStyle(rows[0].querySelector('.field-value')).fontWeight,
     ).toBe('600');
@@ -255,7 +255,7 @@ describe('WaterDetailComponent', () => {
     expect(element().querySelector('.note')?.textContent).toBe('Filtered');
   });
 
-  it('adds a photo without the form where it has none, and then moves the focus to it (V5-12)', async () => {
+  it('adds a photo without the form where it has none, and then moves the focus to it', async () => {
     const water = entry();
     await show(water);
     const row = element().querySelector<HTMLElement>('.add-photo ion-item');
