@@ -49,3 +49,28 @@ export function readBaseFile(file) {
     return null;
   }
 }
+
+/**
+ * Problems when frozen counts differ from their baseline file or the baseline
+ * rose above the base branch. A count may only fall, and a fall is recorded.
+ */
+export function compareCounts(current, baseline, base, { file, advice }) {
+  const problems = [];
+  for (const [key, value] of Object.entries(current)) {
+    if (!(key in baseline)) {
+      problems.push(`${key} is missing in ${file}: set it to ${value}.`);
+    } else if (value > baseline[key]) {
+      problems.push(`${key} rose from ${baseline[key]} to ${value}. ${advice}`);
+    } else if (value < baseline[key]) {
+      problems.push(
+        `${key} fell from ${baseline[key]} to ${value}: set it to ${value} in ${file}.`,
+      );
+    }
+    if (base && baseline[key] > base[key]) {
+      problems.push(
+        `${file} raises ${key} from ${base[key]} (${baseLabel()}) to ${baseline[key]}.`,
+      );
+    }
+  }
+  return problems;
+}

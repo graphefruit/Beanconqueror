@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { parse } from 'postcss-scss';
 
-import { baseLabel, readBaseFile, REPOSITORY } from './ratchet-base.mjs';
+import { compareCounts, readBaseFile, REPOSITORY } from './ratchet-base.mjs';
 
 const BASELINE = 'tools/style-ratchet.json';
 const SPACING = /^(margin|padding)(-|$)|^(row-|column-)?gap$/;
@@ -53,26 +53,10 @@ export function countStyles({ scss, templates, appScss }) {
 
 /** Problems when the counts differ from the baseline or the baseline rose. */
 export function compareStyles(current, baseline, base) {
-  const problems = [];
-  for (const [key, value] of Object.entries(current)) {
-    if (!(key in baseline)) {
-      problems.push(`${key} is missing in ${BASELINE}: set it to ${value}.`);
-    } else if (value > baseline[key]) {
-      problems.push(
-        `${key} rose from ${baseline[key]} to ${value}. Use tokens and classes instead.`,
-      );
-    } else if (value < baseline[key]) {
-      problems.push(
-        `${key} fell from ${baseline[key]} to ${value}: set it to ${value} in ${BASELINE}.`,
-      );
-    }
-    if (base && baseline[key] > base[key]) {
-      problems.push(
-        `${BASELINE} raises ${key} from ${base[key]} (${baseLabel()}) to ${baseline[key]}.`,
-      );
-    }
-  }
-  return problems;
+  return compareCounts(current, baseline, base, {
+    file: BASELINE,
+    advice: 'Use tokens and classes instead.',
+  });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

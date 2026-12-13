@@ -258,7 +258,7 @@ importers:
         specifier: ^5.13.0
         version: 5.13.0
       jscpd:
-        specifier: ^5.4.3
+        specifier: 5.4.3
         version: 5.4.3
       karma:
         specifier: ^6.4.4

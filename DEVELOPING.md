@@ -98,6 +98,10 @@ pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <ru
 twice in `src/stores` or `src/brew-session`, test files excepted. Move the shared part into a
 function both use; add a new folder of new code to the script.
 
+In `src/app`, `src/components` and `src/services` copied code may only shrink: `pnpm check:ratchets`
+counts the jscpd clones of 80 tokens or more in TypeScript and templates and fails when a count
+differs from `tools/clone-ratchet.json`. Lower a count that fell in the same commit.
+
 `pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
 `origin/feature/redesign` and fails when a rule has more suppressions, unless that commit did not
 report the rule as an error yet.
