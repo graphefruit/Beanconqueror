@@ -12,7 +12,7 @@ import {
   resolveForStat,
 } from '../../classes/changeTracking/attachmentRefs';
 import { ATTACHMENT_MANIFEST_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
-import { StorageClass } from '../../classes/storageClass';
+import { StorageClass, StorageEvent } from '../../classes/storageClass';
 import {
   IAttachmentManifest,
   IAttachmentManifestEntry,
@@ -238,11 +238,11 @@ export class AttachmentManifestService {
     for (const storage of this.storages) {
       const collection = storage.getDBPath();
       this.subscriptions.push(
-        storage.attachOnEvent().subscribe((_event: any) => {
+        storage.attachOnEvent().subscribe((_event) => {
           this.__onEvent(storage, collection, _event);
         }),
-        storage.attachOnRemove().subscribe((_event: any) => {
-          this.__onRemove(collection, _event?.id);
+        storage.attachOnRemove().subscribe((_event) => {
+          this.__onRemove(collection, _event.id);
         }),
       );
     }
@@ -291,12 +291,11 @@ export class AttachmentManifestService {
   private __onEvent(
     _storage: StorageClass,
     _collection: string,
-    _event: any,
+    _event: StorageEvent,
   ): void {
-    const type = _event?.type;
+    const type = _event.type;
     if (type === 'ADD' || type === 'UPDATE') {
-      // Several entries saved together are named in one event.
-      for (const uuid of _event.uuids ?? [_event.uuid]) {
+      for (const uuid of _event.uuids) {
         if (uuid) {
           this.__scheduleOwnerCheck(_storage, _collection, uuid);
         }

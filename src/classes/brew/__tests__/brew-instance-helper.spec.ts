@@ -52,7 +52,14 @@ describe('BrewInstanceHelper', () => {
 
   beforeEach(async () => {
     database = new Map<string, unknown>([
-      ['BEANS', [raw('bean-1', 'Ethiopia'), raw('bean-2', 'Kenya')]],
+      [
+        'BEANS',
+        [
+          raw('bean-1', 'Ethiopia'),
+          raw('bean-2', 'Kenya'),
+          raw('bean-3', 'Brazil'),
+        ],
+      ],
       ['MILL', [raw('mill-1', 'Hand grinder')]],
       ['PREPARATION', [raw('preparation-1', 'V60')]],
       ['WATER', [raw('water-1', 'Tap')]],
@@ -196,6 +203,35 @@ describe('BrewInstanceHelper', () => {
     await beans.reinitializeStorage();
     expect(brew.getBean()).not.toBe(reread);
     expect(brew.getBean().name).toBe('Ethiopia imported');
+  });
+
+  it('forgets only the entries a write of several names, removed ones too', async () => {
+    const renamed = (uuid: string, name: string) =>
+      Object.assign(beans.getEntryByUUID(uuid), { name });
+    const first = brewOf('bean-1').getBean();
+    const third = brewOf('bean-3').getBean();
+
+    expect(
+      await beans.updateMany([
+        renamed('bean-1', 'Ethiopia washed'),
+        renamed('bean-2', 'Kenya AA'),
+      ]),
+    ).toBeTrue();
+
+    expect(brewOf('bean-1').getBean()).not.toBe(first);
+    expect(brewOf('bean-1').getBean().name).toBe('Ethiopia washed');
+    expect(brewOf('bean-2').getBean().name).toBe('Kenya AA');
+    expect(brewOf('bean-3').getBean()).toBe(third);
+
+    const kept = brewOf('bean-1').getBean();
+    const removed = await beans.applyChanges({
+      update: [renamed('bean-1', 'Ethiopia natural')],
+      remove: ['bean-3'],
+    });
+    expect(removed.saved).toBeTrue();
+
+    expect(brewOf('bean-1').getBean()).not.toBe(kept);
+    expect(brewOf('bean-3').getBean()).not.toBe(third);
   });
 
   it('keeps the related entries when only brews change', async () => {
