@@ -183,6 +183,22 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
       expect(component.data.grind_size).toBe('14');
     });
 
+    it('presets with the newest brew also when an old one was stored in milliseconds', async () => {
+      settings.manage_parameters.set_last_coffee_brew = true;
+      switchOn(settings.default_last_coffee_parameters, 'grind_size');
+      // November 2023 in milliseconds, as old app versions stored it.
+      const old = source({ grind_size: '10' });
+      old.config.unix_timestamp = 1_700_000_000_000;
+      // June 2025 in seconds.
+      const newest = source({ grind_size: '14' });
+      newest.config.unix_timestamp = 1_750_000_000;
+      brews = [old, newest];
+
+      await component['__loadLastBrew']();
+
+      expect(component.data.grind_size).toBe('14');
+    });
+
     it('presets nothing when presetting is switched off', async () => {
       switchOn(settings.default_last_coffee_parameters, 'grind_size');
       brews = [source({ grind_size: '14' })];
@@ -243,6 +259,24 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
 
     it('presets with the last brew of that method when presetting is on in the settings', async () => {
       settings.manage_parameters.set_last_coffee_brew = true;
+
+      await brewAt(v60);
+
+      expect(component.data.grind_size).toBe('14');
+    });
+    it('presets with the newest brew of that method also when an old one was stored in milliseconds', async () => {
+      settings.manage_parameters.set_last_coffee_brew = true;
+      const old = source({
+        grind_size: '10',
+        method_of_preparation: 'prep-v60',
+      });
+      old.config.unix_timestamp = 1_700_000_000_000;
+      const newest = source({
+        grind_size: '14',
+        method_of_preparation: 'prep-v60',
+      });
+      newest.config.unix_timestamp = 1_750_000_000;
+      brews = [old, newest];
 
       await brewAt(v60);
 

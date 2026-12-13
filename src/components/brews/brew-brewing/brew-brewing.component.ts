@@ -121,6 +121,7 @@ import {
   CoffeeBluetoothServiceEvent,
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { HapticService } from '../../../services/hapticService/haptic.service';
+import { appLanguage } from '../../../services/i18n/app-language';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
 import { ScaleSwitch } from '../../../services/scale-switch.service';
 import {
@@ -133,7 +134,6 @@ import { TextToSpeechService } from '../../../services/textToSpeech/text-to-spee
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
-import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIExcel } from '../../../services/uiExcel';
 import { UIFileHelper } from '../../../services/uiFileHelper';
@@ -181,8 +181,10 @@ import {
   GrindField,
   MillChangeFill,
   millChangeFill,
+  newestBrew,
   prefillIndex,
 } from '../../../stores/brews/prefill-rules';
+import { rangePin } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   activeBurrs,
@@ -191,6 +193,7 @@ import {
   showsBurrChoice,
 } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
+import { nextResidualLag } from '../../../stores/preparations/machine-rules';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import {
@@ -489,6 +492,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * publishes the ratio here; an unchanged ratio notifies nobody.
    */
   public readonly brewRatio = signal('1 / ?');
+  public readonly pinFormatter = rangePin;
+  private readonly language = appLanguage();
   /**
    * What the timer and the devices measured in this brew. Saving keeps it,
    * also when its field is switched off.
@@ -719,14 +724,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public setUIParams() {
     this.uiHasWaterEntries.set(this.hasWaterEntries());
     this.uiRefractometerConnected.set(this.refractometerConnected());
-  }
-  public pinFormatter(value: any) {
-    const parsedFloat = parseFloat(value);
-    if (isNaN(parsedFloat)) {
-      return `${0}`;
-    }
-    const newValue = +parsedFloat.toFixed(2);
-    return `${newValue}`;
   }
 
   private async _waiUntilGraphAndPreparationElementIsThere() {
@@ -1614,7 +1611,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             );
 
           // 1. Calculate the new value
-          const newLagTime = this.calculateNextResidualLagTime(
+          const newLagTime = nextResidualLag(
             this.brewBrewingGraphEl.flow_profile_raw,
             oldResidualLagTime,
           );
@@ -1630,7 +1627,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             );
           }
         }
-      } catch (ex) {}
+      } catch (error) {
+        this.uiLog.error('Sanremo lag time could not be learned', error);
+      }
 
       try {
         const shotWeight = this.data.brew_beverage_quantity;
@@ -1676,7 +1675,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           desiredWeight: desired_beverage_quantity,
           usedProfile: usedProfile,
         });
-      } catch (ex) {}
+      } catch (error) {
+        this.uiLog.error('Last shot information could not be handed on', error);
+      }
     }
     if (
       this.settings.haptic_feedback_active &&
@@ -1738,7 +1739,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     try {
       const currentLag = webhookLag(webhookCfg);
-      const newLag = this.calculateNextResidualLagTime(flow, currentLag, cup);
+      const newLag = nextResidualLag(flow, currentLag, cup);
       if (newLag !== currentLag) {
         this.uiLog.log(
           `[Webhook BBW] Auto-adjusting lag from ${currentLag}s to ${newLag}s`,
@@ -1749,57 +1750,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     } catch (error) {
       this.uiLog.error('Webhook lag could not be learned', error);
     }
-  }
-
-  /** `finalWeight`: the cup; by default the last frame, which a machine writes after its stop too. */
-  private calculateNextResidualLagTime(
-    history: BrewFlow,
-    currentLag: number,
-    finalWeight = history.brewbyweight[history.brewbyweight.length - 1]
-      .actual_scale_weight,
-  ): number {
-    const MIN_LAG = 0.1;
-    const MAX_LAG = 2.0;
-    const STEP_SIZE = 0.05;
-    const SMOOTHING_FACTOR = 0.5;
-
-    // 1. Find the trigger frame (when stop was requested)
-    const triggerFrame = history.brewbyweight.find(
-      (row) => row.calc_exceeds_weight === true,
-    );
-
-    // Safety: If manual stop (no trigger found), do nothing
-    if (!triggerFrame) {
-      return currentLag;
-    }
-
-    // 2. Get Data
-    // Ensure we parse numbers correctly
-    const flowAtTrigger = triggerFrame.average_flow_rate;
-    const targetWeight = triggerFrame.target_weight;
-
-    // Safety: Invalid flow
-    if (!flowAtTrigger || flowAtTrigger < 0.1) {
-      return currentLag;
-    }
-
-    // 3. Calculate Logic
-    const weightError = finalWeight - targetWeight;
-    const timeCorrection = weightError / flowAtTrigger;
-    const idealLag = currentLag + timeCorrection;
-
-    // 4. Smoothing
-    let newLag =
-      currentLag * (1 - SMOOTHING_FACTOR) + idealLag * SMOOTHING_FACTOR;
-
-    // 5. Constraints
-    if (newLag < MIN_LAG) newLag = MIN_LAG;
-    if (newLag > MAX_LAG) newLag = MAX_LAG;
-
-    // 6. Rounding to 0.05
-    return parseFloat(
-      Number(Math.round(newLag / STEP_SIZE) * STEP_SIZE).toFixed(2),
-    );
   }
 
   public async tareScale(_event) {
@@ -2053,9 +2003,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public publishBrewRatio() {
     if (this.data) {
-      this.brewRatio.set(
-        this.data.getBrewRatio(this.translate.getCurrentLang() ?? 'en'),
-      );
+      this.brewRatio.set(this.data.getBrewRatio(this.language()));
     }
   }
 
@@ -2086,10 +2034,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.settings.manage_parameters.set_last_coffee_brew ||
       this.getPreparation().manage_parameters.set_last_coffee_brew
     ) {
-      const brews: Array<Brew> = this.uiBrewStorage.getAllEntries();
-      if (brews.length > 0) {
-        const sortedBrews = UIBrewHelper.sortBrews(brews);
-        const lastBrew: Brew = sortedBrews[0];
+      const lastBrew = newestBrew(this.uiBrewStorage.getAllEntries());
+      if (lastBrew) {
         await this.__loadBrew(lastBrew, false);
         wasAnythingLoaded = true;
       }
@@ -2112,14 +2058,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const lastBrew =
       this.settings.manage_parameters.set_last_coffee_brew ||
       preparation.manage_parameters.set_last_coffee_brew
-        ? UIBrewHelper.sortBrews(
-            this.uiBrewStorage
-              .getAllEntries()
-              .filter(
-                (brew) =>
-                  brew.method_of_preparation === preparation.config.uuid,
-              ),
-          )[0]
+        ? newestBrew(
+            this.uiBrewStorage.getAllEntries(),
+            (brew) => brew.method_of_preparation === preparation.config.uuid,
+          )
         : undefined;
     if (lastBrew) {
       await this.__loadBrew(lastBrew, false);
