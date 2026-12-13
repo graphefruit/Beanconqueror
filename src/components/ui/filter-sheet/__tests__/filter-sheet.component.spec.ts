@@ -95,6 +95,11 @@ describe('FilterSheetComponent', () => {
       LIST_FILTER_APPLY: '{{result}} anzeigen',
       LIST_FILTER_SHOW_BUTTON: 'Anzeigen',
       LIST_FILTER_STATES: 'Filter',
+      LIST_FILTER_ALL_VALUES: 'alle {{count}}',
+      LIST_FILTER_BACK: 'Zurück zu Sortieren und filtern',
+      LIST_FILTER_NONE: 'Keine',
+      LIST_FILTER_SEARCH_VALUES: 'Werte durchsuchen',
+      LIST_FILTER_SEARCH_NONE: 'Kein Wert passt zu „{{query}}“.',
     });
     translate.use('de');
     fixture = TestBed.createComponent(FilterSheetComponent);
@@ -281,5 +286,136 @@ describe('FilterSheetComponent', () => {
         role: 'apply',
       },
     ]);
+  });
+  describe('with a property of many values', () => {
+    /** 120 roasters as a large stock has them, with how many beans each. */
+    const ROASTERS = [
+      { value: 'r:Rösterei Ölmühle', label: 'Rösterei Ölmühle', count: 3 },
+      { value: 'r:The Barn', label: 'The Barn', count: 9 },
+      { value: 'r:Bonanza', label: 'Bonanza', count: 3 },
+      ...Array.from({ length: 117 }, (_, at) => ({
+        value: `r:Roaster ${at + 100}`,
+        label: `Roaster ${at + 100}`,
+        count: 1,
+      })),
+    ];
+
+    function row(): HTMLElement {
+      return element().querySelector<HTMLElement>('ion-item.facet');
+    }
+
+    function shownBoxes(): string[] {
+      return [
+        ...element().querySelectorAll<HTMLElement>('ion-checkbox .label'),
+      ].map((label) => label.textContent.trim());
+    }
+
+    async function search(query: string): Promise<void> {
+      element()
+        .querySelector('ion-searchbar')
+        .dispatchEvent(
+          new CustomEvent('ionInput', { detail: { value: query } }),
+        );
+      await settle();
+    }
+
+    beforeEach(async () => {
+      fixture.componentRef.setInput('model', {
+        ...MODEL,
+        groups: [...MODEL.groups, { title: 'Röster', options: ROASTERS }],
+      });
+      await settle();
+    });
+
+    it('shows them as one row with a page of its own, not as chips; few values stay chips', () => {
+      expect(chip('Espresso')).toBeDefined();
+      expect(chip('The Barn')).toBeUndefined();
+      expect(row().querySelector('.visually-hidden').textContent).toBe(
+        'Röster, alle 120',
+      );
+      expect(row().getAttribute('detail')).toBe('true');
+    });
+
+    it('lists the values on their page as boxes, most beans first, and picks them', async () => {
+      row().click();
+      await settle();
+
+      expect(element().querySelector('h1').textContent.trim()).toBe('Röster');
+      expect(element().querySelector('ion-button.back').ariaLabel).toBe(
+        'Zurück zu Sortieren und filtern',
+      );
+      expect(element().querySelector('fieldset.states')).toBeNull();
+      expect(shownBoxes().slice(0, 4)).toEqual([
+        'The Barn',
+        'Bonanza',
+        'Rösterei Ölmühle',
+        'Roaster 100',
+      ]);
+      expect(shownBoxes().length).toBe(120);
+      expect(
+        box('The Barn').querySelector('.visually-hidden').textContent,
+      ).toBe('The Barn, 9');
+
+      tick('Bonanza', true);
+      await settle();
+      expect(box('Bonanza').checked).toBeTrue();
+      // Ticked values do not jump to the top while the page is open.
+      expect(shownBoxes()[1]).toBe('Bonanza');
+
+      element().querySelector<HTMLElement>('.foot ion-button').click();
+      await settle();
+      expect(dismissed[0].data).toEqual(
+        jasmine.objectContaining({ picked: ['r:Bonanza'] }),
+      );
+    });
+
+    it('finds values by a part of their name and says when none matches', async () => {
+      row().click();
+      await settle();
+
+      await search('ÖLM');
+      expect(shownBoxes()).toEqual(['Rösterei Ölmühle']);
+      expect(element().querySelector('.none').textContent.trim()).toBe('');
+
+      await search('xyz');
+      expect(shownBoxes()).toEqual([]);
+      expect(element().querySelector('.none').textContent.trim()).toBe(
+        'Kein Wert passt zu „xyz“.',
+      );
+    });
+
+    it('goes back with the picks named in the row, the picked first on the page, and clears them with "None"', async () => {
+      row().click();
+      await settle();
+      tick('Roaster 150', true);
+      tick('The Barn', true);
+      await settle();
+
+      element().querySelector<HTMLElement>('ion-button.back').click();
+      await settle();
+      expect(element().querySelector('h1').textContent.trim()).toBe(
+        'Sortieren und filtern',
+      );
+      expect(row().querySelector('.visually-hidden').textContent).toBe(
+        'Röster, The Barn, Roaster 150',
+      );
+
+      row().click();
+      await settle();
+      expect(shownBoxes().slice(0, 3)).toEqual([
+        'The Barn',
+        'Roaster 150',
+        'Bonanza',
+      ]);
+      const none = element().querySelector<HTMLElement & { disabled: boolean }>(
+        'ion-button.reset',
+      );
+      expect(none.textContent.trim()).toBe('Keine');
+      expect(none.disabled).toBeFalse();
+      none.click();
+      await settle();
+      expect(box('The Barn').checked).toBeFalse();
+      expect(none.disabled).toBeTrue();
+    });
   });
 });

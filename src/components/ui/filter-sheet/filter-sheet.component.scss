@@ -202,6 +202,33 @@ ion-checkbox {
   }
 }
 
+// A group of many values: its name, below it the picked or "all 120".
+.facet-text {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--bq-space-2);
+}
+
+.facet-value {
+  overflow-wrap: anywhere;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+ion-searchbar.search {
+  padding: 0 0 var(--bq-space-2);
+}
+
+.none {
+  margin: 0;
+  color: var(--bq-text-secondary);
+
+  &:not(:empty) {
+    padding-block: var(--bq-space-3);
+  }
+}
+
 // The foot stands off the content by its hairline only; its button is 48.
 ion-footer {
   box-shadow: none;

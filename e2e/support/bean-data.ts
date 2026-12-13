@@ -48,6 +48,8 @@ export interface BeanDataOptions {
   photoUrl?: string;
   /** Further available beans "Extra 01", "Extra 02", …, to make the list scroll. */
   extraBeans?: number;
+  /** Each further bean from a roaster of its own, "Roaster 01", … */
+  extraRoasters?: boolean;
   /** Changes to the settings of the data set. */
   settings?: Partial<BeanTestSettings>;
 }
@@ -309,8 +311,10 @@ export function createBeanDataSet(options: BeanDataOptions): BeanDataSet {
   addBrew(archivedLate, 45, { grind_weight: 15 });
 
   for (let i = 1; i <= (options.extraBeans ?? 0); i++) {
-    addBean(`Extra ${String(i).padStart(2, '0')}`, {
+    const number = String(i).padStart(2, '0');
+    addBean(`Extra ${number}`, {
       roastingDate: daysAgo(7),
+      ...(options.extraRoasters ? { roaster: `Roaster ${number}` } : {}),
     });
   }
 

@@ -1,9 +1,14 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
   linkedSignal,
+  signal,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 
 import {
@@ -18,18 +23,24 @@ import {
   IonList,
   IonRadio,
   IonRadioGroup,
+  IonSearchbar,
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { chevronBackOutline, closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-/** A value of a section; `label` is shown as given. */
+import { focusControl } from '../../../app/settings/group/focus-setting';
+import { SEARCH_FROM } from '../../../data/search';
+import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
+
+/** A value of a section; `label` is shown as given, `count` after it. */
 export interface FilterOption {
   readonly value: string;
   readonly label: string;
+  readonly count?: number;
 }
 
 /** What the sheet sets: sort, its order, the states ticked and the values picked. */
@@ -67,10 +78,38 @@ export interface FilterSheetModel {
 /** The role the sheet closes with when its button was chosen. */
 const APPLIED = 'apply';
 
+/** From this many values a group is one row with a page of its own, not chips. */
+const ROW_FROM = 7;
+
+/**
+ * The values of a group as its page lists them: those picked when it opened
+ * first, so a tick does not move a row, then by count, then by name; only
+ * those containing `query`, as in the sheet of several values.
+ */
+export function facetOptions(
+  options: readonly FilterOption[],
+  pinned: readonly string[],
+  query: string,
+): FilterOption[] {
+  const rank = (option: FilterOption) =>
+    pinned.includes(option.value) ? 0 : 1;
+  const wanted = query.trim().toLocaleLowerCase();
+  return options
+    .filter((option) => option.label.toLocaleLowerCase().includes(wanted))
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        (b.count ?? 0) - (a.count ?? 0) ||
+        a.label.localeCompare(b.label),
+    );
+}
+
 /**
  * The one sheet "Sort and filter" of a list (V4 2.2): sort as radio rows,
  * below it the order in the words of the sort, the states under "Filter" as
- * boxes with their counts (V5-11 b), values as chips to pick several.
+ * boxes with their counts (V5-11 b), values as chips to pick several. A
+ * group of many values is one row naming the picked, which opens its values
+ * as boxes on a page of the sheet, searchable from nine on.
  * Nothing changes until its button "Show 7 methods"; × closes without.
  * Reset sets the filters back, not the sort.
  */
@@ -92,11 +131,23 @@ const APPLIED = 'apply';
     IonRadioGroup,
     IonRadio,
     IonCheckbox,
+    IonSearchbar,
+    SearchbarNameDirective,
   ],
   styleUrl: './filter-sheet.component.scss',
   templateUrl: './filter-sheet.component.html',
 })
 export class FilterSheetComponent {
+  private readonly content = viewChild(IonContent, {
+    read: ElementRef<HTMLIonContentElement>,
+  });
+  private readonly backButton = viewChild('backButton', {
+    read: ElementRef<HTMLElement>,
+  });
+  private readonly facetRows = viewChildren('facetRow', {
+    read: ElementRef<HTMLElement>,
+  });
+
   public readonly model = input.required<FilterSheetModel>();
   public readonly state = input.required<FilterState>();
 
@@ -132,11 +183,19 @@ export class FilterSheetComponent {
       checked: only.includes(state.value),
     }));
   });
-  /** The groups of the model, each value with whether it is picked. */
+  /**
+   * The groups of the model, each value with whether it is picked; a group
+   * of many values as a row with the names of the picked.
+   */
   protected readonly groups = computed(() => {
     const picked = this.picked();
     return this.model().groups.map((group) => ({
       title: group.title,
+      row: group.options.length >= ROW_FROM,
+      chosen: group.options
+        .filter((option) => picked.includes(option.value))
+        .map((option) => option.label)
+        .join(', '),
       options: group.options.map((option) => ({
         ...option,
         pressed: picked.includes(option.value),
@@ -144,8 +203,56 @@ export class FilterSheetComponent {
     }));
   });
 
+  /** The group whose page is shown instead of the sheet, if any. */
+  protected readonly page = signal<number | null>(null);
+  /** The values picked when the page opened; they stay on top. */
+  private readonly pinned = signal<readonly string[]>([]);
+  protected readonly query = signal('');
+  protected readonly facet = computed(() => {
+    const at = this.page();
+    const group = at === null ? undefined : this.model().groups[at];
+    if (!group) {
+      return undefined;
+    }
+    const picked = this.picked();
+    return {
+      title: group.title,
+      query: this.query().trim(),
+      searchable: group.options.length >= SEARCH_FROM,
+      any: group.options.some((option) => picked.includes(option.value)),
+      options: facetOptions(group.options, this.pinned(), this.query()).map(
+        (option) => ({
+          ...option,
+          checked: picked.includes(option.value),
+          say:
+            option.count === undefined
+              ? option.label
+              : `${option.label}, ${option.count}`,
+        }),
+      ),
+    };
+  });
+  /**
+   * What takes the focus once rendered: the back button of a page, or the
+   * row of the group whose page was left.
+   */
+  private readonly focusNext = signal<'back' | number | null>(null);
+
   public constructor() {
-    addIcons({ closeOutline });
+    addIcons({ chevronBackOutline, closeOutline });
+    afterRenderEffect(() => {
+      const next = this.focusNext();
+      const target =
+        next === 'back'
+          ? this.backButton()
+          : this.facetRows().find(
+              (row) => row.nativeElement.id === `filter-sheet-facet-${next}`,
+            );
+      if (target) {
+        this.focusNext.set(null);
+        void focusControl(target.nativeElement);
+      }
+    });
   }
 
   /**
@@ -193,6 +300,39 @@ export class FilterSheetComponent {
         ? picked.filter((one) => one !== value)
         : [...picked, value],
     );
+  }
+
+  protected pick(value: string, checked: boolean): void {
+    this.picked.update((picked) =>
+      checked
+        ? [...picked.filter((one) => one !== value), value]
+        : picked.filter((one) => one !== value),
+    );
+  }
+
+  protected openPage(at: number): void {
+    this.pinned.set(this.picked());
+    this.query.set('');
+    this.page.set(at);
+    void this.content()?.nativeElement.scrollToTop?.();
+    this.focusNext.set('back');
+  }
+
+  /** Back to the sheet, the focus on the row of the group. */
+  protected back(): void {
+    const at = this.page();
+    this.page.set(null);
+    this.focusNext.set(at);
+  }
+
+  /** "None": no value of the shown group picked. */
+  protected clearPage(): void {
+    const values = new Set(
+      this.model().groups[this.page() ?? -1]?.options.map(
+        (option) => option.value,
+      ),
+    );
+    this.picked.update((picked) => picked.filter((one) => !values.has(one)));
   }
 
   protected reset(): void {

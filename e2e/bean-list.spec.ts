@@ -166,6 +166,40 @@ test('the sheet sorts and filters by roaster and stores both for the beans in st
     .toMatchObject({ bean_roaster: [ROASTER_NORTH] });
 });
 
+test('many roasters are one row whose page finds and ticks them; the focus comes back to the row', async ({
+  page,
+}) => {
+  await startWithBeans(page, { extraBeans: 110, extraRoasters: true });
+  await openBeanFilter(page);
+  await expect(
+    sheet(page).getByRole('button', { name: ROASTER_NORTH }),
+  ).toHaveCount(0);
+  await sheet(page).getByRole('button', { name: 'Roaster, all 112' }).click();
+
+  await expect(
+    sheet(page).getByRole('heading', { level: 1, name: 'Roaster' }),
+  ).toBeVisible();
+  const back = sheet(page).getByRole('button', {
+    name: 'Back to Sort and filter',
+  });
+  await expect(back).toBeFocused();
+  await sheet(page)
+    .getByRole('searchbox', { name: 'Search values' })
+    .fill('roaster 105');
+  await expect(sheet(page).getByRole('checkbox')).toHaveCount(1);
+  await sheet(page).getByRole('checkbox', { name: 'Roaster 105, 1' }).click();
+
+  await back.click();
+  await expect(
+    sheet(page).getByRole('button', { name: 'Roaster, Roaster 105' }),
+  ).toBeFocused();
+  await sheet(page)
+    .getByRole('button', { name: /^Show 1 bean$/ })
+    .click();
+  await dialogsClosed(page);
+  await expect.poll(() => beanNames(page)).toEqual(['Extra 105']);
+});
+
 test('an opened card ends with Edit, Brew and "…"; a long press opens the same sheet', async ({
   page,
 }) => {
