@@ -4,6 +4,7 @@ import { BEAN_FREEZING_STORAGE_ENUM } from '../../enums/beans/beanFreezingStorag
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
+import { positiveDecimal } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { hasFrozenInformation } from './bean-rules';
 
@@ -177,11 +178,5 @@ export function storedVarietyValues(
  * weight is 0.
  */
 export function parseBagGrams(value: unknown): number {
-  let grams = NaN;
-  if (typeof value === 'number') {
-    grams = value;
-  } else if (typeof value === 'string') {
-    grams = parseFloat(value.replace(/,/g, '.'));
-  }
-  return Number.isFinite(grams) && grams > 0 ? grams : 0;
+  return positiveDecimal(value);
 }

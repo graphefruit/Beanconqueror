@@ -37,6 +37,7 @@ import {
   ActionsPopoverComponent,
   popoverAction,
 } from '../../components/actions-popover/actions-popover.component';
+import { appLanguage } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../services/uiToast';
 import { numberText } from '../../stores/core/number-text';
@@ -79,7 +80,7 @@ import { SrProfileCurveComponent } from './sr-profile-curve.component';
 import { SrShareSheetComponent } from './sr-share-sheet.component';
 import { openSrSheet, SR_APPLY, SR_DELETE } from './sr-sheet';
 import { SrStageSheetComponent } from './sr-stage-sheet.component';
-import { appLanguage, srLine, srText } from './sr-text';
+import { srLine, srText } from './sr-text';
 import { SrUploadSheetComponent } from './sr-upload-sheet.component';
 import { SrValue, SrValueSheetComponent } from './sr-value-sheet.component';
 

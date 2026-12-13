@@ -1,9 +1,6 @@
 import { computed, inject, Signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 
-import { TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
-
+import { appLanguage, appText } from '../../services/i18n/app-language';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { StatisticTexts } from './statistic-view';
 
@@ -12,16 +9,12 @@ import { StatisticTexts } from './statistic-view';
  * when either changes. Call in an injection context.
  */
 export function injectStatisticTexts(): Signal<StatisticTexts> {
-  const translate = inject(TranslateService);
   const settings = inject(SettingsStore).settings;
-  const language = toSignal(
-    translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: translate.getCurrentLang() ?? 'en' },
-  );
+  const language = appLanguage();
+  const translate = appText();
   return computed(() => ({
     language: language(),
     dateFormat: settings().date_format || 'DD.MM.YYYY',
-    translate: (key: string, params?: Record<string, unknown>) =>
-      translate.instant(key, params) as string,
+    translate,
   }));
 }

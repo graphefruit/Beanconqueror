@@ -1,4 +1,4 @@
-import { numberText } from '../core/number-text';
+import { languageTag, numberText } from '../core/number-text';
 import {
   SANREMO_EXIT,
   SANREMO_STAGE_MODE,
@@ -386,7 +386,7 @@ export function overwriteText(
 /** Without a closing period ("3. Dez."), which the sentence adds. */
 function shortDate(at: number, language: string): string {
   try {
-    return new Intl.DateTimeFormat(language.replace('_', '-'), {
+    return new Intl.DateTimeFormat(languageTag(language), {
       day: 'numeric',
       month: 'short',
     })

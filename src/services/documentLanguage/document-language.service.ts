@@ -2,6 +2,8 @@ import { DOCUMENT, inject, Service } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { languageTag } from '../../stores/core/number-text';
+
 const RTL_LANGUAGES = new Set(['ar', 'he']);
 
 /**
@@ -19,8 +21,7 @@ export class DocumentLanguageService {
   }
 
   private apply(appLanguage: string): void {
-    // App language codes use an underscore (zh_TW); HTML expects BCP 47 (zh-TW).
-    const lang = appLanguage.replace('_', '-');
+    const lang = languageTag(appLanguage);
     const root = this.document.documentElement;
     root.lang = lang;
     root.dir = RTL_LANGUAGES.has(lang.split('-')[0]) ? 'rtl' : 'ltr';
