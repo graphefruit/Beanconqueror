@@ -965,8 +965,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Ticks, chosen row and result of an equipment chooser       | `selectionState()`, `selectResult()`       | `src/app/equipment/selection-state.ts`             |
 | Rows, chips, empty state, list head, split view            | the building blocks                        | `src/components/ui/`                               |
 
-The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from
-there until it moves to a neutral place. Never pass the raw app language (`zh_TW`, `pt_BR`) to
+The language as a signal is `appLanguage()` in `src/services/i18n/app-language.ts`; UI code does not
+subscribe to `onLangChange` itself (ESLint). Never pass the raw app language (`zh_TW`, `pt_BR`) to
 `Intl` or `toLocale*String`: it is not a valid language tag and throws.
 
 ## Building and Running Beanconqueror

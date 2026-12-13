@@ -85,6 +85,11 @@ const REDESIGN_SYNTAX = [
     message:
       'Close the sheet an element sits in with closeSheet() (src/components/ui/sheet/open-sheet.ts).',
   },
+  {
+    selector: 'MemberExpression[property.name="onLangChange"]',
+    message:
+      'Follow the app language with appLanguage() (src/services/i18n/app-language.ts).',
+  },
 ];
 
 /** What a building block in src/components/ui does without, on top of REDESIGN_SYNTAX. */

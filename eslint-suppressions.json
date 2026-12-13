@@ -1013,7 +1013,7 @@
   },
   "src/app/mill/mill-merge/mill-merge.component.ts": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 3
     }
   },
   "src/app/profile/data/data-backup.component.ts": {
@@ -2684,6 +2684,11 @@
       "count": 1
     }
   },
+  "src/directive/datetime-language.directive.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/directive/long-press.directive.ts": {
     "@angular-eslint/prefer-output-emitter-ref": {
       "count": 1
@@ -2720,6 +2725,9 @@
   "src/directive/range-name.directive.ts": {
     "complexity": {
       "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
     }
   },
   "src/directive/remove-empty-number.directive.ts": {
@@ -2727,8 +2735,21 @@
       "count": 1
     }
   },
+  "src/directive/searchbar-name.directive.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/directive/stars-name.directive.ts": {
     "no-restricted-imports": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/directive/tooltip.directive.ts": {
+    "no-restricted-syntax": {
       "count": 1
     }
   },

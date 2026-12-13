@@ -108,3 +108,18 @@ test('looks up the sheet of an element only in the sheet helper', async () => {
     ),
   );
 });
+
+test('follows the app language only through the language helper', async () => {
+  const banned = 'MemberExpression[property.name="onLangChange"]';
+  for (const file of [
+    'src/directive/tooltip.directive.ts',
+    'src/app/mill/mill-merge/mill-merge.component.ts',
+  ]) {
+    assert.ok(
+      selectors((await rules(file))['no-restricted-syntax']).includes(banned),
+      file,
+    );
+  }
+  const helper = await rules('src/services/i18n/app-language.ts');
+  assert.ok(!selectors(helper['no-restricted-syntax']).includes(banned));
+});
