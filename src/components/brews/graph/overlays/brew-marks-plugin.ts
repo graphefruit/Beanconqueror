@@ -27,7 +27,7 @@ const FONT = '-apple-system, Roboto, sans-serif';
  * Line, label and range colours: the secondary text and the text accent of
  * the app (_bq-mode-colours.scss) on the graph's ground.
  */
-const MARK_COLOURS = {
+export const MARK_COLOURS = {
   light: {
     line: '#4a382c',
     accent: '#9e2d45',

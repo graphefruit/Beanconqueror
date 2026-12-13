@@ -376,7 +376,8 @@ describe('UplotRenderer', () => {
         }
       },
     );
-    await mount();
+    // The live graph writes its values in text colour; the owner rule is shared.
+    await mount('detail');
     renderer.setSeries(
       defs('live', 'weight', 'flowPerSecond', 'waterDispensedFlowSecond'),
     );
@@ -424,15 +425,21 @@ describe('UplotRenderer', () => {
     expect(styles).toContain(COLORS.waterDispensed.active.light.toLowerCase());
   });
 
-  it('writes the flow axis in water flow colour while no scale delivers flow', async () => {
-    const styles: string[] = [];
+  /** The texts with a flow unit the live graph writes. */
+  function flowHeaders(): string[] {
+    const units: string[] = [];
     spyOn(CanvasRenderingContext2D.prototype, 'fillText').and.callFake(
-      function (this: CanvasRenderingContext2D, text: string) {
-        if (/^\d+(\.\d+)?$/.test(text)) {
-          styles.push((this.fillStyle as string).toLowerCase());
+      (text: string) => {
+        if (/ (g|ml)\/s$/.test(text)) {
+          units.push(text.split(' ')[1]);
         }
       },
     );
+    return units;
+  }
+
+  it('names the flow axis in water flow while no scale delivers flow', async () => {
+    const units = flowHeaders();
     await mount();
     renderer.setSeries(
       defs('live', 'weight', 'flowPerSecond', 'waterDispensedFlowSecond'),
@@ -441,21 +448,12 @@ describe('UplotRenderer', () => {
     buffer.append('waterDispensedFlowSecond', 0, 3);
     await frames.run();
 
-    const flow = COLORS.flowPerSecond.active.light.toLowerCase();
-    const water = COLORS.waterDispensedFlowSecond.active.light.toLowerCase();
-    expect(styles).toContain(water);
-    expect(styles).not.toContain(flow);
+    expect(units).toContain('ml/s');
+    expect(units).not.toContain('g/s');
   });
 
-  it('writes the flow axis in flow colour while the scale has not sent flow yet', async () => {
-    const styles: string[] = [];
-    spyOn(CanvasRenderingContext2D.prototype, 'fillText').and.callFake(
-      function (this: CanvasRenderingContext2D, text: string) {
-        if (/^\d+(\.\d+)?$/.test(text)) {
-          styles.push((this.fillStyle as string).toLowerCase());
-        }
-      },
-    );
+  it('names the flow axis in flow while the scale has not sent flow yet', async () => {
+    const units = flowHeaders();
     await mount();
     renderer.setSeries(
       defs('live', 'weight', 'flowPerSecond', 'waterDispensedFlowSecond'),
@@ -467,10 +465,8 @@ describe('UplotRenderer', () => {
     await frames.run();
 
     expect(plot().series[2].show).withContext('flow line').toBeFalse();
-    const flow = COLORS.flowPerSecond.active.light.toLowerCase();
-    const water = COLORS.waterDispensedFlowSecond.active.light.toLowerCase();
-    expect(styles).withContext('flow axis keeps flow colour').toContain(flow);
-    expect(styles).not.toContain(water);
+    expect(units).withContext('flow axis keeps flow').toContain('g/s');
+    expect(units).not.toContain('ml/s');
   });
 
   it('redraws in the other theme when the app theme changes', async () => {
@@ -891,20 +887,34 @@ describe('UplotRenderer', () => {
       x: number;
       y: number;
       align: CanvasTextAlign;
+      style: string;
     }
     let texts: Text[];
+    let lines: string[];
 
     beforeEach(() => {
       texts = [];
+      lines = [];
       spyOn(CanvasRenderingContext2D.prototype, 'fillText').and.callFake(
         function (this: CanvasRenderingContext2D, text: string, x, y) {
-          texts.push({ text, x, y, align: this.textAlign });
+          texts.push({
+            text,
+            x,
+            y,
+            align: this.textAlign,
+            style: this.fillStyle as string,
+          });
+        },
+      );
+      spyOn(CanvasRenderingContext2D.prototype, 'stroke').and.callFake(
+        function (this: CanvasRenderingContext2D) {
+          lines.push(this.strokeStyle as string);
         },
       );
     });
 
-    async function brew(): Promise<void> {
-      await mount();
+    async function brew(dark = false): Promise<void> {
+      await mount('live', dark);
       renderer.setSeries(
         defs('live', 'weight', 'flowPerSecond', 'pressure', 'temperature'),
       );
@@ -964,6 +974,18 @@ describe('UplotRenderer', () => {
       }
     });
 
+    it('aligns the highest values with the page gutter of a tablet', async () => {
+      host.style.setProperty('--bq-gutter', '24px');
+      await brew();
+      const u = plot();
+      const ratio = u.ctx.canvas.width / 400;
+      const [weight, pressure] = units();
+
+      expect(weight.x).toBe(24 * ratio);
+      expect(pressure.x).toBe(u.ctx.canvas.width - 24 * ratio);
+      expect(u.bbox.left).toBe(Math.round((24 + 32) * ratio));
+    });
+
     it('names start and end of the time axis inside the plot width', async () => {
       await brew();
       const u = plot();
@@ -989,6 +1011,66 @@ describe('UplotRenderer', () => {
       } finally {
         document.documentElement.style.fontSize = '';
       }
+    });
+
+    for (const [dark, text, line] of [
+      [false, '#4a382c', 'rgba(33, 25, 20, 0.28)'],
+      [true, '#e1d1bf', 'rgba(234, 217, 196, 0.35)'],
+    ] as const) {
+      it(`writes values and time in the secondary text, the base line in the strong line (${dark ? 'dark' : 'light'})`, async () => {
+        await brew(dark);
+
+        const written = texts.filter((t) => /\d/.test(t.text));
+        expect(written.length).toBeGreaterThan(5);
+        for (const t of written) {
+          expect(t.style).withContext(t.text).toBe(text);
+        }
+        expect(lines).toContain(line);
+      });
+    }
+
+    it('leaves the highest weight out at a large text size while the stop weight stands there', async () => {
+      document.documentElement.style.fontSize = '32px';
+      try {
+        await mount();
+        renderer.setAnnotations([
+          {
+            id: 'target',
+            kind: 'hline',
+            y: 36,
+            axisId: 'weight',
+            label: 'Stop',
+          },
+        ]);
+        feed(buffer, 0, 10);
+        await frames.run();
+        buffer.append('weight', 10, 10);
+        texts = [];
+        await frames.run();
+
+        expect(units().map((t) => t.text)).toEqual([
+          `${plot().scales.pressure.max} bar`,
+        ]);
+      } finally {
+        document.documentElement.style.fontSize = '';
+      }
+    });
+
+    it('keeps the highest weight at a normal text size beside the stop weight', async () => {
+      await mount();
+      renderer.setAnnotations([
+        { id: 'target', kind: 'hline', y: 36, axisId: 'weight', label: 'Stop' },
+      ]);
+      feed(buffer, 0, 10);
+      await frames.run();
+      buffer.append('weight', 10, 10);
+      texts = [];
+      await frames.run();
+
+      expect(units().map((t) => t.text)).toEqual([
+        `${plot().scales.weight.max} g`,
+        `${plot().scales.pressure.max} bar`,
+      ]);
     });
 
     it('keeps the axes of a saved brew inside the plot', async () => {

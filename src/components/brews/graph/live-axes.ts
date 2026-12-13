@@ -5,15 +5,36 @@
  * the plot, so no value covers a line. The time axis names only its start and
  * end, inside the plot's width, so neither is cut off at the screen edge. At
  * a large text size only the highest values stand and the lines keep the
- * whole width. Further curves are drawn on their own scale without values.
+ * whole width, and while the stop weight stands there it takes the place of
+ * the highest weight. Further curves are drawn on their own scale without
+ * values. All text is in the secondary text colour: the unit tells the axes
+ * apart, and a curve colour lowered to stay readable would fade the values.
  */
 import type uPlot from 'uplot';
 
+import { MARK_COLOURS } from './overlays/brew-marks-plugin';
 import { pixelRatio } from './overlays/uplot-plugin';
 import type { AxisId } from './series-def';
 
+/**
+ * Text in the secondary text colour, as the marks; the base line as light
+ * as the app's other hairlines that carry no meaning of their own.
+ */
+export const LIVE_COLOURS = {
+  light: { text: MARK_COLOURS.light.line, baseline: 'rgba(33,25,20,0.28)' },
+  dark: { text: MARK_COLOURS.dark.line, baseline: 'rgba(234,217,196,0.35)' },
+} as const;
+
 /** The page margin the header values align with, as head and bar do. */
 export const LIVE_MARGIN_PX = 16;
+
+/** The page gutter at `el` in CSS px: 16, or 24 on a tablet. */
+export function liveMargin(el: Element): number {
+  const gutter = parseFloat(
+    getComputedStyle(el).getPropertyValue('--bq-gutter'),
+  );
+  return Number.isFinite(gutter) ? gutter : LIVE_MARGIN_PX;
+}
 /**
  * Room beside the plot for the middle and zero values, three digits, kept
  * whether an axis shows or not, so the plot never moves during a brew.
@@ -63,8 +84,12 @@ export function liveSplits(min: number, max: number): number[] {
 }
 
 /** CSS px from the canvas edge to the plot on `side`. */
-export function liveSidePadding(side: LiveSide, short: boolean): number {
-  return LIVE_MARGIN_PX + (short ? 0 : SIDE_ROOM_PX[side]);
+export function liveSidePadding(
+  side: LiveSide,
+  short: boolean,
+  margin = LIVE_MARGIN_PX,
+): number {
+  return margin + (short ? 0 : SIDE_ROOM_PX[side]);
 }
 
 /** CSS px above the plot for the row of the highest values. */
@@ -82,22 +107,25 @@ export interface LiveAxis {
   index: number;
   axisId: AxisId;
   /** Asked at every draw, as the series shown on the axis may change. */
-  colour: () => string;
   unit: () => string;
 }
 
 export interface LiveAxesSpec {
   axes: readonly LiveAxis[];
-  /** Colour of the time labels and the base line. */
+  /** Colour of all values and time labels. */
   text: string;
   baseline: string;
   font: string;
   /** Text size in CSS px. */
   fontPx: number;
+  /** The page gutter in CSS px. */
+  margin: number;
   format: (value: number) => string;
   formatTime: (sec: number) => string;
   /** Only the highest values, at a large text size. */
   short: boolean;
+  /** Whether a stop weight is drawn; asked at every draw. */
+  target: () => boolean;
 }
 
 /**
@@ -116,8 +144,7 @@ function drawSide(
   const { left, top, width } = u.bbox;
   const highest = spec.format(splits[splits.length - 1]);
   const unit = axis.unit();
-  const margin = LIVE_MARGIN_PX * px;
-  ctx.fillStyle = axis.colour();
+  const margin = spec.margin * px;
   ctx.textAlign = side;
   ctx.fillText(
     unit ? `${highest} ${unit}` : highest,
@@ -144,7 +171,6 @@ function drawTime(u: uPlot, spec: LiveAxesSpec): void {
   const { left, top, width, height } = u.bbox;
   const y =
     top + height + (TIME_GAP_PX + (spec.fontPx * LINE) / 2) * pixelRatio(u);
-  ctx.fillStyle = spec.text;
   ctx.textAlign = 'left';
   ctx.fillText(spec.formatTime(min), left, y);
   ctx.textAlign = 'right';
@@ -194,9 +220,12 @@ export function liveAxesPlugin(spec: LiveAxesSpec): {
     u.ctx.save();
     u.ctx.font = `${Math.round(spec.fontPx * pixelRatio(u))}px ${spec.font}`;
     u.ctx.textBaseline = 'middle';
+    u.ctx.fillStyle = spec.text;
+    // At a large text size the short stop label stands in the weight's place.
+    const weightGone = spec.short && spec.target();
     for (const side of ['left', 'right'] as const) {
       const axis = shown.find((a) => a.axisId === picks[side]);
-      if (axis) {
+      if (axis && !(side === 'left' && weightGone)) {
         drawSide(u, side, axis, splitsOf.get(axis.index) ?? [], spec);
       }
     }

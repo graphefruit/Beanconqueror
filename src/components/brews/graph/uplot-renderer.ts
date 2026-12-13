@@ -44,8 +44,10 @@ import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
 import { graphFontPx, graphShortLabels } from './graph-text';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
 import {
+  LIVE_COLOURS,
   liveAxesPlugin,
   liveHeaderHeight,
+  liveMargin,
   liveSidePadding,
   liveTimeHeight,
 } from './live-axes';
@@ -226,8 +228,11 @@ interface Look {
   textScale?: number;
   /** Ground the axis values stand on; null on a picture without ground. */
   ground: string | null;
-  /** The running brew on screen: two value axes, highest values above the plot. */
-  liveAxes?: boolean;
+  /**
+   * The running brew on screen: two value axes, highest values above the
+   * plot at this page gutter (CSS px).
+   */
+  liveAxes?: number;
 }
 
 export class UplotRenderer implements BrewChartPort {
@@ -622,7 +627,7 @@ export class UplotRenderer implements BrewChartPort {
           ground:
             groundOf(el) ??
             CHART_PALETTE[this.dark ? 'dark' : 'light'].background,
-          liveAxes: this.opts?.mode === 'live',
+          liveAxes: this.opts?.mode === 'live' ? liveMargin(el) : undefined,
         },
         this.size.width,
         this.size.height,
@@ -817,23 +822,25 @@ export class UplotRenderer implements BrewChartPort {
         ? readableLine(colour, look.ground, VALUE_CONTRAST)
         : colour;
     };
-    const live = look.liveAxes
-      ? liveAxesPlugin({
-          axes: this.layout.axes.map((axisId, i) => ({
-            index: i + 1,
-            axisId,
-            colour: colourOf(axisId),
-            unit: () => ownerOf(axisId)?.unit ?? '',
-          })),
-          text: palette.text,
-          baseline: palette.axis,
-          font: FONT,
-          fontPx,
-          format: (value) => lib.fmtNum(value),
-          formatTime: formatSeconds,
-          short: outside,
-        })
-      : null;
+    const margin = look.liveAxes;
+    const live =
+      margin !== undefined
+        ? liveAxesPlugin({
+            axes: this.layout.axes.map((axisId, i) => ({
+              index: i + 1,
+              axisId,
+              unit: () => ownerOf(axisId)?.unit ?? '',
+            })),
+            ...LIVE_COLOURS[look.dark ? 'dark' : 'light'],
+            font: FONT,
+            fontPx,
+            margin,
+            format: (value) => lib.fmtNum(value),
+            formatTime: formatSeconds,
+            short: outside,
+            target: () => this.annotations.some((a) => a.id === 'target'),
+          })
+        : null;
     const axisPlugin =
       live ??
       insetAxesPlugin({
@@ -908,9 +915,9 @@ export class UplotRenderer implements BrewChartPort {
       padding: live
         ? [
             liveHeaderHeight(fontPx),
-            liveSidePadding('right', outside),
+            liveSidePadding('right', outside, margin),
             0,
-            liveSidePadding('left', outside),
+            liveSidePadding('left', outside, margin),
           ]
         : [8 * k, timeRoom, 0, timeRoom],
       legend: { show: false },
