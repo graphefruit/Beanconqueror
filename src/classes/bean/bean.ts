@@ -13,10 +13,28 @@ import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMac
 import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { roastShownAs } from '../../stores/beans/bean-rules';
-import { textField } from '../../stores/core/stored-entry-fields';
 import { Config } from '../objectConfig/objectConfig';
 import { RoastingMachine } from '../roasting-machine/roasting-machine';
+import { storedFields } from '../storedFields';
 import { BeanRoastInformation } from './beanRoastInformation';
+
+/** An origin with all fields empty. */
+export function createEmptyBeanInformation(): IBeanInformation {
+  return {
+    country: '',
+    region: '',
+    farm: '',
+    farmer: '',
+    elevation: '',
+    harvest_time: '',
+    variety: '',
+    processing: '',
+    certification: '',
+    percentage: 0,
+    purchasing_price: 0,
+    fob_price: 0,
+  };
+}
 
 export class Bean implements IBean {
   public name: string;
@@ -176,25 +194,19 @@ export class Bean implements IBean {
 
   public initializeByObject(beanObj: IBean): void {
     // Shared beans imported before that import was fixed are stored with
-    // fields set to undefined. They keep the defaults instead, else every
-    // list filter hides them. Only read so, nothing is written.
-    Object.assign(
-      this,
-      Object.fromEntries(
-        Object.entries(beanObj).filter(([, value]) => value !== undefined),
-      ),
-    );
-    // Older data keeps some texts as a number or null; read as text only.
-    const stored = beanObj as unknown as Record<string, unknown>;
-    for (const key of [
-      'name',
-      'note',
-      'aromatics',
-      'cupping_points',
-      'url',
-      'ean_article_number',
-    ] as const) {
-      this[key] = textField(stored, key);
+    // fields set to undefined; else every list filter hides them.
+    Object.assign(this, storedFields(this, beanObj));
+    // Origins of old backups hold the same null and number forms. Fields an
+    // origin lacks stay missing, so that saving writes back what was stored.
+    if (Array.isArray(beanObj.bean_information)) {
+      this.bean_information = beanObj.bean_information.map((origin) =>
+        origin
+          ? (storedFields(
+              createEmptyBeanInformation(),
+              origin,
+            ) as Partial<IBeanInformation> as IBeanInformation)
+          : origin,
+      );
     }
 
     // Newer version, this information may not exist

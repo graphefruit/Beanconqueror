@@ -83,6 +83,28 @@ describe('MillCommands', () => {
     expect(mill.config.uuid).toBe('');
   });
 
+  it('makes a stored grinder from the plain fields of the form', async () => {
+    expect(
+      await commands.add({
+        name: 'Plain',
+        note: '',
+        has_adjustable_speed: false,
+        has_timer: true,
+        attachments: ['p.jpg'],
+      }),
+    ).toBeTrue();
+
+    const added = stored()[4];
+    expect([added.name, added.has_timer, added.attachments]).toEqual([
+      'Plain',
+      true,
+      ['p.jpg'],
+    ]);
+    expect(added.finished).toBeFalse();
+    expect(added.config.uuid).toMatch(/.+/);
+    expect(added.config.unix_timestamp).toBeGreaterThan(0);
+  });
+
   it('stores the fields of the form and counts the change up', async () => {
     const form = new Mill();
     form.initializeByObject(JSON.parse(JSON.stringify(storedOne('a'))));

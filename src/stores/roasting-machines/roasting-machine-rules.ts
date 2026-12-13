@@ -1,10 +1,9 @@
 import { IBean } from '../../interfaces/bean/iBean';
 import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMachine';
+import { ListSegment } from '../core/archive-list';
 import { DeepReadonly } from '../core/read-only';
 
 /** Rules about roasting machines for new code, as pure functions of store data. */
-
-export type RoastingMachineSegment = 'open' | 'archive';
 
 /**
  * The current and the archived machines, each in the order given: the
@@ -12,7 +11,7 @@ export type RoastingMachineSegment = 'open' | 'archive';
  */
 export function byArchive<
   M extends Pick<DeepReadonly<IRoastingMachine>, 'finished'>,
->(machines: readonly M[]): Record<RoastingMachineSegment, M[]> {
+>(machines: readonly M[]): Record<ListSegment, M[]> {
   return {
     open: machines.filter((machine) => !machine.finished),
     archive: machines.filter((machine) => !!machine.finished),

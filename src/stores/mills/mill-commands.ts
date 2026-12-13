@@ -28,9 +28,14 @@ export class MillCommands {
   private readonly brews = inject(UIBrewStorage);
   private readonly millStorage = inject(UIMillStorage);
 
-  /** The storage gives the new grinder its uuid and time. */
-  public async add(mill: IMill): Promise<boolean> {
-    return (await this.mills.add(mill)) !== undefined;
+  /**
+   * A new grinder from the fields of the form; the storage gives it its
+   * uuid and time.
+   */
+  public async add(fields: Partial<Omit<IMill, 'config'>>): Promise<boolean> {
+    return (
+      (await this.mills.add(Object.assign(new Mill(), fields))) !== undefined
+    );
   }
 
   /**
