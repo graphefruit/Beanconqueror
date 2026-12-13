@@ -62,14 +62,31 @@ export const LIVE_FRAME: Targets = {
   barMain: '.bq-dock5-main',
 };
 
+/** The concept draws its 320 pt frames at the largest text size, 390 pt and the tablet at 100 %. */
+const FRAME_TEXT_SIZE_320 = '200%';
+
 /**
  * Opens the live view of an espresso brew from its form, before the start, with the app following
- * the browser's colour scheme. The web build pretends a scale, a pressure and a temperature sensor.
+ * the browser's colour scheme and, at 320 pt, the text size of the frame. The web build pretends a
+ * scale, a pressure and a temperature sensor.
  */
 export async function openLiveView(
   page: Page,
   testInfo: TestInfo,
 ): Promise<void> {
+  if (page.viewportSize()!.width <= 320) {
+    await page.addInitScript((size) => {
+      // WebKit runs init scripts before the root element exists.
+      const apply = () => {
+        document.documentElement.style.fontSize = size;
+      };
+      if (document.documentElement) {
+        apply();
+      } else {
+        document.addEventListener('readystatechange', apply, { once: true });
+      }
+    }, FRAME_TEXT_SIZE_320);
+  }
   await page.clock.install({ time: BREW_TEST_START });
   await startWithFirstBrew(page, BREW_TEST_START, (data) => {
     Object.assign(data.SETTINGS[0], { theme_mode: 'DEVICE' });

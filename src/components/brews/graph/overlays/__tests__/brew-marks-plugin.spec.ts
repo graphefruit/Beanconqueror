@@ -295,6 +295,21 @@ describe('brew marks plugin', () => {
       expect(dashes.filter((d) => d.length > 0).length).toBe(1);
     });
 
+    it('draws the labels of the live graph without a ground', async () => {
+      await chart.mount('live', [['live', 'weight']]);
+      rects = 0;
+      texts = [];
+      chart.renderer.setAnnotations([
+        { id: 'bloom', kind: 'range', t: 0, t2: 3, label: 'Pre-infusion' },
+        vline(5),
+      ]);
+      await chart.frame();
+
+      expect(texts).toEqual(jasmine.arrayContaining(['Pre-infusion', 'Drip']));
+      // Only the moment and the end of the range.
+      expect(rects).toBe(2);
+    });
+
     describe('at the largest text size on a 320 pt phone', () => {
       const MARKS: ChartAnnotation[] = [
         {
