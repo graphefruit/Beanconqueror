@@ -324,4 +324,55 @@ describe('Backup and export without credentials', () => {
       scale('BACKUP', ''),
     ]);
   });
+  it('keeps the scale roles of this phone on import, the scale in use follows them', async () => {
+    const scale = (id: string) => ({
+      kind: 'SCALE',
+      type: 'LUNAR',
+      id,
+      name: 'LUNAR-' + id,
+      label: '',
+      last_connected: 100,
+      platform: 'android',
+    });
+    const device = createDeviceDatabase({
+      SETTINGS: [
+        {
+          ...settingsWithSecrets('device'),
+          scale_id: 'E',
+          known_bluetooth_devices: [scale('E'), scale('F')],
+          scale_setups: [
+            { id: 'E', role: 'espresso' },
+            { id: 'F', role: 'filter' },
+          ],
+        },
+      ],
+    });
+    configure(device.database);
+    const uiStorage = TestBed.inject(UIStorage);
+    await uiStorage.init();
+
+    // The backup holds the same scales with the espresso role on the other one.
+    await uiStorage.import({
+      SETTINGS: [
+        {
+          ...settingsWithSecrets('device'),
+          scale_id: 'F',
+          known_bluetooth_devices: [scale('E'), scale('F')],
+          scale_setups: [
+            { id: 'F', role: 'espresso' },
+            { id: 'E', role: 'filter' },
+          ],
+        },
+      ],
+    });
+
+    const stored = (
+      device.data.get('SETTINGS') as Record<string, unknown>[]
+    )[0];
+    expect(stored.scale_setups).toEqual([
+      { id: 'E', role: 'espresso' },
+      { id: 'F', role: 'filter' },
+    ]);
+    expect(stored.scale_id).toBe('E');
+  });
 });

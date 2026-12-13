@@ -21,9 +21,13 @@ import {
   BrewOrderField,
   isBrewOrderField,
 } from '../../../stores/brews/brew-field-order-rules';
-import { brewFieldPrefilled } from '../../../stores/brews/brew-field-summary-rules';
+import {
+  brewFieldPrefilled,
+  BrewFieldSets,
+} from '../../../stores/brews/brew-field-summary-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 import { pluralKey } from '../../../stores/core/plural-key';
+import { DeepReadonly } from '../../../stores/core/read-only';
 
 /**
  * Example values of preset fields, as the concept shows them; the others are
@@ -105,16 +109,28 @@ export class BrewFieldPreviewComponent {
   public readonly data = input.required<Preparation>();
   /** Changes with every change of the method, which keeps the same object. */
   public readonly version = input(0);
+  /** The settings, whose fields a method without its own follows. */
+  public readonly template = input<DeepReadonly<BrewFieldSets>>();
+
+  /** Whether the preview shows the template's fields, as the brew form does. */
+  protected readonly fromTemplate = computed(
+    () => !this.data().use_custom_parameters && !!this.template(),
+  );
 
   protected readonly fields = computed(() => {
     this.version();
     const data = this.data();
-    const layout = brewFieldLayout(BREW_FORM_FIELDS, data, {
-      ...data,
-      use_custom_parameters: true,
-    });
+    const template = this.template();
+    const sets = this.fromTemplate() && template ? template : data;
+    const layout =
+      sets === data
+        ? brewFieldLayout(BREW_FORM_FIELDS, data, {
+            ...data,
+            use_custom_parameters: true,
+          })
+        : brewFieldLayout(BREW_FORM_FIELDS, sets, data);
     const shown = (keys: readonly BrewFieldKey[]) =>
-      keys.map((key) => this.field(key, data));
+      keys.map((key) => this.field(key, data, sets));
     const { before, after } = aroundBlocks(layout);
     return {
       before: shown(before),
@@ -151,8 +167,12 @@ export class BrewFieldPreviewComponent {
         );
   });
 
-  private field(key: BrewFieldKey, data: Preparation): PreviewField {
-    const prefilled = isBrewOrderField(key) && brewFieldPrefilled(data, key);
+  private field(
+    key: BrewFieldKey,
+    data: Preparation,
+    sets: DeepReadonly<BrewFieldSets>,
+  ): PreviewField {
+    const prefilled = isBrewOrderField(key) && brewFieldPrefilled(sets, key);
     const label = this.t(
       isBrewOrderField(key) ? LABELS.getLabel(key) : (CALCULATED[key] ?? key),
     );

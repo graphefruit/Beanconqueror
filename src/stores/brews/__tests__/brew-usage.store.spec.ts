@@ -139,7 +139,28 @@ describe('buildEquipmentUsage', () => {
     expect(used('timer')).toEqual([false, true]);
     expect(used('seconds')).toEqual([false, true]);
     expect(used('none')).toEqual([false, false]);
-    expect(used('old')).toEqual([false, false]);
+    // A speed stored as text counts, as in `brew.mill_speed > 0` of legacy code.
+    expect(used('old')).toEqual([true, false]);
+  });
+
+  it('adds weights and quantities stored as text instead of joining them', () => {
+    const usage = buildEquipmentUsage(
+      [
+        { mill: 'm', grind_weight: '16', brew_quantity: '250' },
+        { mill: 'm', grind_weight: '15,5', brew_beverage_quantity: '36.5' },
+        {
+          mill: 'm',
+          grind_weight: '',
+          brew_quantity: 'abc',
+          mill_speed: '800',
+        },
+      ],
+      'mill',
+    ).get('m');
+
+    expect(usage.grindWeight).toBe(31.5);
+    expect(usage.quantity).toBe(286.5);
+    expect(usage.speedUsed).toBeTrue();
   });
 
   it('has no entry for a grinder without brews', () => {

@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
@@ -101,8 +101,9 @@ function setUp(
   };
 
   TestBed.configureTestingModule({
-    imports: [TranslateModule.forRoot(), ...imports],
+    imports: [...imports],
     providers: [
+      provideTranslateService(),
       provideRouter([]),
       DashboardPage,
       { provide: BrewOverviewStore, useValue: { overview } },
@@ -323,6 +324,16 @@ describe('DashboardPage', () => {
       expect(page.beansLeft()).toBe('196.5 g');
       t.usage.set(new Map());
       expect(page.beansLeft()).toBe('250 g');
+    });
+
+    it('shows what is left in the language of the app', () => {
+      const t = setUp();
+      const german = new Settings();
+      german.language = 'de';
+      t.settings.set(german);
+      t.beans.set([bean('open', 2260)]);
+
+      expect(t.page().beansLeft()).toBe('2,26 kg');
     });
 
     it('knows whether beans are frozen', () => {

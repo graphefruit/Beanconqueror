@@ -28,7 +28,8 @@ const ACTIVE_FIELDS = {
 type ActiveSettings = Pick<
   ISettings,
   (typeof ACTIVE_FIELDS)[KnownDeviceKind][number]
->;
+> &
+  Partial<Pick<ISettings, 'scale_setups'>>;
 
 const KINDS = Object.keys(ACTIVE_FIELDS) as KnownDeviceKind[];
 
@@ -143,7 +144,8 @@ export function activeId(
  * when it connected less than CONNECTED_REFRESH_SECONDS ago and nothing else
  * about it changed. On iOS a device gets another id on every phone and after
  * a reset, so a new id with the type and advertised name of a known iOS
- * device replaces that entry. On Android the MAC stays, and two scales of
+ * device replaces that entry, unless that entry is a device of this phone in
+ * use (the active one, or one of two scales with a role). On Android the MAC stays, and two scales of
  * the same name are two devices.
  */
 export function withConnected(
@@ -154,12 +156,23 @@ export function withConnected(
 ): KnownDevices {
   let index = list.findIndex((entry) => sameDevice(entry, device));
   if (index < 0 && device.platform === 'ios' && device.name !== '') {
+    // The device in use and two scales with a role are this phone's own
+    // devices: one of the same name beside them is another device.
+    const own = [
+      activeId(settings, device.kind),
+      ...(device.kind === BluetoothTypes.SCALE && setupIds(settings).length > 1
+        ? setupIds(settings)
+        : []),
+    ];
     index = list.findIndex(
       (entry) =>
         entry.kind === device.kind &&
         entry.platform !== 'android' &&
         entry.type === device.type &&
-        entry.name === device.name,
+        entry.name === device.name &&
+        !own.some(
+          (id) => id !== '' && sameDevice(entry, { kind: device.kind, id }),
+        ),
     );
   }
   const known = index < 0 ? undefined : list[index];
@@ -188,7 +201,16 @@ export function withConnected(
   return withinLimit(next, device.kind, [
     device.id,
     activeId(settings, device.kind),
+    ...(device.kind === BluetoothTypes.SCALE ? setupIds(settings) : []),
   ]);
+}
+
+/** The scales with a role count as in use; read raw, as the list may come from any version. */
+function setupIds(settings: DeepReadonly<ActiveSettings>): string[] {
+  const setups: unknown = settings.scale_setups;
+  return Array.isArray(setups)
+    ? setups.map((setup: unknown) => (isObject(setup) ? text(setup.id) : ''))
+    : [];
 }
 
 /** Only the kind of the connected device can have grown. */
@@ -337,8 +359,8 @@ export interface KnownDeviceRow {
 
 /** What the chooser knows right now about the devices around. */
 export interface DeviceSighting {
-  /** The device of the settings is connected. */
-  readonly activeConnected: boolean;
+  /** The id of the connected device of the kind, '' for none; with two scales not always the one of the settings. */
+  readonly connectedId: string;
   /** Ids the search of the chooser reported. */
   readonly foundIds: readonly string[];
   readonly searching: boolean;
@@ -382,7 +404,10 @@ export function knownDeviceRows(
         sameDevice(entry, { kind, id: foundId }),
       );
       let status: KnownDeviceStatus;
-      if (active && sighting.activeConnected) {
+      if (
+        sighting.connectedId !== '' &&
+        sameDevice(entry, { kind, id: sighting.connectedId })
+      ) {
         status = 'connected';
       } else if (found) {
         status = 'in-range';

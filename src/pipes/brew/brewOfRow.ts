@@ -5,6 +5,7 @@ import { BrewListRow } from '../../stores/brews/brew-list-rules';
 import { BrewListStore } from '../../stores/brews/brew-list.store';
 import { toLegacyBrew } from '../../stores/brews/brew-overview.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { VesselStore } from '../../stores/vessels/vessel.store';
 import { WaterStore } from '../../stores/waters/water.store';
 
 /**
@@ -24,6 +25,7 @@ export interface BrewCardsShownWith {
   readonly settings: unknown;
   readonly references: unknown;
   readonly waters: unknown;
+  readonly vessels: unknown;
 }
 
 /**
@@ -34,7 +36,8 @@ function sameShownWith(a: BrewCardsShownWith, b: BrewCardsShownWith): boolean {
   return (
     a.settings === b.settings &&
     a.references === b.references &&
-    a.waters === b.waters
+    a.waters === b.waters &&
+    a.vessels === b.vessels
   );
 }
 
@@ -54,7 +57,7 @@ export class BrewOfRowPipe implements PipeTransform {
 
 /**
  * What a card shows besides its stored brew: the settings and the names of
- * beans, grinders, preparation methods and waters. Passed to the pipe as
+ * beans, grinders, preparation methods, waters and vessels. Passed to the pipe as
  * `shownWith`, so that a change gives the cards shown new brews. Call it in
  * an injection context.
  */
@@ -62,9 +65,11 @@ export function brewCardsShownWith(): Signal<BrewCardsShownWith> {
   const settings = inject(SettingsStore).settings;
   const references = inject(BrewListStore).references;
   const waters = inject(WaterStore).entries;
+  const vessels = inject(VesselStore).entries;
   return computed(() => ({
     settings: settings(),
     references: references(),
     waters: waters(),
+    vessels: vessels(),
   }));
 }

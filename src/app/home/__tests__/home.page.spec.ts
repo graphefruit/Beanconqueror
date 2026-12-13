@@ -2,7 +2,7 @@ import { CUSTOM_ELEMENTS_SCHEMA, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import {
-  TranslateModule,
+  provideTranslateService,
   TranslatePipe,
   TranslateService,
 } from '@ngx-translate/core';
@@ -49,8 +49,8 @@ describe('HomePage tab bar', () => {
       },
     });
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: BeanStore, useValue: { entries: beans } },
         { provide: PreparationStore, useValue: { entries: preparations } },
         { provide: MillStore, useValue: { entries: mills } },
@@ -214,6 +214,16 @@ describe('HomePage tab bar', () => {
       window.dispatchEvent(new Event('resize'));
       fixture.detectChanges();
       expect(hiddenLabels(page)).toEqual([false, false, false, false]);
+    });
+
+    it('measures again when Android passes on another text size', () => {
+      root.style.fontSize = '16px';
+      const page = open();
+
+      root.style.fontSize = '200%';
+      window.dispatchEvent(new Event('bqandroidtextzoom'));
+      fixture.detectChanges();
+      expect(hiddenLabels(page)).toEqual([true, true, true, true]);
     });
   });
 

@@ -26,6 +26,7 @@ describe('TypeGridComponent', () => {
           name: 'Profitec Move 2',
           sub: 'Machine · Bluetooth',
           icon: 'beanconqueror-preparation-portafilter',
+          image: 'assets/custom-ion-icons/beanconqueror-preparation-move2.svg',
         },
       ],
     },
@@ -63,6 +64,27 @@ describe('TypeGridComponent', () => {
     expect(host().querySelector('.bq-illu')?.getAttribute('aria-hidden')).toBe(
       'true',
     );
+  });
+
+  it('shows the drawing of a type, the photo of a machine in its place', () => {
+    const pictures = tiles().map((tile) => {
+      const illu = tile.querySelector('.bq-illu');
+      return [
+        // Angular sets the name as a property, not as an attribute.
+        (illu.querySelector('ion-icon') as { name?: string } | null)?.name,
+        illu.querySelector('img')?.getAttribute('src'),
+      ];
+    });
+
+    expect(pictures).toEqual([
+      ['beanconqueror-preparation-v60', undefined],
+      ['beanconqueror-preparation-chemex', undefined],
+      [
+        undefined,
+        'assets/custom-ion-icons/beanconqueror-preparation-move2.svg',
+      ],
+    ]);
+    expect(tiles()[2].querySelector('img').alt).toBe('');
   });
 
   it('reports the tapped type', () => {

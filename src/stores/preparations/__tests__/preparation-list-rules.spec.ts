@@ -8,6 +8,8 @@ import {
   afterBack,
   DEFAULT_LIST_STATE,
   filterCount,
+  firstOfList,
+  inListOrder,
   isDefaultList,
   listRows,
   listSortOf,
@@ -131,6 +133,29 @@ describe('preparationList', () => {
     expect(archived({ styles: [S.FULL_IMMERSION] })).toBe(0);
     expect(archived({ query: 'chemex' })).toBe(1);
     expect(archived({ query: 'siphon' })).toBe(0);
+  });
+});
+
+describe('the method a new brew starts with', () => {
+  it('is the first current method in the stored sort of the list', () => {
+    expect(firstOfList(PREPS, USAGE, undefined)?.config.uuid).toBe('b');
+    expect(
+      firstOfList(PREPS, USAGE, {
+        sort_after: PREPARATION_SORT_AFTER.NAME,
+        sort_order: PREPARATION_SORT_ORDER.ASCENDING,
+      })?.config.uuid,
+    ).toBe('c');
+    expect(firstOfList([PREPS[3]], USAGE, undefined)).toBeUndefined();
+  });
+
+  it('is the first of the chooser, which lists the archived methods after the list', () => {
+    expect(uuids(inListOrder(PREPS, USAGE, undefined))).toEqual([
+      'b',
+      'a',
+      'c',
+      'd',
+      'e',
+    ]);
   });
 });
 

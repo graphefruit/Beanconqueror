@@ -115,6 +115,7 @@ export class BrewEditComponent implements OnInit {
     question: 'PAGE_BREW_DISCARD_CONFIRM',
     changed: () => this.formChanged(),
     close: () => this.dismiss(),
+    discarded: () => this.uiImage.deleteAddedPhotos(this.data),
   });
   @Input('brew') public brew: IBrew;
   constructor() {

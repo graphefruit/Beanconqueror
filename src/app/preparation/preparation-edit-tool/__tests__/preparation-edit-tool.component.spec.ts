@@ -174,7 +174,10 @@ async function startApp(_device: Device) {
       { provide: UISettingsStorage, useValue: uiSettingsStorage },
       { provide: HttpClient, useValue: {} },
       { provide: UIPreparationHelper, useValue: { editPreparationTool } },
-      { provide: UIImage, useValue: {} },
+      {
+        provide: UIImage,
+        useValue: { deleteAddedPhotos: () => Promise.resolve() },
+      },
     ],
   });
   // Not rendered: storing does not go through the template.

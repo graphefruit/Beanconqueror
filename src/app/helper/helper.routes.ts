@@ -1,21 +1,15 @@
 import { Routes } from '@angular/router';
 
-import { HelperBrewRatioComponent } from './helper-brew-ratio/helper-brew-ratio.component';
-import { HelperWaterHardnessComponent } from './helper-water-hardness/helper-water-hardness.component';
+import { CalculatorPage } from './calculator/calculator.page';
+import { HelperPage } from './helper.page';
 
 export const routes: Routes = [
-  {
-    path: '',
-    redirectTo: 'brew-ratio',
-    pathMatch: 'full',
-  },
-  {
-    path: 'brew-ratio',
-    component: HelperBrewRatioComponent,
-  },
+  { path: '', component: HelperPage },
+  { path: 'brew-ratio', component: CalculatorPage, data: { kind: 'ratio' } },
   {
     path: 'water-hardness',
-    component: HelperWaterHardnessComponent,
+    component: CalculatorPage,
+    data: { kind: 'hardness' },
   },
 ];
 

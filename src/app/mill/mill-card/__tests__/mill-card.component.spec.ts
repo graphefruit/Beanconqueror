@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Mill } from '../../../../classes/mill/mill';
@@ -58,8 +58,8 @@ describe('MillCardComponent', () => {
     const settings = new Settings();
     settings.date_format = 'DD.MM.YYYY';
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: MillStore, useValue: { entries: signal([]) } },
         {
           provide: BrewUsageStore,
@@ -86,6 +86,7 @@ describe('MillCardComponent', () => {
       PREPARATION_LIST_DATE: 'D. MMM',
       PREPARATION_LIST_DATE_YEAR: 'D. MMM YYYY',
       LAST_USED_GRIND_SIZE_SETTING: 'Letzter Mahlgrad',
+      LAST_USE: 'Zuletzt verwendet',
       EDIT: 'Bearbeiten',
       DETAIL: 'Details',
       MILL_UNARCHIVE: 'Zurückholen',
@@ -102,9 +103,11 @@ describe('MillCardComponent', () => {
       .unix();
   }
 
+  /** The values of the open card as shown. */
   function facts(): string[] {
-    return [...element().querySelectorAll('.facts > div')].map((row) =>
-      [...row.children].map((part) => part.textContent.trim()).join(': '),
+    return [...element().querySelectorAll('.bq-facts > div')].map(
+      (row) =>
+        `${row.querySelector('dt').textContent.trim()}: ${(row.querySelector('dd [aria-hidden]') ?? row.querySelector('dd')).textContent.trim()}`,
     );
   }
 
@@ -119,16 +122,21 @@ describe('MillCardComponent', () => {
           ['m1', { brews: 3, lastBrew: { config: { unix_timestamp: at } } }],
         ]),
       );
-      await show(niche());
+      await show(niche(), true);
 
-      expect(sub()).toBe('3 Brühungen · 26. Feb 2024');
-      expect(said()).toBe('Niche Zero, 3 Brühungen, zuletzt 26. February 2024');
+      // V5 3.2: the last use is a value of the open card, as for a water.
+      expect(sub()).toBe('3 Brühungen');
+      expect(said()).toBe('Niche Zero, 3 Brühungen');
+      expect(facts()).toContain('Zuletzt verwendet: 26. Feb 2024');
+      expect(
+        element().querySelector('.bq-facts dd .visually-hidden')?.textContent,
+      ).toBe('26. February 2024');
     } finally {
       moment.locale(locale);
     }
   });
 
-  it('shows the kind, the brews and the last use below the name, no values while closed (V5 T10)', async () => {
+  it('shows the kind and the brews below the name, no values while closed (V5 T10, 3.2)', async () => {
     usage.set(
       new Map([
         [
@@ -150,19 +158,17 @@ describe('MillCardComponent', () => {
       }),
     );
 
-    expect(sub()).toBe('Elektrische Mühle · 1.234 Brühungen · gestern');
-    expect(said()).toBe(
-      'Niche Zero, Elektrische Mühle, 1.234 Brühungen, zuletzt gestern',
-    );
+    expect(sub()).toBe('Elektrische Mühle · 1.234 Brühungen');
+    expect(said()).toBe('Niche Zero, Elektrische Mühle, 1.234 Brühungen');
     expect(
       element().querySelector('app-thumb ion-icon').getAttribute('name'),
     ).toBe('beanconqueror-mill-electric');
     expect(element().querySelector('.values').textContent.trim()).toBe('');
-    expect(element().querySelector('.facts')).toBeNull();
+    expect(element().querySelector('.bq-facts')).toBeNull();
     expect(element().querySelector('app-card-actions')).toBeNull();
   });
 
-  it('opens to brews, kind of scale and last grind size below its actions', async () => {
+  it('opens to kind of scale, last grind size and last use below its actions, the brews only once', async () => {
     usage.set(
       new Map([
         [
@@ -183,19 +189,19 @@ describe('MillCardComponent', () => {
     );
 
     expect(facts()).toEqual([
-      'Brühungen: 1.234',
       'Art der Skala: Zahl',
       'Letzter Mahlgrad: 12,5',
+      'Zuletzt verwendet: heute',
     ]);
     const actions = element().querySelector('app-card-actions');
-    const list = element().querySelector('.facts');
+    const list = element().querySelector('.bq-facts');
     expect(
       actions.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(list.closest('[aria-hidden]')).toBeNull();
   });
 
-  it('guesses no kind: the neutral drawing and the last use only', async () => {
+  it('guesses no kind: the neutral drawing and the brews only', async () => {
     usage.set(
       new Map([
         [
@@ -206,7 +212,7 @@ describe('MillCardComponent', () => {
     );
     await show(niche());
 
-    expect(sub()).toBe('2 Brühungen · heute');
+    expect(sub()).toBe('2 Brühungen');
     expect(
       element().querySelector('app-thumb ion-icon').getAttribute('name'),
     ).toBe('beanconqueror-mill');
@@ -221,9 +227,9 @@ describe('MillCardComponent', () => {
     expect(element().querySelector('.side')).toBeNull();
     expect(element().querySelector('app-thumb async-image')).not.toBeNull();
     expect(facts()).toEqual([
-      'Brühungen: 0',
       'Art der Skala: Freitext',
       'Letzter Mahlgrad: –',
+      'Zuletzt verwendet: –',
     ]);
   });
 

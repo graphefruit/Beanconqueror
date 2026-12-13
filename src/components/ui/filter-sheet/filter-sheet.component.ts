@@ -18,7 +18,6 @@ import {
   IonList,
   IonRadio,
   IonRadioGroup,
-  IonTitle,
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
@@ -40,6 +39,8 @@ export interface FilterState {
   /** The states the list keeps to, e.g. the archive; none for the start. */
   readonly only: readonly string[];
   readonly picked: readonly string[];
+  /** Chosen through "Set sort order": its page opens next. */
+  readonly arrange?: boolean;
 }
 
 /** The sections of the sheet of one list, in the words of the list. */
@@ -54,6 +55,11 @@ export interface FilterSheetModel {
     readonly title: string;
     readonly options: readonly FilterOption[];
   }[];
+  /**
+   * The custom sort, which has no order: in its place a button that sets
+   * it on a page of its own.
+   */
+  readonly arrange?: { readonly sort: string; readonly label: string };
   /** The words of the button for `state`: "7 methods". */
   readonly result: (state: FilterState) => string;
 }
@@ -79,7 +85,6 @@ const APPLIED = 'apply';
     IonButtons,
     IonButton,
     IonIcon,
-    IonTitle,
     IonContent,
     IonFooter,
     IonList,
@@ -107,6 +112,10 @@ export class FilterSheetComponent {
     picked: this.picked(),
   }));
   protected readonly orders = computed(() => this.model().orders(this.sort()));
+  /** The custom sort is chosen: its button instead of the order. */
+  protected readonly arranging = computed(
+    () => this.model().arrange?.sort === this.sort(),
+  );
   protected readonly order = computed(() => (this.reversed() ? '1' : '0'));
   protected readonly result = computed(() =>
     this.model().result(this.current()),
@@ -151,8 +160,10 @@ export class FilterSheetComponent {
   ): Promise<FilterState | undefined> {
     const modal = await modalController.create({
       component: FilterSheetComponent,
-      cssClass: ['bq-sheet', 'bq-sheet--tall'],
-      // One size: the foot with its button stays in view.
+      // As high as its content (V5 T2); with filters one size, which keeps
+      // the foot with its button in view.
+      cssClass:
+        model.groups.length > 0 ? ['bq-sheet', 'bq-sheet--tall'] : 'bq-sheet',
       ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
       componentProps: { model, state },
     });
@@ -192,10 +203,15 @@ export class FilterSheetComponent {
   protected async close(
     from: EventTarget | null,
     apply: boolean,
+    arrange = false,
   ): Promise<void> {
     const modal = (from as HTMLElement | null)?.closest('ion-modal');
     await modal?.dismiss(
-      apply ? this.current() : undefined,
+      apply
+        ? arrange
+          ? { ...this.current(), arrange }
+          : this.current()
+        : undefined,
       apply ? APPLIED : 'cancel',
     );
   }

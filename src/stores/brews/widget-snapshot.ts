@@ -1,7 +1,7 @@
 import moment from 'moment';
 
 import { IBean } from '../../interfaces/bean/iBean';
-import { isFrozen } from '../beans/bean-rules';
+import { isActiveBean } from '../beans/bean-list-rules';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 
 /**
@@ -76,7 +76,7 @@ export function buildWidgetSnapshot(
       IBean,
       'finished' | 'frozenDate' | 'unfrozenDate'
     >;
-    if (!bean.finished && !isFrozen(bean)) {
+    if (isActiveBean(bean)) {
       openBeans++;
     }
   }

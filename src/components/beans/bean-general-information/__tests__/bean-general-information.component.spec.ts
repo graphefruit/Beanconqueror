@@ -9,7 +9,7 @@ import { By } from '@angular/platform-browser';
 import { Platform } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Bean } from '../../../../classes/bean/bean';
@@ -20,6 +20,7 @@ import { ROASTS_ENUM } from '../../../../enums/beans/roasts';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { VALUE_PICKER_PORT } from '../../../../services/ports/value-picker-port';
+import { ScaleSwitch } from '../../../../services/scale-switch.service';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { FakeValuePickerPort } from '../../../../test-utils/fake-value-picker-port';
@@ -36,7 +37,9 @@ describe('BeanGeneralInformationComponent', () => {
   let bleEvents: Subject<unknown>;
   let storedBeans: ReturnType<typeof signal<readonly Partial<Bean>[]>>;
 
+  let forBeans: jasmine.Spy;
   beforeEach(() => {
+    forBeans = jasmine.createSpy('forBeans');
     // Only the fields a test shows play a part.
     settings = new Settings();
     for (const key of Object.keys(settings.bean_manage_parameters)) {
@@ -52,13 +55,18 @@ describe('BeanGeneralInformationComponent', () => {
     storedBeans = signal([]);
 
     TestBed.configureTestingModule({
-      imports: [BeanGeneralInformationComponent, TranslateModule.forRoot()],
+      imports: [BeanGeneralInformationComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: VALUE_PICKER_PORT, useValue: valuePicker },
         { provide: Platform, useValue: { is: () => onDevice } },
         { provide: SettingsStore, useValue: { settings: () => settings } },
         { provide: BeanStore, useValue: { entries: storedBeans } },
+        {
+          provide: ScaleSwitch,
+          useValue: { forBeans: forBeans },
+        },
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: {

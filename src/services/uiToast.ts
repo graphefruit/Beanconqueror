@@ -1,6 +1,8 @@
 import { DestroyRef, inject, Service } from '@angular/core';
 
 import { ToastButton, ToastController } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { closeOutline } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
@@ -56,6 +58,24 @@ function shownAddButton(doc: Document): HTMLElement | undefined {
     (button) =>
       button.getClientRects().length > 0 && !button.closest('.ion-page-hidden'),
   );
+}
+
+/**
+ * The head of the screen on top: modals come after the pages, a closed one is
+ * not shown. Nor is one that is closing: Ionic takes the touches from it while
+ * it slides away, and the action chosen in a card's menu sheet runs then. Below
+ * that sheet's head, at the foot of the screen, the toast would be off screen.
+ */
+function shownHeader(doc: Document): HTMLElement | undefined {
+  return [...doc.querySelectorAll<HTMLElement>('ion-header')]
+    .reverse()
+    .find(
+      (header) =>
+        header.getClientRects().length > 0 &&
+        !header.closest('.ion-page-hidden') &&
+        header.closest<HTMLElement>('ion-modal')?.style.pointerEvents !==
+          'none',
+    );
 }
 
 /**
@@ -123,7 +143,12 @@ export class UIToast {
     }
     return responseToast.role;
   }
-  public async showInfoToast(_message: string, translate: boolean = true) {
+  /** `said` is what a screen reader hears instead of the message, when the app already says it so elsewhere. */
+  public async showInfoToast(
+    _message: string,
+    translate: boolean = true,
+    said?: string,
+  ) {
     let message = _message;
     if (translate === true) {
       message = this.translate.instant(_message);
@@ -132,10 +157,12 @@ export class UIToast {
       message: message,
       duration: this.infoToastDuration(),
       position: 'top',
+      // Below the head, so title and close button stay free.
+      positionAnchor: shownHeader(document),
       animated: false,
       buttons: [this.closeButton()],
     });
-    void this.present(toast, message);
+    void this.present(toast, said ?? message);
   }
 
   public async showInfoToastBottom(_message: string) {
@@ -203,11 +230,15 @@ export class UIToast {
     );
   }
 
-  /** Shows "X"; screen readers say what it does, in the app language. */
+  /**
+   * Closes with the symbol of every other "✕" (V5 4 #13); screen readers
+   * say what it does, in the app language.
+   */
   private closeButton(): ToastButton {
+    addIcons({ closeOutline });
     return {
       side: 'end',
-      text: 'X',
+      icon: 'close-outline',
       role: 'cancel',
       htmlAttributes: { 'aria-label': this.translate.instant('CLOSE') },
     };

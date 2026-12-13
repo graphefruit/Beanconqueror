@@ -45,3 +45,12 @@ export function numberText(
 export function stepDecimals(step: number): number {
   return String(step).split('.')[1]?.length ?? 0;
 }
+
+/**
+ * A number as a field holds it to be typed on, "36,5" in German: every
+ * decimal it has, no grouping, only the decimal sign of `language`.
+ */
+export function typedNumberText(value: number, language: string): string {
+  const sign = numberText(1.5, language, { max: 1 }).charAt(1);
+  return String(value).replace('.', sign);
+}

@@ -3,7 +3,6 @@ import moment from 'moment';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { DeepReadonly } from '../../core/read-only';
 import {
-  countKey,
   lastUsedText,
   millCardFacts,
   millIllustration,
@@ -156,38 +155,20 @@ describe('lastUsedText', () => {
   });
 });
 
-describe('countKey', () => {
-  it('picks the plural form of the language with the count', () => {
-    expect(countKey('X', 1, 'en')).toEqual({
-      key: 'X_ONE',
-      params: { count: 1 },
-    });
-    expect(countKey('X', 0, 'en')).toEqual({
-      key: 'X_OTHER',
-      params: { count: 0 },
-    });
-    expect(countKey('X', 3, 'pl')).toEqual({
-      key: 'X_FEW',
-      params: { count: 3 },
-    });
-  });
-});
-
 describe('millLead and millSubline', () => {
   const t = (key: string, params?: Record<string, unknown>) =>
     params ? `${key}(${params.name as string})` : key;
   const count = (brews: number) => `${brews} brews`;
 
-  it('says what the grinder is, its brews and when it was used last (V5 T10)', () => {
+  it('says what the grinder is and its brews, not when it was used last (V5 T10, 3.2)', () => {
     expect(
       millSubline(
         { kind: 'hand', installed: undefined, brews: 1312 },
-        'Gestern',
         '',
         t,
         count,
       ),
-    ).toEqual(['MILL_KIND_HAND', '1312 brews', 'Gestern']);
+    ).toEqual(['MILL_KIND_HAND', '1312 brews']);
     expect(millLead({ kind: 'electric', installed: undefined }, '', t)).toBe(
       'MILL_KIND_ELECTRIC',
     );
@@ -197,16 +178,14 @@ describe('millLead and millSubline', () => {
     expect(
       millSubline(
         { kind: 'hand', installed: 'SSP MP', brews: 0 },
-        'Heute',
         '',
         t,
         count,
       ),
-    ).toEqual(['MILL_CARD_INSTALLED(SSP MP)', 'Heute']);
+    ).toEqual(['MILL_CARD_INSTALLED(SSP MP)']);
     expect(
       millSubline(
         { kind: 'hand', installed: 'SSP MP', brews: 0 },
-        undefined,
         'Niche',
         t,
         count,
@@ -218,16 +197,6 @@ describe('millLead and millSubline', () => {
     expect(
       millSubline(
         { kind: undefined, installed: undefined, brews: 0 },
-        '1.12.',
-        '',
-        t,
-        count,
-      ),
-    ).toEqual(['1.12.']);
-    expect(
-      millSubline(
-        { kind: undefined, installed: undefined, brews: 0 },
-        undefined,
         '',
         t,
         count,

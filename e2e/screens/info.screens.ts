@@ -67,23 +67,40 @@ test('calculations', async ({ page }) => {
   await startWith(page);
   await startDone(page);
   await openFromProfile(page, 'Calculations');
-  await expect(page.getByText('1 / ?')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Brew Ratio/ })).toBeVisible();
+  await shot(page, 'calculations');
+
+  await page.getByRole('button', { name: /^Brew Ratio/ }).click();
+  const ratio = page.getByRole('status');
+  await expect(ratio).toContainText('–');
   await shot(page, 'brew-ratio-empty');
-  await page.getByRole('textbox', { name: 'Ground Coffee (gr)' }).fill('15');
-  await page.getByRole('textbox', { name: 'Liquid (g/mL)' }).fill('250');
-  await expect(page.getByText('1 / 16.67')).toBeVisible();
-  await page.getByRole('textbox', { name: 'Liquid (g/mL)' }).blur();
+  await page
+    .getByRole('textbox', { name: 'Ground coffee weight, grams' })
+    .fill('15');
+  const water = page.getByRole('textbox', {
+    name: 'Water / espresso weight, grams',
+  });
+  await water.fill('250');
+  await expect(ratio).toContainText('1:16.7');
+  await water.blur();
   await shot(page, 'brew-ratio');
 
-  await page.getByRole('tab', { name: 'Water' }).click();
-  await expect(page.getByText('Calcium content mg/l')).toBeVisible();
+  await page.goBack();
+  await page.getByRole('button', { name: /^Water Hardness/ }).click();
+  const hardness = page
+    .getByRole('status')
+    .filter({ hasText: 'Total Hardness' });
+  await expect(hardness).toContainText('–');
   await shot(page, 'water-hardness-empty');
-  await page.getByRole('textbox', { name: 'Calcium content mg/l' }).fill('23');
   await page
-    .getByRole('textbox', { name: 'Magnesium content mg/l' })
+    .getByRole('textbox', { name: 'Calcium, milligrams per litre' })
     .fill('23');
-  await expect(page.getByText('8.53')).toBeVisible();
-  await page.getByRole('textbox', { name: 'Magnesium content mg/l' }).blur();
+  const magnesium = page.getByRole('textbox', {
+    name: 'Magnesium, milligrams per litre',
+  });
+  await magnesium.fill('23');
+  await expect(hardness).toContainText('8.5 °dH');
+  await magnesium.blur();
   await shot(page, 'water-hardness');
 });
 

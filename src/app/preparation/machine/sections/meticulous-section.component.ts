@@ -110,10 +110,13 @@ export class MachineMeticulousSectionComponent implements OnInit {
         : {
             kind: 'loaded',
             count,
-            at: new Intl.DateTimeFormat(this.translate.currentLang || 'en', {
-              hour: '2-digit',
-              minute: '2-digit',
-            }).format(new Date()),
+            at: new Intl.DateTimeFormat(
+              this.translate.getCurrentLang() || 'en',
+              {
+                hour: '2-digit',
+                minute: '2-digit',
+              },
+            ).format(new Date()),
           },
     );
   }

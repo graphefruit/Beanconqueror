@@ -9,6 +9,11 @@
   th[scope='row'] {
     font-weight: normal;
   }
+  /* ion-title cuts a long title off with an ellipsis; it wraps instead. */
+  .wrap {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
   ion-header {
     background-color: var(--ion-background-color);
   }

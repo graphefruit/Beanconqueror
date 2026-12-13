@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   parseStepperValue,
@@ -78,7 +78,8 @@ describe('StepperComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
@@ -128,6 +129,27 @@ describe('StepperComponent', () => {
     expect(element().querySelector('.unit')?.getAttribute('aria-hidden')).toBe(
       'true',
     );
+  });
+
+  it('gives the field no id without one', async () => {
+    @Component({
+      imports: [StepperComponent],
+      template: `<app-stepper
+        label="Drehzahl"
+        [value]="1500"
+        [min]="0"
+        [max]="3000"
+      />`,
+    })
+    class WithoutId {}
+    const plain = TestBed.createComponent(WithoutId);
+    await plain.whenStable();
+
+    expect(
+      (plain.nativeElement as HTMLElement)
+        .querySelector('input')
+        ?.hasAttribute('id'),
+    ).toBeFalse();
   });
 
   it('is operated in the order −, value, + with native buttons', () => {

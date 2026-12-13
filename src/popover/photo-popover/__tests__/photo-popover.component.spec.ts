@@ -2,12 +2,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { register, type SwiperContainer } from 'swiper/element/bundle';
 
 import en from '../../../assets/i18n/en.json';
 import { Bean } from '../../../classes/bean/bean';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { PhotoPopoverComponent } from '../photo-popover.component';
+
+// The app registers Swiper's elements once at its start (AppComponent).
+register();
 
 describe('PhotoPopoverComponent', () => {
   let fixture: ComponentFixture<PhotoPopoverComponent>;
@@ -16,8 +20,8 @@ describe('PhotoPopoverComponent', () => {
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: { dismiss } },
         {
           provide: UIFileHelper,
@@ -50,6 +54,21 @@ describe('PhotoPopoverComponent', () => {
     fixture.componentRef.setInput('data', bean);
     await fixture.whenStable();
     expect(slides()).toBe(2);
+  });
+
+  it('names the view and its dots after the photos, not "Back" and "Go to slide"', async () => {
+    const bean = new Bean();
+    bean.attachments = ['a.png', 'b.png'];
+    fixture.componentRef.setInput('data', bean);
+    document.body.append(page());
+    await fixture.whenStable();
+    const swiper = page().querySelector<SwiperContainer>('swiper-container');
+
+    expect(page().querySelector('ion-header')?.textContent).toContain('Photos');
+    expect(
+      swiper?.swiper?.pagination.bullets[1]?.getAttribute('aria-label'),
+    ).toBe('Show photo 2');
+    page().remove();
   });
 
   it('shows no slider without photos', async () => {
