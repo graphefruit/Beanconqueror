@@ -952,6 +952,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Open / archive list with archive row                       | `archiveListRows()`, `ListShow`, `ListRow` | `src/stores/core/archive-list.ts`                  |
 | Store for a collection                                     | `CollectionStore`                          | `src/stores/core/collection-store.ts`              |
 | Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                  |
+| Read a stored entry into its model (legacy null, numbers)  | `storedFields()`                           | `src/classes/storedFields.ts`                      |
 | Equipment list page (grinders, water, vessels)             | `EquipmentListPage`                        | `src/app/equipment/equipment-list-page.ts`         |
 | Archive, delete, undo for equipment                        | `EquipmentActionRunner`                    | `src/stores/equipment-action-runner.ts`            |
 | Shared actions of an equipment menu; can it merge          | `runCommonAction()`, `canMerge()`          | `common-action.ts`, `archive-rules.ts`             |
