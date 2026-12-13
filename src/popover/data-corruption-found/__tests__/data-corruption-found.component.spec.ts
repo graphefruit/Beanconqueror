@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
@@ -17,8 +17,9 @@ describe('DataCorruptionFoundComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     unsubscribe = jasmine.createSpy('unsubscribe');
     TestBed.configureTestingModule({
-      imports: [DataCorruptionFoundComponent, TranslateModule.forRoot()],
+      imports: [DataCorruptionFoundComponent],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: { dismiss } },
         {
           provide: Platform,

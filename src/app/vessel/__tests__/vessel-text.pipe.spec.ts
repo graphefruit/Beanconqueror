@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { VesselTextPipe } from '../vessel-text.pipe';
 
@@ -9,8 +9,7 @@ describe('VesselTextPipe', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-      providers: [VesselTextPipe],
+      providers: [provideTranslateService(), VesselTextPipe],
     });
     TestBed.inject(TranslateService).use('de');
     pipe = TestBed.inject(VesselTextPipe);

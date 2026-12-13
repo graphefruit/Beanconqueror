@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { GreenBean } from '../../../classes/green-bean/green-bean';
 import { Settings } from '../../../classes/settings/settings';
@@ -92,8 +92,8 @@ describe('GreenBeanInformationComponent', () => {
     saveSettings = jasmine.createSpy('saveSettings').and.resolveTo(true);
     pick = spyOn(ActionsPopoverComponent, 'pick');
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: BeanStore, useValue: { entries: beans } },
         {
           provide: SettingsStore,

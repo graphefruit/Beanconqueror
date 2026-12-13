@@ -18,7 +18,7 @@ import { By } from '@angular/platform-browser';
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import {
-  TranslateModule,
+  provideTranslateService,
   TranslatePipe,
   TranslateService,
 } from '@ngx-translate/core';
@@ -157,8 +157,9 @@ describe('BrewDetailComponent field order', () => {
     });
 
     await TestBed.configureTestingModule({
-      imports: [BrewDetailComponent, TranslateModule.forRoot()],
+      imports: [BrewDetailComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UISettingsStorage, useValue: mockUISettingsStorage },
         { provide: SettingsStore, useValue: { settings: storedSettings } },

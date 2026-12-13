@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Water } from '../../../../../classes/water/water';
 import { WATER_TYPES } from '../../../../../enums/water/waterTypes';
@@ -51,8 +51,8 @@ describe('WaterDetailComponent', () => {
       .and.resolveTo();
     trackEvent = jasmine.createSpy('trackEvent');
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: BrewUsageStore, useValue: { byWater: usage } },
         { provide: UIImage, useValue: { viewPhotos } },
         { provide: UIBrewHelper, useValue: { showAssociatedBrews } },

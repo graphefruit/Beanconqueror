@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { Device } from '@capacitor/device';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
@@ -43,11 +43,9 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     announce = jasmine.createSpy('announce').and.returnValue(true);
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [
-        BeanInternalShareCodeGeneratorComponent,
-        TranslateModule.forRoot(),
-      ],
+      imports: [BeanInternalShareCodeGeneratorComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: BeanCommands, useValue: { shareCode } },
         {

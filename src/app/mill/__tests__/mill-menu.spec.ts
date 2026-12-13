@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Mill } from '../../../classes/mill/mill';
 import { SheetGroup } from '../../../components/ui/action-sheet/action-sheet.component';
@@ -75,8 +75,8 @@ describe('MillMenu', () => {
     toast = jasmine.createSpyObj<UIToast>('UIToast', ['showInfoToast']);
     toast.showInfoToast.and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: MillStore, useValue: { entries } },
         { provide: MillActionRunner, useValue: runner },
         { provide: UIAlert, useValue: alert },

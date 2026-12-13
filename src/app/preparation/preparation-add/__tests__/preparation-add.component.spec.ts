@@ -19,7 +19,7 @@ import {
 } from '@ionic/angular';
 
 import {
-  TranslateModule,
+  provideTranslateService,
   TranslatePipe,
   TranslateService,
 } from '@ngx-translate/core';
@@ -45,8 +45,8 @@ describe('PreparationAddComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     trackEvent = jasmine.createSpy('trackEvent');
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: IonModalToken, useValue: { dismiss } },
         { provide: UIAnalytics, useValue: { trackEvent } },

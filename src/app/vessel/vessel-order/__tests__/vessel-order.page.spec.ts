@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { IVessel } from '../../../../interfaces/vessel/iVessel';
@@ -58,8 +58,8 @@ describe('VesselOrderPage', () => {
     hidden.set(new Set());
     reorder = jasmine.createSpy('reorder').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: VesselStore, useValue: { entries } },
         { provide: VesselActionRunner, useValue: { hidden } },
         { provide: VesselCommands, useValue: { reorder } },

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   ActionsPopoverComponent,
@@ -232,8 +232,11 @@ describe('ActionsPopoverComponent', () => {
 
     function render() {
       TestBed.configureTestingModule({
-        imports: [ActionsPopoverComponent, TranslateModule.forRoot()],
-        providers: [{ provide: ModalController, useValue: { dismiss } }],
+        imports: [ActionsPopoverComponent],
+        providers: [
+          provideTranslateService(),
+          { provide: ModalController, useValue: { dismiss } },
+        ],
       });
       const fixture = TestBed.createComponent(ActionsPopoverComponent);
       fixture.componentRef.setInput('componentId', 'menu');
@@ -296,8 +299,11 @@ describe('ActionsPopoverComponent', () => {
 
     it('tells a state in a line that cannot be chosen and reads out its change', () => {
       TestBed.configureTestingModule({
-        imports: [ActionsPopoverComponent, TranslateModule.forRoot()],
-        providers: [{ provide: ModalController, useValue: { dismiss } }],
+        imports: [ActionsPopoverComponent],
+        providers: [
+          provideTranslateService(),
+          { provide: ModalController, useValue: { dismiss } },
+        ],
       });
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('en', {

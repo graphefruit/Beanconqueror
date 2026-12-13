@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { IonModalToken, ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { ScaleRole } from '../../../../interfaces/settings/iScaleSetup';
@@ -20,8 +20,10 @@ describe('ScaleRoleSheetComponent', () => {
   }): Promise<HTMLElement> {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-      providers: [{ provide: IonModalToken, useValue: { dismiss } }],
+      providers: [
+        provideTranslateService(),
+        { provide: IonModalToken, useValue: { dismiss } },
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);

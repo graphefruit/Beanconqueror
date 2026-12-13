@@ -7,7 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { IonModalToken, ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { BluetoothTypes } from '../../../../classes/devices/types';
@@ -128,8 +128,8 @@ describe('PreparationFormComponent', () => {
       }),
     ]);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: { create } },
         {
           provide: IonModalToken,

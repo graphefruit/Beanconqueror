@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { PREPARATION_ACTION } from '../../../../enums/preparations/preparationAction';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
@@ -42,8 +42,8 @@ describe('PreparationDetailPaneComponent', () => {
     actions.readPower.and.resolveTo('checking');
     actions.run.and.resolveTo(false);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: PreparationMenu, useValue: actions },
         { provide: UIPreparationHelper, useValue: { editCustomParameters } },

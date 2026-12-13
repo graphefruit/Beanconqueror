@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { IVessel } from '../../../../interfaces/vessel/iVessel';
@@ -61,8 +61,8 @@ describe('VesselCardComponent', () => {
     usage.set(new Map());
     storedBrewsOf = jasmine.createSpy('storedBrewsOf').and.returnValue(BREWS);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         {
           provide: BrewUsageStore,
           useValue: { byVessel: usage, storedBrewsOf },

@@ -2,7 +2,7 @@ import { CUSTOM_ELEMENTS_SCHEMA, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import {
-  TranslateModule,
+  provideTranslateService,
   TranslatePipe,
   TranslateService,
 } from '@ngx-translate/core';
@@ -49,8 +49,8 @@ describe('HomePage tab bar', () => {
       },
     });
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: BeanStore, useValue: { entries: beans } },
         { provide: PreparationStore, useValue: { entries: preparations } },
         { provide: MillStore, useValue: { entries: mills } },

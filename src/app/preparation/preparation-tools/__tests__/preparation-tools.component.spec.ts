@@ -13,7 +13,7 @@ import {
   PopoverController,
 } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import {
@@ -98,8 +98,8 @@ describe('PreparationToolsComponent', () => {
     runner.archiveTool.and.resolveTo(true);
     runner.deleteTool.and.resolveTo('deleted');
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: PreparationStore, useValue: { entries } },
         { provide: PreparationCommands, useValue: commands },
         { provide: UIPreparationHelper, useValue: helper },

@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import de from '../../assets/i18n/de.json';
@@ -105,6 +105,7 @@ const none = () => new Subject<unknown>();
 function providers() {
   const settings = new Settings();
   return [
+    provideTranslateService(),
     provideRouter([]),
     {
       provide: UISettingsStorage,
@@ -177,7 +178,6 @@ function providers() {
 describe('the buttons of the lists', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: providers(),
     });
   });

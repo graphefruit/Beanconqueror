@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { register, type SwiperContainer } from 'swiper/element/bundle';
 
 import en from '../../../assets/i18n/en.json';
@@ -20,8 +20,8 @@ describe('PhotoPopoverComponent', () => {
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: { dismiss } },
         {
           provide: UIFileHelper,

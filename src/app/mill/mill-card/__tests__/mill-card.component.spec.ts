@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Mill } from '../../../../classes/mill/mill';
@@ -58,8 +58,8 @@ describe('MillCardComponent', () => {
     const settings = new Settings();
     settings.date_format = 'DD.MM.YYYY';
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: MillStore, useValue: { entries: signal([]) } },
         {
           provide: BrewUsageStore,

@@ -4,7 +4,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Water } from '../../../../../classes/water/water';
 import WATER_TRACKING from '../../../../../data/tracking/waterTracking';
@@ -56,8 +56,8 @@ describe('WaterDetailPage', () => {
     open = spyOn(WaterFormComponent, 'open').and.resolveTo();
     entries.set([water('a'), water('b')]);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: WaterStore, useValue: { entries } },
         { provide: NavController, useValue: { navigateBack } },

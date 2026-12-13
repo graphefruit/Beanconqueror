@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import en from '../../../../assets/i18n/en.json';
@@ -60,11 +60,9 @@ describe('BrewChoosePreparationToBrewComponent', () => {
     });
     dismiss = jasmine.createSpy('dismiss').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [
-        BrewChoosePreparationToBrewComponent,
-        TranslateModule.forRoot(),
-      ],
+      imports: [BrewChoosePreparationToBrewComponent],
       providers: [
+        provideTranslateService(),
         { provide: UIBrewStorage, useValue: brews },
         {
           provide: SettingsStore,

@@ -8,7 +8,7 @@ import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { BeanModalSelectComponent } from '../../app/beans/bean-modal-select/bean-modal-select.component';
 import { MillModalSelectComponent } from '../../app/mill/mill-modal-select/mill-modal-select.component';
@@ -146,8 +146,8 @@ describe('EntityPickerDirective', () => {
     answer = undefined;
     dispatched = [];
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: ModalController,

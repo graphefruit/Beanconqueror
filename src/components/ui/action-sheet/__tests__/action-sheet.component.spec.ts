@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   ActionSheetComponent,
@@ -54,9 +54,7 @@ describe('ActionSheetComponent', () => {
   }
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-    });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       DETAIL: 'Details',

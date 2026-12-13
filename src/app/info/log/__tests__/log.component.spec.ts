@@ -12,7 +12,7 @@ import {
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Logger } from '../../../../classes/devices/common/logger';
 import { Settings } from '../../../../classes/settings/settings';
@@ -304,8 +304,9 @@ describe('LogTextComponent', () => {
     let read: () => void;
     const logs = [entry('Now')];
     TestBed.configureTestingModule({
-      imports: [LogTextComponent, TranslateModule.forRoot()],
+      imports: [LogTextComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: UILog,

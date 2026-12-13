@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   parseStepperValue,
@@ -78,7 +78,8 @@ describe('StepperComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {

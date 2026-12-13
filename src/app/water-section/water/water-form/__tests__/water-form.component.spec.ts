@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Water } from '../../../../../classes/water/water';
 import { PhotoAddComponent } from '../../../../../components/photo-add/photo-add.component';
@@ -128,8 +128,8 @@ describe('WaterFormComponent', () => {
     trackEvent = jasmine.createSpy('trackEvent');
     create = jasmine.createSpy('create');
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         // The real translations, not the storage's stand-in.
         ...db
           .providers()

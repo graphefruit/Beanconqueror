@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { IVessel } from '../../../../interfaces/vessel/iVessel';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -55,8 +55,8 @@ describe('VesselFieldComponent', () => {
       }),
     );
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: VesselStore, useValue: { entries: vessels } },
         { provide: ModalController, useValue: { create } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },

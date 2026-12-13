@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { IVessel } from '../../../../interfaces/vessel/iVessel';
@@ -79,8 +79,8 @@ describe('VesselMergeComponent', () => {
     hidden.set(new Set());
     merge = jasmine.createSpy('merge').and.resolveTo('merged');
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: VesselStore, useValue: { entries } },
         { provide: VesselActionRunner, useValue: { hidden, merge } },
         {

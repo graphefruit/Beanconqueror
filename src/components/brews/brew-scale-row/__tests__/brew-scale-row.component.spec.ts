@@ -8,7 +8,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
@@ -67,8 +67,8 @@ describe('BrewScaleRowComponent', () => {
       ] as IScaleSetup[],
     });
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: ScaleSwitch, useValue: scaleSwitch },
         { provide: SettingsStore, useValue: { settings } },
         { provide: Announcer, useValue: { announce } },

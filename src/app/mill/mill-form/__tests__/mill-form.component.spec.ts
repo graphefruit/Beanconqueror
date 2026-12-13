@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Mill } from '../../../../classes/mill/mill';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
@@ -92,8 +92,8 @@ describe('MillFormComponent', () => {
       .and.resolveTo();
     tablet = false;
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: { create } },
         { provide: Announcer, useValue: { announce } },
         { provide: TabletLayoutService, useValue: { tablet: () => tablet } },

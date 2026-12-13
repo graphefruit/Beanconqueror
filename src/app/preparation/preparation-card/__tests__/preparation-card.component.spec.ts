@@ -5,7 +5,7 @@ import '../../../../services/uiPreparationHelper';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -69,8 +69,8 @@ describe('PreparationCardComponent', () => {
     );
     powers.set(new Map());
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: BrewUsageStore, useValue: { byPreparation: usage } },
         { provide: PreparationMenu, useValue: { powers } },
         {

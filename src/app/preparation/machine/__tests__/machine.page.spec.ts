@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { IonModalToken, ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -86,8 +86,8 @@ describe('MachinePage', () => {
     navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: PreparationStore, useValue: { entries } },
         // No machine to ask: the Sanremo section shows what is kept on the phone.

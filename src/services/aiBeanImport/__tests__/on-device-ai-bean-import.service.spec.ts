@@ -78,7 +78,7 @@ describe('OnDeviceAIBeanImportService', () => {
         { provide: FieldExtractionService, useValue: { extractAllFields } },
         {
           provide: TranslateService,
-          useValue: { instant: (k: string) => k, currentLang: 'de' },
+          useValue: { instant: (k: string) => k, getCurrentLang: () => 'de' },
         },
         { provide: Platform, useValue: { is: (p: string) => p === platform } },
         {

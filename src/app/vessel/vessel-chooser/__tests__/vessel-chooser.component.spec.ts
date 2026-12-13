@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController, RadioGroupCustomEvent } from '@ionic/angular';
 
 import {
-  TranslateModule,
+  provideTranslateService,
   TranslatePipe,
   TranslateService,
 } from '@ngx-translate/core';
@@ -82,8 +82,8 @@ describe('VesselChooserComponent', () => {
       }),
     );
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: VesselStore, useValue: { entries: vessels } },
         {
           provide: BrewUsageStore,

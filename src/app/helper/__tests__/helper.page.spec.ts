@@ -5,15 +5,19 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { HelperPage } from '../helper.page';
 
 describe('HelperPage', () => {
   it('lists the two calculators, each opening its page', async () => {
     await TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot(), HelperPage],
-      providers: [provideZonelessChangeDetection(), provideRouter([])],
+      imports: [HelperPage],
+      providers: [
+        provideTranslateService(),
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+      ],
     })
       .overrideComponent(HelperPage, {
         set: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -22,8 +22,9 @@ describe('BeanScanCodeSheetComponent', () => {
     announce = jasmine.createSpy('announce').and.returnValue(true);
     read = jasmine.createSpy('read').and.resolveTo({ value: '', type: '' });
     TestBed.configureTestingModule({
-      imports: [BeanScanCodeSheetComponent, TranslateModule.forRoot()],
+      imports: [BeanScanCodeSheetComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         { provide: Announcer, useValue: { announce } },

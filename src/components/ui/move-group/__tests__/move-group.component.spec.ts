@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { LIVE_REGION } from '../../../../services/a11y/live-region';
 import { ReorderMove } from '../../../reorder-buttons/reorder-buttons.component';
@@ -30,8 +30,10 @@ describe('MoveGroupComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-      providers: [{ provide: LIVE_REGION, useValue: { announce: () => 0 } }],
+      providers: [
+        provideTranslateService(),
+        { provide: LIVE_REGION, useValue: { announce: () => 0 } },
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {

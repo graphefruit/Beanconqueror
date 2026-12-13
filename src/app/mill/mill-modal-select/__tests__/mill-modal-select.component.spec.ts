@@ -5,7 +5,7 @@ import { ModalController } from '@ionic/angular';
 import { defineCustomElement as defineRadioGroup } from '@ionic/core/components/ion-radio-group.js';
 import { defineCustomElement as defineRadio } from '@ionic/core/components/ion-radio.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Mill } from '../../../../classes/mill/mill';
@@ -51,8 +51,9 @@ describe('MillModalSelectComponent', () => {
     storedBrews = [];
     addMill = jasmine.createSpy('addMill').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [MillModalSelectComponent, TranslateModule.forRoot()],
+      imports: [MillModalSelectComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         { provide: MillStore, useValue: { entries } },

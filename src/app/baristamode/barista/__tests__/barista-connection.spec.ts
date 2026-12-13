@@ -4,7 +4,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { ModalController, NavController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
@@ -110,8 +110,8 @@ describe('BaristaPage connections', () => {
       add: { imports: [BrewBrewingStubComponent] },
     });
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: Platform, useValue: { is: () => onDevice } },
         {
           provide: ActivatedRoute,

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import en from '../../../../assets/i18n/en.json';
@@ -106,8 +106,9 @@ describe('BeanScanComponent', () => {
       .and.resolveTo({ ok: true, bean: ROASTER_BEAN });
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     TestBed.configureTestingModule({
-      imports: [BeanScanComponent, TranslateModule.forRoot()],
+      imports: [BeanScanComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: SCAN_PLUGINS,

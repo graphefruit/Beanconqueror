@@ -218,7 +218,7 @@ export class MachineTestSheetComponent {
   /** What the machine reported, as shown after the step; undefined for nothing. */
   private async reportOf(reading: TestReading): Promise<string | undefined> {
     const preparation = this.preparation();
-    const language = this.translate.currentLang || 'en';
+    const language = this.translate.getCurrentLang() || 'en';
     switch (reading) {
       case 'values': {
         const values = await this.link.readValues(preparation);

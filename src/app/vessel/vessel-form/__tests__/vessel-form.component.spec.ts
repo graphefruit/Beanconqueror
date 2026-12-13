@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { IonModalToken, ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
 import { Vessel } from '../../../../classes/vessel/vessel';
@@ -97,8 +97,8 @@ describe('VesselFormComponent', () => {
     report = jasmine.createSpy('report').and.resolveTo();
     showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: VesselCommands, useValue: commands },
         { provide: BrewUsageStore, useValue: { byVessel: usage } },
         { provide: VesselStore, useValue: { entries: vessels } },

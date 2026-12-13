@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { ChoiceMultiSheetComponent } from '../choice-multi-sheet.component';
 
@@ -53,7 +53,7 @@ describe('ChoiceMultiSheetComponent', () => {
 
   beforeEach(() => {
     dismissed = [];
-    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
   });
 
   afterEach(() => host().closest('ion-modal')?.remove());

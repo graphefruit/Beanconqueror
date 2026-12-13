@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Settings } from '../../../../classes/settings/settings';
 import { Water } from '../../../../classes/water/water';
@@ -101,8 +101,8 @@ describe('WaterPage', () => {
     settings.set({ ...new Settings(), show_archived_waters: true });
     openForm = spyOn(WaterFormComponent, 'open').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: WaterStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings } },
         { provide: ModalController, useValue: modals },

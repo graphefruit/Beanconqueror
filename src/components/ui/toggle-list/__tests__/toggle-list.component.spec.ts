@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { ReorderMove } from '../../../reorder-buttons/reorder-buttons.component';
 import { ToggleListComponent, ToggleListRow } from '../toggle-list.component';
@@ -49,7 +49,7 @@ describe('ToggleListComponent', () => {
   }
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', { ON_THE_PAGE: '{{name}} on the page' });
     translate.use('en');

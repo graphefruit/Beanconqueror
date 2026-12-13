@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { RoastingMachine } from '../../../classes/roasting-machine/roasting-machine';
 import { ROASTING_MACHINE_ACTION } from '../../../enums/roasting-machine/roastingMachineAction';
@@ -64,8 +64,8 @@ describe('RoastingMachineInformationCardComponent', () => {
     viewPhotos = jasmine.createSpy('viewPhotos').and.resolveTo();
     pick = spyOn(ActionsPopoverComponent, 'pick');
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: BeanStore, useValue: { entries: beans } },
         {
           provide: UIRoastingMachineHelper,

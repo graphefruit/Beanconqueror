@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../assets/i18n/en.json';
 import { Settings } from '../../../classes/settings/settings';
@@ -100,8 +100,8 @@ describe('VesselPage', () => {
     runner.unarchive.and.resolveTo(true);
     spyOn(VesselFormComponent, 'open').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: VesselStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings } },
         { provide: SettingsCommands, useValue: { change } },

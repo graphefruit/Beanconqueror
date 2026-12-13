@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { ValuePair, ValueRowComponent } from '../value-row.component';
 
@@ -32,7 +32,8 @@ class WideHostComponent {
 describe('ValueRowComponent', () => {
   it('shows each value under its translated label, in order', async () => {
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', { BREWS: 'Brühungen', LAST: 'Zuletzt' });
@@ -56,7 +57,8 @@ describe('ValueRowComponent', () => {
   for (const width of [358, 288]) {
     it(`keeps the values of a row on one line at ${width}px`, async () => {
       TestBed.configureTestingModule({
-        imports: [WideHostComponent, TranslateModule.forRoot()],
+        providers: [provideTranslateService()],
+        imports: [WideHostComponent],
       });
       const fixture = TestBed.createComponent(WideHostComponent);
       const element = fixture.nativeElement as HTMLElement;
@@ -81,7 +83,8 @@ describe('ValueRowComponent', () => {
 
   it('says a value as it is given for a screen reader, the shown one hidden from it', async () => {
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
     });
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.values.set([

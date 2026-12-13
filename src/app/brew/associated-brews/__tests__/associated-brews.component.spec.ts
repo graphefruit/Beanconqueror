@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -37,8 +37,8 @@ describe('AssociatedBrewsComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo();
     trackEvent = jasmine.createSpy('trackEvent');
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: Announcer, useValue: { announce } },
         { provide: UIBrewStorage, useValue: brews },
         { provide: UIBeanStorage, useValue: new FakeStoreSource() },

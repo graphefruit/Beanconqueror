@@ -1,14 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { DeleteSheetComponent } from '../delete-sheet.component';
 
 describe('DeleteSheetComponent', () => {
   it('names the brews and closes with the answer chosen', async () => {
-    TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-    });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       DELETE_SHEET_TITLE_OTHER: 'Wird in {{count}} Brühungen verwendet',
@@ -66,9 +64,7 @@ describe('DeleteSheetComponent', () => {
   });
 
   it('takes its own title and text with the name of what is deleted', async () => {
-    TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-    });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       TOOL_TITLE_OTHER: '{{name}} löschen?',
@@ -98,9 +94,7 @@ describe('DeleteSheetComponent', () => {
   });
 
   it('offers "Cancel" as its last answer only where asked, which closes without one', async () => {
-    TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-    });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const fixture = TestBed.createComponent(DeleteSheetComponent);
     fixture.componentRef.setInput('brews', 2);
     fixture.componentRef.setInput('deletePlural', 'VESSEL_DELETE');
@@ -134,9 +128,7 @@ describe('DeleteSheetComponent', () => {
   });
 
   it('offers no archiving for an entry in the archive, but "Cancel"', async () => {
-    TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-    });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const fixture = TestBed.createComponent(DeleteSheetComponent);
     fixture.componentRef.setInput('brews', 2);
     fixture.componentRef.setInput('deletePlural', 'WATER_DELETE');

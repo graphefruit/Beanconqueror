@@ -7,7 +7,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { IonInput } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { CalculatorKind, CalculatorPage } from '../calculator.page';
 
@@ -16,8 +16,9 @@ describe('CalculatorPage', () => {
 
   async function show(kind?: CalculatorKind): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot(), CalculatorPage],
+      imports: [CalculatorPage],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: ActivatedRoute,

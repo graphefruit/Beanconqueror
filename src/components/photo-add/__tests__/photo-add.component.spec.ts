@@ -8,7 +8,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../assets/i18n/en.json';
 import { Bean } from '../../../classes/bean/bean';
@@ -102,8 +102,9 @@ describe('PhotoAddComponent', () => {
     );
 
     await TestBed.configureTestingModule({
-      imports: [PhotoAddComponent, TranslateModule.forRoot()],
+      imports: [PhotoAddComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UIImage, useValue: uiImage },
         { provide: UIFileHelper, useValue: uiFileHelper },
