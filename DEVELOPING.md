@@ -937,6 +937,33 @@ description. Lint suppressions follow [Running tests](#running-tests).
   A prefix such as `'BEAN_MIX_' + …` needs at least one key that completes it. A new function that
   appends an ending to a key goes into `KEY_COMPOSERS`.
 
+### Shared helpers
+
+Before writing a helper, type, sheet opener, list or detail template or menu, look here and in
+`src/stores/core` and `src/components/ui`. A second copy of existing code is pointed out in the
+review; a third one is merged in the same change. Extracting shared code into these places and
+switching a sibling screen to it is part of the change, not a separate one.
+
+| Need                                                       | Use                                        | Where                                              |
+| ---------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------- |
+| Format a number in the app language                        | `numberText()`, `stepDecimals()`           | `src/stores/core/number-text.ts`                   |
+| Plural translation key                                     | `pluralKey()`                              | `src/stores/core/plural-key.ts`                    |
+| Search by name (case, accents, "ae" for "ä")               | `nameMatches()`, `nameMatching()`          | `src/stores/core/name-match.ts`, `archive-list.ts` |
+| Open / archive list with archive row                       | `archiveListRows()`, `ListShow`, `ListRow` | `src/stores/core/archive-list.ts`                  |
+| Store for a collection                                     | `CollectionStore`                          | `src/stores/core/collection-store.ts`              |
+| Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                  |
+| Equipment list page (grinders, water, vessels)             | `EquipmentListPage`                        | `src/app/equipment/equipment-list-page.ts`         |
+| Archive, delete, undo for equipment                        | `EquipmentActionRunner`                    | `src/stores/equipment-action-runner.ts`            |
+| Ask before discarding unsaved input                        | `DiscardGuard`                             | `src/services/discardGuard/discard-guard.ts`       |
+| Sheet title and hiding the drag handle from screen readers | `app-sheet-head`, `hideSheetHandle()`      | `src/components/ui/sheet-head/`                    |
+| Choose one or several values in a sheet                    | `choice-sheet`, `choice-multi-sheet`       | `src/components/ui/`                               |
+| Pick a bean, grinder, preparation … in a form              | `EntityPickerDirective`                    | `src/directive/entity-picker.directive.ts`         |
+| Rows, chips, empty state, list head, split view            | the building blocks                        | `src/components/ui/`                               |
+
+The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from
+there until it moves to a neutral place. Never pass the raw app language (`zh_TW`, `pt_BR`) to
+`Intl` or `toLocale*String`: it is not a valid language tag and throws.
+
 ## Building and Running Beanconqueror
 
 You can perform most development work in a browser instead of running on Android or iOS.
