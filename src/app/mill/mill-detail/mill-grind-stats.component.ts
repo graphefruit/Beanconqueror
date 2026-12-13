@@ -7,19 +7,18 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 
 import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { star, trophy } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
-import { map } from 'rxjs';
 
 import { ChipGroupComponent } from '../../../components/ui/chip-group/chip-group.component';
 import { ChoiceOption } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { IGrindScale, IMill } from '../../../interfaces/mill/iMill';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -198,7 +197,7 @@ export class MillGrindStatsComponent {
   private readonly beans = inject(BeanStore);
   private readonly preparations = inject(PreparationStore);
   private readonly settings = inject(SettingsStore).settings;
-  private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly uiBrewHelper = inject(UIBrewHelper);
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
@@ -207,10 +206,7 @@ export class MillGrindStatsComponent {
 
   protected readonly preparation = signal<string>(ALL);
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
 
   private readonly stats = computed(() =>
     millGrindStats(
@@ -457,11 +453,5 @@ export class MillGrindStatsComponent {
 
   private preparationName(uuid: string): string {
     return this.preparationNames().get(uuid) || this.t('MILL_STATS_UNKNOWN');
-  }
-
-  private t(key: string, params?: Record<string, unknown>): string {
-    // Read the language, so a change of it shows the new texts.
-    this.language();
-    return this.translate.instant(key, params) as string;
   }
 }

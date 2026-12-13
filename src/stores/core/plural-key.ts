@@ -6,13 +6,15 @@
  * loaded (`withPluralForms`).
  */
 
+import { languageTag } from './number-text';
+
 const rules = new Map<string, Intl.PluralRules>();
 
 function rulesOf(language: string): Intl.PluralRules {
   let found = rules.get(language);
   if (!found) {
     try {
-      found = new Intl.PluralRules(language.replace('_', '-'));
+      found = new Intl.PluralRules(languageTag(language));
     } catch {
       // No language set yet, or one the browser does not know.
       found = new Intl.PluralRules('en');
