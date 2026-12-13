@@ -3291,6 +3291,8 @@
     "PREPARATION_FIELDS_ON_CARD": "auf der Karte",
     "PREPARATION_FIELDS_IN_FORM": "{{name}} im Formular",
     "PREPARATION_FIELDS_ALL": "Für alle Felder",
+    "PREPARATION_FIELD_IN_FORM": "Im Formular",
+    "PREPARATION_FIELD_IN_FORM_OFF_HINT": "Erst eingeschaltet: Vorbelegung, Karte und Wiederholen. Gespeichertes bleibt erhalten.",
     "PREPARATION_FIELD_PRESET": "Vorbelegung",
     "PREPARATION_FIELD_PRESET_HINT": "Wert der letzten Brühung",
     "PREPARATION_FIELD_ON_CARD": "Auf der Karte zeigen",

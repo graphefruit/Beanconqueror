@@ -3291,6 +3291,8 @@
     "PREPARATION_FIELDS_ON_CARD": "on the card",
     "PREPARATION_FIELDS_IN_FORM": "{{name}} in the form",
     "PREPARATION_FIELDS_ALL": "For all fields",
+    "PREPARATION_FIELD_IN_FORM": "In the form",
+    "PREPARATION_FIELD_IN_FORM_OFF_HINT": "Once on: preset, card and repeat. What is stored stays.",
     "PREPARATION_FIELD_PRESET": "Preset",
     "PREPARATION_FIELD_PRESET_HINT": "Value of the last brew",
     "PREPARATION_FIELD_ON_CARD": "Show on the card",

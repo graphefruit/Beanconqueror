@@ -27,12 +27,13 @@ import type {
 import { BrewFieldSheetComponent } from '../brew-field-sheet.component';
 
 /** A list of three fields that switches and moves them as the real one. */
-function host(preparation: Preparation) {
+function host(
+  preparation: Preparation,
+  keys = ['grind_size', 'brew_quantity', 'note'],
+) {
   const shown = (): ShownBrewField[] =>
     brewFieldRows(preparation, false)
-      .filter((row) =>
-        ['grind_size', 'brew_quantity', 'note'].includes(row.key),
-      )
+      .filter((row) => keys.includes(row.key))
       .map((row) => ({
         ...row,
         name: row.key === 'brew_quantity' ? 'Wassermenge' : row.key,
@@ -86,10 +87,11 @@ describe('BrewFieldSheetComponent', () => {
 
   async function render(
     list: BrewFieldSheetHost,
+    key = 'brew_quantity',
   ): Promise<ComponentFixture<BrewFieldSheetComponent>> {
     const fixture = TestBed.createComponent(BrewFieldSheetComponent);
     fixture.componentRef.setInput('list', list);
-    fixture.componentRef.setInput('key', 'brew_quantity');
+    fixture.componentRef.setInput('key', key);
     document.body.appendChild(fixture.nativeElement);
     await fixture.whenStable();
     return fixture;
@@ -146,6 +148,7 @@ describe('BrewFieldSheetComponent', () => {
     const fixture = await render(host(preparation));
 
     expect(texts(fixture, 'ion-toggle .label')).toEqual([
+      de.PREPARATION_FIELD_IN_FORM,
       de.PREPARATION_FIELD_ON_CARD,
       de.PREPARATION_FIELD_REPEAT,
     ]);
@@ -153,6 +156,52 @@ describe('BrewFieldSheetComponent', () => {
     expect(texts(fixture, '.hints p')).toEqual([
       de.BREW_DATA_BREW_QUANTITY_TOOLTIP,
       de.BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO,
+    ]);
+  });
+
+  it('offers a field out of the form only to switch it on, and its settings once it is on', async () => {
+    const preparation = new Preparation();
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    preparation.manage_parameters.brew_quantity = false;
+    const list = host(preparation);
+    const fixture = await render(list);
+
+    expect(texts(fixture, 'ion-toggle .label')).toEqual([
+      de.PREPARATION_FIELD_IN_FORM,
+    ]);
+    expect(texts(fixture, 'ion-toggle .sub')).toEqual([
+      de.PREPARATION_FIELD_IN_FORM_OFF_HINT,
+    ]);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLIonToggleElement>('ion-toggle')
+      .dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked: true } }),
+      );
+    await fixture.whenStable();
+
+    expect(list.toggle).toHaveBeenCalledOnceWith(
+      'brew_quantity',
+      'manage_parameters',
+      true,
+    );
+    expect(texts(fixture, 'ion-toggle .label')).toEqual([
+      de.PREPARATION_FIELD_IN_FORM,
+      de.PREPARATION_FIELD_PRESET,
+      de.PREPARATION_FIELD_ON_CARD,
+    ]);
+  });
+
+  it('says that the bean is always in the form, and offers what does work for it', async () => {
+    const preparation = new Preparation();
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    const fixture = await render(host(preparation, ['bean_type']), 'bean_type');
+
+    expect(texts(fixture, '.fixed')).toEqual([
+      `${de.PREPARATION_FIELD_IN_FORM} ${de.PREPARATION_FIELDS_ALWAYS}`,
+    ]);
+    expect(texts(fixture, 'ion-toggle .label')).toEqual([
+      de.PREPARATION_FIELD_PRESET,
     ]);
   });
 
@@ -166,6 +215,8 @@ describe('BrewFieldSheetComponent', () => {
     for (const key of Object.keys(card)) {
       card[key] = on.includes(key);
     }
+    // Only a field in the form is on the card.
+    Object.assign(preparation.manage_parameters, { tds: true, water: true });
     return preparation;
   }
 
@@ -192,7 +243,7 @@ describe('BrewFieldSheetComponent', () => {
     );
     const card = (
       fixture.nativeElement as HTMLElement
-    ).querySelector<HTMLIonToggleElement>('ion-toggle');
+    ).querySelectorAll<HTMLIonToggleElement>('ion-toggle')[1];
 
     expect(card.checked).toBeFalse();
     expect(card.disabled).toBeTrue();
@@ -208,7 +259,7 @@ describe('BrewFieldSheetComponent', () => {
     const fixture = await render(host(preparation));
     const card = (
       fixture.nativeElement as HTMLElement
-    ).querySelector<HTMLIonToggleElement>('ion-toggle');
+    ).querySelectorAll<HTMLIonToggleElement>('ion-toggle')[1];
 
     expect(count).toBeGreaterThan(6);
     expect(card.checked).toBeTrue();
@@ -230,6 +281,7 @@ describe('BrewFieldSheetComponent', () => {
       ].map((element) => element.textContent?.trim());
 
     expect(raw('ion-toggle')).toEqual([
+      de.PREPARATION_FIELD_IN_FORM,
       `${de.PREPARATION_FIELD_PRESET} ${de.PREPARATION_FIELD_PRESET_HINT}`,
       `${de.PREPARATION_FIELD_ON_CARD} 1 von 6 auf der Karte`,
     ]);
@@ -243,7 +295,7 @@ describe('BrewFieldSheetComponent', () => {
     const preset = () =>
       (
         fixture.nativeElement as HTMLElement
-      ).querySelector<HTMLIonToggleElement>('ion-toggle');
+      ).querySelectorAll<HTMLIonToggleElement>('ion-toggle')[1];
     expect(preset().checked).toBeTrue();
 
     (
