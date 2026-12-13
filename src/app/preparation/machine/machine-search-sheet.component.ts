@@ -6,22 +6,11 @@ import {
   viewChild,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonFooter,
-  IonHeader,
-  IonIcon,
-  IonModalToken,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { IonContent, IonFooter, IonModalToken } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { closeMachineSheet } from './machine-sheet';
@@ -37,40 +26,18 @@ import { SanremoWifiSearchComponent } from './sanremo/sanremo-wifi-search.compon
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
     SanremoWifiSearchComponent,
-    IonHeader,
-    IonToolbar,
-    IonButtons,
-    IonButton,
-    IonIcon,
-    IonTitle,
     IonContent,
     IonFooter,
   ],
   styleUrl: './machine-sheet.scss',
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head m-sheet-head">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="answer()"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{
-            'SANREMO_MACHINE_FIND' | translate
-          }}</span>
-        </ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="'SANREMO_MACHINE_FIND' | translate"
+      (closed)="answer()"
+    />
     <ion-content>
       <app-sanremo-wifi-search
         [preparation]="preparation()"
@@ -97,10 +64,6 @@ export class MachineSearchSheetComponent {
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
 
   protected readonly search = viewChild.required(SanremoWifiSearchComponent);
-
-  public constructor() {
-    addIcons({ closeOutline });
-  }
 
   protected answer(url?: string): void {
     void closeMachineSheet(this.hostModal, url);

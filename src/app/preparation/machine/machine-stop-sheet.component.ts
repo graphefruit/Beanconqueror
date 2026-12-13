@@ -10,23 +10,20 @@ import {
 } from '@angular/core';
 
 import {
-  IonButton,
-  IonButtons,
   IonContent,
   IonFooter,
-  IonHeader,
   IonIcon,
   IonModalToken,
   IonToggle,
-  IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline, warningOutline } from 'ionicons/icons';
+import { warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { LagCardComponent } from '../../../components/ui/lag-card/lag-card.component';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { lagDiffers } from '../../../stores/preparations/lag-rules';
 import {
@@ -67,13 +64,10 @@ const START_GRAMS = 36;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetHeadComponent,
     TranslatePipe,
     LagCardComponent,
     StepperComponent,
-    IonHeader,
-    IonToolbar,
-    IonButtons,
-    IonButton,
     IonIcon,
     IonToggle,
     IonContent,
@@ -81,23 +75,9 @@ const START_GRAMS = 36;
   ],
   styleUrls: ['./machine-sheet.scss', './machine-stop-sheet.component.scss'],
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head m-sheet-head">
-        <ion-buttons slot="start">
-          <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <div class="m-sheet-title">
-          <span role="heading" aria-level="1">{{ title() }}</span>
-          <span class="mode">{{ mode() }}</span>
-        </div>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head [title]="title()" (closed)="close()">
+      <span class="mode">{{ mode() }}</span>
+    </app-sheet-head>
     <ion-content>
       <div class="m-card">
         <!-- The weight right under its switch, without a line (V5 T7). -->
@@ -291,7 +271,7 @@ export class MachineStopSheetComponent {
   );
 
   public constructor() {
-    addIcons({ closeOutline, warningOutline });
+    addIcons({ warningOutline });
   }
 
   /** The button goes with the change; the focus stays with the lag. */
