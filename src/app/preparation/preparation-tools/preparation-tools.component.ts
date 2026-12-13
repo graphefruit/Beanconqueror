@@ -297,16 +297,15 @@ export class PreparationToolsComponent {
       componentProps: { preparation: legacy },
     });
     await modal.present();
-    await modal.onWillDismiss();
-    const order = legacy.tools.map((tool) => tool.config.uuid);
+    const { data: tools } =
+      await modal.onWillDismiss<readonly IPreparationTool[]>();
     if (
-      order.join() !== preparation.tools.map((tool) => tool.config.uuid).join()
+      tools &&
+      tools.map((tool) => tool.config.uuid).join() !==
+        preparation.tools.map((tool) => tool.config.uuid).join()
     ) {
       await storedOrReported(this.uiAlert, () =>
-        this.preparationCommands.edit({
-          ...toLegacyPreparation(preparation),
-          tools: legacy.tools,
-        }),
+        this.preparationCommands.edit({ ...legacy, tools: [...tools] }),
       );
     }
   }
