@@ -171,6 +171,22 @@ describe('PreparationDetailViewComponent', () => {
     );
   });
 
+  it('writes the line of use in an app language with a region (zh_TW)', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('zh_TW', en);
+    translate.use('zh_TW');
+
+    const root = (await render(v60())).nativeElement as HTMLElement;
+
+    expect(all(root, '.use .part')).toEqual([
+      '2 brews',
+      '· last today 7:10',
+      '· 2 beans',
+      '· 6.2 kg',
+      '· Mean 3.8',
+    ]);
+  });
+
   it('shows the drawing of the type in the head, the photo of a machine in its place', async () => {
     let root = (await render(v60())).nativeElement as HTMLElement;
     expect(root.querySelector('.illu ion-icon')?.getAttribute('name')).toBe(
