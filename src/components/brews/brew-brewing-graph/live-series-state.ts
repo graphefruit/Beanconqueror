@@ -176,6 +176,35 @@ export function awaitedLiveSeries(devices: ConnectedDevices): Set<SeriesId> {
   return new Set(ids);
 }
 
+/**
+ * Width of each live value tile in the 12-column grid: the scale fills two
+ * tiles, pressure (espresso only) and temperature one each.
+ */
+export function liveTileColumns(
+  devices: Omit<ConnectedDevices, 'scaleTwoWeights'>,
+): number {
+  const { machine } = devices;
+  if (machine === PreparationDeviceType.METICULOUS) {
+    return 4;
+  }
+  const pressure =
+    (devices.pressure || machine !== undefined) &&
+    devices.style === PREPARATION_STYLE_TYPE.ESPRESSO;
+  const temperature = devices.temperature || machine !== undefined;
+  const tiles =
+    (devices.scale ? 2 : 0) + (pressure ? 1 : 0) + (temperature ? 1 : 0);
+  if (tiles >= 4) {
+    return 3;
+  }
+  if (tiles === 3) {
+    return 4;
+  }
+  if (tiles === 2) {
+    return 6;
+  }
+  return 12;
+}
+
 /** Which kinds of sensor the brew form shows a reference line for. */
 export interface ReferenceSensors {
   pressure: boolean;

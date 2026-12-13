@@ -2287,7 +2287,7 @@
       "count": 1
     },
     "complexity": {
-      "count": 11
+      "count": 10
     },
     "eqeqeq": {
       "count": 3
@@ -2305,9 +2305,6 @@
       "count": 13
     },
     "no-unsafe-optional-chaining": {
-      "count": 1
-    },
-    "prefer-const": {
       "count": 1
     }
   },

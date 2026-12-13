@@ -16,6 +16,7 @@ import {
   liveCurves,
   liveSeriesId,
   liveSeriesState,
+  liveTileColumns,
   liveViewport,
   shownReferenceDefs,
   type ConnectedDevices,
@@ -414,5 +415,64 @@ describe('liveViewport', () => {
     expect(liveViewport({ ...base, timerRunning: false })).toEqual({
       mode: 'fitAll',
     });
+  });
+});
+
+describe('liveTileColumns', () => {
+  const none = {
+    scale: false,
+    pressure: false,
+    temperature: false,
+    machine: undefined,
+    style: PREPARATION_STYLE_TYPE.ESPRESSO,
+  };
+
+  it('gives a connected Meticulous three tiles of four columns', () => {
+    expect(
+      liveTileColumns({ ...none, machine: PreparationDeviceType.METICULOUS }),
+    ).toBe(4);
+  });
+
+  it('fits scale, pressure and temperature in four tiles of three', () => {
+    expect(
+      liveTileColumns({
+        ...none,
+        scale: true,
+        pressure: true,
+        temperature: true,
+      }),
+    ).toBe(3);
+  });
+
+  it('splits the row in halves for the scale alone', () => {
+    expect(liveTileColumns({ ...none, scale: true })).toBe(6);
+  });
+
+  it('uses the full row without a device', () => {
+    expect(liveTileColumns(none)).toBe(12);
+  });
+
+  it('counts pressure only for espresso', () => {
+    const scaleAndPressure = { ...none, scale: true, pressure: true };
+    expect(liveTileColumns(scaleAndPressure)).toBe(4);
+    expect(
+      liveTileColumns({
+        ...scaleAndPressure,
+        style: PREPARATION_STYLE_TYPE.POUR_OVER,
+      }),
+    ).toBe(6);
+  });
+
+  it('lets another machine deliver pressure and temperature', () => {
+    expect(
+      liveTileColumns({ ...none, machine: PreparationDeviceType.XENIA }),
+    ).toBe(6);
+    expect(
+      liveTileColumns({
+        ...none,
+        machine: PreparationDeviceType.XENIA,
+        style: PREPARATION_STYLE_TYPE.POUR_OVER,
+      }),
+    ).toBe(12);
   });
 });

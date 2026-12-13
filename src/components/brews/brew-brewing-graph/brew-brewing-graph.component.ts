@@ -176,6 +176,7 @@ import {
   liveCurves,
   liveSeriesId,
   liveSeriesState,
+  liveTileColumns,
   liveViewport,
   shownReferenceDefs,
 } from './live-series-state';
@@ -597,7 +598,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
         // If scale disconnected, sometimes the timer run but the screen was not refreshed, so maybe it helpes to detect the change.
         setTimeout(() => {
-          this.iconColSize.set(this.getGraphIonColSize());
+          this.iconColSize.set(this.tileColumns());
           this.setUIParams();
         }, 200);
         this.brewComponent?.checkChanges();
@@ -849,49 +850,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  public getGraphIonColSize() {
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.METICULOUS
-    ) {
-      return 4;
-    }
-
-    let smartScaleConnected = false;
-    let pressureConnected = false;
-    let tempConnected = false;
-
-    if (
-      (this.pressureDeviceConnected() ||
-        this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected()) &&
-      this.data.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO
-    ) {
-      pressureConnected = true;
-    }
-    if (
-      this.temperatureDeviceConnected() ||
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected()
-    ) {
-      tempConnected = true;
-    }
-    if (this.smartScaleConnected()) {
-      smartScaleConnected = true;
-    }
-
-    let visualTilesCount =
-      (smartScaleConnected ? 2 : 0) +
-      (pressureConnected ? 1 : 0) +
-      (tempConnected ? 1 : 0);
-
-    if (visualTilesCount >= 4) {
-      return 3;
-    } else if (visualTilesCount === 3) {
-      return 4;
-    } else if (visualTilesCount === 2) {
-      return 6;
-    }
-    return 12;
+  private tileColumns(): number {
+    const machineEl = this.brewComponent?.brewBrewingPreparationDeviceEl;
+    return liveTileColumns({
+      scale: this.smartScaleConnected(),
+      pressure: this.pressureDeviceConnected(),
+      temperature: this.temperatureDeviceConnected(),
+      machine: machineEl?.preparationDeviceConnected()
+        ? machineEl.getPreparationDeviceType()
+        : undefined,
+      style: this.data.getPreparation().style_type,
+    });
   }
 
   private toggleGraphElementsOnBaristaMode() {
@@ -940,7 +909,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * was loaded or imported, a reference chosen or a device connected.
    */
   public redrawGraph(): void {
-    this.iconColSize.set(this.getGraphIonColSize());
+    this.iconColSize.set(this.tileColumns());
     this.setUIParams();
     this.liveBuffer.load(this.flow_profile_raw);
     this.referenceBuffer.load(this.reference_profile_raw);
