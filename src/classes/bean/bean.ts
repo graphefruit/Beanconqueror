@@ -186,7 +186,8 @@ export class Bean implements IBean {
         Object.entries(beanObj)
           .filter(([, value]) => value !== undefined)
           .map(([key, value]) =>
-            typeof defaults[key] === 'string' && typeof value !== 'string'
+            typeof defaults[key] === 'string' &&
+            (value === null || typeof value === 'number')
               ? [key, value === null ? defaults[key] : String(value)]
               : [key, value],
           ),

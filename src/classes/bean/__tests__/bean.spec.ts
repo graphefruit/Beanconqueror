@@ -179,6 +179,15 @@ describe('Bean stored by an older version with other value types', () => {
     expect(entry.note as unknown).toBeNull();
   });
 
+  it('keeps any other value of a text field, so a save cannot turn it into "[object Object]"', () => {
+    const note = { text: 'Kirsche' };
+    const bean = new Bean();
+
+    bean.initializeByObject(legacyEntry({ note }));
+
+    expect(bean.note as unknown).toEqual(note);
+  });
+
   it('sorts such beans by name', () => {
     const entries = [
       legacyEntry({ name: 'Kenia' }),
