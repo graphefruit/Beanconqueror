@@ -105,9 +105,9 @@ export function facetOptions(
 }
 
 /**
- * The one sheet "Sort and filter" of a list (V4 2.2): sort as radio rows,
+ * The one sheet "Sort and filter" of a list: sort as radio rows,
  * below it the order in the words of the sort, the states under "Filter" as
- * boxes with their counts (V5-11 b), values as chips to pick several. A
+ * boxes with their counts, values as chips to pick several. A
  * group of many values is one row naming the picked, which opens its values
  * as boxes on a page of the sheet, searchable from nine on.
  * Nothing changes until its button "Show 7 methods"; × closes without.

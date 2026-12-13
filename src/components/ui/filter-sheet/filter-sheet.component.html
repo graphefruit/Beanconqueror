@@ -66,7 +66,7 @@
       </ion-list>
     </fieldset>
     @if (arranging()) {
-      <!-- The custom sort has no order; it is set on a page of its own (V5 T13). -->
+      <!-- The custom sort has no order; it is set on a page of its own. -->
       <ion-list class="bq-rows order">
         <ion-item lines="full" button detail="true" class="arrange" (click)="close($event.target, true, true)">
           {{ model().arrange?.label }}
