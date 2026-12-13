@@ -41,6 +41,7 @@ import {
 import { DatetimeButtonLabelDirective } from '../../../directive/datetime-button-label.directive';
 import { DatetimeLanguageDirective } from '../../../directive/datetime-language.directive';
 import {
+  customRange,
   resolveQuickRange,
   STATISTIC_RANGE_MODE,
 } from '../../../services/statistic/statistic-date-range';
@@ -120,7 +121,7 @@ export class StatisticRangeSheetComponent {
   protected readonly options = computed(
     (): ChoiceRowsOption<STATISTIC_RANGE_MODE>[] => {
       const texts = this.texts();
-      const now = this.now();
+      const now = this.range.now();
       const first = this.store.since()[this.place()];
       const current = this.range.range();
       return MODES.map((mode) => ({
@@ -160,38 +161,27 @@ export class StatisticRangeSheetComponent {
     });
   }
 
-  private now(): number {
-    return Math.floor(Date.now() / 1000);
-  }
-
   private startOf(): string {
     const current = this.range.range();
     return current.mode === 'CUSTOM' && current.start !== null
       ? moment.unix(current.start).format()
-      : moment().startOf('month').format();
+      : moment.unix(this.range.now()).startOf('month').format();
   }
 
   private endOf(): string {
     const current = this.range.range();
     return current.mode === 'CUSTOM' && current.end !== null
       ? moment.unix(current.end).format()
-      : moment().endOf('day').format();
+      : moment.unix(this.range.now()).endOf('day').format();
   }
 
-  /** The custom period of the two dates, the earlier one first. */
   private custom() {
-    let start = moment(this.customStart()).startOf('day').unix();
-    let end = moment(this.customEnd()).endOf('day').unix();
-    if (start > end) {
-      start = moment(this.customEnd()).startOf('day').unix();
-      end = moment(this.customStart()).endOf('day').unix();
-    }
-    return { mode: 'CUSTOM' as const, start, end };
+    return customRange(this.customStart(), this.customEnd());
   }
 
   protected choose(mode: STATISTIC_RANGE_MODE): void {
     if (mode !== 'CUSTOM') {
-      this.range.set(resolveQuickRange(mode, this.now()));
+      this.range.set(resolveQuickRange(mode, this.range.now()));
       void this.close();
       return;
     }
