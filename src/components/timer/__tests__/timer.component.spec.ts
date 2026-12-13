@@ -142,7 +142,7 @@ describe('TimerComponent', () => {
     settings.brew_milliseconds = true;
     createTimer({ seconds: 30, milliseconds: 250 });
 
-    expect(await fieldText()).toBe('00:30.250');
+    expect(await fieldText()).toBe('0:30.250');
   });
 
   it('does not report its start value as a tick', () => {
@@ -283,7 +283,7 @@ describe('TimerComponent without zone.js', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 1100));
     await fixture.whenStable();
-    expect(fieldText()).toBe('00:01');
+    expect(fieldText()).toBe('0:01');
 
     component.pauseTimer();
     await fixture.whenStable();
@@ -302,6 +302,6 @@ describe('TimerComponent without zone.js', () => {
     expect(ticks).toHaveBeenCalledTimes(1);
     expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(fieldText()).toBe('01:15');
+    expect(fieldText()).toBe('1:15');
   });
 });

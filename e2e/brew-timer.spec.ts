@@ -168,9 +168,10 @@ test.describe(() => {
 
     await saveBrew(page);
     await brewAction(page, 'Details');
-    // Details show the brew time with hours, in the list without sections.
+    // Details show the brew time with hours and keep their leading zeros, in
+    // the list without sections.
     await expect(topDialog(page)).toMatchAriaSnapshot(`
-    - text: "/Time: 00:${total} Bloom Time \\\\/ Pre-infusion: ${bloom}/"
+    - text: "/Time: 00:0${total} Bloom Time \\\\/ Pre-infusion: 0${bloom}/"
   `);
   });
 
@@ -194,7 +195,7 @@ test.describe(() => {
       page.getByRole('button', { name: 'Set first drip time' }),
     ).toHaveCount(0);
     const dripField = brewField(page, 'First drip time');
-    await expect(dripField).toHaveValue(/^00:(0[1-9]|[1-5]\d)$/);
+    await expect(dripField).toHaveValue(/^0:(0[1-9]|[1-5]\d)$/);
     const drip = await dripField.inputValue();
 
     await tick(page, 22);
@@ -215,7 +216,7 @@ test.describe(() => {
     // Its mark in the graph is a button that opens the time input.
     await page
       .getByRole('button', {
-        name: `First drip time ${Number(drip.slice(0, 2))}:${drip.slice(3)}, change`,
+        name: `First drip time ${drip}, change`,
       })
       .focus();
     await page.keyboard.press('Enter');
@@ -351,7 +352,7 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue(shown);
     await saveBrew(page);
 
-    const [, secondsShown, millisShown] = /^00:(\d\d)\.(\d{3})$/.exec(shown)!;
+    const [, secondsShown, millisShown] = /^0:(\d\d)\.(\d{3})$/.exec(shown)!;
     await expect
       .poll(async () =>
         (await storedBrews(page)).map((brew) => [
