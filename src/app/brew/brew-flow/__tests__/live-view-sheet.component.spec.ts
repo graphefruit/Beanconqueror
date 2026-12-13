@@ -45,8 +45,20 @@ describe('LiveViewSheetComponent', () => {
 
   beforeEach(() => {
     curves = signal([
-      { key: 'weight', name: 'Weight', color: '#111', visible: true },
-      { key: 'pressure', name: 'Pressure', color: '#222', visible: false },
+      {
+        key: 'weight',
+        name: 'Weight',
+        color: '#111',
+        visible: true,
+        custom: false,
+      },
+      {
+        key: 'pressure',
+        name: 'Pressure',
+        color: '#222',
+        visible: false,
+        custom: false,
+      },
     ]);
     camera = signal(undefined);
     toggleCurve = jasmine.createSpy('toggleCurve');

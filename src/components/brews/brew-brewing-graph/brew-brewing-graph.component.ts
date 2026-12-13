@@ -173,6 +173,7 @@ import { CoveredText } from './covered-text';
 import {
   awaitedLiveSeries,
   initiallyHidden,
+  liveCurves,
   liveSeriesId,
   liveSeriesState,
   liveViewport,
@@ -629,7 +630,23 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const machine = this.brewComponent?.preparationDeviceSection?.()?.machine();
     return machine?.connected ? machine.type : undefined;
   });
-  private readonly customMetricsKeys = signal<readonly string[]>([]);
+  /**
+   * The chips above the graph: the series the connected devices deliver and
+   * the recorded custom metrics.
+   */
+  public readonly liveChips = computed(() =>
+    liveCurves(
+      this.seriesState(),
+      awaitedLiveSeries({
+        scale: this.scaleShown(),
+        scaleTwoWeights: this.scaleTwoWeights(),
+        pressure: this.pressureShown(),
+        temperature: this.temperatureShown(),
+        machine: this.connectedMachine(),
+        style: this.brewComponent?.style(),
+      }),
+    ),
+  );
   public get uiSmartScaleConnected(): boolean {
     return this.scaleShown();
   }
@@ -651,12 +668,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public get uiSmartScaleConnectedSupportsTwoWeights(): boolean {
     return this.scaleTwoWeights();
   }
-  public get uiCustomMetricsKeys(): readonly string[] {
-    return this.customMetricsKeys();
-  }
-
   private setUIParams(): void {
-    this.customMetricsKeys.set(this.getCustomTraceKeys());
     this.awaitedSeries = awaitedLiveSeries({
       scale: this.scaleShown(),
       scaleTwoWeights: this.scaleTwoWeights(),
@@ -916,14 +928,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.renderers().forEach((renderer) => renderer.setVisible(id, visible));
   }
 
-  /** Keys of the custom metrics of the recorded brew. */
-  public getCustomTraceKeys(): string[] {
-    return this.liveBuffer
-      .seriesIds()
-      .filter(isCustomId)
-      .map((id) => id.slice('custom:'.length));
-  }
-
   /** Shows a shot imported from a machine in place of what was recorded. */
   public showShot(flow: BrewFlow): void {
     this.flow_profile_raw = flow;
@@ -980,7 +984,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
     this.seriesDefs.set(defs);
     this.hiddenSeries.set(hidden);
-    this.customMetricsKeys.set(this.getCustomTraceKeys());
     this.showSeries();
   }
 

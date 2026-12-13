@@ -265,8 +265,6 @@ describe('BrewBrewingGraphComponent marks', () => {
       pressureShown: signal(false),
       temperatureShown: signal(false),
       connectedMachine: signal(undefined),
-      customMetricsKeys: signal([]),
-      getCustomTraceKeys: () => [],
       renderer: { setAwaited: () => undefined },
       maximizedRenderer: null,
     });

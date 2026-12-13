@@ -108,18 +108,21 @@ describe('liveCurves', () => {
         name: 't(BREW_PRESSURE_FLOW)',
         color: DEFAULT_GRAPH_COLORS.pressure.active.light,
         visible: true,
+        custom: false,
       },
       {
         key: 'temperature',
         name: 't(BREW_TEMPERATURE_REALTIME)',
         color: DEFAULT_GRAPH_COLORS.temperature.active.light,
         visible: true,
+        custom: false,
       },
       {
         key: 'waterDispensed',
         name: 't(BREW_FLOW_WATER_DISPENSED_VOLUME)',
         color: DEFAULT_GRAPH_COLORS.waterDispensed.active.light,
         visible: true,
+        custom: false,
       },
     ]);
   });
@@ -180,20 +183,47 @@ describe('liveCurves', () => {
         name: 't(BREW_FLOW_WEIGHT)',
         color: DEFAULT_GRAPH_COLORS.weight.active.light,
         visible: true,
+        custom: false,
       },
       {
         key: 'waterDispensed',
         name: 't(BREW_FLOW_WATER_DISPENSED_VOLUME)',
         color: DEFAULT_GRAPH_COLORS.waterDispensed.active.light,
         visible: true,
+        custom: false,
       },
-      { key: 'boiler', name: 't(boiler)', color: '#010101', visible: true },
+      {
+        key: 'boiler',
+        name: 't(boiler)',
+        color: '#010101',
+        visible: true,
+        custom: true,
+      },
       {
         key: 'waterDispensed',
         name: 't(waterDispensed)',
         color: '#010101',
         visible: false,
+        custom: true,
       },
+    ]);
+  });
+
+  it('keeps only the delivered fixed series, and every custom metric', () => {
+    const state = liveSeriesState(
+      [
+        ...fixed('live', 'weight', 'pressure', 'waterDispensed'),
+        custom('live', 'waterDispensed'),
+      ],
+      new Set(),
+      false,
+    );
+
+    const list = liveCurves(state, new Set<SeriesId>(['pressure']));
+
+    expect(list.map(({ key, custom }) => ({ key, custom }))).toEqual([
+      { key: 'pressure', custom: false },
+      { key: 'waterDispensed', custom: true },
     ]);
   });
 

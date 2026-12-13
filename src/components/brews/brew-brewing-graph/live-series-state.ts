@@ -86,20 +86,33 @@ export interface LiveCurve {
   readonly name: string;
   readonly color: string | undefined;
   readonly visible: boolean;
+  /** A custom metric, which may share its key with a fixed series. */
+  readonly custom: boolean;
 }
 
-/** The curves the graph has chips for, the fixed series before the custom metrics. */
-export function liveCurves(state: LiveSeriesState): LiveCurve[] {
-  const fixed = Object.keys(LIVE_SERIES_IDS).map(
-    (key) => [key, state[key as ToggleKey]] as const,
+/**
+ * The curves the graph has chips for, the fixed series before the custom
+ * metrics. With `delivered`, only the fixed series in it, e.g. those of the
+ * connected devices.
+ */
+export function liveCurves(
+  state: LiveSeriesState,
+  delivered?: ReadonlySet<SeriesId>,
+): LiveCurve[] {
+  const fixed = Object.entries(LIVE_SERIES_IDS)
+    .filter(([, id]) => !delivered || delivered.has(id))
+    .map(([key]) => [key, state[key as ToggleKey], false] as const);
+  const custom = Object.entries(state.custom).map(
+    ([key, chip]) => [key, chip, true] as const,
   );
-  return [...fixed, ...Object.entries(state.custom)]
+  return [...fixed, ...custom]
     .filter(([, chip]) => !!chip?.name)
-    .map(([key, chip]) => ({
+    .map(([key, chip, isCustom]) => ({
       key,
       name: chip.name,
       color: chip.color,
       visible: chip.visible,
+      custom: isCustom,
     }));
 }
 
