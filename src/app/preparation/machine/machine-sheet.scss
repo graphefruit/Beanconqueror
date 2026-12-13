@@ -1,0 +1,27 @@
+@use 'machine' as *;
+
+ion-content {
+  --padding-top: var(--bq-space-2);
+  --padding-bottom: var(--bq-space-4);
+}
+
+app-lag-card {
+  margin: 0 var(--bq-gutter);
+}
+
+.stepper {
+  padding: var(--bq-space-1) var(--bq-card-pad) var(--bq-space-3);
+}
+
+// The grabber of a sheet gets its own 12 above the head (as the profile
+// sheets, sr-sheet.scss), so it never runs through the title; on the
+// surface of the sheet, which is one tone up to its edge.
+:host-context(ion-modal.modal-sheet) ion-header {
+  padding-top: var(--bq-space-3);
+  background: var(--bq-surface-sheet);
+}
+
+// The foot is part of the sheet, not a band of the page below it.
+.m-foot {
+  background: var(--bq-surface-sheet);
+}

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Settings } from '../../../../classes/settings/settings';
 import { BEAN_SORT_AFTER } from '../../../../enums/beans/beanSortAfter';
@@ -27,8 +27,9 @@ describe('BeanSortComponent', () => {
     settings = signal(new Settings());
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [BeanSortComponent, TranslateModule.forRoot()],
+      imports: [BeanSortComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: SettingsStore, useValue: { settings } },
         { provide: ModalController, useValue: { dismiss } },

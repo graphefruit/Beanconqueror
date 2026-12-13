@@ -5,7 +5,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
@@ -34,8 +34,9 @@ describe('BeanSortInformationComponent', () => {
     storedBeans = signal([]);
 
     await TestBed.configureTestingModule({
-      imports: [BeanSortInformationComponent, TranslateModule.forRoot()],
+      imports: [BeanSortInformationComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: SettingsStore, useValue: { settings: () => settings } },
         { provide: BeanStore, useValue: { entries: storedBeans } },

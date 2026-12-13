@@ -140,6 +140,8 @@
 	<string>The app needs photo library access, so that you can choose from already taken pictures from coffee beans, coffee bags, your own coffee brews etc. This pictures are stored inside the app.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>The app needs photo library access, so that you can choose from already taken pictures from coffee beans, coffee bags, your own coffee brews etc. This pictures are stored inside the app.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>BeanConqueror searches your Wi-Fi for your espresso machine, for example a Sanremo YOU, and talks to it there. Nothing leaves your network.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Location is used when enabled in settings, default off. Used for track your location where you brewed your coffee.</string>
 	<key>NFCReaderUsageDescription</key>

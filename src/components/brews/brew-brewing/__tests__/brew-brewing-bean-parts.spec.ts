@@ -52,6 +52,7 @@ describe('BrewBrewingComponent with several beans', () => {
       modalController: {},
       bleManager: { getScale: () => scale },
       destroyRef: TestBed.inject(DestroyRef),
+      graph: () => undefined,
       beanScaleTakes: {
         grind_weight: NO_SCALE_TAKES,
         bean_weight_in: NO_SCALE_TAKES,
@@ -293,7 +294,7 @@ describe('BrewBrewingComponent with several beans', () => {
         settings,
         getPreparation: () => ({ use_custom_parameters: false }),
         uiPreparationStorage: { getByUUID: () => undefined },
-        uiMillStorage: { getByUUID: () => undefined },
+        millStore: { entries: () => [] },
         uiBeanStorage: {
           getByUUID: (_uuid: string) => beans[_uuid],
         },

@@ -35,10 +35,6 @@ describe('BrewBrewingPreparationDeviceComponent - storing the machine settings',
       name: 'a learnt lag time',
       change: (device) => device.setResidualLagTimeByProgram(2, 1.4),
     },
-    {
-      name: 'the shown hint of the barista mode',
-      change: (device) => device.setBaristaHintHasBeenShown(),
-    },
   ];
 
   beforeEach(() => {

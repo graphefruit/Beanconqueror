@@ -5,7 +5,7 @@ import { ModalController } from '@ionic/angular';
 import {
   ChoiceOption,
   ChoiceSheetComponent,
-  CHOSEN_ROLE,
+  openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { STEPPER_VALUE_KEY } from '../../../components/ui/stepper/stepper.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
@@ -26,20 +26,12 @@ export type OpenChoice = <T>(
 export function openChoice(): OpenChoice {
   const modalCtrl = inject(ModalController);
   const tabletLayout = inject(TabletLayoutService);
-  return async (title, options, value) => {
-    const modal = await modalCtrl.create({
-      component: ChoiceSheetComponent,
-      cssClass: 'bq-sheet',
-      ...(tabletLayout.tablet()
-        ? {}
-        : { breakpoints: [0, 1], initialBreakpoint: 1 }),
-      componentProps: { title, options, value },
+  return (title, options, value) =>
+    openChosen(modalCtrl, tabletLayout.tablet(), ChoiceSheetComponent, {
+      title,
+      options,
+      value,
     });
-    await modal.present();
-    const { data, role } =
-      await modal.onWillDismiss<(typeof options)[number]['value']>();
-    return role === CHOSEN_ROLE ? data : undefined;
-  };
 }
 
 /**

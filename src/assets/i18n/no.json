@@ -155,7 +155,6 @@
     "BREW_DATA_BEAN_WEIGHT_IN": "Bønner vekt (g)",
     "BREW_DATA_VESSEL": "Beholder",
     "BREW_DATA_VESSEL_WEIGHT": "Beholderens vekt",
-    "BREW_DATA_VESSEL_NAME": "Beholdernavn",
     "BREW_DATA_FLAVOR": "Smak",
     "BREW_DATA_FLOW_PROFILE": "Strøm",
     "NOT_FOUND": "Ikke funnet",
@@ -175,7 +174,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Slette grønne bønner? Alle tilknyttede brente bønner, samt brygg vil bli slettet!",
     "DELETE_MILL_QUESTION": "Slette kvern? Alle tilknyttede brygg vil også bli slettet!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Slette bryggemetode? Alle tilknyttede brygg vil også bli slettet!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Slette bryggeutstyr? Alle tilknyttede brygg med dette bryggeutstyret vil bli oppdatert.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Appen kunne ikke starte riktig på grunn av manglende filsystem",
     "CARE": "Forsiktig",
     "ERROR_OCCURED": "Det oppsto en feil",
@@ -204,13 +202,9 @@
     "PAGE_MILL_INFORMATION_BREWS_DONE": "Brygg med denne kvernen",
     "PAGE_MILL_INFORMATION_GRIND_WEIGHT": "Vekt av bønner konsumert",
     "PAGE_HELPER_WATER_HARDNESS": "Vannhardhet",
-    "PAGE_HELPER_WATER_HARDNESS_CA_CONTENTS": "Kalsiuminnhold mg\/l",
-    "PAGE_HELPER_WATER_HARDNESS_MG_CONTENTS": "Magnesiuminnhold mg\/l",
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "Tysk hardhetsgrad",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "Total hardhet",
     "PAGE_HELPER_BREW_RATIO": "Bryggeforhold",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "Kvernet kaffe (gr)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "Væske (gr\/ml)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "Utregnet bryggeforhold",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "Vis arkiverte brygg",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "Vis arkiverte bønner",
@@ -241,8 +235,6 @@
     "CUPPING_SCORE_TOOLTIP": "100-95 = forbløffende, 90-94 = enestående, 85-89 = veldig bra, 80-84 = bra, 75-79 = grei, 70-74 = dårlig",
     "DETAIL_BREW": "Detaljer om brygg",
     "DETAIL_BEAN": "Detaljer om bønner",
-    "DETAIL_MILL": "Detaljer om kvern",
-    "DETAIL_PREPARATION": "Detaljer om bryggemetoder",
     "EDIT_BREW": "Rediger brygg",
     "ADD_BEAN": "Legg til bønner",
     "EDIT_BEAN": "Rediger bønner",
@@ -869,7 +861,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Ukjent",
-    "SMART_SCALE_LOG": "Aktiver loggfiler for smart-vekt (kun for feilsøking)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Bryggeutstyr redigert",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bluetooth-vekt",
     "PAGE_SETTINGS_TAB_GENERAL": "Generelt",
@@ -880,7 +871,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "Listevisningsparametre",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "Listevisningsparametre",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Bestem hvilke parametre som skal vises på infoflisene i listevisningen",
-    "BREW_DATA_VESSEL_NAME_WEIGHT": "Beholdernavn\/vekt",
     "IGNORE_ANOMALY_VALUES": "Ingorer avviksverdier",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "For eksempel: Rører i en kopp stående på vekten",
     "TOAST_BEAN_FAVOURITE_ADDED": "Favoritt lagt til",
@@ -892,7 +882,6 @@
     "UNARCHIVE": "Gjenopprett",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "Vis arkiverte brygg i oversiktspanelet",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "Skal arkiverte brygg vises på startsiden?",
-    "COPY": "Kopiere",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "Bryggemetode ble kopiert",
     "PREPARATION_TYPE_CAFEC_FLOWER": "Cafec Flower",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "December Dripper",
@@ -913,7 +902,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Vis grafer for espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Trykkenhet",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Temperaturenhet",
-    "PRESSURE_LOG": "Aktiver loggfiler for trykkenhet",
     "PRESSURE_THRESHOLD_ACTIVE": "Start tidtaker med forhåndsdefinert trykk",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Millisekunder?",
@@ -1007,12 +995,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "URL",
-        "CHOOSE_DEVICE": "Velg enhet",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Tilkoblingen kunne ikke opprettes til maskinen",
-            "SUCCESFULLY": "Tilkoblingen til maskinen var vellykket"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia-maskin",
             "PRESS_START_SCRIPT": "Start skript ved start",
@@ -1030,8 +1012,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Brygg etter vekt er aktiv"
         },
         "API_VERSION": "API-versjon",
-        "RESIDUAL_LAG_TIME": "Gjenværende forsinkelsestid",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Still inn tiden for å matche gjenværende vann. Med et bunnløst portafilter trenger du kortere tid enn portafilter med tut. Jo langsommere vekten din rapporterer vekten, jo mer tid trenger du.",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous-maskin",
             "NO_PROFILE": "Ingen profil",
@@ -1062,8 +1042,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Angi målvekt for brygging i gram",
             "LAST_SHOT": "Siste brygg",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode fungerer bare med en tilkoblet vekt, vennligst koble til en",
-            "WE_COULD_NOT_CONNECT": "Vi kunne ikke koble til maskinen",
-            "BREW_BY_WEIGHT_HINT": "Det programmerte volumet i ml må være høyere enn målvekten i gram for at brygget skal stoppe ved den angitte vekten. Hvis dette ikke er tilfellet, vennligst juster volumet i ml."
+            "WE_COULD_NOT_CONNECT": "Vi kunne ikke koble til maskinen"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"
@@ -1083,18 +1062,11 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate-maskin",
-            "LATEST_SHOTS": "Siste brygg",
-            "LATEST_SHOTS_DESCRIPTION": "Velg hvor mange av de nyeste bryggene som skal lastes inn fra GaggiMate til importveiviser.",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Listen over nylige brygg er ikke tilgjengelig. Sjekk firmware-versjonen til GaggiMate-en din.",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Ingen brygg tilgjengelig",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Ingen brygg tilgjengelig på grunn av mulig versjonsavvik. Maksimal støttet filversjon: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Kunne ikke opprette tilkobling til GaggiMate. Sjekk nettverkstilkoblingen din, URL-en i innstillingene for «enhetstilkobling» og GaggiMate-firmwareversjonen.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Dette brygget er allerede importert. Vil du importere det på nytt?",
-            "CONFIRM_DUPLICATE_IMPORT": "Bekreft om et allerede importert brygg skal importeres på nytt",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Dette bryggets bønner mangler. Vil du legge det til?",
-            "CONFIRM_BEAN_ADD": "Spør om manglende bønner bør legges til",
-            "USE_TARGET_TEMPERATURE": "Importer måltemperaturen for profilen i stedet for det målte gjennomsnittet",
-            "WRITE_BACK_NOTES": "Når du lagrer et importert brygg, legg til en vurdering, dose, kvernegrad, bønner og merknader til brygget på GaggiMate hvis de er tomme der.",
             "WRITE_BACK_NOTES_SUCCESS": "Bryggenotatene på GaggiMate er oppdatert",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate er ikke tilgjengelig. Brygget ditt ble lagret, men bryggenotatene på GaggiMate ble ikke oppdatert.",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Dette brygget finnes ikke lenger på GaggiMate, bryggenotatene ble ikke oppdatert.",
@@ -1120,7 +1092,6 @@
             "LOCATION": "For å finne temperaturenheter trenger appen tilgang til plasseringen.",
             "BLUETOOTH": "For å finne temperaturenheter trenger appen tilgang til Bluetooth"
         },
-        "LOG": "Aktiver loggfiler for temperaturenhet",
         "THRESHOLD_ACTIVE": "Start tidtaking med forhåndsdefinert temperatur"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Koble til temperaturenhet på nytt",
@@ -1153,7 +1124,6 @@
             "LOCATION": "For å finne refraktometerenheter trenger appen tilgang til plasseringen.",
             "BLUETOOTH": "For å finne refraktometerenheter trenger appen tilgang til Bluetooth."
         },
-        "LOG": "Aktivér loggfiler for refraktometerenheten",
         "READ_END": "Test ferdig - resultat mottatt",
         "TEST_TYPE": "Testtype",
         "TEST_TYPES": {
@@ -1349,7 +1319,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Oppbevart i",
     "BEAN_DATA_FROZEN_NOTE": "Nedfrysingsmerknader",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Når du aktiverer dette, vil grafen være ett sekund på etterskudd",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Lagre maskinloggene når brygget lagres",
     "IMPORT_SHOT_FROM_METICULOUS": "Importér et brygg",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Opplasting av Excel-arket er fullført og importert til ny(e) bønneoppføring(er). God brygging!",
     "IMPORT_UNSUCCESSFULLY": "Importen feilet",
@@ -1552,8 +1521,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "Slovakisk",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "Japansk",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "Russisk",
-    "MILL_HAS_ADJUSTABLE_SPEED": "Har justerbar hastighet",
-    "MILL_HAS_TIMER": "Har timer",
     "PREPARATION_SORT_NAME": "Navn på bryggemetode",
     "PREPARATION_SORT_TYPE": "Bryggemetode",
     "SCAN_BEAN_QR": "Skann QR-kode",
@@ -1571,7 +1538,6 @@
     "AI_IMPORT_PHOTO": "Bilde",
     "AI_IMPORT_NOT_AVAILABLE": "KI-import er ikke tilgjengelig",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "KI-basert import er bare tilgjengelig på mobile enheter.",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "KI-basert import er for øyeblikket bare tilgjengelig på iOS-enheter med Apple Intelligence aktivert. Android-støtte kan legges til i en fremtidig oppdatering.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "KI-basert import krever Apple Intelligence, som er tilgjengelig på iOS 18.1+-enheter. Slik aktiverer du Apple Intelligence:\n\n1. Gå til Innstillinger\n2. Trykk på «Apple Intelligence og Siri»\n3. Aktiver Apple Intelligence\n4. Vent til nedlastingen er fullført\n\nEtter aktivering returner hit for å aktivere KI-basert bønneimport.",
     "AI_IMPORT_ERROR": "Det oppsto en feil under KI-importen. Prøv på nytt.",
     "AI_IMPORT_STEP_CAPTURING": "Tar bilde...",

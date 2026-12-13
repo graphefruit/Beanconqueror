@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "description": "Payload bytes to the two checksum bytes of a frame.",
+  "cases": [
+    {
+      "name": "heartbeat",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "02 00",
+      "checksum": "02 00"
+    },
+    {
+      "name": "identify",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "30 31 32 33 34 35 36 37 38 39 30 31 32 33 34",
+      "checksum": "9A 6D"
+    },
+    {
+      "name": "notification_request",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "09 00 01 01 02 02 05 03 04",
+      "checksum": "15 06"
+    },
+    {
+      "name": "tare",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "00",
+      "checksum": "00 00"
+    },
+    {
+      "name": "timer_stop",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "00 02",
+      "checksum": "00 02"
+    },
+    {
+      "name": "event_message",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "0D 05 1A 00 00 00 01 0C 07 00 00 00 00",
+      "checksum": "2F 11"
+    },
+    {
+      "name": "status_message",
+      "source": "capture",
+      "device": "Onyx, firmware 1.0.5",
+      "payload": "17 64 01 04 01 01 00 00 01 00 05 01 01 01 01 01 01 01 01 01 00 03 01",
+      "checksum": "24 71"
+    },
+    {
+      "name": "empty_payload",
+      "source": "derived",
+      "payload": "",
+      "checksum": "00 00"
+    },
+    {
+      "name": "single_byte",
+      "source": "derived",
+      "payload": "7F",
+      "checksum": "7F 00"
+    },
+    {
+      "name": "sums_wrap_modulo_256",
+      "source": "derived",
+      "payload": "FF FF FF FF",
+      "checksum": "FE FE"
+    }
+  ]
+}

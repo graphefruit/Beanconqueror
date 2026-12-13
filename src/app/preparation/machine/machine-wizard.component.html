@@ -1,0 +1,259 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    <ion-buttons slot="start">
+      @if (stepNumber() === 1) {
+        <ion-button
+          [attr.aria-label]="'PREPARATION_MACHINE_WIZARD_CLOSE' | translate"
+          (click)="back()"
+        >
+          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+        </ion-button>
+      } @else {
+        <ion-button [attr.aria-label]="'BACK' | translate" (click)="back()">
+          <ion-icon
+            slot="icon-only"
+            name="chevron-back-outline"
+            [flipRtl]="true"
+            aria-hidden="true"
+          />
+        </ion-button>
+      }
+    </ion-buttons>
+    <ion-title>
+      <h1 #heading tabindex="-1">
+        {{ 'PREPARATION_MACHINE_WIZARD_TITLE' | translate }}
+      </h1>
+    </ion-title>
+    <span slot="end" class="counter">{{
+      'PREPARATION_MACHINE_WIZARD_STEP'
+        | translate: { step: stepNumber(), count: steps().length }
+    }}</span>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  @switch (step()) {
+    @case ('choose') {
+      <!-- A press goes on (K9), so the rows are buttons, not radios: arrow
+           keys and a screen reader move over them without leaving the step. -->
+      <ul
+        class="m-card first choices"
+        [attr.aria-label]="'PREPARATION_MACHINE_ROLE' | translate"
+      >
+        @for (choice of choices(); track choice.type) {
+          <li>
+            <button
+              type="button"
+              class="m-row radio"
+              [attr.aria-current]="machine() === choice.type ? 'true' : null"
+              (click)="choose(choice.type)"
+            >
+              <span class="m-texts">
+                <span class="m-plain">{{ choice.nameKey | translate }}</span>
+                <span class="m-value">{{ choice.linkKey | translate }}</span>
+                <span class="visually-hidden"
+                  >, {{ 'PREPARATION_MACHINE_NEXT_STEP' | translate }}</span
+                >
+              </span>
+              <span
+                class="mark"
+                [class.on]="machine() === choice.type"
+                aria-hidden="true"
+              ></span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    @case ('connect') {
+      @if (bluetooth()) {
+        <div class="nearby">
+          <h2 class="bq-section-title">
+            {{ 'PREPARATION_MACHINE_NEARBY' | translate }}
+          </h2>
+          <button
+            type="button"
+            class="m-text"
+            [attr.aria-disabled]="searching()"
+            (click)="startSearch()"
+          >
+            {{
+              (searching()
+                ? 'PREPARATION_MACHINE_SEARCHING'
+                : 'PREPARATION_MACHINE_SEARCH_AGAIN'
+              ) | translate
+            }}
+          </button>
+        </div>
+        @if (searching()) {
+          <p class="m-intro status" role="status">
+            <ion-spinner name="crescent" aria-hidden="true" />
+            {{ 'PREPARATION_MACHINE_SEARCHING' | translate }}
+          </p>
+        }
+        @if (found().length > 0) {
+          <ul
+            class="m-card choices"
+            [attr.aria-label]="'PREPARATION_MACHINE_FOUND_GROUP' | translate"
+          >
+            @for (device of found(); track device.id) {
+              <li>
+                <button type="button" class="m-row radio" (click)="pick(device)">
+                  <span class="symbol" aria-hidden="true">
+                    <ion-icon name="bluetooth-outline" />
+                  </span>
+                  <span class="m-texts">
+                    <span class="m-plain">{{ device.name || device.id }}</span>
+                    <span class="m-value">{{ machineName() | translate }}</span>
+                    <span class="visually-hidden"
+                      >, {{ 'PREPARATION_MACHINE_NEXT_STEP' | translate }}</span
+                    >
+                  </span>
+                  <span class="mark" aria-hidden="true"></span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        @switch (problem()) {
+          @case ('bluetooth-off') {
+            <app-machine-problem
+              [title]="'PREPARATION_MACHINE_ERROR_BLUETOOTH_OFF_TITLE' | translate"
+              [text]="'PREPARATION_MACHINE_ERROR_BLUETOOTH_OFF_TEXT' | translate"
+              [action]="'PREPARATION_MACHINE_SEARCH_AGAIN' | translate"
+              (act)="startSearch()"
+            />
+          }
+          @case ('permission') {
+            <app-machine-problem
+              [title]="'PREPARATION_MACHINE_ERROR_PERMISSION_TITLE' | translate"
+              [text]="'PREPARATION_MACHINE_ERROR_PERMISSION_TEXT' | translate"
+              [action]="'PREPARATION_MACHINE_ALLOW_ACCESS' | translate"
+              (act)="startSearch()"
+            />
+          }
+          @case ('nothing') {
+            <app-machine-problem
+              [title]="'PREPARATION_MACHINE_ERROR_NOTHING_TITLE' | translate"
+              [items]="[
+                'PREPARATION_MACHINE_ERROR_NOTHING_ON' | translate,
+                'PREPARATION_MACHINE_ERROR_NOTHING_NEAR' | translate,
+                'PREPARATION_MACHINE_ERROR_NOTHING_OTHER_APP' | translate,
+              ]"
+              [action]="'PREPARATION_MACHINE_SEARCH_AGAIN' | translate"
+              (act)="startSearch()"
+            />
+          }
+        }
+      } @else if (sanremo()) {
+        <app-sanremo-wifi-search
+          [preparation]="preparation()"
+          [connection]="draft()"
+          [address]="keptAddress()"
+          (taken)="taken($event)"
+        />
+      } @else {
+        <app-machine-address
+          class="first"
+          [preparation]="preparation()"
+          [connection]="draft()"
+          [address]="keptAddress()"
+          (taken)="taken($event)"
+        />
+      }
+    }
+    @case ('done') {
+      @if (sanremo()) {
+        <div class="m-row connected bare first" role="status">
+          <ion-icon name="checkmark-outline" aria-hidden="true" />
+          <span class="m-texts">
+            <h2>{{ sanremoTexts().connected }}</h2>
+            <span class="m-value">{{ sanremoTexts().line }}</span>
+          </span>
+        </div>
+        @if (sanremoInfo()) {
+          <app-sanremo-firmware
+            [choice]="firmware()"
+            [state]="firmwareState()"
+            [standardLine]="sanremoTexts().standard"
+            [detail]="'SANREMO_MACHINE_SUGGESTED' | translate"
+            [checking]="reading()"
+            (chose)="firmware.set($event)"
+            (recheck)="readSanremo()"
+          />
+          <p class="m-intro">
+            {{ 'SANREMO_MACHINE_FIRMWARE_LATER' | translate }}
+          </p>
+        } @else {
+          <p class="m-intro" role="status">
+            {{ 'SANREMO_MACHINE_READING' | translate }}
+          </p>
+        }
+      } @else {
+        <div class="m-card first">
+          <div class="m-row connected" role="status">
+            <ion-icon name="checkmark-outline" aria-hidden="true" />
+            <h2>
+              {{
+                'PREPARATION_MACHINE_CONNECTED'
+                  | translate: { name: machineName() | translate }
+              }}
+            </h2>
+          </div>
+        </div>
+      }
+      @if (!importOnly()) {
+        <h2 class="bq-section-title">
+          {{ 'PREPARATION_MACHINE_TURN_ON_FOR' | translate }}
+        </h2>
+        <div class="m-card">
+          @for (row of settingRows(); track row.key) {
+            <div class="m-row">
+              <ion-toggle
+                labelPlacement="start"
+                justify="space-between"
+                [checked]="row.on"
+                (ionChange)="toggle(row.key, $event.detail.checked)"
+              >
+                <span class="m-plain">{{ row.label | translate }}</span>
+              </ion-toggle>
+            </div>
+          }
+        </div>
+        <p class="m-intro">
+          {{ 'PREPARATION_MACHINE_ALL_METHODS' | translate }}
+        </p>
+      }
+    }
+  }
+</ion-content>
+
+@if (step() === 'done') {
+  <ion-footer class="m-foot ion-no-border">
+    <button type="button" class="m-primary" (click)="done()">
+      {{ 'PREPARATION_MACHINE_DONE' | translate }}
+    </button>
+  </ion-footer>
+} @else if (step() === 'connect' && sanremo()) {
+  <ion-footer class="m-foot ion-no-border">
+    <button
+      type="button"
+      class="m-primary"
+      [attr.aria-disabled]="wifiSearch()?.busy()"
+      (click)="wifiSearch()?.act()"
+    >
+      {{ (wifiSearch()?.primary() ?? 'PREPARATION_MACHINE_CHECK') | translate }}
+    </button>
+  </ion-footer>
+} @else if (step() === 'connect' && !bluetooth()) {
+  <ion-footer class="m-foot ion-no-border">
+    <button
+      type="button"
+      class="m-primary"
+      [attr.aria-disabled]="address()?.checking()"
+      (click)="address()?.check()"
+    >
+      {{ 'PREPARATION_MACHINE_CHECK' | translate }}
+    </button>
+  </ion-footer>
+}

@@ -6,6 +6,7 @@ import {
   choose,
   moveSlider,
   openSettings,
+  openWebhookPage,
   SETTINGS_GROUPS,
   settingSwitch,
   startOnSettings,
@@ -51,7 +52,6 @@ const SECTIONS: Record<SettingsGroup, string[]> = {
     'What leaves the device',
     'Visualizer',
     'AI Bean Import',
-    'Brew by Weight Webhook',
     'Stays on the device',
   ],
   'Info & help': ['Help', 'App', 'Legal'],
@@ -306,7 +306,9 @@ test('Visualizer and webhook fields are stored as typed and kept after a restart
   );
   await textField(page, 'Username').fill('barista');
   await textField(page, 'Password').fill('secret');
+  await textField(page, 'Password').blur();
 
+  await openWebhookPage(page);
   await switchOn(
     settingSwitch(page, 'Enable webhook on target weight reached'),
   );
@@ -335,6 +337,10 @@ test('Visualizer and webhook fields are stored as typed and kept after a restart
   await restart(page, 'Privacy & connections');
   await expect(textField(page, 'Username')).toHaveValue('barista');
   await expect(textField(page, 'Password')).toHaveValue('secret');
+  await expect(
+    page.getByRole('button', { name: /^Brew by Weight Webhook On/ }),
+  ).toBeVisible();
+  await openWebhookPage(page);
   await expect(textField(page, 'Webhook URL')).toHaveValue(relay);
   await expect(
     page.getByRole('button', {
@@ -342,6 +348,45 @@ test('Visualizer and webhook fields are stored as typed and kept after a restart
       exact: true,
     }),
   ).toBeVisible();
+});
+
+test('the webhook page sets the stop at weight and resets the learned lag', async ({
+  page,
+}) => {
+  await startOnSettings(
+    page,
+    (settings) => {
+      const webhook = settings.brew_by_weight_webhook as StoredSettings;
+      webhook.active = true;
+      webhook.predictiveMode = true;
+      webhook.learnedLagTime = 0.65;
+    },
+    'Privacy & connections',
+  );
+  await openWebhookPage(page);
+  await expect
+    .poll(() => headingOutline(page))
+    .toEqual([
+      { level: 1, name: 'Brew by Weight Webhook' },
+      { level: 2, name: 'Connection' },
+      { level: 2, name: 'Stop at weight' },
+      { level: 3, name: expect.stringMatching(/^Lag 0\.65\s+s$/) },
+    ]);
+
+  await page
+    .getByRole('button', { name: 'Default target weight (g): off, increase' })
+    .click();
+  await expect
+    .poll(() => stored(page, ['brew_by_weight_webhook.defaultTargetWeight']))
+    .toEqual({ 'brew_by_weight_webhook.defaultTargetWeight': 36 });
+
+  await page.getByRole('button', { name: /^Reset to 0\.50\s+s$/ }).click();
+  await expect(
+    page.getByRole('heading', { name: /^Lag 0\.50\s+s$/ }),
+  ).toBeVisible();
+  await expect
+    .poll(() => stored(page, ['brew_by_weight_webhook.learnedLagTime']))
+    .toEqual({ 'brew_by_weight_webhook.learnedLagTime': 0.5 });
 });
 
 test('a chosen AI provider asks for its key and model, which are stored', async ({

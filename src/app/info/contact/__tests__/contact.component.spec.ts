@@ -8,7 +8,7 @@ import { NavController, Platform } from '@ionic/angular';
 
 import { AppLauncher } from '@capacitor/app-launcher';
 import { AppLauncherWeb } from '@capacitor/app-launcher/dist/esm/web';
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { ShareService } from '../../../../services/shareService/share-service.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -34,8 +34,9 @@ describe('ContactComponent', () => {
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     trackEvent = jasmine.createSpy('trackEvent');
     TestBed.configureTestingModule({
-      imports: [ContactComponent, TranslateModule.forRoot()],
+      imports: [ContactComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: NavController, useValue: {} },
         { provide: ShareService, useValue: { shareLogs } },

@@ -1,4 +1,4 @@
-import { numberText, stepDecimals } from '../number-text';
+import { numberText, stepDecimals, typedNumberText } from '../number-text';
 
 describe('numberText', () => {
   it('shows the decimal sign and grouping of the app language', () => {
@@ -29,5 +29,22 @@ describe('stepDecimals', () => {
     expect(stepDecimals(0.5)).toBe(1);
     expect(stepDecimals(0.05)).toBe(2);
     expect(stepDecimals(0.25)).toBe(2);
+  });
+});
+
+describe('typedNumberText', () => {
+  it('shows a typed number with the decimal sign of the app language', () => {
+    expect(typedNumberText(36.5, 'de')).toBe('36,5');
+    expect(typedNumberText(36.5, 'en')).toBe('36.5');
+    expect(typedNumberText(0.125, 'pt_BR')).toBe('0,125');
+  });
+
+  it('keeps every decimal and leaves out the grouping', () => {
+    expect(typedNumberText(1234.5678, 'de')).toBe('1234,5678');
+    expect(typedNumberText(18, 'de')).toBe('18');
+  });
+
+  it('keeps a point for a language the browser does not know', () => {
+    expect(typedNumberText(1.5, 'not a language')).toBe('1.5');
   });
 });

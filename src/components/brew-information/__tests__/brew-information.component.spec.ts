@@ -1,4 +1,4 @@
-import { DecimalPipe, NgClass, NgTemplateOutlet } from '@angular/common';
+import { NgClass, NgTemplateOutlet } from '@angular/common';
 import {
   NO_ERRORS_SCHEMA,
   provideZonelessChangeDetection,
@@ -9,7 +9,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController } from '@ionic/angular';
 
 import {
-  TranslateModule,
+  provideTranslateService,
   TranslatePipe,
   TranslateService,
 } from '@ngx-translate/core';
@@ -85,7 +85,6 @@ describe('BrewInformationComponent', () => {
         imports: [
           NgTemplateOutlet,
           NgClass,
-          DecimalPipe,
           TranslatePipe,
           FormatDatePipe,
           ToFixedPipe,
@@ -99,8 +98,9 @@ describe('BrewInformationComponent', () => {
     });
 
     await TestBed.configureTestingModule({
-      imports: [BrewInformationComponent, TranslateModule.forRoot()],
+      imports: [BrewInformationComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: UISettingsStorage,
@@ -1097,6 +1097,25 @@ describe('BrewInformationComponent', () => {
       brew.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
 
       expect(inAndOut(brew)).toBe('18gr / 36gr (1 / 2.00)');
+    });
+
+    it('shows dose and beverage quantity with the decimal sign of the app language', () => {
+      TestBed.inject(TranslateService).use('de');
+      const espresso = brewOfStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+      espresso.grind_weight = 18.5;
+      espresso.brew_beverage_quantity = 40.3;
+      espresso.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
+
+      expect(inAndOut(espresso)).toBe('18,5gr / 40,3gr (1 / 2,18)');
+    });
+
+    it('shows the amount of water with the decimal sign of the app language', () => {
+      TestBed.inject(TranslateService).use('de');
+      const filter = brewOfStyle(PREPARATION_STYLE_TYPE.POUR_OVER);
+      filter.brew_quantity = 250.5;
+      filter.brew_quantity_type = 'ML' as BREW_QUANTITY_TYPES_ENUM;
+
+      expect(inAndOut(filter)).toContain('18gr / 250,5ml');
     });
   });
 

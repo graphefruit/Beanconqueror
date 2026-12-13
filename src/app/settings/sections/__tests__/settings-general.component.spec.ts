@@ -1,14 +1,17 @@
-import { WritableSignal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { ToggleCustomEvent } from '@ionic/angular';
 
 import { NEVER } from 'rxjs';
 
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { StorageClass } from '../../../../classes/storageClass';
+import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { STARTUP_VIEW_ENUM } from '../../../../enums/settings/startupView';
 import { THEME_MODE_ENUM } from '../../../../enums/settings/themeMode';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { CurrencyService } from '../../../../services/currencyService/currency.service';
 import { HEALTH_PORT } from '../../../../services/ports/health-port';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -18,6 +21,8 @@ import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIHealthKit } from '../../../../services/uiHealthKit';
 import { UIHelper } from '../../../../services/uiHelper';
+import { DeepReadonly } from '../../../../stores/core/read-only';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { FakeHealthPort } from '../../../../test-utils/fake-health-port';
 import {
   SectionHarness,
@@ -38,7 +43,10 @@ describe('SettingsGeneralComponent', () => {
     adjustTheme: Promise.resolve(),
   });
 
+  const preparations = signal<readonly DeepReadonly<IPreparation>[]>([]);
+
   beforeEach(() => {
+    preparations.set([]);
     health = new FakeHealthPort();
     health.available = false;
     harness = new SectionHarness(SettingsGeneralComponent, [
@@ -61,6 +69,7 @@ describe('SettingsGeneralComponent', () => {
       })),
       UIHealthKit,
       { provide: HEALTH_PORT, useFactory: () => health },
+      { provide: PreparationStore, useValue: { entries: preparations } },
     ]);
     harness.configure();
     // Analytics, location and caffeine; tests of other rows pick their group.
@@ -122,6 +131,27 @@ describe('SettingsGeneralComponent', () => {
 
       await harness.choose(name);
       expect(harness.stored().startup_view).toBe(STARTUP_VIEW_ENUM.BEANS_PAGE);
+    });
+
+    it('offers the Sanremo YOU as start view while one has a connection', async () => {
+      preparations.set([
+        {
+          config: { uuid: 'espresso' },
+          type: PREPARATION_TYPES.SANREMO_YOU,
+          finished: false,
+          connectedPreparationDevice: {
+            type: PreparationDeviceType.SANREMO_YOU,
+          },
+        } as unknown as DeepReadonly<IPreparation>,
+      ]);
+      harness.inputs = { group: 'allgemein' };
+      await harness.render();
+      const name = harness.t('PAGE_SETTINGS_STARTUP_VIEW');
+
+      await harness.choose(name, STARTUP_VIEW_ENUM.SANREMO_YOU);
+      expect(harness.offered().options.length).toBe(5);
+      expect(harness.stored().startup_view).toBe(STARTUP_VIEW_ENUM.SANREMO_YOU);
+      expect(harness.choiceRow(name)?.textContent).toContain('Sanremo YOU');
     });
 
     it('opens a sheet on a phone and a centred dialog on a tablet', async () => {
@@ -216,7 +246,10 @@ describe('SettingsGeneralComponent', () => {
       await harness.render();
       const name = harness.t('SETTINGS_STEPPER.SAVE_AUTOMATIC');
       const increase = () =>
-        harness.stepper(name)?.parentElement?.querySelectorAll('button')[1];
+        harness
+          .stepper(name)
+          ?.closest('app-stepper')
+          ?.querySelectorAll('button')[1];
 
       increase().click();
       await harness.settle();
@@ -437,6 +470,42 @@ describe('SettingsGeneralComponent', () => {
       await harness.call('changeTheme', THEME_MODE_ENUM.LIGHT);
 
       expect(theme.adjustTheme.calls.any()).toBeFalse();
+    });
+  });
+
+  describe('brew by weight webhook', () => {
+    const row = () =>
+      [...harness.element.querySelectorAll('ion-item')].find((each) =>
+        each.textContent.includes(
+          harness.t('PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION'),
+        ),
+      );
+
+    it('opens its own page from a row with its state', async () => {
+      await harness.render();
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+        true,
+      );
+
+      expect(row().textContent).toContain(harness.t('MILL_DETAIL_OFF'));
+      expect(harness.element.querySelector('#webhook\\.active')).toBeNull();
+      row().click();
+
+      expect(navigate.calls.mostRecent().args[0]).toEqual([
+        '/home/profile/settings/datenschutz/webhook',
+      ]);
+    });
+
+    it('says when it is on', async () => {
+      harness.given({
+        brew_by_weight_webhook: {
+          ...harness.initial.brew_by_weight_webhook,
+          active: true,
+        },
+      });
+      await harness.render();
+
+      expect(row().textContent).toContain(harness.t('MILL_DETAIL_ON'));
     });
   });
 

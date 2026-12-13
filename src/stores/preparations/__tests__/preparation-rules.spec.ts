@@ -10,15 +10,15 @@ import {
   hasDeviceConnection,
   isPreparationTypeOffered,
   isSortActive,
-  offeredPreparationTypes,
   preparationChoices,
   preparationCounts,
-  preparationIcon,
+  preparationPicture,
   preparationsShowingTds,
   preparationView,
   toolChoices,
   toolsMatching,
   toolUses,
+  toolUsesAcross,
   withWaterRecorded,
 } from '../preparation-rules';
 
@@ -99,6 +99,19 @@ describe('preparationView', () => {
       'Old French press',
       'Bialetti',
     ]);
+  });
+
+  it('keeps the stored order for a sort of the list it cannot apply', () => {
+    expect(
+      names(
+        preparationView(
+          OPEN,
+          METHODS,
+          '',
+          sort(PREPARATION_SORT_AFTER.BREWS, PREPARATION_SORT_ORDER.DESCENDING),
+        ),
+      ),
+    ).toEqual(['V60 at home', 'Äthiopien', 'espresso']);
   });
 
   it('sorts by name or type by character code, without changing the list', () => {
@@ -194,14 +207,66 @@ describe('hasDeviceConnection', () => {
   });
 });
 
-describe('preparationIcon', () => {
+describe('preparationPicture', () => {
+  const icon = (type: PREPARATION_TYPES) => preparationPicture(type).icon;
+
   it('names the icon of the type, the custom one for others', () => {
-    expect(preparationIcon(PREPARATION_TYPES.V60)).toBe(
-      'beanconqueror-preparation-v60',
-    );
-    expect(preparationIcon(PREPARATION_TYPES.CUSTOM_PREPARATION)).toBe(
+    expect(preparationPicture(PREPARATION_TYPES.V60)).toEqual({
+      icon: 'beanconqueror-preparation-v60',
+    });
+    expect(icon(PREPARATION_TYPES.CUSTOM_PREPARATION)).toBe(
       'beanconqueror-preparation-custom',
     );
+  });
+
+  it('draws Melitta and Clever Dripper as a dripper, the filter machine as a Moccamaster', () => {
+    expect(icon(PREPARATION_TYPES.MELITTA)).toBe(
+      'beanconqueror-preparation-dripper',
+    );
+    expect(icon(PREPARATION_TYPES.CLEVER_DRIPPER)).toBe(
+      'beanconqueror-preparation-dripper',
+    );
+    expect(icon(PREPARATION_TYPES.FILTER_MACHINE)).toBe(
+      'beanconqueror-preparation-mocca-master',
+    );
+  });
+
+  it('draws an unknown type, as from a newer app, as an own method', () => {
+    expect(preparationPicture('NEW_DRIPPER' as PREPARATION_TYPES)).toEqual({
+      icon: 'beanconqueror-preparation-custom',
+    });
+  });
+
+  it('shows the photo of a machine as a picture over a portafilter, GaggiMate with its drawing', () => {
+    expect(preparationPicture(PREPARATION_TYPES.SANREMO_YOU)).toEqual({
+      icon: 'beanconqueror-preparation-portafilter',
+      image:
+        'assets/custom-ion-icons/beanconqueror-preparation-sanremo-you.svg',
+    });
+    for (const [type, file] of [
+      [PREPARATION_TYPES.MOVE2, 'move2'],
+      [PREPARATION_TYPES.METICULOUS, 'meticulous'],
+      [PREPARATION_TYPES.XENIA, 'xenia'],
+      [PREPARATION_TYPES.GAGGIUINO, 'gaggiuino'],
+    ]) {
+      expect(preparationPicture(type as PREPARATION_TYPES)).toEqual({
+        icon: 'beanconqueror-preparation-portafilter',
+        image: `assets/custom-ion-icons/beanconqueror-preparation-${file}.svg`,
+      });
+    }
+    expect(preparationPicture(PREPARATION_TYPES.GAGGIMATE)).toEqual({
+      icon: 'beanconqueror-preparation-gaggimate',
+    });
+  });
+
+  it('finds the picture of every machine among the assets', async () => {
+    for (const type of Object.values(PREPARATION_TYPES)) {
+      const image = preparationPicture(type).image;
+      if (image) {
+        const response = await fetch(`/${image}`, { method: 'HEAD' });
+        expect(response.ok).withContext(image).toBeTrue();
+      }
+    }
   });
 });
 
@@ -245,27 +310,55 @@ describe('toolUses', () => {
   });
 });
 
+describe('toolUsesAcross', () => {
+  const tool = (uuid: string) => ({ config: { uuid } });
+  const methods = [
+    { config: { uuid: 'p1' }, tools: [tool('t1'), tool('t2')] },
+    { config: { uuid: 'p2' }, tools: [tool('t3'), tool('shared')] },
+    { config: { uuid: 'p3' }, tools: [tool('shared')] },
+  ] as never[];
+  const brews: Record<string, unknown[]> = {
+    p1: [{ method_of_preparation: 'p1', method_of_preparation_tools: ['t2'] }],
+    p2: [
+      { method_of_preparation: 'p2', method_of_preparation_tools: ['t3'] },
+      {
+        method_of_preparation: 'p2',
+        method_of_preparation_tools: ['t3', 'shared'],
+      },
+    ],
+    p3: [
+      { method_of_preparation: 'p3', method_of_preparation_tools: ['shared'] },
+    ],
+  };
+
+  it('counts the brews with each tool over the methods, each from its own brews', () => {
+    const asked: string[] = [];
+    const uses = toolUsesAcross(methods, (uuid) => {
+      asked.push(uuid);
+      return brews[uuid] ?? [];
+    });
+
+    expect(asked).toEqual(['p1', 'p2', 'p3']);
+    expect(Object.fromEntries(uses)).toEqual({
+      t1: 0,
+      t2: 1,
+      t3: 2,
+      // One tool uuid in two methods (older data) adds the brews of both.
+      shared: 2,
+    });
+  });
+
+  it('is empty without methods', () => {
+    expect(toolUsesAcross([], () => []).size).toBe(0);
+  });
+});
+
 describe('isPreparationTypeOffered', () => {
   it('offers a type behind a feature switch only while it is on', () => {
     expect(isPreparationTypeOffered('V60', {})).toBeTrue();
     expect(isPreparationTypeOffered('SANREMO_YOU', {})).toBeFalse();
     expect(isPreparationTypeOffered('MOVE2', { MOVE2: false })).toBeFalse();
     expect(isPreparationTypeOffered('MOVE2', { MOVE2: true })).toBeTrue();
-  });
-});
-
-describe('offeredPreparationTypes', () => {
-  it('lists the types in the order of the enum with their icons', () => {
-    const types = offeredPreparationTypes({ SANREMO_YOU: true });
-
-    expect(types.map((offered) => offered.type)).toEqual(
-      Object.values(PREPARATION_TYPES).filter(
-        (type) => type !== PREPARATION_TYPES.MOVE2,
-      ),
-    );
-    expect(
-      types.find((offered) => offered.type === PREPARATION_TYPES.V60)?.icon,
-    ).toBe(preparationIcon(PREPARATION_TYPES.V60));
   });
 });
 
@@ -317,23 +410,20 @@ describe('preparationChoices', () => {
       choices.archive.map((archived) => archived.preparation.name),
     ).toEqual(['Chemex', 'Jebena']);
     expect(
-      choices.open.map(({ lastUsed, photos, icon, connected }) => ({
+      choices.open.map(({ lastUsed, picture, connected }) => ({
         lastUsed,
-        photos,
-        icon,
+        picture,
         connected,
       })),
     ).toEqual([
       {
         lastUsed: 1772280000,
-        photos: true,
-        icon: preparationIcon(PREPARATION_TYPES.V60),
+        picture: { icon: 'beanconqueror-preparation-v60', photo: 'photo.jpg' },
         connected: true,
       },
       {
         lastUsed: 0,
-        photos: false,
-        icon: preparationIcon(PREPARATION_TYPES.V60),
+        picture: { icon: 'beanconqueror-preparation-v60' },
         connected: false,
       },
     ]);

@@ -24,9 +24,11 @@ export async function completeFirstRunWithBrew(page: Page): Promise<void> {
 
   await page
     .getByRole('group', { name: 'Step 3 of 5' })
-    .getByRole('button', { name: 'Add Preparation method' })
+    .getByRole('button', { name: 'Add preparation' })
     .click();
   await page.getByText('V60', { exact: true }).click();
+  // The brew tests start from the fields of the template.
+  await page.getByRole('radio', { name: /^As template/ }).click();
   await page.getByRole('button', { name: 'Save' }).click();
 
   await page

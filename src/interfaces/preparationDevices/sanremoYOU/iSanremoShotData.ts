@@ -6,7 +6,7 @@ export interface ISanremoShotData {
   alarms: number;
   warnings: number;
   tempBoilerCoffe: number;
-  tempBolierService: number;
+  tempBolierServices: number;
   pumpServicesPress: number;
   pumpPress: number;
   counterVol: number;

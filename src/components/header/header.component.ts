@@ -18,6 +18,11 @@ import { chevronBackOutline } from 'ionicons/icons';
       white-space: normal;
       overflow-wrap: break-word;
     }
+    .count {
+      font-size: var(--bq-type-caption);
+      font-weight: 400;
+      color: var(--bq-text-secondary);
+    }
     /**
     Removed, because on iOS the margin-top did spawn the element more to the bottom
         ion-toolbar:has(ion-title .subtitle) {
@@ -34,9 +39,10 @@ import { chevronBackOutline } from 'ionicons/icons';
         <ng-content select="[header-slot=end]" />
       </ion-buttons>
       <ion-title>
-        <span role="heading" aria-level="1" [class.wrap]="!singleLine()">{{
-          title()
-        }}</span>
+        @if (title()) {
+          <!-- prettier-ignore -->
+          <span role="heading" aria-level="1" [class.wrap]="!singleLine()">{{ title() }}@if (count() !== undefined) {&ngsp;<span class="count">{{ count() }}</span>}</span>
+        }
         @if (subtitle()) {
           <p class="subtitle">
             <span>{{ subtitle() }}</span>
@@ -49,6 +55,8 @@ import { chevronBackOutline } from 'ionicons/icons';
 export class HeaderComponent {
   public readonly title = input.required<string>();
   public readonly subtitle = input<string>();
+  /** A number after the title, such as the entries of a list. */
+  public readonly count = input<number>();
   /** The title of a redesigned page: one line, ending in an ellipsis (K5). */
   public readonly singleLine = input(false, { transform: booleanAttribute });
 

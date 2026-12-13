@@ -1,0 +1,33 @@
+<!-- One list in the order of the form; the handle drags, the sheet of a field moves it without dragging. -->
+<app-toggle-list
+  headId="brew-field-list-head"
+  idPrefix="brew-field-"
+  switchLabel="PREPARATION_FIELDS_IN_FORM"
+  [title]="'PREPARATION_FORM_FIELDS' | translate"
+  [count]="count()"
+  [rows]="listRows()"
+  (switched)="toggle($event.key, 'manage_parameters', $event.on)"
+  (moved)="move($event)"
+  (opened)="open($event)"
+/>
+
+<div class="list-head bq-rows-head" id="brew-field-list-all" role="heading" aria-level="2">
+  <span class="list-title bq-rows-head-title">{{ 'PREPARATION_FIELDS_ALL' | translate }}</span>
+</div>
+<ion-list class="bq-rows all" inset role="group" aria-labelledby="brew-field-list-all">
+  <ion-item>
+    <ion-toggle justify="space-between" [checked]="all().preset" (ionChange)="toggle('set_last_coffee_brew', 'manage_parameters', $event.detail.checked)">
+      {{ 'PAGE_SETTINGS_PRESET_LAST_BREW' | translate }}
+    </ion-toggle>
+  </ion-item>
+  <ion-item>
+    <ion-toggle justify="space-between" [checked]="all().repeat" (ionChange)="toggle('repeat_coffee_active', 'repeat_coffee_parameters', $event.detail.checked)">
+      {{ 'CUSTOM_REPEAT_PARAMETERS_DESCRIPTION' | translate }}
+    </ion-toggle>
+  </ion-item>
+  <ion-item lines="none">
+    <ion-toggle justify="space-between" [checked]="all().beanAge" (ionChange)="toggle('bean_age_by_brew_date', 'visible_list_view_parameters', $event.detail.checked)">
+      {{ 'BEAN_AGE_BY_BREW_DATE' | translate }}
+    </ion-toggle>
+  </ion-item>
+</ion-list>

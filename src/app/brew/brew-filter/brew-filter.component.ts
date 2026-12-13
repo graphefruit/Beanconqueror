@@ -28,14 +28,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Settings } from '../../../classes/settings/settings';
 import { SheetCloseButtonComponent } from '../../../components/sheet-close-button/sheet-close-button.component';
-import { BeanOverlayDirective } from '../../../directive/bean-overlay.directive';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
-import { MillOverlayDirective } from '../../../directive/mill-overlay.directive';
-import { PreparationOverlayDirective } from '../../../directive/preparation-overlay.directive';
-import { PreparationToolOverlayDirective } from '../../../directive/preparation-tool-overlay.directive';
+import { EntityPickerDirective } from '../../../directive/entity-picker.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { SelectLabelDirective } from '../../../directive/select-label.directive';
-import { WaterOverlayDirective } from '../../../directive/water-overlay.directive';
 import { IBrewPageFilter } from '../../../interfaces/brew/iBrewPageFilter';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
@@ -56,11 +52,7 @@ import { PreparationStore } from '../../../stores/preparations/preparation.store
   imports: [
     ControlDescriptionDirective,
     FormsModule,
-    PreparationOverlayDirective,
-    PreparationToolOverlayDirective,
-    BeanOverlayDirective,
-    MillOverlayDirective,
-    WaterOverlayDirective,
+    EntityPickerDirective,
     TranslatePipe,
     ToFixedPipe,
     IonHeader,

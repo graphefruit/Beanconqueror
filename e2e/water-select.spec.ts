@@ -114,7 +114,7 @@ test('the brew filter chooses several waters', async ({ page }) => {
     .getByRole('button', { name: 'Filter brews' })
     .filter({ visible: true })
     .click();
-  const select = page.locator('ion-select[water-overlay]');
+  const select = page.locator('ion-select[appentitypicker="water"]');
   await expect(select).toBeVisible();
 
   await select.click();
@@ -162,9 +162,13 @@ test('the brew filter has no water field while the water section is off', async 
     .getByRole('button', { name: 'Filter brews' })
     .filter({ visible: true })
     .click();
-  await expect(page.locator('ion-select[mill-overlay]')).toBeVisible();
+  await expect(
+    page.locator('ion-select[appentitypicker="mill"]'),
+  ).toBeVisible();
 
-  await expect(page.locator('ion-select[water-overlay]')).toHaveCount(0);
+  await expect(page.locator('ion-select[appentitypicker="water"]')).toHaveCount(
+    0,
+  );
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
 });

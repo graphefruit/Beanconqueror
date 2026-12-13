@@ -155,7 +155,6 @@
     "BREW_DATA_BEAN_WEIGHT_IN": "",
     "BREW_DATA_VESSEL": "",
     "BREW_DATA_VESSEL_WEIGHT": "",
-    "BREW_DATA_VESSEL_NAME": "",
     "BREW_DATA_FLAVOR": "",
     "BREW_DATA_FLOW_PROFILE": "",
     "NOT_FOUND": "",
@@ -175,7 +174,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "",
     "DELETE_MILL_QUESTION": "",
     "DELETE_PREPARATION_METHOD_QUESTION": "",
-    "DELETE_PREPARATION_TOOL_QUESTION": "",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Не удалось запустить приложение из-за отсутствия файловой системы",
     "CARE": "",
     "ERROR_OCCURED": "",
@@ -204,13 +202,9 @@
     "PAGE_MILL_INFORMATION_BREWS_DONE": "",
     "PAGE_MILL_INFORMATION_GRIND_WEIGHT": "",
     "PAGE_HELPER_WATER_HARDNESS": "Жесткость воды",
-    "PAGE_HELPER_WATER_HARDNESS_CA_CONTENTS": "",
-    "PAGE_HELPER_WATER_HARDNESS_MG_CONTENTS": "",
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "",
     "PAGE_HELPER_BREW_RATIO": "Коэффициент заваривания",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "Молотый кофе (гр)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "Жидкость (гр\/мл)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "Рассчитанный коэффициент заваривания",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "",
@@ -241,8 +235,6 @@
     "CUPPING_SCORE_TOOLTIP": "",
     "DETAIL_BREW": "",
     "DETAIL_BEAN": "",
-    "DETAIL_MILL": "",
-    "DETAIL_PREPARATION": "",
     "EDIT_BREW": "",
     "ADD_BEAN": "Добавить зёрна",
     "EDIT_BEAN": "Редактировать зёрна",
@@ -869,7 +861,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Эспрессо",
     "BEAN_ROASTING_TYPE_OMNI": "Омни",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Неизвестно",
-    "SMART_SCALE_LOG": "",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "",
     "PAGE_SETTINGS_TAB_GENERAL": "",
@@ -880,7 +871,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "",
-    "BREW_DATA_VESSEL_NAME_WEIGHT": "",
     "IGNORE_ANOMALY_VALUES": "",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "",
     "TOAST_BEAN_FAVOURITE_ADDED": "",
@@ -892,7 +882,6 @@
     "UNARCHIVE": "",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "",
-    "COPY": "Скопировать",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "",
     "PREPARATION_TYPE_CAFEC_FLOWER": "",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "",
@@ -913,7 +902,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "",
-    "PRESSURE_LOG": "",
     "PRESSURE_THRESHOLD_ACTIVE": "",
     "TIMER_MILLISECONDS": "",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "",
@@ -1006,12 +994,6 @@
             "GAGGIUINO": "",
             "MOVE2": ""
         },
-        "URL": "",
-        "CHOOSE_DEVICE": "",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "",
-            "SUCCESFULLY": ""
-        },
         "TYPE_XENIA": {
             "TITLE": "",
             "PRESS_START_SCRIPT": "",
@@ -1029,8 +1011,6 @@
             "BREW_BY_WEIGHT_ACTIVE": ""
         },
         "API_VERSION": "",
-        "RESIDUAL_LAG_TIME": "",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "",
         "TYPE_METICULOUS": {
             "TITLE": "",
             "NO_PROFILE": "",
@@ -1061,8 +1041,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "",
             "LAST_SHOT": "",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "",
-            "WE_COULD_NOT_CONNECT": "",
-            "BREW_BY_WEIGHT_HINT": ""
+            "WE_COULD_NOT_CONNECT": ""
         },
         "TYPE_GAGGIUINO": {
             "TITLE": ""
@@ -1098,7 +1077,6 @@
             "LOCATION": "",
             "BLUETOOTH": ""
         },
-        "LOG": "",
         "THRESHOLD_ACTIVE": ""
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "",
@@ -1131,7 +1109,6 @@
             "LOCATION": "",
             "BLUETOOTH": ""
         },
-        "LOG": "",
         "READ_END": "",
         "TEST_TYPE": "",
         "TEST_TYPES": {
@@ -1327,7 +1304,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Тип морозильной камеры",
     "BEAN_DATA_FROZEN_NOTE": "Заметки о заморозке",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "",
     "IMPORT_SHOT_FROM_METICULOUS": "",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Все найденные записи в Excel файле были перенесены в данные о зернах, наслаждайтесь свежим завариванием!",
     "IMPORT_UNSUCCESSFULLY": "",
@@ -1530,8 +1506,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "",
-    "MILL_HAS_ADJUSTABLE_SPEED": "",
-    "MILL_HAS_TIMER": "",
     "PREPARATION_SORT_NAME": "",
     "PREPARATION_SORT_TYPE": "",
     "SCAN_BEAN_QR": "",
@@ -1549,7 +1523,6 @@
     "AI_IMPORT_PHOTO": "",
     "AI_IMPORT_NOT_AVAILABLE": "",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "",
     "AI_IMPORT_ERROR": "",
     "AI_IMPORT_STEP_CAPTURING": "",

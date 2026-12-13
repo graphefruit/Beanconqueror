@@ -155,7 +155,6 @@
     "BREW_DATA_BEAN_WEIGHT_IN": "投入豆量 (g)",
     "BREW_DATA_VESSEL": "容器",
     "BREW_DATA_VESSEL_WEIGHT": "容器の重さ",
-    "BREW_DATA_VESSEL_NAME": "容器名",
     "BREW_DATA_FLAVOR": "フレーバー",
     "BREW_DATA_FLOW_PROFILE": "フロープロファイル",
     "NOT_FOUND": "見つかりません",
@@ -175,7 +174,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "生豆を削除しますか？関連する焙煎豆および抽出もすべて削除されます！",
     "DELETE_MILL_QUESTION": "グラインダーを削除しますか？関連する抽出もすべて削除されます！",
     "DELETE_PREPARATION_METHOD_QUESTION": "抽出方法を削除しますか？関連する抽出もすべて削除されます！",
-    "DELETE_PREPARATION_TOOL_QUESTION": "抽出器具を削除しますか？この器具を使った抽出が更新されます。",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "ファイルシステムが見つからないため、アプリを正しく起動できませんでした",
     "CARE": "注意",
     "ERROR_OCCURED": "エラーが発生しました",
@@ -204,13 +202,9 @@
     "PAGE_MILL_INFORMATION_BREWS_DONE": "このグラインダーでの抽出回数",
     "PAGE_MILL_INFORMATION_GRIND_WEIGHT": "使用した豆の重量",
     "PAGE_HELPER_WATER_HARDNESS": "水の硬度",
-    "PAGE_HELPER_WATER_HARDNESS_CA_CONTENTS": "カルシウム含有量 (mg\/l)",
-    "PAGE_HELPER_WATER_HARDNESS_MG_CONTENTS": "マグネシウム含有量 (mg\/l)",
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "ドイツ硬度",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "総硬度",
     "PAGE_HELPER_BREW_RATIO": "抽出比率",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "コーヒー粉 (g)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "水量 (g\/ml)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "計算された抽出比率",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "アーカイブされた抽出を表示",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "アーカイブされた豆を表示",
@@ -241,8 +235,6 @@
     "CUPPING_SCORE_TOOLTIP": "100〜95 = 卓越, 90〜94 = 傑出, 85〜89 = 非常に良い, 80〜84 = 良い, 75〜79 = 普通, 70〜74 = 不十分",
     "DETAIL_BREW": "抽出の詳細",
     "DETAIL_BEAN": "豆の詳細",
-    "DETAIL_MILL": "グラインダーの詳細",
-    "DETAIL_PREPARATION": "抽出方法の詳細",
     "EDIT_BREW": "抽出を編集",
     "ADD_BEAN": "豆を追加",
     "EDIT_BEAN": "豆を編集",
@@ -869,7 +861,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "エスプレッソ",
     "BEAN_ROASTING_TYPE_OMNI": "オムニ",
     "BEAN_ROASTING_TYPE_UNKNOWN": "不明",
-    "SMART_SCALE_LOG": "スマートスケールのログを有効化（デバッグ専用）",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "抽出器具を更新しました",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bluetooth スケール",
     "PAGE_SETTINGS_TAB_GENERAL": "一般",
@@ -880,7 +871,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "リスト表示のパラメータ",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "リスト表示のパラメータ",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "リスト表示タイルに表示するパラメータを設定します",
-    "BREW_DATA_VESSEL_NAME_WEIGHT": "容器名／重量",
     "IGNORE_ANOMALY_VALUES": "異常値を無視",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "例: スケール上でカップを回す",
     "TOAST_BEAN_FAVOURITE_ADDED": "お気に入りに追加しました",
@@ -892,7 +882,6 @@
     "UNARCHIVE": "アーカイブ解除",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "ダッシュボードにアーカイブ済み抽出を表示",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "ホーム画面でアーカイブ済みの抽出を表示しますか？",
-    "COPY": "コピー",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "抽出方法をコピーしました",
     "PREPARATION_TYPE_CAFEC_FLOWER": "Cafec Flower",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "December Dripper",
@@ -913,7 +902,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "エスプレッソ用グラフを表示",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "圧力センサー",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "温度センサー",
-    "PRESSURE_LOG": "圧力センサーのログを有効化",
     "PRESSURE_THRESHOLD_ACTIVE": "指定圧力でタイマーを開始する",
     "TIMER_MILLISECONDS": "ミリ秒",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "ミリ秒を使用しますか？",
@@ -1007,12 +995,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "URL",
-        "CHOOSE_DEVICE": "デバイスを選択",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "マシンへの接続を確立できませんでした",
-            "SUCCESFULLY": "マシンへの接続が成功しました"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia マシン",
             "PRESS_START_SCRIPT": "開始時にスクリプトを実行",
@@ -1030,8 +1012,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "重量による抽出が有効"
         },
         "API_VERSION": "API バージョン",
-        "RESIDUAL_LAG_TIME": "残留ラグタイム",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "残りの水量に合わせた時間を設定します。ネイキッドポルタフィルターは短め、スパウト付きは長めにします。スケールの応答が遅いほど変更量を増やす必要があります。",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous マシン",
             "NO_PROFILE": "プロファイルなし",
@@ -1062,8 +1042,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "目標抽出重量をグラムで入力",
             "LAST_SHOT": "最後のショット",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "バリスタモードはスケールが接続されている場合のみ動作します。スケールを接続してください。",
-            "WE_COULD_NOT_CONNECT": "マシンに接続できませんでした",
-            "BREW_BY_WEIGHT_HINT": "ショットを設定重量で停止するには、ml 単位のプログラムボリュームが目標重量（g）より大きくなければなりません。そうでない場合は ml 単位のボリュームを調整してください。"
+            "WE_COULD_NOT_CONNECT": "マシンに接続できませんでした"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"
@@ -1083,18 +1062,11 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate Machine",
-            "LATEST_SHOTS": "Latest Shots",
-            "LATEST_SHOTS_DESCRIPTION": "Select how many latest shots to load from GaggiMate to the importer",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Recent shots list unavailable, check the firmware version of your GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "No shots available",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "No shots available due to possible version mismatch. Max file version supported: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Connection could not be established to GaggiMate, please check your network connection, the url in the \"device connection\" settings, and GaggiMate firmware version",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "This shot has already been imported, do you want to import it again?",
-            "CONFIRM_DUPLICATE_IMPORT": "Confirm if an already imported shot should be imported again",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "This shot bean is missing. Do you want to add it?",
-            "CONFIRM_BEAN_ADD": "Ask if a missing bean should be added",
-            "USE_TARGET_TEMPERATURE": "Import the target temperature of the profile instead of the measured average",
-            "WRITE_BACK_NOTES": "When saving an imported brew, add rating, dose, grind size, bean and notes to the shot on the GaggiMate if they are empty there",
             "WRITE_BACK_NOTES_SUCCESS": "Shot notes on the GaggiMate have been updated",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate is not reachable. Your brew was saved, but the shot notes on the GaggiMate were not updated",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "This shot does not exist on the GaggiMate anymore, the shot notes were not updated",
@@ -1120,7 +1092,6 @@
             "LOCATION": "温度センサーを見つけるには位置情報へのアクセスが必要です。",
             "BLUETOOTH": "温度センサーを見つけるには Bluetooth へのアクセスが必要です"
         },
-        "LOG": "温度センサーのログを有効化",
         "THRESHOLD_ACTIVE": "指定温度でタイマーを開始する"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "温度センサーを再接続",
@@ -1153,7 +1124,6 @@
             "LOCATION": "屈折計を見つけるには位置情報へのアクセスが必要です。",
             "BLUETOOTH": "屈折計を見つけるには Bluetooth へのアクセスが必要です"
         },
-        "LOG": "屈折計のログを有効化",
         "READ_END": "テスト完了 - 結果を受信しました",
         "TEST_TYPE": "テスト種別",
         "TEST_TYPES": {
@@ -1349,7 +1319,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "冷凍保管種別",
     "BEAN_DATA_FROZEN_NOTE": "冷凍メモ",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "有効化するとグラフが 1 秒遅れます",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "抽出保存時にマシンのログを保存する",
     "IMPORT_SHOT_FROM_METICULOUS": "ショットをインポート",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Excel リストで見つかったすべてのエントリを新しい豆として取り込みました。美味しい抽出をお楽しみください！",
     "IMPORT_UNSUCCESSFULLY": "インポートに失敗しました",
@@ -1552,8 +1521,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "スロバキア語",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "日本語",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "ロシア語",
-    "MILL_HAS_ADJUSTABLE_SPEED": "回転数調整可能",
-    "MILL_HAS_TIMER": "タイマー付き",
     "PREPARATION_SORT_NAME": "抽出方法名",
     "PREPARATION_SORT_TYPE": "抽出方法種別",
     "SCAN_BEAN_QR": "QR コードをスキャン",
@@ -1571,7 +1538,6 @@
     "AI_IMPORT_PHOTO": "写真",
     "AI_IMPORT_NOT_AVAILABLE": "AI インポートは利用できません",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "AI ベースのインポートはモバイルデバイスのみで利用できます。",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "AI ベースのインポートは現在、Apple Intelligence が有効な iOS デバイスのみで利用できます。Android のサポートは今後追加される可能性があります。",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "AI ベースのインポートには Apple Intelligence が必要です（iOS 18.1+ 対応デバイス）。有効化するには:\n\n1. 設定を開く\n2.「Apple Intelligence と Siri」をタップ\n3. Apple Intelligence を有効化\n4. 設定を完了してアプリを再起動",
     "AI_IMPORT_ERROR": "AI インポート中にエラーが発生しました。もう一度お試しください。",
     "AI_IMPORT_STEP_CAPTURING": "画像を撮影中...",

@@ -3,8 +3,10 @@ import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
+import { IGrindScale } from '../../interfaces/mill/iMill';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
+import { grindFits } from '../mills/mill-rules';
 import {
   beansArchiveMark,
   beanUuidsOfBrew,
@@ -36,6 +38,7 @@ export interface BrewListRow {
   readonly method_of_preparation: unknown;
   readonly method_of_preparation_tools: readonly unknown[];
   readonly water: unknown;
+  readonly vessel: unknown;
   readonly pressure_profile: unknown;
   readonly favourite: unknown;
   readonly best_brew: unknown;
@@ -184,6 +187,7 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
       method_of_preparation: value('method_of_preparation'),
       method_of_preparation_tools: Array.isArray(tools) ? tools : [],
       water: value('water'),
+      vessel: value('vessel'),
       pressure_profile: value('pressure_profile'),
       favourite: value('favourite'),
       best_brew: value('best_brew'),
@@ -519,7 +523,8 @@ export function chooseSortOrder(
 }
 
 /** The field of a row that names its bean, grinder, method or water. */
-export type BrewRowRef = 'bean' | 'mill' | 'method_of_preparation' | 'water';
+export type BrewRowRef =
+  'bean' | 'mill' | 'method_of_preparation' | 'water' | 'vessel';
 
 /**
  * The brews of one bean, grinder, preparation method or water, the newest
@@ -541,4 +546,33 @@ export function rowsOf(
       const at = (row: BrewListRow) => row.at as number;
       return at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0;
     });
+}
+
+/**
+ * Narrows the brews of a grinder to one bean, preparation and set of burrs
+ * (a row of the grind statistics opens them), or to those whose grind size
+ * does not fit a scale (`unfitting`, the grinder form shows them). A part
+ * left out does not narrow; `burrOf` names the burrs of a row.
+ */
+export interface BrewNarrowing {
+  readonly bean?: string;
+  readonly preparation?: string;
+  readonly burr?: string;
+  readonly unfitting?: IGrindScale;
+}
+
+export function narrowRows(
+  rows: readonly BrewListRow[],
+  narrowing: BrewNarrowing,
+  burrOf: (row: BrewListRow) => string,
+): BrewListRow[] {
+  const { bean, preparation, burr, unfitting } = narrowing;
+  return rows.filter(
+    (row) =>
+      (bean === undefined || row.bean === bean) &&
+      (preparation === undefined ||
+        row.method_of_preparation === preparation) &&
+      (burr === undefined || burrOf(row) === burr) &&
+      (unfitting === undefined || grindFits(row.raw, unfitting) === false),
+  );
 }

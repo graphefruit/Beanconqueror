@@ -155,7 +155,6 @@
     "BREW_DATA_BEAN_WEIGHT_IN": "Hmotnost zrn (g)",
     "BREW_DATA_VESSEL": "Nádoba",
     "BREW_DATA_VESSEL_WEIGHT": "Hmotnost nádoby",
-    "BREW_DATA_VESSEL_NAME": "Název nádoby",
     "BREW_DATA_FLAVOR": "Příchuť",
     "BREW_DATA_FLOW_PROFILE": "Průtok",
     "NOT_FOUND": "Nenalezeno",
@@ -175,7 +174,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Smazat zelenou kávu? Všechny související pražené kávy i přípravy vaření budou smazány!",
     "DELETE_MILL_QUESTION": "Smazat mlýnek? Všechny související přípravy vaření kávy budou také smazány!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Smazat způsob přípravy? Všechny související přípravy vaření budou také smazány!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Odstranit přípravný nástroj? Všechny s ním spojené přípravy vaření budou aktualizovány.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Aplikaci se nepodařilo správně spustit kvůli chybějícímu souborovému systému",
     "CARE": "Péče",
     "ERROR_OCCURED": "Došlo k chybě",
@@ -204,13 +202,9 @@
     "PAGE_MILL_INFORMATION_BREWS_DONE": "Nápoje připravené s tímto mlýnkem",
     "PAGE_MILL_INFORMATION_GRIND_WEIGHT": "Spotřebované množství zrn",
     "PAGE_HELPER_WATER_HARDNESS": "Tvrdost vody",
-    "PAGE_HELPER_WATER_HARDNESS_CA_CONTENTS": "Obsah vápníku mg\/l",
-    "PAGE_HELPER_WATER_HARDNESS_MG_CONTENTS": "Obsah hořčíku mg\/l",
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "Německý stupeň tvrdosti",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "Celková tvrdost",
     "PAGE_HELPER_BREW_RATIO": "Poměr extrakce",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "Mletá káva (g)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "poměr tekutin (g\/ml)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "Vypočítaný poměr přípravy kávy",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "Zobrazit archivované zrna",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "Zobrazit archivované zrna",
@@ -241,8 +235,6 @@
     "CUPPING_SCORE_TOOLTIP": "100–95 = ohromující, 90–94 = vynikající, 85–89 = velmi dobré, 80–84 = dobré, 75–79 = ucházející, 70–74 = slabé",
     "DETAIL_BREW": "Podrobnosti o přípravě vaření",
     "DETAIL_BEAN": "Podrobnosti o zrnech",
-    "DETAIL_MILL": "Podrobnosti o mlýnku",
-    "DETAIL_PREPARATION": "Podrobnosti o přípravě",
     "EDIT_BREW": "Upravit přípravu",
     "ADD_BEAN": "Přidat zrnka",
     "EDIT_BEAN": "Upravit zrno",
@@ -869,7 +861,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Neznámé",
-    "SMART_SCALE_LOG": "Aktivovat soubory log pro chytrou váhu (pouze pro ladění)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Nástroj přípravy upraven",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bluetoothová váha",
     "PAGE_SETTINGS_TAB_GENERAL": "Obecné",
@@ -880,7 +871,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "Parametry zobrazení seznamu",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "Parametry zobrazení seznamu",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Rozhodněte, které parametry se mají zobrazovat na dlaždicích zobrazení seznamu",
-    "BREW_DATA_VESSEL_NAME_WEIGHT": "Název nádoby\/hmotnost",
     "IGNORE_ANOMALY_VALUES": "Ignoruj odchýlené hodnoty",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "Například: Kroužení šálkem na váze",
     "TOAST_BEAN_FAVOURITE_ADDED": "Oblíbené přidáno",
@@ -892,7 +882,6 @@
     "UNARCHIVE": "Obnovit",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "Zobrazit archivované postupy přípravy vaření na domovské stránce",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "Mají se archivované postupy přípravy vaření zobrazovat na domovské stránce?",
-    "COPY": "Kopírovat",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "Způsob přípravy byl úspěšně zkopírován",
     "PREPARATION_TYPE_CAFEC_FLOWER": "Cafec Flower",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "December Dripper",
@@ -913,7 +902,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Zobrazit grafy pro espresso",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Tlakové zařízení",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Teploměr",
-    "PRESSURE_LOG": "Aktivovat soubory log pro tlakové zařízení",
     "PRESSURE_THRESHOLD_ACTIVE": "Spustit časovač s přednastaveným tlakem",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Milisekundy?",
@@ -1007,12 +995,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "URL",
-        "CHOOSE_DEVICE": "Vyberte zařízení",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Připojení zařízení se nepodařilo navázat",
-            "SUCCESFULLY": "Připojení ke stroji bylo úspěšné"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",
             "PRESS_START_SCRIPT": "Spustit skript při spuštění",
@@ -1030,8 +1012,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Nastavení přípravy vaření podle hmotnosti je aktivní"
         },
         "API_VERSION": "Verze API",
-        "RESIDUAL_LAG_TIME": "Zbývající prodleva",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Nastavte čas tak, aby odpovídal zbývajícímu množství vody. S holým portafiltrem budete potřebovat kratší čas, se zobáčkovým delší. Čím pomaleji vaše váha zobrazuje hmotnost, tím větší úpravu času musíte provést.",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous Machine",
             "NO_PROFILE": "Žádný profil",
@@ -1062,8 +1042,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Zadejte cílovou hmotnost nápoje v gramech",
             "LAST_SHOT": "Poslední shot",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Režim baristy funguje pouze s připojenou váhou, prosím, připojte ji.",
-            "WE_COULD_NOT_CONNECT": "Nepodařilo se nám připojit k zařízení",
-            "BREW_BY_WEIGHT_HINT": "Naprogramovaný objem v ml musí být vyšší než cílová hmotnost v gramech, aby se shot zastavil na nastavené hmotnosti. Pokud tomu tak není, upravte prosím objem v ml."
+            "WE_COULD_NOT_CONNECT": "Nepodařilo se nám připojit k zařízení"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"
@@ -1083,18 +1062,11 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "přístroj GaggiMate",
-            "LATEST_SHOTS": "Nejnovější shoty",
-            "LATEST_SHOTS_DESCRIPTION": "Vyberte, kolik nejnovějších shotů se má načíst z aplikace GaggiMate do importéru",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Seznam posledních shotů není k dispozici, zkontrolujte verzi firmwaru vašeho zařízení GaggiMate",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Žádné shoty nejsou k dispozici",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "K dispozici nejsou žádné shoty kvůli možnému nesouladu verzí. Maximální podporovaná verze souboru: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Nepodařilo se navázat spojení s GaggiMate. Zkontrolujte prosím připojení k síti, adresu URL v nastavení „připojení zařízení“ a verzi firmwaru GaggiMate.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Tento shot již byl importován. Chcete jej importovat znovu?",
-            "CONFIRM_DUPLICATE_IMPORT": "Potvrďte, zda má být již importovaný shot importován znovu",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Tento fazolový shot chybí. Chcete jej přidat?",
-            "CONFIRM_BEAN_ADD": "Zeptat se, zda je třeba doplnit chybějící zrna",
-            "USE_TARGET_TEMPERATURE": "Načíst cílovou teplotu profilu namísto naměřené průměrné teploty",
-            "WRITE_BACK_NOTES": "Při ukládání importované přípravy doplňte v aplikaci GaggiMate hodnocení, dávku, velikost mletí, druh kávových zrn a poznámky k danému shotu, pokud tam ještě nejsou vyplněny.",
             "WRITE_BACK_NOTES_SUCCESS": "Poznámky k shotu v aplikaci GaggiMate byly aktualizovány",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate není dostupný. Vaše příprava byla uložena, ale poznámky k shotu v GaggiMate nebyly aktualizovány.",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Tento shot již v aplikaci GaggiMate není k dispozici, poznámky k shotu nebyly aktualizovány",
@@ -1120,7 +1092,6 @@
             "LOCATION": "Aby aplikace našla teploměr, potřebuje přístup k poloze.",
             "BLUETOOTH": "Aby aplikace našla teploměr, potřebuje přístup k Bluetooth."
         },
-        "LOG": "Aktivovat log soubory pro teploměr",
         "THRESHOLD_ACTIVE": "Spustit časovač s přednastavenou teplotou"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Znovu připojit teploměr",
@@ -1153,7 +1124,6 @@
             "LOCATION": "Aby aplikace našla refraktometry, potřebuje přístup k poloze.",
             "BLUETOOTH": "Aby mohl najít refraktometry, aplikace potřebuje přístup k Bluetoothu"
         },
-        "LOG": "Aktivovat soubory protokolu pro refraktometr",
         "READ_END": "Test dokončen – výsledek přijat",
         "TEST_TYPE": "Typ testu",
         "TEST_TYPES": {
@@ -1349,7 +1319,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Typ zamražovacího úložiště",
     "BEAN_DATA_FROZEN_NOTE": "Poznámky o zmražení",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Aktivací této funkce vznikne graf, který bude o jednu sekundu pozadu",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Při ukládání přípravy uložte protokoly přístroje",
     "IMPORT_SHOT_FROM_METICULOUS": "Importovat Shot",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Všechny nalezené položky v seznamu Excelu byly přeměněny na nové zrna, užijte si lahodný nápoj!",
     "IMPORT_UNSUCCESSFULLY": "Import byl neúspěšný",
@@ -1552,8 +1521,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "Slovensky",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "Japonky",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "Rusky",
-    "MILL_HAS_ADJUSTABLE_SPEED": "Má nastavitelnou rychlost",
-    "MILL_HAS_TIMER": "Má časovač",
     "PREPARATION_SORT_NAME": "Jméno přípravy",
     "PREPARATION_SORT_TYPE": "Typ přípravy",
     "SCAN_BEAN_QR": "Naskenujte QR kód",
@@ -1571,7 +1538,6 @@
     "AI_IMPORT_PHOTO": "Fotografie",
     "AI_IMPORT_NOT_AVAILABLE": "Import pomocí AI není k dispozici",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "Import založený na umělé inteligenci je k dispozici pouze na mobilních zařízeních.",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "Import pomocí AI je momentálně dostupný pouze na zařízeních iOS s povolenou funkcí Apple Intelligence. Podpora pro Android může být přidána v budoucí aktualizaci.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "Import pomocí AI vyžaduje Apple Intelligence, které je dostupné na zařízeních s iOS 18.1 a novějším. Postup aktivace Apple Intelligence:\n\n1. Přejděte do Nastavení\n2. Klepněte na „Apple Intelligence a Siri\"\n3. Zapněte Apple Intelligence\n4. Počkejte na dokončení stahování\n\nPo aktivaci se sem můžete vrátit a použít import zrn pomocí AI.",
     "AI_IMPORT_ERROR": "Při importu AI došlo k chybě. Zkuste to prosím znovu.",
     "AI_IMPORT_STEP_CAPTURING": "Probíhá pořizování snímku...",

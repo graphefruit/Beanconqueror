@@ -1,0 +1,73 @@
+@use '../../../theme/amount-row';
+
+// A narrow column on a tablet: name and number stay close (V5 T14).
+:host {
+  --bq-content-max-width: var(--bq-pane-max-width);
+}
+
+// 16 below the head; the lines 8 apart, more at large text sizes, where the
+// field moves below its name.
+.amounts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: var(--bq-space-4);
+}
+
+// Both fields have the same unit, so they line up without a wide column;
+// "g" keeps a column of 14 (V5 T14).
+.amount-unit {
+  min-width: 1em;
+}
+
+.amount-label,
+.field {
+  line-height: var(--bq-leading-body);
+}
+
+// 12 below the values; the wrapper, as the list's own margin is the card's.
+.result {
+  margin-top: var(--bq-space-3);
+}
+
+// 8 above and below a line, so name and value keep off the dividers at
+// large text sizes; on the label, as Ionic gives the row's inner box the
+// minimum height of 48, too, and a padding on the row would add to it.
+ion-label {
+  margin: var(--bq-space-2) 0;
+  white-space: normal;
+}
+
+// Name and value on a line while both fit; at large text sizes the value
+// moves below the name, to its edge (a line alone starts there).
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-2);
+
+  // The name takes the room of an input's name (8em), so at large text sizes
+  // every value moves below its name, like the fields above.
+  > :first-child {
+    flex: 1 1 8em;
+  }
+}
+
+// The result a step larger than the fields above it (V5 T14).
+.field-value {
+  font-size: var(--bq-type-value-large);
+  font-weight: 600;
+  line-height: var(--bq-leading-subhead);
+  font-variant-numeric: tabular-nums;
+}
+
+.field-value.none {
+  font-weight: 400;
+  color: var(--bq-text-secondary);
+}
+
+// The sentence at the edge of the cards, 24 above the end of the page.
+.bq-lead {
+  padding-bottom: var(--bq-space-6);
+}
