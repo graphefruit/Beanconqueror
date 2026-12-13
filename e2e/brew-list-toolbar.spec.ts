@@ -296,11 +296,11 @@ test('the search finds notes, preparation methods, roasters and origins, archive
   ] as const) {
     await brewSearch(page).fill(text);
     await expect.poll(() => shownBrews(page)).toEqual(shown);
-    // The live region announces the count too; only the visible line counts.
+    // The live region announces the count too; only the line in the list counts.
     await expect(
       page
         .getByText(`${count} of 8 brews`, { exact: true })
-        .filter({ visible: true }),
+        .and(page.locator('span')),
     ).toBeVisible();
   }
   await brewSearch(page).fill('nord');

@@ -31,6 +31,7 @@ import {
   beanSubline,
   beanTraits,
   CardValue,
+  costText,
   Part,
   remainingText,
 } from '../../../stores/beans/bean-card-rules';
@@ -411,8 +412,11 @@ export class BeanCardComponent {
     value: CardValue,
     formats: { date: string; withYear: string },
   ): string {
-    return 'date' in value
-      ? this.date(moment(value.date).unix(), formats)
+    if ('date' in value) {
+      return this.date(moment(value.date).unix(), formats);
+    }
+    return 'cost' in value
+      ? costText(value.cost, this.language(), this.settings().currency)
       : this.part(value);
   }
 

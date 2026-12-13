@@ -1,3 +1,5 @@
+import currencyToSymbolMap from 'currency-symbol-map/map';
+
 import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
@@ -108,8 +110,24 @@ export function beanSubline(
   ];
 }
 
-/** A value of the card: a key to translate, a stored text or a date. */
-export type CardValue = Part | { readonly date: string };
+/** A value of the card: a key to translate, a stored text, a date or a cost. */
+export type CardValue =
+  Part | { readonly date: string } | { readonly cost: number };
+
+/**
+ * A cost as the statistics show money: the number in the language of the
+ * app and the symbol of the `currency` chosen in the settings ('EUR').
+ */
+export function costText(
+  cost: number,
+  language: string,
+  currency: string,
+): string {
+  const symbol =
+    (currencyToSymbolMap as Record<string, string | undefined>)[currency] ??
+    currency;
+  return `${numberText(cost, language, { max: 2 })}\u00a0${symbol}`;
+}
 
 type CardBean = DeepReadonly<IBean>;
 
@@ -142,7 +160,7 @@ const date =
   (bean: CardBean): CardValue | undefined =>
     bean[key] ? { date: bean[key] } : undefined;
 const positive =
-  (key: 'weight' | 'rating' | 'roast_range' | 'cost') =>
+  (key: 'weight' | 'rating' | 'roast_range') =>
   (bean: CardBean): CardValue | undefined =>
     bean[key] > 0 ? text(bean[key]) : undefined;
 const stored =
@@ -174,7 +192,7 @@ const VALUES: Readonly<
   buyDate: date('buyDate'),
   bestDate: date('bestDate'),
   openDate: date('openDate'),
-  cost: positive('cost'),
+  cost: (bean) => (bean.cost > 0 ? { cost: bean.cost } : undefined),
   aromatics: stored('aromatics'),
   cupping_points: stored('cupping_points'),
   url: stored('url'),
