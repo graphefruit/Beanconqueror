@@ -23,8 +23,8 @@ import { conceptFile, measure, openFrame, type Targets } from './measure';
 /**
  * The time a brew shows while it is taken and afterwards: the field of the form, the live view and
  * the cards that format it themselves. Each state is pictured light and dark; the form's field is
- * measured against the field "Brew time" of the concept's form after "Done" at 390 pt (the 320 pt
- * frames are drawn at 200 % text size).
+ * measured against the field "Brew time" of the concept's form after "Done" at 390 pt, and at
+ * 320 pt with 200 % text as the concept draws it there.
  */
 
 /** The time field of the form, measured from its own top left corner. */
@@ -102,10 +102,18 @@ test('the form field after "Done" against the concept frame', async ({
     path: conceptFile(`${file}-screen.png`),
     animations: 'disabled',
   });
-  if (page.viewportSize()!.width !== 390) {
+  // The concept draws its 320 pt frames at 200 % text, and no tablet.
+  const width = page.viewportSize()!.width;
+  const screen =
+    width === 390
+      ? 'form-time-390'
+      : testInfo.project.name.includes('text200')
+        ? 'form-time-320'
+        : null;
+  if (!screen) {
     return;
   }
-  const { framePage, frame } = await openFrame(page, 'form-time-390');
+  const { framePage, frame } = await openFrame(page, screen);
   const drawn = await measure(frame, FRAME_FIELD, conceptFile(`${file}-frame`));
   await framePage.close();
   expect(drawn['value'], 'the frame is measured').not.toBeNull();
