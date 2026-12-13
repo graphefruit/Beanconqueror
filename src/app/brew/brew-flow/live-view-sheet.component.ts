@@ -46,8 +46,8 @@ export interface LiveViewControls {
 
 /**
  * The sheet "View" of the live view (V5 T5 point 1): the curves as boxes with
- * a short line in their colour, "Graph only" and the reference graph. A
- * change shows at once behind the sheet.
+ * a short line in their colour, then "Graph only", the reference graph and
+ * the camera on cards of their own. A change shows at once behind the sheet.
  */
 @Component({
   selector: 'app-live-view-sheet',
@@ -126,8 +126,19 @@ export interface LiveViewControls {
             >{{ 'LIVE.GRAPH_ONLY' | translate }}</ion-toggle
           >
         </ion-item>
-        @let camera = controls().camera();
-        @if (camera !== undefined) {
+      </ion-list>
+      <ion-list class="bq-rows" inset>
+        <ion-item
+          button
+          detail="true"
+          data-setting="reference"
+          (click)="chooseReference($event.target)"
+          >{{ 'A11Y.CHOOSE_REFERENCE_GRAPH' | translate }}</ion-item
+        >
+      </ion-list>
+      @let camera = controls().camera();
+      @if (camera !== undefined) {
+        <ion-list class="bq-rows" inset>
           <ion-item>
             <ion-toggle
               justify="space-between"
@@ -137,15 +148,8 @@ export interface LiveViewControls {
               >{{ 'LIVE.CAMERA' | translate }}</ion-toggle
             >
           </ion-item>
-        }
-        <ion-item
-          button
-          detail="true"
-          data-setting="reference"
-          (click)="chooseReference($event.target)"
-          >{{ 'A11Y.CHOOSE_REFERENCE_GRAPH' | translate }}</ion-item
-        >
-      </ion-list>
+        </ion-list>
+      }
     </ion-content>
   `,
 })

@@ -107,6 +107,20 @@ describe('LiveViewSheetComponent', () => {
     expect(toggleCamera).toHaveBeenCalled();
   });
 
+  it('groups "Graph only", the reference graph and the camera on cards of their own, the camera last', () => {
+    camera.set(false);
+    show();
+    const cards = Array.from(
+      element().querySelectorAll('ion-list:not(:has([data-curve]))'),
+    ).map((card) =>
+      Array.from(card.querySelectorAll<HTMLElement>('[data-setting]')).map(
+        (row) => row.dataset['setting'],
+      ),
+    );
+
+    expect(cards).toEqual([['graphOnly'], ['reference'], ['camera']]);
+  });
+
   it('leaves the curves out while the graph has none', () => {
     curves.set([]);
     show();
