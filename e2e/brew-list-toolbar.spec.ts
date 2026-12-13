@@ -299,8 +299,8 @@ test('the search finds notes, preparation methods, roasters and origins, archive
     // The live region announces the count too; only the line in the list counts.
     await expect(
       page
-        .getByText(`${count} of 8 brews`, { exact: true })
-        .and(page.locator('span')),
+        .getByRole('button')
+        .getByText(`${count} of 8 brews`, { exact: true }),
     ).toBeVisible();
   }
   await brewSearch(page).fill('nord');
