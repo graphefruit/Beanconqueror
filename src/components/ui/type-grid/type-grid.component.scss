@@ -1,0 +1,103 @@
+:host {
+  display: block;
+  // The tiles turn into rows once two no longer fit the text (200 %).
+  container-type: inline-size;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bq-space-2);
+  padding-inline: var(--bq-gutter);
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--bq-space-1);
+  min-width: 0;
+  padding: var(--bq-space-3) var(--bq-space-2);
+  border: 0;
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-card-edge);
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tile:focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: var(--bq-focus-ring-offset);
+}
+
+// The chosen type: a ring of ink inside the tile and a tick.
+.tile[aria-pressed='true'] {
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 2px var(--bq-text-primary);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+// Product names are not hyphenated ("Fellow Stagg Dripper"); they wrap at
+// spaces, and only a word wider than the tile breaks.
+.name {
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: 1.4;
+  hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+.sub {
+  font-size: var(--bq-type-caption);
+  line-height: 1.4;
+  color: var(--bq-text-secondary);
+}
+
+.tick {
+  position: absolute;
+  inset-block-start: var(--bq-space-2);
+  inset-inline-end: var(--bq-space-2);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-text-primary);
+  color: var(--bq-surface-card);
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+@container (max-width: 16em) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tile {
+    flex-direction: row;
+    gap: var(--bq-space-3);
+    text-align: start;
+  }
+}

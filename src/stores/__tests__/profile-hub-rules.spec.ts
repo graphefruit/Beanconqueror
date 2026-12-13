@@ -62,17 +62,6 @@ describe('profile hub rules', () => {
         'ar',
       )[1],
     ).toEqual({ key: 'PROFILE_HUB.MACHINES_TWO', params: { count: 2 } });
-    expect(
-      infoState(
-        {
-          scale_log: true,
-          pressure_log: true,
-          temperature_log: true,
-          refractometer_log: false,
-        },
-        'cs',
-      ),
-    ).toEqual([{ key: 'PROFILE_HUB.LOGS_ON_FEW', params: { count: 3 } }]);
   });
 
   it('says yesterday for a backup a day old, and counts more days by language', () => {
@@ -153,7 +142,12 @@ describe('profile hub rules', () => {
     const scale = (
       connection: DeviceConnection,
       name = '',
-    ): BluetoothDeviceRow => ({ kind: BluetoothTypes.SCALE, connection, name });
+    ): BluetoothDeviceRow => ({
+      kind: BluetoothTypes.SCALE,
+      connection,
+      name,
+      count: connection === 'none' ? 0 : 1,
+    });
     expect(devicesState({ bluetooth: [], machines: [] }, 'en')).toEqual([
       { key: 'PROFILE_HUB.NO_SCALE' },
     ]);
@@ -180,6 +174,7 @@ describe('profile hub rules', () => {
               kind: BluetoothTypes.PRESSURE,
               connection: 'connected',
               name: 'P',
+              count: 1,
             },
             scale('saved', 'Decent'),
           ],
@@ -258,6 +253,15 @@ describe('profile hub rules', () => {
     ]);
     expect(
       generalState({
+        language: 'en',
+        startup_view: STARTUP_VIEW_ENUM.SANREMO_YOU,
+      }),
+    ).toEqual([
+      { key: 'PAGE_SETTINGS_LANGUAGE_ENGLISH' },
+      { key: 'PROFILE_HUB.START_SANREMO_YOU' },
+    ]);
+    expect(
+      generalState({
         language: 'xx',
         startup_view: 'unknown' as STARTUP_VIEW_ENUM,
       }),
@@ -293,6 +297,9 @@ describe('profile hub rules', () => {
     } as Parameters<typeof privacyState>[0];
     expect(privacyState(none)).toEqual([{ key: 'PROFILE_HUB.SENDS_NOTHING' }]);
     expect(
+      privacyState({ ...none, ai_provider: AI_PROVIDER_ENUM.GEMINI_NANO }),
+    ).toEqual([{ key: 'PROFILE_HUB.SENDS_NOTHING' }]);
+    expect(
       privacyState({
         ...none,
         matomo_analytics: true,
@@ -308,20 +315,13 @@ describe('profile hub rules', () => {
     ]);
   });
 
-  it('counts the logs switched on', () => {
-    const logs = {
-      scale_log: false,
-      pressure_log: false,
-      temperature_log: false,
-      refractometer_log: false,
-    };
-    expect(infoState(logs, 'en')).toEqual([{ key: 'PROFILE_HUB.LOGS_OFF' }]);
-    expect(infoState({ ...logs, scale_log: true }, 'en')).toEqual([
-      { key: 'PROFILE_HUB.LOGS_ON_ONE', params: { count: 1 } },
+  it('says whether the Bluetooth log is on', () => {
+    expect(infoState({ bluetooth_log: false })).toEqual([
+      { key: 'PROFILE_HUB.BLUETOOTH_LOG_OFF' },
     ]);
-    expect(
-      infoState({ ...logs, scale_log: true, refractometer_log: true }, 'en'),
-    ).toEqual([{ key: 'PROFILE_HUB.LOGS_ON_OTHER', params: { count: 2 } }]);
+    expect(infoState({ bluetooth_log: true })).toEqual([
+      { key: 'PROFILE_HUB.BLUETOOTH_LOG_ON' },
+    ]);
   });
 
   it('records the water in the brew parameters only when water is switched on', () => {

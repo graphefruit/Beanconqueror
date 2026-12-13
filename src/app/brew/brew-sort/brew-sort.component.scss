@@ -14,6 +14,12 @@
     ion-icon {
       padding-left: 16px;
       margin-right: 8px;
+      // The drawing of a grinder in the one colour of the line icons beside it.
+      --il-holz: currentColor;
+      --il-holz-dunkel: currentColor;
+      --il-metall-tief: currentColor;
+      --il-metall-schatten: currentColor;
+      --il-metall-hell: var(--ion-item-sort-background);
     }
   }
 }

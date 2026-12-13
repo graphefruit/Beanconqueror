@@ -61,7 +61,7 @@ const KEY = /^[A-Z0-9_]+(\.[A-Z0-9_]+)*$/;
 
 /** Calls that show or speak their first argument, translated as a key. */
 const MESSAGE_CALL =
-  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(\s*(['`])([^'`]*)\1/g;
+  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(\s*(['`])([^'`]*)\1/g;
 
 /** The start of every call that shows or speaks a message. */
 const MESSAGE_CALL_START =
@@ -202,6 +202,7 @@ const KEY_COMPOSERS: Readonly<Record<string, readonly string[]>> = {
   deleteQuestion: ['_NONE', ...PLURAL_FORMS],
   deleteBeanQuestion: ['_NONE', ...PLURAL_FORMS],
   countLine: PLURAL_FORMS.map((form) => `_COUNT${form}`),
+  countKey: PLURAL_FORMS,
 };
 
 /**
@@ -257,7 +258,7 @@ function composedKeys(source: string): {
 function plainKeys(code: string): [string, boolean][] {
   const keys = translatedExpressions(code).flatMap(quotedKeys);
   for (const match of code.matchAll(
-    /translate\.(?:instant|get|stream)\(|\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(/g,
+    /translate\.(?:instant|get|stream)\(|\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(/g,
   )) {
     keys.push(
       ...quotedKeys(firstArgument(code, match.index + match[0].length)),
@@ -402,7 +403,7 @@ describe('texts in the source', () => {
         // Popovers, sheets and the app's own overlays have no such buttons.
         const otherInterface =
           /interface\s*=\s*["'](?:popover|action-sheet|modal)/.test(tag) ||
-          /-overlay\b/.test(tag);
+          /-overlay\b|\bappEntityPicker=/.test(tag);
         if (
           !otherInterface &&
           !(tag.includes('cancelText') && tag.includes('okText'))

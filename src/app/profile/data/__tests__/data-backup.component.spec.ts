@@ -35,8 +35,10 @@ import { UILog } from '../../../../services/uiLog';
 import { UIMillStorage } from '../../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
+import { UIVesselStorage } from '../../../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { StoreHub } from '../../../../stores/core/store-hub';
+import { SanremoProfileStorage } from '../../../../stores/sanremo/sanremo-profile-storage';
 import {
   BackupCommands,
   ImportOutcome,
@@ -248,6 +250,7 @@ describe('DataBackupComponent files of an export and an import', () => {
     preparations: UIPreparationStorage;
     mills: UIMillStorage;
     waters: UIWaterStorage;
+    vessels: UIVesselStorage;
     greenBeans: UIGreenBeanStorage;
     roastingMachines: UIRoastingMachineStorage;
     graphs: UIGraphStorage;
@@ -341,6 +344,7 @@ describe('DataBackupComponent files of an export and an import', () => {
       preparations: TestBed.inject(UIPreparationStorage),
       mills: TestBed.inject(UIMillStorage),
       waters: TestBed.inject(UIWaterStorage),
+      vessels: TestBed.inject(UIVesselStorage),
       greenBeans: TestBed.inject(UIGreenBeanStorage),
       roastingMachines: TestBed.inject(UIRoastingMachineStorage),
       graphs: TestBed.inject(UIGraphStorage),
@@ -377,10 +381,12 @@ describe('DataBackupComponent files of an export and an import', () => {
       uiPreparationStorage: storages.preparations,
       uiMillStorage: storages.mills,
       uiWaterStorage: storages.waters,
+      uiVesselStorage: storages.vessels,
       uiGreenBeanStorage: storages.greenBeans,
       uiRoastingMachineStorage: storages.roastingMachines,
       uiGraphStorage: storages.graphs,
       uiBaristamodeBrewStorage: storages.baristaBrews,
+      sanremoProfileStorage: TestBed.inject(SanremoProfileStorage),
       uiSettingsStorage: { getDBPath: () => 'SETTINGS' },
       uiVersionStorage: { getDBPath: () => 'VERSION' },
     });

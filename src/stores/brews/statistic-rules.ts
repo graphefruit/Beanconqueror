@@ -7,7 +7,8 @@ import {
   isUnixInRange,
   resolveBeanRangeDate,
 } from '../../services/statistic/statistic-date-range';
-import { field } from '../core/stored-entry-fields';
+import { field, numberField } from '../core/stored-entry-fields';
+import { StatisticPageId } from '../statistics/statistic-card-rules';
 import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
 import { firstByUuid } from './brew-list-rules';
 
@@ -23,7 +24,7 @@ export interface BrewFact {
   readonly beans?: readonly string[];
   readonly mill: string;
   readonly preparation: string;
-  readonly grindWeight: number;
+  readonly grindWeight?: number;
   readonly beanWeightIn: number;
   /** The beverage quantity, the brew quantity where there is none. */
   readonly quantity: number;
@@ -48,7 +49,7 @@ export function toBrewFacts(storedBrews: readonly unknown[]): BrewFact[] {
     const config = field(brew, 'config', { unix_timestamp: 0 }) as {
       unix_timestamp?: number;
     } | null;
-    const beverage = field(brew, 'brew_beverage_quantity', 0) as number;
+    const beverage = numberField(brew, 'brew_beverage_quantity');
     const attachments = field(brew, 'attachments', []) as unknown[] | null;
     const fact: BrewFact = {
       // A time as text counts as its number, as in the comparisons of
@@ -57,12 +58,11 @@ export function toBrewFacts(storedBrews: readonly unknown[]): BrewFact[] {
       bean: field(brew, 'bean', '') as string,
       mill: field(brew, 'mill', '') as string,
       preparation: field(brew, 'method_of_preparation', '') as string,
-      grindWeight: field(brew, 'grind_weight', 0) as number,
-      beanWeightIn: field(brew, 'bean_weight_in', 0) as number,
-      quantity:
-        beverage > 0 ? beverage : (field(brew, 'brew_quantity', 0) as number),
-      brewTime: field(brew, 'brew_time', 0) as number,
-      rating: field(brew, 'rating', 0) as number,
+      grindWeight: numberField(brew, 'grind_weight'),
+      beanWeightIn: numberField(brew, 'bean_weight_in'),
+      quantity: beverage > 0 ? beverage : numberField(brew, 'brew_quantity'),
+      brewTime: numberField(brew, 'brew_time'),
+      rating: numberField(brew, 'rating'),
       photos: attachments?.length ?? 0,
     };
     return hasBeanParts(brew)
@@ -131,40 +131,36 @@ export function factsInPeriod(
   return undated === 0 ? inRange : [...facts.slice(0, undated), ...inRange];
 }
 
+/**
+ * Sums are not rounded, so the totals of months add up to the whole; they are
+ * rounded only when shown.
+ */
 export interface BrewTotals {
   readonly brews: number;
-  /** Beans ground in kg: the weight put in, else the ground weight. */
-  readonly groundKg: number;
+  /** Beans ground in grams: the weight put in, else the ground weight. */
+  readonly ground: number;
   /** Sum of the quantities in kg or litres. */
   readonly drunk: number;
-  /** Sum of the ground weights in grams. */
-  readonly grindWeight: number;
   readonly brewTime: number;
   readonly photos: number;
 }
-
-const toKiloRounded = (grams: number): number =>
-  Math.round((grams / 1000) * 100) / 100;
 
 /** What the facts add up to, in one pass. */
 export function brewTotals(facts: readonly BrewFact[]): BrewTotals {
   let ground = 0;
   let quantity = 0;
-  let grindWeight = 0;
   let brewTime = 0;
   let photos = 0;
   for (const fact of facts) {
-    ground += fact.beanWeightIn > 0 ? +fact.beanWeightIn : +fact.grindWeight;
+    ground += fact.beanWeightIn > 0 ? fact.beanWeightIn : fact.grindWeight;
     quantity += fact.quantity;
-    grindWeight += fact.grindWeight;
     brewTime += fact.brewTime;
     photos += fact.photos;
   }
   return {
     brews: facts.length,
-    groundKg: toKiloRounded(ground),
-    drunk: toKiloRounded(quantity),
-    grindWeight,
+    ground,
+    drunk: quantity / 1000,
     brewTime,
     photos,
   };
@@ -201,13 +197,80 @@ export function groupByPeriod(
   return groups;
 }
 
-/** The groups a chart shows: of all time the last `count`, else all. */
-export function shownGroups(
+/** Before this no brew was made with the app: 0, the time of a brew without one. */
+const FIRST_BREW_AT = 1420070400; // 2015-01-01
+/** How far after today a brew still has its column, for a clock set wrong. */
+const AHEAD = 31 * 24 * 60 * 60;
+
+/**
+ * Whether a time can stand in a chart over time: not before 2015 nor more
+ * than a month after today, so a time of legacy data in milliseconds or 0
+ * does not stretch the calendar over centuries. Such a brew counts in the
+ * sums, without a column.
+ */
+export function chartable(at: number, now: number): boolean {
+  return at >= FIRST_BREW_AT && at <= now + AHEAD;
+}
+
+/**
+ * The groups of every calendar month or day a chart shows, those without a
+ * brew empty, so its columns follow the calendar. They start with the period,
+ * not before `since` (the first brew of all time); they end with the period,
+ * not after today or the last group, whichever is later. Groups that are not
+ * `chartable` are left out; `groups` come oldest first.
+ */
+export function calendarGroups(
   groups: readonly BrewGroup[],
+  unit: 'month' | 'day',
   range: IStatisticDateRange,
-  count: number,
-): readonly BrewGroup[] {
-  return range.mode === 'ALL' ? groups.slice(-count) : groups;
+  now: number,
+  since?: number,
+): BrewGroup[] {
+  const dated = groups.filter((group) => chartable(group.at, now));
+  if (dated.length === 0) {
+    return [];
+  }
+  const end = moment.unix(
+    Math.min(range.end ?? Infinity, Math.max(now, dated[dated.length - 1].at)),
+  );
+  const start = moment
+    .unix(Math.max(range.start ?? dated[0].at, since ?? -Infinity))
+    .startOf(unit);
+  const byStart = new Map(
+    dated.map((group) => [
+      moment.unix(group.at).startOf(unit).valueOf(),
+      group,
+    ]),
+  );
+  const filled: BrewGroup[] = [];
+  for (const at = start.clone(); !at.isAfter(end); at.add(1, unit)) {
+    filled.push(byStart.get(at.valueOf()) ?? { at: at.unix(), facts: [] });
+  }
+  return filled;
+}
+
+/**
+ * The month the brews per day of all time draw, from its first to its last
+ * moment: the last full month with brews, without one the running month.
+ * `days` are chartable and come oldest first.
+ */
+export function dayChartMonth(
+  days: readonly BrewGroup[],
+  now: number,
+): IStatisticDateRange | undefined {
+  if (days.length === 0) {
+    return undefined;
+  }
+  const running = moment.unix(now).startOf('month').unix();
+  const full = days.filter((day) => day.at < running);
+  const month = moment
+    .unix(full.length === 0 ? now : full[full.length - 1].at)
+    .startOf('month');
+  return {
+    mode: 'CUSTOM',
+    start: month.unix(),
+    end: month.clone().endOf('month').unix(),
+  };
 }
 
 type UsageKey = 'mill' | 'preparation';
@@ -298,28 +361,6 @@ interface DatedEntry {
   readonly config: { readonly unix_timestamp: number };
 }
 
-/**
- * The grinders or preparation methods added in `range`; the archived ones
- * only when the settings show them. Entries without a time lie in every
- * period.
- */
-export function addedInPeriod(
-  entries: readonly (DatedEntry & { readonly finished: boolean })[],
-  range: IStatisticDateRange,
-  showArchived: boolean,
-): number {
-  let count = 0;
-  for (const entry of entries) {
-    if (
-      (showArchived || !entry.finished) &&
-      isUnixInRange(entry.config.unix_timestamp, range)
-    ) {
-      count++;
-    }
-  }
-  return count;
-}
-
 /** The photos of the entries of all `lists` that were added in `range`. */
 export function photosInPeriod(
   lists: readonly (readonly (DatedEntry & {
@@ -362,6 +403,51 @@ export function spentOnBeans(
     }
   }
   return spent;
+}
+
+/**
+ * The earliest date of the beans by `field`, as the page Beans counts them:
+ * the date they were added where they have none; undefined without beans.
+ */
+export function firstBeanAt(
+  beans: readonly DatedBean[],
+  field: STATISTIC_BEAN_DATE_FIELD_ENUM,
+): number | undefined {
+  let first: number | undefined;
+  for (const bean of beans) {
+    const at = resolveBeanRangeDate(bean, field);
+    if (Number.isFinite(at) && (first === undefined || at < first)) {
+      first = at;
+    }
+  }
+  return first;
+}
+
+/** Where the period is chosen: the overview or one of its pages. */
+export type StatisticRangePlace = StatisticPageId | 'overview';
+
+/**
+ * Since when all time counts, for "since March 2019", as each place counts:
+ * the page Beans since its first bean, the pages of brews, methods and
+ * grinders since the first brew, the overview and General since the first
+ * brew or bean; undefined without any.
+ */
+export function allTimeStart(
+  firstBrewAt: number | undefined,
+  firstBean: number | undefined,
+): Readonly<Record<StatisticRangePlace, number | undefined>> {
+  const known = [firstBrewAt, firstBean].filter(
+    (at): at is number => at !== undefined,
+  );
+  const first = known.length === 0 ? undefined : Math.min(...known);
+  return {
+    overview: first,
+    general: first,
+    brews: firstBrewAt,
+    preps: firstBrewAt,
+    mills: firstBrewAt,
+    beans: firstBean,
+  };
 }
 
 /** What the charts need of a grinder or preparation method. */

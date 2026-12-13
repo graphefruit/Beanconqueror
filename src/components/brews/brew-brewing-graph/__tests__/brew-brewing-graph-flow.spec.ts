@@ -342,8 +342,16 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
       expect(brewComponent.setCoffeeDripTime).not.toHaveBeenCalled();
     });
 
-    it('is not set while the first drip timer is not shown', () => {
+    it('is set though the timer offers no first drip button, as the scale finds it', () => {
       brewComponent.timer.showDripTimer = false;
+
+      weigh(0.6);
+
+      expect(brewComponent.setCoffeeDripTime).toHaveBeenCalled();
+    });
+
+    it('is not set on the barista page', () => {
+      Object.assign(component, { baristamode: true });
 
       weigh(0.6);
 

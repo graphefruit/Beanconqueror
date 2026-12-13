@@ -3,6 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
+import { provideTranslateService } from '@ngx-translate/core';
+
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
@@ -11,6 +14,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { BrewListRow } from '../../../../stores/brews/brew-list-rules';
 import { FakeStoreSource } from '../../../../stores/core/__tests__/fake-store-source';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { WaterStore } from '../../../../stores/waters/water.store';
 import { AssociatedBrewsComponent } from '../associated-brews.component';
 
@@ -23,19 +27,26 @@ describe('AssociatedBrewsComponent', () => {
   let fixture: ComponentFixture<AssociatedBrewsComponent>;
   let dismiss: jasmine.Spy;
   let trackEvent: jasmine.Spy;
+  let announce: jasmine.Spy;
+  let mills: FakeStoreSource;
 
   beforeEach(async () => {
+    announce = jasmine.createSpy('announce');
+    mills = new FakeStoreSource();
     brews = new FakeStoreSource();
     dismiss = jasmine.createSpy('dismiss').and.resolveTo();
     trackEvent = jasmine.createSpy('trackEvent');
     TestBed.configureTestingModule({
       providers: [
+        provideTranslateService(),
+        { provide: Announcer, useValue: { announce } },
         { provide: UIBrewStorage, useValue: brews },
         { provide: UIBeanStorage, useValue: new FakeStoreSource() },
-        { provide: UIMillStorage, useValue: new FakeStoreSource() },
+        { provide: UIMillStorage, useValue: mills },
         { provide: UIPreparationStorage, useValue: new FakeStoreSource() },
         { provide: SettingsStore, useValue: { settings: signal({}) } },
         { provide: WaterStore, useValue: { entries: signal([]) } },
+        { provide: VesselStore, useValue: { entries: signal([]) } },
         { provide: ModalController, useValue: { dismiss } },
         { provide: UIAnalytics, useValue: { trackEvent } },
       ],
@@ -48,6 +59,30 @@ describe('AssociatedBrewsComponent', () => {
       brew('old', 1, { bean: 'b', mill: 'm', method_of_preparation: 'p' }),
       brew('new', 3, { bean: 'b', water: 'w' }),
       brew('other', 2, { bean: 'x', mill: 'm' }),
+      brew('ssp', 4, {
+        bean: 'b',
+        mill: 'm',
+        method_of_preparation: 'p',
+        mill_burr: 'ssp',
+      }),
+    ]);
+    await mills.load([
+      {
+        config: { uuid: 'm', unix_timestamp: 1 },
+        name: 'DF64',
+        burrs: [
+          {
+            config: { uuid: 'm', unix_timestamp: 1 },
+            name: 'Original',
+            archived: false,
+          },
+          {
+            config: { uuid: 'ssp', unix_timestamp: 2 },
+            name: 'SSP',
+            archived: false,
+          },
+        ],
+      },
     ]);
     fixture = TestBed.createComponent(AssociatedBrewsComponent);
   });
@@ -64,9 +99,9 @@ describe('AssociatedBrewsComponent', () => {
   }
 
   it('shows the brews of a bean, grinder, method or water, newest first', () => {
-    expect(shown('b', 'bean')).toEqual(['new', 'old']);
-    expect(shown('m', 'mill')).toEqual(['other', 'old']);
-    expect(shown('p', 'preparation')).toEqual(['old']);
+    expect(shown('b', 'bean')).toEqual(['ssp', 'new', 'old']);
+    expect(shown('m', 'mill')).toEqual(['ssp', 'other', 'old']);
+    expect(shown('p', 'preparation')).toEqual(['ssp', 'old']);
     expect(shown('w', 'water')).toEqual(['new']);
   });
 
@@ -76,6 +111,25 @@ describe('AssociatedBrewsComponent', () => {
     brews.change([...brews.entries, brew('added', 9, { bean: 'x' })]);
 
     expect(shown('x', 'bean')).toEqual(['added', 'other']);
+  });
+
+  it('narrows the brews of a grinder to a bean, preparation and burrs until its chip is removed', () => {
+    fixture.componentRef.setInput('narrowing', {
+      bean: 'b',
+      preparation: 'p',
+      burr: 'm',
+    });
+    fixture.componentRef.setInput('narrowLabel', 'DF64 · Original · b');
+    expect(shown('m', 'mill')).toEqual(['old']);
+    fixture.componentRef.setInput('narrowing', { burr: 'ssp' });
+    expect(shown('m', 'mill')).toEqual(['ssp']);
+
+    (
+      fixture.componentInstance as unknown as { removeNarrowing: () => void }
+    ).removeNarrowing();
+
+    expect(shown('m', 'mill')).toEqual(['ssp', 'other', 'old']);
+    expect(announce).toHaveBeenCalledOnceWith('BREWS_FILTER_REMOVED');
   });
 
   it('hands the bean to the cards only for the brews of a bean', () => {

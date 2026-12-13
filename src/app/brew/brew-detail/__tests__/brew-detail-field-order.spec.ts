@@ -1,4 +1,4 @@
-import { DecimalPipe, KeyValuePipe } from '@angular/common';
+import { DecimalPipe, KeyValuePipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,22 +17,28 @@ import { By } from '@angular/platform-browser';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
-import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
+import {
+  provideTranslateService,
+  TranslatePipe,
+  TranslateService,
+} from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
 
 import {
   BREW_DETAIL_FIELDS,
   BrewFieldLayout,
-  EMPTY_BREW_FIELD_LAYOUT,
 } from '../../../../brew-session/rules/brewFieldLayout';
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Mill } from '../../../../classes/mill/mill';
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { SanremoYOUParams } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
 import { ItemButtonDirective } from '../../../../directive/item-button.directive';
+import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewFunction } from '../../../../pipes/brew/brewFunction';
 import { FormatDatePipe } from '../../../../pipes/formatDate';
@@ -54,6 +60,7 @@ import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
+import { VesselTextPipe } from '../../../vessel/vessel-text.pipe';
 import { BrewDetailComponent } from '../brew-detail.component';
 
 /** Stands in for the graph of the flow profile and counts its instances. */
@@ -125,9 +132,6 @@ describe('BrewDetailComponent field order', () => {
       (_data: Brew) => JSON.parse(JSON.stringify(_data)) as Brew,
     );
     uiBrewHelper = jasmine.createSpyObj('UIBrewHelper', {
-      showSectionBeforeBrew: true,
-      showSectionWhileBrew: true,
-      showSectionAfterBrew: true,
       showCupping: false,
       editBrew: Promise.resolve(undefined),
       repeatBrew: Promise.resolve(),
@@ -139,11 +143,13 @@ describe('BrewDetailComponent field order', () => {
           BrewGraphViewStubComponent,
           DecimalPipe,
           KeyValuePipe,
+          NgTemplateOutlet,
           TranslatePipe,
           FormatDatePipe,
           ToFixedPipe,
           BrewFunction,
           MillFunction,
+          VesselTextPipe,
           ItemButtonDirective,
         ],
         schemas: [NO_ERRORS_SCHEMA],
@@ -252,24 +258,21 @@ describe('BrewDetailComponent field order', () => {
     fixture.detectChanges();
   });
 
-  /** The rows of a section, in the order of the markup. */
-  function rows(_title: string): Element[] {
+  /** The rows of the fields, in the order of the markup. */
+  function rows(): Element[] {
     const cards: HTMLElement[] = Array.from(
-      fixture.nativeElement.querySelectorAll('ion-card.popover'),
+      fixture.nativeElement.querySelectorAll('ion-card.brew-fields'),
     );
-    const card = cards.find((element) =>
-      element.querySelector('.ion-title')?.textContent.includes(_title),
-    );
-    return Array.from(card.children).filter(
-      (row) =>
-        !row.querySelector('.ion-title') &&
-        !row.classList.contains('last-item'),
+    return cards.flatMap((card) =>
+      Array.from(card.children).filter(
+        (row) => !row.classList.contains('last-item'),
+      ),
     );
   }
 
-  /** The labels of the rows of a section, in the order of the markup. */
-  function labels(_title: string): string[] {
-    return rows(_title).map(
+  /** The labels of the rows of the fields, in the order of the markup. */
+  function labels(): string[] {
+    return rows().map(
       (row) =>
         row.querySelector('.field-label')?.textContent.trim() ??
         row.tagName.toLowerCase(),
@@ -277,9 +280,15 @@ describe('BrewDetailComponent field order', () => {
   }
 
   /** Lays the details out with these fields alone. */
-  function layOut(_fields: Partial<BrewFieldLayout>): void {
-    layout.set({ ...EMPTY_BREW_FIELD_LAYOUT, ..._fields });
+  function layOut(_fields: BrewFieldLayout): void {
+    layout.set(_fields);
     fixture.detectChanges();
+  }
+
+  function headings(): string[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('[role=heading]'),
+    ).map((heading) => heading.textContent.trim());
   }
 
   function graph(): BrewGraphViewStubComponent {
@@ -287,8 +296,8 @@ describe('BrewDetailComponent field order', () => {
       .componentInstance as BrewGraphViewStubComponent;
   }
 
-  it('renders the fields in the configured order, the creation date last', () => {
-    expect(labels('BREW_HEADER_BEFORE_BREW')).toEqual([
+  it('renders the fields in the configured order as one list, the creation date last', () => {
+    expect(labels()).toEqual([
       'BREW_DATA_BREW_TEMPERATURE:',
       'BREW_DATA_BEAN_TYPE:',
       'BREW_INFORMATION_BREW_RATIO:',
@@ -296,29 +305,50 @@ describe('BrewDetailComponent field order', () => {
       'BREW_DATA_MILL:',
       'BREW_DATA_GRIND_SIZE:',
       'BREW_DATA_PREPARATION_METHOD:',
-    ]);
-    // The flow profile summary and the graph take the place of the brew time.
-    expect(labels('BREW_HEADER_WHILE_BREW')).toEqual([
+      // The flow profile summary and the graph take the place of the brew
+      // time.
       'ion-item',
       'app-brew-graph-view',
       'BREW_DATA_TIME:',
       'BREW_DATA_COFFEE_BLOOMING_TIME:',
       'BREW_DATA_TEMPERATURE_TIME / BREW_DATA_SURF_TIME:',
-    ]);
-    expect(labels('BREW_HEADER_AFTER_BREW')).toEqual([
       'BREW_DATA_BREW_QUANTITY:',
       'BREW_DATA_BREW_BEVERAGE_QUANTITY:',
       'BREW_DATA_RATING:',
       'BREW_DATA_NOTES:',
       'BREW_CREATION_DATE',
     ]);
+    // No sections any more.
+    expect(headings()).toEqual([]);
+    expect(graph().flow()).toBe(flow);
+  });
+
+  // Fields on one surface: a new card only where the machine stands between.
+  it('keeps the fields in one card without a machine between them', () => {
+    expect(
+      (
+        component as unknown as { brewFields: Signal<BrewFieldLayout> }
+      ).brewFields(),
+    ).toContain('blocks');
+    expect(
+      fixture.nativeElement.querySelectorAll('ion-card.brew-fields').length,
+    ).toBe(1);
+  });
+
+  it('shows the graph of a brew that has one, whatever fields are switched on', () => {
+    for (const key of Object.keys(settings.manage_parameters)) {
+      (settings.manage_parameters as unknown as Record<string, boolean>)[key] =
+        false;
+    }
+    storedSettings.set(settings);
+    fixture.detectChanges();
+
+    expect(labels()).toContain('app-brew-graph-view');
     expect(graph().flow()).toBe(flow);
   });
 
   it('opens bean, grinder and method as buttons, also with the keyboard', () => {
-    const items = rows('BREW_HEADER_BEFORE_BREW').filter(
-      (row) => row.getAttribute('role') === 'button',
-    );
+    const items = rows().filter((row) => row.getAttribute('role') === 'button');
     expect(
       items.map((row) => row.querySelector('.field-label')?.textContent.trim()),
     ).toEqual([
@@ -342,9 +372,9 @@ describe('BrewDetailComponent field order', () => {
   });
 
   it('ends the coffee type label with a colon like its neighbours', () => {
-    layOut({ after: ['coffee_type', 'coffee_concentration'] });
+    layOut(['coffee_type', 'coffee_concentration']);
 
-    expect(labels('BREW_HEADER_AFTER_BREW')).toEqual([
+    expect(labels()).toEqual([
       'BREW_DATA_COFFEE_TYPE:',
       'BREW_DATA_COFFEE_CONCENTRATION:',
       'BREW_CREATION_DATE',
@@ -359,7 +389,11 @@ describe('BrewDetailComponent field order', () => {
     storedSettings.set(settings);
     fixture.detectChanges();
 
-    expect(labels('BREW_HEADER_WHILE_BREW')).toEqual([
+    const shown = labels();
+    const timed = shown.indexOf(
+      'BREW_DATA_TEMPERATURE_TIME / BREW_DATA_SURF_TIME:',
+    );
+    expect(shown.slice(timed, timed + 4)).toEqual([
       'BREW_DATA_TEMPERATURE_TIME / BREW_DATA_SURF_TIME:',
       'ion-item',
       'app-brew-graph-view',
@@ -376,18 +410,14 @@ describe('BrewDetailComponent field order', () => {
     preparations.set([preparation]);
     fixture.detectChanges();
 
-    expect(labels('BREW_HEADER_BEFORE_BREW')).not.toContain(
-      'BREW_DATA_BREW_TEMPERATURE:',
-    );
+    expect(labels()).not.toContain('BREW_DATA_BREW_TEMPERATURE:');
   });
 
   it('lays out a brew whose preparation is gone with the settings', () => {
     preparations.set([]);
     fixture.detectChanges();
 
-    expect(labels('BREW_HEADER_BEFORE_BREW')).toContain(
-      'BREW_DATA_BREW_TEMPERATURE:',
-    );
+    expect(labels()).toContain('BREW_DATA_BREW_TEMPERATURE:');
   });
 
   it('lays out the fields of the preparation of an edited brew', async () => {
@@ -407,12 +437,8 @@ describe('BrewDetailComponent field order', () => {
     await fixture.whenStable();
 
     // Espresso has no amount of water.
-    expect(labels('BREW_HEADER_AFTER_BREW')).not.toContain(
-      'BREW_DATA_BREW_QUANTITY:',
-    );
-    expect(labels('BREW_HEADER_WHILE_BREW')).toContain(
-      'BREW_DATA_COFFEE_FIRST_DRIP_TIME:',
-    );
+    expect(labels()).not.toContain('BREW_DATA_BREW_QUANTITY:');
+    expect(labels()).toContain('BREW_DATA_COFFEE_FIRST_DRIP_TIME:');
   });
 
   it('renders every field that can be laid out', () => {
@@ -421,23 +447,18 @@ describe('BrewDetailComponent field order', () => {
     component.data().getBean().roastingDate = '2026-03-01';
     component.data().config.unix_timestamp = Date.UTC(2026, 2, 8) / 1000;
     component.data().attachments = ['brew.jpg'];
-    const titles = {
-      before: 'BREW_HEADER_BEFORE_BREW',
-      while: 'BREW_HEADER_WHILE_BREW',
-      after: 'BREW_HEADER_AFTER_BREW',
-    };
 
-    for (const section of ['before', 'while', 'after'] as const) {
-      for (const { key } of BREW_DETAIL_FIELDS[section]) {
-        layOut({ [section]: [key] });
-        const withField = rows(titles[section]).length;
-        layOut({});
-        const withoutField = rows(titles[section]).length;
-
-        expect(withField)
-          .withContext(`${key} ${section} brewing`)
-          .toBeGreaterThan(withoutField);
+    for (const { key } of BREW_DETAIL_FIELDS) {
+      if (key === 'blocks') {
+        // The machine, shown for a brew of a Sanremo YOU.
+        continue;
       }
+      layOut([key]);
+      const withField = rows().length;
+      layOut([]);
+      const withoutField = rows().length;
+
+      expect(withField).withContext(key).toBeGreaterThan(withoutField);
     }
   });
   it('draws the tasting chart once it is shown, anew for an edited brew', async () => {
@@ -486,5 +507,30 @@ describe('BrewDetailComponent field order', () => {
     expect(repeated.grind_weight).toBe(18);
     const edited = uiBrewHelper.editBrew.calls.mostRecent().args[0];
     expect(edited.config.uuid).toBe('shown-brew');
+  });
+
+  it('names the place a Sanremo brew ran from', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      SANREMO_BREW: { PLACE: 'Place {{place}}' },
+    });
+    translate.use('en');
+    const shown = TestBed.createComponent(BrewDetailComponent);
+    const brew = new Brew();
+    brew.preparationDeviceBrew.type = PreparationDeviceType.SANREMO_YOU;
+    brew.preparationDeviceBrew.params = Object.assign(new SanremoYOUParams(), {
+      selectedMode: SanremoYOUMode.SLOT_CONTROLLING,
+      slot: 12,
+    });
+    shown.componentRef.setInput('brew', brew);
+    await shown.componentInstance.ionViewDidEnter();
+    shown.detectChanges();
+    await shown.whenStable();
+
+    expect(shown.nativeElement.textContent).toContain('Place 12');
+    // The machine stands between the fields before and after it.
+    expect(
+      shown.nativeElement.querySelectorAll('ion-card.brew-fields').length,
+    ).toBe(2);
   });
 });

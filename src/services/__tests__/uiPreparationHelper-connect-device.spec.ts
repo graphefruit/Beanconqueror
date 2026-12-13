@@ -5,7 +5,8 @@ import { ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { PreparationConnectedDeviceComponent } from '../../app/preparation/preparation-connected-device/preparation-connected-device.component';
+import { MachineWizardComponent } from '../../app/preparation/machine/machine-wizard.component';
+import { MachinePage } from '../../app/preparation/machine/machine.page';
 import { Preparation } from '../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
@@ -61,7 +62,7 @@ describe('UIPreparationHelper.connectDevice', () => {
     helper = TestBed.inject(UIPreparationHelper);
   });
 
-  it('opens the dialog with the stored entry and leaves it as it is', async () => {
+  it('opens the wizard for a method without a machine and leaves it as it is', async () => {
     const entry = JSON.parse(
       JSON.stringify(method(PreparationDeviceType.NONE)),
     ) as DeepReadonly<IPreparation>;
@@ -69,13 +70,51 @@ describe('UIPreparationHelper.connectDevice', () => {
     await helper.connectDevice(entry);
 
     expect(create).toHaveBeenCalledOnceWith({
-      component: PreparationConnectedDeviceComponent,
+      component: MachineWizardComponent,
+      id: MachineWizardComponent.COMPONENT_ID,
       componentProps: { preparation: entry },
-      id: PreparationConnectedDeviceComponent.COMPONENT_ID,
     });
     expect(entry.connectedPreparationDevice.type).toBe(
       PreparationDeviceType.NONE,
     );
+  });
+
+  it('resolves the machine the wizard connected', async () => {
+    const entry = JSON.parse(
+      JSON.stringify(method(PreparationDeviceType.NONE)),
+    ) as DeepReadonly<IPreparation>;
+    const open = spyOn(MachineWizardComponent, 'open').and.callFake(() => {
+      entries = [
+        JSON.parse(
+          JSON.stringify(method(PreparationDeviceType.SANREMO_YOU)),
+        ) as IPreparation,
+      ];
+      return Promise.resolve(true);
+    });
+
+    expect(await helper.connectDevice(entry)).toBe(
+      PreparationDeviceType.SANREMO_YOU,
+    );
+    entries = [];
+    open.and.resolveTo(false);
+    expect(await helper.connectDevice(entry)).toBe(PreparationDeviceType.NONE);
+  });
+
+  it('opens the machine page of the stored method with a machine', async () => {
+    const stored = JSON.parse(
+      JSON.stringify(method(PreparationDeviceType.XENIA)),
+    ) as IPreparation;
+    entries = [stored];
+
+    expect(await helper.connectDevice(method(PreparationDeviceType.NONE))).toBe(
+      PreparationDeviceType.NONE,
+    );
+
+    expect(create).toHaveBeenCalledOnceWith({
+      component: MachinePage,
+      componentProps: { uuid: 'espresso' },
+      id: MachinePage.COMPONENT_ID,
+    });
   });
 
   it('hands a method of the barista mode the stored connection', async () => {

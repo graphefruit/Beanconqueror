@@ -27,7 +27,7 @@ import { RowLinkDirective } from '../row-link.directive';
       <ion-item
         id="logs"
         [rowLink]="['/home/profile/info/logs']"
-        rowLinkFocus="logs.scale"
+        rowLinkFocus="logs.bluetooth"
       >
         <ion-label
           >Log of this device
@@ -101,7 +101,7 @@ describe('RowLinkDirective', () => {
     native('logs').click();
 
     expect(navigate).toHaveBeenCalledOnceWith(['/home/profile/info/logs'], {
-      queryParams: { focus: 'logs.scale' },
+      queryParams: { focus: 'logs.bluetooth' },
     });
   });
 

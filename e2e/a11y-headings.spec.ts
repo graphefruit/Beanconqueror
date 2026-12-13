@@ -3,13 +3,18 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { axe } from './support/axe';
 import { BEANS } from './support/bean-data';
-import { showBeanSegment, startWithBeans } from './support/beans';
+import {
+  dialogsClosed,
+  showBeanSegment,
+  startWithBeans,
+} from './support/beans';
 import {
   headingOutline,
   headingsInButtons,
   outlineProblems,
 } from './support/headings';
 import { showScreen as show } from './support/navigation';
+import { preparationCards, preparationNames } from './support/preparations';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 import { startsWith, text, type Language } from './support/texts';
@@ -46,6 +51,8 @@ const SCREENS: {
       '/home/profile/water',
       '/home/profile/graph',
       '/home/profile/statistic',
+      '/home/profile/statistic/beans',
+      '/home/profile/statistic/beans/customize',
     ],
   },
   {
@@ -94,6 +101,7 @@ const SCREENS: {
     routes: [
       '/roasting-section/dashboard',
       '/roasting-section/roasting-machine',
+      '/helper',
       '/helper/brew-ratio',
       '/helper/water-hardness',
       '/baristamode/barista',
@@ -112,13 +120,14 @@ const SCREENS: {
   },
 ];
 
-/** The card components of the lists; a card in a bean group is level 3. */
+/**
+ * The card components of the lists; a card in a bean group is level 3. The
+ * redesigned cards (grinders, methods, waters) are one button each, without
+ * heading.
+ */
 const LIST_CARDS: Record<string, string> = {
   '/home/brews': 'brew-information',
   '/home/beans': 'bean-information:not(bean-information bean-information)',
-  '/home/profile/preparations': 'preparation-information-card',
-  '/home/profile/mills': 'mill-information-card',
-  '/home/profile/water': 'water-information-card',
   '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
   '/roasting-section/dashboard': 'green-bean-information',
@@ -217,6 +226,30 @@ for (const language of ['en', 'de'] as const) {
       });
     }
 
+    test('the detail page of a preparation method has its title as the one level-1 heading', async ({
+      page,
+    }) => {
+      await start(page, language);
+      await show(page, '/home/profile/preparations');
+      // The first card opens; "Details" in its sheet "More actions" shows the
+      // method on a page of its own.
+      const card = preparationCards(page).first();
+      await expect(card).toBeVisible();
+      const [name] = await preparationNames(page);
+      await card.getByRole('button').first().click();
+      await addBy(page, t('A11Y.OPTIONS_FOR', { name }));
+      await page
+        .getByRole('menuitem', { name: t('DETAIL'), exact: true })
+        .click();
+      await expect(page).toHaveURL(/\/home\/profile\/preparations\/[^/]+$/);
+      // The sheet slides out after its action started.
+      await dialogsClosed(page);
+      await expect(
+        page.getByRole('heading', { level: 1, name, exact: true }),
+      ).toBeVisible();
+      await expectOutline(page, 'the preparation method detail page');
+    });
+
     const dialogs: {
       name: string;
       route: string;
@@ -276,44 +309,25 @@ for (const language of ['en', 'de'] as const) {
         open: (page, t) => addBy(page, t('A11Y.FILTER_BREWS')),
       },
       {
-        name: 'add preparation method',
+        name: 'add preparation',
         route: '/home/profile/preparations',
         open: (page, t) => addBy(page, t('ADD_PREPARATION')),
       },
       {
-        name: 'preparation method details',
+        name: 'sort and filter preparation methods',
         route: '/home/profile/preparations',
         open: (page, t) =>
-          details(
+          addBy(
             page,
-            startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-            t('DETAIL'),
+            t('LIST_FILTER_SAY', {
+              order: t('PREPARATION_LIST_ORDER_RECENT'),
+            }),
           ),
       },
       {
-        name: 'sort preparation methods',
-        route: '/home/profile/preparations',
-        open: (page, t) => addBy(page, t('A11Y.SORT_PREPARATIONS')),
-      },
-      {
-        name: 'grinder details',
-        route: '/home/profile/mills',
-        open: (page, t) =>
-          details(
-            page,
-            startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-            t('DETAIL'),
-          ),
-      },
-      {
-        name: 'water details',
+        name: 'add water',
         route: '/home/profile/water',
-        open: (page, t) =>
-          details(
-            page,
-            startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-            t('DETAIL'),
-          ),
+        open: (page, t) => addBy(page, t('ADD_WATER')),
       },
       {
         name: 'grinder choice in the brew form',

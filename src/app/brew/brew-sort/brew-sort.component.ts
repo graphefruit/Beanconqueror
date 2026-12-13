@@ -49,7 +49,7 @@ const SORTS: readonly SortChoice[] = [
     icon: 'preparation',
     label: 'BREW_DATA_PREPARATION_METHOD',
   },
-  { after: S.GRINDER, icon: 'pepper-mill', label: 'BREW_DATA_MILL' },
+  { after: S.GRINDER, icon: 'mill', label: 'BREW_DATA_MILL' },
   { after: S.BEAN_NAME, icon: 'filter-aa', label: 'BEAN_SORT_NAME_OF_BEAN' },
 ].map((sort) => ({ ...sort, icon: `beanconqueror-${sort.icon}` }));
 

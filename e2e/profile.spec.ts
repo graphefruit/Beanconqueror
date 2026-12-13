@@ -43,27 +43,25 @@ async function addGrinder(page: Page, name: string): Promise<void> {
   await page.getByRole('textbox', { name: /^Name/ }).fill(name);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: /^Back( to Profile)?$/ }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 }
 
 async function archiveGrinder(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: /^Grinders/ }).click();
-  await page
-    .locator('mill-information-card')
-    .filter({ hasText: name })
-    .getByRole('button', { name: /^More actions for / })
-    .click();
+  const card = page.getByRole('listitem').filter({ hasText: name });
+  await card.getByRole('button', { expanded: false }).first().click();
+  await card.getByRole('button', { name: /^More actions for / }).click();
   await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: /^Back( to Profile)?$/ }).click();
   await expect(page).toHaveURL(/\/home\/profile$/);
 }
 
 async function addWater(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: /^Water/ }).click();
-  await page.getByRole('button', { name: 'Add water recipe' }).click();
-  await page.getByText('Pure Coffee Water', { exact: true }).click();
+  await page.getByRole('button', { name: 'Add water', exact: true }).click();
+  await page.getByRole('button', { name: /^Pure Coffee Water,/ }).click();
   await page.getByRole('textbox', { name: /^Name/ }).fill(name);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -78,7 +76,7 @@ function entries(page: Page) {
 
 /** The entries of a fresh install; a settings group says its state. */
 const ENTRY_NAMES = [
-  'Preparation methods None added yet',
+  'Preparations None added yet',
   'Grinders None added yet',
   'Statistics Your brews and beans in numbers',
   'Calculations Brew ratio, water hardness',
@@ -90,7 +88,7 @@ const ENTRY_NAMES = [
   /^General English ?, Starts with Home$/,
   /^Appearance & accessibility \w/,
   /^Privacy & connections (Nothing leaves the device|Sends: )/,
-  'Info & help Device logs off',
+  'Info & help Bluetooth log file off',
 ];
 
 test('the hub lists equipment, insights and the eight settings groups with their state', async ({
@@ -214,9 +212,9 @@ test('the water entry counts the water recipes in its name', async ({
 
 for (const { entry, url, shows, back } of [
   {
-    entry: /^Preparation methods/,
+    entry: /^Preparations/,
     url: /\/home\/profile\/preparations$/,
-    shows: { role: 'button', name: 'Add preparation method' },
+    shows: { role: 'button', name: 'Add preparation' },
     back: 'button',
   },
   {
@@ -228,13 +226,13 @@ for (const { entry, url, shows, back } of [
   {
     entry: /^Water/,
     url: /\/home\/profile\/water$/,
-    shows: { role: 'button', name: 'Add water recipe' },
+    shows: { role: 'button', name: 'Add water' },
     back: 'history',
   },
   {
     entry: /^Statistics/,
     url: /\/home\/profile\/statistic$/,
-    shows: { role: 'tab', name: 'General' },
+    shows: { role: 'button', name: /^General \d+ key figures/ },
     back: 'history',
   },
   {
@@ -259,7 +257,8 @@ for (const { entry, url, shows, back } of [
       page.getByRole(shows.role, { name: shows.name }),
     ).toBeVisible();
     if (back === 'button') {
-      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      // The V4 lists name the page they lead back to.
+      await page.getByRole('button', { name: /^Back( to Profile)?$/ }).click();
     } else {
       await page.goBack();
     }

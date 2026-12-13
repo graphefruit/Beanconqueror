@@ -50,6 +50,36 @@ describe('ActionsPopoverComponent', () => {
     });
   }
 
+  it('keeps the drag handle out of reach where the sheet has one height only', async () => {
+    const create = jasmine.createSpy('create').and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({ role: 'backdrop' }),
+    });
+    const modalController = { create } as unknown as ModalController;
+
+    await ActionsPopoverComponent.pick(modalController, {
+      id: 'menu',
+      items,
+      breakpoints: [0, 0.45],
+      initialBreakpoint: 0.45,
+    });
+    await ActionsPopoverComponent.pick(modalController, {
+      id: 'menu',
+      items,
+      breakpoints: [0, 0.75, 1],
+      initialBreakpoint: 0.75,
+    });
+
+    expect(
+      create.calls
+        .allArgs()
+        .map(
+          ([options]) =>
+            (options as { handleBehavior?: string }).handleBehavior,
+        ),
+    ).toEqual(['none', 'cycle']);
+  });
+
   it('takes the name of the button that opened it', async () => {
     const create = jasmine.createSpy('create').and.resolveTo({
       present: () => Promise.resolve(),

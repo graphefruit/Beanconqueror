@@ -14,6 +14,7 @@ import { NEVER, of } from 'rxjs';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
+import { BluetoothTypes } from '../../../classes/devices/types';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
@@ -44,6 +45,7 @@ import {
   Translations,
 } from '../../../stores/settings/settings-search';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { WaterStore } from '../../../stores/waters/water.store';
 import { accessibleName } from '../../../test-utils';
 import { until } from '../../../test-utils/settings-section-harness';
@@ -107,7 +109,7 @@ function entries(page: HTMLElement): HTMLElement[] {
 
 /** Names of the entries of a fresh install, title then state or description. */
 const ENTRY_NAMES = [
-  'Preparation methods None added yet',
+  'Preparations None added yet',
   'Grinders None added yet',
   'Statistics Your brews and beans in numbers',
   'Calculations Brew ratio, water hardness',
@@ -141,6 +143,7 @@ describe('ProfilePage', () => {
     preparations: signal<readonly DeepReadonly<IPreparation>[]>([]),
     mills: signal<readonly DeepReadonly<IMill>[]>([]),
     waters: signal<readonly DeepReadonly<IWater>[]>([]),
+    vessels: signal<readonly { finished: boolean }[]>([]),
   };
 
   /** What the stores hold after the entries above were saved. */
@@ -178,6 +181,7 @@ describe('ProfilePage', () => {
         },
         { provide: MillStore, useValue: { entries: stored.mills } },
         { provide: WaterStore, useValue: { entries: stored.waters } },
+        { provide: VesselStore, useValue: { entries: stored.vessels } },
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: { attachOnEvent: () => NEVER, getScale: () => undefined },
@@ -289,7 +293,7 @@ describe('ProfilePage', () => {
 
     const names = entries(page).map(accessibleName);
     for (const [index, term] of [
-      [0, 'Zubereitungsmethoden'],
+      [0, 'Zubereitungen'],
       [1, 'Mühlen'],
       [2, 'Statistiken'],
       [4, 'Geräte'],
@@ -423,6 +427,25 @@ describe('ProfilePage', () => {
     settings.show_water_section = false;
     saved();
     expect(page.waterSectionVisible()).toBeFalse();
+  });
+
+  it('lists the vessels once there is one or a current method has their field on', () => {
+    const page = open().componentInstance;
+    expect(page.vesselsVisible()).toBeFalse();
+
+    const method = new Preparation();
+    method.use_custom_parameters = true;
+    method.manage_parameters.vessel = true;
+    preparations = [method];
+    saved();
+    expect(page.vesselsVisible()).toBeTrue();
+
+    preparations = [];
+    saved();
+    stored.vessels.set([{ finished: true }, { finished: false }]);
+    expect(page.vesselsVisible()).toBeTrue();
+    expect(page.vessels()?.params.count).toBe(1);
+    stored.vessels.set([]);
   });
 
   function sanremoYou(): Preparation {
@@ -564,6 +587,44 @@ describe('ProfilePage', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('opens a value of the scale for everything on its own page, and on the scale page while none is set up', async () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+      true,
+    );
+    await open().componentInstance.openSetting('scale.commandDelay');
+    expect(navigate).toHaveBeenCalledWith(
+      ['/home/profile/settings/geraete/waage'],
+      { queryParams: { focus: 'scale.commandDelay' } },
+    );
+
+    settings.scale_id = 'S1';
+    settings.scale_setups = [
+      { id: 'S2', role: 'espresso' },
+      { id: 'S1', role: 'all' },
+    ];
+    settings.known_bluetooth_devices = ['S1', 'S2'].map((id) => ({
+      kind: BluetoothTypes.SCALE,
+      type: 'LUNAR',
+      id,
+      name: id,
+      label: '',
+      last_connected: 0,
+      platform: '' as const,
+    }));
+    const page = open().componentInstance;
+    await page.openSetting('scale.stayConnected');
+    expect(navigate).toHaveBeenCalledWith(
+      ['/home/profile/settings/geraete/waage-2'],
+      { queryParams: { focus: 'scale.setup.stayConnected' } },
+    );
+    // What holds for both scales stays on the scale page.
+    await page.openSetting('scale.tareOnOpen');
+    expect(navigate).toHaveBeenCalledWith(
+      ['/home/profile/settings/geraete/waage'],
+      { queryParams: { focus: 'scale.tareOnOpen' } },
+    );
+  });
+
   it('opens a search hit beside the hub on a wide tablet', async () => {
     split.set(true);
     const fixture = open();
@@ -575,7 +636,7 @@ describe('ProfilePage', () => {
     expect(navigate).not.toHaveBeenCalled();
 
     // The logs and the page of a device open beside the hub as well.
-    await fixture.componentInstance.openSetting('logs.scale');
+    await fixture.componentInstance.openSetting('logs.bluetooth');
     fixture.detectChanges();
     expect(fixture.componentInstance.selected()).toBe('info');
     expect(fixture.componentInstance.panePage()).toBe('logs');

@@ -1,4 +1,5 @@
 import {
+  isSanremoShotShown,
   nextSanremoStopStep,
   noteSanremoStopStatus,
   SanremoStopWatch,
@@ -52,6 +53,27 @@ describe('nextSanremoStopStep', () => {
       'resend',
     );
   });
+
+  it('resends after 1 s on the Wi-Fi stop of YOUmod, which never toggles, once a fresh status still runs', () => {
+    const ws = (options: Partial<SanremoStopWatch>) =>
+      watch(1, { route: 'youmodWsStop', ...options });
+    expect(nextSanremoStopStep(ws({ statusAfterMs: 950 }), 999)).toBe('wait');
+    expect(nextSanremoStopStep(ws({ statusAfterMs: 950 }), 1000)).toBe(
+      'resend',
+    );
+    expect(nextSanremoStopStep(ws({ statusAfterMs: 800 }), 1500)).toBe('wait');
+    expect(nextSanremoStopStep(ws({ statusAfterMs: 800 }), 3000)).toBe(
+      'failed',
+    );
+  });
+
+  for (const route of ['key220', 'youmodStop', 'youmodWeightStop'] as const) {
+    it(`keeps the 3 s for ${route}`, () => {
+      expect(
+        nextSanremoStopStep(watch(1, { route, statusAfterMs: 1500 }), 2999),
+      ).toBe('wait');
+    });
+  }
 
   it('never resends without a status from 900 ms after the stop', () => {
     expect(nextSanremoStopStep(watch(2), 3000)).toBe('failed');
@@ -133,5 +155,73 @@ describe('nextSanremoStopStep', () => {
     noteSanremoStopStatus(w, 1, 20);
     noteSanremoStopStatus(w, 1, 0.5);
     expect(nextSanremoStopStep(w, 600)).toBe('failed');
+  });
+});
+
+describe('the shot a stop watches', () => {
+  it('is the program shown by groupStatus for key 220, whatever the phase', () => {
+    expect(isSanremoShotShown('key220', 2, 0)).toBeTrue();
+    expect(isSanremoShotShown('key220', 0, 3)).toBeFalse();
+    expect(isSanremoShotShown(undefined, 0, 3)).toBeFalse();
+  });
+
+  it('is also a running phase without a program for cmd 3, which a slot shot may report', () => {
+    expect(isSanremoShotShown('youmodStop', 0, 3)).toBeTrue();
+    expect(isSanremoShotShown('youmodStop', 1, 0)).toBeTrue();
+    expect(isSanremoShotShown('youmodStop', 0, 0)).toBeFalse();
+  });
+
+  it('counts a running phase for the Wi-Fi stop of YOUmod, which carries value 0 and never toggles', () => {
+    expect(isSanremoShotShown('youmodWsStop', 0, 3)).toBeTrue();
+    expect(isSanremoShotShown('youmodWsStop', 0, 0)).toBeFalse();
+    expect(isSanremoShotShown('youmodWsStop', 6, 2)).toBeFalse();
+  });
+
+  it('counts a running phase for 245 like for cmd 3, as neither toggles', () => {
+    expect(isSanremoShotShown('youmodWeightStop', 0, 3)).toBeTrue();
+    expect(isSanremoShotShown('youmodWeightStop', 0, 0)).toBeFalse();
+    expect(isSanremoShotShown('youmodWeightStop', 5, 2)).toBeFalse();
+  });
+
+  for (const other of [5, 6]) {
+    it(`is never a rinse or paddle run (${other}), which cmd 3 might cancel`, () => {
+      expect(isSanremoShotShown('youmodStop', other, 2)).toBeFalse();
+    });
+  }
+
+  it('lets cmd 3 resend for a slot shot that shows only its phase', () => {
+    const w: SanremoStopWatch = {
+      route: 'youmodStop',
+      groupStatus: 0,
+      statusPhase: 2,
+      sawEnd: false,
+      resent: false,
+      statusAfterMs: 1200,
+    };
+    expect(nextSanremoStopStep(w, 3000)).toBe('resend');
+  });
+
+  it('confirms cmd 3 once the phase has ended', () => {
+    const w: SanremoStopWatch = {
+      route: 'youmodStop',
+      groupStatus: 0,
+      statusPhase: 3,
+      sawEnd: false,
+      resent: false,
+    };
+    noteSanremoStopStatus(w, 0, 20, 0);
+    expect(w.statusPhase).toBe(0);
+    expect(nextSanremoStopStep(w, 2000)).toBe('confirmed');
+  });
+
+  it('counts the volume of a slot shot that shows only its phase', () => {
+    const w: SanremoStopWatch = {
+      route: 'youmodStop',
+      groupStatus: 0,
+      sawEnd: false,
+      resent: false,
+    };
+    noteSanremoStopStatus(w, 0, 20, 2);
+    expect(w.maxRunningVol).toBe(20);
   });
 });

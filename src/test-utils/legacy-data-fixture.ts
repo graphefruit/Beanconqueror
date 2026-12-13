@@ -8,6 +8,7 @@ import { Preparation } from '../classes/preparation/preparation';
 import { PreparationTool } from '../classes/preparation/preparationTool';
 import { RoastingMachine } from '../classes/roasting-machine/roasting-machine';
 import { Settings } from '../classes/settings/settings';
+import { Vessel } from '../classes/vessel/vessel';
 import { Water } from '../classes/water/water';
 
 /** First unix timestamp (seconds) used by the generated entries. */
@@ -136,6 +137,7 @@ export function createLegacyData(
     PREPARATION: [preparation],
     MILL: many('mill', 2, () => new Mill()),
     WATER: many('water', 2, () => new Water()),
+    VESSEL: many('vessel', 2, () => new Vessel()),
     GREEN_BEANS: many('green-bean', 2, () => new GreenBean()),
     ROASTING_MACHINES: many('roasting-machine', 1, () => new RoastingMachine()),
     GRAPH: [graph],
@@ -155,7 +157,8 @@ export const LEGACY_OLD_FORMS_BEAN_UUID = 'bean-1';
  * and null values, attachments with and without a leading slash, a
  * reference to an imported flow profile, and a field this app version does
  * not know, which a backup has to carry along all the same. The settings
- * hold a password, which backup files leave out.
+ * hold a password, which backup files leave out. The brew keeps its vessel
+ * as name and weight, as 8.x did.
  */
 export function createLegacyBackup(): Record<string, any> {
   const data = createLegacyData();
@@ -182,7 +185,10 @@ export function createLegacyBackup(): Record<string, any> {
       uuid: 'graph-0',
     },
     legacy_unknown_field: { nested: [1, 'a', null, { deep: true }] },
+    vessel_name: 'Carafe ',
+    vessel_weight: '300,5',
   });
+  delete brew.vessel;
   brew.cupped_flavor.custom_flavors = ['plum', 'cocoa'];
   brew.cupped_flavor.predefined_flavors = { 12: true };
 
@@ -212,6 +218,8 @@ export function createLegacyBackup(): Record<string, any> {
   data.SETTINGS[0].brew_order.before.grind_size = 3;
   data.SETTINGS[0].graph_colors = { weight: '#123456' };
   data.SETTINGS[0].visualizer_password = 'secret';
+  // 8.x had no list of vessels.
+  delete data.VESSEL;
   return data;
 }
 

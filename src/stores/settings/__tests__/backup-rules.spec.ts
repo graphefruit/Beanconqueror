@@ -88,6 +88,26 @@ describe('backup rules', () => {
       });
     }
 
+    it('keeps the flat list of the brew fields only as a list of texts', () => {
+      const parts = { before: { grind_size: 2 }, while: {}, after: {} };
+      const read = (fields: unknown) =>
+        (
+          backupToImport(
+            { SETTINGS: [{ brew_order: { ...parts, fields } }] },
+            [],
+            current,
+          ).SETTINGS as Record<string, unknown>[]
+        )[0].brew_order;
+
+      expect(read(['note', 'grind_size'])).toEqual({
+        ...parts,
+        fields: ['note', 'grind_size'],
+      });
+      for (const broken of ['note', { 0: 'note' }, ['note', 3], null]) {
+        expect(read(broken)).toEqual(parts);
+      }
+    });
+
     it('leaves the backup as it is', () => {
       const backup = { SETTINGS: [{ brew_view: 1 }] };
 

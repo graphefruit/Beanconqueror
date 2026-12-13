@@ -31,18 +31,6 @@ describe('Residual lag time of a machine for brew by weight', () => {
     expect(lag()).toBe(1.35);
   });
 
-  it('takes the time set for a Sanremo YOU, else 0.9 s', () => {
-    const lag = (params?: Record<string, unknown>) =>
-      new SanremoYOUDevice(
-        undefined,
-        preparation(params),
-      ).getResidualLagTime() as number;
-
-    expect(lag({ residualLagTime: 1.1 })).toBe(1.1);
-    expect(lag({})).toBe(0.9);
-    expect(lag()).toBe(0.9);
-  });
-
   it('takes the time set for each Sanremo YOU program P1, P2, P3 and M', () => {
     const device = new SanremoYOUDevice(
       undefined,

@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { showTab } from './support/beans';
+import { chooseInBrewSelect } from './support/brew-form';
 import {
   BREW_MILLS,
   brewSegment,
@@ -112,6 +113,8 @@ test('a brew added on Home is on the screen when the list is shown again', async
     .getByRole('button', { name: 'Add brew' })
     .filter({ visible: true })
     .click();
+  // A new brew starts with the method used last; the V60 has an amount of water.
+  await chooseInBrewSelect(page, 'Preparation', 'V60');
   await page.getByRole('textbox', { name: 'Ground Coffee (gr)' }).fill('18');
   await page.getByRole('textbox', { name: /^Amount of water/ }).fill('300');
   await page.getByRole('button', { name: 'Save' }).click();

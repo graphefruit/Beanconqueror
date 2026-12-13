@@ -1,0 +1,57 @@
+@use 'machine' as *;
+
+:host {
+  display: flex;
+  gap: var(--bq-space-3);
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  padding: var(--bq-card-pad);
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+}
+
+ion-icon {
+  flex: none;
+  width: calc(var(--bq-space-4) + var(--bq-space-1));
+  height: calc(var(--bq-space-4) + var(--bq-space-1));
+  color: var(--bq-warn);
+}
+
+.body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--bq-space-1);
+  min-width: 0;
+}
+
+h3,
+p,
+ul {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+h3 {
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+}
+
+p,
+ul {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}
+
+ul {
+  padding-inline-start: var(--bq-space-4);
+}
+
+// The heading takes the focus so a screen reader starts there; it cannot be
+// operated and gets no ring, as the titles of a screen.
+h3:focus {
+  outline: none;
+}

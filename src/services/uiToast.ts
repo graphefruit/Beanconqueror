@@ -1,6 +1,8 @@
-import { inject, Service } from '@angular/core';
+import { DestroyRef, inject, Service } from '@angular/core';
 
 import { ToastButton, ToastController } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { closeOutline } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
@@ -46,6 +48,34 @@ function turnOffOwnLiveRegion(toast: HTMLElement): void {
   toast.shadowRoot
     ?.querySelectorAll(OWN_LIVE_REGIONS)
     .forEach((region) => region.setAttribute('aria-live', 'off'));
+}
+
+/** The "+" of the list shown, if it is there and not away. */
+function shownAddButton(doc: Document): HTMLElement | undefined {
+  return [
+    ...doc.querySelectorAll<HTMLElement>('app-add-button:not(.away)'),
+  ].find(
+    (button) =>
+      button.getClientRects().length > 0 && !button.closest('.ion-page-hidden'),
+  );
+}
+
+/**
+ * The head of the screen on top: modals come after the pages, a closed one is
+ * not shown. Nor is one that is closing: Ionic takes the touches from it while
+ * it slides away, and the action chosen in a card's menu sheet runs then. Below
+ * that sheet's head, at the foot of the screen, the toast would be off screen.
+ */
+function shownHeader(doc: Document): HTMLElement | undefined {
+  return [...doc.querySelectorAll<HTMLElement>('ion-header')]
+    .reverse()
+    .find(
+      (header) =>
+        header.getClientRects().length > 0 &&
+        !header.closest('.ion-page-hidden') &&
+        header.closest<HTMLElement>('ion-modal')?.style.pointerEvents !==
+          'none',
+    );
 }
 
 /**
@@ -113,7 +143,12 @@ export class UIToast {
     }
     return responseToast.role;
   }
-  public async showInfoToast(_message: string, translate: boolean = true) {
+  /** `said` is what a screen reader hears instead of the message, when the app already says it so elsewhere. */
+  public async showInfoToast(
+    _message: string,
+    translate: boolean = true,
+    said?: string,
+  ) {
     let message = _message;
     if (translate === true) {
       message = this.translate.instant(_message);
@@ -122,10 +157,12 @@ export class UIToast {
       message: message,
       duration: this.infoToastDuration(),
       position: 'top',
+      // Below the head, so title and close button stay free.
+      positionAnchor: shownHeader(document),
       animated: false,
       buttons: [this.closeButton()],
     });
-    void this.present(toast, message);
+    void this.present(toast, said ?? message);
   }
 
   public async showInfoToastBottom(_message: string) {
@@ -143,27 +180,47 @@ export class UIToast {
   /**
    * Says what was just done and offers to take it back; resolves whether
    * "Undo" was chosen. The message stays in the overlay, so it is not lost
-   * when the page under it renders again.
+   * when the page under it renders again. With `until`, it closes with that
+   * screen, as there is nothing left there to take back; with `above`, it
+   * leaves that element free, e.g. the buttons at the foot of a form, else
+   * the "+" of the list shown (V5 T4).
    */
   public async showUndoToast(
     _message: string,
     params?: Record<string, string>,
+    { until, above }: { until?: DestroyRef; above?: HTMLElement } = {},
   ): Promise<boolean> {
     const message = this.translate.instant(_message, params) as string;
     const undo = this.translate.instant('TOAST_UNDO_BUTTON') as string;
     const toast = await this.toastController.create({
       message: message,
-      duration: this.screenReader.on()
-        ? UNDO_TOAST_SCREEN_READER_MS
-        : UNDO_TOAST_MS,
+      duration: this.undoSeconds() * 1000,
       position: 'bottom',
+      positionAnchor: above ?? shownAddButton(document),
       animated: false,
       buttons: [{ text: undo, role: 'undo' }, this.closeButton()],
     });
+    // Checked once the toast exists: the screen may close while it is made.
+    if (until?.destroyed) {
+      toast.remove();
+      return false;
+    }
+    const stop = until?.onDestroy(
+      () => void toast.dismiss(undefined, 'cancel'),
+    );
     // Said with the button, which a screen reader user has to find in time.
     await this.present(toast, `${message}, ${undo}`);
     const { role } = await toast.onDidDismiss();
+    stop?.();
     return role === 'undo';
+  }
+
+  /** How long a message with "Undo" stays, which a question may tell. */
+  public undoSeconds(): number {
+    return (
+      (this.screenReader.on() ? UNDO_TOAST_SCREEN_READER_MS : UNDO_TOAST_MS) /
+      1000
+    );
   }
 
   /** After "Undo" was carried out: the toast is gone, so this is said. */
@@ -173,11 +230,15 @@ export class UIToast {
     );
   }
 
-  /** Shows "X"; screen readers say what it does, in the app language. */
+  /**
+   * Closes with the symbol of every other "✕" (V5 4 #13); screen readers
+   * say what it does, in the app language.
+   */
   private closeButton(): ToastButton {
+    addIcons({ closeOutline });
     return {
       side: 'end',
-      text: 'X',
+      icon: 'close-outline',
       role: 'cancel',
       htmlAttributes: { 'aria-label': this.translate.instant('CLOSE') },
     };

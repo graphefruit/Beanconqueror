@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { showTab } from './support/beans';
 import { tabKey } from './support/keyboard';
 import { seedDatabase } from './support/seed';
+import { statisticScreen } from './support/statistics';
 import { generateDataSet } from './support/synthetic-data';
 import { startsWith, text, type Language } from './support/texts';
 
@@ -145,6 +146,36 @@ async function swipeBackAndCancel(page: Page, farthest: number): Promise<void> {
   await cdp.detach();
 }
 
+/** Opens the chooser of the brew form `field` and waits for its `title`. */
+async function openChooser(
+  page: Page,
+  t: Texts,
+  field: string,
+  title: string,
+): Promise<Locator> {
+  await visible(page.locator('ion-select').filter({ hasText: t(field) }))
+    .first()
+    .click();
+  const chooser = openModal(page).last();
+  await expect(
+    chooser.getByRole('heading', { level: 1, name: t(title) }),
+  ).toBeVisible();
+  return chooser;
+}
+
+/** Closes `chooser` with Escape. */
+async function closeChooser(
+  page: Page,
+  t: Texts,
+  chooser: Locator,
+  title: string,
+): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(
+    chooser.getByRole('heading', { level: 1, name: t(title) }),
+  ).toBeHidden();
+}
+
 for (const language of ['en', 'de'] as const) {
   test.describe(language, () => {
     const t: Texts = (key, params) => text(language, key, params);
@@ -177,25 +208,21 @@ for (const language of ['en', 'de'] as const) {
 
       await show(page, '/home/brews');
       await addBrew(page, t);
-      for (const [field, title] of [
-        ['BREW_DATA_MILL', 'CHOOSE_MILL'],
-        ['BREW_DATA_PREPARATION_METHOD', 'CHOOSE_PREPARATION'],
-      ]) {
-        await visible(page.locator('ion-select').filter({ hasText: t(field) }))
-          .first()
-          .click();
-        const chooser = openModal(page).last();
-        await expect(
-          chooser.getByRole('heading', { level: 1, name: t(title) }),
-        ).toBeVisible();
-        await expect(
-          chooser.getByRole('tabpanel', { name: t('CURRENT') }),
-        ).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(
-          chooser.getByRole('heading', { level: 1, name: t(title) }),
-        ).toBeHidden();
-      }
+      // The grinder chooser has no tabs any more (X29): archived grinders show
+      // only when chosen already. The method chooser keeps them.
+      const mills = await openChooser(page, t, 'BREW_DATA_MILL', 'CHOOSE_MILL');
+      await expect(mills.getByRole('tablist')).toHaveCount(0);
+      await closeChooser(page, t, mills, 'CHOOSE_MILL');
+      const methods = await openChooser(
+        page,
+        t,
+        'BREW_DATA_PREPARATION_METHOD',
+        'CHOOSE_PREPARATION',
+      );
+      await expect(
+        methods.getByRole('tabpanel', { name: t('CURRENT') }),
+      ).toBeVisible();
+      await closeChooser(page, t, methods, 'CHOOSE_PREPARATION');
     });
 
     test('the lists below segments are the panel of the selected tab', async ({
@@ -205,9 +232,8 @@ for (const language of ['en', 'de'] as const) {
       for (const [route, screen] of [
         ['/home/beans', 'beans'],
         ['/home/brews', 'brew'],
-        ['/home/profile/preparations', 'preparation'],
-        ['/home/profile/mills', 'mill'],
-        ['/home/profile/water', 'app-water'],
+        // The grinder, method and water pages show their archive without
+        // segments.
         ['/home/profile/graph', 'app-graph'],
         ['/roasting-section/dashboard', 'app-green-beans'],
       ] as const) {
@@ -532,33 +558,46 @@ for (const language of ['en', 'de'] as const) {
     test('the statistics work by keyboard', async ({ page }) => {
       await start(page, language);
       await show(page, '/home/profile/statistic');
-      const statistic = page.locator('statistic');
-      const brews = statistic.getByRole('tab', {
-        name: t('STATISTIC_TAB_BREWS'),
-        exact: true,
+      const brews = statisticScreen(page, 'overview').getByRole('button', {
+        name: startsWith(`${t('STATISTIC_TAB_BREWS')} `),
       });
       await brews.focus();
       await page.keyboard.press('Enter');
-      await expect(brews).toHaveAttribute('aria-selected', 'true');
+      const shown = statisticScreen(page, 'page');
       await expect(
-        statistic.getByRole('tabpanel', { name: t('STATISTIC_TAB_BREWS') }),
+        shown.getByRole('heading', {
+          level: 1,
+          name: t('STATISTIC_TAB_BREWS'),
+        }),
       ).toBeVisible();
-      // A chart is drawn once it is wider than an empty canvas.
-      await expect
-        .poll(() =>
-          statistic
-            .locator('canvas')
-            .first()
-            .evaluate((canvas: HTMLCanvasElement) => canvas.width),
-        )
-        .toBeGreaterThan(300);
 
-      const thisMonth = statistic.getByRole('tab', {
-        name: t('STATISTIC_RANGE_THIS_MONTH'),
+      // The period: a row that opens a sheet; the arrow keys only move the focus.
+      const period = shown.getByRole('button', {
+        name: startsWith(t('STATISTIC_RANGE')),
       });
-      await thisMonth.focus();
+      await period.focus();
       await page.keyboard.press('Enter');
-      await expect(thisMonth).toHaveAttribute('aria-selected', 'true');
+      const periods = statisticScreen(page, 'period sheet').getByRole(
+        'radiogroup',
+        {
+          name: t('STATISTIC_RANGE'),
+        },
+      );
+      const allTime = periods.getByRole('radio', {
+        name: startsWith(t('STATISTIC_RANGE_ALL_TIME')),
+      });
+      await expect(allTime).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      const thisMonth = periods.getByRole('radio', {
+        name: startsWith(t('STATISTIC_RANGE_THIS_MONTH')),
+      });
+      await expect(thisMonth).toBeFocused();
+      await expect(thisMonth).toHaveAttribute('aria-checked', 'false');
+      await page.keyboard.press(' ');
+      await expect(periods).toHaveCount(0);
+      await expect(period).toHaveAccessibleName(
+        new RegExp(t('STATISTIC_RANGE_THIS_MONTH')),
+      );
     });
   });
 }

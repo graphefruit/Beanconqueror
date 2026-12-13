@@ -11,6 +11,12 @@ export class BrewFlow {
   public brewbyweight: Array<IBrewByWeight>;
   public customMetrics: { [key: string]: Array<IBrewCustomMetric> };
   public customAxes: Array<IBrewCustomAxis>;
+  /**
+   * Where the timer was paused. The samples keep the clock time, which ran
+   * on, while the brew's times (blooming, first drip) do not. Older files
+   * have none.
+   */
+  public pauses?: Array<IBrewTimerPause>;
 
   constructor() {
     this.weight = [];
@@ -92,6 +98,13 @@ export interface IBrewByWeight {
   residual_lag_time: number;
   average_flow_rate: number;
   scaleType: string;
+}
+
+export interface IBrewTimerPause {
+  /** Timer seconds at the pause. */
+  start: number;
+  /** Seconds until the timer ran again. */
+  duration: number;
 }
 
 export interface IBrewCustomMetric {
