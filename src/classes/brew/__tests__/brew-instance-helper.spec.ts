@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
+import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
@@ -21,6 +22,7 @@ import BaristamodeBrew from '../baristamodeBrew';
 import { Brew, BrewInstanceHelper } from '../brew';
 
 describe('BrewInstanceHelper', () => {
+  const readVessel = BrewInstanceHelper.readVessel;
   let database: Map<string, unknown>;
   let beans: UIBeanStorage;
   let mills: UIMillStorage;
@@ -95,7 +97,8 @@ describe('BrewInstanceHelper', () => {
     UIMillStorage.instance = mills;
     UIPreparationStorage.instance = preparations;
     UIWaterStorage.instance = waters;
-    UIVesselStorage.instance = vessels;
+    BrewInstanceHelper.readVessel = (_uuid) =>
+      vessels.getByUUID(_uuid) as IVessel | undefined;
 
     BrewInstanceHelper.setEntryAmountBackToZero();
     subscriptions = BrewInstanceHelper.forgetOnChange({
@@ -113,7 +116,7 @@ describe('BrewInstanceHelper', () => {
     UIMillStorage.instance = undefined;
     UIPreparationStorage.instance = undefined;
     UIWaterStorage.instance = undefined;
-    UIVesselStorage.instance = undefined;
+    BrewInstanceHelper.readVessel = readVessel;
     BrewInstanceHelper.setEntryAmountBackToZero();
   });
 

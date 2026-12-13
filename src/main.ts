@@ -22,6 +22,7 @@ import { environment } from './environments/environment';
 import { AttachmentManifestService } from './services/attachmentManifest/attachment-manifest.service';
 import { PHOTO_REFERENCES } from './services/attachmentManifest/photo-references';
 import { provideAppTranslation } from './services/translate/non-empty-translate-loader';
+import { provideVesselLookup } from './stores/vessels/vessel.store';
 
 if (environment.production) {
   enableProdMode();
@@ -32,6 +33,7 @@ followAndroidTextZoom(window);
 bootstrapApplication(AppComponent, {
   providers: [
     provideAppStorage(),
+    provideVesselLookup(),
     { provide: PHOTO_REFERENCES, useExisting: AttachmentManifestService },
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideErrorReporting(),
