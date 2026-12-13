@@ -63,3 +63,27 @@ export function triggerBrewByWeightWebhook(
     uiLog.error('Brew-by-weight webhook failed', errorSummary(error));
   });
 }
+
+/**
+ * Calls the webhook once and resolves whether it answered with success. The
+ * plugin resolves error statuses as well, so they are checked here. A
+ * failure is logged without the address, which often holds the key.
+ */
+export async function testBrewByWeightWebhook(
+  cfg: BrewByWeightWebhookConfig,
+  uiLog: Pick<UILog, 'error'>,
+): Promise<boolean> {
+  try {
+    const { status } = await CapacitorHttp.get({
+      url: cfg.url.trim(),
+      headers: buildWebhookHeaders(cfg),
+    });
+    if (status >= 200 && status < 300) {
+      return true;
+    }
+    uiLog.error('Brew-by-weight webhook test failed', `status ${status}`);
+  } catch (error) {
+    uiLog.error('Brew-by-weight webhook test failed', errorSummary(error));
+  }
+  return false;
+}
