@@ -11,7 +11,9 @@ import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHel
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIHelper } from '../../../services/uiHelper';
+import { filterRoasters } from '../../../stores/beans/bean-sheet-rules';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
+import { ingestBean } from '../../../stores/beans/bean.store';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { Settings } from '../../settings/settings';
 import { StorageClass } from '../../storageClass';
@@ -125,6 +127,57 @@ describe('Bean stored with fields set to undefined', () => {
     );
 
     expect(listed.map((bean) => bean.name)).toEqual(['Kilimbi Honey']);
+  });
+});
+
+describe('Bean stored by older versions with null or numbers for text', () => {
+  /** Field types as years old stores on a phone hold them. */
+  function legacyBean(uuid: string, fields: Record<string, unknown>): string {
+    return JSON.stringify({
+      ...JSON.parse(JSON.stringify(new Bean())),
+      config: { uuid, unix_timestamp: 1500000000 },
+      ...fields,
+    });
+  }
+
+  const stored = [
+    legacyBean('a', {
+      name: 1904,
+      roaster: null,
+      note: null,
+      aromatics: null,
+      cupping_points: 86,
+      url: null,
+      ean_article_number: null,
+    }),
+    legacyBean('b', { name: 'Kenia', roaster: 42 }),
+    legacyBean('c', { name: 'Brasil', roaster: 'Nord' }),
+  ];
+
+  it('reads them as text, null as the empty default', () => {
+    const bean = ingestBean(stored[0]);
+
+    expect(bean.name).toBe('1904');
+    expect(bean.roaster).toBe('');
+    expect(bean.note).toBe('');
+    expect(bean.aromatics).toBe('');
+    expect(bean.cupping_points).toBe('86');
+    expect(bean.url).toBe('');
+    expect(bean.ean_article_number).toBe('');
+  });
+
+  it('keeps the other stored values as they are', () => {
+    const bean = ingestBean(
+      legacyBean('d', { weight: 250, finished: true, attachments: ['x.jpg'] }),
+    );
+
+    expect(bean.weight).toBe(250);
+    expect(bean.finished).toBeTrue();
+    expect(bean.attachments).toEqual(['x.jpg']);
+  });
+
+  it('lets the roaster filter offer the roasters of all beans', () => {
+    expect(filterRoasters(stored.map(ingestBean))).toEqual(['42', 'Nord']);
   });
 });
 

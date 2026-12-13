@@ -15,6 +15,7 @@ import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorag
 import { roastShownAs } from '../../stores/beans/bean-rules';
 import { Config } from '../objectConfig/objectConfig';
 import { RoastingMachine } from '../roasting-machine/roasting-machine';
+import { storedFields } from '../storedFields';
 import { BeanRoastInformation } from './beanRoastInformation';
 
 export class Bean implements IBean {
@@ -175,14 +176,8 @@ export class Bean implements IBean {
 
   public initializeByObject(beanObj: IBean): void {
     // Shared beans imported before that import was fixed are stored with
-    // fields set to undefined. They keep the defaults instead, else every
-    // list filter hides them. Only read so, nothing is written.
-    Object.assign(
-      this,
-      Object.fromEntries(
-        Object.entries(beanObj).filter(([, value]) => value !== undefined),
-      ),
-    );
+    // fields set to undefined; else every list filter hides them.
+    Object.assign(this, storedFields(this, beanObj));
 
     // Newer version, this information may not exist
     if (beanObj.bean_roast_information) {
