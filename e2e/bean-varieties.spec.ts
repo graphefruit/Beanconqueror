@@ -50,7 +50,7 @@ async function enableVarietyInformation(page: Page): Promise<void> {
   // The pages below stay in the page with their own back buttons; the page
   // on top comes last.
   await page.getByRole('button', { name: 'Back', exact: true }).last().click();
-  await expect(page).toHaveURL(/\/home\/profile\/fields$/);
+  await expect(page).toHaveURL(/\/home\/profile\/fields\?focus=fields\.beans$/);
   await page.getByRole('button', { name: 'Back', exact: true }).last().click();
   // The fields open from the settings group Beans; back to the hub.
   await expect(page).toHaveURL(/\/home\/profile\/settings\/bohnen$/);
