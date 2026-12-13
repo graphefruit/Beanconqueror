@@ -55,7 +55,11 @@ import {
   withProfileField,
   withStage,
 } from '../../stores/sanremo/profile-edit-rules';
-import { builtinPlacements } from '../../stores/sanremo/profile-list-rules';
+import {
+  builtinPlacements,
+  shippedCeilingLoweredFrom,
+  shippedRecipe,
+} from '../../stores/sanremo/profile-list-rules';
 import { SanremoRecipe } from '../../stores/sanremo/profile-share';
 import {
   fieldText,
@@ -212,32 +216,20 @@ export class SanremoProfilePage {
           }
         : undefined;
     }
-    const shipped = (this.library.profiles() ?? []).find(
-      (p) => p.id === this.id,
-    );
+    const shipped = this.library.find(this.id);
     if (!shipped) {
       return undefined;
     }
-    const builtins = (this.library.profiles() ?? []).filter(
-      (p) => p.group === 'builtin',
-    );
     return {
       id: this.id,
-      recipe: {
-        name: shipped.name,
-        author: '',
-        notes: shipped.info ?? '',
-        doseGrams: null,
-        brewTempC: shipped.tempC,
-        profile: shipped.profile,
-      },
+      recipe: shippedRecipe(shipped),
       own: false,
       data: '',
-      ceilingLoweredFrom: shipped.ceilingLowered
-        ? shipped.originalCeiling
-        : null,
+      ceilingLoweredFrom: shippedCeilingLoweredFrom(shipped),
       builtinSlot:
-        shipped.group === 'builtin' ? builtins.indexOf(shipped) : null,
+        shipped.group === 'builtin'
+          ? this.library.builtins().indexOf(shipped)
+          : null,
     };
   });
 
@@ -496,9 +488,7 @@ export class SanremoProfilePage {
   }
 
   protected async saveAsOwn(): Promise<void> {
-    const shipped = (this.library.profiles() ?? []).find(
-      (profile) => profile.id === this.id,
-    );
+    const shipped = this.library.find(this.id);
     const uuid = shipped && (await this.commands.copyShipped(shipped));
     if (uuid) {
       void this.navController.navigateForward(

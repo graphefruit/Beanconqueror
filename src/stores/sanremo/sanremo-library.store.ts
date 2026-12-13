@@ -16,11 +16,18 @@ export class SanremoLibraryStore {
   public readonly profiles = this.loaded.asReadonly();
 
   /** The built-in profiles by slot 0–10, as the firmware holds them. */
-  public readonly builtinNames = computed(() =>
-    (this.loaded() ?? [])
-      .filter((profile) => profile.group === 'builtin')
-      .map((profile) => profile.name),
+  public readonly builtins = computed(() =>
+    (this.loaded() ?? []).filter((profile) => profile.group === 'builtin'),
   );
+
+  public readonly builtinNames = computed(() =>
+    this.builtins().map((profile) => profile.name),
+  );
+
+  /** Undefined also while the library loads. */
+  public find(id: string): SanremoLibraryProfile | undefined {
+    return this.loaded()?.find((profile) => profile.id === id);
+  }
 
   public constructor() {
     const uiLog = inject(UILog);

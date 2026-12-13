@@ -1,11 +1,13 @@
 import { newOwnProfile } from '../own-profile-rules';
-import { SanremoLibraryGroup } from '../profile-library';
+import { SanremoLibraryGroup, SanremoLibraryProfile } from '../profile-library';
 import {
   builtinPlacements,
   libraryGroups,
   newSanremoRecipe,
   profileCounts,
   searchProfiles,
+  shippedCeilingLoweredFrom,
+  shippedRecipe,
   shownBuiltins,
   sortOwnProfiles,
 } from '../profile-list-rules';
@@ -124,5 +126,38 @@ describe('Sanremo profile list', () => {
       'c',
     ]);
     expect(sortOwnProfiles(own, 'group')).toBe(own);
+  });
+
+  describe('a shipped profile as a recipe', () => {
+    const shipped: SanremoLibraryProfile = {
+      id: 'decent-1',
+      name: 'Blooming',
+      group: 'decent',
+      tag: null,
+      info: 'Slow start',
+      tempC: 93,
+      profile: sanremoTestProfile(),
+      ceilingLowered: true,
+      originalCeiling: 120,
+    };
+
+    it('takes name, info, temperature and profile, without author or dose', () => {
+      expect(shippedRecipe(shipped)).toEqual({
+        name: 'Blooming',
+        author: '',
+        notes: 'Slow start',
+        doseGrams: null,
+        brewTempC: 93,
+        profile: shipped.profile,
+      });
+      expect(shippedRecipe({ ...shipped, info: null }).notes).toBe('');
+    });
+
+    it('names the ceiling it had only when it was lowered', () => {
+      expect(shippedCeilingLoweredFrom(shipped)).toBe(120);
+      expect(
+        shippedCeilingLoweredFrom({ ...shipped, ceilingLowered: false }),
+      ).toBeNull();
+    });
   });
 });
