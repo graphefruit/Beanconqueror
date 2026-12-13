@@ -988,6 +988,14 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
     'ends the reconnecting of the scale left behind on a switch, also in the middle of a pass',
     withMockClock(async () => {
       spyOn(Capacitor, 'getPlatform').and.returnValue('android');
+      const granted = { location: true, bluetooth: true };
+      (
+        service as unknown as {
+          androidNativeCalls: Partial<BCAndroidNativeCalls>;
+        }
+      ).androidNativeCalls = {
+        checkBluetoothPermissions: () => Promise.resolve(granted),
+      };
       const { result } = await connectEspresso();
       last(E).connected({ id: E, characteristics: [] });
       await result;
