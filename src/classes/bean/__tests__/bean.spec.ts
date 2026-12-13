@@ -7,10 +7,12 @@ import { BinaryWriter } from '@bufbuild/protobuf/wire';
 import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { BeanProto } from '../../../generated/src/classes/bean/bean';
+import { IBean } from '../../../interfaces/bean/iBean';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIHelper } from '../../../services/uiHelper';
+import { beansByName } from '../../../stores/beans/bean-list-rules';
 import { filterRoasters } from '../../../stores/beans/bean-sheet-rules';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { ingestBean } from '../../../stores/beans/bean.store';
@@ -192,6 +194,19 @@ describe('Bean stored by older versions with null or numbers for text', () => {
 
   it('lets the roaster filter offer the roasters of all beans', () => {
     expect(filterRoasters(stored.map(ingestBean))).toEqual(['42', 'Nord']);
+  });
+
+  it('lets the bean list sort them by name', () => {
+    const entries = [...stored, legacyBean('e', { name: null })].map(
+      (json) => JSON.parse(json) as IBean,
+    );
+
+    expect(beansByName(entries).map((bean) => bean.name)).toEqual([
+      '',
+      '1904',
+      'Brasil',
+      'Kenia',
+    ]);
   });
 });
 
