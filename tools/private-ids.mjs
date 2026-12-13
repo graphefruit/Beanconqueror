@@ -14,7 +14,7 @@ const SKIP = /^src\/(assets|generated)\//;
 const PATTERN = new RegExp(
   [
     String.raw`\bV[2-5](?:[.-]\d+)*\b`,
-    String.raw`\b[KTW]\d{1,2}(?:-\d{1,2})?\b`,
+    String.raw`\b[KkTW]\d{1,2}(?:-\d{1,2})?\b`,
     String.raw`\bVL-?\d+\b`,
     String.raw`\bB\d{2}\b`,
     String.raw`\b(?:Lars|Jan)\b`,

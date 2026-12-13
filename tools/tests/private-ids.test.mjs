@@ -26,6 +26,10 @@ test('finds them in markup comments, also of inline templates', () => {
     [2],
   );
   assert.deepEqual(lines('a {}\n// like K12\n', 'x.scss'), [2]);
+  assert.deepEqual(
+    lines('styles: `\n  /* the rows of k9-sr-temp */\n`,\n', 'x.component.ts'),
+    [2],
+  );
 });
 
 test('finds them in test titles', () => {

@@ -98,6 +98,10 @@ pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <ru
 twice in `src/stores` or `src/brew-session`, test files excepted. Move the shared part into a
 function both use; add a new folder of new code to the script.
 
+`pnpm lint` also fails on references to private notes in comments and test titles
+(`tools/private-ids.mjs`): concept versions and frames, bundle names, names of people and dates of
+notes. The repository is public, so a comment states its reason in its own words.
+
 In `src/app`, `src/components` and `src/services` copied code may only shrink: `pnpm check:ratchets`
 counts the jscpd clones of 80 tokens or more in TypeScript and templates and fails when a count
 differs from `tools/clone-ratchet.json`. Lower a count that fell in the same commit.

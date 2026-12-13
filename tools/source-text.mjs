@@ -24,7 +24,14 @@ export function splitComments(source, file) {
   let quote = null;
   for (let i = 0; i < source.length; i++) {
     const char = source[i];
-    if (quote) {
+    if (quote === '`' && char === '/' && source[i + 1] === '*') {
+      // A style comment in an inline template stays code, but is checked as a comment.
+      const end = source.indexOf('*/', i + 2);
+      const stop = end === -1 ? source.length : end + 2;
+      comments.push({ line: lineAt(source, i), text: source.slice(i, stop) });
+      code += source.slice(i, stop);
+      i = stop - 1;
+    } else if (quote) {
       code += char;
       if (char === '\\') {
         code += source[++i] ?? '';
