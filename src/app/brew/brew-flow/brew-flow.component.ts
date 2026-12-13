@@ -66,6 +66,7 @@ import {
   LiveDevices,
   liveDripSeconds,
   liveMeasureRow,
+  liveReadingText,
   liveSources,
   LiveValue,
 } from '../../../stores/brews/live-view-rules';
@@ -450,16 +451,23 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   }
 
   public setActualScaleInformation(_val: any) {
-    this.write('weight', _val.scaleWeight);
-    this.write('flow', _val.smoothedWeight);
+    this.writeReading('weight', _val.scaleWeight);
+    this.writeReading('flow', _val.smoothedWeight);
   }
 
   public setActualPressureInformation(_val: any) {
-    this.write('pressure', _val.pressure);
+    this.writeReading('pressure', _val.pressure);
   }
 
   public setActualTemperatureInformation(_val: any) {
-    this.write('temperature', _val.temperature);
+    this.writeReading('temperature', _val.temperature);
+  }
+
+  private writeReading(
+    _value: Exclude<LiveValue, 'dripTime'>,
+    _reading: unknown,
+  ): void {
+    this.write(_value, liveReadingText(_value, _reading, this.language()));
   }
 
   private async __resizeCamera() {
