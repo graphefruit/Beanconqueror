@@ -59,6 +59,7 @@ describe('GreenBeanEditComponent', () => {
         {
           provide: UIImage,
           useValue: {
+            deleteAddedPhotos: () => Promise.resolve(),
             deleteRemovedPhotos: () => {
               steps.push('delete removed photos');
               return Promise.resolve();

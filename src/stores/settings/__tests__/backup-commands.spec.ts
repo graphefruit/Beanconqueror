@@ -89,6 +89,7 @@ function commandsWith(_options: {
     uiRoastingMachineStorage: storage('ROASTING_MACHINES'),
     uiGreenBeanStorage: storage('GREEN_BEANS'),
     uiWaterStorage: storage('WATER'),
+    uiVesselStorage: storage('VESSEL'),
     uiVersionStorage: storage('VERSION'),
     uiGraphStorage: storage('GRAPH'),
     uiMillStorage: storage('MILL'),
@@ -573,6 +574,7 @@ describe('BackupCommands replacing the data of the device with a backup', () => 
     uiGreenBeanStorage: 'GREEN_BEANS',
     uiRoastingMachineStorage: 'ROASTING_MACHINES',
     uiWaterStorage: 'WATER',
+    uiVesselStorage: 'VESSEL',
     uiGraphStorage: 'GRAPH',
     uiBaristamodeBrewStorage: 'BARISTAMODE_BREWS',
     sanremoProfileStorage: 'SANREMO_PROFILES',
@@ -827,6 +829,7 @@ describe('BackupCommands loading the collections again after an import', () => {
     uiGreenBeanStorage: 'GREEN_BEANS',
     uiRoastingMachineStorage: 'ROASTING_MACHINES',
     uiWaterStorage: 'WATER',
+    uiVesselStorage: 'VESSEL',
     uiGraphStorage: 'GRAPH',
     uiBaristamodeBrewStorage: 'BARISTAMODE_BREWS',
     sanremoProfileStorage: 'SANREMO_PROFILES',
@@ -990,6 +993,7 @@ describe('BackupCommands importing a backup of an older version', () => {
     uiGreenBeanStorage: 'GREEN_BEANS',
     uiRoastingMachineStorage: 'ROASTING_MACHINES',
     uiWaterStorage: 'WATER',
+    uiVesselStorage: 'VESSEL',
     uiGraphStorage: 'GRAPH',
     uiBaristamodeBrewStorage: 'BARISTAMODE_BREWS',
     sanremoProfileStorage: 'SANREMO_PROFILES',
@@ -1009,10 +1013,10 @@ describe('BackupCommands importing a backup of an older version', () => {
   /**
    * The commands after a start with current data, with real collections, real
    * settings, version and data updates over one database. The migrations
-   * of UPDATE_16 to UPDATE_19 have their own tests and only report done.
+   * of UPDATE_16 to UPDATE_20 have their own tests and only report done.
    */
   async function pageAfterStart() {
-    database = createLegacyData({ brews: 2, beans: 1, dataUpdatesDone: 19 });
+    database = createLegacyData({ brews: 2, beans: 1, dataUpdatesDone: 20 });
     const storages: Record<string, StorageClass> = {};
     const uiExportImportHelper = {
       allCollectionsRead: () => undefined,
@@ -1062,6 +1066,7 @@ describe('BackupCommands importing a backup of an older version', () => {
           useValue: {
             removeForeignTools: () => Promise.resolve(true),
             repairStandardMill: () => Promise.resolve(true),
+            moveVesselsIntoList: () => Promise.resolve(true),
           },
         },
         { provide: UIExportImportHelper, useValue: uiExportImportHelper },
@@ -1117,7 +1122,7 @@ describe('BackupCommands importing a backup of an older version', () => {
     expect(storedSettings.bluetooth_ignore_anomaly_values).toBeFalse();
     expect(storedSettings.bluetooth_ignore_negative_values).toBeFalse();
     const [version] = database.VERSION as Version[];
-    for (let i = 1; i <= 19; i++) {
+    for (let i = 1; i <= 20; i++) {
       expect(version.updatedDataVersions)
         .withContext(`UPDATE_${i}`)
         .toContain(`UPDATE_${i}`);

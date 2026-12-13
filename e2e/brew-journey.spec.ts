@@ -139,7 +139,7 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
   page,
 }) => {
   await brewAction(page, 'Repeat');
-  await expect(page.getByText('New brew')).toBeVisible();
+  await expect(page.getByText('Add brew')).toBeVisible();
   await expect(brewField(page, 'Dose (g)')).toHaveValue('18');
   await expect(brewField(page, WATER)).toHaveValue('300');
   await expect(
@@ -158,7 +158,7 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
 test('the brew details offer repeat and edit', async ({ page }) => {
   await brewAction(page, 'Details');
   await page.getByRole('button', { name: 'Repeat brew' }).click();
-  await expect(page.getByText('New brew')).toBeVisible();
+  await expect(page.getByText('Add brew')).toBeVisible();
   await expect(brewField(page, 'Dose (g)')).toHaveValue('18');
   await page.getByRole('button', { name: 'Cancel' }).click();
 

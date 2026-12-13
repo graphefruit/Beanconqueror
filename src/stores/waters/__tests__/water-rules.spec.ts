@@ -3,10 +3,9 @@ import { WATER_TYPES } from '../../../enums/water/waterTypes';
 import { WATER_UNIT_TDS } from '../../../enums/water/waterUnitTds';
 import {
   tdsUnit,
-  waterIcon,
   waterLists,
+  waterPicture,
   watersByName,
-  waterSymbol,
 } from '../water-rules';
 
 describe('waterLists', () => {
@@ -30,7 +29,7 @@ describe('waterLists', () => {
       'Öko-Quelle',
       'Tap water',
     ]);
-    expect(lists.archiv.map((entry) => entry.name)).toEqual([
+    expect(lists.archive.map((entry) => entry.name)).toEqual([
       'alpine',
       'Zisterne',
     ]);
@@ -51,7 +50,7 @@ describe('waterLists', () => {
     expect(lists.open).toEqual([water(undefined, false), first, second]);
     expect(lists.open[1]).toBe(first);
     expect(lists.open[2]).toBe(second);
-    expect(lists.archiv.map((entry) => entry.name)).toEqual(['Odd']);
+    expect(lists.archive.map((entry) => entry.name)).toEqual(['Odd']);
   });
 });
 
@@ -68,45 +67,46 @@ describe('watersByName', () => {
   });
 });
 
-describe('waterIcon', () => {
-  it('gives the icon of every water type, the drop for a custom or unknown one', () => {
-    const icons = Object.values(WATER_TYPES).map((type) => waterIcon(type));
+describe('waterPicture', () => {
+  const drawing = 'beanconqueror-water';
 
-    expect(icons).toEqual([
-      'water-outline',
-      'beanconqueror-third-wave-water-classic-light-roast-profile',
-      'beanconqueror-third-wave-water-medium-roast-profile',
-      'beanconqueror-third-wave-water-dark-roast-profile',
-      'beanconqueror-third-wave-water-espresso-machine-profile',
-      'beanconqueror-third-wave-water-cold-brew-profile',
-      'beanconqueror-third-wave-water-low-acid-profile',
-      'beanconqueror-pure-coffee-water',
-      'water-outline',
-      'water-outline',
+  it('shows the small packing of every profile over the drawing, the drawing alone for custom water (V4 K3: 96 px for lists)', () => {
+    const pictures = Object.values(WATER_TYPES).map(
+      (type) => waterPicture(type).image,
+    );
+
+    expect(pictures).toEqual([
+      undefined,
+      'assets/img/water-presets/third-wave-water-classic-light-roast-profile.png',
+      'assets/img/water-presets/third-wave-water-medium-roast-profile.png',
+      'assets/img/water-presets/third-wave-water-dark-roast-profile.png',
+      'assets/img/water-presets/third-wave-water-espresso-machine-profile.png',
+      'assets/img/water-presets/third-wave-water-cold-brew-profile.png',
+      'assets/img/water-presets/third-wave-water-low-acid-profile.png',
+      'assets/img/water-presets/pure-coffee-water.png',
+      'assets/img/water-presets/empirical-water-spring.png',
+      'assets/img/water-presets/empirical-water-glacial.png',
     ]);
-    expect(waterIcon(undefined)).toBe('water-outline');
+    expect(waterPicture(WATER_TYPES.CUSTOM_WATER)).toEqual({ icon: drawing });
   });
 
-  it('is what a Water gives for its own type and for another one', () => {
-    const water = new Water();
-    water.type = WATER_TYPES.PURE_COFFEE_WATER;
-
-    expect(water.getIcon()).toBe('beanconqueror-pure-coffee-water');
-    expect(water.getIcon(WATER_TYPES.CUSTOM_WATER)).toBe('water-outline');
+  it('shows the drawing for an unknown or missing type, as from a newer app', () => {
+    expect(waterPicture(undefined)).toEqual({ icon: drawing });
+    expect(waterPicture('NEW_WATER' as WATER_TYPES)).toEqual({
+      icon: drawing,
+    });
   });
-});
 
-describe('waterSymbol', () => {
-  it('shows nothing for custom water, a picture for an empirical one and the icon of a recipe', () => {
-    expect(waterSymbol(WATER_TYPES.CUSTOM_WATER)).toBeUndefined();
-    expect(waterSymbol(WATER_TYPES.EMPIRICAL_WATER_GLACIAL)).toEqual({
-      kind: 'image',
-      src: 'assets/img/empirical_water_glacial.png',
-    });
-    expect(waterSymbol(WATER_TYPES.THIRD_WAVE_WATER_LOW_ACID_PROFILE)).toEqual({
-      kind: 'icon',
-      name: 'beanconqueror-third-wave-water-low-acid-profile',
-    });
+  it('finds the picture of every water type among the assets', async () => {
+    for (const type of Object.values(WATER_TYPES)) {
+      const { icon, image } = waterPicture(type);
+      for (const file of [`assets/custom-ion-icons/${icon}.svg`, image]) {
+        if (file) {
+          const response = await fetch(`/${file}`, { method: 'HEAD' });
+          expect(response.ok).withContext(file).toBeTrue();
+        }
+      }
+    }
   });
 });
 

@@ -3,6 +3,10 @@
 # See https://pnpm.io/settings#minimumreleaseage and
 # https://pnpm.io/supply-chain-security
 minimumReleaseAge: 10080
+# One-off for Ionic 9.1.0; remove after 2026-12-16 when the release is 7 days old.
+minimumReleaseAgeExclude:
+  - '@ionic/angular@9.1.0'
+  - '@ionic/core@9.1.0'
 
 # Print an error for unreviewed build scripts
 strictDepBuilds: true

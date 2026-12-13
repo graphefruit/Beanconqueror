@@ -193,6 +193,63 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
     });
   });
 
+  describe('"Brew" at a method', () => {
+    let v60: Preparation;
+    let chosen: jasmine.Spy;
+
+    beforeEach(() => {
+      v60 = new Preparation();
+      v60.config.uuid = 'prep-v60';
+      allOff(v60.default_last_coffee_parameters);
+      v60.manage_parameters.set_last_coffee_brew = false;
+      chosen = spyOn(component, 'setChoosenPreparation');
+      switchOn(
+        settings.default_last_coffee_parameters,
+        'grind_size',
+        'method_of_preparation',
+      );
+      const older = source({ method_of_preparation: 'prep-v60' });
+      older.config.unix_timestamp = 1000;
+      const other = source({ grind_size: '20', method_of_preparation: 'x' });
+      other.config.unix_timestamp = 3000;
+      const newest = source({
+        grind_size: '14',
+        method_of_preparation: 'prep-v60',
+      });
+      newest.config.unix_timestamp = 2000;
+      brews = [older, other, newest];
+    });
+
+    const brewAt = (method: Preparation) =>
+      component['__loadLastBrewOf'](method);
+
+    it('starts with that method only when presetting is switched off', async () => {
+      await brewAt(v60);
+
+      expect(component.data.method_of_preparation).toBe('prep-v60');
+      expect(chosen).toHaveBeenCalled();
+      expect(component.data.grind_size).toBe('');
+    });
+
+    it('presets with the last brew of that method when presetting is on at the method', async () => {
+      v60.manage_parameters.set_last_coffee_brew = true;
+      settings.default_last_coffee_parameters.method_of_preparation = false;
+
+      await brewAt(v60);
+
+      expect(component.data.method_of_preparation).toBe('prep-v60');
+      expect(component.data.grind_size).toBe('14');
+    });
+
+    it('presets with the last brew of that method when presetting is on in the settings', async () => {
+      settings.manage_parameters.set_last_coffee_brew = true;
+
+      await brewAt(v60);
+
+      expect(component.data.grind_size).toBe('14');
+    });
+  });
+
   describe('repeating a brew', () => {
     it('takes over only the values switched on for repeating', async () => {
       switchOn(settings.repeat_coffee_parameters, 'grind_weight');
@@ -226,6 +283,41 @@ describe('BrewBrewingComponent values taken over from another brew', () => {
 
       expect(component.data.note).toBe('');
       expect(component.data.grind_weight).toBe(18);
+    });
+
+    it('sets no timer whose field the repeated brew has taken away meanwhile', async () => {
+      switchOn(
+        settings.repeat_coffee_parameters,
+        'mill_timer',
+        'brew_temperature_time',
+        'brew_time',
+      );
+      const timer = () =>
+        jasmine.createSpyObj<{ setTime: () => void }>('timer', ['setTime']);
+      Object.assign(component, {
+        brewMillTimer: timer(),
+        brewTemperatureTime: timer(),
+        timer: timer(),
+      });
+      jasmine.clock().install();
+      try {
+        await repeat(
+          source({ mill_timer: 5, brew_temperature_time: 30, brew_time: 28 }),
+        );
+        // E.g. the grinder of the brew has no timer, so its field goes.
+        Object.assign(component, {
+          brewMillTimer: undefined,
+          brewTemperatureTime: undefined,
+          timer: undefined,
+        });
+
+        expect(() => jasmine.clock().tick(250)).not.toThrow();
+        expect(component.data.mill_timer).toBe(5);
+        expect(component.data.brew_temperature_time).toBe(30);
+        expect(component.data.brew_time).toBe(28);
+      } finally {
+        jasmine.clock().uninstall();
+      }
     });
   });
 });

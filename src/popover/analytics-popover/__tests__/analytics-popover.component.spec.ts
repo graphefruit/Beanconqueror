@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -28,8 +28,9 @@ describe('AnalyticsPopoverComponent', () => {
     disableTracking = jasmine.createSpy('disableTracking');
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [AnalyticsPopoverComponent, TranslateModule.forRoot()],
+      imports: [AnalyticsPopoverComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         {

@@ -22,11 +22,10 @@ import { liveAnnouncer, toast } from './support/toast';
  * Everything is found by role and name only.
  */
 
-// The hidden spoken part of a card starts a word of its own: "Name , …".
-// It says the line below the name: the installed burrs, the brews and the
-// last use.
-const HAND_CARD =
-  /^Hand grinder ?, installed: SSP, 5 brews, last used February\s26$/;
+// The name of a card says the line below the name: the installed burrs and
+// the brews; the last use is a value of the opened card (V5 3.2).
+// A browser may put a space before the first comma (list-row).
+const HAND_CARD = /^Hand grinder ?, installed:\sSSP, 5\sbrews$/;
 
 async function showDetail(page: Page): Promise<void> {
   await millBarAction(page, MILLS.hand, 'Details');

@@ -19,7 +19,8 @@ import { openChoice } from '../group/open-choice';
 import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
 
-const BEAN_DATE_FIELDS: readonly ChoiceOption<STATISTIC_BEAN_DATE_FIELD_ENUM>[] =
+/** The dates a bean can be counted by in the statistics. */
+export const BEAN_DATE_FIELDS: readonly ChoiceOption<STATISTIC_BEAN_DATE_FIELD_ENUM>[] =
   [
     {
       value: STATISTIC_BEAN_DATE_FIELD_ENUM.ADDED,

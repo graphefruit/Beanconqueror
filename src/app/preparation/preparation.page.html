@@ -57,7 +57,7 @@
             @case ('card') {
               <app-preparation-card
                 [preparation]="row.item"
-                [expanded]="!split() && open() === row.key"
+                [expanded]="!split() && open().has(row.key)"
                 [current]="split() ? row.key === paneKey() : undefined"
                 [menuOpen]="menuFor() === row.key"
                 (toggled)="split() ? choose(row.item) : toggle(row.item)"

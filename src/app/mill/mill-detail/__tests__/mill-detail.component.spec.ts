@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Mill } from '../../../../classes/mill/mill';
@@ -56,8 +56,9 @@ describe('MillDetailComponent', () => {
     brews = [];
     viewPhotos = jasmine.createSpy('viewPhotos').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [MillDetailComponent, TranslateModule.forRoot()],
+      imports: [MillDetailComponent],
       providers: [
+        provideTranslateService(),
         { provide: MillStore, useValue: { entries: signal([]) } },
         provideZonelessChangeDetection(),
         {
@@ -260,5 +261,24 @@ describe('MillDetailComponent', () => {
       '300–1,500 rpm',
       'Off',
     ]);
+  });
+
+  it('shows the last grind size of burrs in the language of the app', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', en);
+    translate.use('de');
+    brews = [brew(5, { mill_burr: 'ssp', grind_size: '2.6' })];
+    const fixture = await render(
+      entry({
+        name: 'DF64',
+        grind_scale: { kind: 'number', step: 0.1, min: 0, max: 10 },
+        burrs: [burr('df64', { name: 'Original' }), burr('ssp')],
+      }),
+    );
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(texts(element, 'ion-item:has(.mark) .visually-hidden')[1]).toContain(
+      'last 2,6',
+    );
   });
 });

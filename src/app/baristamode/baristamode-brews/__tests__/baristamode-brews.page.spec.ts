@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { IBaristamodeBrew } from '../../../../interfaces/brew/iBaristamodeBrew';
 import {
@@ -25,8 +25,10 @@ describe('BaristamodeBrewsPage', () => {
   beforeEach(() => {
     entries.set([]);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-      providers: [{ provide: BaristamodeBrewStore, useValue: { entries } }],
+      providers: [
+        provideTranslateService(),
+        { provide: BaristamodeBrewStore, useValue: { entries } },
+      ],
     });
   });
 

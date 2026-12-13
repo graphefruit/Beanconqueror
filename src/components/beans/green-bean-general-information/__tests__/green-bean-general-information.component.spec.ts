@@ -7,7 +7,7 @@ import { By } from '@angular/platform-browser';
 
 import { Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { NgxStarsComponent } from 'ngx-stars';
 
 import { GreenBean } from '../../../../classes/green-bean/green-bean';
@@ -33,11 +33,9 @@ describe('GreenBeanGeneralInformationComponent', () => {
     onDevice = false;
 
     TestBed.configureTestingModule({
-      imports: [
-        GreenBeanGeneralInformationComponent,
-        TranslateModule.forRoot(),
-      ],
+      imports: [GreenBeanGeneralInformationComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: VALUE_PICKER_PORT, useValue: valuePicker },
         { provide: Platform, useValue: { is: () => onDevice } },

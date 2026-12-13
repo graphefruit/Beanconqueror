@@ -127,6 +127,7 @@ export class PreparationCustomParametersComponent
   private readonly uiAlert = inject(UIAlert);
   private readonly settingsStore = inject(SettingsStore);
   protected readonly split = inject(TabletLayoutService).split;
+  protected readonly template = this.settingsStore.settings;
 
   public static COMPONENT_ID = 'preparation-custom-parameters';
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();

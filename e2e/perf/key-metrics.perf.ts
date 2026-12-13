@@ -95,13 +95,14 @@ const PAGES: Record<
   water: {
     profile: /^Water/,
     menu: 'Water',
-    content: () => ({ selector: 'app-water water-information-card' }),
+    content: () => ({ selector: 'app-water app-water-card' }),
   },
   statistics: {
     profile: /^Statistics/,
     menu: 'Statistics',
     content: (tier) => ({
-      selector: 'statistic ion-card-header',
+      // 8.8.2 counts the brews on a card, the relaunch beside the page Brews.
+      selector: 'statistic ion-card-header, statistic ion-list.pages ion-label',
       text: tier.toLocaleString('en-US'),
     }),
   },

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -14,6 +14,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { BrewListRow } from '../../../../stores/brews/brew-list-rules';
 import { FakeStoreSource } from '../../../../stores/core/__tests__/fake-store-source';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { WaterStore } from '../../../../stores/waters/water.store';
 import { AssociatedBrewsComponent } from '../associated-brews.component';
 
@@ -36,8 +37,8 @@ describe('AssociatedBrewsComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo();
     trackEvent = jasmine.createSpy('trackEvent');
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: Announcer, useValue: { announce } },
         { provide: UIBrewStorage, useValue: brews },
         { provide: UIBeanStorage, useValue: new FakeStoreSource() },
@@ -45,6 +46,7 @@ describe('AssociatedBrewsComponent', () => {
         { provide: UIPreparationStorage, useValue: new FakeStoreSource() },
         { provide: SettingsStore, useValue: { settings: signal({}) } },
         { provide: WaterStore, useValue: { entries: signal([]) } },
+        { provide: VesselStore, useValue: { entries: signal([]) } },
         { provide: ModalController, useValue: { dismiss } },
         { provide: UIAnalytics, useValue: { trackEvent } },
       ],

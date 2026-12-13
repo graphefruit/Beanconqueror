@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { SanremoMachines } from '../../../../app/sanremo/sanremo-machines.service';
 import { Brew } from '../../../../classes/brew/brew';
@@ -53,11 +53,9 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
     }) as SanremoYOUDevice;
 
     await TestBed.configureTestingModule({
-      imports: [
-        BrewBrewingPreparationDeviceComponent,
-        TranslateModule.forRoot(),
-      ],
+      imports: [BrewBrewingPreparationDeviceComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: UIAlert,
@@ -82,7 +80,15 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
         { provide: ModalController, useValue: {} },
         { provide: UIBrewHelper, useValue: {} },
         { provide: EventQueueService, useValue: {} },
-        { provide: SanremoMachines, useValue: { lend: () => () => undefined } },
+        {
+          provide: SanremoMachines,
+          useValue: {
+            hold: (device: SanremoYOUDevice) => ({
+              device,
+              release: () => undefined,
+            }),
+          },
+        },
         { provide: SanremoProfileStore, useValue: { slots: () => [] } },
       ],
     }).compileComponents();

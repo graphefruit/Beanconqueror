@@ -86,13 +86,5 @@
       }
     </ion-list>
   }
-  <!-- The position stands before the buttons and says why one at the start or end is off. It does not
-       describe the group: at the start or end the focus goes to the other button and would read it again
-       beside the announcement of the move. -->
-  <div class="move" role="group" [attr.aria-label]="'PREPARATION_FIELD_ORDER' | translate">
-    <p class="position">
-      {{ 'PREPARATION_FIELD_POSITION' | translate: { position: index() + 1, count: count() } }}
-    </p>
-    <app-reorder-buttons [labelled]="true" [index]="index()" [count]="count()" [name]="row().name" (moved)="move($event)" />
-  </div>
+  <app-move-group [index]="index()" [count]="count()" [name]="row().name" (moved)="move($event)" />
 </ion-content>

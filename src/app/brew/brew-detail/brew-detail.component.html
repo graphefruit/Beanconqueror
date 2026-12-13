@@ -271,18 +271,11 @@
       </ion-item>
     }
     @case ('vessel') {
+      @let vessel = data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_VESSEL;
       <ion-item>
         <ion-label>
-          <div class="field-label">{{"BREW_DATA_VESSEL_NAME" | translate}}:</div>
-          @if(data().vessel_name !== '') {
-            <div class="field-value">{{data().vessel_name}}</div>
-          } @else {
-            <div class="field-value">-</div>
-          }
-        </ion-label>
-        <ion-label>
-          <div class="field-label">{{"BREW_DATA_VESSEL_WEIGHT" | translate}}:</div>
-          <div class="field-value">{{data().vessel_weight}}</div>
+          <div class="field-label">{{"BREW_DATA_VESSEL" | translate}}:</div>
+          <div class="field-value">{{ vessel ? (vessel | vesselText) : '-' }}</div>
         </ion-label>
       </ion-item>
     }
@@ -322,7 +315,7 @@
                 <ion-button fill="clear" id="popover-button" [attr.aria-label]="'A11Y.DOWNLOAD_FLOW_PROFILE' | translate" tappable>
                   <ion-icon aria-hidden="true" name="download" slot="icon-only" />
                 </ion-button>
-                <ion-popover [dismissOnSelect]="true" trigger="popover-button">
+                <ion-popover [dismissOnSelect]="true" trigger="popover-button" [attr.aria-label]="'A11Y.DOWNLOAD_FLOW_PROFILE' | translate">
                   <ng-template>
                     <ion-content style="--background:white;">
                       <ion-list style="padding:0;background:white;">
@@ -357,7 +350,7 @@
         </ion-item>
       }
       @if(data().flow_profile && flow() !== undefined) {
-        <app-brew-graph-view [flow]="flow()" [reference]="reference()" />
+        <app-brew-graph-view [flow]="flow()" [reference]="reference()" [marks]="graphMarks()" />
       }
     }
     @case ('brew_time') {

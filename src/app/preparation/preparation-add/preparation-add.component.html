@@ -27,6 +27,7 @@
     }
     <ion-searchbar
       class="search bq-field"
+      [searchName]="'PREPARATION_FORM_TYPE_SEARCH' | translate"
       [placeholder]="'PREPARATION_FORM_TYPE_SEARCH' | translate"
       [value]="query()"
       (ionInput)="query.set($event.detail.value ?? '')"

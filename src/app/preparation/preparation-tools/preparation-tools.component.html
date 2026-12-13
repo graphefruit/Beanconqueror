@@ -20,6 +20,7 @@
     <ion-searchbar
       class="search bq-field"
       [placeholder]="'PREPARATION_FORM_TOOLS_SEARCH' | translate"
+      [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate"
       [value]="query()"
       (ionInput)="query.set($event.detail.value ?? '')"
     />

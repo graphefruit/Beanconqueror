@@ -118,3 +118,43 @@ test('the machine of a method shows its state, and is switched on from its row',
   await page.getByRole('button', { name: 'Power on, Sanremo YOU' }).click();
   await expect(toast(page, 'Machine turned on successfully')).toBeVisible();
 });
+
+test('the start view Sanremo YOU opens the machine page after a restart', async ({
+  page,
+}) => {
+  const data = createPreparationDataSet();
+  seededPreparation(data, PREPARATIONS.espresso).connectedPreparationDevice = {
+    type: 'SANREMO_YOU',
+    url: SANREMO_URL,
+    bluetoothId: '',
+    bluetoothName: '',
+    customParams: {},
+  };
+  Object.assign(data.SETTINGS[0], { startup_view: '4' });
+  await connectMachine(page);
+  // The machine page reads the boiler values.
+  await page.route(/\/api\/(temperature|pressure)\//, (route) =>
+    route.fulfill({
+      status: 200,
+      json: { tempGroup: 93, coffeeBoiler: 93, steamPressure: 1.5 },
+    }),
+  );
+  await startAppWith(page, data);
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sanremo YOU' }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Sanremo YOU' }),
+  ).toBeVisible();
+
+  // Nothing came before the page, so the way back leads up to the method.
+  await page
+    .getByRole('button', { name: `Back to ${PREPARATIONS.espresso}` })
+    .click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: PREPARATIONS.espresso }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/home\/profile\/preparations\/[^/]+$/);
+});

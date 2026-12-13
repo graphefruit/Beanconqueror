@@ -67,7 +67,7 @@ function fitsField(field: HTMLElement, text: string): boolean {
   imports: [IonSearchbar, IonIcon, SearchbarNameDirective, TranslatePipe],
   styleUrl: './list-head.component.scss',
   template: `
-    <h1 class="title" tabindex="-1" [id]="titleId()">{{ title() }}</h1>
+    <h1 #heading class="title" tabindex="-1" [id]="titleId()">{{ title() }}</h1>
     @if (searchable()) {
       <div class="search-row">
         <ion-searchbar
@@ -125,10 +125,17 @@ export class ListHeadComponent {
   public readonly typing = output<boolean>();
   /** The button to sort and filter was chosen. */
   public readonly filter = output<void>();
+  /**
+   * Whether the title has scrolled out of the content under the bar, which
+   * then names the page (V5 T3 point 1). Emitted when it changes.
+   */
+  public readonly titleAway = output<boolean>();
 
   /** Whether the name fits the field as its placeholder; else "Search". */
   protected readonly fits = signal(true);
   private readonly field = viewChild('field', { read: ElementRef });
+  private readonly heading =
+    viewChild.required<ElementRef<HTMLElement>>('heading');
   protected readonly focused = signal(false);
   protected readonly keyboard = signal(false);
   private readonly used = computed(
@@ -155,6 +162,21 @@ export class ListHeadComponent {
       const observer = new ResizeObserver(measure);
       observer.observe(field);
       void field.componentOnReady?.().then(measure);
+      onCleanup(() => observer.disconnect());
+    });
+    effect((onCleanup) => {
+      const heading = this.heading().nativeElement;
+      let away = false;
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting !== away) {
+            away = !entry.isIntersecting;
+            this.titleAway.emit(away);
+          }
+        },
+        { root: heading.closest('ion-content') },
+      );
+      observer.observe(heading);
       onCleanup(() => observer.disconnect());
     });
   }

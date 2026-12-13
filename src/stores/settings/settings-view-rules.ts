@@ -279,8 +279,6 @@ const START_AXES_ROOM = 1.1;
 export interface StartAxes {
   /** Upper end of the weight axis, in grams. */
   readonly weight?: number;
-  /** Seconds the time axis starts with. */
-  readonly time?: number;
 }
 
 function timestampOf(brew: Record<string, unknown>): number {
@@ -333,11 +331,11 @@ function axisFrom(
 }
 
 /**
- * Weight and time axes the live graph starts with, from the stored head
- * values of the last brews of a preparation method (never their graph
- * files): the weight is the water of a filter brew and the beverage of an
- * espresso. An axis without enough brews is left out, so the stored setting
- * applies.
+ * The weight axis the live graph starts with, from the stored head values of
+ * the last brews of a preparation method (never their graph files): the water
+ * of a filter brew and the beverage of an espresso. Without enough brews it is
+ * left out, so the stored setting applies. The time axis always starts with
+ * the graph time setting.
  */
 export function startAxes(
   storedBrews: readonly unknown[],
@@ -348,11 +346,7 @@ export function startAxes(
     brews,
     espresso ? 'brew_beverage_quantity' : 'brew_quantity',
   );
-  const time = axisFrom(brews, 'brew_time');
-  return {
-    ...(weight === undefined ? {} : { weight }),
-    ...(time === undefined ? {} : { time }),
-  };
+  return weight === undefined ? {} : { weight };
 }
 
 interface Bounds {
@@ -374,37 +368,28 @@ export interface LiveAxisSettings {
 }
 
 /**
- * The axis settings with the start axes in place of the stored weight and
- * time of that kind of brew; flow, pressure and the rest stay as stored. The
- * weight keeps its stored lower end and is used only above it.
+ * The axis settings with the start weight in place of the stored one of that
+ * kind of brew; time, flow, pressure and the rest stay as stored. The weight
+ * keeps its stored lower end and is used only above it.
  */
 export function withStartAxes<T extends DeepReadonly<LiveAxisSettings>>(
   settings: T,
   espresso: boolean,
   axes: StartAxes,
 ): T {
+  if (axes.weight === undefined) {
+    return settings;
+  }
   const key = espresso ? 'ESPRESSO' : 'FILTER';
-  let result = settings;
-  if (axes.weight !== undefined) {
-    const weight = settings.graph_weight[key];
-    if (axes.weight > weight.lower) {
-      result = {
-        ...result,
-        graph_weight: {
-          ...settings.graph_weight,
-          [key]: { ...weight, upper: axes.weight },
-        },
-      };
-    }
+  const weight = settings.graph_weight[key];
+  if (axes.weight <= weight.lower) {
+    return settings;
   }
-  if (axes.time !== undefined) {
-    result = {
-      ...result,
-      graph_time: {
-        ...settings.graph_time,
-        [key]: { NORMAL_SCREEN: axes.time, FULL_SCREEN: axes.time },
-      },
-    };
-  }
-  return result;
+  return {
+    ...settings,
+    graph_weight: {
+      ...settings.graph_weight,
+      [key]: { ...weight, upper: axes.weight },
+    },
+  };
 }

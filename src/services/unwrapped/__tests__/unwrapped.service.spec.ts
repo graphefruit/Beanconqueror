@@ -1,7 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -29,8 +29,8 @@ describe('UnwrappedService', () => {
     const named = (uuid: string, name: string) => [{ name, config: { uuid } }];
 
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         UnwrappedService,
         { provide: BeanStore, useValue: { entries: beans, byUuid } },
         {

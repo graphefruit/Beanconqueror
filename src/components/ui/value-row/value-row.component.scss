@@ -1,8 +1,12 @@
 // Pairs wrap instead of being computed (V4 12.7): three at 390, fewer as the
-// text grows; a column never gets narrower than a date.
+// text grows; a column never gets narrower than a date, or than the longest
+// label a page sets (--value-min), so no label wraps (V5 3.2).
 :host {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--value-min, 6em)), 1fr)
+  );
   gap: var(--bq-space-2);
 }
 

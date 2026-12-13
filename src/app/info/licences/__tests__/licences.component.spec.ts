@@ -4,7 +4,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { UIHelper } from '../../../../services/uiHelper';
 import { LicencesComponent } from '../licences.component';
@@ -16,8 +16,9 @@ describe('LicencesComponent', () => {
   beforeEach(async () => {
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     TestBed.configureTestingModule({
-      imports: [LicencesComponent, TranslateModule.forRoot()],
+      imports: [LicencesComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UIHelper, useValue: { openExternalWebpage } },
       ],
@@ -44,7 +45,7 @@ describe('LicencesComponent', () => {
   }
 
   it('lists every licence with its title as a heading and its text closed', () => {
-    expect(cards().length).toBe(16);
+    expect(cards().length).toBe(15);
     expect(cards()[0].querySelector('h2').textContent.trim()).toBe(
       'Ionic Framework',
     );

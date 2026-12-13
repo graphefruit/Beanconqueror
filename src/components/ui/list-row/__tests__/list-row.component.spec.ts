@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ListRowComponent } from '../list-row.component';
+import { ListRowComponent, SublineGroup } from '../list-row.component';
 
 @Component({
   imports: [ListRowComponent],
@@ -28,7 +28,9 @@ class HostComponent {
   public readonly open = signal(false);
   public readonly side = signal('');
   public readonly current = signal<boolean | undefined>(undefined);
-  public readonly subtitle = signal<readonly string[]>(['Zahl']);
+  public readonly subtitle = signal<readonly (string | SublineGroup)[]>([
+    'Zahl',
+  ]);
   public readonly values = signal(true);
 }
 
@@ -179,9 +181,15 @@ describe('ListRowComponent', () => {
     fixture.componentInstance.current.set(true);
     await settle();
     expect(head().getAttribute('aria-current')).toBe('true');
-    expect(
-      element().querySelector('app-list-row').classList.contains('current'),
-    ).toBeTrue();
+    const row = element().querySelector('app-list-row');
+    expect(row.classList.contains('current')).toBeTrue();
+    // Frame and fill (Brain 2.2): the fill of a chosen row.
+    document.documentElement.style.setProperty(
+      '--bq-surface-icon',
+      'rgb(1, 2, 3)',
+    );
+    expect(getComputedStyle(row).backgroundColor).toBe('rgb(1, 2, 3)');
+    document.documentElement.style.removeProperty('--bq-surface-icon');
   });
 
   it('shows the parts of the line below the title as whole parts', async () => {
@@ -241,5 +249,29 @@ describe('ListRowComponent', () => {
     expect(getComputedStyle(element().querySelector('.sub')).overflow).toBe(
       'visible',
     );
+  });
+
+  it('keeps values of a shared unit on one line, and a line each with the unit at large text sizes (V5 3.2)', async () => {
+    const shared = {
+      pieces: ['GH\u00a0150', 'KH\u00a0125\u00a0ppm'],
+      unit: 'ppm',
+    };
+    fixture.componentInstance.subtitle.set([shared, '5 Brühungen']);
+    await settle();
+    const part = element().querySelector('.sub .part');
+    expect(part.textContent).toBe('GH\u00a0150\u00a0· KH\u00a0125\u00a0ppm');
+    const [gh, kh] = [...part.querySelectorAll<HTMLElement>('.piece')];
+    const dot = part.querySelector('.dot');
+    expect(getComputedStyle(gh).display).toBe('inline');
+    expect(getComputedStyle(dot).display).toBe('inline');
+    expect(getComputedStyle(gh, '::after').content).toBe('none');
+
+    element().querySelector<HTMLElement>('app-list-row').style.width = '160px';
+    await settle();
+    expect(getComputedStyle(gh).display).toBe('block');
+    expect(getComputedStyle(dot).display).toBe('none');
+    expect(getComputedStyle(gh, '::after').content).toBe('"\u00a0ppm"');
+    // The last one names its unit itself.
+    expect(kh.hasAttribute('data-unit')).toBeFalse();
   });
 });

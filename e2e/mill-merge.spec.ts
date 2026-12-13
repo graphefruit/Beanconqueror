@@ -16,7 +16,8 @@ import { toast } from './support/toast';
 
 /**
  * "Merge grinders": a grinder that is another one with other burrs becomes
- * its burrs, by role and name only, and "Split off burrs" brings it back.
+ * its burrs, by role and name only, and is listed nowhere then; "Split off
+ * burrs" at the grinder it went to brings it back.
  * No brew is lost on the way, and each one ends where it started.
  */
 
@@ -98,13 +99,17 @@ test('merging a grinder as burrs and splitting it off again keeps every brew', a
   );
   expect((await storedMill(page, MILLS.electric))!.finished).toBe(true);
 
-  // The archived grinder says where it went and comes back by splitting.
+  // The merged grinder stays stored as the way back, but is listed nowhere:
+  // the archive holds only the grinder archived before.
   await openMillPage(page);
+  await expect(archiveRow(page)).toHaveAccessibleName('Archive, 1 grinder');
   await archiveRow(page).click();
-  await expect(millCardButton(page, MILLS.electric)).toHaveAccessibleName(
-    new RegExp(`merged into “${MILLS.hand}”`),
-  );
-  await millAction(page, MILLS.electric, 'Split off burrs');
+  await expect(millCardButton(page, MILLS.archived)).toBeVisible();
+  await expect(millCardButton(page, MILLS.electric)).toHaveCount(0);
+
+  // Splitting the burrs off at the main grinder brings it back.
+  await openMillPage(page);
+  await millAction(page, MILLS.hand, 'Split off burrs');
   await page.getByRole('button', { name: 'Back up and split off' }).click();
   await expect(
     toast(page, `Split off: the brews belong to “${MILLS.electric}”.`),
@@ -112,4 +117,6 @@ test('merging a grinder as burrs and splitting it off again keeps every brew', a
 
   expect(await placedBrews(page)).toEqual(before);
   expect((await storedMill(page, MILLS.electric))!.finished).toBe(false);
+  await openMillPage(page);
+  await expect(millCardButton(page, MILLS.electric)).toBeVisible();
 });
