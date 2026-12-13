@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   ElementRef,
   inject,
   Injector,
@@ -33,7 +32,6 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonModalToken,
   IonTextarea,
   IonToggle,
   IonToolbar,
@@ -57,7 +55,6 @@ import {
   isBlank,
   RequiredFields,
 } from '../../../services/a11y/required-fields.service';
-import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -81,6 +78,10 @@ import {
 } from '../../../stores/mills/mill-form-rules';
 import { modelPreset } from '../../../stores/mills/mill-models';
 import { scaleFit } from '../../../stores/mills/mill-rules';
+import {
+  injectEquipmentForm,
+  openFormModal,
+} from '../../equipment/equipment-form';
 import { focusSetting, whenShown } from '../../settings/group/focus-setting';
 import { announceStep } from '../../settings/group/open-choice';
 import { MillBurrsComponent } from './mill-burrs.component';
@@ -152,8 +153,6 @@ export type MillFormFocus = 'scale' | 'speed' | 'timer' | `burr:${string}`;
 export class MillFormComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  // Not `modal`: Ionic reserves that name on the component of a modal.
-  private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
@@ -181,13 +180,7 @@ export class MillFormComponent implements OnInit {
       hideToastMessage?: boolean;
     },
   ): Promise<void> {
-    const modal = await modalController.create({
-      component: MillFormComponent,
-      id: MillFormComponent.COMPONENT_ID,
-      componentProps: props,
-    });
-    await modal.present();
-    await modal.onWillDismiss();
+    await openFormModal(modalController, MillFormComponent, props);
   }
 
   /** The grinder to edit; none for a new one. */
@@ -200,8 +193,6 @@ export class MillFormComponent implements OnInit {
   public readonly closed = output<boolean>();
 
   protected readonly modelRowId = MODEL_ROW_ID;
-  /** Beside the list, below the title of the page. */
-  protected readonly headingLevel = this.hostModal ? 1 : 2;
   protected readonly draft = linkedSignal(() => millDraft(this.mill()));
   protected readonly millForm = form(this.draft, (path) => {
     // Only spaces are no name either.
@@ -270,17 +261,20 @@ export class MillFormComponent implements OnInit {
       modelPreset(this.draft().model)?.name ??
       (this.translate.instant('MILL_MODEL_OTHER_GRINDER') as string),
   );
-  private readonly initial = computed(() => ({
-    draft: JSON.stringify(millDraft(this.mill())),
-    photos: JSON.stringify(this.mill()?.attachments ?? []),
-  }));
-  private readonly guard = injectDiscardGuard({
+  private readonly equipment = injectEquipmentForm({
     question: 'PAGE_MILL_DISCARD_CONFIRM',
-    changed: () =>
-      JSON.stringify(this.draft()) !== this.initial().draft ||
-      JSON.stringify(this.photos().attachments) !== this.initial().photos,
-    close: () => this.leave(false),
+    initial: () => ({
+      draft: millDraft(this.mill()),
+      photos: this.mill()?.attachments ?? [],
+    }),
+    current: () => ({
+      draft: this.draft(),
+      photos: this.photos().attachments,
+    }),
+    closed: this.closed,
+    photos: () => this.photos(),
   });
+  protected readonly headingLevel = this.equipment.headingLevel;
 
   protected readonly openedBurr = computed(() => {
     const focus = this.focus();
@@ -289,17 +283,10 @@ export class MillFormComponent implements OnInit {
 
   public constructor() {
     addIcons({ chevronDownOutline, closeOutline });
-    // Only when the form goes away or takes another grinder: beside the list
-    // it stays on a tab change even after "discard", and may still be saved.
-    // A saved photo is kept, as a stored entry refers to it.
-    effect((onCleanup) => {
-      const photos = this.photos();
-      onCleanup(() => void this.uiImage.deleteAddedPhotos(photos));
-    });
     // In a modal, Ionic moves the focus to the modal once it is presented
     // (ionViewDidEnter); beside the list nothing does.
     afterNextRender(() => {
-      if (!this.hostModal) {
+      if (!this.equipment.hostModal) {
         void this.focusField();
       }
     });
@@ -322,7 +309,7 @@ export class MillFormComponent implements OnInit {
    */
   private async focusField(): Promise<void> {
     const focus = this.focus();
-    if (!focus && !this.hostModal) {
+    if (!focus && !this.equipment.hostModal) {
       const title =
         this.host.nativeElement.querySelector<HTMLElement>('#mill-form-title');
       if (title) {
@@ -341,12 +328,12 @@ export class MillFormComponent implements OnInit {
 
   /** "×", Android back and Escape: asks first when something changed. */
   public close(): Promise<void> {
-    return this.guard.confirmDismiss();
+    return this.equipment.guard.confirmDismiss();
   }
 
   /** Beside the list: whether another grinder may replace the form. */
   public confirmLeave(): Promise<boolean> {
-    return this.guard.confirmLeave();
+    return this.equipment.guard.confirmLeave();
   }
 
   protected setScale(grind_scale: IGrindScale): void {
@@ -450,9 +437,7 @@ export class MillFormComponent implements OnInit {
             ...fields,
             attachments,
           })
-        : this.millCommands.add(
-            Object.assign(new Mill(), fields, { attachments }),
-          ),
+        : this.millCommands.add({ ...fields, attachments }),
     );
     if (!saved) {
       return;
@@ -478,7 +463,7 @@ export class MillFormComponent implements OnInit {
         void this.uiToast.showInfoToast('TOAST_MILL_ADDED_SUCCESSFULLY');
       }
     }
-    await this.leave(true);
+    await this.equipment.leave(true);
   }
 
   /**
@@ -527,10 +512,5 @@ export class MillFormComponent implements OnInit {
           now: Math.floor(Date.now() / 1000),
         }
       : null;
-  }
-
-  private async leave(saved: boolean): Promise<void> {
-    this.closed.emit(saved);
-    await this.hostModal?.dismiss(undefined, saved ? 'saved' : 'closed');
   }
 }

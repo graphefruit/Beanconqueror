@@ -48,6 +48,7 @@ import {
   byArchive,
   byName,
 } from '../../../stores/roasting-machines/roasting-machine-rules';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { GreenBeanSortComponent } from './green-bean-sort/green-bean-sort.component';
 
@@ -82,6 +83,7 @@ export class GreenBeansPage {
   private readonly modalController = inject(ModalController);
   private readonly greenBeanStore = inject(GreenBeanStore);
   private readonly settingsStore = inject(SettingsStore);
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiGreenBeanHelper = inject(UIGreenBeanHelper);
 
@@ -172,8 +174,8 @@ export class GreenBeansPage {
     if (
       chosen !== undefined &&
       (await storedOrReported(this.uiAlert, () =>
-        this.settingsStore.update((settings) => {
-          settings.green_bean_sort[SORT_KEY[segment]] = chosen;
+        this.settingsCommands.change({
+          green_bean_sort: { [SORT_KEY[segment]]: chosen },
         }),
       ))
     ) {

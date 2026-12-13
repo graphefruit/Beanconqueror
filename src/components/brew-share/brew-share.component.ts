@@ -29,7 +29,6 @@ import { ShareService } from '../../services/shareService/share-service.service'
 import { ThemeService } from '../../services/theme/theme.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import {
   brewShareCard,
   BrewShareSource,
@@ -38,6 +37,7 @@ import {
 import { numberText } from '../../stores/core/number-text';
 import { shownBurrName } from '../../stores/mills/burr-rules';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
+import { SettingsStore } from '../../stores/settings/settings.store';
 import { HeaderDismissButtonComponent } from '../header/header-dismiss-button.component';
 import { HeaderComponent } from '../header/header.component';
 import {
@@ -93,7 +93,7 @@ function text(read: () => string | number | undefined): string {
 export class BrewShareComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly translate = inject(TranslateService);
-  private readonly settingsStorage = inject(UISettingsStorage);
+  private readonly settings = inject(SettingsStore).settings;
   private readonly graphHelper = inject(GraphHelperService);
   private readonly shareService = inject(ShareService);
   private readonly uiAlert = inject(UIAlert);
@@ -225,7 +225,7 @@ export class BrewShareComponent implements OnInit {
   }
 
   private source(brew: Brew): BrewShareSource {
-    const settings = this.settingsStorage.getSettings();
+    const settings = this.settings();
     const timestamp = brew.config.unix_timestamp;
     const beans = this.beanNames.view(brew);
     return {

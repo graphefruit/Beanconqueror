@@ -21,6 +21,7 @@ import {
   normalizedVisualizerUrl,
   notUploadedToVisualizer,
   repairImportedSettings,
+  resetFilters,
   storedLanguage,
   visualizerServerChange,
   webhookDefaultWeight,
@@ -266,6 +267,27 @@ describe('settings rules', () => {
     ];
 
     expect(notUploadedToVisualizer(brews)).toEqual([brews[0]]);
+  });
+
+  describe('resetFilters', () => {
+    // The roasted beans of an archived or deleted green bean reset the filters
+    // like the legacy settings did: both lists, for the highest ratings.
+    it('leaves the brew and bean filters as the legacy reset does', () => {
+      const legacy = Object.assign(new Settings(), filtered());
+      legacy.resetFilter();
+      const settings = filtered();
+
+      resetFilters(settings);
+
+      expect(settings.brew_filter).toEqual(plain(legacy).brew_filter);
+      expect(settings.bean_filter).toEqual(plain(legacy).bean_filter);
+      expect(settings.bean_filter_selection).toEqual(
+        plain(legacy).bean_filter_selection,
+      );
+      expect(settings.brew_filter.OPEN.rating.upper).toBe(10);
+      expect(settings.bean_filter.OPEN.rating.upper).toBe(8);
+      expect(settings.bean_sort.OPEN.sort_after).toBe(BEAN_SORT_AFTER.NAME);
+    });
   });
 
   describe('repairImportedSettings', () => {

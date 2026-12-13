@@ -1,5 +1,11 @@
-import { inject, Service } from '@angular/core';
+import {
+  EnvironmentProviders,
+  inject,
+  provideEnvironmentInitializer,
+  Service,
+} from '@angular/core';
 
+import { BrewInstanceHelper } from '../../classes/brew/brew';
 import { Vessel } from '../../classes/vessel/vessel';
 import { IVessel } from '../../interfaces/vessel/iVessel';
 import { UILog } from '../../services/uiLog';
@@ -37,4 +43,16 @@ export function toStoredVessel(entry: DeepReadonly<IVessel>): Vessel {
   const vessel = new Vessel();
   vessel.initializeByObject(JSON.parse(JSON.stringify(entry)) as IVessel);
   return vessel;
+}
+
+/**
+ * Lets the brews resolve their vessel, which they do without injection.
+ * Runs before the first view, so no brew is shown without it.
+ */
+export function provideVesselLookup(): EnvironmentProviders {
+  return provideEnvironmentInitializer(() => {
+    const storage = inject(UIVesselStorage);
+    BrewInstanceHelper.readVessel = (_uuid) =>
+      storage.getByUUID(_uuid) as IVessel | undefined;
+  });
 }

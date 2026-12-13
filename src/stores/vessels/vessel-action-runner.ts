@@ -6,15 +6,9 @@ import { DeleteChoice, UndoableDeletion } from '../delete-flow';
 import {
   EquipmentActionRunner,
   EquipmentRef,
+  MergeResult,
 } from '../equipment-action-runner';
 import { VesselCommands } from './vessel-commands';
-
-/**
- * How merging ended. On `backup` nothing was changed; on `failed` no brew
- * was lost, but they may point at the kept vessel already: merging again
- * finishes it.
- */
-export type VesselMergeResult = 'merged' | 'backup' | 'failed';
 
 /**
  * Archiving, restoring and deleting a vessel from its card, menu or detail,
@@ -64,15 +58,12 @@ export class VesselActionRunner extends EquipmentActionRunner {
    * archives the sources. Resolves `backup` when the backup failed: then
    * nothing is written.
    */
-  public async merge(
+  public merge(
     target: string,
     sources: readonly string[],
-  ): Promise<VesselMergeResult> {
-    if (!(await this.backup.backupBeforeChange())) {
-      return 'backup';
-    }
-    return (await this.commands.merge(target, sources)) === 'merged'
-      ? 'merged'
-      : 'failed';
+  ): Promise<MergeResult> {
+    return this.mergeAfterBackup(
+      async () => (await this.commands.merge(target, sources)) === 'merged',
+    );
   }
 }

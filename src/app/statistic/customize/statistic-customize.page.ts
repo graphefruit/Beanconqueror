@@ -28,7 +28,6 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
-import { ReorderMove } from '../../../components/reorder-buttons/reorder-buttons.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import { choiceLabel } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import {
@@ -38,14 +37,8 @@ import {
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import {
-  cardOrder,
-  CardPlace,
-  cardsSetting,
   isStatisticPage,
-  moveCard,
-  STATISTIC_CARDS,
   StatisticPageId,
-  switchCard,
 } from '../../../stores/statistics/statistic-card-rules';
 import { openChoice } from '../../settings/group/open-choice';
 import { BEAN_DATE_FIELDS } from '../../settings/sections/settings-statistics.component';
@@ -54,10 +47,8 @@ import { StatisticSectionComponent } from '../section/statistic-section.componen
 import { routePath, statisticBase } from '../statistic-base';
 import { injectStatisticTexts } from '../statistic-texts';
 import { CARD_TITLES, PAGE_TITLES } from '../statistic-view';
-import {
-  StatisticCardSheetComponent,
-  StatisticCardSheetHost,
-} from './statistic-card-sheet.component';
+import { statisticCardList } from './statistic-card-list';
+import { StatisticCardSheetComponent } from './statistic-card-sheet.component';
 
 /**
  * "{Page} customize" (V5 T11, in the pattern of the fields of a method, T9):
@@ -91,7 +82,7 @@ import {
   templateUrl: './statistic-customize.page.html',
   styleUrl: './statistic-customize.page.scss',
 })
-export class StatisticCustomizePage implements StatisticCardSheetHost {
+export class StatisticCustomizePage {
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService).tablet;
   private readonly injector = inject(Injector);
@@ -108,9 +99,8 @@ export class StatisticCustomizePage implements StatisticCardSheetHost {
   protected readonly page: StatisticPageId;
   protected readonly view = signal<'cards' | 'preview'>('cards');
 
-  private readonly order = computed(() =>
-    cardOrder(this.settings().statistics.cards, STATISTIC_CARDS[this.page]),
-  );
+  private readonly cards = statisticCardList(() => this.page, this.editor);
+  private readonly order = this.cards.order;
   public readonly rows = computed(() =>
     this.order().map((card): ToggleListRow => {
       const name = this.texts().translate(CARD_TITLES[card.id]);
@@ -136,18 +126,8 @@ export class StatisticCustomizePage implements StatisticCardSheetHost {
     this.page = isStatisticPage(param) ? param : 'general';
   }
 
-  public async switchCard(key: string, on: boolean): Promise<void> {
-    await this.save(switchCard(this.order(), key, on));
-  }
-
-  public async move({ from, to }: ReorderMove): Promise<void> {
-    await this.save(moveCard(this.order(), from, to));
-  }
-
-  /** The cards of this page, all with their places; other pages keep theirs. */
-  private async save(order: readonly CardPlace[]): Promise<void> {
-    await this.editor.change({ statistics: { cards: cardsSetting(order) } });
-  }
+  public readonly switchCard = this.cards.switchCard;
+  public readonly move = this.cards.move;
 
   /** The sheet of a card: a sheet on a phone, a centred dialog on a tablet. */
   protected async open(key: string): Promise<void> {
@@ -155,7 +135,7 @@ export class StatisticCustomizePage implements StatisticCardSheetHost {
       component: StatisticCardSheetComponent,
       cssClass: 'bq-sheet',
       ...(this.tablet() ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
-      componentProps: { list: this, key },
+      componentProps: { page: this.page, key },
     });
     await sheet.present();
     await sheet.onWillDismiss();

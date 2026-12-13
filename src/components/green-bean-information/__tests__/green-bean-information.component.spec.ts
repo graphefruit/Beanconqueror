@@ -15,12 +15,12 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIGreenBeanHelper } from '../../../services/uiGreenBeanHelper';
 import { UIImage } from '../../../services/uiImage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { DeepReadonly, freezeInDev } from '../../../stores/core/read-only';
 import { DeleteCommands } from '../../../stores/delete-commands';
 import { GreenBeanCommands } from '../../../stores/green-beans/green-bean-commands';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
@@ -67,7 +67,7 @@ describe('GreenBeanInformationComponent', () => {
   let archive: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
-  let saveSettings: jasmine.Spy;
+  let resetFilters: jasmine.Spy;
   let pick: jasmine.Spy;
 
   beforeEach(() => {
@@ -78,7 +78,6 @@ describe('GreenBeanInformationComponent', () => {
       roasted('brazil', 250.5, 'bag'),
     ]);
     settings = new Settings();
-    settings.bean_filter.OPEN.favourite = true;
     helper = {
       detailGreenBean: jasmine.createSpy('detail').and.resolveTo(),
       editGreenBean: jasmine.createSpy('edit').and.resolveTo(),
@@ -89,7 +88,7 @@ describe('GreenBeanInformationComponent', () => {
     archive = jasmine.createSpy('archive').and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     showInfoToast = jasmine.createSpy('showInfoToast');
-    saveSettings = jasmine.createSpy('saveSettings').and.resolveTo(true);
+    resetFilters = jasmine.createSpy('resetFilters').and.resolveTo(true);
     pick = spyOn(ActionsPopoverComponent, 'pick');
     TestBed.configureTestingModule({
       providers: [
@@ -101,10 +100,7 @@ describe('GreenBeanInformationComponent', () => {
             settings: signal({ ...settings, date_format: 'D.M.YY' }),
           },
         },
-        {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => settings, saveSettings },
-        },
+        { provide: SettingsCommands, useValue: { resetFilters } },
         { provide: UIGreenBeanHelper, useValue: helper },
         { provide: UIBeanHelper, useValue: { addRoastedBean } },
         { provide: UIImage, useValue: { viewPhotos } },
@@ -261,8 +257,7 @@ describe('GreenBeanInformationComponent', () => {
     expect(showInfoToast).toHaveBeenCalledOnceWith(
       'TOAST_GREEN_BEAN_ARCHIVED_SUCCESSFULLY',
     );
-    expect(settings.bean_filter.OPEN.favourite).toBeFalse();
-    expect(saveSettings).toHaveBeenCalledTimes(1);
+    expect(resetFilters).toHaveBeenCalledTimes(1);
     expect(showMessage).not.toHaveBeenCalled();
   });
 
@@ -279,7 +274,6 @@ describe('GreenBeanInformationComponent', () => {
       true,
     );
     expect(showInfoToast).not.toHaveBeenCalled();
-    expect(saveSettings).not.toHaveBeenCalled();
-    expect(settings.bean_filter.OPEN.favourite).toBeTrue();
+    expect(resetFilters).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { field, isStoredObject } from '../core/stored-entry-fields';
+import { field, isStoredObject, textField } from '../core/stored-entry-fields';
 import { brewSeconds } from '../mills/grind-stats';
 
 /**
@@ -56,9 +56,7 @@ function millKey(mill: string, burr: string, preparation: string): string {
 }
 
 function grindOf(brew: Record<string, unknown>): string | undefined {
-  const raw = field(brew, 'grind_size', '');
-  const text =
-    typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : textOf(raw);
+  const text = textField(brew, 'grind_size');
   const trimmed = text.trim();
   return trimmed === '' || trimmed === '0' ? undefined : text;
 }
