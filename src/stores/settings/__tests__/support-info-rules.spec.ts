@@ -77,7 +77,7 @@ describe('supportInfo', () => {
         bluetooth_command_delay: 50,
         bluetooth_scale_acaia_connection_mode: 'V2',
         pressure_threshold_bar: 2,
-        scale_log: false,
+        bluetooth_log: false,
       }),
     );
     const keys = Object.keys(info.bluetooth_settings);

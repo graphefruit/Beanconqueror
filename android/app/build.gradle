@@ -7,6 +7,7 @@ def cordovaAndroidVersion = rootProject.ext.cordovaAndroidVersion
 def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+def androidxWebkitVersion = rootProject.ext.androidxWebkitVersion
 
 android {
     namespace = "com.beanconqueror"
@@ -75,6 +76,8 @@ androidComponents {
 dependencies {
     // Custom dependencies for custom native code
     implementation "androidx.documentfile:documentfile:1.1.0"
+    implementation "com.google.mlkit:genai-prompt:1.0.0-beta5"
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
 
     // Default config from Capacitor
     implementation fileTree(include: ['*.jar'], dir: 'libs')

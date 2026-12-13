@@ -2,13 +2,13 @@ import { inject, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
-import { MillAddComponent } from '../app/mill/mill-add/mill-add.component';
-import { MillDetailComponent } from '../app/mill/mill-detail/mill-detail.component';
-import { MillEditComponent } from '../app/mill/mill-edit/mill-edit.component';
-import MILL_TRACKING from '../data/tracking/millTracking';
+import { MillDetailPage } from '../app/mill/mill-detail/mill-detail.page';
+import {
+  MillFormComponent,
+  MillFormFocus,
+} from '../app/mill/mill-form/mill-form.component';
 import { IMill } from '../interfaces/mill/iMill';
 import { DeepReadonly } from '../stores/core/read-only';
-import { UIAnalytics } from './uiAnalytics';
 
 /**
  * Handles every helping functionalities
@@ -16,37 +16,33 @@ import { UIAnalytics } from './uiAnalytics';
 
 @Service()
 export class UIMillHelper {
-  private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
 
-  public async addMill(_hideToastMessage: boolean = false) {
-    const modal = await this.modalController.create({
-      component: MillAddComponent,
-      cssClass: 'popover-actions',
-      id: MillAddComponent.COMPONENT_ID,
-      componentProps: { hide_toast_message: _hideToastMessage },
-      breakpoints: [0, 0.35, 0.5, 0.75, 1],
-      initialBreakpoint: 0.5,
+  public addMill(_hideToastMessage = false): Promise<void> {
+    return MillFormComponent.open(this.modalController, {
+      hideToastMessage: _hideToastMessage,
     });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
-  public async editMill(_mill: DeepReadonly<IMill>) {
-    const editModal = await this.modalController.create({
-      component: MillEditComponent,
-      componentProps: { mill: _mill },
-      id: MillEditComponent.COMPONENT_ID,
-    });
-    await editModal.present();
-    await editModal.onWillDismiss();
+  /** Opens the form, with focus on `focus` if given. */
+  public editMill(
+    _mill: DeepReadonly<IMill>,
+    focus?: MillFormFocus,
+  ): Promise<void> {
+    return MillFormComponent.open(
+      this.modalController,
+      focus ? { mill: _mill, focus } : { mill: _mill },
+    );
   }
 
+  /** The grinder detail over a brew; the grinder page opens it as a page. */
   public async detailMill(_mill: DeepReadonly<IMill>) {
     const modal = await this.modalController.create({
-      component: MillDetailComponent,
-      id: MillDetailComponent.COMPONENT_ID,
-      componentProps: { mill: _mill },
+      component: MillDetailPage,
+      id: MillDetailPage.COMPONENT_ID,
+      componentProps: { uuid: _mill.config.uuid },
+      // The dialog is named after the grinder, as its title.
+      htmlAttributes: { 'aria-label': _mill.name },
     });
     await modal.present();
     await modal.onWillDismiss();

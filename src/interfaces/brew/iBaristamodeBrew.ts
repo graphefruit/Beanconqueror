@@ -62,6 +62,11 @@ export interface IBaristamodeBrew {
   config: IConfig;
 
   flow_profile: string;
+  /**
+   * Whether the weight stopped the shot; only such a shot tells how its
+   * program's lag hits the target. Shots stored before do not say.
+   */
+  stopped_by_weight?: boolean;
   customInformation: ICustomInformationBrew;
   method_of_preparation: string;
 }

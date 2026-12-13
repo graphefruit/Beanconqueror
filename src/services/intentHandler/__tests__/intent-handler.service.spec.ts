@@ -6,7 +6,10 @@ import { App, type URLOpenListenerEvent } from '@capacitor/app';
 import { AppWeb } from '@capacitor/app/dist/esm/web';
 import { TranslateService } from '@ngx-translate/core';
 
+import { SanremoProfileLinks } from '../../../app/sanremo/sanremo-profile-links.service';
 import { Settings } from '../../../classes/settings/settings';
+import IntentHandlerTracking from '../../../data/tracking/intentHandlerTracking';
+import QR_TRACKING from '../../../data/tracking/qrTracking';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import type { IHandoffEnvelope } from '../../../interfaces/brew/IHandoff';
 import {
@@ -175,6 +178,7 @@ describe('IntentHandlerService', () => {
   let settingsStorage: jasmine.SpyObj<UISettingsStorage>;
   let quickActions: jasmine.SpyObj<QuickActionService>;
   let platform: jasmine.SpyObj<Platform>;
+  let sanremoLinks: { open: jasmine.Spy };
   let envelope: IHandoffEnvelope;
   let url: string;
 
@@ -184,6 +188,7 @@ describe('IntentHandlerService', () => {
     };
 
     uiHelper = jasmine.createSpyObj('UIHelper', ['isBeanconqurorAppReady']);
+    sanremoLinks = { open: jasmine.createSpy('open').and.resolveTo('saved') };
     uiLog = jasmine.createSpyObj('UILog', ['log', 'error']);
     serverCommunicationService = jasmine.createSpyObj(
       'ServerCommunicationService',
@@ -367,6 +372,7 @@ describe('IntentHandlerService', () => {
         },
         { provide: QuickActionService, useValue: quickActions },
         { provide: Platform, useValue: platform },
+        { provide: SanremoProfileLinks, useValue: sanremoLinks },
       ],
     });
 
@@ -639,6 +645,106 @@ describe('IntentHandlerService', () => {
         ['beanconqueror://NEW_MILL'],
         ['beanconqueror://NEW_BEAN'],
       ]);
+    });
+  });
+
+  describe('profile links of the Sanremo YOU', () => {
+    // Base64 of the standard alphabet can hold "int/" or "?qr=", which the
+    // other links are told by; the profile link is checked first.
+    const LINK =
+      'https://beanconqueror.com/app/sanremo-you-profile/#WU1SMQEint/?qr=bean.html';
+
+    it('opens the preview of the profile and nothing else', async () => {
+      const addBeanFromServer = spyOn(service, 'addBeanFromServer');
+
+      await service.handleDeepLink(LINK);
+
+      expect(sanremoLinks.open).toHaveBeenCalledOnceWith(LINK);
+      expect(addBeanFromServer).not.toHaveBeenCalled();
+    });
+
+    it('logs only the kind and the length of the link, not the profile', async () => {
+      await service.handleDeepLink(LINK);
+
+      const logged = JSON.stringify(uiLog.log.calls.allArgs());
+      expect(logged).toContain(`SANREMO_PROFILE (${LINK.length} chars)`);
+      expect(logged).not.toContain('WU1SMQ');
+    });
+
+    it('opens a profile link from a QR code the same way', async () => {
+      await service.handleQRCodeLink(LINK);
+
+      expect(sanremoLinks.open).toHaveBeenCalledOnceWith(LINK);
+      expect(JSON.stringify(uiLog.log.calls.allArgs())).not.toContain('WU1SMQ');
+    });
+  });
+
+  describe('the bean of a roaster code', () => {
+    const BEAN = { error: null } as never;
+
+    it('opens the loaded bean to be added', async () => {
+      serverCommunicationService.getBeanInformation.and.resolveTo({
+        ok: true,
+        bean: BEAN,
+      });
+      uiBeanHelper.addScannedQRBean.and.resolveTo();
+
+      await service.addBeanFromServer('ROASTER1');
+
+      expect(uiAlert.showLoadingSpinner.calls.count()).toBe(1);
+      expect(uiBeanHelper.addScannedQRBean.calls.allArgs()).toEqual([[BEAN]]);
+      expect(uiAlert.showMessage.calls.count()).toBe(0);
+    });
+
+    it('tracks and tells when it does not load', async () => {
+      serverCommunicationService.getBeanInformation.and.resolveTo({
+        ok: false,
+        reason: 'offline',
+      });
+
+      await service.addBeanFromServer('ROASTER1');
+
+      expect(uiAnalytics.trackEvent.calls.allArgs()).toEqual([
+        [
+          IntentHandlerTracking.TITLE,
+          IntentHandlerTracking.ACTIONS.IMPORT_ROASTER_BEAN,
+          'ROASTER1',
+        ],
+        [QR_TRACKING.TITLE, QR_TRACKING.ACTIONS.SCAN_FAILED],
+      ]);
+      expect(uiAlert.hideLoadingSpinner.calls.any()).toBeTrue();
+      expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+        ['QR.SERVER.ERROR_OCCURED', 'ERROR_OCCURED', undefined, true],
+      ]);
+    });
+
+    it('tells when the roaster has not approved the bean yet', async () => {
+      serverCommunicationService.getBeanInformation.and.resolveTo({
+        ok: false,
+        reason: 'notApproved',
+      });
+
+      await service.addBeanFromServer('ROASTER1');
+
+      expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+        ['QR.SERVER.BEAN_NOT_APPROVED', 'ERROR_OCCURED', undefined, true],
+      ]);
+    });
+
+    it('tells when the loaded bean cannot be opened', async () => {
+      serverCommunicationService.getBeanInformation.and.resolveTo({
+        ok: true,
+        bean: BEAN,
+      });
+      uiBeanHelper.addScannedQRBean.and.rejectWith(new Error('map'));
+
+      await service.addBeanFromServer('ROASTER1');
+
+      expect(uiAnalytics.trackEvent.calls.allArgs()).toContain([
+        QR_TRACKING.TITLE,
+        QR_TRACKING.ACTIONS.SCAN_FAILED,
+      ]);
+      expect(uiAlert.showMessage.calls.count()).toBe(1);
     });
   });
 

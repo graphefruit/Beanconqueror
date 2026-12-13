@@ -155,7 +155,6 @@
     "BREW_DATA_BEAN_WEIGHT_IN": "Çekirdek miktarı (gr)",
     "BREW_DATA_VESSEL": "Sürahi (Karaf)",
     "BREW_DATA_VESSEL_WEIGHT": "Sürahi (Karaf) ağırlığı",
-    "BREW_DATA_VESSEL_NAME": "Sürahi (Karaf) ismi",
     "BREW_DATA_FLAVOR": "Aroma",
     "BREW_DATA_FLOW_PROFILE": "Akış",
     "NOT_FOUND": "Bulunamadı",
@@ -175,7 +174,6 @@
     "DELETE_GREEN_BEAN_QUESTION": "Yeşil çekirdeği sil? İlgili tüm kavrulmuş çekirdekler ve demlemeler silinecek!",
     "DELETE_MILL_QUESTION": "Öğütücüyü sil? İlgili tüm demlemeler silinecek!",
     "DELETE_PREPARATION_METHOD_QUESTION": "Hazırlama yöntemini sil? İlgili tüm demlemeler silinecek!",
-    "DELETE_PREPARATION_TOOL_QUESTION": "Hazırlık aracını sil? Bu araçla ilişkili tüm demlemeler güncellenecek.",
     "APP_COULD_NOT_STARTED_CORRECTLY_BECAUSE_MISSING_FILESYSTEM": "Eksik dosya sistemi nedeniyle uygulama düzgün başlatılamadı",
     "CARE": "Bakım",
     "ERROR_OCCURED": "Bir hata oluştu",
@@ -204,13 +202,9 @@
     "PAGE_MILL_INFORMATION_BREWS_DONE": "Bu öğütücüyle demlendi",
     "PAGE_MILL_INFORMATION_GRIND_WEIGHT": "Kullanılan çekirdek ağırlığı",
     "PAGE_HELPER_WATER_HARDNESS": "Su Sertliği",
-    "PAGE_HELPER_WATER_HARDNESS_CA_CONTENTS": "Kalsiyum içeriği mg\/l",
-    "PAGE_HELPER_WATER_HARDNESS_MG_CONTENTS": "Magnezyum içeriği mg\/l",
     "PAGE_HELPER_WATER_HARDNESS_GERMAN_HARDNESS": "Alman Sertlik Derecesi",
     "PAGE_HELPER_WATER_HARDNESS_TOTAL_HARDNESS": "Toplam Sertlik",
     "PAGE_HELPER_BREW_RATIO": "Demleme Oranı",
-    "PAGE_HELPER_BREW_RATIO_GROUND_COFFEE": "Öğütülmüş Kahve (gr)",
-    "PAGE_HELPER_BREW_RATIO_WATER": "Sıvı (g\/mL)",
     "PAGE_HELPER_BREW_RATIO_CALCULATED": "Hesaplanan Demleme Oranı",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BREWS": "Arşivlenmiş demlemeleri göster",
     "PAGE_SETTINGS_SHOW_ARCHIVED_BEANS": "Arşivlenmiş çekirdekleri göster",
@@ -241,8 +235,6 @@
     "CUPPING_SCORE_TOOLTIP": "100-95 = Şaşırtıcı, 90-94 = Olağanüstü, 85-89 = Çok İyi, 80-84 = İyi, 75-79 = Orta, 70-74 = Zayıf",
     "DETAIL_BREW": "Demleme ayrıntıları",
     "DETAIL_BEAN": "Çekirdek detayları",
-    "DETAIL_MILL": "Öğütücü ayrıntıları",
-    "DETAIL_PREPARATION": "Hazırlık detayları",
     "EDIT_BREW": "Demlemeyi düzenle",
     "ADD_BEAN": "Çekirdek ekle",
     "EDIT_BEAN": "Çekirdeği düzenle",
@@ -869,7 +861,6 @@
     "BEAN_ROASTING_TYPE_ESPRESSO": "Espresso",
     "BEAN_ROASTING_TYPE_OMNI": "Omni",
     "BEAN_ROASTING_TYPE_UNKNOWN": "Bilinmiyor",
-    "SMART_SCALE_LOG": "Akıllı tartı için günlük dosyalarını etkinleştir (sadece hata ayıklamak için günlükleri göndermek için kullanın)",
     "TOAST_PREPARATION_TOOL_EDITED_SUCCESSFULLY": "Hazırlık aracı düzenlendi",
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE": "Bluetooth tartı",
     "PAGE_SETTINGS_TAB_GENERAL": "Genel",
@@ -880,7 +871,6 @@
     "CUSTOM_LIST_VIEW_PARAMETERS": "Liste görünümde parametreler",
     "NAV_LIST_VIEW_CUSTOM_PARAMETERS": "Liste görünümde parametreler",
     "PAGE_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Kahve demlemenizin hangi parametresinin liste görünümü karolarında görüntüleneceğine karar verin",
-    "BREW_DATA_VESSEL_NAME_WEIGHT": "Sürahi (Karaf) İsmi\/Ağırlığı",
     "IGNORE_ANOMALY_VALUES": "Anormallik değerlerini yoksay",
     "IGNORE_ANOMALY_VALUES_TOOLTIP": "Örneğin: Bir bardağı terazide döndürün",
     "TOAST_BEAN_FAVOURITE_ADDED": "Favori eklendi",
@@ -892,7 +882,6 @@
     "UNARCHIVE": "Geri Yükle",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD": "Arşivlenmiş demlemeleri kontrol panelinde göster",
     "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION": "Arşivlenmiş demlemeler ana sayfada gösterilmeli mi?",
-    "COPY": "Kopyala",
     "TOAST_PREPARATION_METHOD_REPEATED_SUCCESSFULLY": "Hazırlama yöntemi başarıyla kopyalandı",
     "PREPARATION_TYPE_CAFEC_FLOWER": "Cafec Flower Demleyici",
     "PREPARATION_TYPE_DECEMBER_DRIPPER": "December Demleyici",
@@ -913,7 +902,6 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO": "Espresso için grafikleri göster",
     "PAGE_SETTINGS_TAB_BLUETOOTH_PRESSURE": "Basınç cihazı",
     "PAGE_SETTINGS_TAB_BLUETOOTH_TEMPERATURE": "Termometre",
-    "PRESSURE_LOG": "Basınç cihazı için günlük dosyalarını etkinleştirme",
     "PRESSURE_THRESHOLD_ACTIVE": "Zamanlayıcıyı önceden tanımlanmış basınçla başlat",
     "TIMER_MILLISECONDS": "MS",
     "PAGE_SETTINGS_BREW_ENABLE_MILLISECONDS": "Milisaniye?",
@@ -1007,12 +995,6 @@
             "MOVE2": "Move 2",
             "GAGGIMATE": "GaggiMate"
         },
-        "URL": "Url",
-        "CHOOSE_DEVICE": "Cihaz seç",
-        "CONNECTION": {
-            "UNSUCCESFULLY": "Cihazla bağlantı kurulamadı",
-            "SUCCESFULLY": "Cihazla bağlantı kuruldu"
-        },
         "TYPE_XENIA": {
             "TITLE": "Xenia Makinesi",
             "PRESS_START_SCRIPT": "Başlangıçta betiği başlat",
@@ -1030,8 +1012,6 @@
             "BREW_BY_WEIGHT_ACTIVE": "Ağırlığa göre demleme aktif"
         },
         "API_VERSION": "Api Sürümü",
-        "RESIDUAL_LAG_TIME": "Kalan gecikme süresi",
-        "RESIDUAL_LAG_TIME_DESCRIPTION": "Kalan suyla eşleşecek süreyi ayarlayın. Dipsiz bir portafiltre ile daha düşük bir zamana, ağızlı bir portafiltre ile daha yüksek bir zamana ihtiyacınız olacaktır. Tartınız ağırlığı ne kadar yavaş bildirirse, o kadar fazla zamana ihtiyacınız olur",
         "TYPE_METICULOUS": {
             "TITLE": "Meticulous Cihazı",
             "NO_PROFILE": "Profil yok",
@@ -1062,8 +1042,7 @@
             "ENTER_TARGET_BREW_WEIGHT": "Hedef demleme ağırlığını gram cinsinden girin",
             "LAST_SHOT": "Son doz",
             "NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE": "Baristamode yalnızca tartı bağlantısı ile çalışır, lütfen bir tartı bağlayın.",
-            "WE_COULD_NOT_CONNECT": "Makineye bağlanamadık",
-            "BREW_BY_WEIGHT_HINT": "Hedef ağırlıkta demlemenin durabilmesi için programlanan hacim (mL), gram cinsinden hedef ağırlıktan yüksek olmalıdır. Durum böyle değilse, lütfen hacmi mL cinsinden ayarlayın."
+            "WE_COULD_NOT_CONNECT": "Makineye bağlanamadık"
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine"
@@ -1083,18 +1062,11 @@
         },
         "TYPE_GAGGIMATE": {
             "TITLE": "GaggiMate Makinesi",
-            "LATEST_SHOTS": "Son Shotlar",
-            "LATEST_SHOTS_DESCRIPTION": "GaggiMate'ten içe aktarıcıya yüklenecek son shot sayısını seçin",
             "ERROR_RECENT_SHOT_LIST_UNAVAILABLE": "Son shot listesi kullanılamıyor, GaggiMate'inizin donanım yazılımı sürümünü kontrol edin",
             "ERROR_RECENT_SHOT_LIST_EMPTY": "Hiç shot yok",
-            "ERROR_RECENT_SHOT_LIST_EMPTY_POSSIBLE_VERSION_MISMATCH": "Olası sürüm uyuşmazlığı nedeniyle kullanılabilir çekim bulunmamaktadır. Desteklenen en yüksek dosya sürümü: {{maxShotVersionSupported}}",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "GaggiMate ile bağlantı kurulamadı; lütfen ağ bağlantınızı, “cihaz bağlantısı” ayarlarında yer alan URL’yi ve GaggiMate donanım yazılımı sürümünü kontrol edin.",
             "IMPORT_BREW_DISCARD_DUPLICATE_POPUP_MESSAGE": "Bu shot daha önce içe aktarıldı, tekrar içe aktarmak istiyor musunuz?",
-            "CONFIRM_DUPLICATE_IMPORT": "Daha önce içe aktarılmış bir shot'ın tekrar içe aktarılıp aktarılmayacağını onayla",
             "IMPORT_BREW_DISCARD_ADD_MISSING_BEAN": "Bu shot çekirdeği eksik. Eklemek ister misiniz?",
-            "CONFIRM_BEAN_ADD": "Eksik çekirdeğin eklenip eklenmeyeceğini sor",
-            "USE_TARGET_TEMPERATURE": "Ölçülen ortalama sıcaklık yerine profilin hedef sıcaklığını içe aktar",
-            "WRITE_BACK_NOTES": "İçe aktarılan bir demleme kaydedilirken; GaggiMate üzerindeki puan, doz, öğütme boyutu, çekirdek ve not alanları boşsa bu bilgileri oraya ekleyin",
             "WRITE_BACK_NOTES_SUCCESS": "GaggiMate üzerindeki demleme notları güncellendi",
             "WRITE_BACK_NOTES_ERROR": "GaggiMate'e ulaşılamıyor. Demlemeniz kaydedildi, ancak GaggiMate üzerindeki demleme notları güncellenmedi",
             "WRITE_BACK_NOTES_SHOT_MISMATCH": "Bu shot artık GaggiMate üzerinde bulunmuyor, demleme notları güncellenmedi",
@@ -1120,7 +1092,6 @@
             "LOCATION": "Termometreleri bulmak için uygulama konuma erişime ihtiyaç duyar.",
             "BLUETOOTH": "Termometreleri bulmak için uygulama Bluetooth erişimine ihtiyaç duyar."
         },
-        "LOG": "Termometre için log dosyalarını etkinleştirin",
         "THRESHOLD_ACTIVE": "Önceden tanımlanmış sıcaklıkla zamanlayıcıyı başlat"
     },
     "POPOVER_BLUETOOTH_ACTION_RECONNECT_TEMPERATURE_DEVICE": "Sıcaklık ölçme cihazını yeniden bağlayın",
@@ -1153,7 +1124,6 @@
             "LOCATION": "Refraktometre cihazlarını bulmak için uygulamanın konuma erişime ihtiyacı vardır.",
             "BLUETOOTH": "Refraktometre cihazlarını bulmak için uygulamanın bluetooth'a erişime ihtiyacı vardır."
         },
-        "LOG": "Refraktometre cihazı için günlük dosyalarını etkinleştir",
         "READ_END": "Test tamamlandı - sonuç alındı",
         "TEST_TYPE": "Test türü",
         "TEST_TYPES": {
@@ -1349,7 +1319,6 @@
     "BEAN_DATA_FROZEN_STORAGE_TYPE": "Dondurucu depolama tipi",
     "BEAN_DATA_FROZEN_NOTE": "Dondurulmuş notlar",
     "IGNORE_ANOMALY_VALUES_DESCRIPTION": "Bunu etkinleştirdiğinizde bir saniye geride olacak bir grafik ortaya çıkar",
-    "SAVE_LOGFILES_TO_NOTES_FROM_MACHINE": "Bir demlemeyi kaydederken makine günlüklerini kaydedin",
     "IMPORT_SHOT_FROM_METICULOUS": "Çekimi içe aktar",
     "BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION": "Excel listesinde bulunan tüm girişler yeni çekirdeklere dönüştürüldü, lezzetli bir demlemenin tadını çıkarın!",
     "IMPORT_UNSUCCESSFULLY": "İçe aktarma başarısız oldu",
@@ -1552,8 +1521,6 @@
     "PAGE_SETTINGS_LANGUAGE_SLOVAK": "Slovakça",
     "PAGE_SETTINGS_LANGUAGE_JAPANESE": "Japonca",
     "PAGE_SETTINGS_LANGUAGE_RUSSIAN": "Rusça",
-    "MILL_HAS_ADJUSTABLE_SPEED": "Ayarlanabilir hıza sahip",
-    "MILL_HAS_TIMER": "Zamanlayıcıya sahip",
     "PREPARATION_SORT_NAME": "Hazırlık adı",
     "PREPARATION_SORT_TYPE": "Hazırlık türü",
     "SCAN_BEAN_QR": "QR kodunu tarayın",
@@ -1571,7 +1538,6 @@
     "AI_IMPORT_PHOTO": "Fotoğraf",
     "AI_IMPORT_NOT_AVAILABLE": "Yapay Zeka İçe Aktarımı Kullanılamıyor",
     "AI_IMPORT_NOT_AVAILABLE_BROWSER": "Yapay zeka tabanlı içe aktarma özelliği yalnızca mobil cihazlarda mevcuttur.",
-    "AI_IMPORT_NOT_AVAILABLE_ANDROID": "Yapay zeka tabanlı içe aktarma özelliği şu anda yalnızca Apple Intelligence özelliği etkinleştirilmiş iOS cihazlarda kullanılabilir. Android desteği gelecekteki bir güncellemede eklenebilir.",
     "AI_IMPORT_REQUIRES_APPLE_INTELLIGENCE": "Yapay zeka tabanlı içe aktarma için, iOS 18.1 ve üzeri cihazlarda bulunan Apple Intelligence özelliği gereklidir. Apple Intelligence'ı etkinleştirmek için:\n\n1. Ayarlara gidin.\n2. 'Apple Intelligence & Siri' seçeneğine dokunun.\n3. Apple Intelligence'ı Etkinleştirin\n4. İndirme işleminin tamamlanmasını bekleyin.\n\nEtkinleştirdikten sonra, yapay zeka tabanlı veri içe aktarma özelliğini kullanmak için buraya geri dönebilirsiniz.",
     "AI_IMPORT_ERROR": "Yapay zeka içe aktarma sırasında bir hata oluştu. Lütfen tekrar deneyin.",
     "AI_IMPORT_STEP_CAPTURING": "Görüntü yakalanıyor...",

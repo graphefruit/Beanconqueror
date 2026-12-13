@@ -5,4 +5,6 @@ export enum SanremoYOUMode {
   PROFILE_P1_CONTROLLING = 'PROFILE_P1_CONTROLLING',
   PROFILE_P2_CONTROLLING = 'PROFILE_P2_CONTROLLING',
   PROFILE_P3_CONTROLLING = 'PROFILE_P3_CONTROLLING',
+  /** A place 1–16 of the custom firmware, started over cmd 2; the brew keeps it in `slot`. */
+  SLOT_CONTROLLING = 'SLOT_CONTROLLING',
 }

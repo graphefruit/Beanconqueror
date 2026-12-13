@@ -1,6 +1,9 @@
 import { expect, test } from './fixtures';
 import { completeFirstRunWithBrew } from './support/first-brew';
-import { FIRST_BREW_DATA } from './support/first-brew-data';
+import {
+  FIRST_BREW_DATA,
+  NEW_INSTALL_SETTINGS,
+} from './support/first-brew-data';
 import { comparable, readStoredValue } from './support/stored-values';
 
 interface StoredEntry {
@@ -50,8 +53,10 @@ test('entries added through the app carry change info of this device', async ({
   >(page, 'SETTINGS');
   expect(settings?.[0].config?.rev).toBeUndefined();
 
-  // The other brew tests start from this data instead of a first run.
-  for (const [key, value] of Object.entries(FIRST_BREW_DATA)) {
+  // The other brew tests start from this data instead of a first run, on
+  // purpose with the brew order of 8.x that almost every user has.
+  const stored = { ...FIRST_BREW_DATA, SETTINGS: NEW_INSTALL_SETTINGS };
+  for (const [key, value] of Object.entries(stored)) {
     await expect
       .poll(async () => comparable(await readStoredValue(page, key)), {
         message: key,

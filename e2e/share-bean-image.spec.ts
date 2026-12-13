@@ -109,7 +109,7 @@ test('the photo of the bean goes on the picture only when it is switched on', as
 }) => {
   // The web build shows an attachment that is a web address as it is.
   await startWithBeans(page, {
-    photoUrl: `${baseURL}/assets/img/empirical_water_spring.png`,
+    photoUrl: `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
   });
   // The blend sits below the fold and the list only draws what is in view.
   await findBean(page, BEANS.blend);

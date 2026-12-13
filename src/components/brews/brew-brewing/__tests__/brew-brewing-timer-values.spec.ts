@@ -1,8 +1,11 @@
+import { signal } from '@angular/core';
+
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
+import { Vessel } from '../../../../classes/vessel/vessel';
 import { AppEventType } from '../../../../enums/appEvent/appEvent';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
@@ -31,6 +34,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     timerStartPressed: jasmine.Spy;
     timerStarted: jasmine.Spy;
     timerPaused: jasmine.Spy;
+    timerTicked: jasmine.Spy;
     coffeeFirstDripTimeChanged: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
     smartScaleConnected: jasmine.Spy;
@@ -54,6 +58,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       timerStartPressed: jasmine.createSpy('timerStartPressed'),
       timerStarted: jasmine.createSpy('timerStarted'),
       timerPaused: jasmine.createSpy('timerPaused'),
+      timerTicked: jasmine.createSpy('timerTicked'),
       coffeeFirstDripTimeChanged: jasmine.createSpy(
         'coffeeFirstDripTimeChanged',
       ),
@@ -73,7 +78,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     };
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
+      measured: new Set(),
       settings,
+      touchedGrind: new Set(),
       baristamode: false,
       brewBrewingGraphEl: graph,
       uiHelper: Object.create(UIHelper.prototype),
@@ -82,6 +89,11 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       platform: { is: () => isCapacitor },
       timer: timerField(0, 0),
       brewTimerTickedSubject: { next: () => undefined },
+      scaleRecording: signal(false),
+      graph: () => graph,
+      beverageNote: signal(''),
+      vesselWords: { t: (key: string) => key, grams: String },
+      announcer: { announce: () => true },
     });
     spyOn(component, 'checkChanges').and.stub();
   });
@@ -190,7 +202,40 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(data.coffee_first_drip_time).toBe(7);
       expect(data.coffee_first_drip_time_milliseconds).toBe(250);
     });
+
+    it('marks the brew time as measured whenever the running timer ticks, also when a machine started it without an event', () => {
+      component.timer = {
+        ...timerField(28, 0),
+        isTimerRunning: () => true,
+      } as unknown as BrewBrewingComponent['timer'];
+
+      component.brewTimeTicked(undefined);
+
+      expect(component.measured.has('brew_time')).toBeTrue();
+      // The graph's time axis runs with the timer.
+      expect(graph.timerTicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not mark the brew time when the standing timer shows a time', () => {
+      component.timer = timerField(
+        28,
+        0,
+      ) as unknown as BrewBrewingComponent['timer'];
+
+      component.brewTimeTicked(undefined);
+
+      expect(component.measured.has('brew_time')).toBeFalse();
+    });
   });
+
+  /** The brew points at a vessel of this empty weight; none for undefined. */
+  function withVessel(_weight: number | undefined): void {
+    spyOn(data, 'getVessel').and.returnValue(
+      _weight === undefined
+        ? undefined
+        : Object.assign(new Vessel(), { name: 'Carafe', weight: _weight }),
+    );
+  }
 
   describe('values from the scale', () => {
     beforeEach(() => {
@@ -202,7 +247,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('takes the beverage quantity as the scale weight minus the vessel weight', () => {
-      data.vessel_weight = 320;
+      withVessel(320);
 
       component.bluetoothScaleSetBrewBeverageQuantityWeight();
 
@@ -210,7 +255,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('takes the whole scale weight as beverage quantity without a vessel weight', () => {
-      data.vessel_weight = 0;
+      withVessel(0);
 
       component.bluetoothScaleSetBrewBeverageQuantityWeight();
 
@@ -218,7 +263,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('takes the amount of water as the scale weight, without subtracting the vessel', () => {
-      data.vessel_weight = 320;
+      withVessel(320);
 
       component.bluetoothScaleSetBrewQuantityWeight();
 
@@ -249,7 +294,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       ).componentProps.vesselWeight;
 
     it('starts with the vessel weight of the brew', async () => {
-      data.vessel_weight = 320;
+      withVessel(320);
       await component.calculateBrewBeverageQuantity();
 
       expect(create.calls.mostRecent().args[0].component).toBe(
@@ -259,7 +304,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('starts without a vessel weight when the brew has none', async () => {
-      data.vessel_weight = undefined;
+      withVessel(undefined);
       await component.calculateBrewBeverageQuantity();
 
       expect(vesselGiven()).toBe(0);
@@ -548,6 +593,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
   describe('learning the lag time of the brew by weight webhook', () => {
     let saveSettings: jasmine.Spy;
+    const flow = () => graph.flow_profile_raw;
 
     beforeEach(() => {
       saveSettings = jasmine
@@ -557,31 +603,35 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       settings.brew_by_weight_webhook.active = true;
       settings.brew_by_weight_webhook.predictiveMode = true;
       settings.brew_by_weight_webhook.learnedLagTime = 0.5;
+      // The webhook writes frames only until it fires; the cup is weighed
+      // by the scale after the drip.
       const flow = new BrewFlow();
       flow.brewbyweight = [
+        {
+          calc_exceeds_weight: false,
+          average_flow_rate: 2,
+          target_weight: 36,
+          actual_scale_weight: 33.8,
+        },
         {
           calc_exceeds_weight: true,
           average_flow_rate: 2,
           target_weight: 36,
           actual_scale_weight: 35,
         },
-        {
-          calc_exceeds_weight: false,
-          average_flow_rate: 0,
-          target_weight: 36,
-          actual_scale_weight: 37,
-        },
+      ] as never;
+      flow.weight = [
+        { actual_weight: 35 },
+        { actual_weight: 36.6 },
+        { actual_weight: 37 },
       ] as never;
       graph.flow_profile_raw = flow;
+      // A new brew the webhook stopped: no machine the app stops itself.
       Object.assign(component, {
-        baristamode: true,
+        baristamode: false,
         uiSettingsStorage: { saveSettings },
-        lastShotInformation: { emit: () => undefined },
         brewBrewingPreparationDeviceEl: {
-          preparationDevice: {
-            lastRunnedProgramm: 1,
-            getActualShotData: () => undefined,
-          },
+          preparationDeviceConnected: () => false,
         },
       });
     });
@@ -593,12 +643,74 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(saveSettings).toHaveBeenCalledWith(settings);
     });
 
+    it('learns from what the scale weighed, not from the frame it fired at', async () => {
+      // On target in the cup: the lag stays, it must not shrink by itself.
+      flow().weight = [{ actual_weight: 35 }, { actual_weight: 36 }] as never;
+
+      await component.timerPaused(undefined);
+
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+      expect(saveSettings).not.toHaveBeenCalled();
+    });
+
+    it('learns nothing without a weight of the scale', async () => {
+      flow().weight = [];
+
+      await component.timerPaused(undefined);
+
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+    });
+
+    it('keeps a stored lag of 0 seconds as it was', async () => {
+      // A new installation stores 0; the stop always used it as 0 s.
+      settings.brew_by_weight_webhook.learnedLagTime = 0;
+      flow().weight = [{ actual_weight: 36 }] as never;
+
+      await component.timerPaused(undefined);
+
+      // From 0 s on target the learning only moves up to its minimum.
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.1);
+    });
+
     it('starts learning from half a second when nothing was learned yet', async () => {
       settings.brew_by_weight_webhook.learnedLagTime = undefined;
 
       await component.timerPaused(undefined);
 
       expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.75);
+    });
+
+    it('learns nothing in the barista mode, which does not use the webhook', async () => {
+      Object.assign(component, {
+        baristamode: true,
+        lastShotInformation: { emit: () => undefined },
+        brewBrewingPreparationDeviceEl: {
+          preparationDeviceConnected: () => true,
+          preparationDevice: {
+            lastRunnedProgramm: 1,
+            getActualShotData: () => undefined,
+            getResidualLagTimeByProgram: () => 0.9,
+          },
+          setResidualLagTimeByProgram: () => Promise.resolve(),
+        },
+      });
+
+      await component.timerPaused(undefined);
+
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+      expect(saveSettings).not.toHaveBeenCalled();
+    });
+
+    it('learns nothing when the app stopped a machine itself', async () => {
+      Object.assign(component, {
+        brewBrewingPreparationDeviceEl: {
+          preparationDeviceConnected: () => true,
+        },
+      });
+
+      await component.timerPaused(undefined);
+
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
     });
 
     it('learns nothing without the predictive mode', async () => {

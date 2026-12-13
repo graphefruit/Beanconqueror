@@ -85,7 +85,9 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
     | 'getScale'
     | 'getPressureDevice'
     | 'getTemperatureDevice'
-    | 'getRefractometerDevice',
+    | 'getRefractometerDevice'
+    | 'useScale'
+    | 'endScaleTrial',
     jasmine.Spy
   >;
 
@@ -145,6 +147,8 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       getPressureDevice: jasmine.createSpy().and.returnValue(null),
       getTemperatureDevice: jasmine.createSpy().and.returnValue(null),
       getRefractometerDevice: jasmine.createSpy().and.returnValue(null),
+      useScale: jasmine.createSpy('useScale'),
+      endScaleTrial: jasmine.createSpy('endScaleTrial'),
     };
     change = jasmine.createSpy('change').and.callFake((patch: object) => {
       order.push(`store ${JSON.stringify(patch)}`);
@@ -191,21 +195,29 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
 
   function chooserFor(
     type: BluetoothTypes = BluetoothTypes.SCALE,
+    props: { addScale?: boolean; replaceId?: string } = {},
   ): BluetoothDeviceChooserPopoverComponent {
     const chooser = TestBed.runInInjectionContext(
       () => new BluetoothDeviceChooserPopoverComponent(),
     );
-    // The modal sets this input; without a component ref the test stands in for it.
+    // The modal sets these inputs; without a component ref the test stands in for it.
     Object.defineProperty(chooser, 'bluetoothTypeSearch', {
       value: signal(type),
+    });
+    Object.defineProperty(chooser, 'addScale', {
+      value: signal(props.addScale ?? false),
+    });
+    Object.defineProperty(chooser, 'replaceId', {
+      value: signal(props.replaceId),
     });
     return chooser;
   }
 
   async function openChooser(
     type: BluetoothTypes = BluetoothTypes.SCALE,
+    props: { addScale?: boolean; replaceId?: string } = {},
   ): Promise<BluetoothDeviceChooserPopoverComponent> {
-    const chooser = chooserFor(type);
+    const chooser = chooserFor(type, props);
     void chooser.ngOnInit();
     await drainMicrotasks();
     return chooser;
@@ -756,6 +768,103 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       expect(chooser.deviceSelection()).not.toBe(OLD_ID);
       chooser.ngOnDestroy();
     });
+  });
+
+  describe('two scales', () => {
+    const OTHER_ID = 'AA:BB:CC:DD:EE:03';
+
+    beforeEach(() => {
+      withActiveScale();
+      fake.getScale.and.returnValue({ device_id: OLD_ID });
+    });
+
+    it(
+      'adds a second scale without forgetting the first, stores only its known device and hands it back',
+      withClock(async () => {
+        const chooser = await openChooser(BluetoothTypes.SCALE, {
+          addScale: true,
+        });
+        expect(chooser.switching()).toBeFalse();
+        scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR, name: 'LUNAR-2' });
+        await pick(chooser, NEW_ID);
+
+        expect(fake.useScale).toHaveBeenCalledWith(NEW_ID, true);
+        // The app holds one scale: the first one is disconnected quietly, never forgotten.
+        expect(order).toEqual([`disconnect ${OLD_ID}`, `connect ${NEW_ID}`]);
+        connections[0]('connected');
+        await drainMicrotasks();
+
+        expect(change).not.toHaveBeenCalled();
+        expect(connected.calls.mostRecent().args[0]).toEqual({});
+        expect(connected.calls.mostRecent().args[1].id).toBe(NEW_ID);
+        expect(settings().scale_id).toBe(OLD_ID);
+        expect(dismiss.calls.mostRecent().args[0]).toEqual({
+          dismissed: true,
+          added: { id: NEW_ID, type: ScaleType.LUNAR, title: 'LUNAR-2' },
+        });
+        chooser.ngOnDestroy();
+        expect(fake.endScaleTrial).not.toHaveBeenCalled();
+      }),
+    );
+
+    it(
+      'ends the trial of a scale when the chooser closes before it connected',
+      withClock(async () => {
+        const chooser = await openChooser(BluetoothTypes.SCALE, {
+          addScale: true,
+        });
+        scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+        await pick(chooser, NEW_ID);
+
+        chooser.ngOnDestroy();
+
+        expect(fake.endScaleTrial).toHaveBeenCalledTimes(1);
+        expect(fake.disconnectById).toHaveBeenCalledWith(NEW_ID);
+        expect(settings().scale_id).toBe(OLD_ID);
+      }),
+    );
+
+    it(
+      'hands the role of the replaced scale to the new one instead of forgetting first',
+      withClock(async () => {
+        settings.update((current) => ({
+          ...current,
+          known_bluetooth_devices: [
+            ...current.known_bluetooth_devices,
+            known({ id: OTHER_ID, name: 'LUNAR-3' }),
+          ],
+          scale_setups: [
+            { id: OLD_ID, role: 'all' },
+            { id: OTHER_ID, role: 'filter' },
+          ],
+        }));
+        const chooser = await openChooser(BluetoothTypes.SCALE, {
+          replaceId: OTHER_ID,
+        });
+        scans[0].next({ id: NEW_ID, type: ScaleType.FELICITA });
+        await pick(chooser, NEW_ID);
+
+        // The scale for everything is connected and left quietly; the replaced one by its id.
+        expect(order).toEqual([
+          `disconnect ${OLD_ID}`,
+          `disconnect by id ${OTHER_ID}`,
+          `connect ${NEW_ID}`,
+        ]);
+        connections[0]('connected');
+        await drainMicrotasks();
+
+        expect(change).not.toHaveBeenCalled();
+        expect(connected.calls.mostRecent().args[0]).toEqual({
+          scale_setups: [
+            { id: OLD_ID, role: 'all' },
+            { id: NEW_ID, role: 'filter', command_delay: 100 },
+          ],
+          scale_id: OLD_ID,
+          scale_type: ScaleType.LUNAR,
+        });
+        expect(fake.useScale).toHaveBeenCalledWith(NEW_ID);
+      }),
+    );
   });
 
   describe('a machine', () => {

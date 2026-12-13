@@ -19,6 +19,7 @@ import {
   startOnDashboard,
   type DashboardDataSet,
 } from './support/dashboard';
+import { chooseRange, statisticScreen } from './support/statistics';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
@@ -51,8 +52,8 @@ function tabBar(page: Page) {
 async function backToDashboard(page: Page): Promise<void> {
   await page
     .getByRole('banner')
-    .filter({ hasText: 'Statistics' })
-    .getByRole('button', { name: 'Back', exact: true })
+    .getByRole('button', { name: 'Back to Home' })
+    .filter({ visible: true })
     .click();
   await expect(page).toHaveURL(/\/home\/dashboard$/);
 }
@@ -196,7 +197,7 @@ test('a new installation shows empty counters, no brews and the hints on the tab
   ).toBeVisible();
   await expect(
     tabBar(page).getByRole('tab', {
-      name: 'Profile, a preparation method or grinder is missing',
+      name: 'Profile, a preparation or grinder is missing',
     }),
   ).toBeVisible();
   await expect(tabBar(page).locator('ion-badge')).toHaveCount(2);
@@ -295,10 +296,7 @@ test('a period chosen in the statistics leaves the counters of the dashboard on 
   await startOnDashboard(page);
   await dashboardCounter(page, 'withoutCoffee').click();
   await expect(page).toHaveURL(/\/home\/dashboard\/statistic$/);
-  // The segment button lies over its inner tab, as in a11y-texts.spec.ts.
-  const lastMonth = page.getByRole('tab', { name: 'Last month', exact: true });
-  await page.locator('ion-segment-button[value="LAST_MONTH"]').click();
-  await expect(lastMonth).toHaveAttribute('aria-selected', 'true');
+  await chooseRange(statisticScreen(page, 'overview'), 'Last month');
   await backToDashboard(page);
 
   // February holds 12 of the 14 brews and none of the beans; the dashboard still counts all.

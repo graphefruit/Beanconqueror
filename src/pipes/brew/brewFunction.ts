@@ -1,10 +1,15 @@
-import { Pipe, PipeTransform } from '@angular/core';
+import { inject, Pipe, PipeTransform } from '@angular/core';
+
+import { TranslateService } from '@ngx-translate/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../enums/brews/brewFunctionPipe';
+import { shownBurrName } from '../../stores/mills/burr-rules';
 
 @Pipe({ name: 'brewFunctionPipe' })
 export class BrewFunction implements PipeTransform {
+  private readonly translate = inject(TranslateService);
+
   public transform(
     value: Brew,
     arg: BREW_FUNCTION_PIPE_ENUM | Array<BREW_FUNCTION_PIPE_ENUM | any>,
@@ -20,7 +25,7 @@ export class BrewFunction implements PipeTransform {
         case BREW_FUNCTION_PIPE_ENUM.GET_EXTRACTION_YIELD:
           return value.getExtractionYield();
         case BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO:
-          return value.getBrewRatio();
+          return value.getBrewRatio(this.language());
         case BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_TEMPERATURE_TIME:
           return value.getFormattedTotalCoffeeTemperatureTime();
         case BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_BLOOMING_TIME:
@@ -32,7 +37,7 @@ export class BrewFunction implements PipeTransform {
         case BREW_FUNCTION_PIPE_ENUM.IS_ARCHIVED:
           return value.isArchived();
         case BREW_FUNCTION_PIPE_ENUM.GET_GRAMS_PER_LITER:
-          return value.getGramsPerLiter();
+          return value.getGramsPerLiter(this.language());
         case BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_MILL_TIME:
           return value.getFormattedTotalMillTimerTime();
         case BREW_FUNCTION_PIPE_ENUM.FORMATTED_BREW_TIME:
@@ -45,10 +50,14 @@ export class BrewFunction implements PipeTransform {
           return value.getPreparationToolName(arg[1]);
         case BREW_FUNCTION_PIPE_ENUM.GET_MILL_NAME:
           return value.getMill().name;
+        case BREW_FUNCTION_PIPE_ENUM.GET_BURR_NAME:
+          return shownBurrName(value.getMill(), value);
         case BREW_FUNCTION_PIPE_ENUM.GET_PREPARATION_NAME:
           return value.getPreparation().name;
         case BREW_FUNCTION_PIPE_ENUM.GET_WATER_NAME:
           return value.getWater().name;
+        case BREW_FUNCTION_PIPE_ENUM.GET_VESSEL:
+          return value.getVessel();
         case BREW_FUNCTION_PIPE_ENUM.HAS_CUSTOM_FLAVORS:
           return value.hasCustomFlavors();
         case BREW_FUNCTION_PIPE_ENUM.HAS_PREDEFINED_FLAVORS:
@@ -59,5 +68,9 @@ export class BrewFunction implements PipeTransform {
           return value.hasPhotos();
       }
     } catch (ex) {}
+  }
+
+  private language(): string {
+    return this.translate.getCurrentLang() ?? 'en';
   }
 }

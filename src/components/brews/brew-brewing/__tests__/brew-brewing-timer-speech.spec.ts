@@ -23,6 +23,7 @@ describe('BrewBrewingComponent brew time speech', () => {
           ...settings,
         } as Settings,
         data: {},
+        measured: new Set(),
         brewTimerTickedSubject: new Subject<boolean>(),
         translate: { instant: (key: string) => key } as TranslateService,
         timer: {

@@ -256,4 +256,20 @@ describe('BrewEditComponent flow profile file', () => {
     expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
     expect(component.brew.flow_profile).toBe(STORED_PATH);
   });
+
+  // Fields switched off since keep their values: editing empties nothing.
+  it('keeps every value of the edited brew when saving', async () => {
+    component.data.note = 'Sweet';
+    component.data.rating = 4;
+
+    await component.updateBrew();
+
+    const { uiBrewHelper } = component as unknown as {
+      uiBrewHelper: { cleanInvisibleBrewData: jasmine.Spy };
+    };
+    expect(uiBrewHelper.cleanInvisibleBrewData).not.toHaveBeenCalled();
+    expect(uiBrewStorage.update).toHaveBeenCalledWith(
+      jasmine.objectContaining({ note: 'Sweet', rating: 4 }),
+    );
+  });
 });

@@ -63,6 +63,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
   const noDevices = (): unknown =>
     jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
       getScale: null,
+      scaleTarget: '',
       getPressureDevice: null,
       getTemperatureDevice: null,
     });

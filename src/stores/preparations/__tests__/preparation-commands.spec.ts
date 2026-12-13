@@ -158,6 +158,14 @@ describe('PreparationCommands', () => {
     expect(storedOne('a').tools.length).toBe(1);
   });
 
+  it('brings an archived method back and keeps the rest', async () => {
+    expect(await commands.unarchive('b')).toBeTrue();
+
+    expect(storedOne('b').finished).toBeFalse();
+    expect(storedOne('b').name).toBe('Jebena');
+    expect(await commands.unarchive('x')).toBeFalse();
+  });
+
   it('stores nothing for a method that is not stored', async () => {
     const writes = db.writes('PREPARATION');
     const missing = new Preparation();

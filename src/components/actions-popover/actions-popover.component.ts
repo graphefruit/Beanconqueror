@@ -16,6 +16,8 @@ import {
 import { addIcons } from 'ionicons';
 import {
   analyticsOutline,
+  archiveOutline,
+  cafeOutline,
   cameraOutline,
   copyOutline,
   download,
@@ -23,11 +25,15 @@ import {
   heart,
   heartOutline,
   imagesOutline,
+  listOutline,
+  pencilOutline,
   powerOutline,
   qrCodeOutline,
+  reorderThreeOutline,
   shareSocialOutline,
   snowOutline,
   thermometerOutline,
+  trashOutline,
   trophy,
   trophyOutline,
   wifiOutline,
@@ -36,6 +42,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { SheetCloseButtonComponent } from '../sheet-close-button/sheet-close-button.component';
+import { moveInMenu } from '../ui/action-sheet/action-sheet.component';
 
 export interface PopoverAction {
   itemType: 'action';
@@ -44,6 +51,8 @@ export interface PopoverAction {
   subtitleTranslationKey?: string;
   icon: string;
   iconColor?: string;
+  /** Drawn in the accent, icon and word, as deleting. */
+  danger?: boolean;
   lines?: 'full' | 'inset' | 'none';
   visible?: boolean | Signal<boolean>;
 }
@@ -173,13 +182,6 @@ function isVisible(item: PopoverItem): boolean {
   return visible !== false;
 }
 
-const MOVES: Record<string, (index: number, count: number) => number> = {
-  ArrowDown: (index, count) => (index + 1) % count,
-  ArrowUp: (index, count) => (Math.max(index, 0) - 1 + count) % count,
-  Home: () => 0,
-  End: (_index, count) => count - 1,
-};
-
 @Component({
   selector: 'actions-popover',
   template: `
@@ -213,6 +215,7 @@ const MOVES: Record<string, (index: number, count: number) => number> = {
                 role="menuitem"
                 class="entry"
                 [class.entry-lines-none]="item.lines === 'none'"
+                [class.danger]="item.danger"
                 [tabIndex]="firstGroup && first ? 0 : -1"
                 (click)="choose(item.role)"
               >
@@ -301,6 +304,11 @@ const MOVES: Record<string, (index: number, count: number) => number> = {
       font-size: var(--bq-type-caption);
       color: var(--bq-text-secondary);
     }
+
+    .danger,
+    .danger ion-icon {
+      color: var(--bq-text-accent);
+    }
   `,
   imports: [
     TranslatePipe,
@@ -314,8 +322,8 @@ const MOVES: Record<string, (index: number, count: number) => number> = {
 export class ActionsPopoverComponent {
   private readonly modalController = inject(ModalController);
 
-  componentId = input.required<string>();
-  items = input.required<PopoverItem[]>();
+  public readonly componentId = input.required<string>();
+  public readonly items = input.required<PopoverItem[]>();
 
   protected readonly groups = computed(() => popoverGroups(this.items()));
 
@@ -323,6 +331,8 @@ export class ActionsPopoverComponent {
     // Icons referenced by any caller/user must be registered here
     addIcons({
       analyticsOutline,
+      archiveOutline,
+      cafeOutline,
       cameraOutline,
       copyOutline,
       download,
@@ -330,11 +340,15 @@ export class ActionsPopoverComponent {
       heart,
       heartOutline,
       imagesOutline,
+      listOutline,
+      pencilOutline,
       powerOutline,
       qrCodeOutline,
+      reorderThreeOutline,
       shareSocialOutline,
       snowOutline,
       thermometerOutline,
+      trashOutline,
       trophy,
       trophyOutline,
       wifiOutline,
@@ -391,19 +405,7 @@ export class ActionsPopoverComponent {
   }
 
   /** Arrow keys, Home and End move between the entries (menu pattern). */
-  protected move(event: KeyboardEvent): void {
-    const next = MOVES[event.key];
-    const menu = event.currentTarget as HTMLElement;
-    const entries = [
-      ...menu.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-    ];
-    if (!next || entries.length === 0) {
-      return;
-    }
-    event.preventDefault();
-    const index = entries.indexOf(document.activeElement as HTMLElement);
-    entries[next(index, entries.length)].focus();
-  }
+  protected readonly move = moveInMenu;
 
   async choose(role: string): Promise<void> {
     await this.modalController.dismiss(undefined, role, this.componentId());

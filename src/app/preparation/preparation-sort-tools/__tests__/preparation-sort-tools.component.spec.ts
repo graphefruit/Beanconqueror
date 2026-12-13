@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ItemReorderEventDetail, ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { IPreparationTool } from '../../../../interfaces/preparation/iPreparationTool';
@@ -19,8 +19,9 @@ describe('PreparationSortToolsComponent', () => {
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [PreparationSortToolsComponent, TranslateModule.forRoot()],
+      imports: [PreparationSortToolsComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
       ],

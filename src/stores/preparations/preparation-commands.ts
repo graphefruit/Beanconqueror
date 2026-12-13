@@ -119,6 +119,13 @@ export class PreparationCommands {
     });
   }
 
+  /** Brings an archived method back into the current ones. */
+  public unarchive(uuid: string): Promise<boolean> {
+    return this.preparations.update(uuid, (preparation) => {
+      preparation.finished = false;
+    });
+  }
+
   /**
    * Stores the tool in the method as it is stored, without what the form
    * changed: replaces the tool with its uuid, or adds it when the method

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { IonContent, ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
@@ -105,8 +105,8 @@ describe('BeanModalSelectComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     saveSettings = jasmine.createSpy('saveSettings').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         {
           provide: BeanStore,
           useValue: {

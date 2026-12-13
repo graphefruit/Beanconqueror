@@ -1,6 +1,7 @@
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IGrindScale } from '../../interfaces/mill/iMill';
 import { numberText, stepDecimals } from '../core/number-text';
+import { pluralKey } from '../core/plural-key';
 import { TranslatedText } from '../delete-rules';
 
 /**
@@ -194,6 +195,39 @@ export function formatGrind(
   return decimalText(value, scale, language);
 }
 
+/**
+ * A stored grind size as shown in `language`: a setting of `scale` in its
+ * form, an old text as it is; '' for none.
+ */
+export function shownGrind(
+  raw: unknown,
+  scale: IGrindScale,
+  language: string,
+): string {
+  const value = parseGrind(raw, scale);
+  if (value !== undefined) {
+    return formatGrind(value, scale, language);
+  }
+  return typeof raw === 'string' || typeof raw === 'number'
+    ? String(raw).trim()
+    : '';
+}
+
+/**
+ * The ends of a range of settings as shown: "14" and "22", or only "14"
+ * when both ends show the same setting.
+ */
+export function grindRangeEnds(
+  min: number,
+  max: number,
+  scale: IGrindScale,
+  language = 'en',
+): readonly string[] {
+  const from = formatGrind(min, scale, language);
+  const to = formatGrind(max, scale, language);
+  return from === to ? [from] : [from, to];
+}
+
 /** The setting `steps` steps away, within the scale; negative is finer. */
 export function stepGrind(
   value: number,
@@ -239,6 +273,44 @@ export function hearGrind(
 }
 
 /**
+ * A setting explained in the way of its scale, the example below the scale
+ * of the grinder form (V4 K10): "“2.4.7” = 2 turns, number 4, mark 7",
+ * "“24 clicks”, counted from finest". Undefined for free text.
+ */
+export function grindExample(
+  value: number,
+  scale: IGrindScale,
+  language = 'en',
+): TranslatedText | undefined {
+  switch (scale.kind) {
+    case 'text':
+      return undefined;
+    case 'turns': {
+      const parts = turnParts(value, scale);
+      return {
+        key: pluralKey('MILL_SCALE_EXAMPLE_TURNS', parts.turn, language),
+        params: { value: formatGrind(value, scale), ...parts },
+      };
+    }
+    case 'clicks':
+      return {
+        key: scale.rc
+          ? 'MILL_SCALE_EXAMPLE_RED_CLIX'
+          : 'MILL_SCALE_EXAMPLE_CLICKS',
+        params: { value: decimalText(value, scale, language) },
+      };
+    default:
+      return {
+        key:
+          scale.kind === 'micron'
+            ? 'MILL_SCALE_EXAMPLE_MICRON'
+            : 'MILL_SCALE_EXAMPLE_NUMBER',
+        params: { value: decimalText(value, scale, language) },
+      };
+  }
+}
+
+/**
  * What a screen reader says for the short form "12 @ 900" of `grindSetting`:
  * "Grind size 12, speed 900 revolutions per minute".
  */
@@ -251,4 +323,25 @@ export function hearGrindSetting(
         params: { grind: brew.grind_size, speed: brew.mill_speed },
       }
     : { key: 'MILL_GRIND_SIZE_SAY', params: { grind: brew.grind_size } };
+}
+
+/** The number of steps from the finest to the coarsest setting; 0 for free text. */
+export function grindSteps(scale: IGrindScale): number {
+  if (scale.kind === 'text') {
+    return 0;
+  }
+  const { min, max } = bounds(scale);
+  return Math.round((max - min) / stepOf(scale));
+}
+
+/** The step of a setting, counted from the finest. */
+export function grindIndex(value: number, scale: IGrindScale): number {
+  return Math.round(
+    (clampGrind(value, scale) - bounds(scale).min) / stepOf(scale),
+  );
+}
+
+/** The setting at step `index`, within the scale. */
+export function grindAt(index: number, scale: IGrindScale): number {
+  return clampGrind(bounds(scale).min + index * stepOf(scale), scale);
 }

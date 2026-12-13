@@ -27,7 +27,7 @@ const PAGES = [
     url: /\/home\/profile\/info\/contact$/,
   },
   {
-    link: 'Logs All off',
+    link: 'Logs Bluetooth log file off',
     title: 'Logs',
     url: /\/home\/profile\/info\/logs$/,
   },
@@ -243,23 +243,24 @@ test('a licence opens its text and its project page', async ({
   await expect(page).toHaveURL(/\/home\/profile\/info\/licences$/);
 });
 
-test('the log page switches the device logs in one place, and the info page names them', async ({
+test('the log page switches the one Bluetooth log, and the info page says it is on', async ({
   page,
 }) => {
   await startAtInfo(page);
-  await openInfoPage(page, 'Logs All off', 'Logs');
-  const scale = logPage(page).getByRole('switch', {
-    name: 'Bluetooth scale',
+  await openInfoPage(page, 'Logs Bluetooth log file off', 'Logs');
+  const log = logPage(page).getByRole('switch', {
+    name: /^Bluetooth log file active/,
   });
-  await expect(logPage(page).getByRole('switch')).toHaveCount(4);
+  await expect(logPage(page).getByRole('switch')).toHaveCount(1);
 
-  await scale.click();
-  await expect(scale).toBeChecked();
+  await log.click();
+  await expect(log).toBeChecked();
   await expect
     .poll(
       async () =>
-        (await readStoredValue<{ scale_log: boolean }[]>(page, 'SETTINGS'))?.[0]
-          .scale_log,
+        (
+          await readStoredValue<{ bluetooth_log: boolean }[]>(page, 'SETTINGS')
+        )?.[0].bluetooth_log,
     )
     .toBe(true);
 
@@ -270,7 +271,7 @@ test('the log page switches the device logs in one place, and the info page name
     .click();
   await expect(
     infoLinks(page).and(
-      page.getByRole('button', { name: 'Logs Bluetooth scale' }),
+      page.getByRole('button', { name: 'Logs Bluetooth log file on' }),
     ),
   ).toBeVisible();
 });

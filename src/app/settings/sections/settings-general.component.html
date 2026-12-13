@@ -224,11 +224,17 @@
     </ion-toggle>
   </ion-item>
   }
+  <!-- The webhook has a page of its own (V5 T7 point 8). -->
+  <ion-item [rowLink]="webhookPath" detail="true">
+    <ion-label class="ion-text-wrap">
+      {{ "PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION" | translate }}
+      <p class="bq-state">{{ webhookState() | translate }}</p>
+    </ion-label>
+  </ion-item>
 </ion-list>
 
 <app-settings-visualizer />
 <app-settings-ai />
-<app-settings-webhook />
 
 <app-section-title>{{ "SETTINGS_SECTION.STAYS_ON_DEVICE" | translate }}</app-section-title>
 <ion-list class="bq-rows" inset>

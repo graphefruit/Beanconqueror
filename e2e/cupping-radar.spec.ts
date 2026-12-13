@@ -141,11 +141,11 @@ test('a brew that was never cupped starts at zero and shows no tasting card', as
 }) => {
   await startForCupping(page);
   await brewAction(page, 'Details');
-  const sections = page.locator('brew-detail').getByRole('heading', {
-    level: 2,
-  });
-  await expect(sections.first()).toBeVisible();
-  await expect(sections.filter({ hasText: 'Tasting' })).toHaveCount(0);
+  const details = page.locator('brew-detail');
+  await expect(details.getByText('Bean Type:', { exact: true })).toBeVisible();
+  await expect(details.getByRole('heading', { name: 'Tasting' })).toHaveCount(
+    0,
+  );
   await page.getByRole('button', { name: 'Close' }).first().click();
   await dialogsClosed(page);
 
