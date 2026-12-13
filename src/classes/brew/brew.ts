@@ -233,6 +233,8 @@ export class Brew implements IBrew {
 
   public initializeByObject(brewObj: IBrew): void {
     Object.assign(this, brewObj);
+    // Older versions stored the grind size as a number or null.
+    this.grind_size = String(this.grind_size ?? '');
     // Its own parts, so that changing them in a form leaves the stored brew.
     if (Array.isArray(brewObj?.bean_parts)) {
       this.bean_parts = brewObj.bean_parts.map((_part) =>

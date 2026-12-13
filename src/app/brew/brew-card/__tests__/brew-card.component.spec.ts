@@ -11,6 +11,7 @@ import { Mill } from '../../../../classes/mill/mill';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { IBrew } from '../../../../interfaces/brew/iBrew';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIMillStorage } from '../../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
@@ -159,6 +160,17 @@ describe('BrewCardComponent', () => {
     fixture.detectChanges();
 
     expect(values()[0]).toBe(`${en.BREW_DATA_RATING}: ★ 4.5`);
+  });
+
+  // Older versions stored the grind size as a number; the list must render.
+  it('shows a grind size stored as a number by an older version', () => {
+    const stored = JSON.parse(JSON.stringify(makeBrew())) as IBrew;
+    (stored as unknown as Record<string, unknown>).grind_size = 24;
+    const brew = new Brew();
+    brew.initializeByObject(stored);
+    render(brew);
+
+    expect(values()).toContain('Mahlgrad: 24');
   });
 
   it('says the values after the name, the star of the scale left out', () => {
