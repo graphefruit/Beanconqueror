@@ -256,9 +256,6 @@ export class SanremoYOUDevice extends PreparationDevice {
       const responseJSON = await response.data;
 
       return responseJSON.status === 1;
-      // TODO Capacitor migration: The code before the migration didn't do
-      // anything else, but there was unreachable code below it.
-      // Please double check.
     } catch (error) {
       this.logError('Error in deviceConnected():', error);
       throw error;
@@ -415,10 +412,8 @@ export class SanremoYOUDevice extends PreparationDevice {
     } else {
       this.reconnectTries = this.reconnectTries + 1;
 
-      // HACK: We don't handle the rejection case for this promise for now,
-      //       as that would require changing the return type of this function
-      //       to Promise<void> and require refactoring all callers to handle
-      //       promise rejections properly.
+      // Not awaited, so that the callers keep their synchronous signature; a
+      // rejected prompt is not handled here.
       void this.raiseMessage().then((choice) => {
         if (choice === 'YES') {
           this.reconnectToSocket();
@@ -611,7 +606,6 @@ export class SanremoYOUDevice extends PreparationDevice {
     this.turnedOff.set(currentShotData.status === 0);
     this.sanremoShotData.localTimeString = new Date().toLocaleTimeString();
     this.sanremoShotData.reconnectionCounter = this.reconnectionCounter;
-    //window['sanremoShotData'] = this.sanremoShotData;
 
     if (
       this.sanremoShotData.groupStatus !== 0 &&
@@ -967,7 +961,7 @@ export class SanremoYOUDevice extends PreparationDevice {
       const responseJSON = await response.data;
       return responseJSON.result;
     } catch (error) {
-      this.logError('Error in turnOnMachine():', error);
+      this.logError('Error in turnOffMachine():', error);
       return false;
     }
   }

@@ -674,7 +674,6 @@ export class AppComponent implements AfterViewInit {
       Logger.disableLog();
     }
 
-    //this.__instanceAppRating();
     this.__attachOnDevicePause();
     this.__attachOnDeviceResume();
 
@@ -703,8 +702,6 @@ export class AppComponent implements AfterViewInit {
         if (pressure_id || temperature_id || scale_id || refractometer_id) {
           await this.bleManager.enableIOSBluetooth();
         }
-      } else {
-        // await this.bleManager.enableBLE();
       }
       await this.__checkBluetoothDevices();
       await sleep(500);
@@ -1004,27 +1001,6 @@ export class AppComponent implements AfterViewInit {
         );
       }
     });
-  }
-
-  private __instanceAppRating() {
-    if (this.platform.is('capacitor')) {
-      /** const appLanguage = this.uiSettingsStorage.getSettings().language;
-             AppRate.setPreferences({
-             usesUntilPrompt: 25,
-             storeAppURL: {
-             ios: '1445297158',
-             android: 'market://details?id=com.beanconqueror.app',
-             },
-             promptAgainForEachNewVersion: false,
-             reviewType: {
-             ios: 'AppStoreReview',
-             android: 'InAppReview',
-             },
-             useLanguage: appLanguage,
-             });
-
-             AppRate.promptForRating(false);**/
-    }
   }
 
   private async __trackNewBrew() {

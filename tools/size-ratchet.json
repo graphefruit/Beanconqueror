@@ -2,7 +2,7 @@
   "limit": 600,
   "files": {
     "src/app/app.component.ts": {
-      "lines": 1051,
+      "lines": 1046,
       "reason": "Predates the size limit."
     },
     "src/app/app.scss": {
