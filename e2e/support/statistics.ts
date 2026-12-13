@@ -307,61 +307,160 @@ export async function startWithStatistics(
   await openStatistics(page);
 }
 
+/** The screens of the statistics: the overview, a page, its customizing and the sheets. */
+export type StatisticScreen =
+  'overview' | 'page' | 'customize' | 'card sheet' | 'period sheet';
+
+const SCREENS: Readonly<Record<StatisticScreen, string>> = {
+  overview: 'statistic',
+  // Ionic keeps a page below the one in view; a page left with Back is gone.
+  page: 'statistic-section:not(.ion-page-hidden)',
+  customize: 'statistic-customize',
+  'card sheet': 'app-statistic-card-sheet',
+  'period sheet': 'app-statistic-range-sheet',
+};
+
+/** A screen of the statistics; the profile hub and Home have rows of the same names. */
+export function statisticScreen(page: Page, screen: StatisticScreen): Locator {
+  return page.locator(SCREENS[screen]);
+}
+
+/** Opens the overview "Statistics" from the profile. */
 export async function openStatistics(page: Page): Promise<void> {
   await openFromProfile(page, 'Statistics');
-  await expect(statisticPage(page).locator('ion-card').first()).toBeVisible();
+  await expect(
+    statisticScreen(page, 'overview').getByRole('heading', {
+      name: 'Statistics',
+      level: 1,
+    }),
+  ).toBeVisible();
 }
 
-export function statisticPage(page: Page): Locator {
-  return page.locator('statistic');
+/** The pages of the statistics, by their names in the overview. */
+export type StatisticPageName =
+  'General' | 'Brews' | 'Beans' | 'Preparations' | 'Grinders';
+
+const PAGE_NAMES: StatisticPageName[] = [
+  'General',
+  'Brews',
+  'Beans',
+  'Preparations',
+  'Grinders',
+];
+
+/** The row of a page in the overview, named "Beans 41 beans". */
+export function pageRow(page: Page, name: StatisticPageName): Locator {
+  return statisticScreen(page, 'overview').getByRole('button', {
+    name: new RegExp(`^${name} \\d`),
+  });
 }
 
-export type StatisticTab =
-  'GENERAL' | 'BREWS' | 'BEANS' | 'PREPARATIONS' | 'GRINDERS';
-export type StatisticRange =
-  'ALL' | 'THIS_MONTH' | 'LAST_MONTH' | 'THIS_YEAR' | 'CUSTOM';
-
-/** Selects a tab or a period. The host takes the tap; Playwright would wait for the inner tab. */
-export async function chooseStatistic(
+/** The rows of the five pages in the overview, as "name number". */
+export async function expectPageRows(
   page: Page,
-  value: StatisticTab | StatisticRange,
+  expected: readonly string[],
 ): Promise<void> {
-  const button = statisticPage(page).locator(
-    `ion-segment-button[value="${value}"]`,
-  );
-  await button.click();
-  await expect(button).toHaveClass(/segment-button-checked/);
+  for (const [index, name] of PAGE_NAMES.entries()) {
+    await expect(pageRow(page, name)).toHaveAccessibleName(expected[index]);
+  }
 }
 
-/** The cards of the General tab as "label: value", in the order of the page. */
+/** Opens a page from the overview. */
+export async function openStatisticPage(
+  page: Page,
+  name: StatisticPageName,
+): Promise<void> {
+  await pageRow(page, name).click();
+  await expect(
+    statisticScreen(page, 'page').getByRole('heading', { name, level: 1 }),
+  ).toBeVisible();
+}
+
+/** Back from a page to the overview. */
+export async function backToOverview(page: Page): Promise<void> {
+  await statisticScreen(page, 'page')
+    .getByRole('button', { name: 'Back to Statistics' })
+    .click();
+  await expect(
+    statisticScreen(page, 'overview').getByRole('heading', {
+      name: 'Statistics',
+      level: 1,
+    }),
+  ).toBeVisible();
+}
+
+/** The row "Period" of a screen, named with the period. */
+export function rangeRow(within: Locator): Locator {
+  return within.getByRole('button', { name: /^Period\b/ });
+}
+
+/** The app words of the periods in the sheet "Period". */
+export type StatisticRange =
+  'All time' | 'This month' | 'Last month' | 'This year' | 'Custom';
+
+/** The periods in the sheet "Period". */
+export function rangeChoice(page: Page): Locator {
+  return statisticScreen(page, 'period sheet').getByRole('radiogroup', {
+    name: 'Period',
+  });
+}
+
+/** Opens the sheet "Period" from the row of a screen. */
+export async function openRangeSheet(within: Locator): Promise<Locator> {
+  await rangeRow(within).click();
+  const page = within.page();
+  await expect(rangeChoice(page)).toBeVisible();
+  return statisticScreen(page, 'period sheet');
+}
+
+/** Takes a period in the sheet, from the row of a screen. */
+export async function chooseRange(
+  within: Locator,
+  range: StatisticRange,
+): Promise<void> {
+  await openRangeSheet(within);
+  const choice = rangeChoice(within.page());
+  await choice.getByRole('radio', { name: new RegExp(`^${range}\\b`) }).click();
+  if (range !== 'Custom') {
+    await expect(choice).toHaveCount(0);
+  }
+}
+
+/** What a screen reader hears of each element: its text without what is hidden from it. */
+function heard(elements: Element[]): string[] {
+  return elements.map((element) => {
+    const copy = element.cloneNode(true) as Element;
+    copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => {
+      hidden.remove();
+    });
+    return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+  });
+}
+
+/** The numbers of the page General as a screen reader hears them, in the order of the page. */
 export async function generalNumbers(page: Page): Promise<string[]> {
-  return statisticPage(page)
-    .locator('ion-card.small-card')
+  return statisticScreen(page, 'page')
+    .getByRole('region', { name: 'Key figures' })
+    .getByRole('listitem')
+    .evaluateAll(heard);
+}
+
+/** The sentences of the cards of a screen, each the text alternative of its chart. */
+export async function cardSentences(within: Locator): Promise<string[]> {
+  return within
+    .getByRole('region')
     .evaluateAll((cards) =>
-      cards.map((card) => {
-        const text = (selector: string) =>
-          (card.querySelector(selector)?.textContent ?? '')
+      cards
+        .filter((card) => card.querySelector('[role="heading"]'))
+        .map((card) =>
+          (card.querySelector('p')?.textContent ?? '')
             .replace(/\s+/g, ' ')
-            .trim();
-        return `${text('ion-card-content')}: ${text('ion-card-header')}`;
-      }),
+            .trim(),
+        ),
     );
 }
 
-/** The charts of the open tab, named by their text alternatives. */
-export function statisticCharts(page: Page): Locator {
-  return statisticPage(page).locator('canvas');
-}
-
-/** Waits until the charts of the open tab are named as given, in this order. */
-export async function expectCharts(
-  page: Page,
-  names: readonly string[],
-): Promise<void> {
-  const charts = statisticCharts(page);
-  await expect(charts).toHaveCount(names.length);
-  for (const [index, name] of names.entries()) {
-    await expect(charts.nth(index)).toHaveAttribute('role', 'img');
-    await expect(charts.nth(index)).toHaveAccessibleName(name);
-  }
+/** The card of a screen named by its title. */
+export function statisticCard(within: Locator, title: string): Locator {
+  return within.getByRole('region', { name: title, exact: true });
 }

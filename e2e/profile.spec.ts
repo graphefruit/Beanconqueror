@@ -88,7 +88,7 @@ const ENTRY_NAMES = [
   /^General English ?, Starts with Home$/,
   /^Appearance & accessibility \w/,
   /^Privacy & connections (Nothing leaves the device|Sends: )/,
-  'Info & help Device logs off',
+  'Info & help Bluetooth log file off',
 ];
 
 test('the hub lists equipment, insights and the eight settings groups with their state', async ({
@@ -232,7 +232,7 @@ for (const { entry, url, shows, back } of [
   {
     entry: /^Statistics/,
     url: /\/home\/profile\/statistic$/,
-    shows: { role: 'tab', name: 'General' },
+    shows: { role: 'button', name: /^General \d+ key figures/ },
     back: 'history',
   },
   {

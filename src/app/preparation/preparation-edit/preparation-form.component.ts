@@ -117,6 +117,12 @@ import {
   PreparationStore,
   toLegacyPreparation,
 } from '../../../stores/preparations/preparation.store';
+import {
+  differentRoles,
+  readSetups,
+  scaleFor,
+  scaleTitle,
+} from '../../../stores/settings/scale-role-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { whenShown } from '../../settings/group/focus-setting';
 import { PreparationAddComponent } from '../preparation-add/preparation-add.component';
@@ -352,6 +358,32 @@ export class PreparationFormComponent implements OnInit {
   protected readonly styleName = computed(
     () => this.translate.instant(styleKey(this.draft().style_type)) as string,
   );
+  /**
+   * With two scales by brewing style, the scale the style takes, so that
+   * e.g. "Own method = espresso" shows already when the method is made.
+   */
+  protected readonly styleScale = computed(() => {
+    const settings = this.settings.settings();
+    const setups = readSetups(settings);
+    const setup = differentRoles(setups)
+      ? scaleFor(this.draft().style_type, setups)
+      : undefined;
+    return setup ? scaleTitle(settings, setup.id) : '';
+  });
+  /** "Preparation style, Espresso, Scale Bookoo Themis". */
+  protected readonly styleLabel = computed(() => {
+    const scale = this.styleScale();
+    const parts = [
+      this.translate.instant('PREPARATION_TYPE_STYLE') as string,
+      this.styleName(),
+    ];
+    if (scale !== '') {
+      parts.push(
+        this.translate.instant('SCALE_ROLE.PREP_SCALE_SAY', { name: scale }),
+      );
+    }
+    return parts.join(', ');
+  });
   protected readonly title = computed(() =>
     this.mode() === 'new'
       ? 'PREPARATION_FORM_NEW_TITLE'
@@ -454,6 +486,7 @@ export class PreparationFormComponent implements OnInit {
       JSON.stringify(this.draft()) !== this.initial().draft ||
       JSON.stringify(this.photos().attachments) !== this.initial().photos,
     close: () => this.leave(false),
+    discarded: () => this.uiImage.deleteAddedPhotos(this.photos()),
   });
 
   private t(key: string, params?: object): string {
@@ -584,7 +617,7 @@ export class PreparationFormComponent implements OnInit {
     const style = await this.sheet<PREPARATION_STYLE_TYPE>(
       ChoiceSheetComponent,
       {
-        title: this.translate.instant('PREPARATION_FORM_STYLE') as string,
+        title: this.translate.instant('PREPARATION_TYPE_STYLE') as string,
         options,
         value: this.draft().style_type,
       },
@@ -630,12 +663,14 @@ export class PreparationFormComponent implements OnInit {
         doneLabel: t('PREPARATION_FORM_TOOLS_DONE'),
         addLabel: t('PREPARATION_FORM_TOOLS_NEW'),
         searchLabel: t('PREPARATION_FORM_TOOLS_SEARCH'),
+        searchName: t('A11Y.SEARCH_PREPARATION_TOOLS'),
+        none: (query: string) =>
+          t('PREPARATION_FORM_TOOLS_SEARCH_NONE', { query }),
         chosen: sections.chosen.map((tool) => tool.name),
         sections: [
           {
-            title: t('PREPARATION_FORM_TOOLS_CHOSEN', {
-              count: sections.chosen.length,
-            }),
+            title: (count: number) =>
+              t('PREPARATION_FORM_TOOLS_CHOSEN', { count }),
             options: options(sections.chosen),
           },
           {

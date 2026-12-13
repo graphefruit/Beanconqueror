@@ -75,6 +75,11 @@ $bq-on-action-primary: #ffffff;
   --bq-graph-pressure: #2f6f8f;
   --bq-graph-flow: #9a6539;
 
+  // Bars and columns of the statistics: one bean brown (V5 T11), at least
+  // 3:1 on the card (6.31:1) and on its track of the warm fill (5.26:1).
+  --bq-chart-bar: var(--bq-palette-caramel-aa);
+  --bq-chart-track: var(--bq-surface-icon);
+
   // Actions. The fill and its label, shade and tint are Ionic's `accent`.
   @include colour-set(
     '--bq-action-primary',
@@ -334,6 +339,12 @@ $bq-font-stack-base:
     var(--bq-type-body),
     min(var(--bq-type-headline), 30px)
   );
+  // A value a step above the text (20), e.g. a calculated result, grows the
+  // same way: at 200 % it is as large as the text (V5 T14).
+  --bq-type-value-large: max(
+    var(--bq-type-body),
+    min(var(--bq-type-subhead), 25px)
+  );
 
   // Line heights, unitless so they scale with the font size.
   --bq-leading-display: 1.2;
@@ -400,9 +411,12 @@ brew-timer,
 
   // 9.38:1 on the page, 7.89:1 on the tab bar.
   --bq-nav-inactive: #c4b5a6;
-  --bq-warn: #f2b866;
+  --bq-warn: #{mode.$warn-dark};
   --bq-graph-pressure: #7fb8d6;
   --bq-graph-flow: #d9a27a;
+  // 7.06:1 on the card, 5.82:1 on the track.
+  --bq-chart-bar: #d9a27a;
+  --bq-chart-track: var(--bq-surface-mid);
 
   --bq-action-secondary: #925c38;
 

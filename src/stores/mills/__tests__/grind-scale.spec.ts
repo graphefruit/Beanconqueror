@@ -11,6 +11,7 @@ import {
   hearGrind,
   hearGrindSetting,
   parseGrind,
+  shownGrind,
   stepGrind,
   TEXT_SCALE,
 } from '../grind-scale';
@@ -187,6 +188,21 @@ describe('formatGrind', () => {
   });
 });
 
+describe('shownGrind', () => {
+  it('shows a stored setting in the form of the language', () => {
+    expect(shownGrind('2.6', { ...NICHE, step: 0.1 }, 'de')).toBe('2,6');
+    expect(shownGrind(2.8, { ...NICHE, step: 0.1 }, 'de')).toBe('2,8');
+    expect(shownGrind('2.4.7', J_MAX, 'de')).toBe('2.4.7');
+  });
+
+  it('keeps an old text as it is and shows nothing for none', () => {
+    expect(shownGrind(' fine ', NICHE, 'de')).toBe('fine');
+    expect(shownGrind('2.6', TEXT_SCALE, 'de')).toBe('2.6');
+    expect(shownGrind(null, NICHE, 'de')).toBe('');
+    expect(shownGrind(undefined, NICHE, 'de')).toBe('');
+  });
+});
+
 describe('grindRangeEnds', () => {
   it('gives both ends of a range as shown', () => {
     expect(grindRangeEnds(14, 22, CLICKS)).toEqual(['14', '22']);
@@ -250,8 +266,12 @@ describe('hearGrind', () => {
 describe('grindExample', () => {
   it('explains a setting in the way of its scale (V4 K10 VL-83)', () => {
     expect(grindExample(227, J_MAX)).toEqual({
-      key: 'MILL_SCALE_EXAMPLE_TURNS',
+      key: 'MILL_SCALE_EXAMPLE_TURNS_OTHER',
       params: { value: '2.4.7', turn: 2, number: 4, tick: 7 },
+    });
+    expect(grindExample(139, J_MAX)).toEqual({
+      key: 'MILL_SCALE_EXAMPLE_TURNS_ONE',
+      params: { value: '1.4.9', turn: 1, number: 4, tick: 9 },
     });
     expect(grindExample(24, CLICKS)).toEqual({
       key: 'MILL_SCALE_EXAMPLE_CLICKS',

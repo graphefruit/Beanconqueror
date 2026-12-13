@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { CHOSEN_ROLE } from '../../../../components/ui/choice-sheet/choice-sheet.component';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -34,8 +34,10 @@ describe('MillModelSheetComponent', () => {
   beforeEach(() => {
     announce = jasmine.createSpy('announce').and.returnValue(true);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-      providers: [{ provide: Announcer, useValue: { announce } }],
+      providers: [
+        provideTranslateService(),
+        { provide: Announcer, useValue: { announce } },
+      ],
     });
     TestBed.overrideComponent(MillModelSheetComponent, {
       set: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },

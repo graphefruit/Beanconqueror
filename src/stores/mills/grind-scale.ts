@@ -1,6 +1,7 @@
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IGrindScale } from '../../interfaces/mill/iMill';
 import { numberText, stepDecimals } from '../core/number-text';
+import { pluralKey } from '../core/plural-key';
 import { TranslatedText } from '../delete-rules';
 
 /**
@@ -195,6 +196,24 @@ export function formatGrind(
 }
 
 /**
+ * A stored grind size as shown in `language`: a setting of `scale` in its
+ * form, an old text as it is; '' for none.
+ */
+export function shownGrind(
+  raw: unknown,
+  scale: IGrindScale,
+  language: string,
+): string {
+  const value = parseGrind(raw, scale);
+  if (value !== undefined) {
+    return formatGrind(value, scale, language);
+  }
+  return typeof raw === 'string' || typeof raw === 'number'
+    ? String(raw).trim()
+    : '';
+}
+
+/**
  * The ends of a range of settings as shown: "14" and "22", or only "14"
  * when both ends show the same setting.
  */
@@ -266,14 +285,13 @@ export function grindExample(
   switch (scale.kind) {
     case 'text':
       return undefined;
-    case 'turns':
+    case 'turns': {
+      const parts = turnParts(value, scale);
       return {
-        key: 'MILL_SCALE_EXAMPLE_TURNS',
-        params: {
-          value: formatGrind(value, scale),
-          ...turnParts(value, scale),
-        },
+        key: pluralKey('MILL_SCALE_EXAMPLE_TURNS', parts.turn, language),
+        params: { value: formatGrind(value, scale), ...parts },
       };
+    }
     case 'clicks':
       return {
         key: scale.rc

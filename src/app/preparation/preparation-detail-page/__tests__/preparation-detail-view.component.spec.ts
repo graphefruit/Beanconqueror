@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import en from '../../../../assets/i18n/en.json';
@@ -77,8 +77,9 @@ describe('PreparationDetailViewComponent', () => {
     detailBrew = jasmine.createSpy('detailBrew').and.resolveTo();
     viewPhotos = jasmine.createSpy('viewPhotos').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [PreparationDetailViewComponent, TranslateModule.forRoot()],
+      imports: [PreparationDetailViewComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         {
           provide: BrewUsageStore,

@@ -110,10 +110,16 @@
           </ion-content>
         </div>
       } @else {
-        <div class="pane-empty">
-          <h2 id="mill-pane-title" class="pane-title">{{ 'MILL_PANE_EMPTY' | translate }}</h2>
-          <ion-button class="bq-secondary pane-add" fill="outline" (click)="add()">{{ 'ADD_MILL' | translate }}</ion-button>
-        </div>
+        <!-- In the middle of the column, like the empty list on a phone (V4 K10 frame 35). -->
+        <app-empty-state
+          class="pane-empty"
+          icon="beanconqueror-mill"
+          titleId="mill-pane-title"
+          [title]="(noneAtAll() ? 'MILL_PANE_NONE' : 'MILL_PANE_EMPTY') | translate"
+          [text]="noneAtAll() ? ('MILL_PANE_NONE_HINT' | translate) : ''"
+          [action]="'ADD_MILL' | translate"
+          (acted)="add()"
+        />
       }
     }
   </div>

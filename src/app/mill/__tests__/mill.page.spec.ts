@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Mill } from '../../../classes/mill/mill';
 import { Settings } from '../../../classes/settings/settings';
@@ -97,8 +97,8 @@ describe('MillPage', () => {
     helper.editMill.and.resolveTo();
     helper.detailMill.and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: MillStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings } },
         { provide: UIMillHelper, useValue: helper },
@@ -140,6 +140,20 @@ describe('MillPage', () => {
     shown.showArchive();
     expect(names(shown)).toEqual(['Comandante', 'Zassenhaus']);
     expect(shown.archiveCount()).toBe(2);
+  });
+
+  it('leaves a merged grinder out of the archive and its count', () => {
+    const shown = page();
+    const ssp = { config: { uuid: 'SSP', unix_timestamp: 1 }, name: 'SSP' };
+    entries.set([
+      { ...mill('DF64'), burrs: [{ ...ssp, archived: false }] },
+      mill('SSP', true),
+      mill('Comandante', true),
+    ]);
+
+    shown.showArchive();
+    expect(names(shown)).toEqual(['Comandante']);
+    expect(shown.archiveCount()).toBe(1);
   });
 
   it('leaves out the grinders whose deletion can still be undone', () => {
@@ -455,6 +469,12 @@ describe('MillPage', () => {
       'app-empty-state ion-icon',
     );
     expect(icon?.name).toBe('beanconqueror-mill');
+    // As in every list: a sentence and an outline button (V4 K9 frame 10).
+    expect(
+      element
+        .querySelector('app-empty-state button.outline')
+        ?.textContent?.trim(),
+    ).toBe('MILL_LIST_EMPTY_ADD');
   });
 
   it('beside an empty list offers adding as an outline button, the list only its title (V4 K10 frame 35)', async () => {
@@ -468,11 +488,17 @@ describe('MillPage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    const add = element.querySelector('.pane-add');
-    expect(add.getAttribute('fill')).toBe('outline');
-    expect(add.classList).not.toContain('bq-primary');
-    expect(add.hasAttribute('color')).toBeFalse();
-    expect(element.querySelector('app-empty-state')).toBeNull();
+    // In the middle of the column: drawing, title, sentence, outline Add (V4 K10 frame 35).
+    const pane = element.querySelector('app-empty-state.pane-empty');
+    expect(pane.querySelector('h2').id).toBe('mill-pane-title');
+    expect(pane.querySelector('h2').textContent.trim()).toBe('MILL_PANE_NONE');
+    expect(pane.querySelector('p').textContent.trim()).toBe(
+      'MILL_PANE_NONE_HINT',
+    );
+    expect(pane.querySelector('button.outline').textContent.trim()).toBe(
+      'ADD_MILL',
+    );
+    expect(element.querySelectorAll('app-empty-state').length).toBe(1);
     expect(element.querySelector('app-add-button button')).not.toBeNull();
   });
 
@@ -544,12 +570,17 @@ describe('MillPage', () => {
       await choose('DELETE');
       expect(runner.delete.calls.count()).toBe(1);
       const options = modals.create.calls.mostRecent().args[0] as {
-        componentProps: { brews: number; deletePlural: string };
+        componentProps: {
+          brews: number;
+          deletePlural: string;
+          archived: boolean;
+        };
         htmlAttributes: Record<string, string>;
       };
       expect(options.componentProps).toEqual({
         brews: 4,
         deletePlural: 'MILL_DELETE_SHEET_DELETE',
+        archived: false,
       });
       expect(options.htmlAttributes['aria-label']).toBe(
         'DELETE_SHEET_TITLE_OTHER',

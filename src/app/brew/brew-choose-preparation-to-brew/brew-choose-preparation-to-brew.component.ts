@@ -19,7 +19,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { SheetCloseButtonComponent } from '../../../components/sheet-close-button/sheet-close-button.component';
 import { ItemButtonDirective } from '../../../directive/item-button.directive';
-import { PREPARATION_SEGMENT } from '../../../enums/preparations/preparationSegment';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import {
@@ -27,10 +26,8 @@ import {
   lastUseOf,
 } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import {
-  hasDeviceConnection,
-  preparationView,
-} from '../../../stores/preparations/preparation-rules';
+import { inListOrder } from '../../../stores/preparations/preparation-list-rules';
+import { hasDeviceConnection } from '../../../stores/preparations/preparation-rules';
 import {
   PreparationStore,
   toLegacyPreparation,
@@ -73,16 +70,17 @@ export class BrewChoosePreparationToBrewComponent {
   /** The current methods in the order of the preparation list. */
   protected readonly choices = computed((): PreparationChoice[] => {
     const usage = this.usage();
-    return preparationView(
-      PREPARATION_SEGMENT.OPEN,
+    return inListOrder(
       this.preparations(),
-      '',
+      usage,
       this.settings().preparation_sort.OPEN,
-    ).map((preparation) => ({
-      preparation,
-      hasDeviceConnection: hasDeviceConnection(preparation),
-      lastUsed: lastUseOf(usage.get(preparation.config.uuid)),
-    }));
+    )
+      .filter((preparation) => preparation.finished !== true)
+      .map((preparation) => ({
+        preparation,
+        hasDeviceConnection: hasDeviceConnection(preparation),
+        lastUsed: lastUseOf(usage.get(preparation.config.uuid)),
+      }));
   });
 
   constructor() {

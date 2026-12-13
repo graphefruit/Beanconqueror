@@ -4,7 +4,7 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
 import { IonModalToken, ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Mill } from '../../../../classes/mill/mill';
 import MILL_TRACKING from '../../../../data/tracking/millTracking';
@@ -54,8 +54,8 @@ describe('MillDetailPage', () => {
     open = spyOn(MillFormComponent, 'open').and.resolveTo();
     entries.set([mill('a'), mill('b')]);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: MillStore, useValue: { entries } },
         { provide: NavController, useValue: { navigateBack } },

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -41,8 +41,8 @@ describe('machine sections', () => {
     link = jasmine.createSpyObj<MachineLink>('MachineLink', ['profileCount']);
     chosen = undefined;
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: MachineWrites, useValue: writes },
         { provide: MachineLink, useValue: link },

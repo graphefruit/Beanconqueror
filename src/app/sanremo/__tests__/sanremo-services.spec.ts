@@ -61,6 +61,12 @@ describe('SanremoMachines', () => {
       'connectToSocket',
     ).and.resolveTo(true);
     disconnect = spyOn(SanremoYOUDevice.prototype, 'disconnectSocket');
+    // A device counts as connecting once connectToSocket ran on it.
+    spyOn(SanremoYOUDevice.prototype, 'hasConnection').and.callFake(function (
+      this: SanremoYOUDevice,
+    ) {
+      return connect.calls.all().some((call) => call.object === this);
+    });
     detected = spyOn(
       SanremoYOUDevice.prototype,
       'isYoumodDetected',
@@ -210,11 +216,52 @@ describe('SanremoMachines', () => {
   });
 
   /** The connected machine of a brew, at the address it was opened with. */
-  function brewMachine(url = 'http://you.test'): SanremoYOUDevice {
+  function brewMachine(url = 'http://you.test', open = true): SanremoYOUDevice {
     const held = Object.create(SanremoYOUDevice.prototype) as SanremoYOUDevice;
     spyOn(held, 'getConnectionURL').and.returnValue(url);
+    held.hasConnection = jasmine
+      .createSpy('hasConnection')
+      .and.returnValue(open);
+    spyOn(held, 'forgetStartedShot');
     return held;
   }
+
+  it('connects the machine a brew holds without a socket once a screen joins it', () => {
+    const held = brewMachine('http://you.test', false);
+    machines.hold(held);
+    expect(connect).not.toHaveBeenCalled();
+
+    machines.use('you', lifetime().ref);
+
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(connect.calls.mostRecent().object).toBe(held);
+  });
+
+  it('asks to reconnect only while a brew holds the machine', () => {
+    const page = lifetime();
+    const machine = machines.use('you', page.ref);
+
+    const brew = machines.hold(brewMachine());
+    expect(machine.device.askToReconnect).toBeTrue();
+    brew.release();
+    expect(machine.device.askToReconnect).toBeFalse();
+
+    const held = brewMachine('http://you.test', false);
+    page.end();
+    const second = machines.hold(held);
+    machines.use('you', lifetime().ref);
+    second.release();
+    expect(held.askToReconnect).toBeFalse();
+  });
+
+  it('forgets the program an earlier brew started when a brew takes the machine', () => {
+    const machine = machines.use('you', lifetime().ref);
+    const forget = spyOn(machine.device, 'forgetStartedShot');
+
+    machines.hold(brewMachine());
+
+    expect(forget).toHaveBeenCalledTimes(1);
+  });
 
   it('lets its own connection retry quietly, since the screens show the state', () => {
     const machine = machines.use('you', lifetime().ref);
@@ -223,7 +270,7 @@ describe('SanremoMachines', () => {
   });
 
   it('opens its own connection when the brew holds the machine at an old address', () => {
-    machines.lend('you', brewMachine('http://old.test'));
+    machines.hold(brewMachine('http://old.test'));
 
     const machine = machines.use('you', lifetime().ref);
 
@@ -233,9 +280,10 @@ describe('SanremoMachines', () => {
 
   it('uses the machine the brew holds open instead of a second connection', async () => {
     const held = brewMachine();
-    const giveBack = machines.lend('you', held);
+    const brew = machines.hold(held);
     const screen = lifetime();
 
+    expect(brew.device).toBe(held);
     const machine = machines.use('you', screen.ref);
     await machine.upload(RECIPE.profile, 11, {});
 
@@ -246,9 +294,85 @@ describe('SanremoMachines', () => {
     // The brew keeps its connection.
     expect(disconnect).not.toHaveBeenCalled();
 
-    giveBack();
+    brew.release();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(disconnect.calls.mostRecent().object).toBe(held);
     machines.use('you', lifetime().ref);
     expect(connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the brew join the connection the machine page holds open', () => {
+    const page = lifetime();
+    const machine = machines.use('you', page.ref);
+
+    const brew = machines.hold(brewMachine());
+
+    expect(brew.device).toBe(machine.device);
+    expect(connect).toHaveBeenCalledTimes(1);
+    brew.release();
+    brew.release();
+    expect(disconnect).not.toHaveBeenCalled();
+    page.end();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(disconnect.calls.mostRecent().object).toBe(machine.device);
+  });
+
+  it('keeps the connection for the screens when the brew that opened it leaves', () => {
+    const held = brewMachine();
+    const brew = machines.hold(held);
+    const page = lifetime();
+    const machine = machines.use('you', page.ref);
+
+    brew.release();
+
+    expect(disconnect).not.toHaveBeenCalled();
+    expect(machine.device).toBe(held);
+    page.end();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares one connection between two methods at the same address', () => {
+    entries.update((list) => [...list, preparation('twin', 'SANREMO_YOU')]);
+    const first = lifetime();
+    const second = lifetime();
+
+    const machine = machines.use('you', first.ref);
+    const twin = machines.use('twin', second.ref);
+
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(twin.device).toBe(machine.device);
+    first.end();
+    expect(disconnect).not.toHaveBeenCalled();
+    second.end();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes and stops following the machine of a method that was removed', () => {
+    const machine = machines.use('you', lifetime().ref);
+    jasmine.clock().tick(1000);
+    const polls = detected.calls.count();
+
+    entries.update((list) => list.slice(1));
+    jasmine.clock().tick(1000);
+    jasmine.clock().tick(5000);
+
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(disconnect.calls.mostRecent().object).toBe(machine.device);
+    expect(detected.calls.count()).toBe(polls);
+    machine.release();
+    expect(machines.use('you', lifetime().ref)).toBeUndefined();
+  });
+
+  it('keeps the machine of a running brew after its method moved to a new address', () => {
+    spyOn(SanremoYOUDevice.prototype, 'getYoumodState').and.returnValue({
+      detected: false,
+    });
+    spyOn(SanremoYOUDevice.prototype, 'hasStatus').and.returnValue(false);
+    machines.hold(brewMachine('http://old.test'));
+
+    jasmine.clock().tick(3000);
+
+    expect(disconnect).not.toHaveBeenCalled();
   });
 });
 

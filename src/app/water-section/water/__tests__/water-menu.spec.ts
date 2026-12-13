@@ -12,9 +12,7 @@ import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-la
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
-import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIImage } from '../../../../services/uiImage';
-import { UILog } from '../../../../services/uiLog';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { WaterActionRunner } from '../../../../stores/waters/water-action-runner';
 import { WaterCommands } from '../../../../stores/waters/water-commands';
@@ -25,27 +23,21 @@ describe('WaterMenu adding a photo in the detail', () => {
   let pickPhotos: jasmine.Spy;
   let addPhotos: jasmine.Spy;
   let showMessage: jasmine.Spy;
-  let deleteInternalFile: jasmine.Spy;
-  let warn: jasmine.Spy;
+  let deletePhoto: jasmine.Spy;
   let water: IWater;
 
   beforeEach(() => {
     pickPhotos = jasmine.createSpy('pickPhotos');
     addPhotos = jasmine.createSpy('addPhotos').and.resolveTo(true);
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
-    deleteInternalFile = jasmine
-      .createSpy('deleteInternalFile')
-      .and.resolveTo();
-    warn = jasmine.createSpy('warn');
+    deletePhoto = jasmine.createSpy('deletePhoto').and.resolveTo();
     water = new Water();
     water.config.uuid = 'w1';
     TestBed.configureTestingModule({
       providers: [
-        { provide: UIImage, useValue: { pickPhotos } },
+        { provide: UIImage, useValue: { pickPhotos, deletePhoto } },
         { provide: WaterCommands, useValue: { addPhotos } },
         { provide: UIAlert, useValue: { showMessage } },
-        { provide: UIFileHelper, useValue: { deleteInternalFile } },
-        { provide: UILog, useValue: { warn } },
         { provide: BrewUsageStore, useValue: {} },
         { provide: WaterActionRunner, useValue: {} },
         { provide: UIBrewHelper, useValue: {} },
@@ -64,7 +56,7 @@ describe('WaterMenu adding a photo in the detail', () => {
     expect(await menu.addPhoto(water)).toBeTrue();
 
     expect(addPhotos).toHaveBeenCalledOnceWith('w1', ['new.jpg']);
-    expect(deleteInternalFile).not.toHaveBeenCalled();
+    expect(deletePhoto).not.toHaveBeenCalled();
   });
 
   it('stores nothing when no photo was taken or chosen', async () => {
@@ -79,11 +71,6 @@ describe('WaterMenu adding a photo in the detail', () => {
     pickPhotos.and.resolveTo(['a.jpg', 'b.jpg']);
     addPhotos.and.resolveTo(false);
     spyOn(StorageClass, 'getMessagesShown').and.returnValue(0);
-    deleteInternalFile.and.callFake((path: string) =>
-      path === 'a.jpg'
-        ? Promise.reject(new Error('no file'))
-        : Promise.resolve(),
-    );
 
     expect(await menu.addPhoto(water)).toBeFalse();
 
@@ -93,8 +80,11 @@ describe('WaterMenu adding a photo in the detail', () => {
       undefined,
       true,
     );
-    expect(deleteInternalFile.calls.allArgs()).toEqual([['a.jpg'], ['b.jpg']]);
-    expect(warn).toHaveBeenCalledTimes(1);
+    // Through UIImage, which keeps a file another water still refers to.
+    expect(deletePhoto.calls.allArgs()).toEqual([
+      [water, 'a.jpg'],
+      [water, 'b.jpg'],
+    ]);
   });
 
   it('changes the photo from the sheet of the detail', async () => {

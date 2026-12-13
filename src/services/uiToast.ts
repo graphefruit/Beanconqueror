@@ -61,6 +61,24 @@ function shownAddButton(doc: Document): HTMLElement | undefined {
 }
 
 /**
+ * The head of the screen on top: modals come after the pages, a closed one is
+ * not shown. Nor is one that is closing: Ionic takes the touches from it while
+ * it slides away, and the action chosen in a card's menu sheet runs then. Below
+ * that sheet's head, at the foot of the screen, the toast would be off screen.
+ */
+function shownHeader(doc: Document): HTMLElement | undefined {
+  return [...doc.querySelectorAll<HTMLElement>('ion-header')]
+    .reverse()
+    .find(
+      (header) =>
+        header.getClientRects().length > 0 &&
+        !header.closest('.ion-page-hidden') &&
+        header.closest<HTMLElement>('ion-modal')?.style.pointerEvents !==
+          'none',
+    );
+}
+
+/**
  * Toasts are announced politely, errors included: they confirm what the user
  * has just done or report the state of a device, none of them needs an answer,
  * and whatever needs a decision is shown as an alert, which takes focus. A
@@ -125,7 +143,12 @@ export class UIToast {
     }
     return responseToast.role;
   }
-  public async showInfoToast(_message: string, translate: boolean = true) {
+  /** `said` is what a screen reader hears instead of the message, when the app already says it so elsewhere. */
+  public async showInfoToast(
+    _message: string,
+    translate: boolean = true,
+    said?: string,
+  ) {
     let message = _message;
     if (translate === true) {
       message = this.translate.instant(_message);
@@ -134,10 +157,12 @@ export class UIToast {
       message: message,
       duration: this.infoToastDuration(),
       position: 'top',
+      // Below the head, so title and close button stay free.
+      positionAnchor: shownHeader(document),
       animated: false,
       buttons: [this.closeButton()],
     });
-    void this.present(toast, message);
+    void this.present(toast, said ?? message);
   }
 
   public async showInfoToastBottom(_message: string) {

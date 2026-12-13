@@ -15,6 +15,7 @@ import { UIMillStorage } from '../uiMillStorage';
 import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../uiRoastingMachineStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
+import { UIVesselStorage } from '../uiVesselStorage';
 import { UIWaterStorage } from '../uiWaterStorage';
 
 interface CollectionResult {
@@ -41,6 +42,7 @@ export class ChangeTrackingMigrationService {
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
+  private readonly uiVesselStorage = inject(UIVesselStorage);
   private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
   private readonly uiRoastingMachineStorage = inject(UIRoastingMachineStorage);
   private readonly uiGraphStorage = inject(UIGraphStorage);
@@ -95,6 +97,7 @@ export class ChangeTrackingMigrationService {
       this.uiMillStorage,
       this.uiPreparationStorage,
       this.uiWaterStorage,
+      this.uiVesselStorage,
       this.uiGreenBeanStorage,
       this.uiRoastingMachineStorage,
       this.uiGraphStorage,

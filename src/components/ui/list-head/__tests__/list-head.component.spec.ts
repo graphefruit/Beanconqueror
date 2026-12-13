@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { ListHeadComponent } from '../list-head.component';
 
@@ -93,7 +93,8 @@ describe('ListHeadComponent', () => {
       ) => IntersectionObserver,
     );
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
     });
     fixture = TestBed.createComponent(HostComponent);
     await settle();

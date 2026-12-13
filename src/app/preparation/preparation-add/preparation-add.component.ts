@@ -30,6 +30,7 @@ import {
   TypeGridGroup,
 } from '../../../components/ui/type-grid/type-grid.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
+import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { environment } from '../../../environments/environment';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -63,6 +64,7 @@ import { PreparationFormComponent } from '../preparation-edit/preparation-form.c
     IonHeader,
     IonIcon,
     IonSearchbar,
+    SearchbarNameDirective,
     IonTitle,
     IonToolbar,
   ],

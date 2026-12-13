@@ -6,12 +6,7 @@ import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
 import { TranslatedText } from '../delete-rules';
 import { burrUses, installedBurr, showsBurrChoice } from './burr-rules';
-import {
-  formatGrind,
-  grindScaleOf,
-  hearGrind,
-  parseGrind,
-} from './grind-scale';
+import { grindScaleOf, hearGrind, parseGrind, shownGrind } from './grind-scale';
 import { MILL_MODELS, MillKind } from './mill-models';
 
 type Mill = DeepReadonly<IMill>;
@@ -84,20 +79,12 @@ function lastGrindOf(
   const raw = lastBrew ? field(lastBrew, 'grind_size', '') : '';
   const scale = grindScaleOf(mill);
   const value = parseGrind(raw, scale);
-  if (value !== undefined) {
-    return {
-      lastGrind: formatGrind(value, scale, language),
-      lastGrindHeard: hearGrind(value, scale, language),
-    };
-  }
-  const text =
-    typeof raw === 'string' || typeof raw === 'number'
-      ? String(raw).trim()
-      : '';
+  const text = shownGrind(raw, scale, language);
   // An old text is said as it is.
   return {
     lastGrind: text === '' ? undefined : text,
-    lastGrindHeard: undefined,
+    lastGrindHeard:
+      value === undefined ? undefined : hearGrind(value, scale, language),
   };
 }
 
@@ -142,6 +129,26 @@ export function millSubline(
     millLead(facts, mergedName, t),
     facts.brews > 0 ? count(facts.brews) : undefined,
   ].filter((part): part is string => !!part);
+}
+
+/**
+ * The line below a grinder in "Choose grinder" (V4 K10 frame 16): its kind
+ * when known, its kind of scale and its brews (`count` words them).
+ */
+export function millPickSubline(
+  mill: Pick<Mill, 'model' | 'grind_scale'>,
+  brews: number,
+  t: Translate,
+  count: (brews: number) => string,
+): string {
+  const kind = MILL_MODELS.find((model) => model.id === mill.model)?.kind;
+  return [
+    kind ? t(KIND_KEYS[kind]) : undefined,
+    t(scaleKindKey(grindScaleOf(mill))),
+    brews > 0 ? count(brews) : undefined,
+  ]
+    .filter((part): part is string => !!part)
+    .join(' · ');
 }
 
 /** The drawing of a grinder without a photo: its kind, else a neutral grinder. */

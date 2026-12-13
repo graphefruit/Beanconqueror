@@ -8,7 +8,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../assets/i18n/en.json';
 import { Bean } from '../../../classes/bean/bean';
@@ -51,7 +51,26 @@ describe('PhotoAddComponent', () => {
       'pickPhotos',
       'removePhotoOnSave',
       'openPhoto',
+      'photoAdded',
+      'wasAdded',
+      'deletePhoto',
     ]);
+    // As UIImage: remembers the photos added, deletes through the file helper.
+    const added = new Set<string>();
+    uiImage.photoAdded.and.callFake((_entry: object, path: string) =>
+      added.add(path),
+    );
+    uiImage.wasAdded.and.callFake((_entry: object, path: string) =>
+      added.has(path),
+    );
+    uiImage.deletePhoto.and.callFake(
+      (_entry: object, path: string): Promise<void> =>
+        (uiFileHelper.deleteInternalFile(path) as Promise<void>).catch(
+          (error: unknown) => {
+            uiLog.warn('not deleted', error);
+          },
+        ),
+    );
     uiFileHelper = jasmine.createSpyObj('UIFileHelper', [
       'deleteInternalFile',
       'getInternalFileSrc',
@@ -75,8 +94,9 @@ describe('PhotoAddComponent', () => {
     );
 
     await TestBed.configureTestingModule({
-      imports: [PhotoAddComponent, TranslateModule.forRoot()],
+      imports: [PhotoAddComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: UIImage, useValue: uiImage },
         { provide: UIFileHelper, useValue: uiFileHelper },
@@ -331,6 +351,10 @@ describe('PhotoAddComponent', () => {
       open(stored, 'bean-1');
       await pick(['added.jpg']);
       expect(component.data().attachments).toEqual(['a.jpg', 'added.jpg']);
+      expect(uiImage.photoAdded).toHaveBeenCalledOnceWith(
+        component.data(),
+        'added.jpg',
+      );
 
       await tapPhoto(1, 'delete');
       expect(component.data().attachments).toEqual(['a.jpg']);

@@ -38,7 +38,7 @@ app-split-view {
   }
 }
 
-.pane-empty {
+div.pane-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -53,4 +53,11 @@ app-split-view {
   font-weight: 700;
   line-height: var(--bq-leading-heading);
   color: var(--bq-text-primary);
+}
+
+// The empty right column holds its block in the middle, without room for an add button.
+app-empty-state.pane-empty {
+  height: 100%;
+  justify-content: center;
+  padding-block: var(--bq-space-6);
 }

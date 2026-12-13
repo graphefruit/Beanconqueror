@@ -199,12 +199,14 @@ export default defineConfig(
       'src/app/mill/**/*.ts',
       'src/app/equipment/**/*.ts',
       'src/app/water-section/water/**/*.ts',
+      'src/app/vessel/**/*.ts',
       'src/app/preparation/preparation-add/**/*.ts',
       'src/app/preparation/preparation-edit/**/*.ts',
       'src/app/preparation/preparation-tools/**/*.ts',
       'src/app/preparation/preparation-detail-page/**/*.ts',
       'src/app/preparation/machine/**/*.ts',
       'src/app/sanremo/**/*.ts',
+      'src/app/statistic/**/*.ts',
     ],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {
@@ -281,6 +283,11 @@ export default defineConfig(
       // test.fixme quarantines a flaky test with its cause (CLAUDE.md), so it stays visible only.
       'playwright/no-skipped-test': ['warn'],
     },
+  },
+  {
+    // Concept checks compare the app with drawn frames by their markup: the frames have no roles.
+    files: ['e2e/concept/**/*.ts'],
+    rules: { 'playwright/no-raw-locators': ['off'] },
   },
   {
     files: ['**/*.html'],

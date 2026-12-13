@@ -10,6 +10,7 @@ describe('deleteWithUndo', () => {
   let ui: DeleteWithUndoUi;
   let undo: boolean;
   let deletion: Deletion;
+  let answer: 'YES' | 'NO';
 
   function flow(values: Partial<UndoableDeleteFlow> = {}): UndoableDeleteFlow {
     return {
@@ -48,7 +49,12 @@ describe('deleteWithUndo', () => {
     steps = [];
     undo = false;
     deletion = 'deleted';
+    answer = 'YES';
     ui = {
+      showConfirm: (key, title, translate, params) => {
+        steps.push(`confirm ${key} ${title} ${params.name as string}`);
+        return Promise.resolve(answer);
+      },
       showMessage: (key) => {
         steps.push(`message ${key}`);
         return Promise.resolve();
@@ -71,6 +77,66 @@ describe('deleteWithUndo', () => {
       'after',
       'show',
     ]);
+  });
+
+  it('asks the plain question with the name first, without dependents', async () => {
+    expect(await deleteWithUndo(ui, flow({ name: 'Ode' }))).toBe('deleted');
+    expect(steps).toEqual([
+      'confirm DELETE_NAMED_QUESTION SURE_QUESTION Ode',
+      'track',
+      'hide',
+      'undo offered',
+      'delete',
+      'after',
+      'show',
+    ]);
+  });
+
+  it('keeps the entry when the plain question is declined', async () => {
+    answer = 'NO';
+    expect(await deleteWithUndo(ui, flow({ name: 'Ode' }))).toBe('cancelled');
+    expect(steps).toEqual(['confirm DELETE_NAMED_QUESTION SURE_QUESTION Ode']);
+  });
+
+  it('asks only the sheet, not the plain question, with dependents', async () => {
+    expect(await deleteWithUndo(ui, flow({ name: 'Ode', dependents: 2 }))).toBe(
+      'deleted',
+    );
+    expect(steps[0]).toBe('ask');
+    expect(steps).not.toContain(
+      'confirm DELETE_NAMED_QUESTION SURE_QUESTION Ode',
+    );
+  });
+
+  it('backs up without dependents only once the question is answered, when it always backs up', async () => {
+    expect(
+      await deleteWithUndo(
+        ui,
+        flow({ name: 'Ode', backupAlways: true, spinner: 'WAIT' }),
+      ),
+    ).toBe('deleted');
+    expect(steps).toEqual([
+      'confirm DELETE_NAMED_QUESTION SURE_QUESTION Ode',
+      'spinner WAIT',
+      'backup',
+      'track',
+      'hide',
+      'undo offered',
+      'spinner WAIT',
+      'delete',
+      'after',
+      'show',
+    ]);
+  });
+
+  it('stops before hiding when the backup without dependents fails', async () => {
+    expect(
+      await deleteWithUndo(
+        ui,
+        flow({ backupAlways: true, backup: () => Promise.resolve(false) }),
+      ),
+    ).toBe('failed');
+    expect(steps).toEqual(['message DELETE_BACKUP_FAILED']);
   });
 
   it('deletes nothing while Undo is offered, so an end of the app in that time keeps the entry', async () => {

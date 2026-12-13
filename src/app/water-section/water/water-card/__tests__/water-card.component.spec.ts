@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Water } from '../../../../../classes/water/water';
@@ -67,8 +67,8 @@ describe('WaterCardComponent', () => {
   beforeEach(() => {
     usage.set(new Map());
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: BrewUsageStore, useValue: { byWater: usage } },
         {
           provide: UIFileHelper,

@@ -48,7 +48,7 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 @Component({
   selector: 'app-preparation-custom-parameters',
   templateUrl: './preparation-custom-parameters.component.html',
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-page--wide]': 'split()' },
   styles: `
     .segment {
       padding: var(--bq-space-2) var(--bq-gutter) 0;
@@ -83,9 +83,10 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
       border-inline-start: 1px solid var(--bq-border-card);
     }
 
-    /* Each column keeps a readable width, in its middle. */
-    .side-by-side app-brew-field-list,
+    /* Each column keeps a readable width, in its middle; the switch with the list. */
+    .side-by-side > div,
     .side-by-side app-brew-field-preview {
+      width: 100%;
       display: block;
       max-width: 480px;
       margin-inline: auto;
@@ -126,6 +127,7 @@ export class PreparationCustomParametersComponent
   private readonly uiAlert = inject(UIAlert);
   private readonly settingsStore = inject(SettingsStore);
   protected readonly split = inject(TabletLayoutService).split;
+  protected readonly template = this.settingsStore.settings;
 
   public static COMPONENT_ID = 'preparation-custom-parameters';
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();

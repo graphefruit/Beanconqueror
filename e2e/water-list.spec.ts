@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { expectScreenContract } from './support/a11y-contract';
@@ -263,3 +263,76 @@ test('the profile counts the current waters', async ({ page }) => {
     page.getByRole('button', { name: 'Water 3 waters', exact: true }),
   ).toBeVisible();
 });
+
+/**
+ * Where the text of an element is cut: by the viewport, by an ancestor that
+ * hides its overflow (also inside a shadow root, as in ion-title) or by
+ * covering `other`. Empty when all of it shows.
+ */
+async function cutText(heading: Locator, other: Locator): Promise<string[]> {
+  return heading.evaluate(
+    (element, rival) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const text = range.getBoundingClientRect();
+      const cuts: string[] = [];
+      const outside = (box: DOMRect) =>
+        text.left < box.left - 1 ||
+        text.right > box.right + 1 ||
+        text.top < box.top - 1 ||
+        text.bottom > box.bottom + 1;
+      if (text.left < -1 || text.right > window.innerWidth + 1) {
+        cuts.push('viewport');
+      }
+      let node: Element | null = element;
+      while (node) {
+        const next: Element | null =
+          node.assignedSlot ??
+          node.parentElement ??
+          ((node.getRootNode() as ShadowRoot).host || null);
+        if (next && getComputedStyle(next).overflowX !== 'visible') {
+          if (outside(next.getBoundingClientRect())) {
+            cuts.push(next.className || next.tagName);
+          }
+        }
+        node = next;
+      }
+      const box = rival!.getBoundingClientRect();
+      const apart =
+        text.right <= box.left + 1 ||
+        text.left >= box.right - 1 ||
+        text.bottom <= box.top + 1 ||
+        text.top >= box.bottom - 1;
+      if (!apart) {
+        cuts.push('covered');
+      }
+      return cuts;
+    },
+    await other.elementHandle(),
+  );
+}
+
+for (const width of [320, 390]) {
+  test.describe(`with the largest text ${width} wide`, () => {
+    test.use({ textSize: '200%', viewport: { width, height: 700 } });
+
+    test('the sheet "Sort and filter" shows its whole title beside or above Reset', async ({
+      page,
+    }) => {
+      await startWithWaters(page);
+      await page.getByRole('button', { name: /^Sort and filter/ }).click();
+      const title = page.getByRole('heading', {
+        level: 1,
+        name: 'Sort and filter',
+      });
+      const reset = page.getByRole('button', { name: 'Reset', exact: true });
+      await expect(title).toBeVisible();
+      await expect(reset).toBeVisible();
+
+      await expect.poll(() => cutText(title, reset)).toEqual([]);
+      const button = (await reset.boundingBox())!;
+      expect(button.x + button.width).toBeLessThanOrEqual(width);
+      expect(Math.round(button.height)).toBeGreaterThanOrEqual(44);
+    });
+  });
+}

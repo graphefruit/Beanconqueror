@@ -186,6 +186,81 @@ describe('UIToast', () => {
     ]);
   });
 
+  it('says what it is told to say in place of the message it shows', async () => {
+    const uiToast = createService();
+
+    void uiToast.showInfoToast(
+      'Scale connected - Pearl / AA:BB',
+      false,
+      'Pearl, connected',
+    );
+    await drainMicrotasks();
+
+    expect(toasts[0].message).toBe('Scale connected - Pearl / AA:BB');
+    expect(liveRegion.heard).toEqual([
+      { message: 'Pearl, connected', politeness: 'polite' },
+    ]);
+  });
+
+  it('leaves the head of the screen on top free, title and close button', async () => {
+    const uiToast = createService();
+    const place = (parent: HTMLElement, tag: string, className = '') => {
+      const element = document.createElement(tag);
+      element.className = className;
+      element.style.display = 'block';
+      element.style.height = '56px';
+      parent.append(element);
+      return element;
+    };
+    const page = place(document.body, 'div', 'ion-page');
+    const pageHead = place(page, 'ion-header');
+    const hiddenPage = place(document.body, 'div', 'ion-page ion-page-hidden');
+    place(hiddenPage, 'ion-header');
+    // A modal comes after the pages; one that is closed is not shown.
+    const modal = place(document.body, 'div', 'modal');
+    const modalHead = place(modal, 'ion-header');
+    const closed = place(document.body, 'div', 'modal');
+    closed.style.display = 'none';
+    place(closed, 'ion-header');
+    try {
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[0].positionAnchor).toBe(modalHead);
+
+      modal.remove();
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[1].positionAnchor).toBe(pageHead);
+    } finally {
+      [page, hiddenPage, modal, closed].forEach((element) => element.remove());
+    }
+  });
+
+  it('places a toast below the head of the page, not of a sheet that is closing', async () => {
+    const uiToast = createService();
+    const place = (parent: HTMLElement, tag: string) => {
+      const element = document.createElement(tag);
+      element.style.display = 'block';
+      element.style.height = '56px';
+      parent.append(element);
+      return element;
+    };
+    const page = place(document.body, 'div');
+    const pageHead = place(page, 'ion-header');
+    // The menu of a card: a sheet at the foot of the screen. The action
+    // chosen in it runs while it slides away, which Ionic marks this way.
+    const sheet = place(document.body, 'ion-modal');
+    place(sheet, 'ion-header');
+    sheet.style.pointerEvents = 'none';
+    try {
+      void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+      await drainMicrotasks();
+      expect(toasts[0].positionAnchor).toBe(pageHead);
+    } finally {
+      [page, sheet].forEach((element) => element.remove());
+    }
+  });
+
   it('announces a toast at the bottom the same way', async () => {
     const uiToast = createService();
 

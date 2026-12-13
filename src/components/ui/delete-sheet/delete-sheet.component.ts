@@ -33,6 +33,10 @@ interface DeleteSheetTexts {
   titlePlural?: string;
   textPlural?: string;
   params?: Readonly<Record<string, unknown>>;
+  /** A button "Cancel" below deleting, besides × in the head. */
+  cancel?: boolean;
+  /** The entry is in the archive already: no "Archive instead". */
+  archived?: boolean;
 }
 
 /** The role the sheet closes with when one of its answers was chosen. */
@@ -70,6 +74,11 @@ const CHOSEN = 'chosen';
       margin: 0;
     }
 
+    /* Only deleting is red; "Cancel" is no second danger (V5 T13). */
+    .answers ion-button.cancel {
+      --color: var(--bq-text-primary);
+    }
+
     /* The text right below the head: 8 to 12 under the title (V4 B2). */
     ion-content {
       --padding-top: 0;
@@ -88,14 +97,16 @@ const CHOSEN = 'chosen';
       @let text = textPlural() | pluralKey: brews() | translate: counted();
       <p class="bq-measure text">{{ text }}</p>
       <div class="answers">
-        <ion-button
-          class="bq-primary"
-          color="accent"
-          expand="block"
-          (click)="close($event.target, 'archive')"
-        >
-          {{ 'DELETE_SHEET_ARCHIVE' | translate }}
-        </ion-button>
+        @if (!archived()) {
+          <ion-button
+            class="bq-primary"
+            color="accent"
+            expand="block"
+            (click)="close($event.target, 'archive')"
+          >
+            {{ 'DELETE_SHEET_ARCHIVE' | translate }}
+          </ion-button>
+        }
         <ion-button
           class="bq-text"
           fill="clear"
@@ -104,6 +115,15 @@ const CHOSEN = 'chosen';
           <ion-icon slot="start" name="trash-outline" aria-hidden="true" />
           {{ deletePlural() | pluralKey: brews() | translate: counted() }}
         </ion-button>
+        @if (cancel() || archived()) {
+          <ion-button
+            class="bq-text cancel"
+            fill="clear"
+            (click)="close($event.target, undefined)"
+          >
+            {{ 'CANCEL' | translate }}
+          </ion-button>
+        }
       </div>
     </ion-content>
   `,
@@ -118,6 +138,8 @@ export class DeleteSheetComponent {
   public readonly textPlural = input('DELETE_SHEET_TEXT');
   /** Further parameters of the texts, such as the name. */
   public readonly params = input<Readonly<Record<string, unknown>>>({});
+  public readonly cancel = input(false);
+  public readonly archived = input(false);
 
   protected readonly counted = computed(() => ({
     ...this.params(),

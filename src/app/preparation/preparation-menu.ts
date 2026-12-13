@@ -202,7 +202,7 @@ export class PreparationMenu {
         // on then, not once the deletion is done.
         const result = await this.runner.delete(
           ref,
-          (count) => this.askDelete(count),
+          (count) => this.askDelete(count, preparation.finished),
           gone,
         );
         if (result === 'archived') {
@@ -280,7 +280,9 @@ export class PreparationMenu {
 
   /**
    * The settings of the machine: in the profile stack its page, over a brew
-   * (`inModal`) and for a method without a machine the wizard as a modal.
+   * (`inModal`) and for a method without a machine the wizard as a modal,
+   * which in the profile stack leads on to the page of the machine it
+   * connected.
    */
   public async machineSettings(
     preparation: PreparationEntry,
@@ -290,12 +292,15 @@ export class PreparationMenu {
       inModal ||
       preparation.connectedPreparationDevice.type === PreparationDeviceType.NONE
     ) {
-      await this.uiPreparationHelper.connectDevice(preparation);
-    } else {
-      await this.navController.navigateForward(
-        preparationMachineLink(preparation.config.uuid),
-      );
+      const connected =
+        await this.uiPreparationHelper.connectDevice(preparation);
+      if (inModal || connected === PreparationDeviceType.NONE) {
+        return;
+      }
     }
+    await this.navController.navigateForward(
+      preparationMachineLink(preparation.config.uuid),
+    );
   }
 
   /** Switches the machine and tells the user whether it worked. */
@@ -325,12 +330,12 @@ export class PreparationMenu {
     return power;
   }
 
-  private askDelete(brews: number): Promise<DeleteChoice> {
+  private askDelete(brews: number, archived: boolean): Promise<DeleteChoice> {
     return DeleteSheetComponent.ask(
       this.modalController,
       this.translate,
       this.tabletLayout.tablet(),
-      { brews, deletePlural: 'PREPARATION_LIST_DELETE_SHEET_DELETE' },
+      { brews, deletePlural: 'PREPARATION_LIST_DELETE_SHEET_DELETE', archived },
     );
   }
 }

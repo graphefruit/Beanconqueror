@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { hideSheetHandle, SheetHeadComponent } from '../sheet-head.component';
 
 describe('SheetHeadComponent', () => {
   it('heads the sheet with its title and closes it from "✕" at the end', () => {
-    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', { CLOSE: 'Schließen' });
     translate.use('de');
@@ -17,7 +17,8 @@ describe('SheetHeadComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
-    const [title, close] = [...element.children] as HTMLElement[];
+    const [text, close] = [...element.children] as HTMLElement[];
+    const title = text.firstElementChild as HTMLElement;
     expect(title.tagName).toBe('H1');
     expect(title.textContent).toBe('Leitungswasser gefiltert');
     expect(title.getAttribute('tabindex')).toBe('-1');

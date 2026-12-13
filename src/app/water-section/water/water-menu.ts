@@ -28,9 +28,7 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIImage } from '../../../services/uiImage';
-import { UILog } from '../../../services/uiLog';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -56,8 +54,6 @@ export class WaterMenu {
   private readonly commands = inject(WaterCommands);
   private readonly uiImage = inject(UIImage);
   private readonly uiAlert = inject(UIAlert);
-  private readonly uiFileHelper = inject(UIFileHelper);
-  private readonly uiLog = inject(UILog);
 
   public constructor() {
     // The icons of the sheet (water-action-rules).
@@ -134,7 +130,7 @@ export class WaterMenu {
         // on then, not once the deletion is done.
         const result = await this.runner.delete(
           ref,
-          (brews) => this.askDelete(water.name, brews),
+          (brews) => this.askDelete(water, brews),
           gone,
         );
         if (result === 'archived') {
@@ -150,7 +146,8 @@ export class WaterMenu {
   /**
    * Takes or chooses a photo and stores it at once as the cover photo of
    * `water`, without its form (V5-12); whether it was stored. The files of
-   * photos that could not be stored are deleted again.
+   * photos that could not be stored are deleted again, unless another stored
+   * entry refers to them.
    */
   public async addPhoto(water: DeepReadonly<IWater>): Promise<boolean> {
     const paths = await this.uiImage.pickPhotos();
@@ -164,18 +161,16 @@ export class WaterMenu {
       return true;
     }
     for (const path of paths) {
-      try {
-        await this.uiFileHelper.deleteInternalFile(path);
-      } catch (error) {
-        // No water refers to it; a file that is left over does no harm.
-        this.uiLog.warn('Photo not stored could not be deleted', error);
-      }
+      await this.uiImage.deletePhoto(water, path);
     }
     return false;
   }
 
   /** "Delete “Tap”?" (V4 B2): its N brews keep their values without it. */
-  private askDelete(name: string, brews: number): Promise<DeleteChoice> {
+  private askDelete(
+    water: DeepReadonly<IWater>,
+    brews: number,
+  ): Promise<DeleteChoice> {
     return DeleteSheetComponent.ask(
       this.modalController,
       this.translate,
@@ -185,7 +180,8 @@ export class WaterMenu {
         deletePlural: 'WATER_DELETE_SHEET_DELETE',
         titlePlural: 'WATER_DELETE_SHEET_TITLE',
         textPlural: 'WATER_DELETE_SHEET_TEXT',
-        params: { name },
+        params: { name: water.name },
+        archived: water.finished,
       },
     );
   }

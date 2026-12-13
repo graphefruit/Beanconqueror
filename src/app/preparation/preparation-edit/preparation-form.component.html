@@ -98,6 +98,17 @@
           <ng-container *ngTemplateOutlet="chevron" />
         </button>
       </ion-item>
+      <!-- The page of accessories, with its search from 9 on; the chips have "Manage" in their head. -->
+      @if (mode() === 'edit') {
+        <ion-item>
+          <button type="button" class="navrow" id="preparation-form-tools-manage" (click)="manageTools()">
+            <span class="tt">
+              <span class="label">{{ 'PREPARATION_FORM_TOOLS_MANAGE_SAY' | translate }}</span>
+            </span>
+            <ng-container *ngTemplateOutlet="chevron" />
+          </button>
+        </ion-item>
+      }
     </ion-list>
   } @else {
     <div class="tools">
@@ -235,12 +246,15 @@
         class="navrow"
         id="preparation-form-style"
         aria-haspopup="dialog"
-        [attr.aria-label]="('PREPARATION_FORM_STYLE' | translate) + ', ' + styleName()"
+        [attr.aria-label]="styleLabel()"
         (click)="chooseStyle()"
       >
         <span class="tt" aria-hidden="true">
-          <span class="label">{{ 'PREPARATION_FORM_STYLE' | translate }}</span>
+          <span class="label">{{ 'PREPARATION_TYPE_STYLE' | translate }}</span>
           <span class="value">{{ styleName() }}</span>
+          @if (styleScale()) {
+            <span class="meta">{{ 'SCALE_ROLE.PREP_SCALE' | translate: { name: styleScale() } }}</span>
+          }
         </span>
         <ng-container *ngTemplateOutlet="chevron" />
       </button>

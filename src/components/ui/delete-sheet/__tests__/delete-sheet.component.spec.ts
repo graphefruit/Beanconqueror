@@ -1,14 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { DeleteSheetComponent } from '../delete-sheet.component';
 
 describe('DeleteSheetComponent', () => {
   it('names the brews and closes with the answer chosen', async () => {
-    TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-    });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       DELETE_SHEET_TITLE_OTHER: 'Wird in {{count}} Brühungen verwendet',
@@ -66,9 +64,7 @@ describe('DeleteSheetComponent', () => {
   });
 
   it('takes its own title and text with the name of what is deleted', async () => {
-    TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-    });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       TOOL_TITLE_OTHER: '{{name}} löschen?',
@@ -95,5 +91,55 @@ describe('DeleteSheetComponent', () => {
     expect(element.querySelectorAll('ion-button')[1].textContent.trim()).toBe(
       'Aus 1270 Brühungen entfernen',
     );
+  });
+
+  it('offers "Cancel" as its last answer only where asked, which closes without one', async () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(DeleteSheetComponent);
+    fixture.componentRef.setInput('brews', 2);
+    fixture.componentRef.setInput('deletePlural', 'VESSEL_DELETE');
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('ion-button.cancel')).toBeNull();
+
+    fixture.componentRef.setInput('cancel', true);
+    fixture.detectChanges();
+    // In ink, not in the red of "Delete": no second danger.
+    const styles = (
+      DeleteSheetComponent as unknown as { ɵcmp: { styles: string[] } }
+    ).ɵcmp.styles.join('');
+    expect(styles).toMatch(
+      /\.answers[^{]*ion-button\.cancel[^{]*\{\s*--(%NS%)?color:\s*var\(--(%NS%)?bq-text-primary\)/,
+    );
+    const modal = document.createElement('ion-modal');
+    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    (modal as unknown as { dismiss: typeof dismiss }).dismiss = dismiss;
+    modal.appendChild(element);
+    const buttons = [...element.querySelectorAll<HTMLElement>('ion-button')];
+
+    expect(buttons.map((button) => button.textContent.trim())).toEqual([
+      'DELETE_SHEET_ARCHIVE',
+      'VESSEL_DELETE_OTHER',
+      'CANCEL',
+    ]);
+    buttons[2].click();
+    await fixture.whenStable();
+    expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+  });
+
+  it('offers no archiving for an entry in the archive, but "Cancel"', async () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(DeleteSheetComponent);
+    fixture.componentRef.setInput('brews', 2);
+    fixture.componentRef.setInput('deletePlural', 'WATER_DELETE');
+    fixture.componentRef.setInput('archived', true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(
+      [...element.querySelectorAll<HTMLElement>('ion-button')].map((button) =>
+        button.textContent.trim(),
+      ),
+    ).toEqual(['WATER_DELETE_OTHER', 'CANCEL']);
   });
 });

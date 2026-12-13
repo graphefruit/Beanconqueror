@@ -89,6 +89,21 @@
             </ion-label>
           </ion-item>
         }
+        @if (vesselsVisible()) {
+          <ion-item rowLink="/home/profile/vessels" detail="true">
+            <span class="bq-iconcircle" slot="start" aria-hidden="true">
+              <ion-icon aria-hidden="true" name="beanconqueror-cup" />
+            </span>
+            <ion-label>
+              {{ "VESSEL.NAV" | translate }}
+              @if (vessels(); as line) {
+                <p>{{ line.key | translate: line.params }}</p>
+              } @else {
+                <p>{{ "PROFILE_NONE_ADDED_YET" | translate }}</p>
+              }
+            </ion-label>
+          </ion-item>
+        }
         @for (entry of roasting(); track entry.link) {
           <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: entry }" />
         }

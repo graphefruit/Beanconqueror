@@ -2,8 +2,10 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
+import { defineCustomElement as defineRadioGroup } from '@ionic/core/components/ion-radio-group.js';
+import { defineCustomElement as defineRadio } from '@ionic/core/components/ion-radio.js';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { Mill } from '../../../../classes/mill/mill';
@@ -12,6 +14,7 @@ import { IMill } from '../../../../interfaces/mill/iMill';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { HITS_ANNOUNCE_DELAY_MS } from '../../../../services/a11y/announce-hits';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { UIMillHelper } from '../../../../services/uiMillHelper';
 import {
   BrewUsageStore,
   EquipmentUsage,
@@ -36,6 +39,7 @@ describe('MillModalSelectComponent', () => {
   let dismiss: jasmine.Spy;
   let announce: jasmine.Spy;
   let storedBrews: unknown[];
+  let addMill: jasmine.Spy;
 
   beforeEach(() => {
     // Stored in this order, which is not the order by name.
@@ -45,9 +49,11 @@ describe('MillModalSelectComponent', () => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     announce = jasmine.createSpy('announce');
     storedBrews = [];
+    addMill = jasmine.createSpy('addMill').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [MillModalSelectComponent, TranslateModule.forRoot()],
+      imports: [MillModalSelectComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
         { provide: MillStore, useValue: { entries } },
@@ -57,6 +63,7 @@ describe('MillModalSelectComponent', () => {
         },
         { provide: SettingsStore, useValue: { settings } },
         { provide: Announcer, useValue: { announce } },
+        { provide: UIMillHelper, useValue: { addMill } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -86,12 +93,13 @@ describe('MillModalSelectComponent', () => {
       label.textContent?.trim(),
     );
 
-  it('lists the current grinders by use with their last use, following the store', async () => {
+  it('lists the current grinders by use, each with one line of kind, scale and brews, following the store (V4 K10 frame 16)', async () => {
     byMill.set(
       new Map([
         [
           'hand',
           {
+            brews: 84,
             lastBrew: {
               config: { unix_timestamp: 1772280000 },
               grind_size: '14',
@@ -109,16 +117,64 @@ describe('MillModalSelectComponent', () => {
       line.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(texts).toEqual([
-      'Last used: 28.02.2026',
-      'Last grind setting: 14',
-      'Last used: -',
-      'Last grind setting: -',
+      `${en.MILL_SCALE_KIND_TEXT} · 84 brews`,
+      en.MILL_SCALE_KIND_TEXT,
     ]);
     expect(fixture.componentInstance.radioSelection()).toBe('hand');
 
     entries.set([mill('Zassenhaus'), mill('Hand'), mill('Comandante')]);
     await fixture.whenStable();
     expect(labels(element)).toEqual(['Hand', 'Comandante', 'Zassenhaus']);
+  });
+
+  it('offers a new grinder first and chooses it once it is saved (V4 K10 frame 16)', async () => {
+    const fixture = await render({ selectedValues: ['hand'] });
+    const element = fixture.nativeElement as HTMLElement;
+    const row = element.querySelector<HTMLElement>('ion-item.new');
+    expect(row.textContent.trim()).toBe(en.MILL_FORM_NEW);
+    addMill.and.callFake(() => {
+      entries.update((all) => [...all, mill('Kinu')]);
+      return Promise.resolve();
+    });
+
+    row.click();
+    await fixture.whenStable();
+
+    expect(addMill).toHaveBeenCalledTimes(1);
+    expect(dismiss).toHaveBeenCalledOnceWith(
+      { selected_values: ['kinu'], selected_text: 'Kinu' },
+      undefined,
+      'mill-modal-select',
+    );
+  });
+
+  it('chooses nothing when the new grinder is not saved', async () => {
+    const fixture = await render({ selectedValues: ['hand'] });
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('ion-item.new')
+      .click();
+    await fixture.whenStable();
+
+    expect(addMill).toHaveBeenCalledTimes(1);
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it('ticks a new grinder among several', async () => {
+    const fixture = await render({ multiple: true, selectedValues: ['hand'] });
+    addMill.and.callFake(() => {
+      entries.update((all) => [...all, mill('Kinu')]);
+      return Promise.resolve();
+    });
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('ion-item.new')
+      .click();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.multipleSelection()).toEqual({
+      hand: true,
+      kinu: true,
+    });
+    expect(dismiss).not.toHaveBeenCalled();
   });
 
   it('offers the grinders last used with the method on top, under titles (V4 K10 frame 16)', async () => {
@@ -176,6 +232,29 @@ describe('MillModalSelectComponent', () => {
     );
   });
 
+  it('chooses the focused row with Enter or Space, though the row holds the focus', async () => {
+    for (const key of ['Enter', ' ']) {
+      dismiss.calls.reset();
+      const fixture = await render({});
+      const rows = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          'ion-radio-group ion-item',
+        ),
+      ];
+
+      rows[1].dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true }),
+      );
+      await fixture.whenStable();
+
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        { selected_values: ['zassenhaus'], selected_text: 'Zassenhaus' },
+        undefined,
+        MillModalSelectComponent.COMPONENT_ID,
+      );
+    }
+  });
+
   it('searches from 9 grinders on', async () => {
     entries.set(
       Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)).concat(
@@ -201,6 +280,60 @@ describe('MillModalSelectComponent', () => {
     );
     await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
     expect(announce).toHaveBeenCalledWith('No grinder matches “kinu”.');
+  });
+
+  it('names the search for a screen reader after what it searches', async () => {
+    entries.set(Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)));
+    const fixture = await render({});
+    const search = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-searchbar',
+    );
+    // Where Ionic has not rendered its field into the searchbar, by hand.
+    if (!search?.querySelector('input.searchbar-input')) {
+      const field = document.createElement('input');
+      field.className = 'searchbar-input';
+      search?.append(field);
+    }
+    await fixture.whenStable();
+
+    expect(
+      search
+        ?.querySelector('input.searchbar-input')
+        ?.getAttribute('aria-label'),
+    ).toBe(en.MILL_SEARCH);
+  });
+
+  it('keeps a row in the tab order when the search hides the chosen one', async () => {
+    defineRadioGroup();
+    defineRadio();
+    entries.set(
+      Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)).concat(
+        mill('Comandante'),
+        mill('Commandeur'),
+      ),
+    );
+    const fixture = await render({ selectedValues: ['niche 3'] });
+    const element = fixture.nativeElement as HTMLElement;
+    const tabbed = async () => {
+      await fixture.whenStable();
+      const radios = [
+        ...element.querySelectorAll<HTMLIonRadioElement>('ion-radio'),
+      ];
+      // Ionic renders its radios a frame or two later.
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+      return radios
+        .filter((radio) => radio.getAttribute('tabindex') === '0')
+        .map((radio) => radio.value as string);
+    };
+    expect(await tabbed()).toEqual(['niche 3']);
+
+    fixture.componentInstance.query.set('com');
+    expect(await tabbed()).toEqual(['comandante']);
+
+    fixture.componentInstance.query.set('comm');
+    expect(await tabbed()).toEqual(['commandeur']);
   });
 
   it('brings the chosen row into sight when the sheet has opened (V5 6.15)', async () => {
@@ -250,6 +383,25 @@ describe('MillModalSelectComponent', () => {
         title.textContent?.trim(),
       ),
     ).toEqual(['All', 'Archive']);
+  });
+
+  it('never offers a grinder merged into another, not even in the archive', async () => {
+    entries.set([
+      {
+        ...mill('Hand'),
+        burrs: [
+          {
+            config: { uuid: 'old', unix_timestamp: 1 },
+            name: 'Old',
+            archived: false,
+          },
+        ],
+      },
+      mill('Old', true),
+    ]);
+
+    const fixture = await render({ multiple: true, showFinished: true });
+    expect(labels(fixture.nativeElement as HTMLElement)).toEqual(['Hand']);
   });
 
   it('chooses one grinder by its uuid and name', async () => {
@@ -356,6 +508,28 @@ describe('MillModalSelectComponent', () => {
       ]);
       expect(element.querySelectorAll('ion-radio').length).toBe(3);
       expect(element.textContent).toContain('14');
+    });
+
+    it('shows the last grind size of burrs in the language of the app', async () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('de', en);
+      translate.use('de');
+      const entry = JSON.parse(JSON.stringify(df64())) as IMill;
+      entry.grind_scale = { kind: 'number', step: 0.1, min: 0, max: 10 };
+      entries.set([freezeInDev(entry)]);
+      storedBrews = [
+        {
+          config: { uuid: 'b1', unix_timestamp: 5 },
+          mill: 'df64',
+          grind_size: '2.8',
+        },
+      ];
+      const fixture = await render({ withBurrs: true });
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('ion-radio p')?.textContent).toContain(
+        '2,8',
+      );
     });
 
     it('starts on the burrs of the brew, else on the installed ones', async () => {

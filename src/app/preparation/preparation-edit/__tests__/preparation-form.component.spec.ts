@@ -7,9 +7,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { IonModalToken, ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
+import { BluetoothTypes } from '../../../../classes/devices/types';
 import { Settings } from '../../../../classes/settings/settings';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
 import { ChoiceMultiSheetComponent } from '../../../../components/ui/choice-multi-sheet/choice-multi-sheet.component';
@@ -127,8 +128,8 @@ describe('PreparationFormComponent', () => {
       }),
     ]);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: ModalController, useValue: { create } },
         {
           provide: IonModalToken,
@@ -146,7 +147,10 @@ describe('PreparationFormComponent', () => {
         },
         { provide: BrewUsageStore, useValue: { storedBrewsOf } },
         { provide: UIPreparationHelper, useValue: helper },
-        { provide: UIImage, useValue: {} },
+        {
+          provide: UIImage,
+          useValue: { deleteAddedPhotos: () => Promise.resolve() },
+        },
         { provide: UIToast, useValue: {} },
         { provide: UIAlert, useValue: {} },
         { provide: RequiredFields, useValue: {} },
@@ -400,6 +404,48 @@ describe('PreparationFormComponent', () => {
       expect(form().draft().style_type).toBe(PREPARATION_STYLE_TYPE.ESPRESSO);
     });
 
+    it('names the scale of the style under it only with two scales set up', () => {
+      const scale = (id: string, name: string) => ({
+        kind: BluetoothTypes.SCALE as const,
+        type: 'DECENT',
+        id,
+        name,
+        label: '',
+        last_connected: 0,
+        platform: '' as const,
+      });
+      settings.scale_id = 'E';
+      settings.known_bluetooth_devices = [
+        scale('E', 'Bookoo Themis'),
+        scale('F', 'Acaia Pearl S'),
+      ];
+      show({ type: PREPARATION_TYPES.CUSTOM_PREPARATION });
+      const style = () => element().querySelector('#preparation-form-style');
+      // One scale: as before.
+      expect(style()?.getAttribute('aria-label')).toBe(
+        'Preparation style, Espresso',
+      );
+
+      settings.scale_setups = [
+        { id: 'E', role: 'espresso' },
+        { id: 'F', role: 'all' },
+      ];
+      show({ type: PREPARATION_TYPES.CUSTOM_PREPARATION });
+
+      // The own method starts as an espresso, so it takes the scale for espresso.
+      // One word for the field everywhere; spoken without the colon.
+      expect(style()?.getAttribute('aria-label')).toBe(
+        'Preparation style, Espresso, Scale Bookoo Themis',
+      );
+      expect(style()?.querySelector('.label')?.textContent).toBe(
+        'Preparation style',
+      );
+      // A quiet second line below the value.
+      expect(style()?.querySelector('.meta')?.textContent).toBe(
+        'Scale: Bookoo Themis',
+      );
+    });
+
     it('shows the drawing of the type, the photo of a machine in its place', async () => {
       show({ type: PREPARATION_TYPES.V60 });
       const picture = () => [
@@ -429,7 +475,12 @@ describe('PreparationFormComponent', () => {
       sheetAnswers(PREPARATION_STYLE_TYPE.FULL_IMMERSION);
       await click('#preparation-form-style');
       expect(create.calls.mostRecent().args[0]).toEqual(
-        jasmine.objectContaining({ component: ChoiceSheetComponent }),
+        jasmine.objectContaining({
+          component: ChoiceSheetComponent,
+          componentProps: jasmine.objectContaining({
+            title: 'Preparation style',
+          }),
+        }),
       );
 
       sheetAnswers(PREPARATION_TYPES.PORTAFILTER);
@@ -518,6 +569,35 @@ describe('PreparationFormComponent', () => {
       expect(document.activeElement?.id).toBe('preparation-form-tools');
     });
 
+    it('offers the page of accessories also from 7 accessories on, below their row', async () => {
+      entries.update(([v60, ...rest]) => [
+        {
+          ...v60,
+          tools: ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) =>
+            tool(name, `many-${name}`),
+          ),
+        },
+        ...rest,
+      ]);
+      show({ preparation: entries()[0] });
+      create.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({}),
+      });
+
+      expect(
+        element().querySelector('.tools-row #preparation-form-tools'),
+      ).not.toBeNull();
+      await click('.tools-row #preparation-form-tools-manage');
+
+      expect(create.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({
+          component: PreparationToolsComponent,
+          componentProps: { uuid: 'v60' },
+        }),
+      );
+    });
+
     it('takes over what the page of accessories stored', async () => {
       show({ preparation: entries()[0] });
       create.and.resolveTo({
@@ -554,6 +634,7 @@ describe('PreparationFormComponent', () => {
     Object.assign(TestBed.inject(PreparationCommands), { edit });
     Object.assign(TestBed.inject(UIImage), {
       deleteRemovedPhotos: () => Promise.resolve(),
+      deleteAddedPhotos: () => Promise.resolve(),
     });
     Object.assign(TestBed.inject(UIToast), {
       showInfoToast: () => Promise.resolve(),
@@ -581,7 +662,7 @@ describe('PreparationFormComponent', () => {
       show({ copyOf: entries()[2] });
 
       expect(text('.intro')).toBe(
-        'Copy of Espresso Sanremo with type, style, accessories and fields. There was no note.',
+        'Copy of Espresso Sanremo with type, preparation style, accessories and fields. There was no note.',
       );
       expect(form().draft().name).toBe('Copy of Espresso Sanremo');
       expect(text('.machine-note')).toBe(
@@ -597,7 +678,7 @@ describe('PreparationFormComponent', () => {
       show({ copyOf: entries()[0] });
 
       expect(text('.intro')).toBe(
-        'Copy of V60 02 with type, style, accessories, fields and note.',
+        'Copy of V60 02 with type, preparation style, accessories, fields and note.',
       );
       expect(element().querySelector('.machine-note')).toBeNull();
     });

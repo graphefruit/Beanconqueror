@@ -418,4 +418,22 @@ describe('FlowSeriesBuffer', () => {
       expect(lowerBound(t, 9)).toBe(4);
     });
   });
+
+  it('keeps the timer pauses of a saved brew until it is cleared', () => {
+    const buffer = new FlowSeriesBuffer();
+    const flow = importedFlow();
+    flow.pauses = [{ start: 0.5, duration: 3 }];
+    buffer.load(flow);
+    expect(buffer.pauses).toEqual([{ start: 0.5, duration: 3 }]);
+
+    buffer.load(importedFlow());
+    expect(buffer.pauses).toEqual([]);
+
+    const version = buffer.version;
+    buffer.addPause({ start: 2, duration: 1 });
+    expect(buffer.pauses).toEqual([{ start: 2, duration: 1 }]);
+    expect(buffer.version).toBeGreaterThan(version);
+    buffer.clear();
+    expect(buffer.pauses).toEqual([]);
+  });
 });

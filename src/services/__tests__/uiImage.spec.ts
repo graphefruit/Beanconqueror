@@ -11,11 +11,22 @@ import {
   createMockUIFileHelper,
   createMockUILog,
 } from '../../test-utils';
+import { PHOTO_REFERENCES } from '../attachmentManifest/photo-references';
 import { UIAlert } from '../uiAlert';
 import { UIFileHelper } from '../uiFileHelper';
 import { UIImage } from '../uiImage';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
+
+/** Files a stored entry refers to. */
+let referenced: Set<string>;
+const manifest = {
+  isReferenced: (path: string) => referenced.has(path),
+};
+
+beforeEach(() => {
+  referenced = new Set();
+});
 
 describe('UIImage photos removed in a form', () => {
   let uiImage: UIImage;
@@ -26,6 +37,7 @@ describe('UIImage photos removed in a form', () => {
     uiFileHelper.deleteInternalFile.and.resolveTo();
     TestBed.configureTestingModule({
       providers: [
+        { provide: PHOTO_REFERENCES, useValue: manifest },
         { provide: UIFileHelper, useValue: uiFileHelper },
         { provide: AlertController, useValue: {} },
         { provide: ModalController, useValue: {} },
@@ -78,6 +90,16 @@ describe('UIImage photos removed in a form', () => {
     expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
   });
 
+  it('keeps the file of a photo another stored entry still shows', async () => {
+    const entry = { attachments: [] as string[] };
+    uiImage.removePhotoOnSave(entry, 'a.jpg');
+    referenced.add('a.jpg');
+
+    await uiImage.deleteRemovedPhotos(entry);
+
+    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+  });
+
   it('goes on with the next file when one cannot be deleted', async () => {
     const entry = { attachments: [] as string[] };
     uiImage.removePhotoOnSave(entry, 'a.jpg');
@@ -94,6 +116,117 @@ describe('UIImage photos removed in a form', () => {
   });
 });
 
+describe('UIImage photos added in a form', () => {
+  let uiImage: UIImage;
+  let uiFileHelper: ReturnType<typeof createMockUIFileHelper>;
+  let uiLog: ReturnType<typeof createMockUILog>;
+
+  beforeEach(() => {
+    uiFileHelper = createMockUIFileHelper();
+    uiFileHelper.deleteInternalFile.and.resolveTo();
+    uiLog = createMockUILog();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: PHOTO_REFERENCES, useValue: manifest },
+        { provide: UIFileHelper, useValue: uiFileHelper },
+        { provide: AlertController, useValue: {} },
+        { provide: ModalController, useValue: {} },
+        { provide: Platform, useValue: {} },
+        { provide: TranslateService, useValue: {} },
+        { provide: UIAlert, useValue: {} },
+        { provide: UILog, useValue: uiLog },
+        { provide: UISettingsStorage, useValue: {} },
+      ],
+    });
+    uiImage = TestBed.inject(UIImage);
+  });
+
+  it('deletes their files when the form is left without saving, and only once', async () => {
+    const entry = { attachments: ['a.jpg', 'new.jpg', 'other.jpg'] };
+    uiImage.photoAdded(entry, 'new.jpg');
+    uiImage.photoAdded(entry, 'other.jpg');
+    uiImage.photoAdded({ attachments: [] }, 'elsewhere.jpg');
+
+    expect(uiImage.wasAdded(entry, 'new.jpg')).toBeTrue();
+    expect(uiImage.wasAdded(entry, 'a.jpg')).toBeFalse();
+
+    await uiImage.deleteAddedPhotos(entry);
+    await uiImage.deleteAddedPhotos(entry);
+
+    expect(uiFileHelper.deleteInternalFile.calls.allArgs()).toEqual([
+      ['new.jpg'],
+      ['other.jpg'],
+    ]);
+    expect(uiImage.wasAdded(entry, 'new.jpg')).toBeFalse();
+  });
+
+  it('never deletes the file of a photo a stored entry refers to', async () => {
+    const entry = { attachments: ['new.jpg'] };
+    uiImage.photoAdded(entry, 'new.jpg');
+    // Stored meanwhile, e.g. by an automatic save.
+    referenced.add('new.jpg');
+
+    await uiImage.deleteAddedPhotos(entry);
+
+    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+  });
+
+  it('keeps their files once the entry was saved', async () => {
+    const entry = { attachments: ['new.jpg'] };
+    uiImage.photoAdded(entry, 'new.jpg');
+
+    await uiImage.deleteRemovedPhotos(entry);
+    await uiImage.deleteAddedPhotos(entry);
+
+    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+  });
+
+  it('deletes a photo taken off in the form once, not again on leaving', async () => {
+    const entry = { attachments: [] as string[] };
+    uiImage.photoAdded(entry, 'new.jpg');
+
+    await uiImage.deletePhoto(entry, 'new.jpg');
+    await uiImage.deleteAddedPhotos(entry);
+
+    expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledOnceWith('new.jpg');
+  });
+
+  it('deletes nothing without the stored entries to look at', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: UIFileHelper, useValue: uiFileHelper },
+        { provide: AlertController, useValue: {} },
+        { provide: ModalController, useValue: {} },
+        { provide: Platform, useValue: {} },
+        { provide: TranslateService, useValue: {} },
+        { provide: UIAlert, useValue: {} },
+        { provide: UILog, useValue: uiLog },
+        { provide: UISettingsStorage, useValue: {} },
+      ],
+    });
+    const alone = TestBed.inject(UIImage);
+    const entry = { attachments: [] as string[] };
+    alone.photoAdded(entry, 'new.jpg');
+
+    await alone.deleteAddedPhotos(entry);
+
+    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+  });
+
+  it('logs a file that cannot be deleted or checked, and resolves', async () => {
+    const entry = { attachments: [] as string[] };
+    uiFileHelper.deleteInternalFile.and.rejectWith(new Error('no file'));
+
+    await expectAsync(uiImage.deletePhoto(entry, 'a.jpg')).toBeResolved();
+    spyOn(manifest, 'isReferenced').and.throwError('not loaded');
+    await expectAsync(uiImage.deletePhoto(entry, 'b.jpg')).toBeResolved();
+
+    expect(uiLog.warn).toHaveBeenCalledTimes(2);
+    expect(uiFileHelper.deleteInternalFile).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('UIImage telling why a photo was not added', () => {
   let uiImage: UIImage;
   let uiAlert: jasmine.SpyObj<any>;
@@ -106,6 +239,7 @@ describe('UIImage telling why a photo was not added', () => {
     });
     TestBed.configureTestingModule({
       providers: [
+        { provide: PHOTO_REFERENCES, useValue: manifest },
         { provide: UIFileHelper, useValue: createMockUIFileHelper() },
         { provide: AlertController, useValue: {} },
         { provide: ModalController, useValue: {} },
@@ -189,6 +323,7 @@ describe('UIImage choosing a photo', () => {
     });
     TestBed.configureTestingModule({
       providers: [
+        { provide: PHOTO_REFERENCES, useValue: manifest },
         { provide: UIFileHelper, useValue: createMockUIFileHelper() },
         { provide: AlertController, useValue: {} },
         { provide: ModalController, useValue: {} },
@@ -239,6 +374,7 @@ describe('UIImage choosing a photo on iOS', () => {
     });
     TestBed.configureTestingModule({
       providers: [
+        { provide: PHOTO_REFERENCES, useValue: manifest },
         { provide: UIFileHelper, useValue: uiFileHelper },
         { provide: AlertController, useValue: {} },
         { provide: ModalController, useValue: {} },
@@ -312,6 +448,7 @@ describe('UIImage opening a photo of a form', () => {
     create = jasmine.createSpy('create').and.resolveTo(modal);
     TestBed.configureTestingModule({
       providers: [
+        { provide: PHOTO_REFERENCES, useValue: manifest },
         { provide: UIFileHelper, useValue: createMockUIFileHelper() },
         { provide: AlertController, useValue: {} },
         { provide: ModalController, useValue: { create } },

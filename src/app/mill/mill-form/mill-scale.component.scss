@@ -41,6 +41,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--bq-space-3);
+  container-type: inline-size;
+}
+
+// The kinds in one line where they fit (tablet), else three over two, so
+// no chip stands alone in a line; at a large text size they wrap freely.
+@container (min-width: 16rem) and (max-width: 24rem) {
+  .kinds {
+    --bq-chip-group-break: block;
+  }
 }
 
 // The settings of each kind take the same room, so the preview below does
@@ -50,6 +59,11 @@
   flex-direction: column;
   gap: var(--bq-space-1);
   min-block-size: 7rem;
+
+  // Free text has only its note; the room of the settings would stay empty.
+  &.free {
+    min-block-size: 0;
+  }
 }
 
 .note {
@@ -60,37 +74,28 @@
 }
 
 .fit {
-  font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+
+  p {
+    margin: 0;
+  }
+
+  .count {
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .examples {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
 }
 
 // "Show n brews" below the count, on the gutter like its card.
 .unfit {
   margin-inline: var(--bq-gutter);
-}
-
-// A quiet text button; µm opens indented below it, never among the main
-// kinds (V4 K10 frame 7c).
-.more {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--bq-space-1);
-  min-height: var(--bq-touch-target);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--bq-text-accent);
-  font: inherit;
-  font-size: var(--bq-type-caption);
-  font-weight: 600;
-  cursor: pointer;
-
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-  }
-}
-
-.more-kinds {
-  display: block;
-  padding-inline-start: var(--bq-space-4);
 }

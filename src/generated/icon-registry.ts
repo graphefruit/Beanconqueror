@@ -55,10 +55,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-brew-rating-full.svg',
   },
   {
-    name: 'beanconqueror-brew-ratio',
-    path: 'beanconqueror-brew-ratio.svg',
-  },
-  {
     name: 'beanconqueror-brew',
     path: 'beanconqueror-brew.svg',
   },
@@ -253,10 +249,6 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-pause',
     path: 'beanconqueror-pause.svg',
-  },
-  {
-    name: 'beanconqueror-percentage',
-    path: 'beanconqueror-percentage.svg',
   },
   {
     name: 'beanconqueror-person',

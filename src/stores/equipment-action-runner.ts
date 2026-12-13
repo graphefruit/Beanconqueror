@@ -22,7 +22,7 @@ export interface UndoTexts {
   readonly deleted: string;
 }
 
-/** How one deletion of an entry with brews hanging on it runs. */
+/** How one deletion of an entry, with or without brews, runs. */
 export interface EquipmentDeletion {
   /** The brews hanging on the entry now. */
   readonly brews: () => number;
@@ -63,7 +63,8 @@ export abstract class EquipmentActionRunner {
   public readonly hidden = this.hiding.asReadonly();
 
   protected abstract readonly commands: ArchiveCommands;
-  protected abstract readonly tracking: EquipmentTracking;
+  /** None for a kind that is not tracked. */
+  protected abstract readonly tracking: EquipmentTracking | undefined;
   protected abstract readonly undoTexts: UndoTexts;
   /**
    * The filters may name the entry, which the lists no longer offer, once it
@@ -99,8 +100,9 @@ export abstract class EquipmentActionRunner {
   }
 
   /**
-   * Deletes the entry once Undo is gone; with brews only after `ask` and a
-   * backup of all data (`deleteWithUndo`).
+   * Deletes the entry once Undo is gone: without brews after the plain
+   * question, with brews only after `ask` and a backup of all data
+   * (`deleteWithUndo`).
    */
   protected remove(
     entry: EquipmentRef,
@@ -109,6 +111,8 @@ export abstract class EquipmentActionRunner {
     const brews = deletion.brews();
     return deleteWithUndo(
       {
+        showConfirm: (key, title, translate, params) =>
+          this.alert.showConfirm(key, title, translate, params),
         showMessage: (key, title, ok, translate) =>
           this.alert.showMessage(key, title, ok, translate),
         withLoadingSpinner: (action, message) =>
@@ -117,6 +121,7 @@ export abstract class EquipmentActionRunner {
       },
       {
         dependents: brews,
+        name: entry.name,
         dependentsNow: deletion.brews,
         ask: () => deletion.ask(brews),
         archiveInstead: async () => {
@@ -157,6 +162,9 @@ export abstract class EquipmentActionRunner {
   }
 
   private track(action: 'ARCHIVE' | 'DELETE'): void {
+    if (!this.tracking) {
+      return;
+    }
     this.analytics.trackEvent(
       this.tracking.TITLE,
       this.tracking.ACTIONS[action],

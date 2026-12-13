@@ -15,6 +15,8 @@ $text-secondary-light: #4a382c;
 $text-accent-light: #9e2d45;
 // #EA495B misses AA on dark cards (4.2:1); #FF7A88 reaches 6.3:1.
 $text-accent-dark: #ff7a88;
+// A warning that is no error on the dark page (amber).
+$warn-dark: #f2b866;
 
 @mixin light {
   --bq-surface-page: #{$cream-200};

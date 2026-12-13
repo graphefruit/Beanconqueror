@@ -51,6 +51,8 @@ const SCREENS: {
       '/home/profile/water',
       '/home/profile/graph',
       '/home/profile/statistic',
+      '/home/profile/statistic/beans',
+      '/home/profile/statistic/beans/customize',
     ],
   },
   {
@@ -99,6 +101,7 @@ const SCREENS: {
     routes: [
       '/roasting-section/dashboard',
       '/roasting-section/roasting-machine',
+      '/helper',
       '/helper/brew-ratio',
       '/helper/water-hardness',
       '/baristamode/barista',

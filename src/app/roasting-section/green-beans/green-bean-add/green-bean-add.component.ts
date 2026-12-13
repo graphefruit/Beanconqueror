@@ -38,6 +38,7 @@ import { RequiredFields } from '../../../../services/a11y/required-fields.servic
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
+import { UIImage } from '../../../../services/uiImage';
 import { UIToast } from '../../../../services/uiToast';
 import { hasBeanName } from '../../../../stores/beans/bean-form-rules';
 import { DeepReadonly } from '../../../../stores/core/read-only';
@@ -78,6 +79,7 @@ export class GreenBeanAddComponent {
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
+  private readonly uiImage = inject(UIImage);
   private readonly uiAnalytics = inject(UIAnalytics);
 
   public static readonly COMPONENT_ID = 'green-bean-add';
@@ -132,6 +134,8 @@ export class GreenBeanAddComponent {
   }
 
   public dismiss(): void {
+    // Also after saving: a stored entry keeps the files it refers to.
+    void this.uiImage.deleteAddedPhotos(this.data);
     void this.modalController.dismiss(
       {
         dismissed: true,

@@ -39,7 +39,7 @@ function method(
   } as IPreparation;
 }
 
-const none = (): boolean => false;
+const none = (): string => '';
 
 describe('device rules', () => {
   describe('deviceConnection', () => {
@@ -140,17 +140,63 @@ describe('device rules', () => {
       const overview = devicesOverview(
         settings({ scale_id: 'S1', pressure_id: 'P1' }),
         [],
-        (kind) => kind === BluetoothTypes.SCALE,
+        (kind) => (kind === BluetoothTypes.SCALE ? 'S1' : ''),
       );
 
       expect(
-        overview.bluetooth.map((row) => [row.kind, row.connection]),
+        overview.bluetooth.map((row) => [row.kind, row.connection, row.count]),
       ).toEqual([
-        [BluetoothTypes.SCALE, 'connected'],
-        [BluetoothTypes.PRESSURE, 'saved'],
-        [BluetoothTypes.TEMPERATURE, 'none'],
-        [BluetoothTypes.TDS, 'none'],
+        [BluetoothTypes.SCALE, 'connected', 1],
+        [BluetoothTypes.PRESSURE, 'saved', 1],
+        [BluetoothTypes.TEMPERATURE, 'none', 0],
+        [BluetoothTypes.TDS, 'none', 0],
       ]);
+    });
+
+    describe('with two scales', () => {
+      const scale = (id: string, name: string) => ({
+        kind: BluetoothTypes.SCALE as KnownDeviceKind,
+        type: ScaleType.LUNAR,
+        id,
+        name,
+        label: '',
+        last_connected: 1,
+        platform: '' as const,
+      });
+      const two = settings({
+        scale_id: 'S1',
+        scale_type: ScaleType.LUNAR,
+        scale_setups: [
+          { id: 'S1', role: 'all' },
+          { id: 'S2', role: 'espresso' },
+        ],
+        known_bluetooth_devices: [
+          scale('S1', 'LUNAR-1'),
+          scale('S2', 'LUNAR-2'),
+        ],
+      });
+      const scaleRow = (connectedId: string) =>
+        devicesOverview(two, [], (kind) =>
+          kind === BluetoothTypes.SCALE ? connectedId : '',
+        ).bluetooth[0];
+
+      it('names the connected scale, not the one for everything, and counts both', () => {
+        expect(scaleRow('s2')).toEqual({
+          kind: BluetoothTypes.SCALE,
+          connection: 'connected',
+          name: 'LUNAR-2',
+          count: 2,
+        });
+      });
+
+      it('names the scale for everything while none is connected', () => {
+        expect(scaleRow('')).toEqual({
+          kind: BluetoothTypes.SCALE,
+          connection: 'saved',
+          name: 'LUNAR-1',
+          count: 2,
+        });
+      });
     });
 
     it('lists the machines of the methods in use, the Move 2 as Bluetooth', () => {
@@ -220,7 +266,7 @@ describe('device rules', () => {
         bluetooth_command_delay: 400,
         bluetooth_scale_tare_on_brew: false,
         scale_id: 'S1',
-        scale_log: true,
+        bluetooth_log: true,
         bluetooth_scale_maximize_on_start_timer: true,
         bluetooth_ignore_anomaly_values: true,
       });
@@ -237,7 +283,7 @@ describe('device rules', () => {
       expect(undo.bluetooth_scale_tare_on_brew).toBeFalse();
       for (const kept of [
         'scale_id',
-        'scale_log',
+        'bluetooth_log',
         'known_bluetooth_devices',
         'bluetooth_scale_maximize_on_start_timer',
         'bluetooth_ignore_anomaly_values',
@@ -247,6 +293,37 @@ describe('device rules', () => {
           .withContext(kept)
           .toBeFalse();
       }
+    });
+
+    it('sets the values of each scale back too, its role stays', () => {
+      const current = settings({
+        scale_id: 'S1',
+        scale_setups: [
+          { id: 'S1', role: 'all' },
+          {
+            id: 'S2',
+            role: 'espresso',
+            command_delay: 300,
+            stay_connected: true,
+          },
+        ],
+      });
+
+      const { reset, undo, changed } = deviceReset(
+        current,
+        BluetoothTypes.SCALE,
+      );
+
+      expect(changed).toBe(2);
+      expect(reset.scale_setups).toEqual([
+        { id: 'S1', role: 'all' },
+        { id: 'S2', role: 'espresso' },
+      ]);
+      expect(undo.scale_setups).toEqual(current.scale_setups as never);
+      // Without setups nothing about them is reset.
+      expect(
+        'scale_setups' in deviceReset(settings(), BluetoothTypes.SCALE).reset,
+      ).toBeFalse();
     });
 
     it('copies nested values, so the patch does not share the settings', () => {

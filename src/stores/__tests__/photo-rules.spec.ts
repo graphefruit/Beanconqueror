@@ -1,4 +1,5 @@
 import {
+  isFileReferenced,
   withCover,
   withNewCover,
   withoutPhoto,
@@ -77,6 +78,30 @@ describe('photo rules', () => {
 
     it('puts it first for a place before the first', () => {
       expect(withPhotoAt(['b.jpg'], -1, 'a.jpg')).toEqual(['a.jpg', 'b.jpg']);
+    });
+  });
+
+  describe('whether a stored entry refers to a file', () => {
+    const stored = new Map<string, unknown[]>([
+      ['BEANS', [{ attachments: ['photo_bean.jpg'], archived: true }]],
+      ['BREWS', [null, { attachments: ['/photo_brew.jpg'] }]],
+      ['MILL', [{ attachments: ['Cloud/photo_mill.jpg'] }]],
+    ]);
+
+    it('finds a photo of any entry, archived ones too', () => {
+      expect(isFileReferenced('photo_bean.jpg', stored)).toBeTrue();
+      expect(isFileReferenced('photo_brew.jpg', stored)).toBeTrue();
+    });
+
+    it('finds a photo named with or without a leading slash or Cloud/', () => {
+      expect(isFileReferenced('/photo_bean.jpg', stored)).toBeTrue();
+      expect(isFileReferenced('photo_mill.jpg', stored)).toBeTrue();
+      expect(isFileReferenced('/Cloud/photo_mill.jpg', stored)).toBeTrue();
+    });
+
+    it('finds no photo that no entry shows', () => {
+      expect(isFileReferenced('photo_new.jpg', stored)).toBeFalse();
+      expect(isFileReferenced('photo_new.jpg', new Map())).toBeFalse();
     });
   });
 });

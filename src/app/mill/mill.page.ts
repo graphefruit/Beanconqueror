@@ -33,6 +33,7 @@ import { IMill } from '../../interfaces/mill/iMill';
 import { UIMillHelper } from '../../services/uiMillHelper';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../stores/core/read-only';
+import { withoutMerged } from '../../stores/mills/merge-rules';
 import { MillActionRunner } from '../../stores/mills/mill-action-runner';
 import { millLists } from '../../stores/mills/mill-rules';
 import { MillStore } from '../../stores/mills/mill.store';
@@ -91,9 +92,10 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
   private readonly settings = inject(SettingsStore).settings;
   private readonly uiMillHelper = inject(UIMillHelper);
   private readonly menu = inject(MillMenu);
+  private readonly millStore = inject(MillStore);
 
   protected readonly kind: EquipmentKind<MillEntry> = {
-    entries: inject(MillStore).entries,
+    entries: computed(() => withoutMerged(this.millStore.entries())),
     hidden: inject(MillActionRunner).hidden,
     lists: millLists,
     showArchive: computed(() => this.settings().show_archived_mills),
@@ -104,6 +106,10 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
     usage: inject(BrewUsageStore).byMill,
   };
   protected readonly paneForm = viewChild(MillFormComponent);
+  /** No grinder at all, not only none found or archived. */
+  protected readonly noneAtAll = computed(
+    () => !this.searching() && this.segment() === 'open',
+  );
 
   protected async openForm(mill?: MillEntry): Promise<void> {
     if (mill) {
