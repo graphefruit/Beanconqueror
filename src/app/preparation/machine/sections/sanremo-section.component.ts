@@ -34,6 +34,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
+import { numberText } from '../../../../stores/core/number-text';
 import { pluralKey } from '../../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { profileCounts } from '../../../../stores/sanremo/profile-list-rules';
@@ -357,11 +358,8 @@ export class MachineSanremoSectionComponent {
 
   /** "93,0": one decimal in the language of the app. */
   private readonly decimal = computed(() => {
-    const format = new Intl.NumberFormat(this.language(), {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
-    return (value: number) => format.format(value);
+    const language = this.language();
+    return (value: number) => numberText(value, language, { min: 1, max: 1 });
   });
 
   protected readonly texts = computed(() => {

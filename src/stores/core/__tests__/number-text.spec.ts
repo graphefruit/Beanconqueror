@@ -1,4 +1,9 @@
-import { numberText, stepDecimals, typedNumberText } from '../number-text';
+import {
+  languageTag,
+  numberText,
+  stepDecimals,
+  typedNumberText,
+} from '../number-text';
 
 describe('numberText', () => {
   it('shows the decimal sign and grouping of the app language', () => {
@@ -17,9 +22,30 @@ describe('numberText', () => {
     expect(numberText(1200, 'de', { max: 0, grouping: false })).toBe('1200');
   });
 
+  it('signs a value other than zero when asked to', () => {
+    expect(numberText(0.1, 'de', { max: 1, sign: 'exceptZero' })).toBe('+0,1');
+    expect(numberText(-0.6, 'en', { max: 1, sign: 'exceptZero' })).toBe('-0.6');
+    expect(numberText(0, 'de', { max: 1, sign: 'exceptZero' })).toBe('0');
+    // The same digits without a sign keep their own format.
+    expect(numberText(0.1, 'de', { max: 1 })).toBe('0,1');
+  });
+
   it('falls back to a point for a language the browser does not know', () => {
     expect(numberText(1.25, 'not a language', { min: 1, max: 1 })).toBe('1.3');
     expect(numberText(2, 'not a language', { min: 2, max: 2 })).toBe('2.00');
+    const signed = { max: 1, sign: 'exceptZero' } as const;
+    expect(numberText(0.1, 'not a language', signed)).toBe('+0.1');
+    expect(numberText(-0.1, 'not a language', signed)).toBe('-0.1');
+    expect(numberText(0, 'not a language', signed)).toBe('0');
+  });
+});
+
+describe('languageTag', () => {
+  it('turns an app language into a tag Intl takes', () => {
+    expect(languageTag('zh_TW')).toBe('zh-TW');
+    expect(languageTag('pt_BR')).toBe('pt-BR');
+    expect(languageTag('de')).toBe('de');
+    expect(() => new Intl.DateTimeFormat(languageTag('zh_TW'))).not.toThrow();
   });
 });
 

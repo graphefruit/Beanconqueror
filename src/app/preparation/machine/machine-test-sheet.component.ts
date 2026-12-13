@@ -31,6 +31,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { MachineLink } from '../../../services/machine-link.service';
+import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { closeMachineSheet } from './machine-sheet';
 
@@ -224,13 +225,8 @@ export class MachineTestSheetComponent {
         const values = await this.link.readValues(preparation);
         return values
           ? this.text('PREPARATION_MACHINE_TEST_VALUES_SHOWN', {
-              pressure: `${new Intl.NumberFormat(language, {
-                minimumFractionDigits: 1,
-                maximumFractionDigits: 1,
-              }).format(values.pressure)}\u00a0bar`,
-              temperature: `${new Intl.NumberFormat(language, {
-                maximumFractionDigits: 0,
-              }).format(values.temperature)}\u00a0°C`,
+              pressure: `${numberText(values.pressure, language, { min: 1, max: 1 })}\u00a0bar`,
+              temperature: `${numberText(values.temperature, language, { max: 0 })}\u00a0°C`,
             })
           : undefined;
       }

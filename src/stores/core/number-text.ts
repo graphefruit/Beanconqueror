@@ -11,6 +11,16 @@ export interface Digits {
   readonly min?: number;
   /** Thousands grouping, true by default; off for values typed as they are. */
   readonly grouping?: boolean;
+  /** 'exceptZero' writes "+0,1" and "-0,1", zero without a sign; 'auto' by default. */
+  readonly sign?: 'auto' | 'exceptZero';
+}
+
+/**
+ * The language tag Intl and toLocale* take for an app language: 'zh_TW'
+ * becomes 'zh-TW', as Intl throws on the underscore.
+ */
+export function languageTag(language: string): string {
+  return language.replace('_', '-');
 }
 
 const formats = new Map<string, Intl.NumberFormat>();
@@ -19,22 +29,24 @@ const formats = new Map<string, Intl.NumberFormat>();
 export function numberText(
   value: number,
   language: string,
-  { max, min = 0, grouping = true }: Digits,
+  { max, min = 0, grouping = true, sign = 'auto' }: Digits,
 ): string {
-  const key = `${language}|${min}|${max}|${grouping}`;
+  const key = `${language}|${min}|${max}|${grouping}|${sign}`;
   let format = formats.get(key);
   if (!format) {
     try {
-      format = new Intl.NumberFormat(language.replace('_', '-'), {
+      format = new Intl.NumberFormat(languageTag(language), {
         minimumFractionDigits: min,
         maximumFractionDigits: max,
         useGrouping: grouping,
+        signDisplay: sign,
       });
     } catch {
       // A language the browser does not know: a point and no grouping.
       const shown = String(+value.toFixed(max));
       const decimals = shown.split('.')[1]?.length ?? 0;
-      return decimals < min ? (+shown).toFixed(min) : shown;
+      const text = decimals < min ? (+shown).toFixed(min) : shown;
+      return sign === 'exceptZero' && +shown > 0 ? `+${text}` : text;
     }
     formats.set(key, format);
   }
