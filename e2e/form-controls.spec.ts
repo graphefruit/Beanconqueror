@@ -113,14 +113,12 @@ for (const dark of [false, true]) {
   test(`the chosen segment is an outlined pill on the track (${theme})`, async ({
     page,
   }) => {
-    // The bean and brew lists have no segments any more (V5 T3, V5-11 b).
-    await showScreen(page, '/home/profile/statistic');
+    // The lists and the statistics have no segments any more (V5 T3, V5-11 b);
+    // the fields of the template still switch between list and preview.
+    await showScreen(page, '/home/profile/fields/template');
     await setDark(page, dark);
-    const segments = page
-      .getByRole('main')
-      .filter({ has: page.getByRole('tab', { name: 'General' }) });
-    const chosen = segments.getByRole('tab', { name: 'General' });
-    const other = segments.getByRole('tab', { name: 'Brews', exact: true });
+    const chosen = page.getByRole('tab', { name: 'Fields', exact: true });
+    const other = page.getByRole('tab', { name: 'Preview', exact: true });
     await expect(chosen).toHaveAttribute('aria-selected', 'true');
 
     const selected = await segmentColours(chosen);

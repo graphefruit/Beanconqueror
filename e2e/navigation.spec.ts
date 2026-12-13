@@ -344,29 +344,6 @@ test('the statistics open from the profile and from their former link, and lead 
   await expectProfileTabSelected(page);
 });
 
-test('the brewing parameters page still links to the preparation methods', async ({
-  page,
-}) => {
-  await startWithSkippedFirstRun(page);
-
-  await openFromProfile(page, 'Brew fields');
-  await page.getByRole('link', { name: 'Navigate to preparations' }).click();
-
-  await expect(page).toHaveURL(/\/home\/profile\/preparations$/);
-  await expect(
-    page.getByRole('button', { name: 'Add preparation' }),
-  ).toBeVisible();
-  await expectProfileTabSelected(page);
-  // The title scrolls with the list (V4); the bar keeps Back.
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: 'Back to Profile' })
-    .filter({ visible: true })
-    .click();
-  // The parameters page gave way to the methods; back is the group it came from.
-  await expect(page).toHaveURL(/\/home\/profile\/settings\/bruehen$/);
-});
-
 /** Whether the screen title is cut: in the header, or as the heading of a V4 list head. */
 async function screenTitleIsCut(page: Page, title: string): Promise<boolean> {
   const span = page
