@@ -3,9 +3,10 @@ import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { DeepReadonly } from '../core/read-only';
+import { textField } from '../core/stored-entry-fields';
 import { ListRow } from '../preparations/preparation-list-rules';
 import { BrewListRow, BrewSegment } from './brew-list-rules';
-import { SearchFacet } from './brew-search-rules';
+import { NamedEntry, SearchFacet } from './brew-search-rules';
 
 /**
  * The brew list of V5 (T1–T3) as pure functions: one list of the current
@@ -281,4 +282,21 @@ export function fromBrewFilterState(
     },
     show: state.only.includes('archive') ? 'archive' : 'active',
   };
+}
+
+/**
+ * The values a property of the filter offers: the current entries by name,
+ * as their lists show them; the filter of before left the archived ones out
+ * as well.
+ */
+export function choosableOptions(
+  entries: readonly NamedEntry[],
+): { readonly value: string; readonly label: string }[] {
+  return entries
+    .filter((entry) => entry.finished !== true)
+    .map((entry) => ({
+      value: entry.config.uuid,
+      label: textField(entry, 'name'),
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }

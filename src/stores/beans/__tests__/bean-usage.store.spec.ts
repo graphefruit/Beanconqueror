@@ -60,8 +60,9 @@ describe('buildBeanUsage', () => {
     { bean: 'f', grind_weight: 5 },
   ];
 
-  // Legacy code joins doses stored as text ("d"); see the test below.
-  for (const bean of ['a', 'b', 'c', 'e', 'f', '']) {
+  // Legacy code joins doses stored as text ("d"); see the test below. No
+  // bean ("") is left out: the model reads a bean stored as null as none.
+  for (const bean of ['a', 'b', 'c', 'e', 'f']) {
     it(`matches legacy code for bean "${bean}"`, () => {
       const usage = buildBeanUsage(stored).get(bean);
 

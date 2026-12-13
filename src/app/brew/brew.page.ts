@@ -81,6 +81,7 @@ import {
   brewListRows,
   brewListView,
   BrewShow,
+  choosableOptions,
   defaultBrewFilter,
   fromBrewFilterState,
   ratingNarrows,
@@ -89,6 +90,7 @@ import {
 } from '../../stores/brews/brew-list-view-rules';
 import { BrewListStore } from '../../stores/brews/brew-list.store';
 import {
+  namesByUuid,
   searchCandidates,
   SearchFacet,
   searchSuggestions,
@@ -162,22 +164,6 @@ const FACET_KEYS: Readonly<Record<SearchFacet, string>> = {
   method_of_preparation: 'BREW_DATA_PREPARATION_METHOD',
   mill: 'BREW_DATA_MILL',
 };
-
-interface Named {
-  readonly config: { readonly uuid: string };
-  readonly name: string;
-}
-
-/** The names of entries by uuid; of several with one uuid, the first. */
-function namesOf(entries: readonly Named[]): Map<string, string> {
-  const names = new Map<string, string>();
-  for (const entry of entries) {
-    if (!names.has(entry.config.uuid)) {
-      names.set(entry.config.uuid, entry.name);
-    }
-  }
-  return names;
-}
 
 /**
  * The brews (V5 T1–T3): a head with title, search with suggestions and
@@ -346,9 +332,9 @@ export class BrewPage {
   /** The names the search suggests, built once per change of the brews. */
   private readonly candidates = computed(() =>
     searchCandidates(this.brewList.rows(), {
-      bean: namesOf(this.beans.entries()),
-      method_of_preparation: namesOf(this.preparations.entries()),
-      mill: namesOf(this.mills.entries()),
+      bean: namesByUuid(this.beans.entries()),
+      method_of_preparation: namesByUuid(this.preparations.entries()),
+      mill: namesByUuid(this.mills.entries()),
     }),
   );
   private readonly suggestionsFound = computed(() =>
@@ -676,18 +662,6 @@ export class BrewPage {
     };
   }
 
-  /**
-   * The entries a property offers: the current ones by name, as their lists
-   * show them; the filter of before left the archived ones out as well.
-   */
-  private choosable<T extends Named & { readonly finished?: unknown }>(
-    entries: readonly T[],
-  ): T[] {
-    return entries
-      .filter((entry) => entry.finished !== true)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }
-
   /** The method a tool belongs to. */
   private methodOfTool(tool: string): string | undefined {
     return this.preparations
@@ -700,10 +674,6 @@ export class BrewPage {
   /** The properties of the sheet, each with the values it can choose. */
   private facets(): FilterFacet[] {
     const option = (value: string, label: string) => ({ value, label });
-    const named = (entries: readonly Named[]) =>
-      this.choosable(entries).map((entry) =>
-        option(entry.config.uuid, entry.name),
-      );
     const tools = this.preparations
       .entries()
       .flatMap((preparation) =>
@@ -715,22 +685,24 @@ export class BrewPage {
       (profile) => option(profile, profile),
     );
     const facets: [string, string, FilterFacet['options']][] = [
-      ['bean', 'BREW_DATA_BEAN_TYPE', named(this.beans.entries())],
+      ['bean', 'BREW_DATA_BEAN_TYPE', choosableOptions(this.beans.entries())],
       [
         'method_of_preparation',
         'BREW_DATA_PREPARATION_METHOD',
-        named(this.preparations.entries()),
+        choosableOptions(this.preparations.entries()),
       ],
       [
         'method_of_preparation_tools',
         'BREW_DATA_PREPARATION_METHOD_TOOL',
         tools,
       ],
-      ['mill', 'BREW_DATA_MILL', named(this.mills.entries())],
+      ['mill', 'BREW_DATA_MILL', choosableOptions(this.mills.entries())],
       [
         'water',
         'BREW_DATA_WATER',
-        this.settings().show_water_section ? named(this.waters.entries()) : [],
+        this.settings().show_water_section
+          ? choosableOptions(this.waters.entries())
+          : [],
       ],
       ['profiles', 'BREW_DATA_PRESSURE_PROFILE', profiles],
     ];

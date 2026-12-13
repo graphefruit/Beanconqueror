@@ -4,6 +4,8 @@
  * rows of the brew list.
  */
 
+import { textField } from '../core/stored-entry-fields';
+
 /** The fields of a brew whose values the search suggests as a filter. */
 export type SearchFacet = 'bean' | 'method_of_preparation' | 'mill';
 
@@ -17,6 +19,26 @@ export const SEARCH_FACETS: readonly SearchFacet[] = [
 export type SearchNames = Readonly<
   Record<SearchFacet, ReadonlyMap<string, string>>
 >;
+
+/** A bean, method or grinder as it is stored. */
+export interface NamedEntry {
+  readonly config: { readonly uuid: string };
+  readonly name?: unknown;
+  readonly [key: string]: unknown;
+}
+
+/** The names of entries by uuid; of several with one uuid, the first. */
+export function namesByUuid(
+  entries: readonly NamedEntry[],
+): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const entry of entries) {
+    if (!names.has(entry.config.uuid)) {
+      names.set(entry.config.uuid, textField(entry, 'name'));
+    }
+  }
+  return names;
+}
 
 /** A value with brews; one spelling of several entries is one candidate. */
 export interface SearchCandidate {

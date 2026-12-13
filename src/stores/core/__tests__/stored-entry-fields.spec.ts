@@ -1,4 +1,4 @@
-import { numberField } from '../stored-entry-fields';
+import { numberField, textField } from '../stored-entry-fields';
 
 describe('numberField', () => {
   it('keeps a number', () => {
@@ -31,5 +31,22 @@ describe('numberField', () => {
         .toBe(0);
     }
     expect(numberField({}, 'grind_weight')).toBe(0);
+  });
+});
+
+describe('textField', () => {
+  it('keeps a text and reads a number older data stored as text', () => {
+    expect(textField({ name: ' Kenia ' }, 'name')).toBe(' Kenia ');
+    expect(textField({ name: 7 }, 'name')).toBe('7');
+    expect(textField({ name: 2.5 }, 'name')).toBe('2.5');
+  });
+
+  it('reads a missing, null or broken text as empty', () => {
+    for (const value of [undefined, null, NaN, true, {}, []]) {
+      expect(textField({ name: value }, 'name'))
+        .withContext(JSON.stringify(value) ?? 'undefined')
+        .toBe('');
+    }
+    expect(textField({}, 'name')).toBe('');
   });
 });

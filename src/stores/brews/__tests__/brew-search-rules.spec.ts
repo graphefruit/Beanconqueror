@@ -1,4 +1,5 @@
 import {
+  namesByUuid,
   searchCandidates,
   SearchNames,
   searchSuggestions,
@@ -151,5 +152,25 @@ describe('brew-search-rules', () => {
     searchSuggestions(built, 'bean 1');
     expect(performance.now() - started).toBeLessThan(100);
     expect(built.length).toBe(300);
+  });
+
+  it('reads names older data stored as a number or null as text', () => {
+    const read = namesByUuid([
+      { config: { uuid: 'b1' }, name: 7 },
+      { config: { uuid: 'b2' }, name: null },
+      { config: { uuid: 'b1' }, name: 'second' },
+    ]);
+    expect([...read]).toEqual([
+      ['b1', '7'],
+      ['b2', ''],
+    ]);
+    const found = searchCandidates(rows(1, { bean: 'b1' }), {
+      bean: read,
+      method_of_preparation: new Map(),
+      mill: new Map(),
+    });
+    expect(searchSuggestions(found, '7').map((one) => one.label)).toEqual([
+      '7',
+    ]);
   });
 });

@@ -40,6 +40,7 @@ import { Config } from '../objectConfig/objectConfig';
 import { Preparation } from '../preparation/preparation';
 import { PreparationTool } from '../preparation/preparationTool';
 import type { StorageClass } from '../storageClass';
+import { storedFields } from '../storedFields';
 import { Vessel } from '../vessel/vessel';
 import { Water } from '../water/water';
 import { CustomInformationBrew } from './customInformationBrew';
@@ -232,7 +233,7 @@ export class Brew implements IBrew {
   }
 
   public initializeByObject(brewObj: IBrew): void {
-    Object.assign(this, brewObj);
+    Object.assign(this, storedFields(this, brewObj));
     // Its own parts, so that changing them in a form leaves the stored brew.
     if (Array.isArray(brewObj?.bean_parts)) {
       this.bean_parts = brewObj.bean_parts.map((_part) =>

@@ -6,6 +6,7 @@ import {
   brewFilterCount,
   brewListRows,
   brewListView,
+  choosableOptions,
   defaultBrewFilter,
   fromBrewFilterState,
   toBrewFilterState,
@@ -268,5 +269,21 @@ describe('brew-list-view-rules', () => {
         upper: 10,
       });
     });
+  });
+});
+
+describe('choosableOptions', () => {
+  it('offers the current entries by name, a name of older data as text', () => {
+    const options = choosableOptions([
+      { config: { uuid: 'b' }, name: 'Kenia' },
+      { config: { uuid: 'a' }, name: 7 },
+      { config: { uuid: 'c' }, name: null },
+      { config: { uuid: 'd' }, name: 'Archived', finished: true },
+    ]);
+    expect(options).toEqual([
+      { value: 'c', label: '' },
+      { value: 'a', label: '7' },
+      { value: 'b', label: 'Kenia' },
+    ]);
   });
 });
