@@ -6,12 +6,10 @@ import {
   input,
   output,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 
 import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
 import {
@@ -19,6 +17,7 @@ import {
   ValueRowComponent,
 } from '../../../components/ui/value-row/value-row.component';
 import { IMill } from '../../../interfaces/mill/iMill';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIImage } from '../../../services/uiImage';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { countKey } from '../../../stores/core/count-key';
@@ -162,7 +161,7 @@ export class MillDetailComponent {
   private readonly usage = inject(BrewUsageStore);
   private readonly millStore = inject(MillStore);
   private readonly settings = inject(SettingsStore).settings;
-  private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly uiImage = inject(UIImage);
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
@@ -173,10 +172,7 @@ export class MillDetailComponent {
   /** A value asks to open the form at its field. */
   public readonly edit = output<MillFormFocus>();
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
 
   private readonly millBrews = computed(() =>
     this.usage.storedBrewsOf('mill', this.mill().config.uuid),
@@ -343,10 +339,5 @@ export class MillDetailComponent {
 
   private number(value: number): string {
     return numberText(value, this.language(), { max: 0 });
-  }
-
-  private t(key: string, params?: Record<string, unknown>): string {
-    this.language();
-    return this.translate.instant(key, params) as string;
   }
 }

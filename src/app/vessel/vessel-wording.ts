@@ -1,4 +1,4 @@
-import { Service } from '@angular/core';
+import { inject, Service } from '@angular/core';
 
 import { numberText } from '../../stores/core/number-text';
 import {
@@ -14,11 +14,30 @@ interface Shown {
 }
 
 /**
- * The words of the vessel screens: those of the waters (brews, the last
- * use) and the empty weight as shown, "238 g", and as said, "238 grams".
+ * The words of the vessel screens: the brews and the last use as the water
+ * screens word them, and the empty weight as shown, "238 g", and as said,
+ * "238 grams".
  */
 @Service()
-export class VesselWording extends WaterWording {
+export class VesselWording {
+  private readonly water = inject(WaterWording);
+  public readonly language = this.water.language;
+  public readonly t = this.water.t;
+
+  public number(value: number): string {
+    return this.water.number(value);
+  }
+
+  public brews(count: number): string {
+    return this.water.brews(count);
+  }
+
+  public lastUsed(
+    lastBrew: Record<string, unknown> | undefined,
+  ): ReturnType<WaterWording['lastUsed']> {
+    return this.water.lastUsed(lastBrew);
+  }
+
   public grams(value: number): string {
     return `${numberText(value, this.language(), { max: 1 })}\u00a0g`;
   }

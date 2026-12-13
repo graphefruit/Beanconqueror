@@ -1,3 +1,4 @@
+import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import {
   lagDiffers,
@@ -43,11 +44,11 @@ export interface LagTexts {
 
 /** Grams with a sign and one decimal, e.g. "+0,1 g". */
 function gramsText(grams: number, language: string): string {
-  const number = new Intl.NumberFormat(language, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-  }).format(grams);
+  const number = numberText(grams, language, {
+    min: 1,
+    max: 1,
+    sign: 'exceptZero',
+  });
   return `${number}\u00a0g`;
 }
 
@@ -127,11 +128,7 @@ export function lagTexts(
 
 /** Grams to one decimal with the unit, e.g. "36,0 g". */
 export function weightText(grams: number, language: string): string {
-  const number = new Intl.NumberFormat(language, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(grams);
-  return `${number}\u00a0g`;
+  return `${numberText(grams, language, { min: 1, max: 1 })}\u00a0g`;
 }
 
 /** The texts of a program in a mode, for its row and its sheet. */

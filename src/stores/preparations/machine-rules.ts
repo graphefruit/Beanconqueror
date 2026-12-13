@@ -1,6 +1,7 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { numberText } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { lagShots, lagState, LagSummary } from './lag-rules';
 import {
@@ -512,11 +513,7 @@ export function withStop(
 
 /** Seconds as the page shows them: two decimals and the unit, e.g. "0,90 s". */
 export function secondsText(seconds: number, language: string): string {
-  const number = new Intl.NumberFormat(language, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(seconds);
-  return `${number}\u00a0s`;
+  return `${numberText(seconds, language, { min: 2, max: 2 })}\u00a0s`;
 }
 
 /** What the button at the end of the device row does. */
