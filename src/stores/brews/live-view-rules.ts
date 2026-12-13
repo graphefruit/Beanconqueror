@@ -1,5 +1,5 @@
 /**
- * The live view of a brew (V5 T5): when "Start" opens it as a full screen,
+ * The live view of a brew when "Start" opens it as a full screen,
  * which values its measure row shows and which device delivers each of them.
  */
 
@@ -151,7 +151,7 @@ export function liveSources(
 
 /**
  * A reading of the measure row as it stands there: weight, flow and pressure
- * with one decimal, the temperature with at most one (V5 T5); a dash while
+ * with one decimal, the temperature with at most one; a dash while
  * there is none.
  */
 export function liveReadingText(
