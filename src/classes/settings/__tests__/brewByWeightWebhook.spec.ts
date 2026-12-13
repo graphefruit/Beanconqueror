@@ -1,5 +1,8 @@
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../enums/settings/webhookAuthType';
-import { triggerBrewByWeightWebhook } from '../brewByWeightWebhook';
+import {
+  testBrewByWeightWebhook,
+  triggerBrewByWeightWebhook,
+} from '../brewByWeightWebhook';
 import { Settings } from '../settings';
 
 const URL_WITH_KEY = 'https://hooks.example.com/stop/secret-key-123';
@@ -57,5 +60,39 @@ describe('triggerBrewByWeightWebhook', () => {
     expect(uiLog.error.calls.allArgs()).toEqual([
       ['Brew-by-weight webhook failed', 'TypeError'],
     ]);
+  });
+
+  describe('testing it', () => {
+    it('resolves true when the address answers with success', async () => {
+      fetchSpy.and.resolveTo(new Response(null, { status: 204 }));
+
+      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toEqual({
+        ok: true,
+      });
+      expect(uiLog.error).not.toHaveBeenCalled();
+    });
+
+    it('fails on an error status and logs it without the address', async () => {
+      fetchSpy.and.resolveTo(new Response('', { status: 404 }));
+
+      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toEqual({
+        ok: false,
+        status: 404,
+      });
+      expect(uiLog.error.calls.allArgs()).toEqual([
+        ['Brew-by-weight webhook test failed', 'status 404'],
+      ]);
+    });
+
+    it('fails when the address cannot be reached, logged without it', async () => {
+      fetchSpy.and.rejectWith(new TypeError(`Failed to fetch ${URL_WITH_KEY}`));
+
+      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toEqual({
+        ok: false,
+      });
+      expect(uiLog.error.calls.allArgs()).toEqual([
+        ['Brew-by-weight webhook test failed', 'TypeError'],
+      ]);
+    });
   });
 });
