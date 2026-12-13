@@ -13,6 +13,7 @@ import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMac
 import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { roastShownAs } from '../../stores/beans/bean-rules';
+import { textField } from '../../stores/core/stored-entry-fields';
 import { Config } from '../objectConfig/objectConfig';
 import { RoastingMachine } from '../roasting-machine/roasting-machine';
 import { BeanRoastInformation } from './beanRoastInformation';
@@ -183,6 +184,18 @@ export class Bean implements IBean {
         Object.entries(beanObj).filter(([, value]) => value !== undefined),
       ),
     );
+    // Older data keeps some texts as a number or null; read as text only.
+    const stored = beanObj as unknown as Record<string, unknown>;
+    for (const key of [
+      'name',
+      'note',
+      'aromatics',
+      'cupping_points',
+      'url',
+      'ean_article_number',
+    ] as const) {
+      this[key] = textField(stored, key);
+    }
 
     // Newer version, this information may not exist
     if (beanObj.bean_roast_information) {

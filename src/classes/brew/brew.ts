@@ -34,6 +34,7 @@ import {
   hasBeanParts,
 } from '../../stores/brews/brew-bean-rules';
 import { numberText } from '../../stores/core/number-text';
+import { textField } from '../../stores/core/stored-entry-fields';
 import { Bean } from '../bean/bean';
 import { Mill } from '../mill/mill';
 import { Config } from '../objectConfig/objectConfig';
@@ -233,6 +234,11 @@ export class Brew implements IBrew {
 
   public initializeByObject(brewObj: IBrew): void {
     Object.assign(this, brewObj);
+    // Older versions stored the grind size also as a number.
+    this.grind_size = textField(
+      (brewObj ?? {}) as unknown as Record<string, unknown>,
+      'grind_size',
+    );
     // Its own parts, so that changing them in a form leaves the stored brew.
     if (Array.isArray(brewObj?.bean_parts)) {
       this.bean_parts = brewObj.bean_parts.map((_part) =>

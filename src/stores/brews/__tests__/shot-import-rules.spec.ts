@@ -1,4 +1,8 @@
+import { Bean } from '../../../classes/bean/bean';
+import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow, IBrewWeightFlow } from '../../../classes/brew/brewFlow';
+import { IBean } from '../../../interfaces/bean/iBean';
+import { IBrew } from '../../../interfaces/brew/iBrew';
 import {
   findShotBean,
   firstDripMs,
@@ -283,6 +287,19 @@ describe('shot import rules', () => {
       time: (unix: number) => `t${unix}`,
     };
 
+    it('replaces no grind size that older versions stored as a number', () => {
+      const brew = new Brew();
+      brew.initializeByObject({ grind_size: 15 } as unknown as IBrew);
+
+      const rows = shotImportRows({ ...SHOT, grindSize: '15' }, brew, format);
+
+      expect(rows.find((row) => row.field === 'grind_size')).toEqual({
+        field: 'grind_size',
+        label: 'BREW_DATA_GRIND_SIZE',
+        value: '15',
+      });
+    });
+
     it('names each value with the field of the app and what it replaces', () => {
       const rows = shotImportRows(
         {
@@ -395,6 +412,19 @@ describe('shot import rules', () => {
       expect(findShotBean(beans, 'Daterra Sweet')).toBeUndefined();
       expect(findShotBean(beans, undefined)).toBeUndefined();
       expect(findShotBean(beans, ' ')).toBeUndefined();
+    });
+
+    it('finds a bean whose name older versions stored as a number', () => {
+      const stored = [2024, 2024].map((name, i) => {
+        const bean = new Bean();
+        bean.initializeByObject({
+          name,
+          config: { uuid: `n${i}` },
+        } as unknown as IBean);
+        return { uuid: bean.config.uuid, name: bean.name };
+      });
+
+      expect(findShotBean(stored, '2024')?.uuid).toBe('n0');
     });
   });
 
