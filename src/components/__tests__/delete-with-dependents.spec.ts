@@ -8,6 +8,7 @@ import en from '../../assets/i18n/en.json';
 import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
 import GREEN_BEAN_TRACKING from '../../data/tracking/greenBeanTracking';
+import { ISettings } from '../../interfaces/settings/iSettings';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
@@ -167,12 +168,20 @@ for (const card of CARDS) {
             provide: UISettingsStorage,
             useValue: {
               getSettings: () => settings,
-              saveSettings: step('filters reset', Promise.resolve()),
+              saveSettings: () => Promise.resolve(true),
             },
           },
           {
             provide: SettingsStore,
-            useValue: { settings: signal(settings) },
+            useValue: {
+              settings: signal(settings),
+              // The card resets the filters through SettingsCommands.
+              update: (change: (draft: ISettings) => void) => {
+                steps.push('filters reset');
+                change(settings);
+                return Promise.resolve(true);
+              },
+            },
           },
           ...[
             ModalController,
