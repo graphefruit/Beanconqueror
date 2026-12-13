@@ -1017,9 +1017,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
     const modal = await this.modalController.create({
       component: BrewFlowComponent,
-
       id: BrewFlowComponent.COMPONENT_ID,
-      cssClass: 'popover-actions',
       componentProps: {
         brewComponent: this,
         brew: this.data,

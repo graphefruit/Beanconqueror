@@ -1,4 +1,4 @@
-// The live view (V5 T5): head, measure row, the graph takes the rest, the
+// The live view head, measure row, the graph takes the rest, the
 // bar "Brewing" stays one line.
 :host {
   // The button of a mark lies on its label, in the coordinates of the graph.
@@ -16,9 +16,15 @@
   }
 }
 
+// The bar keeps the gutter of the page on a tablet too, not the 2.5 % of the
+// legacy footers (app.scss).
+:host-context(.bq-tablet) ion-footer {
+  padding-inline: 0;
+}
+
 .measure {
   container-type: inline-size;
-  padding: var(--bq-space-2) var(--bq-gutter) 0;
+  padding: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
   color: var(--bq-text-primary);
 
   p,
@@ -42,7 +48,7 @@
 
   // With large text, weight and time stay on one line (V5 T5: graph >= 300 pt at 320 pt / 200 %).
   .big {
-    font-size: min(var(--bq-type-display), 12vw);
+    font-size: min(var(--bq-type-live), 12vw);
     font-weight: 700;
     line-height: var(--bq-leading-display);
   }
@@ -74,22 +80,24 @@
 .side {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
-  gap: var(--bq-space-1) var(--bq-space-3);
+  gap: var(--bq-space-1) var(--bq-space-2);
   margin-top: var(--bq-space-2);
   list-style: none;
 
+  // 17/600 on one line, the name 12.
   .value {
     display: block;
-    font-size: var(--bq-type-subhead);
+    font-size: var(--bq-type-live-value);
     font-weight: 600;
+    white-space: nowrap;
   }
 
   .label {
     display: block;
     color: var(--bq-text-secondary);
-    font-size: var(--bq-type-caption);
+    font-size: var(--bq-type-micro);
     line-height: var(--bq-leading-caption);
-    hyphens: auto;
+    overflow-wrap: break-word;
   }
 
 }

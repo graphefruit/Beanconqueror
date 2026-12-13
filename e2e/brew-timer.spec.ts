@@ -375,7 +375,7 @@ test.describe(() => {
     await expect(
       page.getByRole('button', { name: 'Back to the brew' }),
     ).toBeVisible();
-    await expect(graph.weight).toHaveText('?');
+    await expect(graph.weight).toHaveText('–');
 
     // The page behind the live view is hidden, so these are its buttons.
     await startTimer(page);
@@ -383,8 +383,8 @@ test.describe(() => {
     await expectAboutText(graph.time, 5);
     // The browser build has no scale weight, but its simulated sensors send a
     // new temperature every 100 ms while the brew runs.
-    await expect(graph.weight).toHaveText('0');
-    await expect(graph.temperature).toHaveText(/^\d+(\.\d+)?$/);
+    await expect(graph.weight).toHaveText('0.0');
+    await expect(graph.temperature).toHaveText(/^\d+(\.\d)?$/);
     const running = await graph.temperature.textContent();
     await expect(graph.temperature).not.toHaveText(running!);
 
@@ -433,14 +433,14 @@ test.describe('without the brew time parameter', () => {
     await openAddBrew(page);
     await page.getByRole('button', { name: 'Maximize flow graph' }).click();
     const graph = maximizedGraph(page);
-    await expect(graph.weight).toHaveText('?');
-    await expect(graph.temperature).toHaveText('?');
+    await expect(graph.weight).toHaveText('–');
+    await expect(graph.temperature).toHaveText('–');
     await expect(
       page.getByRole('button', { name: 'Start listening to scale' }),
     ).toHaveCount(0);
     await tick(page, 10);
-    await expect(graph.weight).toHaveText('?');
-    await expect(graph.temperature).toHaveText('?');
+    await expect(graph.weight).toHaveText('–');
+    await expect(graph.temperature).toHaveText('–');
     await page.getByRole('button', { name: 'Back to the brew' }).click();
     await expect(graph.view).toHaveCount(0);
     await expect(
