@@ -777,14 +777,6 @@
       "count": 2
     }
   },
-  "src/app/brew-parameter/brew-parameter.page.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
-      "count": 1
-    }
-  },
   "src/app/brew/brew-add/__tests__/brew-add-coordinates.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -841,13 +833,7 @@
     }
   },
   "src/app/brew/brew-brix-calculator/brew-brix-calculator.component.ts": {
-    "@angular-eslint/no-empty-lifecycle-method": {
-      "count": 1
-    },
     "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-empty-function": {
       "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
@@ -1009,17 +995,6 @@
       "count": 1
     }
   },
-  "src/assets/ts/sheetjs-index.d.ts": {
-    "@typescript-eslint/consistent-indexed-object-style": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 31
-    },
-    "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 4
-    }
-  },
   "src/classes/__tests__/storageClass.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 15
@@ -1078,11 +1053,6 @@
       "count": 5
     }
   },
-  "src/classes/brew/brewFlow.ts": {
-    "@typescript-eslint/consistent-indexed-object-style": {
-      "count": 1
-    }
-  },
   "src/classes/brew/preparationDeviceBrew.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -1120,9 +1090,6 @@
     }
   },
   "src/classes/devices/acaia/acaia.ts": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 3
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 16
     },
@@ -1210,11 +1177,6 @@
       "count": 1
     }
   },
-  "src/classes/devices/ble.types.ts": {
-    "@typescript-eslint/consistent-indexed-object-style": {
-      "count": 1
-    }
-  },
   "src/classes/devices/bluetoothDevice.ts": {
     "@typescript-eslint/consistent-generic-constructors": {
       "count": 6
@@ -1257,7 +1219,7 @@
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 7
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 1
@@ -1349,9 +1311,6 @@
     }
   },
   "src/classes/devices/diFluid/protocol.ts": {
-    "@typescript-eslint/consistent-type-definitions": {
-      "count": 1
-    },
     "@typescript-eslint/no-namespace": {
       "count": 9
     },
@@ -1360,9 +1319,6 @@
     },
     "eqeqeq": {
       "count": 2
-    },
-    "no-useless-catch": {
-      "count": 1
     },
     "prefer-const": {
       "count": 1
@@ -1749,7 +1705,7 @@
       "count": 4
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 7
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
@@ -2076,7 +2032,7 @@
       "count": 3
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 7
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -2319,7 +2275,7 @@
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 20
+      "count": 18
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 47
