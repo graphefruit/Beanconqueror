@@ -35,6 +35,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { sanremoErrorKey } from '../../classes/preparationDevice/sanremo/sanremo-api';
+import { appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UILog } from '../../services/uiLog';
 import { SanremoProfile } from '../../stores/sanremo/profile-codec';
@@ -101,6 +102,7 @@ type Phase =
 })
 export class SrUploadSheetComponent {
   private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService).tablet;
   private readonly store = inject(SanremoProfileStore);
@@ -219,10 +221,6 @@ export class SrUploadSheetComponent {
       closeOutline,
       warningOutline,
     });
-  }
-
-  private t(key: string, params?: object): string {
-    return this.translate.instant(key, params) as string;
   }
 
   /** "P1" or "Platz 13". */

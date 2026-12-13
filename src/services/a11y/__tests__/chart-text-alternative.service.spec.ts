@@ -62,6 +62,13 @@ describe('describeChart', () => {
     ).toBe(`Diagramm. Espresso: ${new Date(day).toLocaleDateString('en')} 2`);
   });
 
+  it('reads a time axis for an app language with a region, as Traditional Chinese', () => {
+    const day = new Date(2026, 10, 3);
+    expect(
+      describeChart('', [day], [{ label: '', data: [2] }], 'zh_TW', t),
+    ).toBe(`Diagramm. ${day.toLocaleDateString('zh-TW')} 2`);
+  });
+
   it('says when there is nothing to show', () => {
     expect(describeChart('Profile', [], [{ data: [] }], 'en', t)).toBe(
       'Profile. Keine Daten',

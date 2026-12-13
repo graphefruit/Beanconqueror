@@ -24,6 +24,7 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { wifiAddress } from '../../../../native/local-network-plugin';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { appText } from '../../../../services/i18n/app-language';
 import { pluralKey } from '../../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { MachineAddressComponent } from '../machine-address.component';
@@ -148,6 +149,7 @@ type Mode = 'search' | 'nothing' | 'manual';
 })
 export class SanremoWifiSearchComponent implements OnInit {
   private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly announcer = inject(Announcer);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
@@ -302,9 +304,5 @@ export class SanremoWifiSearchComponent implements OnInit {
   protected byHand(): void {
     this.stop();
     this.mode.set('manual');
-  }
-
-  private text(key: string, params?: Record<string, unknown>): string {
-    return this.translate.instant(key, params) as string;
   }
 }

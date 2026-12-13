@@ -1,5 +1,5 @@
 import type { Settings } from '../../classes/settings/settings';
-import { numberText } from '../../stores/core/number-text';
+import { languageTag, numberText } from '../../stores/core/number-text';
 
 /**
  * The rate and pitch in the settings use the scale of the Web Speech API that
@@ -44,7 +44,7 @@ export function pluginSpeechPitch(pitch: number): number {
 
 /** The app language ('zh_TW', 'de') as a BCP 47 tag ('zh-TW', 'de'). */
 export function speechLanguageTag(appLanguage: string | undefined): string {
-  return appLanguage ? appLanguage.replace('_', '-') : 'en';
+  return appLanguage ? languageTag(appLanguage) : 'en';
 }
 
 type BrewSpeechSettings = Pick<

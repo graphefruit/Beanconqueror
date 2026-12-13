@@ -41,6 +41,7 @@ import {
   hasPreparationTools,
 } from '../../../stores/brews/brew-list-rules';
 import { BrewListStore } from '../../../stores/brews/brew-list.store';
+import { rangePin } from '../../../stores/core/number-text';
 import { toPlainData } from '../../../stores/core/read-only';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 
@@ -113,14 +114,7 @@ export class BrewFilterComponent {
     ),
   );
 
-  public pinFormatter(value: unknown) {
-    const parsedFloat = parseFloat(value as string);
-    if (isNaN(parsedFloat)) {
-      return `${0}`;
-    }
-    const newValue = +parsedFloat.toFixed(2);
-    return `${newValue}`;
-  }
+  public readonly pinFormatter = rangePin;
 
   /** Sets one value of the filter. */
   public change<K extends keyof IBrewPageFilter>(

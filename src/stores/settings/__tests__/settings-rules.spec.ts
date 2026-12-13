@@ -20,7 +20,6 @@ import {
   newInstallationSettings,
   normalizedVisualizerUrl,
   notUploadedToVisualizer,
-  rangePin,
   repairImportedSettings,
   storedLanguage,
   visualizerServerChange,
@@ -257,15 +256,6 @@ describe('settings rules', () => {
       refractometer_type: null,
     });
     expect(forgottenDevice(BluetoothTypes.MACHINE)).toEqual({});
-  });
-
-  it('shows a slider value with at most two decimals and 0 for what is no number', () => {
-    expect(rangePin(0.1 + 0.2)).toBe('0.3');
-    expect(rangePin(0.60000001)).toBe('0.6');
-    expect(rangePin('1.256')).toBe('1.26');
-    expect(rangePin(4)).toBe('4');
-    expect(rangePin('abc')).toBe('0');
-    expect(rangePin(undefined)).toBe('0');
   });
 
   it('uploads the brews with a graph that visualizer.coffee does not have', () => {

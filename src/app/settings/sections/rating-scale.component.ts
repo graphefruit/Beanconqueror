@@ -15,6 +15,7 @@ import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row
 import { ChoiceOption } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { appLanguage } from '../../../services/i18n/app-language';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { numberText } from '../../../stores/core/number-text';
@@ -142,6 +143,7 @@ const TEXTS: Readonly<
 })
 export class RatingScaleComponent {
   private readonly translate = inject(TranslateService);
+  private readonly language = appLanguage();
   private readonly brews = inject(UIBrewStorage);
   private readonly beans = inject(UIBeanStorage);
   private readonly announcer = inject(Announcer);
@@ -274,9 +276,5 @@ export class RatingScaleComponent {
 
   private number(value: number): string {
     return numberText(value, this.language(), { max: 2 });
-  }
-
-  private language(): string {
-    return this.translate.getCurrentLang() ?? 'en';
   }
 }

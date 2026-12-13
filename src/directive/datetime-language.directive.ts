@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 
 import { translateIonicLabels } from '../services/a11y/ionic-labels';
+import { languageTag } from '../stores/core/number-text';
 
 type DatetimeElement = HTMLElement & {
   locale?: string;
@@ -53,8 +54,7 @@ export class DatetimeLanguageDirective {
   private applyLocale(): void {
     const language = this.translate.getCurrentLang();
     if (language) {
-      // App language codes use an underscore (zh_TW), Intl expects zh-TW.
-      this.host.locale = language.replace('_', '-');
+      this.host.locale = languageTag(language);
     }
   }
 

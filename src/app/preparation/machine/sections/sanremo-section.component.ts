@@ -20,7 +20,7 @@ import {
 import { addIcons } from 'ionicons';
 import { chevronForwardOutline, warningOutline } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import {
   SANREMO_STEAM_PRESSURE_RANGE,
@@ -32,8 +32,10 @@ import { YoumodCommand } from '../../../../classes/preparationDevice/sanremo/you
 import { YoumodEcoMode } from '../../../../classes/preparationDevice/sanremo/youmod-telemetry';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { appLanguage, appText } from '../../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
+import { numberText } from '../../../../stores/core/number-text';
 import { pluralKey } from '../../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { profileCounts } from '../../../../stores/sanremo/profile-list-rules';
@@ -72,7 +74,6 @@ import {
 } from '../../../sanremo/sanremo-paths';
 import { SrConfirmSheetComponent } from '../../../sanremo/sr-confirm-sheet.component';
 import { openSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
-import { appLanguage } from '../../../sanremo/sr-text';
 import { SrValueSheetComponent } from '../../../sanremo/sr-value-sheet.component';
 import { openChoice } from '../../../settings/group/open-choice';
 import { MachineWrites } from '../machine-writes';
@@ -274,7 +275,7 @@ export class MachineSanremoSectionComponent {
   private readonly machines = inject(SanremoMachines);
   private readonly writes = inject(MachineWrites);
   private readonly toast = inject(UIToast);
-  private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly announcer = inject(Announcer);
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService);
@@ -357,11 +358,8 @@ export class MachineSanremoSectionComponent {
 
   /** "93,0": one decimal in the language of the app. */
   private readonly decimal = computed(() => {
-    const format = new Intl.NumberFormat(this.language(), {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
-    return (value: number) => format.format(value);
+    const language = this.language();
+    return (value: number) => numberText(value, language, { min: 1, max: 1 });
   });
 
   protected readonly texts = computed(() => {
@@ -967,9 +965,5 @@ export class MachineSanremoSectionComponent {
     return actual
       ? this.text('SANREMO_MACHINE_RANGE_ACTUAL', { range, actual })
       : range;
-  }
-
-  private text(key: string, params?: Record<string, unknown>): string {
-    return this.translate.instant(key, params) as string;
   }
 }
