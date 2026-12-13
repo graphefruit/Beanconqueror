@@ -22,10 +22,8 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import type {
-  BackupCounts,
-  BackupEntries,
-} from '../../services/uiExportImportHelper';
+import type { BackupCounts } from '../../services/backup-format-rules';
+import type { BackupEntries } from '../../services/uiExportImportHelper';
 
 @Component({
   selector: 'app-data-corruption-found',

@@ -38,6 +38,7 @@ import {
   SanremoTemperatureTarget,
 } from './sanremo-api';
 import { sanremoGet } from './sanremo-http';
+import { sanremoProgramLag, sanremoProgramOfMode } from './sanremo-programs';
 import {
   sanremoResendRoute,
   SanremoShotReference,
@@ -49,6 +50,7 @@ import {
 import {
   hasSanremoVolumeRestarted,
   isFreshSanremoStatus,
+  isSanremoBrewing,
   isSanremoShotShown,
   nextSanremoStopStep,
   noteSanremoStopStatus,
@@ -263,22 +265,12 @@ export class SanremoYOUDevice extends PreparationDevice {
     }
   }
 
-  private getApiEndpointForMode(
-    mode: SanremoYOUMode,
-    action: 'start' | 'stop',
-  ): string {
-    switch (mode) {
-      case SanremoYOUMode.MANUAL_CONTROLLING:
-        return '/api/action/man/' + action;
-      case SanremoYOUMode.PROFILE_P1_CONTROLLING:
-        return '/api/action/p1/' + action;
-      case SanremoYOUMode.PROFILE_P2_CONTROLLING:
-        return '/api/action/p2/' + action;
-      case SanremoYOUMode.PROFILE_P3_CONTROLLING:
-        return '/api/action/p3/' + action;
-      default:
-        throw new Error(`Unexpected mode: ${mode}`);
+  private actionPath(mode: SanremoYOUMode, action: 'start' | 'stop'): string {
+    const program = sanremoProgramOfMode(mode);
+    if (!program) {
+      throw new Error(`Unexpected mode: ${mode}`);
     }
+    return sanremoActionPath(program.button, action);
   }
 
   public getPressure() {
@@ -286,32 +278,10 @@ export class SanremoYOUDevice extends PreparationDevice {
   }
 
   public getResidualLagTimeByProgram(program: number): number {
-    const connectedPreparationDevice =
-      this.getPreparation().connectedPreparationDevice;
-    let val: number | undefined;
-
-    if (connectedPreparationDevice.customParams) {
-      switch (program) {
-        case 1:
-          val = connectedPreparationDevice.customParams.residualLagTimeP1;
-          break;
-        case 2:
-          val = connectedPreparationDevice.customParams.residualLagTimeP2;
-          break;
-        case 3:
-          val = connectedPreparationDevice.customParams.residualLagTimeP3;
-          break;
-        case 4:
-          val = connectedPreparationDevice.customParams.residualLagTimeM;
-          break;
-      }
-    }
-
-    if (val !== undefined && val !== null) {
-      return val;
-    }
-    // Default fallback
-    return 0.9;
+    return sanremoProgramLag(
+      this.getPreparation().connectedPreparationDevice.customParams,
+      program,
+    );
   }
 
   public getSaveLogfilesFromMachine(): boolean {
@@ -370,10 +340,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   public async startShot(_mode: SanremoYOUMode): Promise<void> {
     this.forgetStartedShot();
     await this.afterHeartbeat();
-    await this.api(
-      this.getApiEndpointForMode(_mode, 'start'),
-      parseSanremoAction,
-    );
+    await this.api(this.actionPath(_mode, 'start'), parseSanremoAction);
     this.startedMode = _mode;
   }
 
@@ -742,10 +709,7 @@ export class SanremoYOUDevice extends PreparationDevice {
   private stopOverHttp(mode: SanremoYOUMode): Promise<SanremoStopResult> {
     const pending = {
       at: Date.now(),
-      result: this.api(
-        this.getApiEndpointForMode(mode, 'stop'),
-        parseSanremoAction,
-      ).then(
+      result: this.api(this.actionPath(mode, 'stop'), parseSanremoAction).then(
         (): SanremoStopResult => {
           this.logInfo(`Stop sent over HTTP at ${new Date().toISOString()}`);
           if (this.httpStop === pending) {
@@ -1367,15 +1331,12 @@ export class SanremoYOUDevice extends PreparationDevice {
     }
   }
 
-  /** A slot shot may report no program, only its running phase. */
   private isBrewing(): boolean {
+    const { groupStatus, statusPhase } = this.sanremoShotData;
+    // Before a status names the program, writes stay blocked as during a shot.
     return (
-      this.sanremoShotData.groupStatus !== 0 ||
-      isSanremoShotShown(
-        'youmodStop',
-        this.sanremoShotData.groupStatus,
-        this.sanremoShotData.statusPhase,
-      )
+      !Number.isFinite(groupStatus) ||
+      isSanremoBrewing(groupStatus, statusPhase)
     );
   }
 

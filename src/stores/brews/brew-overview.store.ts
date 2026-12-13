@@ -8,11 +8,8 @@ import { collectionVersion, readSettled, StoreHub } from '../core/store-hub';
 import { MillStore } from '../mills/mill.store';
 import { PreparationStore } from '../preparations/preparation.store';
 import { SettingsStore } from '../settings/settings.store';
-import {
-  beansArchiveMark,
-  beanUuidsOfBrew,
-  hasBeanParts,
-} from './brew-bean-rules';
+import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
+import { BrewReferences, brewReferences, segmentOf } from './brew-list-rules';
 import { brewTime, recentBrews, StoredBrew } from './brew-overview-rules';
 
 /** What the Home tab shows of the brews. */
@@ -65,17 +62,15 @@ export function toLegacyBrew(stored: StoredBrew): Brew {
 
 const EMPTY: BrewOverview = { count: 0, lastBrewAt: undefined, recent: [] };
 
-function archivedUuids(
-  entries: readonly {
-    readonly finished: boolean;
-    readonly config: { readonly uuid: string };
-  }[],
-): ReadonlySet<string> {
-  return new Set(
-    entries
-      .filter((entry) => entry.finished !== false)
-      .map((entry) => entry.config.uuid),
-  );
+/** Whether a brew is in the current segment of the brew list. */
+function isCurrentBrew(brew: StoredBrew, references: BrewReferences): boolean {
+  const row = {
+    bean: brew.bean,
+    beans: hasBeanParts(brew) ? beanUuidsOfBrew(brew) : undefined,
+    mill: brew.mill,
+    method_of_preparation: brew.method_of_preparation,
+  };
+  return segmentOf(row, references) === 'open';
 }
 
 /**
@@ -111,19 +106,13 @@ export class BrewOverviewStore {
     if (this.settings.settings().show_archived_brews_on_dashboard !== false) {
       return buildBrewOverview(entries, () => true);
     }
-    const beans = archivedUuids(this.beans.entries());
-    const mills = archivedUuids(this.mills.entries());
-    const preparations = archivedUuids(this.preparations.entries());
-    return buildBrewOverview(
-      entries,
-      (brew) =>
-        (hasBeanParts(brew)
-          ? beansArchiveMark(beanUuidsOfBrew(brew), (_uuid) =>
-              beans.has(_uuid),
-            ) !== true
-          : !beans.has(brew.bean as string)) &&
-        !mills.has(brew.mill as string) &&
-        !preparations.has(brew.method_of_preparation as string),
+    const references = brewReferences(
+      this.beans.entries(),
+      this.mills.entries(),
+      this.preparations.entries(),
+    );
+    return buildBrewOverview(entries, (brew) =>
+      isCurrentBrew(brew, references),
     );
   });
 }

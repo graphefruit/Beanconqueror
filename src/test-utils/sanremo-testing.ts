@@ -171,9 +171,11 @@ export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
         provide: SanremoLibraryStore,
         useValue: {
           profiles: signal(LIBRARY),
+          builtins: signal(LIBRARY.filter((p) => p.group === 'builtin')),
           builtinNames: signal(
             LIBRARY.filter((p) => p.group === 'builtin').map((p) => p.name),
           ),
+          find: (id: string) => LIBRARY.find((p) => p.id === id),
         },
       },
       {

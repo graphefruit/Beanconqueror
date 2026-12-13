@@ -141,3 +141,29 @@ export function brewsStoppedByWeight<B extends MachineBrew>(
   // The Excel file grows too large with more.
   return stopped.length > max ? stopped.reverse().slice(0, max) : stopped;
 }
+
+/** What a chosen file holds, as its type tells: a zip, a JSON or an Excel file. */
+export type ImportKind = 'zip' | 'json' | 'xlsx';
+
+/**
+ * What a file chosen for an import is: by the type the device reports, or,
+ * where the browser chose it and no type is passed, by the ending of its
+ * name. Undefined for anything else.
+ */
+export function importKind(
+  name: string,
+  mime?: string,
+): ImportKind | undefined {
+  if (mime === undefined) {
+    const ending = name.substring(name.lastIndexOf('.') + 1).toLowerCase();
+    return (['zip', 'json', 'xlsx'] as const).find((kind) => kind === ending);
+  }
+  // At position 0 the type would lack its "application/vnd." part.
+  if (mime.indexOf('openxmlformats-officedocument.spreadsheetml.sheet') > 0) {
+    return 'xlsx';
+  }
+  if (mime.includes('zip')) {
+    return 'zip';
+  }
+  return mime.includes('json') ? 'json' : undefined;
+}
