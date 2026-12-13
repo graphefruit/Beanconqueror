@@ -3,11 +3,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  inject,
   input,
 } from '@angular/core';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import {
   aroundBlockGroups,
@@ -20,6 +19,7 @@ import {
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import {
   BrewOrderField,
   isBrewOrderField,
@@ -109,7 +109,8 @@ interface PreviewField {
   styleUrl: './brew-field-preview.component.scss',
 })
 export class BrewFieldPreviewComponent {
-  private readonly translate = inject(TranslateService);
+  private readonly language = appLanguage();
+  private readonly t = appText();
 
   /** A method, or the template, which belongs to no method. */
   public readonly data = input.required<CustomParameters>();
@@ -173,7 +174,7 @@ export class BrewFieldPreviewComponent {
           pluralKey(
             'PREPARATION_FIELDS_PREVIEW_SOURCE',
             count,
-            this.translate.getCurrentLang() ?? 'en',
+            this.language(),
           ),
           { count },
         );
@@ -219,11 +220,7 @@ export class BrewFieldPreviewComponent {
     ) {
       return '';
     }
-    const ratio = numberText(
-      EXAMPLE_RATIO,
-      this.translate.getCurrentLang() ?? 'en',
-      { max: 1 },
-    );
+    const ratio = numberText(EXAMPLE_RATIO, this.language(), { max: 1 });
     return `1:${ratio}`;
   }
 
@@ -239,9 +236,5 @@ export class BrewFieldPreviewComponent {
     return 'unit' in example
       ? `${example.value} ${this.t(example.unit)}`
       : this.t(example.key, { value: example.value });
-  }
-
-  private t(key: string, params?: object): string {
-    return this.translate.instant(key, params) as string;
   }
 }

@@ -7,7 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
@@ -181,6 +181,22 @@ describe('PreparationPage', () => {
 
     await page().openMachine(entries()[0]);
     expect(menu.machineSettings.calls.allArgs()).toEqual([[entries()[0]]]);
+  });
+
+  it('says the count anew when the language of the app changes', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      PREPARATION_LIST_STATUS_OTHER: '{{shown}} von {{total}} Zubereitungen',
+    });
+    translate.setTranslation('en', {
+      PREPARATION_LIST_STATUS_OTHER: '{{shown}} of {{total}} methods',
+    });
+    translate.use('de');
+    expect(page().status()).toBe('2 von 4 Zubereitungen');
+
+    translate.use('en');
+
+    expect(page().status()).toBe('2 of 4 methods');
   });
 
   it('removes a limit by its chip', () => {

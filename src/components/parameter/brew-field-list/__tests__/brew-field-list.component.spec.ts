@@ -6,6 +6,7 @@ import { ModalController } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -119,6 +120,24 @@ describe('BrewFieldListComponent', () => {
         .querySelector('ion-list.toggle-rows')
         ?.getAttribute('aria-labelledby'),
     ).toBe(head?.id);
+  });
+
+  it('names the rows and the head anew when the language of the app changes', async () => {
+    const fixture = await render(method());
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+
+    translate.use('en');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(items(fixture)[1].querySelector('.name')?.textContent).toBe(
+      en.BREW_DATA_GRIND_SIZE,
+    );
+    expect(element.querySelector('.list-head')?.textContent).toContain(
+      'in the form',
+    );
   });
 
   it('shows "always" for the bean and a named switch for the others, the handle hidden', async () => {

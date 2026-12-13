@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
@@ -221,6 +222,20 @@ describe('BrewFieldPreviewComponent', () => {
     fixture.componentRef.setInput('version', 1);
     await fixture.whenStable();
     expect(texts(fixture, '.card.grid .field .value')[2]).toBe('–');
+  });
+
+  it('says the preview anew when the language of the app changes', async () => {
+    const fixture = await render(withRatioExamples());
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+
+    translate.use('en');
+    await fixture.whenStable();
+
+    expect(texts(fixture, '.card.grid .field .label')[0]).toBe(
+      en.BREW_DATA_GRIND_WEIGHT,
+    );
+    expect(texts(fixture, '.card.grid .field .value')[2]).toBe('1:16.7');
   });
 
   it('shows the ratio in Traditional Chinese, whose app language Intl does not take as it is', async () => {

@@ -12,7 +12,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 
 import {
   IonBackButton,
@@ -21,8 +20,7 @@ import {
   ModalController,
 } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderComponent } from '../../components/header/header.component';
@@ -52,6 +50,7 @@ import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
+import { appLanguage, appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
@@ -147,7 +146,6 @@ export class PreparationPage {
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly runner = inject(PreparationActionRunner);
   private readonly menu = inject(PreparationMenu);
-  private readonly translate = inject(TranslateService);
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly reducedMotion = inject(ReducedMotion);
@@ -182,10 +180,8 @@ export class PreparationPage {
     () => !this.screenReader() && this.scroll.away(),
   );
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
+  private readonly t = appText();
 
   /** The archive shows only where the settings show archived methods. */
   public readonly archive = computed(
@@ -550,12 +546,6 @@ export class PreparationPage {
         this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
       { injector: this.injector },
     );
-  }
-
-  private t(key: string, params?: Record<string, unknown>): string {
-    // Read, so a change of the language says the list anew.
-    this.language();
-    return this.translate.instant(key, params) as string;
   }
 }
 
