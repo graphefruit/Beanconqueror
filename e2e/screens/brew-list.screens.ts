@@ -74,12 +74,12 @@ test('brew list and its sheets', async ({ page }) => {
 test('preparation chooser of a new brew', async ({ page }) => {
   await startWithBrews(page);
   await page
-    .getByRole('button', { name: 'Add brew' })
+    .getByRole('button', { name: 'New brew' })
     .filter({ visible: true })
     .dispatchEvent('touchstart');
   await page.clock.runFor(600);
   await page
-    .getByRole('button', { name: 'Add brew' })
+    .getByRole('button', { name: 'New brew' })
     .filter({ visible: true })
     .dispatchEvent('touchend');
   await expect(
