@@ -356,7 +356,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly formText = new CoveredText();
   private readonly seriesDefs = signal<readonly SeriesDef[]>([]);
   private readonly hiddenSeries = signal<ReadonlySet<SeriesId>>(new Set());
-  private awaitedSeries: ReadonlySet<SeriesId> = new Set();
   /** Chip state of the live series; read this instead of the drawing internals. */
   public readonly seriesState = computed(() =>
     liveSeriesState(this.seriesDefs(), this.hiddenSeries(), this.theme.dark()),
@@ -631,22 +630,27 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const machine = this.brewComponent?.preparationDeviceSection?.()?.machine();
     return machine?.connected ? machine.type : undefined;
   });
+  /** The brew's preparation is a plain field; setUIParams publishes its style. */
+  private readonly preparationStyle = signal<
+    PREPARATION_STYLE_TYPE | undefined
+  >(undefined);
+  /** The series the connected devices deliver, for the axes and the chips. */
+  private readonly awaitedSeries = computed(() =>
+    awaitedLiveSeries({
+      scale: this.scaleShown(),
+      scaleTwoWeights: this.scaleTwoWeights(),
+      pressure: this.pressureShown(),
+      temperature: this.temperatureShown(),
+      machine: this.connectedMachine(),
+      style: this.preparationStyle(),
+    }),
+  );
   /**
    * The chips above the graph: the series the connected devices deliver and
    * the recorded custom metrics.
    */
   public readonly liveChips = computed(() =>
-    liveCurves(
-      this.seriesState(),
-      awaitedLiveSeries({
-        scale: this.scaleShown(),
-        scaleTwoWeights: this.scaleTwoWeights(),
-        pressure: this.pressureShown(),
-        temperature: this.temperatureShown(),
-        machine: this.connectedMachine(),
-        style: this.brewComponent?.style(),
-      }),
-    ),
+    liveCurves(this.seriesState(), this.awaitedSeries()),
   );
   public get uiSmartScaleConnected(): boolean {
     return this.scaleShown();
@@ -670,18 +674,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return this.scaleTwoWeights();
   }
   private setUIParams(): void {
-    this.awaitedSeries = awaitedLiveSeries({
-      scale: this.scaleShown(),
-      scaleTwoWeights: this.scaleTwoWeights(),
-      pressure: this.pressureShown(),
-      temperature: this.temperatureShown(),
-      machine: this.connectedMachine(),
-      style: this.data?.getPreparation()?.style_type,
-    });
-    this.renderers().forEach((renderer) =>
-      renderer.setAwaited(this.awaitedSeries),
-    );
-    this.brewComponent?.weightDelivered?.set(this.awaitedSeries.has('weight'));
+    this.preparationStyle.set(this.data?.getPreparation()?.style_type);
+    const awaited = this.awaitedSeries();
+    this.renderers().forEach((renderer) => renderer.setAwaited(awaited));
+    this.brewComponent?.weightDelivered?.set(awaited.has('weight'));
   }
 
   /** Loads the reference the brew was made against; see loadReference. */
@@ -974,7 +970,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     for (const def of defs) {
       renderer.setVisible(def.id, !hidden.has(def.id));
     }
-    renderer.setAwaited(this.awaitedSeries);
+    renderer.setAwaited(this.awaitedSeries());
     renderer.setAnnotations(this.marks);
   }
 

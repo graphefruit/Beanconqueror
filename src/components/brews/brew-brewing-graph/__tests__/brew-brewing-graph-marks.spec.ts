@@ -257,20 +257,6 @@ describe('BrewBrewingGraphComponent marks', () => {
     Object.assign(component, { maximizedRenderer: null });
     expect(component.firstDripBox(true)).toBeNull();
   });
-
-  it('tells the form whether a scale or machine delivers the weight', () => {
-    Object.assign(component, {
-      scaleShown: signal(true),
-      scaleTwoWeights: signal(false),
-      pressureShown: signal(false),
-      temperatureShown: signal(false),
-      connectedMachine: signal(undefined),
-      renderer: { setAwaited: () => undefined },
-      maximizedRenderer: null,
-    });
-    (component as unknown as { setUIParams(): void }).setUIParams();
-    expect(weightDelivered()).toBeTrue();
-  });
 });
 
 /**
