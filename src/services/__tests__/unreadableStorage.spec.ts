@@ -9,15 +9,12 @@ import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';
-import {
-  ImportNotRolledBackError,
-  UIExportImportHelper,
-} from '../uiExportImportHelper';
+import { UIExportImportHelper } from '../uiExportImportHelper';
 import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
-import { UIStorage } from '../uiStorage';
+import { ImportNotRolledBackError, UIStorage } from '../uiStorage';
 import { UiVersionStorage } from '../uiVersionStorage';
 
 /**
