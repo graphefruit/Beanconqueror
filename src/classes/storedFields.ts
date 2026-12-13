@@ -10,17 +10,14 @@ export function storedFields(
   stored: object | null | undefined,
 ): Record<string, unknown> {
   const defaults = model as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.entries(stored ?? {}).flatMap(
-      ([key, value]): [string, unknown][] => {
-        const text = typeof defaults[key] === 'string';
-        if (value === undefined || (text && value === null)) {
-          return [];
-        }
-        return [
-          [key, text && typeof value === 'number' ? String(value) : value],
-        ];
-      },
-    ),
-  );
+  const fields: Record<string, unknown> = {};
+  // A plain loop: every stored brew passes here, up to 30,000 at once.
+  for (const [key, value] of Object.entries(stored ?? {})) {
+    const text = typeof defaults[key] === 'string';
+    if (value === undefined || (text && value === null)) {
+      continue;
+    }
+    fields[key] = text && typeof value === 'number' ? String(value) : value;
+  }
+  return fields;
 }
