@@ -95,6 +95,7 @@ function fitsField(field: HTMLElement, text: string): boolean {
             fits() ? searchName() : ('LIST_HEAD_SEARCH_SHORT' | translate)
           "
           [searchName]="searchName()"
+          [debounce]="debounce()"
           (ionInput)="search($event)"
           (ionChange)="committed.emit($event.detail.value ?? '')"
           (ionFocus)="focused.set(true); recentOpen.set(true)"
@@ -175,6 +176,8 @@ export class ListHeadComponent {
   public readonly recent = input<readonly string[]>([]);
   /** Without entries there is nothing to search or sort. */
   public readonly searchable = input(true);
+  /** Milliseconds the field waits after a keystroke before it reports the text. */
+  public readonly debounce = input(0);
   /**
    * Name of the button: "Sort and filter, sorted by …, 2 filters set". A
    * list without a sort leaves it empty and has no button.

@@ -241,6 +241,8 @@ export class BrewPage {
   public readonly shownWith = brewCardsShownWith();
 
   public readonly query = signal('');
+  /** A search through 30,000 brews takes about 160 ms: not on every keystroke. */
+  public readonly searchDebounce = 300;
   /** The archive is a filter of the sheet, for this visit of the list. */
   private readonly show = signal<BrewShow>('active');
   /** The key of the open card. */

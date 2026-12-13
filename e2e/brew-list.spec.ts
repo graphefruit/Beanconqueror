@@ -216,9 +216,12 @@ test('"…" and a long press open the sheet of the brew, named with its date', a
 }) => {
   await startWithBrews(page);
   await openBrewMenu(page, 'blend');
-  await expect(page.getByRole('dialog', { name: 'Gamma Blend' })).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'Gamma Blend' });
+  await expect(dialog).toBeVisible();
+  // The line below the title shows date and time; the dialog is described by it.
+  await expect(dialog).toHaveAccessibleDescription(/ · \d\d:\d\d$/);
   const sheet = sheetWithHeading(page, 'Gamma Blend');
-  await expect(sheet.getByText(/ · \d\d:\d\d$/)).toBeVisible();
+  await expect(sheet.getByText(/^\d\d:\d\d$/)).toBeVisible();
   await expect(sheet.getByRole('menuitem')).toHaveText([
     'Details',
     'Edit',
