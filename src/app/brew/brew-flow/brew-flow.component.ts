@@ -56,6 +56,7 @@ import {
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { appLanguage } from '../../../services/i18n/app-language';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { brewBarClock } from '../../../stores/brews/brew-bar-rules';
 import {
@@ -68,7 +69,6 @@ import {
 import { numberText } from '../../../stores/core/number-text';
 import { openMachineSheet } from '../../preparation/machine/machine-sheet';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
-import { appLanguage } from '../../sanremo/sr-text';
 import { SettingsEditor } from '../../settings/settings-editor';
 import {
   LiveCurve,
