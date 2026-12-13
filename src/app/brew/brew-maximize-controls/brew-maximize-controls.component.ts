@@ -111,7 +111,7 @@ export class BrewMaximizeControlsComponent implements OnInit {
     let writingVal = '';
     if (this.settings.brew_milliseconds === false) {
       writingVal = String(
-        this.uiHelper.formatSeconds(this.brew.brew_time, 'mm:ss'),
+        this.uiHelper.formatSeconds(this.brew.brew_time, _wantedDisplayFormat),
       );
     } else {
       writingVal = String(

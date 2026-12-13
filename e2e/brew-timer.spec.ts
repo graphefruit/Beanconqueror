@@ -49,11 +49,10 @@ async function tick(page: Page, seconds: number): Promise<void> {
   await page.clock.fastForward(seconds * 1000);
 }
 
-/** mm:ss of at least `seconds` and at most two seconds of drift more. */
+/** m:ss of at least `seconds` and at most two seconds of drift more. */
 function about(seconds: number): RegExp {
   const allowed = [seconds, seconds + 1, seconds + 2].map(
-    (s) =>
-      `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`,
+    (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`,
   );
   return new RegExp(`^(${allowed.join('|')})$`);
 }
@@ -72,8 +71,8 @@ async function expectAboutText(
   return (await tile.textContent()) ?? '';
 }
 
-function seconds(mmss: string): number {
-  const [m, s] = mmss.split(':').map(Number);
+function seconds(mss: string): number {
+  const [m, s] = mss.split(':').map(Number);
   return m * 60 + s;
 }
 
@@ -125,8 +124,8 @@ test.describe(() => {
   }) => {
     // The graph takes readings from the start, so the timer starts right away.
     await openAddBrew(page);
-    // Empty when the form opens, filled with 00:00 shortly after.
-    await expect(timeField(page)).toHaveValue(/^(00:00)?$/);
+    // Empty when the form opens, filled with 0:00 shortly after.
+    await expect(timeField(page)).toHaveValue(/^(0:00)?$/);
 
     await startTimer(page);
     await tick(page, 5);
@@ -235,7 +234,7 @@ test.describe(() => {
     await timeInput(page, 'Minutes').fill('0');
     await timeInput(page, 'Seconds').fill(String(chosen));
     await page.getByRole('button', { name: 'Choose', exact: true }).click();
-    await expect(dripField).toHaveValue(`00:0${chosen}`);
+    await expect(dripField).toHaveValue(`0:0${chosen}`);
     await expect(
       page.getByRole('button', {
         name: `First drip time 0:0${chosen}, change`,
@@ -313,7 +312,7 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue(saved);
 
     await page.getByRole('button', { name: 'Reset timer' }).click();
-    await expect(timeField(page)).toHaveValue('00:00');
+    await expect(timeField(page)).toHaveValue('0:00');
     await startTimer(page);
     await tick(page, 5);
     await page.getByRole('button', { name: DONE }).click();
@@ -342,7 +341,7 @@ test.describe(() => {
     await startTimer(page);
     await tick(page, 5);
     // Three decimal places unless the settings ask for fewer.
-    await expect(timeField(page)).toHaveValue(/^00:0[5-7]\.\d{3}$/);
+    await expect(timeField(page)).toHaveValue(/^0:0[5-7]\.\d{3}$/);
     await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),

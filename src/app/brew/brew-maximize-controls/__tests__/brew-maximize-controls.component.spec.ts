@@ -141,19 +141,20 @@ describe('BrewMaximizeControlsComponent', () => {
       brewTimerTickedEvent: ticked,
     });
     const helper = TestBed.inject(UIHelper) as jasmine.SpyObj<UIHelper>;
-    helper.formatSeconds.and.returnValue('00:00');
+    helper.formatSeconds.and.returnValue('0:00');
     fixture.detectChanges();
     fixture.componentInstance.ionViewDidEnter();
 
     fixture.componentInstance.brew.brew_time = 7;
-    helper.formatSeconds.and.returnValue('00:07');
+    helper.formatSeconds.and.returnValue('0:07');
     ticked.emit();
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
     const time: HTMLElement = fixture.nativeElement.querySelector(
       '.information-tile-no-overflow',
     );
-    expect(time.textContent).toBe('00:07');
+    expect(time.textContent).toBe('0:07');
+    expect(helper.formatSeconds.calls.mostRecent().args).toEqual([7, 'm:ss']);
 
     fixture.destroy();
     expect(ticked.observed).toBeFalse();
