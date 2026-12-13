@@ -32,6 +32,7 @@ import {
   BrewCardField,
   brewCardFields,
   brewCardLabel,
+  brewCardNoteShown,
   CardParam,
 } from '../../../stores/brews/brew-card-rules';
 import { brewFieldVisible } from '../../../stores/brews/brew-visibility-rules';
@@ -258,6 +259,13 @@ export class BrewCardComponent {
     () => !!this.settings().best_brew && !!this.brew().best_brew,
   );
 
+  /** The fields of the form: of the method, or of the settings. */
+  private readonly form = computed(() => ({
+    manage_parameters: this.preparation().use_custom_parameters
+      ? this.preparation().manage_parameters
+      : this.settings().manage_parameters,
+  }));
+
   private readonly fields = computed(() => {
     const brew = this.brew();
     const settings = this.settings();
@@ -271,6 +279,7 @@ export class BrewCardComponent {
     return brewCardFields(
       visible,
       (field) => this.textOf(brew, field) !== '',
+      this.form(),
       this.espresso(),
     );
   });
@@ -283,10 +292,13 @@ export class BrewCardComponent {
   protected readonly note = computed(() => {
     const settings = this.settings();
     const preparation = this.preparation();
-    return brewFieldVisible(
-      settings.visible_list_view_parameters.note,
-      preparation.visible_list_view_parameters?.note,
-      preparation.use_custom_parameters,
+    return brewCardNoteShown(
+      brewFieldVisible(
+        settings.visible_list_view_parameters.note,
+        preparation.visible_list_view_parameters?.note,
+        preparation.use_custom_parameters,
+      ),
+      this.form(),
     )
       ? (this.brew().note ?? '').trim()
       : '';
