@@ -5,10 +5,19 @@ import { ModalController } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
+  FilterFacet,
   FilterSheetComponent,
   FilterSheetModel,
   FilterState,
+  pickFacetValues,
 } from '../filter-sheet.component';
+
+const START: FilterState = {
+  sort: 'lastUsed',
+  reversed: false,
+  only: [],
+  picked: [],
+};
 
 const MODEL: FilterSheetModel = {
   sorts: [
@@ -19,10 +28,9 @@ const MODEL: FilterSheetModel = {
     sort === 'name'
       ? ['A bis Z', 'Z bis A']
       : ['Zuletzt benutzt zuerst', 'Am längsten unbenutzt zuerst'],
-  shows: [
-    { value: 'active', label: 'Aktiv', count: 7 },
+  only: [
+    { value: 'favourite', label: 'Nur Favoriten', count: 2 },
     { value: 'archive', label: 'Archiv', count: 4 },
-    { value: 'all', label: 'Alles', count: 11 },
   ],
   groups: [
     {
@@ -33,13 +41,15 @@ const MODEL: FilterSheetModel = {
       ],
     },
   ],
-  defaults: { sort: 'lastUsed', reversed: false, show: 'active', picked: [] },
   result: (state) => `${state.picked.length + 7} Zubereitungen`,
 };
 
 describe('FilterSheetComponent', () => {
   let fixture: ComponentFixture<FilterSheetComponent>;
   let dismissed: { data: unknown; role: string }[];
+  let modals: jasmine.SpyObj<ModalController>;
+  /** What the sheet of a property closes with. */
+  let picked: { data: unknown; role: string };
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -48,6 +58,19 @@ describe('FilterSheetComponent', () => {
   async function settle(): Promise<void> {
     fixture.detectChanges();
     await fixture.whenStable();
+  }
+
+  function box(label: string): HTMLIonCheckboxElement {
+    return [
+      ...element().querySelectorAll<HTMLIonCheckboxElement>('ion-checkbox'),
+    ].find((one) => one.querySelector('.label').textContent.trim() === label);
+  }
+
+  /** Ticks or unticks a box as a tap does. */
+  function tick(label: string, checked: boolean): void {
+    box(label).dispatchEvent(
+      new CustomEvent('ionChange', { detail: { checked } }),
+    );
   }
 
   function chip(label: string): HTMLButtonElement {
@@ -70,17 +93,28 @@ describe('FilterSheetComponent', () => {
   }
 
   beforeEach(async () => {
+    picked = { data: undefined, role: 'cancel' };
+    modals = jasmine.createSpyObj<ModalController>('ModalController', [
+      'create',
+    ]);
+    modals.create.and.callFake(() =>
+      Promise.resolve({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve(picked),
+      } as unknown as HTMLIonModalElement),
+    );
     TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       LIST_FILTER_TITLE: 'Sortieren und filtern',
       LIST_FILTER_APPLY: '{{result}} anzeigen',
       LIST_FILTER_SHOW_BUTTON: 'Anzeigen',
+      LIST_FILTER_STATES: 'Filter',
     });
     translate.use('de');
     fixture = TestBed.createComponent(FilterSheetComponent);
     fixture.componentRef.setInput('model', MODEL);
-    fixture.componentRef.setInput('state', MODEL.defaults);
+    fixture.componentRef.setInput('state', START);
     await settle();
     inModal();
   });
@@ -97,10 +131,19 @@ describe('FilterSheetComponent', () => {
       'Zuletzt benutzt zuerst',
       'Am längsten unbenutzt zuerst',
     ]);
-    expect(element().querySelector('.counts').textContent).toBe('7 · 4 · 11');
-    expect(
-      element().querySelectorAll('ion-segment-button')[1].textContent.trim(),
-    ).toBe('Archiv, 4');
+  });
+
+  it('offers the states of the list as boxes in the group "Filter", each with its count', () => {
+    const group = element().querySelector('fieldset.states');
+    expect(group.querySelector('legend').textContent.trim()).toBe('Filter');
+    // Said in one piece, "Archiv, 4"; the count shows at the end of the row.
+    expect(box('Archiv').querySelector('.visually-hidden').textContent).toBe(
+      'Archiv, 4',
+    );
+    expect(box('Archiv').querySelector('.label').ariaHidden).toBe('true');
+    expect(box('Archiv').querySelector('.count').textContent).toBe('4');
+    expect(box('Archiv').querySelector('.count').ariaHidden).toBe('true');
+    expect(box('Archiv').checked).toBeFalse();
   });
 
   it('lets the title wrap and Reset move below it instead of cutting the title', () => {
@@ -138,6 +181,15 @@ describe('FilterSheetComponent', () => {
     reset.click();
     await settle();
     expect(chip('Espresso').getAttribute('aria-pressed')).toBe('false');
+    expect(reset.disabled).toBeTrue();
+
+    tick('Archiv', true);
+    await settle();
+    expect(box('Archiv').checked).toBeTrue();
+    expect(reset.disabled).toBeFalse();
+    reset.click();
+    await settle();
+    expect(box('Archiv').checked).toBeFalse();
   });
 
   it('closes with the state chosen by its button, without one by ×', async () => {
@@ -151,11 +203,9 @@ describe('FilterSheetComponent', () => {
     element()
       .querySelectorAll('ion-radio-group')[1]
       .dispatchEvent(new CustomEvent('ionChange', { detail: { value: '1' } }));
-    element()
-      .querySelector('ion-segment')
-      .dispatchEvent(
-        new CustomEvent('ionChange', { detail: { value: 'all' } }),
-      );
+    tick('Archiv', true);
+    tick('Nur Favoriten', true);
+    tick('Nur Favoriten', false);
     await settle();
 
     element().querySelector<HTMLElement>('.foot ion-button').click();
@@ -163,8 +213,9 @@ describe('FilterSheetComponent', () => {
     const chosen: FilterState = {
       sort: 'name',
       reversed: true,
-      show: 'all',
+      only: ['archive'],
       picked: ['POUR_OVER'],
+      facets: {},
     };
     expect(dismissed).toEqual([{ data: chosen, role: 'apply' }]);
 
@@ -173,11 +224,119 @@ describe('FilterSheetComponent', () => {
     expect(dismissed[1]).toEqual({ data: undefined, role: 'cancel' });
   });
 
+  it('names what a property has chosen and chooses in a sheet of its own', async () => {
+    const opened: string[] = [];
+    fixture.componentRef.setInput('model', {
+      ...MODEL,
+      openFacet: (facet: FilterFacet, chosen: readonly string[]) => {
+        opened.push(`${facet.title}: ${chosen.join(', ')}`);
+        const data = picked.data as { chosen?: string[] } | string | undefined;
+        return Promise.resolve(
+          data === undefined
+            ? undefined
+            : typeof data === 'string'
+              ? [data]
+              : data.chosen,
+        );
+      },
+      facets: [
+        {
+          key: 'bean',
+          title: 'Bohnensorte',
+          options: [
+            { value: 'b1', label: 'Kiambu AA' },
+            { value: 'b2', label: 'Guji' },
+          ],
+        },
+        {
+          key: 'rating',
+          title: 'Bewertung',
+          single: true,
+          options: [{ value: '4:5', label: 'Ab 4' }],
+        },
+      ],
+    });
+    fixture.componentRef.setInput('state', {
+      ...START,
+      facets: { bean: ['b2'] },
+    });
+    await settle();
+    const rows = () =>
+      [...element().querySelectorAll('.facet')].map(
+        (row) =>
+          `${row.querySelector('.facet-title').textContent} ${row.querySelector('.facet-chosen').textContent}`,
+      );
+    expect(rows()).toEqual(['Bohnensorte Guji', 'Bewertung LIST_FILTER_ALL']);
+
+    /** Chooses in the sheet of the property at `index` as `picked` says. */
+    const choose = async (index: number) => {
+      element().querySelectorAll<HTMLElement>('.facet')[index].click();
+      await new Promise((resolve) => setTimeout(resolve));
+      await settle();
+    };
+    picked = { data: { chosen: ['b1', 'b2'] }, role: 'choose' };
+    await choose(0);
+    expect(opened).toEqual(['Bohnensorte: b2']);
+    expect(rows()[0]).toBe('Bohnensorte Kiambu AA, Guji');
+
+    picked = { data: '4:5', role: 'choose' };
+    await choose(1);
+    expect(rows()[1]).toBe('Bewertung Ab 4');
+
+    // Closed without a choice: nothing changes.
+    picked = { data: undefined, role: 'backdrop' };
+    await choose(0);
+    expect(rows()[0]).toBe('Bohnensorte Kiambu AA, Guji');
+
+    element().querySelector<HTMLElement>('ion-button.reset').click();
+    await settle();
+    expect(rows()).toEqual([
+      'Bohnensorte LIST_FILTER_ALL',
+      'Bewertung LIST_FILTER_ALL',
+    ]);
+  });
+
+  it('opens the sheet of a property with boxes, or radio rows for one value', async () => {
+    const words = { all: 'Alle', done: 'Fertig', search: 'Suchen' };
+    const facet: FilterFacet = {
+      key: 'bean',
+      title: 'Bohnensorte',
+      options: [{ value: 'b1', label: 'Kiambu AA' }],
+    };
+    picked = { data: { chosen: ['b1'] }, role: 'choose' };
+    expect(await pickFacetValues(modals, false, facet, [], words)).toEqual([
+      'b1',
+    ]);
+    expect(modals.create.calls.mostRecent().args[0].componentProps).toEqual(
+      jasmine.objectContaining({
+        title: 'Bohnensorte',
+        chosen: [],
+        doneLabel: 'Fertig',
+      }),
+    );
+
+    const single = { ...facet, single: true };
+    picked = { data: '', role: 'choose' };
+    expect(await pickFacetValues(modals, true, single, ['b1'], words)).toEqual(
+      [],
+    );
+    const props = modals.create.calls.mostRecent().args[0].componentProps;
+    expect(props.value).toBe('b1');
+    expect(props.options[0]).toEqual({ value: '', label: 'Alle' });
+    picked = { data: 'b1', role: 'choose' };
+    expect(await pickFacetValues(modals, true, single, [], words)).toEqual([
+      'b1',
+    ]);
+    picked = { data: undefined, role: 'backdrop' };
+    expect(
+      await pickFacetValues(modals, true, single, [], words),
+    ).toBeUndefined();
+  });
+
   it('opens as a sheet on a phone and as a dialog on a tablet', async () => {
     const modal = {
       present: () => Promise.resolve(),
-      onWillDismiss: () =>
-        Promise.resolve({ data: MODEL.defaults, role: 'apply' }),
+      onWillDismiss: () => Promise.resolve({ data: START, role: 'apply' }),
     };
     const controller = jasmine.createSpyObj<ModalController>(
       'ModalController',
@@ -185,8 +344,8 @@ describe('FilterSheetComponent', () => {
     );
 
     expect(
-      await FilterSheetComponent.open(controller, false, MODEL, MODEL.defaults),
-    ).toEqual(MODEL.defaults);
+      await FilterSheetComponent.open(controller, false, MODEL, START),
+    ).toEqual(START);
     expect(controller.create.calls.mostRecent().args[0]).toEqual(
       jasmine.objectContaining({
         breakpoints: [0, 1],
@@ -198,7 +357,7 @@ describe('FilterSheetComponent', () => {
       controller,
       false,
       { ...MODEL, groups: [] },
-      MODEL.defaults,
+      START,
     );
     expect(controller.create.calls.mostRecent().args[0].cssClass).toBe(
       'bq-sheet',
@@ -207,7 +366,7 @@ describe('FilterSheetComponent', () => {
     modal.onWillDismiss = () =>
       Promise.resolve({ data: undefined, role: 'backdrop' });
     expect(
-      await FilterSheetComponent.open(controller, true, MODEL, MODEL.defaults),
+      await FilterSheetComponent.open(controller, true, MODEL, START),
     ).toBeUndefined();
     expect(
       controller.create.calls.mostRecent().args[0].breakpoints,
@@ -240,8 +399,9 @@ describe('FilterSheetComponent', () => {
         data: {
           sort: 'own',
           reversed: false,
-          show: 'active',
+          only: [],
           picked: [],
+          facets: {},
           arrange: true,
         },
         role: 'apply',

@@ -244,6 +244,18 @@ describe('MachineSanremoSectionComponent', () => {
     expect(element.querySelector('[data-care]')).toBeNull();
   });
 
+  it('writes the temperatures for an app language with a region, as Traditional Chinese', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('zh_TW', en);
+    translate.use('zh_TW');
+    detected.set(true);
+    const { element } = await render();
+
+    expect(textOf(rowNamed(element, 'Coffee boiler'))).toContain(
+      'Set 93.0 · now 93.1 °C',
+    );
+  });
+
   it('shows no steam boiler value the machine did not send', async () => {
     telemetry.set({ ...ON, steamCelsius: undefined, steamBar: undefined });
     const { element } = await render();

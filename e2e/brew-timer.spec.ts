@@ -106,10 +106,19 @@ function maximizedGraph(page: Page) {
   };
 }
 
-/** Starts the timer and waits until it runs before time is moved. */
-async function startTimer(page: Page): Promise<void> {
+/** "Done · 0:24", the main button of the bar "Brewing" while the timer runs. */
+const DONE = /^Done\b/;
+
+/**
+ * Starts the timer and waits until it runs before time is moved: the bar
+ * shows "Done", the maximized graph its own "Pause timer".
+ */
+async function startTimer(
+  page: Page,
+  running: string | RegExp = DONE,
+): Promise<void> {
   await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();
+  await expect(page.getByRole('button', { name: running })).toBeVisible();
 }
 
 // Untitled, so that the tests keep their names.
@@ -138,7 +147,7 @@ test.describe(() => {
     );
 
     await tick(page, 20);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
     ).toBeVisible();
@@ -153,7 +162,7 @@ test.describe(() => {
 
     await page.getByRole('button', { name: 'Resume timer' }).click();
     await tick(page, 5);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
     ).toBeVisible();
@@ -195,7 +204,7 @@ test.describe(() => {
     const drip = await dripField.inputValue();
 
     await tick(page, 22);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
     ).toBeVisible();
@@ -280,7 +289,7 @@ test.describe(() => {
 
     await startTimer(page);
     await tick(page, 3);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expectAbout(timeField(page), 3);
   });
 
@@ -290,7 +299,7 @@ test.describe(() => {
     await openAddBrew(page);
     await startTimer(page);
     await tick(page, 25);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     const saved = await expectAbout(timeField(page), 25);
     await saveBrew(page);
     await expect
@@ -312,7 +321,7 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue('00:00');
     await startTimer(page);
     await tick(page, 5);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
     ).toBeVisible();
@@ -339,7 +348,7 @@ test.describe(() => {
     await tick(page, 5);
     // Three decimal places unless the settings ask for fewer.
     await expect(timeField(page)).toHaveValue(/^00:0[5-7]\.\d{3}$/);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
     ).toBeVisible();
@@ -374,7 +383,7 @@ test.describe(() => {
     await expect(graph.weight).toHaveText('? g');
 
     // The page behind the maximized graph is hidden, so these are its buttons.
-    await startTimer(page);
+    await startTimer(page, 'Pause timer');
     await tick(page, 5);
     await expectAboutText(graph.time, 5);
     // The browser build has no scale weight, but its simulated sensors send a

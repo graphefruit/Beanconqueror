@@ -6,8 +6,12 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
-import { BREW_ORDER_FIELDS } from '../../../../stores/brews/brew-field-order-rules';
+import {
+  BREW_ORDER_FIELDS,
+  newInstallBrewOrder,
+} from '../../../../stores/brews/brew-field-order-rules';
 import { BrewFieldPreviewComponent } from '../brew-field-preview.component';
 
 describe('BrewFieldPreviewComponent', () => {
@@ -41,7 +45,7 @@ describe('BrewFieldPreviewComponent', () => {
   }
 
   async function render(
-    data: Preparation,
+    data: Preparation | Settings,
   ): Promise<ComponentFixture<BrewFieldPreviewComponent>> {
     const fixture = TestBed.createComponent(BrewFieldPreviewComponent);
     fixture.componentRef.setInput('data', data);
@@ -78,6 +82,25 @@ describe('BrewFieldPreviewComponent', () => {
       '–',
     ]);
     expect(texts(fixture, '.src')).toEqual([]);
+  });
+
+  it('shows the form of the template, which has no method and no machine', async () => {
+    const template = new Settings();
+    for (const key of BREW_ORDER_FIELDS) {
+      (template.manage_parameters as unknown as Record<string, boolean>)[key] =
+        ['bean_type', 'method_of_preparation', 'brew_time'].includes(key);
+    }
+    const fixture = await render(template);
+
+    expect(texts(fixture, 'h2')).toEqual([`Vorschau · ${de.FIELDS_TEMPLATE}`]);
+    expect(texts(fixture, '.field .label')).toEqual([
+      de.BREW_DATA_BEAN_TYPE,
+      de.BREW_DATA_PREPARATION_METHOD,
+      de.PREPARATION_MACHINE_DEVICES,
+      de.BREW_DATA_TIME,
+    ]);
+    // The method is the one each brew chooses.
+    expect(texts(fixture, '.field .value')).toEqual(['–', '–', '–', '–']);
   });
 
   it('names each field once for screen readers, as an entry of a list', async () => {
@@ -153,6 +176,60 @@ describe('BrewFieldPreviewComponent', () => {
     expect(texts(fixture, '.field .meta')).toEqual([]);
   });
 
+  /** The method with ground coffee, water and brew temperature preset. */
+  function withRatioExamples(): Preparation {
+    const preparation = method();
+    Object.assign(preparation.brew_order, newInstallBrewOrder());
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    for (const key of ['grind_weight', 'brew_quantity', 'brew_temperature']) {
+      (preparation.manage_parameters as unknown as Record<string, boolean>)[
+        key
+      ] = true;
+      (
+        preparation.default_last_coffee_parameters as unknown as Record<
+          string,
+          boolean
+        >
+      )[key] = true;
+    }
+    return preparation;
+  }
+
+  it('shows ground coffee, water and brew temperature side by side with the ratio of the examples', async () => {
+    const preparation = withRatioExamples();
+    const fixture = await render(preparation);
+
+    expect(texts(fixture, '.card.grid .field .label')).toEqual([
+      de.BREW_DATA_GRIND_WEIGHT,
+      de.BREW_DATA_BREW_QUANTITY,
+      de.BREW_INFORMATION_BREW_RATIO,
+      de.BREW_DATA_BREW_TEMPERATURE,
+    ]);
+    expect(texts(fixture, '.card.grid .field .value')).toEqual([
+      '15 g',
+      '250 g',
+      '1:16,7',
+      '94 °C',
+    ]);
+
+    (
+      preparation.default_last_coffee_parameters as unknown as Record<
+        string,
+        boolean
+      >
+    )['brew_quantity'] = false;
+    fixture.componentRef.setInput('version', 1);
+    await fixture.whenStable();
+    expect(texts(fixture, '.card.grid .field .value')[2]).toBe('–');
+  });
+
+  it('shows the ratio in Traditional Chinese, whose app language Intl does not take as it is', async () => {
+    TestBed.inject(TranslateService).use('zh_TW');
+    const fixture = await render(withRatioExamples());
+
+    expect(texts(fixture, '.card.grid .field .value')[2]).toBe('1:16.7');
+  });
+
   it('says one field where one is preset', async () => {
     const preparation = method();
     preparation.manage_parameters.set_last_coffee_brew = true;
@@ -169,56 +246,6 @@ describe('BrewFieldPreviewComponent', () => {
     expect(texts(fixture, '.src')).toEqual([
       'Vorbelegt wie letzte Brühung · 1 Feld',
     ]);
-  });
-
-  it('shows the fields of the template for a method without its own, and says so', async () => {
-    const preparation = method();
-    preparation.use_custom_parameters = false;
-    // The template has the note and the water, its last brew presets the water.
-    const template = method();
-    template.manage_parameters.grind_size = false;
-    template.manage_parameters.note = true;
-    template.manage_parameters.water = true;
-    template.manage_parameters.set_last_coffee_brew = true;
-    for (const key of BREW_ORDER_FIELDS) {
-      (
-        template.default_last_coffee_parameters as unknown as Record<
-          string,
-          boolean
-        >
-      )[key] = key === 'water';
-    }
-    const fixture = TestBed.createComponent(BrewFieldPreviewComponent);
-    fixture.componentRef.setInput('data', preparation);
-    fixture.componentRef.setInput('template', template);
-    await fixture.whenStable();
-
-    expect(texts(fixture, '.from')).toEqual([
-      `Felder wie in der Vorlage. Zum Ändern „${de.ENABLE_PREPARATION_CUSTOM_PARAMETERS}“ einschalten.`,
-    ]);
-    const labels = texts(fixture, '.field .label');
-    expect(labels).toContain(de.BREW_DATA_NOTES);
-    expect(labels).toContain(de.BREW_DATA_WATER);
-    expect(labels).not.toContain(de.BREW_DATA_GRIND_SIZE);
-    expect(texts(fixture, '.field .visually-hidden')).toContain(
-      `${de.BREW_DATA_WATER}: Volvic, vorbelegt`,
-    );
-    // The method stays the one of the preview.
-    expect(texts(fixture, '.field .value')).toContain('V60 02');
-  });
-
-  it('shows its own fields for a method with them, though a template is given', async () => {
-    const preparation = method();
-    preparation.use_custom_parameters = true;
-    const template = method();
-    template.manage_parameters.note = true;
-    const fixture = TestBed.createComponent(BrewFieldPreviewComponent);
-    fixture.componentRef.setInput('data', preparation);
-    fixture.componentRef.setInput('template', template);
-    await fixture.whenStable();
-
-    expect(texts(fixture, '.from')).toEqual([]);
-    expect(texts(fixture, '.field .label')).not.toContain(de.BREW_DATA_NOTES);
   });
 
   it('follows a change of the method it is told of', async () => {

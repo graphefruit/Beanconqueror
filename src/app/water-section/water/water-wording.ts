@@ -1,9 +1,6 @@
-import { inject, Service } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Service } from '@angular/core';
 
-import { TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
-
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { field } from '../../../stores/core/stored-entry-fields';
@@ -24,16 +21,8 @@ import {
  */
 @Service()
 export class WaterWording {
-  private readonly translate = inject(TranslateService);
-  public readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
-
-  public t(key: string, params?: Record<string, unknown>): string {
-    this.language();
-    return this.translate.instant(key, params) as string;
-  }
+  public readonly language = appLanguage();
+  public readonly t = appText();
 
   public number(value: number): string {
     return numberText(value, this.language(), { max: 2 });

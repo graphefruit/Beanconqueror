@@ -49,18 +49,19 @@
       </ion-list>
     </fieldset>
   }
-  @if (model().shows.length > 0) {
-    <fieldset class="apart">
-      <legend class="legend">{{ 'LIST_FILTER_SHOW' | translate }}</legend>
-      <ion-segment [value]="show()" (ionChange)="chooseShow($event.detail.value)">
-        @for (option of model().shows; track option.value) {
-          <ion-segment-button [value]="option.value">
-            <!-- The count is said with the option and shown in the line below. -->
-            <span class="option">{{ option.label }}<span class="visually-hidden">, {{ option.count }}</span></span>
-          </ion-segment-button>
+  @if (states().length > 0) {
+    <fieldset class="apart states">
+      <legend class="legend">{{ 'LIST_FILTER_STATES' | translate }}</legend>
+      <ion-list class="bq-rows">
+        @for (state of states(); track state.value) {
+          <ion-item lines="full">
+            <ion-checkbox justify="start" labelPlacement="end" [checked]="state.checked" (ionChange)="tick(state.value, $event.detail.checked)"
+              ><!-- Said in one piece; spans in a row would be said with a pause before the comma. --><span class="visually-hidden">{{ state.label }}, {{ state.count }}</span
+              ><span class="label" aria-hidden="true">{{ state.label }}</span><span class="count" aria-hidden="true">{{ state.count }}</span></ion-checkbox
+            >
+          </ion-item>
         }
-      </ion-segment>
-      <p class="counts" aria-hidden="true">{{ counts() }}</p>
+      </ion-list>
     </fieldset>
   }
   @if (groups().length > 0) {
@@ -78,6 +79,24 @@
           </div>
         </div>
       }
+    </section>
+  }
+  @if (facetRows().length > 0) {
+    <section class="apart" aria-labelledby="filter-sheet-facets">
+      <h2 id="filter-sheet-facets" class="legend">{{ 'LIST_FILTER_PROPERTIES' | translate }}</h2>
+      <ion-list class="bq-rows">
+        @for (row of facetRows(); track row.facet.key) {
+          <ion-item lines="full" button detail="false" class="facet" aria-haspopup="dialog" (click)="openFacet(row.facet)">
+            <!-- Said in one piece; spans in a row would be said with a pause before the comma. -->
+            <span class="visually-hidden">{{ row.facet.title }}, {{ row.chosen ? row.summary : ('LIST_FILTER_ALL' | translate) }}</span>
+            <span class="facet-words" aria-hidden="true">
+              <span class="facet-title">{{ row.facet.title }}</span>
+              <span class="facet-chosen" [class.set]="row.chosen">{{ row.chosen ? row.summary : ('LIST_FILTER_ALL' | translate) }}</span>
+            </span>
+            <ion-icon slot="end" name="chevron-forward-outline" aria-hidden="true" />
+          </ion-item>
+        }
+      </ion-list>
     </section>
   }
 </ion-content>

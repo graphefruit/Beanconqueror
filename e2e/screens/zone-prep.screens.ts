@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { BEAN_TEST_NOW } from '../support/beans';
 import { openAddBrew } from '../support/brew-form';
+import { brewFilterButton, brewFilterSheet } from '../support/brew-list';
 import { seedDatabase } from '../support/seed';
 import { generateDataSet } from '../support/synthetic-data';
 
@@ -44,11 +45,8 @@ test('bean filter', async ({ page }) => {
 test('brew filter', async ({ page }) => {
   await start(page);
   await page.getByRole('tab', { name: /^Brews/ }).click();
-  await page
-    .getByRole('button', { name: 'Filter brews' })
-    .filter({ visible: true })
-    .click();
-  await expect(page.getByRole('slider', { name: /, from$/ })).toHaveCount(1);
+  await brewFilterButton(page).click();
+  await expect(brewFilterSheet(page)).toBeVisible();
   await shot(page, 'brew-filter');
 });
 

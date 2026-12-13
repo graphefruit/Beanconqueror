@@ -10,24 +10,25 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import {
-  aroundBlocks,
+  aroundBlockGroups,
   BREW_FORM_FIELDS,
+  BrewFieldGroup,
+  brewFieldGroups,
   BrewFieldKey,
   brewFieldLayout,
 } from '../../../brew-session/rules/brewFieldLayout';
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import {
   BrewOrderField,
   isBrewOrderField,
 } from '../../../stores/brews/brew-field-order-rules';
-import {
-  brewFieldPrefilled,
-  BrewFieldSets,
-} from '../../../stores/brews/brew-field-summary-rules';
+import { brewFieldPrefilled } from '../../../stores/brews/brew-field-summary-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
+import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
-import { DeepReadonly } from '../../../stores/core/read-only';
+import { CustomParameters } from '../custom-parameter-editor';
 
 /**
  * Example values of preset fields, as the concept shows them; the others are
@@ -78,7 +79,11 @@ const LABELS = new OrderBrewParameter();
 const CALCULATED: Partial<Record<BrewFieldKey, string>> = {
   calculated_coffee_brew_time: 'BREW_DATA_CALCULATED_COFFEE_BREW_TIME',
   calculated_extraction_yield: 'BREW_DATA_CALCULATED_EXTRACTION_YIELD',
+  brew_ratio: 'BREW_INFORMATION_BREW_RATIO',
 };
+
+/** The brew ratio of the example ground coffee and water (15 g, 250 g). */
+const EXAMPLE_RATIO = 250 / 15;
 
 interface PreviewField {
   readonly key: BrewFieldKey;
@@ -106,35 +111,38 @@ interface PreviewField {
 export class BrewFieldPreviewComponent {
   private readonly translate = inject(TranslateService);
 
-  public readonly data = input.required<Preparation>();
+  /** A method, or the template, which belongs to no method. */
+  public readonly data = input.required<CustomParameters>();
   /** Changes with every change of the method, which keeps the same object. */
   public readonly version = input(0);
-  /** The settings, whose fields a method without its own follows. */
-  public readonly template = input<DeepReadonly<BrewFieldSets>>();
 
-  /** Whether the preview shows the template's fields, as the brew form does. */
-  protected readonly fromTemplate = computed(
-    () => !this.data().use_custom_parameters && !!this.template(),
-  );
+  /** The method, or "Template". */
+  protected readonly name = computed(() => {
+    this.version();
+    const data = this.data();
+    return data instanceof Preparation ? data.name : this.t('FIELDS_TEMPLATE');
+  });
 
   protected readonly fields = computed(() => {
     this.version();
     const data = this.data();
-    const template = this.template();
-    const sets = this.fromTemplate() && template ? template : data;
-    const layout =
-      sets === data
-        ? brewFieldLayout(BREW_FORM_FIELDS, data, {
-            ...data,
-            use_custom_parameters: true,
-          })
-        : brewFieldLayout(BREW_FORM_FIELDS, sets, data);
-    const shown = (keys: readonly BrewFieldKey[]) =>
-      keys.map((key) => this.field(key, data, sets));
-    const { before, after } = aroundBlocks(layout);
+    const layout = brewFieldLayout(BREW_FORM_FIELDS, data, {
+      ...data,
+      use_custom_parameters: true,
+      style_type:
+        data instanceof Preparation
+          ? data.style_type
+          : PREPARATION_STYLE_TYPE.POUR_OVER,
+    });
+    const cards = (groups: readonly BrewFieldGroup[]) =>
+      groups.map((group) => ({
+        grid: group.kind === 'grid',
+        fields: group.keys.map((key) => this.field(key, data)),
+      }));
+    const { before, after } = aroundBlockGroups(brewFieldGroups(layout));
     return {
-      before: shown(before),
-      after: shown(after),
+      before: cards(before),
+      after: cards(after),
       blocks: layout.includes('blocks'),
     };
   });
@@ -145,16 +153,20 @@ export class BrewFieldPreviewComponent {
   protected readonly blocks = computed(() => {
     this.version();
     const devices = this.t('PREPARATION_MACHINE_DEVICES');
-    const machine = this.data().connectedPreparationDevice?.type;
+    const data = this.data();
+    const machine =
+      data instanceof Preparation
+        ? data.connectedPreparationDevice?.type
+        : undefined;
     return machine && hasPreparationDevice(machine)
       ? `${this.t('PREPARATION_FORM_MACHINE')} · ${devices}`
       : devices;
   });
   /** "Preset as in the last brew · 5 fields", or nothing. */
   protected readonly source = computed(() => {
-    const count = [...this.fields().before, ...this.fields().after].filter(
-      (field) => field.prefilled,
-    ).length;
+    const count = [...this.fields().before, ...this.fields().after]
+      .flatMap((card) => card.fields)
+      .filter((field) => field.prefilled).length;
     return count === 0
       ? ''
       : this.t(
@@ -167,21 +179,21 @@ export class BrewFieldPreviewComponent {
         );
   });
 
-  private field(
-    key: BrewFieldKey,
-    data: Preparation,
-    sets: DeepReadonly<BrewFieldSets>,
-  ): PreviewField {
-    const prefilled = isBrewOrderField(key) && brewFieldPrefilled(sets, key);
+  private field(key: BrewFieldKey, data: CustomParameters): PreviewField {
+    const prefilled = isBrewOrderField(key) && brewFieldPrefilled(data, key);
     const label = this.t(
       isBrewOrderField(key) ? LABELS.getLabel(key) : (CALCULATED[key] ?? key),
     );
     const value =
       key === 'method_of_preparation'
-        ? data.name
-        : prefilled
-          ? this.example(key)
-          : '';
+        ? data instanceof Preparation
+          ? data.name
+          : ''
+        : key === 'brew_ratio'
+          ? this.exampleRatio(data)
+          : prefilled
+            ? this.example(key)
+            : '';
     return {
       key,
       label,
@@ -197,6 +209,22 @@ export class BrewFieldPreviewComponent {
           : this.t('PREPARATION_FIELDS_PREVIEW_EMPTY')
       }`,
     };
+  }
+
+  /** "1:16,7" when the examples of ground coffee and water are preset. */
+  private exampleRatio(data: CustomParameters): string {
+    if (
+      !brewFieldPrefilled(data, 'grind_weight') ||
+      !brewFieldPrefilled(data, 'brew_quantity')
+    ) {
+      return '';
+    }
+    const ratio = numberText(
+      EXAMPLE_RATIO,
+      this.translate.getCurrentLang() ?? 'en',
+      { max: 1 },
+    );
+    return `1:${ratio}`;
   }
 
   private example(key: BrewOrderField): string {

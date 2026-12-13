@@ -25,10 +25,11 @@ import {
   closeOutline,
 } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { DeviceRowComponent } from '../../../components/ui/device-row/device-row.component';
+import { appText } from '../../../services/i18n/app-language';
 import { MachineLink } from '../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../services/uiToast';
@@ -128,7 +129,7 @@ export class MachinePage implements OnInit {
   private readonly store = inject(PreparationStore);
   private readonly link = inject(MachineLink);
   private readonly writes = inject(MachineWrites);
-  private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly toast = inject(UIToast);
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService);
@@ -326,10 +327,6 @@ export class MachinePage implements OnInit {
         uuid ? preparationDetailLink(uuid) : PREPARATIONS_PATH,
       );
     }
-  }
-
-  private text(key: string, params?: Record<string, string>): string {
-    return this.translate.instant(key, params) as string;
   }
 }
 

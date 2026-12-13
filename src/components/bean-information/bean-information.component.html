@@ -1,15 +1,11 @@
 @let bean = shown();
 @let customRatingRange = customRating();
-<ion-card class="long-card" tappable (click)="showBean()" (long-press)="longPressEditBean($event)"
-  [class.group-card]="beanGroup()" [class.group-child-card]="isGroupChild()">
+<ion-card class="long-card" tappable (click)="showBean()" (long-press)="longPressEditBean($event)">
   <ion-card-content class="no-ion-col-vertical-padding ion-padding-top">
     <ion-grid class="no-padding-bottom no-padding-top">
       <ion-row>
         <ion-col class="expand-fill-space" style="margin: auto 0;">
-          <div role="heading" [attr.aria-level]="isGroupChild() ? 3 : 2" class="ion-no-padding font-size-20 ion-title no-overflow-ellipsis center-icons-to-text add-child-margin">
-            @if(beanGroup()) {
-            <ion-icon [attr.aria-label]="'A11Y.BEAN_GROUP' | translate" name="file-tray-full-outline" />
-            }
+          <div role="heading" aria-level="2" class="ion-no-padding font-size-20 ion-title no-overflow-ellipsis center-icons-to-text add-child-margin">
             @if ((bean.decaffeinated)) {
             <ion-icon [attr.aria-label]="'BEAN_DATA_DECAFFEINATED' | translate" name="moon" />
             }
@@ -69,13 +65,6 @@
           </div>
           }
         </ion-col>
-        @if (showActions()) {
-        <ion-col size="1">
-          <ion-button (click)="showBeanActions($event)" [attr.aria-label]="'A11Y.OPTIONS_FOR' | translate: { name: entryName() }" class="button-top-absolute" color="accent" fill="clear">
-            <ion-icon aria-hidden="true" name="beanconqueror-dots" slot="icon-only" />
-          </ion-button>
-        </ion-col>
-        }
       </ion-row>
       @if (collapsed()) {
       <div style='height:10px;'></div>
@@ -416,23 +405,6 @@
         }
       </ion-row>
     </ion-grid>
-    }
-    @if (beanGroup()) {
-    <div class="ion-text-center">
-      <ion-button fill="clear" size="small" [attr.aria-label]="'A11Y.BEANS_OF_GROUP' | translate: { name: bean.name }" [attr.aria-expanded]="groupExpanded()" (click)="toggleGroupExpansion($event)">
-        <ion-icon aria-hidden="true" [name]="groupExpanded() ? 'chevron-up-outline' : 'chevron-down-outline'" />
-      </ion-button>
-    </div>
-    @if (groupExpanded()) {
-    <div class="group-children">
-      @for (childBean of beanGroup().beans; track childBean; let i = $index) {
-      @if (i > 0) {
-      <bean-information [bean]="childBean" [collapsed]="collapsed()" [isGroupChild]="true"
-        (beanAction)="beanAction.emit($event)" />
-      }
-      }
-    </div>
-    }
     }
   </ion-card-content>
 </ion-card>

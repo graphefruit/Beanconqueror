@@ -1,0 +1,40 @@
+<ion-header>
+  <app-header singleLine [title]="'FIELDS_TITLE' | translate">
+    <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile" />
+  </app-header>
+</ion-header>
+<ion-content>
+  @if (methods().length > 0) {
+    <app-section-title>{{ 'PREPARATION_LIST_TITLE' | translate }}</app-section-title>
+    <ion-list class="bq-rows" inset>
+      @for (method of methods(); track method.uuid; let last = $last) {
+        <ion-item button detail="true" [lines]="last ? 'none' : 'full'" (click)="open(method.preparation)">
+          <app-thumb slot="start" [icon]="method.picture.icon" [image]="method.picture.image" />
+          <ion-label class="ion-text-wrap">
+            {{ method.preparation.name }}
+            <p class="bq-state">{{ method.state }}</p>
+          </ion-label>
+        </ion-item>
+      }
+    </ion-list>
+  }
+  <ion-list class="bq-rows template" inset>
+    <ion-item button detail="true" lines="none" (click)="go('template')">
+      <ion-label class="ion-text-wrap">
+        {{ 'FIELDS_TEMPLATE' | translate }}
+        <p class="bq-state">{{ templateFor() }}</p>
+      </ion-label>
+    </ion-item>
+  </ion-list>
+  <app-section-title>{{ 'NAV_BEANS' | translate }}</app-section-title>
+  <ion-list class="bq-rows" inset>
+    @for (entry of beans(); track entry.page; let last = $last) {
+      <ion-item button detail="true" [lines]="last ? 'none' : 'full'" (click)="go(entry.page)">
+        <ion-label class="ion-text-wrap">
+          {{ entry.title | translate }}
+          <p class="bq-state">{{ entry.state }}</p>
+        </ion-label>
+      </ion-item>
+    }
+  </ion-list>
+</ion-content>

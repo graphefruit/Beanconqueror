@@ -442,6 +442,22 @@ export type FieldTemplate = DeepReadonly<
 >;
 
 /**
+ * A copy of the sets of the template, as own fields of a method start with.
+ * Only the sets: the template may be the whole settings.
+ */
+export function templateFields(
+  template: FieldTemplate,
+): Pick<IPreparation, keyof FieldTemplate> {
+  return structuredClone({
+    manage_parameters: template.manage_parameters,
+    default_last_coffee_parameters: template.default_last_coffee_parameters,
+    visible_list_view_parameters: template.visible_list_view_parameters,
+    repeat_coffee_parameters: template.repeat_coffee_parameters,
+    brew_order: template.brew_order,
+  }) as unknown as Pick<IPreparation, keyof FieldTemplate>;
+}
+
+/**
  * The fields of a preset as own fields: all sets of the template, with the
  * fields of the form switched by the preset. Only fields the template has
  * are written; "As template" only follows the template.
@@ -454,14 +470,7 @@ function presetParameters(
   if (preset === 'template') {
     return { use_custom_parameters: false };
   }
-  // Only the sets: the template may be the whole settings.
-  const sets = structuredClone({
-    manage_parameters: template.manage_parameters,
-    default_last_coffee_parameters: template.default_last_coffee_parameters,
-    visible_list_view_parameters: template.visible_list_view_parameters,
-    repeat_coffee_parameters: template.repeat_coffee_parameters,
-    brew_order: template.brew_order,
-  }) as unknown as Pick<IPreparation, keyof FieldTemplate>;
+  const sets = templateFields(template);
   const manage = sets.manage_parameters as unknown as Record<string, boolean>;
   const on = presetSet(preset, style);
   for (const key of [...FORM_FIELDS, ...ALWAYS]) {
@@ -501,6 +510,20 @@ export function ownFieldsOf(preparation: DeepReadonly<OwnFields>): OwnFields {
     OWN_FIELDS.map((key) => [key, preparation[key]]),
   );
   return structuredClone(fields) as OwnFields;
+}
+
+/**
+ * The fields the dialog of a method shows and changes, as a copy: its own,
+ * or the template's while it follows the template ("As template"). Its first
+ * change stores them as its own; until then its hidden own fields stay.
+ */
+export function shownOwnFields(
+  preparation: DeepReadonly<OwnFields>,
+  template: FieldTemplate,
+): OwnFields {
+  return preparation.use_custom_parameters
+    ? ownFieldsOf(preparation)
+    : { ...templateFields(template), use_custom_parameters: false };
 }
 
 /**

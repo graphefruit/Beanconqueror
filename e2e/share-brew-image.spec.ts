@@ -1,7 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { BREW_TEST_START, brewList } from './support/brew-form';
+import { BREW_TEST_START, brewAction } from './support/brew-form';
+import { brewCards } from './support/brew-list';
 import { startWithFirstBrew } from './support/first-brew';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
@@ -14,18 +15,15 @@ import { generateDataSet } from './support/synthetic-data';
 // The browser cannot write the file to share; the app logs that as an error.
 test.use({ allowedConsoleErrors: [/^Share - could not write the file /] });
 
-/** Home lists the brew as well, hidden behind the Brews tab. */
+/** "…" of the opened card; the focus comes back to it. */
 function options(page: Page): Locator {
-  return brewList(page).getByRole('button', {
-    name: /^More actions for the brew of /,
-  });
+  return brewCards(page)
+    .first()
+    .getByRole('button', { name: /^More actions for / });
 }
 
 async function shareAsImage(page: Page): Promise<void> {
-  await options(page).click();
-  await page
-    .getByRole('menuitem', { name: 'Share as image', exact: true })
-    .click();
+  await brewAction(page, 'Share as image');
 }
 
 function picture(page: Page): Locator {

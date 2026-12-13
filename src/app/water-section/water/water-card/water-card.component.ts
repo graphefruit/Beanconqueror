@@ -13,7 +13,6 @@ import {
 } from '../../../../components/ui/card-actions/card-actions.component';
 import { ListRowComponent } from '../../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
-import { LongPressDirective } from '../../../../directive/long-press.directive';
 import { IWater } from '../../../../interfaces/water/iWater';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { listPicture } from '../../../../stores/core/list-picture';
@@ -39,9 +38,9 @@ interface Fact {
  * The row of a water (V5 T1, T10): its photo or the picture of its type
  * (V5-12 b), the name and below
  * it hardness, alkalinity and its brews ("GH 150 · KH 125 ppm · 13 brews").
- * Opened, Edit · Details · "…" follow (Restore in place of Details when
- * archived), then dissolved solids, calcium,
- * magnesium and the last use; a long press opens the sheet of "…" as well.
+ * Opened, dissolved solids, calcium, magnesium and the last use follow,
+ * then Edit · Details · "…" as the last line (Restore in place of Details
+ * when archived); a long press opens the sheet of "…" as well.
  * Screen readers reach the sheet by "…" only: a web view gives an element no
  * named actions. The page carries out the actions.
  */
@@ -49,12 +48,7 @@ interface Fact {
   selector: 'app-water-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'water-card', '[attr.data-water]': 'water().config.uuid' },
-  imports: [
-    ListRowComponent,
-    CardActionsComponent,
-    LongPressDirective,
-    ThumbComponent,
-  ],
+  imports: [ListRowComponent, CardActionsComponent, ThumbComponent],
   styles: ':host { display: block; }',
   template: `
     <app-list-row
@@ -65,8 +59,7 @@ interface Fact {
       [current]="current()"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
-      (long-press)="more.emit()"
-      [long-press-delay]="450"
+      (held)="more.emit()"
     >
       <app-thumb
         bqLead
@@ -74,15 +67,6 @@ interface Fact {
         [image]="picture().image"
         [photo]="picture().photo"
       />
-      @if (expanded()) {
-        <app-card-actions
-          [actions]="bar()"
-          [name]="water().name"
-          [menuOpen]="menuOpen()"
-          (action)="action.emit($event)"
-          (more)="more.emit()"
-        />
-      }
       <!-- Projected content is built even where it is not shown: only on an
            open card. -->
       @if (expanded() && facts().length > 0) {
@@ -99,6 +83,15 @@ interface Fact {
             </div>
           }
         </dl>
+      }
+      @if (expanded()) {
+        <app-card-actions
+          [actions]="bar()"
+          [name]="water().name"
+          [menuOpen]="menuOpen()"
+          (action)="action.emit($event)"
+          (more)="more.emit()"
+        />
       }
     </app-list-row>
   `,

@@ -70,6 +70,7 @@ import {
   RequiredFields,
 } from '../../../services/a11y/required-fields.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
+import { appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -193,6 +194,7 @@ export class PreparationFormComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly requiredFields = inject(RequiredFields);
   private readonly preparations = inject(PreparationStore);
   private readonly preparationCommands = inject(PreparationCommands);
@@ -489,10 +491,6 @@ export class PreparationFormComponent implements OnInit {
     discarded: () => this.uiImage.deleteAddedPhotos(this.photos()),
   });
 
-  private t(key: string, params?: object): string {
-    return this.translate.instant(key, params) as string;
-  }
-
   public constructor() {
     addIcons({ closeOutline, flashOutline });
     // Beside the type grid the form is no modal of its own, so nothing
@@ -654,31 +652,29 @@ export class PreparationFormComponent implements OnInit {
         label: tool.name,
         count: tool.brews,
       }));
-    const t = (key: string, params?: object) =>
-      this.translate.instant(key, params) as string;
     const result = await this.sheet<MultiChoiceResult>(
       ChoiceMultiSheetComponent,
       {
-        title: t('PREPARATION_FORM_TOOLS'),
-        doneLabel: t('PREPARATION_FORM_TOOLS_DONE'),
-        addLabel: t('PREPARATION_FORM_TOOLS_NEW'),
-        searchLabel: t('PREPARATION_FORM_TOOLS_SEARCH'),
-        searchName: t('A11Y.SEARCH_PREPARATION_TOOLS'),
+        title: this.t('PREPARATION_FORM_TOOLS'),
+        doneLabel: this.t('PREPARATION_FORM_TOOLS_DONE'),
+        addLabel: this.t('PREPARATION_FORM_TOOLS_NEW'),
+        searchLabel: this.t('PREPARATION_FORM_TOOLS_SEARCH'),
+        searchName: this.t('A11Y.SEARCH_PREPARATION_TOOLS'),
         none: (query: string) =>
-          t('PREPARATION_FORM_TOOLS_SEARCH_NONE', { query }),
+          this.t('PREPARATION_FORM_TOOLS_SEARCH_NONE', { query }),
         chosen: sections.chosen.map((tool) => tool.name),
         sections: [
           {
             title: (count: number) =>
-              t('PREPARATION_FORM_TOOLS_CHOSEN', { count }),
+              this.t('PREPARATION_FORM_TOOLS_CHOSEN', { count }),
             options: options(sections.chosen),
           },
           {
-            title: t('PREPARATION_FORM_TOOLS_RECENT'),
+            title: this.t('PREPARATION_FORM_TOOLS_RECENT'),
             options: options(sections.recent),
           },
           {
-            title: t('PREPARATION_FORM_TOOLS_ALL'),
+            title: this.t('PREPARATION_FORM_TOOLS_ALL'),
             options: options(sections.others),
           },
         ],

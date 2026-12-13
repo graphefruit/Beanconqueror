@@ -30,9 +30,9 @@ test('switching between the tabs', async ({ page }, testInfo) => {
   const tabs = [
     {
       name: 'Brews',
-      selector: `${VIRTUAL_LIST} [id="brew-${newest.config.uuid}"]`,
+      selector: `${VIRTUAL_LIST} app-brew-card[data-brew="${newest.config.uuid}"]`,
     },
-    { name: 'Beans', selector: `${VIRTUAL_LIST} bean-information` },
+    { name: 'Beans', selector: `${VIRTUAL_LIST} app-bean-card` },
     { name: 'Profile', selector: 'app-profile ion-list' },
     { name: 'Home', selector: 'dashboard .card-title-text' },
   ];

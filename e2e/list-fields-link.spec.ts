@@ -5,9 +5,9 @@ import { startWithSkippedFirstRun } from './support/first-run';
 import { mainTabName } from './support/texts';
 
 /**
- * The gear at the top right of the Beans and Brews tabs opens the page that
- * chooses which fields a bean or a brew records, the same page the profile
- * lists. The page opens in the list's tab, so the tab bar stays and back
+ * The gear at the top right of the Beans and Brews tabs opens Profile ›
+ * Fields, which chooses the fields a bean or a brew records, the same page
+ * the profile lists. The page opens in the list's tab, so the tab bar stays and back
  * returns to the list. Its names in English and German are checked in
  * src/app/__tests__/list-buttons.spec.ts.
  */
@@ -16,14 +16,14 @@ const LISTS = [
   {
     tab: 'Beans',
     list: /\/home\/beans$/,
-    link: 'Bean parameters',
-    page: /\/home\/beans\/bean-parameter$/,
+    link: 'Fields',
+    page: /\/home\/beans\/fields$/,
   },
   {
     tab: 'Brews',
     list: /\/home\/brews$/,
-    link: 'Brewing Parameters',
-    page: /\/home\/brews\/brew-parameter$/,
+    link: 'Fields',
+    page: /\/home\/brews\/fields$/,
   },
 ];
 

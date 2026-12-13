@@ -6,8 +6,10 @@ import {
   brewAction,
   brewField,
   openAddBrew,
-  openBrewParameterPage,
+  openFieldSheet,
+  openFieldsTemplate,
   saveBrew,
+  setFieldSwitch,
   setParameter,
 } from './support/brew-form';
 import { startWithBrews, storedBrews } from './support/brew-list';
@@ -180,13 +182,17 @@ test('repeating a brew of two beans with only the bean repeated takes both beans
   await saveBrew(page);
   const before = (await storedBrews(page)).map((brew) => brew.config.uuid);
 
-  await openBrewParameterPage(page, 'Define repeat parameters');
+  await openFieldsTemplate(page);
+  // The sheet of the bean says how several beans are taken over.
+  await openFieldSheet(page, 'Bean Type');
+  // Ionic slots the sheet into its dialog: its texts are found on the page.
   await expect(
-    page.getByRole('checkbox', { name: 'Bean Type', exact: true }),
-  ).toHaveAccessibleDescription(
-    'If you brewed with multiple beans, they are all prefilled as long as all of them are still open.',
-  );
-  await setParameter(page, 'Dose', false);
+    page.getByText(
+      'If you brewed with multiple beans, they are all prefilled as long as all of them are still open.',
+    ),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await setFieldSwitch(page, 'Dose', 'Take over when repeating', false);
   await backToBrews(page);
   // The brew of two beans is the newest, on top of the list.
   await brewAction(page, 'Repeat');
@@ -260,14 +266,8 @@ test('the last values of a brew of two open beans prefill both beans with their 
   }
   await saveBrew(page);
 
-  await openBrewParameterPage(page, 'Define default parameters');
+  await openFieldsTemplate(page);
   await setParameter(page, 'Preset Values?', true);
-  // The hint is read with the switch, not as a stop of its own.
-  await expect(
-    page.getByRole('checkbox', { name: 'Bean Type', exact: true }),
-  ).toHaveAccessibleDescription(
-    'If you brewed with multiple beans, they are all prefilled as long as all of them are still open.',
-  );
   await backToBrews(page);
   const before = (await storedBrews(page)).map((brew) => brew.config.uuid);
 

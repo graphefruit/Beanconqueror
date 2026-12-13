@@ -43,6 +43,11 @@ ion-list.toggle-rows ion-item {
   overflow-wrap: break-word;
 }
 
+// Grey at its place (Lars 11.12.), in the contrast of every secondary text.
+.off .name {
+  color: var(--bq-text-secondary);
+}
+
 .hint,
 .always {
   font-size: var(--bq-type-caption);

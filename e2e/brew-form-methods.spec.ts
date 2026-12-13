@@ -6,6 +6,7 @@ import {
   BREW_TEST_START,
   brewAction,
   brewField,
+  leaveBrewForm,
   openAddBrew,
   vesselField,
   WATER,
@@ -162,7 +163,7 @@ async function openForm(page: Page, open: () => Promise<void>): Promise<void> {
  * opened with.
  */
 async function cancelForm(page: Page, asks: boolean): Promise<void> {
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
   if (asks) {
     await page
       .getByRole('alertdialog', { name: /^Are you sure\?/ })

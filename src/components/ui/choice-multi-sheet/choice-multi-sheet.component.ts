@@ -106,42 +106,44 @@ export interface MultiChoiceResult {
       </ion-toolbar>
     </ion-header>
     <ion-content>
-      <ion-list class="bq-rows" inset>
-        @if (adding()) {
-          <ion-item>
-            <ion-input
-              #newField
-              [label]="addLabel()"
-              labelPlacement="stacked"
-              [placeholder]="'NAME' | translate"
-              [value]="newName()"
-              (ionInput)="newName.set($event.detail.value ?? '')"
-              (keyup.enter)="add()"
-              autocapitalize="sentences"
-            />
-            <ion-button
-              slot="end"
-              fill="clear"
-              [attr.aria-label]="'ADD' | translate"
-              (click)="add()"
+      @if (addLabel()) {
+        <ion-list class="bq-rows" inset>
+          @if (adding()) {
+            <ion-item>
+              <ion-input
+                #newField
+                [label]="addLabel()"
+                labelPlacement="stacked"
+                [placeholder]="'NAME' | translate"
+                [value]="newName()"
+                (ionInput)="newName.set($event.detail.value ?? '')"
+                (keyup.enter)="add()"
+                autocapitalize="sentences"
+              />
+              <ion-button
+                slot="end"
+                fill="clear"
+                [attr.aria-label]="'ADD' | translate"
+                (click)="add()"
+              >
+                <ion-icon slot="icon-only" name="add" aria-hidden="true" />
+              </ion-button>
+            </ion-item>
+          } @else {
+            <ion-item
+              #newRow
+              button
+              detail="false"
+              lines="none"
+              class="new"
+              (click)="startAdding()"
             >
-              <ion-icon slot="icon-only" name="add" aria-hidden="true" />
-            </ion-button>
-          </ion-item>
-        } @else {
-          <ion-item
-            #newRow
-            button
-            detail="false"
-            lines="none"
-            class="new"
-            (click)="startAdding()"
-          >
-            <ion-icon slot="start" name="add" aria-hidden="true" />
-            <span class="bq-action">{{ addLabel() }}</span>
-          </ion-item>
-        }
-      </ion-list>
+              <ion-icon slot="start" name="add" aria-hidden="true" />
+              <span class="bq-action">{{ addLabel() }}</span>
+            </ion-item>
+          }
+        </ion-list>
+      }
       @if (searchable()) {
         <ion-searchbar
           class="search bq-field"
@@ -155,7 +157,9 @@ export interface MultiChoiceResult {
         }
       }
       @for (section of shown(); track $index) {
-        <h2 class="bq-section-title">{{ section.title }}</h2>
+        @if (section.title) {
+          <h2 class="bq-section-title">{{ section.title }}</h2>
+        }
         <ion-list class="bq-rows" inset>
           @for (option of section.options; track option.value) {
             <ion-item lines="full">
@@ -185,8 +189,8 @@ export class ChoiceMultiSheetComponent {
   public readonly chosen = input<readonly string[]>([]);
   /** e.g. "Done". */
   public readonly doneLabel = input.required<string>();
-  /** e.g. "New accessory". */
-  public readonly addLabel = input.required<string>();
+  /** e.g. "New accessory"; without it no value can be added. */
+  public readonly addLabel = input('');
   /** Placeholder of the search, e.g. "Search". */
   public readonly searchLabel = input.required<string>();
   /** What a screen reader calls the search, e.g. "Search accessories". */

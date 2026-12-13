@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { BEANS } from './support/bean-data';
 import {
+  beanAction,
   beanField,
   findBean,
   openAddBean,
@@ -51,9 +52,8 @@ async function storedVarieties(page: Page, name: string) {
 }
 
 async function editBean(page: Page, name: string): Promise<void> {
-  const card = await findBean(page, name);
-  await card.getByRole('button', { name: /^More actions for / }).click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await findBean(page, name);
+  await beanAction(page, name, 'Edit');
   await expect(beanField(page, /^Name/)).toHaveValue(name);
 }
 

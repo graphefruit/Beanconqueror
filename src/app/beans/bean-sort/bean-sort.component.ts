@@ -35,31 +35,10 @@ import { IBeanPageSort } from '../../../interfaces/bean/iBeanPageSort';
 import {
   chooseSortAfter,
   chooseSortOrder,
+  extendedBeanSorts,
+  MAIN_BEAN_SORTS,
 } from '../../../stores/beans/bean-sheet-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-
-/** A criterion of the sheet: what it sorts by, its icon and its text. */
-interface SortChoice {
-  readonly after: BEAN_SORT_AFTER;
-  readonly icon: string;
-  readonly label: string;
-}
-
-const S = BEAN_SORT_AFTER;
-const choice = (after: BEAN_SORT_AFTER, icon: string, label: string) => ({
-  after,
-  icon: `beanconqueror-${icon}`,
-  label,
-});
-
-const MAIN_SORTS: readonly SortChoice[] = [
-  choice(S.NAME, 'filter-aa', 'BEAN_SORT_NAME_OF_BEAN'),
-  choice(S.ROASTER, 'person', 'BEAN_SORT_ROASTER'),
-  choice(S.ROASTING_DATE, 'clock', 'BEAN_SORT_ROASTING_DATE'),
-  choice(S.RATING, 'brew-rating-empty', 'BREW_DATA_RATING'),
-  choice(S.BEAN_AGE, 'clock', 'BEAN_SORT_BEAN_AGE'),
-  choice(S.RECENTLY_USED, 'clock', 'BEAN_SORT_RECENTLY_USED'),
-];
 
 @Component({
   selector: 'app-bean-sort',
@@ -89,7 +68,7 @@ export class BeanSortComponent {
 
   public static readonly COMPONENT_ID = 'bean-sort';
   protected readonly beanSortOrderEnum = BEAN_SORT_ORDER;
-  protected readonly mainSorts = MAIN_SORTS;
+  protected readonly mainSorts = MAIN_BEAN_SORTS;
 
   public readonly bean_sort = input.required<IBeanPageSort>();
 
@@ -98,36 +77,9 @@ export class BeanSortComponent {
   protected readonly extendedSortActive = signal(false);
 
   /** The further criteria; of the dates only those the bean form asks for. */
-  protected readonly extendedSorts = computed((): SortChoice[] => {
-    const shown = this.settingsStore.settings().bean_manage_parameters;
-    const date = (asked: boolean, after: BEAN_SORT_AFTER, label: string) =>
-      asked === true ? [choice(after, 'clock', label)] : [];
-    return [
-      choice(S.BEAN_ROASTING_TYPE, 'filter-aa', 'BEAN_SORT_BEAN_ROASTING_TYPE'),
-      choice(S.WEIGHT, 'filter-aa', 'BEAN_SORT_WEIGHT'),
-      ...date(shown.buyDate, S.BUY_DATE, 'BEAN_DATA_BUY_DATE'),
-      ...date(shown.openDate, S.OPEN_DATE, 'BEAN_DATA_OPEN_DATE'),
-      ...date(shown.bestDate, S.BEST_DATE, 'BEAN_DATA_BEST_DATE'),
-      choice(S.WEIGHT_REMAINING, 'filter-aa', 'BEAN_SORT_WEIGHT_REMAINING'),
-      choice(S.AROMATICS, 'filter-aa', 'BEAN_SORT_AROMATICS'),
-      choice(
-        S.INFORMATION_COUNTRY,
-        'filter-aa',
-        'BEAN_SORT_INFORMATION_COUNTRY',
-      ),
-      choice(S.INFORMATION_REGION, 'filter-aa', 'BEAN_SORT_INFORMATION_REGION'),
-      choice(
-        S.INFORMATION_VARIETY,
-        'filter-aa',
-        'BEAN_SORT_INFORMATION_VARIETY',
-      ),
-      choice(
-        S.INFORMATION_PROCESSING,
-        'filter-aa',
-        'BEAN_SORT_INFORMATION_PROCESSING',
-      ),
-    ];
-  });
+  protected readonly extendedSorts = computed(() =>
+    extendedBeanSorts(this.settingsStore.settings().bean_manage_parameters),
+  );
 
   constructor() {
     addIcons({ chevronDownOutline, chevronUpOutline });

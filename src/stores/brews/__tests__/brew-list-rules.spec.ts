@@ -8,8 +8,6 @@ import {
   brewReferences,
   BrewReferences,
   bySegment,
-  chooseSortAfter,
-  chooseSortOrder,
   filterAndSort,
   filterPressureProfiles,
   filterRatingMax,
@@ -456,42 +454,6 @@ describe('brew filter options', () => {
     // A method that is gone has no tools.
     expect(hasPreparationTools(['gone'], preparations)).toBeFalse();
     expect(hasPreparationTools([], preparations)).toBeFalse();
-  });
-});
-
-describe('sort sheet of the brew list', () => {
-  const unset = {
-    sort_after: BREW_SORT_AFTER.UNKOWN,
-    sort_order: BREW_SORT_ORDER.UNKOWN,
-  };
-
-  it('sorts the newest first when only a criterion is chosen', () => {
-    expect(chooseSortAfter(unset, BREW_SORT_AFTER.RATING)).toEqual({
-      sort_after: BREW_SORT_AFTER.RATING,
-      sort_order: BREW_SORT_ORDER.DESCENDING,
-    });
-  });
-
-  it('sorts by time when only a direction is chosen', () => {
-    expect(chooseSortOrder(unset, BREW_SORT_ORDER.ASCENDING)).toEqual({
-      sort_after: BREW_SORT_AFTER.BREW_DATE,
-      sort_order: BREW_SORT_ORDER.ASCENDING,
-    });
-  });
-
-  it('keeps the other half of a chosen sort', () => {
-    const sort = {
-      sort_after: BREW_SORT_AFTER.GRINDER,
-      sort_order: BREW_SORT_ORDER.ASCENDING,
-    };
-    expect(chooseSortAfter(sort, BREW_SORT_AFTER.BEAN_NAME)).toEqual({
-      sort_after: BREW_SORT_AFTER.BEAN_NAME,
-      sort_order: BREW_SORT_ORDER.ASCENDING,
-    });
-    expect(chooseSortOrder(sort, BREW_SORT_ORDER.DESCENDING)).toEqual({
-      sort_after: BREW_SORT_AFTER.GRINDER,
-      sort_order: BREW_SORT_ORDER.DESCENDING,
-    });
   });
 });
 

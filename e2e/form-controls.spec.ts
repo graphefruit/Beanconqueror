@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { contrast, firstColour } from './support/colour';
 import { startWithSkippedFirstRun } from './support/first-run';
+import { showScreen } from './support/navigation';
 
 /**
  * The basic form controls stay operable by role and expose their state to
@@ -112,10 +113,12 @@ for (const dark of [false, true]) {
   test(`the chosen segment is an outlined pill on the track (${theme})`, async ({
     page,
   }) => {
-    await page.getByRole('tab', { name: 'Beans' }).click();
+    // The lists and the statistics have no segments any more (V5 T3, V5-11 b);
+    // the fields of the template still switch between list and preview.
+    await showScreen(page, '/home/profile/fields/template');
     await setDark(page, dark);
-    const chosen = page.getByRole('tab', { name: /^In stock/ });
-    const other = page.getByRole('tab', { name: /^Archive/ });
+    const chosen = page.getByRole('tab', { name: 'Fields', exact: true });
+    const other = page.getByRole('tab', { name: 'Preview', exact: true });
     await expect(chosen).toHaveAttribute('aria-selected', 'true');
 
     const selected = await segmentColours(chosen);

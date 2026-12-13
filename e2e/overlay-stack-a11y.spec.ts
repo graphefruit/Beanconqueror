@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { openFirstBeanCard } from './support/beans';
 import {
   BREW_TEST_START,
   brewAction,
@@ -250,9 +251,7 @@ test('a sheet menu keeps the page and its tab bar out of reach', async ({
 }) => {
   await startWithFirstBrew(page);
   await openTab(page, 'Beans');
-  const opener = page
-    .getByRole('button', { name: /^More actions for / })
-    .first();
+  const opener = await openFirstBeanCard(page);
   const name = (await opener.getAttribute('aria-label')) ?? '';
   await opener.focus();
   await page.keyboard.press('Enter');
