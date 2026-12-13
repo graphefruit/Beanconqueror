@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { SettingsScaleGraphsComponent } from '../../../app/settings/sections/settings-scale-graphs.component';
+import { SettingsEditor } from '../../../app/settings/settings-editor';
 import {
   BluetoothScale,
   BluetoothTypes,
@@ -10,6 +11,7 @@ import { Logger } from '../../../classes/devices/common/logger';
 import { StorageClass } from '../../../classes/storageClass';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { SectionHarness } from '../../../test-utils/settings-section-harness';
+import { rolePatch, scaleValuesPatch } from '../../settings/scale-role-rules';
 import { DeviceCommands } from '../device-commands';
 
 const E = 'AA:BB:CC:DD:EE:0E';
@@ -275,6 +277,55 @@ describe('DeviceCommands', () => {
         TWO_SCALES.scale_setups as never,
       );
       expect(harness.stored().known_bluetooth_devices.length).toBe(2);
+    });
+
+    it('keeps a value of the other scale still being saved when the connected scale is forgotten', async () => {
+      harness.bluetooth.getScale.and.returnValue({
+        device_id: E,
+      } as BluetoothScale);
+      const editor = TestBed.runInInjectionContext(() => new SettingsEditor());
+
+      const changed = editor.change(
+        scaleValuesPatch(editor.settings(), F, { command_delay: 500 }),
+      );
+      const forgotten = devices.forget(BluetoothTypes.SCALE, E);
+
+      expect(await changed).toBeTrue();
+      expect(await forgotten).toBeTrue();
+      expect(harness.stored().scale_setups).toEqual([{ id: F, role: 'all' }]);
+      expect(harness.stored().bluetooth_command_delay).toBe(500);
+    });
+
+    it('keeps a forgotten scale out of a role change made while it is still being saved', async () => {
+      harness.bluetooth.getScale.and.returnValue({
+        device_id: E,
+      } as BluetoothScale);
+      const editor = TestBed.runInInjectionContext(() => new SettingsEditor());
+
+      const forgotten = devices.forget(BluetoothTypes.SCALE, F);
+      const changed = editor.change((current) =>
+        rolePatch(current, E, 'filter'),
+      );
+
+      expect(await forgotten).toBeTrue();
+      expect(await changed).toBeTrue();
+      expect(harness.stored().scale_setups.map((each) => each.id)).toEqual([E]);
+    });
+
+    it('keeps a name still being saved when another scale is forgotten', async () => {
+      harness.bluetooth.getScale.and.returnValue({
+        device_id: E,
+      } as BluetoothScale);
+
+      const renamed = devices.rename(BluetoothTypes.SCALE, E, 'Kitchen');
+      const forgotten = devices.forget(BluetoothTypes.SCALE, F);
+
+      expect(await renamed).toBeTrue();
+      expect(await forgotten).toBeTrue();
+      expect(harness.stored().known_bluetooth_devices).toEqual([
+        { ...scale(E), label: 'Kitchen' },
+      ] as never);
+      expect(harness.stored().scale_setups).toEqual([{ id: E, role: 'all' }]);
     });
 
     it('connects one of two scales with its own type', () => {

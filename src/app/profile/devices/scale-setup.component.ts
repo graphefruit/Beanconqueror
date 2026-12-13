@@ -458,7 +458,11 @@ export class ScaleSetupComponent {
     }
     const before = this.devices.scaleState();
     const partner = swapPartner(this.setups(), scale.id, role);
-    if (!(await this.editor.change(rolePatch(settings, scale.id, role)))) {
+    if (
+      !(await this.editor.change((current) =>
+        rolePatch(current, scale.id, role),
+      ))
+    ) {
       return;
     }
     // After a swap the message names the other scale and its new role.
@@ -477,8 +481,8 @@ export class ScaleSetupComponent {
   protected changeValues(values: ScaleValues): void {
     const scale = this.scale();
     if (scale) {
-      void this.editor.change(
-        scaleValuesPatch(this.editor.settings(), scale.id, values),
+      void this.editor.change((current) =>
+        scaleValuesPatch(current, scale.id, values),
       );
     }
   }
