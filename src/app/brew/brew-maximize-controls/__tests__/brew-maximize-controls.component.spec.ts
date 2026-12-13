@@ -156,6 +156,14 @@ describe('BrewMaximizeControlsComponent', () => {
     expect(time.textContent).toBe('0:07');
     expect(helper.formatSeconds.calls.mostRecent().args).toEqual([7, 'm:ss']);
 
+    // A brew that runs past the hour while the view is open shows the hours.
+    fixture.componentInstance.brew.brew_time = 3605;
+    ticked.emit();
+    expect(helper.formatSeconds.calls.mostRecent().args).toEqual([
+      3605,
+      'H:mm:ss',
+    ]);
+
     fixture.destroy();
     expect(ticked.observed).toBeFalse();
   });
