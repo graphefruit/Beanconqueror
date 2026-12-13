@@ -15,6 +15,13 @@ export interface EquipmentRef {
   readonly name: string;
 }
 
+/**
+ * How merging ended. On `backup` nothing was changed; on `failed` no brew
+ * was lost, but they may be with the kept entry already: merging again
+ * finishes it.
+ */
+export type MergeResult = 'merged' | 'backup' | 'failed';
+
 /** The toasts with Undo after archiving, restoring and deleting. */
 export interface UndoTexts {
   readonly archived: string;
@@ -146,6 +153,19 @@ export abstract class EquipmentActionRunner {
         spinner: 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
       },
     );
+  }
+
+  /**
+   * Backs up all data, then runs the merge, which resolves whether it is
+   * complete. Resolves `backup` when the backup failed: then nothing runs.
+   */
+  protected async mergeAfterBackup(
+    run: () => Promise<boolean>,
+  ): Promise<MergeResult> {
+    if (!(await this.backup.backupBeforeChange())) {
+      return 'backup';
+    }
+    return (await run()) ? 'merged' : 'failed';
   }
 
   private async offerUndo(
