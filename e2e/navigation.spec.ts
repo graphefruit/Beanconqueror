@@ -96,7 +96,8 @@ const FORMER_MENU_PAGES = [
   },
   {
     entry: 'Bean fields',
-    url: /\/home\/profile\/fields$/,
+    // Opened at the fields of a bean.
+    url: /\/home\/profile\/fields\?focus=fields\.beans$/,
     title: 'Fields',
     backTo: /\/home\/profile\/settings\/bohnen$/,
   },
