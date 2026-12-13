@@ -25,6 +25,7 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIToast } from '../../services/uiToast';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
+import { canMerge } from '../../stores/core/archive-rules';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteChoice } from '../../stores/delete-flow';
@@ -32,6 +33,7 @@ import { vesselMenu } from '../../stores/vessels/vessel-action-rules';
 import { VesselActionRunner } from '../../stores/vessels/vessel-action-runner';
 import { vesselLists, vesselSubline } from '../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../stores/vessels/vessel.store';
+import { runCommonAction } from '../equipment/common-action';
 import { VesselMergeComponent } from './vessel-merge/vessel-merge.component';
 import { VesselWording } from './vessel-wording';
 
@@ -67,16 +69,6 @@ export class VesselMenu {
     });
   }
 
-  /** Whether vessels can be merged: two current ones are there. */
-  private canMerge(): boolean {
-    const hidden = this.runner.hidden();
-    return (
-      vesselLists(
-        this.vessels.entries().filter((one) => !hidden.has(one.config.uuid)),
-      ).open.length >= 2
-    );
-  }
-
   /**
    * Shows the sheet "More actions" of `vessel`, below its name "238 g ·
    * 312 brews"; the role of the entry picked. `inDetail`: opened where the
@@ -105,7 +97,15 @@ export class VesselMenu {
       ).join(', '),
       groups: signal(
         sheetGroupsOf(
-          vesselMenu(vessel, { brews, merge: this.canMerge(), inDetail }),
+          vesselMenu(vessel, {
+            brews,
+            merge: canMerge(
+              this.vessels.entries(),
+              this.runner.hidden(),
+              vesselLists,
+            ),
+            inDetail,
+          }),
           (count) => numberText(count, language, { max: 0 }),
         ),
       ),
@@ -124,38 +124,14 @@ export class VesselMenu {
     gone: () => void,
   ): Promise<void> {
     const ref = { uuid: vessel.config.uuid, name: vessel.name };
-    switch (role as VESSEL_ACTION | undefined) {
-      case VESSEL_ACTION.SHOW_BREWS:
-        await this.uiBrewHelper.showAssociatedBrews(ref.uuid, 'vessel');
-        break;
-      case VESSEL_ACTION.MERGE:
-        await this.merge(ref.uuid);
-        break;
-      case VESSEL_ACTION.ARCHIVE:
-        if (await this.runner.archive(ref)) {
-          gone();
-        }
-        break;
-      case VESSEL_ACTION.UNARCHIVE:
-        if (await this.runner.unarchive(ref)) {
-          gone();
-        }
-        break;
-      case VESSEL_ACTION.DELETE: {
-        // The card is hidden as soon as Undo is offered, and the focus moves
-        // on then, not once the deletion is done.
-        const result = await this.runner.delete(
-          ref,
-          (brews) => this.askDelete(vessel, brews),
-          gone,
-        );
-        if (result === 'archived') {
-          gone();
-        }
-        break;
-      }
-      default:
-        break;
+    const common = await runCommonAction(this.runner, ref, role, {
+      showBrews: () =>
+        this.uiBrewHelper.showAssociatedBrews(ref.uuid, 'vessel'),
+      askDelete: (brews) => this.askDelete(vessel, brews),
+      gone,
+    });
+    if (!common && (role as VESSEL_ACTION) === VESSEL_ACTION.MERGE) {
+      await this.merge(ref.uuid);
     }
   }
 

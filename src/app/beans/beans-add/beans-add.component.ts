@@ -55,6 +55,7 @@ import {
   hasBeanName,
   hasSortInformation,
 } from '../../../stores/beans/bean-form-rules';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 @Component({
@@ -98,6 +99,7 @@ export class BeansAddComponent {
   private readonly uiImage = inject(UIImage);
   private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly settingsStore = inject(SettingsStore);
+  private readonly settingsCommands = inject(SettingsCommands);
 
   public static readonly COMPONENT_ID = 'bean-add';
   public readonly data: Bean = new Bean();
@@ -154,8 +156,8 @@ export class BeansAddComponent {
         if (choice !== 'YES') {
           return;
         }
-        await this.settingsStore.update((settings) => {
-          settings.bean_manage_parameters.bean_information = true;
+        await this.settingsCommands.change({
+          bean_manage_parameters: { bean_information: true },
         });
       }
     } catch {

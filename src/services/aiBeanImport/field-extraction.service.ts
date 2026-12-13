@@ -2,7 +2,7 @@ import { inject, Service } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { Bean } from '../../classes/bean/bean';
+import { Bean, createEmptyBeanInformation } from '../../classes/bean/bean';
 import {
   BEAN_IMPORT_SYSTEM_INSTRUCTIONS,
   BLEND_ORIGINS_PROMPT_TEMPLATE,
@@ -24,10 +24,7 @@ import {
   AIImportExamplesService,
   MergedExamples,
 } from './ai-import-examples.service';
-import {
-  constructBeanFromExtractedData,
-  createEmptyBeanInformation,
-} from './bean-construction.service';
+import { constructBeanFromExtractedData } from './bean-construction.service';
 import {
   OriginFieldsResult,
   TopLevelFieldsResult,

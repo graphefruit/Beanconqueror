@@ -25,7 +25,7 @@ import { storedOrReported } from '../../classes/storedOrReported';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { analyticsAnswer } from '../../stores/settings/analytics-rules';
-import { SettingsStore } from '../../stores/settings/settings.store';
+import { SettingsCommands } from '../../stores/settings/settings-commands';
 
 @Component({
   selector: 'analytics-popover',
@@ -46,7 +46,7 @@ import { SettingsStore } from '../../stores/settings/settings.store';
 export class AnalyticsPopoverComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly settingsStore = inject(SettingsStore);
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiAlert = inject(UIAlert);
   private readonly platform = inject(Platform);
   private readonly destroyRef = inject(DestroyRef);
@@ -80,9 +80,7 @@ export class AnalyticsPopoverComponent implements OnInit {
    */
   private async answer(consent: boolean): Promise<boolean> {
     const saved = await storedOrReported(this.uiAlert, () =>
-      this.settingsStore.update((draft) =>
-        Object.assign(draft, analyticsAnswer(consent, moment().unix())),
-      ),
+      this.settingsCommands.change(analyticsAnswer(consent, moment().unix())),
     );
     void this.modalController.dismiss(
       {

@@ -1,12 +1,7 @@
 import { Water } from '../../../classes/water/water';
 import { WATER_TYPES } from '../../../enums/water/waterTypes';
 import { WATER_UNIT_TDS } from '../../../enums/water/waterUnitTds';
-import {
-  tdsUnit,
-  waterLists,
-  waterPicture,
-  watersByName,
-} from '../water-rules';
+import { tdsUnit, waterLists, waterPicture } from '../water-rules';
 
 describe('waterLists', () => {
   // Stored data may lack a name or have no boolean as `finished`.
@@ -51,19 +46,6 @@ describe('waterLists', () => {
     expect(lists.open[1]).toBe(first);
     expect(lists.open[2]).toBe(second);
     expect(lists.archive.map((entry) => entry.name)).toEqual(['Odd']);
-  });
-});
-
-describe('watersByName', () => {
-  it('gives a copy by name in the order of the language', () => {
-    const stored = [{ name: 'Tap' }, { name: 'Öko' }, { name: 'bottled' }];
-
-    expect(watersByName(stored).map((entry) => entry.name)).toEqual([
-      'bottled',
-      'Öko',
-      'Tap',
-    ]);
-    expect(stored[0].name).toBe('Tap');
   });
 });
 

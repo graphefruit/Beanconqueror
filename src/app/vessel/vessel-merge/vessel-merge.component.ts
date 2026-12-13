@@ -29,10 +29,8 @@ import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import {
-  VesselActionRunner,
-  VesselMergeResult,
-} from '../../../stores/vessels/vessel-action-runner';
+import { MergeResult } from '../../../stores/equipment-action-runner';
+import { VesselActionRunner } from '../../../stores/vessels/vessel-action-runner';
 import {
   vesselLists,
   vesselSubline,
@@ -298,7 +296,7 @@ export class VesselMergeComponent {
     this.failure.set(undefined);
     // Closed mid-way, the merge would go on with nobody told how it ended.
     this.setDismissible(false);
-    let result: VesselMergeResult;
+    let result: MergeResult;
     try {
       result = await this.runner.merge(target, [...this.picked()]);
     } finally {

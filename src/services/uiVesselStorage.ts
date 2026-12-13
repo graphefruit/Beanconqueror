@@ -11,16 +11,8 @@ export const VESSEL_STORAGE_KEY = 'VESSEL';
  */
 @Service()
 export class UIVesselStorage extends StorageClass {
-  /** For the brews, which resolve their vessel without injection. */
-  public static instance: UIVesselStorage | undefined;
-
-  public static getInstance(): UIVesselStorage | undefined {
-    return UIVesselStorage.instance;
-  }
-
   constructor() {
     super(VESSEL_STORAGE_KEY);
-    UIVesselStorage.instance ??= this;
   }
 
   public async initializeStorage(): Promise<void> {

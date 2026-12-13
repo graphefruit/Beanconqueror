@@ -1,11 +1,10 @@
 import { Subject } from 'rxjs';
 
-import { UIVesselStorage } from '../../../services/uiVesselStorage';
 import { hasLegacyVessel } from '../../../stores/vessels/vessel-migration-rules';
 import type { StorageClass } from '../../storageClass';
 import { Brew, BrewInstanceHelper } from '../brew';
 
-/** Stands in for the vessel storage the brews resolve their vessel with. */
+/** Stands in for the vessel lookup the app start sets. */
 function storeVessels(_vessels: Record<string, unknown>) {
   const events = new Subject<unknown>();
   const storage = {
@@ -14,20 +13,22 @@ function storeVessels(_vessels: Record<string, unknown>) {
       .and.callFake((_uuid: string) => _vessels[_uuid]),
     attachOnEvent: () => events.asObservable(),
   };
-  UIVesselStorage.instance = storage as unknown as UIVesselStorage;
+  BrewInstanceHelper.readVessel = (_uuid) =>
+    storage.getByUUID(_uuid) as ReturnType<
+      typeof BrewInstanceHelper.readVessel
+    >;
   return { storage, events };
 }
 
 describe('Brew.getVessel', () => {
-  let previous: UIVesselStorage | undefined;
+  const previous = BrewInstanceHelper.readVessel;
 
   beforeEach(() => {
-    previous = UIVesselStorage.instance;
     BrewInstanceHelper.setEntryAmountBackToZero();
   });
 
   afterEach(() => {
-    UIVesselStorage.instance = previous;
+    BrewInstanceHelper.readVessel = previous;
     BrewInstanceHelper.setEntryAmountBackToZero();
   });
 

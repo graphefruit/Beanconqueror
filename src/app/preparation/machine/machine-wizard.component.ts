@@ -72,6 +72,7 @@ import {
   SanremoFirmware,
   suggestedFirmware,
 } from '../../../stores/sanremo/sanremo-machine-rules';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MachineAddressComponent } from './machine-address.component';
 import { MachineProblemComponent } from './machine-problem.component';
@@ -130,6 +131,7 @@ export class MachineWizardComponent implements OnInit {
   private readonly link = inject(MachineLink);
   private readonly writes = inject(MachineWrites);
   private readonly settingsStore = inject(SettingsStore);
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly alert = inject(UIAlert);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
@@ -421,9 +423,7 @@ export class MachineWizardComponent implements OnInit {
       );
       if (Object.keys(patch).length > 0) {
         await storedOrReported(this.alert, () =>
-          this.settingsStore.update((settings) =>
-            Object.assign(settings, patch),
-          ),
+          this.settingsCommands.change(patch),
         );
       }
     }
