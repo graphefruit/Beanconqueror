@@ -458,6 +458,9 @@ export class BeanPopoverFreezeComponent implements OnInit {
     this.bean.bean_roast_information.green_bean_weight =
       original.bean_roast_information.green_bean_weight;
     this.bean.frozenGroupId = original.frozenGroupId;
+    // The template reads the bean weight, and a change after an await asks
+    // for no render by itself.
+    this.changeDetectorRef.markForCheck();
     return true;
   }
 
