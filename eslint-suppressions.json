@@ -742,6 +742,11 @@
       "count": 2
     }
   },
+  "src/app/beans/bean-scan/bean-scan-code-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/app/beans/beans-detail/beans-detail.component.ts": {
     "no-restricted-imports": {
       "count": 3
@@ -981,6 +986,21 @@
       "count": 1
     }
   },
+  "src/app/mill/mill-form/mill-form.component.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/app/mill/mill-merge/mill-merge.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/app/profile/data/data-backup.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/app/roasting-section/roasting-machine/roasting-machine-add/roasting-machine-add.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -1001,8 +1021,23 @@
       "count": 1
     }
   },
+  "src/app/statistic/customize/statistic-customize.page.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/app/statistic/range/statistic-range-row.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/app/unwrapped/unwrapped-modal.component.ts": {
     "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/app/vessel/vessel-merge/vessel-merge.component.ts": {
+    "no-restricted-syntax": {
       "count": 1
     }
   },
@@ -2519,6 +2554,11 @@
       "count": 4
     }
   },
+  "src/components/parameter/brew-field-list/brew-field-list.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -2547,6 +2587,16 @@
     },
     "no-restricted-syntax": {
       "count": 5
+    }
+  },
+  "src/components/ui/action-sheet/action-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/ui/filter-sheet/filter-sheet.component.ts": {
+    "no-restricted-syntax": {
+      "count": 2
     }
   },
   "src/components/virtual-list/virtual-list.component.ts": {

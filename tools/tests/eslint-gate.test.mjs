@@ -74,3 +74,22 @@ test('leaves tests and code outside the UI folders alone', async () => {
     assert.equal((await rules(file))['no-restricted-syntax'], undefined, file);
   }
 });
+
+const SHEET_HELPER = 'src/components/ui/sheet/open-sheet.ts';
+
+test('names the sheet class only in the sheet helper', async () => {
+  const banned = 'Literal[value="bq-sheet"]';
+  for (const file of [
+    'src/app/mill/mill-form/mill-form.component.ts',
+    'src/components/ui/action-sheet/action-sheet.component.ts',
+  ]) {
+    assert.ok(
+      selectors((await rules(file))['no-restricted-syntax']).includes(banned),
+      file,
+    );
+  }
+  const helper = selectors((await rules(SHEET_HELPER))['no-restricted-syntax']);
+  assert.ok(!helper.includes(banned));
+  assert.ok(helper.includes('CallExpression[callee.name="inject"]'));
+  assert.ok(helper.includes('NewExpression[callee.name="EventEmitter"]'));
+});

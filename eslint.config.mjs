@@ -74,7 +74,30 @@ const REDESIGN_SYNTAX = [
     selector: 'MemberExpression[property.name=/^bypassSecurityTrust/]',
     message: 'No bypass of Angular sanitising in new code.',
   },
+  {
+    selector: 'Literal[value="bq-sheet"]',
+    message:
+      'Open a sheet with openSheet() (src/components/ui/sheet/open-sheet.ts), which sets its class.',
+  },
 ];
+
+/** What a building block in src/components/ui does without, on top of REDESIGN_SYNTAX. */
+const BUILDING_BLOCK_SYNTAX = [
+  {
+    selector: 'CallExpression[callee.name="inject"]',
+    message:
+      'A building block injects nothing; it gets its data through input().',
+  },
+  {
+    selector:
+      'MethodDefinition[kind="constructor"] > FunctionExpression[params.length>0]',
+    message:
+      'A building block injects nothing; it gets its data through input().',
+  },
+];
+
+/** The sheet helper is the one place that may build a sheet by hand. */
+const SHEET_HELPER_ALLOWS = new Set(['Literal[value="bq-sheet"]']);
 
 export default defineConfig(
   {
@@ -202,17 +225,18 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         ...REDESIGN_SYNTAX,
-        {
-          selector: 'CallExpression[callee.name="inject"]',
-          message:
-            'A building block injects nothing; it gets its data through input().',
-        },
-        {
-          selector:
-            'MethodDefinition[kind="constructor"] > FunctionExpression[params.length>0]',
-          message:
-            'A building block injects nothing; it gets its data through input().',
-        },
+        ...BUILDING_BLOCK_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: ['src/components/ui/sheet/open-sheet.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[...REDESIGN_SYNTAX, ...BUILDING_BLOCK_SYNTAX].filter(
+          ({ selector }) => !SHEET_HELPER_ALLOWS.has(selector),
+        ),
       ],
     },
   },
