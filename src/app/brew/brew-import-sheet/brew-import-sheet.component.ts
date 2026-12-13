@@ -50,6 +50,7 @@ import {
   shotImportRows,
   shotTimeOfDay,
 } from '../../../stores/brews/shot-import-rules';
+import { languageTag } from '../../../stores/core/number-text';
 import { ShotEntry, ShotLoader, ShotPage } from './shot-loaders';
 
 /** What the sheet hands back on "Take over". */
@@ -340,7 +341,7 @@ export class BrewImportSheetComponent implements OnInit {
     if (!date) {
       return '';
     }
-    const named = new Intl.DateTimeFormat(this.lang(), {
+    const named = new Intl.DateTimeFormat(languageTag(this.lang()), {
       weekday: 'short',
       day: 'numeric',
       month: 'short',

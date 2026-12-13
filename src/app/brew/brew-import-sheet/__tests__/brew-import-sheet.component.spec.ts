@@ -170,6 +170,16 @@ describe('BrewImportSheetComponent', () => {
     expect(rows[1]).toContain('Previously imported brew');
   });
 
+  it('lists the shots in zh_TW, which Intl only takes as zh-TW', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('zh_TW', { TODAY: '今天' });
+    translate.use('zh_TW');
+    await open(Promise.resolve({ entries: [entry(shot(1))] }));
+
+    expect(element().querySelector('h2.day').textContent).toContain('今天 · ');
+    expect(text()).toContain('36.2 g');
+  });
+
   it('says that the machine cannot be reached and tries again', async () => {
     await open(Promise.reject(new Error('offline')));
     expect(text()).toContain('GaggiMate is not reachable');

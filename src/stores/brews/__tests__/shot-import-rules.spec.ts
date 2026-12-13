@@ -12,7 +12,9 @@ import {
   savedBrewUnix,
   shotDayGroups,
   ShotImport,
+  shotImportFormat,
   shotImportRows,
+  shotTimeOfDay,
   withShotTime,
 } from '../shot-import-rules';
 
@@ -410,6 +412,19 @@ describe('shot import rules', () => {
 
       expect(withShotTime(layout, true)).toBe(layout);
       expect(withShotTime(['note'], false)).toEqual(['note']);
+    });
+  });
+
+  describe('in the language of the app', () => {
+    it('formats numbers and times for zh_TW, which Intl only takes as zh-TW', () => {
+      const format = shotImportFormat('zh_TW');
+      expect(format.number(36.2, 1)).toBe('36.2');
+      expect(format.time(SHOT.timestamp)).not.toBe('');
+      expect(shotTimeOfDay(SHOT.timestamp, 'zh_TW')).not.toBe('');
+    });
+
+    it('writes a decimal comma for de', () => {
+      expect(shotImportFormat('de').number(36.2, 1)).toBe('36,2');
     });
   });
 });

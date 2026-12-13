@@ -1,5 +1,5 @@
 /**
- * Taking a shot of a machine over into a brew (V5 T8): one way for the
+ * Taking a shot of a machine over into a brew: one way for the
  * Meticulous, the GaggiMate and the Gaggiuino. Each machine's shot becomes a
  * `ShotImport`, which the sheet "Import brew" lists and the form takes over.
  */
@@ -9,6 +9,7 @@ import moment from 'moment';
 import type { BrewFieldKey } from '../../brew-session/rules/brewFieldLayout';
 import { BrewFlow, IBrewTemperatureFlow } from '../../classes/brew/brewFlow';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
+import { languageTag, numberText } from '../core/number-text';
 
 /** The machines a shot is imported from, as `PreparationDeviceType` names them. */
 export type ShotSource = 'METICULOUS' | 'GAGGIMATE' | 'GAGGIUINO';
@@ -515,12 +516,9 @@ export function findShotBean(
 export function shotImportFormat(_lang: string): ShotImportFormat {
   return {
     number: (value, digits) =>
-      new Intl.NumberFormat(_lang, {
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits,
-      }).format(value),
+      numberText(value, _lang, { max: digits, min: digits }),
     time: (unix) =>
-      new Intl.DateTimeFormat(_lang, {
+      new Intl.DateTimeFormat(languageTag(_lang), {
         dateStyle: 'short',
         timeStyle: 'short',
       }).format(new Date(unix * 1000)),
@@ -530,7 +528,7 @@ export function shotImportFormat(_lang: string): ShotImportFormat {
 /** "8:12": the time of day a shot started, empty without one. */
 export function shotTimeOfDay(_unix: number, _lang: string): string {
   return _unix > 0
-    ? new Intl.DateTimeFormat(_lang, {
+    ? new Intl.DateTimeFormat(languageTag(_lang), {
         hour: 'numeric',
         minute: '2-digit',
       }).format(new Date(_unix * 1000))
