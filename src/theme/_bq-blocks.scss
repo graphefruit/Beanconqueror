@@ -644,12 +644,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     --height: 90%;
   }
 
-  // The sheet "More actions" (ActionSheetComponent): at most 90 % high; its
-  // entries scroll within.
-  ion-modal.bq-action-sheet {
-    --max-height: 90%;
-  }
-
   // Tablets: an input sheet is a centred dialog. It opens without breakpoints
   // there, so it is no .modal-sheet. It keeps 32 above and below on a short
   // screen. Over another modal (e.g. "Enter code" over "Scan pack") Ionic

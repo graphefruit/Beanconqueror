@@ -4,6 +4,7 @@ import {
   chooseSortAfter,
   chooseSortOrder,
   filterRatingMax,
+  filterRoasterCounts,
   filterRoasters,
   suggestedBeanRating,
 } from '../bean-sheet-rules';
@@ -46,6 +47,22 @@ describe('bean sheet rules', () => {
           O.DESCENDING,
         ),
       ).toEqual({ sort_after: S.ROASTER, sort_order: O.DESCENDING });
+    });
+  });
+
+  describe('filterRoasterCounts', () => {
+    it('counts the beans of each roaster offered', () => {
+      expect(
+        filterRoasterCounts([
+          { name: 'B', roaster: 'Süd' },
+          { name: 'A', roaster: 'Nord' },
+          { name: 'C', roaster: '' },
+          { name: 'D', roaster: 'Nord' },
+        ]),
+      ).toEqual([
+        { roaster: 'Nord', count: 2 },
+        { roaster: 'Süd', count: 1 },
+      ]);
     });
   });
 

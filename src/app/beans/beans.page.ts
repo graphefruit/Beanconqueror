@@ -26,7 +26,7 @@ import { addIcons } from 'ionicons';
 import { scanOutline, settingsOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { countBy, omit } from 'lodash';
+import { omit } from 'lodash';
 
 import { errorSummary } from '../../classes/log/logSummary';
 import { storedOrReported } from '../../classes/storedOrReported';
@@ -87,7 +87,8 @@ import {
 import { scanButtonLabel } from '../../stores/beans/bean-scan-rules';
 import {
   extendedBeanSorts,
-  filterRoasters,
+  FILTER_ROASTING_TYPES,
+  filterRoasterCounts,
   MAIN_BEAN_SORTS,
   noBeanFilter,
 } from '../../stores/beans/bean-sheet-rules';
@@ -114,13 +115,6 @@ type Row = BeanRow<BeanEntry>;
 
 /** The count of a narrowed list is said once typing pauses. */
 const STATUS_PAUSE_MS = 600;
-
-/** A bean stores the key of its roasting type ("FILTER"), not its value. */
-const ROASTING_TYPES = [
-  'FILTER',
-  'ESPRESSO',
-  'OMNI',
-] as const satisfies readonly (keyof typeof BEAN_ROASTING_TYPE_ENUM)[];
 
 /** The values of the sheet: states, and the picks prefixed by their group. */
 const TYPE = 'type:';
@@ -573,7 +567,6 @@ export class BeansPage {
   private filterModel(): FilterSheetModel {
     const settings = this.settings();
     const all = this.listOf(this.none(), this.sort(), []).counts;
-    const favourites = this.entries().filter((bean) => bean.favourite).length;
     return {
       sorts: this.sortChoices().map((choice) => ({
         value: choice.after,
@@ -584,7 +577,7 @@ export class BeansPage {
         {
           value: 'favourite',
           label: this.t('BEAN_LIST_ONLY_FAVOURITES'),
-          count: favourites,
+          count: this.entries().filter((bean) => bean.favourite).length,
         },
         ...(settings.freeze_coffee_beans === true
           ? [
@@ -605,7 +598,23 @@ export class BeansPage {
             ]
           : []),
       ],
-      groups: this.filterGroups(),
+      groups: [
+        {
+          title: this.t('BEAN_DATA_ROASTING_TYPE'),
+          options: FILTER_ROASTING_TYPES.map((type) => ({
+            value: TYPE + type,
+            label: this.t(`BEAN_ROASTING_TYPE_${type}`),
+          })),
+        },
+        {
+          title: this.t('BEAN_DATA_ROASTER'),
+          options: filterRoasterCounts(this.entries()).map((one) => ({
+            value: ROASTER + one.roaster,
+            label: one.roaster,
+            count: one.count,
+          })),
+        },
+      ].filter((group) => group.options.length > 0),
       result: (chosen) => {
         const { filter, sort, states } = this.fromFilterState(chosen);
         const { shown } = this.listOf(filter, sort, states);
@@ -613,28 +622,6 @@ export class BeansPage {
         return this.t(text.key, text.params);
       },
     };
-  }
-
-  /** The properties to pick: roasting types, and the roasters with their beans. */
-  private filterGroups(): FilterSheetModel['groups'] {
-    const perRoaster = countBy(this.entries(), (bean) => bean.roaster);
-    return [
-      {
-        title: this.t('BEAN_DATA_ROASTING_TYPE'),
-        options: ROASTING_TYPES.map((type) => ({
-          value: TYPE + type,
-          label: this.t(`BEAN_ROASTING_TYPE_${type}`),
-        })),
-      },
-      {
-        title: this.t('BEAN_DATA_ROASTER'),
-        options: filterRoasters(this.entries()).map((roaster) => ({
-          value: ROASTER + roaster,
-          label: roaster,
-          count: perRoaster[roaster],
-        })),
-      },
-    ].filter((group) => group.options.length > 0);
   }
 
   /** The card after the one of `uuid`, or the one before; focus goes there next. */

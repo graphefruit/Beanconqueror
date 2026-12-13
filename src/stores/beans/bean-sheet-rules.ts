@@ -1,3 +1,6 @@
+import { countBy } from 'lodash';
+
+import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBean } from '../../interfaces/bean/iBean';
@@ -108,6 +111,24 @@ export function filterRoasters(
       return upperA > upperB ? 1 : 0;
     });
 }
+
+/** The roasters of the filter sheet, each with the count of its beans. */
+export function filterRoasterCounts(
+  beans: readonly BeanFields<'name' | 'roaster'>[],
+): { roaster: string; count: number }[] {
+  const perRoaster = countBy(beans, (bean) => bean.roaster);
+  return filterRoasters(beans).map((roaster) => ({
+    roaster,
+    count: perRoaster[roaster],
+  }));
+}
+
+/** The roasting types to filter by; a bean stores the key ("FILTER"), not the value. */
+export const FILTER_ROASTING_TYPES = [
+  'FILTER',
+  'ESPRESSO',
+  'OMNI',
+] as const satisfies readonly (keyof typeof BEAN_ROASTING_TYPE_ENUM)[];
 
 /**
  * The top of the rating range in the filter of `segment`: the highest rating

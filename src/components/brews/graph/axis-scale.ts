@@ -1,5 +1,6 @@
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import type { AxisId, SeriesDef } from './series-def';
+import type { Viewport } from './brew-chart-port';
+import type { AxisId, SeriesDef, SeriesId } from './series-def';
 
 export type Range = readonly [number, number];
 
@@ -265,4 +266,93 @@ export function growScale(
       ? range
       : growUp(range, extent.min, rule.factor, rule.tolerance);
   return growUp(grown, extent.max, rule.factor, rule.tolerance);
+}
+
+/**
+ * Visible time range. `end` is the last live sample (in live mode) or the
+ * last sample of live and reference (otherwise).
+ */
+export function viewportRange(viewport: Viewport, end: number): Range {
+  switch (viewport.mode) {
+    case 'range':
+      return [viewport.from, Math.max(viewport.to, viewport.from + 0.001)];
+    case 'fitAll':
+      return [0, Math.max(end, 1)];
+    case 'grow':
+      return liveTimeRange(
+        Math.max(end, viewport.nowSec ?? 0),
+        viewport.startSec,
+      );
+  }
+}
+
+/** The live line stops at 1 / LIVE_HEADROOM of the width; beyond, the time axis compresses. */
+const LIVE_HEADROOM = 1.25;
+
+/**
+ * The window of the live brew graph: it starts with `startSec` and, once the
+ * brew comes near the right edge, grows with it from 0, so the start never
+ * scrolls away and the newest sample stays at 80 % of the width.
+ */
+export function liveTimeRange(end: number, startSec: number): Range {
+  const start = startSec > 0 ? startSec : 20;
+  return [0, Math.max(start, end > 0 ? end * LIVE_HEADROOM : 0)];
+}
+
+/**
+ * Whether an axis shows its values: a picture in one ink colour keeps
+ * temperature and water bare, since its columns could not be told apart.
+ */
+export function axisShown(axisId: AxisId, ink: boolean): boolean {
+  return !(ink && (axisId === 'temperature' || axisId === 'water'));
+}
+
+export interface Layout {
+  /** Drawn series; uPlot series index = position + 1. References first, so they lie underneath. */
+  drawn: SeriesDef[];
+  axes: AxisId[];
+}
+
+/** References first, then the live series; axes in order of first use by a live series. */
+export function layoutSeries(defs: readonly SeriesDef[]): Layout {
+  const drawn = [
+    ...defs.filter((d) => d.kind === 'reference'),
+    ...defs.filter((d) => d.kind === 'live'),
+  ];
+  const axes = [
+    ...new Set([
+      ...defs.filter((d) => d.kind === 'live').map((d) => d.axisId),
+      ...drawn.map((d) => d.axisId),
+    ]),
+  ];
+  return { drawn, axes };
+}
+
+/**
+ * The series an axis takes its colour and unit from: the first drawn on it,
+ * live before reference, shown before hidden. Water dispensed flow is a guest
+ * on the scale's flow axis: while the scale delivers flow, even hidden, the
+ * axis keeps the flow colour.
+ */
+export function axisOwner(
+  drawn: readonly SeriesDef[],
+  axisId: AxisId,
+  hidden: ReadonlySet<SeriesId>,
+  drawnOrAwaited: (def: SeriesDef) => boolean,
+): SeriesDef | undefined {
+  const onAxis = drawn.filter((d) => d.axisId === axisId);
+  const all = [
+    ...onAxis.filter((d) => d.kind === 'live'),
+    ...onAxis.filter((d) => d.kind === 'reference'),
+  ];
+  const shown = all.filter((d) => !hidden.has(d.id));
+  const host = (d: SeriesDef): boolean =>
+    d.id !== 'waterDispensedFlowSecond' && drawnOrAwaited(d);
+  return (
+    shown.find(host) ??
+    all.find(host) ??
+    shown.find(drawnOrAwaited) ??
+    shown[0] ??
+    all[0]
+  );
 }

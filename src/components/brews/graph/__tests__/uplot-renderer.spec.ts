@@ -4,6 +4,12 @@ import { Settings } from '../../../../classes/settings/settings';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { contrastRatio } from '../../../../services/graphHelper/line-contrast';
+import {
+  axisShown,
+  layoutSeries,
+  liveTimeRange,
+  viewportRange,
+} from '../axis-scale';
 import type { ChartMode } from '../brew-chart-port';
 import { FlowSeriesBuffer } from '../flow-series-buffer';
 import { GRAPH_FONT_PX } from '../graph-text';
@@ -19,14 +25,10 @@ import {
   type SeriesKind,
 } from '../series-def';
 import {
-  axisShown,
   CHART_PALETTE,
   formatSeconds,
-  layoutSeries,
-  liveTimeRange,
   loadUplot,
   UplotRenderer,
-  viewportRange,
 } from '../uplot-renderer';
 
 class FakeFrames {

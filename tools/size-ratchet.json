@@ -14,7 +14,7 @@
       "reason": "Predates the size limit."
     },
     "src/app/beans/beans.page.ts": {
-      "lines": 970,
+      "lines": 966,
       "reason": "Predates the size limit."
     },
     "src/app/brew/brew-add/brew-add.component.ts": {
@@ -50,7 +50,7 @@
       "reason": "Predates the size limit."
     },
     "src/classes/brew/brew.ts": {
-      "lines": 791,
+      "lines": 770,
       "reason": "Predates the size limit."
     },
     "src/classes/devices/acaia/acaia.ts": {
@@ -82,7 +82,7 @@
       "reason": "Predates the size limit."
     },
     "src/components/brews/graph/uplot-renderer.ts": {
-      "lines": 807,
+      "lines": 806,
       "reason": "Predates the size limit."
     },
     "src/popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component.ts": {
@@ -134,7 +134,7 @@
       "reason": "Predates the size limit."
     },
     "src/theme/_bq-blocks.scss": {
-      "lines": 715,
+      "lines": 714,
       "reason": "Predates the size limit."
     }
   }
