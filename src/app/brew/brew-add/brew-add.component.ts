@@ -8,8 +8,8 @@ import {
   Input,
   OnDestroy,
   signal,
-  ViewChild,
   viewChild,
+  ViewChild,
 } from '@angular/core';
 
 import {

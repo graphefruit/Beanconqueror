@@ -191,7 +191,7 @@ describe('BrewFieldPreviewComponent', () => {
         string,
         boolean
       >
-    )['brew_quantity'] = false;
+    ).brew_quantity = false;
     fixture.componentRef.setInput('version', 1);
     await fixture.whenStable();
     expect(texts(fixture, '.card.grid .field .value')[2]).toBe('–');
@@ -249,6 +249,35 @@ describe('BrewFieldPreviewComponent', () => {
     );
     // The method stays the one of the preview.
     expect(texts(fixture, '.field .value')).toContain('V60 02');
+  });
+
+  it('takes the ratio of the examples from the template a method follows', async () => {
+    const preparation = method();
+    preparation.use_custom_parameters = false;
+    Object.assign(preparation.brew_order, newInstallBrewOrder());
+    const template = method();
+    Object.assign(template.brew_order, newInstallBrewOrder());
+    template.manage_parameters.set_last_coffee_brew = true;
+    for (const key of ['grind_weight', 'brew_quantity']) {
+      (template.manage_parameters as unknown as Record<string, boolean>)[key] =
+        true;
+      (
+        template.default_last_coffee_parameters as unknown as Record<
+          string,
+          boolean
+        >
+      )[key] = true;
+    }
+    const fixture = TestBed.createComponent(BrewFieldPreviewComponent);
+    fixture.componentRef.setInput('data', preparation);
+    fixture.componentRef.setInput('template', template);
+    await fixture.whenStable();
+
+    expect(texts(fixture, '.card.grid .field .value')).toEqual([
+      '15 g',
+      '250 g',
+      '1:16,7',
+    ]);
   });
 
   it('shows its own fields for a method with them, though a template is given', async () => {
