@@ -6,7 +6,7 @@
   },
   "e2e/a11y-forms.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 5
     },
     "playwright/no-wait-for-timeout": {
       "count": 3

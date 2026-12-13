@@ -31,7 +31,7 @@ import {
 import { pluralKey } from '../../stores/core/plural-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { fieldsOverview } from '../../stores/preparations/fields-overview-rules';
-import { preparationIcon } from '../../stores/preparations/preparation-rules';
+import { preparationPicture } from '../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { SectionTitleComponent } from '../settings/group/section-title.component';
@@ -82,7 +82,7 @@ export class FieldsPage {
     return this.overview().methods.map(({ uuid, preparation, fields }) => ({
       uuid,
       preparation,
-      icon: preparationIcon(preparation.type),
+      picture: preparationPicture(preparation.type),
       state: fields
         ? this.t('PREPARATION_FORM_FIELDS_COUNT', {
             count: fields.inForm,

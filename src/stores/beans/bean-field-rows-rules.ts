@@ -1,7 +1,7 @@
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import { cardFieldCount, cardSwitch } from '../core/card-field-rules';
-import { nameMatches } from '../mills/mill-models';
+import { nameMatches } from '../core/name-match';
 import { SettingsPatch } from '../settings/settings-rules';
 
 export type BeanFieldKey = keyof IBeanParameter;

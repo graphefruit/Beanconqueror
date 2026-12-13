@@ -9,7 +9,7 @@ import { By } from '@angular/platform-browser';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -40,8 +40,9 @@ describe('BrewFieldsEditorComponent', () => {
   beforeEach(() => {
     split = signal(false);
     TestBed.configureTestingModule({
-      imports: [HostComponent, TranslateModule.forRoot()],
+      imports: [HostComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: {} },
         { provide: PreparationCommands, useValue: {} },

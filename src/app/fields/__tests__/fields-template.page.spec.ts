@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../assets/i18n/de.json';
 import { Settings } from '../../../classes/settings/settings';
@@ -24,8 +24,9 @@ describe('FieldsTemplatePage', () => {
   beforeEach(() => {
     change = jasmine.createSpy('change').and.resolveTo(true);
     TestBed.configureTestingModule({
-      imports: [FieldsTemplatePage, TranslateModule.forRoot()],
+      imports: [FieldsTemplatePage],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         provideRouter([]),
         {

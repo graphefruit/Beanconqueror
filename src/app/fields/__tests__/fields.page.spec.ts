@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../assets/i18n/de.json';
 import { Settings } from '../../../classes/settings/settings';
@@ -23,8 +23,9 @@ describe('FieldsPage', () => {
       .createSpy('editCustomParameters')
       .and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [FieldsPage, TranslateModule.forRoot()],
+      imports: [FieldsPage],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         provideRouter([]),
         { provide: PreparationStore, useValue: { entries } },

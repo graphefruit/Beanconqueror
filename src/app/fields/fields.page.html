@@ -9,7 +9,7 @@
     <ion-list class="bq-rows" inset>
       @for (method of methods(); track method.uuid; let last = $last) {
         <ion-item button detail="true" [lines]="last ? 'none' : 'full'" (click)="open(method.preparation)">
-          <app-thumb slot="start" [icon]="method.icon" />
+          <app-thumb slot="start" [icon]="method.picture.icon" [image]="method.picture.image" />
           <ion-label class="ion-text-wrap">
             {{ method.preparation.name }}
             <p class="bq-state">{{ method.state }}</p>

@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../assets/i18n/de.json';
 import { BeanListViewParameter } from '../../../classes/parameter/beanListViewParameter';
@@ -60,8 +60,9 @@ describe('FieldsBeansPage', () => {
     announce = jasmine.createSpy('announce');
     settings = signal(new Settings());
     TestBed.configureTestingModule({
-      imports: [FieldsBeansPage, TranslateModule.forRoot()],
+      imports: [FieldsBeansPage],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ActivatedRoute, useValue: route },
         { provide: SettingsStore, useValue: { settings } },
