@@ -56,6 +56,8 @@ describe('BrewBrewingGraphComponent chips', () => {
   }>;
 
   const translate = (key: string): string => `t(${key})`;
+  /** TranslateService keeps its language in a signal, which instant reads. */
+  let language: WritableSignal<string>;
 
   /** Every fixed series and the custom metrics, as the graph sets them up. */
   function setUpSeries(...customKeys: string[]): void {
@@ -103,7 +105,6 @@ describe('BrewBrewingGraphComponent chips', () => {
       Announcer,
       ChangeDetectorRef,
       ModalController,
-      TranslateService,
       TextToSpeechService,
       UIAlert,
       UIBrewHelper,
@@ -114,12 +115,19 @@ describe('BrewBrewingGraphComponent chips', () => {
       UILog,
       UIPreparationHelper,
       UIPreparationStorage,
-      UISettingsStorage,
       UIToast,
     ].map((provide) => ({ provide, useValue: {} }));
+    language = signal('t');
     TestBed.configureTestingModule({
       providers: [
         ...stubs,
+        {
+          provide: TranslateService,
+          useValue: {
+            instant: (key: string) => `${language()}(${key})`,
+          },
+        },
+        { provide: UISettingsStorage, useValue: { getSettings: () => ({}) } },
         { provide: Platform, useValue: { is: () => true } },
         { provide: ThemeService, useValue: { dark: signal(false) } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
@@ -136,6 +144,12 @@ describe('BrewBrewingGraphComponent chips', () => {
     state = TestBed.inject(DeviceState);
     machine = signal({ connected: false, type: undefined });
     weightDelivered = signal(false);
+    createComponent();
+    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+    setUpSeries();
+  });
+
+  function createComponent(): void {
     component = TestBed.runInInjectionContext(
       () => new BrewBrewingGraphComponent(),
     );
@@ -147,11 +161,12 @@ describe('BrewBrewingGraphComponent chips', () => {
       weightDelivered,
     } as unknown as BrewBrewingComponent;
     component.data = {
-      getPreparation: () => ({ style_type: styleType }),
+      getPreparation: () => ({
+        style_type: styleType,
+        connectedPreparationDevice: { type: undefined },
+      }),
     } as unknown as Brew;
-    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
-    setUpSeries();
-  });
+  }
 
   it('shows none without a device', () => {
     expect(keys()).toEqual([]);
@@ -260,15 +275,56 @@ describe('BrewBrewingGraphComponent chips', () => {
     expect(chips()[1].visible).toBeFalse();
   });
 
-  // Changed on purpose: the template showed the chips of a connected device
-  // before the series were set up, without colour and not pressed.
-  it('shows no chips before the series are set up', () => {
-    state.setScale(new FakeScale());
-    setUpSeries();
+  it('shows the chips of a device connected before the series are set up, without colour and not pressed', () => {
     (
       component as unknown as { seriesDefs: WritableSignal<SeriesDef[]> }
     ).seriesDefs.set([]);
+    state.setScale(new FakeScale());
 
-    expect(keys()).toEqual([]);
+    expect(chips()).toEqual([
+      {
+        key: 'weight',
+        name: 't(BREW_FLOW_WEIGHT)',
+        color: undefined,
+        visible: false,
+        custom: false,
+      },
+      {
+        key: 'calc_flow',
+        name: 't(BREW_FLOW_WEIGHT_PER_SECOND)',
+        color: undefined,
+        visible: false,
+        custom: false,
+      },
+      {
+        key: 'realtime_flow',
+        name: 't(BREW_FLOW_WEIGHT_REALTIME)',
+        color: undefined,
+        visible: false,
+        custom: false,
+      },
+    ]);
+  });
+
+  it('names the chips in the language the app switches to', () => {
+    state.setScale(new FakeScale());
+
+    language.set('de');
+
+    expect(chips()[0].name).toBe('de(BREW_FLOW_WEIGHT)');
+  });
+
+  it('shows the pressure chip of an espresso from the start, before the first drawing', () => {
+    styleType = PREPARATION_STYLE_TYPE.ESPRESSO;
+    createComponent();
+    component['canvaContainer'] = {
+      nativeElement: document.createElement('div'),
+    };
+    setUpSeries();
+    state.setPressureDevice(new FakePressure());
+
+    component.ngOnInit();
+
+    expect(keys()).toEqual(['pressure']);
   });
 });

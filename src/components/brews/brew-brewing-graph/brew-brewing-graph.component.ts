@@ -100,6 +100,7 @@ import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { appText } from '../../../services/i18n/app-language';
 import {
   spokenBrewValues,
   spokenWeight,
@@ -218,6 +219,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly deviceState = inject(DeviceState);
   private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
   private readonly uiHelper = inject(UIHelper);
@@ -467,6 +469,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public ngOnInit() {
     this.settings = this.uiSettingsStorage.getSettings();
+    // The chips ask for the style before the first drawing.
+    this.preparationStyle.set(this.data?.getPreparation()?.style_type);
 
     // An empty weight of a new brew shows the default target weight of the
     // webhook before the start; a weight it already has (typed, repeated,
@@ -650,7 +654,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * the recorded custom metrics.
    */
   public readonly liveChips = computed(() =>
-    liveCurves(this.seriesState(), this.awaitedSeries()),
+    liveCurves(this.seriesState(), {
+      ids: this.awaitedSeries(),
+      text: this.text,
+    }),
   );
   public get uiSmartScaleConnected(): boolean {
     return this.scaleShown();

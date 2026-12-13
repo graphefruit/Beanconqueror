@@ -143,6 +143,11 @@ function spec(id: FixedSeriesId): FixedSeriesSpec {
   return FIXED_SERIES.find((candidate) => candidate.id === id);
 }
 
+/** Translation key of the name of a fixed series. */
+export function fixedSeriesLabelKey(id: FixedSeriesId): string {
+  return spec(id).labelKey;
+}
+
 function colourOf(setting: IGraphColorSetting, kind: SeriesKind): SeriesColour {
   const pair = kind === 'live' ? setting.active : setting.reference;
   return { light: pair.light, dark: pair.dark };

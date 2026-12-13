@@ -5,12 +5,14 @@ import type { ISettings } from '../../../interfaces/settings/iSettings';
 import type { Viewport } from '../graph/brew-chart-port';
 import {
   customSeriesId,
+  fixedSeriesLabelKey,
   initiallyVisible,
   isCustomId,
   seriesColour,
   type FixedSeriesId,
   type SeriesDef,
   type SeriesId,
+  type Translate,
 } from '../graph/series-def';
 
 /** What a chip of the live graph shows for one series. */
@@ -90,30 +92,46 @@ export interface LiveCurve {
   readonly custom: boolean;
 }
 
+/** The fixed series the connected devices deliver, for the chips of the brew form. */
+export interface DeliveredCurves {
+  readonly ids: ReadonlySet<SeriesId>;
+  /** Names them in the language of the app, also before their series are set up. */
+  readonly text: Translate;
+}
+
 /**
  * The curves the graph has chips for, the fixed series before the custom
- * metrics. With `delivered`, only the fixed series in it, e.g. those of the
- * connected devices.
+ * metrics. With `delivered`, the fixed series in it, even before they are set
+ * up (then without colour and not shown); else those set up.
  */
 export function liveCurves(
   state: LiveSeriesState,
-  delivered?: ReadonlySet<SeriesId>,
+  delivered?: DeliveredCurves,
 ): LiveCurve[] {
   const fixed = Object.entries(LIVE_SERIES_IDS)
-    .filter(([, id]) => !delivered || delivered.has(id))
-    .map(([key]) => [key, state[key as ToggleKey], false] as const);
-  const custom = Object.entries(state.custom).map(
-    ([key, chip]) => [key, chip, true] as const,
-  );
-  return [...fixed, ...custom]
-    .filter(([, chip]) => !!chip?.name)
-    .map(([key, chip, isCustom]) => ({
+    .filter(([key, id]) =>
+      delivered ? delivered.ids.has(id) : !!state[key as ToggleKey]?.name,
+    )
+    .map(([key, id]): LiveCurve => {
+      const chip = state[key as ToggleKey];
+      return {
+        key,
+        name: delivered ? delivered.text(fixedSeriesLabelKey(id)) : chip.name,
+        color: chip?.color,
+        visible: chip?.visible ?? false,
+        custom: false,
+      };
+    });
+  const custom = Object.entries(state.custom)
+    .filter(([, chip]) => !!chip.name)
+    .map(([key, chip]): LiveCurve => ({
       key,
       name: chip.name,
       color: chip.color,
       visible: chip.visible,
-      custom: isCustom,
+      custom: true,
     }));
+  return [...fixed, ...custom];
 }
 
 /** Series the brew form starts with hidden, per settings.graph of its preparation style. */

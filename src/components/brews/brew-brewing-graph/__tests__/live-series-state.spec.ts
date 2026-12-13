@@ -220,11 +220,31 @@ describe('liveCurves', () => {
       false,
     );
 
-    const list = liveCurves(state, new Set<SeriesId>(['pressure']));
+    const list = liveCurves(state, {
+      ids: new Set<SeriesId>(['pressure']),
+      text: (key) => `t(${key})`,
+    });
 
     expect(list.map(({ key, custom }) => ({ key, custom }))).toEqual([
       { key: 'pressure', custom: false },
       { key: 'waterDispensed', custom: true },
+    ]);
+  });
+
+  it('lists a delivered series before it is set up, named by its key, without colour and not shown', () => {
+    const list = liveCurves(
+      { custom: {} },
+      { ids: new Set<SeriesId>(['temperature']), text: (key) => `de(${key})` },
+    );
+
+    expect(list).toEqual([
+      {
+        key: 'temperature',
+        name: 'de(BREW_TEMPERATURE_REALTIME)',
+        color: undefined,
+        visible: false,
+        custom: false,
+      },
     ]);
   });
 

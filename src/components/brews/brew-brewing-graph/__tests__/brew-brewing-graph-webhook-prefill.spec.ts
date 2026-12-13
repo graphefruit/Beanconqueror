@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -29,6 +31,7 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
         isEdit: false,
         uiSettingsStorage: { getSettings: () => settings },
         canvaContainer: { nativeElement: document.createElement('div') },
+        preparationStyle: signal(undefined),
       },
     );
   });
