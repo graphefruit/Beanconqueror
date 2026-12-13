@@ -50,6 +50,7 @@ import {
 import {
   hasSanremoVolumeRestarted,
   isFreshSanremoStatus,
+  isSanremoBrewing,
   isSanremoShotShown,
   nextSanremoStopStep,
   noteSanremoStopStatus,
@@ -1330,15 +1331,10 @@ export class SanremoYOUDevice extends PreparationDevice {
     }
   }
 
-  /** A slot shot may report no program, only its running phase. */
   private isBrewing(): boolean {
-    return (
-      this.sanremoShotData.groupStatus !== 0 ||
-      isSanremoShotShown(
-        'youmodStop',
-        this.sanremoShotData.groupStatus,
-        this.sanremoShotData.statusPhase,
-      )
+    return isSanremoBrewing(
+      this.sanremoShotData.groupStatus,
+      this.sanremoShotData.statusPhase,
     );
   }
 

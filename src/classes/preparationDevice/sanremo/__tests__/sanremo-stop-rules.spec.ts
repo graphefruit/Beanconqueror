@@ -1,4 +1,5 @@
 import {
+  isSanremoBrewing,
   isSanremoShotShown,
   nextSanremoStopStep,
   noteSanremoStopStatus,
@@ -223,5 +224,25 @@ describe('the shot a stop watches', () => {
     };
     noteSanremoStopStatus(w, 0, 20, 2);
     expect(w.maxRunningVol).toBe(20);
+  });
+});
+
+describe('isSanremoBrewing', () => {
+  it('brews while the machine reports a program or a running phase', () => {
+    expect(isSanremoBrewing(2, 0)).toBeTrue();
+    expect(isSanremoBrewing(5, 0)).toBeTrue();
+    expect(isSanremoBrewing(0, 3)).toBeTrue();
+    expect(isSanremoBrewing(undefined, 3)).toBeTrue();
+  });
+
+  it('does not brew with both 0', () => {
+    expect(isSanremoBrewing(0, 0)).toBeFalse();
+  });
+
+  it('takes a value that is not a number for nothing', () => {
+    expect(isSanremoBrewing(NaN, 0)).toBeFalse();
+    expect(isSanremoBrewing(undefined, undefined)).toBeFalse();
+    expect(isSanremoBrewing(0, NaN)).toBeFalse();
+    expect(isSanremoBrewing(0, Infinity)).toBeFalse();
   });
 });

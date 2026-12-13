@@ -5,6 +5,7 @@ import {
   SanremoSchedulerSlot,
   sanremoWarningKeys,
 } from '../../classes/preparationDevice/sanremo/sanremo-api';
+import { isSanremoBrewing } from '../../classes/preparationDevice/sanremo/sanremo-stop-rules';
 
 /**
  * The machine page of a Sanremo YOU (concept K9 V4, frames k9-sanremo and
@@ -147,8 +148,7 @@ export function sanremoTelemetry(
     // The documentation shows bar (1.92), the Wi-Fi module sends hundredths:
     // 80 at 116.5 °C and 202 at 134.3 °C, as saturated steam has it.
     steamBar: divided(finite(frame.pumpServicesPress), 100),
-    // A slot shot may report no program, only its running phase.
-    brewing: !!frame.groupStatus || !!frame.statusPhase,
+    brewing: isSanremoBrewing(frame.groupStatus, frame.statusPhase),
   };
 }
 
