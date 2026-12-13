@@ -1,6 +1,8 @@
 import {
   languageTag,
   numberText,
+  positiveDecimal,
+  rangePin,
   stepDecimals,
   typedNumberText,
 } from '../number-text';
@@ -72,5 +74,43 @@ describe('typedNumberText', () => {
 
   it('keeps a point for a language the browser does not know', () => {
     expect(typedNumberText(1.5, 'not a language')).toBe('1.5');
+  });
+});
+
+describe('positiveDecimal', () => {
+  it('reads a typed decimal with a comma or a point, 0 for anything else', () => {
+    const cases: [unknown, number][] = [
+      ['1,5', 1.5],
+      ['1.5', 1.5],
+      ['1,5g', 1.5],
+      [' 2 ', 2],
+      ['-1', 0],
+      ['0', 0],
+      ['', 0],
+      ['abc', 0],
+      [3, 3],
+      [-3, 0],
+      [NaN, 0],
+      [Infinity, 0],
+      [null, 0],
+      [undefined, 0],
+      [{}, 0],
+    ];
+    for (const [value, expected] of cases) {
+      expect(positiveDecimal(value))
+        .withContext(JSON.stringify(value) ?? 'undefined')
+        .toBe(expected);
+    }
+  });
+});
+
+describe('rangePin', () => {
+  it('shows a slider value with at most two decimals and 0 for what is no number', () => {
+    expect(rangePin(0.1 + 0.2)).toBe('0.3');
+    expect(rangePin(0.60000001)).toBe('0.6');
+    expect(rangePin('1.256')).toBe('1.26');
+    expect(rangePin(4)).toBe('4');
+    expect(rangePin('abc')).toBe('0');
+    expect(rangePin(undefined)).toBe('0');
   });
 });

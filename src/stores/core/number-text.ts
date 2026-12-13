@@ -53,6 +53,26 @@ export function numberText(
   return format.format(value);
 }
 
+/**
+ * A typed decimal as a number, with a decimal comma or point ("1,5 g" is
+ * 1.5); 0 for an empty field and anything else than a positive number.
+ */
+export function positiveDecimal(value: unknown): number {
+  const number =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string'
+        ? parseFloat(value.replace(/,/g, '.'))
+        : NaN;
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+/** The value on the knob of a slider, with at most two decimals. */
+export function rangePin(value: unknown): string {
+  const parsed = parseFloat(value as string);
+  return isNaN(parsed) ? '0' : `${+parsed.toFixed(2)}`;
+}
+
 /** The decimals of a step, so 0.05 gives 2 and 1 gives 0. */
 export function stepDecimals(step: number): number {
   return String(step).split('.')[1]?.length ?? 0;
