@@ -19,7 +19,7 @@
       <ion-item>
         <ion-label>
           <div class="field-value">{{"PREPARATION_DEVICE.TYPE_SANREMO_YOU.SELECT_MODE" | translate}}</div>
-          @switch($safeNavigationMigration(data()?.preparationDeviceBrew?.params.selectedMode)) {
+          @switch(data()?.preparationDeviceBrew?.params.selectedMode) {
             @case (SanremoYOUMode.LISTENING) {
               <span>{{"PREPARATION_DEVICE.TYPE_SANREMO_YOU.MODE_LISTENING" | translate}}</span>
             }

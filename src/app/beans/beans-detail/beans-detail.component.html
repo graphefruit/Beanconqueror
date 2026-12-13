@@ -130,7 +130,7 @@
                 <ion-label>
                   <div class="field-label">{{"BEAN_DATA_BUY_DATE" | translate}}:</div>
                   @if (shown().buyDate) {
-                    <div class="field-value">{{shown().buyDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
+                    <div class="field-value">{{shown().buyDate | formatDate:[settings?.date_format]}}</div>
                   }
                   @if (!shown().buyDate) {
                     <div class="field-value">-</div>
@@ -143,7 +143,7 @@
                 <ion-label>
                   <div class="field-label">{{"BEAN_DATA_BEST_DATE" | translate}}:</div>
                   @if (shown().bestDate) {
-                    <div class="field-value">{{shown().bestDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
+                    <div class="field-value">{{shown().bestDate | formatDate:[settings?.date_format]}}</div>
                   }
                   @if (!shown().bestDate) {
                     <div class="field-value">-</div>
@@ -156,7 +156,7 @@
                 <ion-label>
                   <div class="field-label">{{"BEAN_DATA_OPEN_DATE" | translate}}:</div>
                   @if (shown().openDate) {
-                    <div class="field-value">{{shown().openDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
+                    <div class="field-value">{{shown().openDate | formatDate:[settings?.date_format]}}</div>
                   }
                   @if (!shown().openDate) {
                     <div class="field-value">-</div>
@@ -167,7 +167,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BEAN_DATA_ROASTING_DATE" | translate}}:</div>
-                <div class="field-value">{{shown().roastingDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
+                <div class="field-value">{{shown().roastingDate | formatDate:[settings?.date_format]}}</div>
               </ion-label>
             </ion-item>
             @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.bean_roasting_type])) {
@@ -222,7 +222,7 @@
           }
           @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.rating])) {
             <ion-item style='margin-top:-10px;'>
-              <ion-range [rangeLabel]="'BREW_DATA_RATING' | translate" rangeOfMax  style="padding-left:10px;padding-top:0;padding-bottom:0px;padding-right:0px;" [value]="shown().rating" [max]="settings.bean_rating" [step]="$safeNavigationMigration(settings?.bean_rating_steps)"  disabled="true" min="0" snaps="true">
+              <ion-range [rangeLabel]="'BREW_DATA_RATING' | translate" rangeOfMax  style="padding-left:10px;padding-top:0;padding-bottom:0px;padding-right:0px;" [value]="shown().rating" [max]="settings.bean_rating" [step]="settings?.bean_rating_steps"  disabled="true" min="0" snaps="true">
                 <div slot="end">
                   @if (shown().rating !== 0 && !customRatingRange()) {
                     <ngx-stars #beanRating [color]="'#BFB9B0'"  [initialStars]="shown().rating"  [maxStars]="5"  [readonly]="true" [wholeStars]="true" class="ion-float-right brew-stars"  />
@@ -343,13 +343,13 @@
           <ion-item >
             <ion-label>
               <div class="field-label">{{"BEAN_DATA_FROZEN_DATE" | translate}}:</div>
-              <div class="field-value">{{shown().frozenDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
+              <div class="field-value">{{shown().frozenDate | formatDate:[settings?.date_format]}}</div>
             </ion-label>
           </ion-item>
           <ion-item>
             <ion-label>
               <div class="field-label">{{"BEAN_DATA_UNFROZEN_DATE" | translate}}:</div>
-              <div class="field-value">{{shown().unfrozenDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
+              <div class="field-value">{{shown().unfrozenDate | formatDate:[settings?.date_format]}}</div>
             </ion-label>
           </ion-item>
           <ion-item>
