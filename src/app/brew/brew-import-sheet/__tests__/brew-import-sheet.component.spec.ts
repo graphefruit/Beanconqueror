@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { GraphDisplayCardComponent } from '../../../../components/graph-display-card/graph-display-card.component';
@@ -92,7 +92,8 @@ describe('BrewImportSheetComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [BrewImportSheetComponent, TranslateModule.forRoot()],
+      imports: [BrewImportSheetComponent],
+      providers: [provideTranslateService()],
     });
     // The graph draws with the services of the app; its place is enough here.
     TestBed.overrideComponent(BrewImportSheetComponent, {
