@@ -66,14 +66,19 @@ describe('triggerBrewByWeightWebhook', () => {
     it('resolves true when the address answers with success', async () => {
       fetchSpy.and.resolveTo(new Response(null, { status: 204 }));
 
-      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toBeTrue();
+      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toEqual({
+        ok: true,
+      });
       expect(uiLog.error).not.toHaveBeenCalled();
     });
 
     it('fails on an error status and logs it without the address', async () => {
       fetchSpy.and.resolveTo(new Response('', { status: 404 }));
 
-      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toBeFalse();
+      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toEqual({
+        ok: false,
+        status: 404,
+      });
       expect(uiLog.error.calls.allArgs()).toEqual([
         ['Brew-by-weight webhook test failed', 'status 404'],
       ]);
@@ -82,7 +87,9 @@ describe('triggerBrewByWeightWebhook', () => {
     it('fails when the address cannot be reached, logged without it', async () => {
       fetchSpy.and.rejectWith(new TypeError(`Failed to fetch ${URL_WITH_KEY}`));
 
-      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toBeFalse();
+      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toEqual({
+        ok: false,
+      });
       expect(uiLog.error.calls.allArgs()).toEqual([
         ['Brew-by-weight webhook test failed', 'TypeError'],
       ]);

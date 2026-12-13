@@ -356,7 +356,7 @@ describe('settings sections of the general tab', () => {
       ]);
     });
 
-    it('says the test failed when the address answers with an error', async () => {
+    it('says the address answered with an error and names the status', async () => {
       get.and.callFake(() =>
         Promise.resolve(new Response('', { status: 404 })),
       );
@@ -365,9 +365,9 @@ describe('settings sections of the general tab', () => {
       await harness.call('testWebhook');
 
       expect(toast.showInfoToastBottom.calls.any()).toBeFalse();
-      expect(harness.showMessage.calls.mostRecent()?.args[0]).toBe(
-        'BREW_BY_WEIGHT_WEBHOOK.TEST_FAILED',
-      );
+      expect(harness.showMessage.calls.mostRecent()?.args).toEqual([
+        'The webhook answered with an error (status 404). Check the URL.',
+      ]);
     });
 
     const titles = () =>
