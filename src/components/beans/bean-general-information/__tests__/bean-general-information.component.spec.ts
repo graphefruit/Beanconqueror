@@ -22,6 +22,7 @@ import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBlueto
 import { VALUE_PICKER_PORT } from '../../../../services/ports/value-picker-port';
 import { ScaleSwitch } from '../../../../services/scale-switch.service';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import { rangePin } from '../../../../stores/core/number-text';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { FakeValuePickerPort } from '../../../../test-utils/fake-value-picker-port';
 import { PhotoAddComponent } from '../../../photo-add/photo-add.component';
@@ -247,11 +248,10 @@ describe('BeanGeneralInformationComponent', () => {
       expect(tenPoints.querySelector('ngx-stars')).toBeNull();
     });
 
-    it('formats the pin of the rating with at most two decimals', async () => {
+    it('formats the pin of the rating like every slider of the app', async () => {
       await open();
 
-      expect(component.pinFormatter(2.256)).toBe('2.26');
-      expect(component.pinFormatter(Number.NaN)).toBe('0');
+      expect(component.pinFormatter).toBe(rangePin);
     });
   });
 

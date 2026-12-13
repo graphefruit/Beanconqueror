@@ -53,6 +53,7 @@ import { beanFormFields } from '../../../stores/beans/bean-field-rows-rules';
 import { varietiesForMix } from '../../../stores/beans/bean-form-rules';
 import { roastShownAs } from '../../../stores/beans/bean-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { rangePin } from '../../../stores/core/number-text';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
@@ -162,6 +163,8 @@ export class BeanGeneralInformationComponent {
   protected readonly mixEnum = BEAN_MIX_ENUM;
   protected readonly beanRoastingTypeEnum = BEAN_ROASTING_TYPE_ENUM;
 
+  public readonly pinFormatter = rangePin;
+
   /** The roasters of all stored beans. */
   public readonly storedRoasters = (): string[] =>
     this.beanStore
@@ -186,15 +189,6 @@ export class BeanGeneralInformationComponent {
     // The stars take their input only when they are created.
     effect(() => this.beanStars()?.setRating(this.value().roast_range));
     effect(() => this.beanRating()?.setRating(this.value().rating));
-  }
-
-  public pinFormatter(value: number): string {
-    const parsedFloat = parseFloat(String(value));
-    if (isNaN(parsedFloat)) {
-      return `${0}`;
-    }
-    const newValue = +parsedFloat.toFixed(2);
-    return `${newValue}`;
   }
 
   public bluetoothScaleSetBeanWeight(): void {
