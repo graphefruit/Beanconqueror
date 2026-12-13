@@ -36,6 +36,7 @@ import { ToFixedPipe } from '../../../pipes/toFixed';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIHelper } from '../../../services/uiHelper';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { rangePin } from '../../../stores/core/number-text';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
@@ -88,10 +89,7 @@ export class BrewRatingComponent implements OnInit {
 
   public readonly brew = input<IBrew>();
 
-  public pinFormatter(value: number): string {
-    const parsed = Number(value);
-    return Number.isNaN(parsed) ? '0' : `${+parsed.toFixed(2)}`;
-  }
+  public readonly pinFormatter = rangePin;
 
   public ngOnInit() {
     const brew = this.brew();

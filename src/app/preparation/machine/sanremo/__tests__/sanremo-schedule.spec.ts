@@ -325,6 +325,18 @@ describe('Sanremo YOU machine sheets and schedule', () => {
       expect(shown()).toBe('06:45');
     });
 
+    it('names the days for an app language with a region, as Traditional Chinese', async () => {
+      TestBed.inject(TranslateService).use('zh_TW');
+      const { element } = await render(SanremoWindowSheetComponent, {
+        slot: 1,
+        window: WEEKDAYS,
+      });
+
+      expect(element.querySelector('.day')?.getAttribute('aria-label')).toBe(
+        '星期一',
+      );
+    });
+
     it('asks for a day before it saves', async () => {
       const { element, fixture } = await render(SanremoWindowSheetComponent, {
         slot: 3,

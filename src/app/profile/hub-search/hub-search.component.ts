@@ -23,10 +23,11 @@ import { addIcons } from 'ionicons';
 import { chevronForwardOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { combineLatest, map, startWith, switchMap } from 'rxjs';
+import { combineLatest, map, switchMap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
+import { appLanguage } from '../../../services/i18n/app-language';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -76,13 +77,7 @@ export class HubSearchComponent {
   /** The id of the setting to open in its group. */
   public readonly open = output<string>();
 
-  private readonly lang = toSignal(
-    this.translate.onLangChange.pipe(
-      map((change) => change.lang),
-      startWith(this.translate.getCurrentLang()),
-    ),
-    { requireSync: true },
-  );
+  private readonly lang = appLanguage();
 
   /** The texts of the active language and of English. */
   private readonly dictionaries = toSignal(
