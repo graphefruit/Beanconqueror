@@ -1,6 +1,8 @@
 import moment from 'moment';
 
 import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParameter';
+import { BrewOrderField } from './brew-field-order-rules';
+import { brewFieldInForm, BrewFieldSets } from './brew-field-summary-rules';
 
 /**
  * The values of a brew card (V5 T1), as pure functions: at most six on the
@@ -47,7 +49,7 @@ const MORE = 4;
  * The values in the order of the card (V5 T1: "Kiambu AA", rating, dose,
  * quantity, ratio, time, grind size; open temperature, TDS, yield, grinder),
  * each with the switch of the list view that shows it. Dose, quantity and
- * ratio have none: the card always showed them.
+ * ratio have none: the card shows them while their fields are in the form.
  */
 const CARD_ORDER: readonly (readonly [BrewCardField, CardParam | null])[] = [
   ['rating', 'rating'],
@@ -76,21 +78,65 @@ const CARD_ORDER: readonly (readonly [BrewCardField, CardParam | null])[] = [
 ];
 
 /**
- * The values of a brew: those switched on in the list view (`visible`, of
- * the method or of the settings) that have a value (`has`), the first six on
- * the closed card, the next four on the open one.
+ * The fields of the form a value comes from. A value worked out of others
+ * needs all of them: the card shows nothing the form no longer records.
+ */
+function formFields(
+  field: BrewCardField,
+  espresso: boolean,
+): readonly BrewOrderField[] {
+  // Of an espresso the card's quantity is the beverage, the other the water.
+  const quantity = espresso ? 'brew_beverage_quantity' : 'brew_quantity';
+  const other = espresso ? 'brew_quantity' : 'brew_beverage_quantity';
+  switch (field) {
+    case 'quantity':
+      return [quantity];
+    case 'other_quantity':
+      return [other];
+    case 'ratio':
+      return ['grind_weight', quantity];
+    case 'ey':
+      return ['tds', 'grind_weight', 'brew_beverage_quantity'];
+    case 'bean_age_by_brew_date':
+      return ['bean_type'];
+    default:
+      return [field];
+  }
+}
+
+/**
+ * The values of a brew: those whose fields are in the form (`sets`, of the
+ * method or of the settings), switched on in the list view (`visible`) and
+ * with a value (`has`), the first six on the closed card, the next four on
+ * the open one. A field out of the form keeps its switch of the list view,
+ * which counts again once the field is back.
  */
 export function brewCardFields(
   visible: (param: CardParam) => boolean,
   has: (field: BrewCardField) => boolean,
+  sets: Pick<BrewFieldSets, 'manage_parameters'>,
+  espresso: boolean,
 ): { short: BrewCardField[]; more: BrewCardField[] } {
   const shown = CARD_ORDER.filter(
-    ([field, param]) => (param === null || visible(param)) && has(field),
+    ([field, param]) =>
+      formFields(field, espresso).every((key) =>
+        brewFieldInForm(sets, key, espresso),
+      ) &&
+      (param === null || visible(param)) &&
+      has(field),
   ).map(([field]) => field);
   return {
     short: shown.slice(0, SHORT),
     more: shown.slice(SHORT, SHORT + MORE),
   };
+}
+
+/** Whether an open card shows the note: switched on and in the form. */
+export function brewCardNoteShown(
+  visible: boolean,
+  sets: Pick<BrewFieldSets, 'manage_parameters'>,
+): boolean {
+  return visible && brewFieldInForm(sets, 'note', false);
 }
 
 /** The name of each value on the card; the unit stands with the value. */

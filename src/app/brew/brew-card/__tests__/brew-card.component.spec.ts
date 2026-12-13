@@ -206,6 +206,7 @@ describe('BrewCardComponent', () => {
   it('shows up to four more values, the note and the actions once opened', () => {
     settings.set(
       Object.assign(new Settings(), {
+        manage_parameters: { ...new Settings().manage_parameters, tds: true },
         visible_list_view_parameters: {
           ...new Settings().visible_list_view_parameters,
           note: true,
@@ -268,5 +269,51 @@ describe('BrewCardComponent', () => {
     );
     expect(values().map((value) => value.split(':')[0])).not.toContain('Zeit');
     expect(element().querySelector('.note')).toBeNull();
+  });
+
+  it('shows no value and no note of a field that is not in the form', () => {
+    settings.set(
+      Object.assign(new Settings(), {
+        manage_parameters: {
+          ...new Settings().manage_parameters,
+          grind_weight: false,
+          note: false,
+        },
+        visible_list_view_parameters: {
+          ...new Settings().visible_list_view_parameters,
+          note: true,
+        },
+      }),
+    );
+    render(makeBrew(), true);
+
+    const labels = values().map((value) => value.split(':')[0]);
+    expect(labels).not.toContain('Kaffeemehl');
+    expect(labels).not.toContain('Verhältnis');
+    expect(labels[0]).toBe('Bewertung');
+    expect(element().querySelector('.note')).toBeNull();
+    expect(element().querySelector('app-list-row').textContent).not.toContain(
+      '15 g',
+    );
+  });
+
+  it('reads the form of a method with its own fields', () => {
+    const brew = makeBrew();
+    preparation.use_custom_parameters = true;
+    preparation.manage_parameters = {
+      ...preparation.manage_parameters,
+      rating: false,
+    };
+    preparation.visible_list_view_parameters = {
+      ...new Settings().visible_list_view_parameters,
+    };
+    render(brew);
+
+    expect(values().map((value) => value.split(':')[0])).not.toContain(
+      'Bewertung',
+    );
+    expect(values().map((value) => value.split(':')[0])).toContain(
+      'Kaffeemehl',
+    );
   });
 });
