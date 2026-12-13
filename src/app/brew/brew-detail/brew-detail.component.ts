@@ -59,6 +59,7 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Visualizer } from '../../../classes/visualizer/visualizer';
 import { BrewGraphViewComponent } from '../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
+import { brewMarksIn } from '../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../components/brews/graph/flow-profile-reader.service';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
@@ -97,6 +98,7 @@ import {
 import { averageFlow, peakFlow } from '../../../stores/brews/flow-stats-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { VesselTextPipe } from '../../vessel/vessel-text.pipe';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
 
@@ -143,6 +145,7 @@ let noPreparation: Preparation | undefined;
     IonPopover,
     IonList,
     IonFooter,
+    VesselTextPipe,
   ],
 })
 export class BrewDetailComponent {
@@ -192,6 +195,9 @@ export class BrewDetailComponent {
   protected readonly avgFlow = computed(() => averageFlow(this.flow()));
   protected readonly peakFlow = computed(() => peakFlow(this.flow()));
   private readonly graphView = viewChild(BrewGraphViewComponent);
+  protected readonly graphMarks = computed(() =>
+    brewMarksIn(this.translate, this.data()),
+  );
 
   protected readonly choosenPreparation = computed(() =>
     this.data().getPreparation(),
@@ -462,7 +468,7 @@ export class BrewDetailComponent {
       return;
     }
 
-    let flowProfile = null;
+    let flowProfile;
     try {
       if (!this.platform.is('capacitor')) {
         flowProfile = await this.readDummyFlowProfile();

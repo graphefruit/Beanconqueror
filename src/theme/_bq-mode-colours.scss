@@ -15,6 +15,8 @@ $text-secondary-light: #4a382c;
 $text-accent-light: #9e2d45;
 // #EA495B misses AA on dark cards (4.2:1); #FF7A88 reaches 6.3:1.
 $text-accent-dark: #ff7a88;
+// A warning that is no error on the dark page (amber).
+$warn-dark: #f2b866;
 
 @mixin light {
   --bq-surface-page: #{$cream-200};
@@ -32,7 +34,7 @@ $text-accent-dark: #ff7a88;
   --bq-text-accent: #{$text-accent-dark};
 }
 
-// The roles of the drawings of methods and grinders (V4 2.12) on their sand
+// The roles of the drawings of methods, grinders and water (V4 2.12) on their sand
 // tile. The SVGs fill their areas with them (style="fill:var(--il-holz,…)").
 // A tile of a list keeps them in dark mode too (V5 T10): never a dark tile.
 // Metal deep and its shadow keep the outline of a grinder 3:1 off the sand.
@@ -48,4 +50,7 @@ $text-accent-dark: #ff7a88;
   --il-akzent: var(--bq-action-primary);
   --il-tinte: #211914;
   --il-kante: #7a5f4a;
+  --il-wasser: #5b88a8;
+  --il-wasser-tief: #4a7390;
+  --il-wasser-hell: #c9dce8;
 }

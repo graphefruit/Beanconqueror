@@ -1,0 +1,5 @@
+<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M100 24C100 24 50 86 50 123C50 151.2 72.4 174 100 174C127.6 174 150 151.2 150 123C150 86 100 24 100 24Z" style="fill:var(--il-wasser,#5B88A8)"/>
+<path d="M100 24C100 24 50 86 50 123C50 151.2 72.4 174 100 174C100 174 77 159 77 123C77 86 100 24 100 24Z" style="fill:var(--il-wasser-tief,#4A7390)"/>
+<path d="M125 130C125 143 116 152 105 154" stroke-width="8" stroke-linecap="round" style="stroke:var(--il-wasser-hell,#C9DCE8)"/>
+</svg>

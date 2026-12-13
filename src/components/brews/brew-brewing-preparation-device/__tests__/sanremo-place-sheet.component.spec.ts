@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { CHOSEN_ROLE } from '../../../ui/choice-sheet/choice-sheet.component';
 import { SanremoPlaceSheetComponent } from '../sanremo-place-sheet.component';
@@ -16,7 +16,8 @@ describe('SanremoPlaceSheetComponent', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [SanremoPlaceSheetComponent, TranslateModule.forRoot()],
+      providers: [provideTranslateService()],
+      imports: [SanremoPlaceSheetComponent],
     });
     TestBed.overrideComponent(SanremoPlaceSheetComponent, {
       set: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },

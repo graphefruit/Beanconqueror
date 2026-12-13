@@ -6,6 +6,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { contrastRatio } from '../../../../services/graphHelper/line-contrast';
 import type { ChartMode } from '../brew-chart-port';
 import { FlowSeriesBuffer } from '../flow-series-buffer';
+import { GRAPH_FONT_PX } from '../graph-text';
 import type {
   UplotOverlayPlugin,
   UplotOverlayState,
@@ -257,6 +258,23 @@ describe('UplotRenderer', () => {
     expect(splits.every((t) => t % 15 === 0)).toBeTrue();
   });
 
+  it('runs the time axis with the timer while no sample comes, drawing only when it moves', async () => {
+    await mount();
+    renderer.setViewport({ mode: 'grow', startSec: 20 });
+    await frames.run();
+    const drawn = probe.draws;
+
+    // Within the first window the axis stands still: no frame per tick.
+    renderer.setViewport({ mode: 'grow', startSec: 20, nowSec: 10 });
+    expect(frames.pending).toBe(0);
+
+    renderer.setViewport({ mode: 'grow', startSec: 20, nowSec: 40 });
+    expect(frames.pending).toBe(1);
+    await frames.run();
+    expect(probe.draws).toBe(drawn + 1);
+    expect(plot().scales.x.max).toBe(50);
+  });
+
   it('grows the live axes with live samples only, starting from the settings', async () => {
     await mount();
     const reference = new FlowSeriesBuffer();
@@ -503,7 +521,7 @@ describe('UplotRenderer', () => {
     renderer.setCursor(1.5);
     renderer.setCutMarkers([0.5, 1]);
     renderer.setAnnotations([
-      { kind: 'vline', t: 1, label: 'Drip', colour: '#000' },
+      { id: 'firstDrip', kind: 'vline', t: 1, label: 'Drip' },
     ]);
     await frames.run();
 
@@ -519,6 +537,171 @@ describe('UplotRenderer', () => {
     expect(state.defAt(2)?.id).toBe('pressure');
     expect(state.lastSample('weight')?.t).toBeCloseTo(1.9, 6);
     expect(state.lastSample('temperature')).toBeNull();
+  });
+
+  describe('marks', () => {
+    const target = (y: number) =>
+      ({
+        id: 'target',
+        kind: 'hline',
+        y,
+        axisId: 'weight',
+        label: 'Stop',
+      }) as const;
+    const drip = {
+      id: 'firstDrip',
+      kind: 'vline',
+      t: 1,
+      label: 'First drip',
+      tappable: true,
+    } as const;
+
+    it('lets the live weight axis reach the stop weight from the start', async () => {
+      await mount();
+      renderer.setAnnotations([target(60)]);
+      feed(buffer, 0, 1);
+      await frames.run();
+      expect(plot().scales.weight.max).toBeGreaterThanOrEqual(60);
+    });
+
+    it('lets the weight axis of a saved brew reach the stop weight', async () => {
+      await mount('detail');
+      feed(buffer, 0, 2);
+      renderer.setAnnotations([target(36)]);
+      await frames.run();
+      expect(plot().scales.weight.max).toBeGreaterThanOrEqual(36);
+    });
+
+    it('gives the box of a tappable label, at least 44 by 44, and none for others', async () => {
+      await mount('detail');
+      feed(buffer, 0, 2);
+      renderer.setAnnotations([drip, target(30)]);
+      await frames.run();
+
+      const box = renderer.markBox('firstDrip');
+      expect(box.w).toBeGreaterThanOrEqual(44);
+      expect(box.h).toBeGreaterThanOrEqual(44);
+      expect(renderer.markBox('target')).toBeNull();
+      expect(renderer.markBox('bloom')).toBeNull();
+    });
+
+    it('draws a mark after a timer pause where the clock of the graph stands', async () => {
+      await mount('detail');
+      feed(buffer, 0, 30);
+      renderer.setAnnotations([{ ...drip, t: 17 }]);
+      await frames.run();
+      const unpaused = renderer.markBox('firstDrip');
+
+      buffer.addPause({ start: 10, duration: 5 });
+      renderer.setAnnotations([{ ...drip, t: 12 }]);
+      await frames.run();
+      expect(renderer.markBox('firstDrip')).toEqual(unpaused);
+    });
+
+    it('draws the marks of a picture at its scale', async () => {
+      await mount('detail');
+      feed(buffer, 0, 2);
+      renderer.setAnnotations([drip]);
+      await frames.run();
+      const fonts: string[] = [];
+      const fillText = spyOn(
+        CanvasRenderingContext2D.prototype,
+        'fillText',
+      ).and.callFake(function (this: CanvasRenderingContext2D, text: string) {
+        if (text === 'First drip') {
+          fonts.push(this.font);
+        }
+      });
+      await renderer.exportImage({
+        width: 400,
+        height: 200,
+        theme: 'light',
+        transparent: false,
+        scale: 6,
+      });
+      fillText.and.callThrough();
+      const px = parseFloat(/([\d.]+)px/.exec(fonts[0])?.[1] ?? '');
+      expect(px).toBeCloseTo(GRAPH_FONT_PX * 6, 0);
+    });
+  });
+
+  it('follows the text size: built with it, and anew when a resize brings another', async () => {
+    await mount();
+    feed(buffer, 0, 1);
+    await frames.run();
+    // uPlot keeps the font with its measured sizes.
+    const font = (): string => (plot().axes[0].font as unknown as string[])[0];
+    expect(font()).toContain(`${GRAPH_FONT_PX}px`);
+
+    document.documentElement.style.fontSize = '32px';
+    try {
+      const before = plot();
+      renderer.resize(300, 120);
+      await frames.run();
+      expect(plot()).not.toBe(before);
+      expect(font()).toContain(`${2 * GRAPH_FONT_PX}px`);
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
+  });
+
+  it('puts the values beside the plot at a large text size, so they cover no line', async () => {
+    document.documentElement.style.fontSize = '32px';
+    try {
+      await mount();
+      feed(buffer, 0, 10);
+      await frames.run();
+      const ratio = plot().ctx.canvas.width / 400;
+      const { left, width } = plot().bbox;
+
+      // At the normal size the plot starts 14 px in, under the weight values.
+      expect(left / ratio).toBeGreaterThan(2 * GRAPH_FONT_PX);
+      expect(400 - (left + width) / ratio).toBeGreaterThan(2 * GRAPH_FONT_PX);
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
+  });
+
+  it('takes another text size when the app resumes at the same size, until destroyed', async () => {
+    await mount();
+    feed(buffer, 0, 1);
+    await frames.run();
+    const font = (): string => (plot().axes[0].font as unknown as string[])[0];
+
+    document.documentElement.style.fontSize = '32px';
+    try {
+      document.dispatchEvent(new Event('resume'));
+      await frames.run();
+      expect(font()).toContain(`${2 * GRAPH_FONT_PX}px`);
+
+      document.documentElement.style.fontSize = '';
+      renderer.destroy();
+      document.dispatchEvent(new Event('resume'));
+      expect(frames.pending).toBe(0);
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
+  });
+
+  it('takes another text size that Android passes on while the app is open, until destroyed', async () => {
+    await mount();
+    feed(buffer, 0, 1);
+    await frames.run();
+    const font = (): string => (plot().axes[0].font as unknown as string[])[0];
+
+    document.documentElement.style.fontSize = '32px';
+    try {
+      window.dispatchEvent(new Event('bqandroidtextzoom'));
+      await frames.run();
+      expect(font()).toContain(`${2 * GRAPH_FONT_PX}px`);
+
+      document.documentElement.style.fontSize = '';
+      renderer.destroy();
+      window.dispatchEvent(new Event('bqandroidtextzoom'));
+      expect(frames.pending).toBe(0);
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
   });
 
   it('resizes on the next frame, once for several calls, and waits for a size', async () => {
@@ -917,7 +1100,7 @@ describe('UplotRenderer', () => {
 
     // Above the time axis only right value columns could be blue; four
     // columns in one ink could not be told apart.
-    const ink = pixels(image, 150, 0, 150, 150 - 28).filter(
+    const ink = pixels(image, 150, 0, 150, 150 - 17 - GRAPH_FONT_PX).filter(
       ([r, g, b, a]) => a > 0 && b > 180 && r < 90 && g < 90,
     );
     expect(ink.length).toBe(0);
@@ -1004,6 +1187,13 @@ describe('UplotRenderer', () => {
       expect(viewportRange({ mode: 'grow', startSec: 20 }, 30)).toEqual([
         0, 37.5,
       ]);
+      // The timer carries the axis past the last sample.
+      expect(
+        viewportRange({ mode: 'grow', startSec: 20, nowSec: 40 }, 30),
+      ).toEqual([0, 50]);
+      expect(
+        viewportRange({ mode: 'grow', startSec: 20, nowSec: 10 }, 30),
+      ).toEqual([0, 37.5]);
     });
 
     it('starts the live window with its length and then grows it with the brew', () => {

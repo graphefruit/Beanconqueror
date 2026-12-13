@@ -69,15 +69,21 @@ describe('formatWeight', () => {
     [423.5, '423.5 g'],
     [0, '0 g'],
     [12.3456, '12.35 g'],
-    [999.999, '1000 g'],
+    [999.999, '1,000 g'],
     [1000, '1 kg'],
     [1234.5, '1.23 kg'],
     [-20, '-20 g'],
   ] as const) {
     it(`shows ${grams} as ${text}`, () => {
-      expect(formatWeight(grams)).toBe(text);
+      expect(formatWeight(grams, 'en')).toBe(text);
     });
   }
+
+  it('shows the decimal sign of the language of the app', () => {
+    expect(formatWeight(2260, 'de')).toBe('2,26 kg');
+    expect(formatWeight(196.5, 'de')).toBe('196,5 g');
+    expect(formatWeight(1234567, 'de')).toBe('1.234,57 kg');
+  });
 });
 
 describe('beansExplored', () => {

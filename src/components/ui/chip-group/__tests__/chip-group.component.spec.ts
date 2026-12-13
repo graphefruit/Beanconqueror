@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { ChipGroupComponent } from '../chip-group.component';
 
@@ -22,7 +22,7 @@ describe('ChipGroupComponent', () => {
 
   beforeEach(() => {
     chosen = [];
-    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     fixture = TestBed.createComponent(ChipGroupComponent<string>);
     fixture.componentRef.setInput('label', 'Kind of scale');
     fixture.componentRef.setInput('options', [

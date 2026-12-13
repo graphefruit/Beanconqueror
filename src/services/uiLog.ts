@@ -253,11 +253,6 @@ export class UILog {
   }
 
   public unhandledError(error: unknown) {
-    let errorToLog = error;
-    if (errorToLog instanceof Error) {
-      errorToLog = serializeError(errorToLog);
-    }
-
     this.generateLogMessage(LogLevel.ERR, 'Unhandled error caught', error);
   }
 

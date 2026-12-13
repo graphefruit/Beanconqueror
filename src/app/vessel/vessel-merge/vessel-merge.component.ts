@@ -1,0 +1,356 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+
+import {
+  CheckboxCustomEvent,
+  IonButton,
+  IonCheckbox,
+  IonContent,
+  IonFooter,
+  IonItem,
+  IonList,
+  ModalController,
+} from '@ionic/angular';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import {
+  hideSheetHandle,
+  SheetHeadComponent,
+} from '../../../components/ui/sheet-head/sheet-head.component';
+import { IVessel } from '../../../interfaces/vessel/iVessel';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { pluralKey } from '../../../stores/core/plural-key';
+import { DeepReadonly } from '../../../stores/core/read-only';
+import {
+  VesselActionRunner,
+  VesselMergeResult,
+} from '../../../stores/vessels/vessel-action-runner';
+import {
+  vesselLists,
+  vesselSubline,
+} from '../../../stores/vessels/vessel-rules';
+import { VesselStore } from '../../../stores/vessels/vessel.store';
+import { VesselWording } from '../vessel-wording';
+
+type Vessel = DeepReadonly<IVessel>;
+
+/** Role the sheet closes with once the vessels are merged. */
+export const MERGED_ROLE = 'merged';
+
+interface Row {
+  readonly uuid: string;
+  readonly name: string;
+  readonly line: string;
+}
+
+/**
+ * "Merge vessels" in one sheet (V5 T13): the vessel it was opened from
+ * stays, the others ticked go into it. After a full backup their brews
+ * point at the vessel that stays, and they are archived. The way to clean up
+ * vessels the update made twice from typos. A dialog on a tablet.
+ */
+@Component({
+  selector: 'app-vessel-merge',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
+  imports: [
+    TranslatePipe,
+    IonButton,
+    IonCheckbox,
+    IonContent,
+    IonFooter,
+    IonItem,
+    IonList,
+    SheetHeadComponent,
+  ],
+  styles: `
+    .into,
+    .lead,
+    .hint {
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+
+    .into {
+      margin: 0;
+    }
+
+    .question {
+      margin: var(--bq-space-2) var(--bq-gutter) 0;
+      font-size: var(--bq-type-body);
+      font-weight: 600;
+    }
+
+    .lead {
+      margin: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
+    }
+
+    .lead.failure {
+      color: var(--ion-color-danger);
+    }
+
+    .label,
+    .hint {
+      display: block;
+    }
+
+    ion-checkbox::part(label) {
+      white-space: normal;
+    }
+
+    ion-footer .bq-btnline {
+      flex-direction: column;
+      align-items: stretch;
+      padding: var(--bq-space-2) var(--bq-space-3);
+
+      .lead {
+        margin: 0;
+      }
+    }
+  `,
+  template: `
+    <app-sheet-head [title]="'VESSEL.MERGE' | translate" (closed)="close()">
+      <p class="into">{{ into() }}</p>
+    </app-sheet-head>
+    <ion-content>
+      <h2 id="vessel-merge-sources" class="question">{{ question() }}</h2>
+      <p class="lead">{{ 'VESSEL.MERGE_SOURCES_HINT' | translate }}</p>
+      <ion-list
+        class="bq-rows"
+        inset
+        role="group"
+        aria-labelledby="vessel-merge-sources"
+      >
+        @for (row of rows(); track row.uuid) {
+          <ion-item>
+            <ion-checkbox
+              justify="start"
+              label-placement="end"
+              [checked]="picked().has(row.uuid)"
+              [disabled]="busy()"
+              (ionChange)="tick(row.uuid, $event)"
+            >
+              <span class="label">{{ row.name }}</span>
+              <span class="hint">{{ row.line }}</span>
+            </ion-checkbox>
+          </ion-item>
+        }
+      </ion-list>
+      <p class="lead preview" role="status">{{ status() }}</p>
+      @if (failure(); as key) {
+        <p class="lead failure" role="alert">{{ key | translate }}</p>
+      }
+    </ion-content>
+    <ion-footer class="ion-no-border">
+      <div class="bq-btnline">
+        <!-- Said with the button: Ionic moves an id reference into its
+             shadow root, where it finds nothing. -->
+        <p class="lead" aria-hidden="true">
+          {{ 'VESSEL.MERGE_NOTE' | translate }}
+        </p>
+        <ion-button
+          class="bq-primary"
+          color="accent"
+          expand="block"
+          [attr.aria-description]="'VESSEL.MERGE_NOTE' | translate"
+          [disabled]="picked().size === 0 || busy()"
+          (click)="merge()"
+          >{{ goLabel() | translate }}</ion-button
+        >
+      </div>
+    </ion-footer>
+  `,
+})
+export class VesselMergeComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly vesselStore = inject(VesselStore);
+  private readonly usage = inject(BrewUsageStore);
+  private readonly runner = inject(VesselActionRunner);
+  private readonly words = inject(VesselWording);
+
+  /** The vessel the sheet was opened from: it stays. */
+  public readonly target = input.required<string>();
+
+  protected readonly picked = signal<ReadonlySet<string>>(new Set());
+  protected readonly busy = signal(false);
+  protected readonly failure = signal<string | undefined>(undefined);
+
+  /** Vessels not being deleted; archived ones only with brews. */
+  private readonly lists = computed(() => {
+    const hidden = this.runner.hidden();
+    const lists = vesselLists(
+      this.vesselStore
+        .entries()
+        .filter((vessel) => !hidden.has(vessel.config.uuid)),
+    );
+    return {
+      open: lists.open,
+      archive: lists.archive.filter(
+        (vessel) => this.brewCount(vessel.config.uuid) > 0,
+      ),
+    };
+  });
+
+  private readonly main = computed(() =>
+    this.lists().open.find((vessel) => vessel.config.uuid === this.target()),
+  );
+
+  /** "Carafe · 238 g" below the title. */
+  protected readonly into = computed(() => {
+    const label = this.words.label(this.main() ?? {});
+    return [label.name, label.weight].filter((part) => part !== '').join(' · ');
+  });
+
+  protected readonly question = computed(() =>
+    this.words.t('VESSEL.MERGE_Q_SOURCES', { name: this.main()?.name ?? '' }),
+  );
+
+  /** The others to tick; archived ones last, said so in their line. */
+  protected readonly rows = computed((): Row[] => {
+    const others = (vessels: readonly Vessel[]) =>
+      vessels.filter((vessel) => vessel.config.uuid !== this.target());
+    const archived = this.words.t('MILL_CARD_SAY_ARCHIVED');
+    return [
+      ...others(this.lists().open).map((vessel) => this.row(vessel)),
+      ...others(this.lists().archive).map((vessel) => {
+        const row = this.row(vessel);
+        return {
+          ...row,
+          line: [row.line, archived].filter((part) => part !== '').join(' · '),
+        };
+      }),
+    ];
+  });
+
+  /** "4 brews get “Carafe”.", or that the backup is being made. */
+  protected readonly status = computed(() => {
+    if (this.busy()) {
+      return this.words.t('MILL_MERGE_BUSY');
+    }
+    const picked = this.picked();
+    if (picked.size === 0) {
+      return '';
+    }
+    const brews = [...picked].reduce(
+      (sum, uuid) => sum + this.brewCount(uuid),
+      0,
+    );
+    return this.words.t(
+      pluralKey('VESSEL.MERGE_PREVIEW_BREWS', brews, this.words.language()),
+      { count: this.words.number(brews), name: this.main()?.name ?? '' },
+    );
+  });
+
+  protected readonly goLabel = computed(() =>
+    this.failure() ? 'MILL_MERGE_RETRY' : 'VESSEL.MERGE_GO',
+  );
+
+  /**
+   * Opens the sheet, named `title`, with the focus on its title; resolves
+   * the vessel that stayed once merged. The focus goes back where it was
+   * when it closes (Ionic).
+   */
+  public static async open(
+    modalController: ModalController,
+    tablet: boolean,
+    target: string,
+    title: string,
+  ): Promise<string | undefined> {
+    const modal = await modalController.create({
+      component: VesselMergeComponent,
+      cssClass: 'bq-sheet',
+      ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
+      componentProps: { target },
+      htmlAttributes: { 'aria-label': title },
+    });
+    await modal.present();
+    hideSheetHandle(modal);
+    modal.querySelector<HTMLElement>('h1')?.focus();
+    const { data, role } = await modal.onWillDismiss<string>();
+    return role === MERGED_ROLE ? data : undefined;
+  }
+
+  protected tick(uuid: string, event: CheckboxCustomEvent): void {
+    const picked = new Set(this.picked());
+    if (event.detail.checked) {
+      picked.add(uuid);
+    } else {
+      picked.delete(uuid);
+    }
+    this.picked.set(picked);
+  }
+
+  protected async merge(): Promise<void> {
+    if (this.picked().size === 0 || this.busy()) {
+      return;
+    }
+    const target = this.target();
+    this.busy.set(true);
+    this.failure.set(undefined);
+    // Closed mid-way, the merge would go on with nobody told how it ended.
+    this.setDismissible(false);
+    let result: VesselMergeResult;
+    try {
+      result = await this.runner.merge(target, [...this.picked()]);
+    } finally {
+      this.busy.set(false);
+      this.setDismissible(true);
+    }
+    if (result === 'merged') {
+      await this.dialog()?.dismiss(target, MERGED_ROLE);
+      return;
+    }
+    this.failure.set(
+      result === 'backup' ? 'MILL_MERGE_BACKUP_FAILED' : 'VESSEL.MERGE_FAILED',
+    );
+  }
+
+  protected async close(): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
+    await this.dialog()?.dismiss(undefined, 'cancel');
+  }
+
+  private setDismissible(dismissible: boolean): void {
+    const modal = this.dialog();
+    if (modal) {
+      modal.canDismiss = dismissible;
+      modal.backdropDismiss = dismissible;
+    }
+  }
+
+  private dialog(): HTMLIonModalElement | null {
+    return this.host.nativeElement.closest('ion-modal');
+  }
+
+  private row(vessel: Vessel): Row {
+    const brews = this.brewCount(vessel.config.uuid);
+    const last = this.words.lastUsed(
+      this.usage.byVessel().get(vessel.config.uuid)?.lastBrew,
+    );
+    return {
+      uuid: vessel.config.uuid,
+      name: vessel.name,
+      line: vesselSubline(
+        vessel,
+        brews,
+        last?.shown,
+        this.words.shownWords(),
+      ).join(' · '),
+    };
+  }
+
+  private brewCount(uuid: string): number {
+    return this.usage.byVessel().get(uuid)?.brews ?? 0;
+  }
+}

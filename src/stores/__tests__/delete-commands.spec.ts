@@ -10,6 +10,7 @@ import { UIGreenBeanStorage } from '../../services/uiGreenBeanStorage';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
+import { UIVesselStorage } from '../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { MemoryDatabase, uuidsOf } from '../../test-utils/memory-database';
 import { buildBeanUsage } from '../beans/bean-usage.store';
@@ -27,6 +28,7 @@ const STORAGES: Record<string, Type<StorageClass>> = {
   GREEN_BEANS: UIGreenBeanStorage,
   ROASTING_MACHINES: UIRoastingMachineStorage,
   WATER: UIWaterStorage,
+  VESSEL: UIVesselStorage,
 };
 
 const NOTE = 'PENDING_DELETION';
@@ -75,6 +77,7 @@ describe('DeleteCommands', () => {
       'deleteGreenBean',
       'deleteRoastingMachine',
       'deleteWater',
+      'deleteVessel',
       'deleteBrew',
     ] as const) {
       const command: (uuid: string) => Promise<Deletion> =
@@ -1147,6 +1150,48 @@ describe('DeleteCommands', () => {
       await expectAsync(run('doomed')).toBeResolvedTo('failed');
 
       expect(database.set).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a vessel, leaving its brews without one', () => {
+    const seed = (): Record<string, Stored[]> => ({
+      VESSEL: [stored('kept'), stored('doomed', {}, 4)],
+      BREWS: [
+        stored('brew-1', { vessel: 'doomed', brew_beverage_quantity: 300 }, 2),
+        stored('other', { vessel: 'kept' }, 2),
+        stored('older'),
+      ],
+    });
+    const vesselsOf = () =>
+      (database.values.get('BREWS') as Stored[]).map(
+        (_brew) => _brew.vessel as string | undefined,
+      );
+
+    it('takes it out of the brews with one save, then deletes it', async () => {
+      await start(seed());
+
+      expect(await commands.deleteVessel('doomed')).toBe('deleted');
+
+      expect(database.written()).toEqual([
+        NOTE,
+        'BREWS',
+        'VESSEL',
+        'DELETION_JOURNAL',
+      ]);
+      expect(vesselsOf()).toEqual(['', 'kept', undefined]);
+      // The beverage quantity stays as it was measured.
+      expect((database.values.get('BREWS') as Stored[])[0]).toEqual(
+        jasmine.objectContaining({ brew_beverage_quantity: 300 }),
+      );
+      expect(database.uuids('VESSEL')).toEqual(['kept']);
+    });
+
+    it('saves only the vessels when no brew has it', async () => {
+      await start({ ...seed(), VESSEL: [stored('lonely')] });
+
+      expect(await commands.deleteVessel('lonely')).toBe('deleted');
+
+      expect(database.written()).toEqual([NOTE, 'VESSEL', 'DELETION_JOURNAL']);
     });
   });
 

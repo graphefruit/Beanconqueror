@@ -7,6 +7,7 @@ import {
   encodeYmr1,
   SANREMO_PROFILE_LINK,
   sanremoProfileLink,
+  sharedSanremoLink,
   ymr1Token,
 } from '../profile-share';
 import { sanremoTestProfile } from './sanremo-test-profiles';
@@ -64,6 +65,24 @@ describe('Sanremo profile links (YMR1)', () => {
     expect(decodeYmr1(encodeYmr1(RECIPE))).toEqual({
       ok: true,
       recipe: RECIPE,
+    });
+  });
+
+  it('shares name, dose, temperature and stages but no author or notes', () => {
+    const own = { ...RECIPE, author: 'Anna Example' };
+
+    expect(decodeYmr1(sharedSanremoLink(own))).toEqual({
+      ok: true,
+      recipe: { ...own, author: '', notes: '' },
+    });
+  });
+
+  it('still reads author and notes from older links', () => {
+    const own = { ...RECIPE, author: 'Anna Example' };
+
+    expect(decodeYmr1(sanremoProfileLink(encodeYmr1(own)))).toEqual({
+      ok: true,
+      recipe: own,
     });
   });
 

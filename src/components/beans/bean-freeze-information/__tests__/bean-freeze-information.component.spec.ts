@@ -7,7 +7,7 @@ import { By } from '@angular/platform-browser';
 
 import { Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
@@ -40,8 +40,9 @@ describe('BeanFreezeInformationComponent', () => {
     onDevice = true;
 
     TestBed.configureTestingModule({
-      imports: [BeanFreezeInformationComponent, TranslateModule.forRoot()],
+      imports: [BeanFreezeInformationComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: VALUE_PICKER_PORT, useValue: valuePicker },
         { provide: Platform, useValue: { is: () => onDevice } },

@@ -24,7 +24,7 @@ Contents:
 | Framework        | Angular 22, standalone components, bootstrapped without NgModules                                  | `package.json`, `src/main.ts`                                                    |
 | Language         | TypeScript 6, with the defaults of TypeScript 5 (`strict: false`, …)                               | `tsconfig.json`                                                                  |
 | UI kit           | Ionic 9, `md` mode on every platform (iOS included)                                                | `src/main.ts` (`provideIonicAngular({ mode: 'md' })`)                            |
-| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE, NFC)                                  | `capacitor.config.ts`, `package.json`                                            |
+| Native shell     | Capacitor 8 (Android, iOS), plus a few Cordova plugins (BLE)                                       | `capacitor.config.ts`, `package.json`                                            |
 | Storage          | Ionic Storage (IndexedDB first)                                                                    | `src/main.ts`, `src/services/uiStorage.ts`                                       |
 | i18n             | ngx-translate, JSON files per language                                                             | `src/main.ts`, `src/assets/i18n/`                                                |
 | Charts           | Chart.js                                                                                           | `src/app/app.component.ts` (`Chart.register`)                                    |
@@ -620,6 +620,20 @@ new code ◀─signal── CollectionStore      entries
   and statistic facts keep `beans` only for a brew of several, built once;
   filter, search and ratings read it, so a filter pass creates nothing per
   row. Legacy code with brew instances asks `Brew.getBeans()`.
+- The statistics (`src/stores/statistics/statistic.store.ts`) have one
+  `computed` per number and per chart, keyed by the fixed card ids of
+  `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
+  switched off is not worked out. Places and switches are stored in
+  `statistics.cards` as an object by card id (`cardOrder` ignores unknown ids
+  and appends new cards shown), the choice of beans in
+  `statistics.bean_scope` ("available" is `isActiveBean`, the rule of the
+  bean list and the widget). Sentences and tables come from
+  `statistic-chart-rules.ts`; the brews per day are summed up per month in the
+  table from 62 days on. General and the overview count the grinders and
+  preparation methods its pages Grinders and Preparations chart, those used
+  in the period (archived ones only when counted in); the profile counts the
+  ones not archived, whatever the period. The period is not stored: entering the
+  statistics from outside starts with all time (`StatisticRangeStore.enter`).
 - Rules on store data are pure functions with the time as a parameter
   (`src/stores/beans/bean-rules.ts`); where `Bean` has a method of the same
   name, the rule gives its result.
@@ -1412,6 +1426,9 @@ stores, toggles a class on the document or talks to a device needs none of them.
 | `window` `resize` (`TabletLayoutService`)                                                     | toggles `bq-tablet` on the document element; CSS does the rest                                                    | none                                                                                                        |
 | `colorScheme` `change` (`ThemeService`)                                                       | applies the theme                                                                                                 | signal `dark`                                                                                               |
 | `stateChange`, `Platform.resume` (`ScreenReaderState`)                                        | reads whether a screen reader is on                                                                               | signal `on`                                                                                                 |
+| `CameraPreview` `barcodeScanned`, `barcodeScanError` (`BeanScanComponent`)                    | closes "Scan pack" with the code; counts read errors                                                              | signals `cannotRead`, `noCode`; the page closes                                                             |
+| `CapacitorNfc` `nfcEvent`, `nfcSessionEnd`, `nfcStateChange` (`CapacitorNfcAdapter`)          | hands tags and the end of a reading to the reading that runs; NFC on or off to its listeners                      | "Scan pack": signals `nfcEvent`, `nfcState`; "Code for the tin": `written`                                  |
+| `Platform.resume` (`BeanScanComponent`)                                                       | starts the camera once it is allowed in the settings                                                              | signal `camera`                                                                                             |
 | `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message, preparation changed, automatic save and close of the brew form | loading popover: signal (`shownMessage`); brew filter and brew form: plain fields, moved with the brew form |
 
 The five popovers with an empty back handler are data corruption found, analytics,

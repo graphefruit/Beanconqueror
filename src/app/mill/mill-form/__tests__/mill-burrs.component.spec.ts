@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { IGrindScale, IMillBurr } from '../../../../interfaces/mill/iMill';
 import { MillBurrsComponent } from '../mill-burrs.component';
@@ -76,9 +76,7 @@ describe('MillBurrsComponent', () => {
 
   beforeEach(() => {
     changes = [];
-    TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-    });
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       MILL_BURR_BASE_NAME: 'Original',

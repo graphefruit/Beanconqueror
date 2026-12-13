@@ -1,3 +1,6 @@
+import { collectAttachmentRefs } from '../classes/changeTracking/attachmentRefs';
+import { photoPathCandidates } from '../services/photoPath/photo-path';
+
 /**
  * The order of the photos of an entry. The first photo is its cover photo:
  * the cards and the details show it.
@@ -26,4 +29,26 @@ export function withPhotoAt(
 ): string[] {
   const at = Math.min(Math.max(index, 0), photos.length);
   return [...photos.slice(0, at), path, ...photos.slice(at)];
+}
+
+/**
+ * Whether a stored entry refers to the file at `path`, also when it names
+ * the same place in another way (a leading '/', the 'Cloud/' of early iOS
+ * versions). Archived entries are stored entries too.
+ */
+export function isFileReferenced(
+  path: string,
+  collections: Iterable<readonly [string, readonly unknown[]]>,
+): boolean {
+  const places = new Set(photoPathCandidates(path, true));
+  for (const [collection, entries] of collections) {
+    for (const entry of entries) {
+      for (const ref of collectAttachmentRefs(collection, entry)) {
+        if (photoPathCandidates(ref.path, true).some((at) => places.has(at))) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
 }

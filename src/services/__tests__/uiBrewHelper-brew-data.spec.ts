@@ -154,8 +154,7 @@ function recordedBrew(): Brew {
     method_of_preparation_tools: ['tool-active'],
     water: 'water-1',
     bean_weight_in: 18.5,
-    vessel_name: 'Cup',
-    vessel_weight: 120,
+    vessel: 'vessel-1',
     attachments: ['photo.jpg'],
     flow_profile: 'brews/flow.json',
     favourite: true,
@@ -324,7 +323,7 @@ describe('UIBrewHelper brew data', () => {
       method_of_preparation_tool: { method_of_preparation_tools: [] },
       water: { water: '' },
       bean_weight_in: { bean_weight_in: 0 },
-      vessel: { vessel_name: '', vessel_weight: 0 },
+      vessel: { vessel: '' },
     };
     const everythingCleared = Object.assign({}, ...Object.values(clearedBy));
 

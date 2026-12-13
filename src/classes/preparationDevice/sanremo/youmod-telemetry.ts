@@ -3,11 +3,12 @@
  * field `doses.keyTea` of the socket status: tagged values far above the
  * tea dose of the standard firmware (0–250). Ranges from the YOUmod app:
  * 10000–15500 group temperature with energy mode, 16000+ USB state,
- * 20000–28250 pro mode values, 30000/31000 profile order and hidden profiles.
+ * 20000–28250 pro mode values, 30000/31000 profile order and hidden profiles,
+ * 32000+ the revision of the Power firmware (since rev 148; 156 is 12.36).
  *
- * The first group temperature proves the custom firmware. The tags pause
- * during a shot and an upload, so the detection is kept for the connection
- * and starts again with every new connection.
+ * The first group temperature or revision proves the custom firmware. The
+ * tags pause during a shot and an upload, so the detection is kept for the
+ * connection and starts again with every new connection.
  */
 
 export type YoumodEcoMode = 'ready' | 'lowReady' | 'coffeeEco';
@@ -36,7 +37,8 @@ export type YoumodTag =
       readonly position: number;
       readonly selection: number;
     }
-  | { readonly kind: 'hidden'; readonly block: number; readonly bits: number };
+  | { readonly kind: 'hidden'; readonly block: number; readonly bits: number }
+  | { readonly kind: 'powerRev'; readonly rev: number };
 
 const GROUP_RANGES: readonly (readonly [number, YoumodEcoMode])[] = [
   [10000, 'ready'],
@@ -78,6 +80,7 @@ export function decodeYoumodTag(value: unknown): YoumodTag | null {
     [24000, 1200, (v) => ({ kind: 'proOutput', tenthGrams: v })],
     [26000, 120, (v) => ({ kind: 'proLoss', ml: v })],
     [28000, 250, (v) => ({ kind: 'proVolume', ml: v })],
+    [32000, 999, (v) => ({ kind: 'powerRev', rev: v })],
   ];
   for (const [base, max, tag] of simple) {
     const v = raw(base, max);
@@ -117,6 +120,17 @@ export interface YoumodState {
   /** Last reported group temperature in °C. */
   readonly groupCelsius?: number;
   readonly eco?: YoumodEcoMode;
+  /** Revision of the Power firmware; unknown until its tag came on this connection. */
+  readonly powerRev?: number;
+}
+
+/** Stop over the socket with value 0, 245 and the heartbeat 246. */
+export const YOUMOD_REV_WIFI_STOP = 156;
+/** The final weight after a shot (cmd 13/14). */
+export const YOUMOD_REV_FINAL_WEIGHT = 158;
+
+export function youmodRevAtLeast(state: YoumodState, rev: number): boolean {
+  return state.detected && (state.powerRev ?? -1) >= rev;
 }
 
 /** Start of every connection. */
@@ -128,8 +142,16 @@ export function noteYoumodFrame(
   frame: unknown,
 ): YoumodState {
   const tag = decodeYoumodTag(readKeyTea(frame));
-  if (tag?.kind !== 'group') {
-    return state;
+  if (tag?.kind === 'group') {
+    return {
+      ...state,
+      detected: true,
+      groupCelsius: tag.celsius,
+      eco: tag.eco,
+    };
   }
-  return { detected: true, groupCelsius: tag.celsius, eco: tag.eco };
+  if (tag?.kind === 'powerRev' && tag.rev !== state.powerRev) {
+    return { ...state, detected: true, powerRev: tag.rev };
+  }
+  return state;
 }

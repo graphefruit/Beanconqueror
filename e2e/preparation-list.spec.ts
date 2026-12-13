@@ -84,7 +84,7 @@ test('the page lists the current methods used last first, each with its brews', 
   await expect(listStatus(page)).toHaveCount(0);
 });
 
-test('an open card shows its tools below its values, then Edit, Brew and "…" as its last line', async ({
+test('an open card shows its tools below its values, then Edit, Brew and "…" as its last line; each card opens on its own', async ({
   page,
 }) => {
   await startWithPreparations(page);
@@ -119,12 +119,26 @@ test('an open card shows its tools below its values, then Edit, Brew and "…" a
   await expect.poll(() => arrowPlace(v60)).toEqual(closed);
   await expect(v60.getByRole('button', { name: 'All details' })).toHaveCount(0);
 
-  // One card is open at a time.
+  // A second card opens beside the first; tapping one closes only that one.
   await preparationCardHead(page, PREPARATIONS.espresso).click();
+  await expect(
+    preparationCardHead(page, PREPARATIONS.espresso),
+  ).toHaveAttribute('aria-expanded', 'true');
+  await expect(preparationCardHead(page, PREPARATIONS.v60)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(actions).toBeVisible();
+
+  await preparationCardHead(page, PREPARATIONS.v60).click();
   await expect(preparationCardHead(page, PREPARATIONS.v60)).toHaveAttribute(
     'aria-expanded',
     'false',
   );
+  await expect(preparationCardHead(page, PREPARATIONS.v60)).toBeFocused();
+  await expect(
+    preparationCardHead(page, PREPARATIONS.espresso),
+  ).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('the profile counts the current methods', async ({ page }) => {

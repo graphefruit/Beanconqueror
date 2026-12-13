@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { GestureController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { IGrindScale } from '../../../../interfaces/mill/iMill';
 import { HapticService } from '../../../../services/hapticService/haptic.service';
@@ -36,8 +36,8 @@ describe('GrindDialComponent', () => {
     changes = [];
     ticks = 0;
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         {
           provide: HapticService,
           useValue: {

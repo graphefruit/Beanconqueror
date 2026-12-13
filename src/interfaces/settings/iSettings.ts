@@ -27,6 +27,7 @@ import { IOrderBrewParameter } from '../parameter/iOrderBrewParameter';
 import { IPreparationPageSort } from '../preparation/iPreparationPageSort';
 import { IGraphColors } from './iGraphColors';
 import { IKnownBluetoothDevice } from './iKnownBluetoothDevice';
+import { IScaleSetup } from './iScaleSetup';
 import { IStatisticsSettings } from './iStatisticsSettings';
 import { IUserProfile } from './iUserProfile';
 
@@ -91,6 +92,11 @@ export interface ISettings {
   show_archived_preparations: boolean;
   show_archived_green_beans: boolean;
   show_archived_waters: boolean;
+  /** The sort of the vessel list, which the vessel chooser follows. */
+  vessel_list_order: {
+    sort: 'name' | 'lastUsed' | 'brews' | 'own';
+    reversed: boolean;
+  };
   show_archived_graphs: boolean;
 
   freeze_coffee_beans: boolean;
@@ -212,7 +218,6 @@ export interface ISettings {
 
   scale_id: string;
   scale_type: ScaleType;
-  scale_log: boolean;
   bluetooth_scale_stay_connected: boolean;
   bluetooth_scale_tare_on_brew: boolean;
   bluetooth_scale_tare_on_start_timer: boolean;
@@ -236,7 +241,6 @@ export interface ISettings {
 
   pressure_id: string;
   pressure_type: PressureType;
-  pressure_log: boolean;
   pressure_threshold_active: boolean;
   pressure_threshold_bar: number;
   pressure_stay_connected: boolean;
@@ -245,7 +249,6 @@ export interface ISettings {
 
   temperature_id: string;
   temperature_type: TemperatureType;
-  temperature_log: boolean;
   temperature_threshold_active: boolean;
   temperature_threshold_temp: number;
   temperature_stay_connected: boolean;
@@ -253,13 +256,17 @@ export interface ISettings {
   refractometer_id: string;
   refractometer_type: RefractometerType;
   refractometer_stay_connected: boolean;
-  refractometer_log: boolean;
   refractometer_test_type: TEST_TYPE_ENUM;
   refractometer_auto_test: boolean;
   refractometer_test_number: number;
 
   /** Devices found and connected before; the ones in use are the *_id fields. */
   known_bluetooth_devices: IKnownBluetoothDevice[];
+  /**
+   * The scales by what they are used for; missing in settings from before
+   * two scales, where the scale in use is the one for everything.
+   */
+  scale_setups?: IScaleSetup[];
 
   currency: string;
   brew_display_image_type: BREW_DISPLAY_IMAGE_TYPE;
@@ -301,4 +308,6 @@ export interface ISettings {
   brew_timer_show_minutes: boolean;
 
   bluetooth_devices_show_connection_messages: boolean;
+  /** Whether the scales, sensors and machines write their log. */
+  bluetooth_log: boolean;
 }

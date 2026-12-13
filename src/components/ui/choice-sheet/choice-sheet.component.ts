@@ -1,24 +1,21 @@
 import { ChangeDetectionStrategy, Component, input, Type } from '@angular/core';
 
 import {
-  IonButton,
-  IonButtons,
   IonContent,
-  IonHeader,
-  IonIcon,
   IonItem,
   IonList,
   IonRadio,
   IonRadioGroup,
-  IonTitle,
-  IonToolbar,
   ModalController,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
+
+import {
+  hideSheetHandle,
+  SheetHeadComponent,
+} from '../sheet-head/sheet-head.component';
 
 /** One value of a choice; `label` and `hint` are translated text keys or text. */
 export interface ChoiceOption<T> {
@@ -27,27 +24,54 @@ export interface ChoiceOption<T> {
   readonly hint?: string;
 }
 
+/**
+ * Whether a change of a radio group chooses: Ionic checks the next radio on
+ * an arrow key, and closing then would leave a keyboard only the neighbour
+ * of the chosen value. Keys choose with `radioChosenByKey`.
+ */
+export function chosenByPointer(
+  event: RadioGroupCustomEvent<unknown>,
+): boolean {
+  return !(event.detail.event instanceof KeyboardEvent);
+}
+
+/** The radio chosen with Enter or Space, which then does nothing else. */
+export function radioChosenByKey(
+  event: KeyboardEvent,
+): HTMLIonRadioElement | undefined {
+  const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
+  if (!radio || (event.key !== 'Enter' && event.key !== ' ')) {
+    return undefined;
+  }
+  event.preventDefault();
+  return radio;
+}
+
 /** Role the sheet closes with when a value was chosen. */
 export const CHOSEN_ROLE = 'choose';
 
 /**
  * Opens a sheet that closes with `CHOSEN_ROLE`: as high as its content on a
- * phone, a centred dialog on a tablet. Resolves the chosen value, or
- * undefined when the sheet was closed without one.
+ * phone, a centred dialog on a tablet. `label` names the dialog when its
+ * title alone does not. Resolves the chosen value, or undefined when the
+ * sheet was closed without one.
  */
 export async function openChosen<T>(
   modalController: ModalController,
   tablet: boolean,
   component: Type<unknown>,
   componentProps: Record<string, unknown>,
+  label?: string,
 ): Promise<T | undefined> {
   const modal = await modalController.create({
     component,
     cssClass: 'bq-sheet',
     ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
     componentProps,
+    ...(label ? { htmlAttributes: { 'aria-label': label } } : {}),
   });
   await modal.present();
+  hideSheetHandle(modal);
   const { data, role } = await modal.onWillDismiss<T>();
   return role === CHOSEN_ROLE ? data : undefined;
 }
@@ -63,38 +87,18 @@ export async function openChosen<T>(
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    IonButton,
-    IonButtons,
     IonContent,
-    IonHeader,
-    IonIcon,
     IonItem,
     IonList,
     IonRadio,
     IonRadioGroup,
-    IonTitle,
-    IonToolbar,
+    SheetHeadComponent,
   ],
   template: `
-    <ion-header>
-      <ion-toolbar class="bq-head bq-head--sheet">
-        <ion-buttons slot="start">
-          <ion-button
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target, undefined, 'cancel')"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{ title() }}</span>
-        </ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="title()"
+      (closed)="close($event, undefined, 'cancel')"
+    />
     <ion-content>
       <ion-list class="bq-rows" inset>
         <ion-radio-group
@@ -140,23 +144,15 @@ export class ChoiceSheetComponent<T> {
   /** The chosen value. */
   public readonly value = input<T>();
 
-  public constructor() {
-    addIcons({ closeOutline });
-  }
-
   protected choose(event: RadioGroupCustomEvent<T>): void {
-    // Ionic checks the next radio on an arrow key; closing then would leave
-    // a keyboard only the neighbour of the chosen value. Keys choose below.
-    if (event.detail.event instanceof KeyboardEvent) {
-      return;
+    if (chosenByPointer(event)) {
+      void this.close(event.target, event.detail.value, CHOSEN_ROLE);
     }
-    void this.close(event.target, event.detail.value, CHOSEN_ROLE);
   }
 
   protected chooseByKey(event: KeyboardEvent): void {
-    const radio = (event.target as HTMLElement | null)?.closest('ion-radio');
-    if (radio && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
+    const radio = radioChosenByKey(event);
+    if (radio) {
       void this.close(radio, radio.value as T, CHOSEN_ROLE);
     }
   }

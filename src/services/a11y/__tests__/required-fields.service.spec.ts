@@ -1,7 +1,7 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { LIVE_REGION } from '../live-region';
 import { isBlank, RequiredFields } from '../required-fields.service';
@@ -38,8 +38,8 @@ describe('RequiredFields', () => {
   beforeEach(() => {
     heard = [];
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         {
           provide: LIVE_REGION,
           useValue: { announce: (message: string) => heard.push(message) },
