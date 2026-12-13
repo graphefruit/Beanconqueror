@@ -7,50 +7,17 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { baseLabel, readBaseFile, REPOSITORY } from './ratchet-base.mjs';
+import { splitComments } from './source-text.mjs';
 
 const BASELINE = 'tools/size-ratchet.json';
 const SOURCES = 'src/**/*.{ts,html,scss}';
 const SKIP = /\.spec\.ts$|\/__tests__\/|^src\/generated\/|\.d\.ts$/;
 
-/** Removes the comments of a TypeScript or SCSS source; strings stay. */
-function withoutComments(source) {
-  let result = '';
-  let quote = null;
-  for (let i = 0; i < source.length; i++) {
-    const char = source[i];
-    if (quote) {
-      result += char;
-      if (char === '\\') {
-        result += source[++i] ?? '';
-      } else if (char === quote) {
-        quote = null;
-      }
-    } else if (char === '/' && source[i + 1] === '/') {
-      while (i < source.length && source[i] !== '\n') i++;
-      result += '\n';
-    } else if (char === '/' && source[i + 1] === '*') {
-      const end = source.indexOf('*/', i + 2);
-      const stop = end === -1 ? source.length : end + 2;
-      result += source.slice(i, stop).replace(/[^\n]/g, '');
-      i = stop - 1;
-    } else {
-      if (char === "'" || char === '"' || char === '`') {
-        quote = char;
-      }
-      result += char;
-    }
-  }
-  return result;
-}
-
 /** The lines of a source that hold code. */
 export function codeLines(source, file) {
-  const code = file.endsWith('.html')
-    ? source.replace(/<!--[\s\S]*?-->/g, (comment) =>
-        comment.replace(/[^\n]/g, ''),
-      )
-    : withoutComments(source);
-  return code.split('\n').filter((line) => line.trim() !== '').length;
+  return splitComments(source, file)
+    .code.split('\n')
+    .filter((line) => line.trim() !== '').length;
 }
 
 /**
