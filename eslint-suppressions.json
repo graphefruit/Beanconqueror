@@ -19,7 +19,7 @@
   },
   "e2e/a11y-tabs.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 16
+      "count": 14
     }
   },
   "e2e/a11y-texts.spec.ts": {

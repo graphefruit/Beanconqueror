@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
@@ -39,8 +39,8 @@ describe('BrewMenu', () => {
     ]);
     runner.run.and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: BrewActionRunner, useValue: runner },
         {
           provide: SettingsStore,

@@ -1,7 +1,7 @@
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
 import { Bean } from '../../../../classes/bean/bean';
@@ -92,8 +92,8 @@ describe('BrewCardComponent', () => {
     BrewInstanceHelper.setEntryAmountBackToZero();
     settings = signal(new Settings());
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: SettingsStore, useValue: { settings } },
         {
           provide: BrewMenu,

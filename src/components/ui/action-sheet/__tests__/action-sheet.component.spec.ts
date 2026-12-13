@@ -243,7 +243,6 @@ describe('ActionSheetComponent.pick', () => {
     expect(modal.dialog.hasAttribute('aria-description')).toBeFalse();
     expect(options.componentProps).toEqual({
       title: 'Niche Zero',
-      subtitle: '',
       groups: jasmine.anything(),
     });
   });

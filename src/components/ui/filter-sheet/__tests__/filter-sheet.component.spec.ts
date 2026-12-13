@@ -401,6 +401,7 @@ describe('FilterSheetComponent', () => {
           reversed: false,
           only: [],
           picked: [],
+          facets: {},
           arrange: true,
         },
         role: 'apply',

@@ -38,7 +38,7 @@ import { brewFieldVisible } from '../../../stores/brews/brew-visibility-rules';
 import { numberText } from '../../../stores/core/number-text';
 import { shownBurrName } from '../../../stores/mills/burr-rules';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
-import { preparationIcon } from '../../../stores/preparations/preparation-rules';
+import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewMenu } from '../brew-menu';
@@ -99,7 +99,12 @@ const GRAPH_HEIGHT = 120;
       (toggled)="toggled.emit()"
       (held)="more.emit()"
     >
-      <app-thumb bqLead [icon]="icon()" [photo]="photo()" />
+      <app-thumb
+        bqLead
+        [icon]="picture().icon"
+        [image]="picture().image"
+        [photo]="photo()"
+      />
       <div bqValues class="grid">
         @if (!hasRating()) {
           <div class="cell">
@@ -233,8 +238,8 @@ export class BrewCardComponent {
     ),
   );
 
-  protected readonly icon = computed(() =>
-    preparationIcon(this.preparation().type),
+  protected readonly picture = computed(() =>
+    preparationPicture(this.preparation().type),
   );
   /** A photo of the brew or of its bean, where the settings show one. */
   protected readonly photo = computed((): string | undefined => {
@@ -383,7 +388,7 @@ export class BrewCardComponent {
       positive(brew.mill_timer, () => brew.getFormattedTotalMillTimerTime()),
     water: (brew) => (filled(brew.water) ? filled(brew.getWater()?.name) : ''),
     pressure_profile: (brew) => filled(brew.pressure_profile),
-    vessel: (brew) => filled(brew.vessel_name),
+    vessel: (brew) => filled(brew.getVessel()?.name),
     coffee_type: (brew) => filled(brew.coffee_type),
     coffee_concentration: (brew) => filled(brew.coffee_concentration),
     method_of_preparation_tool: (brew) =>
