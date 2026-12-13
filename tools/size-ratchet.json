@@ -1,0 +1,141 @@
+{
+  "limit": 600,
+  "files": {
+    "src/app/app.component.ts": {
+      "lines": 1051,
+      "reason": "Predates the size limit."
+    },
+    "src/app/app.scss": {
+      "lines": 1056,
+      "reason": "Predates the size limit."
+    },
+    "src/app/beans/bean-scan/bean-scan.component.ts": {
+      "lines": 761,
+      "reason": "Predates the size limit."
+    },
+    "src/app/beans/beans.page.ts": {
+      "lines": 970,
+      "reason": "Predates the size limit."
+    },
+    "src/app/brew/brew-add/brew-add.component.ts": {
+      "lines": 711,
+      "reason": "Predates the size limit."
+    },
+    "src/app/brew/brew.page.ts": {
+      "lines": 713,
+      "reason": "Predates the size limit."
+    },
+    "src/app/equipment/equipment-list-page.ts": {
+      "lines": 629,
+      "reason": "Predates the size limit."
+    },
+    "src/app/info/privacy/privacy.component.html": {
+      "lines": 919,
+      "reason": "Predates the size limit."
+    },
+    "src/app/preparation/machine/sections/sanremo-section.component.ts": {
+      "lines": 875,
+      "reason": "Predates the size limit."
+    },
+    "src/app/preparation/preparation-edit/preparation-form.component.ts": {
+      "lines": 734,
+      "reason": "Predates the size limit."
+    },
+    "src/app/profile/data/data-backup.component.ts": {
+      "lines": 691,
+      "reason": "Predates the size limit."
+    },
+    "src/app/statistic/statistic-view.ts": {
+      "lines": 781,
+      "reason": "Predates the size limit."
+    },
+    "src/classes/brew/brew.ts": {
+      "lines": 791,
+      "reason": "Predates the size limit."
+    },
+    "src/classes/devices/acaia/acaia.ts": {
+      "lines": 614,
+      "reason": "Predates the size limit."
+    },
+    "src/classes/preparationDevice/sanremo/sanremoYOUDevice.ts": {
+      "lines": 1182,
+      "reason": "Predates the size limit."
+    },
+    "src/classes/settings/settings.ts": {
+      "lines": 808,
+      "reason": "Predates the size limit."
+    },
+    "src/classes/storageClass.ts": {
+      "lines": 806,
+      "reason": "Predates the size limit."
+    },
+    "src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts": {
+      "lines": 3991,
+      "reason": "Predates the size limit."
+    },
+    "src/components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component.ts": {
+      "lines": 1458,
+      "reason": "Predates the size limit."
+    },
+    "src/components/brews/brew-brewing/brew-brewing.component.ts": {
+      "lines": 2212,
+      "reason": "Predates the size limit."
+    },
+    "src/components/brews/graph/uplot-renderer.ts": {
+      "lines": 807,
+      "reason": "Predates the size limit."
+    },
+    "src/popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component.ts": {
+      "lines": 851,
+      "reason": "Predates the size limit."
+    },
+    "src/services/brewImport/brew-import.service.ts": {
+      "lines": 790,
+      "reason": "Predates the size limit."
+    },
+    "src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts": {
+      "lines": 1797,
+      "reason": "Predates the size limit."
+    },
+    "src/services/intentHandler/brew-handoff.decoder.ts": {
+      "lines": 961,
+      "reason": "Predates the size limit."
+    },
+    "src/services/intentHandler/intent-handler.service.ts": {
+      "lines": 1242,
+      "reason": "Predates the size limit."
+    },
+    "src/services/uiBrewHelper.ts": {
+      "lines": 744,
+      "reason": "Predates the size limit."
+    },
+    "src/services/uiExcel.ts": {
+      "lines": 1412,
+      "reason": "Predates the size limit."
+    },
+    "src/services/uiExportImportHelper.ts": {
+      "lines": 891,
+      "reason": "Predates the size limit."
+    },
+    "src/services/uiFileHelper.ts": {
+      "lines": 772,
+      "reason": "Predates the size limit."
+    },
+    "src/services/uiUpdate.ts": {
+      "lines": 813,
+      "reason": "Predates the size limit."
+    },
+    "src/stores/settings/backup-commands.ts": {
+      "lines": 725,
+      "reason": "Predates the size limit."
+    },
+    "src/stores/settings/settings-registry.ts": {
+      "lines": 1161,
+      "reason": "Predates the size limit."
+    },
+    "src/theme/_bq-blocks.scss": {
+      "lines": 715,
+      "reason": "Predates the size limit."
+    }
+  }
+}

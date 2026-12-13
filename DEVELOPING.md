@@ -102,6 +102,11 @@ In `src/app`, `src/components` and `src/services` copied code may only shrink: `
 counts the jscpd clones of 80 tokens or more in TypeScript and templates and fails when a count
 differs from `tools/clone-ratchet.json`. Lower a count that fell in the same commit.
 
+A production file under `src/` has at most 600 code lines (blank lines and comments do not count).
+`pnpm check:ratchets` fails a larger file unless `tools/size-ratchet.json` lists it with a reason; a
+listed file may not grow, and when it shrinks its number is lowered in the same commit. Split a new
+file that gets too long instead of listing it.
+
 `pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
 `origin/feature/redesign` and fails when a rule has more suppressions, unless that commit did not
 report the rule as an error yet.
