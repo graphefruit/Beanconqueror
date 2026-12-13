@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIToast } from '../../services/uiToast';
+import { UndoableDeletion } from '../delete-flow';
 import { EquipmentActionRunner, MergeResult } from '../equipment-action-runner';
 import { BackupCommands } from '../settings/backup-commands';
 import { SettingsCommands } from '../settings/settings-commands';
@@ -24,10 +25,27 @@ class TestRunner extends EquipmentActionRunner {
   public merge(run: () => Promise<boolean>): Promise<MergeResult> {
     return this.mergeAfterBackup(run);
   }
+
+  public drop(backupAlways?: boolean): Promise<UndoableDeletion> {
+    return this.remove(
+      { uuid: 'e1', name: 'Entry' },
+      {
+        brews: () => 0,
+        ask: () => Promise.resolve('delete'),
+        run: () => {
+          steps.push('delete');
+          return Promise.resolve('deleted');
+        },
+        hidden: () => undefined,
+        backupAlways,
+      },
+    );
+  }
 }
 
+let steps: string[];
+
 describe('EquipmentActionRunner', () => {
-  let steps: string[];
   let backup: boolean;
   let runner: TestRunner;
 
@@ -51,8 +69,17 @@ describe('EquipmentActionRunner', () => {
           },
         },
         { provide: SettingsCommands, useValue: {} },
-        { provide: UIToast, useValue: {} },
-        { provide: UIAlert, useValue: {} },
+        {
+          provide: UIToast,
+          useValue: { showUndoToast: () => Promise.resolve(false) },
+        },
+        {
+          provide: UIAlert,
+          useValue: {
+            showConfirm: () => Promise.resolve('YES'),
+            withLoadingSpinner: (action: () => Promise<unknown>) => action(),
+          },
+        },
         { provide: UIAnalytics, useValue: {} },
       ],
     });
@@ -74,6 +101,18 @@ describe('EquipmentActionRunner', () => {
       backup = false;
       expect(await runner.merge(run(true))).toBe('backup');
       expect(steps).toEqual(['backup']);
+    });
+  });
+
+  describe('deleting an entry without brews', () => {
+    it('backs it up first with backupAlways', async () => {
+      expect(await runner.drop(true)).toBe('deleted');
+      expect(steps).toEqual(['backup', 'delete']);
+    });
+
+    it('deletes it without a backup otherwise', async () => {
+      expect(await runner.drop()).toBe('deleted');
+      expect(steps).toEqual(['delete']);
     });
   });
 });
