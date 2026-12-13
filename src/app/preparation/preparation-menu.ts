@@ -56,6 +56,7 @@ import {
 } from '../../stores/preparations/preparation-device-rules';
 import { toLegacyPreparation } from '../../stores/preparations/preparation.store';
 import { BARISTA_MODE } from '../../stores/profile-hub-rules';
+import { runCommonAction } from '../equipment/common-action';
 import {
   preparationDetailLink,
   preparationMachineLink,
@@ -180,6 +181,16 @@ export class PreparationMenu {
     if (await this.open(preparation, role as PreparationRole | undefined)) {
       return false;
     }
+    if (
+      await runCommonAction(this.runner, ref, role, {
+        showBrews: () =>
+          this.uiBrewHelper.showAssociatedBrews(ref.uuid, 'preparation'),
+        askDelete: (count) => this.askDelete(count, preparation.finished),
+        gone,
+      })
+    ) {
+      return false;
+    }
     switch (role as PreparationRole | undefined) {
       case PREPARATION_ACTION.TURN_MACHINE_ON:
         await this.switchPower(preparation, 'on');
@@ -187,33 +198,9 @@ export class PreparationMenu {
       case PREPARATION_ACTION.TURN_MACHINE_OFF:
         await this.switchPower(preparation, 'off');
         return true;
-      case PREPARATION_ACTION.ARCHIVE:
-        if (await this.runner.archive(ref)) {
-          gone();
-        }
-        break;
-      case 'UNARCHIVE':
-        if (await this.runner.unarchive(ref)) {
-          gone();
-        }
-        break;
-      case PREPARATION_ACTION.DELETE: {
-        // The card is hidden as soon as Undo is offered, and the focus moves
-        // on then, not once the deletion is done.
-        const result = await this.runner.delete(
-          ref,
-          (count) => this.askDelete(count, preparation.finished),
-          gone,
-        );
-        if (result === 'archived') {
-          gone();
-        }
-        break;
-      }
       default:
-        break;
+        return false;
     }
-    return false;
   }
 
   /** Opens what `role` names; whether it named something to open. */
@@ -236,12 +223,6 @@ export class PreparationMenu {
           PREPARATION_TRACKING.ACTIONS.REPEAT,
         );
         await this.uiPreparationHelper.duplicatePreparation(preparation);
-        return true;
-      case PREPARATION_ACTION.SHOW_BREWS:
-        await this.uiBrewHelper.showAssociatedBrews(
-          preparation.config.uuid,
-          'preparation',
-        );
         return true;
       case 'BREW':
         await this.uiBrewHelper.addBrewWithPreparation(

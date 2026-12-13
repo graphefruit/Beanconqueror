@@ -25,7 +25,6 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
-import { Settings } from '../../classes/settings/settings';
 import { storedOrReported } from '../../classes/storedOrReported';
 import GREEN_BEAN_TRACKING from '../../data/tracking/greenBeanTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
@@ -38,7 +37,6 @@ import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIGreenBeanHelper } from '../../services/uiGreenBeanHelper';
 import { UIImage } from '../../services/uiImage';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIToast } from '../../services/uiToast';
 import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
@@ -49,6 +47,7 @@ import { deleteBeanQuestion } from '../../stores/delete-rules';
 import { GreenBeanCommands } from '../../stores/green-beans/green-bean-commands';
 import { roastUse } from '../../stores/green-beans/green-bean-rules';
 import { toLegacyGreenBean } from '../../stores/green-beans/green-bean.store';
+import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,
@@ -89,7 +88,7 @@ export class GreenBeanInformationComponent {
   private readonly modalController = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly settingsStore = inject(SettingsStore);
-  private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
   private readonly uiImage = inject(UIImage);
@@ -253,9 +252,7 @@ export class GreenBeanInformationComponent {
   }
 
   private async resetSettings() {
-    const settings: Settings = this.uiSettingsStorage.getSettings();
-    settings.resetFilter();
-    await this.uiSettingsStorage.saveSettings(settings);
+    await this.settingsCommands.resetFilters();
   }
 
   public async longPressEditBean(event: Event) {

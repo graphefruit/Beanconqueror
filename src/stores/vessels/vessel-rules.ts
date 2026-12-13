@@ -1,15 +1,13 @@
 import { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 import { IVessel } from '../../interfaces/vessel/iVessel';
 import { ListSegment } from '../core/archive-list';
+import { archiveLists, nameOrder } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 
 /** Rules about the list of vessels, as pure functions of store data. */
 
 type VesselFields<K extends keyof IVessel> = Pick<DeepReadonly<IVessel>, K>;
-
-const byName = (a: { name?: string }, b: { name?: string }) =>
-  (a.name ?? '').localeCompare(b.name ?? '');
 
 /** The place in the own order; a damaged one goes last. */
 function place(vessel: VesselFields<'sort_index'>): number {
@@ -23,18 +21,14 @@ function place(vessel: VesselFields<'sort_index'>): number {
 export function vesselLists<V extends VesselFields<'name' | 'finished'>>(
   vessels: readonly V[],
 ): Record<ListSegment, V[]> {
-  const sorted = [...vessels].sort(byName);
-  return {
-    open: sorted.filter((vessel) => !vessel.finished),
-    archive: sorted.filter((vessel) => !!vessel.finished),
-  };
+  return archiveLists(vessels, (vessel) => !!vessel.finished);
 }
 
 /** A copy in the own order of the list ("Custom sort"); equal places by name. */
 export function inOwnOrder<V extends VesselFields<'name' | 'sort_index'>>(
   vessels: readonly V[],
 ): V[] {
-  return [...vessels].sort((a, b) => place(a) - place(b) || byName(a, b));
+  return [...vessels].sort((a, b) => place(a) - place(b) || nameOrder(a, b));
 }
 
 /** The place of a new vessel: after all others. */

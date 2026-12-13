@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { BluetoothScale, BluetoothTypes } from '../../../../classes/devices';
 import { Logger } from '../../../../classes/devices/common/logger';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
 import { ScaleDeviceComponent } from '../../../profile/devices/scale-device.component';
 import { SettingsDevices } from '../../settings-devices';
@@ -241,10 +242,9 @@ describe('settings of the Bluetooth devices', () => {
     const title = () => harness.checkbox(harness.t('BREW_FLOW_WEIGHT_SECOND'));
     expect(title()).toBeUndefined();
 
-    harness.bluetooth.getScale.and.returnValue({
+    TestBed.inject(DeviceState).setScale({
       supportsTwoWeights: true,
     } as BluetoothScale);
-    harness.bluetoothEvents.next(0);
     await harness.settle();
 
     expect(title()).toBeDefined();
@@ -254,14 +254,16 @@ describe('settings of the Bluetooth devices', () => {
     const harness = new SectionHarness(SettingsScaleGraphsComponent);
     harness.configure();
     harness.given({ scale_id: 'scale-1' });
-    harness.bluetooth.getScale.and.returnValue({
-      supportsTwoWeights: true,
-    } as BluetoothScale);
+    const deviceState = TestBed.inject(DeviceState);
+    const scale = { supportsTwoWeights: true } as BluetoothScale;
+    deviceState.setScale(scale);
+    harness.bluetooth.getScale.and.returnValue(scale);
     await harness.render();
     const title = () => harness.checkbox(harness.t('BREW_FLOW_WEIGHT_SECOND'));
     expect(title()).toBeDefined();
     // Like the service: the scale is gone, and no device event is sent.
     harness.bluetooth.disconnect.and.callFake(() => {
+      deviceState.setScale(null);
       harness.bluetooth.getScale.and.returnValue(undefined);
       return Promise.resolve(true);
     });

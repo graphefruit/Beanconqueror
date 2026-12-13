@@ -218,10 +218,10 @@ describe('MillMenu', () => {
     expect(runner.split.calls.count()).toBe(0);
   });
 
-  it('offers merging from two current grinders on', () => {
-    expect(menu.canMerge()).toBeTrue();
+  it('offers merging from two current grinders on', async () => {
+    expect(await shown(DF64)).toContain(MILL_ACTION.MERGE);
     entries.set([DF64, SSP]);
-    expect(menu.canMerge()).toBeFalse();
+    expect(await shown(DF64)).not.toContain(MILL_ACTION.MERGE);
   });
 
   it('opens the wizard at the grinder and names the main grinder after merging', async () => {

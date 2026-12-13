@@ -5,7 +5,6 @@ import {
   inject,
   input,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -21,7 +20,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { ToFixedPipe } from '../../../pipes/toFixed';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { DeviceState } from '../../../stores/devices/device-state';
 import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
 import { SectionTitleComponent } from '../group/section-title.component';
 import { SettingsEditor } from '../settings-editor';
@@ -53,7 +52,7 @@ import { SettingsEditor } from '../settings-editor';
   ],
 })
 export class SettingsScaleGraphsComponent {
-  private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
+  private readonly deviceState = inject(DeviceState);
 
   /** Sliders take no touch while the page scrolls. */
   public readonly scrolling = input(false);
@@ -61,15 +60,8 @@ export class SettingsScaleGraphsComponent {
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
 
-  private readonly devicesChanged = toSignal(this.bluetooth.attachOnEvent());
-  private readonly scaleId = computed(() => this.settings().scale_id);
-  /**
-   * Only such a scale has the graphs of the second weight. Disconnecting on
-   * this page sends no device event but forgets the scale.
-   */
-  protected readonly scaleWeighsTwice = computed(() => {
-    this.devicesChanged();
-    this.scaleId();
-    return this.bluetooth.getScale()?.supportsTwoWeights === true;
-  });
+  /** Only such a scale has the graphs of the second weight. */
+  protected readonly scaleWeighsTwice = computed(
+    () => this.deviceState.scale()?.supportsTwoWeights === true,
+  );
 }
