@@ -632,12 +632,15 @@ $bq-page: ':where(.bq-page):is(html *)';
   // dimming away; a dialog always dims what lies behind it. Its hairline keeps
   // its edge where the scrim and the dialog are close (dark mode).
   &.bq-tablet ion-modal.bq-sheet:not(.modal-sheet) {
-    --width: min(440px, calc(100% - 2 * var(--bq-content-gutter)));
+    --width: min(480px, calc(100% - 2 * var(--bq-content-gutter)));
     --max-height: 80%;
     --backdrop-opacity: var(--ion-backdrop-opacity);
 
-    &.bq-action-sheet {
-      --width: min(480px, calc(100% - 2 * var(--bq-content-gutter)));
+    // A sheet with the shared head keeps the 16 of a phone (V5 T2), not the
+    // edge and reading column of a tablet page.
+    .ion-page:has(> app-sheet-head) {
+      --bq-gutter: var(--bq-space-4);
+      --bq-content-inset: 0px;
     }
 
     // app.scss squares every modal on wide screens (--border-radius with

@@ -110,7 +110,7 @@ import { srText } from './sr-text';
       display: block;
       width: 160px;
       height: 160px;
-      margin: var(--bq-space-3) auto;
+      margin-block: var(--bq-space-3);
       border-radius: var(--bq-radius-field);
       background: var(--bq-palette-white);
       image-rendering: pixelated;

@@ -17,3 +17,9 @@ app-lag-card {
 .m-foot {
   background: var(--bq-surface-sheet);
 }
+
+// The tablet dialog has no page inset (_bq-blocks), which app.scss would put
+// in place of the foot's own edge.
+:host-context(.bq-tablet) .m-foot {
+  padding-inline: var(--bq-gutter);
+}
