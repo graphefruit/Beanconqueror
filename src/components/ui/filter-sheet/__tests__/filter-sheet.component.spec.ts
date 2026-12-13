@@ -357,7 +357,7 @@ describe('FilterSheetComponent', () => {
       controller,
       false,
       { ...MODEL, groups: [] },
-      MODEL.defaults,
+      START,
     );
     expect(controller.create.calls.mostRecent().args[0].cssClass).toBe(
       'bq-sheet',
@@ -399,7 +399,7 @@ describe('FilterSheetComponent', () => {
         data: {
           sort: 'own',
           reversed: false,
-          show: 'active',
+          only: [],
           picked: [],
           arrange: true,
         },
