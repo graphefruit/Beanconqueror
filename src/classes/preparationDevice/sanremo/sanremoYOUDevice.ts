@@ -1332,9 +1332,11 @@ export class SanremoYOUDevice extends PreparationDevice {
   }
 
   private isBrewing(): boolean {
-    return isSanremoBrewing(
-      this.sanremoShotData.groupStatus,
-      this.sanremoShotData.statusPhase,
+    const { groupStatus, statusPhase } = this.sanremoShotData;
+    // Before a status names the program, writes stay blocked as during a shot.
+    return (
+      !Number.isFinite(groupStatus) ||
+      isSanremoBrewing(groupStatus, statusPhase)
     );
   }
 
