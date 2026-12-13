@@ -44,5 +44,6 @@ describe('textField', () => {
     expect(textField({}, 'note')).toBe('');
     expect(textField({ note: null }, 'note')).toBe('');
     expect(textField({ note: { text: 'x' } }, 'note')).toBe('');
+    expect(textField({ grind_size: NaN }, 'grind_size')).toBe('');
   });
 });

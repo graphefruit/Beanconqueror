@@ -42,7 +42,7 @@ export function numberField(
  */
 export function textField(entry: Record<string, unknown>, key: string): string {
   const value = field(entry, key, '');
-  if (typeof value === 'number') {
+  if (typeof value === 'number' && Number.isFinite(value)) {
     return String(value);
   }
   return typeof value === 'string' ? value : '';
