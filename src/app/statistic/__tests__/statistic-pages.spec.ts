@@ -308,10 +308,7 @@ describe('statistic pages', () => {
       expect(bed.create).toHaveBeenCalledOnceWith(
         jasmine.objectContaining({
           component: StatisticCardSheetComponent,
-          componentProps: {
-            list: fixture.componentInstance,
-            key: 'mills.timeline',
-          },
+          componentProps: { page: 'mills', key: 'mills.timeline' },
         }),
       );
       expect(document.activeElement).toBe(
@@ -321,19 +318,11 @@ describe('statistic pages', () => {
   });
 
   describe('StatisticCardSheetComponent', () => {
-    it('shows a card on the page or not and moves it', async () => {
-      configureStatistics();
-      const list = {
-        rows: () => [
-          { key: 'a', name: 'Beans by Country', say: '', on: true },
-          { key: 'b', name: 'Beans by Roaster', say: '', on: false },
-        ],
-        switchCard: jasmine.createSpy('switchCard').and.resolveTo(),
-        move: jasmine.createSpy('move').and.resolveTo(),
-      };
+    it('shows a card on the page or not and moves it in the settings', async () => {
+      const bed = configureStatistics();
       const fixture = TestBed.createComponent(StatisticCardSheetComponent);
-      fixture.componentRef.setInput('list', list);
-      fixture.componentRef.setInput('key', 'b');
+      fixture.componentRef.setInput('page', 'beans');
+      fixture.componentRef.setInput('key', 'beans.roaster');
       await fixture.whenStable();
       const element = fixture.nativeElement as HTMLElement;
 
@@ -345,16 +334,45 @@ describe('statistic pages', () => {
       expect(
         element.querySelectorAll('#statistic-card-sheet-title .bq-word').length,
       ).toBe(3);
-      expect(texts(element, '.position')).toEqual(['Position 2 of 2']);
+      expect(texts(element, '.position')).toEqual(['Position 3 of 4']);
       element
         .querySelector('ion-toggle')
         ?.dispatchEvent(
-          new CustomEvent('ionChange', { detail: { checked: true } }),
+          new CustomEvent('ionChange', { detail: { checked: false } }),
         );
+      await fixture.whenStable();
       element.querySelector<HTMLElement>('.move-up')?.click();
+      await fixture.whenStable();
 
-      expect(list.switchCard).toHaveBeenCalledOnceWith('b', true);
-      expect(list.move).toHaveBeenCalledOnceWith({ from: 1, to: 0 });
+      expect(bed.change.calls.allArgs()).toEqual([
+        [
+          {
+            statistics: {
+              cards: {
+                'beans.country': { pos: 1, on: true },
+                'beans.processing': { pos: 2, on: true },
+                'beans.roaster': { pos: 3, on: false },
+                'beans.ratingByCountry': { pos: 4, on: true },
+              },
+            },
+          },
+        ],
+        [
+          {
+            statistics: {
+              cards: {
+                'beans.country': { pos: 1, on: true },
+                'beans.roaster': { pos: 2, on: false },
+                'beans.processing': { pos: 3, on: true },
+                'beans.ratingByCountry': { pos: 4, on: true },
+              },
+            },
+          },
+        ],
+      ]);
+      // It follows the card to its new place.
+      expect(texts(element, '.position')).toEqual(['Position 2 of 4']);
+      expect(element.querySelector('ion-toggle')?.checked).toBeFalse();
     });
   });
 

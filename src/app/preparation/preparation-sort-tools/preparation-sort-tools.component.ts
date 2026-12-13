@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   inject,
   input,
   linkedSignal,
@@ -17,6 +18,7 @@ import {
   IonReorderGroup,
   ItemReorderEventDetail,
   ModalController,
+  Platform,
 } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -53,17 +55,25 @@ export class PreparationSortToolsComponent {
 
   public static COMPONENT_ID: string = 'preparation-sort-tools';
 
-  // Set by the preparation helper through the modal's componentProps: the
-  // method of the edit form, whose tools are sorted in place. The form
-  // stores them with its "Save".
+  // Set through the modal's componentProps. The dialog leaves it as it is and
+  // closes with the tools in their new order.
   public readonly preparation = input.required<{
-    readonly tools: IPreparationTool[];
+    readonly tools: readonly IPreparationTool[];
   }>();
 
   /** The tools in the order shown. */
   public readonly tools = linkedSignal<readonly IPreparationTool[]>(() => [
     ...this.preparation().tools,
   ]);
+
+  public constructor() {
+    // Android's back closes the dialog above its own overlay handler, so the
+    // order goes back with it as with "Back".
+    const back = inject(Platform).backButton.subscribeWithPriority(101, () =>
+      this.dismiss(),
+    );
+    inject(DestroyRef).onDestroy(() => back.unsubscribe());
+  }
 
   public reorderTool(ev: CustomEvent<ItemReorderEventDetail>): void {
     this.moveTool(ev.detail);
@@ -73,14 +83,16 @@ export class PreparationSortToolsComponent {
 
   /** The same move as a drag, made with the buttons of an entry. */
   public moveTool({ from, to }: ReorderMove): void {
-    const tools = this.preparation().tools;
-    tools.splice(to, 0, tools.splice(from, 1)[0]);
-    this.tools.set([...tools]);
+    this.tools.update((shown) => {
+      const tools = [...shown];
+      tools.splice(to, 0, tools.splice(from, 1)[0]);
+      return tools;
+    });
   }
 
   public dismiss(): void {
     void this.modalController.dismiss(
-      undefined,
+      this.tools(),
       undefined,
       PreparationSortToolsComponent.COMPONENT_ID,
     );
