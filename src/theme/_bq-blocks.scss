@@ -602,15 +602,22 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // ── Sheet: ion-modal.bq-sheet (opened by data-backup.component.ts) ────────
-  // As high as its content, at most the screen; an ion-content inside sizes to
-  // its content because --height is auto.
+  // As high as its content, at most 90 % of the screen, so the page above
+  // stays in sight on a small phone; an ion-content inside sizes to its
+  // content because --height is auto. In dark mode a hairline marks its top
+  // edge against the dimmed page.
   ion-modal.bq-sheet {
     --height: auto;
-    --max-height: calc(100% - var(--bq-space-8));
+    --max-height: 90%;
     --background: var(--bq-surface-sheet);
 
     :is(ion-content, ion-toolbar) {
       --background: var(--bq-surface-sheet);
+    }
+
+    // A border, not an inset shadow: the head would paint over the shadow.
+    &::part(content) {
+      border-top: var(--bq-sheet-edge);
     }
   }
 
@@ -636,9 +643,9 @@ $bq-page: ':where(.bq-page):is(html *)';
     --max-height: 80%;
     --backdrop-opacity: var(--ion-backdrop-opacity);
 
-    // A sheet with the shared head keeps the 16 of a phone, not the
-    // edge and reading column of a tablet page.
-    .ion-page:has(> app-sheet-head) {
+    // A sheet keeps the 16 of a phone, not the edge and reading column of a
+    // tablet page, so its title and content start at the same edge.
+    .ion-page {
       --bq-gutter: var(--bq-space-4);
       --bq-content-inset: 0px;
     }
