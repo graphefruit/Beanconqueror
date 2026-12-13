@@ -176,11 +176,20 @@ export class Bean implements IBean {
   public initializeByObject(beanObj: IBean): void {
     // Shared beans imported before that import was fixed are stored with
     // fields set to undefined. They keep the defaults instead, else every
-    // list filter hides them. Only read so, nothing is written.
+    // list filter hides them. Older versions also stored text fields as a
+    // number or null; they are read as text so that sorting and searching
+    // work. Only read so, nothing is written.
+    const defaults = this as unknown as Record<string, unknown>;
     Object.assign(
       this,
       Object.fromEntries(
-        Object.entries(beanObj).filter(([, value]) => value !== undefined),
+        Object.entries(beanObj)
+          .filter(([, value]) => value !== undefined)
+          .map(([key, value]) =>
+            typeof defaults[key] === 'string' && typeof value !== 'string'
+              ? [key, value === null ? defaults[key] : String(value)]
+              : [key, value],
+          ),
       ),
     );
 

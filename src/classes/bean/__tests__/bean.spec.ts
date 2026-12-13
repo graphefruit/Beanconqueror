@@ -7,10 +7,12 @@ import { BinaryWriter } from '@bufbuild/protobuf/wire';
 import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { BeanProto } from '../../../generated/src/classes/bean/bean';
+import { IBean } from '../../../interfaces/bean/iBean';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIHelper } from '../../../services/uiHelper';
+import { beansByName } from '../../../stores/beans/bean-list-rules';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { Settings } from '../../settings/settings';
@@ -142,5 +144,52 @@ describe('Bean name of a custom roast', () => {
 
   it('is "-" for a named roast degree', () => {
     expect(bean('CITY_ROAST', 'Nordic').getCustomRoastName()).toBe('-');
+  });
+});
+
+describe('Bean stored by an older version with other value types', () => {
+  function legacyEntry(fields: Record<string, unknown>): IBean {
+    const stored = JSON.parse(JSON.stringify(new Bean())) as Record<
+      string,
+      unknown
+    >;
+    return { ...stored, ...fields } as unknown as IBean;
+  }
+
+  it('reads text fields stored as a number or null as text', () => {
+    const entry = legacyEntry({
+      name: 1910,
+      note: null,
+      aromatics: null,
+      cupping_points: 86,
+      url: null,
+      ean_article_number: null,
+    });
+    const bean = new Bean();
+
+    bean.initializeByObject(entry);
+
+    expect(bean.name).toBe('1910');
+    expect(bean.note).toBe('');
+    expect(bean.aromatics).toBe('');
+    expect(bean.cupping_points).toBe('86');
+    expect(bean.url).toBe('');
+    expect(bean.ean_article_number).toBe('');
+    expect(entry.cupping_points as unknown).toBe(86);
+    expect(entry.note as unknown).toBeNull();
+  });
+
+  it('sorts such beans by name', () => {
+    const entries = [
+      legacyEntry({ name: 'Kenia' }),
+      legacyEntry({ name: null }),
+      legacyEntry({ name: 1910 }),
+    ];
+
+    expect(beansByName(entries).map((bean) => bean.name)).toEqual([
+      '',
+      '1910',
+      'Kenia',
+    ]);
   });
 });
