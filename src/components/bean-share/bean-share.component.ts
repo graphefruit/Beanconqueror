@@ -28,7 +28,6 @@ import { ThemeService } from '../../services/theme/theme.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
-import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import {
   beanShareCard,
   beanSharePhotoSrc,
@@ -39,6 +38,7 @@ import { BeanUsage } from '../../stores/beans/bean-usage.store';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
+import { SettingsStore } from '../../stores/settings/settings.store';
 import { SHARE_IMAGE_WIDTH } from '../brew-share/brew-share.component';
 import {
   initialSharePalette,
@@ -75,7 +75,7 @@ import { HeaderComponent } from '../header/header.component';
 export class BeanShareComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly translate = inject(TranslateService);
-  private readonly settingsStorage = inject(UISettingsStorage);
+  private readonly settings = inject(SettingsStore).settings;
   private readonly shareService = inject(ShareService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiFileHelper = inject(UIFileHelper);
@@ -101,7 +101,7 @@ export class BeanShareComponent implements OnInit {
   protected readonly busy = signal(false);
 
   protected readonly card = computed(() => {
-    const settings = this.settingsStorage.getSettings();
+    const settings = this.settings();
     const language = this.translate.getCurrentLang() ?? 'en';
     return beanShareCard({
       bean: this.bean(),

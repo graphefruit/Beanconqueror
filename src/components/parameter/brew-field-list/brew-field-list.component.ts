@@ -27,8 +27,6 @@ import {
   brewFieldCardCount,
   BrewFieldRow,
   brewFieldRows,
-  brewFieldSheetChange,
-  BrewFieldSheetSection,
 } from '../../../stores/brews/brew-field-rows-rules';
 import {
   CARD_FIELD_MAX,
@@ -55,12 +53,6 @@ export interface ShownBrewField extends BrewFieldRow {
   readonly hint: string;
   /** The name of the row for screen readers: name and hint. */
   readonly say: string;
-}
-
-function isSheetSection(
-  section: BrewParameterSection,
-): section is BrewFieldSheetSection {
-  return section !== 'manage_parameters';
 }
 
 /** What the sheet of a field reads and changes through the list. */
@@ -196,22 +188,13 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     };
   }
 
-  /**
-   * Switches `key` of `section`, as the former tab of that set did; a switch
-   * of the sheet of a field changes what follows from it as well.
-   */
+  /** Switches `key` of `section`, as the former tab of that set did. */
   public async toggle(
     key: string,
     section: BrewParameterSection,
     value: boolean,
   ): Promise<void> {
-    const row = this.rows().find((each) => each.key === key);
-    await this.editor.change(
-      this.data(),
-      row && isSheetSection(section)
-        ? brewFieldSheetChange(row, section, value)
-        : { [section]: { [key]: value } },
-    );
+    await this.editor.change(this.data(), { [section]: { [key]: value } });
     this.done();
   }
 

@@ -25,7 +25,7 @@ import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UILog } from '../../../services/uiLog';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewShareComponent, SHARE_IMAGE_WIDTH } from '../brew-share.component';
 import { GRAPH_INK } from '../share-palettes';
 
@@ -69,12 +69,7 @@ describe('BrewShareComponent', () => {
       imports: [BrewShareComponent],
       providers: [
         provideTranslateService(),
-        {
-          provide: UISettingsStorage,
-          useValue: jasmine.createSpyObj('UISettingsStorage', {
-            getSettings: settings,
-          }),
-        },
+        { provide: SettingsStore, useValue: { settings: () => settings } },
         { provide: GraphHelperService, useValue: graphHelper },
         { provide: ShareService, useValue: shareService },
         { provide: UIAlert, useValue: uiAlert },
@@ -319,7 +314,7 @@ describe('BrewShareComponent', () => {
 
   it('draws the graph again only when a colour needs the other mode, sharing nothing meanwhile', async () => {
     const DARK = 'data:image/png;base64,DARK';
-    const pending: Array<(image: string) => void> = [];
+    const pending: ((image: string) => void)[] = [];
     graphHelper.brewGraphImage.and.callFake(
       () => new Promise((resolve) => pending.push(resolve)),
     );
@@ -367,7 +362,7 @@ describe('BrewShareComponent', () => {
   });
 
   it('keeps sharing locked while either the share or a new graph still runs', async () => {
-    const pending: Array<(image: string) => void> = [];
+    const pending: ((image: string) => void)[] = [];
     graphHelper.brewGraphImage.and.callFake(
       () => new Promise((resolve) => pending.push(resolve)),
     );

@@ -7,14 +7,15 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { provideTranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 
 import { Bean } from '../../../../classes/bean/bean';
+import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
 import { DatetimePopoverComponent } from '../../../../popover/datetime-popover/datetime-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { ScaleSwitch } from '../../../../services/scale-switch.service';
 import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
 import { roastTimeOfDay } from '../../../../stores/beans/bean-form-rules';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { BeanRoastInformationComponent } from '../bean-roast-information.component';
 
 describe('BeanRoastInformationComponent', () => {
@@ -23,8 +24,7 @@ describe('BeanRoastInformationComponent', () => {
   let bean: Bean;
   let element: HTMLElement;
   let onDevice: boolean;
-  let scale: { scale: object | undefined; weight: number };
-  let bleEvents: Subject<unknown>;
+  let scale: { weight: number };
   let picked: { data?: { displayingTime?: string } };
   let modalCreate: jasmine.Spy;
 
@@ -32,8 +32,7 @@ describe('BeanRoastInformationComponent', () => {
   beforeEach(() => {
     forBeans = jasmine.createSpy('forBeans');
     onDevice = false;
-    scale = { scale: undefined, weight: 0 };
-    bleEvents = new Subject();
+    scale = { weight: 0 };
     picked = {};
     modalCreate = jasmine.createSpy('create').and.callFake(() =>
       Promise.resolve({
@@ -60,8 +59,6 @@ describe('BeanRoastInformationComponent', () => {
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
-            attachOnEvent: () => bleEvents,
-            getScale: () => scale.scale,
             getScaleWeight: () => scale.weight,
           },
         },
@@ -171,9 +168,8 @@ describe('BeanRoastInformationComponent', () => {
       await open();
       expect(element.querySelectorAll('ion-button').length).toBe(0);
 
-      scale.scale = {};
+      TestBed.inject(DeviceState).setScale({} as BluetoothScale);
       scale.weight = 312.5;
-      bleEvents.next('CONNECTED_SCALE');
       await fixture.whenStable();
       const [green, roasted] = Array.from(
         element.querySelectorAll<HTMLElement>('ion-button'),
@@ -184,6 +180,25 @@ describe('BeanRoastInformationComponent', () => {
 
       expect(bean.bean_roast_information.green_bean_weight).toBe(312.5);
       expect(bean.weight).toBe(260);
+    });
+
+    it('hide on a device once the scale is disconnected', async () => {
+      onDevice = true;
+      const deviceState = TestBed.inject(DeviceState);
+      deviceState.setScale({} as BluetoothScale);
+      await open();
+      expect(element.querySelectorAll('ion-button').length).toBe(2);
+
+      deviceState.setScale(null);
+      await fixture.whenStable();
+
+      expect(element.querySelectorAll('ion-button').length).toBe(0);
+    });
+
+    it('always show in the browser, where no scale can connect', async () => {
+      await open();
+
+      expect(element.querySelectorAll('ion-button').length).toBe(2);
     });
   });
 

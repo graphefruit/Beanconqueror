@@ -1,5 +1,9 @@
 import { OrderBrewParameter } from '../../classes/parameter/orderBrewParameter';
-import { cardFieldCount, cardSwitch } from '../core/card-field-rules';
+import {
+  cardFieldCount,
+  CardSwitch,
+  cardSwitch,
+} from '../core/card-field-rules';
 import { brewCardParams } from './brew-card-rules';
 import {
   BrewOrderField,
@@ -33,7 +37,10 @@ export function brewOrderEntries(order: StoredBrewOrder): BrewOrderEntry[] {
 interface BrewParameterRowSpec {
   /** Texts below the label; the first one describes the switch. */
   readonly hints?: readonly string[];
-  /** Always on: `true`, or only for an espresso, whose brew quantity is fixed. */
+  /**
+   * Fixed in or out of the form: `true` always in, `'espresso'` out for an
+   * espresso, whose brew quantity is not its own.
+   */
   readonly fixed?: true | 'espresso';
 }
 
@@ -74,7 +81,10 @@ function brewParameterRows(
     });
 }
 
-/** The fields that can be preset and repeated: all but time and photos. */
+/**
+ * The fields that can be preset and repeated: all but the method, which the
+ * form is of and a repeat always keeps, and brew time and photos.
+ */
 const PRESET_ROWS: BrewParameterRows = {
   bean_type: { hints: ['BREW_PARAMETER_SEVERAL_BEANS_HINT'] },
   bean_weight_in: { hints: ['BEAN_WEIGHT_IN_PLACEHOLDER'] },
@@ -83,7 +93,6 @@ const PRESET_ROWS: BrewParameterRows = {
   grind_size: {},
   mill_timer: {},
   mill_speed: {},
-  method_of_preparation: { fixed: true },
   method_of_preparation_tool: { hints: ['PREPARATION_TOOLS_PLACEHOLDER'] },
   brew_temperature: {},
   water: { hints: ['WATER_PLACEHOLDER'] },
@@ -97,10 +106,7 @@ const PRESET_ROWS: BrewParameterRows = {
   coffee_blooming_time: {},
   coffee_type: {},
   coffee_concentration: {},
-  brew_quantity: {
-    hints: ['BREW_DATA_BREW_QUANTITY_TOOLTIP'],
-    fixed: 'espresso',
-  },
+  brew_quantity: { hints: ['BREW_DATA_BREW_QUANTITY_TOOLTIP'] },
   brew_beverage_quantity: {},
   tds: {},
   rating: {},
@@ -114,6 +120,7 @@ const PRESET_ROWS: BrewParameterRows = {
 const FIELD_LIST_ROWS: BrewParameterRows = {
   ...PRESET_ROWS,
   bean_type: { fixed: true },
+  method_of_preparation: { fixed: true },
   bean_weight_in: {
     hints: ['BEAN_WEIGHT_IN_PLACEHOLDER', 'BEAN_WEIGHT_IN_PLACEHOLDER_NO_BR'],
   },
@@ -143,8 +150,6 @@ export interface BrewFieldListSets {
 /** A switch of the sheet of a field. */
 export interface BrewFieldSwitch {
   readonly on: boolean;
-  /** Fixed, or off on a full card: shown, not changed. */
-  readonly locked: boolean;
 }
 
 /** A field as the one list of the fields of a method shows it. */
@@ -165,30 +170,27 @@ export interface BrewFieldRow {
   /** "Preset": only while presetting from the last brew is on. */
   readonly preset?: BrewFieldSwitch;
   /** "Show on the card": the values the user chooses, at most six. */
-  readonly card?: BrewFieldSwitch;
+  readonly card?: CardSwitch;
   /** Taken over when repeating a brew: only while that is on. */
   readonly repeat?: BrewFieldSwitch;
 }
 
-function fieldSwitch(
-  rows: BrewParameterRows,
+function presetSwitch(
   set: object,
   key: BrewOrderField,
-  espresso: boolean,
 ): BrewFieldSwitch | undefined {
-  const spec = rows[key];
-  return spec === undefined
+  return PRESET_ROWS[key] === undefined
     ? undefined
-    : {
-        on: switchedOn(set, key),
-        locked: spec.fixed === true || (spec.fixed === 'espresso' && espresso),
-      };
+    : { on: switchedOn(set, key) };
 }
 
 /** The note has a line of its own on the card, with no place of the six. */
 const OWN_CARD_LINE: readonly BrewOrderField[] = ['note'];
 
-/** How many values are on the card, of those the user chooses. */
+/**
+ * How many values are on the card, of those the user chooses; a field out of
+ * the form takes no place.
+ */
 export function brewFieldCardCount(
   sets: BrewFieldListSets,
   espresso: boolean,
@@ -196,7 +198,7 @@ export function brewFieldCardCount(
   return cardFieldCount(
     sets.visible_list_view_parameters,
     brewCardParams(espresso).filter(
-      (key) => !isBrewOrderField(key) || brewFieldListed(sets, key),
+      (key) => !isBrewOrderField(key) || brewFieldInForm(sets, key, espresso),
     ),
   );
 }
@@ -206,7 +208,7 @@ function cardFieldSwitch(
   key: BrewOrderField,
   espresso: boolean,
   count: number,
-): BrewFieldSwitch | undefined {
+): CardSwitch | undefined {
   const on = switchedOn(sets.visible_list_view_parameters, key);
   if (OWN_CARD_LINE.includes(key)) {
     return { on, locked: false };
@@ -221,6 +223,8 @@ function cardFieldSwitch(
  * switches (form, preset, card, repeat) store for it, as one list. A field that
  * is not listed (`brewFieldListed`) is left out. The `template` repeats with
  * its fields whenever a method has none of its own: it has no switch for it.
+ * A field out of the form is not preset, shown or repeated, so it offers none
+ * of these switches; what they store stays for when it is on again.
  */
 export function brewFieldRows(
   sets: BrewFieldListSets,
@@ -236,7 +240,9 @@ export function brewFieldRows(
     .filter(({ key }) => brewFieldListed(sets, key))
     .map(({ key, label, alias, disabled }) => {
       const inForm = brewFieldInForm(sets, key, espresso);
-      const card = cardFieldSwitch(sets, key, espresso, onCard);
+      const card = inForm
+        ? cardFieldSwitch(sets, key, espresso, onCard)
+        : undefined;
       return {
         key,
         label,
@@ -253,53 +259,15 @@ export function brewFieldRows(
         formLocked: disabled && !inForm,
         prefilled: inForm && brewFieldPrefilled(sets, key),
         onCard: card?.on ?? false,
-        preset: presetting
-          ? fieldSwitch(
-              PRESET_ROWS,
-              sets.default_last_coffee_parameters,
-              key,
-              espresso,
-            )
-          : undefined,
+        preset:
+          inForm && presetting
+            ? presetSwitch(sets.default_last_coffee_parameters, key)
+            : undefined,
         card,
-        repeat: repeating
-          ? fieldSwitch(
-              PRESET_ROWS,
-              sets.repeat_coffee_parameters,
-              key,
-              espresso,
-            )
-          : undefined,
+        repeat:
+          inForm && repeating
+            ? presetSwitch(sets.repeat_coffee_parameters, key)
+            : undefined,
       };
     });
-}
-
-/** The sets the sheet of a field switches. */
-export type BrewFieldSheetSection =
-  | 'default_last_coffee_parameters'
-  | 'visible_list_view_parameters'
-  | 'repeat_coffee_parameters';
-
-/** What a switch of the sheet stores, as one change of the sets. */
-export type BrewFieldSheetChange = Partial<
-  Record<BrewFieldSheetSection | 'manage_parameters', Record<string, boolean>>
->;
-
-/**
- * The change a switch of the sheet of `row` makes: presetting a field that
- * is not in the form puts it in the form as well, as there is nothing to
- * preset otherwise.
- */
-export function brewFieldSheetChange(
-  row: BrewFieldRow,
-  section: BrewFieldSheetSection,
-  value: boolean,
-): BrewFieldSheetChange {
-  const change: BrewFieldSheetChange = { [section]: { [row.key]: value } };
-  return section === 'default_last_coffee_parameters' &&
-    value &&
-    !row.inForm &&
-    !row.formLocked
-    ? { ...change, manage_parameters: { [row.key]: true } }
-    : change;
 }

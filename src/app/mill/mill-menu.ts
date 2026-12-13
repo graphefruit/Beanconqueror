@@ -30,19 +30,19 @@ import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIToast } from '../../services/uiToast';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
+import { canMerge } from '../../stores/core/archive-rules';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteChoice } from '../../stores/delete-flow';
+import { EquipmentRef } from '../../stores/equipment-action-runner';
 import { burrUses } from '../../stores/mills/burr-rules';
 import { mergedInto, splitSource } from '../../stores/mills/merge-rules';
 import { millMenu } from '../../stores/mills/mill-action-rules';
-import {
-  MillActionRunner,
-  MillRef,
-} from '../../stores/mills/mill-action-runner';
+import { MillActionRunner } from '../../stores/mills/mill-action-runner';
 import { millLists } from '../../stores/mills/mill-rules';
 import { MillStore } from '../../stores/mills/mill.store';
+import { runCommonAction } from '../equipment/common-action';
 import { openChoice } from '../settings/group/open-choice';
 import { MillMergeComponent } from './mill-merge/mill-merge.component';
 
@@ -78,18 +78,6 @@ export class MillMenu {
       reorderThreeOutline,
       trashOutline,
     });
-  }
-
-  /** Whether grinders can be merged: two current ones are there. */
-  public canMerge(): boolean {
-    const hidden = this.runner.hidden();
-    return (
-      millLists(
-        this.millStore
-          .entries()
-          .filter((mill) => !hidden.has(mill.config.uuid)),
-      ).open.length >= 2
-    );
   }
 
   /**
@@ -142,7 +130,7 @@ export class MillMenu {
       mill.finished === true && !!mergedInto(mills, mill.config.uuid);
     const groups = millMenu(mill, {
       brews,
-      merge: this.canMerge(),
+      merge: canMerge(mills, this.runner.hidden(), millLists),
       merged,
       split: splitSource(mill, mills).candidates.length > 0,
       inDetail,
@@ -170,21 +158,16 @@ export class MillMenu {
     gone: () => void,
     merged: (uuid: string) => void = () => undefined,
   ): Promise<void> {
-    const ref: MillRef = { uuid: mill.config.uuid, name: mill.name };
+    const ref: EquipmentRef = { uuid: mill.config.uuid, name: mill.name };
+    const common = await runCommonAction(this.runner, ref, role, {
+      showBrews: () => this.uiBrewHelper.showAssociatedBrews(ref.uuid, 'mill'),
+      askDelete: (count) => this.askDelete(count, mill.finished),
+      gone,
+    });
+    if (common) {
+      return;
+    }
     switch (role as MILL_ACTION | undefined) {
-      case MILL_ACTION.SHOW_BREWS:
-        await this.uiBrewHelper.showAssociatedBrews(ref.uuid, 'mill');
-        break;
-      case MILL_ACTION.ARCHIVE:
-        if (await this.runner.archive(ref)) {
-          gone();
-        }
-        break;
-      case MILL_ACTION.UNARCHIVE:
-        if (await this.runner.unarchive(ref)) {
-          gone();
-        }
-        break;
       case MILL_ACTION.MERGE: {
         const target = await this.merge(ref.uuid);
         if (target) {
@@ -197,19 +180,6 @@ export class MillMenu {
           gone();
         }
         break;
-      case MILL_ACTION.DELETE: {
-        // The card is hidden as soon as Undo is offered, and the focus moves
-        // on then, not once the deletion is done.
-        const result = await this.runner.delete(
-          ref,
-          (count) => this.askDelete(count, mill.finished),
-          gone,
-        );
-        if (result === 'archived') {
-          gone();
-        }
-        break;
-      }
       default:
         break;
     }

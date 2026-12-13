@@ -34,3 +34,16 @@ export function numberField(
       : value;
   return typeof number === 'number' && Number.isFinite(number) ? number : 0;
 }
+
+/**
+ * A text field of a stored entry as text. Older data and imports keep some
+ * texts as a number (a grind size 15) or null; text methods throw on those.
+ * A number becomes its text; anything else that is no text is empty.
+ */
+export function textField(entry: Record<string, unknown>, key: string): string {
+  const value = field(entry, key, '');
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
+  return typeof value === 'string' ? value : '';
+}

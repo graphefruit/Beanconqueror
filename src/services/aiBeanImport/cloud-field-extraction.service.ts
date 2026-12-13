@@ -1,6 +1,6 @@
 import { inject, Service } from '@angular/core';
 
-import { Bean } from '../../classes/bean/bean';
+import { Bean, createEmptyBeanInformation } from '../../classes/bean/bean';
 import { textSummary } from '../../classes/log/logSummary';
 import {
   buildCloudExtractionPrompt,
@@ -13,10 +13,7 @@ import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { UIAnalytics } from '../uiAnalytics';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
-import {
-  constructBeanFromExtractedData,
-  createEmptyBeanInformation,
-} from './bean-construction.service';
+import { constructBeanFromExtractedData } from './bean-construction.service';
 import {
   OriginFieldsResult,
   TopLevelFieldsResult,

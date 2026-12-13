@@ -18,8 +18,8 @@ import { ThemeService } from '../../../services/theme/theme.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UILog } from '../../../services/uiLog';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { BeanUsage } from '../../../stores/beans/bean-usage.store';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { SHARE_IMAGE_WIDTH } from '../../brew-share/brew-share.component';
 import { BeanShareComponent } from '../bean-share.component';
 
@@ -67,12 +67,7 @@ describe('BeanShareComponent', () => {
       imports: [BeanShareComponent],
       providers: [
         provideTranslateService(),
-        {
-          provide: UISettingsStorage,
-          useValue: jasmine.createSpyObj('UISettingsStorage', {
-            getSettings: settings,
-          }),
-        },
+        { provide: SettingsStore, useValue: { settings: () => settings } },
         { provide: ShareService, useValue: shareService },
         { provide: UIAlert, useValue: uiAlert },
         { provide: ModalController, useValue: modalController },

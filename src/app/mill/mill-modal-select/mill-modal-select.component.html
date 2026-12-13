@@ -42,8 +42,8 @@
             <ion-checkbox
               justify="start"
               label-placement="end"
-              [ngModel]="multipleSelection()[choice.mill.config.uuid]"
-              (ngModelChange)="tick(choice.mill.config.uuid, $event)"
+              [checked]="multipleSelection()[choice.mill.config.uuid] === true"
+              (ionChange)="tick(choice.mill.config.uuid, $event.detail.checked)"
             >
               <ng-container [ngTemplateOutlet]="millInformationCard" [ngTemplateOutletContext]="{ choice }" />
             </ion-checkbox>

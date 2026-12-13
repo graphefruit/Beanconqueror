@@ -8,18 +8,9 @@ import { DeleteChoice, UndoableDeletion } from '../delete-flow';
 import {
   EquipmentActionRunner,
   EquipmentRef,
+  MergeResult,
 } from '../equipment-action-runner';
 import { MergePick, MillCommands } from './mill-commands';
-
-/** A grinder as the actions name it. */
-export type MillRef = EquipmentRef;
-
-/**
- * How merging ended. On `backup` nothing was changed; on `failed` no brew
- * was lost, but they may be with the main grinder already: merging again
- * finishes it.
- */
-export type MergeResult = 'merged' | 'backup' | 'failed';
 
 /**
  * Archiving, restoring and deleting a grinder from its card, each with Undo
@@ -50,7 +41,7 @@ export class MillActionRunner extends EquipmentActionRunner {
    * lists, while Undo is offered.
    */
   public delete(
-    mill: MillRef,
+    mill: EquipmentRef,
     ask: (brews: number) => Promise<DeleteChoice>,
     hidden: () => void = () => undefined,
   ): Promise<UndoableDeletion> {
@@ -67,24 +58,23 @@ export class MillActionRunner extends EquipmentActionRunner {
    * filters name the target. Resolves `backup` when the backup failed: then
    * nothing is written.
    */
-  public async merge(
+  public merge(
     target: string,
     picks: readonly MergePick[],
     baseName: string,
   ): Promise<MergeResult> {
-    if (!(await this.backup.backupBeforeChange())) {
-      return 'backup';
-    }
-    const merged = await this.commands.merge(target, picks, baseName);
-    if (merged === 'unchanged') {
-      return 'failed';
-    }
-    // The brews are with the target now, also when the picks stay current.
-    await this.settings.mergeMillFilters(
-      new Set(picks.map((pick) => pick.uuid)),
-      target,
-    );
-    return merged === 'merged' ? 'merged' : 'failed';
+    return this.mergeAfterBackup(async () => {
+      const merged = await this.commands.merge(target, picks, baseName);
+      if (merged === 'unchanged') {
+        return false;
+      }
+      // The brews are with the target now, also when the picks stay current.
+      await this.settings.mergeMillFilters(
+        new Set(picks.map((pick) => pick.uuid)),
+        target,
+      );
+      return merged === 'merged';
+    });
   }
 
   /**

@@ -87,3 +87,23 @@ describe('Mill', () => {
     expect(JSON.parse(JSON.stringify(mill))).toEqual(stored);
   });
 });
+
+describe('Mill stored by older versions with null or numbers for text', () => {
+  it('reads them as text, null as the empty default, and keeps the entry', () => {
+    const stored = {
+      ...JSON.parse(JSON.stringify(new Mill())),
+      name: 1905,
+      note: null,
+      has_timer: false,
+    };
+    const mill = new Mill();
+
+    mill.initializeByObject(stored as IMill);
+
+    expect(mill.name).toBe('1905');
+    expect(mill.note).toBe('');
+    expect(mill.has_timer).toBeFalse();
+    expect(stored.name).toBe(1905);
+    expect(stored.note).toBeNull();
+  });
+});

@@ -247,3 +247,23 @@ describe('Preparation method', () => {
     });
   });
 });
+
+describe('Preparation stored by older versions with null or numbers for text', () => {
+  it('reads them as text, null as the empty default, and keeps the entry', () => {
+    const stored = {
+      ...JSON.parse(JSON.stringify(new Preparation())),
+      name: 60,
+      note: null,
+      finished: true,
+    };
+    const preparation = new Preparation();
+
+    preparation.initializeByObject(stored as IPreparation);
+
+    expect(preparation.name).toBe('60');
+    expect(preparation.note).toBe('');
+    expect(preparation.finished).toBeTrue();
+    expect(stored.name).toBe(60);
+    expect(stored.note).toBeNull();
+  });
+});

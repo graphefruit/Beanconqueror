@@ -27,7 +27,6 @@ import {
   IonHeader,
   IonIcon,
   IonInput,
-  IonModalToken,
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
@@ -44,7 +43,6 @@ import {
   isBlank,
   RequiredFields,
 } from '../../../services/a11y/required-fields.service';
-import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -58,6 +56,10 @@ import {
   vesselText,
 } from '../../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
+import {
+  injectEquipmentForm,
+  openFormModal,
+} from '../../equipment/equipment-form';
 import { whenShown } from '../../settings/group/focus-setting';
 import { VesselWording } from '../vessel-wording';
 
@@ -279,8 +281,6 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
 })
 export class VesselFormComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  // Not `modal`: Ionic reserves that name on the component of a modal.
-  private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly words = inject(VesselWording);
   private readonly usage = inject(BrewUsageStore);
   private readonly requiredFields = inject(RequiredFields);
@@ -301,13 +301,11 @@ export class VesselFormComponent {
     modalController: ModalController,
     props: { vessel?: DeepReadonly<IVessel> },
   ): Promise<VesselFormDone | undefined> {
-    const modal = await modalController.create({
-      component: VesselFormComponent,
-      id: VesselFormComponent.COMPONENT_ID,
-      componentProps: props,
-    });
-    await modal.present();
-    const { data, role } = await modal.onWillDismiss<string>();
+    const { data, role } = await openFormModal<string>(
+      modalController,
+      VesselFormComponent,
+      props,
+    );
     return (role === 'saved' || role === 'picked') && data !== undefined
       ? { uuid: data, picked: role === 'picked' }
       : undefined;
@@ -330,8 +328,6 @@ export class VesselFormComponent {
     }),
   );
 
-  /** Beside the list, below the title of the page. */
-  protected readonly headingLevel = this.hostModal ? 1 : 2;
   protected readonly title = computed(() =>
     this.vessel() ? 'VESSEL.FORM_EDIT' : 'VESSEL.FORM_NEW',
   );
@@ -394,12 +390,13 @@ export class VesselFormComponent {
       : '';
   });
 
-  private readonly guard = injectDiscardGuard({
+  private readonly equipment = injectEquipmentForm({
     question: 'VESSEL.FORM_DISCARD_CONFIRM',
-    changed: () =>
-      JSON.stringify(this.draft()) !== JSON.stringify(this.initialDraft()),
-    close: () => this.leave(false),
+    initial: () => this.initialDraft(),
+    current: () => this.draft(),
+    closed: this.closed,
   });
+  protected readonly headingLevel = this.equipment.headingLevel;
 
   public constructor() {
     addIcons({ closeOutline });
@@ -426,7 +423,7 @@ export class VesselFormComponent {
         this.host.nativeElement.querySelector<HTMLElement>(
           '#vessel-form-title',
         );
-      if (!this.hostModal && title) {
+      if (!this.equipment.hostModal && title) {
         void whenShown(title).then(() => title.focus());
       }
     });
@@ -434,12 +431,12 @@ export class VesselFormComponent {
 
   /** "×", Android back and Escape: asks first when something changed. */
   public close(): Promise<void> {
-    return this.guard.confirmDismiss();
+    return this.equipment.guard.confirmDismiss();
   }
 
   /** Beside the list: whether another vessel may replace the form. */
   public confirmLeave(): Promise<boolean> {
-    return this.guard.confirmLeave();
+    return this.equipment.guard.confirmLeave();
   }
 
   /** Takes the weight on the scale as the empty weight. */
@@ -482,13 +479,13 @@ export class VesselFormComponent {
     void this.uiToast.showInfoToast(
       stored ? 'VESSEL.TOAST_EDITED' : 'VESSEL.TOAST_ADDED',
     );
-    await this.leave(true, uuid);
+    await this.equipment.leave(true, uuid);
   }
 
   /** "Choose": the vessel already in the list instead of this one. */
   protected async pick(uuid: string): Promise<void> {
     this.picked.emit(uuid);
-    await this.hostModal?.dismiss(uuid, 'picked');
+    await this.equipment.hostModal?.dismiss(uuid, 'picked');
   }
 
   /** The weight is no clear number: its error shows, the field takes the focus. */
@@ -502,11 +499,6 @@ export class VesselFormComponent {
     field?.querySelector('.error-text')?.removeAttribute('role');
     void field?.setFocus?.();
     this.announcer.announce(this.words.t('VESSEL.WEIGHT_INVALID'));
-  }
-
-  private async leave(saved: boolean, uuid?: string): Promise<void> {
-    this.closed.emit(saved);
-    await this.hostModal?.dismiss(uuid, saved ? 'saved' : 'closed');
   }
 }
 
