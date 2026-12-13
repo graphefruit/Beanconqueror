@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import {
   IonBackButton,
@@ -15,7 +7,6 @@ import {
   IonHeader,
   IonIcon,
   ModalController,
-  NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { ellipsisHorizontal, pencilOutline } from 'ionicons/icons';
@@ -23,8 +14,10 @@ import { ellipsisHorizontal, pencilOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
-import { VESSEL_ACTION } from '../../../enums/vessel/vesselActions';
+import { IVessel } from '../../../interfaces/vessel/iVessel';
+import { DeepReadonly } from '../../../stores/core/read-only';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
+import { EquipmentDetailPage } from '../../equipment/equipment-detail-page';
 import { VesselFormComponent } from '../vessel-form/vessel-form.component';
 import { VesselMenu, VESSELS_ROUTE } from '../vessel-menu';
 import { VesselDetailComponent } from './vessel-detail.component';
@@ -95,30 +88,19 @@ import { VesselDetailComponent } from './vessel-detail.component';
     </ion-content>
   `,
 })
-export class VesselDetailPage {
-  private readonly vesselStore = inject(VesselStore);
+export class VesselDetailPage extends EquipmentDetailPage<
+  DeepReadonly<IVessel>
+> {
   private readonly modalController = inject(ModalController);
   private readonly menu = inject(VesselMenu);
-  private readonly navController = inject(NavController);
-  private readonly uuid =
-    inject(ActivatedRoute).snapshot.paramMap.get('uuid') ?? undefined;
 
-  protected readonly menuOpen = signal(false);
-  protected readonly vessel = computed(() =>
-    this.vesselStore.entries().find((entry) => entry.config.uuid === this.uuid),
-  );
-  private shown = false;
+  protected readonly entries = inject(VesselStore).entries;
+  protected readonly listRoute = VESSELS_ROUTE;
+  protected readonly vessel = this.entry;
 
   public constructor() {
+    super();
     addIcons({ ellipsisHorizontal, pencilOutline });
-    // Deleted, here or on another device: nothing is left to show.
-    effect(() => {
-      if (this.vessel()) {
-        this.shown = true;
-      } else if (this.shown) {
-        void this.leave();
-      }
-    });
   }
 
   protected async edit(): Promise<void> {
@@ -132,23 +114,16 @@ export class VesselDetailPage {
     }
   }
 
-  protected async more(): Promise<void> {
-    const vessel = this.vessel();
-    if (!vessel) {
-      return;
-    }
-    this.menuOpen.set(true);
-    const role = await this.menu.pick(vessel, true);
-    this.menuOpen.set(false);
-    if (role === (VESSEL_ACTION.EDIT as string)) {
-      await this.edit();
-      return;
-    }
-    await this.menu.run(vessel, role, () => void this.leave());
+  protected pick(vessel: DeepReadonly<IVessel>): Promise<string | undefined> {
+    return this.menu.pick(vessel, true);
   }
 
-  protected async leave(): Promise<void> {
-    await this.navController.navigateBack('/home/profile/vessels');
+  protected run(
+    vessel: DeepReadonly<IVessel>,
+    role: string | undefined,
+    gone: () => void,
+  ): Promise<void> {
+    return this.menu.run(vessel, role, gone);
   }
 }
 

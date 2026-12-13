@@ -4,7 +4,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   ElementRef,
   inject,
   Injector,
@@ -30,7 +29,6 @@ import {
   IonHeader,
   IonIcon,
   IonInput,
-  IonModalToken,
   IonSearchbar,
   IonTextarea,
   IonToolbar,
@@ -59,7 +57,6 @@ import {
   isBlank,
   RequiredFields,
 } from '../../../../services/a11y/required-fields.service';
-import { injectDiscardGuard } from '../../../../services/discardGuard/discard-guard';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIImage } from '../../../../services/uiImage';
@@ -96,6 +93,10 @@ import {
   WaterPreset,
 } from '../../../../stores/waters/water-presets';
 import { waterPicture } from '../../../../stores/waters/water-rules';
+import {
+  injectEquipmentForm,
+  openFormModal,
+} from '../../../equipment/equipment-form';
 import { focusControl, whenShown } from '../../../settings/group/focus-setting';
 import { openChoice } from '../../../settings/group/open-choice';
 import { WaterWording } from '../water-wording';
@@ -246,8 +247,6 @@ export class WaterFormComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  // Not `modal`: Ionic reserves that name on the component of a modal.
-  private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly words = inject(WaterWording);
   private readonly requiredFields = inject(RequiredFields);
   private readonly waterCommands = inject(WaterCommands);
@@ -270,13 +269,7 @@ export class WaterFormComponent implements OnInit {
       copyOf?: DeepReadonly<IWater>;
     },
   ): Promise<void> {
-    const modal = await modalController.create({
-      component: WaterFormComponent,
-      id: WaterFormComponent.COMPONENT_ID,
-      componentProps: props,
-    });
-    await modal.present();
-    await modal.onWillDismiss();
+    await openFormModal(modalController, WaterFormComponent, props);
   }
 
   /** The water to edit; none for a new one. */
@@ -286,8 +279,6 @@ export class WaterFormComponent implements OnInit {
   /** The form is done, `true` when it saved. */
   public readonly closed = output<boolean>();
 
-  /** Beside the list, below the title of the page. */
-  protected readonly headingLevel = this.hostModal ? 1 : 2;
   protected readonly mode = computed<'new' | 'edit' | 'copy'>(() =>
     this.water() ? 'edit' : this.copyOf() ? 'copy' : 'new',
   );
@@ -344,14 +335,20 @@ export class WaterFormComponent implements OnInit {
     return entry;
   });
 
-  private readonly guard = injectDiscardGuard({
+  private readonly equipment = injectEquipmentForm({
     question: 'WATER_FORM_DISCARD_CONFIRM',
-    changed: () =>
-      JSON.stringify(this.draft()) !== JSON.stringify(this.initialDraft()) ||
-      JSON.stringify(this.photos().attachments) !==
-        JSON.stringify(this.water()?.attachments ?? []),
-    close: () => this.leave(false),
+    initial: () => ({
+      draft: this.initialDraft(),
+      photos: this.water()?.attachments ?? [],
+    }),
+    current: () => ({
+      draft: this.draft(),
+      photos: this.photos().attachments,
+    }),
+    closed: this.closed,
+    photos: () => this.photos(),
   });
+  protected readonly headingLevel = this.equipment.headingLevel;
 
   protected readonly title = computed(() =>
     this.mode() === 'edit' ? 'WATER_FORM_EDIT' : 'WATER_FORM_NEW',
@@ -520,18 +517,11 @@ export class WaterFormComponent implements OnInit {
       informationCircleOutline,
       waterOutline,
     });
-    // Only when the form goes away or takes another water: beside the list
-    // it stays on a tab change even after "discard", and may still be saved.
-    // A saved photo is kept, as a stored entry refers to it.
-    effect((onCleanup) => {
-      const photos = this.photos();
-      onCleanup(() => void this.uiImage.deleteAddedPhotos(photos));
-    });
     // In a modal, Ionic moves the focus to the modal once it is presented;
     // beside the list nothing does, so the form that took the place of the
     // detail is read from its title.
     afterNextRender(() => {
-      if (!this.hostModal) {
+      if (!this.equipment.hostModal) {
         void this.focusTitle();
       }
     });
@@ -555,12 +545,12 @@ export class WaterFormComponent implements OnInit {
 
   /** "×", Android back and Escape: asks first when something changed. */
   public close(): Promise<void> {
-    return this.guard.confirmDismiss();
+    return this.equipment.guard.confirmDismiss();
   }
 
   /** Beside the list: whether another water may replace the form. */
   public confirmLeave(): Promise<boolean> {
-    return this.guard.confirmLeave();
+    return this.equipment.guard.confirmLeave();
   }
 
   protected search(event: CustomEvent<{ value?: string | null }>): void {
@@ -694,7 +684,7 @@ export class WaterFormComponent implements OnInit {
       );
       void this.uiToast.showInfoToast('TOAST_WATER_ADDED_SUCCESSFULLY');
     }
-    await this.leave(true);
+    await this.equipment.leave(true);
   }
 
   /** A new water: the profile or the copied water, with the form's fields. */
@@ -707,10 +697,5 @@ export class WaterFormComponent implements OnInit {
       Object.assign(water, values);
     }
     return Object.assign(water, fields, { attachments, finished: false });
-  }
-
-  private async leave(saved: boolean): Promise<void> {
-    this.closed.emit(saved);
-    await this.hostModal?.dismiss(undefined, saved ? 'saved' : 'closed');
   }
 }

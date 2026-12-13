@@ -25,7 +25,6 @@ import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { UIVesselStorage } from '../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import {
   beanPartsOfBrew,
@@ -61,6 +60,10 @@ export class BrewInstanceHelper {
   public static beans: any = {};
   public static waters: any = {};
   public static vessels: Record<string, Vessel | undefined> = {};
+
+  /** Reads a stored vessel; the app start sets it with `provideVesselLookup`. */
+  public static readVessel: (uuid: string) => IVessel | undefined = () =>
+    undefined;
 
   public static setEntryAmountBackToZero() {
     this.preparations = {};
@@ -365,8 +368,7 @@ export class Brew implements IBrew {
       return undefined;
     }
     if (!Object.hasOwn(BrewInstanceHelper.vessels, uuid)) {
-      const stored = UIVesselStorage.getInstance()?.getByUUID(uuid) as
-        IVessel | undefined;
+      const stored = BrewInstanceHelper.readVessel(uuid);
       let vessel: Vessel | undefined;
       if (stored) {
         vessel = new Vessel();

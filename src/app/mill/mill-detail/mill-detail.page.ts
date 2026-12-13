@@ -1,13 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
-  effect,
   inject,
   input,
-  signal,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 
 import {
   IonBackButton,
@@ -17,7 +13,6 @@ import {
   IonIcon,
   IonModalToken,
   ModalController,
-  NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -30,9 +25,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
 import MILL_TRACKING from '../../../data/tracking/millTracking';
-import { MILL_ACTION } from '../../../enums/mills/millActions';
-import { UIAnalytics } from '../../../services/uiAnalytics';
+import { IMill } from '../../../interfaces/mill/iMill';
+import { DeepReadonly } from '../../../stores/core/read-only';
 import { MillStore } from '../../../stores/mills/mill.store';
+import { EquipmentDetailPage } from '../../equipment/equipment-detail-page';
 import {
   MillFormComponent,
   MillFormFocus,
@@ -124,13 +120,9 @@ import { MillDetailComponent } from './mill-detail.component';
     </ion-content>
   `,
 })
-export class MillDetailPage {
-  private readonly millStore = inject(MillStore);
+export class MillDetailPage extends EquipmentDetailPage<DeepReadonly<IMill>> {
   private readonly modalController = inject(ModalController);
-  private readonly uiAnalytics = inject(UIAnalytics);
   private readonly menu = inject(MillMenu);
-  private readonly navController = inject(NavController);
-  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly modal = inject(IonModalToken, { optional: true });
 
   public static readonly COMPONENT_ID = 'mill-detail';
@@ -138,33 +130,19 @@ export class MillDetailPage {
   /** The grinder shown; a page takes it from its route. */
   public readonly uuid = input<string | undefined>(undefined);
 
+  protected readonly entries = inject(MillStore).entries;
+  protected readonly listRoute = '/home/profile/mills';
+  protected override readonly tracking = MILL_TRACKING;
   protected readonly inModal = !!this.modal;
-  protected readonly menuOpen = signal(false);
-  private readonly routeUuid =
-    this.route?.snapshot.paramMap.get('uuid') ?? undefined;
-  protected readonly mill = computed(() => {
-    const uuid = this.uuid() ?? this.routeUuid;
-    return this.millStore.entries().find((entry) => entry.config.uuid === uuid);
-  });
-  private shown = false;
+  protected readonly mill = this.entry;
 
   public constructor() {
+    super();
     addIcons({ closeOutline, ellipsisHorizontal, pencilOutline });
-    // Deleted, here or on another device: nothing is left to show.
-    effect(() => {
-      if (this.mill()) {
-        this.shown = true;
-      } else if (this.shown) {
-        void this.leave();
-      }
-    });
   }
 
-  public ionViewWillEnter(): void {
-    this.uiAnalytics.trackEvent(
-      MILL_TRACKING.TITLE,
-      MILL_TRACKING.ACTIONS.DETAIL,
-    );
+  protected override shownUuid(): string | undefined {
+    return this.uuid() ?? super.shownUuid();
   }
 
   protected async edit(focus?: MillFormFocus): Promise<void> {
@@ -177,39 +155,28 @@ export class MillDetailPage {
     }
   }
 
-  protected async more(): Promise<void> {
-    const mill = this.mill();
-    if (!mill) {
-      return;
-    }
-    this.menuOpen.set(true);
-    const role = await this.menu.pick(mill, true);
-    this.menuOpen.set(false);
-    if (role === (MILL_ACTION.EDIT as string)) {
-      await this.edit();
-      return;
-    }
-    await this.menu.run(
-      mill,
-      role,
-      () => void this.leave(),
-      (target) => {
-        // A page of the main grinder, unless it is the one shown.
-        if (!this.modal && target !== mill.config.uuid) {
-          void this.navController.navigateForward([
-            '/home/profile/mills',
-            target,
-          ]);
-        }
-      },
-    );
+  protected pick(mill: DeepReadonly<IMill>): Promise<string | undefined> {
+    return this.menu.pick(mill, true);
   }
 
-  protected async leave(): Promise<void> {
+  protected run(
+    mill: DeepReadonly<IMill>,
+    role: string | undefined,
+    gone: () => void,
+  ): Promise<void> {
+    return this.menu.run(mill, role, gone, (target) => {
+      // A page of the main grinder, unless it is the one shown.
+      if (!this.modal && target !== mill.config.uuid) {
+        void this.navController.navigateForward([this.listRoute, target]);
+      }
+    });
+  }
+
+  protected override async leave(): Promise<void> {
     if (this.modal) {
       await this.modal.dismiss(undefined, 'closed');
     } else {
-      await this.navController.navigateBack('/home/profile/mills');
+      await super.leave();
     }
   }
 }

@@ -4,7 +4,6 @@ import {
   computed,
   inject,
   input,
-  linkedSignal,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -42,6 +41,7 @@ import {
   toolsMatching,
 } from '../../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { selectionState, selectResult } from '../../equipment/selection-state';
 
 @Component({
   selector: 'preparation-tool-modal-select',
@@ -90,14 +90,10 @@ export class PreparationToolModalSelectComponent {
   public readonly segment = signal<'open' | 'archive'>('open');
   public readonly openSearch = signal('');
   public readonly archiveSearch = signal('');
-  /** The ticked tools by uuid, when several can be chosen. */
-  public readonly multipleSelection = linkedSignal<Record<string, boolean>>(
-    () => Object.fromEntries(this.selectedValues().map((uuid) => [uuid, true])),
-  );
-  /** The chosen tool, when one can be chosen. */
-  public readonly radioSelection = linkedSignal<string | undefined>(
-    () => this.selectedValues()[0],
-  );
+  private readonly selection = selectionState(() => this.selectedValues());
+  public readonly multipleSelection = this.selection.multipleSelection;
+  public readonly radioSelection = this.selection.radioSelection;
+  public readonly tick = this.selection.tick;
 
   /** The stored methods asked for; one no longer stored is left out. */
   public readonly preparations = computed(() => {
@@ -122,20 +118,12 @@ export class PreparationToolModalSelectComponent {
     addIcons({ eyeOffOutline });
   }
 
-  public tick(uuid: string, ticked: boolean): void {
-    this.multipleSelection.update((selection) => ({
-      ...selection,
-      [uuid]: ticked,
-    }));
-  }
-
   /** In the order of the tools, never in the order of the taps. */
   public choose(): void {
     const all = this.tools().all;
     let chosen: typeof all;
     if (this.multiple()) {
-      const selection = this.multipleSelection();
-      chosen = all.filter((tool) => selection[tool.config.uuid] === true);
+      chosen = this.selection.ticked(all);
     } else {
       const uuid = this.radioSelection();
       chosen = all.filter((tool) => tool.config.uuid === uuid).slice(0, 1);
@@ -144,10 +132,7 @@ export class PreparationToolModalSelectComponent {
       }
     }
     void this.modalController.dismiss(
-      {
-        selected_values: chosen.map((tool) => tool.config.uuid),
-        selected_text: chosen.map((tool) => tool.name).join(', '),
-      },
+      selectResult(chosen),
       undefined,
       PreparationToolModalSelectComponent.COMPONENT_ID,
     );
