@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { AppEventType } from '../../../enums/appEvent/appEvent';
@@ -35,8 +35,9 @@ describe('LoadingPopoverComponent', () => {
     ]);
     shareService.shareLogs.and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [LoadingPopoverComponent, TranslateModule.forRoot()],
+      imports: [LoadingPopoverComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: modalController },
         { provide: ShareService, useValue: shareService },

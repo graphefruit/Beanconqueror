@@ -75,4 +75,21 @@ describe('settings secrets', () => {
     expect(plain(imported)).toEqual(importedSnapshot);
     expect(plain(device)).toEqual(deviceSnapshot);
   });
+
+  it('keeps a copy of the device webhook when the imported file has none', () => {
+    const device = settingsWithSecrets('device');
+    device.brew_by_weight_webhook.active = true;
+    device.brew_by_weight_webhook.defaultTargetWeight = 36;
+    const imported = { language: 'de' } as Partial<Settings>;
+
+    const merged = withDeviceSettingsSecrets(imported, device);
+
+    expect(merged.brew_by_weight_webhook).toEqual(
+      device.brew_by_weight_webhook,
+    );
+    expect(merged.brew_by_weight_webhook).not.toBe(
+      device.brew_by_weight_webhook,
+    );
+    expect(imported).toEqual({ language: 'de' });
+  });
 });

@@ -28,6 +28,7 @@ import {
   PhotoAction,
   PhotoPopoverComponent,
 } from '../popover/photo-popover/photo-popover.component';
+import { PHOTO_REFERENCES } from './attachmentManifest/photo-references';
 import { UIAlert } from './uiAlert';
 import { UIFileHelper } from './uiFileHelper';
 import { UIHelper } from './uiHelper';
@@ -44,6 +45,9 @@ export class UIImage {
   private readonly modalCtrl = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiLog = inject(UILog);
+  private readonly photoReferences = inject(PHOTO_REFERENCES, {
+    optional: true,
+  });
 
   /**
    * Photos the user took off a stored entry in its form, by entry. The
@@ -51,11 +55,26 @@ export class UIImage {
    * only deleted then (`deleteRemovedPhotos`), and never when it is cancelled.
    */
   private readonly removedPhotos = new WeakMap<object, string[]>();
+  /**
+   * Photos added in a form, by entry: until the form is saved, no stored
+   * entry refers to their files (`deleteAddedPhotos`).
+   */
+  private readonly addedPhotos = new WeakMap<object, Set<string>>();
 
   public removePhotoOnSave(_entry: object, _path: string): void {
     const paths = this.removedPhotos.get(_entry) ?? [];
     paths.push(_path);
     this.removedPhotos.set(_entry, paths);
+  }
+
+  public photoAdded(_entry: object, _path: string): void {
+    const paths = this.addedPhotos.get(_entry) ?? new Set<string>();
+    paths.add(_path);
+    this.addedPhotos.set(_entry, paths);
+  }
+
+  public wasAdded(_entry: object, _path: string): boolean {
+    return this.addedPhotos.get(_entry)?.has(_path) ?? false;
   }
 
   /**
@@ -67,16 +86,41 @@ export class UIImage {
   }): Promise<void> {
     const paths = this.removedPhotos.get(_entry) ?? [];
     this.removedPhotos.delete(_entry);
+    // Stored: the photos added are the entry's now.
+    this.addedPhotos.delete(_entry);
     for (const path of paths) {
       // A form that reloads its entry shows the photo again.
-      if (_entry.attachments.includes(path)) {
-        continue;
+      if (!_entry.attachments.includes(path)) {
+        await this.deletePhoto(_entry, path);
       }
-      try {
-        await this.uiFileHelper.deleteInternalFile(path);
-      } catch {
-        // The entry is stored; a file that is left over does no harm.
+    }
+  }
+
+  /**
+   * Deletes the files of the photos added in the form of `_entry`, once it
+   * is left without saving.
+   */
+  public async deleteAddedPhotos(_entry: object): Promise<void> {
+    for (const path of [...(this.addedPhotos.get(_entry) ?? [])]) {
+      await this.deletePhoto(_entry, path);
+    }
+  }
+
+  /**
+   * Deletes the file of photo `_path`, which is off `_entry`, unless a
+   * stored entry still refers to it, as a saved form or a copied entry may.
+   * A file that cannot be deleted is left over and only logged.
+   */
+  public async deletePhoto(_entry: object, _path: string): Promise<void> {
+    this.addedPhotos.get(_entry)?.delete(_path);
+    try {
+      // Without the stored entries to look at, no file is safe to delete.
+      if (this.photoReferences?.isReferenced(_path) ?? true) {
+        return;
       }
+      await this.uiFileHelper.deleteInternalFile(_path);
+    } catch (error) {
+      this.uiLog.warn('Removed photo could not be deleted', error);
     }
   }
 

@@ -7,7 +7,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, NavController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
@@ -87,6 +87,8 @@ describe('PreparationMenu', () => {
       'connectDevice',
       'editCustomParameters',
     ]);
+    // The wizard closed without a machine.
+    helper.connectDevice.and.resolveTo(PreparationDeviceType.NONE);
     brewHelper = jasmine.createSpyObj<UIBrewHelper>('BrewHelper', [
       'showAssociatedBrews',
       'addBrewWithPreparation',
@@ -103,8 +105,8 @@ describe('PreparationMenu', () => {
       return Promise.resolve('EDIT');
     });
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         {
           provide: BrewUsageStore,
           useValue: {
@@ -290,6 +292,29 @@ describe('PreparationMenu', () => {
     expect(navigateForward).toHaveBeenCalledTimes(1);
   });
 
+  it('goes on to the page of any machine the wizard just connected, not over a brew', async () => {
+    const link = ['/home/profile/preparations', 'p1', 'machine'];
+    for (const type of [
+      PreparationDeviceType.SANREMO_YOU,
+      PreparationDeviceType.XENIA,
+      PreparationDeviceType.METICULOUS,
+      PreparationDeviceType.GAGGIMATE,
+      PreparationDeviceType.GAGGIUINO,
+      PreparationDeviceType.MOVE2,
+    ]) {
+      navigateForward.calls.reset();
+      helper.connectDevice.and.resolveTo(type);
+      await menu.machineSettings(method());
+      await menu.machineSettings(method(), true);
+      expect(navigateForward).withContext(type).toHaveBeenCalledOnceWith(link);
+    }
+
+    navigateForward.calls.reset();
+    helper.connectDevice.and.resolveTo(PreparationDeviceType.NONE);
+    await menu.machineSettings(method());
+    expect(navigateForward).not.toHaveBeenCalled();
+  });
+
   it('archives, restores and deletes through the runner, the method gone after', async () => {
     const entry = method();
     const gone = jasmine.createSpy('gone');
@@ -305,6 +330,7 @@ describe('PreparationMenu', () => {
     expect(ask.calls.first().args[3]).toEqual({
       brews: 4,
       deletePlural: 'PREPARATION_LIST_DELETE_SHEET_DELETE',
+      archived: false,
     });
     expect(gone).toHaveBeenCalledTimes(3);
 

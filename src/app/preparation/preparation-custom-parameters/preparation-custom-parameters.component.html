@@ -25,8 +25,11 @@
           <app-brew-field-list [data]="data" (changed)="changed()" />
         }
       </div>
+      <!-- Without own fields: the template's, read only (a new instance with the switch). -->
       @if (data.use_custom_parameters) {
         <section aria-labelledby="brew-field-preview-title"><app-brew-field-preview [data]="data" [version]="version()" /></section>
+      } @else {
+        <section aria-labelledby="brew-field-preview-title"><app-brew-field-preview [data]="data" [template]="template()" /></section>
       }
     </div>
   } @else {
@@ -49,6 +52,8 @@
           <app-brew-field-preview [data]="data" [version]="version()" />
         }
       </div>
+    } @else {
+      <app-brew-field-preview [data]="data" [template]="template()" />
     }
   }
 </ion-content>

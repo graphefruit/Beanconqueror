@@ -248,7 +248,7 @@ describe('settings view rules', () => {
   });
 
   describe('start axes of the live graph', () => {
-    it('takes the second largest of the last five brews plus 10 %', () => {
+    it('takes the weight from the second largest of the last five brews plus 10 %', () => {
       const brews = [
         brew(1, { brew_quantity: 900, brew_time: 2000 }),
         brew(2, { brew_quantity: 250, brew_time: 180 }),
@@ -259,7 +259,8 @@ describe('settings view rules', () => {
       ];
       // The oldest brew (900 g) is not among the last five; the forgotten
       // timer (1200 s) is the largest and is left out.
-      expect(startAxes(brews, false)).toEqual({ weight: 330, time: 220 });
+      // The time axis always starts with the graph time setting.
+      expect(startAxes(brews, false)).toEqual({ weight: 330 });
     });
 
     it('reads the beverage of an espresso as its weight', () => {
@@ -282,19 +283,15 @@ describe('settings view rules', () => {
       expect(startAxes([], false)).toEqual({});
     });
 
-    it('puts the start axes in place of the stored weight and time', () => {
+    it('puts the start weight in place of the stored one and keeps the graph time', () => {
       const settings = plain();
-      const axes = withStartAxes(settings, true, { weight: 44, time: 33 });
+      const axes = withStartAxes(settings, true, { weight: 44 });
       expect(axes.graph_weight.ESPRESSO).toEqual({
         lower: settings.graph_weight.ESPRESSO.lower,
         upper: 44,
       });
       expect(axes.graph_weight.FILTER).toEqual(settings.graph_weight.FILTER);
-      expect(axes.graph_time.ESPRESSO).toEqual({
-        NORMAL_SCREEN: 33,
-        FULL_SCREEN: 33,
-      });
-      expect(axes.graph_time.FILTER).toEqual(settings.graph_time.FILTER);
+      expect(axes.graph_time).toEqual(settings.graph_time);
       expect(axes.graph_flow).toEqual(settings.graph_flow);
       expect(axes.graph_pressure).toEqual(settings.graph_pressure);
     });

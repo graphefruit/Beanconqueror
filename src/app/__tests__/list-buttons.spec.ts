@@ -4,18 +4,16 @@ import { provideRouter } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import de from '../../assets/i18n/de.json';
 import en from '../../assets/i18n/en.json';
 import { Settings } from '../../classes/settings/settings';
-import { AppleIntelligenceAIBeanImportService } from '../../services/aiBeanImport/apple-intelligence-ai-bean-import.service';
 import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-bean-import.service';
+import { OnDeviceAIBeanImportService } from '../../services/aiBeanImport/on-device-ai-bean-import.service';
 import { BeanSortFilterHelperService } from '../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
-import { NfcService } from '../../services/nfcService/nfc-service.service';
-import { QrScannerService } from '../../services/qrScanner/qr-scanner.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
@@ -29,7 +27,6 @@ import { UIMillHelper } from '../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { UIWaterHelper } from '../../services/uiWaterHelper';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { brewReferences } from '../../stores/brews/brew-list-rules';
 import { BrewListStore } from '../../stores/brews/brew-list.store';
@@ -39,6 +36,8 @@ import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationActionRunner } from '../../stores/preparations/preparation-action-runner';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { VesselStore } from '../../stores/vessels/vessel.store';
+import { WaterActionRunner } from '../../stores/waters/water-action-runner';
 import { WaterStore } from '../../stores/waters/water.store';
 import { BeanMenu } from '../beans/bean-menu';
 import { BeansPage } from '../beans/beans.page';
@@ -97,7 +96,7 @@ const LISTS: ListPage[] = [
   {
     name: 'water',
     page: WaterPage,
-    add: { en: 'Add water recipe', de: 'Wasserrezept hinzufügen' },
+    add: { en: 'Add water', de: 'Wasser hinzufügen' },
   },
 ];
 
@@ -107,6 +106,7 @@ const none = () => new Subject<unknown>();
 function providers() {
   const settings = new Settings();
   return [
+    provideTranslateService(),
     provideRouter([]),
     {
       provide: UISettingsStorage,
@@ -138,6 +138,7 @@ function providers() {
       useValue: {
         byMill: signal(new Map()),
         byPreparation: signal(new Map()),
+        byWater: signal(new Map()),
         storedBrewsOf: () => [],
       },
     },
@@ -147,6 +148,8 @@ function providers() {
       useValue: { hidden: signal(new Set()) },
     },
     { provide: WaterStore, useValue: { entries: signal([]) } },
+    { provide: VesselStore, useValue: { entries: signal([]) } },
+    { provide: WaterActionRunner, useValue: { hidden: signal(new Set()) } },
     { provide: SettingsStore, useValue: { settings: signal(settings) } },
     {
       provide: BeanStore,
@@ -172,13 +175,10 @@ function providers() {
       UIBeanHelper,
       UIMillHelper,
       UIPreparationHelper,
-      UIWaterHelper,
       PreparationMenu,
       BeanMenu,
-      QrScannerService,
       IntentHandlerService,
-      NfcService,
-      AppleIntelligenceAIBeanImportService,
+      OnDeviceAIBeanImportService,
       CloudAIBeanImportService,
     ].map((provide) => ({ provide, useValue: {} })),
   ];
@@ -187,7 +187,6 @@ function providers() {
 describe('the buttons of the lists', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: providers(),
     });
   });
@@ -255,16 +254,16 @@ describe('the buttons of the lists', () => {
     }
   }
 
-  it('beans: the import stays in the header', () => {
+  it('beans: "Scan pack" stays in the header', () => {
     useLanguage('en');
     const { page, header } = render(BeansPage);
 
-    const importBeans = header.querySelector<HTMLElement>(
-      'app-header ion-button[aria-label="Import beans"]',
+    const scan = header.querySelector<HTMLElement>(
+      'app-header ion-button[aria-label="Scan pack, camera"]',
     );
-    expect(importBeans).not.toBeNull();
-    const open = spyOn(page, 'openImportMenu').and.resolveTo();
-    importBeans.click();
+    expect(scan).not.toBeNull();
+    const open = spyOn(page, 'scan').and.resolveTo();
+    scan.click();
     expect(open).toHaveBeenCalledTimes(1);
   });
 });

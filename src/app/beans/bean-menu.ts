@@ -40,7 +40,6 @@ import QR_TRACKING from '../../data/tracking/qrTracking';
 import { BEAN_ACTION } from '../../enums/beans/beanAction';
 import { IBean } from '../../interfaces/bean/iBean';
 import { BeanMapper } from '../../mapper/bean/beanMapper';
-import { ServerBean } from '../../models/bean/serverBean';
 import { ServerCommunicationService } from '../../services/serverCommunication/server-communication.service';
 import { ShareService } from '../../services/shareService/share-service.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -341,12 +340,10 @@ export class BeanMenu {
     await this.uiAlert.showLoadingSpinner();
     let failed = false;
     try {
-      const scanned: ServerBean = await this.server.getBeanInformation(
-        bean.qr_code,
-      );
-      if (scanned.error === null) {
+      const loaded = await this.server.getBeanInformation(bean.qr_code);
+      if (loaded.ok && loaded.bean.error === null) {
         const fromCode: Bean = await new BeanMapper().mapServerToClientBean(
-          scanned,
+          loaded.bean,
         );
         if (
           await this.beanCommands.refreshFromQrCode(bean.config.uuid, fromCode)

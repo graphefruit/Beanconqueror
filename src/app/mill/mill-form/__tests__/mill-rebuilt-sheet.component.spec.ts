@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { RequiredFields } from '../../../../services/a11y/required-fields.service';
 import {
@@ -42,8 +42,10 @@ describe('MillRebuiltSheetComponent', () => {
   beforeEach(() => {
     report = jasmine.createSpy('report').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-      providers: [{ provide: RequiredFields, useValue: { report } }],
+      providers: [
+        provideTranslateService(),
+        { provide: RequiredFields, useValue: { report } },
+      ],
     });
     TestBed.overrideComponent(MillRebuiltSheetComponent, {
       set: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },

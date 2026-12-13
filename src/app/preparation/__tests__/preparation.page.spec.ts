@@ -7,7 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
@@ -106,8 +106,8 @@ describe('PreparationPage', () => {
     ]);
     toast.showUndoToast.and.resolveTo(false);
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
       providers: [
+        provideTranslateService(),
         { provide: PreparationStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings, update } },
         { provide: UIAlert, useValue: uiAlert },
@@ -405,13 +405,19 @@ describe('PreparationPage', () => {
     expect(page().empty().note).toBe('');
   });
 
-  it('opens one card at a time', () => {
+  it('opens and closes each card on its own', () => {
     page().toggle(entries()[0]);
-    expect(page().open()).toBe('V60');
     page().toggle(entries()[1]);
-    expect(page().open()).toBe('Espresso');
+    expect([...page().open()]).toEqual(['V60', 'Espresso']);
+    page().toggle(entries()[0]);
+    expect([...page().open()]).toEqual(['Espresso']);
+  });
+
+  it('keeps the other cards open once a card has left the list', async () => {
+    page().toggle(entries()[0]);
     page().toggle(entries()[1]);
-    expect(page().open()).toBeNull();
+    await page().more(entries()[0]);
+    expect([...page().open()]).toEqual(['Espresso']);
   });
 
   it('opens the sheet of a card and carries out the pick', async () => {

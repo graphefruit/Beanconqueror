@@ -6,12 +6,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { DatetimePopoverComponent } from '../../../../popover/datetime-popover/datetime-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { ScaleSwitch } from '../../../../services/scale-switch.service';
 import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
 import { roastTimeOfDay } from '../../../../stores/beans/bean-form-rules';
 import { BeanRoastInformationComponent } from '../bean-roast-information.component';
@@ -27,7 +28,9 @@ describe('BeanRoastInformationComponent', () => {
   let picked: { data?: { displayingTime?: string } };
   let modalCreate: jasmine.Spy;
 
+  let forBeans: jasmine.Spy;
   beforeEach(() => {
+    forBeans = jasmine.createSpy('forBeans');
     onDevice = false;
     scale = { scale: undefined, weight: 0 };
     bleEvents = new Subject();
@@ -40,14 +43,19 @@ describe('BeanRoastInformationComponent', () => {
     );
 
     TestBed.configureTestingModule({
-      imports: [BeanRoastInformationComponent, TranslateModule.forRoot()],
+      imports: [BeanRoastInformationComponent],
       providers: [
+        provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: Platform, useValue: { is: () => onDevice } },
         { provide: ModalController, useValue: { create: modalCreate } },
         {
           provide: UIRoastingMachineStorage,
           useValue: { getByUUID: () => ({ name: 'Aillio Bullet' }) },
+        },
+        {
+          provide: ScaleSwitch,
+          useValue: { forBeans: forBeans },
         },
         {
           provide: CoffeeBluetoothDevicesService,
@@ -84,6 +92,12 @@ describe('BeanRoastInformationComponent', () => {
   function click(): Event {
     return new Event('click');
   }
+
+  it('asks for a scale to weigh on, which with two scales connects one', async () => {
+    await open();
+
+    expect(forBeans).toHaveBeenCalledTimes(1);
+  });
 
   it('starts from the bean and leaves the fields nobody changed as they are', async () => {
     await open();

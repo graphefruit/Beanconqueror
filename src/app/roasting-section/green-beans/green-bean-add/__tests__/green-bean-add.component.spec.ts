@@ -11,6 +11,7 @@ import { RequiredFields } from '../../../../../services/a11y/required-fields.ser
 import { UIAlert } from '../../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../../services/uiAnalytics';
 import { UIFileHelper } from '../../../../../services/uiFileHelper';
+import { UIImage } from '../../../../../services/uiImage';
 import { UIToast } from '../../../../../services/uiToast';
 import {
   DeepReadonly,
@@ -32,6 +33,7 @@ describe('GreenBeanAddComponent', () => {
   let report: jasmine.Spy;
   let duplicate: jasmine.Spy;
   let trackEvent: jasmine.Spy;
+  let deleteAddedPhotos: jasmine.Spy;
 
   beforeEach(() => {
     steps = [];
@@ -50,6 +52,7 @@ describe('GreenBeanAddComponent', () => {
       .createSpy('duplicateInternalFile')
       .and.callFake((path: string) => Promise.resolve(`copy-${path}`));
     trackEvent = jasmine.createSpy('trackEvent');
+    deleteAddedPhotos = jasmine.createSpy('deleteAddedPhotos').and.resolveTo();
     TestBed.overrideComponent(GreenBeanAddComponent, {
       set: { template: '', imports: [] },
     });
@@ -60,6 +63,7 @@ describe('GreenBeanAddComponent', () => {
         { provide: RequiredFields, useValue: { report } },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: UIAnalytics, useValue: { trackEvent } },
+        { provide: UIImage, useValue: { deleteAddedPhotos } },
         {
           provide: UIFileHelper,
           useValue: { duplicateInternalFile: duplicate },
@@ -276,5 +280,7 @@ describe('GreenBeanAddComponent', () => {
 
     expect(add).not.toHaveBeenCalled();
     expect(steps).toEqual(['dismiss undefined green-bean-add']);
+    // The photos added in it; a saved green bean keeps the files it refers to.
+    expect(deleteAddedPhotos).toHaveBeenCalledOnceWith(form.data);
   });
 });

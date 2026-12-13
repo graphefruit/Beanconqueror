@@ -22,6 +22,7 @@ import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHelper } from '../../../../services/uiHelper';
+import { UIImage } from '../../../../services/uiImage';
 import { UIToast } from '../../../../services/uiToast';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -100,6 +101,10 @@ describe('BeansAddComponent', () => {
         {
           provide: UIHelper,
           useValue: { cloneData: (v: unknown) => StorageClass.cloneData(v) },
+        },
+        {
+          provide: UIImage,
+          useValue: { deleteAddedPhotos: () => Promise.resolve() },
         },
         {
           provide: UIFileHelper,

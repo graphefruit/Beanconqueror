@@ -1,11 +1,32 @@
-import { itKnownWrong } from '../../../../test-utils/known-wrong';
 import { GaggimateParser } from '../gaggimateParser';
 
 const SHOT_MAGIC = 0x544f4853;
 const INDEX_MAGIC = 0x58444953;
 
 /** Bit of each field in the field mask of a shot file. */
-const BIT = { T: 0, TT: 1, CT: 2, CP: 4, FL: 5, VF: 8, V: 9, EV: 10, WP: 13 };
+const BIT = {
+  T: 0,
+  TT: 1,
+  CT: 2,
+  TP: 3,
+  CP: 4,
+  FL: 5,
+  TF: 6,
+  PF: 7,
+  VF: 8,
+  V: 9,
+  EV: 10,
+  PR: 11,
+  SI: 12,
+  WP: 13,
+};
+
+interface PhaseTransition {
+  sampleIndex: number;
+  phaseNumber: number;
+  exitReason?: number;
+  name: string;
+}
 
 interface ShotFile {
   version: number;
@@ -23,12 +44,22 @@ interface ShotFile {
   headerSize?: number;
   magic?: number;
   trailingBytes?: number;
+  /** Ticks as 16-bit sample numbers also from format 6 on, as the old hardware-scale format 6 did. */
+  narrowTick?: boolean;
+  /** Phase transitions of the header, from format 5 on. */
+  phaseTransitions?: PhaseTransition[];
+  finalExitReason?: number;
+  brewDelay?: number;
 }
+
+/** Header offset of the phase transitions, each 29 bytes, 12 at most. */
+const TRANSITIONS = 110;
+const TRANSITION_COUNT = TRANSITIONS + 12 * 29;
 
 /** Writes a shot file (.slog) as the GaggiMate stores it. */
 function shotFile(shot: ShotFile): ArrayBuffer {
   const headerSize = shot.headerSize ?? (shot.version <= 4 ? 128 : 512);
-  const wideTick = shot.version >= 6;
+  const wideTick = shot.version >= 6 && !shot.narrowTick;
   const sampleSize = shot.fields.length * 2 + (wideTick ? 2 : 0);
   const fields = [...shot.fields].sort((a, b) => a - b);
   const buffer = new ArrayBuffer(
@@ -52,6 +83,21 @@ function shotFile(shot: ShotFile): ArrayBuffer {
     new TextEncoder().encode(shot.profileName ?? 'Classic'),
   );
   view.setUint16(108, shot.finalWeight ?? 0, true);
+  if (shot.version >= 5) {
+    const transitions = shot.phaseTransitions ?? [];
+    transitions.forEach((transition, i) => {
+      const offset = TRANSITIONS + i * 29;
+      view.setUint16(offset, transition.sampleIndex, true);
+      view.setUint8(offset + 2, transition.phaseNumber);
+      view.setUint8(offset + 3, transition.exitReason ?? 0);
+      new Uint8Array(buffer, offset + 4, 25).set(
+        new TextEncoder().encode(transition.name),
+      );
+    });
+    view.setUint8(TRANSITION_COUNT, transitions.length);
+    view.setUint8(TRANSITION_COUNT + 1, shot.finalExitReason ?? 0);
+    view.setUint16(TRANSITION_COUNT + 2, shot.brewDelay ?? 0, true);
+  }
   shot.samples.forEach((values, sample) => {
     let offset = headerSize + sample * sampleSize;
     values.forEach((value, i) => {
@@ -122,6 +168,12 @@ describe('GaggiMate shot files', () => {
 
   describe('a shot', () => {
     const fields = [BIT.T, BIT.CT, BIT.CP, BIT.FL, BIT.VF, BIT.V];
+    /** Phase of a sample when the header names no phase transition. */
+    const FIRST_PHASE = {
+      phaseNumber: 0,
+      phaseDisplayNumber: 1,
+      phaseName: 'Phase 1',
+    };
 
     it('reads temperature, pressure and weight in tenths and flows in hundredths', () => {
       const shot = parser.parseBinaryShot(
@@ -177,6 +229,7 @@ describe('GaggiMate shot files', () => {
         fl: 2.4,
         vf: 1.6,
         v: 38,
+        ...FIRST_PHASE,
       });
     });
 
@@ -190,7 +243,9 @@ describe('GaggiMate shot files', () => {
         7,
       );
 
-      expect(shot.samples).toEqual([{ t: 500, tt: 93, ev: 1.2, wp: 45.5 }]);
+      expect(shot.samples).toEqual([
+        { t: 500, tt: 93, ev: 1.2, wp: 45.5, ...FIRST_PHASE },
+      ]);
     });
 
     it('keeps id, version, profile and start of the shot', () => {
@@ -349,25 +404,209 @@ describe('GaggiMate shot files', () => {
       ).toThrowError(/Field mask indicates 6 fields/);
     });
 
-    itKnownWrong(
-      'reads a shot of format 8 that current GaggiMate firmware writes',
-      'rejects it as an unsupported version, the shot list stays empty',
-      () => {
-        let shot: ReturnType<typeof parser.parseBinaryShot> | undefined;
-        expect(() => {
-          shot = parser.parseBinaryShot(
-            shotFile({
-              version: 8,
-              fields,
-              samples: [[1_000, 935, 92, 250, 150, 362]],
-            }),
-            9,
-          );
-        }).not.toThrow();
+    describe('of format 8, as current GaggiMate firmware writes it', () => {
+      /** The firmware always records all 14 fields: 30 bytes per sample. */
+      const v8Fields = Object.values(BIT);
+      const v8Shot = (systemInfo: number) =>
+        parser.parseBinaryShot(
+          shotFile({
+            version: 8,
+            fields: v8Fields,
+            samples: [
+              [
+                70_250,
+                930,
+                935,
+                90,
+                92,
+                250,
+                120,
+                180,
+                150,
+                362,
+                365,
+                420,
+                systemInfo,
+                401,
+              ],
+            ],
+          }),
+          9,
+        );
 
-        expect(shot?.samples[0]?.v).toBe(36.2);
-      },
-    );
+      it('reads the samples instead of rejecting the shot', () => {
+        const shot = v8Shot(0);
+
+        expect(shot.version).toBe(8);
+        expect(shot.samples[0]).toEqual(
+          jasmine.objectContaining({
+            t: 70_250,
+            tt: 93,
+            ct: 93.5,
+            tp: 9,
+            cp: 9.2,
+            fl: 2.5,
+            tf: 1.2,
+            pf: 1.8,
+            vf: 1.5,
+            v: 36.2,
+            ev: 36.5,
+            pr: 4.2,
+            wp: 40.1,
+          }),
+        );
+      });
+
+      it('reads the process, the volumetric target and the active scale from the system info', () => {
+        expect(v8Shot(0x01e4).samples[0].systemInfo).toEqual({
+          raw: 0x01e4,
+          shotStartedVolumetric: false,
+          currentlyVolumetric: false,
+          bluetoothScaleConnected: true,
+          volumetricAvailable: false,
+          extendedRecording: false,
+          processIsBrew: true,
+          targetIsVolumetric: true,
+          phaseHasVolumetric: true,
+          activeScaleConnected: true,
+        });
+      });
+
+      it('takes a connected Bluetooth scale that is not the active scale as such', () => {
+        const info = v8Shot(0x0004).samples[0].systemInfo;
+
+        expect(info.bluetoothScaleConnected).toBeTrue();
+        expect(info.activeScaleConnected).toBeFalse();
+      });
+    });
+
+    it('takes the connected Bluetooth scale as the active scale before format 8', () => {
+      const shot = parser.parseBinaryShot(
+        shotFile({
+          version: 7,
+          fields: [BIT.T, BIT.SI],
+          samples: [[0, 0x0004]],
+        }),
+        1,
+      );
+
+      expect(shot.samples[0].systemInfo.activeScaleConnected).toBeTrue();
+    });
+
+    describe('of the old hardware-scale format 6', () => {
+      /** Fields T to SI (mask 0x1fff) with a 16-bit tick: 26 bytes per sample. */
+      const legacyFields = Array.from({ length: 13 }, (_, bit) => bit);
+      const legacyShot = (tick: number, systemInfo: number) =>
+        parser.parseBinaryShot(
+          shotFile({
+            version: 6,
+            narrowTick: true,
+            fields: legacyFields,
+            sampleInterval: 250,
+            samples: [[tick, 0, 0, 0, 0, 0, 0, 0, 0, 362, 0, 0, systemInfo]],
+          }),
+          1,
+        );
+
+      it('reads the time of a sample from its 16-bit number and the sample interval', () => {
+        const shot = legacyShot(4, 0);
+
+        expect(timesOf(shot)).toEqual([1_000]);
+        expect(shot.samples[0].v).toBe(36.2);
+      });
+
+      it('reads the active scale from its own bit instead of the Bluetooth scale', () => {
+        expect(
+          legacyShot(0, 0x0004).samples[0].systemInfo.activeScaleConnected,
+        ).toBeFalse();
+        expect(
+          legacyShot(0, 0x0100).samples[0].systemInfo.activeScaleConnected,
+        ).toBeTrue();
+      });
+    });
+
+    describe('with phases, from format 5 on', () => {
+      const phasedShot = () =>
+        parser.parseBinaryShot(
+          shotFile({
+            version: 5,
+            fields,
+            phaseTransitions: [
+              { sampleIndex: 0, phaseNumber: 0, name: 'Preinfusion' },
+              {
+                sampleIndex: 2,
+                phaseNumber: 1,
+                exitReason: 5,
+                name: 'Extraction',
+              },
+            ],
+            finalExitReason: 1,
+            brewDelay: 350,
+            samples: [0, 1, 2, 3].map((tick) => [tick, 0, 0, 0, 0, 0]),
+          }),
+          1,
+        );
+
+      it('names the phase of each sample', () => {
+        const shot = phasedShot();
+
+        expect(
+          shot.samples.map((sample: Record<string, unknown>) => [
+            sample.phaseNumber,
+            sample.phaseDisplayNumber,
+            sample.phaseName,
+          ]),
+        ).toEqual([
+          [0, 1, 'Preinfusion'],
+          [0, 1, 'Preinfusion'],
+          [1, 2, 'Extraction'],
+          [1, 2, 'Extraction'],
+        ]);
+      });
+
+      it('reads the phase transitions, why the shot ended and the brew delay', () => {
+        const shot = phasedShot();
+
+        expect(shot.phaseTransitions).toEqual([
+          {
+            sampleIndex: 0,
+            phaseNumber: 0,
+            phaseName: 'Preinfusion',
+            transitionReason: 0,
+            transitionReasonLabel: 'Unknown',
+          },
+          {
+            sampleIndex: 2,
+            phaseNumber: 1,
+            phaseName: 'Extraction',
+            transitionReason: 5,
+            transitionReasonLabel: 'Duration',
+          },
+        ]);
+        expect(shot.finalExitReason).toBe(1);
+        expect(shot.finalExitReasonLabel).toBe('Volumetric target');
+        expect(shot.brewDelay).toBe(350);
+      });
+
+      it('names an exit reason it does not know Unknown', () => {
+        const shot = parser.parseBinaryShot(
+          shotFile({ version: 8, fields, finalExitReason: 42, samples: [] }),
+          1,
+        );
+
+        expect(shot.finalExitReasonLabel).toBe('Unknown');
+      });
+    });
+
+    it('has no phases before format 5', () => {
+      const shot = parser.parseBinaryShot(
+        shotFile({ version: 4, fields, samples: [[0, 0, 0, 0, 0, 0]] }),
+        1,
+      );
+
+      expect(shot.phaseTransitions).toEqual([]);
+      expect(shot.samples[0].phaseName).toBeUndefined();
+    });
   });
 
   describe('the shot index', () => {
@@ -438,10 +677,10 @@ describe('GaggiMate shot files', () => {
       expect(shot.incomplete).toBeTrue();
     });
 
-    it('rejects an index of a newer version than 1', () => {
-      expect(() =>
-        list(indexFile([{ id: 1, timestamp: 1 }], { version: 2 })),
-      ).toThrowError(/Unsupported shot index version: 2/);
+    it('lists the shots of an index of a newer version than 1', () => {
+      const shots = list(indexFile([{ id: 1, timestamp: 1 }], { version: 2 }));
+
+      expect(shots.map((shot) => shot.id)).toEqual(['1']);
     });
 
     it('rejects a file that is not an index or is cut off', () => {

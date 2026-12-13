@@ -1,15 +1,15 @@
 import { BluetoothTypes } from '../classes/devices/types';
 import { PREPARATION_TYPES } from '../enums/preparations/preparationTypes';
-import { AI_PROVIDER_ENUM } from '../enums/settings/aiProvider';
 import { STARTUP_VIEW_ENUM } from '../enums/settings/startupView';
 import { THEME_MODE_ENUM } from '../enums/settings/themeMode';
 import { ISettings } from '../interfaces/settings/iSettings';
 import { pluralKey } from './core/plural-key';
 import { DeepReadonly } from './core/read-only';
+import { isCloudAiProvider } from './settings/ai-provider-rules';
 import { DevicesOverview } from './settings/device-rules';
 import { calendarDaysSince } from './settings/import-sheet-rules';
 import { SettingsGroup } from './settings/settings-registry';
-import { activeDeviceLogs, SettingsPatch } from './settings/settings-rules';
+import { SettingsPatch } from './settings/settings-rules';
 
 /** A translation key and its parameters. */
 export interface StatePart {
@@ -329,10 +329,7 @@ export function privacyState(
   const sends = [
     settings.matomo_analytics === true ? 'Matomo' : '',
     settings.visualizer_active ? 'Visualizer' : '',
-    settings.ai_provider !== AI_PROVIDER_ENUM.NO_PROVIDER &&
-    settings.ai_provider !== AI_PROVIDER_ENUM.APPLE_INTELLIGENCE
-      ? 'AI'
-      : '',
+    isCloudAiProvider(settings.ai_provider) ? 'AI' : '',
     settings.brew_by_weight_webhook.active ? 'Webhook' : '',
   ].filter(Boolean);
   return sends.length === 0
@@ -340,13 +337,15 @@ export function privacyState(
     : [{ key: 'PROFILE_HUB.SENDS', params: { names: sends.join(', ') } }];
 }
 
-/** Info: how many device logs are switched on. */
+/** Info: whether the Bluetooth log is switched on. */
 export function infoState(
-  settings: Parameters<typeof activeDeviceLogs>[0],
-  language: string,
+  settings: Pick<SettingsView, 'bluetooth_log'>,
 ): StateLine {
-  const on = activeDeviceLogs(settings).length;
-  return on === 0
-    ? [{ key: 'PROFILE_HUB.LOGS_OFF' }]
-    : [plural('PROFILE_HUB.LOGS_ON', on, language)];
+  return [
+    {
+      key: settings.bluetooth_log
+        ? 'PROFILE_HUB.BLUETOOTH_LOG_ON'
+        : 'PROFILE_HUB.BLUETOOTH_LOG_OFF',
+    },
+  ];
 }

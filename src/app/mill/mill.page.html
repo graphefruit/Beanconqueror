@@ -11,6 +11,12 @@
           defaultHref="/home/profile"
         />
       }
+      <!-- The title once it has scrolled away; to the top (V5 T3 point 1). -->
+      @if (titleAway()) {
+        <button type="button" class="bq-bar-title" (click)="toTop()">
+          {{ kind.title | translate }}<span class="visually-hidden">. {{ 'LIST_HEAD_TO_TOP' | translate }}</span>
+        </button>
+      }
     </ng-container>
   </app-header>
 </ion-header>
@@ -22,29 +28,23 @@
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
-        <!-- Beside the right column, which offers adding, the list has only its title (V4 K10 frame 35). -->
-        @if (mills().length === 0 && (searching() || segment() !== 'open' || !split())) {
-          @if (searching()) {
-            <app-empty-state
-              icon="beanconqueror-mill"
-              [text]="'MILL_SEARCH_NONE' | translate: { query: query() }"
-              [live]="true"
-            />
-          } @else if (segment() === 'open') {
-            <app-empty-state
-              icon="beanconqueror-mill"
-              [text]="'PAGE_MILL_LIST_NO_MILL_EXISTING' | translate"
-              [action]="'MILL_LIST_ADD_FIRST' | translate"
-              (acted)="add()"
-            />
-          } @else {
-            <app-empty-state icon="beanconqueror-mill" [text]="'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING' | translate" />
-          }
+        @if (chips().length > 0) {
+          <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip()" />
+        }
+        <!-- V4 C7: the first one is added right here; nothing found is said. Beside the right column, which offers adding, the list has only its title (V4 K10 frame 35). -->
+        @if (shownEntries().length === 0 && (searching() || segment() !== 'open' || !split())) {
+          <app-empty-state
+            icon="beanconqueror-mill"
+            [text]="(searching() ? 'MILL_SEARCH_NONE' : segment() === 'open' ? 'MILL_LIST_EMPTY' : 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING') | translate: { query: query() }"
+            [action]="searching() || segment() !== 'open' ? '' : ('MILL_LIST_EMPTY_ADD' | translate)"
+            [live]="searching()"
+            (acted)="add()"
+          />
         }
         <ng-template [appVirtualRow]="shown" let-row>
           @switch (row.kind) {
             @case ('card') {
-              @let mill = row.mill;
+              @let mill = row.entry;
               @if (split()) {
                 <app-mill-card
                   [mill]="mill"
@@ -56,7 +56,7 @@
               } @else {
                 <app-mill-card
                   [mill]="mill"
-                  [expanded]="open() === mill.config.uuid"
+                  [expanded]="open().has(mill.config.uuid)"
                   [menuOpen]="menuFor() === mill.config.uuid"
                   (toggled)="toggle(mill)"
                   (action)="act(mill, $event)"
@@ -128,19 +128,22 @@
 <ng-template #listHead>
   <!-- The head of the V4 lists: the title, the search while there are grinders. -->
   <app-list-head
-    [title]="listTitle() | translate"
+    [title]="kind.title | translate"
     titleId="mill-list-title"
     [searchName]="'MILL_SEARCH' | translate"
     [recent]="recent.terms()"
     [searchable]="showSearch()"
     [query]="query()"
+    [filterSay]="filterSay()"
+    (filter)="openFilter()"
     (searched)="query.set($event)"
     (typing)="typing.set($event)"
     (committed)="recent.remember($event)"
     (recentCleared)="recent.clear()"
+    (titleAway)="titleAway.set($event)"
   >
-    <!-- After the search when tabbing; it floats over the bottom end of the list, not beside an open form nor in the archive. -->
-    @if (!paneForming() && segment() !== 'archive') {
+    <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too (V4 2.8), not beside an open form. -->
+    @if (!paneForming()) {
       <app-add-button [label]="'ADD_MILL' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
     }
   </app-list-head>

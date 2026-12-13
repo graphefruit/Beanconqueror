@@ -41,6 +41,10 @@ import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { PREPARATION_SEGMENT } from '../../../enums/preparations/preparationSegment';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import {
+  inListOrder,
+  NO_SORT,
+} from '../../../stores/preparations/preparation-list-rules';
 import { preparationChoices } from '../../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -102,14 +106,21 @@ export class PreparationModalSelectComponent {
     () => this.selectedValues()[0],
   );
 
-  private readonly choices = computed(() =>
-    preparationChoices(
-      this.preparationStore.entries(),
-      this.brewUsageStore.byPreparation(),
-      this.settings().preparation_sort,
-      this.multiple(),
-    ),
-  );
+  private readonly choices = computed(() => {
+    const preparations = this.preparationStore.entries();
+    const usage = this.brewUsageStore.byPreparation();
+    const sorts = this.settings().preparation_sort;
+    return this.multiple()
+      ? preparationChoices(preparations, usage, sorts, true)
+      : // The method of a brew: as the method list shows them, whose first a
+        // new brew starts with.
+        preparationChoices(
+          inListOrder(preparations, usage, sorts.OPEN),
+          usage,
+          { ...sorts, OPEN: NO_SORT },
+          false,
+        );
+  });
   public readonly openPreparations = computed(() => this.choices().open);
   public readonly archivedPreparations = computed(() => this.choices().archive);
   public readonly showArchive = computed(

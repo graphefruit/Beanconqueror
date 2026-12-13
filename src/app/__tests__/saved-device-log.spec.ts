@@ -15,6 +15,8 @@ function connectWith(method: ConnectMethod, settings: Record<string, string>) {
     uiSettingsStorage: { getSettings: () => settings },
     uiLog: { log },
     bleManager: {
+      // With one scale the app wants the stored one.
+      scaleTarget: () => settings.scale_id ?? '',
       autoConnectScale: autoConnect,
       autoConnectPressureDevice: autoConnect,
       autoConnectTemperatureDevice: autoConnect,

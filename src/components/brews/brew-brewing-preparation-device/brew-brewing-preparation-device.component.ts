@@ -902,28 +902,15 @@ export class BrewBrewingPreparationDeviceComponent
     }
   }
 
-  /** The profile screens opened meanwhile use this machine, not a second connection. */
-  private lendSanremo(device: SanremoYOUDevice): void {
-    const machine = this.data.getPreparation()?.config?.uuid;
-    if (machine) {
-      this.giveBackSanremo = this.injector
-        .get(SanremoMachines)
-        .lend(machine, device);
-    }
-  }
-
   private async disconnectCurrentDevice() {
+    // The Sanremo YOU closes with the last of the brew and the profile screens.
     this.giveBackSanremo?.();
     this.giveBackSanremo = undefined;
     const device = this.device() || this.activeConnectingDevice;
-    if (device) {
-      if (device instanceof BluetoothPreparationDevice) {
-        device.destroy();
-      } else if (device instanceof MeticulousDevice) {
-        device.disconnectSocket();
-      } else if (device instanceof SanremoYOUDevice) {
-        device.disconnectSocket();
-      }
+    if (device instanceof BluetoothPreparationDevice) {
+      device.destroy();
+    } else if (device instanceof MeticulousDevice) {
+      device.disconnectSocket();
     }
     this.device.set(undefined);
     this.activeConnectingDevice = undefined;
@@ -1177,9 +1164,15 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   private async instanceSanremoYOUPreparationDevice(
-    connectedDevice: SanremoYOUDevice,
+    ownDevice: SanremoYOUDevice,
     _brew: Brew = null,
   ) {
+    // The machine accepts one socket client: the brew joins one a screen holds open.
+    const held = this.injector.get(SanremoMachines).hold(ownDevice);
+    this.giveBackSanremo = held.release;
+    const connectedDevice = held.device;
+    connectedDevice.usePreparation(this.preparation);
+    this.activeConnectingDevice = connectedDevice;
     if (
       this.data.preparationDeviceBrew.type !==
         PreparationDeviceType.SANREMO_YOU ||
@@ -1216,7 +1209,6 @@ export class BrewBrewingPreparationDeviceComponent
       async () => {
         await this.uiAlert.hideLoadingSpinner();
         this.device.set(connectedDevice);
-        this.lendSanremo(connectedDevice);
       },
       async () => {
         await this.uiAlert.hideLoadingSpinner();

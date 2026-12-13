@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { FilterLineComponent } from '../filter-line.component';
 
@@ -21,7 +21,9 @@ describe('FilterLineComponent', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService()],
+    });
     fixture = TestBed.createComponent(FilterLineComponent);
   });
 

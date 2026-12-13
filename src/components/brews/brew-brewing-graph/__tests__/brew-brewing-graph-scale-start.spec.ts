@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Subject } from 'rxjs';
 
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
@@ -72,6 +74,7 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
       settings,
       timer,
       uiAlert,
+      scaleRecording: signal(false),
     });
     graph = Object.assign(Object.create(BrewBrewingGraphComponent.prototype), {
       brewComponent: brewing,

@@ -141,7 +141,7 @@ test.describe('a bean with a photo', () => {
   /** Shows the bean with the photo as the only card and returns the card. */
   async function startWithPhoto(page: Page, baseURL: string | undefined) {
     const data = await startWithBeans(page, {
-      photoUrl: `${baseURL}/assets/img/empirical_water_spring.png`,
+      photoUrl: `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
     });
     return { card: await findBean(page, BEANS.blend), data };
   }
@@ -191,9 +191,10 @@ test.describe('a bean with a photo', () => {
     page,
     baseURL,
   }) => {
-    const photos = ['empirical_water_spring', 'empirical_water_glacial'].map(
-      (_name) => `${baseURL}/assets/img/${_name}.png`,
-    );
+    const photos = [
+      'water-presets/empirical-water-spring',
+      'water-presets/empirical-water-glacial',
+    ].map((_name) => `${baseURL}/assets/img/${_name}.png`);
     const { data } = await startWithBeanPhotos(page, photos);
 
     await beanAction(page, BEANS.blend, 'Photo Gallery');
@@ -268,9 +269,10 @@ test('the photo made the cover photo in the form comes first once saved', async 
   page,
   baseURL,
 }) => {
-  const photos = ['empirical_water_spring', 'empirical_water_glacial'].map(
-    (_name) => `${baseURL}/assets/img/${_name}.png`,
-  );
+  const photos = [
+    'water-presets/empirical-water-spring',
+    'water-presets/empirical-water-glacial',
+  ].map((_name) => `${baseURL}/assets/img/${_name}.png`);
   await startWithBeanPhotos(page, photos);
   await beanAction(page, BEANS.blend, 'Edit');
 
