@@ -209,7 +209,7 @@ describe('BrewFieldListComponent', () => {
     expect(
       preparation.visible_list_view_parameters.bean_age_by_brew_date,
     ).toBeTrue();
-    expect(list.rows()[1].preset).toEqual({ on: true, locked: false });
+    expect(list.rows()[1].preset).toEqual({ on: true });
   });
 
   it('greys a field out of the form at its place in the list', async () => {
@@ -225,24 +225,6 @@ describe('BrewFieldListComponent', () => {
     expect(rows[2].classList).not.toContain('off');
   });
 
-  it('switches a field out of the form on with its preset, in one write', async () => {
-    const preparation = method();
-    preparation.manage_parameters.set_last_coffee_brew = true;
-    preparation.manage_parameters.mill_timer = false;
-    preparation.default_last_coffee_parameters.mill_timer = false;
-    const fixture = await render(preparation);
-
-    await fixture.componentInstance.toggle(
-      'mill_timer',
-      'default_last_coffee_parameters',
-      true,
-    );
-
-    expect(preparation.default_last_coffee_parameters.mill_timer).toBeTrue();
-    expect(preparation.manage_parameters.mill_timer).toBeTrue();
-    expect(saveCustomParameters).toHaveBeenCalledTimes(1);
-  });
-
   it('locks the bean age on a full card and says why', async () => {
     const preparation = method();
     const card = preparation.visible_list_view_parameters as unknown as Record<
@@ -256,7 +238,7 @@ describe('BrewFieldListComponent', () => {
         'brew_quantity',
         'brew_time',
         'grind_size',
-        'tds',
+        'coffee_blooming_time',
       ].includes(key);
     }
     const fixture = await render(preparation);
@@ -287,7 +269,7 @@ describe('BrewFieldListComponent', () => {
     expect(
       fixture.componentInstance.rows().find((row) => row.key === 'grind_size')
         ?.repeat,
-    ).toEqual({ on: true, locked: false });
+    ).toEqual({ on: true });
   });
 
   it('moves a field across the whole list and stores the order', async () => {

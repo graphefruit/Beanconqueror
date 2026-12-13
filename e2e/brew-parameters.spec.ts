@@ -324,7 +324,7 @@ test('the template has the editor of a method and lets at most six values on the
 
   // The defaults have more than six values on the card: a value on the card
   // can go off, one off the card is locked with the reason.
-  await page.getByRole('button', { name: /^Water(,|$)/ }).click();
+  await page.getByRole('button', { name: /^Bloom Time/ }).click();
   const card = page.getByRole('switch', { name: /^Show on the card/ });
   await expect(card).toBeDisabled();
   await expect(card).toContainText('The card is full');
@@ -339,6 +339,15 @@ test('the template has the editor of a method and lets at most six values on the
   await expect(
     page.getByRole('listitem').filter({ has: temperature }),
   ).toHaveClass(/\boff\b/);
+  // Out of the form it is not on the card; its sheet offers only to switch
+  // it on, and its card comes back with it.
+  await openFieldSheet(page, 'Brew Temperature');
+  const inForm = page.getByRole('switch', { name: /^In the form/ });
+  await expect(inForm).not.toBeChecked();
+  await expect(card).toHaveCount(0);
+  await inForm.click();
+  await expect(card).toBeChecked();
+  await page.getByRole('button', { name: 'Close' }).click();
 });
 
 test('without preset values a new brew starts empty', async ({ page }) => {
@@ -415,7 +424,8 @@ test('repeat parameters decide what a repeated brew copies', async ({
   page,
 }) => {
   await openFieldsTemplate(page);
-  // Everything is copied by default; the method always, said in words.
+  // Everything is copied by default; the method is always in the form and
+  // offers nothing to copy.
   const repeat = page.getByRole('switch', { name: 'Take over when repeating' });
   await openFieldSheet(page, 'Notes');
   await expect(repeat).toBeChecked();
@@ -423,7 +433,8 @@ test('repeat parameters decide what a repeated brew copies', async ({
   await openFieldSheet(page, 'Preparation');
   // Ionic slots the sheet into its dialog: its texts are found on the page.
   await expect(repeat).toHaveCount(0);
-  await expect(page.getByText('Take over when repeating')).toBeVisible();
+  await expect(page.getByText('Take over when repeating')).toHaveCount(0);
+  await expect(page.getByText('In the form', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
   await setFieldSwitch(page, 'Dose', 'Take over when repeating', false);
   await backToBrews(page);

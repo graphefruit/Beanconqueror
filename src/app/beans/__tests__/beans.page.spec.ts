@@ -15,6 +15,7 @@ import {
   FilterState,
 } from '../../../components/ui/filter-sheet/filter-sheet.component';
 import { BEAN_ACTION } from '../../../enums/beans/beanAction';
+import { BEAN_ROASTING_TYPE_ENUM } from '../../../enums/beans/beanRoastingType';
 import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { IBean } from '../../../interfaces/bean/iBean';
@@ -295,6 +296,42 @@ describe('BeansPage', () => {
       sort_after: BEAN_SORT_AFTER.NAME,
       sort_order: BEAN_SORT_ORDER.DESCENDING,
     });
+  });
+
+  it('offers the roasting types by their stored keys, so they are translated and match', async () => {
+    // A bean stores the key ("ESPRESSO"), not the value of the enum ("Espresso").
+    entries.set([
+      ...BEANS,
+      storedBean('Espresso Roast', {
+        bean_roasting_type: 'ESPRESSO' as BEAN_ROASTING_TYPE_ENUM,
+      }),
+    ]);
+    const opened = sheet((state) => ({ ...state, picked: ['type:ESPRESSO'] }));
+
+    await page().openFilter();
+
+    expect(opened().model.groups[0].options).toEqual([
+      { value: 'type:FILTER', label: 'BEAN_ROASTING_TYPE_FILTER' },
+      { value: 'type:ESPRESSO', label: 'BEAN_ROASTING_TYPE_ESPRESSO' },
+      { value: 'type:OMNI', label: 'BEAN_ROASTING_TYPE_OMNI' },
+    ]);
+    expect(keys()).toEqual(['Espresso Roast']);
+  });
+
+  it('counts the beans of each roaster, old beans without one left out', async () => {
+    entries.set([...BEANS, storedBean('No Roaster', { roaster: '' })]);
+    const opened = sheet(() => undefined);
+
+    await page().openFilter();
+
+    expect(opened().model.groups[1].options).toEqual([
+      {
+        value: 'roaster:Coffee Collective',
+        label: 'Coffee Collective',
+        count: 1,
+      },
+      { value: 'roaster:The Barn', label: 'The Barn', count: 2 },
+    ]);
   });
 
   it('keeps the sort by the language when only a box was ticked', async () => {

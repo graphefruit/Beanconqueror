@@ -51,8 +51,8 @@ describe('buildBeanUsage', () => {
     // A dose stored as text.
     { bean: 'd', bean_weight_in: '18', config: { unix_timestamp: 1 } },
     { bean: 'd', bean_weight_in: '17', config: { unix_timestamp: 2 } },
-    // A field that is stored as null is not a missing one: the brew belongs
-    // to no bean, and a weight of null adds nothing.
+    // A brew whose bean is stored as null belongs to no bean, as one
+    // without; a weight of null adds nothing.
     { bean: null, grind_weight: 4, config: { unix_timestamp: 900 } },
     { bean: 'e', bean_weight_in: null, grind_weight: 6, config: {} },
     { bean: 'e', bean_weight_in: 0, grind_weight: null, config: {} },

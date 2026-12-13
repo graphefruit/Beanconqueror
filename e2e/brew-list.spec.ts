@@ -137,6 +137,33 @@ test('stored grinders of the same uuid and an archive mark that is no yes or no'
   await expect(filterLine(page, '1 filter, 3 of 9 brews')).toBeVisible();
 });
 
+test('brews and beans in the forms older versions stored them', async ({
+  page,
+}) => {
+  const data = createBrewListDataSet();
+  await startWithBrews(page, {
+    ...data,
+    // Long used installations keep the grind size as a number, empty texts as null.
+    BREWS: data.BREWS.map((brew, index) => ({
+      ...brew,
+      grind_size: index % 2 === 0 ? 37.5 : null,
+      note: null,
+    })),
+    BEANS: data.BEANS.map((bean, index) => ({
+      ...bean,
+      note: null,
+      aromatics: null,
+      url: null,
+      ean_article_number: null,
+      cupping_points: index % 2 === 0 ? 88 : '',
+    })),
+  });
+  await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
+  await expect(
+    brewCard(page, 'favourite').getByText('37.5', { exact: true }),
+  ).toBeVisible();
+});
+
 for (const { width, textSize } of [
   { width: 390, textSize: '100%' },
   { width: 320, textSize: '100%' },
