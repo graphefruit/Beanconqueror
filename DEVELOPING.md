@@ -960,6 +960,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Sheet title and hiding the drag handle from screen readers | `app-sheet-head`, `hideSheetHandle()`      | `src/components/ui/sheet-head/`                    |
 | Choose one or several values in a sheet                    | `choice-sheet`, `choice-multi-sheet`       | `src/components/ui/`                               |
 | Pick a bean, grinder, preparation … in a form              | `EntityPickerDirective`                    | `src/directive/entity-picker.directive.ts`         |
+| Ticks, chosen row and result of an equipment chooser       | `selectionState()`, `selectResult()`       | `src/app/equipment/selection-state.ts`             |
 | Rows, chips, empty state, list head, split view            | the building blocks                        | `src/components/ui/`                               |
 
 The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from

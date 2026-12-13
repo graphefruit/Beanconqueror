@@ -2,20 +2,13 @@ import { WATER_TYPES } from '../../enums/water/waterTypes';
 import { WATER_UNIT_TDS } from '../../enums/water/waterUnitTds';
 import { IWater } from '../../interfaces/water/iWater';
 import { ListSegment } from '../core/archive-list';
-import { archiveLists, byName } from '../core/archive-rules';
+import { archiveLists } from '../core/archive-rules';
 import { TypePicture } from '../core/list-picture';
 import { DeepReadonly } from '../core/read-only';
 
 /** Rules about waters for new code, as pure functions of store data. */
 
 type WaterFields<K extends keyof IWater> = Pick<DeepReadonly<IWater>, K>;
-
-/** A copy of the waters by name in the order of the language. */
-export function watersByName<W extends WaterFields<'name'>>(
-  waters: readonly W[],
-): W[] {
-  return byName(waters);
-}
 
 /**
  * The current and the archived waters, each by name in the order of the

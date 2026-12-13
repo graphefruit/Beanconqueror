@@ -7,7 +7,6 @@ import {
   ElementRef,
   inject,
   input,
-  linkedSignal,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -40,6 +39,7 @@ import { SearchbarNameDirective } from '../../../directive/searchbar-name.direct
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { byName } from '../../../stores/core/archive-rules';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import {
@@ -58,6 +58,7 @@ import {
   millsUsedWith,
 } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
+import { selectionState, selectResult } from '../../equipment/selection-state';
 
 /** An ion-radio, which is a plain element until Ionic has loaded it. */
 interface TabbableRadio extends HTMLElement {
@@ -122,17 +123,18 @@ export class MillModalSelectComponent {
   public readonly preparationId = input<string | undefined>(undefined);
 
   public readonly query = signal('');
-  /** The ticked grinders by uuid, when several can be chosen. */
-  public readonly multipleSelection = linkedSignal<Record<string, boolean>>(
-    () => Object.fromEntries(this.selectedValues().map((uuid) => [uuid, true])),
+  private readonly selection = selectionState(
+    () => this.selectedValues(),
+    () => this.startRow(),
   );
+  /** The ticked grinders by uuid, when several can be chosen. */
+  public readonly multipleSelection = this.selection.multipleSelection;
   /**
    * The chosen grinder, when one can be chosen; `grinder|burrs` for a row of
    * burrs.
    */
-  public readonly radioSelection = linkedSignal<string | undefined>(() =>
-    this.startRow(),
-  );
+  public readonly radioSelection = this.selection.radioSelection;
+  public readonly tick = this.selection.tick;
 
   private readonly choices = computed(() =>
     millChoices(
@@ -319,23 +321,13 @@ export class MillModalSelectComponent {
       ?.scrollIntoView({ block: 'nearest' });
   }
 
-  public tick(uuid: string, ticked: boolean): void {
-    this.multipleSelection.update((selection) => ({
-      ...selection,
-      [uuid]: ticked,
-    }));
-  }
-
   public choose(): void {
     const mills = this.millStore.entries();
     let chosen: typeof mills;
     if (this.multiple()) {
-      const selection = this.multipleSelection();
       // By name, as the brew filter used to leave the shared legacy list
-      // sorted; never in the order of the taps.
-      chosen = mills
-        .filter((mill) => selection[mill.config.uuid] === true)
-        .sort((a, b) => a.name.localeCompare(b.name));
+      // sorted.
+      chosen = byName(this.selection.ticked(mills));
     } else {
       const [uuid, burrUuid] = (this.radioSelection() ?? '').split('|');
       chosen = mills.filter((mill) => mill.config.uuid === uuid);
@@ -359,10 +351,7 @@ export class MillModalSelectComponent {
       }
     }
     void this.modalController.dismiss(
-      {
-        selected_values: chosen.map((mill) => mill.config.uuid),
-        selected_text: chosen.map((mill) => mill.name).join(', '),
-      },
+      selectResult(chosen),
       undefined,
       MillModalSelectComponent.COMPONENT_ID,
     );

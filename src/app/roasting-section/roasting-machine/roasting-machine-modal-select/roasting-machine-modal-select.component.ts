@@ -4,7 +4,6 @@ import {
   computed,
   inject,
   input,
-  linkedSignal,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -36,6 +35,10 @@ import { TabPanelDirective } from '../../../../directive/tab-panel.directive';
 import { ListSegment } from '../../../../stores/core/archive-list';
 import { byArchive } from '../../../../stores/roasting-machines/roasting-machine-rules';
 import { RoastingMachineStore } from '../../../../stores/roasting-machines/roasting-machine.store';
+import {
+  selectionState,
+  selectResult,
+} from '../../../equipment/selection-state';
 
 @Component({
   selector: 'app-roasting-machine-modal-select',
@@ -78,14 +81,10 @@ export class RoastingMachineModalSelectComponent {
   public readonly showFinished = input<boolean>(false);
 
   public readonly segment = signal<ListSegment>('open');
-  /** The ticked machines by uuid, when several can be chosen. */
-  public readonly multipleSelection = linkedSignal<Record<string, boolean>>(
-    () => Object.fromEntries(this.selectedValues().map((uuid) => [uuid, true])),
-  );
-  /** The chosen machine, when one can be chosen. */
-  public readonly radioSelection = linkedSignal<string | undefined>(
-    () => this.selectedValues()[0],
-  );
+  private readonly selection = selectionState(() => this.selectedValues());
+  public readonly multipleSelection = this.selection.multipleSelection;
+  public readonly radioSelection = this.selection.radioSelection;
+  public readonly tick = this.selection.tick;
 
   /** In stored order, unlike the machine page. */
   private readonly lists = computed(() =>
@@ -97,21 +96,11 @@ export class RoastingMachineModalSelectComponent {
     () => this.showFinished() === true && this.archivedEntries().length > 0,
   );
 
-  public tick(uuid: string, ticked: boolean): void {
-    this.multipleSelection.update((selection) => ({
-      ...selection,
-      [uuid]: ticked,
-    }));
-  }
-
   public choose(): void {
     const machines = this.roastingMachineStore.entries();
     let chosen: typeof machines;
     if (this.multiple()) {
-      const selection = this.multipleSelection();
-      chosen = machines.filter(
-        (machine) => selection[machine.config.uuid] === true,
-      );
+      chosen = this.selection.ticked(machines);
     } else {
       const uuid = this.radioSelection();
       chosen = machines.filter((machine) => machine.config.uuid === uuid);
@@ -120,10 +109,7 @@ export class RoastingMachineModalSelectComponent {
       }
     }
     void this.modalController.dismiss(
-      {
-        selected_values: chosen.map((machine) => machine.config.uuid),
-        selected_text: chosen.map((machine) => machine.name).join(', '),
-      },
+      selectResult(chosen),
       undefined,
       RoastingMachineModalSelectComponent.COMPONENT_ID,
     );
