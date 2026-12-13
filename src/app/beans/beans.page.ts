@@ -12,7 +12,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -26,9 +25,8 @@ import {
 import { addIcons } from 'ionicons';
 import { scanOutline, settingsOutline } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { omit } from 'lodash';
-import { map } from 'rxjs';
 
 import { errorSummary } from '../../classes/log/logSummary';
 import { storedOrReported } from '../../classes/storedOrReported';
@@ -67,6 +65,7 @@ import { CloudAIBeanImportService } from '../../services/aiBeanImport/cloud-ai-b
 import { OnDeviceAIBeanImportService } from '../../services/aiBeanImport/on-device-ai-bean-import.service';
 import { OnDeviceAiCapability } from '../../services/aiBeanImport/on-device-ai-capability';
 import { BeanSortFilterHelperService } from '../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
+import { appLanguage, appText } from '../../services/i18n/app-language';
 import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
 import { NFC_PORT, NfcState } from '../../services/ports/nfc-port';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -177,7 +176,7 @@ export class BeansPage {
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly toast = inject(UIToast);
   private readonly menu = inject(BeanMenu);
-  private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly reducedMotion = inject(ReducedMotion);
   private readonly announcer = inject(Announcer);
@@ -208,10 +207,7 @@ export class BeansPage {
     () => !this.screenReader() && this.scroll.away(),
   );
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
 
   /** The filter that lets every bean pass. */
   private readonly none = computed(() =>
@@ -664,12 +660,6 @@ export class BeansPage {
         this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
       { injector: this.injector },
     );
-  }
-
-  private t(key: string, params?: Record<string, unknown>): string {
-    // Read, so a change of the language says the list anew.
-    this.language();
-    return this.translate.instant(key, params) as string;
   }
 
   /** "Scan pack": the camera page; what it recognised goes on as before. */

@@ -31,7 +31,7 @@ import {
 import { addIcons } from 'ionicons';
 import { create, globeOutline } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { RoastingMachine } from '../../../classes/roasting-machine/roasting-machine';
@@ -49,6 +49,7 @@ import { IBean } from '../../../interfaces/bean/iBean';
 import { BeanFieldVisiblePipe } from '../../../pipes/bean/beanFieldVisible';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { ToFixedPipe } from '../../../pipes/toFixed';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIHelper } from '../../../services/uiHelper';
@@ -139,7 +140,8 @@ export class BeansDetailComponent {
     () => this.beanStore.byUuid().get(this.bean().config.uuid) ?? this.bean(),
   );
   private readonly usageStore = inject(BeanUsageStore);
-  private readonly translate = inject(TranslateService);
+  private readonly t = appText();
+  private readonly language = appLanguage();
   /** The words of the bar of the card (Jan/Lars 11.12.), only here in text. */
   protected readonly remaining = computed(() => {
     const bean = this.shown();
@@ -148,11 +150,9 @@ export class BeansDetailComponent {
         bean,
         this.usageStore.usage().get(bean.config.uuid) ?? NO_USAGE,
       ),
-      this.translate.getCurrentLang() ?? 'en',
+      this.language(),
     );
-    return text
-      ? (this.translate.instant(text.key, text.params) as string)
-      : '';
+    return text ? this.t(text.key, text.params) : '';
   });
   protected readonly roastTab = computed(
     () => this.shown().bean_roast_information?.bean_uuid !== '',
