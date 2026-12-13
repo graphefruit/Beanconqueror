@@ -440,4 +440,54 @@ describe('BrewAddComponent finish', () => {
       expect(trackCaffeineConsumption).not.toHaveBeenCalled();
     });
   });
+
+  it('pauses a running timer before it stores the brew', async () => {
+    let writesBeforePause = -1;
+    const pauseTimer = jasmine
+      .createSpy('pauseTimer')
+      .and.callFake(
+        () => (writesBeforePause = mockUIStorage.set.calls.count()),
+      );
+    brewing.timer = { isTimerRunning: () => true, pauseTimer };
+    component = createComponent(false);
+
+    await component.finish();
+
+    expect(pauseTimer).toHaveBeenCalledOnceWith('click');
+    expect(writesBeforePause).toBe(0);
+    expect(mockUIStorage.set.calls.count()).toBe(1);
+  });
+
+  describe('automatic upload to Visualizer', () => {
+    let uploadToVisualizer: jasmine.Spy;
+
+    const withUpload = (): void => {
+      component = createComponent(true);
+      component.settings.visualizer_active = true;
+      component.settings.visualizer_upload_automatic = true;
+      uploadToVisualizer = jasmine.createSpy('uploadToVisualizer');
+      Object.assign(component, { visualizerService: { uploadToVisualizer } });
+    };
+
+    it('uploads the stored brew with its graph', async () => {
+      withUpload();
+
+      await component.finish();
+
+      const [stored] = brewStorage.getAllEntries();
+      expect(uploadToVisualizer).toHaveBeenCalledTimes(1);
+      expect(uploadToVisualizer.calls.mostRecent().args[0].config.uuid).toBe(
+        stored.config.uuid,
+      );
+    });
+
+    it('uploads nothing for a brew without a graph', async () => {
+      brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
+      withUpload();
+
+      await component.finish();
+
+      expect(uploadToVisualizer).not.toHaveBeenCalled();
+    });
+  });
 });

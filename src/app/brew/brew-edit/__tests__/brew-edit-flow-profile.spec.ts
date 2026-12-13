@@ -1,5 +1,6 @@
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { UIAlert } from '../../../../services/uiAlert';
 import { BrewEditComponent } from '../brew-edit.component';
 
@@ -271,5 +272,118 @@ describe('BrewEditComponent flow profile file', () => {
     expect(uiBrewStorage.update).toHaveBeenCalledWith(
       jasmine.objectContaining({ note: 'Sweet', rating: 4 }),
     );
+  });
+
+  it('saves from the bar and hands every other bar button to the form', () => {
+    const updateBrew = spyOn(component, 'updateBrew').and.resolveTo();
+    brewBrewing.barPressed = jasmine.createSpy('barPressed');
+    const bar = component as unknown as {
+      barPressed(_action: string): void;
+    };
+
+    bar.barPressed('save');
+    bar.barPressed('tare');
+
+    expect(updateBrew).toHaveBeenCalledTimes(1);
+    expect(brewBrewing.barPressed).toHaveBeenCalledOnceWith('tare');
+  });
+
+  it('pauses a running timer before it stores the brew', async () => {
+    const timer = jasmine.createSpyObj('BrewTimer', {
+      isTimerRunning: true,
+      pauseTimer: undefined,
+    });
+    brewBrewing.timer = timer;
+
+    await component.updateBrew();
+
+    expect(timer.pauseTimer).toHaveBeenCalledOnceWith('click');
+    expect(timer.pauseTimer).toHaveBeenCalledBefore(uiBrewStorage.update);
+  });
+
+  it('stores the changed date of the brew', async () => {
+    brewBrewing.customCreationDate = new Date(1700003600 * 1000).toISOString();
+
+    await component.updateBrew();
+
+    expect(uiBrewStorage.update).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        config: jasmine.objectContaining({ unix_timestamp: 1700003600 }),
+      }),
+    );
+  });
+
+  it('uploads a brew with its graph when the automatic upload is on', async () => {
+    const component_ = component as unknown as Record<
+      string,
+      Record<string, jasmine.Spy>
+    >;
+    component.settings.visualizer_active = true;
+    component.settings.visualizer_upload_automatic = true;
+
+    await component.updateBrew();
+
+    expect(
+      component_.visualizerService.uploadToVisualizer,
+    ).toHaveBeenCalledOnceWith(component.data);
+  });
+
+  it('uploads nothing without a graph even when the automatic upload is on', async () => {
+    createComponent('');
+    const component_ = component as unknown as Record<
+      string,
+      Record<string, jasmine.Spy>
+    >;
+    component.settings.visualizer_active = true;
+    component.settings.visualizer_upload_automatic = true;
+
+    await component.updateBrew();
+
+    expect(
+      component_.visualizerService.uploadToVisualizer,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('stops the timer of a connected scale when it closes', () => {
+    const scale = jasmine.createSpyObj('BluetoothScale', ['setTimer']);
+    const component_ = component as unknown as Record<
+      string,
+      Record<string, jasmine.Spy>
+    >;
+    component_.bleManager.getScale.and.returnValue(scale);
+
+    component.dismiss();
+
+    expect(scale.setTimer).toHaveBeenCalledOnceWith(SCALE_TIMER_COMMAND.STOP);
+  });
+
+  it('keeps the screen awake while it is shown when the setting asks for it', () => {
+    const uiHelper = jasmine.createSpyObj('UIHelper', [
+      'deviceKeepAwake',
+      'deviceAllowSleepAgain',
+    ]);
+    Object.assign(component, { uiHelper });
+    component.settings.wake_lock = true;
+
+    component.ionViewDidEnter();
+    component.ionViewWillLeave();
+
+    expect(uiHelper.deviceKeepAwake).toHaveBeenCalledTimes(1);
+    expect(uiHelper.deviceAllowSleepAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the screen alone when the setting is off', () => {
+    const uiHelper = jasmine.createSpyObj('UIHelper', [
+      'deviceKeepAwake',
+      'deviceAllowSleepAgain',
+    ]);
+    Object.assign(component, { uiHelper });
+    component.settings.wake_lock = false;
+
+    component.ionViewDidEnter();
+    component.ionViewWillLeave();
+
+    expect(uiHelper.deviceKeepAwake).not.toHaveBeenCalled();
+    expect(uiHelper.deviceAllowSleepAgain).not.toHaveBeenCalled();
   });
 });
