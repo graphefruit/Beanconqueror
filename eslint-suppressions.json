@@ -620,6 +620,11 @@
       "count": 1
     }
   },
+  "src/app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/app/beans/bean-menu.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -873,7 +878,7 @@
       "count": 2
     },
     "no-restricted-syntax": {
-      "count": 1
+      "count": 2
     }
   },
   "src/app/brew/brew-edit/__tests__/brew-edit-flow-profile.spec.ts": {
@@ -979,6 +984,9 @@
   "src/app/graph-section/graph/graph-edit/graph-edit.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
     }
   },
   "src/app/home/home.page.ts": {
@@ -998,7 +1006,7 @@
   },
   "src/app/mill/mill-form/mill-form.component.ts": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 3
     }
   },
   "src/app/mill/mill-form/mill-model-sheet.component.ts": {
@@ -2550,6 +2558,9 @@
   "src/components/brews/graph/flow-profile-reader.service.ts": {
     "no-restricted-imports": {
       "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 2
     }
   },
   "src/components/brews/graph/flow-series-buffer.ts": {
@@ -2572,6 +2583,9 @@
   },
   "src/components/brews/graph/uplot-renderer.ts": {
     "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
       "count": 1
     }
   },
@@ -3219,6 +3233,11 @@
       "count": 2
     }
   },
+  "src/services/graphHelper/graph-helper.service.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/services/instanceClass.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -3260,6 +3279,9 @@
     },
     "max-lines-per-function": {
       "count": 4
+    },
+    "no-restricted-syntax": {
+      "count": 1
     },
     "no-useless-escape": {
       "count": 1
@@ -3416,6 +3438,9 @@
   "src/services/uiGraphHelper.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 2
     }
   },
   "src/services/uiGraphStorage.service.ts": {
@@ -3468,12 +3493,22 @@
       "count": 1
     }
   },
+  "src/services/uiMillHelper.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "src/services/uiMillStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
+    }
+  },
+  "src/services/uiPreparationHelper.ts": {
+    "no-restricted-syntax": {
+      "count": 4
     }
   },
   "src/services/uiPreparationStorage.ts": {
@@ -3505,6 +3540,9 @@
       "count": 23
     },
     "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
       "count": 1
     }
   },

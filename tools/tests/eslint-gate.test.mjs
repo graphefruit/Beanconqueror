@@ -68,7 +68,6 @@ test('keeps the stricter rules of the building blocks', async () => {
 test('leaves tests and code outside the UI folders alone', async () => {
   for (const file of [
     'src/app/mill/__tests__/mill.page.spec.ts',
-    'src/services/uiBeanStorage.ts',
     'src/stores/mills/mill-commands.ts',
   ]) {
     assert.equal((await rules(file))['no-restricted-syntax'], undefined, file);
@@ -122,4 +121,17 @@ test('follows the app language only through the language helper', async () => {
   }
   const helper = await rules('src/services/i18n/app-language.ts');
   assert.ok(!selectors(helper['no-restricted-syntax']).includes(banned));
+});
+
+test('bans awaiting a dynamic import in the UI and the services', async () => {
+  const banned = 'AwaitExpression > ImportExpression';
+  for (const file of [
+    'src/app/mill/mill-form/mill-form.component.ts',
+    'src/services/intentHandler/intent-handler.service.ts',
+  ]) {
+    assert.ok(
+      selectors((await rules(file))['no-restricted-syntax']).includes(banned),
+      file,
+    );
+  }
 });

@@ -54,6 +54,17 @@ const REDESIGN_IMPORTS = [
   },
 ];
 
+/**
+ * A dynamic import inside a method hides a dependency cycle and loads in the middle of a user
+ * action. Screens load lazily through the routes; a library that is loaded late on purpose says why
+ * in a disable comment.
+ */
+const DYNAMIC_IMPORT = {
+  selector: 'AwaitExpression > ImportExpression',
+  message:
+    'Import at the top of the file; screens load lazily through the routes.',
+};
+
 /** Code the redesigned screens and building blocks do without. */
 const REDESIGN_SYNTAX = [
   {
@@ -90,6 +101,7 @@ const REDESIGN_SYNTAX = [
     message:
       'Follow the app language with appLanguage() (src/services/i18n/app-language.ts).',
   },
+  DYNAMIC_IMPORT,
 ];
 
 /** What a building block in src/components/ui does without, on top of REDESIGN_SYNTAX. */
@@ -253,6 +265,11 @@ export default defineConfig(
         ),
       ],
     },
+  },
+  {
+    files: ['src/services/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: { 'no-restricted-syntax': ['error', DYNAMIC_IMPORT] },
   },
   {
     files: ['**/*.spec.ts'],
