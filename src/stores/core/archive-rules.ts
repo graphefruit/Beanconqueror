@@ -1,0 +1,33 @@
+import { ListSegment } from './archive-list';
+
+/** Rules shared by the equipment lists with an archive, as pure functions. */
+
+interface Named {
+  readonly name?: string;
+}
+
+/** Orders entries by name in the order of the language; no name is ''. */
+export function nameOrder(a: Named, b: Named): number {
+  return (a.name ?? '').localeCompare(b.name ?? '');
+}
+
+/** A copy of the entries by name in the order of the language. */
+export function byName<T extends Named>(entries: readonly T[]): T[] {
+  return [...entries].sort(nameOrder);
+}
+
+/**
+ * The current and the archived entries, each by name in the order of the
+ * language. `isArchived` decides for every entry, so each list keeps the
+ * rule it has always had for a damaged `finished`.
+ */
+export function archiveLists<T extends Named>(
+  entries: readonly T[],
+  isArchived: (entry: T) => boolean,
+): Record<ListSegment, T[]> {
+  const sorted = byName(entries);
+  return {
+    open: sorted.filter((entry) => !isArchived(entry)),
+    archive: sorted.filter((entry) => isArchived(entry)),
+  };
+}

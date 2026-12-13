@@ -33,10 +33,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderDismissButtonComponent } from '../../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../../components/header/header.component';
 import { TabPanelDirective } from '../../../../directive/tab-panel.directive';
-import {
-  byArchive,
-  RoastingMachineSegment,
-} from '../../../../stores/roasting-machines/roasting-machine-rules';
+import { ListSegment } from '../../../../stores/core/archive-list';
+import { byArchive } from '../../../../stores/roasting-machines/roasting-machine-rules';
 import { RoastingMachineStore } from '../../../../stores/roasting-machines/roasting-machine.store';
 
 @Component({
@@ -79,7 +77,7 @@ export class RoastingMachineModalSelectComponent {
   public readonly selectedValues = input<readonly string[]>([]);
   public readonly showFinished = input<boolean>(false);
 
-  public readonly segment = signal<RoastingMachineSegment>('open');
+  public readonly segment = signal<ListSegment>('open');
   /** The ticked machines by uuid, when several can be chosen. */
   public readonly multipleSelection = linkedSignal<Record<string, boolean>>(
     () => Object.fromEntries(this.selectedValues().map((uuid) => [uuid, true])),
