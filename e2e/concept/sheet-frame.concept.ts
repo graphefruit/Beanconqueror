@@ -5,6 +5,7 @@ import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { waitForAnimations } from '../support/layout';
 import {
+  createPreparationDataSet,
   createPreparationDataSetWithTools,
   dialogTitled,
   openEditForm,
@@ -14,6 +15,7 @@ import {
   startWithPreparations,
 } from '../support/preparations';
 import {
+  createStatisticDataSet,
   openRangeSheet,
   startWithStatistics,
   statisticScreen,
@@ -46,15 +48,37 @@ async function readFrame(page: Page, content: string): Promise<SheetFrame> {
   const modal = page.locator(MODAL);
   await expect(modal.locator('.modal-wrapper')).toBeVisible();
   await waitForAnimations(page);
+  // A dialog fades in and a sheet slides up: measured once it stands still.
+  let last = '';
+  await expect
+    .poll(() =>
+      modal.evaluate((element) => {
+        const wrapper = element.shadowRoot!.querySelector('.modal-wrapper')!;
+        const box = wrapper.getBoundingClientRect();
+        return `${box.top} ${box.height} ${getComputedStyle(wrapper).opacity}`;
+      }),
+    )
+    .toMatch(/ 1$/);
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(
+        await modal.locator('.modal-wrapper').boundingBox(),
+      );
+      const still = now === last;
+      last = now;
+      return still;
+    })
+    .toBe(true);
   return modal.evaluate((element, contentSelector) => {
     const wrapper = element.shadowRoot!.querySelector('.modal-wrapper')!;
     const sheet = wrapper.getBoundingClientRect();
     const visible = (node: Element) => node.getBoundingClientRect().height > 0;
-    const title = [
-      ...element.querySelectorAll(
-        'h1, [role="heading"][aria-level="1"], ion-title',
-      ),
+    const heading = [
+      ...element.querySelectorAll('h1, [role="heading"][aria-level="1"]'),
     ].find(visible)!;
+    // Where the words of the title begin, not the box around them.
+    const words = document.createRange();
+    words.selectNodeContents(heading);
     const contentElement = [...element.querySelectorAll(contentSelector)].find(
       visible,
     );
@@ -68,9 +92,9 @@ async function readFrame(page: Page, content: string): Promise<SheetFrame> {
     const round = (value: number) => Math.round(value * 10) / 10;
     return {
       viewport: { width: innerWidth, height: innerHeight },
-      width: round(sheet.width),
+      width: wrapper.clientWidth,
       shown: round(Math.min(sheet.bottom, innerHeight) - sheet.top),
-      titleStart: round(title.getBoundingClientRect().left - sheet.left),
+      titleStart: round(words.getBoundingClientRect().left - sheet.left),
       contentStart: contentElement
         ? round(contentElement.getBoundingClientRect().left - sheet.left)
         : null,
@@ -99,20 +123,33 @@ async function record(
   await testInfo.attach(name, { body, contentType: 'application/json' });
 }
 
-function expectConceptFrame(frame: SheetFrame, dark: boolean): void {
+/** The edge of a phone sheet, on a tablet dialog too. */
+const EDGE = 16;
+
+function expectConceptFrame(
+  frame: SheetFrame,
+  dark: boolean,
+  closeAtStart: boolean,
+): void {
   const tablet = frame.viewport.width > 600;
   if (tablet) {
     expect(frame.width, 'a dialog of 480').toBe(480);
   }
+  // A border on the start side moves everything by its width.
+  const border = tablet ? 1 : 0;
   expect(
     frame.shown / frame.viewport.height,
     'at most 90 % high',
   ).toBeLessThanOrEqual(0.9);
   if (frame.contentStart !== null) {
-    expect(frame.contentStart, 'content starts with the title').toBeCloseTo(
-      frame.titleStart,
+    expect(frame.contentStart - border, 'content on the edge').toBeCloseTo(
+      EDGE,
       0,
     );
+  }
+  // A head with "✕" at the start puts the title after it.
+  if (!closeAtStart) {
+    expect(frame.titleStart - border, 'title on the edge').toBeCloseTo(EDGE, 0);
   }
   if (frame.box !== null) {
     expect(frame.box, 'a box of 20').toBe(20);
@@ -127,16 +164,61 @@ async function expectSheetFrame(
   testInfo: TestInfo,
   name: string,
   content: string,
+  { closeAtStart = false } = {},
 ): Promise<void> {
   const frame = await readFrame(page, content);
   await record(page, testInfo, name, frame);
-  expectConceptFrame(frame, testInfo.project.use.colorScheme === 'dark');
+  expectConceptFrame(
+    frame,
+    testInfo.project.use.colorScheme === 'dark',
+    closeAtStart,
+  );
+}
+
+/** The data with the app following the colour scheme of the project. */
+function followingScheme<T extends { SETTINGS: object[] }>(data: T): T {
+  Object.assign(data.SETTINGS[0], { theme_mode: 'DEVICE' });
+  return data;
+}
+
+const isTablet = (page: Page) => page.viewportSize()!.width > 600;
+
+/**
+ * Opens an action of a preparation method: from its card on a phone, from its detail beside the
+ * list on a tablet.
+ */
+async function preparationEntry(
+  page: Page,
+  action: 'Edit' | 'More actions',
+): Promise<void> {
+  if (!isTablet(page)) {
+    if (action === 'Edit') {
+      await openEditForm(page, PREPARATIONS.v60);
+    } else {
+      await openPreparationMenu(page, PREPARATIONS.v60);
+    }
+    return;
+  }
+  await page
+    .getByRole('button', { name: new RegExp(`^${PREPARATIONS.v60} ?(,|$)`) })
+    .first()
+    .click();
+  await page
+    .getByRole(
+      'button',
+      action === 'Edit'
+        ? { name: 'Edit', exact: true }
+        : { name: /^More actions/ },
+    )
+    .filter({ visible: true })
+    .last()
+    .click();
 }
 
 test.describe.configure({ timeout: 90_000 });
 
 test('the sheet "Period" of the statistics', async ({ page }, testInfo) => {
-  await startWithStatistics(page);
+  await startWithStatistics(page, followingScheme(createStatisticDataSet()));
   await openRangeSheet(statisticScreen(page, 'overview'));
   await expectSheetFrame(
     page,
@@ -147,27 +229,46 @@ test('the sheet "Period" of the statistics', async ({ page }, testInfo) => {
 });
 
 test('the sheet "Sort and filter"', async ({ page }, testInfo) => {
-  await startWithPreparations(page);
+  await startWithPreparations(
+    page,
+    followingScheme(createPreparationDataSet()),
+  );
   await openPreparationFilter(page);
-  await expectSheetFrame(page, testInfo, 'filter', 'ion-content ion-list');
+  await expectSheetFrame(page, testInfo, 'filter', 'ion-content ion-list', {
+    closeAtStart: true,
+  });
 });
 
 test('the sheet "Accessories" of a preparation method', async ({
   page,
 }, testInfo) => {
-  await startWithPreparations(page, createPreparationDataSetWithTools());
-  await openEditForm(page, PREPARATIONS.v60);
+  await startWithPreparations(
+    page,
+    followingScheme(createPreparationDataSetWithTools()),
+  );
+  await preparationEntry(page, 'Edit');
   const form: Locator = dialogTitled(page, 'Edit preparation');
   await form.getByRole('button', { name: 'Add accessory' }).click();
   await expect(
     dialogTitled(page, 'Accessories').getByRole('checkbox').first(),
   ).toBeVisible();
-  await expectSheetFrame(page, testInfo, 'accessories', 'ion-content ion-list');
+  await expectSheetFrame(
+    page,
+    testInfo,
+    'accessories',
+    'ion-content ion-list',
+    {
+      closeAtStart: true,
+    },
+  );
 });
 
 test("the sheet of a card's actions", async ({ page }, testInfo) => {
-  await startWithPreparations(page);
-  await openPreparationMenu(page, PREPARATIONS.v60);
+  await startWithPreparations(
+    page,
+    followingScheme(createPreparationDataSet()),
+  );
+  await preparationEntry(page, 'More actions');
   await expectSheetFrame(
     page,
     testInfo,
