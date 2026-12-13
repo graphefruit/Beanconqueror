@@ -228,3 +228,22 @@ describe('Bean name of a custom roast', () => {
     expect(bean('CITY_ROAST', 'Nordic').getCustomRoastName()).toBe('-');
   });
 });
+
+describe('Bean stored by an older version with other value types', () => {
+  function legacyEntry(fields: Record<string, unknown>): IBean {
+    const stored = JSON.parse(JSON.stringify(new Bean())) as Record<
+      string,
+      unknown
+    >;
+    return { ...stored, ...fields } as unknown as IBean;
+  }
+
+  it('keeps any other value of a text field, so a save cannot turn it into "[object Object]"', () => {
+    const note = { text: 'Kirsche' };
+    const bean = new Bean();
+
+    bean.initializeByObject(legacyEntry({ note }));
+
+    expect(bean.note as unknown).toEqual(note);
+  });
+});
