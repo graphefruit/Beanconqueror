@@ -11,16 +11,15 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 
 import { Gesture, GestureController } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
 
 import { spokenLanguage } from '../../../directive/range-name.directive';
 import { IGrindScale } from '../../../interfaces/mill/iMill';
 import { HapticService } from '../../../services/hapticService/haptic.service';
+import { appLanguage } from '../../../services/i18n/app-language';
 import {
   formatGrind,
   grindAt,
@@ -127,10 +126,7 @@ export class GrindDialComponent {
   /** The step under the finger while the scale is swiped. */
   private readonly dragged = signal<number | undefined>(undefined);
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
 
   protected readonly steps = computed(() => grindSteps(this.scale()));
   private readonly parsed = computed(() =>

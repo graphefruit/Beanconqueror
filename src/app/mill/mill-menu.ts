@@ -23,6 +23,7 @@ import { DeleteSheetComponent } from '../../components/ui/delete-sheet/delete-sh
 import MILL_TRACKING from '../../data/tracking/millTracking';
 import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
+import { appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -59,6 +60,7 @@ export class MillMenu {
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly millStore = inject(MillStore);
   private readonly toast = inject(UIToast);
   private readonly alert = inject(UIAlert);
@@ -299,10 +301,6 @@ export class MillMenu {
         ? this.t('MILL_SPLIT_BACK_HINT', { name: back })
         : this.t('MILL_SPLIT_NEW_HINT', { name }),
     ].join(' · ');
-  }
-
-  private t(key: string, params?: Record<string, unknown>): string {
-    return this.translate.instant(key, params) as string;
   }
 
   private askDelete(brews: number, archived: boolean): Promise<DeleteChoice> {

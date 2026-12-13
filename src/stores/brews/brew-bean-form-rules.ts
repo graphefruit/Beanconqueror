@@ -1,5 +1,6 @@
 import type { BrewFieldKey } from '../../brew-session/rules/brewFieldLayout';
 import { IBrewBeanPart } from '../../interfaces/brew/iBrewBeanPart';
+import { positiveDecimal } from '../core/number-text';
 import {
   beanPartsOfBrew,
   BrewBeans,
@@ -29,11 +30,7 @@ function weight(value: unknown): number {
  * empty field or anything else than a positive number.
  */
 export function gramsOfText(text: string | number | null | undefined): number {
-  const grams =
-    typeof text === 'number'
-      ? text
-      : parseFloat(String(text ?? '').replace(/,/g, '.'));
-  return Number.isFinite(grams) && grams > 0 ? roundGrams(grams) : 0;
+  return roundGrams(positiveDecimal(text));
 }
 
 /**

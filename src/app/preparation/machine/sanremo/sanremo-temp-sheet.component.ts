@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  inject,
   input,
   linkedSignal,
   signal,
@@ -21,13 +20,14 @@ import {
 import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import {
   SanremoApiError,
   sanremoErrorKey,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
 import { StepperComponent } from '../../../../components/ui/stepper/stepper.component';
+import { appText } from '../../../../services/i18n/app-language';
 import {
   changedSetpoints,
   SanremoSetpointKey,
@@ -180,7 +180,7 @@ interface Outcome {
   `,
 })
 export class SanremoTempSheetComponent {
-  private readonly translate = inject(TranslateService);
+  private readonly text = appText();
 
   public readonly rows = input.required<readonly SanremoTempRow[]>();
   /** Only what the machine gave; the rows are the same keys. */
@@ -251,9 +251,5 @@ export class SanremoTempSheetComponent {
     if (allTaken) {
       void closeSrSheet(from);
     }
-  }
-
-  private text(key: string, params?: Record<string, unknown>): string {
-    return this.translate.instant(key, params) as string;
   }
 }

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { IonModalToken } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -340,6 +340,23 @@ describe('machine sheets', () => {
       expect(steps[0]).toContain('PREPARATION_MACHINE_STEP_DONE');
       expect(steps[1]).toContain('PREPARATION_MACHINE_TEST_VALUES_SHOWN');
       expect(announce).toHaveBeenCalledWith('PREPARATION_MACHINE_TEST_PASSED');
+    });
+
+    it('writes the values for an app language with a region, as Traditional Chinese', async () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('zh_TW', {
+        PREPARATION_MACHINE_TEST_VALUES_SHOWN: '{{pressure}} / {{temperature}}',
+      });
+      translate.use('zh_TW');
+      link.reachable.and.resolveTo('ok');
+      link.readValues.and.resolveTo({ pressure: 9.04, temperature: 93.4 });
+      const fixture = open('values');
+      await fixture.componentInstance.run();
+      fixture.detectChanges();
+
+      expect(stepTexts(fixture.nativeElement as HTMLElement)[1]).toContain(
+        '9.0 bar / 93 °C',
+      );
     });
 
     it('stops after the first step when the machine does not answer', async () => {

@@ -46,6 +46,13 @@ describe('lagTexts', () => {
     expect(texts.hint).toBe('');
   });
 
+  it('writes the lag and its mean miss for an app language with a region', () => {
+    const texts = lagTexts(entry({ misses: [0.1, 0.2] }), translate, 'zh_TW');
+
+    expect(texts.seconds).toBe('0.90\u00a0s');
+    expect(texts.alt).toContain('"mean":"+0.2\u00a0g"');
+  });
+
   it('offers to reset only a lag that is not at its start value', () => {
     expect(lagTexts(entry({}), translate, 'de').reset).toBe('');
     expect(lagTexts(entry({ seconds: 0.85 }), translate, 'de').reset).toBe(
@@ -178,5 +185,9 @@ describe('stopTexts', () => {
   it('writes grams to one decimal in the language', () => {
     expect(weightText(38, 'de')).toBe('38,0\u00a0g');
     expect(weightText(36.46, 'en')).toBe('36.5\u00a0g');
+  });
+
+  it('writes grams for an app language with a region, as Traditional Chinese', () => {
+    expect(weightText(38, 'zh_TW')).toBe('38.0\u00a0g');
   });
 });
