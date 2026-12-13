@@ -1,0 +1,94 @@
+import { bagsUpTo, splitBean } from '../bean-split-rules';
+
+describe('bean-split-rules', () => {
+  describe('splitBean', () => {
+    it('keeps the sums of weight, cost and green bean weight', () => {
+      const { rest, bags } = splitBean(
+        { weight: 300, cost: 10, greenWeight: 355 },
+        [100, 100],
+      );
+      expect(bags).toEqual([
+        { weight: 100, cost: 3.33, greenWeight: 118.33 },
+        { weight: 100, cost: 3.33, greenWeight: 118.33 },
+      ]);
+      expect(rest).toEqual({ weight: 100, cost: 3.34, greenWeight: 118.34 });
+    });
+
+    it('leaves the cents a rounding leaves over with a rest that weighs nothing', () => {
+      const { rest, bags } = splitBean(
+        { weight: 300, cost: 10, greenWeight: 0 },
+        [100, 100, 100],
+      );
+      expect(bags.map((bag) => bag.cost)).toEqual([3.33, 3.33, 3.33]);
+      expect(rest).toEqual({ weight: 0, cost: 0.01, greenWeight: 0 });
+    });
+
+    it('counts a weight that is not a number as 0', () => {
+      const { rest, bags } = splitBean(
+        { weight: 250, cost: 20, greenWeight: 0 },
+        [NaN],
+      );
+      expect(bags[0]).toEqual({ weight: 0, cost: 0, greenWeight: 0 });
+      expect(rest).toEqual({ weight: 0, cost: 20, greenWeight: 0 });
+    });
+
+    it('shares the green bean weight in proportion to the weight', () => {
+      const { rest, bags } = splitBean(
+        { weight: 250, cost: 0, greenWeight: 300 },
+        [50],
+      );
+      expect(bags[0].greenWeight).toBe(60);
+      expect(rest.greenWeight).toBe(240);
+    });
+
+    it('rounds the weight to one digit', () => {
+      const { rest, bags } = splitBean(
+        { weight: 250, cost: 0, greenWeight: 0 },
+        [33.33],
+      );
+      expect(bags[0].weight).toBe(33.3);
+      expect(rest.weight).toBe(216.7);
+    });
+
+    it('counts a bean of weight 0 or without a cost as costing nothing', () => {
+      expect(
+        splitBean({ weight: 0, cost: 12, greenWeight: 0 }, [10]).bags[0].cost,
+      ).toBe(0);
+      const { rest, bags } = splitBean(
+        {
+          weight: 100,
+          cost: undefined as unknown as number,
+          greenWeight: 0,
+        },
+        [10],
+      );
+      expect(bags[0].cost).toBe(0);
+      expect(rest.cost).toBe(0);
+    });
+
+    it('leaves the bean as it is without bags', () => {
+      expect(splitBean({ weight: 80, cost: 5, greenWeight: 90 }, [])).toEqual({
+        rest: { weight: 80, cost: 5, greenWeight: 90 },
+        bags: [],
+      });
+    });
+  });
+
+  describe('bagsUpTo', () => {
+    it('adds bags while a whole one still fits', () => {
+      expect(bagsUpTo(250, 0, 60)).toEqual({ count: 4, left: 10 });
+    });
+
+    it('adds one bag when it takes all that is left', () => {
+      expect(bagsUpTo(100, 40, 60)).toEqual({ count: 1, left: 0 });
+    });
+
+    it('rounds what is left to one digit', () => {
+      expect(bagsUpTo(1, 0, 0.1)).toEqual({ count: 10, left: 0 });
+    });
+
+    it('adds nothing for bags without weight', () => {
+      expect(bagsUpTo(100, 0, 0)).toEqual({ count: 0, left: 100 });
+    });
+  });
+});
