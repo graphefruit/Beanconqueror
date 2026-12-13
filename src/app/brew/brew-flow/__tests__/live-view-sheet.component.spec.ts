@@ -1,10 +1,15 @@
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
-
 import {
-  LiveCurve,
+  provideTranslateService,
+  TranslatePipe,
+  TranslateService,
+} from '@ngx-translate/core';
+
+import type { LiveCurve } from '../../../../components/brews/brew-brewing-graph/live-series-state';
+import { SheetHeadComponent } from '../../../../components/ui/sheet-head/sheet-head.component';
+import {
   LiveViewControls,
   LiveViewSheetComponent,
 } from '../live-view-sheet.component';
@@ -29,8 +34,14 @@ describe('LiveViewSheetComponent', () => {
     });
     // Plain elements instead of the Ionic components, which would load icons.
     TestBed.overrideComponent(LiveViewSheetComponent, {
-      set: { imports: [TranslatePipe], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+      set: {
+        imports: [TranslatePipe, SheetHeadComponent],
+        schemas: [CUSTOM_ELEMENTS_SCHEMA],
+      },
     });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { CLOSE: 'Close', 'LIVE.VIEW': 'View' });
+    translate.use('en');
     fixture = TestBed.createComponent(LiveViewSheetComponent);
     fixture.componentRef.setInput('controls', {
       ...controls,
@@ -43,10 +54,32 @@ describe('LiveViewSheetComponent', () => {
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
+  /** Puts the sheet in a modal like the one that opens it. */
+  function inModal(): HTMLElement & { dismiss: jasmine.Spy } {
+    const modal = Object.assign(document.createElement('ion-modal'), {
+      dismiss: jasmine.createSpy('dismiss').and.resolveTo(true),
+    });
+    modal.append(element());
+    document.body.append(modal);
+    return modal;
+  }
+
   beforeEach(() => {
     curves = signal([
-      { key: 'weight', name: 'Weight', color: '#111', visible: true },
-      { key: 'pressure', name: 'Pressure', color: '#222', visible: false },
+      {
+        key: 'weight',
+        name: 'Weight',
+        color: '#111',
+        visible: true,
+        custom: false,
+      },
+      {
+        key: 'pressure',
+        name: 'Pressure',
+        color: '#222',
+        visible: false,
+        custom: false,
+      },
     ]);
     camera = signal(undefined);
     toggleCurve = jasmine.createSpy('toggleCurve');
@@ -54,6 +87,22 @@ describe('LiveViewSheetComponent', () => {
     toggleCamera = jasmine.createSpy('toggleCamera');
     chooseReference = jasmine.createSpy('chooseReference');
     controls = { toggleCurve, setGraphOnly, toggleCamera, chooseReference };
+  });
+
+  it('heads the sheet with its title as a heading and closes it with "✕"', async () => {
+    show();
+    const modal = inModal();
+    try {
+      expect(element().querySelector('h1')?.textContent).toBe('View');
+      element()
+        .querySelector<HTMLButtonElement>('button[aria-label="Close"]')
+        ?.click();
+      await fixture.whenStable();
+
+      expect(modal.dismiss).toHaveBeenCalled();
+    } finally {
+      modal.remove();
+    }
   });
 
   it('lists the curves as boxes with a line in their colour', () => {
@@ -116,14 +165,7 @@ describe('LiveViewSheetComponent', () => {
 
   it('closes before the reference graph is chosen', async () => {
     show();
-    const modal = document.createElement(
-      'ion-modal',
-    ) as unknown as HTMLElement & {
-      dismiss: jasmine.Spy;
-    };
-    modal.dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
-    modal.append(element());
-    document.body.append(modal);
+    const modal = inModal();
     try {
       element().querySelector<HTMLElement>('[data-setting=reference]')?.click();
       await fixture.whenStable();

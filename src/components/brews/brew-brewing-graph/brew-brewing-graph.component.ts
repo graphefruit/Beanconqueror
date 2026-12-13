@@ -100,6 +100,7 @@ import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { appText } from '../../../services/i18n/app-language';
 import {
   spokenBrewValues,
   spokenWeight,
@@ -173,8 +174,10 @@ import { CoveredText } from './covered-text';
 import {
   awaitedLiveSeries,
   initiallyHidden,
+  liveCurves,
   liveSeriesId,
   liveSeriesState,
+  liveTileColumns,
   liveViewport,
   shownReferenceDefs,
 } from './live-series-state';
@@ -216,6 +219,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly deviceState = inject(DeviceState);
   private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
   private readonly uiHelper = inject(UIHelper);
@@ -354,7 +358,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly formText = new CoveredText();
   private readonly seriesDefs = signal<readonly SeriesDef[]>([]);
   private readonly hiddenSeries = signal<ReadonlySet<SeriesId>>(new Set());
-  private awaitedSeries: ReadonlySet<SeriesId> = new Set();
   /** Chip state of the live series; read this instead of the drawing internals. */
   public readonly seriesState = computed(() =>
     liveSeriesState(this.seriesDefs(), this.hiddenSeries(), this.theme.dark()),
@@ -466,6 +469,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public ngOnInit() {
     this.settings = this.uiSettingsStorage.getSettings();
+    // The chips ask for the style before the first drawing.
+    this.preparationStyle.set(this.data?.getPreparation()?.style_type);
 
     // An empty weight of a new brew shows the default target weight of the
     // webhook before the start; a weight it already has (typed, repeated,
@@ -596,7 +601,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
         // If scale disconnected, sometimes the timer run but the screen was not refreshed, so maybe it helpes to detect the change.
         setTimeout(() => {
-          this.iconColSize.set(this.getGraphIonColSize());
+          this.iconColSize.set(this.tileColumns());
           this.setUIParams();
         }, 200);
         this.brewComponent?.checkChanges();
@@ -629,7 +634,31 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const machine = this.brewComponent?.preparationDeviceSection?.()?.machine();
     return machine?.connected ? machine.type : undefined;
   });
-  private readonly customMetricsKeys = signal<readonly string[]>([]);
+  /** The brew's preparation is a plain field; setUIParams publishes its style. */
+  private readonly preparationStyle = signal<
+    PREPARATION_STYLE_TYPE | undefined
+  >(undefined);
+  /** The series the connected devices deliver, for the axes and the chips. */
+  private readonly awaitedSeries = computed(() =>
+    awaitedLiveSeries({
+      scale: this.scaleShown(),
+      scaleTwoWeights: this.scaleTwoWeights(),
+      pressure: this.pressureShown(),
+      temperature: this.temperatureShown(),
+      machine: this.connectedMachine(),
+      style: this.preparationStyle(),
+    }),
+  );
+  /**
+   * The chips above the graph: the series the connected devices deliver and
+   * the recorded custom metrics.
+   */
+  public readonly liveChips = computed(() =>
+    liveCurves(this.seriesState(), {
+      ids: this.awaitedSeries(),
+      text: this.text,
+    }),
+  );
   public get uiSmartScaleConnected(): boolean {
     return this.scaleShown();
   }
@@ -651,24 +680,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public get uiSmartScaleConnectedSupportsTwoWeights(): boolean {
     return this.scaleTwoWeights();
   }
-  public get uiCustomMetricsKeys(): readonly string[] {
-    return this.customMetricsKeys();
-  }
-
   private setUIParams(): void {
-    this.customMetricsKeys.set(this.getCustomTraceKeys());
-    this.awaitedSeries = awaitedLiveSeries({
-      scale: this.scaleShown(),
-      scaleTwoWeights: this.scaleTwoWeights(),
-      pressure: this.pressureShown(),
-      temperature: this.temperatureShown(),
-      machine: this.connectedMachine(),
-      style: this.data?.getPreparation()?.style_type,
-    });
-    this.renderers().forEach((renderer) =>
-      renderer.setAwaited(this.awaitedSeries),
-    );
-    this.brewComponent?.weightDelivered?.set(this.awaitedSeries.has('weight'));
+    this.preparationStyle.set(this.data?.getPreparation()?.style_type);
+    const awaited = this.awaitedSeries();
+    this.renderers().forEach((renderer) => renderer.setAwaited(awaited));
+    this.brewComponent?.weightDelivered?.set(awaited.has('weight'));
   }
 
   /** Loads the reference the brew was made against; see loadReference. */
@@ -837,49 +853,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  public getGraphIonColSize() {
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.METICULOUS
-    ) {
-      return 4;
-    }
-
-    let smartScaleConnected = false;
-    let pressureConnected = false;
-    let tempConnected = false;
-
-    if (
-      (this.pressureDeviceConnected() ||
-        this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected()) &&
-      this.data.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO
-    ) {
-      pressureConnected = true;
-    }
-    if (
-      this.temperatureDeviceConnected() ||
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected()
-    ) {
-      tempConnected = true;
-    }
-    if (this.smartScaleConnected()) {
-      smartScaleConnected = true;
-    }
-
-    let visualTilesCount =
-      (smartScaleConnected ? 2 : 0) +
-      (pressureConnected ? 1 : 0) +
-      (tempConnected ? 1 : 0);
-
-    if (visualTilesCount >= 4) {
-      return 3;
-    } else if (visualTilesCount === 3) {
-      return 4;
-    } else if (visualTilesCount === 2) {
-      return 6;
-    }
-    return 12;
+  private tileColumns(): number {
+    const machineEl = this.brewComponent?.brewBrewingPreparationDeviceEl;
+    return liveTileColumns({
+      scale: this.smartScaleConnected(),
+      pressure: this.pressureDeviceConnected(),
+      temperature: this.temperatureDeviceConnected(),
+      machine: machineEl?.preparationDeviceConnected()
+        ? machineEl.getPreparationDeviceType()
+        : undefined,
+      style: this.data.getPreparation().style_type,
+    });
   }
 
   private toggleGraphElementsOnBaristaMode() {
@@ -916,14 +900,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.renderers().forEach((renderer) => renderer.setVisible(id, visible));
   }
 
-  /** Keys of the custom metrics of the recorded brew. */
-  public getCustomTraceKeys(): string[] {
-    return this.liveBuffer
-      .seriesIds()
-      .filter(isCustomId)
-      .map((id) => id.slice('custom:'.length));
-  }
-
   /** Shows a shot imported from a machine in place of what was recorded. */
   public showShot(flow: BrewFlow): void {
     this.flow_profile_raw = flow;
@@ -936,7 +912,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * was loaded or imported, a reference chosen or a device connected.
    */
   public redrawGraph(): void {
-    this.iconColSize.set(this.getGraphIonColSize());
+    this.iconColSize.set(this.tileColumns());
     this.setUIParams();
     this.liveBuffer.load(this.flow_profile_raw);
     this.referenceBuffer.load(this.reference_profile_raw);
@@ -980,7 +956,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
     this.seriesDefs.set(defs);
     this.hiddenSeries.set(hidden);
-    this.customMetricsKeys.set(this.getCustomTraceKeys());
     this.showSeries();
   }
 
@@ -1002,7 +977,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     for (const def of defs) {
       renderer.setVisible(def.id, !hidden.has(def.id));
     }
-    renderer.setAwaited(this.awaitedSeries);
+    renderer.setAwaited(this.awaitedSeries());
     renderer.setAnnotations(this.marks);
   }
 

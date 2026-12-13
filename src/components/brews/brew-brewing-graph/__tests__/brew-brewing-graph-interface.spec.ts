@@ -279,7 +279,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         color: '#00aa00',
         name: 'Boiler',
       });
-      expect(component.uiCustomMetricsKeys).toEqual(['boiler']);
       expect(port.setVisible).toHaveBeenCalledWith('flowPerSecond', false);
       expect(port.setVisible).toHaveBeenCalledWith('custom:boiler', false);
     });

@@ -29,13 +29,13 @@ import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
 
 import { Brew } from '../../../classes/brew/brew';
 import { Settings } from '../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { timerDisplayFormat } from '../../../components/timer/timer-status';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { dismissOnHardwareBack } from '../../../services/discardGuard/dismiss-on-hardware-back';
 import { UIHelper } from '../../../services/uiHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 
@@ -74,7 +74,11 @@ export class BrewMaximizeControlsComponent implements OnInit {
   public settings: Settings;
 
   protected readonly PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  private backButton: Subscription | undefined;
+  private readonly releaseBack = dismissOnHardwareBack(
+    this.platform,
+    this.destroyRef,
+    () => this.dismiss(),
+  );
 
   @ViewChild('timerElement', { static: false })
   public timerElement: ElementRef;
@@ -84,14 +88,6 @@ export class BrewMaximizeControlsComponent implements OnInit {
   }
   public ngOnInit() {
     this.settings = this.uiSettingsStorage.getSettings();
-
-    try {
-      this.backButton = this.platform.backButton.subscribeWithPriority(
-        9999,
-        () => this.dismiss(),
-      );
-      this.destroyRef.onDestroy(() => this.backButton?.unsubscribe());
-    } catch (ex) {}
   }
 
   public ionViewDidEnter() {
@@ -144,7 +140,7 @@ export class BrewMaximizeControlsComponent implements OnInit {
   }
 
   public dismiss() {
-    this.backButton?.unsubscribe();
+    this.releaseBack();
     this.modalController.dismiss(
       {
         dismissed: true,
