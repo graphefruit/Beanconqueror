@@ -1,4 +1,8 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
+import {
+  SANREMO_LAG,
+  SANREMO_PROGRAMS,
+} from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
@@ -260,18 +264,9 @@ export interface LagEntry {
   readonly summary: LagSummary;
 }
 
-/** The value a Sanremo YOU falls back to, for every program (sanremoYOUDevice.ts). */
-const SANREMO_LAG = 0.9;
 // What connecting a Move 2 sets and its device falls back to (move2Device.ts).
 const MOVE2_LAG = 0.9;
 const XENIA_LAG = 1.35;
-
-const PROGRAMS: readonly { key: StopProgram; param: string }[] = [
-  { key: 'P1', param: 'residualLagTimeP1' },
-  { key: 'P2', param: 'residualLagTimeP2' },
-  { key: 'P3', param: 'residualLagTimeP3' },
-  { key: 'M', param: 'residualLagTimeM' },
-];
 
 function stored(params: Params, param: string): unknown {
   return params[param];
@@ -316,7 +311,7 @@ function programEntries(
   baristaShots: readonly unknown[],
   preparationUuid: string,
 ): LagEntry[] {
-  return PROGRAMS.map(({ key, param }) => {
+  return SANREMO_PROGRAMS.map(({ program: key, lagParam: param }) => {
     const value = stored(params, param);
     return entry(
       key,
@@ -373,7 +368,7 @@ export function lagEntries(
     case PreparationDeviceType.SANREMO_YOU:
       return [
         ...programEntries(params, baristaShots, preparationUuid),
-        ...PROGRAMS.map(({ key }) =>
+        ...SANREMO_PROGRAMS.map(({ program: key }) =>
           entry(
             key,
             'brew',
@@ -422,7 +417,7 @@ export function withLag(
   changed.customParams = {
     ...(changed.customParams as Params),
     [param]: Math.round(seconds * 100) / 100,
-    ...(PROGRAMS.some((program) => program.param === param) && {
+    ...(SANREMO_PROGRAMS.some((program) => program.lagParam === param) && {
       [setAtParam(param)]: setAt,
     }),
   };
