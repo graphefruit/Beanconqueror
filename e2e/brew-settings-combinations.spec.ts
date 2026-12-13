@@ -129,7 +129,7 @@ for (const section of SECTIONS) {
 
       await openForm(page, () =>
         page
-          .getByRole('button', { name: 'Add brew' })
+          .getByRole('button', { name: 'New brew' })
           .filter({ visible: true })
           .click(),
       );
@@ -140,7 +140,7 @@ for (const section of SECTIONS) {
       await expect(
         page.getByRole('button', { name: 'Start timer' }),
       ).toBeVisible();
-      await fillBrewField(page, 'Ground Coffee (gr)', '16');
+      await fillBrewField(page, 'Dose (g)', '16');
       await saveBrew(page);
       await expect.poll(async () => (await storedBrews(page)).length).toBe(2);
       expect((await storedBrews(page))[1]).toMatchObject({ grind_weight: 16 });
@@ -173,7 +173,7 @@ test('a scale records a brew after the method the form opened with hid every tim
   // field.
   await openForm(page, () =>
     page
-      .getByRole('button', { name: 'Add brew' })
+      .getByRole('button', { name: 'New brew' })
       .filter({ visible: true })
       .click(),
   );
@@ -181,7 +181,7 @@ test('a scale records a brew after the method the form opened with hid every tim
   await expect(
     page.getByRole('button', { name: 'Preparation, Kalita Wave' }),
   ).toBeVisible();
-  await expect(brewField(page, 'Time')).toBeVisible();
+  await expect(brewField(page, 'Brew time')).toBeVisible();
 
   // Changing the method keeps graph and timer, and the devices stay
   // connected to them.

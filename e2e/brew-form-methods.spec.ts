@@ -96,7 +96,7 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   await shown(page.getByText(/Coffee Brew Time:/), espresso);
 
   // The scale fills the dose, the water and the beverage quantity.
-  await expect(button(page, 'Set grind dose from scale')).toBeVisible();
+  await expect(button(page, 'Take dose from the scale')).toBeVisible();
   await shown(button(page, 'Set brew water quantity from scale'), !espresso);
   await expect(button(page, 'Set beverage quantity from scale')).toBeVisible();
 
@@ -129,7 +129,7 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
     await expectAbove(page, [
       brewField(page, 'Brew Temperature'),
       machineGroup(page),
-      brewField(page, 'Time'),
+      brewField(page, 'Brew time'),
     ]);
   }
   // The graph shows the water of a connected Sanremo YOU, also when it connects after the graph
@@ -176,7 +176,7 @@ async function cancelForm(page: Page, asks: boolean): Promise<void> {
 const openAdd = (page: Page) =>
   openForm(page, () =>
     page
-      .getByRole('button', { name: 'Add brew' })
+      .getByRole('button', { name: 'New brew' })
       .filter({ visible: true })
       .click(),
   );
@@ -412,7 +412,7 @@ test('the parameters of a method hide its fields but keep graph and timer until 
   });
 
   const expectOwnParameters = async () => {
-    for (const name of ['Profile', 'Coffee Type']) {
+    for (const name of ['Brew profile', 'Coffee Type']) {
       await expect(brewField(page, name), name).toHaveCount(0);
     }
     await expect(vesselField(page)).toHaveCount(0);
@@ -427,8 +427,8 @@ test('the parameters of a method hide its fields but keep graph and timer until 
     // recipe, the coffee type after the time.
     await expectAbove(page, [
       vesselField(page),
-      brewField(page, 'Profile'),
-      brewField(page, 'Time'),
+      brewField(page, 'Brew profile'),
+      brewField(page, 'Brew time'),
       brewField(page, 'Coffee Type'),
     ]);
   };
@@ -471,5 +471,5 @@ test('the profile alone shows its field with the graph, without the time', async
   await expect(button(page, 'Choose reference graph')).toBeVisible();
   await expect(button(page, 'Start timer')).toBeVisible();
   await expect(brewField(page, 'Bloom Time / Pre-infusion')).toHaveCount(0);
-  await expect(brewField(page, 'Profile')).toBeVisible();
+  await expect(brewField(page, 'Brew profile')).toBeVisible();
 });

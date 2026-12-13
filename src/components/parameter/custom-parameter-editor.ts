@@ -28,6 +28,11 @@ import { DeepReadonly } from '../../stores/core/read-only';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import { BackupCommands } from '../../stores/settings/backup-commands';
 
+/** Switches of several sets, stored together. */
+export type BrewParametersChange = Partial<
+  Record<BrewParameterSection, Record<string, boolean>>
+>;
+
 /** The brew parameters, as the settings and a method hold them. */
 export interface BrewParameters {
   readonly manage_parameters: ManageBrewParameter;
@@ -65,6 +70,12 @@ export function isBrewQuantityFixed(data: CustomParameters): boolean {
 export interface MethodFieldsDialog {
   /** A method being added: changed in place, stored by its form on "Save". */
   readonly adding: Signal<Preparation | undefined>;
+  /**
+   * Before a change of the method is stored: a method that follows the
+   * template takes the shown fields as its own. The function returned takes
+   * that back when storing failed.
+   */
+  adopt(): () => void;
 }
 
 export const METHOD_FIELDS_DIALOG = new InjectionToken<MethodFieldsDialog>(
@@ -107,13 +118,21 @@ export class CustomParameterEditor {
     key: keyof BrewParameters[S] & string,
     value: boolean,
   ): Promise<boolean> {
+    return this.change(data, { [section]: { [key]: value } });
+  }
+
+  /** Resolves whether all switches of `change` were stored, as one write. */
+  public change(
+    data: CustomParameters,
+    change: BrewParametersChange,
+  ): Promise<boolean> {
     if (data instanceof Preparation) {
-      (data[section] as unknown as Record<string, boolean>)[key] = value;
+      for (const [section, values] of Object.entries(change)) {
+        Object.assign(data[section as BrewParameterSection], values);
+      }
       return this.store(data);
     }
-    return this.settingsEditor().change({
-      [section]: { [key]: value },
-    });
+    return this.settingsEditor().change(change);
   }
 
   /**
@@ -181,13 +200,18 @@ export class CustomParameterEditor {
     return this.backedUp;
   }
 
-  private store(preparation: Preparation): Promise<boolean> {
+  private async store(preparation: Preparation): Promise<boolean> {
+    const takeBack = this.dialog?.adopt();
     if (this.dialog?.adding()) {
-      return Promise.resolve(true);
+      return true;
     }
-    return storedOrReported(this.uiAlert, () =>
+    const stored = await storedOrReported(this.uiAlert, () =>
       this.preparationCommands.saveCustomParameters(preparation),
     );
+    if (!stored) {
+      takeBack?.();
+    }
+    return stored;
   }
 
   private settingsEditor(): SettingsEditor {

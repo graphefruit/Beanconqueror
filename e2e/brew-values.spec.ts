@@ -12,9 +12,9 @@ import {
   chooseInBrewSelect,
   fillBrewField,
   openAddBrew,
-  openBrewParameterPage,
+  openFieldsTemplate,
   saveBrew,
-  setParameter,
+  setInForm,
   WATER,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
@@ -47,7 +47,7 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
 
   // The number fields clean up their input; the rules are component tests
   // of the directives, this checks they are on the dose field.
-  const dose = brewField(page, 'Ground Coffee (gr)');
+  const dose = brewField(page, 'Dose (g)');
   await expect(dose).toHaveValue('0');
   await dose.focus();
   await expect(dose).toHaveValue('');
@@ -57,13 +57,13 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
   await fillBrewField(page, 'Grind Setting', '2,5 clicks');
   await expect(brewField(page, 'Grind Setting')).toHaveValue('2,5 clicks');
 
-  await fillBrewField(page, 'Ground Coffee (gr)', '15');
+  await fillBrewField(page, 'Dose (g)', '15');
   await fillBrewField(page, WATER, '250');
   await expect(water).toHaveAccessibleName(
     'Amount of water (1 / 16.67 , 60 g/l)',
   );
   // A decimal comma is read as a point.
-  await fillBrewField(page, 'Ground Coffee (gr)', '16,5');
+  await fillBrewField(page, 'Dose (g)', '16,5');
   await expect(dose).toHaveValue('16.5');
   await expect(water).toHaveAccessibleName(
     'Amount of water (1 / 15.15 , 66 g/l)',
@@ -87,8 +87,9 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
   );
   await saveBrew(page);
 
+  // The card shows dose, water in its unit and the ratio apart (V5 T1).
   await expect(brewList(page)).toContainText(
-    /16\.5gr \/ 250ml\s*\(1 \/ 15\.15\)/,
+    'Dose 16.5 g, Amount of water 250 ml, Brew ratio 1 / 15.15',
   );
 });
 
@@ -96,8 +97,8 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
   page,
 }) => {
   await start(page);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Total dissolved solids %', true);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Total dissolved solids %', true);
   await backToBrews(page);
 
   await openAddBrew(page);
@@ -107,7 +108,7 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
     page.getByRole('button', { name: 'Show extraction chart' }),
   ).toHaveCount(0);
 
-  await fillBrewField(page, 'Ground Coffee (gr)', '20');
+  await fillBrewField(page, 'Dose (g)', '20');
   await fillBrewField(page, WATER, '320');
   await fillBrewField(page, BEVERAGE, '300');
   await fillBrewField(page, 'Total dissolved solids %', '1,35');
@@ -137,8 +138,8 @@ test('a user is told when the camera refuses to take a brew photo', async ({
     },
   });
   await start(page);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Attachments / Photos', true);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Attachments / Photos', true);
   await backToBrews(page);
 
   await openAddBrew(page);
@@ -211,15 +212,15 @@ test('grind time and brew time keep their stored value when their fields are sho
 
   await brewAction(page, 'Edit');
   await expect(brewField(page, 'Grind Time')).toHaveValue('00:12');
-  await expect(brewField(page, 'Time')).toHaveValue('00:30');
+  await expect(brewField(page, 'Brew time')).toHaveValue('00:30');
 
   await chooseInBrewSelect(page, 'Preparation', 'Kalita Wave');
   await expect(brewField(page, 'Grind Time')).toHaveCount(0);
   // The timer stays with the graph and keeps the stored time.
-  await expect(brewField(page, 'Time')).toHaveValue('00:30');
+  await expect(brewField(page, 'Brew time')).toHaveValue('00:30');
   await chooseInBrewSelect(page, 'Preparation', 'V60');
   await expect(brewField(page, 'Grind Time')).toHaveValue('00:12');
-  await expect(brewField(page, 'Time')).toHaveValue('00:30');
+  await expect(brewField(page, 'Brew time')).toHaveValue('00:30');
   await saveBrew(page);
 
   await expect

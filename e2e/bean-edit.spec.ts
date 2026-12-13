@@ -6,10 +6,10 @@ import { BEANS } from './support/bean-data';
 import {
   beanAction,
   beanCard,
-  beanCardValue,
+  beanCardHead,
   beanField,
   beanNames,
-  beanSegment,
+  beanStateCount,
   dialogsClosed,
   longPress,
   saveBean,
@@ -18,7 +18,6 @@ import {
   startWithBeans,
   storedBean,
   storedBeans,
-  tabName,
 } from './support/beans';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
@@ -46,8 +45,9 @@ test('saving an edited bean stores only the changed values', async ({
 
   await expect(toast(page, 'Bean has been edited')).toBeVisible();
   const card = beanCard(page, 'Alpha Umbenannt');
-  await expect(beanCardValue(card, 'Consumed')).toHaveText(
-    '36.5g of 300g (263.5g)',
+  // 263.5 g left at 18.25 g a brew.
+  await expect(beanCardHead(page, 'Alpha Umbenannt')).toHaveAccessibleName(
+    /, Remaining, enough for 14 brews,/,
   );
   await expect(beanCard(page, BEANS.alpha)).toHaveCount(0);
 
@@ -90,16 +90,22 @@ for (const close of ['Save', 'Cancel'] as const) {
       card.getByRole('button', { name: `More actions for ${BEANS.alpha}` }),
     ).toBeFocused();
     expect(
-      await card.locator('ion-card').evaluate((element) => element.scrollLeft),
+      await card
+        .locator('app-list-row')
+        .evaluate((element) => element.scrollLeft),
     ).toBe(0);
   });
 }
 
-test('a long press on a card opens the bean for editing', async ({ page }) => {
+test('a long press on a card opens its sheet, which edits the bean', async ({
+  page,
+}) => {
   await startWithBeans(page);
 
   await longPress(page, beanCard(page, BEANS.small));
 
+  await expect(page.getByRole('dialog', { name: BEANS.small })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('banner').getByText('Edit bean')).toBeVisible();
   await expect(beanField(page, /^Name/)).toHaveValue(BEANS.small);
@@ -193,12 +199,8 @@ test('ticking "Archive?" in the dialog archives the bean without a rating questi
 
   await expect(toast(page, 'Bean has been edited')).toBeVisible();
   await dialogsClosed(page);
-  await expect(beanSegment(page, 'Available')).toHaveAccessibleName(
-    tabName('Available ( 6 )'),
-  );
-  await expect(beanSegment(page, 'Archive')).toHaveAccessibleName(
-    tabName('Archive ( 4 )'),
-  );
+  await expect.poll(() => beanStateCount(page, 'Available')).toBe(6);
+  await expect.poll(() => beanStateCount(page, 'Archive')).toBe(4);
   expect(await storedBean(page, BEANS.ethiopia)).toMatchObject({
     finished: true,
     rating: 0,

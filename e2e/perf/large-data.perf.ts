@@ -5,8 +5,9 @@ import { BlobReader, configure, TextWriter, ZipReader } from '@zip.js/zip.js';
 
 import { expect, test } from '../fixtures';
 import { buildBackupZip } from '../support/backup-zip';
-import { tabName } from '../support/beans';
+import { beanAction } from '../support/beans';
 import { brewField, brewList, fillBrewField } from '../support/brew-form';
+import { brewCardHead, brewCardOf } from '../support/brew-list';
 import { completeFirstRun } from '../support/first-run';
 import { importSheet } from '../support/import-sheet';
 import { openFromProfile } from '../support/profile';
@@ -232,19 +233,10 @@ for (const tier of TIERS) {
       const newest = open[open.length - 1];
 
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
-      const list = await waitUntilSettled(
-        page,
-        { selector: `${VIRTUAL_LIST} [id="brew-${newest.config.uuid}"]` },
-        'input',
-      );
-      await expect(
-        page.getByRole('tab', { name: tabName(`Current ( ${open.length} )`) }),
-      ).toBeVisible();
-      const scroll = await scrollListBy(
-        page,
-        `brew-${newest.config.uuid}`,
-        SCROLL_SCREENS,
-      );
+      // The newest current brew is the first card of the one list.
+      const first = `${VIRTUAL_LIST} app-brew-card[data-brew="${newest.config.uuid}"]`;
+      const list = await waitUntilSettled(page, { selector: first }, 'input');
+      const scroll = await scrollListBy(page, first, SCROLL_SCREENS);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'brew list', {
         open: list.settled,
@@ -276,25 +268,37 @@ for (const tier of TIERS) {
       );
 
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
-      await expect(
-        page.getByRole('tab', { name: tabName(`Current ( ${open.length} )`) }),
-      ).toBeVisible();
-      const searchField = page.getByRole('searchbox', { name: 'Search' });
+      await expect(brewList(page).getByRole('listitem').first()).toBeVisible();
+      const searchField = brewList(page).getByRole('searchbox');
       // The budget starts after the field's debounce, so FIXED_DELAYS has to match it.
       expect(
-        await page
-          .locator('ion-searchbar', { has: searchField })
-          .evaluate((field) => (field as { debounce?: number }).debounce),
+        await searchField.evaluate(
+          (field) =>
+            (field.closest('ion-searchbar') as { debounce?: number } | null)
+              ?.debounce ?? 0,
+        ),
       ).toBe(FIXED_DELAYS.search);
       await searchField.fill(NOTE_SEARCH_TERM);
+      // The line below the search shows up with the hits; before, nothing narrowed the list.
       const search = await waitUntilSettled(
         page,
-        {
-          selector: 'ion-segment-button',
-          text: `${matches.length} / ${open.length}`,
-        },
+        { selector: 'brew app-filter-line' },
         'input',
       );
+      // The archived hits count too where the settings show the archive.
+      const hits = [
+        matches,
+        data.BREWS.filter((b) =>
+          b.note.toLowerCase().includes(NOTE_SEARCH_TERM),
+        ),
+      ]
+        .map((list) => list.length.toLocaleString('en-US'))
+        .join('|');
+      await expect(
+        brewList(page).getByRole('button', {
+          name: new RegExp(`^(${hits}) of `),
+        }),
+      ).toBeVisible();
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'search', {
         ...search,
@@ -312,7 +316,7 @@ for (const tier of TIERS) {
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
       // The floating button of the Brews page: while the tab change still runs, the add button
       // in the header of Home is the visible one, and it is hidden a moment later.
-      await brewList(page).getByRole('button', { name: 'Add brew' }).click();
+      await brewList(page).getByRole('button', { name: 'New brew' }).click();
       await expect(brewField(page, 'Creation Date')).toBeVisible();
       const save = page.getByRole('button', { name: 'Save' });
       // A trial click waits until the form has finished sliding in.
@@ -340,13 +344,11 @@ for (const tier of TIERS) {
       const newest = open[open.length - 1];
 
       await tabBar(page).getByRole('tab', { name: 'Brews' }).click();
-      await page
-        .locator(`${VIRTUAL_LIST} [id="brew-${newest.config.uuid}"]`)
-        .getByRole('button', { name: /^More actions for the brew of / })
-        .click();
-      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+      const card = brewCardOf(page, newest.config.uuid);
+      await brewCardHead(card).click();
+      await card.getByRole('button', { name: 'Edit', exact: true }).click();
       const grams = Math.round(newest.grind_weight) + 1;
-      await fillBrewField(page, /^Ground Coffee/, String(grams));
+      await fillBrewField(page, /^Dose/, String(grams));
       await page.getByRole('button', { name: 'Save' }).click();
       const saved = await waitUntilSettled(
         page,
@@ -370,12 +372,10 @@ for (const tier of TIERS) {
       await tabBar(page).getByRole('tab', { name: 'Beans' }).click();
       const beans = await waitUntilSettled(
         page,
-        { selector: `${VIRTUAL_LIST} bean-information` },
+        { selector: `${VIRTUAL_LIST} app-bean-card` },
         'input',
       );
-      await expect(
-        page.getByRole('tab', { name: new RegExp(`, ${available} in total$`) }),
-      ).toBeVisible();
+      expect(available).toBeGreaterThan(0);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'bean list', { ...beans });
       if (checkBudgets) {
@@ -418,12 +418,12 @@ for (const tier of TIERS) {
       await tabBar(page).getByRole('tab', { name: 'Beans' }).click();
       const beans = await waitUntilSettled(
         page,
-        { selector: `${VIRTUAL_LIST} bean-information` },
+        { selector: `${VIRTUAL_LIST} app-bean-card` },
         'input',
       );
       await expect(
-        page.locator(`${VIRTUAL_LIST} bean-information`).first(),
-      ).toHaveId(`bean-${byLastUse[0].uuid}`);
+        page.locator(`${VIRTUAL_LIST} app-bean-card`).first(),
+      ).toHaveAttribute('data-bean', byLastUse[0].uuid);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'bean list by last use', { ...beans });
       if (checkBudgets) {
@@ -445,18 +445,18 @@ for (const tier of TIERS) {
       const searchField = page.getByRole('searchbox').filter({ visible: true });
       await searchField.fill(DELETED_BEAN_NAME);
       await searchField.blur();
-      const card = page.locator('bean-information').filter({ visible: true });
+      const card = page.locator('app-bean-card').filter({ visible: true });
       await expect(card).toHaveCount(1);
-      await card.getByRole('button', { name: /^More actions for / }).click();
-      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+      await beanAction(page, DELETED_BEAN_NAME, 'Delete');
       await page
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Yes' })
         .click();
-      // From the answer until the list has lost the bean and the main thread is quiet.
+      // From the answer until the list has lost the bean and the main thread is quiet: the line
+      // below the search counts no hit any more.
       const deleted = await waitUntilSettled(
         page,
-        { selector: 'ion-segment-button', text: `0 / ${available - 1}` },
+        { selector: 'beans app-filter-line', text: '0 of ' },
         'input',
       );
       await expect(card).toHaveCount(0);
@@ -629,7 +629,7 @@ for (const tier of TIERS) {
         { selector: 'statistic-section app-statistic-card .bars' },
         'input',
       );
-      await page.getByRole('radio', { name: 'Available' }).click();
+      await page.getByRole('radio', { name: 'In stock' }).click();
       const activeCharts = await waitUntilSettled(
         page,
         { selector: 'statistic-section .stock-value' },

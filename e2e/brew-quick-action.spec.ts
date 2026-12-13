@@ -1,7 +1,7 @@
 import { devices } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { beanAction, openBeansTab, tabName } from './support/beans';
+import { beanAction, openBeansTab } from './support/beans';
 import {
   brewField,
   fillBrewField,
@@ -9,6 +9,7 @@ import {
   openAddBrew,
   saveBrew,
 } from './support/brew-form';
+import { brewCards } from './support/brew-list';
 import { startWithFirstBrew } from './support/first-brew';
 import type { NativeBoundary } from './support/native';
 import { mainTabName } from './support/texts';
@@ -37,19 +38,17 @@ test('the Brew quick action during a brew keeps the open brew form', async ({
   native,
 }) => {
   await openAddBrew(page);
-  await fillBrewField(page, 'Ground Coffee (gr)', '17');
+  await fillBrewField(page, 'Dose (g)', '17');
 
   await runQuickAction(native, 'Brew');
 
   // The hint shows that the quick action has been handled.
   await expect(toast(page, 'A brew is already open')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
-  await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('17');
+  await expect(brewField(page, 'Dose (g)')).toHaveValue('17');
 
   await saveBrew(page);
-  await expect(
-    page.getByRole('tab', { name: tabName('Current ( 2 )') }),
-  ).toBeVisible();
+  await expect(brewCards(page)).toHaveCount(2);
 });
 
 test('the Brew quick action during a brew leaves the user on the tab they were on', async ({
@@ -78,13 +77,13 @@ for (const type of ['Bean', 'Preparation', 'Mill']) {
   }) => {
     await openBeansTab(page);
     await beanAction(page, 'Ethiopia Yirgacheffe Natural', 'Repeat last brew');
-    await fillBrewField(page, 'Ground Coffee (gr)', '17');
+    await fillBrewField(page, 'Dose (g)', '17');
 
     await runQuickAction(native, type);
 
     await expect(toast(page, 'A brew is already open')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(1);
-    await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('17');
+    await expect(brewField(page, 'Dose (g)')).toHaveValue('17');
 
     await leaveBrewForm(page);
     await page

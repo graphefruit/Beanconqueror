@@ -39,7 +39,9 @@ import { SettingsStore } from '../../stores/settings/settings.store';
 import { VesselStore } from '../../stores/vessels/vessel.store';
 import { WaterActionRunner } from '../../stores/waters/water-action-runner';
 import { WaterStore } from '../../stores/waters/water.store';
+import { BeanMenu } from '../beans/bean-menu';
 import { BeansPage } from '../beans/beans.page';
+import { BrewMenu } from '../brew/brew-menu';
 import { BrewPage } from '../brew/brew.page';
 import { MillPage } from '../mill/mill.page';
 import { PreparationMenu } from '../preparation/preparation-menu';
@@ -65,11 +67,11 @@ const LISTS: ListPage[] = [
   {
     name: 'brews',
     page: BrewPage,
-    add: { en: 'Add brew', de: 'Bezug hinzufügen' },
+    add: { en: 'New brew', de: 'Neue Brühung' },
     gear: {
-      en: 'Brewing Parameters',
-      de: 'Bezugsparameter',
-      href: '/home/brews/brew-parameter',
+      en: 'Fields',
+      de: 'Felder',
+      href: '/home/brews/fields',
     },
   },
   {
@@ -77,9 +79,9 @@ const LISTS: ListPage[] = [
     page: BeansPage,
     add: { en: 'Add bean', de: 'Bohne hinzufügen' },
     gear: {
-      en: 'Bean parameters',
-      de: 'Bohnenparameter',
-      href: '/home/beans/bean-parameter',
+      en: 'Fields',
+      de: 'Felder',
+      href: '/home/beans/fields',
     },
   },
   {
@@ -128,6 +130,7 @@ function providers() {
           count: { open: 0, archive: 0 },
         }),
         references: signal(brewReferences([], [], [])),
+        rows: signal([]),
       },
     },
     { provide: MillStore, useValue: { entries: signal([]) } },
@@ -152,9 +155,17 @@ function providers() {
     { provide: SettingsStore, useValue: { settings: signal(settings) } },
     {
       provide: BeanStore,
-      useValue: { entries: signal([]), changes: none() },
+      useValue: {
+        entries: signal([]),
+        byUuid: signal(new Map()),
+        changes: none(),
+      },
     },
     { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+    {
+      provide: BeanSortFilterHelperService,
+      useValue: { initializeBeansView: () => [] },
+    },
     ...[
       ModalController,
       UIHelper,
@@ -167,7 +178,8 @@ function providers() {
       UIMillHelper,
       UIPreparationHelper,
       PreparationMenu,
-      BeanSortFilterHelperService,
+      BrewMenu,
+      BeanMenu,
       IntentHandlerService,
       OnDeviceAIBeanImportService,
       CloudAIBeanImportService,

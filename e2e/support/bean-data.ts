@@ -25,13 +25,30 @@ export interface BeanTestSettings extends SyntheticSettings {
   date_format: string;
   currency: string;
   bean_manage_parameters: { bean_information: boolean };
-  bean_visible_list_view_parameters: {
-    bean_information: boolean;
-    country: boolean;
-    percentage: boolean;
-  };
+  bean_visible_list_view_parameters: Record<string, boolean>;
   bean_filter?: Record<string, Record<string, unknown>>;
 }
+
+/**
+ * The values the bean cards leave out, so a card shows roaster and country,
+ * the bar, rating and age, as the concept draws it; the bean card chooses
+ * at most six of the values switched on (Profile › Fields › Beans).
+ */
+const OFF_THE_CARD = [
+  'roast',
+  'roast_range',
+  'bean_roasting_type',
+  'beanMix',
+  'buyDate',
+  'bestDate',
+  'openDate',
+  'cost',
+  'aromatics',
+  'cupping_points',
+  'url',
+  'ean_article_number',
+  'percentage',
+];
 
 export interface BeanDataSet extends Omit<SyntheticDataSet, 'SETTINGS'> {
   SETTINGS: BeanTestSettings[];
@@ -330,9 +347,9 @@ export function createBeanDataSet(options: BeanDataOptions): BeanDataSet {
         currency: 'EUR',
         bean_manage_parameters: { bean_information: true },
         bean_visible_list_view_parameters: {
+          ...Object.fromEntries(OFF_THE_CARD.map((key) => [key, false])),
           bean_information: true,
           country: true,
-          percentage: true,
         },
         ...options.settings,
       },

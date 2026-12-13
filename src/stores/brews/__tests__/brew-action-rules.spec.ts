@@ -2,6 +2,8 @@ import { BREW_ACTION } from '../../../enums/brews/brewAction';
 import {
   brewActions,
   BrewActionSettings,
+  brewBar,
+  brewMenu,
   MenuBrew,
   shotActions,
 } from '../brew-action-rules';
@@ -194,6 +196,60 @@ describe('brew action rules', () => {
 
     it('shows the graph only for a brew with a graph', () => {
       expect(roles({ flow_profile: '' })).not.toContain(A.SHOW_GRAPH);
+    });
+  });
+
+  describe('brewMenu', () => {
+    const menu = (
+      fields: Partial<MenuBrew> = {},
+      context: { ratingVisible?: boolean; archived?: boolean } = {},
+    ) =>
+      brewMenu(brew(fields), {
+        settings: EVERYTHING,
+        ratingVisible: context.ratingVisible ?? true,
+        archived: context.archived ?? false,
+      }).map((group) => group.map((entry) => entry.role));
+
+    it('groups the entries of today in their order, details and editing first, deleting last', () => {
+      expect(menu()).toEqual([
+        [A.DETAIL, A.EDIT],
+        [
+          A.REPEAT,
+          A.FAST_REPEAT,
+          A.TOGGLE_BEST_BREW,
+          A.RATING,
+          A.CUPPING,
+          A.SHARE,
+          A.SHOW_MAP_COORDINATES,
+          A.PHOTO_GALLERY,
+          A.VISUALIZER,
+          A.SHOW_GRAPH,
+        ],
+        [A.DELETE],
+      ]);
+    });
+
+    it('keeps every entry of the former menu but the favourite, which the card toggles', () => {
+      const former = roles().filter((role) => role !== A.TOGGLE_FAVOURITE);
+      expect(menu().flat().sort()).toEqual([...former].sort());
+    });
+
+    it('draws deleting as destructive and keeps the rules of the former menu', () => {
+      const groups = brewMenu(brew(), {
+        settings: EVERYTHING,
+        ratingVisible: false,
+        archived: true,
+      });
+      expect(groups[2]).toEqual([
+        jasmine.objectContaining({ role: A.DELETE, danger: true }),
+      ]);
+      const shown = groups.flat().map((entry) => entry.role);
+      expect(shown).not.toContain(A.RATING);
+      expect(shown).not.toContain(A.FAST_REPEAT);
+    });
+
+    it('puts edit and repeat on the bar of an opened card', () => {
+      expect(brewBar().map((entry) => entry.role)).toEqual([A.EDIT, A.REPEAT]);
     });
   });
 

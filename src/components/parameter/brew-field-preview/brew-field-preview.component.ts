@@ -19,18 +19,16 @@ import {
 } from '../../../brew-session/rules/brewFieldLayout';
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import {
   BrewOrderField,
   isBrewOrderField,
 } from '../../../stores/brews/brew-field-order-rules';
-import {
-  brewFieldPrefilled,
-  BrewFieldSets,
-} from '../../../stores/brews/brew-field-summary-rules';
+import { brewFieldPrefilled } from '../../../stores/brews/brew-field-summary-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
-import { DeepReadonly } from '../../../stores/core/read-only';
+import { CustomParameters } from '../custom-parameter-editor';
 
 /**
  * Example values of preset fields, as the concept shows them; the others are
@@ -113,33 +111,33 @@ interface PreviewField {
 export class BrewFieldPreviewComponent {
   private readonly translate = inject(TranslateService);
 
-  public readonly data = input.required<Preparation>();
+  /** A method, or the template, which belongs to no method. */
+  public readonly data = input.required<CustomParameters>();
   /** Changes with every change of the method, which keeps the same object. */
   public readonly version = input(0);
-  /** The settings, whose fields a method without its own follows. */
-  public readonly template = input<DeepReadonly<BrewFieldSets>>();
 
-  /** Whether the preview shows the template's fields, as the brew form does. */
-  protected readonly fromTemplate = computed(
-    () => !this.data().use_custom_parameters && !!this.template(),
-  );
+  /** The method, or "Template". */
+  protected readonly name = computed(() => {
+    this.version();
+    const data = this.data();
+    return data instanceof Preparation ? data.name : this.t('FIELDS_TEMPLATE');
+  });
 
   protected readonly fields = computed(() => {
     this.version();
     const data = this.data();
-    const template = this.template();
-    const sets = this.fromTemplate() && template ? template : data;
-    const layout =
-      sets === data
-        ? brewFieldLayout(BREW_FORM_FIELDS, data, {
-            ...data,
-            use_custom_parameters: true,
-          })
-        : brewFieldLayout(BREW_FORM_FIELDS, sets, data);
+    const layout = brewFieldLayout(BREW_FORM_FIELDS, data, {
+      ...data,
+      use_custom_parameters: true,
+      style_type:
+        data instanceof Preparation
+          ? data.style_type
+          : PREPARATION_STYLE_TYPE.POUR_OVER,
+    });
     const cards = (groups: readonly BrewFieldGroup[]) =>
       groups.map((group) => ({
         grid: group.kind === 'grid',
-        fields: group.keys.map((key) => this.field(key, data, sets)),
+        fields: group.keys.map((key) => this.field(key, data)),
       }));
     const { before, after } = aroundBlockGroups(brewFieldGroups(layout));
     return {
@@ -155,7 +153,11 @@ export class BrewFieldPreviewComponent {
   protected readonly blocks = computed(() => {
     this.version();
     const devices = this.t('PREPARATION_MACHINE_DEVICES');
-    const machine = this.data().connectedPreparationDevice?.type;
+    const data = this.data();
+    const machine =
+      data instanceof Preparation
+        ? data.connectedPreparationDevice?.type
+        : undefined;
     return machine && hasPreparationDevice(machine)
       ? `${this.t('PREPARATION_FORM_MACHINE')} · ${devices}`
       : devices;
@@ -177,20 +179,18 @@ export class BrewFieldPreviewComponent {
         );
   });
 
-  private field(
-    key: BrewFieldKey,
-    data: Preparation,
-    sets: DeepReadonly<BrewFieldSets>,
-  ): PreviewField {
-    const prefilled = isBrewOrderField(key) && brewFieldPrefilled(sets, key);
+  private field(key: BrewFieldKey, data: CustomParameters): PreviewField {
+    const prefilled = isBrewOrderField(key) && brewFieldPrefilled(data, key);
     const label = this.t(
       isBrewOrderField(key) ? LABELS.getLabel(key) : (CALCULATED[key] ?? key),
     );
     const value =
       key === 'method_of_preparation'
-        ? data.name
+        ? data instanceof Preparation
+          ? data.name
+          : ''
         : key === 'brew_ratio'
-          ? this.exampleRatio(sets)
+          ? this.exampleRatio(data)
           : prefilled
             ? this.example(key)
             : '';
@@ -212,10 +212,10 @@ export class BrewFieldPreviewComponent {
   }
 
   /** "1:16,7" when the examples of ground coffee and water are preset. */
-  private exampleRatio(sets: DeepReadonly<BrewFieldSets>): string {
+  private exampleRatio(data: CustomParameters): string {
     if (
-      !brewFieldPrefilled(sets, 'grind_weight') ||
-      !brewFieldPrefilled(sets, 'brew_quantity')
+      !brewFieldPrefilled(data, 'grind_weight') ||
+      !brewFieldPrefilled(data, 'brew_quantity')
     ) {
       return '';
     }

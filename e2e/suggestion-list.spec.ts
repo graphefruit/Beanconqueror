@@ -63,7 +63,7 @@ for (const dark of [false, true]) {
 const BREW_FIELDS = [
   {
     field: 'pressure_profile',
-    name: 'Profile',
+    name: 'Brew profile',
     values: ['Turbo shot', 'Turbo shot', 'Turbo bloom', 'Flat 9 bar'],
     query: 'turbo',
   },

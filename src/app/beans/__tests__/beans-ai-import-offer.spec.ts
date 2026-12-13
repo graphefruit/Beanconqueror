@@ -20,7 +20,7 @@ describe('BeansPage AI import in the scan sheet', () => {
     const settings = Object.assign(new Settings(), { ai_provider: provider });
     const page = Object.assign(Object.create(BeansPage.prototype), {
       platform: { is: (name: string) => platforms.includes(name) },
-      uiSettingsStorage: { getSettings: () => settings },
+      settings: signal(settings),
       onDeviceAi: { onDevice: signal(onDevice) },
     }) as ScanOffer;
     return page.isAiImportAvailable();

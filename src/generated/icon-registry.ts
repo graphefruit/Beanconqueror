@@ -91,10 +91,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-dashboard-add-fill.svg',
   },
   {
-    name: 'beanconqueror-default-parameter',
-    path: 'beanconqueror-default-parameter.svg',
-  },
-  {
     name: 'beanconqueror-delete',
     path: 'beanconqueror-delete.svg',
   },
@@ -151,12 +147,12 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-full-reset.svg',
   },
   {
-    name: 'beanconqueror-gaggiuino-logo',
-    path: 'beanconqueror-gaggiuino-logo.svg',
-  },
-  {
     name: 'beanconqueror-gaggimate-logo',
     path: 'beanconqueror-gaggimate-logo.svg',
+  },
+  {
+    name: 'beanconqueror-gaggiuino-logo',
+    path: 'beanconqueror-gaggiuino-logo.svg',
   },
   {
     name: 'beanconqueror-graph',
@@ -175,10 +171,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-list-add.svg',
   },
   {
-    name: 'beanconqueror-list-view-parameter',
-    path: 'beanconqueror-list-view-parameter.svg',
-  },
-  {
     name: 'beanconqueror-listening-start',
     path: 'beanconqueror-listening-start.svg',
   },
@@ -189,10 +181,6 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-machine',
     path: 'beanconqueror-machine.svg',
-  },
-  {
-    name: 'beanconqueror-manage-parameter',
-    path: 'beanconqueror-manage-parameter.svg',
   },
   {
     name: 'beanconqueror-map',
@@ -307,10 +295,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-preparation-custom.svg',
   },
   {
-    name: 'beanconqueror-preparation-customize-parameter',
-    path: 'beanconqueror-preparation-customize-parameter.svg',
-  },
-  {
     name: 'beanconqueror-preparation-december-dripper',
     path: 'beanconqueror-preparation-december-dripper.svg',
   },
@@ -343,12 +327,12 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-preparation-frenchpress.svg',
   },
   {
-    name: 'beanconqueror-preparation-gaggiuino',
-    path: 'beanconqueror-preparation-gaggiuino.svg',
-  },
-  {
     name: 'beanconqueror-preparation-gaggimate',
     path: 'beanconqueror-preparation-gaggimate.svg',
+  },
+  {
+    name: 'beanconqueror-preparation-gaggiuino',
+    path: 'beanconqueror-preparation-gaggiuino.svg',
   },
   {
     name: 'beanconqueror-preparation-gina',
@@ -389,6 +373,10 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-preparation-mocca-master',
     path: 'beanconqueror-preparation-mocca-master.svg',
+  },
+  {
+    name: 'beanconqueror-preparation-move2',
+    path: 'beanconqueror-preparation-move2.svg',
   },
   {
     name: 'beanconqueror-preparation-orea',
@@ -439,28 +427,24 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-preparation-v60.svg',
   },
   {
-    name: 'beanconqueror-preparation-xenia',
-    path: 'beanconqueror-preparation-xenia.svg',
-  },
-  {
     name: 'beanconqueror-preparation-xbloom',
     path: 'beanconqueror-preparation-xbloom.svg',
   },
   {
-    name: 'beanconqueror-preparation-move2',
-    path: 'beanconqueror-preparation-move2.svg',
+    name: 'beanconqueror-preparation-xenia',
+    path: 'beanconqueror-preparation-xenia.svg',
   },
   {
     name: 'beanconqueror-preparation',
     path: 'beanconqueror-preparation.svg',
   },
   {
-    name: 'beanconqueror-profitec-logo',
-    path: 'beanconqueror-profitec-logo.svg',
-  },
-  {
     name: 'beanconqueror-pressure',
     path: 'beanconqueror-pressure.svg',
+  },
+  {
+    name: 'beanconqueror-profitec-logo',
+    path: 'beanconqueror-profitec-logo.svg',
   },
   {
     name: 'beanconqueror-qr-code-button',
@@ -477,10 +461,6 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-refresh-barcode',
     path: 'beanconqueror-refresh-barcode.svg',
-  },
-  {
-    name: 'beanconqueror-repeat-round',
-    path: 'beanconqueror-repeat-round.svg',
   },
   {
     name: 'beanconqueror-repeat',
@@ -529,10 +509,6 @@ export const beanconquerorIcons = [
   {
     name: 'beanconqueror-sort-inactive',
     path: 'beanconqueror-sort-inactive.svg',
-  },
-  {
-    name: 'beanconqueror-sort-parameter',
-    path: 'beanconqueror-sort-parameter.svg',
   },
   {
     name: 'beanconqueror-third-wave-water-logo',

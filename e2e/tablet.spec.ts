@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { settle } from './support/axe';
+import { openBeanChooser } from './support/beans';
 import { startWithFirstBrew } from './support/first-brew';
 import { startWithSkippedFirstRun } from './support/first-run';
 import {
@@ -59,7 +60,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'home',
     open: async (page) => {
       await expect(
-        page.getByRole('button', { name: 'Add brew' }),
+        page.getByRole('button', { name: 'New brew' }),
       ).toBeVisible();
     },
   },
@@ -71,7 +72,9 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'beans',
     open: async (page) => {
       await openTab(page, 'Beans');
-      await expect(page.getByRole('tab', { name: /^Available/ })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Beans' }),
+      ).toBeVisible();
     },
   },
   {
@@ -165,7 +168,8 @@ test('a single full-width action in a sheet stops at the button limit', async ({
 }) => {
   // The filter and sort controls only show once there is a bean.
   await startWithFirstBrew(page);
-  await openTab(page, 'Beans');
+  // The bean chooser keeps the sheet; the bean list has "Sort and filter".
+  await openBeanChooser(page);
   await page.getByRole('button', { name: 'Filter beans' }).click();
 
   // The host element: the button role sits on the native button in its shadow root.
@@ -201,7 +205,7 @@ test('the column and the sheet panel stay while the keyboard shortens the viewpo
   page,
 }) => {
   await startWithFirstBrew(page);
-  await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
   // An open on-screen keyboard shrinks the viewport height, not the screen. Ionic sizes
   // overlays only from a 600px tall viewport, so the panel width must come from the rule.
   await shortenViewportForKeyboard(page, 400);

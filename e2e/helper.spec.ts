@@ -20,15 +20,15 @@ async function openCalculator(page: Page, name: string): Promise<void> {
 }
 
 test('the brew ratio is calculated from coffee and water', async ({ page }) => {
-  await openCalculator(page, 'Brew Ratio');
+  await openCalculator(page, 'Brew ratio');
   await expect(page).toHaveURL(/\/helper\/brew-ratio$/);
   const coffee = page.getByRole('textbox', {
-    name: 'Ground coffee weight, grams',
+    name: 'Dose, grams',
   });
   const water = page.getByRole('textbox', {
     name: 'Water / espresso weight, grams',
   });
-  const ratio = result(page, 'Calculated Brew Ratio');
+  const ratio = result(page, 'Calculated brew ratio');
   await expect(ratio).toContainText('–');
 
   await coffee.fill('15');

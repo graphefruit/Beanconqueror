@@ -1,10 +1,12 @@
 import { expect, test } from './fixtures';
 import { BEANS } from './support/bean-data';
 import {
+  beanAction,
   beanCard,
   beanField,
   dialogsClosed,
   findBean,
+  searchBeans,
   showTab,
   startWithBeans,
   storedBean,
@@ -21,8 +23,9 @@ test('a tap on a card shows the details of the bean on three tabs', async ({
 }) => {
   await startWithBeans(page);
 
-  await (await findBean(page, BEANS.blend)).getByText(BEANS.blend).click();
-  await expect(page.getByText(BEANS.blend, { exact: true })).toBeVisible();
+  // Details are the first entry of the sheet "More actions" (V5 T1).
+  await findBean(page, BEANS.blend);
+  await beanAction(page, BEANS.blend, 'Details');
   await expect(
     page.getByRole('dialog', { name: 'Bean details' }),
   ).toBeVisible();
@@ -44,8 +47,11 @@ test('a bean edited from its details is shown with the new values', async ({
   page,
 }) => {
   await startWithBeans(page);
-  await (await findBean(page, 'Gamma')).getByText(BEANS.blend).click();
-  await expect(page.getByText(BEANS.blend, { exact: true })).toBeVisible();
+  await searchBeans(page, 'Gamma');
+  await beanAction(page, BEANS.blend, 'Details');
+  await expect(
+    page.getByRole('dialog', { name: 'Bean details' }),
+  ).toBeVisible();
 
   await page.getByRole('button', { name: 'Edit bean' }).click();
   await expect(page.getByRole('banner').getByText('Edit bean')).toBeVisible();

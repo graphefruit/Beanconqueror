@@ -1,5 +1,4 @@
-:host {
-  .container {
-    display: flex;
-  }
+// The list starts right below the head; the head adds 8 below its search.
+app-virtual-list {
+  padding-block-start: 0;
 }

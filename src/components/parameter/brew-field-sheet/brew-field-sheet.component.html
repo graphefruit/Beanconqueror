@@ -44,23 +44,15 @@
       }
       @if (row().card; as card) {
         <ion-item>
-          @if (card.locked && card.on) {
-            <!-- Fixed on: said in words, not as a switch that cannot move. -->
-            <div class="fixed">
-              <span class="text">
-                <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>&ngsp;<span class="sub">{{ 'PREPARATION_FIELD_ON_CARD_HINT' | translate }}</span>
-              </span>&ngsp;<span class="always">{{ 'PREPARATION_FIELDS_ALWAYS' | translate }}</span>
-            </div>
-          } @else {
-            <ion-toggle
-              justify="space-between"
-              [checked]="card.on"
-              [disabled]="card.locked"
-              (ionChange)="toggle('visible_list_view_parameters', $event.detail.checked)"
-            >
-              <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>&ngsp;<span class="sub">{{ 'PREPARATION_FIELD_ON_CARD_HINT' | translate }}</span>
-            </ion-toggle>
-          }
+          <!-- A full card locks the switch and says why, in its name. -->
+          <ion-toggle
+            justify="space-between"
+            [checked]="card.on"
+            [disabled]="card.locked"
+            (ionChange)="toggle('visible_list_view_parameters', $event.detail.checked)"
+          >
+            <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>&ngsp;<span class="sub">{{ cardText() }}</span>
+          </ion-toggle>
         </ion-item>
       }
       @if (row().repeat; as repeat) {

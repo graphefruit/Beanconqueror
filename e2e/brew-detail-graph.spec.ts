@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { brewField, fillBrewField } from './support/brew-form';
+import { graphBrewAction } from './support/brew-list';
 import { seedDatabase } from './support/seed';
 import { generateDataSet, isOpenBrew } from './support/synthetic-data';
 
@@ -28,14 +29,7 @@ async function openDetailsOfBrewWithGraph(page: Page): Promise<void> {
   });
   await expect(page).toHaveURL(/\/home\/brews$/);
 
-  const card = page
-    .locator('brew-information')
-    .filter({ visible: true })
-    .filter({ has: page.locator('graph-display-card') });
-  await card
-    .getByRole('button', { name: /^More actions for the brew/ })
-    .click();
-  await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
+  await graphBrewAction(page, 'Details');
 }
 
 function graphOf(page: Page) {
@@ -98,8 +92,8 @@ test('the brew details still draw the graph after the brew is edited', async ({
 
   await details.getByRole('button', { name: 'Edit brew' }).click();
   const edit = page.locator('brew-edit');
-  await expect(brewField(page, 'Ground Coffee (gr)')).toBeVisible();
-  await fillBrewField(page, 'Ground Coffee (gr)', '21');
+  await expect(brewField(page, 'Dose (g)')).toBeVisible();
+  await fillBrewField(page, 'Dose (g)', '21');
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toHaveCount(0);
 

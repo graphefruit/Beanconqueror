@@ -23,7 +23,7 @@ test('a start points the brews left without a grinder at the grinder Standard', 
 
   await seedDatabase(page, data);
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
 
   await expect
     .poll(async () =>

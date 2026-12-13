@@ -49,6 +49,7 @@ import {
   VALUE_PICKER_PORT,
 } from '../../../services/ports/value-picker-port';
 import { ScaleSwitch } from '../../../services/scale-switch.service';
+import { beanFormFields } from '../../../stores/beans/bean-field-rows-rules';
 import { varietiesForMix } from '../../../stores/beans/bean-form-rules';
 import { roastShownAs } from '../../../stores/beans/bean-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
@@ -140,8 +141,8 @@ export class BeanGeneralInformationComponent {
   protected readonly value = this.mirror.value;
 
   protected readonly settings = inject(SettingsStore).settings;
-  protected readonly fields = computed(
-    () => this.settings().bean_manage_parameters,
+  protected readonly fields = computed(() =>
+    beanFormFields(this.settings().bean_manage_parameters),
   );
   protected readonly showRatingStars = computed(() =>
     ratingAsStars(

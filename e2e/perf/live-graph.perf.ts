@@ -49,7 +49,8 @@ async function startBrew(page: Page, testInfo: TestInfo) {
   // Only the running brew is measured, so the start is not throttled.
   await throttleCpu(page);
   await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();
+  // While the timer runs, the bar shows "Done · 0:01".
+  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
 }
 
 async function measureWindows(

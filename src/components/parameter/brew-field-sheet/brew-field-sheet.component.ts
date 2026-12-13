@@ -23,9 +23,10 @@ import {
 import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
+import { CARD_FIELD_MAX } from '../../../stores/core/card-field-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 import { MoveGroupComponent } from '../../ui/move-group/move-group.component';
 import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.component';
@@ -61,6 +62,7 @@ import type { BrewFieldSheetHost } from '../brew-field-list/brew-field-list.comp
 export class BrewFieldSheetComponent {
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly translate = inject(TranslateService);
 
   public readonly list = input.required<BrewFieldSheetHost>();
   public readonly key = input.required<BrewOrderField>();
@@ -72,6 +74,26 @@ export class BrewFieldSheetComponent {
   );
   protected readonly row = computed(() => this.list().rows()[this.index()]);
   protected readonly count = computed(() => this.list().rows().length);
+  /**
+   * "4 of 6 on the card"; on a full card the reason a field cannot go on.
+   * The note has a line of its own and counts nothing.
+   */
+  protected readonly cardText = computed(() => {
+    const card = this.row().card;
+    const count = this.list().cardCount();
+    const params = { count, max: CARD_FIELD_MAX };
+    if (this.key() === 'note') {
+      return this.translate.instant('PREPARATION_FIELD_ON_CARD_HINT') as string;
+    }
+    return this.translate.instant(
+      card?.locked
+        ? 'PREPARATION_FIELD_ON_CARD_FULL'
+        : count > CARD_FIELD_MAX
+          ? 'PREPARATION_FIELD_ON_CARD_OVER'
+          : 'PREPARATION_FIELD_ON_CARD_COUNT',
+      params,
+    ) as string;
+  });
 
   public constructor() {
     addIcons({ closeOutline });

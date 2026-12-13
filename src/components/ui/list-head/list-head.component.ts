@@ -22,6 +22,19 @@ type StencilElement = HTMLElement & {
   componentOnReady?: () => Promise<unknown>;
 };
 
+/**
+ * A value the typed text names, offered as a filter (V5 T3): its field
+ * ("Bean"), its name in three parts around the match, and its brews.
+ */
+export interface HeadSuggestion {
+  readonly key: string;
+  readonly field: string;
+  readonly before: string;
+  readonly match: string;
+  readonly after: string;
+  readonly count: string;
+}
+
 let ruler: CanvasRenderingContext2D | null | undefined;
 
 /**
@@ -82,6 +95,7 @@ function fitsField(field: HTMLElement, text: string): boolean {
             fits() ? searchName() : ('LIST_HEAD_SEARCH_SHORT' | translate)
           "
           [searchName]="searchName()"
+          [debounce]="debounce()"
           (ionInput)="search($event)"
           (ionChange)="committed.emit($event.detail.value ?? '')"
           (ionFocus)="focused.set(true); recentOpen.set(true)"
@@ -102,6 +116,34 @@ function fitsField(field: HTMLElement, text: string): boolean {
           </button>
         }
       </div>
+      @if (showsSuggestions()) {
+        <!-- A tap keeps the focus in the field until the value is chosen. -->
+        <div
+          class="suggestions"
+          role="group"
+          [attr.aria-label]="'LIST_HEAD_SUGGESTIONS' | translate"
+          (pointerdown)="$event.preventDefault()"
+        >
+          @for (one of suggestions(); track one.key) {
+            <button type="button" class="suggestion" (click)="suggest(one.key)">
+              <ion-icon name="options-outline" aria-hidden="true" />
+              <!-- Said in one piece; spans in a row would be said with a pause before each comma. -->
+              <span class="visually-hidden"
+                >{{ one.field }}, {{ one.before }}{{ one.match
+                }}{{ one.after }}, {{ one.count }}</span
+              >
+              <span class="words" aria-hidden="true">
+                <span class="field">{{ one.field }}</span>
+                <span class="name"
+                  >{{ one.before }}<b>{{ one.match }}</b
+                  >{{ one.after }}</span
+                >
+              </span>
+              <span class="count" aria-hidden="true">{{ one.count }}</span>
+            </button>
+          }
+        </div>
+      }
       @if (showsRecent()) {
         <!-- A tap keeps the focus in the field, which keeps the terms in view. -->
         <div
@@ -134,6 +176,8 @@ export class ListHeadComponent {
   public readonly recent = input<readonly string[]>([]);
   /** Without entries there is nothing to search or sort. */
   public readonly searchable = input(true);
+  /** Milliseconds the field waits after a keystroke before it reports the text. */
+  public readonly debounce = input(0);
   /**
    * Name of the button: "Sort and filter, sorted by …, 2 filters set". A
    * list without a sort leaves it empty and has no button.
@@ -153,6 +197,10 @@ export class ListHeadComponent {
   public readonly committed = output<string>();
   /** "Clear history" was chosen. */
   public readonly recentCleared = output<void>();
+  /** Values the typed text names, at most three. */
+  public readonly suggestions = input<readonly HeadSuggestion[]>([]);
+  /** The key of the suggestion chosen. */
+  public readonly suggested = output<string>();
   /**
    * Whether the title has scrolled out of the content under the bar, which
    * then names the page (V5 T3 point 1). Emitted when it changes.
@@ -173,6 +221,12 @@ export class ListHeadComponent {
       this.recentOpen() &&
       this.query().trim() === '' &&
       this.recent().length > 0,
+  );
+  protected readonly showsSuggestions = computed(
+    () =>
+      this.recentOpen() &&
+      this.query().trim() !== '' &&
+      this.suggestions().length > 0,
   );
   private readonly used = computed(
     () => this.focused() && (this.keyboard() || this.query().trim() !== ''),
@@ -224,6 +278,12 @@ export class ListHeadComponent {
   protected pick(term: string): void {
     this.searched.emit(term);
     this.committed.emit(term);
+    this.focusField();
+  }
+
+  /** The value becomes a filter; the field stays for the next search. */
+  protected suggest(key: string): void {
+    this.suggested.emit(key);
     this.focusField();
   }
 
