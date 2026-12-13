@@ -429,26 +429,26 @@ export interface ScrollResult {
 }
 
 /**
- * Scrolls the virtual list that contains `firstItemId` down by `stepScreens` screen heights per
+ * Scrolls the virtual list that contains `firstItem` (a selector) down by `stepScreens` screen heights per
  * frame until `screens` screen heights are scrolled, like a fast fling. The list is the building
  * block `app-virtual-list`, whose `ion-content` scrolls. Fails if the list ends before.
  */
 export async function scrollListBy(
   page: Page,
-  firstItemId: string,
+  firstItem: string,
   screens: number,
   stepScreens = 3,
 ): Promise<ScrollResult> {
   return page.evaluate(
-    async ({ firstItemId, screens, stepScreens }) => {
+    async ({ firstItem, screens, stepScreens }) => {
       const perf = (window as unknown as PerfWindow).__perf;
       const scroller = document
-        .getElementById(firstItemId)
+        .querySelector(firstItem)
         ?.closest('[data-virtual-list]')
         ?.closest('ion-content')
         ?.shadowRoot?.querySelector<HTMLElement>('.inner-scroll');
       if (!scroller) {
-        throw new Error(`No virtual list around #${firstItemId}`);
+        throw new Error(`No virtual list around ${firstItem}`);
       }
       const nextFrame = perf.nextFrame;
       await nextFrame();
@@ -486,7 +486,7 @@ export async function scrollListBy(
         longestTask: Math.round(Math.max(0, ...tasks)),
       };
     },
-    { firstItemId, screens, stepScreens },
+    { firstItem, screens, stepScreens },
   );
 }
 
