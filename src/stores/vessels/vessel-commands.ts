@@ -3,6 +3,7 @@ import { inject, Service } from '@angular/core';
 import { Vessel } from '../../classes/vessel/vessel';
 import { IVessel } from '../../interfaces/vessel/iVessel';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { isArchived } from '../core/archive-rules';
 import { finishedAs } from '../core/collection-store';
 import { brewsWithVesselChanged, nextSortIndex } from './vessel-rules';
 import { VesselStore } from './vessel.store';
@@ -83,7 +84,7 @@ export class VesselCommands {
     const vessels = this.vessels.entries();
     const from = new Set(sources.filter((uuid) => uuid !== target));
     if (
-      !vessels.some((v) => v.config.uuid === target && !v.finished) ||
+      !vessels.some((v) => v.config.uuid === target && !isArchived(v)) ||
       from.size === 0 ||
       [...from].some((uuid) => !vessels.some((v) => v.config.uuid === uuid))
     ) {

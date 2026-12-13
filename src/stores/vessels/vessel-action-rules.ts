@@ -1,6 +1,7 @@
 import { VESSEL_ACTION } from '../../enums/vessel/vesselActions';
 import { IVessel } from '../../interfaces/vessel/iVessel';
 import { ActionEntry } from '../core/action-entry';
+import { isArchived } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
 
 const A = VESSEL_ACTION;
@@ -50,11 +51,11 @@ export function vesselMenu(
           },
         ]
       : []),
-    ...(!vessel.finished && context.merge
+    ...(!isArchived(vessel) && context.merge
       ? [entry(A.MERGE, 'VESSEL.MERGE', 'git-merge-outline')]
       : []),
   ];
-  const keep = vessel.finished
+  const keep = isArchived(vessel)
     ? entry(A.UNARCHIVE, 'VESSEL.UNARCHIVE', 'arrow-undo-outline')
     : entry(A.ARCHIVE, 'ARCHIVE', 'archive-outline');
   const remove: ActionEntry<VESSEL_ACTION> = {

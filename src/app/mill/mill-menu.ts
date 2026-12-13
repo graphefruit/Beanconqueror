@@ -30,7 +30,7 @@ import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIToast } from '../../services/uiToast';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
-import { canMerge } from '../../stores/core/archive-rules';
+import { canMerge, isArchived } from '../../stores/core/archive-rules';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
@@ -126,8 +126,7 @@ export class MillMenu {
     const brews = this.usage.byMill().get(mill.config.uuid)?.brews ?? 0;
     const language = this.translate.getCurrentLang() ?? 'en';
     const mills = this.millStore.entries();
-    const merged =
-      mill.finished === true && !!mergedInto(mills, mill.config.uuid);
+    const merged = isArchived(mill) && !!mergedInto(mills, mill.config.uuid);
     const groups = millMenu(mill, {
       brews,
       merge: canMerge(mills, this.runner.hidden(), millLists),
@@ -161,7 +160,7 @@ export class MillMenu {
     const ref: EquipmentRef = { uuid: mill.config.uuid, name: mill.name };
     const common = await runCommonAction(this.runner, ref, role, {
       showBrews: () => this.uiBrewHelper.showAssociatedBrews(ref.uuid, 'mill'),
-      askDelete: (count) => this.askDelete(count, mill.finished),
+      askDelete: (count) => this.askDelete(count, isArchived(mill)),
       gone,
     });
     if (common) {
@@ -176,7 +175,7 @@ export class MillMenu {
         break;
       }
       case MILL_ACTION.SPLIT:
-        if ((await this.split(mill)) && mill.finished) {
+        if ((await this.split(mill)) && isArchived(mill)) {
           gone();
         }
         break;
