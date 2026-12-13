@@ -36,8 +36,8 @@ export function managedBrewParameters(
  * Whether a new brew takes the value of a field from another brew: `_wanted`
  * (presetting with the last brew, or repeating) switches it on and the field
  * is in the form. A field out of the form keeps its switch for when it is
- * back. The water of an espresso follows its switch, as saving does, though
- * its form hides it.
+ * back. The brew quantity of an espresso follows its switch, as saving
+ * does, though its form hides it.
  */
 export function takenFromBrew(
   _wanted: Readonly<Partial<IBrewParameter>>,
