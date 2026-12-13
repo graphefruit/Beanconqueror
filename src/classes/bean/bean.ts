@@ -196,12 +196,17 @@ export class Bean implements IBean {
     // Shared beans imported before that import was fixed are stored with
     // fields set to undefined; else every list filter hides them.
     Object.assign(this, storedFields(this, beanObj));
-    // Origins of old backups hold the same null and number forms.
+    // Origins of old backups hold the same null and number forms. Fields an
+    // origin lacks stay missing, so that saving writes back what was stored.
     if (Array.isArray(beanObj.bean_information)) {
-      this.bean_information = beanObj.bean_information.map((origin) => {
-        const empty = createEmptyBeanInformation();
-        return origin ? { ...empty, ...storedFields(empty, origin) } : origin;
-      });
+      this.bean_information = beanObj.bean_information.map((origin) =>
+        origin
+          ? (storedFields(
+              createEmptyBeanInformation(),
+              origin,
+            ) as Partial<IBeanInformation> as IBeanInformation)
+          : origin,
+      );
     }
 
     // Newer version, this information may not exist

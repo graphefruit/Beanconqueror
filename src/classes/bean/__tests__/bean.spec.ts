@@ -8,6 +8,7 @@ import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { BeanProto } from '../../../generated/src/classes/bean/bean';
 import { IBean } from '../../../interfaces/bean/iBean';
+import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
@@ -173,13 +174,14 @@ describe('Bean stored by older versions with null or numbers for text', () => {
     expect(bean.url).toBe('');
     expect(bean.ean_article_number).toBe('');
     expect(bean.bean_information).toEqual([
-      jasmine.objectContaining({
-        country: '1904',
-        variety: '',
-        region: '',
-        percentage: 60,
-      }),
+      { country: '1904', percentage: 60 } as IBeanInformation,
     ]);
+  });
+
+  it('writes back an origin without fields as it was stored', () => {
+    const bean = ingestBean(legacyBean('f', { bean_information: [{}] }));
+
+    expect(JSON.parse(JSON.stringify(bean)).bean_information).toEqual([{}]);
   });
 
   it('keeps the other stored values as they are', () => {
