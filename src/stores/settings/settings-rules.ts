@@ -326,12 +326,6 @@ export function forgottenDevice(type: BluetoothTypes): SettingsPatch {
   }
 }
 
-/** The value on the knob of a slider, with at most two decimals. */
-export function rangePin(value: unknown): string {
-  const parsed = parseFloat(value as string);
-  return isNaN(parsed) ? '0' : `${+parsed.toFixed(2)}`;
-}
-
 /** Brews with a graph that visualizer.coffee does not have yet. */
 export function notUploadedToVisualizer<
   B extends {

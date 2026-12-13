@@ -48,6 +48,7 @@ import {
   filterRoasters,
 } from '../../../stores/beans/bean-sheet-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { rangePin } from '../../../stores/core/number-text';
 
 @Component({
   selector: 'app-bean-filter',
@@ -114,14 +115,7 @@ export class BeanFilterComponent implements OnInit {
     this.filter = { ...this.bean_filter() };
   }
 
-  public pinFormatter(value: unknown) {
-    const parsedFloat = parseFloat(value as string);
-    if (isNaN(parsedFloat)) {
-      return `${0}`;
-    }
-    const newValue = +parsedFloat.toFixed(2);
-    return `${newValue}`;
-  }
+  public readonly pinFormatter = rangePin;
 
   public dismiss(): void {
     void this.modalController.dismiss({

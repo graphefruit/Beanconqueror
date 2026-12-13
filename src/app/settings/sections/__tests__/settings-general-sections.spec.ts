@@ -433,9 +433,9 @@ describe('settings sections of the general tab', () => {
       expect(harness.stored().brew_by_weight_webhook.learnedLagTime).toBe(0.5);
       expect(reset()).toBeNull();
       // The button goes; the focus moves to the lag instead of being lost.
-      expect((focus.calls.mostRecent().object as HTMLElement).tagName).toBe(
-        'APP-LAG-CARD',
-      );
+      // The spy sees every focus in the test window, so a late focus from
+      // another component may come last; check that the card got it.
+      expect(focus.calls.all().map((call) => call.object)).toContain(card());
       expect(toast.showUndoToast.calls.mostRecent().args).toEqual([
         'PREPARATION_MACHINE_LAG_RESET_UNDO',
         { seconds: '0.50\u00a0s' },

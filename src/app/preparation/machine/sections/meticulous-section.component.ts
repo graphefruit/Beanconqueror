@@ -12,6 +12,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../../services/machine-link.service';
+import { languageTag } from '../../../../stores/core/number-text';
 import { pluralKey } from '../../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 
@@ -111,7 +112,7 @@ export class MachineMeticulousSectionComponent implements OnInit {
             kind: 'loaded',
             count,
             at: new Intl.DateTimeFormat(
-              this.translate.getCurrentLang() || 'en',
+              languageTag(this.translate.getCurrentLang() || 'en'),
               {
                 hour: '2-digit',
                 minute: '2-digit',
