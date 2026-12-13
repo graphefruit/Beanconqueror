@@ -18,6 +18,24 @@ import { RoastingMachine } from '../roasting-machine/roasting-machine';
 import { storedFields } from '../storedFields';
 import { BeanRoastInformation } from './beanRoastInformation';
 
+/** An origin with all fields empty. */
+export function createEmptyBeanInformation(): IBeanInformation {
+  return {
+    country: '',
+    region: '',
+    farm: '',
+    farmer: '',
+    elevation: '',
+    harvest_time: '',
+    variety: '',
+    processing: '',
+    certification: '',
+    percentage: 0,
+    purchasing_price: 0,
+    fob_price: 0,
+  };
+}
+
 export class Bean implements IBean {
   public name: string;
   public buyDate: string;
@@ -178,6 +196,13 @@ export class Bean implements IBean {
     // Shared beans imported before that import was fixed are stored with
     // fields set to undefined; else every list filter hides them.
     Object.assign(this, storedFields(this, beanObj));
+    // Origins of old backups hold the same null and number forms.
+    if (Array.isArray(beanObj.bean_information)) {
+      this.bean_information = beanObj.bean_information.map((origin) => {
+        const empty = createEmptyBeanInformation();
+        return origin ? { ...empty, ...storedFields(empty, origin) } : origin;
+      });
+    }
 
     // Newer version, this information may not exist
     if (beanObj.bean_roast_information) {

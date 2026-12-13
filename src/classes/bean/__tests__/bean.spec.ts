@@ -47,7 +47,8 @@ describe('Bean shared protobuf', () => {
 
 /**
  * A bean as an import of a shared bean stored it before that import was
- * fixed: some fields are set to undefined, which only IndexedDB keeps.
+ * fixed: some fields are set to undefined, which only IndexedDB keeps. Older
+ * versions also left null and numbers in text fields.
  */
 function ghostBean(): Record<string, unknown> {
   const stored = JSON.parse(JSON.stringify(new Bean())) as Record<
@@ -66,10 +67,12 @@ function ghostBean(): Record<string, unknown> {
     roast: undefined,
     roast_custom: undefined,
     roast_range: undefined,
+    roaster: null,
+    bean_information: [{ country: 1904 }],
   };
 }
 
-describe('Bean stored with fields set to undefined', () => {
+describe('Bean stored with fields set to undefined or null', () => {
   let database: MemoryDatabase;
   let storage: UIBeanStorage;
 
@@ -109,6 +112,8 @@ describe('Bean stored with fields set to undefined', () => {
     expect(bean.cupping_points).toBe('');
     expect(bean.ean_article_number).toBe('');
     expect(bean.qr_code).toBe('');
+    expect(bean.roaster).toBe('');
+    expect(bean.bean_information[0].country).toBe('1904');
     expect(database.writes('BEANS')).toBe(0);
   });
 
@@ -149,6 +154,7 @@ describe('Bean stored by older versions with null or numbers for text', () => {
       cupping_points: 86,
       url: null,
       ean_article_number: null,
+      bean_information: [{ country: 1904, variety: null, percentage: 60 }],
     }),
     legacyBean('b', { name: 'Kenia', roaster: 42 }),
     legacyBean('c', { name: 'Brasil', roaster: 'Nord' }),
@@ -164,6 +170,14 @@ describe('Bean stored by older versions with null or numbers for text', () => {
     expect(bean.cupping_points).toBe('86');
     expect(bean.url).toBe('');
     expect(bean.ean_article_number).toBe('');
+    expect(bean.bean_information).toEqual([
+      jasmine.objectContaining({
+        country: '1904',
+        variety: '',
+        region: '',
+        percentage: 60,
+      }),
+    ]);
   });
 
   it('keeps the other stored values as they are', () => {
