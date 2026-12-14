@@ -275,3 +275,44 @@ export function remainingText(
     params: { count: brews },
   };
 }
+
+/** A portion of a frozen bag as its row shows it. */
+export interface PortionLine<T> {
+  readonly portion: T;
+  /** 1 for the portion frozen first. */
+  readonly number: number;
+  /** 0 when the portion has no weight. */
+  readonly grams: number;
+}
+
+type Portion = Pick<
+  DeepReadonly<IBean>,
+  'frozenId' | 'weight' | 'frozenDate'
+> & {
+  readonly config: { readonly uuid: string; readonly unix_timestamp: number };
+};
+
+/**
+ * The portions of a frozen bag numbered in the order they were made, so a
+ * portion keeps its number whatever the list is sorted by.
+ */
+export function portionLines<T extends Portion>(
+  portions: readonly T[],
+): PortionLine<T>[] {
+  return [...portions]
+    .sort((a, b) => a.config.unix_timestamp - b.config.unix_timestamp)
+    .map((portion, index) => ({
+      portion,
+      number: index + 1,
+      grams: portion.weight > 0 ? portion.weight : 0,
+    }));
+}
+
+/** The day the portions of a bag were frozen, named once above them; none when they differ. */
+export function bagFrozenDate(
+  portions: readonly Portion[],
+): string | undefined {
+  const days = new Set(portions.map((portion) => portion.frozenDate));
+  const [day] = days;
+  return days.size === 1 && day ? day : undefined;
+}

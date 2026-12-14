@@ -2653,6 +2653,8 @@
     "BEAN_CARD_REMAINING_BREWS_TWO": "Remaining, enough for {{count}} brews",
     "BEAN_CARD_REMAINING_BREWS_FEW": "Remaining, enough for {{count}} brews",
     "BEAN_CARD_REMAINING_BREWS_MANY": "Remaining, enough for {{count}} brews",
+    "BEAN_CARD_PORTION": "Portion {{number}}",
+    "BEAN_CARD_FROZEN_ON": "Frozen on {{date}}",
     "BEAN_CARD_PORTIONS_ONE": "1 portion",
     "BEAN_CARD_PORTIONS_OTHER": "{{count}} portions",
     "BEAN_CARD_PORTIONS_TWO": "{{count}} portions",

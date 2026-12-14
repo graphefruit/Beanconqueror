@@ -27,6 +27,8 @@ export interface BeanTestSettings extends SyntheticSettings {
   bean_manage_parameters: { bean_information: boolean };
   bean_visible_list_view_parameters: Record<string, boolean>;
   bean_filter?: Record<string, Record<string, unknown>>;
+  /** 'DEVICE' follows the colour scheme of the browser. */
+  theme_mode?: string;
 }
 
 /**

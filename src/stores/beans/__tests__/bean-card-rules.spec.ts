@@ -3,12 +3,14 @@ import { BeanListViewParameter } from '../../../classes/parameter/beanListViewPa
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
+  bagFrozenDate,
   beanCardKeys,
   beanCardValue,
   beanRemaining,
   beanSubline,
   beanTraits,
   costText,
+  portionLines,
   RemainingLevel,
   remainingText,
   SELF_ROASTED_KEY,
@@ -342,5 +344,58 @@ describe('remainingText', () => {
     expect(
       remainingText({ level: undefined, grams: 0, brews: undefined }, 'en'),
     ).toBeUndefined();
+  });
+});
+
+describe('portionLines', () => {
+  function portion(frozenId: string, at: number, weight = 25) {
+    return {
+      frozenId,
+      weight,
+      frozenDate: '2026-11-24T10:00:00.000Z',
+      config: { uuid: `u-${frozenId}`, unix_timestamp: at },
+    };
+  }
+
+  it('numbers the portions in the order they were made, whatever the list order', () => {
+    const lines = portionLines([
+      portion('B', 20),
+      portion('A', 10),
+      portion('C', 20),
+    ]);
+
+    expect(
+      lines.map((line) => [line.portion.frozenId, line.number, line.grams]),
+    ).toEqual([
+      ['A', 1, 25],
+      ['B', 2, 25],
+      ['C', 3, 25],
+    ]);
+  });
+
+  it('gives no grams to a portion without a weight', () => {
+    expect(portionLines([portion('A', 1, 0)])[0].grams).toBe(0);
+  });
+});
+
+describe('bagFrozenDate', () => {
+  const day = (frozenDate: string) => ({
+    frozenId: '',
+    weight: 0,
+    frozenDate,
+    config: { uuid: frozenDate, unix_timestamp: 0 },
+  });
+
+  it('names the day the portions share', () => {
+    expect(bagFrozenDate([day('2026-11-24'), day('2026-11-24')])).toBe(
+      '2026-11-24',
+    );
+  });
+
+  it('names no day when the portions were frozen on different days or none is known', () => {
+    expect(
+      bagFrozenDate([day('2026-11-24'), day('2026-11-25')]),
+    ).toBeUndefined();
+    expect(bagFrozenDate([day(''), day('')])).toBeUndefined();
   });
 });

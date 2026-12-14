@@ -113,26 +113,27 @@ dd {
   text-align: end;
 }
 
-.portions {
+// The portions of a bag: the day they were frozen once above
+// them, then a row each with a line between, which opens its sheet.
+.bag {
   display: flex;
   flex-direction: column;
+  gap: var(--bq-space-1);
+}
+
+.frozen-on {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.portions {
   margin: 0;
   padding: 0;
   list-style: none;
-}
 
-.portion {
-  width: 100%;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  > li + li {
+    border-top: 1px solid var(--bq-border-subtle);
   }
 }

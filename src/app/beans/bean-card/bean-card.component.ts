@@ -20,11 +20,13 @@ import {
   CardAction,
   CardActionsComponent,
 } from '../../../components/ui/card-actions/card-actions.component';
+import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { beanBar } from '../../../stores/beans/bean-action-rules';
 import {
+  bagFrozenDate,
   beanCardKeys,
   beanCardValue,
   beanRemaining,
@@ -33,6 +35,7 @@ import {
   CardValue,
   costText,
   Part,
+  portionLines,
   remainingText,
 } from '../../../stores/beans/bean-card-rules';
 import {
@@ -86,7 +89,13 @@ const SEGMENTS = [1, 2, 3, 4] as const;
     '[attr.data-bean]': 'bean().config.uuid',
     '[class.lifted]': 'menuOpen()',
   },
-  imports: [ListRowComponent, CardActionsComponent, ThumbComponent, IonIcon],
+  imports: [
+    ListRowComponent,
+    CardActionsComponent,
+    ChoiceRowComponent,
+    ThumbComponent,
+    IonIcon,
+  ],
   template: `
     <app-list-row
       [title]="bean().name"
@@ -143,20 +152,24 @@ const SEGMENTS = [1, 2, 3, 4] as const;
         </div>
       </div>
       @if (portions().length > 1) {
-        <ul bqExtra class="portions" [attr.aria-label]="portionsName()">
-          @for (portion of portionRows(); track portion.uuid) {
-            <li>
-              <button
-                type="button"
-                class="portion"
-                aria-haspopup="dialog"
-                (click)="portion.open()"
-              >
-                <span>{{ portion.text }}</span>
-              </button>
-            </li>
+        <div bqExtra class="bag">
+          @if (frozenOn(); as day) {
+            <p class="frozen-on">{{ day }}</p>
           }
-        </ul>
+          <ul class="portions" [attr.aria-label]="portionsName()">
+            @for (portion of portionRows(); track portion.uuid) {
+              <li>
+                <app-choice-row
+                  [label]="portion.label"
+                  [valueLabel]="portion.frozenId"
+                  [said]="portion.said"
+                  [controlId]="'portion-' + portion.uuid"
+                  (opened)="portion.open()"
+                />
+              </li>
+            }
+          </ul>
+        </div>
       } @else {
         <dl bqExtra class="facts">
           @for (fact of facts(); track fact.label) {
@@ -367,22 +380,38 @@ export class BeanCardComponent {
     this.t('A11Y.BEANS_OF_GROUP', { name: this.bean().name }),
   );
 
-  /** "KO1 · 25 g" for each portion of the bag. */
-  protected readonly portionRows = computed(() =>
-    this.portions().map((portion) => ({
-      uuid: portion.config.uuid,
-      text:
-        [
-          portion.frozenId,
-          portion.weight > 0
-            ? `${numberText(portion.weight, this.language(), { max: 1 })} g`
-            : '',
-        ]
+  /** "Frozen on 24 Nov", once above the portions that share the day. */
+  protected readonly frozenOn = computed(() => {
+    const day = bagFrozenDate(this.portions());
+    return day
+      ? this.t('BEAN_CARD_FROZEN_ON', {
+          date: this.date(moment(day).unix(), this.dateFormats()),
+        })
+      : '';
+  });
+
+  /**
+   * "Portion 1 · 25 g" with the frozen id at the end of each row, which
+   * opens the sheet of that portion; said "Portion 1, 25 g, Frozen ID KO1".
+   */
+  protected readonly portionRows = computed(() => {
+    const idLabel = this.t('BEAN_DATA_FROZEN_ID');
+    return portionLines(this.portions()).map(({ portion, number, grams }) => {
+      const name = this.t('BEAN_CARD_PORTION', { number });
+      const weight =
+        grams > 0 ? `${numberText(grams, this.language(), { max: 1 })} g` : '';
+      const id = portion.frozenId;
+      return {
+        uuid: portion.config.uuid,
+        label: [name, weight].filter((part) => !!part).join(' · '),
+        frozenId: id,
+        said: [name, weight, id ? `${idLabel} ${id}` : '']
           .filter((part) => !!part)
-          .join(' · ') || portion.name,
-      open: () => this.portion.emit(portion),
-    })),
-  );
+          .join(', '),
+        open: () => this.portion.emit(portion),
+      };
+    });
+  });
 
   /** Said after the name, one stop per card, in the order shown (V5 3.3). */
   protected readonly said = computed(() => {

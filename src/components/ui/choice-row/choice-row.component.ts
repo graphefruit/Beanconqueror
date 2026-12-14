@@ -145,11 +145,16 @@ export class ChoiceRowComponent {
   public readonly description = input('');
   /** Id of a further text that describes the row, e.g. a warning below it. */
   public readonly describedFrom = input<string | null>(null);
+  /**
+   * The name when the shown text reads badly aloud ("Portion 1 · 25 g");
+   * it keeps the shown words, so speech input still finds the row.
+   */
+  public readonly said = input('');
   /** The row was tapped: the page opens the choice. */
   public readonly opened = output();
 
   protected readonly name = computed(
-    () => `${this.label()}, ${this.valueLabel()}`,
+    () => this.said() || `${this.label()}, ${this.valueLabel()}`,
   );
   protected readonly descriptionId = computed(
     () => `${this.controlId()}-description`,

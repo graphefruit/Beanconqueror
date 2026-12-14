@@ -130,6 +130,9 @@ describe('BeanCardComponent', () => {
       BEAN_CARD_REMAINING_GRAMS: 'Restmenge {{grams}} g',
       BEAN_CARD_THAWED: 'Aufgetaut',
       BEAN_CARD_PORTIONS_OTHER: '{{count}} Portionen',
+      BEAN_CARD_PORTION: 'Portion {{number}}',
+      BEAN_CARD_FROZEN_ON: 'Eingefroren am {{date}}',
+      BEAN_DATA_FROZEN_ID: 'Gefrier ID',
       BEAN_CARD_BREWS: 'Brühungen',
       BEAN_DATA_DECAFFEINATED: 'Entkoffeiniert',
       BEAN_DATA_ROASTING_DATE: 'Röstdatum',
@@ -281,14 +284,21 @@ describe('BeanCardComponent', () => {
     expect(text('app-card-actions')).toContain('Zurückholen');
   });
 
-  it('lists the portions of a frozen bag, each opening its own sheet', async () => {
+  it('lists the portions of a frozen bag under their day, each a row that opens its sheet', async () => {
     const frozen = new Date(NOW - DAY).toISOString();
-    const portions = ['P1', 'P2'].map((frozenId) =>
+    // The second portion was made first: it is portion 1 in any list order.
+    const portions = [
+      ['P1', 20],
+      ['P2', 10],
+    ].map(([frozenId, at]) =>
       stored({
         frozenDate: frozen,
-        frozenId,
+        frozenId: frozenId as string,
         weight: 25,
-        config: { uuid: frozenId } as IBean['config'],
+        config: {
+          uuid: frozenId,
+          unix_timestamp: at,
+        } as IBean['config'],
       }),
     );
     const opened: string[] = [];
@@ -298,14 +308,22 @@ describe('BeanCardComponent', () => {
     await show(portions[0], { portions, expanded: true });
 
     expect(sub()).toBe('Gefroren · P1 · 2 Portionen');
-    const rows = [...element().querySelectorAll<HTMLButtonElement>('.portion')];
-    expect(rows.map((row) => row.textContent?.trim())).toEqual([
-      'P1 · 25 g',
-      'P2 · 25 g',
+    expect(text('.frozen-on')).toMatch(/^Eingefroren am \d+\. /);
+    const rows = [
+      ...element().querySelectorAll<HTMLButtonElement>('.portions button'),
+    ];
+    expect(
+      rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim()),
+    ).toEqual(['Portion 1 · 25 g P2', 'Portion 2 · 25 g P1']);
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+      'Portion 1, 25 g, Gefrier ID P2',
+      'Portion 2, 25 g, Gefrier ID P1',
     ]);
+    expect(rows[0].getAttribute('aria-haspopup')).toBe('dialog');
+    expect(rows[0].querySelector('svg')).not.toBeNull();
     expect(element().querySelector('app-card-actions')).toBeNull();
     rows[1].click();
-    expect(opened).toEqual(['P2']);
+    expect(opened).toEqual(['P1']);
   });
 
   it('shows the values chosen for the card, at most six, in the order of the card', async () => {

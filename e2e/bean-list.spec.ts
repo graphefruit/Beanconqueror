@@ -258,7 +258,15 @@ test('the card of a frozen bag lists its portions, each with its own sheet', asy
     )
     .toEqual([true, false, false]);
   const bag = beanCard(page, BEANS.portion).first();
-  await expect(bag.getByRole('list').getByRole('button')).toHaveCount(3);
+  await expect(bag.getByText(/^Frozen on /)).toBeVisible();
+  // Numbered in the order they were made; a row names its weight and id.
+  const rows = bag.getByRole('list').getByRole('button');
+  await expect(rows).toHaveCount(3);
+  for (const [index, id] of ['ZP1', 'ZP2', 'ZP3'].entries()) {
+    await expect(rows.nth(index)).toHaveAccessibleName(
+      `Portion ${index + 1}, 80 g, Frozen id ${id}`,
+    );
+  }
 });
 
 test('the last bean can be reached and tapped above the add button', async ({
