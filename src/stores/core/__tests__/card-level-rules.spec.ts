@@ -5,6 +5,7 @@ import {
   cardLevelDown,
   cardLevelKeys,
   cardLevelOf,
+  cardLevelsBack,
   cardLevelSections,
   CardLevelSource,
   cardOrder,
@@ -336,6 +337,51 @@ describe('card level rules', () => {
       ).toEqual({
         order: ['a', unknown, 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'],
       });
+    });
+
+    it('moves a value several places within its group, the others closing up', () => {
+      const card = source(['b', 'c', 'e', 'g']);
+      // b, c, e, g are standard (a compact), the others detailed between them.
+      expect(moveCardValue(card, 'b', 2)?.view.order).toEqual([
+        'a',
+        'c',
+        'e',
+        'd',
+        'b',
+        'f',
+        'g',
+        'h',
+        'i',
+        'j',
+      ]);
+      expect(moveCardValue(card, 'g', -3)?.view.order?.slice(0, 5)).toEqual([
+        'a',
+        'g',
+        'b',
+        'd',
+        'c',
+      ]);
+      expect(moveCardValue(card, 'b', 4)).toBeUndefined();
+      expect(moveCardValue(card, 'b', 0)).toBeUndefined();
+    });
+
+    it('takes a change back to the groups of before', () => {
+      const before = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
+      const after = source(['a', 'b', 'c'], { compact: [] });
+      expect(cardLevelsBack(after, before)).toEqual({
+        standard: {},
+        view: { compact: ['a', 'b'] },
+      });
+      const off = source(['a'], { detailed: ['b'] });
+      expect(cardLevelsBack(off, before)).toEqual({
+        standard: { b: true, c: true },
+        // Back into detailed, as the stored list of detailed is written.
+        view: {
+          compact: ['a', 'b'],
+          detailed: ['d', 'e', 'f', 'g', 'h', 'i', 'j'],
+        },
+      });
+      expect(cardLevelsBack(before, before)).toBeUndefined();
     });
 
     it('does not move a value at the end of its group or with a fixed place', () => {

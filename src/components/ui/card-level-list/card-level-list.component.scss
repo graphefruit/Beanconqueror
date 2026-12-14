@@ -1,0 +1,128 @@
+// Measures of the concept (the card of the views, .av-shrow, .av-cap): the
+// heading with its count and "All one level down" on one line, wrapping
+// with large text, the note below it, then the card of rows.
+:host {
+  display: block;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-3);
+  padding: var(--bq-section-gap) var(--bq-gutter) 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.title:focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: var(--bq-focus-ring-offset);
+}
+
+.count {
+  font-weight: 400;
+}
+
+// A text button in the colour of the actions, 44 high to the touch.
+.down {
+  min-height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bq-text-accent);
+  font: inherit;
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  text-align: end;
+  cursor: pointer;
+}
+
+.down:focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: var(--bq-focus-ring-offset);
+}
+
+.note,
+.over {
+  margin: 0;
+  padding: 0 var(--bq-gutter) var(--bq-head-gap);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.over {
+  margin: 0 var(--bq-gutter) var(--bq-space-2);
+  padding: var(--bq-space-2) var(--bq-space-3);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-mid);
+  color: var(--bq-text-primary);
+}
+
+// The rows as the one list of the fields (toggle-list): at least 52 high,
+// the name in the body size with its hint below, the handle at the end.
+ion-list.level-rows ion-item {
+  --min-height: 52px;
+  --padding-start: 0;
+  --inner-padding-end: 0;
+}
+
+.open {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--bq-space-1) / 2);
+  min-width: 0;
+  min-height: 52px;
+  padding: var(--bq-space-2) var(--bq-space-2) var(--bq-space-2)
+    var(--bq-card-pad);
+  border: 0;
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.open:focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: calc(-1 * var(--bq-focus-ring-width));
+}
+
+.name {
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+  overflow-wrap: break-word;
+}
+
+.off .name {
+  color: var(--bq-text-secondary);
+}
+
+.hint {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+ion-reorder {
+  width: 44px;
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--bq-text-secondary);
+
+  ion-icon {
+    display: block;
+    margin-inline: auto;
+  }
+}

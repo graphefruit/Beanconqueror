@@ -1,3 +1,9 @@
+import {
+  CardGroup,
+  CardLevel,
+  CardLevelRow,
+  CardLevelSection,
+} from '../../interfaces/parameter/iCardLevel';
 import { ICardView } from '../../interfaces/parameter/iCardView';
 import { CARD_FIELD_MAX } from './card-field-rules';
 import { DeepReadonly } from './read-only';
@@ -7,9 +13,9 @@ import { DeepReadonly } from './read-only';
  * within standard within detailed. Each value stands in one group, the
  * views or "not on the card". Standard is the stored choice of the card
  * switches; compact, detailed and an own order are optional data beside it.
+ * The types live beside the stored data, so building blocks can show them.
  */
-export type CardLevel = 'compact' | 'standard' | 'detailed';
-export type CardGroup = CardLevel | 'none';
+export type { CardGroup, CardLevel, CardLevelRow, CardLevelSection };
 
 /** The groups from the smallest view on. */
 const CARD_GROUPS: readonly CardGroup[] = [
@@ -53,26 +59,6 @@ export interface CardLevelSource<K extends string> {
   readonly detailedDefault: (key: K) => boolean;
   /** Whether the form records the value; if not, it is neither shown nor counted. */
   readonly inForm: (key: K) => boolean;
-}
-
-/** A value in the editor of the views. */
-export interface CardLevelRow<K extends string> {
-  readonly key: K;
-  /** Out of the form: keeps its group, not shown, not counted. */
-  readonly inForm: boolean;
-  /** A fixed place on the card: it cannot be moved. */
-  readonly placed: boolean;
-}
-
-/** A group in the editor of the views, its values in the order of the card. */
-export interface CardLevelSection<K extends string> {
-  readonly group: CardGroup;
-  readonly rows: readonly CardLevelRow<K>[];
-  /** The values the view shows, those of the smaller views with them. */
-  readonly count: number;
-  readonly max: number | undefined;
-  /** No other value can come into this view. */
-  readonly full: boolean;
 }
 
 /** A change of the views: the card switches and the view data that change. */
@@ -324,29 +310,45 @@ export function cardLevelDown<K extends string>(
 }
 
 /**
- * Moves `key` one place up (-1) or down (1) among the values of its group;
- * a value with a fixed place stays. Undefined when it cannot move.
+ * Moves `key` `by` places among the values of its group, up (below 0) or
+ * down; the other values of the group close up, those of other groups and
+ * with a fixed place stay. Undefined when it cannot move.
  */
 export function moveCardValue<K extends string>(
   source: CardLevelSource<K>,
   key: K,
-  by: -1 | 1,
+  by: number,
 ): CardLevelChange<K> | undefined {
   const groups = cardGroups(source);
   const order = cardOrder(source).filter((one) => !source.placed.includes(one));
   const same = order.filter((one) => groups.get(one) === groups.get(key));
-  const neighbour = same[same.indexOf(key) + by];
-  if (!same.includes(key) || neighbour === undefined) {
+  const from = same.indexOf(key);
+  const to = from + by;
+  if (from < 0 || by === 0 || to < 0 || to >= same.length) {
     return undefined;
   }
-  const at = order.indexOf(key);
-  const to = order.indexOf(neighbour);
-  order[at] = neighbour;
-  order[to] = key;
+  const moved = same.filter((one) => one !== key);
+  moved.splice(to, 0, key);
+  // The group keeps the places it has in the order.
+  let next = 0;
+  const after = order.map((one) =>
+    groups.get(one) === groups.get(key) ? moved[next++] : one,
+  );
   return {
     standard: {},
-    view: { order: withForeign(source.view?.order, source.keys, order) },
+    view: { order: withForeign(source.view?.order, source.keys, after) },
   };
+}
+
+/**
+ * The change that gives each value the group it has in `before` again,
+ * e.g. to take back a change of the views; undefined when nothing differs.
+ */
+export function cardLevelsBack<K extends string>(
+  source: CardLevelSource<K>,
+  before: CardLevelSource<K>,
+): CardLevelChange<K> | undefined {
+  return changeTo(source, cardGroups(before));
 }
 
 /** `{ [name]: value }` for a part of a change with something in it, else nothing. */

@@ -1,0 +1,189 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { ItemReorderEventDetail } from '@ionic/angular';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import de from '../../../../assets/i18n/de.json';
+import { CardLevelSection } from '../../../../interfaces/parameter/iCardLevel';
+import {
+  CardLevelListComponent,
+  CardLevelMove,
+  CardLevelName,
+} from '../card-level-list.component';
+
+type Key = 'a' | 'b' | 'c' | 'd' | 'e';
+
+const row = (key: Key, inForm = true, placed = false) => ({
+  key,
+  inForm,
+  placed,
+});
+
+/** Compact full, standard with one more, nothing in detailed, one value off the card. */
+const SECTIONS: CardLevelSection<Key>[] = [
+  {
+    group: 'compact',
+    rows: [row('a'), row('b')],
+    count: 2,
+    max: 2,
+    full: true,
+  },
+  {
+    group: 'standard',
+    rows: [row('c', true, true), row('d', false)],
+    count: 3,
+    max: 6,
+    full: false,
+  },
+  { group: 'detailed', rows: [], count: 3, max: undefined, full: false },
+  { group: 'none', rows: [row('e')], count: 1, max: undefined, full: false },
+];
+
+const NAMES = new Map<Key, CardLevelName>([
+  ['a', { name: 'Bewertung' }],
+  ['b', { name: 'Dosis' }],
+  ['c', { name: 'Mahlgrad', hint: 'Feste Stelle' }],
+  ['d', { name: 'Blooming-Zeit', hint: 'wird nicht gezeigt' }],
+]);
+
+describe('CardLevelListComponent', () => {
+  let fixture: ComponentFixture<CardLevelListComponent<Key>>;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), provideTranslateService()],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', de);
+    translate.use('de');
+    fixture = TestBed.createComponent(CardLevelListComponent<Key>);
+    fixture.componentRef.setInput('sections', SECTIONS);
+    fixture.componentRef.setInput('names', NAMES);
+    fixture.componentRef.setInput('compactNote', 'Kopf und dazu:');
+    fixture.componentRef.setInput('idPrefix', 'level-');
+    await fixture.whenStable();
+    element = fixture.nativeElement as HTMLElement;
+  });
+
+  const heads = () =>
+    [...element.querySelectorAll('h2')].map((head) =>
+      head.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+
+  it('heads each group with its count, said in words, and "full" at its limit', () => {
+    expect(heads()).toEqual([
+      'Kompakt 2 von 2 · voll, 2 von 2 Werten, voll',
+      'Standard 3 von 6, 3 von 6 Werten',
+      'Ausführlich 3 Werte, 3 Werte',
+      'Nicht auf der Karte 1 Wert, 1 Wert',
+    ]);
+    // The shown count is not read twice.
+    expect(
+      element
+        .querySelector('#level-compact .count')
+        ?.getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect(
+      element
+        .querySelector('#level-standard')
+        ?.closest('section')
+        ?.getAttribute('aria-labelledby'),
+    ).toBe('level-standard');
+  });
+
+  it('says what each view adds to the smaller one, and that a group is empty', () => {
+    const notes = [...element.querySelectorAll('.note')].map((note) =>
+      note.textContent?.trim(),
+    );
+    expect(notes).toEqual([
+      'Kopf und dazu:',
+      'Alles aus Kompakt und dazu:',
+      'Alles aus Standard und dazu:',
+      'Noch kein Wert.',
+    ]);
+  });
+
+  it('offers "All one level down" for a view with a value in the form, named with where they go', () => {
+    const buttons = [...element.querySelectorAll<HTMLElement>('button.down')];
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Alle aus Kompakt eine Stufe tiefer, nach Standard',
+      'Alle aus Standard eine Stufe tiefer, nach Ausführlich',
+    ]);
+    expect(buttons[0].textContent?.trim()).toBe('Alle eine Stufe tiefer');
+
+    const lowered: string[] = [];
+    fixture.componentInstance.lowered.subscribe((level) => lowered.push(level));
+    buttons[1].click();
+    expect(lowered).toEqual(['standard']);
+  });
+
+  it('shows a value out of the form grey, says so instead of its hint, and opens the sheet of a row', () => {
+    const off = element.querySelector('#level-d');
+    expect(off?.classList).toContain('off');
+    expect(off?.querySelector('.hint')?.textContent?.trim()).toBe(
+      'Im Formular aus – erscheint nicht',
+    );
+    expect(element.querySelector('#level-c .hint')?.textContent?.trim()).toBe(
+      'Feste Stelle',
+    );
+    // Not on the card: grey too, and named by its key without a name.
+    expect(element.querySelector('#level-e')?.classList).toContain('off');
+    expect(element.querySelector('#level-e .name')?.textContent).toBe('e');
+
+    const button = element.querySelector<HTMLButtonElement>('#level-b .open');
+    expect(button?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Dosis, Ab Kompakt. Stufe ändern',
+    );
+    const opened: Key[] = [];
+    fixture.componentInstance.opened.subscribe((key) => opened.push(key));
+    button?.click();
+    expect(opened).toEqual(['b']);
+  });
+
+  it('gives a value with a fixed place no handle', () => {
+    expect(element.querySelector('#level-a ion-reorder')).not.toBeNull();
+    expect(element.querySelector('#level-c ion-reorder')).toBeNull();
+  });
+
+  it('reports a drag as places among the values that can move', () => {
+    const moved: CardLevelMove<Key>[] = [];
+    fixture.componentInstance.moved.subscribe((move) => moved.push(move));
+    const complete = jasmine.createSpy('complete');
+    const drag = (group: 'compact' | 'standard', from: number, to: number) =>
+      (
+        fixture.componentInstance as unknown as {
+          reorder(
+            group: string,
+            event: CustomEvent<ItemReorderEventDetail>,
+          ): void;
+        }
+      ).reorder(group, {
+        detail: { from, to, complete },
+      } as unknown as CustomEvent<ItemReorderEventDetail>);
+
+    drag('compact', 0, 1);
+    // Dropped above the value with a fixed place: still first of the others.
+    drag('standard', 1, 0);
+    drag('compact', 1, 1);
+    expect(moved).toEqual([{ key: 'a', by: 1 }]);
+    expect(complete).toHaveBeenCalledTimes(3);
+  });
+
+  it('focuses the heading of a group', () => {
+    fixture.componentInstance.focusHead('detailed');
+    expect(document.activeElement?.id).toBe('level-detailed');
+  });
+
+  it('says how many values a view had before the limit', async () => {
+    fixture.componentRef.setInput('sections', [
+      { ...SECTIONS[1], count: 8, full: true },
+    ]);
+    await fixture.whenStable();
+    expect(element.querySelector('.over')?.textContent).toContain(
+      'Aus der Zeit vor der Grenze: 8 Werte',
+    );
+  });
+});
