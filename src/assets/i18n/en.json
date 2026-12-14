@@ -3284,6 +3284,7 @@
         "TEST": "Test Webhook",
         "TEST_SUCCESS": "Webhook fired successfully.",
         "TEST_FAILED": "Webhook could not be reached. Check the URL and your network.",
+        "TEST_ERROR_STATUS": "The webhook answered with an error (status {{status}}). Check the URL.",
         "DEFAULT_TARGET_WEIGHT": "Default target weight (g)",
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Pre-fills an empty target weight of new brews; you can still change it per brew. Off: nothing is pre-filled.",
         "PREDICTIVE_MODE": "Predictive stop (learns from each brew)",

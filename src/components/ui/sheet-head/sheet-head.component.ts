@@ -22,6 +22,20 @@ export function hideSheetHandle(modal: HTMLElement): void {
 }
 
 /**
+ * Lets a sheet be closed by swiping and by a tap beside it, or not: closed
+ * while it writes, nobody would be told how the write ended.
+ */
+export function setSheetDismissible(
+  modal: HTMLIonModalElement | null,
+  dismissible: boolean,
+): void {
+  if (modal) {
+    modal.canDismiss = dismissible;
+    modal.backdropDismiss = dismissible;
+  }
+}
+
+/**
  * The head of every sheet (V5 T2): the title on the start side as a heading
  * of level 1, which wraps and is never cut off, "✕" at the end. `closed`
  * passes the button, from which the sheet finds its modal.
