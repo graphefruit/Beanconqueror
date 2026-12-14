@@ -30,6 +30,7 @@ import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../uiRoastingMachineStorage';
 import { UIStorage } from '../uiStorage';
 import { UIWaterStorage } from '../uiWaterStorage';
+import { AttachmentEntries, keyOf, ownerOf } from './attachment-entries';
 
 /** A referenced file as it should be in the manifest. */
 interface WantedAttachment {
@@ -93,9 +94,7 @@ export class AttachmentManifestService {
     inject(UIBaristamodeBrewStorage),
   ];
 
-  private readonly entries = new Map<string, IAttachmentManifestEntry>();
-  /** The keys of `entries` by owner, so one owner is dropped without a scan. */
-  private readonly keysByOwner = new Map<string, Set<string>>();
+  private readonly entries = new AttachmentEntries();
   private completedAt = 0;
   private started: Promise<void> | undefined;
   private readonly subscriptions: Subscription[] = [];
@@ -280,12 +279,8 @@ export class AttachmentManifestService {
       typeof stored.completed_at === 'number' ? stored.completed_at : 0;
     for (const entry of stored.entries) {
       if (AttachmentManifestService.isValidEntry(entry)) {
-        this.__setEntry(
-          AttachmentManifestService.keyOf(
-            entry.collection,
-            entry.owner_uuid,
-            entry.path,
-          ),
+        this.entries.set(
+          keyOf(entry.collection, entry.owner_uuid, entry.path),
           { ...entry },
         );
       }
@@ -316,7 +311,7 @@ export class AttachmentManifestService {
     if (typeof _uuid !== 'string') {
       return;
     }
-    const owner = AttachmentManifestService.ownerOf(_collection, _uuid);
+    const owner = ownerOf(_collection, _uuid);
     this.__markChanged(owner);
     // Entries sharing a uuid are removed one at a time; the files of a copy
     // that is left stay in the manifest.
@@ -351,7 +346,7 @@ export class AttachmentManifestService {
     _uuid: string,
     _delay = AttachmentManifestService.OWNER_CHECK_DELAY_MS,
   ): void {
-    this.__markChanged(AttachmentManifestService.ownerOf(_collection, _uuid));
+    this.__markChanged(ownerOf(_collection, _uuid));
     const due = Date.now() + _delay;
     const pending = this.pendingChecks.get(_collection);
     if (pending !== undefined) {
@@ -396,14 +391,7 @@ export class AttachmentManifestService {
         continue;
       }
       for (const ref of collectAttachmentRefs(_collection, raw)) {
-        refs.set(
-          AttachmentManifestService.keyOf(
-            _collection,
-            raw.config.uuid,
-            ref.path,
-          ),
-          ref,
-        );
+        refs.set(keyOf(_collection, raw.config.uuid, ref.path), ref);
       }
     }
     const isIos = this.platform.is('ios');
@@ -420,54 +408,17 @@ export class AttachmentManifestService {
       if (this.pendingChecks.get(_collection)?.uuids.has(uuid)) {
         continue;
       }
-      this.__removeOwner(AttachmentManifestService.ownerOf(_collection, uuid));
+      this.__removeOwner(ownerOf(_collection, uuid));
       for (const [key, entry] of checked) {
-        this.__setEntry(key, entry);
+        this.entries.set(key, entry);
       }
     }
     this.__scheduleSave();
   }
 
   private __removeOwner(_owner: string): void {
-    const keys = this.keysByOwner.get(_owner);
-    if (keys === undefined) {
-      return;
-    }
-    for (const key of keys) {
-      this.entries.delete(key);
-    }
-    this.keysByOwner.delete(_owner);
-    this.__scheduleSave();
-  }
-
-  private __setEntry(_key: string, _entry: IAttachmentManifestEntry): void {
-    this.entries.set(_key, _entry);
-    const owner = AttachmentManifestService.ownerOf(
-      _entry.collection,
-      _entry.owner_uuid,
-    );
-    let keys = this.keysByOwner.get(owner);
-    if (keys === undefined) {
-      keys = new Set();
-      this.keysByOwner.set(owner, keys);
-    }
-    keys.add(_key);
-  }
-
-  private __deleteEntry(_key: string): void {
-    const entry = this.entries.get(_key);
-    if (entry === undefined) {
-      return;
-    }
-    this.entries.delete(_key);
-    const owner = AttachmentManifestService.ownerOf(
-      entry.collection,
-      entry.owner_uuid,
-    );
-    const keys = this.keysByOwner.get(owner);
-    keys?.delete(_key);
-    if (keys?.size === 0) {
-      this.keysByOwner.delete(owner);
+    if (this.entries.removeOwner(_owner)) {
+      this.__scheduleSave();
     }
   }
 
@@ -480,7 +431,7 @@ export class AttachmentManifestService {
     let removed = 0;
     for (const key of [...this.entries.keys()]) {
       if (!wanted.has(key)) {
-        this.__deleteEntry(key);
+        this.entries.delete(key);
         removed++;
       }
     }
@@ -526,13 +477,10 @@ export class AttachmentManifestService {
         return;
       }
       portion.forEach((_wanted, _index) => {
-        const owner = AttachmentManifestService.ownerOf(
-          _wanted.collection,
-          _wanted.owner_uuid,
-        );
+        const owner = ownerOf(_wanted.collection, _wanted.owner_uuid);
         // Changed owners are checked by themselves, with the current data.
         if (!this.changedOwners.has(owner)) {
-          this.__setEntry(_wanted.key, results[_index]);
+          this.entries.set(_wanted.key, results[_index]);
         }
       });
       this.dirty = true;
@@ -567,11 +515,7 @@ export class AttachmentManifestService {
         }
         const updatedAt = Number(raw.config.updated_at);
         for (const ref of collectAttachmentRefs(collection, raw)) {
-          const key = AttachmentManifestService.keyOf(
-            collection,
-            uuid,
-            ref.path,
-          );
+          const key = keyOf(collection, uuid, ref.path);
           const ownerUpdatedAt = Number.isFinite(updatedAt) ? updatedAt : 0;
           const known = wanted.get(key);
           // Entries sharing a uuid: the newest change counts.
@@ -682,18 +626,6 @@ export class AttachmentManifestService {
   private static rawEntriesOf(_storage: StorageClass): any[] {
     const entries = StorageClass.prototype.getAllEntries.call(_storage);
     return Array.isArray(entries) ? entries : [];
-  }
-
-  private static ownerOf(_collection: string, _uuid: string): string {
-    return _collection + '\u0000' + _uuid;
-  }
-
-  private static keyOf(
-    _collection: string,
-    _uuid: string,
-    _path: string,
-  ): string {
-    return _collection + '\u0000' + _uuid + '\u0000' + _path;
   }
 
   private static isValidEntry(
