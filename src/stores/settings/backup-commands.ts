@@ -210,15 +210,6 @@ export class BackupCommands {
   }
 
   /**
-   * Saves all data into a backup file before a change of many brews
-   * (deleting with brews, merging, splitting); false when that failed, and
-   * nothing may be changed.
-   */
-  public backupBeforeChange(): Promise<boolean> {
-    return this.uiExportImportHelper.writeBackupBeforeChange();
-  }
-
-  /**
    * Saves all data into a backup file before the order of the brew fields is
    * stored as one list for the first time on this installation; false when
    * that failed. Later lists need none, so sorting a 30,000-brew installation
@@ -233,7 +224,7 @@ export class BackupCommands {
     ];
     return flatBrewOrderStored(stored)
       ? Promise.resolve(true)
-      : this.backupBeforeChange();
+      : this.uiExportImportHelper.writeBackupBeforeChange();
   }
 
   /** What the device holds, compared with a file before an import. */

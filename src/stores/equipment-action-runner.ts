@@ -11,7 +11,7 @@ import {
   DeleteWithUndoUi,
   UndoableDeletion,
 } from './delete-flow';
-import { BackupCommands } from './settings/backup-commands';
+import { ChangeBackup } from './settings/change-backup';
 import { SettingsCommands } from './settings/settings-commands';
 
 /** The message of the spinner over a backup and a deletion. */
@@ -71,7 +71,7 @@ export interface EquipmentTracking {
 export abstract class EquipmentActionRunner {
   protected readonly alert = inject(UIAlert);
   protected readonly toast = inject(UIToast);
-  protected readonly backup = inject(BackupCommands);
+  protected readonly backup = inject(ChangeBackup);
   protected readonly settings = inject(SettingsCommands);
   protected readonly analytics = inject(UIAnalytics);
 

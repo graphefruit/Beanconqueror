@@ -7,7 +7,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { DeleteCommands } from '../../delete-commands';
-import { BackupCommands } from '../../settings/backup-commands';
+import { ChangeBackup } from '../../settings/change-backup';
 import { SettingsCommands } from '../../settings/settings-commands';
 import { MillActionRunner } from '../mill-action-runner';
 import { MillCommands } from '../mill-commands';
@@ -20,7 +20,7 @@ describe('MillActionRunner', () => {
   let runner: MillActionRunner;
   let commands: jasmine.SpyObj<MillCommands>;
   let deletes: jasmine.SpyObj<DeleteCommands>;
-  let backup: jasmine.SpyObj<BackupCommands>;
+  let backup: jasmine.SpyObj<ChangeBackup>;
   let toast: jasmine.SpyObj<UIToast>;
   let alert: jasmine.SpyObj<UIAlert>;
   let answer: 'YES' | 'NO';
@@ -54,7 +54,7 @@ describe('MillActionRunner', () => {
     ]);
     deletes.brewCount.and.callFake(() => brews);
     deletes.deleteMill.and.callFake(step('delete', 'deleted' as const));
-    backup = jasmine.createSpyObj<BackupCommands>('BackupCommands', [
+    backup = jasmine.createSpyObj<ChangeBackup>('ChangeBackup', [
       'backupBeforeChange',
     ]);
     backup.backupBeforeChange.and.callFake(step('backup'));
@@ -97,7 +97,7 @@ describe('MillActionRunner', () => {
       providers: [
         { provide: MillCommands, useValue: commands },
         { provide: DeleteCommands, useValue: deletes },
-        { provide: BackupCommands, useValue: backup },
+        { provide: ChangeBackup, useValue: backup },
         { provide: SettingsCommands, useValue: settings },
         { provide: UIToast, useValue: toast },
         { provide: UIAlert, useValue: alert },
