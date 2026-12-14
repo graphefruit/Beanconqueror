@@ -153,8 +153,8 @@ export const LEGACY_OLD_FORMS_BEAN_UUID = 'bean-1';
 /**
  * A backup file of 8.x as an import reads it: the data of createLegacyData()
  * with the forms older versions left in stored entries. Numbers stored as
- * text (what Brew/Bean.fixDataTypes() repair), filled nested values, empty
- * and null values, attachments with and without a leading slash, a
+ * text (what Brew/Bean.fixDataTypes() repair), names stored as a number or
+ * null, filled nested values, empty and null values, attachments with and without a leading slash, a
  * reference to an imported flow profile, and a field this app version does
  * not know, which a backup has to carry along all the same. The settings
  * hold a password, which backup files leave out. The brew keeps its vessel
@@ -218,6 +218,7 @@ export function createLegacyBackup(): Record<string, any> {
   data.SETTINGS[0].brew_order.before.grind_size = 3;
   data.SETTINGS[0].graph_colors = { weight: '#123456' };
   data.SETTINGS[0].visualizer_password = 'secret';
+  [data.ROASTING_MACHINES[0].name, data.GRAPH[0].name] = [null, 1904];
   // 8.x had no list of vessels.
   delete data.VESSEL;
   return data;

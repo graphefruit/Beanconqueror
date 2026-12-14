@@ -41,7 +41,11 @@ export function numberField(
  * A number becomes its text; anything else that is no text is empty.
  */
 export function textField(entry: Record<string, unknown>, key: string): string {
-  const value = field(entry, key, '');
+  return asText(field(entry, key, ''));
+}
+
+/** A stored value as text, as `textField` reads a field. */
+export function asText(value: unknown): string {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return String(value);
   }
