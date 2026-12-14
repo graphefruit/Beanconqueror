@@ -8,6 +8,7 @@ import { Share } from '@capacitor/share';
 import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { resolveForStat } from '../../classes/changeTracking/attachmentRefs';
+import { StorageClass } from '../../classes/storageClass';
 import { AndroidNativeCalls } from '../../native/android-native-calls-plugin';
 import {
   CopyFolderFilesOptions,
@@ -38,7 +39,6 @@ import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIExcel } from '../../services/uiExcel';
 import {
   importFailureCause,
-  ImportNotRolledBackError,
   UIExportImportHelper,
 } from '../../services/uiExportImportHelper';
 import {
@@ -52,6 +52,7 @@ import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { ImportNotRolledBackError } from '../../services/uiStorage';
 import { UIUpdate } from '../../services/uiUpdate';
 import { UiVersionStorage } from '../../services/uiVersionStorage';
 import { UIVesselStorage } from '../../services/uiVesselStorage';
@@ -321,21 +322,7 @@ export class BackupCommands {
         kind: 'backup',
         content: backupToImport(
           content as BackupContent,
-          [
-            this.uiPreparationStorage,
-            this.uiBeanStorage,
-            this.uiBrewStorage,
-            this.uiSettingsStorage,
-            this.uiRoastingMachineStorage,
-            this.uiGreenBeanStorage,
-            this.uiWaterStorage,
-            this.uiVesselStorage,
-            this.uiVersionStorage,
-            this.uiGraphStorage,
-            this.uiMillStorage,
-            this.uiBaristamodeBrewStorage,
-            this.sanremoProfileStorage,
-          ].map((storage) => storage.getDBPath()),
+          this.allStorages().map((storage) => storage.getDBPath()),
           this.settingsStore.settings(),
         ),
       };
@@ -761,6 +748,28 @@ export class BackupCommands {
     return missing;
   }
 
+  /**
+   * Every collection a backup holds, in the order they are read again after
+   * an import. One missing here would keep its data from before an import.
+   */
+  private allStorages(): StorageClass[] {
+    return [
+      this.uiBeanStorage,
+      this.uiPreparationStorage,
+      this.uiSettingsStorage,
+      this.uiBrewStorage,
+      this.uiMillStorage,
+      this.uiVersionStorage,
+      this.uiGreenBeanStorage,
+      this.uiRoastingMachineStorage,
+      this.uiWaterStorage,
+      this.uiVesselStorage,
+      this.uiGraphStorage,
+      this.uiBaristamodeBrewStorage,
+      this.sanremoProfileStorage,
+    ];
+  }
+
   /** The storages whose entries have photos or graphs. */
   private attachmentStorages() {
     return [
@@ -871,21 +880,7 @@ export class BackupCommands {
    * could not be read.
    */
   private async reinitializeStorages(): Promise<void> {
-    const storages = [
-      this.uiBeanStorage,
-      this.uiPreparationStorage,
-      this.uiSettingsStorage,
-      this.uiBrewStorage,
-      this.uiMillStorage,
-      this.uiVersionStorage,
-      this.uiGreenBeanStorage,
-      this.uiRoastingMachineStorage,
-      this.uiWaterStorage,
-      this.uiVesselStorage,
-      this.uiGraphStorage,
-      this.uiBaristamodeBrewStorage,
-      this.sanremoProfileStorage,
-    ];
+    const storages = this.allStorages();
     const notRead: string[] = [];
     for (const storage of storages) {
       await storage

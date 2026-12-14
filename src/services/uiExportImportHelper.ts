@@ -51,7 +51,12 @@ import { UIBrewStorage } from './uiBrewStorage';
 import { UIFileHelper } from './uiFileHelper';
 import { UILog } from './uiLog';
 import { UISettingsStorage } from './uiSettingsStorage';
-import { StoredValues, UIStorage } from './uiStorage';
+import {
+  ImportNotRolledBackError,
+  ImportResult,
+  StoredValues,
+  UIStorage,
+} from './uiStorage';
 
 const EXPORT_MAIN_FILE_NAME = 'Beanconqueror.json';
 const INTERNAL_BACKUP_ZIP = 'Beanconqueror.zip';
@@ -79,35 +84,6 @@ interface InternalBackupSummary {
 
 function chunkFileName(fileName: string, index: number): string {
   return `Beanconqueror_${fileName}_${index}.json`;
-}
-
-/**
- * How an import ended (UIStorage.import()): `BACKUP` is true when it failed
- * and was rolled back, `cause` is then the error of the import.
- */
-export interface ImportResult {
-  BACKUP: boolean;
-  cause?: unknown;
-}
-
-/**
- * An import failed and the values from before could not be written back
- * completely, so the stored data can be a mix of old and imported values.
- * `messageKey` is the text to show: it only names the backup written before
- * the import when there is one. `cause` is the error of the import.
- */
-export class ImportNotRolledBackError extends Error {
-  public readonly messageKey: string;
-
-  constructor(_backupWritten: boolean, _cause?: unknown) {
-    super('The import failed and could not be rolled back', {
-      cause: _cause,
-    });
-    this.name = 'ImportNotRolledBackError';
-    this.messageKey = _backupWritten
-      ? 'IMPORT_NOT_ROLLED_BACK'
-      : 'IMPORT_NOT_ROLLED_BACK_NO_BACKUP';
-  }
 }
 
 /**
@@ -261,11 +237,9 @@ export class UIExportImportHelper {
       rolledBack = result?.BACKUP === true;
       return result;
     } catch (ex) {
-      throw (ex as ImportResult)?.BACKUP === true
-        ? new ImportNotRolledBackError(
-            written !== undefined,
-            (ex as ImportResult).cause,
-          )
+      // Only here is it known whether a backup file was written before.
+      throw ex instanceof ImportNotRolledBackError && written !== undefined
+        ? new ImportNotRolledBackError(true, ex.cause)
         : ex;
     } finally {
       // Neither rejects, so a failed import keeps its own error.

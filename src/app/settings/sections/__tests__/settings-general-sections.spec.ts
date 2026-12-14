@@ -277,6 +277,7 @@ describe('settings sections of the general tab', () => {
 
   describe('brew by weight webhook', () => {
     let harness: SectionHarness<SettingsWebhookComponent>;
+    // The network is the boundary; the plugins of the browser build use it.
     let get: jasmine.Spy;
     const toast = jasmine.createSpyObj<UIToast>('UIToast', {
       showInfoToastBottom: Promise.resolve(),
@@ -295,8 +296,9 @@ describe('settings sections of the general tab', () => {
       settings.brew_by_weight_webhook.url = '192.168.1.50/off';
       settings.brew_by_weight_webhook.authType = WEBHOOK_AUTH_TYPE_ENUM.BEARER;
       await harness.render();
-      get = jasmine.createSpy('get').and.resolveTo({});
-      Object.assign(harness.component, { http: { get } });
+      get = spyOn(window, 'fetch').and.callFake(() =>
+        Promise.resolve(new Response('', { status: 200 })),
+      );
     });
 
     it('adds http:// to the address and warns about plain http with a password', async () => {
@@ -352,6 +354,20 @@ describe('settings sections of the general tab', () => {
         undefined,
         true,
       ]);
+    });
+
+    it('says the test failed when the address answers with an error', async () => {
+      get.and.callFake(() =>
+        Promise.resolve(new Response('', { status: 404 })),
+      );
+      toast.showInfoToastBottom.calls.reset();
+
+      await harness.call('testWebhook');
+
+      expect(toast.showInfoToastBottom.calls.any()).toBeFalse();
+      expect(harness.showMessage.calls.mostRecent()?.args[0]).toBe(
+        'BREW_BY_WEIGHT_WEBHOOK.TEST_FAILED',
+      );
     });
 
     const titles = () =>

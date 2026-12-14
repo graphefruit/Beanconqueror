@@ -2121,7 +2121,7 @@
   },
   "src/classes/storageClass.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 22
+      "count": 18
     },
     "@typescript-eslint/prefer-promise-reject-errors": {
       "count": 2
@@ -2879,7 +2879,7 @@
   },
   "src/services/attachmentManifest/attachment-manifest.service.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 2
     },
     "max-lines-per-function": {
       "count": 1
@@ -3276,10 +3276,7 @@
   },
   "src/services/uiStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 24
-    },
-    "@typescript-eslint/only-throw-error": {
-      "count": 1
+      "count": 23
     },
     "max-lines-per-function": {
       "count": 1

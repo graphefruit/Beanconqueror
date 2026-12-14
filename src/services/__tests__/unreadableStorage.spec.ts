@@ -9,15 +9,12 @@ import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';
-import {
-  ImportNotRolledBackError,
-  UIExportImportHelper,
-} from '../uiExportImportHelper';
+import { UIExportImportHelper } from '../uiExportImportHelper';
 import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
-import { UIStorage } from '../uiStorage';
+import { ImportNotRolledBackError, UIStorage } from '../uiStorage';
 import { UiVersionStorage } from '../uiVersionStorage';
 
 /**
@@ -656,7 +653,7 @@ describe('A collection that could not be read', () => {
     expect(result.saved).toBeFalse();
     expect(database.BEANS).toEqual(stored());
     // Lets the typed storages drop the objects of the entries read before.
-    expect(events).toEqual([{ type: 'REINITIALIZE' }]);
+    expect(events).toEqual([{ type: 'REINITIALIZE', uuids: [] }]);
   });
 
   it('is not written while it is being read', async () => {
