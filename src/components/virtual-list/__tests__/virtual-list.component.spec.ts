@@ -15,6 +15,7 @@ import { _resetIOSDetectionForTests } from '@tanstack/angular-virtual';
 
 import { FOCUS_LOST_EVENT } from '../../../services/a11y/page-focus.service';
 import { UILog } from '../../../services/uiLog';
+import { advance, withMockClock } from '../../../test-utils/fake-clock';
 import {
   VirtualListComponent,
   VirtualRowDirective,
@@ -762,70 +763,74 @@ describe('VirtualListComponent', () => {
       expect(top('item-1')).toBe(ABOVE + 300);
     });
 
-    it('lets go of a touch on a row taken off once the list rests, and goes back to the top', async () => {
-      // Turned sideways: the cards are lower than estimated, and those above
-      // the screen make the list shorter as they are measured.
-      scroller().style.width = `${2 * WIDTH}px`;
-      host.items.set(items(100, 150));
-      host.estimate.set(280);
-      host.list().measure();
-      await settle();
-      await scrollTo(5000);
+    it(
+      'lets go of a touch on a row taken off once the list rests, and goes back to the top',
+      withMockClock(async () => {
+        // Turned sideways: the cards are lower than estimated, and those above
+        // the screen make the list shorter as they are measured.
+        scroller().style.width = `${2 * WIDTH}px`;
+        host.items.set(items(100, 150));
+        host.estimate.set(280);
+        host.list().measure();
+        await settle();
+        await scrollTo(5000);
 
-      // The finger is on a row that is taken off (deleted); the end of its
-      // touch goes to the row, off the list.
-      const touched = shown().find((id) => top(id) >= 0);
-      const row = document.getElementById(touched);
-      row.dispatchEvent(new Event('touchstart', { bubbles: true }));
-      host.items.set(host.items().filter((item) => item.id !== touched));
-      await settle();
-      row.dispatchEvent(new Event('touchend', { bubbles: true }));
+        // The finger is on a row that is taken off (deleted); the end of its
+        // touch goes to the row, off the list.
+        const touched = shown().find((id) => top(id) >= 0);
+        const row = document.getElementById(touched);
+        row.dispatchEvent(new Event('touchstart', { bubbles: true }));
+        host.items.set(host.items().filter((item) => item.id !== touched));
+        await settle();
+        row.dispatchEvent(new Event('touchend', { bubbles: true }));
 
-      for (let offset = 4700; offset >= 2000; offset -= 300) {
-        await scrollTo(offset);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      host.list().scrollToTop();
-      await paintedTops('item-1', 30);
+        for (let offset = 4700; offset >= 2000; offset -= 300) {
+          await scrollTo(offset);
+        }
+        await advance(500);
+        host.list().scrollToTop();
+        await paintedTops('item-1', 30);
+        // And comes to rest at the top.
+        await advance(150);
+        await settle();
 
-      expect(scroller().scrollTop).toBe(0);
-      expect(top('item-0')).toBe(0);
-      expect(top('item-1')).toBe(150);
-    });
+        expect(scroller().scrollTop).toBe(0);
+        expect(top('item-0')).toBe(0);
+        expect(top('item-1')).toBe(150);
+      }),
+    );
 
-    it('writes the corrections of a fling into the bounce at the top once it rests, after the device was turned', async () => {
-      host.items.set(items(100, 150));
-      host.estimate.set(280);
-      await settle();
-      await scrollTo(5000);
-      // Turned: the rows above the screen count with the estimate again.
-      scroller().style.width = `${2 * WIDTH}px`;
-      await settle();
+    it(
+      'writes the corrections of a fling into the bounce at the top once it rests, after the device was turned',
+      withMockClock(async () => {
+        host.items.set(items(100, 150));
+        host.estimate.set(280);
+        await settle();
+        await scrollTo(5000);
+        // Turned: the rows above the screen count with the estimate again.
+        scroller().style.width = `${2 * WIDTH}px`;
+        await settle();
 
-      // The scroller reports what iOS reports while it bounces.
-      let bounce: number | null = null;
-      const native = Object.getOwnPropertyDescriptor(
-        Element.prototype,
-        'scrollTop',
-      );
-      Object.defineProperty(scroller(), 'scrollTop', {
-        configurable: true,
-        get(this: Element) {
-          return bounce ?? (native.get.call(this) as number);
-        },
-        set(this: Element, value: number) {
-          native.set.call(this, value);
-        },
-      });
+        // The scroller reports what iOS reports while it bounces.
+        let bounce: number | null = null;
+        const native = Object.getOwnPropertyDescriptor(
+          Element.prototype,
+          'scrollTop',
+        );
+        Object.defineProperty(scroller(), 'scrollTop', {
+          configurable: true,
+          get(this: Element) {
+            return bounce ?? (native.get.call(this) as number);
+          },
+          set(this: Element, value: number) {
+            native.set.call(this, value);
+          },
+        });
 
-      // The fling ends 150ms after its last scroll event. A slow runner
-      // can take that long between two of them, so the time stands still
-      // until the list rests. The end of the scroll before is waited for
-      // first: the held clock cannot cancel a timer started before it.
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      jasmine.clock().install();
-      let held: number;
-      try {
+        // The fling ends 150ms after its last scroll event. A slow runner
+        // can take that long between two of them; on the fake clock the time
+        // stands still until the list rests.
+        await advance(200);
         touch('touchstart');
         for (let offset = 4700; offset >= 3500; offset -= 300) {
           await scrollTo(offset);
@@ -841,20 +846,18 @@ describe('VirtualListComponent', () => {
           await frame();
         }
         // Held while it bounces: the rows measured lower above the screen.
-        held = top('item-0');
+        const held = top('item-0');
         // Back at 0 with no further scroll event.
         bounce = null;
-        jasmine.clock().tick(300);
-      } finally {
-        jasmine.clock().uninstall();
-      }
-      await paintedTops('item-1', 30);
+        await advance(300);
+        await paintedTops('item-1', 30);
 
-      expect(held).toBeGreaterThan(1000);
-      expect(scroller().scrollTop).toBe(0);
-      expect(top('item-0')).toBe(0);
-      expect(top('item-1')).toBe(150);
-    });
+        expect(held).toBeGreaterThan(1000);
+        expect(scroller().scrollTop).toBe(0);
+        expect(top('item-0')).toBe(0);
+        expect(top('item-1')).toBe(150);
+      }),
+    );
   });
 });
 

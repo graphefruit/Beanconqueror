@@ -13,6 +13,7 @@ import {
   advance,
   installFakeClock,
   uninstallFakeClock,
+  withMockClock,
 } from '../../../test-utils/fake-clock';
 import { TimerComponent } from '../timer.component';
 
@@ -273,35 +274,43 @@ describe('TimerComponent without zone.js', () => {
     return (fixture.nativeElement as HTMLElement).querySelector('input')?.value;
   }
 
-  it('shows its buttons and time after a start and pause from a callback', async () => {
-    expect(buttons()).toEqual(['A11Y.START_TIMER']);
+  it(
+    'shows its buttons and time after a start and pause from a callback',
+    withMockClock(async () => {
+      expect(buttons()).toEqual(['A11Y.START_TIMER']);
 
-    // As a scale or a machine starts the timer from its own callback.
-    component.startTimer();
-    await fixture.whenStable();
-    expect(buttons()).toEqual(['A11Y.PAUSE_TIMER']);
+      // As a scale or a machine starts the timer from its own callback.
+      component.startTimer();
+      await fixture.whenStable();
+      expect(buttons()).toEqual(['A11Y.PAUSE_TIMER']);
 
-    await new Promise((resolve) => setTimeout(resolve, 1100));
-    await fixture.whenStable();
-    expect(fieldText()).toBe('0:01');
+      await advance(1100);
+      await fixture.whenStable();
+      expect(fieldText()).toBe('0:01');
 
-    component.pauseTimer();
-    await fixture.whenStable();
-    expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.RESUME_TIMER']);
-  });
+      component.pauseTimer();
+      // The tick that was waiting when the timer was paused.
+      await advance(10);
+      await fixture.whenStable();
+      expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.RESUME_TIMER']);
+    }),
+  );
 
-  it('shows a time picked in the time dialog', async () => {
-    picked = moment().startOf('day').add(75, 'seconds').toISOString();
-    const ticks = jasmine.createSpy('timerTicked');
-    component.timerTicked.subscribe(ticks);
+  it(
+    'shows a time picked in the time dialog',
+    withMockClock(async () => {
+      picked = moment().startOf('day').add(75, 'seconds').toISOString();
+      const ticks = jasmine.createSpy('timerTicked');
+      component.timerTicked.subscribe(ticks);
 
-    await component.showTimeOverlay(new MouseEvent('click'));
-    await fixture.whenStable();
+      await component.showTimeOverlay(new MouseEvent('click'));
+      await fixture.whenStable();
 
-    expect(component.getSeconds()).toBe(75);
-    expect(ticks).toHaveBeenCalledTimes(1);
-    expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(fieldText()).toBe('1:15');
-  });
+      expect(component.getSeconds()).toBe(75);
+      expect(ticks).toHaveBeenCalledTimes(1);
+      expect(buttons()).toEqual(['A11Y.RESET_TIMER', 'A11Y.START_TIMER']);
+      await advance(50);
+      expect(fieldText()).toBe('1:15');
+    }),
+  );
 });
