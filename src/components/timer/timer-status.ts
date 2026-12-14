@@ -48,7 +48,7 @@ export interface TimerFormatSettings {
   readonly brew_milliseconds_leading_digits: number;
 }
 
-/** The moment format of the time a timer shows. */
+/** The moment format of the time a timer shows: "0:25", "10:25", "1:00:05". */
 export function timerDisplayFormat(
   hours: boolean,
   settings: TimerFormatSettings | undefined,
@@ -63,5 +63,5 @@ export function timerDisplayFormat(
       fraction = '.S';
     }
   }
-  return (hours ? 'H:mm:ss' : 'mm:ss') + fraction;
+  return (hours ? 'H:mm:ss' : 'm:ss') + fraction;
 }

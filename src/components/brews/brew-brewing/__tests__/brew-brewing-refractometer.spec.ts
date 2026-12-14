@@ -1,4 +1,4 @@
-import { EventEmitter } from '@angular/core';
+import { EventEmitter, signal } from '@angular/core';
 
 import { Brew } from '../../../../classes/brew/brew';
 import { RefractionResultEvent } from '../../../../classes/devices/refractometerBluetoothDevice';
@@ -47,5 +47,40 @@ describe('BrewBrewingComponent refractometer', () => {
     await Promise.resolve();
 
     expect(component.data.tds).toBe(1.42);
+  });
+
+  it('asks the app for a connected refractometer', () => {
+    platform.is.and.returnValue(true);
+    bleManager.getRefractometerDevice.and.returnValue(null);
+    expect(component.refractometerConnected()).toBeFalse();
+
+    bleManager.getRefractometerDevice.and.returnValue({});
+    expect(component.refractometerConnected()).toBeTrue();
+  });
+
+  it('stops listening to the refractometer once', () => {
+    const unsubscribe = jasmine.createSpy('unsubscribe');
+    component.refractometerDeviceSubscription = { unsubscribe } as never;
+
+    component.deattachToRefractometerChange();
+    component.deattachToRefractometerChange();
+
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(component.refractometerDeviceSubscription).toBeUndefined();
+  });
+
+  it('refreshes whether the refractometer is connected', () => {
+    platform.is.and.returnValue(true);
+    bleManager.getRefractometerDevice.and.returnValue({});
+    const connected = signal(false);
+    Object.assign(component, {
+      uiRefractometerConnected: connected,
+      uiHasWaterEntries: signal(false),
+      uiWaterStorage: { getAllEntries: (): unknown[] => [] },
+    });
+
+    component.setUIParams();
+
+    expect(connected()).toBeTrue();
   });
 });

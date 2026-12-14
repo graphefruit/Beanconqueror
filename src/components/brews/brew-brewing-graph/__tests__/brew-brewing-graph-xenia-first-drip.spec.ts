@@ -17,6 +17,7 @@ describe('BrewBrewingGraphComponent Xenia script at the first drip', () => {
   let showInfoToast: jasmine.Spy;
   let deviceType: PreparationDeviceType;
   let scale: object | null;
+  let xenia: { startScript: jasmine.Spy; scriptList?: unknown[] };
 
   beforeEach(() => {
     data = new Brew();
@@ -31,6 +32,13 @@ describe('BrewBrewingGraphComponent Xenia script at the first drip', () => {
     scale = null;
     startScript = jasmine.createSpy('startScript').and.resolveTo();
     showInfoToast = jasmine.createSpy('showInfoToast');
+    xenia = {
+      startScript,
+      scriptList: [
+        { INDEX: 3, TITLE: 'Bloom' },
+        { INDEX: 4, TITLE: 'Long pull' },
+      ],
+    };
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
@@ -40,13 +48,7 @@ describe('BrewBrewingGraphComponent Xenia script at the first drip', () => {
           brewBrewingPreparationDeviceEl: {
             preparationDeviceConnected: () => true,
             getPreparationDeviceType: () => deviceType,
-            preparationDevice: {
-              startScript,
-              scriptList: [
-                { INDEX: 3, TITLE: 'Bloom' },
-                { INDEX: 4, TITLE: 'Long pull' },
-              ],
-            },
+            preparationDevice: xenia,
           },
         },
         platform: { is: () => true },
@@ -84,6 +86,14 @@ describe('BrewBrewingGraphComponent Xenia script at the first drip', () => {
     );
   });
 
+  it('notes an unknown script when the machine lists no scripts', () => {
+    xenia.scriptList = undefined;
+
+    component.setFirstDripFromMachine();
+
+    expect(data.note).toBe('7: First drip script - Script not found (4)');
+  });
+
   it('tells when the machine does not start the script', async () => {
     startScript.and.rejectWith('busy');
 
@@ -99,6 +109,7 @@ describe('BrewBrewingGraphComponent Xenia script at the first drip', () => {
     data.preparationDeviceBrew.params.scriptStartId = 0;
 
     component.setFirstDripFromMachine();
+    component.coffeeFirstDripTimeChanged(undefined);
 
     expect(startScript).not.toHaveBeenCalled();
     expect(data.note).toBe('');
