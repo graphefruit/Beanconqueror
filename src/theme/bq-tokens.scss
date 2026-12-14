@@ -128,7 +128,8 @@ $bq-on-action-primary: #ffffff;
   --bq-control-border: var(--bq-text-secondary);
   --bq-control-border-width: 2px;
   --bq-control-surface: var(--bq-palette-white);
-  --bq-control-size: 22px;
+  // Grows with the text, so a box keeps its line at a large text size.
+  --bq-control-size: calc(1.25 * var(--bq-type-body));
   // Placeholder text at full opacity: 6.76:1, 4.90:1 on the page (dark 7.44:1).
   --bq-text-placeholder: #6a5849;
   // Error border and message, the text accent: 7.20:1 (dark 6.30:1).
@@ -217,6 +218,8 @@ $bq-on-action-primary: #ffffff;
   // Same hairline as cards, so an overlay keeps its edge where the scrim and
   // the overlay surface are close (dark mode).
   --bq-overlay-border: var(--bq-border-card);
+  // The top edge of a sheet: none on cream, a light hairline in dark mode.
+  --bq-sheet-edge: 0 0 transparent;
   // Scrim behind dialogs: espresso, as in the handoff (rgba(33,25,20,.45)).
   // Colour and opacity are separate because Ionic's backdrop takes them apart;
   // --bq-overlay-scrim is the same value for surfaces that need one colour.
@@ -448,6 +451,7 @@ brew-timer,
   --bq-shadow-segment: 0 0 0 transparent;
 
   --bq-shadow-overlay: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --bq-sheet-edge: 0 -1px 0 rgba(234, 217, 196, 0.35);
   // An espresso scrim would vanish on the espresso page; black still dims it.
   --bq-overlay-scrim-color: #000000;
   --bq-overlay-scrim-opacity: 0.6;
