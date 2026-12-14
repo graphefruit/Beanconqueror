@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { cloneDeep } from 'lodash';
 
 import { Bean } from '../../../classes/bean/bean';
@@ -480,6 +480,26 @@ describe('BeansPage', () => {
     sheet((state) => ({ ...state, only: ['favourite'] }));
     await page().openFilter();
     expect(page().filterSay()).toBe('LIST_FILTER_SAY, LIST_FILTER_SAY_SET_ONE');
+  });
+
+  it('names the button of the sheet anew when the language of the app changes', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      BEAN_SORT_NAME_OF_BEAN: 'Name',
+      ASCENDING: 'aufsteigend',
+      LIST_FILTER_SAY: 'Sortieren und filtern, {{order}}',
+    });
+    translate.setTranslation('en', {
+      BEAN_SORT_NAME_OF_BEAN: 'Name',
+      ASCENDING: 'ascending',
+      LIST_FILTER_SAY: 'Sort and filter, {{order}}',
+    });
+    translate.use('de');
+    expect(page().filterSay()).toBe('Sortieren und filtern, Name, aufsteigend');
+
+    translate.use('en');
+
+    expect(page().filterSay()).toBe('Sort and filter, Name, ascending');
   });
 
   it('adds a bean with the "+"', async () => {

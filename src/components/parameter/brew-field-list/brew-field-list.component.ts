@@ -13,9 +13,10 @@ import {
 
 import { IonItem, IonList, IonToggle, ModalController } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
+import { appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import {
   BrewOrderField,
@@ -83,7 +84,7 @@ export interface BrewFieldSheetHost {
 })
 export class BrewFieldListComponent implements BrewFieldSheetHost {
   private readonly modalController = inject(ModalController);
-  private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly injector = inject(Injector);
   private readonly host =
@@ -249,9 +250,5 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   private done(): void {
     this.changes.update((changes) => changes + 1);
     this.changed.emit();
-  }
-
-  private t(key: string, params?: object): string {
-    return this.translate.instant(key, params) as string;
   }
 }

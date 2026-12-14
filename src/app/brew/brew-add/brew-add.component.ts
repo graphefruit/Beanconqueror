@@ -71,7 +71,6 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
@@ -81,6 +80,8 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
+import { BeanCommands } from '../../../stores/beans/bean-commands';
+import { BrewCommands } from '../../../stores/brews/brew-commands';
 import {
   addBrewTitle,
   brewFormChanged,
@@ -131,7 +132,8 @@ export class BrewAddComponent implements OnDestroy {
   private readonly modalController = inject(ModalController);
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
-  private readonly uiBrewStorage = inject(UIBrewStorage);
+  private readonly brewCommands = inject(BrewCommands);
+  private readonly beanCommands = inject(BeanCommands);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly millStore = inject(MillStore);
   private readonly brewUsage = inject(BrewUsageStore);
@@ -472,7 +474,7 @@ export class BrewAddComponent implements OnDestroy {
       let addedBrewObj: Brew;
       if (
         !(await storedOrReported(this.uiAlert, async () => {
-          const added = await this.uiBrewStorage.addAndConfirm(this.data, {
+          const added = await this.brewCommands.add(this.data, {
             uuid,
             unix_timestamp: this.getCustomBrewTime(),
           });
@@ -625,7 +627,7 @@ export class BrewAddComponent implements OnDestroy {
             const logs = await prepDeviceCall.getLogs();
             addedBrewObj.note =
               addedBrewObj.note + '\r\n' + JSON.stringify(logs);
-            await this.uiBrewStorage.update(addedBrewObj);
+            await this.brewCommands.update(addedBrewObj);
           } catch (ex) {
             this.uiLog.log('We could not get the logs from xenia', ex);
             this.uiToast.showInfoToast(
@@ -662,12 +664,11 @@ export class BrewAddComponent implements OnDestroy {
       for (const bean of this.data.getBeans()) {
         if (bean && !bean.openDate) {
           if (this.settings.bean_manage_parameters.openDate === true) {
-            if (this.brewBrewing.customCreationDate) {
-              bean.openDate = this.brewBrewing.customCreationDate;
-            } else {
-              bean.openDate = moment(new Date()).toISOString();
-            }
-            await this.uiBeanStorage.update(bean);
+            await this.beanCommands.setOpenDate(
+              bean.config.uuid,
+              this.brewBrewing.customCreationDate ||
+                moment(new Date()).toISOString(),
+            );
           }
         }
       }

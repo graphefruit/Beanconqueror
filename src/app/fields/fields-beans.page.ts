@@ -24,12 +24,13 @@ import {
 import { addIcons } from 'ionicons';
 import { chevronDownOutline, chevronUpOutline } from 'ionicons/icons';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import { provideSettingsEditor } from '../../components/parameter/custom-parameter-editor';
 import { ItemButtonDirective } from '../../directive/item-button.directive';
 import { Announcer } from '../../services/a11y/announcer.service';
+import { appText } from '../../services/i18n/app-language';
 import {
   BEAN_FIELD_PAGES,
   BeanFieldKey,
@@ -76,7 +77,7 @@ import { SettingsEditor } from '../settings/settings-editor';
 })
 export class FieldsBeansPage {
   private readonly editor = inject(SettingsEditor);
-  private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly announcer = inject(Announcer);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -126,10 +127,6 @@ export class FieldsBeansPage {
       },
       { injector: this.injector },
     );
-  }
-
-  private t(key: string, params?: object): string {
-    return this.translate.instant(key, params) as string;
   }
 }
 

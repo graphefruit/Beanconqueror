@@ -178,6 +178,26 @@ describe('BeanCardComponent', () => {
     );
   });
 
+  it('says the card anew when the language of the app changes', async () => {
+    await show(stored());
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      BREW_DATA_RATING: 'Rating',
+      BEAN_SORT_BEAN_AGE: 'Bean age',
+      BEAN_AGE: { DAYS_OTHER: '{{count}} days', DAYS_ONE: '{{count}} day' },
+      BEAN_CARD_REMAINING_BREWS_OTHER: 'Remaining, enough for {{count}} brews',
+      POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE: 'Favourite',
+    });
+
+    translate.use('en');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(said()).toBe(
+      'Kiambu AA, The Barn, Kenia, Remaining, enough for 9 brews, Rating 4, Favourite, Bean age 19 days',
+    );
+  });
+
   it('marks a nearly empty bag, an empty one and one without a weight', async () => {
     await show(stored({ weight: 80 }));
     expect(filled()).toBe(1);

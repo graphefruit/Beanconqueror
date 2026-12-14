@@ -28,7 +28,7 @@ export function hasFlowData(flow: {
 
 /**
  * Whether the weight stopped the shot: the same frame the lag learns from
- * (`calculateNextResidualLagTime`). Without it the shot was stopped by hand
+ * (`nextResidualLag`). Without it the shot was stopped by hand
  * or ended by its program.
  */
 export function stoppedByWeight(flow: {

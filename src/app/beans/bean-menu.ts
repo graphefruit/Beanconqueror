@@ -40,6 +40,7 @@ import QR_TRACKING from '../../data/tracking/qrTracking';
 import { BEAN_ACTION } from '../../enums/beans/beanAction';
 import { IBean } from '../../interfaces/bean/iBean';
 import { BeanMapper } from '../../mapper/bean/beanMapper';
+import { appLanguage } from '../../services/i18n/app-language';
 import { ServerCommunicationService } from '../../services/serverCommunication/server-communication.service';
 import { ShareService } from '../../services/shareService/share-service.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -95,6 +96,7 @@ export class BeanMenu {
   private readonly actionSheetCtrl = inject(ActionSheetController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
+  private readonly language = appLanguage();
 
   public constructor() {
     // The icons of the sheet (bean-action-rules).
@@ -135,7 +137,7 @@ export class BeanMenu {
       hasActiveBrews: this.hasActiveBrews(uuid),
       brews,
     };
-    const language = this.translate.getCurrentLang() ?? 'en';
+    const language = this.language();
     const groups = computed(() =>
       sheetGroupsOf(beanMenu(shown, context), (count) =>
         numberText(count, language, { max: 0 }),

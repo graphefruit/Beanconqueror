@@ -10,6 +10,7 @@ import {
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../assets/i18n/de.json';
+import en from '../../../assets/i18n/en.json';
 import { Settings } from '../../../classes/settings/settings';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
@@ -132,6 +133,25 @@ describe('FieldsPage', () => {
     expect(navigate.calls.allArgs()).toEqual([
       [['template'], { relativeTo: route }],
       [['beans/card'], { relativeTo: route }],
+    ]);
+  });
+  it('says the methods and the beans anew when the language of the app changes', async () => {
+    entries.set([storedPreparation('a', { name: 'AeroPress' })]);
+    const fixture = await render();
+    expect(rows(fixture)[0]).toBe(
+      `AeroPress ${de.PREPARATION_DETAIL_FIELDS_TEMPLATE}`,
+    );
+
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
+    await fixture.whenStable();
+
+    expect(rows(fixture)).toEqual([
+      `AeroPress ${en.PREPARATION_DETAIL_FIELDS_TEMPLATE}`,
+      `${en.FIELDS_TEMPLATE} applies to AeroPress`,
+      `${en.FIELDS_BEANS_FORM} 13 fields`,
+      `${en.FIELDS_BEANS_CARD} 9 values`,
     ]);
   });
 

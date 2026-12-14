@@ -1,7 +1,5 @@
 import { signal, WritableSignal } from '@angular/core';
 
-import { Subject } from 'rxjs';
-
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
@@ -40,7 +38,6 @@ describe('BrewBrewingComponent vessel', () => {
   let announce: jasmine.Spy;
   let methodBrews: unknown[];
   let vessels: { finished: boolean; config: { uuid: string } }[];
-  let preparationChanged: Subject<unknown>;
   let nativeInput: HTMLInputElement;
 
   const brewAt = (vessel: string, at: number) => ({
@@ -66,7 +63,6 @@ describe('BrewBrewingComponent vessel', () => {
     announce = jasmine.createSpy('announce');
     methodBrews = [];
     vessels = [];
-    preparationChanged = new Subject();
     nativeInput = document.createElement('input');
 
     const data = new Brew();
@@ -78,6 +74,7 @@ describe('BrewBrewingComponent vessel', () => {
       isEdit: false,
       vesselChosenByHand: false,
       choosenPreparation: preparation,
+      changeDetectorRef: { markForCheck: () => undefined },
       beverageNote: signal(''),
       measured: new Set(),
       beverageInput: () => ({
@@ -100,7 +97,6 @@ describe('BrewBrewingComponent vessel', () => {
       uiBeanStorage: { getByUUID: () => undefined },
       millStore: { entries: () => [] },
       uiPreparationStorage: { getByUUID: () => undefined },
-      eventQueue: { on: () => preparationChanged },
     });
     spyOn(component, 'checkChanges').and.stub();
     spyOn(component, 'setChoosenPreparation').and.stub();
@@ -228,13 +224,11 @@ describe('BrewBrewingComponent vessel', () => {
     it('takes the vessel of the method chosen next, until one is chosen by hand', () => {
       component.data.vessel = 'mug';
 
-      component.preparationMethodFocused();
-      preparationChanged.next(undefined);
+      component.preparationChosen();
       expect(component.data.vessel).toBe('carafe');
 
       view().vesselChosen('mug');
-      component.preparationMethodFocused();
-      preparationChanged.next(undefined);
+      component.preparationChosen();
       expect(component.data.vessel).toBe('mug');
     });
 
@@ -242,20 +236,17 @@ describe('BrewBrewingComponent vessel', () => {
       component.data.vessel = 'mug';
       settings.default_last_coffee_parameters.vessel = false;
 
-      component.preparationMethodFocused();
-      preparationChanged.next(undefined);
+      component.preparationChosen();
       expect(component.data.vessel).toBe('mug');
 
       settings.default_last_coffee_parameters.vessel = true;
       settings.manage_parameters.set_last_coffee_brew = false;
-      component.preparationMethodFocused();
-      preparationChanged.next(undefined);
+      component.preparationChosen();
       expect(component.data.vessel).toBe('mug');
 
       settings.manage_parameters.set_last_coffee_brew = true;
       component.isEdit = true;
-      component.preparationMethodFocused();
-      preparationChanged.next(undefined);
+      component.preparationChosen();
       expect(component.data.vessel).toBe('mug');
     });
 
@@ -266,8 +257,7 @@ describe('BrewBrewingComponent vessel', () => {
       preparation.manage_parameters.set_last_coffee_brew = true;
       preparation.default_last_coffee_parameters.vessel = true;
 
-      component.preparationMethodFocused();
-      preparationChanged.next(undefined);
+      component.preparationChosen();
 
       expect(component.data.vessel).toBe('carafe');
     });

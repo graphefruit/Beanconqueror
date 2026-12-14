@@ -6,10 +6,6 @@ import {
   input,
   output,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-
-import { TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
 
 import {
   CardAction,
@@ -18,6 +14,7 @@ import {
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IMill } from '../../../interfaces/mill/iMill';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { hasPhotos } from '../../../stores/beans/bean-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { countKey } from '../../../stores/core/count-key';
@@ -107,7 +104,6 @@ interface Fact {
 export class MillCardComponent {
   private readonly usageStore = inject(BrewUsageStore);
   private readonly millStore = inject(MillStore);
-  private readonly translate = inject(TranslateService);
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
   public readonly expanded = input(false);
@@ -120,10 +116,8 @@ export class MillCardComponent {
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
+  private readonly t = appText();
 
   private readonly cardFacts = computed(() => {
     const mill = this.mill();
@@ -241,11 +235,5 @@ export class MillCardComponent {
     return this.t(text.key, {
       count: numberText(brews, this.language(), { max: 0 }),
     });
-  }
-
-  private t(key: string, params?: Record<string, unknown>): string {
-    // Read, so a change of the language says the card anew.
-    this.language();
-    return this.translate.instant(key, params) as string;
   }
 }

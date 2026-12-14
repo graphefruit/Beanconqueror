@@ -6,10 +6,6 @@ import {
   input,
   output,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-
-import { TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
 
 import {
   CardAction,
@@ -18,6 +14,7 @@ import {
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
@@ -91,7 +88,6 @@ export class PreparationCardComponent {
   private readonly usageStore = inject(BrewUsageStore);
   /** What the menu learned of the machines. */
   private readonly powers = inject(PreparationMenu).powers;
-  private readonly translate = inject(TranslateService);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   public readonly expanded = input(false);
@@ -104,10 +100,8 @@ export class PreparationCardComponent {
   /** "…" of an opened card, or a long press on the card. */
   public readonly more = output<void>();
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
+  private readonly t = appText();
 
   protected readonly facts = computed(() =>
     preparationCardFacts(
@@ -199,10 +193,4 @@ export class PreparationCardComponent {
     ]);
     return name ? `, ${name}` : '';
   });
-
-  private t(key: string, params?: Record<string, unknown>): string {
-    // Read, so a change of the language says the card anew.
-    this.language();
-    return this.translate.instant(key, params) as string;
-  }
 }

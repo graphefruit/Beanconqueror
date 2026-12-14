@@ -56,6 +56,7 @@ import { UILog } from '../../../../services/uiLog';
 import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -206,6 +207,7 @@ describe('BrewDetailComponent field order', () => {
           provide: ShareService,
           useValue: jasmine.createSpyObj('ShareService', ['shareFile']),
         },
+        { provide: VisualizerService, useValue: {} },
         {
           provide: FlowProfileReader,
           useValue: {

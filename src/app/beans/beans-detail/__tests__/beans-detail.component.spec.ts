@@ -296,6 +296,26 @@ describe('BeansDetailComponent', () => {
     ).toBe(0);
   });
 
+  it('says the rest of the bag anew when the language of the app changes', async () => {
+    usage.set(
+      new Map([['blend', { brews: 0, grams: 0.5, lastBrewAt: undefined }]]),
+    );
+    const fixture = await open(blend(), 'general');
+    const panel = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>('[appTabPanel]');
+    expect(panel.innerText).toContain('Remaining 999.5 g');
+
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      BEAN_CARD_REMAINING_GRAMS: 'Restmenge {{grams}} g',
+    });
+    translate.use('de');
+    await fixture.whenStable();
+
+    expect(panel.innerText).toContain('Restmenge 999,5 g');
+  });
+
   it('has the frozen tab for a bean that was never frozen', async () => {
     const fixture = await open(blend(), 'frozen');
     const panel = (

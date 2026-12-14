@@ -19,6 +19,20 @@ interface BrewPreparation extends ManagesBrewParameters {
   readonly use_custom_parameters: boolean;
 }
 
+/** What the timer buttons read: also the switches of a stored method. */
+interface ManagesTimerParameters {
+  readonly manage_parameters: Readonly<
+    Pick<
+      IManageBrewParameter,
+      'coffee_blooming_time' | 'coffee_first_drip_time'
+    >
+  >;
+}
+
+interface TimerPreparation extends ManagesTimerParameters {
+  readonly use_custom_parameters: boolean;
+}
+
 /**
  * The switched-on parameters: those of the preparation when it uses custom
  * parameters, the global ones otherwise.
@@ -89,8 +103,8 @@ export function clearsHiddenValue(
 
 /** Whether the brew timer offers a button that takes the blooming time. */
 export function bloomTimerShown(
-  _preparation: BrewPreparation,
-  _settings: ManagesBrewParameters,
+  _preparation: TimerPreparation,
+  _settings: ManagesTimerParameters,
 ): boolean {
   return brewFieldVisible(
     _settings.manage_parameters.coffee_blooming_time,
@@ -117,10 +131,10 @@ export function firstDripDetected(
  * unless the app sets the first drip itself.
  */
 export function dripTimerShown(
-  _preparation: BrewPreparation & {
+  _preparation: TimerPreparation & {
     readonly style_type: PREPARATION_STYLE_TYPE;
   },
-  _settings: ManagesBrewParameters,
+  _settings: ManagesTimerParameters,
   weightDelivered = false,
 ): boolean {
   if (firstDripDetected(_preparation.style_type, weightDelivered)) {

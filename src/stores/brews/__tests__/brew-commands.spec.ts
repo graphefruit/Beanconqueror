@@ -61,13 +61,13 @@ describe('BrewCommands', () => {
         .overview()
         .recent.find(
           (brew) =>
-            brew['config'] && (brew['config'] as { uuid: string }).uuid === 'a',
+            brew.config && (brew.config as { uuid: string }).uuid === 'a',
         );
-    expect(shown()?.['favourite']).toBeFalse();
+    expect(shown()?.favourite).toBeFalse();
 
     await commands.setFavourite('a', true);
 
-    expect(shown()?.['favourite']).toBeTrue();
+    expect(shown()?.favourite).toBeTrue();
   });
 
   it('runs quick writes one after the other, each from what the one before saved', async () => {
@@ -82,6 +82,37 @@ describe('BrewCommands', () => {
     expect(db.writes('BREWS')).toBe(writes + 2);
     expect(storedOne('a').favourite).toBeTrue();
     expect([storedOne('a').rating, storedOne('a').note]).toEqual([4, 'nice']);
+  });
+
+  it('stores a new brew and a change right after it, one after the other', async () => {
+    const brew = new Brew();
+    brew.note = 'new';
+
+    const [added, favourite] = await Promise.all([
+      commands.add(brew, { uuid: 'new', unix_timestamp: 1_700_000_100 }),
+      commands.setFavourite('new', true),
+    ]);
+
+    expect(added.saved).toBeTrue();
+    expect(added.entry.config.uuid).toBe('new');
+    expect(favourite).toBeTrue();
+    expect(storedOne('new').note).toBe('new');
+    expect(storedOne('new').favourite).toBeTrue();
+    expect(storedOne('new').config.unix_timestamp).toBe(1_700_000_100);
+  });
+
+  it('stores an edited brew and a change right after it, one after the other', async () => {
+    const edited = storage.getEntryByUUID('a');
+    edited.note = 'edited';
+
+    const both = await Promise.all([
+      commands.update(edited),
+      commands.setFavourite('a', true),
+    ]);
+
+    expect(both).toEqual([true, true]);
+    expect(storedOne('a').note).toBe('edited');
+    expect(storedOne('a').favourite).toBeTrue();
   });
 
   it('marks the best brew and takes the mark off the former one of its bean with one save', async () => {
@@ -187,6 +218,10 @@ describe('BrewCommands', () => {
       ),
     ).toBeFalse();
     expect(await commands.repeat(new Brew())).toBeFalse();
+    expect((await commands.add(new Brew())).saved).toBeFalse();
+    const edited = storage.getEntryByUUID('a');
+    edited.note = 'lost';
+    expect(await commands.update(edited)).toBeFalse();
 
     const a = storage.getByUUID('a') as IBrew;
     expect([a.favourite, a.best_brew, a.rating, a.note]).toEqual([

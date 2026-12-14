@@ -12,12 +12,11 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { IonContent, IonHeader, ModalController } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { storedOrReported } from '../../classes/storedOrReported';
@@ -53,6 +52,7 @@ import { brewCardsShownWith, BrewOfRowPipe } from '../../pipes/brew/brewOfRow';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
+import { appLanguage, appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
@@ -90,6 +90,7 @@ import { MillStore } from '../../stores/mills/mill.store';
 import { ListRow } from '../../stores/preparations/preparation-list-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { RecentSearches } from '../../stores/recent-searches';
+import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
 import { BrewCardComponent } from './brew-card/brew-card.component';
@@ -207,6 +208,7 @@ export class BrewPage {
   private readonly brewList = inject(BrewListStore);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settings = this.settingsStore.settings;
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly beans = inject(BeanStore);
   private readonly mills = inject(MillStore);
   private readonly preparations = inject(PreparationStore);
@@ -215,7 +217,7 @@ export class BrewPage {
   private readonly uiAlert = inject(UIAlert);
   private readonly toast = inject(UIToast);
   private readonly announcer = inject(Announcer);
-  private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly reducedMotion = inject(ReducedMotion);
   private readonly destroyRef = inject(DestroyRef);
@@ -248,10 +250,7 @@ export class BrewPage {
     () => !this.screenReader() && this.scroll.away(),
   );
 
-  private readonly language = toSignal(
-    this.translate.onLangChange.pipe(map((change) => change.lang)),
-    { initialValue: this.translate.getCurrentLang() ?? 'en' },
-  );
+  private readonly language = appLanguage();
 
   /** The archive shows only where the settings show archived brews. */
   private readonly archive = computed(
@@ -605,9 +604,9 @@ export class BrewPage {
     sort = this.sort(),
   ): Promise<boolean> {
     return storedOrReported(this.uiAlert, () =>
-      this.settingsStore.update((settings) => {
-        settings.brew_filter.OPEN = filter;
-        settings.brew_sort.OPEN = { ...sort };
+      this.settingsCommands.change({
+        brew_filter: { OPEN: filter },
+        brew_sort: { OPEN: sort },
       }),
     );
   }
@@ -797,12 +796,6 @@ export class BrewPage {
 
   private number(value: number): string {
     return numberText(value, this.language(), { max: 0 });
-  }
-
-  private t(key: string, params?: Record<string, unknown>): string {
-    // Read, so a change of the language says the list anew.
-    this.language();
-    return this.translate.instant(key, params) as string;
   }
 }
 
