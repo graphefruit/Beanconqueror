@@ -1,5 +1,10 @@
 import {
+  backupCountsOf,
   backupFormatProblem,
+  countTrackedRecords,
+  holdsDataToSave,
+  holdsMoreThanDevice,
+  holdsUnchangedImport,
   NotABackupError,
   splitExportPartProblem,
 } from '../backup-format-rules';
@@ -77,5 +82,106 @@ describe('NotABackupError', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('NotABackupError');
     expect(error.message).toBe('The zip file is empty');
+  });
+});
+
+describe('the checks of the stored data before a backup or an import', () => {
+  const device = { BEANS: 2, BREWS: 10, PREPARATION: 1, MILL: 1 };
+
+  it('tells a backup with more of one counted collection than the device', () => {
+    expect(holdsMoreThanDevice({ ...device, BREWS: 11 }, device)).toBeTrue();
+    expect(holdsMoreThanDevice(device, device)).toBeFalse();
+    expect(holdsMoreThanDevice({ BEANS: 1 }, device)).toBeFalse();
+    expect(holdsMoreThanDevice({}, undefined)).toBeTrue();
+  });
+
+  it('counts the counted collections, none when one is no list', () => {
+    expect(
+      backupCountsOf({ BEANS: [{}, {}], BREWS: [{}], WATER: [{}] }),
+    ).toEqual({ BEANS: 2, BREWS: 1, PREPARATION: 0, MILL: 0 });
+    expect(backupCountsOf({ BEANS: 'damaged' })).toBeUndefined();
+    expect(backupCountsOf(undefined)).toEqual({
+      BEANS: 0,
+      BREWS: 0,
+      PREPARATION: 0,
+      MILL: 0,
+    });
+  });
+
+  it('has data to save with settings or an entry of a tracked collection', () => {
+    expect(holdsDataToSave({ SETTINGS: [{}] })).toBeTrue();
+    expect(holdsDataToSave({ VESSEL: [{}] })).toBeTrue();
+    expect(holdsDataToSave({ SETTINGS: [], BEANS: [] })).toBeFalse();
+    expect(holdsDataToSave({ DEVICE: [{}] })).toBeFalse();
+    expect(holdsDataToSave(undefined)).toBeFalse();
+  });
+
+  it('counts the entries of the tracked collections only', () => {
+    expect(
+      countTrackedRecords({
+        BEANS: [{}, {}],
+        BREWS: [{}],
+        SETTINGS: [{}],
+        GRAPH: 'damaged',
+      }),
+    ).toBe(3);
+    expect(countTrackedRecords(undefined)).toBe(0);
+  });
+
+  describe('holdsUnchangedImport', () => {
+    const importedAt = Date.UTC(2026, 11, 1, 10);
+    const now = importedAt + 60_000;
+    const imported = (changes: Record<string, unknown> = {}) => ({
+      LAST_RESTORE: {
+        source: 'import',
+        last_restore_at: importedAt,
+        record_count: 2,
+        file_name: 'my-export.zip',
+      },
+      BEANS: [{ config: { updated_at: importedAt - 5 } }],
+      BREWS: [{ config: { updated_at: importedAt } }],
+      SETTINGS: [{ changed: now }],
+      ...changes,
+    });
+
+    it('holds an import nothing was changed in since', () => {
+      expect(holdsUnchangedImport(imported(), now)).toBeTrue();
+    });
+
+    it('does not when an entry was added, changed or deleted since', () => {
+      expect(
+        holdsUnchangedImport(imported({ WATER: [{ config: {} }] }), now),
+      ).toBeFalse();
+      expect(
+        holdsUnchangedImport(
+          imported({ BREWS: [{ config: { updated_at: now } }] }),
+          now,
+        ),
+      ).toBeFalse();
+      expect(
+        holdsUnchangedImport(
+          imported({ DELETION_JOURNAL: [{ deleted_at: now }] }),
+          now,
+        ),
+      ).toBeFalse();
+    });
+
+    it('does not for a restore, an import in the future or a file that cannot be imported again', () => {
+      const note = imported().LAST_RESTORE;
+      expect(
+        holdsUnchangedImport(
+          imported({ LAST_RESTORE: { ...note, source: 'internal' } }),
+          now,
+        ),
+      ).toBeFalse();
+      expect(holdsUnchangedImport(imported(), importedAt - 1)).toBeFalse();
+      expect(
+        holdsUnchangedImport(
+          imported({ LAST_RESTORE: { ...note, file_name: undefined } }),
+          now,
+        ),
+      ).toBeFalse();
+      expect(holdsUnchangedImport(undefined, now)).toBeFalse();
+    });
   });
 });

@@ -9,6 +9,7 @@ import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
 import { SettingsStore } from '../../settings/settings.store';
+import { BrewListStore } from '../brew-list.store';
 import {
   BrewOverviewStore,
   buildBrewOverview,
@@ -202,6 +203,39 @@ describe('BrewOverviewStore', () => {
     ]);
 
     expect(uuids(store.overview().recent)).toEqual(['gone', 'oldBean']);
+  });
+
+  it('leaves out a brew whose bean has a damaged archive mark, as the brew list does', async () => {
+    const store = TestBed.inject(BrewOverviewStore);
+    await brews.load([
+      storedBrew('damaged', 1, { bean: 'damagedBean' }),
+      storedBrew('current', 2),
+    ]);
+    beans.change([
+      { name: 'Open', config: { uuid: 'bean' }, finished: false },
+      { name: 'Damaged', config: { uuid: 'damagedBean' }, finished: 'yes' },
+    ]);
+    const list = TestBed.inject(BrewListStore);
+
+    settings.set({ show_archived_brews_on_dashboard: false });
+
+    expect(uuids(store.overview().recent)).toEqual(['current']);
+    expect(list.segments().open.map((row) => row.uuid)).toEqual(['current']);
+  });
+
+  it('reads a bean stored twice by its first entry, as the brew list does', async () => {
+    const store = TestBed.inject(BrewOverviewStore);
+    await brews.load([storedBrew('twice', 1, { bean: 'twiceBean' })]);
+    beans.change([
+      { name: 'Open', config: { uuid: 'twiceBean' }, finished: false },
+      { name: 'Done', config: { uuid: 'twiceBean' }, finished: true },
+    ]);
+    const list = TestBed.inject(BrewListStore);
+
+    settings.set({ show_archived_brews_on_dashboard: false });
+
+    expect(list.segments().open.map((row) => row.uuid)).toEqual(['twice']);
+    expect(uuids(store.overview().recent)).toEqual(['twice']);
   });
 
   it('keeps a brew of an archived and an open bean, and leaves it out once both are archived', async () => {

@@ -168,6 +168,23 @@ describe('SanremoYOUDevice Local API and YOUmod', () => {
     ]);
   });
 
+  it('writes no time window while a status does not name the program', async () => {
+    void device.connectToSocket();
+    socket.onopen({});
+    const window = {
+      onHour: 7,
+      onMinute: 0,
+      offHour: 9,
+      offMinute: 30,
+      days: 31,
+      after: 'eco' as const,
+    };
+    socket.onmessage({ data: JSON.stringify({ status: 1 }) });
+
+    expect(await failure(device.setSchedulerSlot(1, window))).toBe('BREWING');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   describe('YOUmod', () => {
     beforeEach(() => {
       void device.connectToSocket();

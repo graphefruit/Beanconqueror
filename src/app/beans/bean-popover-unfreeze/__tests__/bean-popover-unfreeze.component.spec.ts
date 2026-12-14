@@ -12,6 +12,7 @@ import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHelper } from '../../../../services/uiHelper';
+import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { itKnownWrong } from '../../../../test-utils/known-wrong';
@@ -690,7 +691,7 @@ describe('BeanPopoverUnfreezeComponent', () => {
         ]);
       });
 
-      it('skips a photo that cannot be read, without a word, and copies the others', async () => {
+      it('skips a photo that cannot be read, without a word to the user but logged, and copies the others', async () => {
         readPhoto.and.callFake((_path: string) =>
           _path === 'gone.jpg'
             ? Promise.reject(new Error('File does not exist'))
@@ -709,6 +710,9 @@ describe('BeanPopoverUnfreezeComponent', () => {
         expect(showInfoToast.calls.allArgs()).toEqual([
           ['TOAST_BEAN_PARTIALLY_UNFROZEN_SUCCESSFULLY'],
         ]);
+        expect(
+          (TestBed.inject(UILog).error as jasmine.Spy).calls.allArgs(),
+        ).toEqual([['Unfreeze bean - Photo not read', jasmine.any(Error)]]);
       });
 
       it('copies nothing for a bag without photos', async () => {

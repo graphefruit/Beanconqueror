@@ -4,6 +4,7 @@ import {
   backupToImport,
   brewsStoppedByWeight,
   hasMachine,
+  importKind,
 } from '../backup-rules';
 
 describe('backup rules', () => {
@@ -201,6 +202,42 @@ describe('backup rules', () => {
         uuids(brewsStoppedByWeight('sanremo', preparations, brews, 3)),
       ).toEqual(['b0', 'b1', 'b2']);
       expect(uuids(brews)).toEqual(['b0', 'b1', 'b2']);
+    });
+  });
+
+  describe('importKind', () => {
+    const XLSX =
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+    it('tells a zip, a JSON and an Excel file by the type the device reports', () => {
+      expect(importKind('backup.zip', 'application/zip')).toBe('zip');
+      expect(importKind('a', 'application/x-zip-compressed')).toBe('zip');
+      expect(importKind('Beanconqueror.json', 'application/json')).toBe('json');
+      expect(importKind('beans.xlsx', XLSX)).toBe('xlsx');
+    });
+
+    it('goes by the type alone when the device reports one', () => {
+      expect(importKind('backup.zip', 'application/octet-stream')).toBe(
+        undefined,
+      );
+      expect(importKind('beans.xlsx', '')).toBe(undefined);
+      // The Excel type at position 0 lacks its prefix and counts as none.
+      expect(
+        importKind(
+          'beans.xlsx',
+          'openxmlformats-officedocument.spreadsheetml.sheet',
+        ),
+      ).toBe(undefined);
+    });
+
+    it('tells a file of the browser by the ending of its name, in any case', () => {
+      expect(importKind('Backup.ZIP')).toBe('zip');
+      expect(importKind('a.b.json')).toBe('json');
+      expect(importKind('beans.xlsx')).toBe('xlsx');
+      expect(importKind('backup.zip.txt')).toBe(undefined);
+      expect(importKind('noending')).toBe(undefined);
+      // Without a dot the whole name is the ending, as before.
+      expect(importKind('zip')).toBe('zip');
     });
   });
 });

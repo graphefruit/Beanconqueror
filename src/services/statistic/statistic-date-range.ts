@@ -49,6 +49,21 @@ export function resolveQuickRange(
   }
 }
 
+/**
+ * The custom period from the day of `start` to the end of the day of `end`,
+ * the earlier day first.
+ */
+export function customRange(start: string, end: string): IStatisticDateRange {
+  const [from, to] = moment(start).isAfter(moment(end), 'day')
+    ? [end, start]
+    : [start, end];
+  return {
+    mode: 'CUSTOM',
+    start: moment(from).startOf('day').unix(),
+    end: moment(to).endOf('day').unix(),
+  };
+}
+
 export function isUnixInRange(
   unixSeconds: number,
   range: IStatisticDateRange,

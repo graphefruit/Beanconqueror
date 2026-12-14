@@ -1,3 +1,11 @@
+import { CHANGE_TRACKED_COLLECTIONS } from '../classes/changeTracking/changeTracking';
+import {
+  DELETION_JOURNAL_STORAGE_KEY,
+  LAST_RESTORE_STORAGE_KEY,
+} from '../classes/changeTracking/localStorageKeys';
+import { IRestoreNote } from '../interfaces/changeTracking/iRestoreNote';
+import { canBeImportedAgain } from './preImportBackup/pre-import-backup.service';
+
 /**
  * The lists a backup of Beanconqueror holds, at least one of which every
  * backup has had since the first version: the settings, the beans, the brews.
@@ -70,4 +78,115 @@ export function splitExportPartProblem(_content: unknown): string | null {
   return part
     ? `The list ${part.propertyName} holds ${part.chunkSize} entries, the size of the first part of an export split into several files`
     : null;
+}
+
+/** The collections the check at start-up compares with the database. */
+export const BACKUP_COUNTED = [
+  'BEANS',
+  'BREWS',
+  'PREPARATION',
+  'MILL',
+] as const;
+export type BackupCounts = Record<(typeof BACKUP_COUNTED)[number], number>;
+
+/** Values as UIStorage.export() reads them, by storage key. */
+type Stored = Readonly<Record<string, unknown>> | undefined;
+
+function listOf(stored: Stored, key: string): readonly unknown[] | undefined {
+  const value = stored?.[key];
+  return Array.isArray(value) ? value : undefined;
+}
+
+/**
+ * Whether the internal backup holds more beans, brews, preparations or
+ * grinders than the device, whose counts are those of
+ * UIStorage.hasCorruptedData(); always when they are not known.
+ */
+export function holdsMoreThanDevice(
+  backup: Partial<BackupCounts>,
+  device: BackupCounts | undefined,
+): boolean {
+  return !device || BACKUP_COUNTED.some((key) => backup[key] > device[key]);
+}
+
+/**
+ * The entries of each counted collection in stored values as the backup
+ * file of them holds them, none when one is no list. Copies of an entry
+ * count as well: the check at start-up removes identical copies from the
+ * file before it counts, so the file never holds more than this, and holding
+ * no more than the device means the same for the file.
+ */
+export function backupCountsOf(stored: Stored): BackupCounts | undefined {
+  const counts: Partial<BackupCounts> = {};
+  for (const key of BACKUP_COUNTED) {
+    const entries = stored?.[key];
+    if (entries !== undefined && !Array.isArray(entries)) {
+      return undefined;
+    }
+    counts[key] = Array.isArray(entries) ? entries.length : 0;
+  }
+  return counts as BackupCounts;
+}
+
+/** Whether stored values hold settings or entries. */
+export function holdsDataToSave(stored: Stored): boolean {
+  return ['SETTINGS', ...CHANGE_TRACKED_COLLECTIONS].some(
+    (key) => (listOf(stored, key)?.length ?? 0) > 0,
+  );
+}
+
+/** The entries of all collections with change info in stored values. */
+export function countTrackedRecords(stored: Stored): number {
+  return CHANGE_TRACKED_COLLECTIONS.reduce(
+    (count, collection) => count + (listOf(stored, collection)?.length ?? 0),
+    0,
+  );
+}
+
+/**
+ * Whether stored values are what the last import of a file chosen in the
+ * settings stored, while that file can still be imported again at `now`
+ * (canBeImportedAgain): no entry was added, changed or deleted since, as
+ * their change info and the deletion journal tell. Settings carry no change
+ * info and do not count. An entry the app adds itself counts as well, like
+ * the standard mill for imported brews without one. Data restored from the
+ * internal backup never counts as unchanged, as the automatic backups
+ * replace that file.
+ *
+ * The times compared come from the clock of the device, so a change made
+ * after the clock was set back can look older than the import. Two checks
+ * that do not depend on the times of the entries are made first, and in
+ * doubt the data counts as changed: the import must not lie in the future,
+ * and the number of entries must still be the one the import stored.
+ */
+export function holdsUnchangedImport(stored: Stored, now: number): boolean {
+  const note = stored?.[LAST_RESTORE_STORAGE_KEY] as
+    Partial<IRestoreNote> | undefined;
+  const restoredAt = note?.last_restore_at;
+  if (
+    note?.source !== 'import' ||
+    typeof restoredAt !== 'number' ||
+    !Number.isFinite(restoredAt) ||
+    restoredAt > now ||
+    !canBeImportedAgain(note.file_name, restoredAt, now)
+  ) {
+    return false;
+  }
+  if (countTrackedRecords(stored) !== note.record_count) {
+    return false;
+  }
+  const isLater = (time: unknown) =>
+    typeof time === 'number' && time > restoredAt;
+  const changed = CHANGE_TRACKED_COLLECTIONS.some((collection) =>
+    listOf(stored, collection)?.some((entry) =>
+      isLater(
+        (entry as { config?: { updated_at?: unknown } } | null)?.config
+          ?.updated_at,
+      ),
+    ),
+  );
+  const deleted = listOf(stored, DELETION_JOURNAL_STORAGE_KEY)?.some((note) =>
+    isLater((note as { deleted_at?: unknown } | null)?.deleted_at),
+  );
+  return !changed && !deleted;
 }
