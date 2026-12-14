@@ -1,6 +1,7 @@
 import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
 import { ActionEntry } from '../core/action-entry';
+import { isArchived } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
 
 const EDIT: ActionEntry<MILL_ACTION> = {
@@ -63,7 +64,7 @@ export function millCardBar(
   mill: Pick<DeepReadonly<IMill>, 'finished'>,
   merged: boolean,
 ): ActionEntry<MILL_ACTION>[] {
-  return [EDIT, mill.finished === true && !merged ? UNARCHIVE : DETAIL];
+  return [EDIT, isArchived(mill) && !merged ? UNARCHIVE : DETAIL];
 }
 
 const DELETE: ActionEntry<MILL_ACTION> = {
@@ -97,11 +98,11 @@ export function millMenu(
     shown([
       [brews, context.brews > 0],
       [SPLIT, context.split === true],
-      [MERGE, mill.finished !== true && context.merge === true],
+      [MERGE, !isArchived(mill) && context.merge === true],
     ]),
     shown([
-      [ARCHIVE, mill.finished !== true],
-      [UNARCHIVE, mill.finished === true && context.merged !== true],
+      [ARCHIVE, !isArchived(mill)],
+      [UNARCHIVE, isArchived(mill) && context.merged !== true],
       [DELETE, true],
     ]),
   ].filter((group) => group.length > 0);

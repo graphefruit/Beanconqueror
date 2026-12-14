@@ -110,7 +110,8 @@ export class GreenBeansPage {
   );
 
   private readonly lists = computed(() =>
-    byArchive(byName(this.greenBeanStore.entries())),
+    // Green beans keep the truthy rule of beans; only equipment is strict.
+    byArchive(byName(this.greenBeanStore.entries()), (bean) => !!bean.finished),
   );
   /** The green beans of the segment shown after sort and search. */
   public readonly greenBeans = computed(() => {

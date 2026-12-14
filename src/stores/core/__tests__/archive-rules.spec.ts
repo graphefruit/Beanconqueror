@@ -1,4 +1,10 @@
-import { archiveLists, byName, canMerge, nameOrder } from '../archive-rules';
+import {
+  archiveLists,
+  byName,
+  canMerge,
+  isArchived,
+  nameOrder,
+} from '../archive-rules';
 
 describe('archive rules', () => {
   const entry = (name: string | undefined, finished?: unknown) => ({
@@ -25,6 +31,17 @@ describe('archive rules', () => {
     it('orders by the comparator nameOrder', () => {
       expect(nameOrder(entry('a'), entry('b'))).toBeLessThan(0);
       expect(nameOrder(entry(undefined), entry(''))).toBe(0);
+    });
+  });
+
+  describe('isArchived', () => {
+    it('counts only a real true, not a damaged flag', () => {
+      expect(isArchived(entry('A', true))).toBeTrue();
+      for (const damaged of ['true', 1, 'yes', false, undefined, null]) {
+        expect(isArchived(entry('A', damaged)))
+          .withContext(`${damaged}`)
+          .toBeFalse();
+      }
     });
   });
 

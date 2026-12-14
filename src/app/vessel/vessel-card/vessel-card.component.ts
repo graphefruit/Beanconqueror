@@ -15,6 +15,7 @@ import { ListRowComponent } from '../../../components/ui/list-row/list-row.compo
 import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { isArchived } from '../../../stores/core/archive-rules';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { VESSEL_CARD_BAR } from '../../../stores/vessels/vessel-action-rules';
@@ -131,7 +132,7 @@ export class VesselCardComponent {
         this.lastUsed()?.said,
         this.words.saidWords(),
       ),
-      this.vessel().finished ? this.words.t('MILL_CARD_SAY_ARCHIVED') : '',
+      isArchived(this.vessel()) ? this.words.t('MILL_CARD_SAY_ARCHIVED') : '',
     ]
       .filter((part) => part !== '')
       .map((part) => `, ${part}`)
