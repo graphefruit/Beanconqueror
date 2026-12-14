@@ -306,6 +306,11 @@ $bq-font-stack-base:
 // existing screen-title and segment sizes on the scale.
 :root {
   --bq-type-display: 2.25rem;
+  // The live view weight and time, the values below them, and the
+  // outlined buttons of its bar.
+  --bq-type-live: 2.125rem;
+  --bq-type-live-value: 1.0625rem;
+  --bq-type-bar-side: 0.9375rem;
   --bq-type-title: 1.75rem;
   --bq-type-headline: 1.5rem;
   --bq-type-subhead: 1.25rem;

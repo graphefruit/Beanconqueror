@@ -1,0 +1,18 @@
+// A curve is named with a short line in its colour, never a coloured area.
+.curve {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+}
+
+.sample {
+  flex: none;
+  width: 24px;
+  border-top: 3px solid var(--bq-text-primary);
+}
+
+// The last card keeps off the bottom edge and the home indicator: the sheet is
+// as high as its content.
+ion-list.bq-rows:last-child {
+  margin-bottom: calc(var(--bq-space-4) + var(--ion-safe-area-bottom));
+}

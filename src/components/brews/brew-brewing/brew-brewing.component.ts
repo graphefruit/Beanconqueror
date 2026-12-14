@@ -68,8 +68,9 @@ import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-c
 import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
 import { VesselWording } from '../../../app/vessel/vessel-wording';
 import {
-  aroundBlocks,
+  aroundBlockGroups,
   BREW_FORM_FIELDS,
+  brewFieldGroups,
   brewFieldLayout,
   EMPTY_BREW_FIELD_LAYOUT,
 } from '../../../brew-session/rules/brewFieldLayout';
@@ -144,6 +145,10 @@ import { UIToast } from '../../../services/uiToast';
 import { UIWaterStorage } from '../../../services/uiWaterStorage';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import {
+  brewBarButtons,
+  brewBarClock,
+} from '../../../stores/brews/brew-bar-rules';
+import {
   beanPartsPlace,
   BeanPartWeight,
   formBeansOfParts,
@@ -170,6 +175,7 @@ import {
   hasChoosableWater,
   MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
+import { liveRecordingRow } from '../../../stores/brews/live-view-rules';
 import {
   beanAsGroup,
   GrindField,
@@ -207,7 +213,9 @@ import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
+import { NEW_TIMER_STATUS } from '../../timer/timer-status';
 import { TimerComponent } from '../../timer/timer.component';
+import type { BrewBarAction } from '../../ui/brew-bar/brew-bar.component';
 import {
   BeanPartScaleHint,
   BeanPartScaleRequest,
@@ -382,11 +390,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private preparationMethodFocusedSubscription: Subscription = undefined;
 
   public brewFlowGraphSubject: EventEmitter<any> = new EventEmitter();
-  public brewFlowGraphSecondSubject: EventEmitter<any> = new EventEmitter();
   public brewPressureGraphSubject: EventEmitter<any> = new EventEmitter();
   public brewTemperatureGraphSubject: EventEmitter<any> = new EventEmitter();
   public brewTimerTickedSubject: EventEmitter<any> = new EventEmitter();
   public maximizeFlowGraphIsShown: boolean = false;
+  /** The live view is open; the form shows no second live picture then. */
+  public readonly liveOpen = signal(false);
 
   public preparationDevice: XeniaDevice | MeticulousDevice = undefined;
 
@@ -525,8 +534,145 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly beverageInput = viewChild('beverageInput', {
     read: ElementRef,
   });
-  /** The fields before and after the blocks of machine and graph. */
-  protected readonly fields = computed(() => aroundBlocks(this.brewFields()));
+  /** The cards of fields before and after the blocks of machine and graph. */
+  protected readonly groups = computed(() =>
+    aroundBlockGroups(brewFieldGroups(this.brewFields())),
+  );
+
+  private readonly brewTimer = viewChild('timer', { read: BrewTimerComponent });
+  private readonly ratingRange = viewChild('ratingRange', { read: ElementRef });
+  /** Whole seconds of the timer, so the bar renders once a second. */
+  private readonly timerSeconds = signal(0);
+  /** The buttons of the bar "Brewing" of the add and edit form. */
+  public readonly barButtons = computed(() => {
+    const timer = this.brewTimer();
+    const status = timer?.status() ?? NEW_TIMER_STATUS;
+    const graph = this.graph();
+    const scale = graph?.uiSmartScaleConnected === true;
+    const autoStart =
+      this.settings?.bluetooth_scale_listening_threshold_active === true;
+    return brewBarButtons({
+      started: status.started,
+      running: status.running,
+      hasTime: status.hasTime,
+      listening: scale && autoStart && timer?.showListeningButton === false,
+      scale,
+      canTare: graph?.uiSmartScaleSupportsTaring === true,
+      autoStart,
+      machine: !!this.preparationDeviceSection()?.sanremoStart(),
+      ignoreOffered:
+        this.settings?.bluetooth_scale_ignore_weight_button_active === true,
+      bloom: timer?.showBloomTimer === true,
+      drip: timer?.showDripTimer === true,
+      rating: this.brewFields().includes('rating'),
+    });
+  });
+  public readonly barClock = computed(() => brewBarClock(this.timerSeconds()));
+  /** "Ignore scale weight" is pressed. */
+  public readonly barIgnored = computed(
+    () => this.brewTimer()?.unignoreWeightButtonActive === true,
+  );
+
+  /** A button of the bar; saving is the form's own. */
+  public barPressed(_action: BrewBarAction): void {
+    const timer = this.timer;
+    if (!timer) {
+      return;
+    }
+    switch (_action) {
+      case 'start':
+        timer.__startTimer(undefined);
+        break;
+      case 'waitForScale':
+        timer.startListening();
+        break;
+      case 'startNow':
+        this.brewBrewingGraphEl?.deattachToScaleListening();
+        timer.__startTimer(undefined);
+        break;
+      case 'finish':
+        timer.pauseTimer('click');
+        break;
+      case 'resume':
+        timer.__resumeTimer();
+        break;
+      case 'reset':
+        timer.reset(true);
+        break;
+      case 'tare':
+        timer.__tareScale();
+        break;
+      case 'ignore':
+        if (this.barIgnored()) {
+          timer.unignoreScaleWeight();
+          this.announcer.announce(this.translate.instant('LIVE.WEIGHT_TAKEN'));
+        } else {
+          timer.ignoreScaleWeight();
+          this.announcer.announce(
+            this.translate.instant('LIVE.WEIGHT_IGNORED'),
+          );
+        }
+        break;
+      case 'bloom':
+        timer.bloomTime();
+        this.announceTaken('BREW_DATA_COFFEE_BLOOMING_TIME');
+        break;
+      case 'drip':
+        timer.dripTime();
+        this.announceTaken('BREW_DATA_COFFEE_FIRST_DRIP_TIME');
+        break;
+      case 'rate':
+        this.focusRating();
+        break;
+    }
+  }
+
+  /**
+   * "Recording · 0:24 · Live ›" at the top of the form while the brew runs
+   * with a device and the live view is closed.
+   */
+  protected readonly recordingRow = computed(() => {
+    const graph = this.graph();
+    return (
+      !!graph &&
+      liveRecordingRow(
+        {
+          scale: graph.uiSmartScaleConnected,
+          pressure: graph.uiPressureConnected,
+          temperature: graph.uiTemperatureConnected,
+          machine: graph.uiPreparationDeviceType ?? null,
+          espresso: this.espresso(),
+        },
+        this.barButtons().phase,
+        this.liveOpen(),
+      )
+    );
+  });
+
+  /** The scale reached the first drip threshold of an espresso. */
+  public firstDripDetected(): void {
+    this.setCoffeeDripTime(undefined);
+    this.announcer.announce(this.translate.instant('LIVE.FIRST_DRIP'));
+  }
+
+  /** "Bloom time, 0:40": the value went into its field, the button is gone. */
+  private announceTaken(_label: string): void {
+    this.announcer.announce(
+      `${this.translate.instant(_label)}, ${brewBarClock(this.timer.getSeconds())}`,
+    );
+  }
+
+  /** "Rating" in the bar takes the focus to the rating, wherever it stands. */
+  private focusRating(): void {
+    const range = this.ratingRange()?.nativeElement as HTMLElement | undefined;
+    if (!range) {
+      return;
+    }
+    range.scrollIntoView({ block: 'center' });
+    const knob =
+      range.shadowRoot?.querySelector<HTMLElement>('[role="slider"]') ?? range;
+    knob.focus();
+  }
 
   /**
    * The graph and method the graph's devices were connected for, from the
@@ -805,18 +951,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     this.maximizeFlowGraphIsShown = true;
+    this.liveOpen.set(true);
     this.publishBrewRatio();
 
     const modal = await this.modalController.create({
       component: BrewFlowComponent,
-
       id: BrewFlowComponent.COMPONENT_ID,
-      cssClass: 'popover-actions',
       componentProps: {
         brewComponent: this,
         brew: this.data,
         brewFlowGraphEvent: this.brewFlowGraphSubject,
-        brewFlowGraphSecondEvent: this.brewFlowGraphSecondSubject,
         brewPressureGraphEvent: this.brewPressureGraphSubject,
         brewTemperatureGraphEvent: this.brewTemperatureGraphSubject,
         brewTimerTickedEvent: this.brewTimerTickedSubject,
@@ -828,6 +972,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     // Also when the automatic save closes the view by its id: the form shows through its leave animation.
     this.brewBrewingGraphEl?.closeMaximized();
     this.maximizeFlowGraphIsShown = false;
+    this.liveOpen.set(false);
   }
 
   public ngOnDestroy() {
@@ -1307,6 +1452,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public brewTimeTicked(_event): void {
+    this.timerSeconds.set(this.timer?.getSeconds() ?? 0);
     // A machine starts the timer without telling, so its ticks say it runs.
     if (this.timer?.isTimerRunning()) {
       this.measured.add('brew_time');

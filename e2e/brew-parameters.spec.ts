@@ -11,6 +11,7 @@ import {
   chooseInBrewSelect,
   dragParameterAbove,
   fillBrewField,
+  leaveBrewForm,
   openAddBrew,
   openBrewParameterPage,
   saveBrew,
@@ -196,7 +197,7 @@ test('managed parameters hide and show fields in the brew form', async ({
   await expect(page.getByText(/Extraction Yield %:/)).toBeVisible();
 
   // Hidden fields are hidden in the details too.
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
   await brewAction(page, 'Details');
   await expect(page.getByText('Coffee Type:', { exact: true })).toBeVisible();
   await expect(
@@ -294,8 +295,8 @@ test('without preset values a new brew starts empty', async ({ page }) => {
   await expect(brewField(page, 'Ground Coffee (gr)')).toHaveValue('0');
   await expect(brewField(page, WATER)).toHaveValue('0');
   await expect(brewField(page, 'Grind Setting')).toHaveValue('');
-  // The timer shows nothing at first and 00:00 shortly after.
-  await expect(brewField(page, 'Time')).toHaveValue(/^(00:00)?$/);
+  // The timer shows nothing at first and 0:00 shortly after.
+  await expect(brewField(page, 'Time')).toHaveValue(/^(0:00)?$/);
 });
 
 test('preset values copy the chosen fields of the last brew into a new brew', async ({
@@ -340,7 +341,7 @@ test('preset values copy the chosen fields of the last brew into a new brew', as
     'aria-valuenow',
     '0',
   );
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
 
   // Switching a field off stops copying it.
   await openBrewParameterPage(page, 'Define default parameters');

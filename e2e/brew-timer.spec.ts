@@ -49,11 +49,10 @@ async function tick(page: Page, seconds: number): Promise<void> {
   await page.clock.fastForward(seconds * 1000);
 }
 
-/** mm:ss of at least `seconds` and at most two seconds of drift more. */
+/** m:ss of at least `seconds` and at most two seconds of drift more. */
 function about(seconds: number): RegExp {
   const allowed = [seconds, seconds + 1, seconds + 2].map(
-    (s) =>
-      `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`,
+    (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`,
   );
   return new RegExp(`^(${allowed.join('|')})$`);
 }
@@ -63,7 +62,7 @@ async function expectAbout(field: Locator, seconds: number): Promise<string> {
   return field.inputValue();
 }
 
-/** The same for the maximized graph's tiles, which show the time as text. */
+/** The same for the live view's measure row, which shows the time as text. */
 async function expectAboutText(
   tile: Locator,
   seconds: number,
@@ -72,8 +71,8 @@ async function expectAboutText(
   return (await tile.textContent()) ?? '';
 }
 
-function seconds(mmss: string): number {
-  const [m, s] = mmss.split(':').map(Number);
+function seconds(mss: string): number {
+  const [m, s] = mss.split(':').map(Number);
   return m * 60 + s;
 }
 
@@ -90,26 +89,30 @@ async function storedBrews(page: Page): Promise<StoredBrew[]> {
   return (await readStoredValue<StoredBrew[]>(page, 'BREWS')) ?? [];
 }
 
-/** The maximized flow graph and the value tiles above it. */
+/** The live view and the numbers of its measure row, without their units. */
 function maximizedGraph(page: Page) {
   const view = page.locator('brew-flow');
-  // Each tile names its value with a visually hidden label.
-  const tile = (label: string) =>
-    view
-      .locator('ion-card-header')
-      .filter({ has: page.getByText(label, { exact: true }) });
   return {
     view,
-    time: tile('Time').locator('.information-tile-no-overflow'),
-    weight: tile('Weight').locator('div').first(),
-    temperature: tile('Temperature').locator('div').first(),
+    time: view.locator('.measure .time .num'),
+    weight: view.locator('.measure [data-value="weight"]'),
+    temperature: view.locator('.measure [data-value="temperature"]'),
   };
 }
 
-/** Starts the timer and waits until it runs before time is moved. */
-async function startTimer(page: Page): Promise<void> {
+/** "Done · 0:24", the main button of the bar "Brewing" while the timer runs. */
+const DONE = /^Done\b/;
+
+/**
+ * Starts the timer and waits until it runs before time is moved: the bar
+ * shows "Done", in the form as in the live view.
+ */
+async function startTimer(
+  page: Page,
+  running: string | RegExp = DONE,
+): Promise<void> {
   await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();
+  await expect(page.getByRole('button', { name: running })).toBeVisible();
 }
 
 // Untitled, so that the tests keep their names.
@@ -121,8 +124,8 @@ test.describe(() => {
   }) => {
     // The graph takes readings from the start, so the timer starts right away.
     await openAddBrew(page);
-    // Empty when the form opens, filled with 00:00 shortly after.
-    await expect(timeField(page)).toHaveValue(/^(00:00)?$/);
+    // Empty when the form opens, filled with 0:00 shortly after.
+    await expect(timeField(page)).toHaveValue(/^(0:00)?$/);
 
     await startTimer(page);
     await tick(page, 5);
@@ -138,7 +141,7 @@ test.describe(() => {
     );
 
     await tick(page, 20);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
     ).toBeVisible();
@@ -153,7 +156,7 @@ test.describe(() => {
 
     await page.getByRole('button', { name: 'Resume timer' }).click();
     await tick(page, 5);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
     ).toBeVisible();
@@ -165,9 +168,10 @@ test.describe(() => {
 
     await saveBrew(page);
     await brewAction(page, 'Details');
-    // Details show the brew time with hours, in the list without sections.
+    // Details show the brew time with hours and keep their leading zeros, in
+    // the list without sections.
     await expect(topDialog(page)).toMatchAriaSnapshot(`
-    - text: "/Time: 00:${total} Bloom Time \\\\/ Pre-infusion: ${bloom}/"
+    - text: "/Time: 00:0${total} Bloom Time \\\\/ Pre-infusion: 0${bloom}/"
   `);
   });
 
@@ -191,11 +195,11 @@ test.describe(() => {
       page.getByRole('button', { name: 'Set first drip time' }),
     ).toHaveCount(0);
     const dripField = brewField(page, 'First drip time');
-    await expect(dripField).toHaveValue(/^00:(0[1-9]|[1-5]\d)$/);
+    await expect(dripField).toHaveValue(/^0:(0[1-9]|[1-5]\d)$/);
     const drip = await dripField.inputValue();
 
     await tick(page, 22);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
     ).toBeVisible();
@@ -212,7 +216,7 @@ test.describe(() => {
     // Its mark in the graph is a button that opens the time input.
     await page
       .getByRole('button', {
-        name: `First drip time ${Number(drip.slice(0, 2))}:${drip.slice(3)}, change`,
+        name: `First drip time ${drip}, change`,
       })
       .focus();
     await page.keyboard.press('Enter');
@@ -231,7 +235,7 @@ test.describe(() => {
     await timeInput(page, 'Minutes').fill('0');
     await timeInput(page, 'Seconds').fill(String(chosen));
     await page.getByRole('button', { name: 'Choose', exact: true }).click();
-    await expect(dripField).toHaveValue(`00:0${chosen}`);
+    await expect(dripField).toHaveValue(`0:0${chosen}`);
     await expect(
       page.getByRole('button', {
         name: `First drip time 0:0${chosen}, change`,
@@ -280,7 +284,7 @@ test.describe(() => {
 
     await startTimer(page);
     await tick(page, 3);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expectAbout(timeField(page), 3);
   });
 
@@ -290,7 +294,7 @@ test.describe(() => {
     await openAddBrew(page);
     await startTimer(page);
     await tick(page, 25);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     const saved = await expectAbout(timeField(page), 25);
     await saveBrew(page);
     await expect
@@ -309,10 +313,10 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue(saved);
 
     await page.getByRole('button', { name: 'Reset timer' }).click();
-    await expect(timeField(page)).toHaveValue('00:00');
+    await expect(timeField(page)).toHaveValue('0:00');
     await startTimer(page);
     await tick(page, 5);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
     ).toBeVisible();
@@ -338,8 +342,8 @@ test.describe(() => {
     await startTimer(page);
     await tick(page, 5);
     // Three decimal places unless the settings ask for fewer.
-    await expect(timeField(page)).toHaveValue(/^00:0[5-7]\.\d{3}$/);
-    await page.getByRole('button', { name: 'Pause timer' }).click();
+    await expect(timeField(page)).toHaveValue(/^0:0[5-7]\.\d{3}$/);
+    await page.getByRole('button', { name: DONE }).click();
     await expect(
       page.getByRole('button', { name: 'Resume timer' }),
     ).toBeVisible();
@@ -348,7 +352,7 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue(shown);
     await saveBrew(page);
 
-    const [, secondsShown, millisShown] = /^00:(\d\d)\.(\d{3})$/.exec(shown)!;
+    const [, secondsShown, millisShown] = /^0:(\d\d)\.(\d{3})$/.exec(shown)!;
     await expect
       .poll(async () =>
         (await storedBrews(page)).map((brew) => [
@@ -362,42 +366,33 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue(shown);
   });
 
-  test('the maximized graph starts and pauses the brew while its values run', async ({
+  test('the live view starts the brew, shows its values and goes back to the form after "Done"', async ({
     page,
   }) => {
     await openAddBrew(page);
     await page.getByRole('button', { name: 'Maximize flow graph' }).click();
     const graph = maximizedGraph(page);
     await expect(
-      page.getByRole('button', { name: 'Close flow graph' }),
+      page.getByRole('button', { name: 'Back to the brew' }),
     ).toBeVisible();
-    await expect(graph.weight).toHaveText('? g');
+    await expect(graph.weight).toHaveText('–');
 
-    // The page behind the maximized graph is hidden, so these are its buttons.
+    // The page behind the live view is hidden, so these are its buttons.
     await startTimer(page);
     await tick(page, 5);
     await expectAboutText(graph.time, 5);
     // The browser build has no scale weight, but its simulated sensors send a
     // new temperature every 100 ms while the brew runs.
-    await expect(graph.weight).toHaveText('0 g');
-    await expect(graph.temperature).toHaveText(/^\d+(\.\d+)? °C$/);
+    await expect(graph.weight).toHaveText('0.0');
+    await expect(graph.temperature).toHaveText(/^\d+(\.\d)?$/);
     const running = await graph.temperature.textContent();
     await expect(graph.temperature).not.toHaveText(running!);
 
-    await page.getByRole('button', { name: 'Pause timer' }).click();
-    await expect(
-      page.getByRole('button', { name: 'Resume timer' }),
-    ).toBeVisible();
     const pausedTime = await expectAboutText(graph.time, 5);
-    const pausedTemperature = await graph.temperature.textContent();
-    await tick(page, 5);
-    await expect(graph.time).toHaveText(pausedTime);
-    await expect(graph.temperature).toHaveText(pausedTemperature!);
-
-    await page.getByRole('button', { name: 'Close flow graph' }).click();
+    await page.getByRole('button', { name: DONE }).click();
     await expect(graph.view).toHaveCount(0);
-    // The form shows the time the maximized graph paused at.
-    await expect(timeField(page)).toHaveValue(pausedTime);
+    // The form shows the time the brew stopped at.
+    await expect(timeField(page)).toHaveValue(about(seconds(pausedTime)));
   });
 });
 
@@ -422,7 +417,7 @@ test.describe('without the brew time parameter', () => {
     await expect(maximize).toBeVisible();
 
     await maximize.click();
-    const close = page.getByRole('button', { name: 'Close flow graph' });
+    const close = page.getByRole('button', { name: 'Back to the brew' });
     await expect(close).toBeVisible();
     // The page behind the maximized graph is hidden, so this is its button.
     await expect(startButton).toBeVisible();
@@ -438,15 +433,15 @@ test.describe('without the brew time parameter', () => {
     await openAddBrew(page);
     await page.getByRole('button', { name: 'Maximize flow graph' }).click();
     const graph = maximizedGraph(page);
-    await expect(graph.weight).toHaveText('? g');
-    await expect(graph.temperature).toHaveText('? °C');
+    await expect(graph.weight).toHaveText('–');
+    await expect(graph.temperature).toHaveText('–');
     await expect(
       page.getByRole('button', { name: 'Start listening to scale' }),
     ).toHaveCount(0);
     await tick(page, 10);
-    await expect(graph.weight).toHaveText('? g');
-    await expect(graph.temperature).toHaveText('? °C');
-    await page.getByRole('button', { name: 'Close flow graph' }).click();
+    await expect(graph.weight).toHaveText('–');
+    await expect(graph.temperature).toHaveText('–');
+    await page.getByRole('button', { name: 'Back to the brew' }).click();
     await expect(graph.view).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Download flow profile' }),

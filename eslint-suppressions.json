@@ -146,7 +146,7 @@
   },
   "e2e/brew-timer.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 4
     }
   },
   "e2e/brews-with-missing-references.spec.ts": {
@@ -908,13 +908,13 @@
   },
   "src/app/brew/brew-flow/brew-flow.component.ts": {
     "@angular-eslint/prefer-signals": {
-      "count": 21
+      "count": 10
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 11
+      "count": 7
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     },
     "no-empty": {
       "count": 2
@@ -2278,7 +2278,7 @@
       "count": 18
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 47
+      "count": 42
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
@@ -2381,13 +2381,13 @@
       "count": 16
     },
     "@typescript-eslint/consistent-generic-constructors": {
-      "count": 5
+      "count": 4
     },
     "@typescript-eslint/no-empty-function": {
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 6
+      "count": 5
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 14

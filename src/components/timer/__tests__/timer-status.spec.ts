@@ -1,3 +1,5 @@
+import moment from 'moment';
+
 import { ITimer } from '../../../interfaces/timer/iTimer';
 import {
   NEW_TIMER_STATUS,
@@ -71,20 +73,42 @@ describe('timerDisplayFormat', () => {
     brew_milliseconds_leading_digits: digits,
   });
 
+  const shown = (seconds: number, milliseconds = 0) => {
+    const time = moment()
+      .startOf('day')
+      .add(seconds, 'seconds')
+      .add(milliseconds, 'milliseconds');
+    return (format: string) => time.format(format);
+  };
+
+  it('shows the minutes without a leading zero', () => {
+    const format = (seconds: number) =>
+      shown(seconds)(timerDisplayFormat(seconds >= 3600, undefined));
+    expect(format(0)).toBe('0:00');
+    expect(format(25)).toBe('0:25');
+    expect(format(625)).toBe('10:25');
+    expect(format(3599)).toBe('59:59');
+    expect(format(3605)).toBe('1:00:05');
+    expect(format(36000 + 125)).toBe('10:02:05');
+    expect(shown(25, 340)(timerDisplayFormat(false, withMilliseconds(2)))).toBe(
+      '0:25.34',
+    );
+  });
+
   it('shows minutes and seconds, and hours from one hour on', () => {
-    expect(timerDisplayFormat(false, undefined)).toBe('mm:ss');
+    expect(timerDisplayFormat(false, undefined)).toBe('m:ss');
     expect(timerDisplayFormat(true, undefined)).toBe('H:mm:ss');
     expect(
       timerDisplayFormat(false, {
         brew_milliseconds: false,
         brew_milliseconds_leading_digits: 3,
       }),
-    ).toBe('mm:ss');
+    ).toBe('m:ss');
   });
 
   it('adds the chosen number of millisecond digits', () => {
-    expect(timerDisplayFormat(false, withMilliseconds(3))).toBe('mm:ss.SSS');
-    expect(timerDisplayFormat(false, withMilliseconds(2))).toBe('mm:ss.SS');
+    expect(timerDisplayFormat(false, withMilliseconds(3))).toBe('m:ss.SSS');
+    expect(timerDisplayFormat(false, withMilliseconds(2))).toBe('m:ss.SS');
     expect(timerDisplayFormat(true, withMilliseconds(1))).toBe('H:mm:ss.S');
   });
 });
