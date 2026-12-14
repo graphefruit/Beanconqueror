@@ -4,7 +4,7 @@ import { Settings } from '../../classes/settings/settings';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { DeepReadonly } from '../core/read-only';
+import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { activeId, deviceTitle, knownOfKind } from './known-device-rules';
 import {
   readSetups,
@@ -210,10 +210,6 @@ export interface DeviceReset {
   readonly changed: number;
 }
 
-function copy<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
 /** Resetting the device settings of a kind, and taking it back. */
 export function deviceReset(
   settings: DeepReadonly<ISettings>,
@@ -224,8 +220,8 @@ export function deviceReset(
   const undo: Record<string, unknown> = {};
   let changed = 0;
   for (const field of DEVICE_RESET_FIELDS[kind]) {
-    reset[field] = copy(defaults[field]);
-    undo[field] = copy(settings[field]);
+    reset[field] = jsonCopy(defaults[field]);
+    undo[field] = jsonCopy(settings[field]);
     if (JSON.stringify(settings[field]) !== JSON.stringify(defaults[field])) {
       changed++;
     }
@@ -237,7 +233,7 @@ export function deviceReset(
       : undefined;
   if (setups) {
     reset.scale_setups = setups.setups;
-    undo.scale_setups = copy(settings.scale_setups);
+    undo.scale_setups = jsonCopy(settings.scale_setups);
     changed += setups.changed;
   }
   return {

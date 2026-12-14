@@ -5,7 +5,7 @@ import { Move2Params } from '../../classes/preparationDevice/move2/move2Device';
 import { SanremoYOUParams } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaParams } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
-import { DeepReadonly } from '../core/read-only';
+import { DeepReadonly, jsonCopy } from '../core/read-only';
 
 /** Rules about the device connected to a preparation method, as pure functions. */
 
@@ -64,9 +64,7 @@ function unset(value: unknown): boolean {
 export function completedConnection(
   device: DeepReadonly<IConnectedPreparationDevice>,
 ): IConnectedPreparationDevice {
-  const copy = JSON.parse(
-    JSON.stringify(device),
-  ) as IConnectedPreparationDevice;
+  const copy = jsonCopy(device as IConnectedPreparationDevice);
   const params = (copy.customParams ?? {}) as Params;
   copy.customParams = params;
   if (copy.url) {
@@ -116,11 +114,9 @@ export function revertedConnection(
   before: Connection,
   after: Connection,
 ): (device: Connection) => IConnectedPreparationDevice {
-  const copy = <V>(value: V): V =>
-    value === undefined ? value : (JSON.parse(JSON.stringify(value)) as V);
   // Taken now: the devices may be changed after this.
-  const { customParams: wasParams, ...was } = copy(before) as Params;
-  const { customParams: nowParams, ...now } = copy(after) as Params;
+  const { customParams: wasParams, ...was } = jsonCopy(before) as Params;
+  const { customParams: nowParams, ...now } = jsonCopy(after) as Params;
   const revert = (target: Params, from: unknown, to: unknown): void => {
     const old = (from ?? {}) as Params;
     const changed = (to ?? {}) as Params;
@@ -129,14 +125,14 @@ export function revertedConnection(
         continue;
       }
       if (key in old) {
-        target[key] = copy(old[key]);
+        target[key] = jsonCopy(old[key]);
       } else {
         delete target[key];
       }
     }
   };
   return (device) => {
-    const reverted = copy(device) as unknown as Params;
+    const reverted = jsonCopy(device) as unknown as Params;
     const params = { ...((reverted.customParams ?? {}) as Params) };
     revert(reverted, was, now);
     revert(params, wasParams, nowParams);

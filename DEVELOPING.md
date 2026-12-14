@@ -1023,6 +1023,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Search by name (case, accents, "ae" for "ä")               | `nameMatches()`, `nameMatching()`          | `src/stores/core/name-match.ts`, `archive-list.ts`       |
 | Open / archive list with archive row                       | `archiveListRows()`, `ListShow`, `ListRow` | `src/stores/core/archive-list.ts`                        |
 | Store for a collection                                     | `CollectionStore`                          | `src/stores/core/collection-store.ts`                    |
+| Copy JSON data so nothing is shared                        | `jsonCopy()`                               | `src/stores/core/read-only.ts`                           |
+| Writes one after the other, held while an import reloads   | `writesInTurn()`                           | `src/stores/core/store-hub.ts`                           |
 | Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                        |
 | Read a stored entry into its model (legacy null, numbers)  | `storedFields()`                           | `src/classes/storedFields.ts`                            |
 | Equipment list page (grinders, water, vessels)             | `EquipmentListPage`                        | `src/app/equipment/equipment-list-page.ts`               |
