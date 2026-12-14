@@ -1,0 +1,138 @@
+import { expect, test } from './fixtures';
+import { BEANS, ROASTER_NORTH } from './support/bean-data';
+import {
+  beanCard,
+  beanCardHead,
+  openBeansTab,
+  startWithBeans,
+} from './support/beans';
+import {
+  brewCard,
+  brewCardHead,
+  brewCardLabels,
+  startWithBrews,
+} from './support/brew-list';
+import { viewButton, viewChoice, viewSheet } from './support/card-level';
+import { cardSubline } from './support/list-cards';
+import { openTab } from './support/navigation';
+
+/*
+ * The sheet "View" of the brew and the bean list: three views of the cards,
+ * chosen per list and kept on this device, and a row to edit them.
+ */
+
+test.use({ viewport: { width: 390, height: 2000 } });
+
+test('the brew list shows the values of the chosen view and keeps it after a reload', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  const button = viewButton(page);
+  await expect(button).toHaveAccessibleName('View: Standard');
+  const card = brewCard(page, 'favourite');
+  await expect(card).toBeVisible();
+  const standard = await brewCardLabels(card);
+  expect(standard[0]).toBe('Rating');
+  expect(standard.length).toBeGreaterThan(2);
+
+  await button.click();
+  await expect(viewChoice(page, 'Standard')).toBeChecked();
+  await expect(viewChoice(page, 'Compact')).toHaveAccessibleName(
+    /^Compact Header and Rating/,
+  );
+  await viewChoice(page, 'Compact').click();
+  await expect(viewSheet(page)).toBeHidden();
+  await expect(button).toHaveAccessibleName('View: Compact');
+  await expect(button).toBeFocused();
+
+  // Compact: the head and one line; opened, the rest of standard.
+  await expect.poll(() => brewCardLabels(card)).toEqual(['Rating']);
+  await brewCardHead(card).click();
+  await expect
+    .poll(async () => (await brewCardLabels(card, true)).length)
+    .toBeGreaterThan(0);
+  const opened = await brewCardLabels(card, true);
+  expect(opened.every((label) => standard.includes(label))).toBe(true);
+
+  await viewButton(page).click();
+  await viewChoice(page, 'Detailed').click();
+  await expect
+    .poll(async () => (await brewCardLabels(card)).length)
+    .toBeGreaterThanOrEqual(standard.length);
+
+  await page.reload();
+  await openTab(page, 'Brews');
+  await expect(viewButton(page)).toHaveAccessibleName('View: Detailed');
+});
+
+test('the sheet is used with the keyboard: arrows move, Enter chooses, Escape keeps the view', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  const button = viewButton(page);
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await viewChoice(page, 'Standard').focus();
+
+  // The arrows only move the choice; the sheet stays open.
+  await page.keyboard.press('ArrowDown');
+  await expect(viewSheet(page)).toBeVisible();
+  await expect(viewChoice(page, 'Detailed')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(viewSheet(page)).toBeHidden();
+  await expect(button).toHaveAccessibleName('View: Detailed');
+  await expect(button).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(viewSheet(page)).toBeVisible();
+  await viewChoice(page, 'Detailed').focus();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Escape');
+  await expect(viewSheet(page)).toBeHidden();
+  await expect(button).toHaveAccessibleName('View: Detailed');
+  await expect(button).toBeFocused();
+});
+
+test('"Edit views" of the brew list opens the fields of the template', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  await viewButton(page).click();
+  await viewSheet(page)
+    .getByRole('button', { name: /^Edit views/ })
+    .click();
+  await expect(
+    page
+      .getByRole('heading', { level: 1, name: 'Template' })
+      .filter({ visible: true }),
+  ).toBeVisible();
+});
+
+test('the bean list shows the name and the age in compact, and leads to the bean card from "Edit views"', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  const card = beanCard(page, BEANS.alpha);
+  expect(await cardSubline(card)).toContain(ROASTER_NORTH);
+
+  await viewButton(page).click();
+  await viewChoice(page, 'Compact').click();
+  await expect(viewButton(page)).toHaveAccessibleName('View: Compact');
+  await expect.poll(() => cardSubline(card)).toEqual([]);
+  await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
+    /Bean age 10 Days$/,
+  );
+
+  await page.reload();
+  await openBeansTab(page);
+  await expect(viewButton(page)).toHaveAccessibleName('View: Compact');
+  await viewButton(page).click();
+  await viewSheet(page)
+    .getByRole('button', { name: /^Edit views/ })
+    .click();
+  await expect(
+    page
+      .getByRole('heading', { level: 1, name: 'On the card' })
+      .filter({ visible: true }),
+  ).toBeVisible();
+});

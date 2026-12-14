@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { ModalController, Platform } from '@ionic/angular';
 
@@ -433,6 +433,68 @@ describe('BeansPage', () => {
     });
     await page().emptyAction();
     expect(helper.addBean.calls.count()).toBe(1);
+  });
+
+  describe('the button "View"', () => {
+    afterEach(() => localStorage.removeItem('CARD_LEVEL_BEANS'));
+
+    function answer(result: { data?: string; role: string }): {
+      props: Record<string, unknown>;
+    } {
+      const opened = { props: {} as Record<string, unknown> };
+      Object.assign(TestBed.inject(ModalController), {
+        create: (options: { componentProps: Record<string, unknown> }) => {
+          opened.props = options.componentProps;
+          return Promise.resolve({
+            present: () => Promise.resolve(),
+            onWillDismiss: () => Promise.resolve(result),
+          });
+        },
+      });
+      return opened;
+    }
+
+    it('offers the three views and keeps the chosen one', async () => {
+      const opened = answer({ data: 'detailed', role: 'choose' });
+      fixture.detectChanges();
+      const button = (fixture.nativeElement as HTMLElement).querySelector(
+        'ion-button.card-level',
+      );
+      expect(button?.getAttribute('aria-label')).toBe('CARD_LEVEL_BUTTON');
+
+      (button as HTMLElement).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(
+        (opened.props['options'] as { value: string }[]).map(
+          (option) => option.value,
+        ),
+      ).toEqual(['compact', 'standard', 'detailed']);
+      expect(page().cardLevel.level()).toBe('detailed');
+      expect(announce).toHaveBeenCalledWith(
+        'CARD_LEVEL_BUTTON',
+        'polite',
+        'card-level',
+      );
+    });
+
+    it('leads to Beans › On the card from "Edit views"', async () => {
+      answer({ role: 'link' });
+      const navigate = spyOn(
+        TestBed.inject(Router),
+        'navigateByUrl',
+      ).and.resolveTo(true);
+      fixture.detectChanges();
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLElement>('ion-button.card-level')
+        .click();
+      await fixture.whenStable();
+
+      expect(navigate).toHaveBeenCalledOnceWith(
+        '/home/profile/fields/beans/card',
+      );
+    });
   });
 
   it('opens one card at a time', () => {

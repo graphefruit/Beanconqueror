@@ -9,7 +9,6 @@ import {
 import {
   BREW_CARD_LABELS,
   BrewCardField,
-  brewCardFields,
   brewCardLabel,
   brewCardNoteShown,
   brewCardParams,
@@ -18,6 +17,7 @@ import {
   brewCardSource,
   brewLevelFields,
   brewWhen,
+  CardParam,
 } from '../brew-card-rules';
 import { BREW_ORDER_FIELDS } from '../brew-field-order-rules';
 
@@ -34,6 +34,32 @@ const formWithout = (...off: string[]) => ({
     BREW_ORDER_FIELDS.map((key) => [key, !off.includes(key)]),
   ),
 });
+
+/**
+ * Standard as the card showed it before the views: the switches `visible`
+ * of the sets `inForm`, no values of detailed below.
+ */
+function brewCardFields(
+  visible: (param: CardParam) => boolean,
+  has: (field: BrewCardField) => boolean,
+  inForm: { manage_parameters: object },
+  espresso: boolean,
+): { short: BrewCardField[]; more: BrewCardField[] } {
+  const switches = new Proxy(
+    {},
+    { get: (_, param) => visible(param as CardParam) },
+  );
+  return brewLevelFields(
+    {
+      ...inForm,
+      visible_list_view_parameters: switches,
+      card_view: { detailed: [] },
+    },
+    'standard',
+    has,
+    espresso,
+  );
+}
 
 describe('brew-card-rules', () => {
   it('shows the first six chosen values closed and four more open, in the order of the card', () => {

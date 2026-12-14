@@ -4,7 +4,6 @@ import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
   bagFrozenDate,
-  beanCardKeys,
   beanCardValue,
   beanLevelKeys,
   beanRemaining,
@@ -175,13 +174,24 @@ describe('bean-card-rules', () => {
     });
   });
 
-  describe('beanCardKeys', () => {
+  describe('beanLevelKeys', () => {
     function chosen(keys: readonly BeanCardKey[]): IBeanParameter {
       const set = new BeanListViewParameter();
       for (const key of BEAN_CARD_KEYS) {
         set[key] = keys.includes(key);
       }
       return set;
+    }
+    /** Closed in standard, as the card showed it before the views. */
+    function beanCardKeys(visible: IBeanParameter, bean: Bean): BeanCardKey[] {
+      return beanLevelKeys(
+        {
+          bean_visible_list_view_parameters: visible,
+          bean_manage_parameters: chosen([]),
+        },
+        bean,
+        'standard',
+      ).short;
     }
     function filled(): Bean {
       const bean = new Bean();

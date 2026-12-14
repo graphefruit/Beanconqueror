@@ -211,27 +211,6 @@ export interface BrewCardSets {
   readonly card_view?: DeepReadonly<ICardView>;
 }
 
-function brewSource(
-  visible: (param: CardParam) => boolean,
-  view: DeepReadonly<ICardView> | undefined,
-  sets: Pick<BrewFieldSets, 'manage_parameters'>,
-  espresso: boolean,
-): CardLevelSource<CardParam> {
-  return {
-    keys: allParams(espresso),
-    placed: [],
-    standard: visible,
-    view,
-    compactDefault: 'rating',
-    // The form decides what detailed shows; out of it nothing is shown.
-    detailedDefault: () => true,
-    inForm: (param) => {
-      const field = fieldOf(param, espresso);
-      return field !== undefined && inForm(field, sets, espresso);
-    },
-  };
-}
-
 /**
  * What the views of a brew card are worked out from: the card switches are
  * standard, `card_view` the rest. A value whose field is out of the form
@@ -241,12 +220,20 @@ export function brewCardSource(
   sets: BrewCardSets,
   espresso: boolean,
 ): CardLevelSource<CardParam> {
-  return brewSource(
-    (param) => switchedOn(sets.visible_list_view_parameters ?? {}, param),
-    sets.card_view,
-    sets,
-    espresso,
-  );
+  return {
+    keys: allParams(espresso),
+    placed: [],
+    standard: (param) =>
+      switchedOn(sets.visible_list_view_parameters ?? {}, param),
+    view: sets.card_view,
+    compactDefault: 'rating',
+    // The form decides what detailed shows; out of it nothing is shown.
+    detailedDefault: () => true,
+    inForm: (param) => {
+      const field = fieldOf(param, espresso);
+      return field !== undefined && inForm(field, sets, espresso);
+    },
+  };
 }
 
 /**
@@ -321,23 +308,6 @@ export function brewLevelFields(
     sets,
     espresso,
   );
-}
-
-/**
- * The values of a brew in the standard view as the card shows it until the
- * views can be chosen: those the user chose for the card (`visible`, of the
- * method or of the settings, at most `CARD_FIELD_MAX`), the first six
- * closed, the next four open, for choices stored before the limit.
- */
-export function brewCardFields(
-  visible: (param: CardParam) => boolean,
-  has: (field: BrewCardField) => boolean,
-  sets: Pick<BrewFieldSets, 'manage_parameters'>,
-  espresso: boolean,
-): { short: BrewCardField[]; more: BrewCardField[] } {
-  // No detailed view yet: an open card adds nothing beyond standard.
-  const source = brewSource(visible, { detailed: [] }, sets, espresso);
-  return levelFields(source, 'standard', has, sets, espresso);
 }
 
 /** A change of the views as the sets of a method or of the template store it. */

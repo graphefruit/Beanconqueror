@@ -48,6 +48,15 @@ export function radioChosenByKey(
 /** Role the sheet closes with when a value was chosen. */
 export const CHOSEN_ROLE = 'choose';
 
+/** Role the sheet closes with when its link row was tapped. */
+export const LINK_ROLE = 'link';
+
+/** A row below the values that leads elsewhere; text keys or text. */
+export interface ChoiceLink {
+  readonly label: string;
+  readonly hint?: string;
+}
+
 /**
  * Opens a sheet that closes with `CHOSEN_ROLE`: as high as its content on a
  * phone, a centred dialog on a tablet. `label` names the dialog when its
@@ -112,6 +121,23 @@ export async function openChosen<T>(
           }
         </ion-radio-group>
       </ion-list>
+      @if (link(); as link) {
+        <ion-list class="bq-rows" inset>
+          <ion-item
+            button
+            detail
+            lines="none"
+            (click)="close($event.target, undefined, linkRole)"
+          >
+            <span>
+              <span class="label">{{ link.label | translate }}</span>
+              @if (link.hint) {
+                <span class="hint">{{ link.hint | translate }}</span>
+              }
+            </span>
+          </ion-item>
+        </ion-list>
+      }
     </ion-content>
   `,
   styles: `
@@ -137,6 +163,10 @@ export class ChoiceSheetComponent<T> {
   public readonly options = input.required<readonly ChoiceOption<T>[]>();
   /** The chosen value. */
   public readonly value = input<T>();
+  /** A row below the values that closes the sheet with `LINK_ROLE`. */
+  public readonly link = input<ChoiceLink>();
+
+  protected readonly linkRole = LINK_ROLE;
 
   protected choose(event: RadioGroupCustomEvent<T>): void {
     if (chosenByPointer(event)) {

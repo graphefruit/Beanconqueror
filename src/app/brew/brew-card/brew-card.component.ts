@@ -29,12 +29,12 @@ import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBar } from '../../../stores/brews/brew-action-rules';
 import {
   BrewCardField,
-  brewCardFields,
   brewCardLabel,
   brewCardNoteShown,
-  CardParam,
+  brewLevelFields,
 } from '../../../stores/brews/brew-card-rules';
 import { brewFieldVisible } from '../../../stores/brews/brew-visibility-rules';
+import { CardLevel } from '../../../stores/core/card-level-rules';
 import { numberText } from '../../../stores/core/number-text';
 import { shownBurrName } from '../../../stores/mills/burr-rules';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
@@ -65,8 +65,9 @@ const GRAPH_HEIGHT = 120;
 
 /**
  * The card of a brew (V5 T1): the picture of its method, the beans as its
- * name, when and with what below, and at most six values; the heart in the
- * rating cell is a button of its own, away from the arrow of the head.
+ * name, when and with what below, and the values of the view chosen for the
+ * list (`level`); the heart in the rating cell is a button of its own, away
+ * from the arrow of the head.
  * Opened, up to four more values, the note and the graph follow, then
  * Edit · Repeat · "…" as the last line. A long press opens the sheet of "…".
  * The page carries out the actions.
@@ -190,6 +191,8 @@ export class BrewCardComponent {
 
   /** A new instance after every change of the brew or what it names. */
   public readonly brew = input.required<Brew>();
+  /** The view of the list: which values show closed and opened. */
+  public readonly level = input<CardLevel>('standard');
   public readonly expanded = input(false);
   public readonly menuOpen = input(false);
   public readonly toggled = output<void>();
@@ -255,27 +258,19 @@ export class BrewCardComponent {
     () => !!this.settings().best_brew && !!this.brew().best_brew,
   );
 
-  /** The fields of the form: of the method, or of the settings. */
-  private readonly form = computed(() => ({
-    manage_parameters: this.preparation().use_custom_parameters
-      ? this.preparation().manage_parameters
-      : this.settings().manage_parameters,
-  }));
+  /** The fields of the form and the views of the card: of the method, or of the settings. */
+  private readonly sets = computed(() =>
+    this.preparation().use_custom_parameters
+      ? this.preparation()
+      : this.settings(),
+  );
 
   private readonly fields = computed(() => {
     const brew = this.brew();
-    const settings = this.settings();
-    const preparation = this.preparation();
-    const visible = (param: CardParam) =>
-      brewFieldVisible(
-        settings.visible_list_view_parameters[param],
-        preparation.visible_list_view_parameters?.[param],
-        preparation.use_custom_parameters,
-      );
-    return brewCardFields(
-      visible,
+    return brewLevelFields(
+      this.sets(),
+      this.level(),
       (field) => this.textOf(brew, field) !== '',
-      this.form(),
       this.espresso(),
     );
   });
@@ -294,7 +289,7 @@ export class BrewCardComponent {
         preparation.visible_list_view_parameters?.note,
         preparation.use_custom_parameters,
       ),
-      this.form(),
+      this.sets(),
     )
       ? (this.brew().note ?? '').trim()
       : '';

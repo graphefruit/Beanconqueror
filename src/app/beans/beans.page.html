@@ -1,6 +1,7 @@
 <ion-header>
   <app-header class="bq-list-bar" singleLine title="">
     <app-header-button header-slot="end" icon="scan-outline" buttonClass="" [ariaLabel]="scanLabel() | translate" (clicked)="scan()" />
+    <app-header-button header-slot="end" icon="beanconqueror-view" buttonClass="card-level" [ariaLabel]="cardLevel.label()" (clicked)="openCardLevel($event)" />
   </app-header>
 </ion-header>
 
@@ -48,6 +49,7 @@
       <app-bean-card
         [bean]="row.bean"
         [portions]="row.portions"
+        [level]="cardLevel.level()"
         [expanded]="open() === row.key"
         [menuOpen]="menuFor() === row.bean.config.uuid"
         (toggled)="toggle(row)"

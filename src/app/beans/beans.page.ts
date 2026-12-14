@@ -28,6 +28,10 @@ import { countBy, omit } from 'lodash';
 import { errorSummary } from '../../classes/log/logSummary';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { AiImportPhotoGalleryComponent } from '../../components/ai-import-photo-gallery/ai-import-photo-gallery.component';
+import {
+  CardLevelSheet,
+  injectCardLevelSheet,
+} from '../../components/card-level-sheet/card-level-sheet';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
@@ -74,6 +78,11 @@ import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
 import {
+  BEAN_FIELD_PAGES,
+  beanCardLabel,
+  beanCardSource,
+} from '../../stores/beans/bean-field-rows-rules';
+import {
   beanFilterCount,
   beanListRows,
   BeanRow,
@@ -89,6 +98,7 @@ import {
   noBeanFilter,
 } from '../../stores/beans/bean-sheet-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
+import { CardLevel, cardLevelKeys } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { RecentSearches } from '../../stores/recent-searches';
@@ -185,6 +195,11 @@ export class BeansPage {
     viewChild<VirtualListComponent<Row>>(VirtualListComponent);
   private readonly content = viewChild(IonContent);
   public readonly rowKey = (row: Row): string => row.key;
+  /** The view of the cards, chosen in the sheet "View". */
+  public readonly cardLevel: CardLevelSheet = injectCardLevelSheet('BEANS', {
+    link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BEANS' },
+    url: `/home/profile/fields/${BEAN_FIELD_PAGES.bean_visible_list_view_parameters.path}`,
+  });
 
   public readonly query = signal('');
   /** The states ticked under "Filter"; none shows the beans in stock. */
@@ -666,6 +681,19 @@ export class BeansPage {
       () =>
         this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
       { injector: this.injector },
+    );
+  }
+
+  /** The sheet "View", which names the values of each view. */
+  public async openCardLevel(event: Event): Promise<void> {
+    const button = (event.target as HTMLElement).closest('ion-button');
+    const source = beanCardSource(this.settings());
+    await this.cardLevel.open(
+      (level: CardLevel) =>
+        cardLevelKeys(source, level, () => true).short.map((key) =>
+          this.t(beanCardLabel(key)),
+        ),
+      button,
     );
   }
 

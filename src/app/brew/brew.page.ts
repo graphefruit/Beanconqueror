@@ -20,6 +20,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { storedOrReported } from '../../classes/storedOrReported';
+import {
+  CardLevelSheet,
+  injectCardLevelSheet,
+} from '../../components/card-level-sheet/card-level-sheet';
+import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
   AddButtonComponent,
@@ -60,6 +65,10 @@ import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIToast } from '../../services/uiToast';
 import { BeanStore } from '../../stores/beans/bean.store';
 import {
+  brewCardLabel,
+  brewLevelFields,
+} from '../../stores/brews/brew-card-rules';
+import {
   BrewListRow,
   BrewSegment,
   filterAndSort,
@@ -84,6 +93,7 @@ import {
   SearchFacet,
   searchSuggestions,
 } from '../../stores/brews/brew-search-rules';
+import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { MillStore } from '../../stores/mills/mill.store';
@@ -98,6 +108,12 @@ import { BrewMenu } from './brew-menu';
 
 type Row = ListRow<BrewListRow>;
 type BrewState = (typeof BREW_STATES)[number];
+
+/**
+ * Where "Edit views" leads: the fields of the template, until the views have
+ * a page of their own.
+ */
+export const BREW_VIEWS_URL = '/home/profile/fields/template';
 
 /** The count of a narrowed list is said once typing pauses. */
 const STATUS_PAUSE_MS = 600;
@@ -187,6 +203,7 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
   imports: [
     TranslatePipe,
     HeaderComponent,
+    HeaderButtonComponent,
     ListHeadComponent,
     FilterLineComponent,
     EmptyStateComponent,
@@ -229,6 +246,11 @@ export class BrewPage {
   private readonly content = viewChild(IonContent);
   public readonly rowKey = (row: Row): string => row.key;
   public readonly shownWith = brewCardsShownWith();
+  /** The view of the cards, chosen in the sheet "View". */
+  public readonly cardLevel: CardLevelSheet = injectCardLevelSheet('BREWS', {
+    link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BREWS' },
+    url: BREW_VIEWS_URL,
+  });
 
   public readonly query = signal('');
   /** A search through 30,000 brews takes about 160 ms: not on every keystroke. */
@@ -564,6 +586,21 @@ export class BrewPage {
     event.preventDefault();
     event.stopPropagation();
     await this.uiBrewHelper.longPressAddBrew();
+  }
+
+  /**
+   * The sheet "View", which names the values of the template in each view;
+   * ratio and yield take no place, so they are not counted.
+   */
+  public async openCardLevel(event: Event): Promise<void> {
+    const button = (event.target as HTMLElement).closest('ion-button');
+    await this.cardLevel.open(
+      (level: CardLevel) =>
+        brewLevelFields(this.settings(), level, () => true, false)
+          .short.filter((field) => field !== 'ratio' && field !== 'ey')
+          .map((field) => this.t(brewCardLabel(field, false))),
+      button,
+    );
   }
 
   public toggle(key: string): void {
