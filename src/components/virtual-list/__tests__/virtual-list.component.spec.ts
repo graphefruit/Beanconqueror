@@ -376,6 +376,21 @@ describe('VirtualListComponent', () => {
     expect(scroller().scrollHeight).toBeLessThan(100 * 100);
   });
 
+  it('keeps the row at the top in place when it measures the rows again', async () => {
+    await scrollTo(3020);
+    const anchor = host.list().anchor();
+    const before = top(String(anchor?.key));
+
+    // Every row gets lower, as the cards of a smaller view.
+    host.items.set(items(100, 40));
+    host.estimate.set(40);
+    host.list().measure();
+    await settle();
+
+    expect(host.list().anchor()?.key).toBe(anchor?.key);
+    expect(top(String(anchor?.key))).toBe(before);
+  });
+
   it('keeps the heights of other items when the estimate changes', async () => {
     host.items.set(items(100, 150));
     await settle();

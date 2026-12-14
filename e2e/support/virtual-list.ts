@@ -37,6 +37,20 @@ export async function scrollToEnd(list: Locator): Promise<void> {
   }).toPass();
 }
 
+/** Scrolls a list (`VIRTUAL_LIST`) back to its top, by its `ion-content`. */
+export async function scrollToTop(list: Locator): Promise<void> {
+  await list.evaluate((element) => {
+    const scroller = element
+      .closest('ion-content')
+      ?.shadowRoot?.querySelector<HTMLElement>('.inner-scroll');
+    if (!scroller) {
+      throw new Error('The list is not inside an ion-content');
+    }
+    scroller.scrollTop = 0;
+    scroller.dispatchEvent(new Event('scroll'));
+  });
+}
+
 /**
  * Whether a tap on the element reaches it, and not something lying over it: tested in its
  * middle and just inside the middle of its top and bottom edge, as the add button comes in

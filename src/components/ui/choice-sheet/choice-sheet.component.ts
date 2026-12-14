@@ -48,6 +48,15 @@ export function radioChosenByKey(
 /** Role the sheet closes with when a value was chosen. */
 export const CHOSEN_ROLE = 'choose';
 
+/** Role the sheet closes with when its link row was tapped. */
+export const LINK_ROLE = 'link';
+
+/** A row below the values that leads elsewhere; text keys or text. */
+export interface ChoiceLink {
+  readonly label: string;
+  readonly hint?: string;
+}
+
 /**
  * Opens a sheet that closes with `CHOSEN_ROLE`: as high as its content on a
  * phone, a centred dialog on a tablet. `label` names the dialog when its
@@ -97,12 +106,17 @@ export async function openChosen<T>(
       <ion-list class="bq-rows" inset>
         <ion-radio-group
           [value]="value()"
+          [attr.aria-label]="title()"
           (ionChange)="choose($event)"
           (keydown)="chooseByKey($event)"
         >
           @for (option of options(); track $index) {
-            <ion-item>
-              <ion-radio [value]="option.value" justify="space-between">
+            <ion-item lines="none">
+              <ion-radio
+                [value]="option.value"
+                justify="start"
+                labelPlacement="end"
+              >
                 <span class="label">{{ option.label | translate }}</span>
                 @if (option.hint) {
                   <span class="hint">{{ option.hint | translate }}</span>
@@ -112,10 +126,61 @@ export async function openChosen<T>(
           }
         </ion-radio-group>
       </ion-list>
+      @if (link(); as link) {
+        @let label = link.label | translate;
+        @let hint = link.hint ? (link.hint | translate) : '';
+        <ion-list class="bq-rows link" inset>
+          <ion-item
+            button
+            detail
+            lines="none"
+            [attr.aria-label]="hint ? label + ', ' + hint : label"
+            (click)="close($event.target, undefined, linkRole)"
+          >
+            <span aria-hidden="true">
+              <span class="label">{{ label }}</span>
+              @if (hint) {
+                <span class="hint">{{ hint }}</span>
+              }
+            </span>
+          </ion-item>
+        </ion-list>
+      }
     </ion-content>
   `,
   styles: `
+    /* Room at the end of the sheet, above the home bar. */
+    ion-content {
+      --padding-bottom: calc(
+        var(--bq-space-4) + env(safe-area-inset-bottom, 0px)
+      );
+    }
+
+    /* A sheet keeps its rows 12 below its head, a page 16. */
+    ion-content > ion-list.bq-rows:first-child {
+      margin-top: var(--bq-space-3);
+    }
+
+    /*
+     * A row of a choice: the circle first, 12 before the name, the name 17,
+     * a line across the card between rows, 4 above and below the text. Ionic
+     * adds the padding to the least height: 40 and 8 make the 48 of a row
+     * of one line.
+     */
+    ion-list.bq-rows ion-item {
+      --min-height: calc(48px - 2 * var(--bq-space-1));
+      --padding-top: var(--bq-space-1);
+      --padding-bottom: var(--bq-space-1);
+    }
+
+    ion-item + ion-item {
+      border-top: 1px solid var(--bq-border-subtle);
+    }
+
+    /* Ionic's label keeps 10 above and below and 16 off the circle. */
     ion-radio::part(label) {
+      margin-block: 0;
+      margin-inline-start: var(--bq-space-3);
       white-space: normal;
     }
 
@@ -124,10 +189,28 @@ export async function openChosen<T>(
       display: block;
     }
 
+    /* 17 as the names of the sheet rows of the concept; the scale has no step for it. */
+    .label {
+      font-size: 1.0625rem;
+      line-height: var(--bq-leading-caption);
+    }
+
     .hint {
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
+    }
+
+    /*
+     * The row that leads elsewhere: 8 above and below its two lines, 62 in
+     * all as the navigation row of the concept, so the name and the line
+     * below it sit as on the other rows. Ionic adds the padding to the
+     * least height.
+     */
+    ion-list.bq-rows.link ion-item {
+      --min-height: calc(62px - 2 * var(--bq-space-2));
+      --padding-top: var(--bq-space-2);
+      --padding-bottom: var(--bq-space-2);
     }
   `,
 })
@@ -137,6 +220,10 @@ export class ChoiceSheetComponent<T> {
   public readonly options = input.required<readonly ChoiceOption<T>[]>();
   /** The chosen value. */
   public readonly value = input<T>();
+  /** A row below the values that closes the sheet with `LINK_ROLE`. */
+  public readonly link = input<ChoiceLink>();
+
+  protected readonly linkRole = LINK_ROLE;
 
   protected choose(event: RadioGroupCustomEvent<T>): void {
     if (chosenByPointer(event)) {

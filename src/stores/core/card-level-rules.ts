@@ -1,4 +1,5 @@
 import {
+  CARD_GROUP_NAMES,
   CARD_GROUPS,
   CARD_LEVELS,
   CardGroup,
@@ -8,7 +9,9 @@ import {
   CardLevelSection,
 } from '../../interfaces/parameter/iCardLevel';
 import { ICardView } from '../../interfaces/parameter/iCardView';
+import { TranslatedText } from '../delete-rules';
 import { CARD_FIELD_MAX } from './card-field-rules';
+import { countKey } from './count-key';
 import { DeepReadonly } from './read-only';
 
 /**
@@ -357,11 +360,43 @@ export function changedPart<N extends string, T extends object>(
     : {};
 }
 
-const LEVELS: readonly string[] = CARD_LEVELS;
+/** The name of each view. */
+export const CARD_LEVEL_NAMES: Readonly<Record<CardLevel, string>> =
+  CARD_GROUP_NAMES;
 
 /** The view chosen on this device as stored; standard without one. */
 export function cardLevelOf(stored: string | null): CardLevel {
-  return stored !== null && LEVELS.includes(stored)
-    ? (stored as CardLevel)
-    : 'standard';
+  return CARD_LEVELS.find((level) => level === stored) ?? 'standard';
+}
+
+/** Standard names this many of its values, then "…". */
+const HINT_NAMED = 3;
+
+/**
+ * The line under a view in the sheet "View": what a card shows in it, from
+ * the `names` of its values in the order of the card.
+ */
+export function cardLevelHint(
+  level: CardLevel,
+  names: readonly string[],
+  language: string,
+): TranslatedText {
+  const count = names.length;
+  if (level === 'compact') {
+    return count > 0
+      ? { key: 'CARD_LEVEL_COMPACT_HINT', params: { values: names.join(', ') } }
+      : { key: 'CARD_LEVEL_COMPACT_HINT_HEAD', params: {} };
+  }
+  if (level === 'standard') {
+    const named = names.slice(0, HINT_NAMED).join(', ');
+    const text = countKey('CARD_LEVEL_STANDARD_HINT', count, language);
+    return {
+      key: text.key,
+      params: {
+        ...text.params,
+        values: count > HINT_NAMED ? `${named} …` : named,
+      },
+    };
+  }
+  return countKey('CARD_LEVEL_DETAILED_HINT', count, language);
 }

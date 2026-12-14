@@ -20,6 +20,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import {
+  CARD_GROUP_NAMES,
   CardGroup,
   CardLevel,
   cardLevelBelow,
@@ -41,12 +42,7 @@ export interface CardLevelMove<K extends string> {
 }
 
 /** The title of each group. */
-export const CARD_GROUP_TITLES: Readonly<Record<CardGroup, string>> = {
-  compact: 'CARD_LEVEL_COMPACT',
-  standard: 'CARD_LEVEL_STANDARD',
-  detailed: 'CARD_LEVEL_DETAILED',
-  none: 'CARD_LEVEL_NONE',
-};
+export const CARD_GROUP_TITLES = CARD_GROUP_NAMES;
 
 /** Where a value of each group shows, as its sheet offers it. */
 export const CARD_GROUP_CHOICES: Readonly<Record<CardGroup, string>> = {

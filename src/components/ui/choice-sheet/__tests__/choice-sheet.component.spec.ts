@@ -8,6 +8,7 @@ import {
   ChoiceOption,
   ChoiceSheetComponent,
   CHOSEN_ROLE,
+  LINK_ROLE,
 } from '../choice-sheet.component';
 
 const OPTIONS: readonly ChoiceOption<string>[] = [
@@ -116,6 +117,27 @@ describe('ChoiceSheetComponent', () => {
     (close as HTMLElement).click();
 
     expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+  });
+
+  it('shows no row below the values without a link', () => {
+    expect(element().querySelectorAll('ion-list').length).toBe(1);
+  });
+
+  it('closes with the link role from the row below the values', () => {
+    fixture.componentRef.setInput('link', {
+      label: 'LIGHT_KEY',
+      hint: 'HINT_KEY',
+    });
+    fixture.detectChanges();
+    const row = element()
+      .querySelectorAll('ion-list')[1]
+      .querySelector('ion-item');
+    expect(
+      [...row.querySelectorAll('.label, .hint')].map((one) => one.textContent),
+    ).toEqual(['Light', 'Easy on the eyes']);
+    (row as HTMLElement).click();
+
+    expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, LINK_ROLE);
   });
 });
 

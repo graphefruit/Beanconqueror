@@ -4,9 +4,9 @@ import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
   bagFrozenDate,
-  beanCardKeys,
   beanCardValue,
   beanLevelKeys,
+  beanLevelLabels,
   beanRemaining,
   beanSubline,
   beanTraits,
@@ -175,13 +175,24 @@ describe('bean-card-rules', () => {
     });
   });
 
-  describe('beanCardKeys', () => {
+  describe('beanLevelKeys', () => {
     function chosen(keys: readonly BeanCardKey[]): IBeanParameter {
       const set = new BeanListViewParameter();
       for (const key of BEAN_CARD_KEYS) {
         set[key] = keys.includes(key);
       }
       return set;
+    }
+    /** Closed in standard, as the card showed it before the views. */
+    function beanCardKeys(visible: IBeanParameter, bean: Bean): BeanCardKey[] {
+      return beanLevelKeys(
+        {
+          bean_visible_list_view_parameters: visible,
+          bean_manage_parameters: chosen([]),
+        },
+        bean,
+        'standard',
+      ).short;
     }
     function filled(): Bean {
       const bean = new Bean();
@@ -266,6 +277,41 @@ describe('bean-card-rules', () => {
         'rating',
         'aromatics',
         'cost',
+      ]);
+    });
+
+    it('names the values of each view by their labels on the card', () => {
+      const settings = {
+        bean_visible_list_view_parameters: chosen([
+          'roaster',
+          'rating',
+          'roastingDate',
+        ]),
+        bean_manage_parameters: chosen(['aromatics']),
+      };
+      expect(beanLevelLabels(settings, 'compact')).toEqual([
+        'BEAN_SORT_BEAN_AGE',
+      ]);
+      expect(beanLevelLabels(settings, 'standard')).toEqual([
+        'BEAN_DATA_ROASTER',
+        'BREW_DATA_RATING',
+        'BEAN_SORT_BEAN_AGE',
+      ]);
+    });
+
+    it('shows the first six of a stored choice of more, and standard for a damaged view', () => {
+      const settings = {
+        bean_visible_list_view_parameters: new BeanListViewParameter(),
+        bean_manage_parameters: chosen([]),
+        bean_card_view: { compact: 'rating', detailed: 7, order: null },
+      } as unknown as Parameters<typeof beanLevelKeys>[0];
+      const keys = beanLevelKeys(settings, filled(), 'standard');
+      expect(keys.short).toEqual(
+        beanCardKeys(new BeanListViewParameter(), filled()),
+      );
+      expect(keys.short.length).toBe(6);
+      expect(beanLevelKeys(settings, filled(), 'compact').short).toEqual([
+        'roastingDate',
       ]);
     });
 

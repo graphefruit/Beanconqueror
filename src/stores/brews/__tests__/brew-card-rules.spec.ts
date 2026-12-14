@@ -1,5 +1,6 @@
 import moment from 'moment';
 
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import {
   cardLevelDown,
   cardLevelSections,
@@ -9,7 +10,6 @@ import {
 import {
   BREW_CARD_LABELS,
   BrewCardField,
-  brewCardFields,
   brewCardLabel,
   brewCardNoteShown,
   brewCardParamLabel,
@@ -20,7 +20,10 @@ import {
   BrewCardSets,
   brewCardSource,
   brewLevelFields,
+  brewLevelLabels,
   brewWhen,
+  CardParam,
+  templateIsEspresso,
 } from '../brew-card-rules';
 import { BREW_ORDER_FIELDS } from '../brew-field-order-rules';
 
@@ -37,6 +40,32 @@ const formWithout = (...off: string[]) => ({
     BREW_ORDER_FIELDS.map((key) => [key, !off.includes(key)]),
   ),
 });
+
+/**
+ * Standard as the card showed it before the views: the switches `visible`
+ * of the sets `inForm`, no values of detailed below.
+ */
+function brewCardFields(
+  visible: (param: CardParam) => boolean,
+  has: (field: BrewCardField) => boolean,
+  inForm: { manage_parameters: object },
+  espresso: boolean,
+): { short: BrewCardField[]; more: BrewCardField[] } {
+  const switches = new Proxy(
+    {},
+    { get: (_, param) => visible(param as CardParam) },
+  );
+  return brewLevelFields(
+    {
+      ...inForm,
+      visible_list_view_parameters: switches,
+      card_view: { detailed: [] },
+    },
+    'standard',
+    has,
+    espresso,
+  );
+}
 
 describe('brew-card-rules', () => {
   it('shows the first six chosen values closed and four more open, in the order of the card', () => {
@@ -741,5 +770,69 @@ describe('brew-card-rules', () => {
         brewWhen(at('2026-12-04T17:05:00'), 'DD.MM.YYYY', words, now),
       ).toEqual({ date: '04.12.2026', time: '17:05' });
     });
+  });
+});
+
+describe('brewLevelLabels', () => {
+  const chosen = (on: readonly string[]): BrewCardSets => ({
+    ...form,
+    visible_list_view_parameters: Object.fromEntries(
+      [...brewCardParams(false), 'brew_quantity'].map((param) => [
+        param,
+        on.includes(param),
+      ]),
+    ),
+  });
+
+  it('names the values of a view without the ratio, which takes no place', () => {
+    const sets = chosen(['rating', 'grind_weight', 'brew_quantity']);
+    expect(brewLevelFields(sets, 'standard', all, false).short).toContain(
+      'ratio',
+    );
+    expect(brewLevelLabels(sets, 'standard', false)).toEqual([
+      'BREW_DATA_RATING',
+      'BREW_CARD_GRIND_WEIGHT',
+      'BREW_DATA_BREW_QUANTITY',
+    ]);
+    expect(brewLevelLabels(sets, 'compact', false)).toEqual([
+      'BREW_DATA_RATING',
+    ]);
+  });
+
+  it('names the quantity of an espresso as its beverage', () => {
+    const sets = chosen(['grind_weight', 'brew_beverage_quantity']);
+    expect(brewLevelLabels(sets, 'standard', true)).toEqual([
+      'BREW_CARD_GRIND_WEIGHT',
+      'BREW_DATA_BREW_BEVERAGE_QUANTITY',
+    ]);
+  });
+});
+
+describe('templateIsEspresso', () => {
+  const method = (
+    style_type: PREPARATION_STYLE_TYPE,
+    values: { use_custom_parameters?: boolean; finished?: boolean } = {},
+  ) => ({ style_type, ...values });
+
+  it('serves espresso when every current method that follows it is one', () => {
+    expect(
+      templateIsEspresso([
+        method(PREPARATION_STYLE_TYPE.ESPRESSO),
+        method(PREPARATION_STYLE_TYPE.POUR_OVER, {
+          use_custom_parameters: true,
+        }),
+        method(PREPARATION_STYLE_TYPE.POUR_OVER, { finished: true }),
+      ]),
+    ).toBeTrue();
+  });
+
+  it('serves filter as soon as one other method follows it, or none does', () => {
+    expect(
+      templateIsEspresso([
+        method(PREPARATION_STYLE_TYPE.ESPRESSO),
+        method(PREPARATION_STYLE_TYPE.POUR_OVER),
+      ]),
+    ).toBeFalse();
+    expect(templateIsEspresso([])).toBeFalse();
   });
 });

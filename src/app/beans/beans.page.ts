@@ -10,6 +10,7 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -28,6 +29,10 @@ import { countBy, omit } from 'lodash';
 import { errorSummary } from '../../classes/log/logSummary';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { AiImportPhotoGalleryComponent } from '../../components/ai-import-photo-gallery/ai-import-photo-gallery.component';
+import {
+  CardLevelSheet,
+  injectCardLevelSheet,
+} from '../../components/card-level-sheet/card-level-sheet';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
@@ -73,6 +78,8 @@ import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
+import { beanLevelLabels } from '../../stores/beans/bean-card-rules';
+import { BEAN_FIELD_PAGES } from '../../stores/beans/bean-field-rows-rules';
 import {
   beanFilterCount,
   beanListRows,
@@ -89,6 +96,7 @@ import {
   noBeanFilter,
 } from '../../stores/beans/bean-sheet-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
+import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { RecentSearches } from '../../stores/recent-searches';
@@ -111,6 +119,13 @@ type Row = BeanRow<BeanEntry>;
 
 /** The count of a narrowed list is said once typing pauses. */
 const STATUS_PAUSE_MS = 600;
+
+/** The height of a closed card in each view, before it is measured. */
+const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
+  compact: 110,
+  standard: 164,
+  detailed: 220,
+};
 
 /** A bean stores the key of its roasting type ("FILTER"), not its value. */
 const ROASTING_TYPES = [
@@ -185,6 +200,15 @@ export class BeansPage {
     viewChild<VirtualListComponent<Row>>(VirtualListComponent);
   private readonly content = viewChild(IonContent);
   public readonly rowKey = (row: Row): string => row.key;
+  /** The view of the cards, chosen in the sheet "View". */
+  public readonly cardLevel: CardLevelSheet = injectCardLevelSheet('BEANS', {
+    link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BEANS' },
+    url: `/home/profile/fields/${BEAN_FIELD_PAGES.bean_visible_list_view_parameters.path}`,
+  });
+  /** The height of a card before it is measured, by the view. */
+  public readonly estimate = computed(
+    () => BEAN_CARD_ESTIMATE[this.cardLevel.level()],
+  );
 
   public readonly query = signal('');
   /** The states ticked under "Filter"; none shows the beans in stock. */
@@ -347,6 +371,16 @@ export class BeansPage {
 
   public constructor() {
     addIcons({ scanOutline });
+    // All cards change their height with another view; the first view is
+    // measured as the list renders, and a jump then would undo a restore.
+    let measuredLevel = this.cardLevel.level();
+    effect(() => {
+      const level = this.cardLevel.level();
+      if (level !== measuredLevel) {
+        measuredLevel = level;
+        untracked(() => this.list()?.measure());
+      }
+    });
     void inject(NFC_PORT)
       .state()
       .then((state) => this.nfcState.set(state));
@@ -666,6 +700,14 @@ export class BeansPage {
       () =>
         this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
       { injector: this.injector },
+    );
+  }
+
+  /** The sheet "View", which names the values of each view. */
+  public async openCardLevel(event: Event): Promise<void> {
+    await this.cardLevel.open(
+      (level: CardLevel) => beanLevelLabels(this.settings(), level),
+      event,
     );
   }
 

@@ -3,7 +3,6 @@ import currencyToSymbolMap from 'currency-symbol-map/map';
 import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
-import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import { CardLevel, cardLevelKeys } from '../core/card-level-rules';
 import { numberText } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
@@ -11,6 +10,7 @@ import { DeepReadonly } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
 import {
   BeanCardKey,
+  beanCardLabel,
   BeanCardSettings,
   beanCardSource,
 } from './bean-field-rows-rules';
@@ -239,19 +239,16 @@ export function beanLevelKeys(
 }
 
 /**
- * The values the card of `bean` shows until the views can be chosen: of
- * those chosen in `visible`, the ones it has, in the order of the card, at
- * most six. A stored choice of more stays as it is.
+ * The names (label keys) of the values a bean card shows closed in `level`
+ * when the bean has them all.
  */
-export function beanCardKeys(
-  visible: Readonly<IBeanParameter>,
-  bean: CardBean,
-): BeanCardKey[] {
-  return cardLevelKeys(
-    beanCardSource({ bean_visible_list_view_parameters: visible }),
-    'standard',
-    (key) => beanCardValue(bean, key) !== undefined,
-  ).short;
+export function beanLevelLabels(
+  settings: BeanCardSettings,
+  level: CardLevel,
+): string[] {
+  return cardLevelKeys(beanCardSource(settings), level, () => true).short.map(
+    beanCardLabel,
+  );
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   Injector,
   Signal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -20,6 +21,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Brew } from '../../classes/brew/brew';
 import { storedOrReported } from '../../classes/storedOrReported';
+import {
+  CardLevelSheet,
+  injectCardLevelSheet,
+} from '../../components/card-level-sheet/card-level-sheet';
+import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
   AddButtonComponent,
@@ -60,6 +66,10 @@ import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIToast } from '../../services/uiToast';
 import { BeanStore } from '../../stores/beans/bean.store';
 import {
+  brewLevelLabels,
+  templateIsEspresso,
+} from '../../stores/brews/brew-card-rules';
+import {
   BrewListRow,
   BrewSegment,
   filterAndSort,
@@ -84,6 +94,7 @@ import {
   SearchFacet,
   searchSuggestions,
 } from '../../stores/brews/brew-search-rules';
+import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { MillStore } from '../../stores/mills/mill.store';
@@ -98,6 +109,19 @@ import { BrewMenu } from './brew-menu';
 
 type Row = ListRow<BrewListRow>;
 type BrewState = (typeof BREW_STATES)[number];
+
+/**
+ * Where "Edit views" leads: the fields of the template, until the views have
+ * a page of their own.
+ */
+export const BREW_VIEWS_URL = '/home/profile/fields/template';
+
+/** The height of a closed card in each view, before it is measured. */
+const BREW_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
+  compact: 120,
+  standard: 180,
+  detailed: 260,
+};
 
 /** The count of a narrowed list is said once typing pauses. */
 const STATUS_PAUSE_MS = 600;
@@ -187,6 +211,7 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
   imports: [
     TranslatePipe,
     HeaderComponent,
+    HeaderButtonComponent,
     ListHeadComponent,
     FilterLineComponent,
     EmptyStateComponent,
@@ -229,6 +254,15 @@ export class BrewPage {
   private readonly content = viewChild(IonContent);
   public readonly rowKey = (row: Row): string => row.key;
   public readonly shownWith = brewCardsShownWith();
+  /** The view of the cards, chosen in the sheet "View". */
+  public readonly cardLevel: CardLevelSheet = injectCardLevelSheet('BREWS', {
+    link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BREWS' },
+    url: BREW_VIEWS_URL,
+  });
+  /** The height of a card before it is measured, by the view. */
+  public readonly estimate = computed(
+    () => BREW_CARD_ESTIMATE[this.cardLevel.level()],
+  );
 
   public readonly query = signal('');
   /** A search through 30,000 brews takes about 160 ms: not on every keystroke. */
@@ -411,6 +445,16 @@ export class BrewPage {
   });
 
   public constructor() {
+    // All cards change their height with another view; the first view is
+    // measured as the list renders, and a jump then would undo a restore.
+    let measuredLevel = this.cardLevel.level();
+    effect(() => {
+      const level = this.cardLevel.level();
+      if (level !== measuredLevel) {
+        measuredLevel = level;
+        untracked(() => this.list()?.measure());
+      }
+    });
     const destroyRef = this.destroyRef;
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
@@ -564,6 +608,15 @@ export class BrewPage {
     event.preventDefault();
     event.stopPropagation();
     await this.uiBrewHelper.longPressAddBrew();
+  }
+
+  /** The sheet "View", which names the values of the template in each view. */
+  public async openCardLevel(event: Event): Promise<void> {
+    const espresso = templateIsEspresso(this.preparations.entries());
+    await this.cardLevel.open(
+      (level: CardLevel) => brewLevelLabels(this.settings(), level, espresso),
+      event,
+    );
   }
 
   public toggle(key: string): void {

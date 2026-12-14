@@ -621,12 +621,20 @@ export class VirtualListComponent<T> {
   }
 
   /**
-   * Forgets the heights, for when all rows change theirs (cards collapsed):
-   * the rows on the screen are measured again, the others count with the
-   * estimate.
+   * Forgets the heights, for when all rows change theirs (another view of
+   * the cards): the rows on the screen are measured again, the others count
+   * with the estimate, and the row at the top stays there.
    */
   public measure(): void {
-    this.afterRender(() => this.measureShown());
+    // Taken now, before the rows are drawn with their new heights.
+    const anchor = this.anchor();
+    this.afterRender(() => {
+      this.measureShown();
+      const offset = this.offsetOf(anchor);
+      if (offset !== null) {
+        this.jumpTo(offset);
+      }
+    });
   }
 
   private measureShown(): void {

@@ -4,6 +4,7 @@ import {
   cardLevelAllowed,
   cardLevelBelow,
   cardLevelDown,
+  cardLevelHint,
   cardLevelKeys,
   cardLevelOf,
   cardLevelsBack,
@@ -404,5 +405,36 @@ describe('card level rules', () => {
     expect(cardLevelOf('detailed')).toBe('detailed');
     expect(cardLevelOf(null)).toBe('standard');
     expect(cardLevelOf('none')).toBe('standard');
+  });
+
+  describe('cardLevelHint', () => {
+    it('names the values of compact after the head, or the head alone', () => {
+      expect(cardLevelHint('compact', ['Rating'], 'en')).toEqual({
+        key: 'CARD_LEVEL_COMPACT_HINT',
+        params: { values: 'Rating' },
+      });
+      expect(cardLevelHint('compact', [], 'en')).toEqual({
+        key: 'CARD_LEVEL_COMPACT_HINT_HEAD',
+        params: {},
+      });
+    });
+
+    it('counts the values of standard and names the first three', () => {
+      expect(cardLevelHint('standard', ['A', 'B', 'C', 'D'], 'de')).toEqual({
+        key: 'CARD_LEVEL_STANDARD_HINT_OTHER',
+        params: { count: 4, values: 'A, B, C …' },
+      });
+      expect(cardLevelHint('standard', ['A'], 'de')).toEqual({
+        key: 'CARD_LEVEL_STANDARD_HINT_ONE',
+        params: { count: 1, values: 'A' },
+      });
+    });
+
+    it('counts the values of detailed', () => {
+      expect(cardLevelHint('detailed', ['A', 'B'], 'en')).toEqual({
+        key: 'CARD_LEVEL_DETAILED_HINT_OTHER',
+        params: { count: 2 },
+      });
+    });
   });
 });
