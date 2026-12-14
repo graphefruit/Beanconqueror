@@ -643,6 +643,106 @@ describe('PreparationFormComponent', () => {
       await form().close();
       expect(modalDismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
     });
+
+    it('stores the accessories added in the form before their page opens, and lists them once', async () => {
+      const saveTool = jasmine
+        .createSpy('saveTool')
+        .and.callFake((uuid: string, ...added: IPreparation['tools']) => {
+          entries.update((all) =>
+            all.map((entry) =>
+              entry.config.uuid === uuid
+                ? { ...entry, tools: [...entry.tools, ...added] }
+                : entry,
+            ),
+          );
+          return Promise.resolve(true);
+        });
+      Object.assign(TestBed.inject(PreparationCommands), { saveTool });
+      show({ preparation: entries()[0] });
+      await click('app-multi-chip-group [aria-label="Add Melodrip"]');
+      let listed: string[] = [];
+      create.and.callFake(() => {
+        listed = entries()[0].tools.map((t) => t.name);
+        return Promise.resolve({
+          present: () => Promise.resolve(),
+          onWillDismiss: () => Promise.resolve({}),
+        });
+      });
+
+      await click('#preparation-form-tools-manage');
+
+      expect(saveTool).toHaveBeenCalledOnceWith(
+        'v60',
+        jasmine.objectContaining({ name: 'Melodrip', archived: false }),
+      );
+      expect(listed).toEqual(['Paper', 'Cloth', 'Melodrip']);
+      expect(
+        form()
+          .draft()
+          .tools.map((t) => t.name),
+      ).toEqual(['Paper', 'Cloth', 'Melodrip']);
+      // Stored now, so closing loses nothing and does not ask.
+      await form().close();
+      expect(modalDismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
+    });
+
+    it('does not open the page of accessories when the added ones could not be stored', async () => {
+      const saveTool = jasmine.createSpy('saveTool').and.resolveTo(false);
+      const showMessage = jasmine.createSpy('showMessage').and.resolveTo();
+      Object.assign(TestBed.inject(PreparationCommands), { saveTool });
+      Object.assign(TestBed.inject(UIAlert), { showMessage });
+      show({ preparation: entries()[0] });
+      await click('app-multi-chip-group [aria-label="Add Melodrip"]');
+
+      await click('#preparation-form-tools-manage');
+
+      expect(showMessage).toHaveBeenCalledOnceWith(
+        'STORAGE_SAVE_FAILED',
+        undefined,
+        undefined,
+        true,
+      );
+      expect(create).not.toHaveBeenCalled();
+      expect(
+        form()
+          .draft()
+          .tools.map((t) => t.name),
+      ).toEqual(['Paper', 'Cloth', 'Melodrip']);
+    });
+
+    it('says that a stored accessory taken off is archived on saving, and how many brews keep it', async () => {
+      const showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+      Object.assign(TestBed.inject(UIToast), { showInfoToast });
+      storedBrewsOf.and.returnValue([
+        { method_of_preparation: 'v60', method_of_preparation_tools: ['t1'] },
+        { method_of_preparation: 'v60', method_of_preparation_tools: ['t1'] },
+      ]);
+      show({ preparation: entries()[0] });
+      const chip = (name: string) =>
+        [
+          ...element().querySelectorAll<HTMLElement>(
+            'app-multi-chip-group .chips button',
+          ),
+        ].find((button) => button.textContent?.trim() === name);
+
+      chip('Paper')?.click();
+      chip('Cloth')?.click();
+      await fixture.whenStable();
+
+      // Pressing an archived one again says nothing.
+      expect(showInfoToast).toHaveBeenCalledOnceWith(
+        '“Paper” is archived when you save. 2 brews keep it.',
+        false,
+      );
+
+      chip('Cloth')?.click();
+      await fixture.whenStable();
+
+      expect(showInfoToast).toHaveBeenCalledWith(
+        '“Cloth” is archived when you save.',
+        false,
+      );
+    });
   });
 
   it('does not store again an accessory deleted after the page of accessories closed', async () => {

@@ -75,6 +75,7 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { brewFieldSummary } from '../../../stores/brews/brew-field-summary-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { ownFieldCount } from '../../../stores/preparations/preparation-detail-rules';
@@ -94,6 +95,7 @@ import {
   toolSheetSections,
   toolSuggestions,
   toolSummary,
+  unstoredTools,
   withChosenTools,
   withOwnFields,
   withPreset,
@@ -150,7 +152,8 @@ const FIELD_LABELS = new OrderBrewParameter();
  * asks once what the method records; a copy (`copyOf`) starts from the
  * method it copies, without its machine and photos. Closing with changes
  * asks first (DiscardGuard); nothing is written before "Save", which writes
- * once. A machine type goes on with connecting it.
+ * once, except accessories added before their page opens. A machine type
+ * goes on with connecting it.
  */
 @Component({
   selector: 'app-preparation-form',
@@ -525,9 +528,51 @@ export class PreparationFormComponent implements OnInit {
   }
 
   protected toggleTool(name: string): void {
+    const before = this.draft().tools;
     this.changeTools((draft) =>
       toggledTool(draft, name, this.storedIds(), newConfig),
     );
+    const archived = this.draft().tools.find(
+      (tool) =>
+        tool.archived &&
+        before.some(
+          (old) => old.config.uuid === tool.config.uuid && !old.archived,
+        ),
+    );
+    if (archived) {
+      this.sayArchived(archived.name, archived.config.uuid);
+    }
+  }
+
+  /**
+   * A stored tool taken off is archived, not removed, on "Save": the toast
+   * says so, and how many brews keep it, so it is not taken for lost.
+   */
+  private sayArchived(name: string, uuid: string): void {
+    const count = this.storedUses().get(uuid) ?? 0;
+    const text =
+      count === 0
+        ? this.t('PREPARATION_FORM_TOOL_ARCHIVES', { name })
+        : this.t(
+            pluralKey(
+              'PREPARATION_FORM_TOOL_ARCHIVES_KEPT',
+              count,
+              this.translate.getCurrentLang() ?? 'en',
+            ),
+            { name, count },
+          );
+    void this.uiToast.showInfoToast(text, false);
+  }
+
+  /** By tool of the stored method, the brews made with it. */
+  private storedUses(): ReadonlyMap<string, number> {
+    const stored = this.stored();
+    return stored
+      ? toolUses(
+          stored,
+          this.usage.storedBrewsOf('method_of_preparation', stored.config.uuid),
+        )
+      : new Map<string, number>();
   }
 
   /**
@@ -619,19 +664,10 @@ export class PreparationFormComponent implements OnInit {
 
   /** The sheet of all accessories: chosen, last used and all others. */
   protected async chooseTools(): Promise<void> {
-    const uuid = this.preparation()?.config.uuid;
-    const stored = this.stored();
-    const uses =
-      uuid && stored
-        ? toolUses(
-            stored,
-            this.usage.storedBrewsOf('method_of_preparation', uuid),
-          )
-        : new Map<string, number>();
     const sections = toolSheetSections(
       this.draft().tools,
       this.suggestions(),
-      uses,
+      this.storedUses(),
     );
     const options = (tools: typeof sections.chosen) =>
       tools.map((tool) => ({
@@ -678,11 +714,22 @@ export class PreparationFormComponent implements OnInit {
 
   /**
    * The page of accessories of a stored method, which stores its changes
-   * itself; the form takes them over and keeps its own.
+   * itself; the form takes them over and keeps its own. Accessories added in
+   * the form are stored first, as the page shows only stored ones; the other
+   * input of the form stays unsaved.
    */
   protected async manageTools(): Promise<void> {
     const uuid = this.preparation()?.config.uuid;
     if (!uuid) {
+      return;
+    }
+    const added = unstoredTools(this.draft().tools, this.stored()?.tools ?? []);
+    if (
+      added.length > 0 &&
+      !(await storedOrReported(this.uiAlert, () =>
+        this.preparationCommands.saveTool(uuid, ...added),
+      ))
+    ) {
       return;
     }
     const before = this.stored()?.tools ?? [];

@@ -298,6 +298,42 @@ test('an accessory sheet stores the accessory at once, the form keeps its own ch
   expect(stored?.name).toBe(PREPARATIONS.v60);
 });
 
+test('an accessory added in the form shows on the page of accessories, stored once', async ({
+  page,
+}) => {
+  await startWithPreparations(page);
+
+  await openEditForm(page, PREPARATIONS.v60);
+  await preparationForm(page)
+    .getByRole('textbox', { name: 'Name' })
+    .fill('V60 changed');
+  await addToolInForm(page, 'Scale');
+  await page.getByRole('button', { name: 'Manage accessories' }).click();
+
+  await expect
+    .poll(() => toolNames(page))
+    .toEqual([TOOLS.paper, TOOLS.metal, 'Scale']);
+  await toolsPage(page)
+    .getByRole('button', { name: 'Back to Edit preparation' })
+    .click();
+  await expect
+    .poll(() => toolChips(page))
+    .toEqual([`${TOOLS.paper} ✓`, `${TOOLS.metal} ✓`, TOOLS.cloth, 'Scale ✓']);
+  // Only the accessory was stored, not the rest of the form.
+  const stored = await storedPreparation(page, PREPARATIONS.v60);
+  expect(stored?.name).toBe(PREPARATIONS.v60);
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      (await storedPreparation(page, 'V60 changed'))?.tools.map(
+        (tool) => tool.name,
+      ),
+    )
+    .toEqual([TOOLS.paper, TOOLS.metal, TOOLS.cloth, 'Scale']);
+});
+
 test('an accessory without a name is not stored', async ({ page }) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);

@@ -404,8 +404,20 @@ export function withStoredTools(
       archived: changedHere ? own.archived : stored.archived,
     };
   });
-  const added = draft.tools.filter((tool) => !wasStored.has(tool.config.uuid));
-  return { ...draft, tools: [...tools, ...added] };
+  return { ...draft, tools: [...tools, ...unstoredTools(draft.tools, before)] };
+}
+
+/**
+ * The tools added in the form that the stored method (`stored`) does not
+ * have yet. The page of accessories shows only stored ones, so the form
+ * stores these before it opens the page.
+ */
+export function unstoredTools(
+  tools: readonly IPreparationTool[],
+  stored: readonly DeepReadonly<IPreparationTool>[],
+): IPreparationTool[] {
+  const ids = new Set(stored.map((tool) => tool.config.uuid));
+  return tools.filter((tool) => !ids.has(tool.config.uuid));
 }
 
 /** Up to this many tools of a method show as chips; more as one row with a sheet. */

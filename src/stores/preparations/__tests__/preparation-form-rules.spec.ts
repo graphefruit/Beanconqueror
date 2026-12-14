@@ -20,6 +20,7 @@ import {
   toolSheetSections,
   toolSuggestions,
   toolSummary,
+  unstoredTools,
   withChosenTools,
   withOwnFields,
   withPreset,
@@ -679,5 +680,24 @@ describe('withStoredTools', () => {
       tool('Leveler', 'd'),
       tool('Melodrip', 'new-1'),
     ]);
+  });
+});
+
+describe('unstoredTools', () => {
+  it('finds the tools added in the form, by uuid, whatever their names', () => {
+    const stored = [tool('Paper', 'a'), tool('Cloth', 'b', true)];
+    const tools = [
+      tool('Hario paper', 'a'),
+      tool('Melodrip', 'new-1'),
+      tool('Cloth', 'b'),
+      tool('Kettle', 'new-2'),
+    ];
+
+    expect(unstoredTools(tools, stored)).toEqual([
+      tool('Melodrip', 'new-1'),
+      tool('Kettle', 'new-2'),
+    ]);
+    expect(unstoredTools(stored, stored)).toEqual([]);
+    expect(unstoredTools(tools, [])).toEqual(tools);
   });
 });

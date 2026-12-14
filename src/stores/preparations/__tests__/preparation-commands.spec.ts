@@ -395,6 +395,26 @@ describe('PreparationCommands', () => {
       ]);
     });
 
+    it('adds several tools with one save', async () => {
+      const tool = (name: string) => ({
+        name,
+        archived: false,
+        config: { uuid: name, unix_timestamp: 1 },
+      });
+
+      expect(
+        await commands.saveTool('a', tool('Scale'), tool('Timer')),
+      ).toBeTrue();
+
+      const preparation = storedOne('a');
+      expect(preparation.tools.map((t) => t.name)).toEqual([
+        'Kettle',
+        'Scale',
+        'Timer',
+      ]);
+      expect(preparation.config.rev).toBe(4);
+    });
+
     it('takes a deleted tool out of the brews with one save, then out of the method', async () => {
       const writes = db.set.calls.count();
 

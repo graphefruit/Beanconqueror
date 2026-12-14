@@ -127,23 +127,26 @@ export class PreparationCommands {
   }
 
   /**
-   * Stores the tool in the method as it is stored, without what the form
-   * changed: replaces the tool with its uuid, or adds it when the method
-   * does not have it yet, as a tool added in the form and not saved yet.
+   * Stores the tools in the method as it is stored, without what the form
+   * changed, with one save: replaces each tool with its uuid, or adds it when
+   * the method does not have it yet, as a tool added in the form and not
+   * saved yet.
    */
   public saveTool(
     preparationUuid: string,
-    tool: Readonly<IPreparationTool>,
+    ...tools: Readonly<IPreparationTool>[]
   ): Promise<boolean> {
-    const copy = JSON.parse(JSON.stringify(tool)) as IPreparationTool;
+    const copies = JSON.parse(JSON.stringify(tools)) as IPreparationTool[];
     return this.preparations.update(preparationUuid, (preparation) => {
-      const index = preparation.tools.findIndex(
-        (stored) => stored.config.uuid === copy.config.uuid,
-      );
-      if (index < 0) {
-        preparation.tools.push(copy);
-      } else {
-        preparation.tools[index] = copy;
+      for (const copy of copies) {
+        const index = preparation.tools.findIndex(
+          (stored) => stored.config.uuid === copy.config.uuid,
+        );
+        if (index < 0) {
+          preparation.tools.push(copy);
+        } else {
+          preparation.tools[index] = copy;
+        }
       }
     });
   }
