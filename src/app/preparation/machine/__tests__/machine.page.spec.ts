@@ -10,6 +10,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
@@ -28,7 +29,6 @@ import { MachineTestSheetComponent } from '../machine-test-sheet.component';
 import { MachineWrites } from '../machine-writes';
 import { MachinePage } from '../machine.page';
 import { MachineSanremoSectionComponent } from '../sections/sanremo-section.component';
-import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 
 function method(
   type: PreparationDeviceType,
@@ -42,7 +42,6 @@ function method(
   preparation.connectedPreparationDevice.customParams = customParams;
   return JSON.parse(JSON.stringify(preparation)) as IPreparation;
 }
-
 
 /** The device the last connection write makes of the one the method had. */
 function written(writes: jasmine.SpyObj<MachineWrites>) {
@@ -303,9 +302,7 @@ describe('MachinePage', () => {
     expect(create.calls.mostRecent().args[0].component).toBe(
       MachineAddressSheetComponent,
     );
-    expect(written(writes).url).toBe(
-      'http://10.0.0.9',
-    );
+    expect(written(writes).url).toBe('http://10.0.0.9');
     expect(
       element.querySelector('app-machine-gaggimate-section'),
     ).not.toBeNull();

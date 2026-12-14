@@ -13,8 +13,8 @@ import {
   StopValues,
   withStop,
 } from '../../../stores/preparations/machine-rules';
-import { revertedConnection } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import { revertedConnection } from '../../../stores/preparations/preparation-device-rules';
 
 type Method = DeepReadonly<IPreparation>;
 /** Gets a copy of the stored device. */
@@ -76,13 +76,14 @@ export class MachineWrites {
     undo?: UndoMessage,
   ): Promise<void> {
     const setAt = Math.floor(Date.now() / 1000);
-    if (!withStop(preparation.connectedPreparationDevice, stop, values, setAt)) {
+    if (
+      !withStop(preparation.connectedPreparationDevice, stop, values, setAt)
+    ) {
       return;
     }
     const revert = await this.write(
       preparation,
-      (device) =>
-        withStop(device, stop, values, setAt) ?? device,
+      (device) => withStop(device, stop, values, setAt) ?? device,
     );
     if (revert && undo) {
       await this.offerUndo(preparation, revert, undo);

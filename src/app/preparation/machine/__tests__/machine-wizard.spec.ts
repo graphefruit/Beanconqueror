@@ -10,6 +10,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import {
@@ -20,7 +21,6 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { MachineWizardComponent } from '../machine-wizard.component';
 import { MachineWrites } from '../machine-writes';
-import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 
 function method(type: string): IPreparation {
   const preparation = new Preparation();
@@ -29,7 +29,6 @@ function method(type: string): IPreparation {
   preparation.config.uuid = 'm1';
   return JSON.parse(JSON.stringify(preparation)) as IPreparation;
 }
-
 
 /** The device the last connection write makes of the one the method had. */
 function written(writes: jasmine.SpyObj<MachineWrites>) {

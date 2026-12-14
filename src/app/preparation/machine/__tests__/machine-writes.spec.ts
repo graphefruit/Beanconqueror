@@ -9,8 +9,8 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UIAlert } from '../../../../services/uiAlert';
+import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
@@ -331,7 +331,10 @@ describe('MachineWrites on the stored methods', () => {
     TestBed.configureTestingModule({
       providers: [
         ...db.providers(),
-        { provide: UIAlert, useValue: { showMessage: () => Promise.resolve() } },
+        {
+          provide: UIAlert,
+          useValue: { showMessage: () => Promise.resolve() },
+        },
         {
           provide: UIToast,
           useValue: {

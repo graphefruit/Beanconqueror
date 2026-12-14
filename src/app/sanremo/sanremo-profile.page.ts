@@ -33,11 +33,11 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { storedOrReported } from '../../classes/storedOrReported';
 import {
   ActionsPopoverComponent,
   popoverAction,
 } from '../../components/actions-popover/actions-popover.component';
-import { storedOrReported } from '../../classes/storedOrReported';
 import { appLanguage } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';

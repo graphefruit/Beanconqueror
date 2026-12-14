@@ -85,7 +85,9 @@ export class PreparationCommands {
    */
   public saveConnectedDevice(
     uuid: string,
-    change: (device: IConnectedPreparationDevice) => IConnectedPreparationDevice,
+    change: (
+      device: IConnectedPreparationDevice,
+    ) => IConnectedPreparationDevice,
   ): Promise<boolean> {
     return this.preparations.update(uuid, (stored) => {
       stored.connectedPreparationDevice = JSON.parse(

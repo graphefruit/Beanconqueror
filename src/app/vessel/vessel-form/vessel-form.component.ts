@@ -272,9 +272,13 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
     </ion-content>
     <ion-footer class="ion-no-border">
       <div class="bq-btnline">
-        <ion-button class="bq-primary" color="accent" [disabled]="saving()" (click)="save()">{{
-          'SAVE' | translate
-        }}</ion-button>
+        <ion-button
+          class="bq-primary"
+          color="accent"
+          [disabled]="saving()"
+          (click)="save()"
+          >{{ 'SAVE' | translate }}</ion-button
+        >
       </div>
     </ion-footer>
   `,
