@@ -3410,6 +3410,7 @@
         "TEST": "Webhook testen",
         "TEST_SUCCESS": "Webhook wurde erfolgreich ausgelöst.",
         "TEST_FAILED": "Der Webhook konnte nicht erreicht werden. Überprüfen Sie die URL und Ihr Netzwerk.",
+        "TEST_ERROR_STATUS": "Der Webhook hat mit einem Fehler geantwortet (Status {{status}}). Überprüfen Sie die URL.",
         "DEFAULT_TARGET_WEIGHT": "Standardzielgewicht (g)",
         "DEFAULT_TARGET_WEIGHT_TOOLTIP": "Belegt ein leeres Zielgewicht neuer Brühungen vor; du kannst es je Brühung ändern. Aus: Es wird nichts vorbelegt.",
         "PREDICTIVE_MODE": "Vorausschauender Stopp (lernt aus jedem Brühvorgang)",

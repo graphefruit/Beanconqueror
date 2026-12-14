@@ -17,17 +17,17 @@ import { PreImportBackupError } from '../../../services/preImportBackup/pre-impo
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
-import {
-  ImportNotRolledBackError,
-  UIExportImportHelper,
-} from '../../../services/uiExportImportHelper';
+import { UIExportImportHelper } from '../../../services/uiExportImportHelper';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import { UIStorage } from '../../../services/uiStorage';
+import {
+  ImportNotRolledBackError,
+  UIStorage,
+} from '../../../services/uiStorage';
 import { UIUpdate } from '../../../services/uiUpdate';
 import { UiVersionStorage } from '../../../services/uiVersionStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
@@ -458,6 +458,49 @@ describe('BackupCommands importing a backup', () => {
       messageKey: 'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
       cause: error,
     });
+  });
+});
+
+describe('BackupCommands collections', () => {
+  it('reads a backup into and reloads every collection, in one order', async () => {
+    const { commands } = commandsWith({});
+    const storages = Object.values(commands).filter(
+      (field): field is { getDBPath: () => string } =>
+        typeof (field as { getDBPath?: unknown })?.getDBPath === 'function',
+    );
+    const prepared: string[] = [];
+    for (const storage of storages) {
+      const path = storage.getDBPath();
+      storage.getDBPath = () => {
+        prepared.push(path);
+        return path;
+      };
+    }
+    const reloaded: string[] = [];
+    for (const storage of storages as unknown as {
+      getDBPath: () => string;
+      reinitializeStorage: () => Promise<void>;
+    }[]) {
+      const path = storage.getDBPath();
+      storage.reinitializeStorage = () => {
+        reloaded.push(path);
+        return Promise.resolve();
+      };
+    }
+    prepared.length = 0;
+
+    commands.prepare({ SETTINGS: [{}] });
+    await (
+      commands as unknown as { reinitializeStorages(): Promise<void> }
+    ).reinitializeStorages();
+
+    // A collection missing in one of them would keep the data from before
+    // the import, or be stored over the imported one.
+    expect([...reloaded].sort()).toEqual(
+      storages.map((storage) => storage.getDBPath()).sort(),
+    );
+    expect(reloaded).toContain('VESSEL');
+    expect(prepared.slice(0, reloaded.length)).toEqual(reloaded);
   });
 });
 

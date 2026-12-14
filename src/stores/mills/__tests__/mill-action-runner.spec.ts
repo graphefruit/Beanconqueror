@@ -4,6 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
+import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { DeleteCommands } from '../../delete-commands';
 import { BackupCommands } from '../../settings/backup-commands';
@@ -23,6 +24,7 @@ describe('MillActionRunner', () => {
   let toast: jasmine.SpyObj<UIToast>;
   let alert: jasmine.SpyObj<UIAlert>;
   let answer: 'YES' | 'NO';
+  let log: jasmine.SpyObj<UILog>;
 
   function step<T = boolean>(name: string, result: T = true as T) {
     return () => {
@@ -90,6 +92,7 @@ describe('MillActionRunner', () => {
       return Promise.resolve();
     });
     alert.withLoadingSpinner.and.callFake(async (action) => action());
+    log = jasmine.createSpyObj<UILog>('UILog', ['error']);
     TestBed.configureTestingModule({
       providers: [
         { provide: MillCommands, useValue: commands },
@@ -98,6 +101,7 @@ describe('MillActionRunner', () => {
         { provide: SettingsCommands, useValue: settings },
         { provide: UIToast, useValue: toast },
         { provide: UIAlert, useValue: alert },
+        { provide: UILog, useValue: log },
         {
           provide: TranslateService,
           useValue: {
@@ -281,6 +285,29 @@ describe('MillActionRunner', () => {
 
       expect(await runner.merge('df64', PICKS, 'Original')).toBe('failed');
       expect(steps).toEqual(['backup', 'merge']);
+    });
+
+    it('reports a write that throws as failed and logs why, without the names', async () => {
+      commands.merge.and.rejectWith(new TypeError('DF64 SSP'));
+
+      expect(await runner.merge('df64', PICKS, 'Original')).toBe('failed');
+      expect(steps).toEqual(['backup']);
+      expect(log.error.calls.allArgs()).toEqual([
+        ['Merging grinders failed: TypeError'],
+      ]);
+    });
+
+    it('still reports a done merge when only the filters could not follow, and logs why', async () => {
+      const settings = TestBed.inject(
+        SettingsCommands,
+      ) as jasmine.SpyObj<SettingsCommands>;
+      settings.mergeMillFilters.and.rejectWith(new TypeError('DF64 SSP'));
+
+      expect(await runner.merge('df64', PICKS, 'Original')).toBe('merged');
+      expect(steps).toEqual(['backup', 'merge']);
+      expect(log.error.calls.allArgs()).toEqual([
+        ['Moving the grinder filters failed: TypeError'],
+      ]);
     });
 
     it('lets the filters follow brews that moved, though merging did not end', async () => {

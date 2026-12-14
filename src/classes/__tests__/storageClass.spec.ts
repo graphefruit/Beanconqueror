@@ -525,7 +525,9 @@ describe('StorageClass change info', () => {
 
     const [stored] = storage.getAllEntries();
     expect(mockUIStorage.set.calls.count()).toBe(1);
-    expect(events).toEqual([{ type: 'ADD', uuid: 'fixed-uuid' }]);
+    expect(events).toEqual([
+      { type: 'ADD', uuids: ['fixed-uuid'], uuid: 'fixed-uuid' },
+    ]);
     expect(added.config.uuid).toBe('fixed-uuid');
     expect(stored.config.uuid).toBe('fixed-uuid');
     expect(stored.config.unix_timestamp).toBe(1_700_000_000);
@@ -691,10 +693,10 @@ describe('StorageClass change info', () => {
     await storage.removeByUUID(added.config.uuid);
 
     expect(events).toEqual([
-      { type: 'ADD', uuid: added.config.uuid },
-      { type: 'UPDATE', uuid: added.config.uuid },
-      { type: 'UPDATE' },
-      { type: 'DELETE' },
+      { type: 'ADD', uuids: [added.config.uuid], uuid: added.config.uuid },
+      { type: 'UPDATE', uuids: [added.config.uuid], uuid: added.config.uuid },
+      { type: 'UPDATE', uuids: [] },
+      { type: 'DELETE', uuids: [] },
     ]);
   });
 
@@ -997,7 +999,7 @@ describe('StorageClass deletion journal', () => {
       ]);
       expect(stored('BREWS')).toEqual(['first', 'middle', 'last']);
       expect(writes('BREWS')).toBe(1);
-      expect(events).toEqual([{ type: 'DELETE' }]);
+      expect(events).toEqual([{ type: 'DELETE', uuids: [] }]);
       expect(removed).toEqual(uuids(doomed));
       expect(writes('DELETION_JOURNAL')).toBe(1);
       expect(journal()).toEqual(
@@ -1037,7 +1039,7 @@ describe('StorageClass deletion journal', () => {
       expect(stored('BREWS')).toEqual(['other']);
       expect(uuids(twice.storage.getAllEntries())).toEqual(['other']);
       expect(twice.removed).toEqual(['twin', 'twin']);
-      expect(twice.events).toEqual([{ type: 'DELETE' }]);
+      expect(twice.events).toEqual([{ type: 'DELETE', uuids: [] }]);
       expect(journal()).toEqual([
         jasmine.objectContaining({ uuid: 'twin', rev: 2 }),
       ]);
@@ -1128,7 +1130,7 @@ describe('StorageClass deletion journal', () => {
         expect(before.every((_entry, i) => _entry === kept[i])).toBeTrue();
         expect(storage.getByUUID('d')).toBe(kept[3]);
         expect(database.get('BREWS')).toEqual(entries());
-        expect(events).toEqual([{ type: 'UPDATE' }]);
+        expect(events).toEqual([{ type: 'UPDATE', uuids: [] }]);
         expect(removed).toEqual([]);
         expect(database.has('DELETION_JOURNAL')).toBeFalse();
       });
@@ -1220,7 +1222,10 @@ describe('StorageClass deletion journal', () => {
       expect(await storage.removeManyByUUID(['a', 'c'])).toBeTrue();
 
       expect(removed).toEqual(['a', 'c']);
-      expect(events).toEqual([{ type: 'REINITIALIZE' }, { type: 'DELETE' }]);
+      expect(events).toEqual([
+        { type: 'REINITIALIZE', uuids: [] },
+        { type: 'DELETE', uuids: [] },
+      ]);
       // No note claims that an entry in memory was deleted ...
       expect(uuids(storage.getAllEntries())).toEqual(['a', 'b', 'c']);
       expect(database.has('DELETION_JOURNAL')).toBeFalse();

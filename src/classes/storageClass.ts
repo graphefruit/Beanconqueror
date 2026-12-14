@@ -66,14 +66,31 @@ interface StoredEntry {
   config: IConfig;
 }
 
+/** A change of a collection, sent after it was saved or read anew. */
+export interface StorageEvent {
+  readonly type: 'ADD' | 'UPDATE' | 'DELETE' | 'REINITIALIZE';
+  /** The entries the change concerns; none means the whole collection. */
+  readonly uuids: readonly string[];
+  /**
+   * The one entry added or updated by itself, for the brew list, which still
+   * reads it; a write of several entries names them in `uuids` only.
+   */
+  readonly uuid?: string;
+}
+
+/** One entry left the collection; `id` is its uuid. */
+export interface StorageRemoval {
+  readonly id: string;
+}
+
 export abstract class StorageClass {
   protected uiStorage = inject(UIStorage);
   protected uiLog = inject(UILog);
   protected deviceIdentity = inject(DeviceIdentityService);
   protected deletionJournal = inject(DeletionJournalService);
 
-  private removeObjSubject = new Subject<any>();
-  private eventSubject = new Subject<any>();
+  private removeObjSubject = new Subject<StorageRemoval>();
+  private eventSubject = new Subject<StorageEvent>();
   public readonly DB_PATH: string;
   protected storedData: Array<any> = [];
 
@@ -655,7 +672,8 @@ export abstract class StorageClass {
    * ones from before. Objects the caller changed beforehand stay changed.
    *
    * Events are sent and deletion notes written only after the save: one
-   * event for the call, naming the replaced and added entries in `uuids`.
+   * event for the call, naming the replaced, added and removed entries in
+   * `uuids`.
    */
   public applyChanges<T>(
     _changes: StorageChanges<T>,
@@ -784,15 +802,16 @@ export abstract class StorageClass {
     for (const { entry } of removed) {
       this.__sendRemoveMessage(entry.config.uuid);
     }
-    const uuids = [...replaced.map(({ entry }) => entry), ...added].map(
-      (_entry) => _entry.config.uuid,
-    );
-    if (uuids.length === 0) {
+    const kept = [...replaced.map(({ entry }) => entry), ...added];
+    if (kept.length === 0) {
       this.__sendEvent('DELETE');
     } else {
+      // The removed entries are named too, so caches of them are dropped.
       this.eventSubject.next({
         type: replaced.length + removed.length > 0 ? 'UPDATE' : 'ADD',
-        uuids,
+        uuids: [...kept, ...removed.map(({ entry }) => entry)].map(
+          (_entry) => _entry.config.uuid,
+        ),
       });
     }
     if (removed.length > 0) {
@@ -818,11 +837,11 @@ export abstract class StorageClass {
     this.__sendEvent('UPDATE');
   }
 
-  public attachOnRemove(): Observable<any> {
+  public attachOnRemove(): Observable<StorageRemoval> {
     return this.removeObjSubject.asObservable();
   }
 
-  public attachOnEvent(): Observable<any> {
+  public attachOnEvent(): Observable<StorageEvent> {
     return this.eventSubject.asObservable();
   }
 
@@ -832,15 +851,14 @@ export abstract class StorageClass {
 
   /**
    * `_uuid` names the entry that was added or updated. Events about the
-   * whole collection (DELETE, REINITIALIZE, backfills) carry none; the one
-   * event of applyChanges() names its entries in `uuids` instead.
+   * whole collection (DELETE, REINITIALIZE, backfills) carry none.
    */
-  private __sendEvent(_type: string, _uuid?: string) {
-    if (_uuid === undefined) {
-      this.eventSubject.next({ type: _type });
-    } else {
-      this.eventSubject.next({ type: _type, uuid: _uuid });
-    }
+  private __sendEvent(_type: StorageEvent['type'], _uuid?: string) {
+    this.eventSubject.next(
+      _uuid === undefined
+        ? { type: _type, uuids: [] }
+        : { type: _type, uuids: [_uuid], uuid: _uuid },
+    );
   }
 
   public getDBPath(): string {
