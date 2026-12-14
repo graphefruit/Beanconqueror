@@ -1,102 +1,402 @@
-[
-  "src/app/app.component.ts",
-  "src/app/app.routes.ts",
-  "src/app/baristamode/barista/barista.page.ts",
-  "src/app/baristamode/baristamode.page.ts",
-  "src/app/baristamode/baristamode.routes.ts",
-  "src/app/beans/bean-popover-frozen-list/bean-popover-frozen-list.component.ts",
-  "src/app/beans/bean-popover-list/bean-popover-list.component.ts",
-  "src/app/beans/beans.page.ts",
-  "src/app/brew/brew-add/brew-add.component.ts",
-  "src/app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component.ts",
-  "src/app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component.ts",
-  "src/app/brew/brew-edit/brew-edit.component.ts",
-  "src/app/helper/helper.routes.ts",
-  "src/app/home/home.routes.ts",
-  "src/app/info/cookie/cookie.component.ts",
-  "src/app/info/impressum/impressum.component.ts",
-  "src/app/info/info.routes.ts",
-  "src/app/info/privacy/privacy.component.ts",
-  "src/app/info/terms/terms.component.ts",
-  "src/app/roasting-section/roasting-section.page.ts",
-  "src/app/roasting-section/roasting-section.routes.ts",
-  "src/classes/brew/baristamodeBrew.ts",
-  "src/classes/devices/acaia/acaia.ts",
-  "src/classes/devices/acaia/decoder.ts",
-  "src/classes/devices/argosThermometer.ts",
-  "src/classes/devices/basicGrillThermometer.ts",
-  "src/classes/devices/blackcoffeeScale.ts",
-  "src/classes/devices/ble.types.ts",
-  "src/classes/devices/bluetoothDevice.ts",
-  "src/classes/devices/bokooScale.ts",
-  "src/classes/devices/bookooPressure.ts",
-  "src/classes/devices/coffeeSensorPressure.ts",
-  "src/classes/devices/coffeeSensorTemperature.ts",
-  "src/classes/devices/combustionThermometer.ts",
-  "src/classes/devices/decentScale.ts",
-  "src/classes/devices/difluidMicrobalance.ts",
-  "src/classes/devices/difluidMicrobalanceTi.ts",
-  "src/classes/devices/difluidR2Refractometer.ts",
-  "src/classes/devices/diyPythonCoffeeScale.ts",
-  "src/classes/devices/diyRustCoffeeScale.ts",
-  "src/classes/devices/emberThermometer.ts",
-  "src/classes/devices/espressiScale.ts",
-  "src/classes/devices/etiTemperature.ts",
-  "src/classes/devices/eurekaPrecisaScale.ts",
-  "src/classes/devices/felicitaScale.ts",
-  "src/classes/devices/futulaScale.ts",
-  "src/classes/devices/geisingerThermometer.ts",
-  "src/classes/devices/index.ts",
-  "src/classes/devices/inkbirdIbbqThermometer.ts",
-  "src/classes/devices/inkbirdIht2pbThermometer.ts",
-  "src/classes/devices/inkbirdInt11IBThermometer.ts",
-  "src/classes/devices/inkbirdInt11PBThermometer.ts",
-  "src/classes/devices/inkbirdTnt11BThermometer.ts",
-  "src/classes/devices/jimmyScale.ts",
-  "src/classes/devices/lunarScale.ts",
-  "src/classes/devices/meaterThermometer.ts",
-  "src/classes/devices/skale.ts",
-  "src/classes/devices/smartchefScale.ts",
-  "src/classes/devices/temperatureBluetoothDevice.ts",
-  "src/classes/devices/timemoreBasicScale.ts",
-  "src/classes/devices/timemoreDotScale.ts",
-  "src/classes/devices/timemoreScale.ts",
-  "src/classes/devices/variaAku.ts",
-  "src/classes/devices/weighMasterScale.ts",
-  "src/classes/devices/weighMyBruScale.ts",
-  "src/classes/preparationDevice/bluetoothPreparationDevice.ts",
-  "src/classes/preparationDevice/gaggimate/gaggimateDevice.ts",
-  "src/classes/preparationDevice/gaggiuino/gaggiuinoDevice.ts",
-  "src/classes/preparationDevice/index.ts",
-  "src/classes/preparationDevice/meticulous/meticulousDevice.ts",
-  "src/classes/preparationDevice/move2/move2Device.ts",
-  "src/classes/preparationDevice/preparationDevice.ts",
-  "src/classes/preparationDevice/xenia/xeniaDevice.ts",
-  "src/classes/settings/brewByWeightWebhook.ts",
-  "src/components/brew-graph-reference-card/brew-graph-reference-card.component.ts",
-  "src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts",
-  "src/components/brews/brew-brewing/brew-brewing.component.ts",
-  "src/generated/src/classes/bean/bean.ts",
-  "src/main.ts",
-  "src/mapper/bean/beanMapper.ts",
-  "src/popover/datetime-popover/datetime-popover.component.ts",
-  "src/services/aiBeanImport/camera-ocr.service.ts",
-  "src/services/aiBeanImport/cloud-ai-bean-import.service.ts",
-  "src/services/aiBeanImport/field-extraction.service.ts",
-  "src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts",
-  "src/services/preImportBackup/pre-import-backup-files.ts",
-  "src/services/serverCommunication/server-communication.service.ts",
-  "src/services/uiAlert.ts",
-  "src/services/uiBaristamodeBrewStorage.ts",
-  "src/services/uiBeanStorage.ts",
-  "src/services/uiGraphHelper.ts",
-  "src/services/uiGreenBeanHelper.ts",
-  "src/services/uiGreenBeanStorage.ts",
-  "src/services/uiHelper.ts",
-  "src/services/uiImage.ts",
-  "src/services/uiMillStorage.ts",
-  "src/services/uiPreparationHelper.ts",
-  "src/services/uiPreparationStorage.ts",
-  "src/services/uiRoastingMachineHelper.ts",
-  "src/services/uiRoastingMachineStorage.ts"
-]
+{
+  "src/app/app.component.ts": {
+    "statements": 39.64,
+    "lines": 39.52
+  },
+  "src/app/app.routes.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/app/baristamode/barista/barista.page.ts": {
+    "statements": 74.61,
+    "lines": 74.61
+  },
+  "src/app/baristamode/baristamode.page.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/app/baristamode/baristamode.routes.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/app/beans/bean-popover-frozen-list/bean-popover-frozen-list.component.ts": {
+    "statements": 25,
+    "lines": 28.57
+  },
+  "src/app/beans/bean-popover-list/bean-popover-list.component.ts": {
+    "statements": 28.57,
+    "lines": 33.33
+  },
+  "src/app/beans/beans.page.ts": {
+    "statements": 70.35,
+    "lines": 69.82
+  },
+  "src/app/brew/brew-add/brew-add.component.ts": {
+    "statements": 77.2,
+    "lines": 77.2
+  },
+  "src/app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component.ts": {
+    "statements": 66.67,
+    "lines": 66.67
+  },
+  "src/app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component.ts": {
+    "statements": 71.04,
+    "lines": 72.19
+  },
+  "src/app/brew/brew-edit/brew-edit.component.ts": {
+    "statements": 71.11,
+    "lines": 70.79
+  },
+  "src/app/helper/helper.routes.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/app/home/home.routes.ts": {
+    "statements": 46.81,
+    "lines": 45.45
+  },
+  "src/app/info/cookie/cookie.component.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/app/info/impressum/impressum.component.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/app/info/info.routes.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/app/info/privacy/privacy.component.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/app/info/terms/terms.component.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/app/roasting-section/roasting-section.page.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/app/roasting-section/roasting-section.routes.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/classes/brew/baristamodeBrew.ts": {
+    "statements": 64.21,
+    "lines": 64.21
+  },
+  "src/classes/devices/acaia/acaia.ts": {
+    "statements": 50.81,
+    "lines": 50.82
+  },
+  "src/classes/devices/acaia/decoder.ts": {
+    "statements": 70.09,
+    "lines": 69.57
+  },
+  "src/classes/devices/argosThermometer.ts": {
+    "statements": 22.22,
+    "lines": 22.22
+  },
+  "src/classes/devices/basicGrillThermometer.ts": {
+    "statements": 25,
+    "lines": 25
+  },
+  "src/classes/devices/blackcoffeeScale.ts": {
+    "statements": 10.81,
+    "lines": 10.81
+  },
+  "src/classes/devices/ble.types.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/classes/devices/bluetoothDevice.ts": {
+    "statements": 70,
+    "lines": 70
+  },
+  "src/classes/devices/bokooScale.ts": {
+    "statements": 7.69,
+    "lines": 7.69
+  },
+  "src/classes/devices/bookooPressure.ts": {
+    "statements": 50,
+    "lines": 50
+  },
+  "src/classes/devices/coffeeSensorPressure.ts": {
+    "statements": 28,
+    "lines": 28
+  },
+  "src/classes/devices/coffeeSensorTemperature.ts": {
+    "statements": 32,
+    "lines": 32
+  },
+  "src/classes/devices/combustionThermometer.ts": {
+    "statements": 16.98,
+    "lines": 17.31
+  },
+  "src/classes/devices/decentScale.ts": {
+    "statements": 53.64,
+    "lines": 53.64
+  },
+  "src/classes/devices/difluidMicrobalance.ts": {
+    "statements": 7.55,
+    "lines": 7.55
+  },
+  "src/classes/devices/difluidMicrobalanceTi.ts": {
+    "statements": 7.55,
+    "lines": 7.55
+  },
+  "src/classes/devices/difluidR2Refractometer.ts": {
+    "statements": 39.67,
+    "lines": 39.17
+  },
+  "src/classes/devices/diyPythonCoffeeScale.ts": {
+    "statements": 10,
+    "lines": 10
+  },
+  "src/classes/devices/diyRustCoffeeScale.ts": {
+    "statements": 10,
+    "lines": 10
+  },
+  "src/classes/devices/emberThermometer.ts": {
+    "statements": 17.24,
+    "lines": 17.24
+  },
+  "src/classes/devices/espressiScale.ts": {
+    "statements": 8.11,
+    "lines": 8.11
+  },
+  "src/classes/devices/etiTemperature.ts": {
+    "statements": 43.48,
+    "lines": 43.48
+  },
+  "src/classes/devices/eurekaPrecisaScale.ts": {
+    "statements": 29.51,
+    "lines": 29.51
+  },
+  "src/classes/devices/felicitaScale.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/classes/devices/futulaScale.ts": {
+    "statements": 14.75,
+    "lines": 15.52
+  },
+  "src/classes/devices/geisingerThermometer.ts": {
+    "statements": 18.92,
+    "lines": 18.92
+  },
+  "src/classes/devices/index.ts": {
+    "statements": 4.17,
+    "lines": 4.26
+  },
+  "src/classes/devices/inkbirdIbbqThermometer.ts": {
+    "statements": 26.83,
+    "lines": 28.95
+  },
+  "src/classes/devices/inkbirdIht2pbThermometer.ts": {
+    "statements": 22.45,
+    "lines": 22.92
+  },
+  "src/classes/devices/inkbirdInt11IBThermometer.ts": {
+    "statements": 33.33,
+    "lines": 32.14
+  },
+  "src/classes/devices/inkbirdInt11PBThermometer.ts": {
+    "statements": 25,
+    "lines": 25.81
+  },
+  "src/classes/devices/inkbirdTnt11BThermometer.ts": {
+    "statements": 23.81,
+    "lines": 23.81
+  },
+  "src/classes/devices/jimmyScale.ts": {
+    "statements": 19.4,
+    "lines": 20
+  },
+  "src/classes/devices/lunarScale.ts": {
+    "statements": 42.86,
+    "lines": 42.86
+  },
+  "src/classes/devices/meaterThermometer.ts": {
+    "statements": 26.67,
+    "lines": 26.67
+  },
+  "src/classes/devices/skale.ts": {
+    "statements": 13.79,
+    "lines": 13.79
+  },
+  "src/classes/devices/smartchefScale.ts": {
+    "statements": 42.42,
+    "lines": 42.42
+  },
+  "src/classes/devices/temperatureBluetoothDevice.ts": {
+    "statements": 32.26,
+    "lines": 32.26
+  },
+  "src/classes/devices/timemoreBasicScale.ts": {
+    "statements": 3.51,
+    "lines": 3.57
+  },
+  "src/classes/devices/timemoreDotScale.ts": {
+    "statements": 3.51,
+    "lines": 3.57
+  },
+  "src/classes/devices/timemoreScale.ts": {
+    "statements": 7.14,
+    "lines": 7.14
+  },
+  "src/classes/devices/variaAku.ts": {
+    "statements": 12.5,
+    "lines": 12.5
+  },
+  "src/classes/devices/weighMasterScale.ts": {
+    "statements": 7.14,
+    "lines": 7.14
+  },
+  "src/classes/devices/weighMyBruScale.ts": {
+    "statements": 9.09,
+    "lines": 9.09
+  },
+  "src/classes/preparationDevice/bluetoothPreparationDevice.ts": {
+    "statements": 9.25,
+    "lines": 9.76
+  },
+  "src/classes/preparationDevice/gaggimate/gaggimateDevice.ts": {
+    "statements": 68.42,
+    "lines": 68.42
+  },
+  "src/classes/preparationDevice/gaggiuino/gaggiuinoDevice.ts": {
+    "statements": 58.82,
+    "lines": 58.21
+  },
+  "src/classes/preparationDevice/index.ts": {
+    "statements": 62.5,
+    "lines": 62.5
+  },
+  "src/classes/preparationDevice/meticulous/meticulousDevice.ts": {
+    "statements": 66.67,
+    "lines": 66.67
+  },
+  "src/classes/preparationDevice/move2/move2Device.ts": {
+    "statements": 15.71,
+    "lines": 16.3
+  },
+  "src/classes/preparationDevice/preparationDevice.ts": {
+    "statements": 60,
+    "lines": 60
+  },
+  "src/classes/preparationDevice/xenia/xeniaDevice.ts": {
+    "statements": 9.8,
+    "lines": 9.87
+  },
+  "src/classes/settings/brewByWeightWebhook.ts": {
+    "statements": 73.91,
+    "lines": 73.91
+  },
+  "src/components/brew-graph-reference-card/brew-graph-reference-card.component.ts": {
+    "statements": 3.57,
+    "lines": 3.85
+  },
+  "src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts": {
+    "statements": 78.16,
+    "lines": 78.08
+  },
+  "src/components/brews/brew-brewing/brew-brewing.component.ts": {
+    "statements": 78.89,
+    "lines": 79.09
+  },
+  "src/generated/src/classes/bean/bean.ts": {
+    "statements": 48.24,
+    "lines": 48.45
+  },
+  "src/main.ts": {
+    "statements": 0,
+    "lines": 0
+  },
+  "src/mapper/bean/beanMapper.ts": {
+    "statements": 47.67,
+    "lines": 47.67
+  },
+  "src/popover/datetime-popover/datetime-popover.component.ts": {
+    "statements": 35.1,
+    "lines": 35.33
+  },
+  "src/services/aiBeanImport/camera-ocr.service.ts": {
+    "statements": 67.14,
+    "lines": 65.67
+  },
+  "src/services/aiBeanImport/cloud-ai-bean-import.service.ts": {
+    "statements": 62.26,
+    "lines": 61.54
+  },
+  "src/services/aiBeanImport/field-extraction.service.ts": {
+    "statements": 0.95,
+    "lines": 0.5
+  },
+  "src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts": {
+    "statements": 64.5,
+    "lines": 64.23
+  },
+  "src/services/preImportBackup/pre-import-backup-files.ts": {
+    "statements": 37.5,
+    "lines": 40
+  },
+  "src/services/serverCommunication/server-communication.service.ts": {
+    "statements": 40.74,
+    "lines": 38.46
+  },
+  "src/services/uiAlert.ts": {
+    "statements": 74.19,
+    "lines": 74.19
+  },
+  "src/services/uiBaristamodeBrewStorage.ts": {
+    "statements": 60.71,
+    "lines": 62.96
+  },
+  "src/services/uiBeanStorage.ts": {
+    "statements": 74.29,
+    "lines": 73.53
+  },
+  "src/services/uiGraphHelper.ts": {
+    "statements": 64.29,
+    "lines": 63.64
+  },
+  "src/services/uiGreenBeanHelper.ts": {
+    "statements": 12.5,
+    "lines": 6.67
+  },
+  "src/services/uiGreenBeanStorage.ts": {
+    "statements": 62.96,
+    "lines": 62.96
+  },
+  "src/services/uiHelper.ts": {
+    "statements": 28.16,
+    "lines": 28.28
+  },
+  "src/services/uiImage.ts": {
+    "statements": 73.73,
+    "lines": 73.5
+  },
+  "src/services/uiMillStorage.ts": {
+    "statements": 70.37,
+    "lines": 70.37
+  },
+  "src/services/uiPreparationHelper.ts": {
+    "statements": 38.89,
+    "lines": 38.89
+  },
+  "src/services/uiPreparationStorage.ts": {
+    "statements": 70.37,
+    "lines": 70.37
+  },
+  "src/services/uiRoastingMachineHelper.ts": {
+    "statements": 15.38,
+    "lines": 8.33
+  },
+  "src/services/uiRoastingMachineStorage.ts": {
+    "statements": 62.96,
+    "lines": 62.96
+  }
+}
