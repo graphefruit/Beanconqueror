@@ -307,12 +307,19 @@ describe('The note about the last import', () => {
     });
     device.brokenWrites.add('BREWS');
 
-    await expectAsync(
-      device.uiStorage.import({
+    const failed: unknown = await device.uiStorage
+      .import({
         SETTINGS: [{ language: 'en' }],
         BREWS: entries('brew', 1),
-      }),
-    ).toBeRejectedWith({ BACKUP: true, cause: jasmine.anything() });
+      })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+
+    // A real error, so the log and the message show what went wrong.
+    expect(failed).toBeInstanceOf(Error);
+    expect((failed as Error).cause).toBeInstanceOf(Error);
 
     // The settings of the import may be stored by now: the note before
     // does not describe that data.

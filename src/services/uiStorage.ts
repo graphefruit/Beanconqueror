@@ -39,6 +39,35 @@ export interface StoredValues {
   writeCount: number;
 }
 
+/**
+ * How an import ended (UIStorage.import()): `BACKUP` is true when it failed
+ * and was rolled back, `cause` is then the error of the import.
+ */
+export interface ImportResult {
+  BACKUP: boolean;
+  cause?: unknown;
+}
+
+/**
+ * An import failed and the values from before could not be written back
+ * completely, so the stored data can be a mix of old and imported values.
+ * `messageKey` is the text to show: it only names the backup written before
+ * the import when there is one. `cause` is the error of the import.
+ */
+export class ImportNotRolledBackError extends Error {
+  public readonly messageKey: string;
+
+  constructor(_backupWritten: boolean, _cause?: unknown) {
+    super('The import failed and could not be rolled back', {
+      cause: _cause,
+    });
+    this.name = 'ImportNotRolledBackError';
+    this.messageKey = _backupWritten
+      ? 'IMPORT_NOT_ROLLED_BACK'
+      : 'IMPORT_NOT_ROLLED_BACK_NO_BACKUP';
+  }
+}
+
 @Service()
 export class UIStorage {
   private readonly storage = inject(Storage);
@@ -423,10 +452,11 @@ export class UIStorage {
    * is reported as one that could not be rolled back.
    *
    * Resolves `{ BACKUP: false }` once the import is stored, and
-   * `{ BACKUP: true }` when it failed and was rolled back: the stored keys
-   * and values are those from before again. Rejects with `{ BACKUP: true }`
-   * when the rollback failed as well; the stored data can then be a mix.
-   * Both carry the error of the import as `cause`.
+   * `{ BACKUP: true }` with the error of the import as `cause` when it failed
+   * and was rolled back: the stored keys and values are those from before
+   * again. Rejects with ImportNotRolledBackError when the rollback failed as
+   * well; the stored data can then be a mix. It names no backup file, which
+   * only the caller that wrote one knows of.
    *
    * `_current` are values the caller read before (readValues()). They are
    * kept as the copy to roll back to while nothing was written since;
@@ -438,7 +468,7 @@ export class UIStorage {
     _fileName?: string,
     _currentDataUnreadable = false,
     _current?: StoredValues,
-  ): Promise<any> {
+  ): Promise<ImportResult> {
     try {
       // A deletion that was interrupted is never finished on other data
       // than it was started on, also when this import fails.
@@ -492,7 +522,7 @@ export class UIStorage {
         await this.__importBackup(_backup);
         await this.__removeImportedKeys(importData, _backup);
       } catch {
-        throw { BACKUP: true, cause: ex };
+        throw new ImportNotRolledBackError(false, ex);
       }
       await this.__keepRestoreNote(previousNote);
       return { BACKUP: true, cause: ex };

@@ -23,6 +23,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import {
   hideSheetHandle,
+  setSheetDismissible,
   SheetHeadComponent,
 } from '../../../components/ui/sheet-head/sheet-head.component';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
@@ -295,13 +296,13 @@ export class VesselMergeComponent {
     this.busy.set(true);
     this.failure.set(undefined);
     // Closed mid-way, the merge would go on with nobody told how it ended.
-    this.setDismissible(false);
+    setSheetDismissible(this.dialog(), false);
     let result: MergeResult;
     try {
       result = await this.runner.merge(target, [...this.picked()]);
     } finally {
       this.busy.set(false);
-      this.setDismissible(true);
+      setSheetDismissible(this.dialog(), true);
     }
     if (result === 'merged') {
       await this.dialog()?.dismiss(target, MERGED_ROLE);
@@ -317,14 +318,6 @@ export class VesselMergeComponent {
       return;
     }
     await this.dialog()?.dismiss(undefined, 'cancel');
-  }
-
-  private setDismissible(dismissible: boolean): void {
-    const modal = this.dialog();
-    if (modal) {
-      modal.canDismiss = dismissible;
-      modal.backdropDismiss = dismissible;
-    }
   }
 
   private dialog(): HTMLIonModalElement | null {

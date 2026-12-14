@@ -36,6 +36,7 @@ import { closeOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
+import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { countKey } from '../../../stores/core/count-key';
@@ -53,7 +54,10 @@ import {
   unfittingAfterMerge,
   withoutMerged,
 } from '../../../stores/mills/merge-rules';
-import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
+import {
+  MergeResult,
+  MillActionRunner,
+} from '../../../stores/mills/mill-action-runner';
 import { lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { scaleSummary } from '../../../stores/mills/mill-form-rules';
 import { millLists } from '../../../stores/mills/mill-rules';
@@ -493,15 +497,22 @@ export class MillMergeComponent {
     const main = this.chosen();
     this.busy.set(true);
     this.failure.set(undefined);
-    const result = await this.runner.merge(
-      main,
-      this.sources().map((source) => ({
-        uuid: source.mill.config.uuid,
-        name: source.name,
-      })),
-      this.baseName().trim() || this.t('MILL_BURR_BASE_NAME'),
-    );
-    this.busy.set(false);
+    // Closed mid-way, the merge would go on with nobody told how it ended.
+    setSheetDismissible(this.dialog(), false);
+    let result: MergeResult;
+    try {
+      result = await this.runner.merge(
+        main,
+        this.sources().map((source) => ({
+          uuid: source.mill.config.uuid,
+          name: source.name,
+        })),
+        this.baseName().trim() || this.t('MILL_BURR_BASE_NAME'),
+      );
+    } finally {
+      this.busy.set(false);
+      setSheetDismissible(this.dialog(), true);
+    }
     if (result === 'merged') {
       await this.dialog()?.dismiss(main, MERGED_ROLE);
       return;
@@ -512,6 +523,9 @@ export class MillMergeComponent {
   }
 
   protected async close(): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
     await this.dialog()?.dismiss(undefined, 'cancel');
   }
 
