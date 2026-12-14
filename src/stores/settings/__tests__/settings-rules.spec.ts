@@ -264,9 +264,11 @@ describe('settings rules', () => {
       { flow_profile: 'a', customInformation: { visualizer_id: '' } },
       { flow_profile: 'b', customInformation: { visualizer_id: 'v1' } },
       { flow_profile: '', customInformation: { visualizer_id: '' } },
+      // Stored by an older version, without the custom information.
+      { flow_profile: 'c' },
     ];
 
-    expect(notUploadedToVisualizer(brews)).toEqual([brews[0]]);
+    expect(notUploadedToVisualizer(brews)).toEqual([brews[0], brews[3]]);
   });
 
   describe('resetFilters', () => {

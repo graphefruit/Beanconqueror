@@ -239,10 +239,10 @@ export class BackupCommands {
   /** What the device holds, compared with a file before an import. */
   public deviceSummary(): DataSummary {
     return summarize({
-      BREWS: this.uiBrewStorage.getAllEntries(),
-      BEANS: this.uiBeanStorage.getAllEntries(),
-      PREPARATION: this.uiPreparationStorage.getAllEntries(),
-      MILL: this.uiMillStorage.getAllEntries(),
+      BREWS: this.uiBrewStorage.getRawEntries(),
+      BEANS: this.uiBeanStorage.getRawEntries(),
+      PREPARATION: this.uiPreparationStorage.getRawEntries(),
+      MILL: this.uiMillStorage.getRawEntries(),
     });
   }
 

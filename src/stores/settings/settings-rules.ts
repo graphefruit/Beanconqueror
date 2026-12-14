@@ -326,7 +326,10 @@ export function forgottenDevice(type: BluetoothTypes): SettingsPatch {
   }
 }
 
-/** Brews with a graph that visualizer.coffee does not have yet. */
+/**
+ * Brews with a graph that visualizer.coffee does not have yet; stored brews
+ * as well, which can lack the custom information.
+ */
 export function notUploadedToVisualizer<
   B extends {
     readonly flow_profile?: string;
@@ -334,6 +337,6 @@ export function notUploadedToVisualizer<
   },
 >(brews: readonly B[]): B[] {
   return brews.filter(
-    (brew) => brew.flow_profile && !brew.customInformation.visualizer_id,
+    (brew) => brew.flow_profile && !brew.customInformation?.visualizer_id,
   );
 }
