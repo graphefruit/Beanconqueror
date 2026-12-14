@@ -6,6 +6,7 @@ import { brewFieldSummary } from '../../brews/brew-field-summary-rules';
 import {
   archivedTools,
   archiveHint,
+  changedTools,
   draftFieldSummary,
   newPreparationDraft,
   ownFieldsOf,
@@ -840,6 +841,29 @@ describe('unstoredTools', () => {
     ]);
     expect(unstoredTools(stored, stored)).toEqual([]);
     expect(unstoredTools(tools, [])).toEqual(tools);
+  });
+});
+
+describe('changedTools', () => {
+  it('finds the tools added, taken off or chosen again in the form, as stored', () => {
+    const stored = [
+      tool('Paper', 'a'),
+      tool('Cloth', 'b', true),
+      tool('Kettle', 'c'),
+    ];
+    const tools = [
+      tool('Paper', 'a', true),
+      tool('Cloth', 'b'),
+      tool('Kettle', 'c'),
+      tool('Melodrip', 'new-1'),
+    ];
+
+    expect(changedTools(tools, stored)).toEqual([
+      tool('Paper', 'a', true),
+      tool('Cloth', 'b'),
+      tool('Melodrip', 'new-1'),
+    ]);
+    expect(changedTools(stored, stored)).toEqual([]);
   });
 });
 

@@ -339,6 +339,38 @@ test('an accessory added in the form shows on the page of accessories, stored on
     .toEqual([TOOLS.paper, TOOLS.metal, TOOLS.cloth, 'Scale']);
 });
 
+test('an accessory taken off or chosen again in the form shows so on the page of accessories', async ({
+  page,
+}) => {
+  await startWithPreparations(page);
+
+  await openEditForm(page, PREPARATIONS.v60);
+  await preparationForm(page)
+    .getByRole('button', { name: TOOLS.metal, exact: true })
+    .click();
+  await preparationForm(page)
+    .getByRole('button', { name: TOOLS.cloth, exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Manage accessories' }).click();
+
+  await expect.poll(() => toolNames(page)).toEqual([TOOLS.paper, TOOLS.cloth]);
+  await toolsPage(page)
+    .getByRole('button', { name: 'Back to Edit preparation' })
+    .click();
+  await expect
+    .poll(() => toolChips(page))
+    .toEqual([`${TOOLS.paper} ✓`, TOOLS.metal, `${TOOLS.cloth} ✓`]);
+  // Stored before the page opened, so closing neither asks nor undoes it.
+  await page.getByRole('button', { name: 'Close editing' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const stored = await storedPreparation(page, PREPARATIONS.v60);
+  expect(stored?.tools.map((tool) => [tool.name, tool.archived])).toEqual([
+    [TOOLS.paper, false],
+    [TOOLS.metal, true],
+    [TOOLS.cloth, false],
+  ]);
+});
+
 test('an accessory without a name is not stored', async ({ page }) => {
   const data = createPreparationDataSet();
   await startWithPreparations(page, data);

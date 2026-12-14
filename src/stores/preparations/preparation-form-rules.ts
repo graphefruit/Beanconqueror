@@ -481,6 +481,33 @@ export function unstoredTools(
 }
 
 /**
+ * The tools of the form that differ from the stored method (`stored`): the
+ * ones added in the form, and stored ones taken off or chosen again, as
+ * stored with the form's choice. The page of accessories shows the stored
+ * state, so the form stores these before it opens the page.
+ */
+export function changedTools(
+  tools: readonly IPreparationTool[],
+  stored: readonly DeepReadonly<IPreparationTool>[],
+): IPreparationTool[] {
+  const byId = new Map(stored.map((tool) => [tool.config.uuid, tool]));
+  return tools.flatMap((tool) => {
+    const old = byId.get(tool.config.uuid);
+    if (!old) {
+      return [tool];
+    }
+    return old.archived === tool.archived
+      ? []
+      : [
+          {
+            ...(structuredClone(old) as IPreparationTool),
+            archived: tool.archived,
+          },
+        ];
+  });
+}
+
+/**
  * The tools current in `before` and archived in `after`, by uuid: the stored
  * tools a change of the form archives on "Save". A tool added in the form and
  * taken off again is gone, not archived (`toggledTool`).

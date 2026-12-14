@@ -710,6 +710,63 @@ describe('PreparationFormComponent', () => {
       ).toEqual(['Paper', 'Cloth', 'Melodrip']);
     });
 
+    it('stores accessories taken off or chosen again before their page opens, and keeps them on closing', async () => {
+      const saveTool = jasmine
+        .createSpy('saveTool')
+        .and.callFake((uuid: string, ...changed: IPreparation['tools']) => {
+          entries.update((all) =>
+            all.map((entry) =>
+              entry.config.uuid === uuid
+                ? {
+                    ...entry,
+                    tools: entry.tools.map(
+                      (t) =>
+                        changed.find((c) => c.config.uuid === t.config.uuid) ??
+                        t,
+                    ),
+                  }
+                : entry,
+            ),
+          );
+          return Promise.resolve(true);
+        });
+      Object.assign(TestBed.inject(PreparationCommands), { saveTool });
+      show({ preparation: entries()[0] });
+      const chip = (name: string) =>
+        [
+          ...element().querySelectorAll<HTMLElement>(
+            'app-multi-chip-group .chips button',
+          ),
+        ].find((button) => button.textContent?.trim() === name);
+      chip('Paper')?.click();
+      chip('Cloth')?.click();
+      await fixture.whenStable();
+      let listed: [string, boolean][] = [];
+      create.and.callFake(() => {
+        listed = entries()[0].tools.map((t) => [t.name, t.archived]);
+        return Promise.resolve({
+          present: () => Promise.resolve(),
+          onWillDismiss: () => Promise.resolve({}),
+        });
+      });
+
+      await click('#preparation-form-tools-manage');
+
+      expect(listed).toEqual([
+        ['Paper', true],
+        ['Cloth', false],
+      ]);
+      expect(
+        form()
+          .draft()
+          .tools.map((t) => [t.name, t.archived]),
+      ).toEqual(listed);
+      // Stored now, so closing does not ask and does not undo them.
+      await form().close();
+      expect(modalDismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
+      expect(saveTool).toHaveBeenCalledTimes(1);
+    });
+
     describe('saying what is archived on saving', () => {
       let showInfoToast: jasmine.Spy;
       const chip = (name: string) =>
