@@ -79,19 +79,23 @@ test('fields pages', async ({ page }) => {
   await back(page);
 
   const beans = pageContent(page, 'app-fields-beans-page');
-  for (const [entry, name] of [
-    [/^In the form/, 'beans-form'],
-    [/^On the card/, 'beans-card'],
-  ] as const) {
-    await page.getByRole('button', { name: entry }).click();
-    await expect(page.getByRole('switch').first()).toBeVisible();
-    await shot(page, `${name}-closed`);
-    await page
-      .getByRole('button', { name: /^(Not in the form|Never on the card)/ })
-      .click();
-    await shotsWhileScrolling(page, beans, `${name}-open`);
-    await back(page);
+  await page.getByRole('button', { name: /^In the form/ }).click();
+  await expect(page.getByRole('switch').first()).toBeVisible();
+  await shot(page, 'beans-form-closed');
+  await page.getByRole('button', { name: /^Not in the form/ }).click();
+  await shotsWhileScrolling(page, beans, 'beans-form-open');
+  await back(page);
+
+  const card = pageContent(page, 'app-fields-bean-card-page');
+  await page.getByRole('button', { name: /^On the card/ }).click();
+  for (const [tab, name] of [
+    ['Fields', 'beans-card-fields'],
+    ['Preview', 'beans-card-preview'],
+  ]) {
+    await showTab(page.getByRole('tab', { name: tab, exact: true }));
+    await shotsWhileScrolling(page, card, name);
   }
+  await back(page);
 });
 
 // The fields of a method open from its detail (K9): one list and its preview.
