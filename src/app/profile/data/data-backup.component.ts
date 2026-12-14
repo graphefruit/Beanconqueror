@@ -48,7 +48,6 @@ import { pluralKey } from '../../../stores/core/plural-key';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import {
   BackupCommands,
-  BackupReading,
   FolderExport,
   FolderImportFrom,
   ImportOutcome,
@@ -56,6 +55,7 @@ import {
 } from '../../../stores/settings/backup-commands';
 import {
   BackupContent,
+  BackupReading,
   BrewByWeightMachine,
   hasMachine,
   importKind,
