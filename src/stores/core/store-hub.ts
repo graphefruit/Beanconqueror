@@ -45,6 +45,23 @@ export class StoreHub {
 }
 
 /**
+ * Runs the writes handed to it one after the other, so each one starts from
+ * what the one before saved, and none while the stores reload: the data in
+ * memory is the one from before the import, and saving it would put it back
+ * over the imported data. The reload itself must not wait for such a write.
+ */
+export function writesInTurn(
+  hub: StoreHub,
+): <R>(write: () => Promise<R>) => Promise<R> {
+  let lastWrite: Promise<unknown> = Promise.resolve();
+  return (write) => {
+    const result = lastWrite.then(() => hub.idle()).then(write);
+    lastWrite = result.catch(() => undefined);
+    return result;
+  };
+}
+
+/**
  * `read` once after each `version` of a collection. While the stores reload,
  * and while the collection is not read, the last value stays: a collection
  * that is being read, or could not be read, is not an empty one.

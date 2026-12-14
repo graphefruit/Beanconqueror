@@ -3,7 +3,7 @@ import { computed, inject, Service, signal, Signal } from '@angular/core';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { DeepReadonly, freezeInDev, toPlainData } from '../core/read-only';
-import { readSettled, StoreHub } from '../core/store-hub';
+import { readSettled, StoreHub, writesInTurn } from '../core/store-hub';
 
 type Fields = Record<string, unknown>;
 
@@ -22,9 +22,9 @@ interface Snapshot {
 export class SettingsStore {
   private readonly legacy = inject(UISettingsStorage);
   private readonly hub = inject(StoreHub);
+  private readonly inTurn = writesInTurn(this.hub);
   private readonly version = signal(0);
   private instanceBuilt = false;
-  private lastWrite: Promise<unknown> = Promise.resolve();
 
   /**
    * A new object after every change; a top-level value that did not change
@@ -65,8 +65,7 @@ export class SettingsStore {
    * before.
    */
   public update(change: (draft: ISettings) => void): Promise<boolean> {
-    const result = this.lastWrite.then(async () => {
-      await this.hub.idle();
+    return this.inTurn(async () => {
       const live = this.legacy.getSettings() as unknown as Fields;
       const draft = toPlainData(live);
       change(draft as unknown as ISettings);
@@ -98,8 +97,6 @@ export class SettingsStore {
       }
       return saved;
     });
-    this.lastWrite = result.catch(() => undefined);
-    return result;
   }
 }
 

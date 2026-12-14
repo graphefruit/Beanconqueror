@@ -6,6 +6,7 @@ import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UILog } from '../../services/uiLog';
+import { StoreHub, writesInTurn } from '../core/store-hub';
 import { formerBestBrews } from './brew-command-rules';
 import { StoredBrew } from './brew-overview-rules';
 import { toLegacyBrew } from './brew-overview.store';
@@ -22,7 +23,11 @@ import { applyFlowCut, FlowCutSave } from './flow-cut-rules';
 export class BrewCommands {
   private readonly brews = inject(UIBrewStorage);
   private readonly uiLog = inject(UILog);
-  private lastWrite: Promise<unknown> = Promise.resolve();
+  /**
+   * A change right after a new brew finds it stored; none reads the brews
+   * while an import replaces them.
+   */
+  private readonly inTurn = writesInTurn(inject(StoreHub));
 
   /**
    * Stores the brew of the add form as a new brew. The entry resolved is the
@@ -135,16 +140,6 @@ export class BrewCommands {
         return false;
       }
     });
-  }
-
-  /**
-   * Writes run one after the other, so a change right after a new brew finds
-   * it stored.
-   */
-  private inTurn<T>(write: () => Promise<T>): Promise<T> {
-    const result = this.lastWrite.then(write);
-    this.lastWrite = result.catch(() => undefined);
-    return result;
   }
 
   private copyOf(uuid: string): Brew {

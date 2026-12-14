@@ -5,6 +5,7 @@ import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
+import { StoreHub } from '../../core/store-hub';
 import { BrewCommands } from '../brew-commands';
 import { BrewOverviewStore } from '../brew-overview.store';
 
@@ -191,6 +192,57 @@ describe('BrewCommands', () => {
     expect(stored().length).toBe(4);
     expect(stored()[3].bean).toBe('bean');
     expect(stored()[3].config.uuid).toMatch(/.+/);
+  });
+
+  /**
+   * An import whose data is stored and that reads it anew only once the
+   * returned function is called, as BackupCommands runs it. Until then the
+   * brews in memory are the ones from before.
+   */
+  function startImport(imported: IBrew[]): {
+    done: Promise<void>;
+    finish: () => void;
+  } {
+    let finish!: () => void;
+    const done = TestBed.inject(StoreHub).reload(async () => {
+      db.values.set('BREWS', imported);
+      await new Promise<void>((resolve) => (finish = resolve));
+      await storage.reinitializeStorage();
+    });
+    return { done, finish: () => finish() };
+  }
+
+  it('waits for a running import and stores the visualizer id in the imported brews', async () => {
+    const running = startImport([
+      storedBrew('a', { note: 'imported' }),
+      storedBrew('imported'),
+    ]);
+
+    const uploaded = commands.setVisualizerId('a', 'shot-1');
+    await new Promise((resolve) => setTimeout(resolve));
+    running.finish();
+    await running.done;
+
+    expect(await uploaded).toBeTrue();
+    expect(stored().map((brew) => brew.config.uuid)).toEqual(['a', 'imported']);
+    expect(storedOne('a').note).toBe('imported');
+    expect(storedOne('a').customInformation.visualizer_id).toBe('shot-1');
+  });
+
+  it('adds a repeated brew to the imported brews when an import runs', async () => {
+    const running = startImport([storedBrew('imported')]);
+    const copy = new Brew();
+    copy.bean = 'bean';
+
+    const repeated = commands.repeat(copy);
+    await new Promise((resolve) => setTimeout(resolve));
+    running.finish();
+    await running.done;
+
+    expect(await repeated).toBeTrue();
+    expect(stored().length).toBe(2);
+    expect(stored()[0].config.uuid).toBe('imported');
+    expect(stored()[1].bean).toBe('bean');
   });
 
   it('stores nothing for a brew that is not stored', async () => {

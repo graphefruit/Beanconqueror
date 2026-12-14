@@ -1,6 +1,11 @@
 import { signal } from '@angular/core';
 
-import { collectionVersion, readSettled, StoreHub } from '../store-hub';
+import {
+  collectionVersion,
+  readSettled,
+  StoreHub,
+  writesInTurn,
+} from '../store-hub';
 import { FakeStoreSource } from './fake-store-source';
 
 describe('StoreHub', () => {
@@ -171,5 +176,57 @@ describe('collectionVersion', () => {
     await Promise.resolve();
 
     expect(version()).toBe(0);
+  });
+});
+
+describe('writesInTurn', () => {
+  let hub: StoreHub;
+
+  beforeEach(() => {
+    hub = new StoreHub();
+  });
+
+  it('runs writes one after the other, also after one that failed', async () => {
+    const inTurn = writesInTurn(hub);
+    const order: string[] = [];
+    let endFirst!: () => void;
+
+    const first = inTurn(() =>
+      new Promise<void>((resolve) => (endFirst = resolve)).then(() => {
+        order.push('first');
+        throw new Error('not saved');
+      }),
+    );
+    const second = inTurn(async () => {
+      order.push('second');
+      return 'saved';
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(order).toEqual([]);
+    endFirst();
+
+    await expectAsync(first).toBeRejectedWithError('not saved');
+    expect(await second).toBe('saved');
+    expect(order).toEqual(['first', 'second']);
+  });
+
+  it('starts no write while the stores reload, and the reload does not wait for it', async () => {
+    const inTurn = writesInTurn(hub);
+    let endReload!: () => void;
+    const reload = hub.reload(
+      () => new Promise<void>((resolve) => (endReload = resolve)),
+    );
+    let started = false;
+
+    const write = inTurn(async () => {
+      started = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(started).toBeFalse();
+
+    endReload();
+    await reload;
+    await write;
+    expect(started).toBeTrue();
   });
 });

@@ -9,6 +9,7 @@ import { DeviceIdentityService } from '../services/deviceIdentity/device-identit
 import type { UIAlert as UIAlertService } from '../services/uiAlert';
 import { UILog } from '../services/uiLog';
 import { UIStorage } from '../services/uiStorage';
+import { StoreHub, writesInTurn } from '../stores/core/store-hub';
 import {
   copyChangeInfo,
   isChangeTrackedCollection,
@@ -120,8 +121,6 @@ export abstract class StorageClass {
 
   private static messagesShown = 0;
 
-  private lastWrite: Promise<unknown> = Promise.resolve();
-
   protected constructor(protected dbPath: string) {
     this.DB_PATH = dbPath;
   }
@@ -230,13 +229,10 @@ export abstract class StorageClass {
    * Writes of one collection run one after the other. Each changes the
    * entries in memory, saves all of them and takes its change back when the
    * save failed; a write in between would be saved or taken back with it.
-   * So a write never waits for another write of its collection.
+   * So a write never waits for another write of its collection. None runs
+   * while an import reloads the stores.
    */
-  private __inTurn<T>(_write: () => Promise<T>): Promise<T> {
-    const result = this.lastWrite.then(_write);
-    this.lastWrite = result.catch(() => undefined);
-    return result;
-  }
+  private readonly __inTurn = writesInTurn(inject(StoreHub));
 
   public async initializeStorage() {
     await this.__initializeStorage();
