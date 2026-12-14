@@ -34,6 +34,55 @@ export const EXPORT_CHUNKING_CONFIG = [
   },
 ];
 
+/** The name of part `index` of the list `fileName` names in a split export. */
+export function chunkFileName(fileName: string, index: number): string {
+  return `Beanconqueror_${fileName}_${index}.json`;
+}
+
+/**
+ * Why the further parts of a split export cannot be joined to `_main`, the
+ * content of its Beanconqueror.json, or null. `_fileNames` are the files in
+ * the zip. A missing part would leave out every part after it, so all data
+ * would be replaced with a part of the backup.
+ */
+export function splitExportJoinProblem(
+  _main: unknown,
+  _fileNames: readonly string[],
+): string | null {
+  const record = (_main ?? {}) as Record<string, unknown>;
+  for (const c of EXPORT_CHUNKING_CONFIG) {
+    const partName = new RegExp(
+      `^Beanconqueror_${c.fileName}_([1-9]\\d*)\\.json$`,
+    );
+    const parts = new Set(
+      _fileNames
+        .map((name) => partName.exec(name)?.[1])
+        .filter((index) => index !== undefined)
+        .map(Number),
+    );
+    if (parts.size === 0) {
+      continue;
+    }
+    if (!Array.isArray(record[c.propertyName])) {
+      return `The main file holds no list ${c.propertyName}, which further files of the export continue`;
+    }
+    for (let i = 1; i < Math.max(...parts); i++) {
+      if (!parts.has(i)) {
+        return `The part ${chunkFileName(c.fileName, i)} of the export is missing`;
+      }
+    }
+  }
+  return null;
+}
+
+/** A split export of which a part is missing; the message says which. */
+export class IncompleteExportError extends Error {
+  constructor(_problem: string) {
+    super(_problem);
+    this.name = 'IncompleteExportError';
+  }
+}
+
 /** A chosen file that is no backup of Beanconqueror; the message says why. */
 export class NotABackupError extends Error {
   constructor(_problem: string) {

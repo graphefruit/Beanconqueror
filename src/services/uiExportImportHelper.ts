@@ -36,11 +36,14 @@ import {
   BACKUP_COUNTED,
   BackupCounts,
   backupCountsOf,
+  chunkFileName,
   EXPORT_CHUNKING_CONFIG,
   holdsDataToSave,
   holdsMoreThanDevice,
   holdsUnchangedImport,
+  IncompleteExportError,
   NotABackupError,
+  splitExportJoinProblem,
 } from './backup-format-rules';
 import {
   PreImportBackupError,
@@ -80,10 +83,6 @@ interface InternalBackupSummary {
   size: number;
   mtime: number;
   counts: BackupCounts;
-}
-
-function chunkFileName(fileName: string, index: number): string {
-  return `Beanconqueror_${fileName}_${index}.json`;
 }
 
 /**
@@ -502,7 +501,31 @@ export class UIExportImportHelper {
     const generalWriter = new TextWriter();
     const generalImportText = await foundGeneralEntry.getData(generalWriter);
     const importJSONData = JSON.parse(generalImportText);
+    try {
+      await this.__joinSplitParts(entries, importJSONData);
+    } finally {
+      await zipReader.close();
+    }
+    return importJSONData;
+  }
 
+  /**
+   * Adds the further parts of a split export to `_main`, the content of its
+   * Beanconqueror.json. Rejects when a part is missing.
+   */
+  private async __joinSplitParts(
+    entries: zip.Entry[],
+    _main: Record<string, unknown[]>,
+  ): Promise<void> {
+    const joinProblem = splitExportJoinProblem(
+      _main,
+      entries
+        .filter((entry) => this.isFileEntry(entry))
+        .map((entry) => entry.filename),
+    );
+    if (joinProblem !== null) {
+      throw new IncompleteExportError(joinProblem);
+    }
     // handle chunked import data
     for (const c of EXPORT_CHUNKING_CONFIG) {
       // start at index 1 because chunk 0 is always in the main file
@@ -518,13 +541,10 @@ export class UIExportImportHelper {
         const textWriter = new TextWriter();
         const chunkJSON = await entry.getData(textWriter);
         const chunk = JSON.parse(chunkJSON);
-        importJSONData[c.propertyName].push(...chunk);
+        _main[c.propertyName].push(...chunk);
         i++;
       }
     }
-
-    await zipReader.close();
-    return importJSONData;
   }
 
   private isFileEntry(entry: zip.Entry): entry is zip.FileEntry {

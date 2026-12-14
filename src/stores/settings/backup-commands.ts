@@ -27,6 +27,7 @@ import {
 import { UNFINISHED_EXPORT_MARKER } from '../../services/attachmentManifest/folder-export-plan';
 import {
   backupFormatProblem,
+  IncompleteExportError,
   NotABackupError,
   splitExportPartProblem,
 } from '../../services/backup-format-rules';
@@ -305,6 +306,9 @@ export class BackupCommands {
     } catch (error) {
       if (error instanceof NotABackupError) {
         return refused('IMPORT_NOT_A_BACKUP', error.message);
+      }
+      if (error instanceof IncompleteExportError) {
+        return refused('IMPORT_ONLY_PART_OF_BACKUP', error.message);
       }
       throw error;
     }

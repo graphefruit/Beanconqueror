@@ -1,11 +1,14 @@
 import {
   backupCountsOf,
   backupFormatProblem,
+  chunkFileName,
   countTrackedRecords,
   holdsDataToSave,
   holdsMoreThanDevice,
   holdsUnchangedImport,
+  IncompleteExportError,
   NotABackupError,
+  splitExportJoinProblem,
   splitExportPartProblem,
 } from '../backup-format-rules';
 
@@ -73,6 +76,73 @@ describe('splitExportPartProblem', () => {
       );
     });
   }
+});
+
+describe('splitExportJoinProblem', () => {
+  const main = { SETTINGS: [{}], BREWS: [], BEANS: [], BARISTAMODE_BREWS: [] };
+
+  for (const [name, content, files] of [
+    ['a backup of one file', main, ['Beanconqueror.json']],
+    [
+      'all parts in order',
+      main,
+      ['Beanconqueror_Brews_2.json', 'Beanconqueror_Brews_1.json'],
+    ],
+    [
+      'files that are no part',
+      { SETTINGS: [{}] },
+      ['Beanconqueror_Brews_0.json', 'Beanconqueror_Brews_x.json', 'photo.jpg'],
+    ],
+    ['no object', null, ['Beanconqueror.json']],
+  ] as [string, unknown, string[]][]) {
+    it(`finds nothing in ${name}`, () => {
+      expect(splitExportJoinProblem(content, files)).toBeNull();
+    });
+  }
+
+  it('finds the first missing part', () => {
+    expect(
+      splitExportJoinProblem(main, [
+        'Beanconqueror_Brews_1.json',
+        'Beanconqueror_Brews_4.json',
+      ]),
+    ).toBe('The part Beanconqueror_Brews_2.json of the export is missing');
+  });
+
+  it('finds a missing first part of any split list', () => {
+    expect(
+      splitExportJoinProblem(main, ['Beanconqueror_Baristamode_2.json']),
+    ).toBe(
+      'The part Beanconqueror_Baristamode_1.json of the export is missing',
+    );
+  });
+
+  for (const [name, content] of [
+    ['lacks', { SETTINGS: [{}] }],
+    ['has no list for', { SETTINGS: [{}], BEANS: { length: 500 } }],
+  ] as [string, unknown][]) {
+    it(`finds a part whose main file ${name} its list`, () => {
+      expect(
+        splitExportJoinProblem(content, ['Beanconqueror_Beans_1.json']),
+      ).toBe(
+        'The main file holds no list BEANS, which further files of the export continue',
+      );
+    });
+  }
+
+  it('names the parts as the export writes them', () => {
+    expect(chunkFileName('Brews', 3)).toBe('Beanconqueror_Brews_3.json');
+  });
+});
+
+describe('IncompleteExportError', () => {
+  it('carries the reason as its message', () => {
+    const error = new IncompleteExportError('missing');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe('IncompleteExportError');
+    expect(error.message).toBe('missing');
+  });
 });
 
 describe('NotABackupError', () => {
