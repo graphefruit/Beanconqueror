@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -37,7 +36,7 @@ import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { ToFixedPipe } from '../../../pipes/toFixed';
-import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -227,21 +226,16 @@ export class ScaleDeviceComponent {
 
   /** The row of the new scale in the list; Ionic gives it a moment. */
   private focusScale(id: string): void {
-    afterNextRender(
-      () => {
-        const row = this.scaleRows().find(
-          (scale) => scale.id.toLowerCase() === id.toLowerCase(),
-        );
-        focusWhenShown(
-          row
-            ? this.host.nativeElement.querySelector<HTMLElement>(
-                `[data-pane-page="${row.page}"]`,
-              )
-            : null,
-        );
-      },
-      { injector: this.injector },
-    );
+    focusAfterRender(this.injector, () => {
+      const row = this.scaleRows().find(
+        (scale) => scale.id.toLowerCase() === id.toLowerCase(),
+      );
+      return row
+        ? this.host.nativeElement.querySelector<HTMLElement>(
+            `[data-pane-page="${row.page}"]`,
+          )
+        : null;
+    });
   }
 
   protected async chooseAcaiaMode(): Promise<void> {

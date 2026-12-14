@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -16,58 +15,33 @@ import { ModalController } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
-import { Announcer } from '../../../services/a11y/announcer.service';
 import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
-import { UIToast } from '../../../services/uiToast';
 import {
   brewCardParamLabel,
   brewCardPatch,
   brewCardSections,
-  BrewCardSets,
   brewCardSource,
   CardParam,
 } from '../../../stores/brews/brew-card-rules';
 import {
-  CardGroup,
-  CardLevel,
-  cardLevelAllowed,
-  cardLevelBelow,
-  CardLevelChange,
-  cardLevelDown,
-  cardLevelsBack,
-  moveCardValue,
-  setCardLevel,
-} from '../../../stores/core/card-level-rules';
-import { pluralKey } from '../../../stores/core/plural-key';
+  cardLevelActions,
+  CardLevelMake,
+} from '../../../stores/core/card-level-actions';
 import { jsonCopy } from '../../../stores/core/read-only';
 import {
-  CARD_GROUP_CHOICES,
-  CARD_GROUP_TITLES,
   CardLevelListComponent,
-  CardLevelMove,
   CardLevelName,
 } from '../../ui/card-level-list/card-level-list.component';
-import {
-  CardLevelSheetComponent,
-  CardLevelSheetHost,
-} from '../../ui/card-level-sheet/card-level-sheet.component';
+import { CardLevelSheetComponent } from '../../ui/card-level-sheet/card-level-sheet.component';
 import { openSheet } from '../../ui/sheet/open-sheet';
 import {
+  brewCardSetsOf,
   CustomParameterEditor,
   CustomParameters,
   isBrewQuantityFixed,
 } from '../custom-parameter-editor';
-
-/** The sets of the brew card of a method or of the template. */
-export function brewCardSetsOf(data: CustomParameters): BrewCardSets {
-  return {
-    manage_parameters: data.manage_parameters,
-    visible_list_view_parameters: data.visible_list_view_parameters,
-    card_view: data.card_view,
-  };
-}
 
 /**
  * The values of the brew card of a method or of the template in its views
@@ -88,8 +62,8 @@ export function brewCardSetsOf(data: CustomParameters): BrewCardSets {
       [names]="names()"
       [compactNote]="'BREW_CARD_LEVELS_COMPACT_NOTE' | translate"
       (opened)="open($event)"
-      (lowered)="lower($event)"
-      (moved)="drag($event)"
+      (lowered)="actions.lower($event)"
+      (moved)="actions.drag($event)"
     />
   `,
   styles: `
@@ -102,12 +76,9 @@ export function brewCardSetsOf(data: CustomParameters): BrewCardSets {
     }
   `,
 })
-export class BrewCardLevelsComponent implements CardLevelSheetHost<CardParam> {
+export class BrewCardLevelsComponent {
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService).tablet;
-  private readonly uiToast = inject(UIToast);
-  private readonly announcer = inject(Announcer);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly t = appText();
@@ -159,77 +130,24 @@ export class BrewCardLevelsComponent implements CardLevelSheetHost<CardParam> {
     );
   });
 
-  public allowed(key: CardParam, to: CardGroup): boolean {
-    return cardLevelAllowed(this.source(), key, to);
-  }
-
-  /** From the sheet: the value goes to `to`, said with its new place. */
-  public async choose(key: CardParam, to: CardGroup): Promise<void> {
-    const change = setCardLevel(this.source(), key, to);
-    if (change && (await this.write(change))) {
-      this.announcer.announce(
-        this.t('CARD_LEVEL_CHOSEN', {
-          name: this.names().get(key)?.name ?? key,
-          choice: this.t(CARD_GROUP_CHOICES[to]),
-        }),
-      );
-    }
-  }
-
-  /** From the sheet: "Up" and "Down", which say the new place themselves. */
-  public async move(key: CardParam, by: number): Promise<void> {
-    const change = moveCardValue(this.source(), key, by);
-    if (change) {
-      await this.write(change);
-    }
-  }
-
-  protected drag({ key, by }: CardLevelMove<CardParam>): void {
-    void this.move(key, by);
-  }
-
-  /**
-   * "All one level down": every shown value of `level` goes one group down,
-   * the focus to its heading, and a toast says how many and offers "Undo".
-   * A method that follows the template says instead that it took own
-   * fields, whose "Undo" takes both back.
-   */
-  protected async lower(level: CardLevel): Promise<void> {
-    const before = this.source();
-    const moved =
-      this.sections()
-        .find((section) => section.group === level)
-        ?.rows.filter((row) => row.inForm).length ?? 0;
-    const change = cardLevelDown(before, level);
-    const data = this.data();
-    const adopting = data instanceof Preparation && !data.use_custom_parameters;
-    this.list().focusHead(level);
-    if (!change || !(await this.write(change)) || adopting) {
-      return;
-    }
-    const undo = await this.uiToast.showUndoToast(
-      pluralKey('CARD_LEVEL_MOVED', moved, this.language()),
-      {
-        count: String(moved),
-        level: this.t(CARD_GROUP_TITLES[cardLevelBelow(level)]),
-      },
-      { until: this.destroyRef },
-    );
-    if (!undo) {
-      return;
-    }
-    const back = cardLevelsBack(this.source(), before);
-    if (back && (await this.write(back))) {
-      this.uiToast.announceUndone();
-      this.list().focusHead(level);
-    }
-  }
+  /** What the list and the sheet do; the sheet takes them as its host. */
+  public readonly actions = cardLevelActions<CardParam>({
+    source: this.source,
+    sections: this.sections,
+    names: this.names,
+    write: (make) => this.write(make),
+    focusHead: (group) => this.list().focusHead(group),
+    takesOwnFields: () => {
+      const data = this.data();
+      return data instanceof Preparation && !data.use_custom_parameters;
+    },
+  });
 
   /** The sheet of a value: a sheet on a phone, a centred dialog on a tablet. */
   protected async open(key: CardParam): Promise<void> {
     await openSheet(this.modalController, {
       component: CardLevelSheetComponent,
-      props: { host: this, key },
+      props: { host: this.actions, key },
       tablet: this.tablet(),
       label: this.names().get(key)?.name,
     });
@@ -240,15 +158,15 @@ export class BrewCardLevelsComponent implements CardLevelSheetHost<CardParam> {
   }
 
   /**
-   * A method shows the change in its copy at once, so a next change made
-   * before this one is stored builds on it. Not stored, the copy shows what
-   * is stored again and nothing is reported.
+   * A method shows the change in its copy at once; not stored, the copy
+   * shows what is stored again and nothing is reported.
    */
-  private async write(change: CardLevelChange<CardParam>): Promise<boolean> {
-    const writing = this.editor.changeCardView(
-      this.data(),
-      brewCardPatch(change),
-    );
+  private async write(make: CardLevelMake<CardParam>): Promise<boolean> {
+    const espresso = this.espresso();
+    const writing = this.editor.changeCardView(this.data(), (sets) => {
+      const change = make(brewCardSource(sets, espresso));
+      return change ? brewCardPatch(change) : undefined;
+    });
     this.changes.update((changes) => changes + 1);
     const stored = await writing;
     if (stored) {

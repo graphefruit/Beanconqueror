@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { showScreen } from './support/navigation';
+import { openCardViews } from './support/card-level';
 import {
   createPreparationDataSet,
   PREPARATIONS,
@@ -76,8 +76,7 @@ function method(page: Page, name: string): Locator {
 async function openViews(page: Page): Promise<void> {
   await startAppWith(page, dataSet());
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-  // No list leads here yet; the app's router shows the page as a link would.
-  await showScreen(page, '/home/brews/card-views');
+  await openCardViews(page);
   await expect(
     page.getByRole('heading', { name: 'Views', level: 1 }),
   ).toBeVisible();

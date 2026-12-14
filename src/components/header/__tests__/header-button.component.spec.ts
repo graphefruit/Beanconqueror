@@ -26,4 +26,18 @@ describe('HeaderButtonComponent', () => {
       expect(clicks.length).toBe(1);
     });
   }
+
+  it('says that it opens a dialog only where it does', () => {
+    const fixture = TestBed.createComponent(HeaderButtonComponent);
+    fixture.componentRef.setInput('icon', 'beanconqueror-view');
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-button',
+    );
+    expect(button.getAttribute('aria-haspopup')).toBeNull();
+
+    fixture.componentRef.setInput('hasPopup', 'dialog');
+    fixture.detectChanges();
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+  });
 });

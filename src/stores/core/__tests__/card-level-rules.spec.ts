@@ -4,7 +4,9 @@ import {
   cardLevelAllowed,
   cardLevelBelow,
   cardLevelDown,
+  cardLevelHint,
   cardLevelKeys,
+  cardLevelLowered,
   cardLevelOf,
   cardLevelsBack,
   cardLevelSections,
@@ -366,23 +368,25 @@ describe('card level rules', () => {
       expect(moveCardValue(card, 'b', 0)).toBeUndefined();
     });
 
-    it('takes a change back to the groups of before', () => {
+    it('takes back the values that moved down to their groups of before', () => {
       const before = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
+      expect(cardLevelLowered(before, 'compact')).toEqual(['a', 'b']);
       const after = source(['a', 'b', 'c'], { compact: [] });
-      expect(cardLevelsBack(after, before)).toEqual({
+      expect(cardLevelsBack(after, before, ['a', 'b'])).toEqual({
         standard: {},
         view: { compact: ['a', 'b'] },
       });
-      const off = source(['a'], { detailed: ['b'] });
-      expect(cardLevelsBack(off, before)).toEqual({
-        standard: { b: true, c: true },
-        // Back into detailed, as the stored list of detailed is written.
-        view: {
-          compact: ['a', 'b'],
-          detailed: ['d', 'e', 'f', 'g', 'h', 'i', 'j'],
-        },
+      expect(cardLevelsBack(before, before, ['a', 'b'])).toBeUndefined();
+    });
+
+    it('leaves a value changed meanwhile where it is now', () => {
+      const before = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
+      // Compact went down; then c was taken off the card.
+      const meanwhile = source(['a', 'b'], { compact: [], detailed: [] });
+      expect(cardLevelsBack(meanwhile, before, ['a', 'b'])).toEqual({
+        standard: {},
+        view: { compact: ['a', 'b'] },
       });
-      expect(cardLevelsBack(before, before)).toBeUndefined();
     });
 
     it('does not move a value at the end of its group or with a fixed place', () => {
@@ -404,5 +408,36 @@ describe('card level rules', () => {
     expect(cardLevelOf('detailed')).toBe('detailed');
     expect(cardLevelOf(null)).toBe('standard');
     expect(cardLevelOf('none')).toBe('standard');
+  });
+
+  describe('cardLevelHint', () => {
+    it('names the values of compact after the head, or the head alone', () => {
+      expect(cardLevelHint('compact', ['Rating'], 'en')).toEqual({
+        key: 'CARD_LEVEL_COMPACT_HINT',
+        params: { values: 'Rating' },
+      });
+      expect(cardLevelHint('compact', [], 'en')).toEqual({
+        key: 'CARD_LEVEL_COMPACT_HINT_HEAD',
+        params: {},
+      });
+    });
+
+    it('counts the values of standard and names the first three', () => {
+      expect(cardLevelHint('standard', ['A', 'B', 'C', 'D'], 'de')).toEqual({
+        key: 'CARD_LEVEL_STANDARD_HINT_OTHER',
+        params: { count: 4, values: 'A, B, C …' },
+      });
+      expect(cardLevelHint('standard', ['A'], 'de')).toEqual({
+        key: 'CARD_LEVEL_STANDARD_HINT_ONE',
+        params: { count: 1, values: 'A' },
+      });
+    });
+
+    it('counts the values of detailed', () => {
+      expect(cardLevelHint('detailed', ['A', 'B'], 'en')).toEqual({
+        key: 'CARD_LEVEL_DETAILED_HINT_OTHER',
+        params: { count: 2 },
+      });
+    });
   });
 });

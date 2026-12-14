@@ -456,3 +456,19 @@ export async function storedBrew(
     (brew) => brew.config.uuid === BREWS[name],
   );
 }
+
+/** The labels of the values a brew card shows closed, or opened below (`extra`). */
+export function brewCardLabels(
+  card: Locator,
+  extra = false,
+): Promise<string[]> {
+  return card
+    .locator(
+      extra
+        ? '[bqExtra] .bq-card-value-label'
+        : '[bqValues] .bq-card-value-label',
+    )
+    .evaluateAll((labels) =>
+      labels.map((label) => (label.textContent ?? '').trim()),
+    );
+}

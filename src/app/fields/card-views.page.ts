@@ -22,7 +22,7 @@ import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { appLanguage, appText } from '../../services/i18n/app-language';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
-import { languageTag } from '../../stores/core/number-text';
+import { listText } from '../../stores/core/list-text';
 import { pluralKey } from '../../stores/core/plural-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import {
@@ -31,17 +31,6 @@ import {
 } from '../../stores/preparations/fields-overview-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SectionTitleComponent } from '../settings/group/section-title.component';
-
-/** "V60, Chemex and Kalita" in the app language; with commas where it has no list format. */
-function namesText(names: readonly string[], language: string): string {
-  try {
-    return new Intl.ListFormat(languageTag(language), {
-      type: 'conjunction',
-    }).format(names);
-  } catch {
-    return names.join(', ');
-  }
-}
 
 /**
  * Views of the brew card: the template, with whom it applies to, and every
@@ -137,7 +126,7 @@ export class CardViewsPage {
       shown.kind === 'none'
         ? this.t('CARD_VIEWS_TEMPLATE_FOR_NONE')
         : this.t('CARD_VIEWS_TEMPLATE_FOR', {
-            names: namesText(names, this.language()),
+            names: listText(names, this.language()),
           });
     const line =
       shown.kind === 'count'

@@ -272,12 +272,13 @@ describe('BeanCardComponent', () => {
         fact.querySelector('dd [aria-hidden]')?.textContent,
       ],
     );
-    expect(facts.map(([label]) => label)).toEqual([
+    // After the values the view adds when open.
+    expect(facts.slice(-3).map(([label]) => label)).toEqual([
       'Röstdatum',
       'Brühungen',
       'Zuletzt verwendet',
     ]);
-    expect(facts.slice(1).map(([, value]) => value)).toEqual(['4', 'gestern']);
+    expect(facts.slice(-2).map(([, value]) => value)).toEqual(['4', 'gestern']);
     const buttons = [
       ...element().querySelectorAll<HTMLButtonElement>(
         'app-card-actions button',
@@ -292,6 +293,85 @@ describe('BeanCardComponent', () => {
     buttons[2].click();
     expect(actions).toEqual(['BREW']);
     expect(more).toBe(1);
+  });
+
+  describe('in the view of the list', () => {
+    function facts(): string[] {
+      return [...element().querySelectorAll('.facts > div')].map(
+        (fact) =>
+          `${fact.querySelector('dt')?.textContent}: ${fact.querySelector('dd [aria-hidden]')?.textContent}`,
+      );
+    }
+
+    beforeEach(() => {
+      settings.set({
+        ...settings(),
+        bean_manage_parameters: card(['aromatics']),
+      });
+    });
+
+    it('shows only the name and the age in compact', async () => {
+      await show(stored(), { level: 'compact' });
+
+      expect(sub()).toBe('');
+      expect(element().querySelector('.bar')).toBeNull();
+      expect(text('.grid')).toContain('19 Tage');
+      expect(text('.grid')).not.toContain('Bewertung');
+      expect(said()).not.toContain('The Barn');
+    });
+
+    it('adds the rest of standard in words when a compact card opens', async () => {
+      await show(stored(), { level: 'compact', expanded: true });
+
+      expect(facts().slice(0, 4)).toEqual([
+        'BEAN_DATA_ROASTER: The Barn',
+        'BEAN_DATA_COUNTRY: Kenia',
+        'BEAN_SORT_WEIGHT_REMAINING: Restmenge, reicht für 9 Brühungen',
+        'Bewertung: ★ 4',
+      ]);
+    });
+
+    it('lists the further values of the view above the portions of an opened frozen bag', async () => {
+      const portions = ['P1', 'P2'].map((frozenId) =>
+        stored({
+          aromatics: 'Kirsche',
+          frozenDate: new Date(NOW - DAY).toISOString(),
+          frozenId,
+          config: { uuid: frozenId, unix_timestamp: 1 },
+        }),
+      );
+      await show(portions[0], { portions, expanded: true });
+
+      expect(facts()).toEqual(['BEAN_DATA_AROMATICS: Kirsche']);
+      expect(element().querySelector('.facts + .bag')).not.toBeNull();
+    });
+
+    it('shows the first six values of a stored choice of more, also with damaged views', async () => {
+      settings.set({
+        ...settings(),
+        bean_visible_list_view_parameters: toPlainData<IBeanParameter>(
+          new BeanListViewParameter(),
+        ),
+        bean_card_view: { compact: 'rating', order: 3 } as never,
+      });
+      await show(stored({ cost: 12, aromatics: 'Kirsche' }));
+
+      // The roaster below the name, the bar, rating, age and two more: six.
+      expect(sub()).toBe('The Barn');
+      expect(element().querySelector('.bar')).not.toBeNull();
+      expect(element().querySelectorAll('.grid .cell').length).toBe(4);
+    });
+
+    it('adds the values of detailed when a standard card opens, and shows them closed in detailed', async () => {
+      const bean = stored({ aromatics: 'Kirsche' });
+      await show(bean, { expanded: true });
+      expect(facts()[0]).toBe('BEAN_DATA_AROMATICS: Kirsche');
+      expect(text('.grid')).not.toContain('Kirsche');
+
+      await show(bean, { level: 'detailed', expanded: false });
+      expect(text('.grid')).toContain('Kirsche');
+      expect(sub()).toBe('The Barn · Kenia');
+    });
   });
 
   it('offers thawing on a frozen bean and taking back an archived one', async () => {

@@ -3,11 +3,14 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   forwardRef,
   inject,
+  Injector,
   input,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -15,10 +18,10 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
-  IonItem,
-  IonList,
   ModalController,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { refreshOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -33,7 +36,9 @@ import {
   METHOD_FIELDS_DIALOG,
   MethodFieldsDialog,
 } from '../../../components/parameter/custom-parameter-editor';
+import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
@@ -60,6 +65,19 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
   selector: 'app-preparation-custom-parameters',
   templateUrl: './preparation-custom-parameters.component.html',
   host: { class: 'bq-page', '[class.bq-page--wide]': 'split()' },
+  styles: `
+    .back-to-template {
+      margin-block: var(--bq-section-gap);
+      margin-inline: var(--bq-gutter);
+    }
+
+    app-button-hint {
+      margin-block-start: var(--bq-space-2);
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {
@@ -74,9 +92,8 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
     IonContent,
     IonButton,
     IonIcon,
-    IonList,
-    IonItem,
     HeaderComponent,
+    ButtonHintComponent,
   ],
 })
 export class PreparationCustomParametersComponent
@@ -88,6 +105,9 @@ export class PreparationCustomParametersComponent
   private readonly uiToast = inject(UIToast);
   private readonly settingsStore = inject(SettingsStore);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly backButton = viewChild('backButton', { read: ElementRef });
   protected readonly split = inject(TabletLayoutService).split;
 
   public static COMPONENT_ID = 'preparation-custom-parameters';
@@ -117,6 +137,10 @@ export class PreparationCustomParametersComponent
   private followed?: OwnFields;
   /** The first change took the template's fields as the method's own. */
   private adopted = false;
+
+  constructor() {
+    addIcons({ refreshOutline });
+  }
 
   public ngOnInit(): void {
     this.data = this.adding() ?? toLegacyPreparation(this.preparation());
@@ -157,6 +181,7 @@ export class PreparationCustomParametersComponent
       Object.assign(this.data, before);
       await this.store(before);
       this.follow();
+      this.focusTemplateSentence();
       this.uiToast.announceUndone();
     }
   }
@@ -170,6 +195,7 @@ export class PreparationCustomParametersComponent
       return;
     }
     this.follow();
+    this.focusTemplateSentence();
     if (
       await this.uiToast.showUndoToast(
         'FIELDS_FOLLOWS_TEMPLATE_AGAIN',
@@ -182,6 +208,10 @@ export class PreparationCustomParametersComponent
       this.version.update((version) => version + 1);
       await this.store({ use_custom_parameters: true });
       this.uiToast.announceUndone();
+      focusAfterRender(
+        this.injector,
+        () => this.backButton()?.nativeElement as HTMLElement | undefined,
+      );
     }
   }
 
@@ -210,6 +240,13 @@ export class PreparationCustomParametersComponent
     );
     this.following.set(true);
     this.version.update((version) => version + 1);
+  }
+
+  /** The button is gone; the sentence "As the template" takes its place. */
+  private focusTemplateSentence(): void {
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>('.follows'),
+    );
   }
 
   /** Stores what changed; nothing while the method is being added. */

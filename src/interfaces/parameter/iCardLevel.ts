@@ -21,6 +21,35 @@ export const CARD_LEVELS: readonly CardLevel[] = [
   'detailed',
 ];
 
+/** The name of each group, a key of the translations. */
+export const CARD_GROUP_NAMES: Readonly<Record<CardGroup, string>> = {
+  compact: 'CARD_LEVEL_COMPACT',
+  standard: 'CARD_LEVEL_STANDARD',
+  detailed: 'CARD_LEVEL_DETAILED',
+  none: 'CARD_LEVEL_NONE',
+};
+
+/** Where a value of each group shows, as the sheet of a value offers it. */
+export const CARD_GROUP_CHOICE_NAMES: Readonly<Record<CardGroup, string>> = {
+  compact: 'CARD_LEVEL_FROM_COMPACT',
+  standard: 'CARD_LEVEL_FROM_STANDARD',
+  detailed: 'CARD_LEVEL_ONLY_DETAILED',
+  none: 'CARD_LEVEL_NONE',
+};
+
+/** How a value of the card is named in the editor, translated. */
+export interface CardLevelName {
+  readonly name: string;
+  /** Said below the name, e.g. what the value needs. */
+  readonly hint?: string;
+}
+
+/** A value moved by dragging, `by` places among the values of its group. */
+export interface CardLevelMove<K extends string> {
+  readonly key: K;
+  readonly by: number;
+}
+
 /** The group a value of `level` goes to one level down. */
 export function cardLevelBelow(level: CardLevel): CardGroup {
   return CARD_GROUPS[CARD_GROUPS.indexOf(level) + 1];

@@ -6,56 +6,15 @@
   color: var(--bq-text-secondary);
 }
 
-.segment {
-  padding: var(--bq-space-2) var(--bq-gutter) 0;
-}
-
-// As wide as the cards below it.
-ion-segment {
-  padding-inline: 0;
-}
-
-ion-segment-button {
-  min-height: 44px;
-}
-
-// At large text "Vorschau" is wider than its half: it breaks with a hyphen
-// ("Vor-schau"), never inside a word without one, and is not cut off with
-// "…" (Ionic's nowrap and ellipsis).
-ion-segment-button ion-label {
-  white-space: normal;
-  text-overflow: clip;
-  hyphens: auto;
-  overflow-wrap: normal;
-}
-
-.side-by-side {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: start;
-}
-
-.side-by-side > .preview-column {
-  border-inline-start: 1px solid var(--bq-border-card);
-}
-
-// Each column keeps a readable width, in its middle; the switch with the list.
-.side-by-side > div:first-child,
-.side-by-side app-brew-field-preview,
-.side-by-side app-brew-card-preview {
-  width: 100%;
-  display: block;
-  max-width: 480px;
-  margin-inline: auto;
-}
-
 // "Form · Card" as tabs over the whole page: a line below both, the chosen
 // one underlined in the colour of the text, so they look apart from the
 // segment "Fields · Preview" inside each tab.
 .page-tabs {
   padding: var(--bq-space-2) var(--bq-gutter) 0;
 
+  // Ionic's grid gives each tab at most 360 on a tablet: here both share the width.
   ion-segment {
+    grid-auto-columns: minmax(0, 1fr);
     padding-inline: 0;
     border-bottom: 1px solid var(--bq-border-card);
   }

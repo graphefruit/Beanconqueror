@@ -1,4 +1,5 @@
 import {
+  CARD_GROUP_NAMES,
   CARD_GROUPS,
   CARD_LEVELS,
   CardGroup,
@@ -8,7 +9,9 @@ import {
   CardLevelSection,
 } from '../../interfaces/parameter/iCardLevel';
 import { ICardView } from '../../interfaces/parameter/iCardView';
+import { TranslatedText } from '../delete-rules';
 import { CARD_FIELD_MAX } from './card-field-rules';
+import { countKey } from './count-key';
 import { DeepReadonly } from './read-only';
 
 /**
@@ -337,14 +340,35 @@ export function moveCardValue<K extends string>(
 }
 
 /**
- * The change that gives each value the group it has in `before` again,
- * e.g. to take back a change of the views; undefined when nothing differs.
+ * The change that gives `keys` the group they have in `before` again, e.g.
+ * to take back "All one level down"; the other values keep their group, also
+ * when they changed since. Undefined when nothing differs.
  */
 export function cardLevelsBack<K extends string>(
   source: CardLevelSource<K>,
   before: CardLevelSource<K>,
+  keys: readonly K[],
 ): CardLevelChange<K> | undefined {
-  return changeTo(source, cardGroups(before));
+  const was = cardGroups(before);
+  const after = new Map(cardGroups(source));
+  for (const key of keys) {
+    const group = was.get(key);
+    if (group) {
+      after.set(key, group);
+    }
+  }
+  return changeTo(source, after);
+}
+
+/** The values "All one level down" moves out of `level`: those in the form. */
+export function cardLevelLowered<K extends string>(
+  source: CardLevelSource<K>,
+  level: CardLevel,
+): K[] {
+  const groups = cardGroups(source);
+  return source.keys.filter(
+    (key) => groups.get(key) === level && source.inForm(key),
+  );
 }
 
 /** `{ [name]: value }` for a part of a change with something in it, else nothing. */
@@ -357,11 +381,43 @@ export function changedPart<N extends string, T extends object>(
     : {};
 }
 
-const LEVELS: readonly string[] = CARD_LEVELS;
+/** The name of each view. */
+export const CARD_LEVEL_NAMES: Readonly<Record<CardLevel, string>> =
+  CARD_GROUP_NAMES;
 
 /** The view chosen on this device as stored; standard without one. */
 export function cardLevelOf(stored: string | null): CardLevel {
-  return stored !== null && LEVELS.includes(stored)
-    ? (stored as CardLevel)
-    : 'standard';
+  return CARD_LEVELS.find((level) => level === stored) ?? 'standard';
+}
+
+/** Standard names this many of its values, then "…". */
+const HINT_NAMED = 3;
+
+/**
+ * The line under a view in the sheet "View": what a card shows in it, from
+ * the `names` of its values in the order of the card.
+ */
+export function cardLevelHint(
+  level: CardLevel,
+  names: readonly string[],
+  language: string,
+): TranslatedText {
+  const count = names.length;
+  if (level === 'compact') {
+    return count > 0
+      ? { key: 'CARD_LEVEL_COMPACT_HINT', params: { values: names.join(', ') } }
+      : { key: 'CARD_LEVEL_COMPACT_HINT_HEAD', params: {} };
+  }
+  if (level === 'standard') {
+    const named = names.slice(0, HINT_NAMED).join(', ');
+    const text = countKey('CARD_LEVEL_STANDARD_HINT', count, language);
+    return {
+      key: text.key,
+      params: {
+        ...text.params,
+        values: count > HINT_NAMED ? `${named} …` : named,
+      },
+    };
+  }
+  return countKey('CARD_LEVEL_DETAILED_HINT', count, language);
 }

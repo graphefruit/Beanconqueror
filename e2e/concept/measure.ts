@@ -127,11 +127,20 @@ function frameOf(screen: string): { file: string; anchor: string } {
  * get the viewport's width and the scheme. Requests to other places are cut off, and the web font
  * is the app's own Inter, so app and frame are measured with the same letters.
  */
-export async function openFrame(
+export function openFrame(
   page: Page,
   screen: string,
 ): Promise<{ framePage: Page; frame: Locator }> {
   const { file, anchor } = frameOf(screen);
+  return openFrameIn(page, file, anchor);
+}
+
+/** As `openFrame`, for a frame `anchor` in `file` of `CONCEPT_FRAMES` that frames.json does not name. */
+export async function openFrameIn(
+  page: Page,
+  file: string,
+  anchor: string,
+): Promise<{ framePage: Page; frame: Locator }> {
   const framePage = await page.context().newPage();
   const woff2 = readFileSync(INTER);
   await framePage.route('**/*', (route) => {

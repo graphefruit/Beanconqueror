@@ -16,6 +16,7 @@ import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIMillStorage } from '../../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { CardLevel } from '../../../../stores/core/card-level-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewMenu } from '../../brew-menu';
 import { BrewCardComponent } from '../brew-card.component';
@@ -69,18 +70,23 @@ describe('BrewCardComponent', () => {
     });
   }
 
-  function render(brew: Brew, expanded = false): void {
+  function render(
+    brew: Brew,
+    expanded = false,
+    level: CardLevel = 'standard',
+  ): void {
     fixture.componentRef.setInput('brew', brew);
     fixture.componentRef.setInput('expanded', expanded);
+    fixture.componentRef.setInput('level', level);
     fixture.detectChanges();
   }
 
   /** The values shown, label and value, in their order. */
-  function values(selector = '[bqValues] .cell'): string[] {
+  function values(selector = '[bqValues] .bq-card-value'): string[] {
     return [...element().querySelectorAll(selector)].map(
       (cell) =>
-        `${cell.querySelector('.label').textContent.trim()}: ${cell
-          .querySelector('.value')
+        `${cell.querySelector('.bq-card-value-label').textContent.trim()}: ${cell
+          .querySelector('.bq-card-value-text')
           ?.textContent.trim()}`,
     );
   }
@@ -136,11 +142,12 @@ describe('BrewCardComponent', () => {
         part.textContent.trim(),
       ),
     ).toEqual(['Heute 08:14', 'V60 02']);
+    // The ratio in the app language too, as the preview of the card shows it.
     expect(values()).toEqual([
       'Bewertung: ★ 4,5',
       'Dosis: 15 g',
       'Wassermenge: 250 g',
-      'Brühverhältnis: 1 / 16.67',
+      'Brühverhältnis: 1 / 16,67',
       'Brühzeit: 03:10',
       'Mahlgrad: 24',
       'Brühtemperatur: 93',
@@ -181,14 +188,18 @@ describe('BrewCardComponent', () => {
     );
     // The values are only shown; the heart among them is a button.
     expect(
-      element().querySelector('[bqValues] .label').getAttribute('aria-hidden'),
+      element()
+        .querySelector('[bqValues] .bq-card-value-label')
+        .getAttribute('aria-hidden'),
     ).toBe('true');
   });
 
   it('has a heart of its own in the rating cell, pressed for a favourite', () => {
     render(makeBrew({ favourite: true }));
 
-    expect(heart().closest('.cell').textContent).toContain('Bewertung');
+    expect(heart().closest('.bq-card-value').textContent).toContain(
+      'Bewertung',
+    );
     expect(heart().closest('button.head')).toBeNull();
     expect(heart().getAttribute('aria-pressed')).toBe('true');
     expect(heart().getAttribute('aria-label')).toBe(
@@ -230,22 +241,26 @@ describe('BrewCardComponent', () => {
     render(makeBrew(), true);
 
     expect(
-      values('[bqExtra] .cell').map((value) => value.split(':')[0]),
+      values('[bqExtra] .bq-card-value').map((value) => value.split(':')[0]),
     ).toEqual([
       'Gelöste Stoffe (TDS %)',
       'Extraktionsausbeute',
       'Mühle',
       'Getränkemenge',
     ]);
-    expect(values('[bqExtra] .cell')[1]).toBe('Extraktionsausbeute: 20,98 %');
-    expect(values('[bqExtra] .cell')[2]).toBe('Mühle: Comandante C40');
+    expect(values('[bqExtra] .bq-card-value')[1]).toBe(
+      'Extraktionsausbeute: 20,98 %',
+    );
+    expect(values('[bqExtra] .bq-card-value')[2]).toBe('Mühle: Comandante C40');
     // Each part reaches its slot, 16 apart: the values and the note in the
     // part an open card adds, the actions as its last line.
     const row = element().querySelector('app-list-row');
-    expect(row.querySelector('.extra > .grid')).not.toBeNull();
+    expect(row.querySelector('.extra > .bq-card-values')).not.toBeNull();
     expect(row.querySelector('.extra > .note')).not.toBeNull();
     expect(row.querySelector('.panel > app-card-actions')).not.toBeNull();
-    expect(row.querySelector('.panel > .grid, .panel > .note')).toBeNull();
+    expect(
+      row.querySelector('.panel > .bq-card-values, .panel > .note'),
+    ).toBeNull();
     expect(element().querySelector('.note').textContent).toContain(
       'Klar, Beere, lang im Abgang.',
     );
@@ -311,6 +326,67 @@ describe('BrewCardComponent', () => {
     expect(element().querySelector('app-list-row').textContent).not.toContain(
       '15 g',
     );
+  });
+
+  describe('in the view of the list', () => {
+    const labels = (selector?: string) =>
+      values(selector).map((value) => value.split(':')[0]);
+
+    it('shows the head and the rating in compact, the rest of standard once opened', () => {
+      render(makeBrew(), false, 'compact');
+      expect(values()).toEqual(['Bewertung: ★ 4,5']);
+
+      render(makeBrew(), true, 'compact');
+      expect(values()).toEqual(['Bewertung: ★ 4,5']);
+      expect(labels('[bqExtra] .bq-card-value')).toEqual([
+        'Dosis',
+        'Wassermenge',
+        'Brühverhältnis',
+        'Brühzeit',
+        'Mahlgrad',
+      ]);
+    });
+
+    it('shows all values the brew has in detailed, without a limit', () => {
+      render(makeBrew(), false, 'detailed');
+
+      expect(labels()).toEqual([
+        'Bewertung',
+        'Dosis',
+        'Wassermenge',
+        'Brühverhältnis',
+        'Brühzeit',
+        'Mahlgrad',
+        'Brühtemperatur',
+        'Mühle',
+        'Getränkemenge',
+      ]);
+    });
+
+    it('shows the beverage of an espresso in compact once opened', () => {
+      const brew = makeBrew({ brew_beverage_quantity: 36 });
+      preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+      render(brew, true, 'compact');
+
+      expect(values()).toEqual(['Bewertung: ★ 4,5']);
+      expect(labels('[bqExtra] .bq-card-value')).toContain('Getränkemenge');
+      expect(labels('[bqExtra] .bq-card-value')).not.toContain('Wassermenge');
+    });
+
+    it('follows the views of a method with its own fields', () => {
+      const brew = makeBrew();
+      preparation.use_custom_parameters = true;
+      preparation.manage_parameters = {
+        ...new Settings().manage_parameters,
+      };
+      preparation.visible_list_view_parameters = {
+        ...new Settings().visible_list_view_parameters,
+      };
+      preparation.card_view = { compact: ['grind_weight'] };
+      render(brew, false, 'compact');
+
+      expect(values()).toEqual([': ', 'Dosis: 15 g']);
+    });
   });
 
   it('reads the form of a method with its own fields', () => {

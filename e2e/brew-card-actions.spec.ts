@@ -134,7 +134,9 @@ test('a half rating on the five-star scale shows one star and the number', async
 
   // No stars over 5 and no half star drawn (V5 A4): "★ 4.5".
   await expect(
-    brewCard(page, 'favourite').locator('[bqValues] .value').first(),
+    brewCard(page, 'favourite')
+      .locator('[bqValues] .bq-card-value-text')
+      .first(),
   ).toHaveText(/★ 4\.5/);
 });
 

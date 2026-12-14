@@ -3,13 +3,9 @@ import {
   BREW_CARD_LABELS,
   BrewCardField,
 } from '../../../../stores/brews/brew-card-rules';
-import {
-  brewPreviewText,
-  exampleField,
-  PreviewWords,
-} from '../brew-preview-texts';
+import { brewCardText, BrewCardWords, exampleField } from '../brew-card-texts';
 
-const words: PreviewWords = {
+const words: BrewCardWords = {
   number: (value, max = 2, min = 0) =>
     value.toLocaleString('de', {
       maximumFractionDigits: max,
@@ -64,12 +60,12 @@ function texts(brew: Brew, espresso: boolean): Record<string, string> {
   return Object.fromEntries(
     (Object.keys(BREW_CARD_LABELS) as BrewCardField[]).map((field) => [
       field,
-      brewPreviewText(brew, field, espresso, words),
+      brewCardText(brew, field, espresso, words),
     ]),
   );
 }
 
-describe('brewPreviewText', () => {
+describe('brewCardText', () => {
   it('writes every value of a brew as its card shows it', () => {
     expect(texts(fullBrew(), false)).toEqual({
       rating: '★ 4',

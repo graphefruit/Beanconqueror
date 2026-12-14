@@ -5,6 +5,11 @@
   display: block;
 }
 
+// The views stand apart as in the concept (51 between two cards of rows).
+.group + .group {
+  margin-top: var(--bq-space-4);
+}
+
 .head {
   display: flex;
   flex-wrap: wrap;
@@ -40,7 +45,7 @@
 .down {
   min-height: var(--bq-touch-target);
   margin-block: calc(-1 * var(--bq-space-3));
-  padding: 0;
+  padding: 0 var(--bq-space-2);
   border: 0;
   background: none;
   color: var(--bq-text-accent);
