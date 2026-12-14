@@ -224,6 +224,14 @@ $bq-page: ':where(.bq-page):is(html *)';
       text-align: center;
       white-space: nowrap;
     }
+
+    // What the title stands for ("Own fields"): quiet below it.
+    ion-title .subtitle {
+      font-size: var(--bq-type-caption);
+      font-weight: 400;
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
   }
 
   // The title of a form grows with the text and wraps instead of ending in
