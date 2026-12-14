@@ -13,8 +13,10 @@ import {
 import {
   awaitedLiveSeries,
   initiallyHidden,
+  liveCurves,
   liveSeriesId,
   liveSeriesState,
+  liveTileColumns,
   liveViewport,
   shownReferenceDefs,
   type ConnectedDevices,
@@ -91,6 +93,170 @@ describe('liveSeriesState', () => {
       liveSeriesState(fixed('reference', 'weight'), new Set(), false),
     ).toEqual({ custom: {} });
     expect(liveSeriesState([], new Set(), false)).toEqual({ custom: {} });
+  });
+});
+
+describe('liveCurves', () => {
+  const curves = (defs: SeriesDef[], hidden: SeriesId[] = []) =>
+    liveCurves(liveSeriesState(defs, new Set(hidden), false));
+
+  it('lists the water of a GaggiMate', () => {
+    expect(
+      curves(fixed('live', 'pressure', 'temperature', 'waterDispensed')),
+    ).toEqual([
+      {
+        key: 'pressure',
+        name: 't(BREW_PRESSURE_FLOW)',
+        color: DEFAULT_GRAPH_COLORS.pressure.active.light,
+        visible: true,
+        custom: false,
+      },
+      {
+        key: 'temperature',
+        name: 't(BREW_TEMPERATURE_REALTIME)',
+        color: DEFAULT_GRAPH_COLORS.temperature.active.light,
+        visible: true,
+        custom: false,
+      },
+      {
+        key: 'waterDispensed',
+        name: 't(BREW_FLOW_WATER_DISPENSED_VOLUME)',
+        color: DEFAULT_GRAPH_COLORS.waterDispensed.active.light,
+        visible: true,
+        custom: false,
+      },
+    ]);
+  });
+
+  it('lists the water and its flow of a Sanremo YOU', () => {
+    const keys = curves(
+      fixed(
+        'live',
+        'pressure',
+        'temperature',
+        'waterDispensed',
+        'waterDispensedFlowSecond',
+      ),
+    ).map((curve) => curve.key);
+
+    expect(keys).toEqual([
+      'pressure',
+      'temperature',
+      'waterDispensed',
+      'waterDispensedFlowSecond',
+    ]);
+  });
+
+  it('lists the weight, flow and pressure of a Meticulous', () => {
+    const keys = curves(
+      fixed('live', 'weight', 'flowPerSecond', 'realtimeFlow', 'pressure'),
+    ).map((curve) => curve.key);
+
+    expect(keys).toEqual(['weight', 'calc_flow', 'realtime_flow', 'pressure']);
+  });
+
+  it('lists the second weight and its flow, hidden ones included', () => {
+    const list = curves(
+      fixed('live', 'weight', 'weightSecond', 'realtimeFlowSecond'),
+      ['weightSecond'],
+    );
+
+    expect(list.map(({ key, visible }) => ({ key, visible }))).toEqual([
+      { key: 'weight', visible: true },
+      { key: 'weightSecond', visible: false },
+      { key: 'realtimeFlowSecond', visible: true },
+    ]);
+  });
+
+  it('puts the custom metrics after the fixed series, also one with a fixed key', () => {
+    const list = curves(
+      [
+        custom('live', 'boiler'),
+        custom('live', 'waterDispensed'),
+        ...fixed('live', 'waterDispensed', 'weight'),
+      ],
+      ['custom:waterDispensed'],
+    );
+
+    expect(list).toEqual([
+      {
+        key: 'weight',
+        name: 't(BREW_FLOW_WEIGHT)',
+        color: DEFAULT_GRAPH_COLORS.weight.active.light,
+        visible: true,
+        custom: false,
+      },
+      {
+        key: 'waterDispensed',
+        name: 't(BREW_FLOW_WATER_DISPENSED_VOLUME)',
+        color: DEFAULT_GRAPH_COLORS.waterDispensed.active.light,
+        visible: true,
+        custom: false,
+      },
+      {
+        key: 'boiler',
+        name: 't(boiler)',
+        color: '#010101',
+        visible: true,
+        custom: true,
+      },
+      {
+        key: 'waterDispensed',
+        name: 't(waterDispensed)',
+        color: '#010101',
+        visible: false,
+        custom: true,
+      },
+    ]);
+  });
+
+  it('keeps only the delivered fixed series, and every custom metric', () => {
+    const state = liveSeriesState(
+      [
+        ...fixed('live', 'weight', 'pressure', 'waterDispensed'),
+        custom('live', 'waterDispensed'),
+      ],
+      new Set(),
+      false,
+    );
+
+    const list = liveCurves(state, {
+      ids: new Set<SeriesId>(['pressure']),
+      text: (key) => `t(${key})`,
+    });
+
+    expect(list.map(({ key, custom }) => ({ key, custom }))).toEqual([
+      { key: 'pressure', custom: false },
+      { key: 'waterDispensed', custom: true },
+    ]);
+  });
+
+  it('lists a delivered series before it is set up, named by its key, without colour and not shown', () => {
+    const list = liveCurves(
+      { custom: {} },
+      { ids: new Set<SeriesId>(['temperature']), text: (key) => `de(${key})` },
+    );
+
+    expect(list).toEqual([
+      {
+        key: 'temperature',
+        name: 'de(BREW_TEMPERATURE_REALTIME)',
+        color: undefined,
+        visible: false,
+        custom: false,
+      },
+    ]);
+  });
+
+  it('leaves out series without a definition, references and nameless chips', () => {
+    expect(curves([])).toEqual([]);
+    expect(curves(fixed('reference', 'weight', 'pressure'))).toEqual([]);
+    expect(
+      liveCurves({
+        weight: { visible: true, color: '#000', name: undefined },
+        custom: { boiler: { visible: true, color: '#000', name: '' } },
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -269,5 +435,64 @@ describe('liveViewport', () => {
     expect(liveViewport({ ...base, timerRunning: false })).toEqual({
       mode: 'fitAll',
     });
+  });
+});
+
+describe('liveTileColumns', () => {
+  const none = {
+    scale: false,
+    pressure: false,
+    temperature: false,
+    machine: undefined,
+    style: PREPARATION_STYLE_TYPE.ESPRESSO,
+  };
+
+  it('gives a connected Meticulous three tiles of four columns', () => {
+    expect(
+      liveTileColumns({ ...none, machine: PreparationDeviceType.METICULOUS }),
+    ).toBe(4);
+  });
+
+  it('fits scale, pressure and temperature in four tiles of three', () => {
+    expect(
+      liveTileColumns({
+        ...none,
+        scale: true,
+        pressure: true,
+        temperature: true,
+      }),
+    ).toBe(3);
+  });
+
+  it('splits the row in halves for the scale alone', () => {
+    expect(liveTileColumns({ ...none, scale: true })).toBe(6);
+  });
+
+  it('uses the full row without a device', () => {
+    expect(liveTileColumns(none)).toBe(12);
+  });
+
+  it('counts pressure only for espresso', () => {
+    const scaleAndPressure = { ...none, scale: true, pressure: true };
+    expect(liveTileColumns(scaleAndPressure)).toBe(4);
+    expect(
+      liveTileColumns({
+        ...scaleAndPressure,
+        style: PREPARATION_STYLE_TYPE.POUR_OVER,
+      }),
+    ).toBe(6);
+  });
+
+  it('lets another machine deliver pressure and temperature', () => {
+    expect(
+      liveTileColumns({ ...none, machine: PreparationDeviceType.XENIA }),
+    ).toBe(6);
+    expect(
+      liveTileColumns({
+        ...none,
+        machine: PreparationDeviceType.XENIA,
+        style: PREPARATION_STYLE_TYPE.POUR_OVER,
+      }),
+    ).toBe(12);
   });
 });

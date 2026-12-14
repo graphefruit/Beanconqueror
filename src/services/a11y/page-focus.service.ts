@@ -1,7 +1,7 @@
 import { DestroyRef, DOCUMENT, inject, Service } from '@angular/core';
 
 /** Overlays that hold focus while they are open; toasts never take it. */
-const OVERLAYS =
+export const OVERLAYS =
   'ion-modal, ion-popover, ion-alert, ion-action-sheet, ion-loading';
 
 const OVERLAY_EVENT_PREFIXES = [

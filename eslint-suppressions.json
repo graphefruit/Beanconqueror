@@ -849,7 +849,7 @@
       "count": 2
     },
     "no-empty": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/brew/brew-maximize-controls/brew-maximize-controls.component.ts": {
@@ -858,9 +858,6 @@
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
-    },
-    "no-empty": {
-      "count": 1
     }
   },
   "src/app/brew/brew-rating/brew-rating.component.ts": {
@@ -2168,7 +2165,7 @@
       "count": 1
     },
     "complexity": {
-      "count": 11
+      "count": 10
     },
     "eqeqeq": {
       "count": 3
@@ -2186,9 +2183,6 @@
       "count": 13
     },
     "no-unsafe-optional-chaining": {
-      "count": 1
-    },
-    "prefer-const": {
       "count": 1
     }
   },

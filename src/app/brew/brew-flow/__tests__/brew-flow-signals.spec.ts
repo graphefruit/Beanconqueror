@@ -154,7 +154,6 @@ describe('BrewFlowComponent from signals', () => {
       },
       uiSmartScaleSupportsTaring: false,
       uiSmartScaleConnectedSupportsTwoWeights: false,
-      uiCustomMetricsKeys: [],
       seriesState: signal({
         custom: {},
         weight: { visible: true, color: '#000', name: 'Weight' },
@@ -341,7 +340,13 @@ describe('BrewFlowComponent from signals', () => {
     ];
     const { controls } = options.componentProps;
     expect(controls.curves()).toEqual([
-      { key: 'weight', name: 'Weight', color: '#000', visible: true },
+      {
+        key: 'weight',
+        name: 'Weight',
+        color: '#000',
+        visible: true,
+        custom: false,
+      },
     ]);
     expect(controls.camera()).toBeUndefined();
 

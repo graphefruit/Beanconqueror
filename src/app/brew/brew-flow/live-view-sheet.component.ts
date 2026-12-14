@@ -6,31 +6,17 @@ import {
 } from '@angular/core';
 
 import {
-  IonButton,
-  IonButtons,
   IonCheckbox,
   IonContent,
-  IonHeader,
-  IonIcon,
   IonItem,
   IonList,
-  IonTitle,
   IonToggle,
-  IonToolbar,
 } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-/** A curve of the live graph as the sheet lists it. */
-export interface LiveCurve {
-  /** The key `toggleChartLines` takes. */
-  readonly key: string;
-  readonly name: string;
-  readonly color: string | undefined;
-  readonly visible: boolean;
-}
+import type { LiveCurve } from '../../../components/brews/brew-brewing-graph/live-series-state';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 
 /** What the sheet "View" shows and changes in the live view. */
 export interface LiveViewControls {
@@ -54,42 +40,19 @@ export interface LiveViewControls {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    IonButton,
-    IonButtons,
     IonCheckbox,
     IonContent,
-    IonHeader,
-    IonIcon,
     IonItem,
     IonList,
-    IonTitle,
     IonToggle,
-    IonToolbar,
+    SheetHeadComponent,
   ],
   styleUrl: './live-view-sheet.component.scss',
   template: `
-    <ion-header class="ion-no-border">
-      <ion-toolbar class="bq-head bq-head--sheet">
-        <ion-buttons slot="start">
-          <ion-button
-            class="close"
-            [attr.aria-label]="'CLOSE' | translate"
-            (click)="close($event.target)"
-          >
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <ion-title>
-          <span role="heading" aria-level="1">{{
-            'LIVE.VIEW' | translate
-          }}</span>
-        </ion-title>
-      </ion-toolbar>
-    </ion-header>
+    <app-sheet-head
+      [title]="'LIVE.VIEW' | translate"
+      (closed)="close($event)"
+    />
     <ion-content>
       @let curves = controls().curves();
       @if (curves.length) {
@@ -151,10 +114,6 @@ export interface LiveViewControls {
 })
 export class LiveViewSheetComponent {
   public readonly controls = input.required<LiveViewControls>();
-
-  public constructor() {
-    addIcons({ closeOutline });
-  }
 
   /** The reference is chosen in a sheet of its own, so this one goes first. */
   protected async chooseReference(from: EventTarget | null): Promise<void> {

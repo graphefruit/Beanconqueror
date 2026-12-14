@@ -83,6 +83,7 @@ describe('BrewFlowComponent', () => {
         bleManager: { getScale: () => undefined },
         uiHelper: { formatSeconds: () => '00:00' },
         modalController: jasmine.createSpyObj('modal', ['dismiss']),
+        releaseBack: () => undefined,
         destroyRef: { onDestroy: () => () => undefined },
         cameraVisible: signal(false),
       });
