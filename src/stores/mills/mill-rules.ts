@@ -2,7 +2,7 @@ import { SEARCH_FROM } from '../../data/search';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { hasPhotos } from '../beans/bean-rules';
-import { EquipmentUsage } from '../brews/brew-usage.store';
+import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { ListSegment } from '../core/archive-list';
 import { archiveLists, isArchived } from '../core/archive-rules';
 import { nameMatches } from '../core/name-match';

@@ -2,7 +2,7 @@ import moment from 'moment';
 
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
-import { EquipmentUsage, lastUseOf } from '../brews/brew-usage.store';
+import { EquipmentUsage, lastUseOf } from '../brews/brew-usage-rules';
 import { ListPicture, listPicture } from '../core/list-picture';
 import { DeepReadonly } from '../core/read-only';
 import { lastUsedText } from '../mills/mill-card-rules';

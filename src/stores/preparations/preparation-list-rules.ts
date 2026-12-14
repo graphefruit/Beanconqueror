@@ -4,7 +4,7 @@ import { PREPARATION_SORT_ORDER } from '../../enums/preparations/preparationSort
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
-import { EquipmentUsage } from '../brews/brew-usage.store';
+import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { usageComparator } from '../brews/usage-sort';
 import { preparationCounts, preparationView } from './preparation-rules';
 import { styleOf } from './preparation-type-rules';

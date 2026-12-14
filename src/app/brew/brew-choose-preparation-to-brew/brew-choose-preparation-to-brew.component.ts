@@ -21,10 +21,8 @@ import { SheetCloseButtonComponent } from '../../../components/sheet-close-butto
 import { ItemButtonDirective } from '../../../directive/item-button.directive';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { FormatDatePipe } from '../../../pipes/formatDate';
-import {
-  BrewUsageStore,
-  lastUseOf,
-} from '../../../stores/brews/brew-usage.store';
+import { lastUseOf } from '../../../stores/brews/brew-usage-rules';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { inListOrder } from '../../../stores/preparations/preparation-list-rules';
 import { hasDeviceConnection } from '../../../stores/preparations/preparation-rules';

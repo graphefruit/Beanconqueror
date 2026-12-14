@@ -1,4 +1,4 @@
-import { EquipmentUsage } from '../../brews/brew-usage.store';
+import { EquipmentUsage } from '../../brews/brew-usage-rules';
 import {
   beverageFromScale,
   prefillsVessel,

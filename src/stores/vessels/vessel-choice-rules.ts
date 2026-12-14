@@ -1,6 +1,6 @@
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { IVessel } from '../../interfaces/vessel/iVessel';
-import { EquipmentUsage } from '../brews/brew-usage.store';
+import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { sortedByUse } from '../brews/usage-sort';
 import { isArchived } from '../core/archive-rules';
 import { nameMatches } from '../core/name-match';

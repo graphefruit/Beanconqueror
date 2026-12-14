@@ -1,4 +1,4 @@
-import { EquipmentUsage, lastUseOf } from './brew-usage.store';
+import { EquipmentUsage, lastUseOf } from './brew-usage-rules';
 
 /** The sorts every list of equipment offers (V4 C6). */
 export type UsageSort = 'lastUsed' | 'name' | 'brews';
