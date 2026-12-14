@@ -44,7 +44,7 @@ jobs:
         timeout-minutes: 2
       - run: pnpm run build
         timeout-minutes: 4
-      # Unit tests with coverage; fails when a file under src/ outside tools/coverage-old-code.json is below 80 %, or a listed file below its frozen percentage.
+      # Unit tests with coverage; fails when a file under src/ outside tools/coverage-old-code.json is below 80 %, or a listed file with more uncovered statements or lines than frozen.
       - run: pnpm test:coverage
         timeout-minutes: 6
       - run: pnpm test:e2e-tools

@@ -6,19 +6,20 @@ const path = require('node:path');
 
 const {
   checkCoverage,
+  lowerCounts,
   MIN_COVERAGE,
-  raiseFloors,
 } = require('../tools/coverage-check.cjs');
 
 const REPOSITORY = path.join(__dirname, '..');
 const COVERAGE_DIR = path.join(REPOSITORY, 'coverage');
 const COVERAGE_SUMMARY = path.join(COVERAGE_DIR, 'coverage-summary.json');
 /**
- * Old code below the threshold, frozen with its covered percentages. Every
- * other TypeScript file under src/ needs MIN_COVERAGE percent of its
- * statements and of its lines covered (see "Coverage" in docs/ARCHITECTURE.md).
- * Regenerate it with `WRITE_OLD_CODE=1 pnpm test:coverage`; it may only
- * shrink, and its percentages only rise.
+ * Old code below the threshold, frozen with its number of uncovered statements
+ * and lines; a run fails when either count rises. Every other TypeScript file
+ * under src/ needs MIN_COVERAGE percent of its statements and of its lines
+ * covered (see "Coverage" in docs/ARCHITECTURE.md). Re-measure it with
+ * `WRITE_OLD_CODE=1 pnpm test:coverage` before merging; it may only shrink,
+ * and its counts only fall.
  */
 const OLD_CODE_FILE = path.join(REPOSITORY, 'tools/coverage-old-code.json');
 
@@ -63,13 +64,15 @@ function checkCode() {
     files,
     coverage: (file) => summary[path.join(REPOSITORY, file)],
     hasStatements,
+    sourceLines: (file) =>
+      fs.readFileSync(path.join(REPOSITORY, file), 'utf8').split('\n').length,
     oldCode,
   });
   if (process.env.WRITE_OLD_CODE) {
-    const floors = raiseFloors(oldCode, failing);
-    fs.writeFileSync(OLD_CODE_FILE, `${JSON.stringify(floors, null, 2)}\n`);
+    const counts = lowerCounts(oldCode, failing);
+    fs.writeFileSync(OLD_CODE_FILE, `${JSON.stringify(counts, null, 2)}\n`);
     console.log(
-      `Wrote ${Object.keys(floors).length} files to ${OLD_CODE_FILE}.`,
+      `Wrote ${Object.keys(counts).length} files to ${OLD_CODE_FILE}.`,
     );
     return [];
   }

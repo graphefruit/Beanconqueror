@@ -1612,19 +1612,26 @@ functions) are not checked, whether a test loads them or not. The HTML report
 lands in `coverage/`, which is not committed.
 
 Old code below the threshold is frozen in `tools/coverage-old-code.json`,
-each file with the percentage of its statements and lines covered. The list
-only shrinks and the percentages only rise:
+each file with its number of uncovered statements and lines
+(`uncoveredStatements`, `uncoveredLines`). Counts rather than percentages:
+moving tested code out of an old file lowers its percentage but keeps its
+count, and every new untested statement raises the count, also in a file at
+0 %. A file that no test loads counts all its source lines as uncovered for
+both. The list only shrinks and the counts only fall:
 
 - an entry that reaches 80 % or no longer exists fails the run until it is
   removed;
-- an entry whose coverage drops below its frozen percentage fails the run:
-  new code in an old file needs tests like any new code;
+- an entry whose uncovered statements or lines rise above the frozen count
+  fails the run: new code in an old file needs tests like any new code;
+- an entry with a missing or non-numeric count fails the run and
+  `pnpm check:ratchets`;
 - `pnpm check:ratchets` (in CI) fails an entry that `feature/redesign` did not
-  list where the branch left it, and a percentage lower than there.
+  list where the branch left it, and a count higher than there.
 
-`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites the list from the run, keeping
-the higher of the frozen and the measured percentage; review the diff, it may
-only remove files and raise percentages. Only code under `src/` is checked: the test
+Before merging, re-measure with `WRITE_OLD_CODE=1 pnpm test:coverage`: it
+rewrites the list from the run, keeping the lower of the frozen and the
+measured count, so it never raises one. Review the diff, it may only remove
+files and lower counts. Only code under `src/` is checked: the test
 build instruments nothing else, so the test tooling in `e2e/` and `tools/` is
 outside this rule.
 
