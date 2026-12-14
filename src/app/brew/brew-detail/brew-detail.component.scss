@@ -1,3 +1,5 @@
+@use '../../../components/brews/value-grid';
+
 :host {
   // A note keeps its own line breaks, but a line longer than the card still
   // has to wrap: the browser default of `pre` would run it off the right edge
@@ -61,4 +63,6 @@
       font-size: 30px;
     }
   }
+
+  @include value-grid.cards;
 }
