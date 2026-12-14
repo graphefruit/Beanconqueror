@@ -142,15 +142,6 @@ export class UIGraphHelper {
     return file;
   }
 
-  public async saveGraph(_uuid: string, _jsonObj): Promise<string> {
-    const savingPath = 'graphs/' + _uuid + '_flow_profile.json';
-    await this.uiFileHelper.replaceInternalFileFromText(
-      JSON.stringify(_jsonObj),
-      savingPath,
-    );
-    return savingPath;
-  }
-
   public async readFlowProfile(_flowProfilePath: string): Promise<any> {
     if (!this.platform.is('capacitor')) {
       return (await import('../assets/BeanconquerorFlowTestDataFourth.json'))
