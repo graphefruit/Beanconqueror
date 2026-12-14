@@ -77,6 +77,7 @@ export class BrewMaximizeControlsComponent implements OnInit {
   private readonly releaseBack = dismissOnHardwareBack(
     this.platform,
     this.destroyRef,
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     () => this.dismiss(),
   );
 

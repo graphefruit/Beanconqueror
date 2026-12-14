@@ -161,6 +161,7 @@ export class BrewFlowComponent implements OnDestroy, OnInit {
   private readonly releaseBack = dismissOnHardwareBack(
     this.platform,
     this.destroyRef,
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     () => this.dismiss(),
   );
   /** Sizes the graph whenever the view, the values or the camera change. */
