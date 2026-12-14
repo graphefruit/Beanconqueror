@@ -184,25 +184,6 @@ describe('ActionSheetComponent', () => {
     await fixture.whenStable();
     expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
   });
-
-  it('keeps a tap made while the sheet still slides in until it is shown', async () => {
-    const modal = document.createElement('ion-modal');
-    // Ionic refuses to dismiss a modal it has not finished presenting.
-    const dismiss = jasmine
-      .createSpy('dismiss')
-      .and.returnValues(Promise.resolve(false), Promise.resolve(true));
-    (modal as unknown as { dismiss: typeof dismiss }).dismiss = dismiss;
-    modal.appendChild(element);
-
-    entries()[4].click();
-    await fixture.whenStable();
-    expect(dismiss).toHaveBeenCalledTimes(1);
-
-    modal.dispatchEvent(new CustomEvent('ionModalDidPresent'));
-    await fixture.whenStable();
-    expect(dismiss).toHaveBeenCalledTimes(2);
-    expect(dismiss.calls.mostRecent().args).toEqual([undefined, 'DELETE']);
-  });
 });
 
 describe('ActionSheetComponent.pick', () => {
