@@ -940,12 +940,16 @@ export class UIFileHelper extends InstanceClass {
   }
 
   private blobToBase64(blob: Blob): Promise<string> {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const reader = new FileReader();
+      // Also after a failed read, which leaves no result.
       reader.onloadend = () => {
-        const dataUrl = reader.result as string;
-        const base64 = dataUrl.replace('data:*/*;base64', '');
-        resolve(base64);
+        const dataUrl = reader.result;
+        if (typeof dataUrl !== 'string') {
+          reject(reader.error ?? new Error('The data could not be read'));
+          return;
+        }
+        resolve(dataUrl.replace('data:*/*;base64', ''));
       };
       reader.readAsDataURL(blob);
     });
