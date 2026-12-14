@@ -805,7 +805,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (
       _event !== 'AUTO_LISTEN_SCALE' &&
       _event !== 'AUTO_START_PRESSURE' &&
-      _event !== 'AUTO_START_TEMPERATURE'
+      _event !== 'AUTO_START_TEMPERATURE' &&
+      _event !== 'AUTO_START_SCALE'
     ) {
       if (this.settings.brew_timer_start_delay_active) {
         await new Promise((resolve) => {
