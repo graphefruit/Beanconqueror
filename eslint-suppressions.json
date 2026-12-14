@@ -2905,9 +2905,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-empty": {
-      "count": 4
     }
   },
   "src/services/brewImport/__tests__/brew-import.service.spec.ts": {
