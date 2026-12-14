@@ -67,16 +67,14 @@ test('calculations', async ({ page }) => {
   await startWith(page);
   await startDone(page);
   await openFromProfile(page, 'Calculations');
-  await expect(page.getByRole('button', { name: /^Brew Ratio/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Brew ratio/ })).toBeVisible();
   await shot(page, 'calculations');
 
-  await page.getByRole('button', { name: /^Brew Ratio/ }).click();
+  await page.getByRole('button', { name: /^Brew ratio/ }).click();
   const ratio = page.getByRole('status');
   await expect(ratio).toContainText('–');
   await shot(page, 'brew-ratio-empty');
-  await page
-    .getByRole('textbox', { name: 'Ground coffee weight, grams' })
-    .fill('15');
+  await page.getByRole('textbox', { name: 'Dose, grams' }).fill('15');
   const water = page.getByRole('textbox', {
     name: 'Water / espresso weight, grams',
   });

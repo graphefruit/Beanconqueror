@@ -48,5 +48,5 @@ export async function startWithSkippedFirstRun(page: Page): Promise<void> {
   await seedDatabase(page, SKIPPED_FIRST_RUN_DATA);
   await page.goto('/');
   await expect(currentMainNavItem(page, 'Home')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
 }

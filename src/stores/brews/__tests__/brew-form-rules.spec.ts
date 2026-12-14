@@ -1,10 +1,5 @@
 import { Brew } from '../../../classes/brew/brew';
-import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import {
-  addBrewTitle,
-  brewFormChanged,
-  brewFormState,
-} from '../brew-form-rules';
+import { brewFormChanged, brewFormState } from '../brew-form-rules';
 
 const IDLE = { timerRunning: false, enteredWhileLoading: false };
 const TIMER = { timerRunning: true, enteredWhileLoading: false };
@@ -87,17 +82,5 @@ describe('brew form rules', () => {
         IDLE,
       ),
     ).toBeFalse();
-  });
-});
-
-describe('the title of a new brew', () => {
-  it('says shot only for espresso', () => {
-    expect(addBrewTitle(PREPARATION_STYLE_TYPE.ESPRESSO)).toBe(
-      'BREW_ADD_TITLE_SHOT',
-    );
-    expect(addBrewTitle(PREPARATION_STYLE_TYPE.POUR_OVER)).toBe(
-      'BREW_ADD_TITLE_BREW',
-    );
-    expect(addBrewTitle(undefined)).toBe('BREW_ADD_TITLE_BREW');
   });
 });

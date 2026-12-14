@@ -65,7 +65,7 @@ const LISTS: ListPage[] = [
   {
     name: 'brews',
     page: BrewPage,
-    add: { en: 'Add brew', de: 'Bezug hinzufügen' },
+    add: { en: 'New brew', de: 'Neue Brühung' },
   },
   {
     name: 'beans',

@@ -129,13 +129,11 @@ test('brew ratio page', async ({ page }) => {
   await fixClock(page);
   await startWithFirstBrew(page, BREW_TEST_START);
   await openFromProfile(page, 'Calculations');
-  await page.getByRole('button', { name: /^Brew Ratio/ }).click();
+  await page.getByRole('button', { name: /^Brew ratio/ }).click();
   const result = page.getByRole('status');
   await expect(result).toContainText('–');
   await shot(page, 'brew-ratio-empty');
-  await page
-    .getByRole('textbox', { name: 'Ground coffee weight, grams' })
-    .fill('15');
+  await page.getByRole('textbox', { name: 'Dose, grams' }).fill('15');
   await page
     .getByRole('textbox', { name: 'Water / espresso weight, grams' })
     .fill('240');

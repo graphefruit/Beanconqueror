@@ -558,6 +558,6 @@ describe('BrewPage', () => {
       element
         .querySelector('app-add-button button')
         ?.getAttribute('aria-label'),
-    ).toBe('Bezug hinzufügen');
+    ).toBe('Neue Brühung');
   });
 });

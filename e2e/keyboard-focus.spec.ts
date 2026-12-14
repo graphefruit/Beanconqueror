@@ -154,7 +154,7 @@ for (const theme of ['light', 'dark'] as const) {
     await startWithSkippedFirstRun(page);
     await setTheme(page, theme);
 
-    await expectFocusRing(page, page.getByRole('button', { name: 'Add brew' }));
+    await expectFocusRing(page, page.getByRole('button', { name: 'New brew' }));
     await expectFocusRing(page, page.getByRole('link', { name: /Brews/ }));
 
     await expectFocusRing(

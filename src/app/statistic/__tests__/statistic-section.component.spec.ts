@@ -130,7 +130,7 @@ describe('StatisticSectionComponent', () => {
         .querySelector('#statistic-which-beans')
         ?.getAttribute('aria-hidden'),
     ).toBe('true');
-    expect(texts('[role=radio]')).toEqual(['In the period', 'Available']);
+    expect(texts('[role=radio]')).toEqual(['In the period', 'In stock']);
   });
 
   it('keeps the choice of the available beans, shows their stock instead of the period and says so', async () => {
@@ -153,7 +153,7 @@ describe('StatisticSectionComponent', () => {
     ]);
     expect(texts('ion-list.stock p')).toEqual(['not archived, not frozen']);
     expect(bed.heard).toEqual([
-      'Available: 23 beans, 3.4 kilograms, not archived, not frozen. The period does not apply here.',
+      'In stock: 23 beans, 3.4 kilograms, not archived, not frozen. The period does not apply here.',
     ]);
     expect(document.activeElement).toBe(
       element().querySelectorAll('[role=radio]')[1],

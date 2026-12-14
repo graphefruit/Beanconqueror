@@ -145,7 +145,7 @@ test('choosing the preparation method of a new brew shows when each was last use
   // A long press on "+", a quiet shortcut (V5 T4).
   // A handle: once the sheet opens, the "+" behind it is no longer visible.
   const add = await page
-    .getByRole('button', { name: 'Add brew' })
+    .getByRole('button', { name: 'New brew' })
     .filter({ visible: true })
     .elementHandle();
   await add!.dispatchEvent('touchstart');

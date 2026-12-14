@@ -76,7 +76,7 @@ function seconds(mss: string): number {
   return m * 60 + s;
 }
 
-const timeField = (page: Page) => brewField(page, 'Time');
+const timeField = (page: Page) => brewField(page, 'Brew time');
 
 interface StoredBrew {
   brew_time: number;
@@ -171,7 +171,7 @@ test.describe(() => {
     // Details show the brew time with hours and keep their leading zeros, in
     // the list without sections.
     await expect(topDialog(page)).toMatchAriaSnapshot(`
-    - text: "/Time: 00:0${total} Bloom Time \\\\/ Pre-infusion: 0${bloom}/"
+    - text: "/Brew time: 00:0${total} Bloom Time \\\\/ Pre-infusion: 0${bloom}/"
   `);
   });
 
@@ -410,7 +410,7 @@ test.describe('without the brew time parameter', () => {
     // offers the maximized graph. Graph and timer hang on no field.
     await openAddBrew(page);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
-    await expect(brewField(page, 'Time')).toBeVisible();
+    await expect(brewField(page, 'Brew time')).toBeVisible();
     const startButton = page.getByRole('button', { name: 'Start timer' });
     await expect(startButton).toBeVisible();
     const maximize = page.getByRole('button', { name: 'Maximize flow graph' });

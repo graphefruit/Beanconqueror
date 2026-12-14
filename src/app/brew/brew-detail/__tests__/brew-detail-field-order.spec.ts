@@ -38,6 +38,7 @@ import { SanremoYOUParams } from '../../../../classes/preparationDevice/sanremo/
 import { Settings } from '../../../../classes/settings/settings';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
 import { ItemButtonDirective } from '../../../../directive/item-button.directive';
+import { BREW_QUANTITY_TYPES_ENUM } from '../../../../enums/brews/brewQuantityTypes';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewFunction } from '../../../../pipes/brew/brewFunction';
@@ -542,6 +543,25 @@ describe('BrewDetailComponent field order', () => {
     expect(repeated.grind_weight).toBe(18);
     const edited = uiBrewHelper.editBrew.calls.mostRecent().args[0];
     expect(edited.config.uuid).toBe('shown-brew');
+  });
+
+  it('shows grams as g, also where an old brew stored the value gr', async () => {
+    const shown = TestBed.createComponent(BrewDetailComponent);
+    const brew = new Brew();
+    brew.method_of_preparation = 'pour-over';
+    brew.brew_quantity = 200;
+    brew.brew_beverage_quantity = 40.3;
+    brew.brew_beverage_quantity_type = 'gr' as BREW_QUANTITY_TYPES_ENUM;
+    shown.componentRef.setInput('brew', brew);
+    await shown.componentInstance.ionViewDidEnter();
+    shown.detectChanges();
+
+    const values = Array.from(
+      (shown.nativeElement as HTMLElement).querySelectorAll('.field-value'),
+    ).map((value) => value.textContent.replace(/\s+/g, ' ').trim());
+    expect(values).toContain('200 (g)');
+    expect(values).toContain('40.3 (g)');
+    expect(shown.nativeElement.textContent).not.toContain('(gr)');
   });
 
   it('names the place a Sanremo brew ran from', async () => {

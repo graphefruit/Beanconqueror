@@ -146,7 +146,7 @@ const SCREENS: Screen[] = [
       overflow:
         'field labels (e.g. ground coffee) are wider than the screen and cut by the field',
       targets:
-        'graph buttons 66×40, unit selects gr/ml 24–40 px wide, Cancel/Save 40 px high',
+        'graph buttons 66×40, unit selects g/ml 24–40 px wide, Cancel/Save 40 px high',
     },
   },
   {

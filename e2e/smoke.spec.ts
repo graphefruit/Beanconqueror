@@ -12,7 +12,7 @@ test('a new user can finish onboarding and move between the main sections', asyn
     'aria-selected',
     'true',
   );
-  await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Beans' }).click();
 

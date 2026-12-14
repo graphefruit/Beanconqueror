@@ -401,7 +401,7 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
   const data = createPreparationDataSetWithTools();
   await startAppWith(page, data);
   await page
-    .getByRole('button', { name: 'Add brew' })
+    .getByRole('button', { name: 'New brew' })
     .filter({ visible: true })
     .click();
   // Its own parameters leave the tools out.

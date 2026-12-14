@@ -130,7 +130,7 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   add(
     'BREW_DATA_IN_OUT_BR',
     true,
-    `${source.formatNumber(brew.grind_weight)}gr / ${source.formatNumber(quantity)}${brewQuantityTypeName(unit)} (${texts.ratio})`,
+    `${source.formatNumber(brew.grind_weight)}g / ${source.formatNumber(quantity)}${brewQuantityTypeName(unit)} (${texts.ratio})`,
   );
   add('BREW_BEAN_PART_AMOUNTS', true, source.beans?.shares, true);
   add(

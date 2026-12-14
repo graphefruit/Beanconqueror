@@ -128,13 +128,6 @@ describe('BrewEditComponent around saving', () => {
     expect(brewBrewing.barPressed).toHaveBeenCalledTimes(1);
   });
 
-  it('shows "Save" in the head until the timer ran', () => {
-    const headSave = (component as unknown as { headSave: () => boolean })
-      .headSave;
-
-    expect(headSave()).toBeTrue();
-  });
-
   it('hides the footer while the keyboard is shown', () => {
     component.hideFooter();
     expect(component.showFooter()).toBeFalse();

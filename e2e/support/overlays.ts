@@ -73,7 +73,7 @@ export async function showDataCorruption(
   return { answer };
 }
 
-export const timeField = (page: Page): Locator => brewField(page, 'Time');
+export const timeField = (page: Page): Locator => brewField(page, 'Brew time');
 
 export const timeInput = (page: Page, name: string): Locator =>
   page.getByRole('textbox', { name, exact: true });

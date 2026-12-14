@@ -87,7 +87,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
         'true',
       );
       await expect(
-        page.getByRole('button', { name: 'Add brew' }),
+        page.getByRole('button', { name: 'New brew' }),
       ).toBeVisible();
     },
   },

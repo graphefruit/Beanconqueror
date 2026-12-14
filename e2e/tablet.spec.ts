@@ -60,7 +60,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: 'home',
     open: async (page) => {
       await expect(
-        page.getByRole('button', { name: 'Add brew' }),
+        page.getByRole('button', { name: 'New brew' }),
       ).toBeVisible();
     },
   },
@@ -205,7 +205,7 @@ test('the column and the sheet panel stay while the keyboard shortens the viewpo
   page,
 }) => {
   await startWithFirstBrew(page);
-  await expect(page.getByRole('button', { name: 'Add brew' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
   // An open on-screen keyboard shrinks the viewport height, not the screen. Ionic sizes
   // overlays only from a 600px tall viewport, so the panel width must come from the rule.
   await shortenViewportForKeyboard(page, 400);

@@ -105,7 +105,7 @@ import { StarsNameDirective } from '../../../directive/stars-name.directive';
 import { TransformDateDirective } from '../../../directive/transform-date';
 import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
-import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
+import { BREW_QUANTITY_UNITS } from '../../../enums/brews/brewQuantityTypes';
 import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IBean } from '../../../interfaces/bean/iBean';
@@ -113,7 +113,6 @@ import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
-import { KeysPipe } from '../../../pipes/keys';
 import { MillFunction } from '../../../pipes/mill/millFunction';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { Announcer } from '../../../services/a11y/announcer.service';
@@ -286,7 +285,6 @@ let noPreparation: Preparation | undefined;
     TransformDateDirective,
     PhotoAddComponent,
     TranslatePipe,
-    KeysPipe,
     ToFixedPipe,
     BrewFunction,
     MillFunction,
@@ -403,7 +401,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public readonly loaded = output<void>();
 
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  public brewQuantityTypeEnums = BREW_QUANTITY_TYPES_ENUM;
+  protected readonly quantityUnits = BREW_QUANTITY_UNITS;
   public settings: Settings;
   // Changed by the date picker's callback.
   private readonly creationDate = signal('');
@@ -500,11 +498,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly espresso = computed(
     () => this.preparation()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   );
-  /** The style of the method the form shows, e.g. for the title. */
-  public readonly style = computed(() => {
-    const preparation = this.preparation();
-    return preparation ? styleOf(preparation) : undefined;
-  });
   // Waters and the refractometer change in storage and Bluetooth callbacks.
   protected readonly uiHasWaterEntries = signal(false);
   protected readonly uiRefractometerConnected = signal(false);

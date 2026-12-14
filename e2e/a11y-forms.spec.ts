@@ -77,7 +77,7 @@ function liveRegion(page: Page): Locator {
   return page.locator('.cdk-live-announcer-element');
 }
 
-/** Names that are only a value or a unit, e.g. "100 100%" or "gr". */
+/** Names that are only a value or a unit, e.g. "100 100%" or "g". */
 const VALUE_ONLY = /^[-\d\s.,%]*$|^(gr?|ml|s|ms|bar)$/;
 
 for (const language of ['en', 'de'] as const) {

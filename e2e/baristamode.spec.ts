@@ -216,19 +216,19 @@ test.describe('the shot list', () => {
     ).toHaveCount(0);
 
     expect(await cardValues(page, TIMES.latest)).toEqual([
-      ['Beverage quantity', '36.1 gr'],
-      ['Desired beverage quantity', '36 gr'],
-      ['Time', '00:27'],
+      ['Beverage quantity', '36.1 g'],
+      ['Desired beverage quantity', '36 g'],
+      ['Brew time', '00:27'],
       ['Brew Temperature', '93.5'],
-      ['Profile', 'P1'],
+      ['Brew profile', 'P1'],
       ['Water volume intake', '41.2 ml'],
     ]);
     // A value of 0 is left out.
     expect(await cardValues(page, TIMES.today)).toEqual([
-      ['Beverage quantity', '40.4 gr'],
-      ['Desired beverage quantity', '40 gr'],
-      ['Time', '00:30'],
-      ['Profile', 'P2'],
+      ['Beverage quantity', '40.4 g'],
+      ['Desired beverage quantity', '40 g'],
+      ['Brew time', '00:30'],
+      ['Brew profile', 'P2'],
       ['Water volume intake', '47 ml'],
     ]);
   });
@@ -239,9 +239,9 @@ test.describe('the shot list', () => {
 
     await expect(shotCards(page)).toHaveCount(1);
     expect(await cardValues(page, TIMES.manual)).toEqual([
-      ['Beverage quantity', '30.2 gr'],
-      ['Time', '00:28'],
-      ['Profile', 'M'],
+      ['Beverage quantity', '30.2 g'],
+      ['Brew time', '00:28'],
+      ['Brew profile', 'M'],
       ['Water volume intake', '33 ml'],
     ]);
   });
@@ -362,7 +362,7 @@ test.describe('the statistics', () => {
       [1, 'Barista Mode Statistics'],
       [2, 'General'],
       [2, 'Accuracy Breakdown'],
-      [2, 'Brews by Pressure Profile'],
+      [2, 'Brews by brew profile'],
       [2, 'Average Water vs Liquid Output'],
     ]);
 
