@@ -55,7 +55,9 @@ ion-segment-button ion-label {
 .page-tabs {
   padding: var(--bq-space-2) var(--bq-gutter) 0;
 
+  // Ionic's grid gives each tab at most 360 on a tablet: here both share the width.
   ion-segment {
+    grid-auto-columns: minmax(0, 1fr);
     padding-inline: 0;
     border-bottom: 1px solid var(--bq-border-card);
   }
