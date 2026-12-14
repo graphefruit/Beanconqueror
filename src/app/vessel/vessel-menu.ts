@@ -25,7 +25,7 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { UIBrewHelper } from '../../services/uiBrewHelper';
 import { UIToast } from '../../services/uiToast';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
-import { canMerge } from '../../stores/core/archive-rules';
+import { canMerge, isArchived } from '../../stores/core/archive-rules';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteChoice } from '../../stores/delete-flow';
@@ -173,12 +173,12 @@ export class VesselMenu {
         brews,
         deletePlural: 'VESSEL.DELETE_SHEET_DELETE',
         titlePlural: 'VESSEL.DELETE_SHEET_TITLE',
-        textPlural: vessel.finished
+        textPlural: isArchived(vessel)
           ? 'VESSEL.DELETE_SHEET_TEXT_ARCHIVED'
           : 'VESSEL.DELETE_SHEET_TEXT',
         params: { name: vessel.name },
         cancel: true,
-        archived: vessel.finished,
+        archived: isArchived(vessel),
       },
     );
   }
