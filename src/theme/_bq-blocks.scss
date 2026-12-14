@@ -803,7 +803,7 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // ── Values of an opened card (V5 T1 point 4) ──────────────────────────────
   // A list of terms: label at the start, value at the end of each line, at
-  // the edge of the buttons above; at large text sizes the value moves below.
+  // the edge of the buttons below; at large text sizes the value moves below.
   .bq-facts {
     display: flex;
     flex-direction: column;

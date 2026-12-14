@@ -95,12 +95,44 @@ test('the sheet is a dialog named after the water, and a long press opens it, to
     page.getByRole('button', { name: `More actions for ${WATERS.tap}` }),
   ).toBeFocused();
 
-  // The sheet opens while the finger is still down.
+  // The sheet opens while the finger is still down, which stays down until
+  // the sheet is up and its backdrop takes taps. A phone then sends a click
+  // where the finger is lifted, here the backdrop; it must not close the sheet.
   const card = await waterCardButton(page, WATERS.spring).elementHandle();
   await card!.dispatchEvent('touchstart');
   await page.clock.runFor(600);
-  await card!.dispatchEvent('touchend');
   await expect(page.getByRole('dialog', { name: WATERS.spring })).toBeVisible();
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(100);
+      return page.evaluate(
+        () =>
+          getComputedStyle(
+            document
+              .querySelector('ion-modal')!
+              .shadowRoot!.querySelector('ion-backdrop')!,
+          ).pointerEvents,
+      );
+    })
+    .toBe('auto');
+  await card!.dispatchEvent('touchend');
+  // That click comes without a pointerdown of its own. Ionic lets the page
+  // scroll again as soon as a sheet starts to close.
+  const closing = await page.evaluate(() => {
+    document
+      .querySelector('ion-modal')!
+      .shadowRoot!.querySelector('ion-backdrop')!
+      .dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        }),
+      );
+    return !document.body.classList.contains('backdrop-no-scroll');
+  });
+  expect(closing).toBe(false);
+  await page.clock.runFor(400);
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
   await expect(waterCardButton(page, WATERS.spring)).toHaveAttribute(

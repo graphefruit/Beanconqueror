@@ -890,9 +890,6 @@ ion-alert {
   ion-checkbox.ion-touched.ion-invalid {
     --border-color: var(--bq-control-error);
   }
-  .disablePointerEvents {
-    pointer-events: none;
-  }
 }
 
 ion-segment.tabs {

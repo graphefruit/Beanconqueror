@@ -12,7 +12,6 @@ import {
   CardActionsComponent,
 } from '../../../components/ui/card-actions/card-actions.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
-import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { isArchived } from '../../../stores/core/archive-rules';
@@ -34,15 +33,15 @@ const BAR: readonly CardAction[] = VESSEL_CARD_BAR.map((entry) => ({
 /**
  * The row of a vessel (V5 T13), without a tile like a water: the name and
  * below it the empty weight, its brews and the last use ("238 g · 312 brews
- * · today"). Opened, Edit · Details · "…" follow, then the preparation
- * methods it was used with and how often; a long press opens the sheet of
- * "…" as well. The page carries out the actions.
+ * · today"). Opened, the preparation methods it was used with and how
+ * often follow, then Edit · Details · "…" as the last line; a long press
+ * opens the sheet of "…" as well. The page carries out the actions.
  */
 @Component({
   selector: 'app-vessel-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'vessel-card', '[attr.data-vessel]': 'vessel().config.uuid' },
-  imports: [ListRowComponent, CardActionsComponent, LongPressDirective],
+  imports: [ListRowComponent, CardActionsComponent],
   styles: ':host { display: block; }',
   template: `
     <app-list-row
@@ -53,18 +52,8 @@ const BAR: readonly CardAction[] = VESSEL_CARD_BAR.map((entry) => ({
       [current]="current()"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
-      (long-press)="more.emit()"
-      [long-press-delay]="450"
+      (held)="more.emit()"
     >
-      @if (expanded()) {
-        <app-card-actions
-          [actions]="bar"
-          [name]="title()"
-          [menuOpen]="menuOpen()"
-          (action)="action.emit($event)"
-          (more)="more.emit()"
-        />
-      }
       <!-- Projected content is built even where it is not shown: only on an
            open card. -->
       @if (preparations(); as line) {
@@ -74,6 +63,15 @@ const BAR: readonly CardAction[] = VESSEL_CARD_BAR.map((entry) => ({
             <dd>{{ line.value }}</dd>
           </div>
         </dl>
+      }
+      @if (expanded()) {
+        <app-card-actions
+          [actions]="bar"
+          [name]="title()"
+          [menuOpen]="menuOpen()"
+          (action)="action.emit($event)"
+          (more)="more.emit()"
+        />
       }
     </app-list-row>
   `,

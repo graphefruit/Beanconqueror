@@ -13,6 +13,7 @@ import android.os.Build;
 import android.provider.DocumentsContract;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.webkit.MimeTypeMap;
 import android.webkit.WebSettings;
 
@@ -210,6 +211,14 @@ public class BCAndroidNativeCallsPlugin extends Plugin {
       ((View) getBridge().getWebView().getParent()).setBackgroundColor(parsedColor);
       call.resolve();
     });
+  }
+
+  /** The time of a long press, which the accessibility setting "Touch & hold delay" changes. */
+  @PluginMethod()
+  public void longPressTimeout(PluginCall call) {
+    JSObject result = new JSObject();
+    result.put("value", ViewConfiguration.getLongPressTimeout());
+    call.resolve(result);
   }
 
   @PluginMethod

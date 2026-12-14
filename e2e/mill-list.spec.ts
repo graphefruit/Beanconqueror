@@ -75,6 +75,13 @@ test('an opened card shows the bar, and each card opens on its own', async ({
     'Last grind setting: 14',
     'Last used: Feb 26',
   ]);
+  // The bar is the last line of the card, below the values.
+  const values = (await hand
+    .getByText('Last grind setting', { exact: true })
+    .boundingBox())!;
+  expect((await bar.boundingBox())!.y).toBeGreaterThan(
+    values.y + values.height,
+  );
   await expect(
     bar.getByRole('button', { name: `More actions for ${MILLS.hand}` }),
   ).toHaveAttribute('aria-haspopup', 'dialog');

@@ -17,7 +17,6 @@ import {
 } from '../../../components/ui/card-actions/card-actions.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
-import { LongPressDirective } from '../../../directive/long-press.directive';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { hasPhotos } from '../../../stores/beans/bean-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -47,11 +46,11 @@ interface Fact {
 
 /**
  * The row of a grinder (V5 T10): its photo or drawing, the name and below
- * it what it is and when it was used last. Opened, Edit · Details (Restore
- * when archived) · "…"
- * follow, then brews, kind of scale and the last grind size; a long press
- * opens the sheet of "…" as well. Screen readers reach the sheet by "…"
- * only: a web view gives an element no named actions. The page carries out
+ * it what it is and when it was used last. Opened, brews, kind of scale and
+ * the last grind size follow, then Edit · Details (Restore when archived)
+ * · "…" as the last line; a long press opens the sheet of "…" as well.
+ * Screen readers reach the sheet by "…" only: a web view gives an element no
+ * named actions. The page carries out
  * the actions.
  */
 @Component({
@@ -59,12 +58,7 @@ interface Fact {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './mill-card.component.scss',
   host: { '[attr.data-mill]': 'mill().config.uuid' },
-  imports: [
-    ListRowComponent,
-    CardActionsComponent,
-    LongPressDirective,
-    ThumbComponent,
-  ],
+  imports: [ListRowComponent, CardActionsComponent, ThumbComponent],
   template: `
     <app-list-row
       [title]="mill().name"
@@ -74,19 +68,9 @@ interface Fact {
       [current]="current()"
       [panelId]="panelId()"
       (toggled)="toggled.emit()"
-      (long-press)="more.emit()"
-      [long-press-delay]="450"
+      (held)="more.emit()"
     >
       <app-thumb bqLead [icon]="illustration()" [photo]="photo()" />
-      @if (expanded()) {
-        <app-card-actions
-          [actions]="bar()"
-          [name]="mill().name"
-          [menuOpen]="menuOpen()"
-          (action)="action.emit($event)"
-          (more)="more.emit()"
-        />
-      }
       <!-- Projected content is built even where it is not shown: only on an
            open card. -->
       @if (expanded()) {
@@ -107,6 +91,15 @@ interface Fact {
             </div>
           }
         </dl>
+      }
+      @if (expanded()) {
+        <app-card-actions
+          [actions]="bar()"
+          [name]="mill().name"
+          [menuOpen]="menuOpen()"
+          (action)="action.emit($event)"
+          (more)="more.emit()"
+        />
       }
     </app-list-row>
   `,
