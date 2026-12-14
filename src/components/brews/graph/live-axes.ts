@@ -12,6 +12,7 @@
  */
 import type uPlot from 'uplot';
 
+import { strokeAxisLines } from './inset-axes';
 import { MARK_COLOURS } from './overlays/brew-marks-plugin';
 import { pixelRatio } from './overlays/uplot-plugin';
 import type { AxisId } from './series-def';
@@ -177,21 +178,6 @@ function drawTime(u: uPlot, spec: LiveAxesSpec): void {
   ctx.fillText(spec.formatTime(max), left + width, y);
 }
 
-/** The base line along the bottom of the plot. */
-function drawBaseline(u: uPlot, colour: string): void {
-  const ctx = u.ctx;
-  const lineWidth = Math.max(1, Math.round(pixelRatio(u)));
-  const y = Math.round(u.bbox.top + u.bbox.height) + lineWidth / 2;
-  ctx.save();
-  ctx.strokeStyle = colour;
-  ctx.lineWidth = lineWidth;
-  ctx.beginPath();
-  ctx.moveTo(Math.round(u.bbox.left), y);
-  ctx.lineTo(Math.round(u.bbox.left + u.bbox.width), y);
-  ctx.stroke();
-  ctx.restore();
-}
-
 /**
  * `values` and `splits` go into every value axis, so uPlot draws no text of
  * its own. The axes take no width: the room beside the plot is padding.
@@ -209,14 +195,18 @@ export function liveAxesPlugin(spec: LiveAxesSpec): {
   };
   const splits: uPlot.Axis.Splits = (_u, _axisIdx, min, max) =>
     liveSplits(min, max);
-  const draw = (u: uPlot): void => {
+  /** The axes that may write values, and which of them do on each side. */
+  const shownOf = (u: uPlot) => {
     const shown = spec.axes.filter(
       (a) =>
         u.axes[a.index]?.show &&
         Number.isFinite(u.scales[a.axisId]?.min) &&
         splitsOf.get(a.index)?.length,
     );
-    const picks = liveAxisPicks(shown.map((a) => a.axisId));
+    return { shown, picks: liveAxisPicks(shown.map((a) => a.axisId)) };
+  };
+  const draw = (u: uPlot): void => {
+    const { shown, picks } = shownOf(u);
     u.ctx.save();
     u.ctx.font = `${Math.round(spec.fontPx * pixelRatio(u))}px ${spec.font}`;
     u.ctx.textBaseline = 'middle';
@@ -232,7 +222,13 @@ export function liveAxesPlugin(spec: LiveAxesSpec): {
     drawTime(u, spec);
     u.ctx.restore();
   };
-  // Under the lines, so a line at zero stays visible.
-  const drawAxes = (u: uPlot): void => drawBaseline(u, spec.baseline);
+  // Under the lines; uPlot has asked `values` for this frame's splits by now.
+  const drawAxes = (u: uPlot): void =>
+    strokeAxisLines(
+      u,
+      spec.baseline,
+      Math.max(1, Math.round(pixelRatio(u))),
+      shownOf(u).picks.right !== undefined,
+    );
   return { plugin: { hooks: { drawAxes, draw } }, values, splits, size: 0 };
 }

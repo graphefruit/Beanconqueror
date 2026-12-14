@@ -342,20 +342,44 @@ export function insetAxesPlugin(spec: InsetAxesSpec): {
     }
   };
   // Under the lines, just outside the plot, so a line at zero stays visible.
-  const drawAxes = (u: uPlot): void => {
-    const ctx = u.ctx;
-    const width = Math.max(1, Math.round(spec.k * pixelRatio(u)));
-    const left = Math.round(u.bbox.left) - width / 2;
-    const bottom = Math.round(u.bbox.top + u.bbox.height) + width / 2;
-    ctx.save();
-    ctx.strokeStyle = spec.baseline;
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.moveTo(left, Math.round(u.bbox.top));
-    ctx.lineTo(left, bottom);
-    ctx.lineTo(Math.round(u.bbox.left + u.bbox.width), bottom);
-    ctx.stroke();
-    ctx.restore();
-  };
+  const drawAxes = (u: uPlot): void =>
+    strokeAxisLines(
+      u,
+      spec.baseline,
+      Math.max(1, Math.round(spec.k * pixelRatio(u))),
+      false,
+    );
   return { plugin: { hooks: { drawAxes, draw } }, values, size: axisSize };
+}
+
+/**
+ * The value axis from the top of the plot down to the base line, just outside
+ * the plot so a line at zero stays visible, and with `right` a second one at
+ * the right edge; `width` in canvas px.
+ */
+export function strokeAxisLines(
+  u: uPlot,
+  colour: string,
+  width: number,
+  right: boolean,
+): void {
+  const ctx = u.ctx;
+  const top = Math.round(u.bbox.top);
+  const left = Math.round(u.bbox.left) - width / 2;
+  const bottom = Math.round(u.bbox.top + u.bbox.height) + width / 2;
+  const end = Math.round(u.bbox.left + u.bbox.width);
+  ctx.save();
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(left, top);
+  ctx.lineTo(left, bottom);
+  if (right) {
+    ctx.lineTo(end + width / 2, bottom);
+    ctx.lineTo(end + width / 2, top);
+  } else {
+    ctx.lineTo(end, bottom);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
