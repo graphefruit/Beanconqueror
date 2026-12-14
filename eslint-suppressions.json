@@ -610,11 +610,8 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 2
     },
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 4
+      "count": 3
     },
     "no-empty": {
       "count": 8

@@ -22,7 +22,6 @@ import { Device } from '@capacitor/device';
 import { Keyboard } from '@capacitor/keyboard';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Animation, StatusBar, Style } from '@capacitor/status-bar';
-import { TranslateService } from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
 import moment from 'moment';
 import { filter } from 'rxjs/operators';
@@ -69,6 +68,7 @@ import { DeletionJournalService } from '../services/deletionJournal/deletion-jou
 import { DeviceIdentityService } from '../services/deviceIdentity/device-identity.service';
 import { DocumentLanguageService } from '../services/documentLanguage/document-language.service';
 import { HapticService } from '../services/hapticService/haptic.service';
+import { StartLanguageService } from '../services/i18n/start-language.service';
 import { IntentHandlerService } from '../services/intentHandler/intent-handler.service';
 import { IosPlatformService } from '../services/iosPlatform/ios-platform.service';
 import {
@@ -146,7 +146,7 @@ export class AppComponent implements AfterViewInit {
   private readonly modalCtrl = inject(ModalController);
   private readonly uiHelper = inject(UIHelper);
   private readonly uiAlert = inject(UIAlert);
-  private _translate = inject(TranslateService);
+  private readonly startLanguage = inject(StartLanguageService);
   private readonly documentLanguage = inject(DocumentLanguageService);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly overlayBackdrop = inject(OverlayBackdrop);
@@ -409,7 +409,7 @@ export class AppComponent implements AfterViewInit {
       this.uiExportImportHelper.allCollectionsRead();
       // The data updates can show a message, which is then in the
       // language of the app.
-      await this.__useDeviceLanguage();
+      await this.startLanguage.useDeviceLanguage();
       const dataUpdate = await this.__checkUpdate();
       this.brewReferences.logMissingReferences();
       // After the data updates, which can still change uuids.
@@ -468,136 +468,6 @@ export class AppComponent implements AfterViewInit {
     } catch {
       return undefined;
     }
-  }
-
-  /**
-   * A language that cannot be set must not stop the start: the data updates
-   * and an interrupted delete still have to run before the app gets ready.
-   */
-  private async __useDeviceLanguage(): Promise<void> {
-    try {
-      await this.__setDeviceLanguage();
-    } catch (ex) {
-      this.uiLog.error('Language could not be set, using English', ex);
-      moment.locale('en');
-      await this._translate
-        .use('en')
-        .toPromise()
-        .catch((enEx) =>
-          this.uiLog.error('English texts could not be loaded', enEx),
-        );
-    }
-  }
-
-  private async __setDeviceLanguage(): Promise<void> {
-    const settings: Settings = this.uiSettingsStorage.getSettings();
-    if (this.platform.is('capacitor')) {
-      try {
-        this.uiLog.info('Its a mobile device, try to set language now');
-
-        if (
-          settings.language === null ||
-          settings.language === undefined ||
-          settings.language === ''
-        ) {
-          try {
-            // Run other functions after getting device default lang
-            const normalizedSystemLanguage = navigator.language
-              .toLowerCase()
-              .replace('_', '-');
-            this.uiLog.log(
-              `Found system language: ${normalizedSystemLanguage}`,
-            );
-            const systemLanguage = normalizedSystemLanguage.split('-')[0];
-
-            let settingLanguage: string;
-            if (
-              normalizedSystemLanguage.startsWith('zh-tw') ||
-              normalizedSystemLanguage.includes('-hant')
-            ) {
-              settingLanguage = 'zh_TW';
-            } else if (systemLanguage === 'de') {
-              settingLanguage = 'de';
-            } else if (systemLanguage === 'es') {
-              settingLanguage = 'es';
-            } else if (systemLanguage === 'tr') {
-              settingLanguage = 'tr';
-            } else if (systemLanguage === 'zh') {
-              settingLanguage = 'zh';
-            } else if (systemLanguage === 'fr') {
-              settingLanguage = 'fr';
-            } else if (systemLanguage === 'id') {
-              settingLanguage = 'id';
-            } else if (systemLanguage === 'nl') {
-              settingLanguage = 'nl';
-            } else if (systemLanguage === 'no') {
-              settingLanguage = 'no';
-            } else if (systemLanguage === 'pt') {
-              settingLanguage = 'pt';
-            } else if (systemLanguage === 'el') {
-              settingLanguage = 'el';
-            } else if (systemLanguage === 'cs') {
-              settingLanguage = 'cs';
-            } else if (systemLanguage === 'ja') {
-              settingLanguage = 'ja';
-            } else {
-              settingLanguage = 'en';
-            }
-            this.uiLog.log(`Setting language: ${settingLanguage}`);
-            await this._translate.use(settingLanguage).toPromise();
-            this.uiHelper.setMomentLocale(settingLanguage);
-            await this.__saveLanguage(settingLanguage);
-          } catch (ex) {
-            this.uiLog.error('Exception occured when setting language', ex);
-            await this._translate.use('en').toPromise();
-            moment.locale('en');
-          }
-        } else {
-          this.uiLog.info('Language settings already existing, set language');
-          const settingLanguage: string = settings.language;
-          this.uiLog.log(`Setting language: ${settingLanguage}`);
-          await this._translate.use(settingLanguage).toPromise();
-          this.uiHelper.setMomentLocale(settingLanguage);
-        }
-      } catch (ex) {
-        this.uiLog.error('Exception occured when setting language', ex);
-        await this._translate.use('en').toPromise();
-        moment.locale('en');
-        await this.__saveLanguage('en');
-      }
-    } else {
-      this.uiLog.info(
-        'Cant set language for device, because no cordova device',
-      );
-      if (
-        settings.language !== null &&
-        settings.language !== undefined &&
-        settings.language !== ''
-      ) {
-        this.uiLog.info(`Set language from settings: ${settings.language}`);
-        await this._translate.use(settings.language).toPromise();
-        this.uiHelper.setMomentLocale(settings.language);
-      } else {
-        this.uiLog.info(
-          `Set default language from settings, because no settings set: en `,
-        );
-        await this._translate.use('en').toPromise();
-        this.uiHelper.setMomentLocale('en');
-        await this.__saveLanguage('en');
-      }
-    }
-  }
-
-  /**
-   * After the language is in use, so that a message on a failure is in it.
-   * Not saved, the language is looked up again at the next start.
-   */
-  private __saveLanguage(_language: string): Promise<boolean> {
-    return storedOrReported(this.uiAlert, () =>
-      this.settingsStore.update((draft) => {
-        draft.language = _language;
-      }),
-    );
   }
 
   /** Opens the chosen start view, Home with a message if it does not open. */

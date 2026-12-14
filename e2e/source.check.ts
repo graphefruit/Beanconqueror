@@ -461,18 +461,23 @@ test('Save of the add-bean form ignores a second tap', () => {
 // on Android and iOS only.
 test('the start sets the app language before the data updates', () => {
   const start = withoutComments(read('src/app/app.component.ts'));
-  const language = start.indexOf('await this.__useDeviceLanguage();');
+  const language = start.indexOf(
+    'await this.startLanguage.useDeviceLanguage();',
+  );
   const updates = start.indexOf('await this.__checkUpdate();');
 
   assert.ok(language >= 0 && updates >= 0);
   assert.ok(language < updates);
 
   // The wrapper only falls back to English; it still waits for the language.
-  const wrapper = start.slice(
-    start.indexOf('private async __useDeviceLanguage('),
-    start.indexOf('private async __setDeviceLanguage('),
+  const service = withoutComments(
+    read('src/services/i18n/start-language.service.ts'),
   );
-  assert.match(wrapper, /try\s*\{\s*await this\.__setDeviceLanguage\(\);/);
+  const wrapper = service.slice(
+    service.indexOf('public async useDeviceLanguage('),
+    service.indexOf('private async setDeviceLanguage('),
+  );
+  assert.match(wrapper, /try\s*\{\s*await this\.setDeviceLanguage\(\);/);
 });
 
 // Older Android ignores unknown path attributes, so a link would silently not
