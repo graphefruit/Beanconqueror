@@ -379,8 +379,10 @@ describe('BrewBrewingComponent field order', () => {
     );
   }
 
+  /** The rows of a card, or the cells of a grid of values. */
   function rowsOf(_card: HTMLElement | undefined): Element[] {
-    return Array.from(_card?.children ?? []).filter(
+    const grid = _card?.querySelector(':scope > .grid');
+    return Array.from((grid ?? _card)?.children ?? []).filter(
       (row) => !row.classList.contains('last-item'),
     );
   }
@@ -518,6 +520,73 @@ describe('BrewBrewingComponent field order', () => {
       .withContext(context)
       .toEqual([_stored.seconds, _stored.milliseconds]);
   }
+
+  describe('after a shot import', () => {
+    const IMPORTED = {
+      machine: 'GaggiMate',
+      time: '8:12',
+      rows: [
+        {
+          field: 'grind_size' as const,
+          label: 'BREW_DATA_GRIND_SIZE',
+          value: '14.5',
+          before: '15',
+        },
+        { field: 'note' as const, label: 'BREW_DATA_NOTES', value: 'Sour' },
+      ],
+    };
+
+    function origin(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        '.import-origin',
+      );
+    }
+
+    it('names the origin first and the source at each field it set', () => {
+      layOut(['grind_size', 'note', 'brew_temperature']);
+      expect(origin()).toBeNull();
+
+      component.shotImport.set(IMPORTED);
+      fixture.detectChanges();
+
+      expect(origin().textContent).toContain('SHOT_IMPORT.ORIGIN');
+      const helper = (selector: string) =>
+        (fixture.nativeElement as HTMLElement).querySelector<
+          Element & { helperText?: string }
+        >(selector).helperText;
+      expect(helper('ion-input')).toBe(
+        'SHOT_IMPORT.FROM · SHOT_IMPORT.INSTEAD',
+      );
+      expect(helper('ion-textarea')).toBe('SHOT_IMPORT.FROM');
+      const inputs = (fixture.nativeElement as HTMLElement).querySelectorAll<
+        Element & { helperText?: string }
+      >('ion-input');
+      expect(inputs[1].helperText).toBeUndefined();
+    });
+
+    it('shows the time of the shot, also when its field is off', () => {
+      expect(labels()).not.toContain('BREW_CREATION_DATE');
+
+      component.shotImport.set(IMPORTED);
+      fixture.detectChanges();
+
+      expect(labels()[labels().length - 1]).toBe('BREW_CREATION_DATE');
+    });
+
+    it('takes the import back with "Undo" and says so', () => {
+      layOut(['grind_size']);
+      component.shotImport.set(IMPORTED);
+      fixture.detectChanges();
+      const undoShotImport = jasmine.createSpy('undoShotImport');
+      component.brewBrewingPreparationDeviceEl = {
+        undoShotImport,
+      } as unknown as BrewBrewingComponent['brewBrewingPreparationDeviceEl'];
+
+      origin().querySelector<HTMLButtonElement>('.import-undo').click();
+
+      expect(undoShotImport).toHaveBeenCalled();
+    });
+  });
 
   it('asks for the accessories in their field, not for the method', () => {
     layOut(['method_of_preparation', 'method_of_preparation_tool']);
@@ -680,6 +749,29 @@ describe('BrewBrewingComponent field order', () => {
       expect(row).toBe(rowsBefore[index]);
     }
     expect(BrewBrewingGraphStubComponent.created).toBe(1);
+  });
+
+  it('offers only "Start" in the bar before the brew without a scale', () => {
+    expect(component.barButtons()).toEqual({
+      phase: 'before',
+      side: [],
+      main: 'start',
+    });
+    expect(component.barClock()).toBe('0:00');
+    expect(component.barIgnored()).toBeFalse();
+  });
+
+  it('shows the brew ratio with the grams per litre in the grid, which the water no longer shows there', () => {
+    brew.grind_weight = 15;
+    brew.brew_quantity = 250;
+    layOut(['grind_weight', 'brew_quantity', 'blocks']);
+    const grid = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-card.value-grid',
+    );
+    const values = Array.from(grid.querySelectorAll('.field-value')).map(
+      (value) => value.textContent.trim(),
+    );
+    expect(values).toEqual([jasmine.stringMatching(/ · 60 g\/l$/)]);
   });
 
   it('lays out the fields of a newly chosen preparation with custom parameters', () => {

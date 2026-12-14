@@ -34,6 +34,7 @@ import { FormatDatePipe } from '../../../pipes/formatDate';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../services/uiToast';
+import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
   hasAcaiaValues,
@@ -56,7 +57,6 @@ import {
   KnownDeviceActions,
   KnownDeviceNames,
 } from '../../settings/known-device-actions';
-import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { DEVICE_STATE_KEY } from './device-connection.component';
@@ -364,8 +364,8 @@ export class ScaleSetupComponent {
   private readonly pane = inject(ProfilePane, { optional: true });
   private readonly openChoice = openChoice();
   protected readonly editor = new SettingsEditor();
-  private readonly devices = new SettingsDevices(this.editor);
-  private readonly actions = new KnownDeviceActions(this.editor, this.devices);
+  private readonly devices = inject(DeviceCommands);
+  private readonly actions = new KnownDeviceActions(this.editor);
   protected readonly isIos = inject(Platform).is('ios');
   protected readonly slot = SLOT;
   protected readonly dateFormat = computed(
@@ -458,7 +458,11 @@ export class ScaleSetupComponent {
     }
     const before = this.devices.scaleState();
     const partner = swapPartner(this.setups(), scale.id, role);
-    if (!(await this.editor.change(rolePatch(settings, scale.id, role)))) {
+    if (
+      !(await this.editor.change((current) =>
+        rolePatch(current, scale.id, role),
+      ))
+    ) {
       return;
     }
     // After a swap the message names the other scale and its new role.
@@ -477,8 +481,8 @@ export class ScaleSetupComponent {
   protected changeValues(values: ScaleValues): void {
     const scale = this.scale();
     if (scale) {
-      void this.editor.change(
-        scaleValuesPatch(this.editor.settings(), scale.id, values),
+      void this.editor.change((current) =>
+        scaleValuesPatch(current, scale.id, values),
       );
     }
   }

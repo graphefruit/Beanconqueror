@@ -24,6 +24,9 @@ const SMALLEST_PHONE = {
 };
 const A11Y_SPECS =
   /(a11y|accessibility|announcements|keyboard-focus|reading-order)[\w-]*\.spec\.ts$/;
+// Also the period with a calendar in a sheet: WebKit moves focus there as the calendar closes,
+// which once sent focus back and forth until the call stack overflowed.
+const WEBKIT_SPECS = [A11Y_SPECS, /\/statistic\.spec\.ts$/];
 
 /**
  * Browser E2E against the development build of `pnpm run build` (in `www`), served as it is.
@@ -99,7 +102,7 @@ export default defineConfig<HarnessOptions>({
     {
       name: 'iphone-15-webkit',
       use: { ...devices['iPhone 15'] },
-      testMatch: A11Y_SPECS,
+      testMatch: WEBKIT_SPECS,
     },
     // 200 % text as the user's text size sets it (the app does not zoom), German for the longest
     // texts, Arabic for right to left. Named without a browser suffix: CI runs them in a step of

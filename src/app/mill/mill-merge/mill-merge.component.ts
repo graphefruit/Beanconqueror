@@ -36,12 +36,14 @@ import { closeOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
+import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { TranslatedText } from '../../../stores/delete-rules';
+import { MergeResult } from '../../../stores/equipment-action-runner';
 import {
   burrsOf,
   burrUses,
@@ -493,15 +495,22 @@ export class MillMergeComponent {
     const main = this.chosen();
     this.busy.set(true);
     this.failure.set(undefined);
-    const result = await this.runner.merge(
-      main,
-      this.sources().map((source) => ({
-        uuid: source.mill.config.uuid,
-        name: source.name,
-      })),
-      this.baseName().trim() || this.t('MILL_BURR_BASE_NAME'),
-    );
-    this.busy.set(false);
+    // Closed mid-way, the merge would go on with nobody told how it ended.
+    setSheetDismissible(this.dialog(), false);
+    let result: MergeResult;
+    try {
+      result = await this.runner.merge(
+        main,
+        this.sources().map((source) => ({
+          uuid: source.mill.config.uuid,
+          name: source.name,
+        })),
+        this.baseName().trim() || this.t('MILL_BURR_BASE_NAME'),
+      );
+    } finally {
+      this.busy.set(false);
+      setSheetDismissible(this.dialog(), true);
+    }
     if (result === 'merged') {
       await this.dialog()?.dismiss(main, MERGED_ROLE);
       return;
@@ -512,6 +521,9 @@ export class MillMergeComponent {
   }
 
   protected async close(): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
     await this.dialog()?.dismiss(undefined, 'cancel');
   }
 

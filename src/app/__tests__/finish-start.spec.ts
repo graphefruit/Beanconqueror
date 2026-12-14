@@ -1,0 +1,66 @@
+import { AppComponent } from '../app.component';
+
+interface Start {
+  __finishStart: () => Promise<void>;
+}
+
+/** The start after every collection is read, `initApp` its last step. */
+function start(initApp: () => Promise<void>) {
+  const steps: string[] = [];
+  const component = Object.assign(Object.create(AppComponent.prototype), {
+    uiLog: jasmine.createSpyObj('UILog', ['log', 'info', 'error']),
+    uiExportImportHelper: { allCollectionsRead: () => undefined },
+    startLanguage: {
+      useDeviceLanguage: () => {
+        steps.push('language');
+        return Promise.resolve();
+      },
+    },
+    __checkUpdate: jasmine
+      .createSpy('__checkUpdate')
+      .and.returnValue(Promise.resolve(undefined)),
+    brewReferences: { logMissingReferences: () => undefined },
+    deleteCommands: jasmine.createSpyObj('DeleteCommands', {
+      finishInterrupted: Promise.resolve(),
+    }),
+    __initApp: initApp,
+    uiHelper: { setAppReady: (ready: number) => steps.push(`ready ${ready}`) },
+    __checkStartupView: () => {
+      steps.push('start view');
+      return Promise.resolve();
+    },
+    attachmentManifest: { start: () => Promise.resolve() },
+    uiAlert: {
+      showAppShetItSelfMessage: () => {
+        steps.push('message');
+        return Promise.resolve();
+      },
+    },
+  });
+  return { component: component as Start, steps, uiLog: component.uiLog };
+}
+
+describe('AppComponent finishing the start', () => {
+  it('gets ready and opens the start view', async () => {
+    const { component, steps, uiLog } = start(() => Promise.resolve());
+
+    await component.__finishStart();
+
+    expect(steps).toEqual(['language', 'ready 1', 'start view']);
+    expect(uiLog.error).not.toHaveBeenCalled();
+  });
+
+  it('still gets ready when a step fails, and says the start failed', async () => {
+    const { component, steps, uiLog } = start(() =>
+      Promise.reject(new Error('broken')),
+    );
+
+    await component.__finishStart();
+
+    expect(steps).toEqual(['language', 'ready 1', 'start view', 'message']);
+    expect(uiLog.error).toHaveBeenCalledOnceWith(
+      'App could not finish starting',
+      jasmine.objectContaining({ message: 'broken' }),
+    );
+  });
+});

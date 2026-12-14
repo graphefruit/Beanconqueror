@@ -1,21 +1,25 @@
 import { IBean } from '../../interfaces/bean/iBean';
 import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMachine';
+import { ListSegment } from '../core/archive-list';
+import { isArchived } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
 
 /** Rules about roasting machines for new code, as pure functions of store data. */
 
-export type RoastingMachineSegment = 'open' | 'archive';
-
 /**
  * The current and the archived machines, each in the order given: the
  * machine page passes them by name (`byName`), the chooser in stored order.
+ * Green beans pass their own `archived` rule.
  */
 export function byArchive<
   M extends Pick<DeepReadonly<IRoastingMachine>, 'finished'>,
->(machines: readonly M[]): Record<RoastingMachineSegment, M[]> {
+>(
+  machines: readonly M[],
+  archived: (machine: M) => boolean = isArchived,
+): Record<ListSegment, M[]> {
   return {
-    open: machines.filter((machine) => !machine.finished),
-    archive: machines.filter((machine) => !!machine.finished),
+    open: machines.filter((machine) => !archived(machine)),
+    archive: machines.filter((machine) => archived(machine)),
   };
 }
 

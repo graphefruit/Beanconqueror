@@ -1,30 +1,24 @@
 import { VESSEL_ACTION } from '../../enums/vessel/vesselActions';
 import { IVessel } from '../../interfaces/vessel/iVessel';
+import { ActionEntry } from '../core/action-entry';
+import { isArchived } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
-
-/** An action of a vessel card or of the vessel detail. */
-export interface VesselActionEntry {
-  readonly role: VESSEL_ACTION;
-  readonly translationKey: string;
-  readonly icon: string;
-  /** Shown at the end of the row: the brews. */
-  readonly count?: number;
-  /** Deleting: drawn in the accent. */
-  readonly danger?: true;
-}
 
 const A = VESSEL_ACTION;
 const entry = (
   role: VESSEL_ACTION,
   translationKey: string,
   icon: string,
-): VesselActionEntry => ({ role, translationKey, icon });
+): ActionEntry<VESSEL_ACTION> => ({ role, translationKey, icon });
 
 const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
 const DETAIL = entry(A.DETAIL, 'DETAIL', 'list-outline');
 
 /** The buttons of an opened vessel card before its "…": edit and details. */
-export const VESSEL_CARD_BAR: readonly VesselActionEntry[] = [EDIT, DETAIL];
+export const VESSEL_CARD_BAR: readonly ActionEntry<VESSEL_ACTION>[] = [
+  EDIT,
+  DETAIL,
+];
 
 /** What the menu of a vessel depends on besides the vessel. */
 export interface VesselMenuContext {
@@ -43,8 +37,8 @@ export interface VesselMenuContext {
 export function vesselMenu(
   vessel: Pick<DeepReadonly<IVessel>, 'finished'>,
   context: VesselMenuContext,
-): VesselActionEntry[][] {
-  const middle: VesselActionEntry[] = [
+): ActionEntry<VESSEL_ACTION>[][] {
+  const middle: ActionEntry<VESSEL_ACTION>[] = [
     ...(context.brews > 0
       ? [
           {
@@ -57,14 +51,14 @@ export function vesselMenu(
           },
         ]
       : []),
-    ...(!vessel.finished && context.merge
+    ...(!isArchived(vessel) && context.merge
       ? [entry(A.MERGE, 'VESSEL.MERGE', 'git-merge-outline')]
       : []),
   ];
-  const keep = vessel.finished
+  const keep = isArchived(vessel)
     ? entry(A.UNARCHIVE, 'VESSEL.UNARCHIVE', 'arrow-undo-outline')
     : entry(A.ARCHIVE, 'ARCHIVE', 'archive-outline');
-  const remove: VesselActionEntry = {
+  const remove: ActionEntry<VESSEL_ACTION> = {
     ...entry(A.DELETE, 'DELETE', 'trash-outline'),
     danger: true,
   };

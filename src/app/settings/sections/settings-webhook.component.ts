@@ -20,10 +20,9 @@ import {
 import { addIcons } from 'ionicons';
 import { flashOutline, warningOutline } from 'ionicons/icons';
 
-import { CapacitorHttp } from '@capacitor/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { buildWebhookHeaders } from '../../../classes/settings/brewByWeightWebhook';
+import { testBrewByWeightWebhook } from '../../../classes/settings/brewByWeightWebhook';
 import { WEBHOOK_LAG } from '../../../classes/settings/webhook-lag';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import {
@@ -35,6 +34,7 @@ import { StepperComponent } from '../../../components/ui/stepper/stepper.compone
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../enums/settings/webhookAuthType';
 import { UIAlert } from '../../../services/uiAlert';
+import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
 import { lagDiffers } from '../../../stores/preparations/lag-rules';
 import { secondsText } from '../../../stores/preparations/machine-rules';
@@ -97,9 +97,7 @@ export class SettingsWebhookComponent {
   private readonly uiToast = inject(UIToast);
   private readonly translate = inject(TranslateService);
   private readonly openChoice = openChoice();
-  // A field, because the plugin proxy cannot be spied on and unit tests
-  // replace it here.
-  private readonly http = CapacitorHttp;
+  private readonly uiLog = inject(UILog);
 
   protected readonly editor = new SettingsEditor();
   protected readonly settings = this.editor.settings;
@@ -189,16 +187,21 @@ export class SettingsWebhookComponent {
 
   protected async testWebhook(): Promise<void> {
     const webhook = this.settings().brew_by_weight_webhook;
-    const url = webhook?.url?.trim();
-    if (!url) {
+    if (!webhook?.url?.trim()) {
       return;
     }
-    try {
-      await this.http.get({ url, headers: buildWebhookHeaders(webhook) });
+    const result = await testBrewByWeightWebhook(webhook, this.uiLog);
+    if (result.ok) {
       void this.uiToast.showInfoToastBottom(
         'BREW_BY_WEIGHT_WEBHOOK.TEST_SUCCESS',
       );
-    } catch {
+    } else if (result.status !== undefined) {
+      void this.uiAlert.showMessage(
+        this.translate.instant('BREW_BY_WEIGHT_WEBHOOK.TEST_ERROR_STATUS', {
+          status: result.status,
+        }),
+      );
+    } else {
       void this.uiAlert.showMessage(
         'BREW_BY_WEIGHT_WEBHOOK.TEST_FAILED',
         undefined,

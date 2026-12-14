@@ -4,9 +4,7 @@ import {
   computed,
   inject,
   input,
-  signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 
 import {
@@ -38,6 +36,7 @@ import {
   roastTimeOfDay,
 } from '../../../stores/beans/bean-form-rules';
 import { roastWeightLoss } from '../../../stores/beans/bean-rules';
+import { DeviceState } from '../../../stores/devices/device-state';
 import { mirroredFields } from '../bean-form-fields';
 
 const FIELDS = [
@@ -85,6 +84,7 @@ export class BeanRoastInformationComponent {
   private readonly platform = inject(Platform);
   private readonly modalCtrl = inject(ModalController);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
+  private readonly deviceState = inject(DeviceState);
 
   public readonly data = input.required<Bean>();
 
@@ -113,7 +113,9 @@ export class BeanRoastInformationComponent {
     };
   });
   /** In the browser there is no scale to connect, so the buttons always show. */
-  protected readonly scaleConnected = signal(this.hasScale());
+  protected readonly scaleConnected = computed(
+    () => !this.platform.is('capacitor') || this.deviceState.scaleConnected(),
+  );
 
   /** On devices a tap can arrive two or three times; only the first opens the picker. */
   private timePickerShown = false;
@@ -121,10 +123,6 @@ export class BeanRoastInformationComponent {
   constructor() {
     // With two scales one is connected for weighing beans when none is.
     inject(ScaleSwitch).forBeans();
-    this.bleManager
-      .attachOnEvent()
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.scaleConnected.set(this.hasScale()));
   }
 
   public bluetoothScaleSetGreenBeanWeight(): void {
@@ -163,9 +161,5 @@ export class BeanRoastInformationComponent {
     } finally {
       this.timePickerShown = false;
     }
-  }
-
-  private hasScale(): boolean {
-    return !this.platform.is('capacitor') || !!this.bleManager.getScale();
   }
 }

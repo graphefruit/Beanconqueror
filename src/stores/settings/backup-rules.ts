@@ -1,10 +1,49 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { Settings } from '../../classes/settings/settings';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import {
+  IncompleteExportError,
+  NotABackupError,
+} from '../../services/backup-format-rules';
 import { toPlainData } from '../core/read-only';
 
 /** The content of a backup file: a list for each stored collection. */
 export type BackupContent = Record<string, unknown>;
+
+/** A chosen file read for an import, or why it is not imported. */
+export type BackupReading =
+  | { readonly kind: 'backup'; readonly content: BackupContent }
+  | {
+      readonly kind: 'refused';
+      readonly messageKey:
+        | 'IMPORT_NOT_A_BACKUP'
+        | 'IMPORT_ONLY_PART_OF_BACKUP'
+        | 'INVALID_FILE_DATA';
+      readonly problem: string | Error;
+    };
+
+/** The reading of a file that is not imported, with the text to show. */
+export function refused(
+  messageKey: Extract<BackupReading, { kind: 'refused' }>['messageKey'],
+  problem: string | Error,
+): BackupReading {
+  return { kind: 'refused', messageKey, problem };
+}
+
+/**
+ * Why a zip whose reading failed with `error` is not imported: it holds no
+ * backup, or only a part of a split one. Undefined for any other error,
+ * such as one of the file system, which is no answer about the file.
+ */
+export function zipRefusal(error: unknown): BackupReading | undefined {
+  if (error instanceof NotABackupError) {
+    return refused('IMPORT_NOT_A_BACKUP', error.message);
+  }
+  if (error instanceof IncompleteExportError) {
+    return refused('IMPORT_ONLY_PART_OF_BACKUP', error.message);
+  }
+  return undefined;
+}
 
 type Fields = Record<string, unknown>;
 
@@ -140,4 +179,30 @@ export function brewsStoppedByWeight<B extends MachineBrew>(
   });
   // The Excel file grows too large with more.
   return stopped.length > max ? stopped.reverse().slice(0, max) : stopped;
+}
+
+/** What a chosen file holds, as its type tells: a zip, a JSON or an Excel file. */
+export type ImportKind = 'zip' | 'json' | 'xlsx';
+
+/**
+ * What a file chosen for an import is: by the type the device reports, or,
+ * where the browser chose it and no type is passed, by the ending of its
+ * name. Undefined for anything else.
+ */
+export function importKind(
+  name: string,
+  mime?: string,
+): ImportKind | undefined {
+  if (mime === undefined) {
+    const ending = name.substring(name.lastIndexOf('.') + 1).toLowerCase();
+    return (['zip', 'json', 'xlsx'] as const).find((kind) => kind === ending);
+  }
+  // At position 0 the type would lack its "application/vnd." part.
+  if (mime.indexOf('openxmlformats-officedocument.spreadsheetml.sheet') > 0) {
+    return 'xlsx';
+  }
+  if (mime.includes('zip')) {
+    return 'zip';
+  }
+  return mime.includes('json') ? 'json' : undefined;
 }

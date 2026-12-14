@@ -23,6 +23,7 @@ import {
 import { DeleteSheetComponent } from '../../../../components/ui/delete-sheet/delete-sheet.component';
 import { SearchbarNameDirective } from '../../../../directive/searchbar-name.directive';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { IPreparationTool } from '../../../../interfaces/preparation/iPreparationTool';
 import { HITS_ANNOUNCE_DELAY_MS } from '../../../../services/a11y/announce-hits';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
@@ -214,25 +215,44 @@ describe('PreparationToolsComponent', () => {
     );
   });
 
-  it('stores a new order of the accessories', async () => {
-    createModal.and.callFake(
-      (options: { componentProps: { preparation: IPreparation } }) =>
-        Promise.resolve({
-          present: () => Promise.resolve(),
-          onWillDismiss: () => {
-            options.componentProps.preparation.tools.reverse();
-            return Promise.resolve({});
-          },
-        }),
-    );
+  it('stores the order the dialog closes with, only when it changed', async () => {
+    const closeWith = (reorder?: (tools: IPreparationTool[]) => void) =>
+      createModal.and.callFake(
+        (options: { componentProps: { preparation: IPreparation } }) => {
+          const given = options.componentProps.preparation;
+          // The dialog must leave what it is given as it is.
+          Object.freeze(given.tools);
+          return Promise.resolve({
+            present: () => Promise.resolve(),
+            onWillDismiss: () => {
+              if (!reorder) {
+                return Promise.resolve({});
+              }
+              const tools = [...given.tools];
+              reorder(tools);
+              return Promise.resolve({ data: tools });
+            },
+          });
+        },
+      );
+    const sort = () =>
+      (
+        fixture.componentInstance as unknown as { sort(): Promise<void> }
+      ).sort();
 
-    await (
-      fixture.componentInstance as unknown as { sort(): Promise<void> }
-    ).sort();
+    closeWith();
+    await sort();
+    closeWith(() => undefined);
+    await sort();
+    expect(commands.edit.calls.count()).toBe(0);
+
+    closeWith((tools) => tools.reverse());
+    await sort();
 
     expect(createModal.calls.mostRecent().args[0].component).toBe(
       PreparationSortToolsComponent,
     );
+    expect(commands.edit.calls.count()).toBe(1);
     expect(
       commands.edit.calls.mostRecent().args[0].tools.map((t) => t.name),
     ).toEqual(['Old filter', 'Cloth', 'Paper']);

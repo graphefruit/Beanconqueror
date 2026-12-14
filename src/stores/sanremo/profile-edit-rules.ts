@@ -154,6 +154,30 @@ export function withStageMode(
   return { ...stage, mode, target: Math.min(stage.target, max), limit: 0 };
 }
 
+export type SanremoStageUnit = 'bar' | 'ml/s' | '%';
+
+const TARGET_UNITS: Readonly<Record<number, SanremoStageUnit>> = {
+  [SANREMO_STAGE_MODE.pressure]: 'bar',
+  [SANREMO_STAGE_MODE.flow]: 'ml/s',
+  [SANREMO_STAGE_MODE.duty]: '%',
+};
+
+/** The unit of the target or of the limit of a stage in `mode`; an unknown mode counts as pressure. */
+export function stageUnit(
+  mode: number,
+  field: 'target' | 'limit',
+): SanremoStageUnit {
+  if (field === 'limit') {
+    return mode === SANREMO_STAGE_MODE.pressure ? 'ml/s' : 'bar';
+  }
+  return TARGET_UNITS[mode] ?? 'bar';
+}
+
+/** Where the limit of a stage starts when it is switched on: 3 ml/s or 6 bar. */
+export function limitStart(mode: number): number {
+  return mode === SANREMO_STAGE_MODE.pressure ? 3 : 6;
+}
+
 /** The own temperature of a stage after the first; on starts at 93 °C. */
 export function withStageTemperature(
   stage: SanremoProfileStage,

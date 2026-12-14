@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
@@ -31,21 +32,46 @@ describe('BeanPopoverFreezeComponent freezing date', () => {
       imports: [BeanPopoverFreezeComponent],
       providers: [
         provideTranslateService(),
-        { provide: ModalController, useValue: {} },
-        { provide: UIBeanStorage, useValue: {} },
-        { provide: UIBeanHelper, useValue: {} },
+        {
+          provide: ModalController,
+          useValue: {
+            dismiss: () => Promise.resolve(true),
+            create: () =>
+              Promise.resolve({
+                present: () => Promise.resolve(),
+                onWillDismiss: () => Promise.resolve({}),
+              }),
+          },
+        },
+        {
+          provide: UIBeanStorage,
+          useValue: {
+            applyChanges: () => Promise.resolve({ saved: true, added: [] }),
+          },
+        },
+        {
+          provide: UIBeanHelper,
+          useValue: { generateFrozenId: () => 'frozen' },
+        },
         {
           provide: BeanUsageStore,
           useValue: { usage: () => new Map([['bean', NO_USAGE]]) },
         },
         { provide: UIToast, useValue: {} },
-        { provide: UIAlert, useValue: {} },
+        {
+          provide: UIAlert,
+          useValue: {
+            showLoadingSpinner: () => Promise.resolve(),
+            hideLoadingSpinner: () => Promise.resolve(),
+          },
+        },
         { provide: UIFileHelper, useValue: {} },
         {
           provide: UIHelper,
           useValue: {
             toFixedIfNecessary: (value: unknown, digits: number) =>
               UIHelper.prototype.toFixedIfNecessary(value, digits),
+            cloneData: <T>(data: T): T => structuredClone(data),
           },
         },
         {
@@ -55,7 +81,10 @@ describe('BeanPopoverFreezeComponent freezing date', () => {
         // In the browser a tap on the date takes today.
         { provide: Platform, useValue: { is: () => false } },
         { provide: UILog, useValue: {} },
-        { provide: UIAnalytics, useValue: {} },
+        {
+          provide: UIAnalytics,
+          useValue: { trackEvent: jasmine.createSpy('trackEvent') },
+        },
       ],
     });
     fixture = TestBed.createComponent(BeanPopoverFreezeComponent);
@@ -104,5 +133,23 @@ describe('BeanPopoverFreezeComponent freezing date', () => {
     await chooseDate();
 
     expect(saveButton().disabled).toBeFalse();
+  });
+
+  it('renders the bean it took the bags from without a changed-after-checked error', async () => {
+    component.freezePartialBagGrams = 100;
+    component.addOnePartialBag();
+    component.addOnePartialBag();
+    await chooseDate();
+    // The Ionic inputs answer the render with late events that ask for one
+    // more; they must be done, or that render hides the missing request.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await fixture.whenStable();
+
+    await component.save();
+
+    // Any later render, e.g. of the closing animation, checks the dialog
+    // again: the bean it changed must have asked for that render.
+    expect(() => TestBed.inject(ApplicationRef).tick()).not.toThrow();
+    expect(component.bean.weight).toBe(50);
   });
 });

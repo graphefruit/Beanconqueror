@@ -25,7 +25,6 @@ import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { UIVesselStorage } from '../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import {
   beanPartsOfBrew,
@@ -40,6 +39,7 @@ import { Config } from '../objectConfig/objectConfig';
 import { Preparation } from '../preparation/preparation';
 import { PreparationTool } from '../preparation/preparationTool';
 import type { StorageClass } from '../storageClass';
+import { storedFields } from '../storedFields';
 import { Vessel } from '../vessel/vessel';
 import { Water } from '../water/water';
 import { CustomInformationBrew } from './customInformationBrew';
@@ -62,6 +62,10 @@ export class BrewInstanceHelper {
   public static waters: any = {};
   public static vessels: Record<string, Vessel | undefined> = {};
 
+  /** Reads a stored vessel; the app start sets it with `provideVesselLookup`. */
+  public static readVessel: (uuid: string) => IVessel | undefined = () =>
+    undefined;
+
   public static setEntryAmountBackToZero() {
     this.preparations = {};
     this.mills = {};
@@ -71,7 +75,7 @@ export class BrewInstanceHelper {
   }
 
   /**
-   * Drops the cached objects a change of their storage concerns: the entry
+   * Drops the cached objects a change of their storage concerns: the entries
    * an event names, or the whole collection for events without one (delete,
    * read again).
    */
@@ -80,10 +84,11 @@ export class BrewInstanceHelper {
   ): Subscription[] {
     return Object.entries(_storages).map(([_cache, _storage]) =>
       _storage.attachOnEvent().subscribe((_event) => {
-        if (_event?.uuid === undefined) {
+        if (_event.uuids.length === 0) {
           this[_cache] = {};
-        } else {
-          delete this[_cache][_event.uuid];
+        }
+        for (const uuid of _event.uuids) {
+          delete this[_cache][uuid];
         }
       }),
     );
@@ -232,35 +237,14 @@ export class Brew implements IBrew {
   }
 
   public initializeByObject(brewObj: IBrew): void {
-    Object.assign(this, brewObj);
+    // Years old stores hold null or numbers in text fields such as the grind
+    // size or the note; text methods on them threw and emptied lists.
+    Object.assign(this, storedFields(this, brewObj ?? {}));
     // Its own parts, so that changing them in a form leaves the stored brew.
     if (Array.isArray(brewObj?.bean_parts)) {
       this.bean_parts = brewObj.bean_parts.map((_part) =>
         _part !== null && typeof _part === 'object' ? { ..._part } : _part,
       );
-    }
-
-    if (this.cupping === undefined) {
-      this.cupping = {
-        body: 0,
-        brightness: 0,
-        clean_cup: 0,
-        complexity: 0,
-        cuppers_correction: 0,
-        dry_fragrance: 0,
-        finish: 0,
-        flavor: 0,
-        sweetness: 0,
-        uniformity: 0,
-        wet_aroma: 0,
-        notes: '',
-      };
-    }
-    if (this.cupped_flavor === undefined) {
-      this.cupped_flavor = {
-        predefined_flavors: {},
-        custom_flavors: [],
-      } as IFlavor;
     }
   }
 
@@ -365,8 +349,7 @@ export class Brew implements IBrew {
       return undefined;
     }
     if (!Object.hasOwn(BrewInstanceHelper.vessels, uuid)) {
-      const stored = UIVesselStorage.getInstance()?.getByUUID(uuid) as
-        IVessel | undefined;
+      const stored = BrewInstanceHelper.readVessel(uuid);
       let vessel: Vessel | undefined;
       if (stored) {
         vessel = new Vessel();

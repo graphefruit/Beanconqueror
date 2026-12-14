@@ -1,15 +1,13 @@
 import { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 import { IVessel } from '../../interfaces/vessel/iVessel';
 import { ListSegment } from '../core/archive-list';
+import { archiveLists, isArchived, nameOrder } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 
 /** Rules about the list of vessels, as pure functions of store data. */
 
 type VesselFields<K extends keyof IVessel> = Pick<DeepReadonly<IVessel>, K>;
-
-const byName = (a: { name?: string }, b: { name?: string }) =>
-  (a.name ?? '').localeCompare(b.name ?? '');
 
 /** The place in the own order; a damaged one goes last. */
 function place(vessel: VesselFields<'sort_index'>): number {
@@ -18,23 +16,19 @@ function place(vessel: VesselFields<'sort_index'>): number {
 
 /**
  * The current and the archived vessels, each by name in the order of the
- * language. A vessel counts as archived whenever `finished` is truthy.
+ * language.
  */
 export function vesselLists<V extends VesselFields<'name' | 'finished'>>(
   vessels: readonly V[],
 ): Record<ListSegment, V[]> {
-  const sorted = [...vessels].sort(byName);
-  return {
-    open: sorted.filter((vessel) => !vessel.finished),
-    archive: sorted.filter((vessel) => !!vessel.finished),
-  };
+  return archiveLists(vessels, isArchived);
 }
 
 /** A copy in the own order of the list ("Custom sort"); equal places by name. */
 export function inOwnOrder<V extends VesselFields<'name' | 'sort_index'>>(
   vessels: readonly V[],
 ): V[] {
-  return [...vessels].sort((a, b) => place(a) - place(b) || byName(a, b));
+  return [...vessels].sort((a, b) => place(a) - place(b) || nameOrder(a, b));
 }
 
 /** The place of a new vessel: after all others. */
@@ -267,7 +261,7 @@ export function vesselNamed<
   }
   return vessels.find(
     (vessel) =>
-      !vessel.finished &&
+      !isArchived(vessel) &&
       vessel.config.uuid !== except &&
       vessel.name.trim().localeCompare(wanted, undefined, {
         sensitivity: 'accent',

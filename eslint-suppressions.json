@@ -602,22 +602,16 @@
       "count": 6
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 17
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 3
-    },
-    "complexity": {
-      "count": 1
+      "count": 2
     },
     "max-lines-per-function": {
-      "count": 5
-    },
-    "no-async-promise-executor": {
-      "count": 1
+      "count": 3
     },
     "no-empty": {
       "count": 8
@@ -696,9 +690,6 @@
     "no-async-promise-executor": {
       "count": 1
     },
-    "no-empty": {
-      "count": 1
-    },
     "no-var": {
       "count": 1
     },
@@ -754,9 +745,6 @@
       "count": 1
     },
     "no-async-promise-executor": {
-      "count": 1
-    },
-    "no-empty": {
       "count": 1
     },
     "prefer-const": {
@@ -931,22 +919,6 @@
       "count": 1
     }
   },
-  "src/app/brew/brew-modal-import-shot-gaggimate/brew-modal-import-shot-gaggimate.component.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/app/brew/brew-modal-import-shot-gaggiuino/brew-modal-import-shot-gaggiuino.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    }
-  },
   "src/app/brew/brew-rating/brew-rating.component.ts": {
     "@angular-eslint/prefer-signals": {
       "count": 1
@@ -1041,7 +1013,7 @@
       "count": 4
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 4
@@ -2127,7 +2099,7 @@
   },
   "src/classes/storageClass.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 22
+      "count": 18
     },
     "@typescript-eslint/prefer-promise-reject-errors": {
       "count": 2
@@ -2327,9 +2299,6 @@
     "@typescript-eslint/no-empty-function": {
       "count": 4
     },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
     "@typescript-eslint/no-floating-promises": {
       "count": 10
     },
@@ -2340,10 +2309,10 @@
       "count": 1
     },
     "complexity": {
-      "count": 4
+      "count": 2
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 4
     }
   },
   "src/components/brews/brew-brewing/__tests__/brew-brewing-field-order.spec.ts": {
@@ -2879,7 +2848,7 @@
   },
   "src/services/attachmentManifest/attachment-manifest.service.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 2
     },
     "max-lines-per-function": {
       "count": 1
@@ -2899,9 +2868,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-empty": {
-      "count": 4
     }
   },
   "src/services/brewImport/__tests__/brew-import.service.spec.ts": {
@@ -2953,7 +2919,7 @@
       "count": 18
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 33
+      "count": 31
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 20
@@ -2974,7 +2940,7 @@
       "count": 4
     },
     "no-var": {
-      "count": 2
+      "count": 1
     },
     "prefer-const": {
       "count": 1
@@ -3167,7 +3133,7 @@
   },
   "src/services/uiExportImportHelper.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 10
+      "count": 6
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 5
@@ -3176,7 +3142,7 @@
       "count": 1
     },
     "eqeqeq": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 2
@@ -3276,10 +3242,7 @@
   },
   "src/services/uiStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 24
-    },
-    "@typescript-eslint/only-throw-error": {
-      "count": 1
+      "count": 23
     },
     "max-lines-per-function": {
       "count": 1

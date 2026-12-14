@@ -11,7 +11,6 @@ import {
   linkedSignal,
   OnInit,
   output,
-  Type,
 } from '@angular/core';
 import {
   form,
@@ -31,7 +30,6 @@ import {
   IonInput,
   IonItem,
   IonList,
-  IonModalToken,
   IonRadio,
   IonRadioGroup,
   IonTextarea,
@@ -55,7 +53,6 @@ import {
 } from '../../../components/ui/choice-multi-sheet/choice-multi-sheet.component';
 import {
   ChoiceOption,
-  ChoiceSheetComponent,
   CHOSEN_ROLE,
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
@@ -69,7 +66,6 @@ import {
   isBlank,
   RequiredFields,
 } from '../../../services/a11y/required-fields.service';
-import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -113,6 +109,7 @@ import {
 import {
   duplicatePreparation,
   machineLink,
+  typeNameKey,
 } from '../../../stores/preparations/preparation-type-rules';
 import {
   PreparationStore,
@@ -125,7 +122,12 @@ import {
   scaleTitle,
 } from '../../../stores/settings/scale-role-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import {
+  injectEquipmentForm,
+  openFormModal,
+} from '../../equipment/equipment-form';
 import { whenShown } from '../../settings/group/focus-setting';
+import { openChoice } from '../../settings/group/open-choice';
 import { PreparationAddComponent } from '../preparation-add/preparation-add.component';
 import { PreparationToolsComponent } from '../preparation-tools/preparation-tools.component';
 
@@ -189,12 +191,11 @@ const FIELD_LABELS = new OrderBrewParameter();
 export class PreparationFormComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  // Not `modal`: Ionic reserves that name on the component of a modal.
-  private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
   private readonly t = appText();
+  private readonly choose = openChoice();
   private readonly requiredFields = inject(RequiredFields);
   private readonly preparations = inject(PreparationStore);
   private readonly preparationCommands = inject(PreparationCommands);
@@ -216,13 +217,7 @@ export class PreparationFormComponent implements OnInit {
       copyOf?: DeepReadonly<IPreparation>;
     },
   ): Promise<void> {
-    const modal = await modalController.create({
-      component: PreparationFormComponent,
-      id: PreparationFormComponent.COMPONENT_ID,
-      componentProps: props,
-    });
-    await modal.present();
-    await modal.onWillDismiss();
+    await openFormModal(modalController, PreparationFormComponent, props);
   }
 
   /** The method to edit. */
@@ -270,9 +265,7 @@ export class PreparationFormComponent implements OnInit {
           this.type(),
           this.type() === PREPARATION_TYPES.CUSTOM_PREPARATION
             ? ''
-            : (this.translate.instant(
-                `PREPARATION_TYPE_${this.type()}`,
-              ) as string),
+            : (this.translate.instant(typeNameKey(this.type())) as string),
         )
       : preparationDraft(this.base()),
   );
@@ -354,8 +347,7 @@ export class PreparationFormComponent implements OnInit {
     preparationPicture(this.draft().type),
   );
   protected readonly typeName = computed(
-    () =>
-      this.translate.instant(`PREPARATION_TYPE_${this.draft().type}`) as string,
+    () => this.translate.instant(typeNameKey(this.draft().type)) as string,
   );
   protected readonly styleName = computed(
     () => this.translate.instant(styleKey(this.draft().style_type)) as string,
@@ -475,20 +467,18 @@ export class PreparationFormComponent implements OnInit {
    * stored is no change of the form.
    */
   private readonly storedTools = linkedSignal(() => this.initialDraft().tools);
-  private readonly initial = computed(() => ({
-    draft: JSON.stringify({
-      ...this.initialDraft(),
-      tools: this.storedTools(),
-    }),
-    photos: JSON.stringify(this.preparation()?.attachments ?? []),
-  }));
-  private readonly guard = injectDiscardGuard({
+  private readonly equipment = injectEquipmentForm({
     question: 'PREPARATION_FORM_DISCARD_CONFIRM',
-    changed: () =>
-      JSON.stringify(this.draft()) !== this.initial().draft ||
-      JSON.stringify(this.photos().attachments) !== this.initial().photos,
-    close: () => this.leave(false),
-    discarded: () => this.uiImage.deleteAddedPhotos(this.photos()),
+    initial: () => ({
+      draft: { ...this.initialDraft(), tools: this.storedTools() },
+      photos: this.preparation()?.attachments ?? [],
+    }),
+    current: () => ({
+      draft: this.draft(),
+      photos: this.photos().attachments,
+    }),
+    closed: this.closed,
+    photos: () => this.photos(),
   });
 
   public constructor() {
@@ -531,7 +521,7 @@ export class PreparationFormComponent implements OnInit {
 
   /** "×", Android back and Escape: asks first when something changed. */
   public close(): Promise<void> {
-    return this.guard.confirmDismiss();
+    return this.equipment.guard.confirmDismiss();
   }
 
   protected toggleTool(name: string): void {
@@ -612,13 +602,10 @@ export class PreparationFormComponent implements OnInit {
     const options: ChoiceOption<PREPARATION_STYLE_TYPE>[] = STYLES.map(
       (style) => ({ value: style, label: styleKey(style) }),
     );
-    const style = await this.sheet<PREPARATION_STYLE_TYPE>(
-      ChoiceSheetComponent,
-      {
-        title: this.translate.instant('PREPARATION_TYPE_STYLE') as string,
-        options,
-        value: this.draft().style_type,
-      },
+    const style = await this.choose(
+      this.translate.instant('PREPARATION_TYPE_STYLE') as string,
+      options,
+      this.draft().style_type,
     );
     if (style !== undefined) {
       this.draft.update((draft) => ({
@@ -652,7 +639,9 @@ export class PreparationFormComponent implements OnInit {
         label: tool.name,
         count: tool.brews,
       }));
-    const result = await this.sheet<MultiChoiceResult>(
+    const result = await openChosen<MultiChoiceResult>(
+      this.modalController,
+      this.tabletLayout.tablet(),
       ChoiceMultiSheetComponent,
       {
         title: this.t('PREPARATION_FORM_TOOLS'),
@@ -777,7 +766,7 @@ export class PreparationFormComponent implements OnInit {
         PREPARATION_TRACKING.TITLE,
         PREPARATION_TRACKING.ACTIONS.EDIT_FINISH,
       );
-      await this.leave(true);
+      await this.equipment.leave(true);
       return;
     }
     const added = {
@@ -801,7 +790,7 @@ export class PreparationFormComponent implements OnInit {
           : 'TOAST_PREPARATION_ADDED_SUCCESSFULLY',
       );
     }
-    await this.leave(true);
+    await this.equipment.leave(true);
     const entry = this.preparations
       .entries()
       .find((preparation) => preparation.config.uuid === uuid);
@@ -836,26 +825,8 @@ export class PreparationFormComponent implements OnInit {
     this.uiAnalytics.trackEvent(TITLE, ACTIONS.ADD_FINISH);
   }
 
-  /** A sheet of the form: the value it was closed with, if one was chosen. */
-  private sheet<T>(
-    component: Type<unknown>,
-    componentProps: Record<string, unknown>,
-  ): Promise<T | undefined> {
-    return openChosen<T>(
-      this.modalController,
-      this.tabletLayout.tablet(),
-      component,
-      componentProps,
-    );
-  }
-
   private focusRow(id: string): void {
     this.host.nativeElement.querySelector<HTMLElement>(`#${id}`)?.focus();
-  }
-
-  private async leave(saved: boolean): Promise<void> {
-    this.closed.emit(saved);
-    await this.hostModal?.dismiss(undefined, saved ? 'saved' : 'closed');
   }
 }
 

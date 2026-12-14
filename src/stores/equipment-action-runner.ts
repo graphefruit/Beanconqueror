@@ -5,15 +5,30 @@ import { UIAlert } from '../services/uiAlert';
 import { UIAnalytics } from '../services/uiAnalytics';
 import { UIToast } from '../services/uiToast';
 import { Deletion } from './delete-commands';
-import { DeleteChoice, deleteWithUndo, UndoableDeletion } from './delete-flow';
+import {
+  DeleteChoice,
+  deleteWithUndo,
+  DeleteWithUndoUi,
+  UndoableDeletion,
+} from './delete-flow';
 import { BackupCommands } from './settings/backup-commands';
 import { SettingsCommands } from './settings/settings-commands';
+
+/** The message of the spinner over a backup and a deletion. */
+export const SPINNER = 'PLEASE_WAIT_DO_NOT_CLOSE_APP';
 
 /** An entry as its actions name it. */
 export interface EquipmentRef {
   readonly uuid: string;
   readonly name: string;
 }
+
+/**
+ * How merging ended. On `backup` nothing was changed; on `failed` no brew
+ * was lost, but they may be with the kept entry already: merging again
+ * finishes it.
+ */
+export type MergeResult = 'merged' | 'backup' | 'failed';
 
 /** The toasts with Undo after archiving, restoring and deleting. */
 export interface UndoTexts {
@@ -31,6 +46,8 @@ export interface EquipmentDeletion {
   readonly run: () => Promise<Deletion>;
   /** Called once the entry has left the lists, while Undo is offered. */
   readonly hidden: () => void;
+  /** Backs up also before deleting an entry without brews. */
+  readonly backupAlways?: boolean;
 }
 
 /** What archiving writes: the archive mark of the entry. */
@@ -47,7 +64,7 @@ export interface EquipmentTracking {
 
 /**
  * Archiving, restoring and deleting an entry of an equipment list (grinder,
- * water) from its card, menu or detail, each with Undo. Opens no screen: the
+ * water, method) from its card, menu or detail, each with Undo. Opens no screen: the
  * sheet before deleting an entry with brews is asked through `ask`, which
  * the page passes.
  */
@@ -56,11 +73,18 @@ export abstract class EquipmentActionRunner {
   protected readonly toast = inject(UIToast);
   protected readonly backup = inject(BackupCommands);
   protected readonly settings = inject(SettingsCommands);
-  private readonly analytics = inject(UIAnalytics);
+  protected readonly analytics = inject(UIAnalytics);
 
   private readonly hiding = signal<ReadonlySet<string>>(new Set());
   /** Entries hidden while Undo of their deletion is offered. */
   public readonly hidden = this.hiding.asReadonly();
+
+  protected readonly undoUi: DeleteWithUndoUi = {
+    showConfirm: (...question) => this.alert.showConfirm(...question),
+    showMessage: (...message) => this.alert.showMessage(...message),
+    withLoadingSpinner: (...run) => this.alert.withLoadingSpinner(...run),
+    announceUndone: () => this.toast.announceUndone(),
+  };
 
   protected abstract readonly commands: ArchiveCommands;
   /** None for a kind that is not tracked. */
@@ -101,54 +125,58 @@ export abstract class EquipmentActionRunner {
 
   /**
    * Deletes the entry once Undo is gone: without brews after the plain
-   * question, with brews only after `ask` and a backup of all data
-   * (`deleteWithUndo`).
+   * question (and a backup with `backupAlways`), with brews only after `ask`
+   * and a backup of all data (`deleteWithUndo`).
    */
   protected remove(
     entry: EquipmentRef,
     deletion: EquipmentDeletion,
   ): Promise<UndoableDeletion> {
     const brews = deletion.brews();
-    return deleteWithUndo(
-      {
-        showConfirm: (key, title, translate, params) =>
-          this.alert.showConfirm(key, title, translate, params),
-        showMessage: (key, title, ok, translate) =>
-          this.alert.showMessage(key, title, ok, translate),
-        withLoadingSpinner: (action, message) =>
-          this.alert.withLoadingSpinner(action, message),
-        announceUndone: () => this.toast.announceUndone(),
+    return deleteWithUndo(this.undoUi, {
+      dependents: brews,
+      name: entry.name,
+      dependentsNow: deletion.brews,
+      ask: () => deletion.ask(brews),
+      archiveInstead: async () => {
+        await this.archive(entry);
       },
-      {
-        dependents: brews,
-        name: entry.name,
-        dependentsNow: deletion.brews,
-        ask: () => deletion.ask(brews),
-        archiveInstead: async () => {
-          await this.archive(entry);
-        },
-        backup: () => this.backup.backupBeforeChange(),
-        hide: (hide) => {
-          this.hide(entry.uuid, hide);
-          if (hide) {
-            deletion.hidden();
-          }
-        },
-        offerUndo: () =>
-          this.toast.showUndoToast(this.undoTexts.deleted, {
-            name: entry.name,
-          }),
-        run: deletion.run,
-        track: () => this.track('DELETE'),
-        afterDeleted: async () => {
-          await this.forget(entry.uuid);
-        },
-        spinner: 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
+      backup: () => this.backup.backupBeforeChange(),
+      backupAlways: deletion.backupAlways,
+      hide: (hide) => {
+        this.hide(entry.uuid, hide);
+        if (hide) {
+          deletion.hidden();
+        }
       },
-    );
+      offerUndo: () =>
+        this.toast.showUndoToast(this.undoTexts.deleted, {
+          name: entry.name,
+        }),
+      run: deletion.run,
+      track: () => this.track('DELETE'),
+      afterDeleted: async () => {
+        await this.forget(entry.uuid);
+      },
+      spinner: SPINNER,
+    });
   }
 
-  private async offerUndo(
+  /**
+   * Backs up all data, then runs the merge, which resolves whether it is
+   * complete. Resolves `backup` when the backup failed: then nothing runs.
+   */
+  protected async mergeAfterBackup(
+    run: () => Promise<boolean>,
+  ): Promise<MergeResult> {
+    if (!(await this.backup.backupBeforeChange())) {
+      return 'backup';
+    }
+    return (await run()) ? 'merged' : 'failed';
+  }
+
+  /** Offers Undo after a change; chosen, `undo` reverts it. */
+  protected async offerUndo(
     message: string,
     entry: EquipmentRef,
     undo: () => Promise<boolean>,
@@ -175,7 +203,8 @@ export abstract class EquipmentActionRunner {
     return storedOrReported(this.alert, write);
   }
 
-  private hide(uuid: string, hidden: boolean): void {
+  /** Takes the entry out of the lists while Undo is offered, or back in. */
+  protected hide(uuid: string, hidden: boolean): void {
     this.hiding.update((uuids) => {
       const next = new Set(uuids);
       if (hidden) {

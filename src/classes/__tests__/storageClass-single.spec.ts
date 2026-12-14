@@ -92,7 +92,7 @@ describe('StorageClass writing a single entry', () => {
       expect(given.config).toEqual({});
       expect(storage.getAllEntries()).toEqual([entry('a', 1), added]);
       expect(stored()).toEqual([entry('a', 1), added]);
-      expect(sent).toEqual([{ type: 'ADD', uuid }]);
+      expect(sent).toEqual([{ type: 'ADD', uuids: [uuid], uuid }]);
       expect(db.writes('BREWS')).toBe(1);
       expect(db.journal()).toEqual([]);
       expect(StorageClass.getMessagesShown()).toBe(shown);
@@ -110,7 +110,7 @@ describe('StorageClass writing a single entry', () => {
       expect(result.entry.config.uuid).toBe('fixed');
       expect(result.entry.config.unix_timestamp).toBe(7);
       expect(stored()).toEqual([result.entry]);
-      expect(sent).toEqual([{ type: 'ADD', uuid: 'fixed' }]);
+      expect(sent).toEqual([{ type: 'ADD', uuids: ['fixed'], uuid: 'fixed' }]);
     });
 
     it('update resolves true, counts the entry up and sends one UPDATE naming it', async () => {
@@ -136,7 +136,7 @@ describe('StorageClass writing a single entry', () => {
       expect(saved).toBeTrue();
       expect(storage.getAllEntries()).toEqual([entry('a', 1), changed]);
       expect(stored()).toEqual([entry('a', 1), changed]);
-      expect(sent).toEqual([{ type: 'UPDATE', uuid: 'b' }]);
+      expect(sent).toEqual([{ type: 'UPDATE', uuids: ['b'], uuid: 'b' }]);
       expect(db.writes('BREWS')).toBe(1);
       expect(db.journal()).toEqual([]);
       expect(StorageClass.getMessagesShown()).toBe(shown);
@@ -152,7 +152,7 @@ describe('StorageClass writing a single entry', () => {
 
       expect(saved).toBeTrue();
       expect(stored()).toEqual([entry('a', 4, 'changed')]);
-      expect(sent).toEqual([{ type: 'UPDATE', uuid: 'a' }]);
+      expect(sent).toEqual([{ type: 'UPDATE', uuids: ['a'], uuid: 'a' }]);
     });
 
     for (const [name, remove] of [
@@ -172,7 +172,7 @@ describe('StorageClass writing a single entry', () => {
         expect(saved).toBeTrue();
         expect(storage.getAllEntries()).toEqual([entry('a', 1), entry('c', 1)]);
         expect(stored()).toEqual([entry('a', 1), entry('c', 1)]);
-        expect(sent).toEqual([{ removed: 'b' }, { type: 'DELETE' }]);
+        expect(sent).toEqual([{ removed: 'b' }, { type: 'DELETE', uuids: [] }]);
         expect(db.writes('BREWS')).toBe(1);
         expect(db.journal()).toEqual([
           jasmine.objectContaining({
@@ -206,7 +206,7 @@ describe('StorageClass writing a single entry', () => {
         expect(list).toEqual(entries());
         expect(stored()).toEqual(entries());
         // Lets the typed storages drop their cached objects.
-        expect(sent).toEqual([{ type: 'UPDATE' }]);
+        expect(sent).toEqual([{ type: 'UPDATE', uuids: [] }]);
         expect(StorageClass.getMessagesShown() - shown).toBe(1);
         expect(db.journal()).toEqual([]);
       };
@@ -398,7 +398,7 @@ describe('StorageClass writing a single entry', () => {
         await write(storage);
 
         expect(storage.getAllEntries()).toEqual([entry('read', 1)]);
-        expect(sent).toEqual([{ type: 'REINITIALIZE' }]);
+        expect(sent).toEqual([{ type: 'REINITIALIZE', uuids: [] }]);
       }
     });
   });

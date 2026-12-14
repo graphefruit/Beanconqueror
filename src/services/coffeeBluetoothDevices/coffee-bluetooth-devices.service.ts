@@ -66,6 +66,11 @@ import { WeighMasterScale } from '../../classes/devices/weighMasterScale';
 import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
+import {
+  AndroidNativeCalls,
+  BCAndroidNativeCalls,
+  BluetoothPermissions,
+} from '../../native/android-native-calls-plugin';
 import { DeviceState } from '../../stores/devices/device-state';
 import {
   readSetups,
@@ -81,7 +86,6 @@ import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIToast } from '../uiToast';
 
 declare var ble: any;
-declare var cordova: any;
 
 /** Another caller started or stopped the one native scan, so this search gets no more devices. */
 export class BluetoothScanDisplacedError extends Error {
@@ -165,6 +169,10 @@ export class CoffeeBluetoothDevicesService {
   public ready: boolean;
   private readonly logger: Logger;
   private eventSubject = new Subject<CoffeeBluetoothServiceEvent>();
+  private readonly androidNativeCalls: Pick<
+    BCAndroidNativeCalls,
+    'checkBluetoothPermissions' | 'requestBluetoothPermissions'
+  > = AndroidNativeCalls;
 
   /**
    * The scale the app wants now (two scales by brewing style); undefined
@@ -182,7 +190,6 @@ export class CoffeeBluetoothDevicesService {
   private readonly scaleConnecting = new Set<string>();
   /** The direct searches of other callers (start, Move 2, reconnecting); a scale search waits for them. */
   private directSearches: Promise<unknown> = Promise.resolve();
-  private androidPermissions: any = null;
 
   /** The scan that owns the one native scan; a new scan or a stop by anyone else displaces it. */
   private activeScan: ActiveScan | null = null;
@@ -199,10 +206,6 @@ export class CoffeeBluetoothDevicesService {
 
     if (CoffeeBluetoothDevicesService.instance === undefined) {
       CoffeeBluetoothDevicesService.instance = this;
-    }
-
-    if (Capacitor.getPlatform() === 'android') {
-      this.androidPermissions = cordova.plugins.permissions;
     }
   }
   public static getInstance(): CoffeeBluetoothDevicesService {
@@ -490,67 +493,39 @@ export class CoffeeBluetoothDevicesService {
     if (Capacitor.getPlatform() !== 'android') {
       return true;
     }
-    return this.hasAndroidPermission(
-      this.androidPermissions?.ACCESS_FINE_LOCATION,
-    );
+    return (await this.androidPermissions()).location;
   }
 
   public async hasBluetoothPermission(): Promise<boolean> {
     if (Capacitor.getPlatform() !== 'android') {
       return true;
     }
-    // BLUETOOTH_ADMIN is declared up to Android 11 only and granted on install. Android 12 and
-    // later grant BLUETOOTH_SCAN and BLUETOOTH_CONNECT instead, which the user can deny.
-    const permissions = this.androidPermissions;
-    return (
-      (await this.hasAndroidPermission(permissions?.BLUETOOTH_ADMIN)) ||
-      ((await this.hasAndroidPermission(permissions?.BLUETOOTH_SCAN)) &&
-        (await this.hasAndroidPermission(permissions?.BLUETOOTH_CONNECT)))
-    );
-  }
-
-  private hasAndroidPermission(permission: string): Promise<boolean> {
-    return new Promise<boolean>((resolve) => {
-      try {
-        this.androidPermissions.hasPermission(
-          permission,
-          (_status: { hasPermission: boolean }) =>
-            resolve(_status.hasPermission !== false),
-          () => resolve(false),
-        );
-      } catch {
-        resolve(true);
-      }
-    });
+    return (await this.androidPermissions()).bluetooth;
   }
 
   /** Only asked when hasBluetoothPermission() is false, i.e. on Android 12 and later. */
   public async requestBluetoothPermissions(): Promise<boolean> {
-    return this.requestAndroidPermissions([
-      this.androidPermissions?.BLUETOOTH_SCAN,
-      this.androidPermissions?.BLUETOOTH_CONNECT,
-    ]);
+    return (await this.androidPermissions('bluetooth')).bluetooth;
   }
 
   public async requestLocationPermissions(): Promise<boolean> {
-    return this.requestAndroidPermissions([
-      this.androidPermissions?.ACCESS_FINE_LOCATION,
-    ]);
+    return (await this.androidPermissions('location')).location;
   }
 
-  private requestAndroidPermissions(permissions: string[]): Promise<boolean> {
-    return new Promise<boolean>((resolve) => {
-      try {
-        this.androidPermissions.requestPermissions(
-          permissions,
-          (_status: { hasPermission: boolean }) =>
-            resolve(_status.hasPermission !== false),
-          () => resolve(false),
-        );
-      } catch {
-        resolve(true);
-      }
-    });
+  /** Checks, or asks for one permission first; a failing plugin counts as missing permissions. */
+  private async androidPermissions(
+    ask?: keyof BluetoothPermissions,
+  ): Promise<BluetoothPermissions> {
+    try {
+      return ask
+        ? await this.androidNativeCalls.requestBluetoothPermissions({
+            permission: ask,
+          })
+        : await this.androidNativeCalls.checkBluetoothPermissions();
+    } catch (error) {
+      this.logger.error('Could not read the Bluetooth permissions', error);
+      return { location: false, bluetooth: false };
+    }
   }
 
   private displaceScan() {

@@ -96,6 +96,22 @@ describe('WaterCommands', () => {
     expect(storedOne('b').name).toBe('Glacial');
   });
 
+  it('puts new photos first, as its cover photo, and keeps the rest, with one save each', async () => {
+    const writes = db.writes('WATER');
+
+    expect(await commands.addPhotos('a', ['old.jpg'])).toBeTrue();
+    expect(await commands.addPhotos('a', ['new.jpg'])).toBeTrue();
+
+    expect(db.writes('WATER')).toBe(writes + 2);
+    expect(storedOne('a').attachments).toEqual(['new.jpg', 'old.jpg']);
+    expect(storedOne('a').note).toBe('old');
+    expect(storedOne('a').config.rev).toBe(5);
+    expect(TestBed.inject(WaterStore).entries()[0].attachments).toEqual([
+      'new.jpg',
+      'old.jpg',
+    ]);
+  });
+
   it('stores nothing for a water that is not stored', async () => {
     const writes = db.writes('WATER');
     const form = new Water();
@@ -116,9 +132,11 @@ describe('WaterCommands', () => {
     expect(await commands.archive('a')).toBeFalse();
     expect(await commands.edit(form)).toBeFalse();
     expect(await commands.add(new Water())).toBeFalse();
+    expect(await commands.addPhotos('a', ['new.jpg'])).toBeFalse();
 
     expect(storage.getByUUID('a').finished).toBeFalse();
     expect(storage.getByUUID('a').name).toBe('Tap');
+    expect(storage.getByUUID('a').attachments).toEqual([]);
     expect(storage.getAllEntries().length).toBe(2);
     expect(stored().length).toBe(2);
     expect(TestBed.inject(WaterStore).entries()[0].name).toBe('Tap');

@@ -1,5 +1,6 @@
 import { IVessel } from '../../interfaces/vessel/iVessel';
 import { Config } from '../objectConfig/objectConfig';
+import { storedFields } from '../storedFields';
 
 export class Vessel implements IVessel {
   public name: string;
@@ -17,6 +18,6 @@ export class Vessel implements IVessel {
   }
 
   public initializeByObject(_obj: IVessel): void {
-    Object.assign(this, _obj);
+    Object.assign(this, storedFields(this, _obj));
   }
 }

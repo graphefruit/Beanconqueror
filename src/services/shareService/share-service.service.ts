@@ -11,6 +11,7 @@ import { stringify } from 'safe-stable-stringify';
 
 import { Bean } from '../../classes/bean/bean';
 import { Config } from '../../classes/objectConfig/objectConfig';
+import { readAsDataUrl } from '../../classes/readAsDataUrl';
 import BEAN_TRACKING from '../../data/tracking/beanTracking';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
@@ -194,7 +195,7 @@ export class ShareService {
     let dataUrl: string;
     try {
       // safe-stable-stringify copes with circular references
-      dataUrl = await this.readAsDataUrl(
+      dataUrl = await readAsDataUrl(
         new Blob([stringify(this.uiLog.getLogs())], {
           type: 'application/json',
         }),
@@ -264,15 +265,6 @@ export class ShareService {
       this.uiLog.error('Share - could not write the support info', ex);
       return undefined;
     }
-  }
-
-  private readAsDataUrl(blob: Blob): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob);
-    });
   }
 
   /**

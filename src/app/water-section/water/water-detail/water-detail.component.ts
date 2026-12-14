@@ -1,14 +1,18 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   input,
+  viewChild,
 } from '@angular/core';
 
 import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { informationCircleOutline } from 'ionicons/icons';
+import { cameraOutline, informationCircleOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -36,6 +40,7 @@ import {
 import { khAgainstSca } from '../../../../stores/waters/water-hardness-rules';
 import { toLegacyWater } from '../../../../stores/waters/water.store';
 import { SectionTitleComponent } from '../../../settings/group/section-title.component';
+import { WaterMenu } from '../water-menu';
 import { WaterWording } from '../water-wording';
 
 /** A value of a mineral, as shown and as said. */
@@ -51,8 +56,8 @@ interface MineralRow {
  * hardness, alkalinity and dissolved solids, where the alkalinity stands
  * against the SCA recommendation, the minerals as values with their shared
  * unit in the heading (changed through Edit), the brews with the water and
- * the note. A page on a phone and the right column on a wide tablet give it
- * its head.
+ * the note. Without a photo, a row at the end adds one (V5-12). A page on
+ * a phone and the right column on a wide tablet give it its head.
  */
 @Component({
   selector: 'app-water-detail',
@@ -85,6 +90,13 @@ interface MineralRow {
       color: var(--bq-text-primary);
     }
 
+    /* The note above is text without a margin; the row keeps off it as a
+       card keeps off the card before it. :host outweighs the cards' margin
+       of the theme. */
+    :host .add-photo {
+      margin-top: var(--bq-space-3);
+    }
+
     .hint {
       display: flex;
       align-items: flex-start;
@@ -104,6 +116,7 @@ interface MineralRow {
   template: `
     @if (photo(); as path) {
       <button
+        #photoButton
         type="button"
         class="photo bq-detail-photo"
         [attr.aria-label]="photoSaid()"
@@ -172,6 +185,15 @@ interface MineralRow {
       <app-section-title>{{ 'NOTES' | translate }}</app-section-title>
       <p class="note">{{ water().note }}</p>
     }
+
+    @if (!photo()) {
+      <ion-list class="bq-rows add-photo" inset>
+        <ion-item button detail="false" (click)="addPhoto()">
+          <ion-icon slot="start" name="camera-outline" aria-hidden="true" />
+          <ion-label>{{ 'ADD_PHOTO' | translate }}</ion-label>
+        </ion-item>
+      </ion-list>
+    }
   `,
 })
 export class WaterDetailComponent {
@@ -180,6 +202,10 @@ export class WaterDetailComponent {
   private readonly uiImage = inject(UIImage);
   private readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly uiAnalytics = inject(UIAnalytics);
+  private readonly menu = inject(WaterMenu);
+  private readonly injector = inject(Injector);
+  private readonly photoButton =
+    viewChild<ElementRef<HTMLButtonElement>>('photoButton');
 
   public readonly water = input.required<DeepReadonly<IWater>>();
   /** The name as the page title below the photo, where the head has none. */
@@ -188,7 +214,7 @@ export class WaterDetailComponent {
   public readonly titleId = input('');
 
   public constructor() {
-    addIcons({ informationCircleOutline });
+    addIcons({ cameraOutline, informationCircleOutline });
   }
 
   protected readonly photoCount = computed(
@@ -304,6 +330,15 @@ export class WaterDetailComponent {
       WATER_TRACKING.ACTIONS.PHOTO_VIEW,
     );
     await this.uiImage.viewPhotos(toLegacyWater(this.water()));
+  }
+
+  /** The row is gone once the photo shows; the focus moves to the photo. */
+  protected async addPhoto(): Promise<void> {
+    if (await this.menu.addPhoto(this.water())) {
+      afterNextRender(() => this.photoButton()?.nativeElement.focus(), {
+        injector: this.injector,
+      });
+    }
   }
 
   protected async showBrews(): Promise<void> {

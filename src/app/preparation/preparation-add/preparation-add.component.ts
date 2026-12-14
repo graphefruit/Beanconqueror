@@ -39,6 +39,7 @@ import { preparationPicture } from '../../../stores/preparations/preparation-rul
 import {
   machineLink,
   typeGroups,
+  typeNameKey,
   typesMatching,
 } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationFormComponent } from '../preparation-edit/preparation-form.component';
@@ -90,7 +91,7 @@ export class PreparationAddComponent {
   protected readonly query = signal('');
 
   private readonly nameOf = (type: PREPARATION_TYPES): string =>
-    this.translate.instant(`PREPARATION_TYPE_${type}`) as string;
+    this.translate.instant(typeNameKey(type)) as string;
 
   protected readonly groups = computed<TypeGridGroup[]>(() =>
     typesMatching(

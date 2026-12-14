@@ -166,6 +166,13 @@ describe('RoastingMachineInformationCardComponent', () => {
     pick.and.resolveTo(undefined);
     await archived.showActions(new Event('click'));
     expect(offered()).toEqual(['DETAIL', 'EDIT', 'DELETE']);
+
+    // A damaged flag from an old backup lists the machine as current.
+    const damaged = render(
+      machine({ finished: 'true' as unknown as boolean }),
+    ).componentInstance;
+    await damaged.showActions(new Event('click'));
+    expect(offered()).toContain('ARCHIVE');
   });
 
   it('shows the first photo next to the roasts and opens the photos from it', async () => {

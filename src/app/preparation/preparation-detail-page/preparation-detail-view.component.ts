@@ -28,7 +28,7 @@ import { BeanStore } from '../../../stores/beans/bean.store';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { countKey } from '../../../stores/core/count-key';
-import { numberText } from '../../../stores/core/number-text';
+import { languageTag, numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
@@ -44,11 +44,15 @@ import {
   usageParts,
 } from '../../../stores/preparations/preparation-detail-rules';
 import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
+import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import {
   preparationPicture,
   toolUses,
 } from '../../../stores/preparations/preparation-rules';
-import { styleOf } from '../../../stores/preparations/preparation-type-rules';
+import {
+  styleOf,
+  typeNameKey,
+} from '../../../stores/preparations/preparation-type-rules';
 import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
@@ -358,10 +362,8 @@ export class PreparationDetailViewComponent {
   private readonly typeParts = computed(() => {
     const preparation = this.preparation();
     return {
-      type: this.t(`PREPARATION_TYPE_${preparation.type}`),
-      style: this.t(
-        `PREPARATION_STYLE_${styleOf(preparation).replace(' ', '_')}`,
-      ),
+      type: this.t(typeNameKey(preparation.type)),
+      style: this.t(styleKey(styleOf(preparation))),
     };
   });
   protected readonly typeLine = computed(() =>
@@ -549,7 +551,9 @@ export class PreparationDetailViewComponent {
   private when(at: number, inSentence = false): string {
     const day =
       lastUsedText(at, this.settings().date_format, (key) => this.t(key)) ?? '';
-    const word = inSentence ? day.toLocaleLowerCase(this.language()) : day;
+    const word = inSentence
+      ? day.toLocaleLowerCase(languageTag(this.language()))
+      : day;
     return `${word} ${moment.unix(at).format('H:mm')}`.trim();
   }
 

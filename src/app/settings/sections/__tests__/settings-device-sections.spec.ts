@@ -2,11 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { BluetoothScale, BluetoothTypes } from '../../../../classes/devices';
-import { Logger } from '../../../../classes/devices/common/logger';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
+import { DeviceCommands } from '../../../../stores/devices/device-commands';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { SectionHarness } from '../../../../test-utils/settings-section-harness';
 import { ScaleDeviceComponent } from '../../../profile/devices/scale-device.component';
-import { SettingsDevices } from '../../settings-devices';
 import { SettingsEditor } from '../../settings-editor';
 import { SettingsGraphColorsComponent } from '../settings-graph-colors.component';
 import { SettingsScaleGraphsComponent } from '../settings-scale-graphs.component';
@@ -14,16 +14,12 @@ import { SettingsScaleGraphsComponent } from '../settings-scale-graphs.component
 describe('settings of the Bluetooth devices', () => {
   describe('scale', () => {
     let harness: SectionHarness<ScaleDeviceComponent>;
-    let devices: SettingsDevices;
 
     beforeEach(async () => {
       harness = new SectionHarness(ScaleDeviceComponent, [provideRouter([])]);
       harness.configure();
       harness.given({ scale_id: 'scale-1' });
       await harness.render();
-      devices = TestBed.runInInjectionContext(
-        () => new SettingsDevices(new SettingsEditor()),
-      );
     });
 
     it('stores the lowest flow with two decimals and switches the stop on', async () => {
@@ -84,155 +80,7 @@ describe('settings of the Bluetooth devices', () => {
         harness.element.querySelector('[id="scale.ignoreNegative"]'),
       ).toBeNull();
     });
-
-    it('lets the chooser connect a scale', async () => {
-      await devices.connect(BluetoothTypes.SCALE);
-
-      expect(harness.modalCtrl.create.calls.mostRecent().args).toEqual([
-        jasmine.objectContaining({
-          componentProps: { bluetoothTypeSearch: BluetoothTypes.SCALE },
-        }),
-      ]);
-      expect(harness.modal.onWillDismiss.calls.any()).toBeTrue();
-    });
-
-    it('disconnects the connected scale and forgets it', async () => {
-      harness.bluetooth.getScale.and.returnValue({} as BluetoothScale);
-
-      await devices.disconnect(BluetoothTypes.SCALE);
-
-      expect(harness.bluetooth.disconnect.calls.mostRecent().args).toEqual([
-        'scale-1',
-      ]);
-      expect(harness.bluetooth.disconnectById.calls.any()).toBeFalse();
-      expect(harness.stored().scale_id).toBe('');
-      expect(harness.stored().scale_type).toBeNull();
-    });
-
-    describe('with two scales', () => {
-      const E = 'AA:BB:CC:DD:EE:0E';
-      const F = 'AA:BB:CC:DD:EE:0F';
-      const scale = (id: string) => ({
-        kind: BluetoothTypes.SCALE,
-        type: 'LUNAR',
-        id,
-        name: 'LUNAR-' + id.slice(-2),
-        label: '',
-        last_connected: 100,
-        platform: 'android' as const,
-      });
-
-      beforeEach(async () => {
-        await harness.field<SettingsEditor>('editor').change({
-          scale_id: E,
-          known_bluetooth_devices: [scale(E), scale(F)],
-          scale_setups: [
-            { id: E, role: 'all' },
-            { id: F, role: 'filter' },
-          ],
-        } as never);
-      });
-
-      it('only disconnects the connected scale from the device menu, both keep their roles', async () => {
-        harness.bluetooth.getScale.and.returnValue({
-          device_id: F,
-        } as BluetoothScale);
-
-        expect(await devices.disconnect(BluetoothTypes.SCALE)).toBeTrue();
-
-        expect(harness.bluetooth.leaveScale.calls.allArgs()).toEqual([[F]]);
-        expect(harness.stored().scale_setups).toEqual([
-          { id: E, role: 'all' },
-          { id: F, role: 'filter' },
-        ]);
-        expect(harness.stored().scale_id).toBe(E);
-      });
-
-      it('forgets the scale with a role that is not connected and undoes it', async () => {
-        harness.bluetooth.getScale.and.returnValue({
-          device_id: E,
-        } as BluetoothScale);
-        const before = devices.scaleState();
-        const entry = devices.known(BluetoothTypes.SCALE, F);
-
-        expect(await devices.forget(BluetoothTypes.SCALE, F)).toBeTrue();
-
-        expect(harness.bluetooth.disconnect.calls.any()).toBeFalse();
-        expect(harness.bluetooth.disconnectById.calls.allArgs()).toEqual([[F]]);
-        expect(harness.stored().scale_setups).toEqual([{ id: E, role: 'all' }]);
-        expect(harness.stored().scale_id).toBe(E);
-        expect(
-          harness.stored().known_bluetooth_devices.map((d) => d.id),
-        ).toEqual([E]);
-
-        await devices.restore(entry, before);
-        expect(harness.stored().scale_setups).toEqual([
-          { id: E, role: 'all' },
-          { id: F, role: 'filter' },
-        ]);
-        expect(
-          harness.stored().known_bluetooth_devices.map((d) => d.id),
-        ).toEqual([E, F]);
-      });
-    });
-
-    it('keeps a scale that could not be disconnected', async () => {
-      harness.bluetooth.getScale.and.returnValue({} as BluetoothScale);
-      harness.bluetooth.disconnect.and.resolveTo(false);
-
-      await devices.disconnect(BluetoothTypes.SCALE);
-
-      expect(harness.stored().scale_id).toBe('scale-1');
-    });
-
-    it('writes the Bluetooth log while it is switched on', async () => {
-      const enable = spyOn(Logger, 'enableLog');
-      const disable = spyOn(Logger, 'disableLog');
-
-      await devices.switchLog(true);
-      expect(harness.stored().bluetooth_log).toBeTrue();
-      expect(enable.calls.count()).toBe(1);
-
-      await devices.switchLog(false);
-      expect(harness.stored().bluetooth_log).toBeFalse();
-      expect(disable.calls.count()).toBe(1);
-    });
   });
-
-  for (const [type, id, disconnect] of [
-    [BluetoothTypes.PRESSURE, 'pressure_id', 'disconnectPressureDevice'],
-    [
-      BluetoothTypes.TEMPERATURE,
-      'temperature_id',
-      'disconnectTemperatureDevice',
-    ],
-    [BluetoothTypes.TDS, 'refractometer_id', 'disconnectRefractometerDevice'],
-  ] as const) {
-    it(`forgets a ${id} that is not connected`, async () => {
-      const harness = new SectionHarness(SettingsScaleGraphsComponent);
-      harness.configure();
-      harness.given({ [id]: 'device-1' });
-      await harness.render();
-      let storedWhenDisconnected: unknown;
-      harness.bluetooth.disconnectById.and.callFake(() => {
-        storedWhenDisconnected = harness.stored()[id];
-        return Promise.resolve();
-      });
-
-      await TestBed.runInInjectionContext(() =>
-        new SettingsDevices(new SettingsEditor()).disconnect(type),
-      );
-
-      expect(harness.bluetooth[disconnect].calls.any()).toBeFalse();
-      expect(harness.stored()[id]).toBe('');
-      // Ends a native connecting that still waits for the forgotten device.
-      expect(harness.bluetooth.disconnectById.calls.allArgs()).toEqual([
-        ['device-1'],
-      ]);
-      // Forgotten first, so that the reconnect chain ends.
-      expect(storedWhenDisconnected).toBe('');
-    });
-  }
 
   it('shows the graphs of the second weight only for a scale that has it', async () => {
     const harness = new SectionHarness(SettingsScaleGraphsComponent);
@@ -241,10 +89,9 @@ describe('settings of the Bluetooth devices', () => {
     const title = () => harness.checkbox(harness.t('BREW_FLOW_WEIGHT_SECOND'));
     expect(title()).toBeUndefined();
 
-    harness.bluetooth.getScale.and.returnValue({
+    TestBed.inject(DeviceState).setScale({
       supportsTwoWeights: true,
     } as BluetoothScale);
-    harness.bluetoothEvents.next(0);
     await harness.settle();
 
     expect(title()).toBeDefined();
@@ -254,23 +101,21 @@ describe('settings of the Bluetooth devices', () => {
     const harness = new SectionHarness(SettingsScaleGraphsComponent);
     harness.configure();
     harness.given({ scale_id: 'scale-1' });
-    harness.bluetooth.getScale.and.returnValue({
-      supportsTwoWeights: true,
-    } as BluetoothScale);
+    const deviceState = TestBed.inject(DeviceState);
+    const scale = { supportsTwoWeights: true } as BluetoothScale;
+    deviceState.setScale(scale);
+    harness.bluetooth.getScale.and.returnValue(scale);
     await harness.render();
     const title = () => harness.checkbox(harness.t('BREW_FLOW_WEIGHT_SECOND'));
     expect(title()).toBeDefined();
     // Like the service: the scale is gone, and no device event is sent.
     harness.bluetooth.disconnect.and.callFake(() => {
+      deviceState.setScale(null);
       harness.bluetooth.getScale.and.returnValue(undefined);
       return Promise.resolve(true);
     });
 
-    await TestBed.runInInjectionContext(() =>
-      new SettingsDevices(new SettingsEditor()).disconnect(
-        BluetoothTypes.SCALE,
-      ),
-    );
+    await TestBed.inject(DeviceCommands).disconnect(BluetoothTypes.SCALE);
     await harness.settle();
 
     expect(title()).toBeUndefined();

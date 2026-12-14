@@ -90,13 +90,13 @@ test('says the brew start, the brew time the timer shows and the brew end', asyn
     .poll(() => page.evaluate(() => Date.now()), { timeout: 10_000 })
     .toBeGreaterThan(opened + 1500);
   await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
   const spoken = () =>
     page.evaluate(() => (window as unknown as Spoken).spoken);
   // Every tick of the timer runs, as on a device.
   await page.clock.runFor(10_500);
   await expect.poll(spoken).toEqual(['Brew started', 'Time 5', 'Time 10']);
-  await page.getByRole('button', { name: 'Pause timer' }).click();
+  await page.getByRole('button', { name: /^Done\b/ }).click();
   await expect
     .poll(spoken)
     .toEqual(['Brew started', 'Time 5', 'Time 10', 'Brew end']);

@@ -5,9 +5,8 @@ import { nameMatches } from './name-match';
  * grinders and the waters. Pure functions of store data.
  */
 
+/** What the list shows: the current or the archived entries. */
 export type ListSegment = 'open' | 'archive';
-/** What the list shows (V4 C6 "Show"): current, archived or all entries. */
-export type ListShow = ListSegment | 'all';
 
 /** The key of the row that leads to the archive. */
 export const ARCHIVE_ROW_KEY = 'archive-row';
@@ -40,12 +39,12 @@ export function nameMatching<T extends { readonly name?: string }>(
  * The rows for the entries found by `query`: the current ones, ending with
  * the row of the archive while there is one and `archive` shows it; while
  * searching, the archived hits under their head instead, as the search finds
- * every entry (V5-11). The archive or all entries alone: their chip under the
- * search names them.
+ * every entry (V5-11). The archive alone: its chip under the search names
+ * it.
  */
 export function archiveListRows<T extends Named>(
-  lists: Readonly<Record<ListShow, readonly T[]>>,
-  segment: ListShow,
+  lists: Readonly<Record<ListSegment, readonly T[]>>,
+  segment: ListSegment,
   query: string,
   archive: boolean,
 ): ListRow<T>[] {

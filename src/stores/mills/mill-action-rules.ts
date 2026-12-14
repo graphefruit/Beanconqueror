@@ -1,25 +1,16 @@
 import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
+import { ActionEntry } from '../core/action-entry';
+import { isArchived } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
 
-/** An action of a grinder card or of the grinder detail. */
-export interface MillActionEntry {
-  readonly role: MILL_ACTION;
-  readonly translationKey: string;
-  readonly icon: string;
-  /** Shown at the end of the row: the brews. */
-  readonly count?: number;
-  /** Deleting: drawn in the accent. */
-  readonly danger?: true;
-}
-
-const EDIT: MillActionEntry = {
+const EDIT: ActionEntry<MILL_ACTION> = {
   role: MILL_ACTION.EDIT,
   translationKey: 'EDIT',
   icon: 'pencil-outline',
 };
 
-const DETAIL: MillActionEntry = {
+const DETAIL: ActionEntry<MILL_ACTION> = {
   role: MILL_ACTION.DETAIL,
   translationKey: 'DETAIL',
   icon: 'list-outline',
@@ -38,27 +29,27 @@ export interface MillMenuContext {
   readonly inDetail?: boolean;
 }
 
-function shown(entries: readonly [MillActionEntry, boolean][]) {
+function shown(entries: readonly [ActionEntry<MILL_ACTION>, boolean][]) {
   return entries.filter(([, show]) => show).map(([entry]) => entry);
 }
 
 const A = MILL_ACTION;
-const SPLIT: MillActionEntry = {
+const SPLIT: ActionEntry<MILL_ACTION> = {
   role: A.SPLIT,
   translationKey: 'MILL_SPLIT',
   icon: 'git-branch-outline',
 };
-const MERGE: MillActionEntry = {
+const MERGE: ActionEntry<MILL_ACTION> = {
   role: A.MERGE,
   translationKey: 'MILL_MERGE',
   icon: 'git-merge-outline',
 };
-const ARCHIVE: MillActionEntry = {
+const ARCHIVE: ActionEntry<MILL_ACTION> = {
   role: A.ARCHIVE,
   translationKey: 'ARCHIVE',
   icon: 'archive-outline',
 };
-const UNARCHIVE: MillActionEntry = {
+const UNARCHIVE: ActionEntry<MILL_ACTION> = {
   role: A.UNARCHIVE,
   translationKey: 'MILL_UNARCHIVE',
   icon: 'arrow-undo-outline',
@@ -72,11 +63,11 @@ const UNARCHIVE: MillActionEntry = {
 export function millCardBar(
   mill: Pick<DeepReadonly<IMill>, 'finished'>,
   merged: boolean,
-): MillActionEntry[] {
-  return [EDIT, mill.finished === true && !merged ? UNARCHIVE : DETAIL];
+): ActionEntry<MILL_ACTION>[] {
+  return [EDIT, isArchived(mill) && !merged ? UNARCHIVE : DETAIL];
 }
 
-const DELETE: MillActionEntry = {
+const DELETE: ActionEntry<MILL_ACTION> = {
   role: A.DELETE,
   translationKey: 'DELETE',
   icon: 'trash-outline',
@@ -92,8 +83,8 @@ const DELETE: MillActionEntry = {
 export function millMenu(
   mill: Pick<DeepReadonly<IMill>, 'finished'>,
   context: MillMenuContext,
-): MillActionEntry[][] {
-  const brews: MillActionEntry = {
+): ActionEntry<MILL_ACTION>[][] {
+  const brews: ActionEntry<MILL_ACTION> = {
     role: A.SHOW_BREWS,
     translationKey: 'POPOVER_SHOW_BREWS',
     icon: 'reorder-three-outline',
@@ -107,11 +98,11 @@ export function millMenu(
     shown([
       [brews, context.brews > 0],
       [SPLIT, context.split === true],
-      [MERGE, mill.finished !== true && context.merge === true],
+      [MERGE, !isArchived(mill) && context.merge === true],
     ]),
     shown([
-      [ARCHIVE, mill.finished !== true],
-      [UNARCHIVE, mill.finished === true && context.merged !== true],
+      [ARCHIVE, !isArchived(mill)],
+      [UNARCHIVE, isArchived(mill) && context.merged !== true],
       [DELETE, true],
     ]),
   ].filter((group) => group.length > 0);

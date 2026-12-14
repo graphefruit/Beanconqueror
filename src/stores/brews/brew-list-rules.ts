@@ -5,7 +5,7 @@ import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { IGrindScale } from '../../interfaces/mill/iMill';
 import { DeepReadonly } from '../core/read-only';
-import { field } from '../core/stored-entry-fields';
+import { field, textField } from '../core/stored-entry-fields';
 import { grindFits } from '../mills/mill-rules';
 import {
   beansArchiveMark,
@@ -175,7 +175,6 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
     const before = seen.get(uuid) ?? 0;
     seen.set(uuid, before + 1);
     const tools = value('method_of_preparation_tools');
-    const flow = value('flow_profile');
     rows.push({
       key: before === 0 ? uuid : `${uuid}#${before}`,
       uuid,
@@ -192,9 +191,10 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
       favourite: value('favourite'),
       best_brew: value('best_brew'),
       rating: value('rating'),
-      hasFlow: flow !== '' && flow !== undefined,
-      note: text(value('note')).toLowerCase(),
-      coffeeType: text(value('coffee_type')).toLowerCase(),
+      // Older stores hold null or numbers here, read as the brew class does.
+      hasFlow: textField(brew, 'flow_profile') !== '',
+      note: textField(brew, 'note').toLowerCase(),
+      coffeeType: textField(brew, 'coffee_type').toLowerCase(),
     });
   }
   return rows;

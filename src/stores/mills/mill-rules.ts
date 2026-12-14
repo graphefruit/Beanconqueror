@@ -4,6 +4,7 @@ import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { hasPhotos } from '../beans/bean-rules';
 import { EquipmentUsage } from '../brews/brew-usage.store';
 import { ListSegment } from '../core/archive-list';
+import { archiveLists, isArchived } from '../core/archive-rules';
 import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
@@ -13,23 +14,14 @@ import { parseGrind } from './grind-scale';
 
 type MillFields = Pick<DeepReadonly<IMill>, 'name' | 'finished'>;
 
-export type MillSegment = ListSegment;
-
 /**
  * The current and the archived grinders of the grinder page, each by name in
- * the order of the language. A grinder whose `finished` is neither true nor
- * false, e.g. from an old backup, is current: it never disappears.
+ * the order of the language.
  */
 export function millLists<M extends MillFields>(
   mills: readonly M[],
-): Record<MillSegment, M[]> {
-  const byName = [...mills].sort((a, b) =>
-    (a.name ?? '').localeCompare(b.name ?? ''),
-  );
-  return {
-    open: byName.filter((mill) => mill.finished !== true),
-    archive: byName.filter((mill) => mill.finished === true),
-  };
+): Record<ListSegment, M[]> {
+  return archiveLists(mills, isArchived);
 }
 
 /** The grind setting of a brew, with the grinder speed when it has one. */
@@ -75,7 +67,7 @@ export function millChoices<
 >(
   mills: readonly M[],
   usage: ReadonlyMap<string, Pick<EquipmentUsage, 'lastBrew'>>,
-): Record<MillSegment, MillChoice<M>[]> {
+): Record<ListSegment, MillChoice<M>[]> {
   const choices = mills.map((mill): MillChoice<M> => {
     const lastBrew = usage.get(mill.config.uuid)?.lastBrew;
     const photos = hasPhotos(mill);
@@ -97,8 +89,8 @@ export function millChoices<
   });
   const byUse = choices.sort(byLastUse);
   return {
-    open: byUse.filter((choice) => !choice.mill.finished),
-    archive: byUse.filter((choice) => !!choice.mill.finished),
+    open: byUse.filter((choice) => !isArchived(choice.mill)),
+    archive: byUse.filter((choice) => isArchived(choice.mill)),
   };
 }
 
@@ -158,7 +150,7 @@ export function millPickSections<
     readonly lastUsed: number | undefined;
   },
 >(
-  choices: Readonly<Record<MillSegment, readonly C[]>>,
+  choices: Readonly<Record<ListSegment, readonly C[]>>,
   recent: ReadonlyMap<string, number>,
   options: {
     readonly multiple: boolean;

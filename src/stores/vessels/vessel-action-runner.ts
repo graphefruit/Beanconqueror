@@ -1,20 +1,16 @@
 import { inject, Service } from '@angular/core';
 
+import { errorSummary } from '../../classes/log/logSummary';
+import { UILog } from '../../services/uiLog';
 import { BrewUsageStore } from '../brews/brew-usage.store';
 import { DeleteCommands } from '../delete-commands';
 import { DeleteChoice, UndoableDeletion } from '../delete-flow';
 import {
   EquipmentActionRunner,
   EquipmentRef,
+  MergeResult,
 } from '../equipment-action-runner';
 import { VesselCommands } from './vessel-commands';
-
-/**
- * How merging ended. On `backup` nothing was changed; on `failed` no brew
- * was lost, but they may point at the kept vessel already: merging again
- * finishes it.
- */
-export type VesselMergeResult = 'merged' | 'backup' | 'failed';
 
 /**
  * Archiving, restoring and deleting a vessel from its card, menu or detail,
@@ -27,6 +23,7 @@ export class VesselActionRunner extends EquipmentActionRunner {
   protected readonly commands = inject(VesselCommands);
   private readonly deletes = inject(DeleteCommands);
   private readonly usage = inject(BrewUsageStore);
+  private readonly uiLog = inject(UILog);
 
   protected readonly tracking = undefined;
   protected readonly undoTexts = {
@@ -62,17 +59,19 @@ export class VesselActionRunner extends EquipmentActionRunner {
   /**
    * Backs up all data, then points the brews of `sources` at `target` and
    * archives the sources. Resolves `backup` when the backup failed: then
-   * nothing is written.
+   * nothing is written. A write that throws is logged and resolves `failed`.
    */
-  public async merge(
+  public merge(
     target: string,
     sources: readonly string[],
-  ): Promise<VesselMergeResult> {
-    if (!(await this.backup.backupBeforeChange())) {
-      return 'backup';
-    }
-    return (await this.commands.merge(target, sources)) === 'merged'
-      ? 'merged'
-      : 'failed';
+  ): Promise<MergeResult> {
+    return this.mergeAfterBackup(async () => {
+      try {
+        return (await this.commands.merge(target, sources)) === 'merged';
+      } catch (error) {
+        this.uiLog.error(`Merging vessels failed: ${errorSummary(error)}`);
+        return false;
+      }
+    });
   }
 }
