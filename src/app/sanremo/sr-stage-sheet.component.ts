@@ -40,8 +40,11 @@ import {
 import {
   editBounds,
   exitValue,
+  limitStart,
   SanremoStageField,
+  SanremoStageUnit,
   stageBounds,
+  stageUnit,
   stageValue,
   usedExits,
   withExit,
@@ -65,14 +68,19 @@ const MODES = [
   { value: SANREMO_STAGE_MODE.duty, label: 'SANREMO_PROFILE_MODE_POWER' },
 ];
 
-const TARGET_UNITS: readonly (readonly [string, string])[] = [
-  ['bar', 'SANREMO_PROFILE_UNIT_BAR_SAID'],
-  ['ml/s', 'SANREMO_PROFILE_UNIT_FLOW_SAID'],
-  ['%', 'SANREMO_PROFILE_UNIT_PERCENT_SAID'],
-];
+const UNIT_SAID: Readonly<Record<SanremoStageUnit, string>> = {
+  bar: 'SANREMO_PROFILE_UNIT_BAR_SAID',
+  'ml/s': 'SANREMO_PROFILE_UNIT_FLOW_SAID',
+  '%': 'SANREMO_PROFILE_UNIT_PERCENT_SAID',
+};
 
-/** Where the limit starts when it is switched on. */
-const LIMIT_START = { flow: 3, pressure: 6 };
+function unitOf(
+  mode: number,
+  field: 'target' | 'limit',
+): readonly [string, string] {
+  const unit = stageUnit(mode, field);
+  return [unit, UNIT_SAID[unit]];
+}
 
 interface StepperField {
   readonly field: SanremoStageField;
@@ -201,7 +209,7 @@ export class SrStageSheetComponent {
     this.stepper(
       'target',
       'SANREMO_PROFILE_TARGET',
-      TARGET_UNITS[this.draft().mode] ?? TARGET_UNITS[0],
+      unitOf(this.draft().mode, 'target'),
     ),
   );
   protected readonly ramp = computed(() =>
@@ -211,9 +219,13 @@ export class SrStageSheetComponent {
     ]),
   );
   protected readonly limit = computed(() =>
-    this.draft().mode === SANREMO_STAGE_MODE.pressure
-      ? this.stepper('limit', 'SANREMO_PROFILE_MAX_FLOW', TARGET_UNITS[1])
-      : this.stepper('limit', 'SANREMO_PROFILE_MAX_PRESSURE', TARGET_UNITS[0]),
+    this.stepper(
+      'limit',
+      this.draft().mode === SANREMO_STAGE_MODE.pressure
+        ? 'SANREMO_PROFILE_MAX_FLOW'
+        : 'SANREMO_PROFILE_MAX_PRESSURE',
+      unitOf(this.draft().mode, 'limit'),
+    ),
   );
   protected readonly temperature = computed(() =>
     this.stepper('temperature', 'SANREMO_PROFILE_OWN_TEMPERATURE', [
@@ -247,11 +259,7 @@ export class SrStageSheetComponent {
     const stage = this.draft();
     const stored = stageValue(stage, field);
     const offable = field === 'limit';
-    const start =
-      stage.mode === SANREMO_STAGE_MODE.pressure
-        ? LIMIT_START.flow
-        : LIMIT_START.pressure;
-    const value = offable && stored === 0 ? start : stored;
+    const value = offable && stored === 0 ? limitStart(stage.mode) : stored;
     const bounds = editBounds(stageBounds(stage, field), value);
     return {
       field,
