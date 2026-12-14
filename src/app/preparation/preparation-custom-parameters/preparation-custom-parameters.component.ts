@@ -1,13 +1,17 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   forwardRef,
   inject,
+  Injector,
   input,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -15,10 +19,10 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
-  IonItem,
-  IonList,
   ModalController,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { refreshOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -31,6 +35,7 @@ import {
   MethodFieldsDialog,
 } from '../../../components/parameter/custom-parameter-editor';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
@@ -54,6 +59,23 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
   selector: 'app-preparation-custom-parameters',
   templateUrl: './preparation-custom-parameters.component.html',
   host: { class: 'bq-page', '[class.bq-page--wide]': 'split()' },
+  styles: `
+    .back-to-template {
+      margin: var(--bq-section-gap) var(--bq-gutter) var(--bq-section-gap);
+    }
+
+    /* The symbol in the red of its word, not in ink. */
+    .back-to-template ion-icon {
+      color: inherit;
+    }
+
+    .back-to-template p {
+      margin: var(--bq-space-2) 0 0;
+      font-size: var(--bq-type-caption);
+      line-height: var(--bq-leading-caption);
+      color: var(--bq-text-secondary);
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {
@@ -68,8 +90,6 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
     IonContent,
     IonButton,
     IonIcon,
-    IonList,
-    IonItem,
     HeaderComponent,
   ],
 })
@@ -82,6 +102,9 @@ export class PreparationCustomParametersComponent
   private readonly uiToast = inject(UIToast);
   private readonly settingsStore = inject(SettingsStore);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly backButton = viewChild('backButton', { read: ElementRef });
   protected readonly split = inject(TabletLayoutService).split;
 
   public static COMPONENT_ID = 'preparation-custom-parameters';
@@ -105,6 +128,10 @@ export class PreparationCustomParametersComponent
   private followed?: OwnFields;
   /** The first change took the template's fields as the method's own. */
   private adopted = false;
+
+  constructor() {
+    addIcons({ refreshOutline });
+  }
 
   public ngOnInit(): void {
     this.data = this.adding() ?? toLegacyPreparation(this.preparation());
@@ -158,6 +185,10 @@ export class PreparationCustomParametersComponent
       return;
     }
     this.follow();
+    // The button is gone; the sentence "As the template" takes its place.
+    this.focusAfterRender(() =>
+      this.host.nativeElement.querySelector<HTMLElement>('.follows'),
+    );
     if (
       await this.uiToast.showUndoToast(
         'FIELDS_FOLLOWS_TEMPLATE_AGAIN',
@@ -170,6 +201,9 @@ export class PreparationCustomParametersComponent
       this.version.update((version) => version + 1);
       await this.store();
       this.uiToast.announceUndone();
+      this.focusAfterRender(
+        () => this.backButton()?.nativeElement as HTMLElement | undefined,
+      );
     }
   }
 
@@ -198,6 +232,12 @@ export class PreparationCustomParametersComponent
     );
     this.following.set(true);
     this.version.update((version) => version + 1);
+  }
+
+  private focusAfterRender(target: () => HTMLElement | null | undefined): void {
+    afterNextRender(() => focusWhenShown(target()), {
+      injector: this.injector,
+    });
   }
 
   private store(): Promise<boolean> {

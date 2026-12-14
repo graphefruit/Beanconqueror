@@ -13,11 +13,23 @@
     (changed)="changed()"
   >
     @if (!following()) {
-      <ion-list class="bq-rows back-to-template" inset>
-        <ion-item lines="none" button (click)="backToTemplate()">
+      <div class="back-to-template">
+        <ion-button
+          #backButton
+          class="bq-secondary"
+          color="danger"
+          fill="outline"
+          expand="block"
+          [attr.aria-description]="'FIELDS_BACK_TO_TEMPLATE_HINT' | translate"
+          (click)="backToTemplate()"
+        >
+          <ion-icon slot="start" name="refresh-outline" aria-hidden="true" />
           {{ 'FIELDS_BACK_TO_TEMPLATE' | translate }}
-        </ion-item>
-      </ion-list>
+        </ion-button>
+        <!-- Said with the button: Ionic moves an id reference into its
+             shadow root, where it finds nothing. -->
+        <p aria-hidden="true">{{ 'FIELDS_BACK_TO_TEMPLATE_HINT' | translate }}</p>
+      </div>
     }
   </app-brew-fields-editor>
 </ion-content>

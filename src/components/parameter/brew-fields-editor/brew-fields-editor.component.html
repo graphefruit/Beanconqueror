@@ -1,5 +1,5 @@
 @if (follows(); as name) {
-  <p class="follows">{{ 'FIELDS_FOLLOWS_TEMPLATE' | translate: { name } }}</p>
+  <p class="follows" tabindex="-1">{{ 'FIELDS_FOLLOWS_TEMPLATE' | translate: { name } }}</p>
 }
 <ng-template #list>
   <app-brew-field-list [data]="data()" [version]="version()" (changed)="listChanged()" />
