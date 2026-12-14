@@ -1,4 +1,4 @@
-import { BluetoothTypes } from '../../classes/devices';
+import { BluetoothTypes } from '../../classes/devices/types';
 import { Settings } from '../../classes/settings/settings';
 import { WEBHOOK_LAG } from '../../classes/settings/webhook-lag';
 import { DEFAULT_GRAPH_COLORS } from '../../data/defaultGraphColors';

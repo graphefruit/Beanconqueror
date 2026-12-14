@@ -1,4 +1,4 @@
-import { Brew } from '../../classes/brew/brew';
+import type { Brew } from '../../classes/brew/brew';
 import { IBean } from '../../interfaces/bean/iBean';
 import { DeepReadonly } from '../core/read-only';
 import { beanUuidsOfBrew } from './brew-bean-rules';
