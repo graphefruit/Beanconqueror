@@ -4,16 +4,21 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { checkCoverage, MIN_COVERAGE } = require('../tools/coverage-check.cjs');
+const {
+  checkCoverage,
+  MIN_COVERAGE,
+  raiseFloors,
+} = require('../tools/coverage-check.cjs');
 
 const REPOSITORY = path.join(__dirname, '..');
 const COVERAGE_DIR = path.join(REPOSITORY, 'coverage');
 const COVERAGE_SUMMARY = path.join(COVERAGE_DIR, 'coverage-summary.json');
 /**
- * Old code below the threshold, frozen. Every other TypeScript file under src/
- * needs MIN_COVERAGE percent of its statements and of its lines covered
- * (see "Coverage" in docs/ARCHITECTURE.md). Regenerate it with
- * `WRITE_OLD_CODE=1 pnpm test:coverage`; it may only shrink.
+ * Old code below the threshold, frozen with its covered percentages. Every
+ * other TypeScript file under src/ needs MIN_COVERAGE percent of its
+ * statements and of its lines covered (see "Coverage" in docs/ARCHITECTURE.md).
+ * Regenerate it with `WRITE_OLD_CODE=1 pnpm test:coverage`; it may only
+ * shrink, and its percentages only rise.
  */
 const OLD_CODE_FILE = path.join(REPOSITORY, 'tools/coverage-old-code.json');
 
@@ -61,12 +66,16 @@ function checkCode() {
     oldCode,
   });
   if (process.env.WRITE_OLD_CODE) {
-    fs.writeFileSync(OLD_CODE_FILE, `${JSON.stringify(failing, null, 2)}\n`);
-    console.log(`Wrote ${failing.length} files to ${OLD_CODE_FILE}.`);
+    const floors = raiseFloors(oldCode, failing);
+    fs.writeFileSync(OLD_CODE_FILE, `${JSON.stringify(floors, null, 2)}\n`);
+    console.log(
+      `Wrote ${Object.keys(floors).length} files to ${OLD_CODE_FILE}.`,
+    );
     return [];
   }
+  const oldCount = Object.keys(oldCode).length;
   console.log(
-    `Coverage: ${checked - oldCode.length} of ${checked} files need at least ${MIN_COVERAGE} %; ${oldCode.length} old files are listed in tools/coverage-old-code.json.`,
+    `Coverage: ${checked - oldCount} of ${checked} files need at least ${MIN_COVERAGE} %; ${oldCount} old files are listed in tools/coverage-old-code.json.`,
   );
   return problems;
 }

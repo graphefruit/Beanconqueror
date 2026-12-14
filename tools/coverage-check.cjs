@@ -19,32 +19,43 @@ function isCheckedFile(file) {
  * - `coverage(file)`: the summary entry of the file, or undefined when no
  *   test loaded it.
  * - `hasStatements(file)`: whether istanbul would count statements in it.
- * - `oldCode`: the frozen list of files that are below the threshold.
+ * - `oldCode`: the frozen files below the threshold, each with the percentage
+ *   of its statements and lines covered when it was frozen.
  *
- * Returns the files below the threshold (`failing`) and the problems: a file
- * below the threshold that is not old code, and an old-code entry that
- * reaches the threshold or no longer exists, so that the list only shrinks.
+ * Returns the files below the threshold with their percentages (`failing`)
+ * and the problems: a file below the threshold that is not old code, old code
+ * whose coverage dropped below its frozen percentage (new code in an old file
+ * needs tests too), and an old-code entry that reaches the threshold or no
+ * longer exists, so that the list only shrinks.
  */
 function checkCoverage({ files, coverage, hasStatements, oldCode }) {
   const checked = files.filter(isCheckedFile);
-  const old = new Set(oldCode);
-  const failing = [];
+  const failing = {};
   const problems = [];
   for (const file of checked) {
-    const reasons = missedThreshold(file, coverage(file), hasStatements);
+    const entry = coverage(file);
+    const reasons = missedThreshold(file, entry, hasStatements);
+    const floor = oldCode[file];
     if (reasons.length > 0) {
-      failing.push(file);
-      if (!old.has(file)) {
+      failing[file] = covered(entry);
+      if (!floor) {
         problems.push(...reasons);
       }
-    } else if (old.has(file)) {
+      for (const metric of METRICS) {
+        if (failing[file][metric] < floor?.[metric]) {
+          problems.push(
+            `${file}: ${failing[file][metric]} % of the ${metric} covered, ${floor[metric]} % when it was frozen in tools/coverage-old-code.json.`,
+          );
+        }
+      }
+    } else if (floor) {
       problems.push(
         `${file} reaches ${MIN_COVERAGE} %: remove it from tools/coverage-old-code.json.`,
       );
     }
   }
   const existing = new Set(checked);
-  for (const file of oldCode) {
+  for (const file of Object.keys(oldCode)) {
     if (!existing.has(file)) {
       problems.push(
         `${file} no longer exists: remove it from tools/coverage-old-code.json.`,
@@ -52,6 +63,34 @@ function checkCoverage({ files, coverage, hasStatements, oldCode }) {
     }
   }
   return { checked: checked.length, failing, problems };
+}
+
+const METRICS = ['statements', 'lines'];
+
+/** The percentages of a summary entry; nothing is covered in a file no test loads. */
+function covered(entry) {
+  return Object.fromEntries(
+    METRICS.map((metric) => [metric, entry?.[metric].pct ?? 0]),
+  );
+}
+
+/**
+ * The list to write after a run: the files below the threshold, each with the
+ * higher of its frozen and its measured percentages, so a run never lowers a
+ * floor.
+ */
+function raiseFloors(oldCode, failing) {
+  return Object.fromEntries(
+    Object.entries(failing).map(([file, measured]) => [
+      file,
+      Object.fromEntries(
+        METRICS.map((metric) => [
+          metric,
+          Math.max(measured[metric], oldCode[file]?.[metric] ?? 0),
+        ]),
+      ),
+    ]),
+  );
 }
 
 function missedThreshold(file, entry, hasStatements) {
@@ -71,4 +110,4 @@ function missedThreshold(file, entry, hasStatements) {
     );
 }
 
-module.exports = { checkCoverage, MIN_COVERAGE };
+module.exports = { checkCoverage, MIN_COVERAGE, raiseFloors };

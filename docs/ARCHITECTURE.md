@@ -1611,16 +1611,20 @@ their own (only types, re-exports or an `export default` value without
 functions) are not checked, whether a test loads them or not. The HTML report
 lands in `coverage/`, which is not committed.
 
-Old code below the threshold is frozen in `tools/coverage-old-code.json`. The
-list only shrinks:
+Old code below the threshold is frozen in `tools/coverage-old-code.json`,
+each file with the percentage of its statements and lines covered. The list
+only shrinks and the percentages only rise:
 
 - an entry that reaches 80 % or no longer exists fails the run until it is
   removed;
+- an entry whose coverage drops below its frozen percentage fails the run:
+  new code in an old file needs tests like any new code;
 - `pnpm check:ratchets` (in CI) fails an entry that `feature/redesign` did not
-  list where the branch left it.
+  list where the branch left it, and a percentage lower than there.
 
-`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites the list from the run; review
-the diff, it may only remove lines. Only code under `src/` is checked: the test
+`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites the list from the run, keeping
+the higher of the frozen and the measured percentage; review the diff, it may
+only remove files and raise percentages. Only code under `src/` is checked: the test
 build instruments nothing else, so the test tooling in `e2e/` and `tools/` is
 outside this rule.
 
