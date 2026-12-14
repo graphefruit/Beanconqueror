@@ -22,8 +22,6 @@ function usage(brews: number, at: number | undefined): EquipmentUsage {
     quantity: 0,
     beans: new Set(),
     lastBrew: at === undefined ? {} : { config: { unix_timestamp: at } },
-    speedUsed: false,
-    timerUsed: false,
   };
 }
 

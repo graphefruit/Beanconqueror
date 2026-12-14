@@ -63,28 +63,28 @@ describe('delete rules', () => {
   }
 
   for (const [count, key] of [
-    [0, 'DELETE_MILL_QUESTION_NONE'],
-    [1, 'DELETE_MILL_QUESTION_ONE'],
-    [2, 'DELETE_MILL_QUESTION_OTHER'],
-    [30000, 'DELETE_MILL_QUESTION_OTHER'],
+    [0, 'DELETE_BEAN_QUESTION_NONE'],
+    [1, 'DELETE_BEAN_QUESTION_ONE'],
+    [2, 'DELETE_BEAN_QUESTION_OTHER'],
+    [30000, 'DELETE_BEAN_QUESTION_OTHER'],
   ] as const) {
     it(`asks with ${key} for ${count} brews`, () => {
-      expect(deleteQuestion('DELETE_MILL_QUESTION', count, 'en')).toBe(key);
+      expect(deleteQuestion('DELETE_BEAN_QUESTION', count, 'en')).toBe(key);
     });
   }
 
   it('chooses the plural form of the language', () => {
-    expect(deleteQuestion('DELETE_MILL_QUESTION', 22, 'pl')).toBe(
-      'DELETE_MILL_QUESTION_FEW',
+    expect(deleteQuestion('DELETE_BEAN_QUESTION', 22, 'pl')).toBe(
+      'DELETE_BEAN_QUESTION_FEW',
     );
-    expect(deleteQuestion('DELETE_MILL_QUESTION', 5, 'ru')).toBe(
-      'DELETE_MILL_QUESTION_MANY',
+    expect(deleteQuestion('DELETE_BEAN_QUESTION', 5, 'ru')).toBe(
+      'DELETE_BEAN_QUESTION_MANY',
     );
   });
 
   it('asks without brews with _NONE, also where 0 counts as one', () => {
-    expect(deleteQuestion('DELETE_MILL_QUESTION', 0, 'fr')).toBe(
-      'DELETE_MILL_QUESTION_NONE',
+    expect(deleteQuestion('DELETE_BEAN_QUESTION', 0, 'fr')).toBe(
+      'DELETE_BEAN_QUESTION_NONE',
     );
   });
 

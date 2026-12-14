@@ -1039,6 +1039,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Pick a bean, grinder, preparation … in a form              | `EntityPickerDirective`                    | `src/directive/entity-picker.directive.ts`               |
 | Ticks, chosen row and result of an equipment chooser       | `selectionState()`, `selectResult()`       | `src/app/equipment/selection-state.ts`                   |
 | Rows, chips, empty state, list head, split view            | the building blocks                        | `src/components/ui/`                                     |
+| Focus an element Ionic has not rendered or shown yet       | `focusWhenShown()`                         | `src/services/a11y/focus-when-shown.ts`                  |
 
 The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from
 there until it moves to a neutral place. Never pass the raw app language (`zh_TW`, `pt_BR`) to

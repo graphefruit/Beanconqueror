@@ -1,15 +1,10 @@
-import { inject, Service } from '@angular/core';
-
-import { TranslateService } from '@ngx-translate/core';
+import { Service } from '@angular/core';
 
 import { RoastingMachine } from '../classes/roasting-machine/roasting-machine';
 import { StorageClass } from '../classes/storageClass';
-import { IRoastingMachine } from '../interfaces/roasting-machine/iRoastingMachine';
 
 @Service()
 export class UIRoastingMachineStorage extends StorageClass {
-  private readonly translate = inject(TranslateService);
-
   /**
    * Singelton instance
    */
@@ -34,21 +29,6 @@ export class UIRoastingMachineStorage extends StorageClass {
     super.attachOnEvent().subscribe((data) => {
       this.roastingMachines = [];
     });
-  }
-
-  public getMachineNameByUUID(_uuid: string): string {
-    if (_uuid.toLowerCase() === 'standard') {
-      return 'Standard';
-    }
-
-    const entries: Array<IRoastingMachine> = this.getAllEntries();
-    for (const machine of entries) {
-      if (machine.config.uuid === _uuid) {
-        return machine.name;
-      }
-    }
-
-    return this.translate.instant('NOT_FOUND');
   }
 
   public async initializeStorage() {

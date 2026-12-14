@@ -198,14 +198,6 @@ export function withType(
   };
 }
 
-/** Whether closing the form would lose input: it then asks first. */
-export function draftChanged(
-  draft: PreparationDraft,
-  initial: PreparationDraft,
-): boolean {
-  return JSON.stringify(draft) !== JSON.stringify(initial);
-}
-
 function sameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }

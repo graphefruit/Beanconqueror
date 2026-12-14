@@ -1830,7 +1830,7 @@
   },
   "src/classes/preparation/preparation.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "prefer-const": {
       "count": 1
@@ -2807,13 +2807,13 @@
       "count": 1
     },
     "@typescript-eslint/no-empty-function": {
-      "count": 18
+      "count": 10
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 31
+      "count": 23
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 20
+      "count": 16
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 10
@@ -2966,9 +2966,6 @@
   "src/services/uiBeanStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
     }
   },
   "src/services/uiBrewHelper.ts": {
@@ -3054,9 +3051,6 @@
   "src/services/uiGreenBeanStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
     }
   },
   "src/services/uiHelper.ts": {
@@ -3099,24 +3093,15 @@
   "src/services/uiMillStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
     }
   },
   "src/services/uiPreparationStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
     }
   },
   "src/services/uiRoastingMachineStorage.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
       "count": 1
     }
   },

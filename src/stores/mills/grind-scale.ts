@@ -1,4 +1,3 @@
-import { IBrew } from '../../interfaces/brew/iBrew';
 import { IGrindScale } from '../../interfaces/mill/iMill';
 import { numberText, stepDecimals } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
@@ -228,15 +227,6 @@ export function grindRangeEnds(
   return from === to ? [from] : [from, to];
 }
 
-/** The setting `steps` steps away, within the scale; negative is finer. */
-export function stepGrind(
-  value: number,
-  scale: IGrindScale,
-  steps: number,
-): number {
-  return clampGrind(value + steps * stepOf(scale), scale);
-}
-
 /** The nearest setting of the scale. */
 export function clampGrind(value: number, scale: IGrindScale): number {
   const { min, max } = bounds(scale);
@@ -308,21 +298,6 @@ export function grindExample(
         params: { value: decimalText(value, scale, language) },
       };
   }
-}
-
-/**
- * What a screen reader says for the short form "12 @ 900" of `grindSetting`:
- * "Grind size 12, speed 900 revolutions per minute".
- */
-export function hearGrindSetting(
-  brew: Pick<IBrew, 'grind_size' | 'mill_speed'>,
-): TranslatedText {
-  return brew.mill_speed > 0
-    ? {
-        key: 'MILL_GRIND_SETTING_SAY',
-        params: { grind: brew.grind_size, speed: brew.mill_speed },
-      }
-    : { key: 'MILL_GRIND_SIZE_SAY', params: { grind: brew.grind_size } };
 }
 
 /** The number of steps from the finest to the coarsest setting; 0 for free text. */

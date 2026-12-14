@@ -92,15 +92,11 @@ describe('SanremoYOUDevice Local API and YOUmod', () => {
     }
   });
 
-  it('reads and sets temperatures, steam pressure, scheduler, name and counters', async () => {
+  it('reads and sets temperatures, steam pressure and scheduler', async () => {
     answer({ tempGroup: 92.4 });
     expect(await device.getApiTemperature('group')).toBe(92.4);
     answer({ steamPressure: 1.4 });
     expect(await device.getSteamPressure()).toBe(1.4);
-    answer({ name: 'Kitchen' });
-    expect(await device.getMachineName()).toBe('Kitchen');
-    answer({ totals: 92 });
-    expect((await device.getCounters()).totals).toBe(92);
     answer({ enabled: 0 });
     expect((await device.getScheduler()).enabled).toBeFalse();
 

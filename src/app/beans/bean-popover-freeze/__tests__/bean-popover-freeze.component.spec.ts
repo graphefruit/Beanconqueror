@@ -11,7 +11,7 @@ import { Config } from '../../../../classes/objectConfig/objectConfig';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageChanges, StorageClass } from '../../../../classes/storageClass';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../../enums/beans/beanFreezingStorage';
-import { sumUsedBeanWeight } from '../../../../services/beanUsage/used-bean-weight';
+import { usedBeanWeight } from '../../../../services/beanUsage/used-bean-weight';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
@@ -64,7 +64,7 @@ let usage: BeanUsage = NO_USAGE;
 function brewsOfBean(brews: Brew[]): void {
   usage = {
     brews: brews.length,
-    grams: sumUsedBeanWeight(brews),
+    grams: brews.reduce((sum, brew) => sum + usedBeanWeight(brew), 0),
     lastBrewAt: undefined,
   };
 }

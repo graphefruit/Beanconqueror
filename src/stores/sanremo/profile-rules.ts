@@ -110,13 +110,6 @@ export function sanremoProfileProblemKey(
   return 'PREPARATION_DEVICE.SANREMO_YOU_PROFILE_PROBLEM.' + problem.code;
 }
 
-/** Notes shown with a profile; CEILING_LOWERED takes `from` in bar. */
-export const SANREMO_PROFILE_NOTE_KEY = {
-  ceilingLowered: 'PREPARATION_DEVICE.SANREMO_YOU_PROFILE_NOTE.CEILING_LOWERED',
-  controllerReset:
-    'PREPARATION_DEVICE.SANREMO_YOU_PROFILE_NOTE.CONTROLLER_RESET',
-} as const;
-
 export interface SanremoCeilingCheck {
   readonly profile: SanremoProfile;
   /** The ceiling was above 9.0 bar and is now 9.0 bar; shown with the profile. */

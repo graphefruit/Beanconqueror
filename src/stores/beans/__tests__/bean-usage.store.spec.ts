@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { Brew } from '../../../classes/brew/brew';
 import { IBrew } from '../../../interfaces/brew/iBrew';
-import { sumUsedBeanWeight } from '../../../services/beanUsage/used-bean-weight';
+import { usedBeanWeight } from '../../../services/beanUsage/used-bean-weight';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
@@ -28,7 +28,7 @@ function legacyUsage(stored: readonly object[], bean: string) {
     .filter((brew) => brew.bean === bean);
   return {
     brews: brews.length,
-    grams: sumUsedBeanWeight(brews),
+    grams: brews.reduce((sum, brew) => sum + usedBeanWeight(brew), 0),
     lastBrewAt:
       brews.length > 0
         ? UIBrewHelper.sortBrews(brews)[0].config.unix_timestamp

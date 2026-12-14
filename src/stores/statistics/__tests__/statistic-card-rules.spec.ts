@@ -4,7 +4,6 @@ import {
   cardsSetting,
   isStatisticPage,
   moveCard,
-  shownCards,
   STATISTIC_CARDS,
   switchCard,
 } from '../statistic-card-rules';
@@ -173,14 +172,6 @@ describe('statistic card rules', () => {
       'beans.processing': { pos: 3, on: false },
       'beans.ratingByCountry': { pos: 4, on: true },
     });
-  });
-
-  it('gives the shown cards in their order', () => {
-    expect(
-      shownCards(
-        switchCard(cardOrder(undefined, BEANS), 'beans.country', false),
-      ),
-    ).toEqual(['beans.processing', 'beans.roaster', 'beans.ratingByCountry']);
   });
 
   it('knows the five pages', () => {

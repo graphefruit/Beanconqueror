@@ -1925,15 +1925,6 @@ describe('The collections counted by the check at start-up', () => {
     expect(await uiStorage.getOrFail('BREWS')).toEqual(brews);
   });
 
-  it('are read again once the database was cleared', async () => {
-    const { reads, uiStorage } = await startChecked(completeData('own'));
-
-    await uiStorage.clearStorage();
-
-    expect(await uiStorage.getOrFail('BREWS')).toBeNull();
-    expect(reads.calls.allArgs()).toEqual([['BREWS']]);
-  });
-
   it('are read again while an import is writing', async () => {
     const stored = completeData('own');
     const { device, reads, uiStorage } = await startChecked(stored);

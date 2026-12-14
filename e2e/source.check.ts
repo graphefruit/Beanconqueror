@@ -284,6 +284,38 @@ function keysUsed(source: string): [string, boolean][] {
   return [...keys, ...plainKeys(code)];
 }
 
+/** Groups the app reads as a whole at run time, not key by key. */
+const READ_AS_GROUP = ['AI_IMPORT_PROMPT_EXAMPLES.', 'AI_IMPORT_LANG_DETECT.'];
+
+/** A plural form or the `_NONE` of deleteQuestion, chosen at run time. */
+const FORM_ENDING = /_(?:NONE|ONE|TWO|FEW|MANY|OTHER)$/;
+
+/**
+ * Whether `code` can show `key`: written out, without its form ending, or put
+ * together at run time from a start (`'BEAN_MIX_' + …`, `` `CUPPING_${n}` ``)
+ * or an end (`` `${label}_TOOLTIP` ``, `+ '.DISCONNECT_FAILED'`) found in it.
+ * Lenient on purpose: a key this misses cannot be shown by any code.
+ */
+function keyShownBy(code: string): (key: string) => boolean {
+  const starts = [
+    ...code.matchAll(/(['"`])([A-Z][A-Z0-9_.]*)(?:\$\{|\1\s*\+)/g),
+    ...code.matchAll(/(['"`])([A-Z][A-Z0-9_]*(?:\.[A-Z0-9_]+)*[._])\1/g),
+  ].map((match) => match[2]);
+  const ends = [...code.matchAll(/(?:\}|\+\s*['"])([._][A-Z][A-Z0-9_.]*)/g)]
+    .map((match) => match[1])
+    .filter((end) => !FORM_ENDING.test(end));
+  return (key) => {
+    const group = key.replace(FORM_ENDING, '').replace(/_COUNT$/, '');
+    return (
+      READ_AS_GROUP.some((start) => key.startsWith(start)) ||
+      code.includes(key) ||
+      code.includes(group) ||
+      starts.some((start) => key.startsWith(start)) ||
+      ends.some((end) => group.endsWith(end))
+    );
+  };
+}
+
 describe('texts in the source', () => {
   test('every key the app shows exists in English and German', () => {
     const missing: string[] = [];
@@ -319,6 +351,29 @@ describe('texts in the source', () => {
       keys.sort(),
       PLURAL_FORMS.flatMap((form) => [`A.CALL${form}`, `A.PIPE${form}`]).sort(),
     );
+  });
+
+  // Lokalise asks translators for every key, so a key nothing shows costs them work.
+  test('every English key is shown by the source', () => {
+    const shown = keyShownBy(
+      sources(/\.(html|ts)$/)
+        .map(({ text }) => withoutComments(text))
+        .join('\n'),
+    );
+    assert.deepEqual(
+      [...KEYS_OF.en].filter((key) => !shown(key)),
+      [],
+    );
+  });
+
+  test('a key put together at run time counts as shown', () => {
+    const shown = keyShownBy(
+      "pluralKey('A.COUNT', n); 'B_' + type; `C.${group}.TITLE`; `${label}_TIP`",
+    );
+    for (const key of ['A.COUNT_OTHER', 'B_V60', 'C.X.TITLE', 'D_TIP']) {
+      assert.ok(shown(key), key);
+    }
+    assert.ok(!shown('E.UNUSED'));
   });
 
   // Lokalise starts from the English keys; German is kept by hand alongside.

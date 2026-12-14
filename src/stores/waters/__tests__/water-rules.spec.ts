@@ -1,7 +1,5 @@
-import { Water } from '../../../classes/water/water';
 import { WATER_TYPES } from '../../../enums/water/waterTypes';
-import { WATER_UNIT_TDS } from '../../../enums/water/waterUnitTds';
-import { tdsUnit, waterLists, waterPicture } from '../water-rules';
+import { waterLists, waterPicture } from '../water-rules';
 
 describe('waterLists', () => {
   // Stored data may lack a name or have no boolean as `finished`.
@@ -89,12 +87,5 @@ describe('waterPicture', () => {
         }
       }
     }
-  });
-});
-
-describe('tdsUnit', () => {
-  it('shows the stored key of the TDS unit as its text', () => {
-    expect(tdsUnit(new Water())).toBe(WATER_UNIT_TDS.PPM);
-    expect(tdsUnit(new Water())).toBe('ppm');
   });
 });

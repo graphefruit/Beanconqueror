@@ -190,26 +190,6 @@ export function millPickSections<
   };
 }
 
-/**
- * How the brew form shows speed or timer of a grinder: not at all when its
- * switch is off; folded under "More fields" when it is on but no brew of the
- * grinder has a value yet (the switch is on by default, so "on" is no
- * conscious choice); else open. Derived when read; nothing is stored.
- */
-export type MillFieldState = 'hidden' | 'collapsed' | 'open';
-
-export function millFieldStates(
-  mill: Pick<DeepReadonly<IMill>, 'has_adjustable_speed' | 'has_timer'>,
-  usage: { readonly speedUsed: boolean; readonly timerUsed: boolean },
-): { speed: MillFieldState; timer: MillFieldState } {
-  const state = (on: boolean, used: boolean): MillFieldState =>
-    !on ? 'hidden' : used ? 'open' : 'collapsed';
-  return {
-    speed: state(mill.has_adjustable_speed, usage.speedUsed),
-    timer: state(mill.has_timer, usage.timerUsed),
-  };
-}
-
 /** The grind size of a stored brew as text, trimmed; '' without one. */
 function grindText(brew: unknown): string {
   if (!isStoredObject(brew)) {
