@@ -2663,6 +2663,7 @@
     "CARD_LEVEL_EDIT": "Edit views",
     "CARD_LEVEL_EDIT_BREWS": "per method",
     "CARD_LEVEL_EDIT_BEANS": "Bean card",
+    "CARD_LEVEL_TEMPLATE_HINT": "Template · {{hint}}",
     "BEAN_CARD_BREWS": "Brews",
     "BEAN_CARD_REMAINING_EMPTY": "Remaining: empty",
     "BEAN_CARD_REMAINING_GRAMS": "Remaining {{grams}} g",

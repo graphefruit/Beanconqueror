@@ -106,12 +106,17 @@ export async function openChosen<T>(
       <ion-list class="bq-rows" inset>
         <ion-radio-group
           [value]="value()"
+          [attr.aria-label]="title()"
           (ionChange)="choose($event)"
           (keydown)="chooseByKey($event)"
         >
           @for (option of options(); track $index) {
-            <ion-item>
-              <ion-radio [value]="option.value" justify="space-between">
+            <ion-item lines="none">
+              <ion-radio
+                [value]="option.value"
+                justify="start"
+                labelPlacement="end"
+              >
                 <span class="label">{{ option.label | translate }}</span>
                 @if (option.hint) {
                   <span class="hint">{{ option.hint | translate }}</span>
@@ -122,17 +127,20 @@ export async function openChosen<T>(
         </ion-radio-group>
       </ion-list>
       @if (link(); as link) {
-        <ion-list class="bq-rows" inset>
+        @let label = link.label | translate;
+        @let hint = link.hint ? (link.hint | translate) : '';
+        <ion-list class="bq-rows link" inset>
           <ion-item
             button
             detail
             lines="none"
+            [attr.aria-label]="hint ? label + ', ' + hint : label"
             (click)="close($event.target, undefined, linkRole)"
           >
-            <span>
-              <span class="label">{{ link.label | translate }}</span>
-              @if (link.hint) {
-                <span class="hint">{{ link.hint | translate }}</span>
+            <span aria-hidden="true">
+              <span class="label">{{ label }}</span>
+              @if (hint) {
+                <span class="hint">{{ hint }}</span>
               }
             </span>
           </ion-item>
@@ -141,6 +149,25 @@ export async function openChosen<T>(
     </ion-content>
   `,
   styles: `
+    /* Below the head as in every sheet; room at the end, above the home bar. */
+    ion-content {
+      --padding-top: var(--bq-space-3);
+      --padding-bottom: calc(
+        var(--bq-space-4) + env(safe-area-inset-bottom, 0px)
+      );
+    }
+
+    /* A row of a choice: the circle first, the name 17, a line across the card between rows. */
+    ion-item {
+      --min-height: 48px;
+      --padding-top: var(--bq-space-1);
+      --padding-bottom: var(--bq-space-1);
+    }
+
+    ion-item + ion-item {
+      border-top: 1px solid var(--bq-border-subtle);
+    }
+
     ion-radio::part(label) {
       white-space: normal;
     }
@@ -150,10 +177,21 @@ export async function openChosen<T>(
       display: block;
     }
 
+    .label {
+      font-size: 1.0625rem;
+    }
+
     .hint {
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
+    }
+
+    /* The row that leads elsewhere: as high as a row with a second line. */
+    .link ion-item {
+      --min-height: calc(var(--bq-touch-target) + var(--bq-space-3));
+      --padding-top: var(--bq-space-2);
+      --padding-bottom: var(--bq-space-2);
     }
   `,
 })

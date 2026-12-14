@@ -32,17 +32,30 @@ describe('injectCardLevelSheet', () => {
   let navigate: jasmine.Spy;
   let button: HTMLButtonElement;
 
-  function sheet(): CardLevelSheet {
+  function sheet(hintFrame?: string): CardLevelSheet {
     return TestBed.runInInjectionContext(() =>
       injectCardLevelSheet('BREWS', {
         link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BREWS' },
         url: '/home/profile/fields/template',
+        hintFrame,
       }),
     );
   }
 
+  /** Opens the sheet from the icon inside the button, as a tap does. */
   function open(view: CardLevelSheet): Promise<void> {
-    return view.open((level) => NAMES[level], button);
+    const icon = document.createElement('span');
+    button.append(icon);
+    const event = new Event('click');
+    Object.defineProperty(event, 'target', { value: icon });
+    return view.open((level) => NAMES[level], event);
+  }
+
+  function hints(): string[] {
+    const { componentProps } = create.calls.mostRecent().args[0] as {
+      componentProps: { options: { hint: string }[] };
+    };
+    return componentProps.options.map((option) => option.hint);
   }
 
   beforeEach(() => {
@@ -116,7 +129,12 @@ describe('injectCardLevelSheet', () => {
     });
   });
 
-  it('shows the chosen view, keeps it on this device, focuses the button and says the view', async () => {
+  it('frames the lines when they name the values of the template', async () => {
+    await open(sheet('CARD_LEVEL_TEMPLATE_HINT'));
+    expect(hints()[1]).toBe('Vorlage · 4 Werte: Bewertung, Dosis, Menge …');
+  });
+
+  it('shows the chosen view, keeps it on this device and focuses the button, which names it', async () => {
     answer = { data: 'compact', role: CHOSEN_ROLE };
     const view = sheet();
     await open(view);
@@ -124,11 +142,9 @@ describe('injectCardLevelSheet', () => {
     expect(view.level()).toBe('compact');
     expect(sheet().level()).toBe('compact');
     expect(document.activeElement).toBe(button);
-    expect(announce).toHaveBeenCalledOnceWith(
-      'Ansicht: Kompakt',
-      'polite',
-      'card-level',
-    );
+    expect(view.label()).toBe('Ansicht: Kompakt');
+    // The name of the focused button says it; no second announcement.
+    expect(announce).not.toHaveBeenCalled();
   });
 
   it('keeps the view when the sheet closes without a choice, with the focus back on the button', async () => {

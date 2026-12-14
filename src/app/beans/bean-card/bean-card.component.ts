@@ -152,6 +152,20 @@ const SEGMENTS = [1, 2, 3, 4] as const;
           }
         </div>
       </div>
+      <!-- A frozen bag lists its portions below the values of the view. -->
+      <dl bqExtra class="facts">
+        @for (fact of facts(); track fact.label) {
+          <div>
+            <dt>{{ fact.label }}</dt>
+            <dd>
+              <span aria-hidden="true">{{ fact.value }}</span><span
+                class="visually-hidden"
+                >{{ fact.heard }}</span
+              >
+            </dd>
+          </div>
+        }
+      </dl>
       @if (portions().length > 1) {
         <div bqExtra class="bag">
           @if (frozenOn(); as day) {
@@ -171,20 +185,6 @@ const SEGMENTS = [1, 2, 3, 4] as const;
             }
           </ul>
         </div>
-      } @else {
-        <dl bqExtra class="facts">
-          @for (fact of facts(); track fact.label) {
-            <div>
-              <dt>{{ fact.label }}</dt>
-              <dd>
-                <span aria-hidden="true">{{ fact.value }}</span><span
-                  class="visually-hidden"
-                  >{{ fact.heard }}</span
-                >
-              </dd>
-            </div>
-          }
-        </dl>
       }
       @if (expanded() && portions().length <= 1) {
         <app-card-actions
@@ -225,9 +225,24 @@ export class BeanCardComponent {
   private readonly usage = computed(
     () => this.usageStore.usage().get(this.bean().config.uuid) ?? NO_USAGE,
   );
+  // Each a part of the settings, so a change elsewhere in them leaves the
+  // values of the cards as they are.
+  private readonly onCard = computed(
+    () => this.settings().bean_visible_list_view_parameters,
+  );
+  private readonly inForm = computed(
+    () => this.settings().bean_manage_parameters,
+  );
+  private readonly views = computed(() => this.settings().bean_card_view);
+  private readonly cardSettings = computed(() => ({
+    bean_visible_list_view_parameters: this.onCard(),
+    bean_manage_parameters: this.inForm(),
+    bean_card_view: this.views(),
+  }));
+
   /** The values of the view that this bean has: closed, and opened below. */
   private readonly keys = computed(() =>
-    beanLevelKeys(this.settings(), this.bean(), this.level()),
+    beanLevelKeys(this.cardSettings(), this.bean(), this.level()),
   );
   protected readonly shown = computed(() => new Set(this.keys().short));
   protected readonly remaining = computed(() =>
@@ -369,11 +384,18 @@ export class BeanCardComponent {
     withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
   }));
 
-  /** What an opened card adds: roast date, brews and last use. */
+  /**
+   * What an opened card adds: the further values of the view, then roast
+   * date, brews and last use; a frozen bag only the values, above its
+   * portions.
+   */
   protected readonly facts = computed((): Fact[] => {
     const bean = this.bean();
     const usage = this.usage();
     const facts: Fact[] = [...this.moreFacts()];
+    if (this.portions().length > 1) {
+      return facts;
+    }
     if (bean.roastingDate) {
       const at = moment(bean.roastingDate).unix();
       facts.push({

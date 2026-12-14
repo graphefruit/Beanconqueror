@@ -10,6 +10,7 @@ import { mainNavItem } from './navigation';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
 import { BREW_TEST_START } from './test-start';
+import { VIRTUAL_LIST } from './virtual-list';
 
 /**
  * Helpers for the bean list, the bean cards and the bean dialogs. Elements are located by role
@@ -180,6 +181,11 @@ function isUnderItsCenter(element: Element): boolean {
   }
   const hit = document.elementFromPoint(x + width / 2, y + height / 2);
   return !!hit && (host.contains(hit) || hit.contains(host));
+}
+
+/** The list of the beans. */
+export function beanList(page: Page): Locator {
+  return page.locator(`beans ${VIRTUAL_LIST}`).filter({ visible: true });
 }
 
 /** The cards of the bean list on screen; the list renders the cards near the screen only. */

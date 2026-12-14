@@ -2,7 +2,6 @@ import { ICardView } from '../../interfaces/parameter/iCardView';
 import { TranslatedText } from '../delete-rules';
 import { CARD_FIELD_MAX } from './card-field-rules';
 import { countKey } from './count-key';
-import { pluralKey } from './plural-key';
 import { DeepReadonly } from './read-only';
 
 /**
@@ -401,9 +400,13 @@ export function cardLevelHint(
   }
   if (level === 'standard') {
     const named = names.slice(0, HINT_NAMED).join(', ');
+    const text = countKey('CARD_LEVEL_STANDARD_HINT', count, language);
     return {
-      key: pluralKey('CARD_LEVEL_STANDARD_HINT', count, language),
-      params: { count, values: count > HINT_NAMED ? `${named} …` : named },
+      key: text.key,
+      params: {
+        ...text.params,
+        values: count > HINT_NAMED ? `${named} …` : named,
+      },
     };
   }
   return countKey('CARD_LEVEL_DETAILED_HINT', count, language);

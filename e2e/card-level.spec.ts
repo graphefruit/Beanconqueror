@@ -29,17 +29,25 @@ test('the brew list shows the values of the chosen view and keeps it after a rel
   await startWithBrews(page);
   const button = viewButton(page);
   await expect(button).toHaveAccessibleName('View: Standard');
+  await expect(button).toHaveAttribute('aria-haspopup', 'dialog');
   const card = brewCard(page, 'favourite');
   await expect(card).toBeVisible();
   const standard = await brewCardLabels(card);
   expect(standard[0]).toBe('Rating');
   expect(standard.length).toBeGreaterThan(2);
+  expect(standard).not.toContain('Grinder');
 
   await button.click();
   await expect(viewChoice(page, 'Standard')).toBeChecked();
   await expect(viewChoice(page, 'Compact')).toHaveAccessibleName(
-    /^Compact Header and Rating/,
+    /^Compact Template · Header and Rating/,
   );
+  await expect(
+    viewSheet(page).getByRole('radiogroup', { name: 'View' }),
+  ).toBeVisible();
+  await expect(
+    viewSheet(page).getByRole('button', { name: /^Edit views/ }),
+  ).toHaveAccessibleName('Edit views, per method');
   await viewChoice(page, 'Compact').click();
   await expect(viewSheet(page)).toBeHidden();
   await expect(button).toHaveAccessibleName('View: Compact');
@@ -56,9 +64,9 @@ test('the brew list shows the values of the chosen view and keeps it after a rel
 
   await viewButton(page).click();
   await viewChoice(page, 'Detailed').click();
-  await expect
-    .poll(async () => (await brewCardLabels(card)).length)
-    .toBeGreaterThanOrEqual(standard.length);
+  // Detailed: every value the brew has, the grinder among them.
+  await expect.poll(() => brewCardLabels(card)).toContain('Grinder');
+  expect((await brewCardLabels(card)).length).toBeGreaterThan(standard.length);
 
   await page.reload();
   await openTab(page, 'Brews');

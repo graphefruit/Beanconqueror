@@ -60,6 +60,11 @@ async function againstFrame(page: Page, testInfo: TestInfo, list: string) {
   await waitForAnimations(page);
   const app = await measure(page, APP, conceptFile(`${name}-app`));
   expect(app['title'], 'the app is measured').not.toBeNull();
+  // At any text size the last row can be scrolled to, with room below it.
+  const edit = viewSheet(page).getByRole('button', { name: /^Edit views/ });
+  await edit.scrollIntoViewIfNeeded();
+  await expect(edit).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: conceptFile(`${name}-end.png`) });
   await page.keyboard.press('Escape');
   await expect(viewSheet(page)).toBeHidden();
   if (page.viewportSize()!.width !== 390 || list !== 'brews') {

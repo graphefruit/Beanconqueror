@@ -472,11 +472,6 @@ describe('BeansPage', () => {
         ),
       ).toEqual(['compact', 'standard', 'detailed']);
       expect(page().cardLevel.level()).toBe('detailed');
-      expect(announce).toHaveBeenCalledWith(
-        'CARD_LEVEL_BUTTON',
-        'polite',
-        'card-level',
-      );
     });
 
     it('leads to Beans › On the card from "Edit views"', async () => {

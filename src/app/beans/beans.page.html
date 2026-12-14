@@ -1,7 +1,7 @@
 <ion-header>
   <app-header class="bq-list-bar" singleLine title="">
     <app-header-button header-slot="end" icon="scan-outline" buttonClass="" [ariaLabel]="scanLabel() | translate" (clicked)="scan()" />
-    <app-header-button header-slot="end" icon="beanconqueror-view" buttonClass="card-level" [ariaLabel]="cardLevel.label()" (clicked)="openCardLevel($event)" />
+    <app-header-button header-slot="end" icon="beanconqueror-view" buttonClass="card-level" hasPopup="dialog" [ariaLabel]="cardLevel.label()" (clicked)="openCardLevel($event)" />
   </app-header>
 </ion-header>
 
@@ -30,7 +30,7 @@
 <ion-content>
   <ng-container [ngTemplateOutlet]="listHead" />
   @let shown = rows().rows;
-  <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="164">
+  <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="estimate()">
     @if (narrowed()) {
       <app-filter-line [filters]="filterWords()" [status]="status()" (opened)="openFilter()" (cleared)="resetFilters()" />
     }

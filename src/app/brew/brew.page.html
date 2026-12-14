@@ -1,6 +1,6 @@
 <ion-header>
   <app-header class="bq-list-bar" singleLine title="">
-    <app-header-button header-slot="end" icon="beanconqueror-view" buttonClass="card-level" [ariaLabel]="cardLevel.label()" (clicked)="openCardLevel($event)" />
+    <app-header-button header-slot="end" icon="beanconqueror-view" buttonClass="card-level" hasPopup="dialog" [ariaLabel]="cardLevel.label()" (clicked)="openCardLevel($event)" />
   </app-header>
 </ion-header>
 
@@ -28,7 +28,7 @@
     <app-add-button [label]="'ADD_BREW' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" (long-press)="longPressAdd($event)" />
   </app-list-head>
   @let shown = rows();
-  <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="180">
+  <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="estimate()">
     @if (narrowed()) {
       <app-filter-line [filters]="filterWords()" [status]="status()" (opened)="openFilter()" (cleared)="resetFilters()" />
     }

@@ -10,6 +10,7 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -77,11 +78,8 @@ import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
-import {
-  BEAN_FIELD_PAGES,
-  beanCardLabel,
-  beanCardSource,
-} from '../../stores/beans/bean-field-rows-rules';
+import { beanLevelLabels } from '../../stores/beans/bean-card-rules';
+import { BEAN_FIELD_PAGES } from '../../stores/beans/bean-field-rows-rules';
 import {
   beanFilterCount,
   beanListRows,
@@ -98,7 +96,7 @@ import {
   noBeanFilter,
 } from '../../stores/beans/bean-sheet-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
-import { CardLevel, cardLevelKeys } from '../../stores/core/card-level-rules';
+import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { RecentSearches } from '../../stores/recent-searches';
@@ -121,6 +119,13 @@ type Row = BeanRow<BeanEntry>;
 
 /** The count of a narrowed list is said once typing pauses. */
 const STATUS_PAUSE_MS = 600;
+
+/** The height of a closed card in each view, before it is measured. */
+const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
+  compact: 110,
+  standard: 164,
+  detailed: 220,
+};
 
 /** A bean stores the key of its roasting type ("FILTER"), not its value. */
 const ROASTING_TYPES = [
@@ -200,6 +205,10 @@ export class BeansPage {
     link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BEANS' },
     url: `/home/profile/fields/${BEAN_FIELD_PAGES.bean_visible_list_view_parameters.path}`,
   });
+  /** The height of a card before it is measured, by the view. */
+  public readonly estimate = computed(
+    () => BEAN_CARD_ESTIMATE[this.cardLevel.level()],
+  );
 
   public readonly query = signal('');
   /** The states ticked under "Filter"; none shows the beans in stock. */
@@ -362,6 +371,11 @@ export class BeansPage {
 
   public constructor() {
     addIcons({ scanOutline });
+    // All cards change their height with the view.
+    effect(() => {
+      this.cardLevel.level();
+      untracked(() => this.list()?.measure());
+    });
     void inject(NFC_PORT)
       .state()
       .then((state) => this.nfcState.set(state));
@@ -686,14 +700,9 @@ export class BeansPage {
 
   /** The sheet "View", which names the values of each view. */
   public async openCardLevel(event: Event): Promise<void> {
-    const button = (event.target as HTMLElement).closest('ion-button');
-    const source = beanCardSource(this.settings());
     await this.cardLevel.open(
-      (level: CardLevel) =>
-        cardLevelKeys(source, level, () => true).short.map((key) =>
-          this.t(beanCardLabel(key)),
-        ),
-      button,
+      (level: CardLevel) => beanLevelLabels(this.settings(), level),
+      event,
     );
   }
 

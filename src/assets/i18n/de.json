@@ -2663,6 +2663,7 @@
     "CARD_LEVEL_EDIT": "Ansichten bearbeiten",
     "CARD_LEVEL_EDIT_BREWS": "je Zubereitung",
     "CARD_LEVEL_EDIT_BEANS": "Bohnenkarte",
+    "CARD_LEVEL_TEMPLATE_HINT": "Vorlage · {{hint}}",
     "BEAN_CARD_BREWS": "Brühungen",
     "BEAN_CARD_REMAINING_EMPTY": "Restmenge: leer",
     "BEAN_CARD_REMAINING_GRAMS": "Restmenge {{grams}} g",

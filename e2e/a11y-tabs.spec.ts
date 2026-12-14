@@ -1,13 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { showTab } from './support/beans';
+import { beanList, showTab } from './support/beans';
 import { brewCardHead, brewCards, brewUuidOf } from './support/brew-list';
 import { tabKey } from './support/keyboard';
 import { seedDatabase } from './support/seed';
 import { statisticScreen } from './support/statistics';
 import { generateDataSet } from './support/synthetic-data';
 import { startsWith, text, type Language } from './support/texts';
+import { scrollToTop } from './support/virtual-list';
 
 /**
  * Tabs, focus and names for screen reader and keyboard users, in English and
@@ -525,6 +526,8 @@ for (const language of ['en', 'de'] as const) {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
 
+      // The opened card scrolled the list, and the "+" went out of the way.
+      await scrollToTop(beanList(page));
       await visible(
         page.getByRole('button', { name: t('ADD_BEAN'), exact: true }),
       ).click();

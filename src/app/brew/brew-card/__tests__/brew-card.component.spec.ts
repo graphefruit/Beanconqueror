@@ -354,6 +354,16 @@ describe('BrewCardComponent', () => {
       ]);
     });
 
+    it('shows the beverage of an espresso in compact once opened', () => {
+      const brew = makeBrew({ brew_beverage_quantity: 36 });
+      preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+      render(brew, true, 'compact');
+
+      expect(values()).toEqual(['Bewertung: ★ 4,5']);
+      expect(labels('[bqExtra] .cell')).toContain('Getränkemenge');
+      expect(labels('[bqExtra] .cell')).not.toContain('Wassermenge');
+    });
+
     it('follows the views of a method with its own fields', () => {
       const brew = makeBrew();
       preparation.use_custom_parameters = true;

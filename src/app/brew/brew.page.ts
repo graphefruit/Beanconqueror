@@ -10,6 +10,7 @@ import {
   Injector,
   Signal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -65,8 +66,8 @@ import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIToast } from '../../services/uiToast';
 import { BeanStore } from '../../stores/beans/bean.store';
 import {
-  brewCardLabel,
-  brewLevelFields,
+  brewLevelLabels,
+  templateIsEspresso,
 } from '../../stores/brews/brew-card-rules';
 import {
   BrewListRow,
@@ -114,6 +115,13 @@ type BrewState = (typeof BREW_STATES)[number];
  * a page of their own.
  */
 export const BREW_VIEWS_URL = '/home/profile/fields/template';
+
+/** The height of a closed card in each view, before it is measured. */
+const BREW_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
+  compact: 120,
+  standard: 180,
+  detailed: 260,
+};
 
 /** The count of a narrowed list is said once typing pauses. */
 const STATUS_PAUSE_MS = 600;
@@ -250,7 +258,12 @@ export class BrewPage {
   public readonly cardLevel: CardLevelSheet = injectCardLevelSheet('BREWS', {
     link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BREWS' },
     url: BREW_VIEWS_URL,
+    hintFrame: 'CARD_LEVEL_TEMPLATE_HINT',
   });
+  /** The height of a card before it is measured, by the view. */
+  public readonly estimate = computed(
+    () => BREW_CARD_ESTIMATE[this.cardLevel.level()],
+  );
 
   public readonly query = signal('');
   /** A search through 30,000 brews takes about 160 ms: not on every keystroke. */
@@ -433,6 +446,11 @@ export class BrewPage {
   });
 
   public constructor() {
+    // All cards change their height with the view.
+    effect(() => {
+      this.cardLevel.level();
+      untracked(() => this.list()?.measure());
+    });
     const destroyRef = this.destroyRef;
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),
@@ -588,18 +606,12 @@ export class BrewPage {
     await this.uiBrewHelper.longPressAddBrew();
   }
 
-  /**
-   * The sheet "View", which names the values of the template in each view;
-   * ratio and yield take no place, so they are not counted.
-   */
+  /** The sheet "View", which names the values of the template in each view. */
   public async openCardLevel(event: Event): Promise<void> {
-    const button = (event.target as HTMLElement).closest('ion-button');
+    const espresso = templateIsEspresso(this.preparations.entries());
     await this.cardLevel.open(
-      (level: CardLevel) =>
-        brewLevelFields(this.settings(), level, () => true, false)
-          .short.filter((field) => field !== 'ratio' && field !== 'ey')
-          .map((field) => this.t(brewCardLabel(field, false))),
-      button,
+      (level: CardLevel) => brewLevelLabels(this.settings(), level, espresso),
+      event,
     );
   }
 

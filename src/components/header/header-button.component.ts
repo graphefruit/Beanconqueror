@@ -19,6 +19,7 @@ import { LongPressDirective } from '../../directive/long-press.directive';
         tappable
         [class]="buttonClass()"
         [attr.aria-label]="ariaLabel() || null"
+        [attr.aria-haspopup]="hasPopup() || null"
         fill="clear"
         (click)="clicked.emit($event)"
         (long-press)="longPressed.emit($event)"
@@ -35,6 +36,7 @@ import { LongPressDirective } from '../../directive/long-press.directive';
         tappable
         [class]="buttonClass()"
         [attr.aria-label]="ariaLabel() || null"
+        [attr.aria-haspopup]="hasPopup() || null"
         fill="clear"
         (click)="clicked.emit($event)"
       >
@@ -49,10 +51,12 @@ import { LongPressDirective } from '../../directive/long-press.directive';
   `,
 })
 export class HeaderButtonComponent {
-  icon = input.required<string>();
-  ariaLabel = input<string>();
-  buttonClass = input('big-add-icon');
-  longPressEnabled = input(false);
-  clicked = output<Event>();
-  longPressed = output<Event>();
+  public readonly icon = input.required<string>();
+  public readonly ariaLabel = input<string>();
+  /** What the button opens, e.g. 'dialog' for a sheet. */
+  public readonly hasPopup = input<'dialog' | 'menu'>();
+  public readonly buttonClass = input('big-add-icon');
+  public readonly longPressEnabled = input(false);
+  public readonly clicked = output<Event>();
+  public readonly longPressed = output<Event>();
 }

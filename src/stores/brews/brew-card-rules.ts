@@ -1,5 +1,6 @@
 import moment from 'moment';
 
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import { ICardView } from '../../interfaces/parameter/iCardView';
 import {
@@ -287,6 +288,44 @@ function levelFields(
     }),
   );
   return { short, more };
+}
+
+/**
+ * The names (label keys) of the values a card of `sets` shows closed in
+ * `level` when it has them all; ratio and yield are left out, as they take
+ * no place.
+ */
+export function brewLevelLabels(
+  sets: BrewCardSets,
+  level: CardLevel,
+  espresso: boolean,
+): string[] {
+  return brewLevelFields(sets, level, () => true, espresso)
+    .short.filter((field) => !derivedFrom(field))
+    .map((field) => brewCardLabel(field, espresso));
+}
+
+/**
+ * Whether the template serves espresso: every current method that follows
+ * it is an espresso machine. Its values are then named as an espresso card
+ * names them.
+ */
+export function templateIsEspresso(
+  methods: readonly {
+    readonly use_custom_parameters?: boolean;
+    readonly style_type?: PREPARATION_STYLE_TYPE;
+    readonly finished?: boolean;
+  }[],
+): boolean {
+  const following = methods.filter(
+    (method) => !method.use_custom_parameters && !method.finished,
+  );
+  return (
+    following.length > 0 &&
+    following.every(
+      (method) => method.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
+    )
+  );
 }
 
 /**

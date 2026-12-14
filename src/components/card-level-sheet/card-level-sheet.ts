@@ -3,7 +3,6 @@ import { Router } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
-import { Announcer } from '../../services/a11y/announcer.service';
 import { focusWhenShown } from '../../services/a11y/focus-when-shown';
 import { appLanguage, appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -23,10 +22,15 @@ import {
 } from '../ui/choice-sheet/choice-sheet.component';
 import { openSheet } from '../ui/sheet/open-sheet';
 
-/** Where "Edit views" of a list leads. */
+/** Where "Edit views" of a list leads, and whose values the lines name. */
 export interface CardLevelEdit {
   readonly link: ChoiceLink;
   readonly url: string;
+  /**
+   * A key that frames each line, with the line as `hint`, when the values
+   * are those of another set than the cards of the list show ("Template · …").
+   */
+  readonly hintFrame?: string;
 }
 
 export interface CardLevelSheet {
@@ -35,18 +39,15 @@ export interface CardLevelSheet {
   /** "View: Standard", the name of the button that opens the sheet. */
   readonly label: Signal<string>;
   /**
-   * Opens the sheet "View": the three views, each with the `names` of the
-   * values a card shows in it, and the row to edit them. Focus returns to
-   * `button`; a chosen view is announced.
+   * Opens the sheet "View" from the button `event` was on: the three views,
+   * each with the names (label keys) of the values a card shows in it, and
+   * the row to edit them. Focus returns to the button, which names the view.
    */
   open(
     names: (level: CardLevel) => readonly string[],
-    button: HTMLElement | null,
+    event: Event,
   ): Promise<void>;
 }
-
-/** The live region key, so a quick second choice replaces the first. */
-const ANNOUNCE_KEY = 'card-level';
 
 /**
  * The choice of view of a list's cards with its sheet, kept on this device.
@@ -58,7 +59,6 @@ export function injectCardLevelSheet(
 ): CardLevelSheet {
   const modalController = inject(ModalController);
   const tabletLayout = inject(TabletLayoutService);
-  const announcer = inject(Announcer);
   const router = inject(Router);
   const t = appText();
   const language = appLanguage();
@@ -67,22 +67,32 @@ export function injectCardLevelSheet(
     t('CARD_LEVEL_BUTTON', { level: t(CARD_LEVEL_NAMES[choice.level()]) }),
   );
 
+  const hintOf = (level: CardLevel, names: readonly string[]): string => {
+    const hint = cardLevelHint(
+      level,
+      names.map((name) => t(name)),
+      language(),
+    );
+    const line = t(hint.key, hint.params);
+    return edit.hintFrame ? t(edit.hintFrame, { hint: line }) : line;
+  };
+
   const options = (
     names: (level: CardLevel) => readonly string[],
   ): ChoiceOption<CardLevel>[] =>
-    CARD_LEVELS.map((level) => {
-      const hint = cardLevelHint(level, names(level), language());
-      return {
-        value: level,
-        label: CARD_LEVEL_NAMES[level],
-        hint: t(hint.key, hint.params),
-      };
-    });
+    CARD_LEVELS.map((level) => ({
+      value: level,
+      label: CARD_LEVEL_NAMES[level],
+      hint: hintOf(level, names(level)),
+    }));
 
   return {
     level: choice.level,
     label,
-    open: async (names, button) => {
+    open: async (names, event) => {
+      const button = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        'ion-button, button',
+      );
       const { data, role } = await openSheet<CardLevel>(modalController, {
         component: ChoiceSheetComponent,
         props: {
@@ -97,11 +107,11 @@ export function injectCardLevelSheet(
         await router.navigateByUrl(edit.url);
         return;
       }
-      focusWhenShown(button);
       if (role === CHOSEN_ROLE && data) {
         choice.choose(data);
-        announcer.announce(label(), 'polite', ANNOUNCE_KEY);
       }
+      // Its name now says the view: heard when the focus is back on it.
+      focusWhenShown(button);
     },
   };
 }

@@ -10,6 +10,7 @@ import { DeepReadonly } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
 import {
   BeanCardKey,
+  beanCardLabel,
   BeanCardSettings,
   beanCardSource,
 } from './bean-field-rows-rules';
@@ -234,6 +235,19 @@ export function beanLevelKeys(
     beanCardSource(settings),
     level,
     (key) => beanCardValue(bean, key) !== undefined,
+  );
+}
+
+/**
+ * The names (label keys) of the values a bean card shows closed in `level`
+ * when the bean has them all.
+ */
+export function beanLevelLabels(
+  settings: BeanCardSettings,
+  level: CardLevel,
+): string[] {
+  return cardLevelKeys(beanCardSource(settings), level, () => true).short.map(
+    beanCardLabel,
   );
 }
 

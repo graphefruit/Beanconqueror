@@ -331,6 +331,37 @@ describe('BeanCardComponent', () => {
       ]);
     });
 
+    it('lists the further values of the view above the portions of an opened frozen bag', async () => {
+      const portions = ['P1', 'P2'].map((frozenId) =>
+        stored({
+          aromatics: 'Kirsche',
+          frozenDate: new Date(NOW - DAY).toISOString(),
+          frozenId,
+          config: { uuid: frozenId, unix_timestamp: 1 },
+        }),
+      );
+      await show(portions[0], { portions, expanded: true });
+
+      expect(facts()).toEqual(['BEAN_DATA_AROMATICS: Kirsche']);
+      expect(element().querySelector('.facts + .bag')).not.toBeNull();
+    });
+
+    it('shows the first six values of a stored choice of more, also with damaged views', async () => {
+      settings.set({
+        ...settings(),
+        bean_visible_list_view_parameters: toPlainData<IBeanParameter>(
+          new BeanListViewParameter(),
+        ),
+        bean_card_view: { compact: 'rating', order: 3 } as never,
+      });
+      await show(stored({ cost: 12, aromatics: 'Kirsche' }));
+
+      // The roaster below the name, the bar, rating, age and two more: six.
+      expect(sub()).toBe('The Barn');
+      expect(element().querySelector('.bar')).not.toBeNull();
+      expect(element().querySelectorAll('.grid .cell').length).toBe(4);
+    });
+
     it('adds the values of detailed when a standard card opens, and shows them closed in detailed', async () => {
       const bean = stored({ aromatics: 'Kirsche' });
       await show(bean, { expanded: true });
