@@ -707,6 +707,20 @@ describe('BrewBrewingComponent field order', () => {
     expect(values).toEqual([jasmine.stringMatching(/ · 60 g\/l$/)]);
   });
 
+  it('offers the units of the amount of water as g and ml and stores their keys', () => {
+    layOut(['brew_quantity', 'blocks']);
+    const options = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<
+        Element & { value?: string }
+      >('ion-select[name=brewQuantityType] ion-select-option'),
+    );
+    expect(options.map((option) => option.textContent.trim())).toEqual([
+      'g',
+      'ml',
+    ]);
+    expect(options.map((option) => option.value)).toEqual(['GR', 'ML']);
+  });
+
   it('lays out the fields of a newly chosen preparation with custom parameters', () => {
     const graphBefore = graph();
     const custom = new Preparation();

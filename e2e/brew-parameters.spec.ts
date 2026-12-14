@@ -132,13 +132,17 @@ test('an espresso method replaces the amount of water by first drip and coffee b
   await addPreparationMethod(page, 'Espresso Machine');
   await openAddBrew(page);
   // A new brew starts with the method used last, the V60.
-  await expect(page.getByText('Add brew', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'New brew', exact: true }),
+  ).toBeVisible();
   await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
   await expect(methodSelect(page)).toHaveAccessibleName(
     'Preparation, Espresso Machine',
   );
-  // An espresso is a shot.
-  await expect(page.getByText('Add shot', { exact: true })).toBeVisible();
+  // An espresso is a new brew too.
+  await expect(
+    page.getByRole('heading', { name: 'New brew', exact: true }),
+  ).toBeVisible();
 
   // Which fields an espresso method shows is a component test of the brew
   // field layout; the brew ratio moves to the beverage quantity.

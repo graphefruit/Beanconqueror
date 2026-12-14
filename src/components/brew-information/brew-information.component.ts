@@ -54,7 +54,6 @@ import { BEAN_FUNCTION_PIPE_ENUM } from '../../enums/beans/beanFunctionPipe';
 import { BREW_ACTION } from '../../enums/brews/brewAction';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../enums/brews/brewDisplayImageType';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../enums/brews/brewFunctionPipe';
-import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_FUNCTION_PIPE_ENUM } from '../../enums/preparations/preparationFunctionPipe';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BeanFunction } from '../../pipes/bean/beanFunction';
@@ -166,7 +165,6 @@ export class BrewInformationComponent implements OnInit {
   });
 
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
-  public brewQuantityEnum = BREW_QUANTITY_TYPES_ENUM;
 
   public readonly settings = this.settingsStore.settings;
 
@@ -188,6 +186,11 @@ export class BrewInformationComponent implements OnInit {
       : view.sharesText;
   });
   public readonly preparation = computed(() => this.brew().getPreparation());
+  /** The units of water and beverage as symbols, also for 'gr' stored by old brews. */
+  public readonly units = computed(() => ({
+    water: this.brew().getBrewQuantityTypeName(),
+    beverage: this.brew().getBrewBeverageQuantityTypeName(),
+  }));
   public readonly mill = computed(() => this.brew().getMill());
 
   /** The room of the graph slide, 0 until it is measured. */

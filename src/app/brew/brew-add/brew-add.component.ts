@@ -82,7 +82,6 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
 import {
-  addBrewTitle,
   brewFormChanged,
   BrewFormState,
   brewFormState,
@@ -172,10 +171,6 @@ export class BrewAddComponent implements OnDestroy {
   protected readonly brewForm = viewChild('brewBrewing', {
     read: BrewBrewingComponent,
   });
-  /** "Add shot" for espresso, otherwise "Add brew". */
-  protected readonly title = computed(() =>
-    addBrewTitle(this.brewForm()?.style()),
-  );
   /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */
   protected readonly headSave = computed(() => {
     const phase = this.brewForm()?.barButtons().phase ?? 'before';

@@ -71,7 +71,7 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
 
   // Switching the water unit to ml keeps the ratio as it is.
   await page
-    .getByRole('button', { name: 'Unit of Amount of water, gr', exact: true })
+    .getByRole('button', { name: 'Unit of Amount of water, g', exact: true })
     .focus();
   await page.keyboard.press('Enter');
   await page.getByRole('radio', { name: 'ml', exact: true }).click();

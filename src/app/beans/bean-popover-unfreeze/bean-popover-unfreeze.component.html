@@ -14,7 +14,7 @@
 
     <ion-item lines="none">
       <ion-range [rangeLabel]="'BEAN_DATA_WEIGHT' | translate" rangeUnit="g" min="0" [max]="maxWeight" [pin]="true" [pinFormatter]="pinFormatter" [(ngModel)]="unfreezeWeight" step="0.1">
-        <div class='ion-label' slot="end">{{maxWeight}}&nbsp;gr</div>
+        <div class='ion-label' slot="end">{{maxWeight}}&nbsp;g</div>
       </ion-range>
     </ion-item>
     @if(unfreezeWeight < maxWeight && bean.attachments && bean.attachments.length > 0) {

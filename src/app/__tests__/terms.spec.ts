@@ -37,7 +37,14 @@ const TERMS: readonly [key: string, de: string, en: string][] = [
 ];
 
 /** Words the decided names replace; none of them may stay in German. */
-const OLD_WORDS = [/Brührate/, /\(gr\)/, /Beziehbar/, /Wettertemperatur/];
+const OLD_WORDS = [
+  /Brührate/,
+  /\(gr\)/,
+  /Beziehbar/,
+  /Wettertemperatur/,
+  // A new brew is titled "Neue Brühung", also for espresso.
+  /^(Brühung|Bezug) hinzufügen$/,
+];
 
 function strings(dict: unknown): string[] {
   if (typeof dict === 'string') return [dict];

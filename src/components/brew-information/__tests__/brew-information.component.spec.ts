@@ -1111,7 +1111,7 @@ describe('BrewInformationComponent', () => {
       brew.brew_quantity_type = 'ML' as BREW_QUANTITY_TYPES_ENUM;
       brew.brew_beverage_quantity = 280;
 
-      expect(inAndOut(brew)).toBe('18gr / 300ml (1 / 16.67)');
+      expect(inAndOut(brew)).toBe('18g / 300ml (1 / 16.67)');
     });
 
     it('shows dose and beverage quantity with its unit for an espresso', () => {
@@ -1119,7 +1119,15 @@ describe('BrewInformationComponent', () => {
       brew.brew_beverage_quantity = 36;
       brew.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
 
-      expect(inAndOut(brew)).toBe('18gr / 36gr (1 / 2.00)');
+      expect(inAndOut(brew)).toBe('18g / 36g (1 / 2.00)');
+    });
+
+    it('shows grams as g for a shot the barista mode stored with the old value', () => {
+      const brew = brewOfStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+      brew.brew_beverage_quantity = 36;
+      brew.brew_beverage_quantity_type = 'gr' as BREW_QUANTITY_TYPES_ENUM;
+
+      expect(inAndOut(brew)).toBe('18g / 36g (1 / 2.00)');
     });
 
     it('shows dose and beverage quantity with the decimal sign of the app language', () => {
@@ -1129,7 +1137,7 @@ describe('BrewInformationComponent', () => {
       espresso.brew_beverage_quantity = 40.3;
       espresso.brew_beverage_quantity_type = 'GR' as BREW_QUANTITY_TYPES_ENUM;
 
-      expect(inAndOut(espresso)).toBe('18,5gr / 40,3gr (1 / 2,18)');
+      expect(inAndOut(espresso)).toBe('18,5g / 40,3g (1 / 2,18)');
     });
 
     it('shows the amount of water with the decimal sign of the app language', () => {
@@ -1138,7 +1146,7 @@ describe('BrewInformationComponent', () => {
       filter.brew_quantity = 250.5;
       filter.brew_quantity_type = 'ML' as BREW_QUANTITY_TYPES_ENUM;
 
-      expect(inAndOut(filter)).toContain('18gr / 250,5ml');
+      expect(inAndOut(filter)).toContain('18g / 250,5ml');
     });
   });
 

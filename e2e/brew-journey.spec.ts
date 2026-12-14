@@ -108,7 +108,7 @@ test('a new brew shows its entered values in the list and in the details', async
   }
   // The beverage quantity keeps its unit on its line (no-break space).
   await expect(details).toContainText(
-    /Ethiopia Yirgacheffe Natural[^]*1 \/ 16\.13[^]*15\.5[^]*14 clicks[^]*94[^]*00:00:00[^]*250 \(gr\)[^]*0\s\(gr\)[^]*3[^]*Juicy, bright/,
+    /Ethiopia Yirgacheffe Natural[^]*1 \/ 16\.13[^]*15\.5[^]*14 clicks[^]*94[^]*00:00:00[^]*250 \(g\)[^]*0\s\(g\)[^]*3[^]*Juicy, bright/,
   );
   await expect(details).toContainText(localDateTime(BREW_TEST_START));
 });
@@ -135,7 +135,9 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
   page,
 }) => {
   await brewAction(page, 'Repeat');
-  await expect(page.getByText('Add brew')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'New brew', exact: true }),
+  ).toBeVisible();
   await expect(brewField(page, 'Dose (g)')).toHaveValue('18');
   await expect(brewField(page, WATER)).toHaveValue('300');
   await expect(
@@ -154,7 +156,9 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
 test('the brew details offer repeat and edit', async ({ page }) => {
   await brewAction(page, 'Details');
   await page.getByRole('button', { name: 'Repeat brew' }).click();
-  await expect(page.getByText('Add brew')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'New brew', exact: true }),
+  ).toBeVisible();
   await expect(brewField(page, 'Dose (g)')).toHaveValue('18');
   await leaveBrewForm(page);
 
