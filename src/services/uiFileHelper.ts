@@ -14,6 +14,7 @@ import {
 import { Share } from '@capacitor/share';
 import moment from 'moment';
 
+import { readAsDataUrl } from '../classes/readAsDataUrl';
 import { InstanceClass } from './instanceClass';
 import { photoPathCandidates } from './photoPath/photo-path';
 import { UILog } from './uiLog';
@@ -291,7 +292,7 @@ export class UIFileHelper extends InstanceClass {
       directory,
     );
 
-    const base64 = await this.blobToBase64(blob);
+    const base64 = (await readAsDataUrl(blob)).replace('data:*/*;base64', '');
     return this.writeFileFromBase64(base64, path, directory);
   }
 
@@ -937,21 +938,5 @@ export class UIFileHelper extends InstanceClass {
       array[i] = binaryString.charCodeAt(i);
     }
     return array;
-  }
-
-  private blobToBase64(blob: Blob): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      // Also after a failed read, which leaves no result.
-      reader.onloadend = () => {
-        const dataUrl = reader.result;
-        if (typeof dataUrl !== 'string') {
-          reject(reader.error ?? new Error('The data could not be read'));
-          return;
-        }
-        resolve(dataUrl.replace('data:*/*;base64', ''));
-      };
-      reader.readAsDataURL(blob);
-    });
   }
 }
