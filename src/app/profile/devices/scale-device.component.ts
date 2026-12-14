@@ -37,6 +37,7 @@ import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { ToFixedPipe } from '../../../pipes/toFixed';
+import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -57,7 +58,6 @@ import {
   SectionHeadingsDirective,
   SectionTitleComponent,
 } from '../../settings/group/section-title.component';
-import { focusWhenShown } from '../../settings/sections/known-devices.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { DeviceConnectionComponent } from './device-connection.component';

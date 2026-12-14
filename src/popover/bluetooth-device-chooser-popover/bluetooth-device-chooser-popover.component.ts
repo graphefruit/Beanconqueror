@@ -47,6 +47,7 @@ import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { FormatDatePipe } from '../../pipes/formatDate';
 import { Announcer } from '../../services/a11y/announcer.service';
+import { focusWhenShown } from '../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -189,14 +190,6 @@ function isKnownKind(
     type === BluetoothTypes.TEMPERATURE ||
     type === BluetoothTypes.TDS
   );
-}
-
-/** Ionic keeps a new card hidden until it has rendered it, and a hidden element takes no focus. */
-function focusWhenShown(element: HTMLElement | undefined, frames = 30) {
-  element?.focus();
-  if (element && document.activeElement !== element && frames > 0) {
-    requestAnimationFrame(() => focusWhenShown(element, frames - 1));
-  }
 }
 
 @Component({
