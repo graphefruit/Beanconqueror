@@ -384,27 +384,7 @@ export class AppComponent implements AfterViewInit {
           graphStorageCallback,
           baristamodeBrewStorageCallback,
         ]).then(
-          async () => {
-            this.uiLog.log('App finished loading');
-            this.uiExportImportHelper.allCollectionsRead();
-            // The data updates can show a message, which is then in the
-            // language of the app.
-            await this.__setDeviceLanguage();
-            const dataUpdate = await this.__checkUpdate();
-            this.brewReferences.logMissingReferences();
-            // After the data updates, which can still change uuids.
-            await this.deleteCommands.finishInterrupted();
-            await this.__initApp(dataUpdate);
-            this.uiHelper.setAppReady(1);
-            // Only now: every route waits for the app to be ready (app.routes.ts).
-            void this.__checkStartupView();
-            try {
-              // Not awaited: builds in the background after the app is ready.
-              void this.attachmentManifest.start();
-            } catch {
-              this.uiLog.info('Attachment manifest could not be started');
-            }
-          },
+          () => this.__finishStart(),
           async () => {
             await this.uiAlert.showAppShetItSelfMessage();
             this.uiLog.error('App finished loading, but errors occured');
@@ -415,6 +395,42 @@ export class AppComponent implements AfterViewInit {
         this.uiLog.error('App finished loading, but errors occured');
       }
     });
+  }
+
+  /**
+   * The start once every collection is read. A step that fails is reported,
+   * and the app still gets ready: every route waits for that (app.routes.ts),
+   * so the screen would stay white.
+   */
+  private async __finishStart(): Promise<void> {
+    let failed = false;
+    try {
+      this.uiLog.log('App finished loading');
+      this.uiExportImportHelper.allCollectionsRead();
+      // The data updates can show a message, which is then in the
+      // language of the app.
+      await this.__setDeviceLanguage();
+      const dataUpdate = await this.__checkUpdate();
+      this.brewReferences.logMissingReferences();
+      // After the data updates, which can still change uuids.
+      await this.deleteCommands.finishInterrupted();
+      await this.__initApp(dataUpdate);
+    } catch (ex) {
+      failed = true;
+      this.uiLog.error('App could not finish starting', ex);
+    } finally {
+      this.uiHelper.setAppReady(1);
+    }
+    void this.__checkStartupView();
+    try {
+      // Not awaited: builds in the background after the app is ready.
+      void this.attachmentManifest.start();
+    } catch {
+      this.uiLog.info('Attachment manifest could not be started');
+    }
+    if (failed) {
+      await this.uiAlert.showAppShetItSelfMessage();
+    }
   }
 
   /**
@@ -454,111 +470,103 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private async __setDeviceLanguage(): Promise<any> {
-    return new Promise(async (resolve, _reject) => {
-      const settings: Settings = this.uiSettingsStorage.getSettings();
-      if (this.platform.is('capacitor')) {
-        try {
-          this.uiLog.info('Its a mobile device, try to set language now');
+  private async __setDeviceLanguage(): Promise<void> {
+    const settings: Settings = this.uiSettingsStorage.getSettings();
+    if (this.platform.is('capacitor')) {
+      try {
+        this.uiLog.info('Its a mobile device, try to set language now');
 
-          if (
-            settings.language === null ||
-            settings.language === undefined ||
-            settings.language === ''
-          ) {
-            try {
-              // Run other functions after getting device default lang
-              const normalizedSystemLanguage = navigator.language
-                .toLowerCase()
-                .replace('_', '-');
-              this.uiLog.log(
-                `Found system language: ${normalizedSystemLanguage}`,
-              );
-              const systemLanguage = normalizedSystemLanguage.split('-')[0];
+        if (
+          settings.language === null ||
+          settings.language === undefined ||
+          settings.language === ''
+        ) {
+          try {
+            // Run other functions after getting device default lang
+            const normalizedSystemLanguage = navigator.language
+              .toLowerCase()
+              .replace('_', '-');
+            this.uiLog.log(
+              `Found system language: ${normalizedSystemLanguage}`,
+            );
+            const systemLanguage = normalizedSystemLanguage.split('-')[0];
 
-              let settingLanguage: string;
-              if (
-                normalizedSystemLanguage.startsWith('zh-tw') ||
-                normalizedSystemLanguage.includes('-hant')
-              ) {
-                settingLanguage = 'zh_TW';
-              } else if (systemLanguage === 'de') {
-                settingLanguage = 'de';
-              } else if (systemLanguage === 'es') {
-                settingLanguage = 'es';
-              } else if (systemLanguage === 'tr') {
-                settingLanguage = 'tr';
-              } else if (systemLanguage === 'zh') {
-                settingLanguage = 'zh';
-              } else if (systemLanguage === 'fr') {
-                settingLanguage = 'fr';
-              } else if (systemLanguage === 'id') {
-                settingLanguage = 'id';
-              } else if (systemLanguage === 'nl') {
-                settingLanguage = 'nl';
-              } else if (systemLanguage === 'no') {
-                settingLanguage = 'no';
-              } else if (systemLanguage === 'pt') {
-                settingLanguage = 'pt';
-              } else if (systemLanguage === 'el') {
-                settingLanguage = 'el';
-              } else if (systemLanguage === 'cs') {
-                settingLanguage = 'cs';
-              } else if (systemLanguage === 'ja') {
-                settingLanguage = 'ja';
-              } else {
-                settingLanguage = 'en';
-              }
-              this.uiLog.log(`Setting language: ${settingLanguage}`);
-              await this._translate.use(settingLanguage).toPromise();
-              this.uiHelper.setMomentLocale(settingLanguage);
-              await this.__saveLanguage(settingLanguage);
-              resolve(undefined);
-            } catch (ex) {
-              this.uiLog.error('Exception occured when setting language', ex);
-              await this._translate.use('en').toPromise();
-              moment.locale('en');
-              resolve(undefined);
+            let settingLanguage: string;
+            if (
+              normalizedSystemLanguage.startsWith('zh-tw') ||
+              normalizedSystemLanguage.includes('-hant')
+            ) {
+              settingLanguage = 'zh_TW';
+            } else if (systemLanguage === 'de') {
+              settingLanguage = 'de';
+            } else if (systemLanguage === 'es') {
+              settingLanguage = 'es';
+            } else if (systemLanguage === 'tr') {
+              settingLanguage = 'tr';
+            } else if (systemLanguage === 'zh') {
+              settingLanguage = 'zh';
+            } else if (systemLanguage === 'fr') {
+              settingLanguage = 'fr';
+            } else if (systemLanguage === 'id') {
+              settingLanguage = 'id';
+            } else if (systemLanguage === 'nl') {
+              settingLanguage = 'nl';
+            } else if (systemLanguage === 'no') {
+              settingLanguage = 'no';
+            } else if (systemLanguage === 'pt') {
+              settingLanguage = 'pt';
+            } else if (systemLanguage === 'el') {
+              settingLanguage = 'el';
+            } else if (systemLanguage === 'cs') {
+              settingLanguage = 'cs';
+            } else if (systemLanguage === 'ja') {
+              settingLanguage = 'ja';
+            } else {
+              settingLanguage = 'en';
             }
-          } else {
-            this.uiLog.info('Language settings already existing, set language');
-            const settingLanguage: string = settings.language;
             this.uiLog.log(`Setting language: ${settingLanguage}`);
             await this._translate.use(settingLanguage).toPromise();
             this.uiHelper.setMomentLocale(settingLanguage);
-            resolve(undefined);
+            await this.__saveLanguage(settingLanguage);
+          } catch (ex) {
+            this.uiLog.error('Exception occured when setting language', ex);
+            await this._translate.use('en').toPromise();
+            moment.locale('en');
           }
-        } catch (ex) {
-          this.uiLog.error('Exception occured when setting language', ex);
-          await this._translate.use('en').toPromise();
-          moment.locale('en');
-          await this.__saveLanguage('en');
-          resolve(undefined);
+        } else {
+          this.uiLog.info('Language settings already existing, set language');
+          const settingLanguage: string = settings.language;
+          this.uiLog.log(`Setting language: ${settingLanguage}`);
+          await this._translate.use(settingLanguage).toPromise();
+          this.uiHelper.setMomentLocale(settingLanguage);
         }
+      } catch (ex) {
+        this.uiLog.error('Exception occured when setting language', ex);
+        await this._translate.use('en').toPromise();
+        moment.locale('en');
+        await this.__saveLanguage('en');
+      }
+    } else {
+      this.uiLog.info(
+        'Cant set language for device, because no cordova device',
+      );
+      if (
+        settings.language !== null &&
+        settings.language !== undefined &&
+        settings.language !== ''
+      ) {
+        this.uiLog.info(`Set language from settings: ${settings.language}`);
+        await this._translate.use(settings.language).toPromise();
+        this.uiHelper.setMomentLocale(settings.language);
       } else {
         this.uiLog.info(
-          'Cant set language for device, because no cordova device',
+          `Set default language from settings, because no settings set: en `,
         );
-        if (
-          settings.language !== null &&
-          settings.language !== undefined &&
-          settings.language !== ''
-        ) {
-          this.uiLog.info(`Set language from settings: ${settings.language}`);
-          await this._translate.use(settings.language).toPromise();
-          this.uiHelper.setMomentLocale(settings.language);
-          resolve(undefined);
-        } else {
-          this.uiLog.info(
-            `Set default language from settings, because no settings set: en `,
-          );
-          await this._translate.use('en').toPromise();
-          this.uiHelper.setMomentLocale('en');
-          await this.__saveLanguage('en');
-          resolve(undefined);
-        }
+        await this._translate.use('en').toPromise();
+        this.uiHelper.setMomentLocale('en');
+        await this.__saveLanguage('en');
       }
-    });
+    }
   }
 
   /**
