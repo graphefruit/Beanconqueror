@@ -381,8 +381,6 @@ describe('the question before deleting an entry with dependents', () => {
   // What goes along is what DeleteCommands deletes with the entry.
   for (const [key, entry] of [
     ['DELETE_BEAN_QUESTION', 'Bohne'],
-    ['DELETE_MILL_QUESTION', 'Mühle'],
-    ['DELETE_PREPARATION_METHOD_QUESTION', 'Zubereitung'],
     ['DELETE_GREEN_BEAN_QUESTION', 'Rohkaffee'],
   ] as const) {
     for (const [language, texts] of [

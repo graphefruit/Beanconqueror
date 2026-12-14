@@ -73,12 +73,12 @@ describe('confirmAndDelete', () => {
   it('asks a single text with its parameters', async () => {
     await run(
       flow('deleted', {
-        question: [{ key: 'DELETE_MILL_QUESTION_OTHER', params: { count: 3 } }],
+        question: [{ key: 'DELETE_BEAN_QUESTION_OTHER', params: { count: 3 } }],
       }),
     );
 
     expect(uiAlert.showConfirm.calls.allArgs()).toEqual([
-      ['DELETE_MILL_QUESTION_OTHER', 'SURE_QUESTION', true, { count: 3 }],
+      ['DELETE_BEAN_QUESTION_OTHER', 'SURE_QUESTION', true, { count: 3 }],
     ]);
     expect(uiAlert.showConfirmOfTexts.calls.count()).toBe(0);
   });
