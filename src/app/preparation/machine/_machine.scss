@@ -257,16 +257,6 @@
   }
 }
 
-// Head of a sheet (concept .bq-head--sheet): the title at the start beside
-// the close button, 20/700, wrapping instead of cut off.
-ion-toolbar.m-sheet-head ion-title {
-  padding-inline: var(--bq-space-1) var(--bq-space-3);
-  font-size: var(--bq-type-subhead);
-  text-align: start;
-  white-space: normal;
-  overflow-wrap: break-word;
-}
-
 // Symbols of a head are 20 (concept .bq-icon), not Ionic's 24.
 ion-toolbar.bq-head ion-icon[slot='icon-only'] {
   width: calc(var(--bq-space-4) + var(--bq-space-1));

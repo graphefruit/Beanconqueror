@@ -4,31 +4,6 @@ app-lag-card.m-gap,
   margin-top: var(--bq-space-4);
 }
 
-// ✕ stays a touch target wide at any text size (Ionic pads it in rem), so
-// the title has the rest of the head.
-ion-buttons[slot='start'] {
-  flex: none;
-
-  ion-button {
-    --padding-start: 0;
-    --padding-end: 0;
-    width: var(--bq-touch-target);
-  }
-}
-
-// The title beside ✕, wrapping instead of being cut (ion-title would cut it
-// at large text sizes), with the mode as the line below it.
-.m-sheet-title {
-  padding: var(--bq-space-2) var(--bq-space-3) var(--bq-space-2)
-    var(--bq-space-1);
-  font-size: var(--bq-type-subhead);
-  flex: 1;
-  min-width: 0;
-  font-weight: 700;
-  line-height: var(--bq-leading-heading);
-  overflow-wrap: break-word;
-}
-
 // The mode under the title of the sheet, as the line under a page title.
 .mode {
   display: block;

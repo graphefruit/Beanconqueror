@@ -32,10 +32,7 @@ import {
   chosenByPointer,
   radioChosenByKey,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
-import {
-  hideSheetHandle,
-  SheetHeadComponent,
-} from '../../../components/ui/sheet-head/sheet-head.component';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { SEARCH_FROM } from '../../../data/search';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
@@ -298,10 +295,6 @@ export class VesselChooserComponent {
     addIcons({ addOutline, pencilOutline });
     // The chosen row stays at its place, so a long list opens at it.
     afterNextRender(() => {
-      const modal = this.host.nativeElement.closest('ion-modal');
-      if (modal) {
-        hideSheetHandle(modal);
-      }
       this.host.nativeElement
         .querySelector('[data-chosen]')
         ?.scrollIntoView({ block: 'nearest' });

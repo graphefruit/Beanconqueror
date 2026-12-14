@@ -227,7 +227,7 @@ describe('FilterSheetComponent', () => {
         cssClass: ['bq-sheet', 'bq-sheet--tall'],
       }),
     );
-    // Without filters as high as its content (V5 T2).
+    // Without filters as high as its content.
     await FilterSheetComponent.open(
       controller,
       false,

@@ -1,13 +1,7 @@
-<ion-header class="ion-no-border">
-  <ion-toolbar class="sr-sheet-head">
-    <ion-buttons slot="start">
-      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close($event.target)">
-        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-      </ion-button>
-    </ion-buttons>
-    <h1 class="sr-sheet-title">{{ title() }}</h1>
-  </ion-toolbar>
-</ion-header>
+<app-sheet-head
+  [title]="title()"
+  (closed)="close($event)"
+/>
 <ion-content>
   <div class="sr-body">
     <h2 class="bq-section-title" id="sr-stage-mode">{{ 'SANREMO_PROFILE_REGULATES' | translate }}</h2>

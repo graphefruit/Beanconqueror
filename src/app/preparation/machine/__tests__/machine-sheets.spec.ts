@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { IonModalToken } from '@ionic/angular';
@@ -117,10 +117,7 @@ describe('machine sheets', () => {
     it('names program and mode and answers the weight on Save', () => {
       const { fixture, element } = render(stop());
 
-      expect(element.querySelector('[role=heading]')?.textContent).toBe(
-        'Programm 2',
-      );
-      expect(element.querySelector('.m-sheet-title')?.textContent).toContain(
+      expect(element.querySelector('app-sheet-head .mode')?.textContent).toBe(
         'Barista-Modus',
       );
       const plus = [...element.querySelectorAll('app-stepper button')].at(
@@ -270,13 +267,6 @@ describe('machine sheets', () => {
       expect(element.querySelector('.stepper .note')?.textContent).toBe(
         'Gilt nur, solange …',
       );
-    });
-
-    it('closes without an answer', () => {
-      const { element } = render(stop());
-      element.querySelector<HTMLElement>('ion-buttons ion-button').click();
-
-      expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
     });
   });
 
@@ -511,9 +501,6 @@ describe('machine sheets', () => {
         return Promise.resolve(Response.json(answers[url.pathname] ?? {}));
       });
       const { fixture, element } = open();
-      expect(element.querySelector('[role=heading]')?.textContent).toBe(
-        'SANREMO_MACHINE_FIND',
-      );
       for (
         let i = 0;
         i < 200 && !element.querySelector('[name=sanremo-found]');
@@ -527,13 +514,83 @@ describe('machine sheets', () => {
       buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
       expect(dismiss).toHaveBeenCalledWith('http://192.168.1.40', SHEET_DONE);
     });
+  });
 
-    it('closes without an answer', () => {
-      spyOn(window, 'fetch').and.rejectWith(new Error('silent'));
-      const { element } = open();
-      element.querySelector<HTMLElement>('ion-header ion-button').click();
-      expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
-    });
+  describe('sheet heads', () => {
+    const heads: [string, Type<unknown>, Record<string, unknown>, string][] = [
+      [
+        'address',
+        MachineAddressSheetComponent,
+        { preparation: method() },
+        'PREPARATION_MACHINE_ADDRESS',
+      ],
+      [
+        'disconnect',
+        MachineDisconnectSheetComponent,
+        { name: 'Xenia', link: 'wifi' },
+        'PREPARATION_MACHINE_DISCONNECT_TITLE',
+      ],
+      [
+        'search',
+        MachineSearchSheetComponent,
+        { preparation: method() },
+        'SANREMO_MACHINE_FIND',
+      ],
+      [
+        'stop',
+        MachineStopSheetComponent,
+        {
+          title: 'Programm 2',
+          mode: 'Barista-Modus',
+          entry: {
+            mode: 'brew',
+            program: 'P2',
+            weightParam: 'stopAtWeightP2',
+            weight: 40,
+            lag: {
+              key: 'P2',
+              mode: 'brew',
+              param: 'residualLagTimeP2',
+              seconds: 0.85,
+              reset: 0.9,
+              min: 0,
+              learned: false,
+              misses: [],
+              summary: lagState([], true),
+            },
+          },
+          lagTexts: TEXTS,
+          language: 'de',
+        },
+        'Programm 2',
+      ],
+      [
+        'test',
+        MachineTestSheetComponent,
+        { preparation: method(), name: 'Sanremo YOU', reading: 'values' },
+        'PREPARATION_MACHINE_TEST_TITLE',
+      ],
+    ];
+
+    for (const [name, component, inputs, title] of heads) {
+      it(`gives the ${name} sheet its title as heading and closes it on ✕ without an answer`, () => {
+        spyOn(window, 'fetch').and.rejectWith(new Error('silent'));
+        const fixture = TestBed.createComponent(component);
+        for (const [key, value] of Object.entries(inputs)) {
+          fixture.componentRef.setInput(key, value);
+        }
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(element.querySelector('app-sheet-head h1')?.textContent).toBe(
+          title,
+        );
+        element
+          .querySelector<HTMLButtonElement>('app-sheet-head button.close')
+          .click();
+        expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+      });
+    }
   });
 
   it('keeps lagState in step with the sheet texts', () => {

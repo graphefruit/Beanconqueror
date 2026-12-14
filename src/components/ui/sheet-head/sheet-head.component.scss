@@ -1,18 +1,24 @@
 // The head of a sheet (V5 T2): the title 17/600 on the gutter, "✕" in a
-// target of 44 at the end, at most 64 high while the title is one line.
+// target of 44 at the end, both centred in 56 while the title is one line.
 :host {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--bq-space-1);
-  min-height: calc(var(--bq-touch-target) + var(--bq-space-2));
-  padding: var(--bq-space-2) var(--bq-space-1) 0 var(--bq-gutter);
+  min-height: calc(var(--bq-touch-target) + var(--bq-space-3));
+  padding: var(--bq-space-1) var(--bq-space-1) var(--bq-space-1)
+    var(--bq-gutter);
 
   // Icon of the close button, as the entries of a sheet have them.
   --sheet-icon: min(1.5rem, 36px);
   // 17 that grows to 24, so the head stays at most 96 at 200 % (V5 T2) and
   // the answers below it are in view.
   --sheet-title: min(1.0625rem, 24px);
+}
+
+// On a phone the grip lies above the head, not in it.
+:host-context(ion-modal.modal-sheet) {
+  margin-top: var(--bq-space-3);
 }
 
 // The title with a line below it, if one is given, centred beside "✕".
