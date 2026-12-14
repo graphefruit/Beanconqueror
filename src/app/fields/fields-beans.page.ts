@@ -8,7 +8,6 @@ import {
   Injector,
   signal,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 
 import {
   IonBackButton,
@@ -36,22 +35,17 @@ import {
   BeanFieldKey,
   beanFieldPatch,
   beanFieldRows,
-  BeanFieldSetting,
   beanFieldsMatching,
 } from '../../stores/beans/bean-field-rows-rules';
-import { CARD_FIELD_MAX } from '../../stores/core/card-field-rules';
 import { focusControl } from '../settings/group/focus-setting';
 import { SettingsEditor } from '../settings/settings-editor';
 
 /**
- * Fields › Beans: the fields of the bean form or the values of the bean
- * card (route data `setting`), those on first, those off collapsed below
- * with a search (V5 K4, VL-30). The card takes at most six values; once
- * full, the values off are locked and the page says why. Each switch is
- * stored at once; when that fails, the user is told and the stored value
- * shows again. A switched field moves to its new place; the focus moves
- * with it, or to "Never on the card" while that is collapsed or the field
- * is locked there, and the new place is said.
+ * Fields › Beans › In the form: the fields of the bean form, those on
+ * first, those off collapsed below with a search. Each switch is stored at
+ * once; when that fails, the user is told and the stored value shows again.
+ * A switched field moves to its new place; the focus moves with it, or to
+ * "Not in the form" while that is collapsed, and the new place is said.
  */
 @Component({
   selector: 'app-fields-beans-page',
@@ -81,11 +75,9 @@ export class FieldsBeansPage {
   private readonly announcer = inject(Announcer);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly setting = inject(ActivatedRoute).snapshot.data
-    .setting as BeanFieldSetting;
+  private readonly setting = 'bean_manage_parameters';
 
   protected readonly page = BEAN_FIELD_PAGES[this.setting];
-  protected readonly cardMax = CARD_FIELD_MAX;
   protected readonly open = signal(false);
   protected readonly query = signal('');
 
@@ -115,11 +107,8 @@ export class FieldsBeansPage {
     afterNextRender(
       () => {
         const root = this.host.nativeElement;
-        // A value locked by a full card takes no focus.
         const target =
-          (row?.locked
-            ? null
-            : root.querySelector<HTMLElement>(`#bean-field-${key}`)) ??
+          root.querySelector<HTMLElement>(`#bean-field-${key}`) ??
           root.querySelector<HTMLElement>('#bean-fields-off-head');
         if (target) {
           void focusControl(target);

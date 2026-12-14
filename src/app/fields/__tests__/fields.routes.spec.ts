@@ -5,6 +5,7 @@ import { routes as homeRoutes } from '../../home/home.routes';
 import { CARD_VIEWS_LINK } from '../card-views-link';
 import { CardViewsPage } from '../card-views.page';
 import { routes as cardViewRoutes } from '../card-views.routes';
+import { FieldsBeanCardPage } from '../fields-bean-card.page';
 import { FieldsBeansPage } from '../fields-beans.page';
 import { FieldsTemplatePage } from '../fields-template.page';
 import { FieldsPage } from '../fields.page';
@@ -24,13 +25,7 @@ describe('the routes of the fields', () => {
     expect(await page(at(''))).toBe(FieldsPage);
     expect(await page(at('template'))).toBe(FieldsTemplatePage);
     expect(await page(at('beans/form'))).toBe(FieldsBeansPage);
-    expect(at('beans/form')?.data).toEqual({
-      setting: 'bean_manage_parameters',
-    });
-    expect(await page(at('beans/card'))).toBe(FieldsBeansPage);
-    expect(at('beans/card')?.data).toEqual({
-      setting: 'bean_visible_list_view_parameters',
-    });
+    expect(await page(at('beans/card'))).toBe(FieldsBeanCardPage);
   });
 
   it('open in the stack of the profile', async () => {

@@ -1,0 +1,109 @@
+// As the preview of the brew card: the title, the label of the chips, the
+// chips, a note without a bean, then the card on the page gutter as in the
+// list. The card inside is drawn as the bean card draws itself.
+:host {
+  display: block;
+}
+
+.legend {
+  margin: 0;
+  padding: 0 var(--bq-gutter);
+  font-size: var(--bq-type-caption);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.levels {
+  display: block;
+  padding: 0 var(--bq-gutter) var(--bq-space-2);
+}
+
+.sample {
+  margin: 0 var(--bq-gutter) var(--bq-space-3);
+  padding: var(--bq-space-2) var(--bq-space-3);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-mid);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-primary);
+}
+
+.card {
+  display: block;
+  margin: 0 var(--bq-gutter) var(--bq-space-4);
+}
+
+// Example values are no bean: the edge of the card is dashed.
+.sample-card {
+  outline: 1px dashed var(--bq-border-strong);
+  outline-offset: -1px;
+  border-radius: var(--bq-radius-card);
+}
+
+.values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-stack);
+}
+
+// The rest of the bag: four segments on a fixed width, a nearly empty bag
+// in the accent.
+.bar {
+  display: flex;
+  gap: var(--bq-space-1);
+  width: 96px;
+  height: 4px;
+}
+
+.segment {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--bq-control-track);
+  opacity: 0.45;
+
+  &.filled {
+    background: var(--bq-text-secondary);
+    opacity: 1;
+  }
+}
+
+.bar.low .segment.filled {
+  background: var(--bq-text-accent);
+}
+
+// A label over its value, side by side; below each other at large text.
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2) var(--bq-space-4);
+}
+
+.cell {
+  display: flex;
+  flex: 1 1 8em;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.star {
+  flex: none;
+  font-size: 0.875em;
+  color: var(--bq-text-accent);
+}
