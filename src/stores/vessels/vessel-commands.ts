@@ -4,6 +4,7 @@ import { Vessel } from '../../classes/vessel/vessel';
 import { IVessel } from '../../interfaces/vessel/iVessel';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { finishedAs } from '../core/collection-store';
+import { StoreHub } from '../core/store-hub';
 import { brewsWithVesselChanged, nextSortIndex } from './vessel-rules';
 import { VesselStore } from './vessel.store';
 
@@ -16,6 +17,7 @@ import { VesselStore } from './vessel.store';
 export class VesselCommands {
   private readonly vessels = inject(VesselStore);
   private readonly brews = inject(UIBrewStorage);
+  private readonly hub = inject(StoreHub);
 
   /**
    * A new vessel at the end of the own order; the storage gives it its
@@ -76,35 +78,37 @@ export class VesselCommands {
    * `moved` when only archiving failed: the brews are with the target then,
    * and merging again finishes it.
    */
-  public async merge(
+  public merge(
     target: string,
     sources: readonly string[],
   ): Promise<'merged' | 'moved' | 'unchanged'> {
-    const vessels = this.vessels.entries();
-    const from = new Set(sources.filter((uuid) => uuid !== target));
-    if (
-      !vessels.some((v) => v.config.uuid === target && !v.finished) ||
-      from.size === 0 ||
-      [...from].some((uuid) => !vessels.some((v) => v.config.uuid === uuid))
-    ) {
-      return 'unchanged';
-    }
-    const brews = brewsWithVesselChanged(
-      this.brews.getRawEntries(),
-      from,
-      target,
-    );
-    if (!(await this.brews.applyChanges({ updateStored: brews })).saved) {
-      return 'unchanged';
-    }
-    const archived = await this.vessels.replace((entries) =>
-      entries
-        .filter((vessel) => from.has(vessel.config.uuid))
-        .map((vessel) => ({
-          ...(structuredClone(vessel) as IVessel),
-          finished: true,
-        })),
-    );
-    return archived ? 'merged' : 'moved';
+    return this.hub.write(async () => {
+      const vessels = this.vessels.entries();
+      const from = new Set(sources.filter((uuid) => uuid !== target));
+      if (
+        !vessels.some((v) => v.config.uuid === target && !v.finished) ||
+        from.size === 0 ||
+        [...from].some((uuid) => !vessels.some((v) => v.config.uuid === uuid))
+      ) {
+        return 'unchanged';
+      }
+      const brews = brewsWithVesselChanged(
+        this.brews.getRawEntries(),
+        from,
+        target,
+      );
+      if (!(await this.brews.applyChanges({ updateStored: brews })).saved) {
+        return 'unchanged';
+      }
+      const archived = await this.vessels.replace((entries) =>
+        entries
+          .filter((vessel) => from.has(vessel.config.uuid))
+          .map((vessel) => ({
+            ...(structuredClone(vessel) as IVessel),
+            finished: true,
+          })),
+      );
+      return archived ? 'merged' : 'moved';
+    });
   }
 }

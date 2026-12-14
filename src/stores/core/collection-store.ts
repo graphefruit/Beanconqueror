@@ -65,7 +65,7 @@ export class CollectionStore<T extends StoredEntry> {
    * began. None starts while the stores reload: `entries` still holds the
    * data from before.
    */
-  private readonly inTurn: <R>(write: () => Promise<R>) => Promise<R>;
+  protected readonly inTurn: <R>(write: () => Promise<R>) => Promise<R>;
 
   /**
    * In stored order. Empty until the collection has been read; while it is

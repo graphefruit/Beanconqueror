@@ -168,6 +168,25 @@ describe('SettingsStore', () => {
     expect(stored().bean_rating).toBe(10);
     expect(stored().wake_lock).toBeTrue();
   });
+
+  it('saves a change that runs when an import starts before the import', async () => {
+    const hub = TestBed.inject(StoreHub);
+    let imported!: Promise<void>;
+
+    const saved = await store.update((draft) => {
+      draft.wake_lock = true;
+      imported = hub.reload(async () => {
+        db.values.set('SETTINGS', [storedSettings({ bean_rating: 10 })]);
+        await legacy.reinitializeStorage();
+      });
+    });
+    await imported;
+
+    expect(saved).toBeTrue();
+    expect(stored().bean_rating).toBe(10);
+    expect(stored().wake_lock).toBeFalse();
+    expect(store.settings().bean_rating).toBe(10);
+  });
 });
 
 describe('assignInPlace', () => {

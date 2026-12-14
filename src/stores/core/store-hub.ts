@@ -12,6 +12,9 @@ export type StoreLoadState = 'ready' | 'reloading';
 @Service()
 export class StoreHub {
   private readonly reloads = signal(0);
+  /** Reloads that wait for the writes that had started before them. */
+  private settling: (() => void)[] = [];
+  private running = 0;
   private waiting: { source?: object; resume: () => void }[] = [];
   private readonly readAnew = new Set<object>();
 
@@ -19,10 +22,19 @@ export class StoreHub {
     this.reloads() > 0 ? 'reloading' : 'ready',
   );
 
-  /** Runs `work`, which replaces the stored data and reads it anew. */
+  /**
+   * Runs `work`, which replaces the stored data and reads it anew, once the
+   * writes that had started have ended: such a write saves what it read
+   * before, and saved after the import it would put that back over the new
+   * data. Until then no write is held, so a running write that writes
+   * through another one never waits for this reload.
+   */
   public async reload<R>(work: () => Promise<R>): Promise<R> {
     this.reloads.update((reloads) => reloads + 1);
     try {
+      if (this.running > 0) {
+        await new Promise<void>((resume) => this.settling.push(resume));
+      }
       return await work();
     } finally {
       this.reloads.update((reloads) => reloads - 1);
@@ -36,20 +48,32 @@ export class StoreHub {
   }
 
   /**
-   * Resolves once no reload runs. A write that starts from what a store
+   * Runs `write` once no reload runs. A write that starts from what a store
    * showed before the reload would put that back over the new data. For a
-   * `source` read anew in the running reload it resolves then already: what
-   * it holds in memory is the new data, and the reload's own writes to it,
-   * such as the updates of an imported backup, must not wait for the reload.
+   * `source` read anew in the running reload it runs then already: what it
+   * holds in memory is the new data, and the reload's own writes to it, such
+   * as the updates of an imported backup, must not wait for the reload.
    */
-  public idle(source?: object): Promise<void> {
-    return this.reloads() === 0 ||
-      (source !== undefined && this.readAnew.has(source))
-      ? Promise.resolve()
-      : new Promise((resume) => this.waiting.push({ source, resume }));
+  public async write<R>(write: () => Promise<R>, source?: object): Promise<R> {
+    while (!this.writesFreely(source)) {
+      await new Promise<void>((resume) =>
+        this.waiting.push({ source, resume }),
+      );
+    }
+    this.running++;
+    try {
+      return await write();
+    } finally {
+      this.running--;
+      if (this.running === 0) {
+        const settled = this.settling;
+        this.settling = [];
+        settled.forEach((resume) => resume());
+      }
+    }
   }
 
-  /** Tells `idle(source)` that `source` was read anew in the running reload. */
+  /** Tells `write(…, source)` that `source` was read anew in the running reload. */
   public wasReadAnew(source: object): void {
     if (this.reloads() === 0) {
       return;
@@ -59,13 +83,20 @@ export class StoreHub {
     this.waiting = this.waiting.filter((waiter) => waiter.source !== source);
     resumed.forEach(({ resume }) => resume());
   }
+
+  private writesFreely(source?: object): boolean {
+    return (
+      this.reloads() === this.settling.length ||
+      (source !== undefined && this.readAnew.has(source))
+    );
+  }
 }
 
 /**
  * Runs the writes handed to it one after the other, so each one starts from
  * what the one before saved, and none while the stores reload: the data in
  * memory is the one from before the import, and saving it would put it back
- * over the imported data. The reload itself must not wait for such a write.
+ * over the imported data. A write held that way does not hold up the reload.
  */
 export function writesInTurn(
   hub: StoreHub,
@@ -73,7 +104,7 @@ export function writesInTurn(
 ): <R>(write: () => Promise<R>) => Promise<R> {
   let lastWrite: Promise<unknown> = Promise.resolve();
   return (write) => {
-    const result = lastWrite.then(() => hub.idle(source)).then(write);
+    const result = lastWrite.then(() => hub.write(write, source));
     lastWrite = result.catch(() => undefined);
     return result;
   };

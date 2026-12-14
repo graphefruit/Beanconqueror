@@ -90,15 +90,17 @@ export class SanremoProfileCommands {
     state: SanremoSlotRecord['state'],
     at: number,
   ): Promise<boolean> {
-    const ofSlot = this.store
-      .slots()
-      .filter((record) => record.machine === machine && record.slot === slot);
-    const stale = new Set(duplicateSlotRecords(ofSlot));
-    const kept = ofSlot.find((record) => !stale.has(record.config.uuid));
-    return this.store.writeRecord(
-      slotRecord(machine, slot, profile, state, at, kept),
-      [...stale],
-    );
+    return this.store.writeRecord((slots) => {
+      const ofSlot = slots.filter(
+        (record) => record.machine === machine && record.slot === slot,
+      );
+      const stale = new Set(duplicateSlotRecords(ofSlot));
+      const kept = ofSlot.find((record) => !stale.has(record.config.uuid));
+      return {
+        record: slotRecord(machine, slot, profile, state, at, kept),
+        remove: [...stale],
+      };
+    });
   }
 
   private names(): string[] {

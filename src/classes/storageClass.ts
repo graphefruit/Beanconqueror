@@ -229,8 +229,9 @@ export abstract class StorageClass {
    * Writes of one collection run one after the other. Each changes the
    * entries in memory, saves all of them and takes its change back when the
    * save failed; a write in between would be saved or taken back with it.
-   * So a write never waits for another write of its collection. None runs
-   * while an import reloads the stores, until the collection was read anew.
+   * A write must not wait for another write of its own collection, which
+   * starts only after it. None starts while an import reloads the stores,
+   * until the collection was read anew.
    */
   private readonly __storeHub = inject(StoreHub);
   private readonly __inTurn = writesInTurn(this.__storeHub, this);

@@ -167,11 +167,15 @@ describe('SanremoProfileCommands', () => {
     ).toEqual(['a', 'b']);
   });
 
-  it('records a slot the machine reports during an import into the imported profiles', async () => {
-    await start([stored('a'), slot('old')]);
+  it('records a slot the machine reports during an import into the imported records', async () => {
+    await start([stored('a'), slot('old', { slot: 3 })]);
     let finish!: () => void;
     const imported = TestBed.inject(StoreHub).reload(async () => {
-      db.values.set(KEY, [stored('imported')]);
+      db.values.set(KEY, [
+        stored('imported'),
+        slot('newer', { slot: 3, at: 2 }),
+        slot('older', { slot: 3, at: 1 }),
+      ]);
       await new Promise<void>((resolve) => (finish = resolve));
       await TestBed.inject(SanremoProfileStorage).reinitializeStorage();
     });
@@ -190,10 +194,10 @@ describe('SanremoProfileCommands', () => {
     expect(await recorded).toBeTrue();
     expect(entries().map((e) => (e.config as { uuid: string }).uuid)).toEqual([
       'imported',
-      jasmine.any(String),
+      'newer',
     ]);
     expect(entries()[1]).toEqual(
-      jasmine.objectContaining({ kind: 'slot', slot: 3, data: 'NEW' }),
+      jasmine.objectContaining({ kind: 'slot', slot: 3, data: 'NEW', at: 500 }),
     );
   });
 

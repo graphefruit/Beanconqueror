@@ -37,23 +37,84 @@ describe('StoreHub', () => {
     expect(hub.loadState()).toBe('ready');
   });
 
-  it('is idle once every reload has ended, also a failed one', async () => {
+  it('holds writes until every reload has ended, also a failed one', async () => {
     let endFirst!: () => void;
     const first = hub.reload(
       () => new Promise<void>((resolve) => (endFirst = resolve)),
     );
     const second = hub.reload(() => Promise.reject(new Error('failed')));
-    let idle = false;
-    const waited = hub.idle().then(() => (idle = true));
+    let written = false;
+    const write = hub.write(async () => {
+      written = true;
+    });
 
     await expectAsync(second).toBeRejectedWithError('failed');
-    expect(idle).toBeFalse();
+    expect(written).toBeFalse();
 
     endFirst();
     await first;
-    await waited;
-    expect(idle).toBeTrue();
-    await expectAsync(hub.idle()).toBeResolved();
+    await write;
+    expect(written).toBeTrue();
+  });
+
+  it('starts the work once the writes that had started have ended', async () => {
+    let endWrite!: () => void;
+    const order: string[] = [];
+    const write = hub.write(async () => {
+      await new Promise<void>((resolve) => (endWrite = resolve));
+      order.push('write');
+    });
+
+    const reload = hub.reload(async () => {
+      order.push('import');
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(order).toEqual([]);
+
+    endWrite();
+    await write;
+    await reload;
+    expect(order).toEqual(['write', 'import']);
+  });
+
+  it('lets a running write write through another one before the work starts', async () => {
+    const source = {};
+    const order: string[] = [];
+    let reload!: Promise<void>;
+
+    await hub.write(async () => {
+      reload = hub.reload(async () => {
+        order.push('import');
+      });
+      await hub.write(async () => order.push('inner'));
+      await hub.write(async () => order.push('stored'), source);
+    });
+    await reload;
+
+    expect(order).toEqual(['inner', 'stored', 'import']);
+  });
+
+  it('holds a collection read anew in one reload again in the next', async () => {
+    const source = {};
+    await hub.reload(async () => {
+      hub.wasReadAnew(source);
+    });
+    let endReload!: () => void;
+    const reload = hub.reload(
+      () => new Promise<void>((resolve) => (endReload = resolve)),
+    );
+    let written = false;
+
+    const write = hub.write(async () => {
+      written = true;
+    }, source);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(written).toBeFalse();
+
+    endReload();
+    await reload;
+    await write;
+    expect(written).toBeTrue();
   });
 
   it('stays reloading until reloads started together have all ended', async () => {

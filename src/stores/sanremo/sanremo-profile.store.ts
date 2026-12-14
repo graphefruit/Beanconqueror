@@ -48,23 +48,34 @@ export class SanremoProfileStore extends CollectionStore<SanremoStoredEntry> {
   }
 
   /** Adds the entry again under its uuid, e.g. after Undo. */
-  public async restore(entry: SanremoStoredEntry): Promise<boolean> {
-    const { saved } = await this.storage.addAndConfirm(entry, {
-      uuid: entry.config.uuid,
-      unix_timestamp: entry.config.unix_timestamp,
+  public restore(entry: SanremoStoredEntry): Promise<boolean> {
+    return this.inTurn(async () => {
+      const { saved } = await this.storage.addAndConfirm(entry, {
+        uuid: entry.config.uuid,
+        unix_timestamp: entry.config.unix_timestamp,
+      });
+      return saved;
     });
-    return saved;
   }
 
-  /** One save: the record added or put in place of its uuid, and `remove` taken out. */
-  public async writeRecord(
-    record: SanremoSlotRecord,
-    remove: readonly string[],
+  /**
+   * One save: the record `build` returns added or put in place of its uuid,
+   * and `remove` taken out. `build` gets the slot records as they are when
+   * the writes before, and a reload of the stores, have ended.
+   */
+  public writeRecord(
+    build: (slots: readonly DeepReadonly<SanremoSlotRecord>[]) => {
+      record: SanremoSlotRecord;
+      remove: readonly string[];
+    },
   ): Promise<boolean> {
-    const { saved } = await this.storage.applyChanges({
-      ...(record.config.uuid ? { update: [record] } : { add: [record] }),
-      remove,
+    return this.inTurn(async () => {
+      const { record, remove } = build(this.slots());
+      const { saved } = await this.storage.applyChanges({
+        ...(record.config.uuid ? { update: [record] } : { add: [record] }),
+        remove,
+      });
+      return saved;
     });
-    return saved;
   }
 }
