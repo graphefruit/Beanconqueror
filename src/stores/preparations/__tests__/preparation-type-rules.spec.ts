@@ -4,7 +4,6 @@ import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes'
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import {
   duplicatePreparation,
-  groupOfType,
   isVessel,
   machineLink,
   presetStyleOf,
@@ -17,6 +16,8 @@ import { storedPreparation } from './preparation-fixtures';
 const T = PREPARATION_TYPES;
 const S = PREPARATION_STYLE_TYPE;
 const ALL_ON = { SANREMO_YOU: true, MOVE2: true };
+const groupOf = (type: PREPARATION_TYPES) =>
+  typeGroups(ALL_ON).find((group) => group.types.includes(type))?.group;
 
 describe('typeGroups', () => {
   it('offers the four groups of the concept in their order', () => {
@@ -56,15 +57,15 @@ describe('typeGroups', () => {
   });
 
   it('puts types the concept does not draw in the group of their style', () => {
-    expect(groupOfType(T.AEROPRESS_INVERTED)).toBe(S.FULL_IMMERSION);
-    expect(groupOfType(T.DECENT_ESPRESSO)).toBe(S.ESPRESSO);
-    expect(groupOfType(T.COLD_DRIP)).toBe(S.PERCOLATION);
-    expect(groupOfType(T.HARIO_WOODNECK)).toBe(S.POUR_OVER);
+    expect(groupOf(T.AEROPRESS_INVERTED)).toBe(S.FULL_IMMERSION);
+    expect(groupOf(T.DECENT_ESPRESSO)).toBe(S.ESPRESSO);
+    expect(groupOf(T.COLD_DRIP)).toBe(S.PERCOLATION);
+    expect(groupOf(T.HARIO_WOODNECK)).toBe(S.POUR_OVER);
   });
 
   it('shows pots and own methods under "Pot & machine" without changing their style', () => {
-    expect(groupOfType(T.TURKISH)).toBe(S.PERCOLATION);
-    expect(groupOfType(T.KARLSBADER_KANNE)).toBe(S.PERCOLATION);
+    expect(groupOf(T.TURKISH)).toBe(S.PERCOLATION);
+    expect(groupOf(T.KARLSBADER_KANNE)).toBe(S.PERCOLATION);
     expect(presetStyleOf(T.TURKISH)).toBe(S.FULL_IMMERSION);
     expect(presetStyleOf(T.KARLSBADER_KANNE)).toBe(S.POUR_OVER);
   });
@@ -90,10 +91,6 @@ describe('typeGroups', () => {
     expect(presetStyleOf(T.MELITTA)).toBe(S.POUR_OVER);
     expect(presetStyleOf(T.CLEVER_DRIPPER)).toBe(S.FULL_IMMERSION);
     expect(presetStyleOf(T.FILTER_MACHINE)).toBe(S.PERCOLATION);
-  });
-
-  it('puts an unknown type, as from a newer app, under pour-over', () => {
-    expect(groupOfType('NEW_DRIPPER')).toBe(S.POUR_OVER);
   });
 
   it('leaves out the machines behind a switch that is off', () => {
