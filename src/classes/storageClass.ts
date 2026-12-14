@@ -230,9 +230,10 @@ export abstract class StorageClass {
    * entries in memory, saves all of them and takes its change back when the
    * save failed; a write in between would be saved or taken back with it.
    * So a write never waits for another write of its collection. None runs
-   * while an import reloads the stores.
+   * while an import reloads the stores, until the collection was read anew.
    */
-  private readonly __inTurn = writesInTurn(inject(StoreHub));
+  private readonly __storeHub = inject(StoreHub);
+  private readonly __inTurn = writesInTurn(this.__storeHub, this);
 
   public async initializeStorage() {
     await this.__initializeStorage();
@@ -271,6 +272,9 @@ export abstract class StorageClass {
     this.isInitialized = -1;
     try {
       await this.__initializeStorage();
+      if (this.isRead()) {
+        this.__storeHub.wasReadAnew(this);
+      }
     } finally {
       // Also when the entries could not be read: the ones read before are
       // gone, so the typed storages have to drop their cached objects.

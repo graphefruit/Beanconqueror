@@ -12,7 +12,8 @@ export type StoreLoadState = 'ready' | 'reloading';
 @Service()
 export class StoreHub {
   private readonly reloads = signal(0);
-  private waiting: (() => void)[] = [];
+  private waiting: { source?: object; resume: () => void }[] = [];
+  private readonly readAnew = new Set<object>();
 
   public readonly loadState: Signal<StoreLoadState> = computed(() =>
     this.reloads() > 0 ? 'reloading' : 'ready',
@@ -26,21 +27,37 @@ export class StoreHub {
     } finally {
       this.reloads.update((reloads) => reloads - 1);
       if (this.reloads() === 0) {
+        this.readAnew.clear();
         const waiting = this.waiting;
         this.waiting = [];
-        waiting.forEach((resume) => resume());
+        waiting.forEach(({ resume }) => resume());
       }
     }
   }
 
   /**
    * Resolves once no reload runs. A write that starts from what a store
-   * showed before the reload would put that back over the new data.
+   * showed before the reload would put that back over the new data. For a
+   * `source` read anew in the running reload it resolves then already: what
+   * it holds in memory is the new data, and the reload's own writes to it,
+   * such as the updates of an imported backup, must not wait for the reload.
    */
-  public idle(): Promise<void> {
-    return this.reloads() === 0
+  public idle(source?: object): Promise<void> {
+    return this.reloads() === 0 ||
+      (source !== undefined && this.readAnew.has(source))
       ? Promise.resolve()
-      : new Promise((resume) => this.waiting.push(resume));
+      : new Promise((resume) => this.waiting.push({ source, resume }));
+  }
+
+  /** Tells `idle(source)` that `source` was read anew in the running reload. */
+  public wasReadAnew(source: object): void {
+    if (this.reloads() === 0) {
+      return;
+    }
+    this.readAnew.add(source);
+    const resumed = this.waiting.filter((waiter) => waiter.source === source);
+    this.waiting = this.waiting.filter((waiter) => waiter.source !== source);
+    resumed.forEach(({ resume }) => resume());
   }
 }
 
@@ -52,10 +69,11 @@ export class StoreHub {
  */
 export function writesInTurn(
   hub: StoreHub,
+  source?: object,
 ): <R>(write: () => Promise<R>) => Promise<R> {
   let lastWrite: Promise<unknown> = Promise.resolve();
   return (write) => {
-    const result = lastWrite.then(() => hub.idle()).then(write);
+    const result = lastWrite.then(() => hub.idle(source)).then(write);
     lastWrite = result.catch(() => undefined);
     return result;
   };
