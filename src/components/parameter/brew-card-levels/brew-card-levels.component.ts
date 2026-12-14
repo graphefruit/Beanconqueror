@@ -164,7 +164,8 @@ export class BrewCardLevelsComponent {
   private async write(make: CardLevelMake<CardParam>): Promise<boolean> {
     const espresso = this.espresso();
     const writing = this.editor.changeCardView(this.data(), (sets) => {
-      const change = make(brewCardSource(sets, espresso));
+      // A copy: a method changes its sets in place, and "Undo" keeps the source.
+      const change = make(brewCardSource(jsonCopy(sets), espresso));
       return change ? brewCardPatch(change) : undefined;
     });
     this.changes.update((changes) => changes + 1);

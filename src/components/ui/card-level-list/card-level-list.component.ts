@@ -33,12 +33,6 @@ import { PluralKeyPipe } from '../../../pipes/plural-key';
 
 export type { CardLevelMove, CardLevelName };
 
-/** The title of each group. */
-export const CARD_GROUP_TITLES = CARD_GROUP_NAMES;
-
-/** Where a value of each group shows, as its sheet offers it. */
-export const CARD_GROUP_CHOICES = CARD_GROUP_CHOICE_NAMES;
-
 /** Said below the title of a view: what it shows besides its own values. */
 const GROUP_NOTES: Readonly<Partial<Record<CardGroup, string>>> = {
   standard: 'CARD_LEVEL_STANDARD_NOTE',
@@ -210,8 +204,8 @@ export class CardLevelListComponent<K extends string> {
         group: section.group,
         level,
         headId: `${this.idPrefix()}${section.group}`,
-        title: CARD_GROUP_TITLES[section.group],
-        choice: CARD_GROUP_CHOICES[section.group],
+        title: CARD_GROUP_NAMES[section.group],
+        choice: CARD_GROUP_CHOICE_NAMES[section.group],
         ...this.counted(section),
         note:
           section.group === 'compact'
@@ -223,7 +217,7 @@ export class CardLevelListComponent<K extends string> {
             : undefined,
         below:
           level && section.rows.some((row) => row.inForm)
-            ? CARD_GROUP_TITLES[cardLevelBelow(level)]
+            ? CARD_GROUP_NAMES[cardLevelBelow(level)]
             : undefined,
         rows: section.rows.map((row) => ({
           key: row.key,

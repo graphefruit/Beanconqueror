@@ -15,7 +15,7 @@ import {
   CHOSEN_ROLE,
   LINK_ROLE,
 } from '../../ui/choice-sheet/choice-sheet.component';
-import { CardLevelSheet, injectCardLevelSheet } from '../card-level-sheet';
+import { CardViewSheet, injectCardViewSheet } from '../card-view-sheet';
 
 const KEY = 'CARD_LEVEL_BREWS';
 
@@ -25,16 +25,16 @@ const NAMES: Readonly<Record<CardLevel, readonly string[]>> = {
   detailed: ['Bewertung', 'Dosis', 'Menge', 'Zeit', 'TDS'],
 };
 
-describe('injectCardLevelSheet', () => {
+describe('injectCardViewSheet', () => {
   let answer: { data?: unknown; role?: string };
   let create: jasmine.Spy;
   let announce: jasmine.Spy;
   let navigate: jasmine.Spy;
   let button: HTMLButtonElement;
 
-  function sheet(): CardLevelSheet {
+  function sheet(): CardViewSheet {
     return TestBed.runInInjectionContext(() =>
-      injectCardLevelSheet('BREWS', {
+      injectCardViewSheet('BREWS', {
         link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BREWS' },
         url: '/home/profile/fields/template',
       }),
@@ -42,7 +42,7 @@ describe('injectCardLevelSheet', () => {
   }
 
   /** Opens the sheet from the icon inside the button, as a tap does. */
-  function open(view: CardLevelSheet): Promise<void> {
+  function open(view: CardViewSheet): Promise<void> {
     const icon = document.createElement('span');
     button.append(icon);
     const event = new Event('click');

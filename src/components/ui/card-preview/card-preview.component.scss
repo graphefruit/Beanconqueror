@@ -29,14 +29,9 @@
   color: var(--bq-text-primary);
 }
 
+// The card keeps its own margins as in the list; the dashed edge of example
+// values goes on the card itself (.bq-sample-card).
 .card {
   display: block;
-  margin: 0 var(--bq-gutter) var(--bq-space-4);
-}
-
-// Example values are no brew: the edge of the card is dashed.
-.sample-card {
-  outline: 1px dashed var(--bq-border-strong);
-  outline-offset: -1px;
-  border-radius: var(--bq-radius-card);
+  margin-block-end: var(--bq-space-4);
 }

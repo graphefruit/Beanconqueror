@@ -228,7 +228,7 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     // What the title stands for ("Own fields"): quiet below it.
     ion-title .subtitle {
-      font-size: var(--bq-type-caption);
+      font-size: var(--bq-type-head-subtitle);
       font-weight: 400;
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
@@ -369,6 +369,13 @@ $bq-page: ':where(.bq-page):is(html *)';
     .bq-card-values {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+  }
+
+  // A card of example values in a preview: no entry, so its edge is dashed.
+  .bq-sample-card {
+    outline: 1px dashed var(--bq-border-strong);
+    outline-offset: -1px;
+    border-radius: var(--bq-radius-card);
   }
 
   .bq-card-value {

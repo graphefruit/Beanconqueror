@@ -68,6 +68,52 @@ export interface CardLevelActions<K extends string> {
   lower(level: CardLevel): Promise<void>;
 }
 
+type Store<K extends string> = (make: CardLevelMake<K>) => Promise<boolean>;
+
+/**
+ * "All one level down" of `level`, with its toast and "Undo"; the values it
+ * moves are read when the change is written, after the ones before it.
+ */
+function lowerLevel<K extends string>(
+  host: CardLevelHost<K>,
+  store: Store<K>,
+): (level: CardLevel) => Promise<void> {
+  const uiToast = inject(UIToast);
+  const destroyRef = inject(DestroyRef);
+  const t = appText();
+  const language = appLanguage();
+  return async (level) => {
+    let before: CardLevelSource<K> | undefined;
+    let lowered: K[] = [];
+    const ownToast = host.takesOwnFields?.() ?? false;
+    host.focusHead(level);
+    const stored = await store((source) => {
+      before = source;
+      lowered = cardLevelLowered(source, level);
+      return cardLevelDown(source, level);
+    });
+    const was = before;
+    if (!stored || ownToast || !was) {
+      return;
+    }
+    const undo = await uiToast.showUndoToast(
+      pluralKey('CARD_LEVEL_MOVED', lowered.length, language()),
+      {
+        count: String(lowered.length),
+        level: t(CARD_GROUP_NAMES[cardLevelBelow(level)]),
+      },
+      { until: destroyRef },
+    );
+    if (
+      undo &&
+      (await store((source) => cardLevelsBack(source, was, lowered)))
+    ) {
+      uiToast.announceUndone();
+      host.focusHead(level);
+    }
+  };
+}
+
 /**
  * The actions of the editor of the views of a card. The changes are stored
  * one after the other, each worked out from the views stored by then.
@@ -76,16 +122,14 @@ export interface CardLevelActions<K extends string> {
 export function cardLevelActions<K extends string>(
   host: CardLevelHost<K>,
 ): CardLevelActions<K> {
-  const uiToast = inject(UIToast);
   const announcer = inject(Announcer);
-  const destroyRef = inject(DestroyRef);
   const t = appText();
-  const language = appLanguage();
   let writing: Promise<unknown> = Promise.resolve();
 
-  const store = (make: CardLevelMake<K>): Promise<boolean> => {
-    const written = writing.then(() => host.write(make));
-    writing = written.catch(() => false);
+  // A write that throws counts as not stored; its message comes from the host.
+  const store: Store<K> = (make) => {
+    const written = writing.then(() => host.write(make)).catch(() => false);
+    writing = written;
     return written;
   };
 
@@ -109,30 +153,6 @@ export function cardLevelActions<K extends string>(
     },
     move,
     drag: ({ key, by }) => void move(key, by),
-    lower: async (level) => {
-      const before = host.source();
-      const lowered = cardLevelLowered(before, level);
-      const ownToast = host.takesOwnFields?.() ?? false;
-      host.focusHead(level);
-      const stored = await store((source) => cardLevelDown(source, level));
-      if (!stored || ownToast) {
-        return;
-      }
-      const undo = await uiToast.showUndoToast(
-        pluralKey('CARD_LEVEL_MOVED', lowered.length, language()),
-        {
-          count: String(lowered.length),
-          level: t(CARD_GROUP_NAMES[cardLevelBelow(level)]),
-        },
-        { until: destroyRef },
-      );
-      if (
-        undo &&
-        (await store((source) => cardLevelsBack(source, before, lowered)))
-      ) {
-        uiToast.announceUndone();
-        host.focusHead(level);
-      }
-    },
+    lower: lowerLevel(host, store),
   };
 }

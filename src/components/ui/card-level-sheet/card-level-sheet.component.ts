@@ -20,15 +20,13 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import {
+  CARD_GROUP_CHOICE_NAMES,
+  CARD_GROUP_NAMES,
   CardGroup,
   CardLevelSection,
 } from '../../../interfaces/parameter/iCardLevel';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
-import {
-  CARD_GROUP_CHOICES,
-  CARD_GROUP_TITLES,
-  CardLevelName,
-} from '../card-level-list/card-level-list.component';
+import { CardLevelName } from '../card-level-list/card-level-list.component';
 import {
   chosenByPointer,
   radioChosenByKey,
@@ -191,8 +189,8 @@ export class CardLevelSheetComponent<K extends string> {
     const sections = this.host().sections();
     return sections.map((section) => ({
       group: section.group,
-      label: CARD_GROUP_CHOICES[section.group],
-      view: CARD_GROUP_TITLES[section.group],
+      label: CARD_GROUP_CHOICE_NAMES[section.group],
+      view: CARD_GROUP_NAMES[section.group],
       also: ALSO[section.group],
       count: section.count,
       max: section.max,

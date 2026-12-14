@@ -22,9 +22,9 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Brew } from '../../classes/brew/brew';
 import { storedOrReported } from '../../classes/storedOrReported';
 import {
-  CardLevelSheet,
-  injectCardLevelSheet,
-} from '../../components/card-level-sheet/card-level-sheet';
+  CardViewSheet,
+  injectCardViewSheet,
+} from '../../components/card-view-sheet/card-view-sheet';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
@@ -110,9 +110,6 @@ import { BrewMenu } from './brew-menu';
 
 type Row = ListRow<BrewListRow>;
 type BrewState = (typeof BREW_STATES)[number];
-
-/** Where "Edit views" leads: the page of the views of the brew card. */
-export const BREW_VIEWS_URL = CARD_VIEWS_LINK;
 
 /** The height of a closed card in each view, before it is measured. */
 const BREW_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
@@ -253,9 +250,9 @@ export class BrewPage {
   public readonly rowKey = (row: Row): string => row.key;
   public readonly shownWith = brewCardsShownWith();
   /** The view of the cards, chosen in the sheet "View". */
-  public readonly cardLevel: CardLevelSheet = injectCardLevelSheet('BREWS', {
+  public readonly cardLevel: CardViewSheet = injectCardViewSheet('BREWS', {
     link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BREWS' },
-    url: BREW_VIEWS_URL,
+    url: CARD_VIEWS_LINK,
   });
   /** The height of a card before it is measured, by the view. */
   public readonly estimate = computed(

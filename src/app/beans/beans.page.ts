@@ -30,9 +30,9 @@ import { errorSummary } from '../../classes/log/logSummary';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { AiImportPhotoGalleryComponent } from '../../components/ai-import-photo-gallery/ai-import-photo-gallery.component';
 import {
-  CardLevelSheet,
-  injectCardLevelSheet,
-} from '../../components/card-level-sheet/card-level-sheet';
+  CardViewSheet,
+  injectCardViewSheet,
+} from '../../components/card-view-sheet/card-view-sheet';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import {
@@ -201,7 +201,7 @@ export class BeansPage {
   private readonly content = viewChild(IonContent);
   public readonly rowKey = (row: Row): string => row.key;
   /** The view of the cards, chosen in the sheet "View". */
-  public readonly cardLevel: CardLevelSheet = injectCardLevelSheet('BEANS', {
+  public readonly cardLevel: CardViewSheet = injectCardViewSheet('BEANS', {
     link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BEANS' },
     url: BEAN_CARD_VIEWS_LINK,
   });

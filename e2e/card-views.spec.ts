@@ -152,7 +152,8 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
   await expect(follows).toBeHidden();
   await toastButton(page, OWN_FIELDS, 'Undo').click();
   await expect(standard).toBeChecked();
-  await title.focus();
+  // Escape reaches the sheet once the toast is gone.
+  await expect(toast(page, OWN_FIELDS)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(title).toBeHidden();
   await expect(row(page, 'Standard', 'Brew time')).toBeVisible();
@@ -165,7 +166,7 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await toastButton(page, OWN_FIELDS, 'Close').click();
-  await title.focus();
+  await expect(toast(page, OWN_FIELDS)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(title).toBeHidden();
   await expect(row(page, 'Detailed', 'Brew time')).toBeVisible();

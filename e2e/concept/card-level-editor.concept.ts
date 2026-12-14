@@ -243,6 +243,13 @@ test('views of the brew card against the concept frames', async ({
   if (!testInfo.project.name.startsWith('tablet')) {
     await tab(page, 'Vorschau');
     await check(page, testInfo, 'vorschau');
+    // As the frame: the card on the page gutter of 16, once, as in the list.
+    const box = await page
+      .locator('ion-modal app-brew-card-preview app-list-row')
+      .boundingBox();
+    const width = page.viewportSize()!.width;
+    expect(box?.x).toBeCloseTo(16, 0);
+    expect(box?.width).toBeCloseTo(width - 32, 0);
     await tab(page, 'Felder');
   }
   await scrollTo(page, /^Nicht auf der Karte,/);
