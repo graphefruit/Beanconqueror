@@ -1,7 +1,14 @@
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
+import { ICardView } from '../../interfaces/parameter/iCardView';
 import { cardFieldCount, cardSwitch } from '../core/card-field-rules';
+import {
+  CardLevelChange,
+  CardLevelSource,
+  changedPart,
+} from '../core/card-level-rules';
 import { nameMatches } from '../core/name-match';
+import { DeepReadonly } from '../core/read-only';
 import { SettingsPatch } from '../settings/settings-rules';
 
 export type BeanFieldKey = keyof IBeanParameter;
@@ -135,6 +142,20 @@ const VARIETY_KEYS: readonly BeanFieldKey[] = BEAN_VARIETY_FIELDS.map(
 );
 
 /**
+ * Whether the bean form of `set` shows `key`: always the fields it needs, a
+ * value of the variety only with the variety.
+ */
+export function beanFieldInForm(
+  set: Readonly<IBeanParameter>,
+  key: BeanFieldKey,
+): boolean {
+  if (VARIETY_KEYS.includes(key) && set.bean_information !== true) {
+    return false;
+  }
+  return ALWAYS.includes(key) || set[key] === true;
+}
+
+/**
  * The values a bean card can show, in the order of the card: roaster and
  * country below the name, the bar of the rest, rating and age, then the
  * others. Name, photo and traits are always on it; notes, photos and
@@ -201,7 +222,7 @@ function formRows(set: IBeanParameter): BeanFieldRow[] {
       key,
       label,
       hint: `${label}_TOOLTIP`,
-      on: always || set[key] === true,
+      on: beanFieldInForm(set, key),
       always,
       locked: false,
     };
@@ -273,5 +294,60 @@ export function beanFieldPatch(
         ? { bean_information: varietyOn }
         : {}),
     },
+  };
+}
+
+/** The settings the views of the bean card are read from. */
+export type BeanCardSettings = DeepReadonly<{
+  bean_visible_list_view_parameters: IBeanParameter;
+  bean_manage_parameters: IBeanParameter;
+  bean_card_view?: ICardView;
+}>;
+
+/**
+ * What the views of the bean card are worked out from: the card switches
+ * are standard; detailed shows as delivered what the form records. The card
+ * shows a chosen value also where its field is out of the form.
+ */
+export function beanCardSource(
+  settings: Pick<BeanCardSettings, 'bean_visible_list_view_parameters'> &
+    Partial<BeanCardSettings>,
+): CardLevelSource<BeanCardKey> {
+  const visible = settings.bean_visible_list_view_parameters;
+  const form = settings.bean_manage_parameters;
+  return {
+    keys: BEAN_CARD_KEYS,
+    placed: BEAN_CARD_PLACED,
+    standard: (key) => visible[key] === true,
+    view: settings.bean_card_view,
+    compactDefault: 'roastingDate',
+    detailedDefault: (key) => form !== undefined && beanFieldInForm(form, key),
+    inForm: () => true,
+  };
+}
+
+/**
+ * `change` as settings: a value of the variety goes on the card with the
+ * variety, as switching it does (`beanFieldPatch`).
+ */
+export function beanCardPatch(
+  change: CardLevelChange<BeanCardKey>,
+  set: IBeanParameter,
+): SettingsPatch {
+  const next = { ...set };
+  const switches: Partial<IBeanParameter> = {};
+  for (const [key, on] of Object.entries(change.standard)) {
+    const patch = beanFieldPatch(
+      'bean_visible_list_view_parameters',
+      key as BeanCardKey,
+      on === true,
+      next,
+    ).bean_visible_list_view_parameters;
+    Object.assign(switches, patch);
+    Object.assign(next, patch);
+  }
+  return {
+    ...changedPart('bean_visible_list_view_parameters', switches),
+    ...changedPart('bean_card_view', change.view),
   };
 }

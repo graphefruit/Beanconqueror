@@ -6,6 +6,7 @@ import {
   bagFrozenDate,
   beanCardKeys,
   beanCardValue,
+  beanLevelKeys,
   beanRemaining,
   beanSubline,
   beanTraits,
@@ -218,6 +219,52 @@ describe('bean-card-rules', () => {
         'rating',
         'roastingDate',
         'beanMix',
+        'cost',
+      ]);
+    });
+
+    it('shows the age in compact, open the rest of standard and then detailed', () => {
+      const settings = {
+        bean_visible_list_view_parameters: chosen([
+          'roaster',
+          'rating',
+          'roastingDate',
+          'cost',
+        ]),
+        bean_manage_parameters: chosen(['aromatics']),
+      };
+      expect(beanLevelKeys(settings, filled(), 'compact')).toEqual({
+        short: ['roastingDate'],
+        more: ['roaster', 'rating', 'cost'],
+      });
+      // Weight and roaster are always in the form.
+      expect(beanLevelKeys(settings, filled(), 'standard')).toEqual({
+        short: ['roaster', 'rating', 'roastingDate', 'cost'],
+        more: ['weight', 'aromatics'],
+      });
+      expect(beanLevelKeys(settings, filled(), 'detailed').short).toEqual([
+        'roaster',
+        'weight',
+        'rating',
+        'roastingDate',
+        'cost',
+        'aromatics',
+      ]);
+    });
+
+    it('keeps the fixed places first in an own order of the others', () => {
+      const settings = {
+        bean_visible_list_view_parameters: chosen([
+          'cost',
+          'aromatics',
+          'rating',
+        ]),
+        bean_manage_parameters: chosen([]),
+        bean_card_view: { order: ['aromatics', 'rating'] },
+      };
+      expect(beanLevelKeys(settings, filled(), 'standard').short).toEqual([
+        'rating',
+        'aromatics',
         'cost',
       ]);
     });

@@ -1,5 +1,7 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParameter';
+import { ICardView } from '../../interfaces/parameter/iCardView';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { UIHelper } from '../../services/uiHelper';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
@@ -31,6 +33,8 @@ export class Preparation implements IPreparation {
   public manage_parameters: ManageBrewParameter;
   public default_last_coffee_parameters: DefaultBrewParameter;
   public visible_list_view_parameters: ListViewBrewParameter;
+  /** Only stored once the views of the card were changed. */
+  declare public card_view?: ICardView<keyof IListViewBrewParameter>;
   public repeat_coffee_parameters: RepeatBrewParameter;
   public brew_order: OrderBrewParameter;
   public tools: Array<PreparationTool>;

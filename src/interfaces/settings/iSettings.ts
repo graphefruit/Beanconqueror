@@ -23,6 +23,7 @@ import {
   IBrewParameter,
   IListViewBrewParameter,
 } from '../parameter/iBrewParameter';
+import { ICardView } from '../parameter/iCardView';
 import { IOrderBrewParameter } from '../parameter/iOrderBrewParameter';
 import { IPreparationPageSort } from '../preparation/iPreparationPageSort';
 import { IGraphColors } from './iGraphColors';
@@ -65,10 +66,14 @@ export interface ISettings {
   default_last_coffee_parameters: IBrewParameter;
   repeat_coffee_parameters: IBrewParameter;
   visible_list_view_parameters: IListViewBrewParameter;
+  /** The views of the brew card of the template; missing as delivered. */
+  card_view?: ICardView<keyof IListViewBrewParameter>;
   brew_order: IOrderBrewParameter;
 
   bean_manage_parameters: IBeanParameter;
   bean_visible_list_view_parameters: IBeanParameter;
+  /** The views of the bean card; missing as delivered. */
+  bean_card_view?: ICardView<keyof IBeanParameter>;
   matomo_analytics: boolean;
   matomo_analytics_id: string;
   matomo_analytics_last_question: number;

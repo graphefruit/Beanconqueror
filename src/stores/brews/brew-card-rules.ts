@@ -1,9 +1,22 @@
 import moment from 'moment';
 
 import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParameter';
-import { CARD_FIELD_MAX } from '../core/card-field-rules';
+import { ICardView } from '../../interfaces/parameter/iCardView';
+import {
+  CardLevel,
+  CardLevelChange,
+  cardLevelKeys,
+  CardLevelSource,
+  cardOrder,
+  changedPart,
+} from '../core/card-level-rules';
+import { DeepReadonly } from '../core/read-only';
 import { BrewOrderField } from './brew-field-order-rules';
-import { brewFieldInForm, BrewFieldSets } from './brew-field-summary-rules';
+import {
+  brewFieldInForm,
+  BrewFieldSets,
+  switchedOn,
+} from './brew-field-summary-rules';
 
 /**
  * The values of a brew card (V5 T1), as pure functions: the values the user
@@ -40,9 +53,6 @@ export type BrewCardField =
   | 'brew_temperature_time';
 
 export type CardParam = keyof IListViewBrewParameter;
-
-/** Open: at most four more chosen values, then the note and the graph. */
-const MORE = 4;
 
 /**
  * The values in the order of the card (V5 T1: "Kiambu AA", rating, dose,
@@ -112,9 +122,20 @@ function paramOf(
  * water amount of its own to show.
  */
 export function brewCardParams(espresso: boolean): CardParam[] {
+  return allParams(espresso).filter(
+    (param) => !(espresso && param === 'brew_quantity'),
+  );
+}
+
+/**
+ * Every switch of a value in the order of the card of the style. The views
+ * of the template serve espresso and filter alike, so both know the same
+ * switches: what one writes, the other reads unchanged.
+ */
+function allParams(espresso: boolean): CardParam[] {
   return CARD_ORDER.flatMap((field) => {
     const param = paramOf(field, espresso);
-    return param && !(espresso && param === 'brew_quantity') ? [param] : [];
+    return param ? [param] : [];
   });
 }
 
@@ -145,13 +166,168 @@ function formFields(
   }
 }
 
+/** The value of the card each switch shows, of a filter brew and of an espresso. */
+const FIELD_OF = [false, true].map(
+  (espresso) =>
+    new Map(
+      CARD_ORDER.flatMap((field) => {
+        const param = paramOf(field, espresso);
+        return param ? [[param, field] as const] : [];
+      }),
+    ),
+);
+
+function fieldOf(
+  param: CardParam,
+  espresso: boolean,
+): BrewCardField | undefined {
+  return FIELD_OF[espresso ? 1 : 0].get(param);
+}
+
+function fieldsOf(
+  params: readonly CardParam[],
+  espresso: boolean,
+): BrewCardField[] {
+  return params.flatMap((param) => {
+    const field = fieldOf(param, espresso);
+    return field ? [field] : [];
+  });
+}
+
+function inForm(
+  field: BrewCardField,
+  sets: Pick<BrewFieldSets, 'manage_parameters'>,
+  espresso: boolean,
+): boolean {
+  return formFields(field, espresso).every((key) =>
+    brewFieldInForm(sets, key, espresso),
+  );
+}
+
+/** The sets the views of a brew card are read from: of the method or of the template. */
+export interface BrewCardSets {
+  readonly manage_parameters: object;
+  readonly visible_list_view_parameters: object | undefined;
+  readonly card_view?: DeepReadonly<ICardView>;
+}
+
+function brewSource(
+  visible: (param: CardParam) => boolean,
+  view: DeepReadonly<ICardView> | undefined,
+  sets: Pick<BrewFieldSets, 'manage_parameters'>,
+  espresso: boolean,
+): CardLevelSource<CardParam> {
+  return {
+    keys: allParams(espresso),
+    placed: [],
+    standard: visible,
+    view,
+    compactDefault: 'rating',
+    // The form decides what detailed shows; out of it nothing is shown.
+    detailedDefault: () => true,
+    inForm: (param) => {
+      const field = fieldOf(param, espresso);
+      return field !== undefined && inForm(field, sets, espresso);
+    },
+  };
+}
+
 /**
- * The values of a brew: those the user chose for the card (`visible`, of the
- * method or of the settings, at most `CARD_FIELD_MAX`) whose fields are in the
- * form (`sets`) and that have a value (`has`). The first six are on the closed
- * card, the next four on the open one, for choices stored before the limit.
- * Ratio and yield stand beside the values they come from. A field out of the
- * form keeps its choice, which counts again once the field is back.
+ * What the views of a brew card are worked out from: the card switches are
+ * standard, `card_view` the rest. A value whose field is out of the form
+ * keeps its view and counts again once the field is back.
+ */
+export function brewCardSource(
+  sets: BrewCardSets,
+  espresso: boolean,
+): CardLevelSource<CardParam> {
+  return brewSource(
+    (param) => switchedOn(sets.visible_list_view_parameters ?? {}, param),
+    sets.card_view,
+    sets,
+    espresso,
+  );
+}
+
+/**
+ * The values in the order of the card. Ratio and yield follow the last of
+ * the values they come from.
+ */
+function fieldOrder(
+  source: CardLevelSource<CardParam>,
+  espresso: boolean,
+): BrewCardField[] {
+  const order = fieldsOf(cardOrder(source), espresso);
+  for (const [derived, from] of Object.entries(DERIVED)) {
+    const at = Math.max(...from.map((source) => order.indexOf(source)));
+    order.splice(at + 1, 0, derived as BrewCardField);
+  }
+  return order;
+}
+
+function levelFields(
+  source: CardLevelSource<CardParam>,
+  level: CardLevel,
+  has: (field: BrewCardField) => boolean,
+  sets: Pick<BrewFieldSets, 'manage_parameters'>,
+  espresso: boolean,
+): { short: BrewCardField[]; more: BrewCardField[] } {
+  const shows = (field: BrewCardField) =>
+    inForm(field, sets, espresso) && has(field);
+  const keys = cardLevelKeys(source, level, (param) => {
+    const field = fieldOf(param, espresso);
+    return field !== undefined && shows(field);
+  });
+  const groups = [keys.short, keys.more].map((group) =>
+    fieldsOf(group, espresso),
+  );
+  const order = fieldOrder(source, espresso);
+  const [short, more] = groups.map((group, index) =>
+    order.filter((field) => {
+      const from = derivedFrom(field);
+      if (!from) {
+        return group.includes(field);
+      }
+      const shown = groups.slice(0, index + 1).flat();
+      // Compact keeps one line: ratio and yield join it only when open,
+      // once all values they come from show.
+      const placed =
+        level === 'compact'
+          ? index === 1 && from.every((one) => shown.includes(one))
+          : from.every((one) => shown.includes(one)) &&
+            from.some((one) => group.includes(one));
+      return placed && shows(field);
+    }),
+  );
+  return { short, more };
+}
+
+/**
+ * The values of a brew in `level`: closed on the card, and open below it.
+ * Only values whose fields are in the form (`sets`) and that have a value
+ * (`has`). Ratio and yield stand beside the values they come from, from
+ * standard on, and take no place.
+ */
+export function brewLevelFields(
+  sets: BrewCardSets,
+  level: CardLevel,
+  has: (field: BrewCardField) => boolean,
+  espresso: boolean,
+): { short: BrewCardField[]; more: BrewCardField[] } {
+  return levelFields(
+    brewCardSource(sets, espresso),
+    level,
+    has,
+    sets,
+    espresso,
+  );
+}
+
+/**
+ * The values of a brew in the standard view as the card shows it until the
+ * views can be chosen: those the user chose for the card (`visible`, of the
+ * method or of the settings, at most `CARD_FIELD_MAX`), the first six
+ * closed, the next four open, for choices stored before the limit.
  */
 export function brewCardFields(
   visible: (param: CardParam) => boolean,
@@ -159,34 +335,25 @@ export function brewCardFields(
   sets: Pick<BrewFieldSets, 'manage_parameters'>,
   espresso: boolean,
 ): { short: BrewCardField[]; more: BrewCardField[] } {
-  const inForm = (field: BrewCardField) =>
-    formFields(field, espresso).every((key) =>
-      brewFieldInForm(sets, key, espresso),
-    );
-  const chosen = CARD_ORDER.filter((field) => {
-    const param = paramOf(field, espresso);
-    return param !== undefined && visible(param) && inForm(field) && has(field);
-  });
-  const groups = [
-    chosen.slice(0, CARD_FIELD_MAX),
-    chosen.slice(CARD_FIELD_MAX, CARD_FIELD_MAX + MORE),
-  ];
-  const [short, more] = groups.map((group, index) =>
-    CARD_ORDER.filter((field) => {
-      const from = derivedFrom(field);
-      if (!from) {
-        return group.includes(field);
-      }
-      const shown = groups.slice(0, index + 1).flat();
-      return (
-        from.every((source) => shown.includes(source)) &&
-        from.some((source) => group.includes(source)) &&
-        inForm(field) &&
-        has(field)
-      );
-    }),
-  );
-  return { short, more };
+  // No detailed view yet: an open card adds nothing beyond standard.
+  const source = brewSource(visible, { detailed: [] }, sets, espresso);
+  return levelFields(source, 'standard', has, sets, espresso);
+}
+
+/** A change of the views as the sets of a method or of the template store it. */
+export interface BrewCardPatch {
+  visible_list_view_parameters?: Partial<Record<CardParam, boolean>>;
+  card_view?: ICardView<CardParam>;
+}
+
+/** `change` as the fields of the method or the template it changes. */
+export function brewCardPatch(
+  change: CardLevelChange<CardParam>,
+): BrewCardPatch {
+  return {
+    ...changedPart('visible_list_view_parameters', change.standard),
+    ...changedPart('card_view', change.view),
+  };
 }
 
 /** Whether an open card shows the note: switched on and in the form. */

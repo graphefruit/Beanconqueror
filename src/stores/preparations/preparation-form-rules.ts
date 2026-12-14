@@ -579,6 +579,7 @@ export type FieldTemplate = DeepReadonly<
     | 'manage_parameters'
     | 'default_last_coffee_parameters'
     | 'visible_list_view_parameters'
+    | 'card_view'
     | 'repeat_coffee_parameters'
     | 'brew_order'
   >
@@ -595,6 +596,8 @@ export function templateFields(
     manage_parameters: template.manage_parameters,
     default_last_coffee_parameters: template.default_last_coffee_parameters,
     visible_list_view_parameters: template.visible_list_view_parameters,
+    // Written even as delivered, so no own views of before stay behind.
+    card_view: template.card_view ?? {},
     repeat_coffee_parameters: template.repeat_coffee_parameters,
     brew_order: template.brew_order,
   }) as unknown as Pick<IPreparation, keyof FieldTemplate>;
@@ -635,6 +638,7 @@ const OWN_FIELDS: readonly (keyof OwnFields)[] = [
   'manage_parameters',
   'default_last_coffee_parameters',
   'visible_list_view_parameters',
+  'card_view',
   'repeat_coffee_parameters',
   'brew_order',
 ];
@@ -652,7 +656,11 @@ export function ownFieldsOf(preparation: DeepReadonly<OwnFields>): OwnFields {
   const fields = Object.fromEntries(
     OWN_FIELDS.map((key) => [key, preparation[key]]),
   );
-  return structuredClone(fields) as OwnFields;
+  // As delivered is stored as such, so taking these back clears views since.
+  return structuredClone({
+    ...fields,
+    card_view: preparation.card_view ?? {},
+  }) as OwnFields;
 }
 
 /**

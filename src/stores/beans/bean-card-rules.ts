@@ -4,12 +4,16 @@ import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
-import { CARD_FIELD_MAX } from '../core/card-field-rules';
+import { CardLevel, cardLevelKeys } from '../core/card-level-rules';
 import { numberText } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
-import { BEAN_CARD_KEYS, BeanCardKey } from './bean-field-rows-rules';
+import {
+  BeanCardKey,
+  BeanCardSettings,
+  beanCardSource,
+} from './bean-field-rows-rules';
 import { isFrozen, isSelfRoasted, roastShownAs } from './bean-rules';
 
 /** Shown instead of the roaster of a bean roasted from own green beans. */
@@ -219,17 +223,35 @@ export function beanCardValue(
 }
 
 /**
- * The values the card of `bean` shows (Lars 12.12.): of those chosen in
- * `visible`, the ones it has, in the order of the card, at most six. A
- * stored choice of more stays as it is.
+ * The values of `bean` in `level`: closed on the card, and open below it,
+ * in the order of the card; only those it has.
+ */
+export function beanLevelKeys(
+  settings: BeanCardSettings,
+  bean: CardBean,
+  level: CardLevel,
+): { short: BeanCardKey[]; more: BeanCardKey[] } {
+  return cardLevelKeys(
+    beanCardSource(settings),
+    level,
+    (key) => beanCardValue(bean, key) !== undefined,
+  );
+}
+
+/**
+ * The values the card of `bean` shows until the views can be chosen: of
+ * those chosen in `visible`, the ones it has, in the order of the card, at
+ * most six. A stored choice of more stays as it is.
  */
 export function beanCardKeys(
   visible: Readonly<IBeanParameter>,
   bean: CardBean,
 ): BeanCardKey[] {
-  return BEAN_CARD_KEYS.filter(
-    (key) => visible[key] === true && beanCardValue(bean, key) !== undefined,
-  ).slice(0, CARD_FIELD_MAX);
+  return cardLevelKeys(
+    beanCardSource({ bean_visible_list_view_parameters: visible }),
+    'standard',
+    (key) => beanCardValue(bean, key) !== undefined,
+  ).short;
 }
 
 /**

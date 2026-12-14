@@ -22,6 +22,9 @@ import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { IBrewGraphs } from '../../interfaces/brew/iBrewGraphs';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
+import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
+import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParameter';
+import { ICardView } from '../../interfaces/parameter/iCardView';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
 import { IGraphColors } from '../../interfaces/settings/iGraphColors';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
@@ -89,10 +92,14 @@ export class Settings implements ISettings {
   public default_last_coffee_parameters: DefaultBrewParameter;
   public repeat_coffee_parameters: RepeatBrewParameter;
   public visible_list_view_parameters: ListViewBrewParameter;
+  /** Only stored once the views of the brew card were changed. */
+  declare public card_view?: ICardView<keyof IListViewBrewParameter>;
   public brew_order: OrderBrewParameter;
 
   public bean_manage_parameters: BeanManageParameter;
   public bean_visible_list_view_parameters: BeanListViewParameter;
+  /** Only stored once the views of the bean card were changed. */
+  declare public bean_card_view?: ICardView<keyof IBeanParameter>;
   public config: Config;
   public language: string;
   public track_brew_coordinates: boolean;
