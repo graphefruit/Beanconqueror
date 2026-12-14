@@ -64,7 +64,6 @@ import TrackContentImpression from '../../../data/tracking/trackContentImpressio
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
-import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
 import {
   isBlank,
   RequiredFields,
@@ -78,12 +77,11 @@ import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { brewFieldSummary } from '../../../stores/brews/brew-field-summary-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { ownFieldCount } from '../../../stores/preparations/preparation-detail-rules';
 import {
-  archivedTools,
+  archiveHint,
   CAPTURE_PRESETS,
   CapturePreset,
   draftFieldSummary,
@@ -93,12 +91,14 @@ import {
   preparationDraft,
   presetFieldSummary,
   savedPreparation,
+  suggestionChips,
+  suggestionsLabel,
   toggledTool,
   toolChips,
   toolLayout,
-  toolSheetSections,
+  toolSheet,
   toolSuggestions,
-  toolSummary,
+  toolSummaryText,
   unstoredTools,
   withChosenTools,
   withOwnFields,
@@ -143,9 +143,6 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
   PREPARATION_STYLE_TYPE.ESPRESSO,
   PREPARATION_STYLE_TYPE.PERCOLATION,
 ];
-
-/** Names of a tool row before "…". */
-const SUMMARY_NAMES = 3;
 
 /** The names of the fields, as the brew form shows them. */
 const FIELD_LABELS = new OrderBrewParameter();
@@ -326,30 +323,26 @@ export class PreparationFormComponent implements OnInit {
   );
   protected readonly chips = computed(() => toolChips(this.draft().tools));
   protected readonly suggestedTools = computed(() =>
-    this.suggestions().map((name) => ({
-      name,
-      say: this.translate.instant('PREPARATION_FORM_TOOLS_SUGGESTION_SAY', {
-        name,
-      }) as string,
-    })),
+    suggestionChips(this.suggestions(), this.t),
   );
-  protected readonly suggestedToolsLabel = computed(
-    () =>
-      this.translate.instant('PREPARATION_FORM_TOOLS_SUGGESTED', {
-        name: this.draft().name.trim() || this.typeName(),
-      }) as string,
+  protected readonly suggestedToolsLabel = computed(() =>
+    suggestionsLabel(this.draft().name, this.typeName(), this.t),
   );
   protected readonly toolsAsRow = computed(
     () => toolLayout(this.chips().length) === 'row',
   );
-  protected readonly toolsValue = computed(() => {
-    const summary = toolSummary(this.draft().tools, this.suggestions());
-    const names = summary.names.slice(0, SUMMARY_NAMES).join(', ');
-    return this.translate.instant('PREPARATION_FORM_TOOLS_SUMMARY', {
-      chosen: summary.chosen,
-      offered: summary.offered,
-      names: summary.names.length > SUMMARY_NAMES ? `${names} …` : names,
-    }) as string;
+  protected readonly toolsValue = computed(() =>
+    toolSummaryText(this.draft().tools, this.suggestions(), this.t),
+  );
+  /** By tool of the stored method, the brews made with it. */
+  private readonly storedUses = computed(() => {
+    const stored = this.stored();
+    return stored
+      ? toolUses(
+          stored,
+          this.usage.storedBrewsOf('method_of_preparation', stored.config.uuid),
+        )
+      : new Map<string, number>();
   });
 
   protected readonly picture = computed(() =>
@@ -541,57 +534,11 @@ export class PreparationFormComponent implements OnInit {
   }
 
   /**
-   * A stored tool taken off is archived, not removed, on "Save": a hint says
-   * so, and how many brews keep it, so it is not taken for lost. Several
-   * taken off in the sheet get one hint; each hint replaces the one before
-   * and closes with the form.
-   */
-  private sayArchived(tools: readonly IPreparationTool[]): void {
-    const [tool] = tools;
-    if (!tool) {
-      return;
-    }
-    const count = this.storedUses().get(tool.config.uuid) ?? 0;
-    const text =
-      tools.length > 1
-        ? this.t(
-            pluralKey(
-              'PREPARATION_FORM_TOOLS_ARCHIVE_SEVERAL',
-              tools.length,
-              this.language(),
-            ),
-            { count: tools.length },
-          )
-        : count === 0
-          ? this.t('PREPARATION_FORM_TOOL_ARCHIVES', { name: tool.name })
-          : this.t(
-              pluralKey(
-                'PREPARATION_FORM_TOOL_ARCHIVES_KEPT',
-                count,
-                this.language(),
-              ),
-              { name: tool.name, count },
-            );
-    void this.uiToast.showInfoToast(text, false, undefined, {
-      key: 'preparation-form-archived',
-      until: this.destroyRef,
-    });
-  }
-
-  /** By tool of the stored method, the brews made with it. */
-  private storedUses(): ReadonlyMap<string, number> {
-    const stored = this.stored();
-    return stored
-      ? toolUses(
-          stored,
-          this.usage.storedBrewsOf('method_of_preparation', stored.config.uuid),
-        )
-      : new Map<string, number>();
-  }
-
-  /**
    * Changes the tools. When the chips give way to one row, the chip that had
-   * the focus is gone, so the row takes it.
+   * the focus is gone, so the row takes it. A stored tool taken off is
+   * archived, not removed, on "Save": a hint says so. Several taken off in
+   * the sheet get one hint; each hint replaces the one before and closes
+   * with the form.
    */
   private changeTools(
     change: (draft: PreparationDraft) => PreparationDraft,
@@ -599,7 +546,19 @@ export class PreparationFormComponent implements OnInit {
     const wasRow = this.toolsAsRow();
     const before = this.draft().tools;
     this.draft.update(change);
-    this.sayArchived(archivedTools(before, this.draft().tools));
+    const hint = archiveHint(
+      before,
+      this.draft().tools,
+      this.storedUses,
+      this.language(),
+      this.t,
+    );
+    if (hint) {
+      void this.uiToast.showInfoToast(hint, false, undefined, {
+        key: 'preparation-form-archived',
+        until: this.destroyRef,
+      });
+    }
     if (!wasRow && this.toolsAsRow()) {
       afterNextRender(() => void this.focusToolsRow(), {
         injector: this.injector,
@@ -680,46 +639,16 @@ export class PreparationFormComponent implements OnInit {
 
   /** The sheet of all accessories: chosen, last used and all others. */
   protected async chooseTools(): Promise<void> {
-    const sections = toolSheetSections(
-      this.draft().tools,
-      this.suggestions(),
-      this.storedUses(),
-    );
-    const options = (tools: typeof sections.chosen) =>
-      tools.map((tool) => ({
-        value: tool.name,
-        label: tool.name,
-        count: tool.brews,
-      }));
     const result = await openChosen<MultiChoiceResult>(
       this.modalController,
       this.tabletLayout.tablet(),
       ChoiceMultiSheetComponent,
-      {
-        title: this.t('PREPARATION_FORM_TOOLS'),
-        doneLabel: this.t('PREPARATION_FORM_TOOLS_DONE'),
-        addLabel: this.t('PREPARATION_FORM_TOOLS_NEW'),
-        searchLabel: this.t('PREPARATION_FORM_TOOLS_SEARCH'),
-        searchName: this.t('A11Y.SEARCH_PREPARATION_TOOLS'),
-        none: (query: string) =>
-          this.t('PREPARATION_FORM_TOOLS_SEARCH_NONE', { query }),
-        chosen: sections.chosen.map((tool) => tool.name),
-        sections: [
-          {
-            title: (count: number) =>
-              this.t('PREPARATION_FORM_TOOLS_CHOSEN', { count }),
-            options: options(sections.chosen),
-          },
-          {
-            title: this.t('PREPARATION_FORM_TOOLS_RECENT'),
-            options: options(sections.recent),
-          },
-          {
-            title: this.t('PREPARATION_FORM_TOOLS_ALL'),
-            options: options(sections.others),
-          },
-        ],
-      },
+      toolSheet(
+        this.draft().tools,
+        this.suggestions(),
+        this.storedUses(),
+        this.t,
+      ),
     );
     if (result) {
       this.changeTools((draft) =>
@@ -782,12 +711,9 @@ export class PreparationFormComponent implements OnInit {
     await modal.onWillDismiss();
     const after = this.stored()?.tools ?? [];
     this.draft.update((draft) => withStoredTools(draft, before, after));
-    this.storedTools.set(
-      withStoredTools(
-        { ...this.initialDraft(), tools: this.storedTools() },
-        before,
-        after,
-      ).tools,
+    this.storedTools.update(
+      (tools) =>
+        withStoredTools({ ...this.draft(), tools }, before, after).tools,
     );
     this.focusRow('preparation-form-tools-manage');
   }
