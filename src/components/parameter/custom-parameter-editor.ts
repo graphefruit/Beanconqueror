@@ -16,15 +16,17 @@ import { storedOrReported } from '../../classes/storedOrReported';
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { ICardView } from '../../interfaces/parameter/iCardView';
 import { IOrderBrewParameter } from '../../interfaces/parameter/iOrderBrewParameter';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
+import { BrewCardPatch, CardParam } from '../../stores/brews/brew-card-rules';
 import {
   BrewOrderField,
   writtenBrewOrder,
 } from '../../stores/brews/brew-field-order-rules';
-import { DeepReadonly } from '../../stores/core/read-only';
+import { DeepReadonly, jsonCopy } from '../../stores/core/read-only';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import { BackupCommands } from '../../stores/settings/backup-commands';
 
@@ -40,6 +42,8 @@ export interface BrewParameters {
   readonly visible_list_view_parameters: ListViewBrewParameter;
   readonly repeat_coffee_parameters: RepeatBrewParameter;
   readonly brew_order: IOrderBrewParameter;
+  /** The views of the brew card; missing as delivered. */
+  readonly card_view?: ICardView<CardParam>;
 }
 
 /**
@@ -49,7 +53,10 @@ export interface BrewParameters {
 export type CustomParameters = DeepReadonly<BrewParameters> | Preparation;
 
 /** The parameters that are switched on and off. */
-export type BrewParameterSection = Exclude<keyof BrewParameters, 'brew_order'>;
+export type BrewParameterSection = Exclude<
+  keyof BrewParameters,
+  'brew_order' | 'card_view'
+>;
 
 /** The settings hold the fields of the parameter classes, which `ISettings` leaves out. */
 export function brewParametersOf(
@@ -133,6 +140,34 @@ export class CustomParameterEditor {
       return this.store(data);
     }
     return this.settingsEditor().change(change);
+  }
+
+  /**
+   * Resolves whether a change of the views of the card was stored. A method
+   * shows it in its copy at once; with own fields only the views are
+   * written, into what is stored then, so the fields of the dialog never
+   * write them back. A method that follows the template takes the shown
+   * fields as its own with it, in one write.
+   */
+  public changeCardView(
+    data: CustomParameters,
+    patch: BrewCardPatch,
+  ): Promise<boolean> {
+    if (!(data instanceof Preparation)) {
+      return this.settingsEditor().change(patch);
+    }
+    const own = data.use_custom_parameters;
+    Object.assign(
+      data.visible_list_view_parameters,
+      patch.visible_list_view_parameters,
+    );
+    data.card_view = { ...data.card_view, ...jsonCopy(patch.card_view) };
+    if (!own || this.dialog?.adding()) {
+      return this.store(data);
+    }
+    return storedOrReported(this.uiAlert, () =>
+      this.preparationCommands.saveCardView(data.config.uuid, patch),
+    );
   }
 
   /**

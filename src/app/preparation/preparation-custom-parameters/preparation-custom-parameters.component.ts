@@ -25,7 +25,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderComponent } from '../../../components/header/header.component';
-import { BrewFieldsEditorComponent } from '../../../components/parameter/brew-fields-editor/brew-fields-editor.component';
+import {
+  BrewFieldsEditorComponent,
+  FieldsTab,
+} from '../../../components/parameter/brew-fields-editor/brew-fields-editor.component';
 import {
   METHOD_FIELDS_DIALOG,
   MethodFieldsDialog,
@@ -34,14 +37,17 @@ import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
-import { DeepReadonly } from '../../../stores/core/read-only';
+import { DeepReadonly, jsonCopy } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import {
   OwnFields,
   ownFieldsOf,
   shownOwnFields,
 } from '../../../stores/preparations/preparation-form-rules';
-import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
+import {
+  PreparationStore,
+  toLegacyPreparation,
+} from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 /**
@@ -81,6 +87,7 @@ export class PreparationCustomParametersComponent
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
   private readonly settingsStore = inject(SettingsStore);
+  private readonly preparationStore = inject(PreparationStore);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly split = inject(TabletLayoutService).split;
 
@@ -88,6 +95,8 @@ export class PreparationCustomParametersComponent
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   /** A method being added: changed in place, stored by its form on "Save". */
   public readonly adding = input<Preparation>();
+  /** The tab shown first, "Card" from the page of the views. */
+  public readonly tab = input<FieldsTab>('form');
   /**
    * A copy of the dialog's own, which the list changes and stores field by
    * field; it needs the model for its labels.
@@ -117,6 +126,9 @@ export class PreparationCustomParametersComponent
   public adopt(): () => void {
     if (!this.following()) {
       return () => undefined;
+    }
+    if (this.followed && !this.adding()) {
+      this.followed.card_view = this.storedCardView() ?? {};
     }
     this.data.use_custom_parameters = true;
     this.following.set(false);
@@ -151,6 +163,7 @@ export class PreparationCustomParametersComponent
 
   /** The method follows the template again; its own fields stay stored. */
   protected async backToTemplate(): Promise<void> {
+    this.data.card_view = this.storedCardView();
     const own = ownFieldsOf(this.data);
     this.data.use_custom_parameters = false;
     if (!(await this.store())) {
@@ -198,6 +211,22 @@ export class PreparationCustomParametersComponent
     );
     this.following.set(true);
     this.version.update((version) => version + 1);
+  }
+
+  /**
+   * The views of the card as stored now: they change by themselves, through
+   * `saveCardView`, so switching the own fields must not write back an
+   * older copy of them. A method being added has only its copy.
+   */
+  private storedCardView(): Preparation['card_view'] {
+    if (this.adding()) {
+      return this.data.card_view;
+    }
+    const stored = this.preparationStore
+      .entries()
+      .find((entry) => entry.config.uuid === this.data.config.uuid);
+    return jsonCopy(stored ? stored.card_view : this.data.card_view) as
+      Preparation['card_view'] | undefined;
   }
 
   private store(): Promise<boolean> {

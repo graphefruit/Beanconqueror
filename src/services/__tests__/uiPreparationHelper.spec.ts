@@ -141,9 +141,21 @@ describe('UIPreparationHelper', () => {
     );
     expect(create).toHaveBeenCalledOnceWith({
       component: PreparationCustomParametersComponent,
-      componentProps: { preparation: entry, adding },
+      componentProps: { preparation: entry, adding, tab: 'form' },
       id: PreparationCustomParametersComponent.COMPONENT_ID,
     });
+  });
+
+  it('opens the fields dialog of a method at the tab of the card', async () => {
+    const entry = stored();
+
+    await helper.editCustomParameters(entry, undefined, 'card');
+
+    expect(create).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({
+        componentProps: { preparation: entry, adding: undefined, tab: 'card' },
+      }),
+    );
   });
 
   it('loads the detail of a method by its id', async () => {

@@ -6,6 +6,8 @@ import {
   CardLevel,
   CardLevelChange,
   cardLevelKeys,
+  CardLevelSection,
+  cardLevelSections,
   CardLevelSource,
   cardOrder,
   changedPart,
@@ -14,6 +16,7 @@ import { DeepReadonly } from '../core/read-only';
 import { BrewOrderField } from './brew-field-order-rules';
 import {
   brewFieldInForm,
+  brewFieldListed,
   BrewFieldSets,
   switchedOn,
 } from './brew-field-summary-rules';
@@ -250,6 +253,27 @@ export function brewCardSource(
 }
 
 /**
+ * The groups of the editor of the views with the values a user chooses
+ * for the card: an espresso has no water amount of its own, and the
+ * temperature time only stays while the form records it.
+ */
+export function brewCardSections(
+  sets: BrewCardSets,
+  espresso: boolean,
+): CardLevelSection<CardParam>[] {
+  const listed = new Set(
+    brewCardParams(espresso).filter(
+      (param) =>
+        param !== 'brew_temperature_time' || brewFieldListed(sets, param),
+    ),
+  );
+  return cardLevelSections(brewCardSource(sets, espresso)).map((section) => ({
+    ...section,
+    rows: section.rows.filter((row) => listed.has(row.key)),
+  }));
+}
+
+/**
  * The values in the order of the card. Ratio and yield follow the last of
  * the values they come from.
  */
@@ -403,6 +427,15 @@ export function brewCardLabel(field: BrewCardField, espresso: boolean): string {
     return BREW_CARD_LABELS.quantity;
   }
   return BREW_CARD_LABELS[field];
+}
+
+/** The name of the value a card switch shows, as the card names it. */
+export function brewCardParamLabel(
+  param: CardParam,
+  espresso: boolean,
+): string {
+  const field = fieldOf(param, espresso);
+  return field ? brewCardLabel(field, espresso) : param;
 }
 
 /**

@@ -2,6 +2,9 @@ import { Type } from '@angular/core';
 import { Route } from '@angular/router';
 
 import { routes as homeRoutes } from '../../home/home.routes';
+import { CARD_VIEWS_LINK } from '../card-views-link';
+import { CardViewsPage } from '../card-views.page';
+import { routes as cardViewRoutes } from '../card-views.routes';
 import { FieldsBeansPage } from '../fields-beans.page';
 import { FieldsTemplatePage } from '../fields-template.page';
 import { FieldsPage } from '../fields.page';
@@ -57,5 +60,19 @@ describe('the routes of the fields', () => {
           }),
         );
     }
+  });
+
+  it('lead from the brews to the views and the template at its card', async () => {
+    const route = homeRoutes.find(
+      (one) => `/home/${one.path}` === CARD_VIEWS_LINK,
+    );
+    expect(await route?.loadChildren?.()).toEqual(
+      jasmine.objectContaining({ default: cardViewRoutes }),
+    );
+    const at = (path: string) =>
+      cardViewRoutes.find((one) => one.path === path);
+    expect(await page(at(''))).toBe(CardViewsPage);
+    expect(await page(at('template'))).toBe(FieldsTemplatePage);
+    expect(at('template')?.data).toEqual({ tab: 'card' });
   });
 });

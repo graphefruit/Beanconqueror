@@ -68,24 +68,20 @@ describe('CardLevelListComponent', () => {
     element = fixture.nativeElement as HTMLElement;
   });
 
+  /** Each heading as shown and as said. */
   const heads = () =>
-    [...element.querySelectorAll('h2')].map((head) =>
+    [...element.querySelectorAll('h2')].map((head) => [
       head.textContent?.replace(/\s+/g, ' ').trim(),
-    );
+      head.getAttribute('aria-label'),
+    ]);
 
   it('heads each group with its count, said in words, and "full" at its limit', () => {
     expect(heads()).toEqual([
-      'Kompakt 2 von 2 · voll, 2 von 2 Werten, voll',
-      'Standard 3 von 6, 3 von 6 Werten',
-      'Ausführlich 3 Werte, 3 Werte',
-      'Nicht auf der Karte 1 Wert, 1 Wert',
+      ['Kompakt 2 von 2 · voll', 'Kompakt, 2 von 2 Werten, voll'],
+      ['Standard 3 von 6', 'Standard, 3 von 6 Werten'],
+      ['Ausführlich 3 Werte', 'Ausführlich, 3 Werte'],
+      ['Nicht auf der Karte 1 Wert', 'Nicht auf der Karte, 1 Wert'],
     ]);
-    // The shown count is not read twice.
-    expect(
-      element
-        .querySelector('#level-compact .count')
-        ?.getAttribute('aria-hidden'),
-    ).toBe('true');
     expect(
       element
         .querySelector('#level-standard')
@@ -126,6 +122,9 @@ describe('CardLevelListComponent', () => {
     expect(off?.querySelector('.hint')?.textContent?.trim()).toBe(
       'Im Formular aus – erscheint nicht',
     );
+    expect(off?.querySelector('.open')?.getAttribute('aria-label')).toBe(
+      'Blooming-Zeit, Im Formular aus – erscheint nicht, Ab Standard. Stufe ändern',
+    );
     expect(element.querySelector('#level-c .hint')?.textContent?.trim()).toBe(
       'Feste Stelle',
     );
@@ -134,7 +133,7 @@ describe('CardLevelListComponent', () => {
     expect(element.querySelector('#level-e .name')?.textContent).toBe('e');
 
     const button = element.querySelector<HTMLButtonElement>('#level-b .open');
-    expect(button?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    expect(button?.getAttribute('aria-label')).toBe(
       'Dosis, Ab Kompakt. Stufe ändern',
     );
     const opened: Key[] = [];

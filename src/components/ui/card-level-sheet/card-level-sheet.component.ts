@@ -9,7 +9,9 @@ import {
 import {
   IonContent,
   IonItem,
+  IonLabel,
   IonList,
+  IonListHeader,
   IonRadio,
   IonRadioGroup,
   RadioGroupCustomEvent,
@@ -65,6 +67,8 @@ const ALSO: Readonly<Partial<Record<CardGroup, string>>> = {
     TranslatePipe,
     IonContent,
     IonList,
+    IonListHeader,
+    IonLabel,
     IonItem,
     IonRadioGroup,
     IonRadio,
@@ -78,16 +82,20 @@ const ALSO: Readonly<Partial<Record<CardGroup, string>>> = {
       }
     </app-sheet-head>
     <ion-content>
-      <p class="bq-section-title" id="card-level-sheet-legend">
+      <p class="bq-section-title" aria-hidden="true">
         {{ 'PREPARATION_FIELD_ON_CARD' | translate }}
       </p>
       <ion-list class="bq-rows" inset>
         <ion-radio-group
+          name="card-level"
           [value]="group()"
-          aria-labelledby="card-level-sheet-legend"
           (ionChange)="choose($event)"
           (keydown)="chooseByKey($event)"
         >
+          <!-- Ionic names the group after its header, also after a change. -->
+          <ion-list-header class="visually-hidden">
+            <ion-label>{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</ion-label>
+          </ion-list-header>
           @for (option of options(); track option.group) {
             <ion-item>
               <ion-radio

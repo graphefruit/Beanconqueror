@@ -174,6 +174,7 @@ export class UIPreparationHelper {
   public async editCustomParameters(
     _preparation: DeepReadonly<IPreparation>,
     adding?: Preparation,
+    tab: 'form' | 'card' = 'form',
   ) {
     this.uiAnalytics.trackEvent(
       PREPARATION_TRACKING.TITLE,
@@ -183,7 +184,7 @@ export class UIPreparationHelper {
       await import('../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component');
     const modal = await this.modalController.create({
       component: PreparationCustomParametersComponent,
-      componentProps: { preparation: _preparation, adding },
+      componentProps: { preparation: _preparation, adding, tab },
       id: PreparationCustomParametersComponent.COMPONENT_ID,
     });
     await modal.present();

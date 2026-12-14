@@ -29,10 +29,6 @@ import {
   BrewFieldRow,
   brewFieldRows,
 } from '../../../stores/brews/brew-field-rows-rules';
-import {
-  CARD_FIELD_MAX,
-  cardSwitch,
-} from '../../../stores/core/card-field-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 import {
   ToggleListComponent,
@@ -131,7 +127,6 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       return row ? [row] : [];
     });
   });
-  protected readonly cardMax = CARD_FIELD_MAX;
   public readonly cardCount = computed(() => {
     this.changes();
     this.version();
@@ -163,14 +158,10 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     this.changes();
     this.version();
     const data = this.data();
+    // The bean age by brew date is a value of the card only: tab "Card".
     return {
       preset: data.manage_parameters.set_last_coffee_brew,
       repeat: data.repeat_coffee_parameters.repeat_coffee_active,
-      // The bean age is a value of the card like the fields.
-      beanAge: cardSwitch(
-        data.visible_list_view_parameters.bean_age_by_brew_date,
-        this.cardCount(),
-      ),
     };
   });
 

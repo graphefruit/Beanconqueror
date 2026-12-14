@@ -111,8 +111,10 @@ describe('CardLevelSheetComponent', () => {
       'braucht das Feld Bohne',
     );
     expect(
-      element.querySelector('ion-radio-group')?.getAttribute('aria-labelledby'),
-    ).toBe('card-level-sheet-legend');
+      element
+        .querySelector('ion-radio-group ion-list-header')
+        ?.textContent?.trim(),
+    ).toBe('Auf der Karte zeigen');
     const radios = [...element.querySelectorAll('ion-radio')];
     expect(
       radios.map((radio) => radio.textContent?.replace(/\s+/g, ' ').trim()),

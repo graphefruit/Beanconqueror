@@ -47,3 +47,39 @@ ion-segment-button ion-label {
   max-width: 480px;
   margin-inline: auto;
 }
+
+// "Form · Card" as tabs over the whole page: a line below both, the chosen
+// one underlined in the colour of the text, so they look apart from the
+// segment "Fields · Preview" inside each tab.
+.page-tabs {
+  padding: var(--bq-space-2) var(--bq-gutter) 0;
+
+  ion-segment {
+    padding-inline: 0;
+    border-bottom: 1px solid var(--bq-border-card);
+  }
+
+  ion-segment-button {
+    --background: transparent;
+    --background-checked: transparent;
+    --color: var(--bq-text-secondary);
+    --color-checked: var(--bq-text-primary);
+    --indicator-color: var(--bq-text-primary);
+    --indicator-height: 2px;
+    --indicator-box-shadow: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  ion-segment-button::part(indicator) {
+    inset: auto 0 0;
+  }
+
+  ion-segment-button::part(indicator-background) {
+    border-radius: 0;
+  }
+
+  ion-segment-button.segment-button-checked ion-label {
+    font-weight: 600;
+  }
+}

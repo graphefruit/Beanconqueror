@@ -95,25 +95,27 @@ const BELOW: Readonly<Record<CardLevel, CardGroup>> = {
     @for (section of shown(); track section.group) {
       <section class="group" [attr.aria-labelledby]="section.headId">
         <div class="head">
-          <h2 #head class="title" tabindex="-1" [id]="section.headId">
-            {{ section.title | translate }}&ngsp;<span
-              class="count"
-              aria-hidden="true"
-              >{{
-                (section.plural
-                  ? (section.shown | pluralKey: section.params.count)
-                  : section.shown
-                ) | translate: section.params
-              }}</span
-            ><span class="visually-hidden"
-              >,
-              {{
-                (section.plural
-                  ? (section.said | pluralKey: section.params.count)
-                  : section.said
-                ) | translate: section.params
-              }}</span
-            >
+          <!-- Said "Standard, 6 of 6 values, full"; shown "Standard 6 of 6 · full". -->
+          <h2
+            #head
+            class="title"
+            tabindex="-1"
+            [id]="section.headId"
+            [attr.aria-label]="
+              (section.title | translate) +
+              ', ' +
+              ((section.plural
+                ? (section.said | pluralKey: section.params.count)
+                : section.said
+              ) | translate: section.params)
+            "
+          >
+            {{ section.title | translate }}&ngsp;<span class="count">{{
+              (section.plural
+                ? (section.shown | pluralKey: section.params.count)
+                : section.shown
+              ) | translate: section.params
+            }}</span>
           </h2>
           @if (section.below) {
             <button
@@ -165,10 +167,23 @@ const BELOW: Readonly<Record<CardLevel, CardGroup>> = {
                   [lines]="last ? 'none' : 'full'"
                   [class.off]="row.grey"
                 >
+                  <!-- Said "Dose, From standard. Change level". -->
                   <button
                     type="button"
                     class="open"
                     aria-haspopup="dialog"
+                    [attr.aria-label]="
+                      row.name +
+                      ', ' +
+                      (row.off
+                        ? ('CARD_LEVEL_OFF_FORM' | translate) + ', '
+                        : row.hint
+                          ? row.hint + ', '
+                          : '') +
+                      (section.choice | translate) +
+                      '. ' +
+                      ('CARD_LEVEL_CHANGE' | translate)
+                    "
                     (click)="opened.emit(row.key)"
                   >
                     <span class="name">{{ row.name }}</span>
@@ -179,10 +194,6 @@ const BELOW: Readonly<Record<CardLevel, CardGroup>> = {
                     } @else if (row.hint) {
                       <span class="hint">{{ row.hint }}</span>
                     }
-                    <span class="visually-hidden"
-                      >, {{ section.choice | translate }}.
-                      {{ 'CARD_LEVEL_CHANGE' | translate }}</span
-                    >
                   </button>
                   @if (!row.placed) {
                     <ion-reorder slot="end" aria-hidden="true">
