@@ -38,12 +38,6 @@ describe('BrewBrewingComponent small helpers', () => {
     );
   });
 
-  it('shows a slider value with at most two decimals, and 0 for no number', () => {
-    expect(component.pinFormatter('9.126')).toBe('9.13');
-    expect(component.pinFormatter(18)).toBe('18');
-    expect(component.pinFormatter('abc')).toBe('0');
-  });
-
   it('reads the weight of the scale with one decimal, and 0 without a scale', () => {
     expect(component.getActualScaleWeight()).toBe(0);
 

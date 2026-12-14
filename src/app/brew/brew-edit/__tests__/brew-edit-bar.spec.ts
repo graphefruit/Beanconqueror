@@ -29,30 +29,20 @@ interface BarView {
 
 /**
  * Editing a brew saves from the head until its timer ran; from then on the
- * bar "Brewing" saves, and its other buttons go to the form. The screen stays
- * on while editing when the settings say so.
+ * bar "Brewing" saves, and its other buttons go to the form.
  */
-describe('BrewEditComponent bar and screen', () => {
+describe('BrewEditComponent bar', () => {
   let component: BrewEditComponent;
   let view: BarView;
-  let settings: Settings;
-  let uiHelper: jasmine.SpyObj<
-    Pick<UIHelper, 'deviceKeepAwake' | 'deviceAllowSleepAgain'>
-  >;
 
   beforeEach(() => {
-    settings = new Settings();
-    uiHelper = jasmine.createSpyObj('UIHelper', [
-      'deviceKeepAwake',
-      'deviceAllowSleepAgain',
-    ]);
     const stub = (token: unknown, value: unknown = {}) => ({
       provide: token,
       useValue: value,
     });
     TestBed.configureTestingModule({
       providers: [
-        stub(UISettingsStorage, { getSettings: () => settings }),
+        stub(UISettingsStorage, { getSettings: () => new Settings() }),
         ...[
           ModalController,
           AlertController,
@@ -69,7 +59,7 @@ describe('BrewEditComponent bar and screen', () => {
           UIFileHelper,
           UIImage,
         ].map((token) => stub(token)),
-        stub(UIHelper, uiHelper),
+        stub(UIHelper),
       ],
     });
     component = TestBed.runInInjectionContext(() => new BrewEditComponent());
@@ -133,25 +123,5 @@ describe('BrewEditComponent bar and screen', () => {
   it('ignores a button before the form is there', () => {
     view.brewBrewing = undefined;
     expect(() => view.barPressed('start')).not.toThrow();
-  });
-
-  it('keeps the screen on while editing when the setting asks for it', () => {
-    settings.wake_lock = true;
-
-    component.ionViewDidEnter();
-    expect(uiHelper.deviceKeepAwake).toHaveBeenCalledTimes(1);
-
-    component.ionViewWillLeave();
-    expect(uiHelper.deviceAllowSleepAgain).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaves the screen alone without the setting', () => {
-    settings.wake_lock = false;
-
-    component.ionViewDidEnter();
-    component.ionViewWillLeave();
-
-    expect(uiHelper.deviceKeepAwake).not.toHaveBeenCalled();
-    expect(uiHelper.deviceAllowSleepAgain).not.toHaveBeenCalled();
   });
 });

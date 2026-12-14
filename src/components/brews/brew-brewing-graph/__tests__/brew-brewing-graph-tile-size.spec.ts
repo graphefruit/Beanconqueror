@@ -16,11 +16,10 @@ interface Devices {
 }
 
 /**
- * The live tiles share one row: the more devices deliver values, the
- * narrower each tile; and the graph only shows when there is something to
- * draw.
+ * The graph only shows when there is something to draw. The width of the
+ * live tiles is a pure rule with its own tests (`liveTileColumns`).
  */
-describe('BrewBrewingGraphComponent tiles and graph visibility', () => {
+describe('BrewBrewingGraphComponent graph visibility', () => {
   const create = (_devices: Devices): BrewBrewingGraphComponent => {
     const preparation = new Preparation();
     preparation.style_type = _devices.espresso
@@ -44,52 +43,6 @@ describe('BrewBrewingGraphComponent tiles and graph visibility', () => {
       },
     }) as BrewBrewingGraphComponent;
   };
-
-  describe('width of a tile', () => {
-    it('is a third for a Meticulous, whatever else is connected', () => {
-      expect(
-        create({
-          machine: PreparationDeviceType.METICULOUS,
-        }).getGraphIonColSize(),
-      ).toBe(4);
-    });
-
-    it('is a quarter with scale, pressure and temperature at an espresso', () => {
-      expect(
-        create({
-          scale: true,
-          pressure: true,
-          temperature: true,
-          espresso: true,
-        }).getGraphIonColSize(),
-      ).toBe(3);
-    });
-
-    it('is a third with a scale and a thermometer', () => {
-      expect(
-        create({ scale: true, temperature: true }).getGraphIonColSize(),
-      ).toBe(4);
-    });
-
-    it('is a half with only a scale', () => {
-      expect(create({ scale: true }).getGraphIonColSize()).toBe(6);
-    });
-
-    it('leaves out the pressure of a brew that is no espresso', () => {
-      expect(
-        create({ pressure: true, temperature: true }).getGraphIonColSize(),
-      ).toBe(12);
-    });
-
-    it('counts a machine as pressure and temperature at an espresso', () => {
-      expect(
-        create({
-          machine: PreparationDeviceType.XENIA,
-          espresso: true,
-        }).getGraphIonColSize(),
-      ).toBe(6);
-    });
-  });
 
   describe('graph without a device', () => {
     const hiddenFor = (

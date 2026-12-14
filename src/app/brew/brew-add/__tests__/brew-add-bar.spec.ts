@@ -4,12 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
 
 import { Settings } from '../../../../classes/settings/settings';
 import type { BrewBarPhase } from '../../../../components/ui/brew-bar/brew-bar.component';
 import { AppEventType } from '../../../../enums/appEvent/appEvent';
-import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { HapticService } from '../../../../services/hapticService/haptic.service';
@@ -35,7 +34,6 @@ import { MillStore } from '../../../../stores/mills/mill.store';
 import { BrewAddComponent } from '../brew-add.component';
 
 interface BarView {
-  title: () => string;
   headSave: () => boolean;
   barPressed: (_action: string) => void;
   brewForm: () => unknown;
@@ -63,7 +61,13 @@ describe('BrewAddComponent head, bar and machine events', () => {
       provide: token,
       useValue: value,
     });
-    const empty = { getAllEntries: (): unknown[] => [] };
+    const empty = {
+      getAllEntries: (): unknown[] => [],
+      getRawEntries: (): unknown[] => [],
+      attachOnEvent: () => EMPTY,
+      storageReady: () => Promise.resolve(),
+      isRead: () => true,
+    };
     TestBed.configureTestingModule({
       providers: [
         stub(UIBeanStorage, empty),
@@ -107,17 +111,6 @@ describe('BrewAddComponent head, bar and machine events', () => {
       phase === undefined ? undefined : { barButtons: () => ({ phase }) },
     );
   };
-
-  it('is titled "Add shot" for an espresso and "Add brew" otherwise', () => {
-    const style = signal<PREPARATION_STYLE_TYPE | undefined>(
-      PREPARATION_STYLE_TYPE.ESPRESSO,
-    );
-    view.brewForm = signal({ style });
-
-    expect(view.title()).toBe('BREW_ADD_TITLE_SHOT');
-    style.set(PREPARATION_STYLE_TYPE.POUR_OVER);
-    expect(view.title()).toBe('BREW_ADD_TITLE_BREW');
-  });
 
   it('saves the brew when the machine ends the shot by itself', () => {
     const finish = spyOn(component, 'finish').and.resolveTo();

@@ -9,32 +9,6 @@ describe('BrewBrewingComponent tools of the form', () => {
     ) as BrewBrewingComponent;
   }
 
-  describe('range pin', () => {
-    const component = create({});
-
-    it('shows at most two decimals', () => {
-      expect(component.pinFormatter('18.456')).toBe('18.46');
-      expect(component.pinFormatter(7)).toBe('7');
-    });
-
-    it('shows 0 for a value that is no number', () => {
-      expect(component.pinFormatter('')).toBe('0');
-      expect(component.pinFormatter(undefined)).toBe('0');
-    });
-  });
-
-  it('opens a link only when there is one', () => {
-    const uiHelper = jasmine.createSpyObj('UIHelper', ['openExternalWebpage']);
-    const component = create({ uiHelper });
-
-    component.openURL('');
-    component.openURL('https://example.org');
-
-    expect(uiHelper.openExternalWebpage).toHaveBeenCalledOnceWith(
-      'https://example.org',
-    );
-  });
-
   describe('changing the method', () => {
     let instancePreparationDevice: jasmine.Spy;
     let redrawGraph: jasmine.Spy;

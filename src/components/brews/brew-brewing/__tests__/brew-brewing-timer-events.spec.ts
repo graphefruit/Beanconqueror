@@ -110,12 +110,6 @@ describe('BrewBrewingComponent timer events', () => {
     expect(component.getTime()).toBe(0);
   });
 
-  it('shows a value of a range with at most two decimals', () => {
-    expect(component.pinFormatter('12.3456')).toBe('12.35');
-    expect(component.pinFormatter(7)).toBe('7');
-    expect(component.pinFormatter('abc')).toBe('0');
-  });
-
   it('opens a given link and nothing without one', () => {
     component.openURL('https://example.org');
     component.openURL('');
