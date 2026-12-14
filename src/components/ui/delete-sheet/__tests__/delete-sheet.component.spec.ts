@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
+import { ModalController, ModalOptions } from '@ionic/angular';
+
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { DeleteSheetComponent } from '../delete-sheet.component';
@@ -141,5 +143,30 @@ describe('DeleteSheetComponent', () => {
         button.textContent.trim(),
       ),
     ).toEqual(['WATER_DELETE_OTHER', 'CANCEL']);
+  });
+
+  it('opens on a phone with a grip that takes no focus', async () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const created: ModalOptions[] = [];
+    const modals = {
+      create: (options: ModalOptions) => {
+        created.push(options);
+        return Promise.resolve({
+          present: () => Promise.resolve(),
+          onWillDismiss: () => Promise.resolve({ role: 'cancel' }),
+        });
+      },
+    } as unknown as ModalController;
+
+    const answer = await DeleteSheetComponent.ask(
+      modals,
+      TestBed.inject(TranslateService),
+      false,
+      { brews: 1, deletePlural: 'WATER_DELETE' },
+    );
+
+    expect(answer).toBeUndefined();
+    expect(created[0].breakpoints).toEqual([0, 1]);
+    expect(created[0].handleBehavior).toBe('none');
   });
 });

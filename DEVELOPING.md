@@ -1031,6 +1031,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Ask before discarding unsaved input                        | `DiscardGuard`                             | `src/services/discardGuard/discard-guard.ts`             |
 | Equipment form in a modal or beside the list               | `injectEquipmentForm()`, `openFormModal()` | `src/app/equipment/equipment-form.ts`                    |
 | Sheet title and hiding the drag handle from screen readers | `app-sheet-head`, `hideSheetHandle()`      | `src/components/ui/sheet-head/`                          |
+| Open a sheet (phone height, tablet dialog) and close it    | `openSheet()`, `closeSheet()`              | `src/components/ui/sheet/open-sheet.ts`                  |
 | Choose one or several values in a sheet                    | `choice-sheet`, `choice-multi-sheet`       | `src/components/ui/`                                     |
 | Pick a bean, grinder, preparation … in a form              | `EntityPickerDirective`                    | `src/directive/entity-picker.directive.ts`               |
 | Ticks, chosen row and result of an equipment chooser       | `selectionState()`, `selectResult()`       | `src/app/equipment/selection-state.ts`                   |

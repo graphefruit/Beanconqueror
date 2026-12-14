@@ -12,10 +12,8 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import {
-  hideSheetHandle,
-  SheetHeadComponent,
-} from '../sheet-head/sheet-head.component';
+import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
+import { closeSheet, openSheet } from '../sheet/open-sheet';
 
 /** One value of a choice; `label` and `hint` are translated text keys or text. */
 export interface ChoiceOption<T> {
@@ -63,16 +61,12 @@ export async function openChosen<T>(
   componentProps: Record<string, unknown>,
   label?: string,
 ): Promise<T | undefined> {
-  const modal = await modalController.create({
+  const { data, role } = await openSheet<T>(modalController, {
     component,
-    cssClass: 'bq-sheet',
-    ...(tablet ? {} : { breakpoints: [0, 1], initialBreakpoint: 1 }),
-    componentProps,
-    ...(label ? { htmlAttributes: { 'aria-label': label } } : {}),
+    props: componentProps,
+    tablet,
+    label,
   });
-  await modal.present();
-  hideSheetHandle(modal);
-  const { data, role } = await modal.onWillDismiss<T>();
   return role === CHOSEN_ROLE ? data : undefined;
 }
 
@@ -158,13 +152,12 @@ export class ChoiceSheetComponent<T> {
   }
 
   /** Closes the sheet the element sits in. */
-  protected async close(
+  protected close(
     from: EventTarget | null,
     value: T | undefined,
     role: string,
   ): Promise<void> {
-    const modal = (from as HTMLElement | null)?.closest('ion-modal');
-    await modal?.dismiss(value, role);
+    return closeSheet(from, value, role);
   }
 }
 

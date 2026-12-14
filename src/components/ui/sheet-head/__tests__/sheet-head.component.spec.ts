@@ -35,6 +35,22 @@ describe('SheetHeadComponent', () => {
     expect(closed).toHaveBeenCalledOnceWith(close);
   });
 
+  it('leaves "✕" out while the sheet must not close', () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(SheetHeadComponent);
+    fixture.componentRef.setInput('title', 'Wird geladen');
+    fixture.componentRef.setInput('closable', false);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('h1')?.textContent).toBe('Wird geladen');
+    expect(element.querySelector('button')).toBeNull();
+
+    fixture.componentRef.setInput('closable', true);
+    fixture.detectChanges();
+    expect(element.querySelector('button.close')).not.toBeNull();
+  });
+
   it('takes the handle of a sheet out of the reading tree', () => {
     const modal = document.createElement('div');
     const handle = document.createElement('button');
