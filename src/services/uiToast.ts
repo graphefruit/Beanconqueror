@@ -92,6 +92,8 @@ export class UIToast {
   private readonly toastController = inject(ToastController);
   private readonly announcer = inject(Announcer);
   private readonly screenReader = inject(ScreenReaderState);
+  /** The info toasts shown by their key, which a newer one replaces. */
+  private readonly keyed = new Map<string, HTMLIonToastElement>();
 
   /**
    * Only the first message is announced: one announcement per second of the
@@ -143,11 +145,17 @@ export class UIToast {
     }
     return responseToast.role;
   }
-  /** `said` is what a screen reader hears instead of the message, when the app already says it so elsewhere. */
+  /**
+   * `said` is what a screen reader hears instead of the message, when the app
+   * already says it so elsewhere. With `key`, it takes the place of the toast
+   * with that key still shown, so hints in a row do not pile up; with
+   * `until`, it closes with that screen, which it is about.
+   */
   public async showInfoToast(
     _message: string,
     translate: boolean = true,
     said?: string,
+    { key, until }: { key?: string; until?: DestroyRef } = {},
   ) {
     let message = _message;
     if (translate === true) {
@@ -162,6 +170,22 @@ export class UIToast {
       animated: false,
       buttons: [this.closeButton()],
     });
+    const untie = this.tie(toast, until);
+    if (untie === false) {
+      return;
+    }
+    if (key !== undefined) {
+      void this.keyed.get(key)?.dismiss(undefined, 'cancel');
+      this.keyed.set(key, toast);
+    }
+    if (untie || key !== undefined) {
+      void toast.onDidDismiss().then(() => {
+        untie?.();
+        if (key !== undefined && this.keyed.get(key) === toast) {
+          this.keyed.delete(key);
+        }
+      });
+    }
     void this.present(toast, said ?? message);
   }
 
@@ -200,19 +224,31 @@ export class UIToast {
       animated: false,
       buttons: [{ text: undo, role: 'undo' }, this.closeButton()],
     });
-    // Checked once the toast exists: the screen may close while it is made.
-    if (until?.destroyed) {
-      toast.remove();
+    const stop = this.tie(toast, until);
+    if (stop === false) {
       return false;
     }
-    const stop = until?.onDestroy(
-      () => void toast.dismiss(undefined, 'cancel'),
-    );
     // Said with the button, which a screen reader user has to find in time.
     await this.present(toast, `${message}, ${undo}`);
     const { role } = await toast.onDidDismiss();
     stop?.();
     return role === 'undo';
+  }
+
+  /**
+   * Closes the toast with the screen `until`; returns what unties them, or
+   * false, with the toast removed, when the screen has closed already. Checked
+   * once the toast exists: the screen may close while it is made.
+   */
+  private tie(
+    toast: HTMLIonToastElement,
+    until: DestroyRef | undefined,
+  ): (() => void) | undefined | false {
+    if (until?.destroyed) {
+      toast.remove();
+      return false;
+    }
+    return until?.onDestroy(() => void toast.dismiss(undefined, 'cancel'));
   }
 
   /**

@@ -367,6 +367,55 @@ describe('UIToast', () => {
     expect(await undone).toBeFalse();
   });
 
+  describe('an info toast with a key or for a screen', () => {
+    it('takes the place of the one with the same key still shown', async () => {
+      const uiToast = createService();
+      const options = { key: 'hint' };
+
+      void uiToast.showInfoToast('First', false, undefined, options);
+      await drainMicrotasks();
+      const firstDismiss = spyOn(toasts[0], 'dismiss').and.callThrough();
+      void uiToast.showInfoToast('Other', false);
+      void uiToast.showInfoToast('Second', false, undefined, options);
+      await drainMicrotasks();
+
+      expect(firstDismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+      const secondDismiss = spyOn(toasts[2], 'dismiss').and.callThrough();
+      toasts[1].close('cancel');
+      toasts[2].close('cancel');
+      await drainMicrotasks();
+      void uiToast.showInfoToast('Third', false, undefined, options);
+      await drainMicrotasks();
+
+      // Gone already, so there is nothing to replace.
+      expect(secondDismiss).not.toHaveBeenCalled();
+      expect(toasts.map((toast) => toast.message)).toEqual([
+        'First',
+        'Other',
+        'Second',
+        'Third',
+      ]);
+    });
+
+    it('closes with its screen, and shows none for a screen already closed', async () => {
+      const uiToast = createService();
+      const injector = createEnvironmentInjector(
+        [],
+        TestBed.inject(EnvironmentInjector),
+      );
+      const until = injector.get(DestroyRef);
+
+      void uiToast.showInfoToast('Hint', false, undefined, { until });
+      await drainMicrotasks();
+      const dismiss = spyOn(toasts[0], 'dismiss').and.callThrough();
+      injector.destroy();
+      expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+
+      await uiToast.showInfoToast('Late', false, undefined, { until });
+      expect(toasts[1].present).not.toHaveBeenCalled();
+    });
+  });
+
   describe('an undo toast for a screen', () => {
     it('closes without Undo when the screen closes', async () => {
       const uiToast = createService();
