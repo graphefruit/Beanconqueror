@@ -196,16 +196,16 @@ describe('PreparationCustomParametersComponent', () => {
     expect(stored.manage_parameters.tds).toBeFalse();
     expect(readBrewFieldOrder(stored.brew_order)[0]).toBe('note');
     expect(announceUndone).toHaveBeenCalled();
-    // It shows the template again.
+    // It shows the template again, and its sentence takes the focus.
     expect(sentence(element)).toContain('V60');
+    await new Promise(requestAnimationFrame);
+    expect(document.activeElement).toBe(element.querySelector('.follows'));
   });
 
   it('offers "As the template again" as a red button with its hint, only for own fields', async () => {
     const following = await render(storedMethod(false));
     expect(backButton(following.element)).toBeNull();
-    expect(following.element.textContent).not.toContain(
-      en.FIELDS_BACK_TO_TEMPLATE_HINT,
-    );
+    expect(following.element.querySelector('app-button-hint')).toBeNull();
 
     const { element } = await render(storedMethod(true));
     const button = backButton(element);
@@ -218,13 +218,16 @@ describe('PreparationCustomParametersComponent', () => {
       'refresh-outline',
     );
     // Said with the button, shown below it.
-    const native = button?.shadowRoot?.querySelector('button');
-    expect(native?.getAttribute('aria-description')).toBe(
-      en.FIELDS_BACK_TO_TEMPLATE_HINT,
-    );
-    const hint = element.querySelector('.back-to-template p');
-    expect(hint?.textContent?.trim()).toBe(en.FIELDS_BACK_TO_TEMPLATE_HINT);
+    const said =
+      'V60 then follows the template again (form and card). Its own fields stay saved.';
+    const hint = element.querySelector('.back-to-template app-button-hint');
+    expect(hint?.textContent?.trim()).toBe(said);
     expect(hint?.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      button?.shadowRoot
+        ?.querySelector('button')
+        ?.getAttribute('aria-description'),
+    ).toBe(said);
   });
 
   it('puts the focus on the sentence "As the template" when the button is gone, and back on the button with "Undo"', async () => {

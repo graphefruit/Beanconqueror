@@ -254,7 +254,9 @@ describe('VesselMergeComponent', () => {
       goButton().shadowRoot?.querySelector('button')?.getAttribute(attribute);
     expect(said('aria-description')).toBe('VESSEL.MERGE_NOTE');
     expect(
-      element().querySelector('ion-footer p.lead')?.getAttribute('aria-hidden'),
+      element()
+        .querySelector('ion-footer app-button-hint.lead')
+        ?.getAttribute('aria-hidden'),
     ).toBe('true');
   });
 

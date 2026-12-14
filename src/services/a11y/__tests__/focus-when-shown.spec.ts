@@ -1,4 +1,13 @@
-import { focusWhenShown } from '../focus-when-shown';
+import {
+  ApplicationRef,
+  Injector,
+  provideZonelessChangeDetection,
+} from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { focusAfterRender, focusWhenShown } from '../focus-when-shown';
+
+const frame = () => new Promise((next) => requestAnimationFrame(next));
 
 describe('focusWhenShown', () => {
   let element: HTMLElement;
@@ -39,6 +48,61 @@ describe('focusWhenShown', () => {
     await new Promise((frame) => requestAnimationFrame(frame));
     element.hidden = false;
     await new Promise((frame) => requestAnimationFrame(frame));
+
+    expect(document.activeElement).not.toBe(element);
+  });
+});
+
+describe('focusAfterRender', () => {
+  let element: HTMLElement;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection()],
+    });
+    element = document.createElement('p');
+    element.tabIndex = -1;
+  });
+
+  afterEach(() => element.remove());
+
+  async function render(): Promise<void> {
+    TestBed.inject(ApplicationRef).tick();
+    await frame();
+  }
+
+  it('focuses its target after the next render, not before', async () => {
+    document.body.append(element);
+
+    focusAfterRender(TestBed.inject(Injector), () => element);
+    expect(document.activeElement).not.toBe(element);
+    await render();
+
+    expect(document.activeElement).toBe(element);
+  });
+
+  it('looks again while the target is not there yet', async () => {
+    let shown: HTMLElement | null = null;
+
+    focusAfterRender(TestBed.inject(Injector), () => shown);
+    await render();
+    document.body.append(element);
+    shown = element;
+    await frame();
+
+    expect(document.activeElement).toBe(element);
+  });
+
+  it('gives up after the frames it was given', async () => {
+    let shown: HTMLElement | null = null;
+
+    focusAfterRender(TestBed.inject(Injector), () => shown, 1);
+    await render();
+    await frame();
+    await frame();
+    document.body.append(element);
+    shown = element;
+    await frame();
 
     expect(document.activeElement).not.toBe(element);
   });

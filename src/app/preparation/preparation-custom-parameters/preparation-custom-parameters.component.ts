@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -34,8 +33,9 @@ import {
   METHOD_FIELDS_DIALOG,
   MethodFieldsDialog,
 } from '../../../components/parameter/custom-parameter-editor';
+import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
-import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
@@ -61,16 +61,12 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
   host: { class: 'bq-page', '[class.bq-page--wide]': 'split()' },
   styles: `
     .back-to-template {
-      margin: var(--bq-section-gap) var(--bq-gutter) var(--bq-section-gap);
+      margin-block: var(--bq-section-gap);
+      margin-inline: var(--bq-gutter);
     }
 
-    /* The symbol in the red of its word, not in ink. */
-    .back-to-template ion-icon {
-      color: inherit;
-    }
-
-    .back-to-template p {
-      margin: var(--bq-space-2) 0 0;
+    app-button-hint {
+      margin-block-start: var(--bq-space-2);
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
@@ -91,6 +87,7 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
     IonButton,
     IonIcon,
     HeaderComponent,
+    ButtonHintComponent,
   ],
 })
 export class PreparationCustomParametersComponent
@@ -172,6 +169,7 @@ export class PreparationCustomParametersComponent
       Object.assign(this.data, before);
       await this.store();
       this.follow();
+      this.focusTemplateSentence();
       this.uiToast.announceUndone();
     }
   }
@@ -185,10 +183,7 @@ export class PreparationCustomParametersComponent
       return;
     }
     this.follow();
-    // The button is gone; the sentence "As the template" takes its place.
-    this.focusAfterRender(() =>
-      this.host.nativeElement.querySelector<HTMLElement>('.follows'),
-    );
+    this.focusTemplateSentence();
     if (
       await this.uiToast.showUndoToast(
         'FIELDS_FOLLOWS_TEMPLATE_AGAIN',
@@ -201,7 +196,8 @@ export class PreparationCustomParametersComponent
       this.version.update((version) => version + 1);
       await this.store();
       this.uiToast.announceUndone();
-      this.focusAfterRender(
+      focusAfterRender(
+        this.injector,
         () => this.backButton()?.nativeElement as HTMLElement | undefined,
       );
     }
@@ -234,10 +230,11 @@ export class PreparationCustomParametersComponent
     this.version.update((version) => version + 1);
   }
 
-  private focusAfterRender(target: () => HTMLElement | null | undefined): void {
-    afterNextRender(() => focusWhenShown(target()), {
-      injector: this.injector,
-    });
+  /** The button is gone; the sentence "As the template" takes its place. */
+  private focusTemplateSentence(): void {
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>('.follows'),
+    );
   }
 
   private store(): Promise<boolean> {

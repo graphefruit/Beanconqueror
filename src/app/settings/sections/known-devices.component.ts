@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -25,7 +24,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { FormatDatePipe } from '../../../pipes/formatDate';
-import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -133,24 +132,20 @@ export class KnownDevicesComponent {
   }
 
   private focusAfterForget(index: number): void {
-    afterNextRender(
-      () => {
-        const host = this.host.nativeElement;
-        const buttons = host.querySelectorAll<HTMLElement>('.known-rename');
-        // The section of the settings page, or the page of the device.
-        const list = host.closest(
-          'ion-card, app-device-connection, app-known-devices-all',
-        );
-        focusWhenShown(
-          buttons[Math.min(index, buttons.length - 1)] ??
-            list?.querySelector<HTMLElement>('.device-connect') ??
-            list?.querySelector<HTMLElement>(
-              'ion-item[button], .known-rename, .known-empty',
-            ) ??
-            null,
-        );
-      },
-      { injector: this.injector },
-    );
+    focusAfterRender(this.injector, () => {
+      const host = this.host.nativeElement;
+      const buttons = host.querySelectorAll<HTMLElement>('.known-rename');
+      // The section of the settings page, or the page of the device.
+      const list = host.closest(
+        'ion-card, app-device-connection, app-known-devices-all',
+      );
+      return (
+        buttons[Math.min(index, buttons.length - 1)] ??
+        list?.querySelector<HTMLElement>('.device-connect') ??
+        list?.querySelector<HTMLElement>(
+          'ion-item[button], .known-rename, .known-empty',
+        )
+      );
+    });
   }
 }
