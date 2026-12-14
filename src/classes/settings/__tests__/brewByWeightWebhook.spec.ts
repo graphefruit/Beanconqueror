@@ -1,5 +1,6 @@
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../../enums/settings/webhookAuthType';
 import {
+  buildWebhookHeaders,
   testBrewByWeightWebhook,
   triggerBrewByWeightWebhook,
 } from '../brewByWeightWebhook';
@@ -66,14 +67,19 @@ describe('triggerBrewByWeightWebhook', () => {
     it('resolves true when the address answers with success', async () => {
       fetchSpy.and.resolveTo(new Response(null, { status: 204 }));
 
-      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toBeTrue();
+      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toEqual({
+        ok: true,
+      });
       expect(uiLog.error).not.toHaveBeenCalled();
     });
 
     it('fails on an error status and logs it without the address', async () => {
       fetchSpy.and.resolveTo(new Response('', { status: 404 }));
 
-      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toBeFalse();
+      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toEqual({
+        ok: false,
+        status: 404,
+      });
       expect(uiLog.error.calls.allArgs()).toEqual([
         ['Brew-by-weight webhook test failed', 'status 404'],
       ]);
@@ -82,10 +88,95 @@ describe('triggerBrewByWeightWebhook', () => {
     it('fails when the address cannot be reached, logged without it', async () => {
       fetchSpy.and.rejectWith(new TypeError(`Failed to fetch ${URL_WITH_KEY}`));
 
-      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toBeFalse();
+      expect(await testBrewByWeightWebhook(webhook(), uiLog)).toEqual({
+        ok: false,
+      });
       expect(uiLog.error.calls.allArgs()).toEqual([
         ['Brew-by-weight webhook test failed', 'TypeError'],
       ]);
     });
+  });
+});
+
+describe('buildWebhookHeaders', () => {
+  function config(
+    authType: WEBHOOK_AUTH_TYPE_ENUM,
+    fields: Partial<Settings['brew_by_weight_webhook']> = {},
+  ) {
+    return Object.assign(new Settings().brew_by_weight_webhook, {
+      authType,
+      ...fields,
+    });
+  }
+
+  it('sends no headers without authentication', () => {
+    expect(
+      buildWebhookHeaders(
+        config(WEBHOOK_AUTH_TYPE_ENUM.NONE, { bearerToken: 'left-over' }),
+      ),
+    ).toEqual({});
+  });
+
+  it('sends no bearer header while the token is empty', () => {
+    expect(
+      buildWebhookHeaders(
+        config(WEBHOOK_AUTH_TYPE_ENUM.BEARER, { bearerToken: '' }),
+      ),
+    ).toEqual({});
+  });
+
+  it('encodes user and password for basic authentication', () => {
+    expect(
+      buildWebhookHeaders(
+        config(WEBHOOK_AUTH_TYPE_ENUM.BASIC, {
+          basicUsername: 'barista',
+          basicPassword: 'espresso',
+        }),
+      ),
+    ).toEqual({ Authorization: `Basic ${btoa('barista:espresso')}` });
+  });
+
+  it('sends basic authentication with only a password', () => {
+    expect(
+      buildWebhookHeaders(
+        config(WEBHOOK_AUTH_TYPE_ENUM.BASIC, {
+          basicUsername: '',
+          basicPassword: 'espresso',
+        }),
+      ),
+    ).toEqual({ Authorization: `Basic ${btoa(':espresso')}` });
+  });
+
+  it('sends no basic header without user and password', () => {
+    expect(
+      buildWebhookHeaders(
+        config(WEBHOOK_AUTH_TYPE_ENUM.BASIC, {
+          basicUsername: '',
+          basicPassword: '',
+        }),
+      ),
+    ).toEqual({});
+  });
+
+  it('sends the custom header under its own name', () => {
+    expect(
+      buildWebhookHeaders(
+        config(WEBHOOK_AUTH_TYPE_ENUM.HEADER, {
+          customHeaderName: 'X-Api-Key',
+          customHeaderValue: 'key-789',
+        }),
+      ),
+    ).toEqual({ 'X-Api-Key': 'key-789' });
+  });
+
+  it('sends no custom header while its value is missing', () => {
+    expect(
+      buildWebhookHeaders(
+        config(WEBHOOK_AUTH_TYPE_ENUM.HEADER, {
+          customHeaderName: 'X-Api-Key',
+          customHeaderValue: '',
+        }),
+      ),
+    ).toEqual({});
   });
 });
