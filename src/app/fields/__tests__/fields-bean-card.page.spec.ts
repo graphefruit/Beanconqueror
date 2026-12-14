@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
@@ -18,11 +19,13 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 import { FieldsBeanCardPage } from '../fields-bean-card.page';
 
 describe('FieldsBeanCardPage', () => {
+  const route = { snapshot: { data: {} as Record<string, unknown> } };
   let split: ReturnType<typeof signal<boolean>>;
   let change: jasmine.Spy;
 
   beforeEach(() => {
     split = signal(false);
+    route.snapshot.data = {};
     change = jasmine.createSpy('change').and.resolveTo(true);
     TestBed.configureTestingModule({
       providers: [
@@ -40,6 +43,7 @@ describe('FieldsBeanCardPage', () => {
         { provide: UIToast, useValue: {} },
         { provide: Announcer, useValue: { announce: () => undefined } },
         { provide: ModalController, useValue: {} },
+        { provide: ActivatedRoute, useValue: route },
         { provide: BeanStore, useValue: { entries: signal([]) } },
         { provide: BeanUsageStore, useValue: { usage: signal(new Map()) } },
         {
@@ -94,11 +98,26 @@ describe('FieldsBeanCardPage', () => {
     expect(
       element.querySelector('.side-by-side app-bean-card-levels'),
     ).not.toBeNull();
+    // One named region for the preview, none around it.
+    const preview = element.querySelector(
+      '.side-by-side app-bean-card-preview',
+    );
     expect(
-      element
-        .querySelector('.side-by-side section app-bean-card-preview')
-        ?.closest('section')
-        ?.getAttribute('aria-label'),
-    ).toBe(de.PREPARATION_FIELDS_PREVIEW);
+      preview?.querySelector('section')?.getAttribute('aria-labelledby'),
+    ).toBe('bean-card-preview-title');
+    expect(preview?.closest('section')).toBeNull();
+    expect(
+      element.querySelectorAll('section[aria-labelledby], section[aria-label]')
+        .length,
+    ).toBe(5);
+  });
+
+  it('goes back to the list of the beans when opened from it', async () => {
+    route.snapshot.data = { back: '/home/beans' };
+    const { element } = await render();
+
+    expect(element.querySelector('ion-back-button')?.defaultHref).toBe(
+      '/home/beans',
+    );
   });
 });

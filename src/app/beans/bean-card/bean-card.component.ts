@@ -186,7 +186,7 @@ const SEGMENTS = [1, 2, 3, 4] as const;
           </ul>
         </div>
       }
-      @if (expanded() && portions().length <= 1) {
+      @if (expanded() && withActions() && portions().length <= 1) {
         <app-card-actions
           [actions]="bar()"
           [name]="bean().name"
@@ -210,6 +210,8 @@ export class BeanCardComponent {
   public readonly level = input<CardLevel>('standard');
   public readonly expanded = input(false);
   public readonly menuOpen = input(false);
+  /** An opened card offers its actions; not in a preview only to look at. */
+  public readonly withActions = input(true);
   public readonly toggled = output<void>();
   /** A button of an opened card: its role. */
   public readonly action = output<string>();

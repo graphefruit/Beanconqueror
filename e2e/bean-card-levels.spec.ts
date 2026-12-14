@@ -54,13 +54,10 @@ async function openBeanCard(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-test('the views of the bean card: a fixed place without a handle, a view per value, one level down with "Undo", by keyboard @date', async ({
+test('a fixed place has no handle but a view; the sheet works by keyboard and locks a full view', async ({
   page,
 }) => {
   await startWithBeans(page);
-  await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
-    /, Bean age 10 Days$/,
-  );
   await openBeanCard(page);
 
   await expect(
@@ -85,6 +82,7 @@ test('the views of the bean card: a fixed place without a handle, a view per val
   await expect(cardLevelGrip(page, 'bean-card-level-cost')).toHaveCount(1);
 
   // Keyboard: the arrow keys only move the choice, Escape closes without a change.
+  const before = JSON.stringify(await cardSwitches(page));
   await row(page, 'Compact', 'Bean age').focus();
   await page.keyboard.press('Enter');
   const title = page.getByRole('heading', { name: 'Bean age', level: 1 });
@@ -103,6 +101,7 @@ test('the views of the bean card: a fixed place without a handle, a view per val
   await page.keyboard.press('Escape');
   await expect(title).toBeHidden();
   await expect(row(page, 'Compact', 'Bean age')).toBeVisible();
+  expect(JSON.stringify(await cardSwitches(page))).toBe(before);
 
   // Space takes the choice and stores it; the sheet stays open.
   await row(page, 'Detailed', 'Cost').click();
@@ -134,18 +133,17 @@ test('the views of the bean card: a fixed place without a handle, a view per val
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(regionTitle).toBeHidden();
+});
 
-  // The age off the card.
-  await row(page, 'Compact', 'Bean age').click();
-  await choices.getByRole('radio', { name: /^Not on the card/ }).click();
-  await page.keyboard.press('Escape');
-  await expect(title).toBeHidden();
-  await expect(row(page, 'Not on the card', 'Bean age')).toBeVisible();
-  await expect
-    .poll(async () => cardSwitches(page))
-    .toMatchObject({ roastingDate: false });
+test('all of a view one level down, back with "Undo", and the bean card follows @date', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
+    /, Bean age 10 Days$/,
+  );
+  await openBeanCard(page);
 
-  // All of standard one level down, and back with "Undo".
   const head = view(page, 'Standard').getByRole('heading');
   await view(page, 'Standard')
     .getByRole('button', {
@@ -153,14 +151,21 @@ test('the views of the bean card: a fixed place without a handle, a view per val
     })
     .click();
   await expect(head).toBeFocused();
-  await expect(toast(page, '5 values moved to Detailed')).toBeVisible();
+  await expect(toast(page, '4 values moved to Detailed')).toBeVisible();
   await expect(row(page, 'Detailed', 'Roaster')).toBeVisible();
-  await toastButton(page, '5 values moved to Detailed', 'Undo').click();
+  await toastButton(page, '4 values moved to Detailed', 'Undo').click();
   await expect(row(page, 'Standard', 'Roaster')).toBeVisible();
   await expect(head).toBeFocused();
   await expect(head).toHaveAccessibleName('Standard, 5 of 6 values');
 
-  // The card of a bean follows: the age is off it.
+  // The age off the card: the card of a bean follows.
+  await row(page, 'Compact', 'Bean age').click();
+  await page
+    .getByRole('radiogroup', { name: 'Show on the card' })
+    .getByRole('radio', { name: /^Not on the card/ })
+    .click();
+  await page.keyboard.press('Escape');
+  await expect(row(page, 'Not on the card', 'Bean age')).toBeVisible();
   await openBeansTab(page);
   await expect(beanCardHead(page, BEANS.alpha)).not.toHaveAccessibleName(
     /Bean age/,
@@ -181,7 +186,14 @@ test('a stored card of more than six values stays as it is and says so', async (
   await expect(
     page.getByText(/From before the limit: 9 values\./),
   ).toBeVisible();
-  // Showing the views stores nothing.
+  // Showing the views and the preview stores nothing, also afterwards.
+  const preview = page.getByRole('tab', { name: 'Preview', exact: true });
+  await preview.focus();
+  await page.keyboard.press('Enter');
+  await expect(preview).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Fields', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(view(page, 'Standard').getByRole('heading')).toBeVisible();
   expect(JSON.stringify(await cardSwitches(page))).toBe(before);
 });
 
@@ -204,7 +216,10 @@ test('the preview shows a bean of the list in the chosen view', async ({
   await expect(page.getByText(/the preview shows example values/)).toHaveCount(
     0,
   );
+  const card = page.getByRole('button', { name: /Bean age/ });
   await levels.getByRole('radio', { name: 'Compact' }).click();
   await expect(levels.getByRole('radio', { name: 'Compact' })).toBeChecked();
-  await expect(page.getByRole('button', { name: /Bean age/ })).toBeVisible();
+  // Compact: the name and the age, no other value.
+  await expect(card).toBeVisible();
+  await expect(card).not.toHaveAccessibleName(/Rating|Remaining|Roaster/);
 });

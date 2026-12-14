@@ -2,7 +2,7 @@ import { Type } from '@angular/core';
 import { Route } from '@angular/router';
 
 import { routes as homeRoutes } from '../../home/home.routes';
-import { CARD_VIEWS_LINK } from '../card-views-link';
+import { BEAN_CARD_VIEWS_LINK, CARD_VIEWS_LINK } from '../card-views-link';
 import { CardViewsPage } from '../card-views.page';
 import { routes as cardViewRoutes } from '../card-views.routes';
 import { FieldsBeanCardPage } from '../fields-bean-card.page';
@@ -69,5 +69,13 @@ describe('the routes of the fields', () => {
     expect(await page(at(''))).toBe(CardViewsPage);
     expect(await page(at('template'))).toBe(FieldsTemplatePage);
     expect(at('template')?.data).toEqual({ tab: 'card' });
+  });
+
+  it('lead from the beans to the views of the bean card, back to the beans', async () => {
+    const route = homeRoutes.find(
+      (one) => `/home/${one.path}` === BEAN_CARD_VIEWS_LINK,
+    );
+    expect(await page(route)).toBe(FieldsBeanCardPage);
+    expect(route?.data).toEqual({ back: '/home/beans' });
   });
 });

@@ -79,7 +79,6 @@ import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
 import { beanLevelLabels } from '../../stores/beans/bean-card-rules';
-import { BEAN_FIELD_PAGES } from '../../stores/beans/bean-field-rows-rules';
 import {
   beanFilterCount,
   beanListRows,
@@ -106,6 +105,7 @@ import {
 } from '../../stores/settings/ai-provider-rules';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { BEAN_CARD_VIEWS_LINK } from '../fields/card-views-link';
 import { BeanCardComponent } from './bean-card/bean-card.component';
 import { BeanMenu } from './bean-menu';
 import {
@@ -203,7 +203,7 @@ export class BeansPage {
   /** The view of the cards, chosen in the sheet "View". */
   public readonly cardLevel: CardLevelSheet = injectCardLevelSheet('BEANS', {
     link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BEANS' },
-    url: `/home/profile/fields/${BEAN_FIELD_PAGES.bean_visible_list_view_parameters.path}`,
+    url: BEAN_CARD_VIEWS_LINK,
   });
   /** The height of a card before it is measured, by the view. */
   public readonly estimate = computed(

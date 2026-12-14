@@ -32,6 +32,14 @@ const APP: Targets = {
   chips: 'app-bean-card-preview app-chip-group',
   card: 'app-bean-card-preview app-list-row',
 };
+/** The sheet of a value, on top of the page. */
+const SHEET: Targets = {
+  title: 'ion-modal [role="heading"][aria-level="1"], ion-modal h1',
+  sub: 'ion-modal app-sheet-head .sub',
+  legend: 'ion-modal .bq-section-title',
+  rows: 'ion-modal ion-list',
+  row: 'ion-modal ion-item',
+};
 const IN_FRAME: Targets = {
   title: 'h1',
   segment: '.av-seg',
@@ -47,7 +55,7 @@ const IN_FRAME: Targets = {
   card: '.av-pvc > *',
 };
 
-type State = 'karte' | 'ende' | 'blatt' | 'vorschau';
+type State = 'karte' | 'ende' | 'blatt' | 'vorschau' | 'tablet-200';
 
 /** The six values of the frame, the age in compact, and its detailed ones. */
 const CARD = [
@@ -56,7 +64,7 @@ const CARD = [
   'weight',
   'rating',
   'roastingDate',
-  'roast',
+  'roast_range',
 ];
 const DETAILED = [
   'bean_roasting_type',
@@ -74,7 +82,11 @@ async function check(
 ): Promise<void> {
   await waitForAnimations(page);
   const name = `bean-card-levels/${state}-${testInfo.project.name}`;
-  const app = await measure(page, APP, conceptFile(`${name}-app`));
+  const app = await measure(
+    page,
+    state === 'blatt' ? SHEET : APP,
+    conceptFile(`${name}-app`),
+  );
   expect(app['title'], 'the app is measured').not.toBeNull();
   if (state !== 'karte' || !testInfo.project.name.startsWith('390')) {
     return;
@@ -144,6 +156,20 @@ test('views of the bean card against the concept frame', async ({
     dark ? /ion-palette-dark/ : /^(?!.*ion-palette-dark)/,
   );
   await check(page, testInfo, 'karte');
+  if (testInfo.project.name.startsWith('tablet')) {
+    // At 200 % text the preview goes below the list.
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    const columns = await page
+      .locator('app-fields-preview-split .side-by-side')
+      .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns);
+    expect(columns.split(' ')).toHaveLength(1);
+    await check(page, testInfo, 'tablet-200');
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '';
+    });
+  }
 
   await page
     .getByRole('heading', { name: /^Nicht auf der Karte,/ })

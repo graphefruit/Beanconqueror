@@ -48,6 +48,8 @@ class HostComponent {}
 
 describe('BeanCardLevelsComponent', () => {
   let change: jasmine.Spy;
+  /** The patches stored, each worked out from the settings stored then. */
+  let written: object[];
   let showUndoToast: jasmine.Spy;
   let announceUndone: jasmine.Spy;
   let announce: jasmine.Spy;
@@ -70,10 +72,16 @@ describe('BeanCardLevelsComponent', () => {
 
   beforeEach(() => {
     settings = signal(onCard(SIX));
-    change = jasmine.createSpy('change').and.callFake((patch: object) => {
-      settings.set(withPatch(settings(), patch) as Settings);
-      return Promise.resolve(true);
-    });
+    written = [];
+    change = jasmine
+      .createSpy('change')
+      .and.callFake((change: object | ((now: Settings) => object)) => {
+        const patch =
+          typeof change === 'function' ? change(settings()) : change;
+        written.push(patch);
+        settings.set(withPatch(settings(), patch) as Settings);
+        return Promise.resolve(true);
+      });
     showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     announceUndone = jasmine.createSpy('announceUndone');
     announce = jasmine.createSpy('announce');
@@ -209,7 +217,7 @@ describe('BeanCardLevelsComponent', () => {
     expect(create).toHaveBeenCalledOnceWith(
       jasmine.objectContaining({
         component: CardLevelSheetComponent,
-        componentProps: { host: levels, key: 'country' },
+        componentProps: { host: levels.actions, key: 'country' },
         htmlAttributes: jasmine.objectContaining({
           'aria-label': de.BEAN_DATA_COUNTRY,
         }),
@@ -223,13 +231,15 @@ describe('BeanCardLevelsComponent', () => {
   it('stores the view a value is given in the sheet and says it', async () => {
     const { levels, element, fixture } = await render();
 
-    await levels.choose('country', 'detailed');
+    await levels.actions.choose('country', 'detailed');
     await fixture.whenStable();
 
-    expect(change).toHaveBeenCalledOnceWith({
-      bean_visible_list_view_parameters: { country: false },
-      bean_card_view: { detailed: jasmine.arrayContaining(['country']) },
-    });
+    expect(written).toEqual([
+      {
+        bean_visible_list_view_parameters: { country: false },
+        bean_card_view: { detailed: jasmine.arrayContaining(['country']) },
+      },
+    ]);
     expect(announce).toHaveBeenCalledOnceWith(
       `${de.BEAN_DATA_COUNTRY}: ${de.CARD_LEVEL_ONLY_DETAILED}`,
     );
@@ -240,27 +250,27 @@ describe('BeanCardLevelsComponent', () => {
     settings.set(onCard(SIX.filter((key) => key !== 'country')));
     const { levels } = await render();
 
-    expect(levels.allowed('country', 'standard')).toBeTrue();
-    await levels.choose('country', 'standard');
-    expect(levels.allowed('roast', 'compact')).toBeTrue();
-    await levels.choose('roast', 'compact');
-    expect(levels.allowed('rating', 'compact')).toBeFalse();
-    expect(levels.allowed('region', 'standard')).toBeFalse();
+    expect(levels.actions.allowed('country', 'standard')).toBeTrue();
+    await levels.actions.choose('country', 'standard');
+    expect(levels.actions.allowed('roast', 'compact')).toBeTrue();
+    await levels.actions.choose('roast', 'compact');
+    expect(levels.actions.allowed('rating', 'compact')).toBeFalse();
+    expect(levels.actions.allowed('region', 'standard')).toBeFalse();
   });
 
   it('moves only the values without a fixed place', async () => {
     settings.set(onCard([...SIX, 'cost']));
     const { levels } = await render();
 
-    await levels.move('rating', 1);
-    await levels.move('roast', -1);
+    await levels.actions.move('rating', 1);
+    await levels.actions.move('roast', -1);
     expect(change).not.toHaveBeenCalled();
 
-    await levels.move('cost', -1);
-    expect(change).toHaveBeenCalledOnceWith({
-      bean_card_view: { order: jasmine.any(Array) },
-    });
-    const order = settings().bean_card_view?.order ?? [];
+    await levels.actions.move('cost', -1);
+    expect(written).toEqual([
+      { bean_card_view: { order: jasmine.any(Array) } },
+    ]);
+    const order: readonly string[] = settings().bean_card_view?.order ?? [];
     expect(order.indexOf('cost')).toBeLessThan(order.indexOf('roast'));
     expect(order).not.toContain('rating');
   });
@@ -283,11 +293,7 @@ describe('BeanCardLevelsComponent', () => {
     );
     await fixture.whenStable();
 
-    const order = (
-      change.calls.mostRecent().args[0] as {
-        bean_card_view: { order: string[] };
-      }
-    ).bean_card_view.order;
+    const order: readonly string[] = settings().bean_card_view?.order ?? [];
     expect(order.indexOf(detailed[0])).toBeGreaterThan(
       order.indexOf(detailed[1]),
     );
@@ -300,7 +306,7 @@ describe('BeanCardLevelsComponent', () => {
     element.querySelectorAll<HTMLButtonElement>('button.down')[1].click();
     await fixture.whenStable();
 
-    expect(change.calls.first().args[0]).toEqual(
+    expect(written[0]).toEqual(
       jasmine.objectContaining({
         bean_visible_list_view_parameters: {
           roaster: false,
@@ -348,5 +354,58 @@ describe('BeanCardLevelsComponent', () => {
     await fixture.whenStable();
 
     expect(showUndoToast).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing after a later change elsewhere in the settings', async () => {
+    settings.set(onCard([...SIX, 'cost', 'aromatics']));
+    const { fixture } = await render();
+
+    const next = withPatch(settings(), { language: 'en' }) as Settings;
+    settings.set(next);
+    await fixture.whenStable();
+    TestBed.inject(TranslateService).use('de');
+    await fixture.whenStable();
+
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('says that a view is empty and greys the values not on the card', async () => {
+    settings.set(onCard(['roaster'], { compact: [], detailed: [] }));
+    const { element } = await render();
+
+    const sections = element.querySelectorAll('section');
+    expect(words(sections[0].querySelector('.note:last-of-type'))).toBe(
+      de.CARD_LEVEL_EMPTY,
+    );
+    expect(words(sections[2].querySelector('.note:last-of-type'))).toBe(
+      de.CARD_LEVEL_EMPTY,
+    );
+    const none = [...sections[3].querySelectorAll('ion-item')];
+    expect(none.length).toBe(BEAN_CARD_KEYS.length - 1);
+    expect(none.every((item) => item.classList.contains('off'))).toBeTrue();
+    expect(row(element, 'roaster')?.classList).not.toContain('off');
+  });
+
+  it('takes back with "Undo" only the values it moved', async () => {
+    let undo: (taken: boolean) => void = () => undefined;
+    showUndoToast.and.returnValue(
+      new Promise<boolean>((resolve) => (undo = resolve)),
+    );
+    settings.set(onCard([...SIX.slice(0, 5)]));
+    const { element, fixture, levels } = await render();
+
+    element.querySelectorAll<HTMLButtonElement>('button.down')[1].click();
+    await fixture.whenStable();
+    expect(settings().bean_visible_list_view_parameters.roaster).toBeFalse();
+    // A change in between stays.
+    await levels.actions.choose('cost', 'standard');
+    undo(true);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    const onCardNow = settings().bean_visible_list_view_parameters;
+    expect(onCardNow.roaster).toBeTrue();
+    expect(onCardNow.rating).toBeTrue();
+    expect(onCardNow.cost).toBeTrue();
   });
 });
