@@ -44,11 +44,15 @@ import {
   usageParts,
 } from '../../../stores/preparations/preparation-detail-rules';
 import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
+import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import {
   preparationPicture,
   toolUses,
 } from '../../../stores/preparations/preparation-rules';
-import { styleOf } from '../../../stores/preparations/preparation-type-rules';
+import {
+  styleOf,
+  typeNameKey,
+} from '../../../stores/preparations/preparation-type-rules';
 import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
@@ -358,10 +362,8 @@ export class PreparationDetailViewComponent {
   private readonly typeParts = computed(() => {
     const preparation = this.preparation();
     return {
-      type: this.t(`PREPARATION_TYPE_${preparation.type}`),
-      style: this.t(
-        `PREPARATION_STYLE_${styleOf(preparation).replace(' ', '_')}`,
-      ),
+      type: this.t(typeNameKey(preparation.type)),
+      style: this.t(styleKey(styleOf(preparation))),
     };
   });
   protected readonly typeLine = computed(() =>
