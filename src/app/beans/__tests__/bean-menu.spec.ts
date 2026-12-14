@@ -34,7 +34,7 @@ import { UIToast } from '../../../services/uiToast';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { DeleteCommands, Deletion } from '../../../stores/delete-commands';
-import { BackupCommands } from '../../../stores/settings/backup-commands';
+import { ChangeBackup } from '../../../stores/settings/change-backup';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BeanMenu } from '../bean-menu';
 
@@ -222,7 +222,7 @@ describe('BeanMenu', () => {
         { provide: UIHelper, useValue: uiHelper },
         { provide: UIAnalytics, useValue: analytics },
         { provide: DeleteCommands, useValue: commands },
-        { provide: BackupCommands, useValue: backup },
+        { provide: ChangeBackup, useValue: backup },
       ],
     });
     const translate = TestBed.inject(TranslateService);

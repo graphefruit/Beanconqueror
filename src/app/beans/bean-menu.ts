@@ -66,7 +66,7 @@ import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteAgreed, DeleteChoice } from '../../stores/delete-flow';
 import { deleteBeanSheet } from '../../stores/delete-rules';
-import { BackupCommands } from '../../stores/settings/backup-commands';
+import { ChangeBackup } from '../../stores/settings/change-backup';
 import { SettingsStore } from '../../stores/settings/settings.store';
 
 type BeanEntry = DeepReadonly<IBean>;
@@ -94,7 +94,7 @@ export class BeanMenu {
   private readonly server = inject(ServerCommunicationService);
   private readonly beanCommands = inject(BeanCommands);
   private readonly deleteCommands = inject(DeleteCommands);
-  private readonly backup = inject(BackupCommands);
+  private readonly backup = inject(ChangeBackup);
   private readonly modalController = inject(ModalController);
   private readonly actionSheetCtrl = inject(ActionSheetController);
   private readonly tabletLayout = inject(TabletLayoutService);
