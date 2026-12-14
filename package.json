@@ -108,7 +108,6 @@
     "@types/lodash": "^4.17.28",
     "@types/node": "^25.9.9",
     "angular-eslint": "^22.8.0",
-    "cordova-plugin-android-permissions": "^1.1.5",
     "cordova-plugin-ble-central": "2.0.0",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
