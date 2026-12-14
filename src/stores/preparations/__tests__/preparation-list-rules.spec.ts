@@ -2,7 +2,7 @@ import { PREPARATION_SORT_AFTER } from '../../../enums/preparations/preparationS
 import { PREPARATION_SORT_ORDER } from '../../../enums/preparations/preparationSortOrder';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
-import { EquipmentUsage } from '../../brews/brew-usage.store';
+import { EquipmentUsage } from '../../brews/brew-usage-rules';
 import {
   activeChips,
   afterBack,

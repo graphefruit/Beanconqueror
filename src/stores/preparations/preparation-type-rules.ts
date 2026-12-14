@@ -1,17 +1,15 @@
-import { Preparation } from '../../classes/preparation/preparation';
 import { ConnectedPreparationDevice } from '../../classes/preparationDevice/connectedPreparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
-import { isPreparationTypeOffered } from './preparation-rules';
 
 /**
  * The types of a preparation method as the type grid shows them, and what a
  * type sets, as pure functions. The visible group of a type is a style;
  * pots and own methods show under "Pot & machine" while the style a new
- * method of their type starts with stays the one of `getPresetStyleType`.
+ * method of their type starts with stays the one of `presetStyleOf`.
  */
 
 const S = PREPARATION_STYLE_TYPE;
@@ -90,28 +88,126 @@ export function styleOf(preparation: {
   return preparation.style_type ?? presetStyleOf(preparation.type);
 }
 
-/** The style a new method of `type` starts with. */
-export function presetStyleOf(type: PREPARATION_TYPES): PREPARATION_STYLE_TYPE {
-  const preparation = new Preparation();
-  preparation.type = type;
-  return preparation.getPresetStyleType();
+const PRESET_STYLES: Partial<Record<string, PREPARATION_STYLE_TYPE>> = {
+  [T.CUSTOM_PREPARATION]: S.ESPRESSO,
+  [T.PORTAFILTER]: S.ESPRESSO,
+  [T.BIALETTI]: S.PERCOLATION,
+  [T.V60]: S.POUR_OVER,
+  [T.CHEMEX]: S.POUR_OVER,
+  [T.AEROPRESS]: S.FULL_IMMERSION,
+  [T.KALITA_WAVE]: S.POUR_OVER,
+  [T.TURKISH]: S.FULL_IMMERSION,
+  [T.AEROPRESS_INVERTED]: S.FULL_IMMERSION,
+  [T.DRIPPER]: S.POUR_OVER,
+  [T.DELTER_PRESS]: S.POUR_OVER,
+  [T.COLD_BREW]: S.FULL_IMMERSION,
+  [T.BLUE_DRIPPER]: S.POUR_OVER,
+  [T.FRENCH_PRESS]: S.FULL_IMMERSION,
+  [T.GINA]: S.POUR_OVER,
+  [T.KONO]: S.POUR_OVER,
+  [T.CAFELAT]: S.ESPRESSO,
+  [T.ORIGAMI]: S.POUR_OVER,
+  [T.OREA]: S.POUR_OVER,
+  [T.FLAIR]: S.ESPRESSO,
+  [T.HAND_LEVER]: S.ESPRESSO,
+  [T.COLD_DRIP]: S.PERCOLATION,
+  [T.APRIL_BREWER]: S.POUR_OVER,
+  [T.ESPRO_BLOOM]: S.POUR_OVER,
+  [T.FELLOW_STAGG]: S.POUR_OVER,
+  [T.HSIAO_50]: S.POUR_OVER,
+  [T.KARLSBADER_KANNE]: S.POUR_OVER,
+  [T.MOCCA_MASTER]: S.PERCOLATION,
+  [T.SIPHON]: S.FULL_IMMERSION,
+  [T.CAFEC_FLOWER]: S.POUR_OVER,
+  [T.DECEMBER_DRIPPER]: S.POUR_OVER,
+  [T.DECENT_ESPRESSO]: S.ESPRESSO,
+  [T.HARIO_SWITCH]: S.FULL_IMMERSION,
+  [T.HARIO_WOODNECK]: S.POUR_OVER,
+  [T.RATIO_SIX_COFFEE_BREWER]: S.PERCOLATION,
+  [T.ROK]: S.ESPRESSO,
+  [T.TORNADO_DUO]: S.POUR_OVER,
+  [T.TRICOLATE]: S.POUR_OVER,
+  [T.XBLOOM]: S.POUR_OVER,
+  [T.METICULOUS]: S.ESPRESSO,
+  [T.XENIA]: S.ESPRESSO,
+  [T.SANREMO_YOU]: S.ESPRESSO,
+  [T.GAGGIUINO]: S.ESPRESSO,
+  [T.MOVE2]: S.ESPRESSO,
+  [T.GAGGIMATE]: S.ESPRESSO,
+  [T.CLEVER_DRIPPER]: S.FULL_IMMERSION,
+  [T.FILTER_MACHINE]: S.PERCOLATION,
+};
+
+const ICONS: Partial<Record<string, string>> = {
+  [T.BIALETTI]: 'beanconqueror-preparation-bialetti',
+  [T.V60]: 'beanconqueror-preparation-v60',
+  [T.CHEMEX]: 'beanconqueror-preparation-chemex',
+  [T.AEROPRESS]: 'beanconqueror-preparation-aeropress',
+  [T.KALITA_WAVE]: 'beanconqueror-preparation-kalita-wave',
+  [T.PORTAFILTER]: 'beanconqueror-preparation-portafilter',
+  [T.FRENCH_PRESS]: 'beanconqueror-preparation-frenchpress',
+  [T.TURKISH]: 'beanconqueror-preparation-turkish',
+  [T.AEROPRESS_INVERTED]: 'beanconqueror-preparation-aeropress-inverted',
+  [T.DRIPPER]: 'beanconqueror-preparation-dripper',
+  [T.MELITTA]: 'beanconqueror-preparation-dripper',
+  [T.CLEVER_DRIPPER]: 'beanconqueror-preparation-dripper',
+  [T.DELTER_PRESS]: 'beanconqueror-preparation-delter-press',
+  [T.COLD_BREW]: 'beanconqueror-preparation-cold-brew',
+  [T.BLUE_DRIPPER]: 'beanconqueror-preparation-blue-dripper',
+  [T.GINA]: 'beanconqueror-preparation-gina',
+  [T.KONO]: 'beanconqueror-preparation-kono',
+  [T.ORIGAMI]: 'beanconqueror-preparation-origami',
+  [T.CAFELAT]: 'beanconqueror-preparation-cafelat',
+  [T.OREA]: 'beanconqueror-preparation-orea',
+  [T.FLAIR]: 'beanconqueror-preparation-flair',
+  [T.HAND_LEVER]: 'beanconqueror-preparation-hand-lever',
+  [T.COLD_DRIP]: 'beanconqueror-preparation-cold-drip',
+  [T.APRIL_BREWER]: 'beanconqueror-preparation-april-brewer',
+  [T.ESPRO_BLOOM]: 'beanconqueror-preparation-espro-bloom',
+  [T.FELLOW_STAGG]: 'beanconqueror-preparation-fellow-stagg',
+  [T.HSIAO_50]: 'beanconqueror-preparation-hsiao-50',
+  [T.KARLSBADER_KANNE]: 'beanconqueror-preparation-karlsbader-kanne',
+  [T.MOCCA_MASTER]: 'beanconqueror-preparation-mocca-master',
+  [T.FILTER_MACHINE]: 'beanconqueror-preparation-mocca-master',
+  [T.SIPHON]: 'beanconqueror-preparation-siphon',
+  [T.CAFEC_FLOWER]: 'beanconqueror-preparation-cafec-flower',
+  [T.DECEMBER_DRIPPER]: 'beanconqueror-preparation-december-dripper',
+  [T.DECENT_ESPRESSO]: 'beanconqueror-preparation-decent-espresso',
+  [T.HARIO_SWITCH]: 'beanconqueror-preparation-hario-switch',
+  [T.HARIO_WOODNECK]: 'beanconqueror-preparation-hario-woodneck',
+  [T.RATIO_SIX_COFFEE_BREWER]:
+    'beanconqueror-preparation-ratio-six-coffee-brewer',
+  [T.ROK]: 'beanconqueror-preparation-rok',
+  [T.TORNADO_DUO]: 'beanconqueror-preparation-tornado-duo',
+  [T.TRICOLATE]: 'beanconqueror-preparation-tricolate',
+  [T.XBLOOM]: 'beanconqueror-preparation-xbloom',
+  [T.METICULOUS]: 'beanconqueror-preparation-meticulous',
+  [T.SANREMO_YOU]: 'beanconqueror-preparation-sanremo-you',
+  [T.XENIA]: 'beanconqueror-preparation-xenia',
+  [T.GAGGIUINO]: 'beanconqueror-preparation-gaggiuino',
+  [T.MOVE2]: 'beanconqueror-preparation-move2',
+  [T.GAGGIMATE]: 'beanconqueror-preparation-gaggimate',
+};
+
+/** The style a new method of `type` starts with; pour-over for one not listed. */
+export function presetStyleOf(type: string): PREPARATION_STYLE_TYPE {
+  return PRESET_STYLES[type] ?? S.POUR_OVER;
 }
 
-let allGroups: readonly TypeGroup[] | undefined;
+/** The icon of a type; the one of an own method for a type not listed. */
+export function preparationIcon(type: string): string {
+  return ICONS[type] ?? 'beanconqueror-preparation-custom';
+}
 
 /**
  * Every type, each in one group: the drawn ones in their order, the others
  * of the enum after them in the group of their style, and the own method
- * always last, so no stored type goes missing from the grid. Built on first
- * use, as `Preparation` is not loaded yet while this module is.
+ * always last, so no stored type goes missing from the grid.
  */
-function groupsOfAllTypes(): readonly TypeGroup[] {
-  if (allGroups) {
-    return allGroups;
-  }
+const ALL_GROUPS: readonly TypeGroup[] = (() => {
   const drawn = new Set(DRAWN.flatMap((group) => group.types));
   const others = Object.values(T).filter((type) => !drawn.has(type));
-  allGroups = DRAWN.map(({ group, types }) => {
+  return DRAWN.map(({ group, types }) => {
     const own = types.filter((type) => type !== T.CUSTOM_PREPARATION);
     const last = types.length === own.length ? [] : [T.CUSTOM_PREPARATION];
     return {
@@ -123,7 +219,20 @@ function groupsOfAllTypes(): readonly TypeGroup[] {
       ],
     };
   });
-  return allGroups;
+})();
+
+/** The types behind a feature switch, offered only while it is on. */
+const SWITCHED_TYPES: readonly string[] = [T.SANREMO_YOU, T.MOVE2];
+
+/**
+ * Whether a method of this type can be added or chosen in the edit form:
+ * always, unless it is behind a feature switch that is not on.
+ */
+export function isPreparationTypeOffered(
+  type: string,
+  features: Readonly<Record<string, boolean>>,
+): boolean {
+  return !SWITCHED_TYPES.includes(type) || features[type] === true;
 }
 
 /**
@@ -134,12 +243,10 @@ function groupsOfAllTypes(): readonly TypeGroup[] {
 export function typeGroups(
   features: Readonly<Record<string, boolean>>,
 ): TypeGroup[] {
-  return groupsOfAllTypes()
-    .map(({ group, types }) => ({
-      group,
-      types: types.filter((type) => isPreparationTypeOffered(type, features)),
-    }))
-    .filter((group) => group.types.length > 0);
+  return ALL_GROUPS.map(({ group, types }) => ({
+    group,
+    types: types.filter((type) => isPreparationTypeOffered(type, features)),
+  })).filter((group) => group.types.length > 0);
 }
 
 /**

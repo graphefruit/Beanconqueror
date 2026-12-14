@@ -1,7 +1,7 @@
 import moment from 'moment';
 
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
-import { EquipmentUsage } from '../brews/brew-usage.store';
+import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { DeepReadonly } from '../core/read-only';
 import { field } from '../core/stored-entry-fields';
 import { TranslatedText } from '../delete-rules';

@@ -3,7 +3,7 @@ import moment from 'moment';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
-import { EquipmentUsage } from '../../brews/brew-usage.store';
+import { EquipmentUsage } from '../../brews/brew-usage-rules';
 import {
   machineState,
   preparationCardFacts,

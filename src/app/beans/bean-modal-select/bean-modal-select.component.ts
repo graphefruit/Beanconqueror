@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  forwardRef,
   inject,
   input,
   OnInit,
@@ -102,7 +103,8 @@ const SETTINGS_KEY = {
     PluralKeyPipe,
     TranslatePipe,
     FormatDatePipe,
-    BeanFunction,
+    // The pipe loads Bean, whose helpers lead back to this chooser.
+    forwardRef(() => BeanFunction),
     IonHeader,
     IonContent,
     IonButton,

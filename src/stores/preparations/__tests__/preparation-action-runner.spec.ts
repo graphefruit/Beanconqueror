@@ -5,7 +5,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIToast } from '../../../services/uiToast';
 import { DeleteCommands } from '../../delete-commands';
 import { DeleteChoice } from '../../delete-flow';
-import { BackupCommands } from '../../settings/backup-commands';
+import { ChangeBackup } from '../../settings/change-backup';
 import { SettingsCommands } from '../../settings/settings-commands';
 import { PreparationActionRunner } from '../preparation-action-runner';
 import { PreparationCommands } from '../preparation-commands';
@@ -57,7 +57,7 @@ describe('PreparationActionRunner', () => {
     deletes.deletePreparation.and.callFake(
       step('delete', () => 'deleted' as const),
     );
-    const backup = jasmine.createSpyObj<BackupCommands>('BackupCommands', [
+    const backup = jasmine.createSpyObj<ChangeBackup>('ChangeBackup', [
       'backupBeforeChange',
     ]);
     backup.backupBeforeChange.and.callFake(step('backup', () => backedUp));
@@ -96,7 +96,7 @@ describe('PreparationActionRunner', () => {
       providers: [
         { provide: PreparationCommands, useValue: commands },
         { provide: DeleteCommands, useValue: deletes },
-        { provide: BackupCommands, useValue: backup },
+        { provide: ChangeBackup, useValue: backup },
         { provide: SettingsCommands, useValue: settings },
         { provide: UIToast, useValue: toast },
         { provide: UIAlert, useValue: alert },

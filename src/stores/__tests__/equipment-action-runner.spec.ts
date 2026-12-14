@@ -6,7 +6,7 @@ import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIToast } from '../../services/uiToast';
 import { UndoableDeletion } from '../delete-flow';
 import { EquipmentActionRunner, MergeResult } from '../equipment-action-runner';
-import { BackupCommands } from '../settings/backup-commands';
+import { ChangeBackup } from '../settings/change-backup';
 import { SettingsCommands } from '../settings/settings-commands';
 
 @Service()
@@ -60,7 +60,7 @@ describe('EquipmentActionRunner', () => {
     TestBed.configureTestingModule({
       providers: [
         {
-          provide: BackupCommands,
+          provide: ChangeBackup,
           useValue: {
             backupBeforeChange: () => {
               steps.push('backup');

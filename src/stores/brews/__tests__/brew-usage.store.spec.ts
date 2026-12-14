@@ -6,11 +6,11 @@ import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
 import { StoreHub } from '../../core/store-hub';
+import { lastUseOf } from '../brew-usage-rules';
 import {
   BrewUsageStore,
   buildBrewsByRef,
   buildEquipmentUsage,
-  lastUseOf,
 } from '../brew-usage.store';
 
 function storedBrew(fields: Partial<IBrew>, at = 0): object {

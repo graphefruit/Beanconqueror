@@ -1,11 +1,14 @@
+import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import {
   duplicatePreparation,
+  isPreparationTypeOffered,
   isVessel,
   machineLink,
+  preparationIcon,
   presetStyleOf,
   typeGroups,
   typeNameKey,
@@ -248,5 +251,45 @@ describe('duplicatePreparation', () => {
     duplicatePreparation(source, 'Copy', newUuid);
 
     expect(JSON.stringify(source)).toBe(before);
+  });
+});
+
+describe('isPreparationTypeOffered', () => {
+  it('offers a type behind a feature switch only while it is on', () => {
+    expect(isPreparationTypeOffered('V60', {})).toBeTrue();
+    expect(isPreparationTypeOffered('SANREMO_YOU', {})).toBeFalse();
+    expect(isPreparationTypeOffered('MOVE2', { MOVE2: false })).toBeFalse();
+    expect(isPreparationTypeOffered('MOVE2', { MOVE2: true })).toBeTrue();
+  });
+});
+
+describe('preparationIcon', () => {
+  it('names the icon of a type, the same one for kindred types', () => {
+    expect(preparationIcon(T.V60)).toBe('beanconqueror-preparation-v60');
+    expect(preparationIcon(T.MELITTA)).toBe(preparationIcon(T.CLEVER_DRIPPER));
+    expect(preparationIcon(T.FILTER_MACHINE)).toBe(
+      'beanconqueror-preparation-mocca-master',
+    );
+  });
+
+  it('gives an own method and a type of a newer app the custom icon', () => {
+    expect(preparationIcon(T.CUSTOM_PREPARATION)).toBe(
+      'beanconqueror-preparation-custom',
+    );
+    expect(preparationIcon('NEW_TYPE_OF_A_NEWER_APP')).toBe(
+      'beanconqueror-preparation-custom',
+    );
+  });
+});
+
+describe('presetStyleOf and Preparation', () => {
+  it('let a new method of a type start with the style of the table', () => {
+    const preparation = new Preparation();
+    preparation.type = T.CUSTOM_PREPARATION;
+    expect(preparation.getPresetStyleType()).toBe(S.ESPRESSO);
+    expect(preparation.getIcon(T.AEROPRESS)).toBe(
+      'beanconqueror-preparation-aeropress',
+    );
+    expect(presetStyleOf('NEW_TYPE_OF_A_NEWER_APP')).toBe(S.POUR_OVER);
   });
 });

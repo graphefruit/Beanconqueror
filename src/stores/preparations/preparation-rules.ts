@@ -1,4 +1,3 @@
-import { Preparation } from '../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_SEGMENT } from '../../enums/preparations/preparationSegment';
 import { PREPARATION_SORT_AFTER } from '../../enums/preparations/preparationSortAfter';
@@ -6,10 +5,11 @@ import { PREPARATION_SORT_ORDER } from '../../enums/preparations/preparationSort
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
-import { EquipmentUsage } from '../brews/brew-usage.store';
+import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { ListPicture, listPicture, TypePicture } from '../core/list-picture';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
+import { preparationIcon } from './preparation-type-rules';
 
 /** Rules about preparation methods for new code, as pure functions of store data. */
 
@@ -118,13 +118,12 @@ const PHOTO_TYPES: readonly string[] = [
 
 /** The picture of a type of method. */
 export function preparationPicture(type: PREPARATION_TYPES): TypePicture {
-  const preparation = new Preparation();
   return PHOTO_TYPES.includes(type)
     ? {
-        icon: preparation.getIcon(PREPARATION_TYPES.PORTAFILTER),
-        image: `assets/custom-ion-icons/${preparation.getIcon(type)}.svg`,
+        icon: preparationIcon(PREPARATION_TYPES.PORTAFILTER),
+        image: `assets/custom-ion-icons/${preparationIcon(type)}.svg`,
       }
-    : { icon: preparation.getIcon(type) };
+    : { icon: preparationIcon(type) };
 }
 
 /**
@@ -174,23 +173,6 @@ export function toolUsesAcross(
     }
   }
   return uses;
-}
-
-/** The types behind a feature switch, offered only while it is on. */
-const SWITCHED_TYPES: readonly string[] = [
-  PREPARATION_TYPES.SANREMO_YOU,
-  PREPARATION_TYPES.MOVE2,
-];
-
-/**
- * Whether a method of this type can be added or chosen in the edit form:
- * always, unless it is behind a feature switch that is not on.
- */
-export function isPreparationTypeOffered(
-  type: string,
-  features: Readonly<Record<string, boolean>>,
-): boolean {
-  return !SWITCHED_TYPES.includes(type) || features[type] === true;
 }
 
 /** A method in the preparation chooser with what it shows. */

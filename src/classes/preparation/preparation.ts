@@ -3,6 +3,10 @@ import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { UIHelper } from '../../services/uiHelper';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
+import {
+  preparationIcon,
+  presetStyleOf,
+} from '../../stores/preparations/preparation-type-rules';
 import { Config } from '../objectConfig/objectConfig';
 import { DefaultBrewParameter } from '../parameter/defaultBrewParameter';
 import { ListViewBrewParameter } from '../parameter/listViewBrewParameter';
@@ -86,206 +90,12 @@ export class Preparation implements IPreparation {
     }
   }
 
-  public getPresetStyleType() {
-    switch (this.type) {
-      case PREPARATION_TYPES.CUSTOM_PREPARATION:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.PORTAFILTER:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.BIALETTI:
-        return PREPARATION_STYLE_TYPE.PERCOLATION;
-      case PREPARATION_TYPES.V60:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.CHEMEX:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.AEROPRESS:
-        return PREPARATION_STYLE_TYPE.FULL_IMMERSION;
-      case PREPARATION_TYPES.KALITA_WAVE:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.TURKISH:
-        return PREPARATION_STYLE_TYPE.FULL_IMMERSION;
-      case PREPARATION_TYPES.AEROPRESS_INVERTED:
-        return PREPARATION_STYLE_TYPE.FULL_IMMERSION;
-      case PREPARATION_TYPES.DRIPPER:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.DELTER_PRESS:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.COLD_BREW:
-        return PREPARATION_STYLE_TYPE.FULL_IMMERSION;
-      case PREPARATION_TYPES.BLUE_DRIPPER:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.FRENCH_PRESS:
-        return PREPARATION_STYLE_TYPE.FULL_IMMERSION;
-      case PREPARATION_TYPES.GINA:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.KONO:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.CAFELAT:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.ORIGAMI:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.OREA:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.FLAIR:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.HAND_LEVER:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.COLD_DRIP:
-        return PREPARATION_STYLE_TYPE.PERCOLATION;
-      case PREPARATION_TYPES.APRIL_BREWER:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.ESPRO_BLOOM:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.FELLOW_STAGG:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.HSIAO_50:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.KARLSBADER_KANNE:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.MOCCA_MASTER:
-        return PREPARATION_STYLE_TYPE.PERCOLATION;
-      case PREPARATION_TYPES.SIPHON:
-        return PREPARATION_STYLE_TYPE.FULL_IMMERSION;
-      case PREPARATION_TYPES.CAFEC_FLOWER:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.DECEMBER_DRIPPER:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.DECENT_ESPRESSO:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.HARIO_SWITCH:
-        return PREPARATION_STYLE_TYPE.FULL_IMMERSION;
-      case PREPARATION_TYPES.HARIO_WOODNECK:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.RATIO_SIX_COFFEE_BREWER:
-        return PREPARATION_STYLE_TYPE.PERCOLATION;
-      case PREPARATION_TYPES.ROK:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.TORNADO_DUO:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.TRICOLATE:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.XBLOOM:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-      case PREPARATION_TYPES.METICULOUS:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.XENIA:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.SANREMO_YOU:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.GAGGIUINO:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.MOVE2:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.GAGGIMATE:
-        return PREPARATION_STYLE_TYPE.ESPRESSO;
-      case PREPARATION_TYPES.CLEVER_DRIPPER:
-        return PREPARATION_STYLE_TYPE.FULL_IMMERSION;
-      case PREPARATION_TYPES.FILTER_MACHINE:
-        return PREPARATION_STYLE_TYPE.PERCOLATION;
-      default:
-        return PREPARATION_STYLE_TYPE.POUR_OVER;
-    }
+  public getPresetStyleType(): PREPARATION_STYLE_TYPE {
+    return presetStyleOf(this.type);
   }
 
   public getIcon(_key?: PREPARATION_TYPES): string {
-    if (_key === undefined) {
-      _key = this.type;
-    }
-    switch (_key) {
-      case PREPARATION_TYPES.BIALETTI:
-        return 'beanconqueror-preparation-bialetti';
-      case PREPARATION_TYPES.V60:
-        return 'beanconqueror-preparation-v60';
-      case PREPARATION_TYPES.CHEMEX:
-        return 'beanconqueror-preparation-chemex';
-      case PREPARATION_TYPES.AEROPRESS:
-        return 'beanconqueror-preparation-aeropress';
-      case PREPARATION_TYPES.KALITA_WAVE:
-        return 'beanconqueror-preparation-kalita-wave';
-      case PREPARATION_TYPES.PORTAFILTER:
-        return 'beanconqueror-preparation-portafilter';
-      case PREPARATION_TYPES.FRENCH_PRESS:
-        return 'beanconqueror-preparation-frenchpress';
-      case PREPARATION_TYPES.TURKISH:
-        return 'beanconqueror-preparation-turkish';
-      case PREPARATION_TYPES.AEROPRESS_INVERTED:
-        return 'beanconqueror-preparation-aeropress-inverted';
-      case PREPARATION_TYPES.DRIPPER:
-      case PREPARATION_TYPES.MELITTA:
-      case PREPARATION_TYPES.CLEVER_DRIPPER:
-        return 'beanconqueror-preparation-dripper';
-      case PREPARATION_TYPES.DELTER_PRESS:
-        return 'beanconqueror-preparation-delter-press';
-      case PREPARATION_TYPES.COLD_BREW:
-        return 'beanconqueror-preparation-cold-brew';
-      case PREPARATION_TYPES.BLUE_DRIPPER:
-        return 'beanconqueror-preparation-blue-dripper';
-      case PREPARATION_TYPES.GINA:
-        return 'beanconqueror-preparation-gina';
-      case PREPARATION_TYPES.KONO:
-        return 'beanconqueror-preparation-kono';
-      case PREPARATION_TYPES.ORIGAMI:
-        return 'beanconqueror-preparation-origami';
-      case PREPARATION_TYPES.CAFELAT:
-        return 'beanconqueror-preparation-cafelat';
-      case PREPARATION_TYPES.OREA:
-        return 'beanconqueror-preparation-orea';
-      case PREPARATION_TYPES.FLAIR:
-        return 'beanconqueror-preparation-flair';
-      case PREPARATION_TYPES.HAND_LEVER:
-        return 'beanconqueror-preparation-hand-lever';
-      case PREPARATION_TYPES.COLD_DRIP:
-        return 'beanconqueror-preparation-cold-drip';
-      case PREPARATION_TYPES.APRIL_BREWER:
-        return 'beanconqueror-preparation-april-brewer';
-      case PREPARATION_TYPES.ESPRO_BLOOM:
-        return 'beanconqueror-preparation-espro-bloom';
-      case PREPARATION_TYPES.FELLOW_STAGG:
-        return 'beanconqueror-preparation-fellow-stagg';
-      case PREPARATION_TYPES.HSIAO_50:
-        return 'beanconqueror-preparation-hsiao-50';
-      case PREPARATION_TYPES.KARLSBADER_KANNE:
-        return 'beanconqueror-preparation-karlsbader-kanne';
-      case PREPARATION_TYPES.MOCCA_MASTER:
-      case PREPARATION_TYPES.FILTER_MACHINE:
-        return 'beanconqueror-preparation-mocca-master';
-      case PREPARATION_TYPES.SIPHON:
-        return 'beanconqueror-preparation-siphon';
-      case PREPARATION_TYPES.CAFEC_FLOWER:
-        return 'beanconqueror-preparation-cafec-flower';
-      case PREPARATION_TYPES.DECEMBER_DRIPPER:
-        return 'beanconqueror-preparation-december-dripper';
-      case PREPARATION_TYPES.DECENT_ESPRESSO:
-        return 'beanconqueror-preparation-decent-espresso';
-      case PREPARATION_TYPES.HARIO_SWITCH:
-        return 'beanconqueror-preparation-hario-switch';
-      case PREPARATION_TYPES.HARIO_WOODNECK:
-        return 'beanconqueror-preparation-hario-woodneck';
-      case PREPARATION_TYPES.RATIO_SIX_COFFEE_BREWER:
-        return 'beanconqueror-preparation-ratio-six-coffee-brewer';
-      case PREPARATION_TYPES.ROK:
-        return 'beanconqueror-preparation-rok';
-      case PREPARATION_TYPES.TORNADO_DUO:
-        return 'beanconqueror-preparation-tornado-duo';
-      case PREPARATION_TYPES.TRICOLATE:
-        return 'beanconqueror-preparation-tricolate';
-      case PREPARATION_TYPES.XBLOOM:
-        return 'beanconqueror-preparation-xbloom';
-      case PREPARATION_TYPES.METICULOUS:
-        return 'beanconqueror-preparation-meticulous';
-      case PREPARATION_TYPES.SANREMO_YOU:
-        return 'beanconqueror-preparation-sanremo-you';
-      case PREPARATION_TYPES.XENIA:
-        return 'beanconqueror-preparation-xenia';
-      case PREPARATION_TYPES.GAGGIUINO:
-        return 'beanconqueror-preparation-gaggiuino';
-      case PREPARATION_TYPES.MOVE2:
-        return 'beanconqueror-preparation-move2';
-      case PREPARATION_TYPES.GAGGIMATE:
-        return 'beanconqueror-preparation-gaggimate';
-      default:
-        return 'beanconqueror-preparation-custom';
-    }
+    return preparationIcon(_key ?? this.type);
   }
 
   public addTool(_toolName: string): boolean {
