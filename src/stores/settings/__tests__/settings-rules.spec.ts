@@ -271,6 +271,16 @@ describe('settings rules', () => {
     expect(notUploadedToVisualizer(brews)).toEqual([brews[0], brews[3]]);
   });
 
+  it('skips stored brews that are no object when counting the uploads', () => {
+    const brews: unknown[] = [
+      null,
+      'broken',
+      { flow_profile: 'a', customInformation: null },
+    ];
+
+    expect(notUploadedToVisualizer(brews)).toEqual([brews[2]]);
+  });
+
   describe('resetFilters', () => {
     // The roasted beans of an archived or deleted green bean reset the filters
     // like the legacy settings did: both lists, for the highest ratings.

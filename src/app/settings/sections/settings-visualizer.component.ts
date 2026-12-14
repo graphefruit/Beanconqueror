@@ -30,7 +30,6 @@ import {
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { VISUALIZER_SERVER_ENUM } from '../../../enums/settings/visualizerServer';
-import { IBrew } from '../../../interfaces/brew/iBrew';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIToast } from '../../../services/uiToast';
@@ -87,9 +86,7 @@ export class SettingsVisualizerComponent {
   );
   protected readonly brewsToUpload = computed(() => {
     this.brewsChanged();
-    return notUploadedToVisualizer(
-      this.uiBrewStorage.getRawEntries() as readonly Partial<IBrew>[],
-    ).length;
+    return notUploadedToVisualizer(this.uiBrewStorage.getRawEntries()).length;
   });
 
   public constructor() {

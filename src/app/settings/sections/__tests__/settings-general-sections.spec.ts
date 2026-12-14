@@ -159,10 +159,10 @@ describe('settings sections of the general tab', () => {
 
   describe('visualizer', () => {
     let harness: SectionHarness<SettingsVisualizerComponent>;
-    let brews: {
+    let brews: ({
       flow_profile: string;
       customInformation?: { visualizer_id: string };
-    }[];
+    } | null)[];
     const brewEvents = new Subject<void>();
     const visualizer = jasmine.createSpyObj<VisualizerService>(
       'VisualizerService',
@@ -212,6 +212,14 @@ describe('settings sections of the general tab', () => {
       await harness.settle();
 
       expect(brewsToUpload()).toBe('3');
+    });
+
+    it('counts past a stored brew that is no object', async () => {
+      brews.push(null);
+      brewEvents.next();
+      await harness.settle();
+
+      expect(brewsToUpload()).toBe('2');
     });
 
     it('offers to upload the brews visualizer.coffee does not have', async () => {
