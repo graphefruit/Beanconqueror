@@ -15,7 +15,26 @@ import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorag
 import { roastShownAs } from '../../stores/beans/bean-rules';
 import { Config } from '../objectConfig/objectConfig';
 import { RoastingMachine } from '../roasting-machine/roasting-machine';
+import { storedFields } from '../storedFields';
 import { BeanRoastInformation } from './beanRoastInformation';
+
+/** An origin with all fields empty. */
+export function createEmptyBeanInformation(): IBeanInformation {
+  return {
+    country: '',
+    region: '',
+    farm: '',
+    farmer: '',
+    elevation: '',
+    harvest_time: '',
+    variety: '',
+    processing: '',
+    certification: '',
+    percentage: 0,
+    purchasing_price: 0,
+    fob_price: 0,
+  };
+}
 
 export class Bean implements IBean {
   public name: string;
@@ -175,14 +194,20 @@ export class Bean implements IBean {
 
   public initializeByObject(beanObj: IBean): void {
     // Shared beans imported before that import was fixed are stored with
-    // fields set to undefined. They keep the defaults instead, else every
-    // list filter hides them. Only read so, nothing is written.
-    Object.assign(
-      this,
-      Object.fromEntries(
-        Object.entries(beanObj).filter(([, value]) => value !== undefined),
-      ),
-    );
+    // fields set to undefined; else every list filter hides them.
+    Object.assign(this, storedFields(this, beanObj));
+    // Origins of old backups hold the same null and number forms. Fields an
+    // origin lacks stay missing, so that saving writes back what was stored.
+    if (Array.isArray(beanObj.bean_information)) {
+      this.bean_information = beanObj.bean_information.map((origin) =>
+        origin
+          ? (storedFields(
+              createEmptyBeanInformation(),
+              origin,
+            ) as Partial<IBeanInformation> as IBeanInformation)
+          : origin,
+      );
+    }
 
     // Newer version, this information may not exist
     if (beanObj.bean_roast_information) {

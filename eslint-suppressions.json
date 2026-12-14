@@ -1035,7 +1035,7 @@
       "count": 4
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 4
@@ -2899,9 +2899,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-empty": {
-      "count": 4
     }
   },
   "src/services/brewImport/__tests__/brew-import.service.spec.ts": {
