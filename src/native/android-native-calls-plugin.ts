@@ -65,6 +65,14 @@ export interface GeminiNanoGenerateOptions {
   timeoutMs?: number;
 }
 
+/** What the scale search may use; Android only. */
+export interface BluetoothPermissions {
+  /** ACCESS_FINE_LOCATION up to Android 11; always true later, as the search needs none there. */
+  location: boolean;
+  /** BLUETOOTH and BLUETOOTH_ADMIN up to Android 11, BLUETOOTH_SCAN and BLUETOOTH_CONNECT later. */
+  bluetooth: boolean;
+}
+
 export interface BCAndroidNativeCalls {
   /**
    * Start a directory picker for a directory that the application will then
@@ -121,6 +129,16 @@ export interface BCAndroidNativeCalls {
   geminiNanoGenerate(
     options: GeminiNanoGenerateOptions,
   ): Promise<{ text: string }>;
+
+  checkBluetoothPermissions(): Promise<BluetoothPermissions>;
+
+  /**
+   * Shows the system dialog for the permission unless it is granted or denied for good. Up to
+   * Android 11 Bluetooth is granted on install and nothing is asked.
+   */
+  requestBluetoothPermissions(options: {
+    permission: keyof BluetoothPermissions;
+  }): Promise<BluetoothPermissions>;
 }
 
 const AndroidNativeCalls = registerPlugin<BCAndroidNativeCalls>(
