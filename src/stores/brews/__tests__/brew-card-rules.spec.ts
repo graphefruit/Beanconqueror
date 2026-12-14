@@ -15,6 +15,7 @@ import {
   brewCardParamLabel,
   brewCardParams,
   brewCardPatch,
+  brewCardPreviewBrew,
   brewCardSections,
   BrewCardSets,
   brewCardSource,
@@ -674,6 +675,47 @@ describe('brew-card-rules', () => {
         brewCardLabel('other_quantity', true),
       );
       expect(brewCardParamLabel('note', false)).toBe('note');
+    });
+  });
+
+  describe('brew of the preview', () => {
+    const brew = (at: number) => ({ config: { unix_timestamp: at } });
+    const used = (at: number) =>
+      ({
+        brews: 1,
+        grindWeight: 0,
+        quantity: 0,
+        beans: new Set(),
+        lastBrew: brew(at),
+      }) as const;
+    const usage = new Map([
+      ['v60', used(10)],
+      ['chemex', used(30)],
+      ['kalita', used(20)],
+      ['espresso', used(40)],
+    ]);
+    const method = (
+      uuid: string,
+      use_custom_parameters: boolean,
+      finished = false,
+    ) => ({ config: { uuid }, use_custom_parameters, finished });
+    const methods = [
+      method('v60', false),
+      method('chemex', false, true),
+      method('kalita', false),
+      method('espresso', true),
+    ];
+
+    it('takes the last brew of the method', () => {
+      expect(brewCardPreviewBrew('v60', methods, usage)).toEqual(brew(10));
+      expect(brewCardPreviewBrew('none', methods, usage)).toBeUndefined();
+    });
+
+    it('takes for the template the last brew of the current methods that follow it', () => {
+      expect(brewCardPreviewBrew(undefined, methods, usage)).toEqual(brew(20));
+      expect(
+        brewCardPreviewBrew(undefined, [method('espresso', true)], usage),
+      ).toBeUndefined();
     });
   });
 

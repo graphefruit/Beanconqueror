@@ -10,7 +10,6 @@ import {
 } from '../brew-preview-texts';
 
 const words: PreviewWords = {
-  language: 'de',
   number: (value, max = 2, min = 0) =>
     value.toLocaleString('de', {
       maximumFractionDigits: max,

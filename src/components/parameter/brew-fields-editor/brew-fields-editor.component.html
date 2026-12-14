@@ -22,7 +22,9 @@
   </ng-template>
   <ng-template #preview>
     @if (page() === 'form') {
-      <app-brew-field-preview [data]="data()" [version]="previewVersion()" />
+      <section aria-labelledby="brew-field-preview-title">
+        <app-brew-field-preview [data]="data()" [version]="previewVersion()" />
+      </section>
     } @else {
       <app-brew-card-preview [data]="data()" [version]="previewVersion()" />
     }
@@ -31,9 +33,9 @@
     <!-- Tablet: the list and what it gives side by side. -->
     <div class="side-by-side">
       <div><ng-container [ngTemplateOutlet]="list" /></div>
-      <section [attr.aria-label]="'PREPARATION_FIELDS_PREVIEW' | translate">
+      <div class="preview-column">
         <ng-container [ngTemplateOutlet]="preview" />
-      </section>
+      </div>
     </div>
   } @else {
     <div class="segment">

@@ -25,7 +25,6 @@ import {
   withUnlistedInPlace,
 } from '../../../stores/brews/brew-field-order-rules';
 import {
-  brewFieldCardCount,
   BrewFieldRow,
   brewFieldRows,
 } from '../../../stores/brews/brew-field-rows-rules';
@@ -55,8 +54,6 @@ export interface ShownBrewField extends BrewFieldRow {
 /** What the sheet of a field reads and changes through the list. */
 export interface BrewFieldSheetHost {
   rows(): readonly ShownBrewField[];
-  /** How many values the user chose for the card. */
-  cardCount(): number;
   toggle(
     key: string,
     section: BrewParameterSection,
@@ -126,11 +123,6 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       const row = byKey.get(key);
       return row ? [row] : [];
     });
-  });
-  public readonly cardCount = computed(() => {
-    this.changes();
-    this.version();
-    return brewFieldCardCount(this.data(), this.espresso());
   });
   /** The rows as the one list shows them. */
   protected readonly listRows = computed(() =>

@@ -1,6 +1,9 @@
 import {
+  CARD_GROUPS,
+  CARD_LEVELS,
   CardGroup,
   CardLevel,
+  cardLevelBelow,
   CardLevelRow,
   CardLevelSection,
 } from '../../interfaces/parameter/iCardLevel';
@@ -16,14 +19,7 @@ import { DeepReadonly } from './read-only';
  * The types live beside the stored data, so building blocks can show them.
  */
 export type { CardGroup, CardLevel, CardLevelRow, CardLevelSection };
-
-/** The groups from the smallest view on. */
-const CARD_GROUPS: readonly CardGroup[] = [
-  'compact',
-  'standard',
-  'detailed',
-  'none',
-];
+export { CARD_LEVELS, cardLevelBelow };
 
 /** Compact fits one line, also at the narrowest width. */
 const COMPACT_MAX = 2;
@@ -299,7 +295,7 @@ export function cardLevelDown<K extends string>(
   source: CardLevelSource<K>,
   from: CardLevel,
 ): CardLevelChange<K> | undefined {
-  const to = CARD_GROUPS[rank(from) + 1];
+  const to = cardLevelBelow(from);
   const after = new Map(cardGroups(source));
   for (const [key, group] of after) {
     if (group === from && source.inForm(key)) {
@@ -361,7 +357,7 @@ export function changedPart<N extends string, T extends object>(
     : {};
 }
 
-const LEVELS: readonly string[] = CARD_GROUPS.slice(0, 3);
+const LEVELS: readonly string[] = CARD_LEVELS;
 
 /** The view chosen on this device as stored; standard without one. */
 export function cardLevelOf(stored: string | null): CardLevel {

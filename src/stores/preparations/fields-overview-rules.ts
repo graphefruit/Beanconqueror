@@ -48,12 +48,12 @@ const NAMED_MAX = 2;
 /** How the template says whom it applies to on the page of the views. */
 export type TemplateFor =
   | { readonly kind: 'none' }
-  | { readonly kind: 'names'; readonly names: string }
+  | { readonly kind: 'names'; readonly names: readonly string[] }
   | { readonly kind: 'count'; readonly count: number };
 
 /**
- * "Applies to V60, AeroPress"; from three methods on their number, so the
- * line stays short. Screen readers hear all names (`names`).
+ * "Applies to V60 and AeroPress"; from three methods on their number, so
+ * the line stays short. Screen readers hear all names.
  */
 export function templateForLine(names: readonly string[]): TemplateFor {
   if (names.length === 0) {
@@ -61,5 +61,5 @@ export function templateForLine(names: readonly string[]): TemplateFor {
   }
   return names.length > NAMED_MAX
     ? { kind: 'count', count: names.length }
-    : { kind: 'names', names: names.join(', ') };
+    : { kind: 'names', names };
 }

@@ -20,7 +20,8 @@ import { conceptFile, measure, openFrame, type Targets } from './measure';
  * where the concept draws it (390, 320 at 200 %, the tablet across).
  */
 
-const APP: Targets = {
+/** The elements of the app, found only on the page shown on top. */
+const APP_ELEMENTS: Targets = {
   title: 'ion-header [role="heading"]',
   pageTabs: '.page-tabs ion-segment',
   segment: '.segment ion-segment',
@@ -38,6 +39,20 @@ const APP: Targets = {
   card: 'app-brew-card-preview app-list-row',
   formRow: 'app-brew-field-list ion-item',
 };
+
+/** `APP_ELEMENTS` within the dialog on top, else within the page shown. */
+function appTargets(inDialog: boolean): Targets {
+  const scope = inDialog
+    ? 'ion-modal .ion-page'
+    : 'ion-router-outlet .ion-page:not(.ion-page-hidden)';
+  return Object.fromEntries(
+    Object.entries(APP_ELEMENTS).map(([name, selector]) => [
+      name,
+      `${scope} ${selector}`,
+    ]),
+  );
+}
+
 const IN_FRAME: Targets = {
   title: 'h1',
   pageTabs: '.av-tabs',
@@ -90,7 +105,11 @@ async function check(
 ): Promise<void> {
   await waitForAnimations(page);
   const name = `card-level-editor/${state}-${testInfo.project.name}`;
-  const app = await measure(page, APP, conceptFile(`${name}-app`));
+  const app = await measure(
+    page,
+    appTargets(state !== 'ansichten'),
+    conceptFile(`${name}-app`),
+  );
   expect(app['title'], 'the app is measured').not.toBeNull();
   const screen = frameOf(testInfo, state);
   if (!screen) {
@@ -109,13 +128,53 @@ async function check(
   });
 }
 
-async function start(page: Page): Promise<void> {
+/** The six values of the card of the espresso machine, as in the frames. */
+const ON_THE_CARD = [
+  'rating',
+  'grind_weight',
+  'brew_beverage_quantity',
+  'brew_time',
+  'grind_size',
+  'brew_temperature',
+];
+
+/**
+ * As the frames: the espresso machine with own fields and six values on the
+ * card; the V60 follows the template, which has more than six from before.
+ */
+function dataSet(): object {
   const data = createPreparationDataSet();
-  await startAppWith(page, {
+  const settings = data.SETTINGS[0] as unknown as Record<string, unknown>;
+  const card = (settings['visible_list_view_parameters'] ?? {}) as Record<
+    string,
+    boolean
+  >;
+  const own = {
+    manage_parameters: settings['manage_parameters'],
+    default_last_coffee_parameters: settings['default_last_coffee_parameters'],
+    repeat_coffee_parameters: settings['repeat_coffee_parameters'],
+    brew_order: settings['brew_order'],
+    visible_list_view_parameters: Object.fromEntries(
+      [...new Set([...Object.keys(card), ...ON_THE_CARD])].map((key) => [
+        key,
+        ON_THE_CARD.includes(key),
+      ]),
+    ),
+  };
+  return {
     ...data,
+    PREPARATION: data.PREPARATION.map((preparation) =>
+      preparation.name === PREPARATIONS.espresso
+        ? { ...preparation, ...own, use_custom_parameters: true }
+        : preparation,
+    ),
     // German as the frames; the theme follows the scheme of the project.
-    SETTINGS: [{ ...data.SETTINGS[0], language: 'de', theme_mode: 'DEVICE' }],
-  });
+    SETTINGS: [{ ...settings, language: 'de', theme_mode: 'DEVICE' }],
+  };
+}
+
+async function start(page: Page): Promise<void> {
+  await startAppWith(page, dataSet());
   await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible();
   await showScreen(page, '/home/brews/card-views');
   await expect(
@@ -159,6 +218,10 @@ test('views of the brew card against the concept frames', async ({
   );
   await check(page, testInfo, 'ansichten');
 
+  const back = () =>
+    page.getByRole('button', { name: 'Zurück' }).first().click();
+
+  // The espresso machine: own fields, six values on the card, a brew.
   await openMethod(page, PREPARATIONS.espresso);
   await check(page, testInfo, 'karte');
   if (!testInfo.project.name.startsWith('tablet')) {
@@ -166,16 +229,11 @@ test('views of the brew card against the concept frames', async ({
     await check(page, testInfo, 'vorschau');
     await tab(page, 'Felder');
   }
-  await scrollTo(page, /^Standard,/);
-  await check(page, testInfo, 'bestand');
   await scrollTo(page, /^Nicht auf der Karte,/);
   await check(page, testInfo, 'ende');
   await tab(page, 'Formular');
   await check(page, testInfo, 'formular');
-  await page.getByRole('button', { name: 'Zurück' }).first().click();
-
-  // Own fields and no brew: the toast after "All one level down", and examples.
-  await openMethod(page, PREPARATIONS.jebena);
+  await tab(page, 'Karte');
   await page
     .getByRole('button', {
       name: 'Alle aus Standard eine Stufe tiefer, nach Ausführlich',
@@ -185,6 +243,16 @@ test('views of the brew card against the concept frames', async ({
     page.getByRole('status').filter({ hasText: 'verschoben' }),
   ).toBeVisible();
   await check(page, testInfo, 'toast');
+  await back();
+
+  // The V60 follows the template, which has more than six from before.
+  await openMethod(page, PREPARATIONS.v60);
+  await scrollTo(page, /^Standard,/);
+  await check(page, testInfo, 'bestand');
+  await back();
+
+  // No brew yet: examples.
+  await openMethod(page, PREPARATIONS.jebena);
   if (!testInfo.project.name.startsWith('tablet')) {
     await tab(page, 'Vorschau');
   }

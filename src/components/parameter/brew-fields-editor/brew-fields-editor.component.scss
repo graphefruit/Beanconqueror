@@ -35,13 +35,14 @@ ion-segment-button ion-label {
   align-items: start;
 }
 
-.side-by-side > section {
+.side-by-side > .preview-column {
   border-inline-start: 1px solid var(--bq-border-card);
 }
 
 // Each column keeps a readable width, in its middle; the switch with the list.
-.side-by-side > div,
-.side-by-side app-brew-field-preview {
+.side-by-side > div:first-child,
+.side-by-side app-brew-field-preview,
+.side-by-side app-brew-card-preview {
   width: 100%;
   display: block;
   max-width: 480px;
@@ -67,6 +68,8 @@ ion-segment-button ion-label {
     --indicator-color: var(--bq-text-primary);
     --indicator-height: 2px;
     --indicator-box-shadow: none;
+    // Both tabs half of the width, with the line under all of the chosen one.
+    max-width: none;
     border-radius: 0;
     box-shadow: none;
   }

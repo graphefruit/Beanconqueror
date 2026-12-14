@@ -1,5 +1,6 @@
 <ion-header>
-  <app-header singleLine [title]="'PREPARATION_DETAIL_FIELDS_SECTION' | translate">
+  <!-- Named after the method, as on the page of the views; below, whose fields it shows. -->
+  <app-header singleLine [title]="title() || ('PREPARATION_DETAIL_FIELDS_SECTION' | translate)" [subtitle]="(following() ? 'CARD_VIEWS_AS_TEMPLATE' : 'CARD_VIEWS_OWN') | translate">
     <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="dismiss()">
       <ion-icon slot="icon-only" name="beanconqueror-chevron-back" aria-hidden="true" />
     </ion-button>

@@ -182,7 +182,11 @@ describe('BrewFieldListComponent', () => {
     await fixture.whenStable();
 
     expect(preparation.manage_parameters.grind_size).toBeFalse();
-    expect(saveCustomParameters).toHaveBeenCalledOnceWith(preparation);
+    // Only the switch that changed is written.
+    expect(saveCustomParameters).toHaveBeenCalledOnceWith(
+      preparation.config.uuid,
+      { manage_parameters: { grind_size: false } },
+    );
     expect(changes).toBe(1);
     expect(
       fixture.componentInstance.rows().find((row) => row.key === 'grind_size')

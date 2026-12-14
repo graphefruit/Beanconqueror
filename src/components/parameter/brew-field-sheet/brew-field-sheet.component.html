@@ -55,19 +55,6 @@
         </ion-toggle>
       </ion-item>
     }
-    @if (row().card; as card) {
-      <ion-item>
-        <!-- A full card locks the switch and says why, in its name. -->
-        <ion-toggle
-          justify="space-between"
-          [checked]="card.on"
-          [disabled]="card.locked"
-          (ionChange)="toggle('visible_list_view_parameters', $event.detail.checked)"
-        >
-          <span class="label">{{ 'PREPARATION_FIELD_ON_CARD' | translate }}</span>&ngsp;<span class="sub">{{ cardText() }}</span>
-        </ion-toggle>
-      </ion-item>
-    }
     @if (row().repeat; as repeat) {
       <ion-item>
         <ion-toggle

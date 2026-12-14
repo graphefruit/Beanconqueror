@@ -22,6 +22,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
   CardGroup,
   CardLevel,
+  cardLevelBelow,
   CardLevelSection,
 } from '../../../interfaces/parameter/iCardLevel';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
@@ -59,13 +60,6 @@ export const CARD_GROUP_CHOICES: Readonly<Record<CardGroup, string>> = {
 const GROUP_NOTES: Readonly<Partial<Record<CardGroup, string>>> = {
   standard: 'CARD_LEVEL_STANDARD_NOTE',
   detailed: 'CARD_LEVEL_DETAILED_NOTE',
-};
-
-/** The group the values of a view move to with "One level down". */
-const BELOW: Readonly<Record<CardLevel, CardGroup>> = {
-  compact: 'standard',
-  standard: 'detailed',
-  detailed: 'none',
 };
 
 /**
@@ -110,7 +104,7 @@ const BELOW: Readonly<Record<CardLevel, CardGroup>> = {
               ) | translate: section.params)
             "
           >
-            {{ section.title | translate }}&ngsp;<span class="count">{{
+            <span>{{ section.title | translate }}</span><span class="count">{{
               (section.plural
                 ? (section.shown | pluralKey: section.params.count)
                 : section.shown
@@ -246,7 +240,7 @@ export class CardLevelListComponent<K extends string> {
             : undefined,
         below:
           level && section.rows.some((row) => row.inForm)
-            ? CARD_GROUP_TITLES[BELOW[level]]
+            ? CARD_GROUP_TITLES[cardLevelBelow(level)]
             : undefined,
         rows: section.rows.map((row) => ({
           key: row.key,

@@ -6,6 +6,26 @@
 export type CardLevel = 'compact' | 'standard' | 'detailed';
 export type CardGroup = CardLevel | 'none';
 
+/** The groups from the smallest view on. */
+export const CARD_GROUPS: readonly CardGroup[] = [
+  'compact',
+  'standard',
+  'detailed',
+  'none',
+];
+
+/** The views of a list card, smallest first. */
+export const CARD_LEVELS: readonly CardLevel[] = [
+  'compact',
+  'standard',
+  'detailed',
+];
+
+/** The group a value of `level` goes to one level down. */
+export function cardLevelBelow(level: CardLevel): CardGroup {
+  return CARD_GROUPS[CARD_GROUPS.indexOf(level) + 1];
+}
+
 /** A value in the editor of the views. */
 export interface CardLevelRow<K extends string> {
   readonly key: K;

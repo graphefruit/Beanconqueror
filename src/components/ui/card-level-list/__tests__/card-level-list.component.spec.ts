@@ -71,7 +71,7 @@ describe('CardLevelListComponent', () => {
   /** Each heading as shown and as said. */
   const heads = () =>
     [...element.querySelectorAll('h2')].map((head) => [
-      head.textContent?.replace(/\s+/g, ' ').trim(),
+      [...head.children].map((part) => part.textContent?.trim()).join(' '),
       head.getAttribute('aria-label'),
     ]);
 
