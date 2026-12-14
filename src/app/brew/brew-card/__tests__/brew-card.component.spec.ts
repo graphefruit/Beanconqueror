@@ -304,8 +304,8 @@ describe('BrewCardComponent', () => {
     render(makeBrew(), true);
 
     const labels = values().map((value) => value.split(':')[0]);
-    expect(labels).not.toContain('Kaffeemehl');
-    expect(labels).not.toContain('Verhältnis');
+    expect(labels).not.toContain('Dosis');
+    expect(labels).not.toContain('Brühverhältnis');
     expect(labels[0]).toBe('Bewertung');
     expect(element().querySelector('.note')).toBeNull();
     expect(element().querySelector('app-list-row').textContent).not.toContain(
@@ -328,8 +328,6 @@ describe('BrewCardComponent', () => {
     expect(values().map((value) => value.split(':')[0])).not.toContain(
       'Bewertung',
     );
-    expect(values().map((value) => value.split(':')[0])).toContain(
-      'Kaffeemehl',
-    );
+    expect(values().map((value) => value.split(':')[0])).toContain('Dosis');
   });
 });
