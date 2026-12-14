@@ -188,6 +188,45 @@ describe('CollectionStore', () => {
     expect(ingested).toEqual([JSON.stringify(entry('a', 'three'))]);
   });
 
+  it('compares only the entries a change names, of many', async () => {
+    const stored = Array.from({ length: 5000 }, (_, i) => entry(`e${i}`));
+    await source.load(stored);
+    store.entries();
+    const stringify = spyOn(JSON, 'stringify').and.callThrough();
+
+    const next = [...stored];
+    next[7] = entry('e7', 'renamed');
+    source.change(next, ['e7']);
+
+    expect(store.entries()[7].name).toBe('renamed');
+    expect(stringify).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an entry changed in place when the change names it', async () => {
+    const stored = [entry('a'), entry('b')];
+    await source.load(stored);
+    const [a, b] = store.entries();
+
+    stored[1].name = 'changed in place';
+    source.change(stored, ['b']);
+
+    expect(store.entries()[0]).toBe(a);
+    expect(store.entries()[1]).not.toBe(b);
+    expect(store.entries()[1].name).toBe('changed in place');
+  });
+
+  it('compares every entry after a change that names none', async () => {
+    const stored = [entry('a'), entry('b')];
+    await source.load(stored);
+    store.entries();
+
+    // A backfill changes the stored objects in place.
+    stored[0].name = 'filled in';
+    source.change(stored);
+
+    expect(store.entries().map((e) => e.name)).toEqual(['filled in', 'b']);
+  });
+
   it('skips stored entries that are no objects and leaves them in the storage', async () => {
     const stored = [null, entry('a'), 'broken', undefined, 7, entry('b')];
     await source.load(stored);

@@ -37,7 +37,12 @@ interface Snapshot<T> {
   readonly entries: readonly DeepReadonly<T>[];
   /** `JSON.stringify` of each stored entry, in the same order. */
   readonly prints: readonly string[];
+  /** The stored objects the entries were read from, in the same order. */
+  readonly stored: readonly unknown[];
 }
+
+/** The uuids changed since the last read, or all entries. */
+type Changed = Set<unknown> | 'all';
 
 /**
  * The entries of one collection for new code: read-only plain data behind a
@@ -49,11 +54,14 @@ interface Snapshot<T> {
  * compare the stored entries with the previous ones by their JSON text: an
  * entry that did not change keeps its object, so `===` tells whether an
  * entry changed, and several changes before a read cost one comparison.
+ * When the changes named their entries, only those and stored objects that
+ * are new are compared; the others are the same objects as before.
  */
 export class CollectionStore<T extends StoredEntry> {
   private readonly version: Signal<number>;
   private readonly snapshot: Signal<Snapshot<T>>;
   private skipped = 0;
+  private changed: Changed = 'all';
   private lastWrite: Promise<unknown> = Promise.resolve();
 
   /**
@@ -84,14 +92,25 @@ export class CollectionStore<T extends StoredEntry> {
     private readonly toStored: (entry: T) => unknown,
     hub: StoreHub,
   ) {
+    // Before the version counts the change, so a read after it knows it.
+    // Stores live as long as the app, so there is nothing to unsubscribe.
+    source.attachOnEvent().subscribe((event) => this.noteChange(event));
     this.version = collectionVersion(source);
-    const empty: Snapshot<T> = { entries: [], prints: [] };
+    const empty: Snapshot<T> = { entries: [], prints: [], stored: [] };
     this.snapshot = readSettled(
       hub,
       source,
       this.version,
-      (previous) =>
-        reconcile(previous ?? empty, this.storedObjects(), this.ingest),
+      (previous) => {
+        const snapshot = reconcile(
+          previous ?? empty,
+          this.storedObjects(),
+          this.ingest,
+          this.changed,
+        );
+        this.changed = new Set();
+        return snapshot;
+      },
       empty,
     );
     this.entries = computed(() => this.snapshot().entries);
@@ -180,6 +199,21 @@ export class CollectionStore<T extends StoredEntry> {
   }
 
   /**
+   * An event without uuids, as after a backfill that changes stored objects
+   * in place or a new read, concerns every entry.
+   */
+  private noteChange(event: unknown): void {
+    const uuids = (event as { uuids?: unknown } | null)?.uuids;
+    if (this.changed === 'all' || !Array.isArray(uuids) || uuids.length === 0) {
+      this.changed = 'all';
+      return;
+    }
+    for (const uuid of uuids) {
+      this.changed.add(uuid);
+    }
+  }
+
+  /**
    * The stored entries without those that are no objects. A broken entry
    * stays in the storage as it is; here it would make every read throw and
    * hide the whole collection.
@@ -203,18 +237,78 @@ export class CollectionStore<T extends StoredEntry> {
 }
 
 /**
- * The snapshot of the stored entries `raw`, built from the previous one. Only
- * new and changed entries are ingested; an entry that is still there keeps
- * its object, also when it moved. When nothing changed, `previous` itself is
- * returned.
+ * The snapshot of the stored entries `raw`, built from the previous one. A
+ * stored object that is still there and not named in `changed` keeps its
+ * entry without being compared. Of the others only new and changed entries
+ * are ingested; an entry that is still there keeps its object, also when it
+ * moved. When nothing changed, `previous` itself is returned.
  */
 function reconcile<T extends StoredEntry>(
   previous: Snapshot<T>,
   raw: readonly unknown[],
   ingest: (json: string) => T,
+  changed: Changed,
 ): Snapshot<T> {
+  const kept = keptPositions(previous.stored, raw, changed);
+  let unused: Map<string, DeepReadonly<T>[]> | undefined;
+  const prints: string[] = [];
+  const entries = raw.map((stored, i) => {
+    const at = kept[i];
+    if (at !== undefined) {
+      prints.push(previous.prints[at]);
+      return previous.entries[at];
+    }
+    unused ??= unusedEntries(previous, new Set(kept));
+    const print = JSON.stringify(stored);
+    prints.push(print);
+    return unused.get(print)?.shift() ?? freezeInDev(ingest(print));
+  });
+  const unchanged =
+    entries.length === previous.entries.length &&
+    entries.every((entry, i) => entry === previous.entries[i]);
+  if (unchanged) {
+    // New objects with the same content are compared no more next time.
+    return raw.every((stored, i) => stored === previous.stored[i])
+      ? previous
+      : { ...previous, stored: raw };
+  }
+  // The list is frozen as well: sorted in place, it would no longer match
+  // the prints. Its entries are read-only already.
+  freezeInDev(entries);
+  return { entries, prints, stored: raw };
+}
+
+/** For each of `raw`, where its object was in `before`, unless it changed. */
+function keptPositions(
+  before: readonly unknown[],
+  raw: readonly unknown[],
+  changed: Changed,
+): (number | undefined)[] {
+  if (changed === 'all') {
+    return [];
+  }
+  const positions = new Map(before.map((stored, i) => [stored, i]));
+  return raw.map((stored) => {
+    if (changed.has((stored as Partial<StoredEntry>).config?.uuid)) {
+      return undefined;
+    }
+    const at = positions.get(stored);
+    // An object stored twice keeps its entry once.
+    positions.delete(stored);
+    return at;
+  });
+}
+
+/** The previous entries by their print, without those at `kept`. */
+function unusedEntries<T>(
+  previous: Snapshot<T>,
+  kept: ReadonlySet<number | undefined>,
+): Map<string, DeepReadonly<T>[]> {
   const unused = new Map<string, DeepReadonly<T>[]>();
   previous.prints.forEach((print, i) => {
+    if (kept.has(i)) {
+      return;
+    }
     const known = unused.get(print);
     if (known) {
       known.push(previous.entries[i]);
@@ -222,21 +316,7 @@ function reconcile<T extends StoredEntry>(
       unused.set(print, [previous.entries[i]]);
     }
   });
-
-  const prints = raw.map((entry) => JSON.stringify(entry));
-  const entries = prints.map(
-    (print) => unused.get(print)?.shift() ?? freezeInDev(ingest(print)),
-  );
-  const unchanged =
-    entries.length === previous.entries.length &&
-    entries.every((entry, i) => entry === previous.entries[i]);
-  if (unchanged) {
-    return previous;
-  }
-  // The list is frozen as well: sorted in place, it would no longer match
-  // the prints. Its entries are read-only already.
-  freezeInDev(entries);
-  return { entries, prints };
+  return unused;
 }
 
 /**
