@@ -4,6 +4,7 @@ import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes'
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { brewFieldSummary } from '../../brews/brew-field-summary-rules';
 import {
+  archivedTools,
   draftChanged,
   draftFieldSummary,
   newPreparationDraft,
@@ -699,5 +700,28 @@ describe('unstoredTools', () => {
     ]);
     expect(unstoredTools(stored, stored)).toEqual([]);
     expect(unstoredTools(tools, [])).toEqual(tools);
+  });
+});
+
+describe('archivedTools', () => {
+  it('finds the tools current before and archived now, in their order', () => {
+    const before = [
+      tool('Paper', 'a'),
+      tool('Cloth', 'b', true),
+      tool('Kettle', 'c'),
+      tool('Melodrip', 'new-1'),
+    ];
+    const after = [
+      tool('Paper', 'a', true),
+      tool('Cloth', 'b', true),
+      tool('Kettle', 'c', true),
+      tool('Scale', 'new-2', true),
+    ];
+
+    expect(archivedTools(before, after)).toEqual([
+      tool('Paper', 'a', true),
+      tool('Kettle', 'c', true),
+    ]);
+    expect(archivedTools(before, before)).toEqual([]);
   });
 });

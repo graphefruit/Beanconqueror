@@ -710,38 +710,171 @@ describe('PreparationFormComponent', () => {
       ).toEqual(['Paper', 'Cloth', 'Melodrip']);
     });
 
-    it('says that a stored accessory taken off is archived on saving, and how many brews keep it', async () => {
-      const showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
-      Object.assign(TestBed.inject(UIToast), { showInfoToast });
-      storedBrewsOf.and.returnValue([
-        { method_of_preparation: 'v60', method_of_preparation_tools: ['t1'] },
-        { method_of_preparation: 'v60', method_of_preparation_tools: ['t1'] },
-      ]);
-      show({ preparation: entries()[0] });
+    describe('saying what is archived on saving', () => {
+      let showInfoToast: jasmine.Spy;
       const chip = (name: string) =>
         [
           ...element().querySelectorAll<HTMLElement>(
             'app-multi-chip-group .chips button',
           ),
         ].find((button) => button.textContent?.trim() === name);
+      const hint = (text: string) => [
+        text,
+        false,
+        undefined,
+        jasmine.objectContaining({
+          key: 'preparation-form-archived',
+          until: jasmine.anything(),
+        }),
+      ];
 
-      chip('Paper')?.click();
-      chip('Cloth')?.click();
+      beforeEach(() => {
+        showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
+        Object.assign(TestBed.inject(UIToast), { showInfoToast });
+      });
+
+      it('says it for a stored accessory taken off, with how many brews keep it', async () => {
+        storedBrewsOf.and.returnValue([
+          { method_of_preparation: 'v60', method_of_preparation_tools: ['t1'] },
+          { method_of_preparation: 'v60', method_of_preparation_tools: ['t1'] },
+        ]);
+        show({ preparation: entries()[0] });
+
+        chip('Paper')?.click();
+        chip('Cloth')?.click();
+        await fixture.whenStable();
+
+        // Pressing an archived one again says nothing.
+        expect(showInfoToast.calls.allArgs()).toEqual([
+          hint('“Paper” is archived when you save. 2 brews keep it.'),
+        ]);
+
+        chip('Cloth')?.click();
+        await fixture.whenStable();
+
+        // Under the same key, so it takes the place of the one before.
+        expect(showInfoToast.calls.mostRecent().args).toEqual(
+          hint('“Cloth” is archived when you save.'),
+        );
+      });
+
+      it('counts one brew in its own words', async () => {
+        storedBrewsOf.and.returnValue([
+          { method_of_preparation: 'v60', method_of_preparation_tools: ['t1'] },
+        ]);
+        show({ preparation: entries()[0] });
+
+        chip('Paper')?.click();
+        await fixture.whenStable();
+
+        expect(showInfoToast.calls.mostRecent().args).toEqual(
+          hint('“Paper” is archived when you save. 1 brew keeps it.'),
+        );
+      });
+
+      it('says nothing for an accessory added in the form and taken off again', async () => {
+        show({ preparation: entries()[0] });
+        await click('app-multi-chip-group [aria-label="Add Melodrip"]');
+
+        chip('Melodrip')?.click();
+        await fixture.whenStable();
+
+        expect(
+          form()
+            .draft()
+            .tools.map((t) => t.name),
+        ).toEqual(['Paper', 'Cloth']);
+        expect(showInfoToast).not.toHaveBeenCalled();
+      });
+
+      it('says it once for the accessories taken off in their sheet', async () => {
+        entries.update(([v60, ...rest]) => [
+          { ...v60, tools: [...v60.tools, tool('Kettle', 't4')] },
+          ...rest,
+        ]);
+        show({ preparation: entries()[0] });
+
+        sheetAnswers({ chosen: [] });
+        await click('app-multi-chip-group .add');
+
+        expect(showInfoToast.calls.allArgs()).toEqual([
+          hint('2 accessories are archived when you save.'),
+        ]);
+
+        sheetAnswers({ chosen: ['Kettle'] });
+        await click('app-multi-chip-group .add');
+        sheetAnswers({ chosen: [] });
+        await click('app-multi-chip-group .add');
+
+        expect(showInfoToast.calls.mostRecent().args).toEqual(
+          hint('“Kettle” is archived when you save.'),
+        );
+      });
+    });
+
+    it('opens the page of accessories once on a second tap', async () => {
+      let stored!: (saved: boolean) => void;
+      const saveTool = jasmine.createSpy('saveTool').and.callFake(
+        (uuid: string, ...added: IPreparation['tools']) =>
+          new Promise<boolean>((resolve) => {
+            stored = (saved) => {
+              entries.update(([v60, ...rest]) => [
+                { ...v60, tools: [...v60.tools, ...added] },
+                ...rest,
+              ]);
+              resolve(saved);
+            };
+          }),
+      );
+      Object.assign(TestBed.inject(PreparationCommands), { saveTool });
+      show({ preparation: entries()[0] });
+      await click('app-multi-chip-group [aria-label="Add Melodrip"]');
+      create.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({}),
+      });
+      const manage = () =>
+        element()
+          .querySelector<HTMLElement>('#preparation-form-tools-manage')
+          ?.click();
+
+      manage();
+      manage();
+      stored(true);
+      await fixture.whenStable();
+      manage();
       await fixture.whenStable();
 
-      // Pressing an archived one again says nothing.
-      expect(showInfoToast).toHaveBeenCalledOnceWith(
-        '“Paper” is archived when you save. 2 brews keep it.',
-        false,
-      );
+      expect(saveTool).toHaveBeenCalledTimes(1);
+      // Once the page closed, it opens again.
+      expect(create).toHaveBeenCalledTimes(2);
+    });
 
-      chip('Cloth')?.click();
-      await fixture.whenStable();
+    it('does not ask about the stored accessories when the page could not open', async () => {
+      const saveTool = jasmine
+        .createSpy('saveTool')
+        .and.callFake((uuid: string, ...added: IPreparation['tools']) => {
+          entries.update(([v60, ...rest]) => [
+            { ...v60, tools: [...v60.tools, ...added] },
+            ...rest,
+          ]);
+          return Promise.resolve(true);
+        });
+      Object.assign(TestBed.inject(PreparationCommands), { saveTool });
+      show({ preparation: entries()[0] });
+      await click('app-multi-chip-group [aria-label="Add Melodrip"]');
+      create.and.rejectWith(new Error('no modal'));
 
-      expect(showInfoToast).toHaveBeenCalledWith(
-        '“Cloth” is archived when you save.',
-        false,
-      );
+      await expectAsync(
+        (
+          fixture.componentInstance as unknown as {
+            manageTools(): Promise<void>;
+          }
+        ).manageTools(),
+      ).toBeRejected();
+      await form().close();
+
+      expect(modalDismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
     });
   });
 

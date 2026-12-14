@@ -415,6 +415,27 @@ describe('PreparationCommands', () => {
       expect(preparation.config.rev).toBe(4);
     });
 
+    it('replaces a tool the method has and adds a new one, without doubling', async () => {
+      const kettle = storedOne('a').tools[0];
+
+      expect(
+        await commands.saveTool(
+          'a',
+          { ...kettle, name: 'Kettle 02' },
+          {
+            name: 'Scale',
+            archived: false,
+            config: { uuid: 'scale', unix_timestamp: 1 },
+          },
+        ),
+      ).toBeTrue();
+
+      expect(storedOne('a').tools.map((t) => [t.config.uuid, t.name])).toEqual([
+        [kettle.config.uuid, 'Kettle 02'],
+        ['scale', 'Scale'],
+      ]);
+    });
+
     it('takes a deleted tool out of the brews with one save, then out of the method', async () => {
       const writes = db.set.calls.count();
 

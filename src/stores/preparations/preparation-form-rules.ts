@@ -420,6 +420,21 @@ export function unstoredTools(
   return tools.filter((tool) => !ids.has(tool.config.uuid));
 }
 
+/**
+ * The tools current in `before` and archived in `after`, by uuid: the stored
+ * tools a change of the form archives on "Save". A tool added in the form and
+ * taken off again is gone, not archived (`toggledTool`).
+ */
+export function archivedTools(
+  before: readonly IPreparationTool[],
+  after: readonly IPreparationTool[],
+): IPreparationTool[] {
+  const current = new Set(
+    before.filter((tool) => !tool.archived).map((tool) => tool.config.uuid),
+  );
+  return after.filter((tool) => tool.archived && current.has(tool.config.uuid));
+}
+
 /** Up to this many tools of a method show as chips; more as one row with a sheet. */
 export const TOOL_CHIPS_MAX = 6;
 

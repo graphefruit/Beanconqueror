@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
@@ -11,6 +12,7 @@ import {
   linkedSignal,
   OnInit,
   output,
+  signal,
 } from '@angular/core';
 import {
   form,
@@ -62,11 +64,12 @@ import TrackContentImpression from '../../../data/tracking/trackContentImpressio
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
 import {
   isBlank,
   RequiredFields,
 } from '../../../services/a11y/required-fields.service';
-import { appText } from '../../../services/i18n/app-language';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -80,6 +83,7 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { ownFieldCount } from '../../../stores/preparations/preparation-detail-rules';
 import {
+  archivedTools,
   CAPTURE_PRESETS,
   CapturePreset,
   draftFieldSummary,
@@ -197,7 +201,9 @@ export class PreparationFormComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly t = appText();
+  private readonly language = appLanguage();
   private readonly choose = openChoice();
   private readonly requiredFields = inject(RequiredFields);
   private readonly preparations = inject(PreparationStore);
@@ -470,6 +476,7 @@ export class PreparationFormComponent implements OnInit {
    * stored is no change of the form.
    */
   private readonly storedTools = linkedSignal(() => this.initialDraft().tools);
+  private readonly managing = signal(false);
   private readonly equipment = injectEquipmentForm({
     question: 'PREPARATION_FORM_DISCARD_CONFIRM',
     initial: () => ({
@@ -528,40 +535,47 @@ export class PreparationFormComponent implements OnInit {
   }
 
   protected toggleTool(name: string): void {
-    const before = this.draft().tools;
     this.changeTools((draft) =>
       toggledTool(draft, name, this.storedIds(), newConfig),
     );
-    const archived = this.draft().tools.find(
-      (tool) =>
-        tool.archived &&
-        before.some(
-          (old) => old.config.uuid === tool.config.uuid && !old.archived,
-        ),
-    );
-    if (archived) {
-      this.sayArchived(archived.name, archived.config.uuid);
-    }
   }
 
   /**
-   * A stored tool taken off is archived, not removed, on "Save": the toast
-   * says so, and how many brews keep it, so it is not taken for lost.
+   * A stored tool taken off is archived, not removed, on "Save": a hint says
+   * so, and how many brews keep it, so it is not taken for lost. Several
+   * taken off in the sheet get one hint; each hint replaces the one before
+   * and closes with the form.
    */
-  private sayArchived(name: string, uuid: string): void {
-    const count = this.storedUses().get(uuid) ?? 0;
+  private sayArchived(tools: readonly IPreparationTool[]): void {
+    const [tool] = tools;
+    if (!tool) {
+      return;
+    }
+    const count = this.storedUses().get(tool.config.uuid) ?? 0;
     const text =
-      count === 0
-        ? this.t('PREPARATION_FORM_TOOL_ARCHIVES', { name })
-        : this.t(
+      tools.length > 1
+        ? this.t(
             pluralKey(
-              'PREPARATION_FORM_TOOL_ARCHIVES_KEPT',
-              count,
-              this.translate.getCurrentLang() ?? 'en',
+              'PREPARATION_FORM_TOOLS_ARCHIVE_SEVERAL',
+              tools.length,
+              this.language(),
             ),
-            { name, count },
-          );
-    void this.uiToast.showInfoToast(text, false);
+            { count: tools.length },
+          )
+        : count === 0
+          ? this.t('PREPARATION_FORM_TOOL_ARCHIVES', { name: tool.name })
+          : this.t(
+              pluralKey(
+                'PREPARATION_FORM_TOOL_ARCHIVES_KEPT',
+                count,
+                this.language(),
+              ),
+              { name: tool.name, count },
+            );
+    void this.uiToast.showInfoToast(text, false, undefined, {
+      key: 'preparation-form-archived',
+      until: this.destroyRef,
+    });
   }
 
   /** By tool of the stored method, the brews made with it. */
@@ -583,7 +597,9 @@ export class PreparationFormComponent implements OnInit {
     change: (draft: PreparationDraft) => PreparationDraft,
   ): void {
     const wasRow = this.toolsAsRow();
+    const before = this.draft().tools;
     this.draft.update(change);
+    this.sayArchived(archivedTools(before, this.draft().tools));
     if (!wasRow && this.toolsAsRow()) {
       afterNextRender(() => void this.focusToolsRow(), {
         injector: this.injector,
@@ -720,18 +736,42 @@ export class PreparationFormComponent implements OnInit {
    */
   protected async manageTools(): Promise<void> {
     const uuid = this.preparation()?.config.uuid;
-    if (!uuid) {
+    // A second tap while storing or while the page is open does nothing.
+    if (!uuid || this.managing()) {
       return;
     }
+    this.managing.set(true);
+    try {
+      if (await this.storeAddedTools(uuid)) {
+        await this.openToolsPage(uuid);
+      }
+    } finally {
+      this.managing.set(false);
+    }
+  }
+
+  /**
+   * Stores the tools added in the form, with one save, and counts them as
+   * stored, so that closing does not ask about them. False when they could
+   * not be stored; the user has been told.
+   */
+  private async storeAddedTools(uuid: string): Promise<boolean> {
     const added = unstoredTools(this.draft().tools, this.stored()?.tools ?? []);
+    if (added.length === 0) {
+      return true;
+    }
     if (
-      added.length > 0 &&
       !(await storedOrReported(this.uiAlert, () =>
         this.preparationCommands.saveTool(uuid, ...added),
       ))
     ) {
-      return;
+      return false;
     }
+    this.storedTools.update((tools) => [...tools, ...structuredClone(added)]);
+    return true;
+  }
+
+  private async openToolsPage(uuid: string): Promise<void> {
     const before = this.stored()?.tools ?? [];
     const modal = await this.modalController.create({
       component: PreparationToolsComponent,

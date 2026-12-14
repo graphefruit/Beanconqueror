@@ -22,6 +22,8 @@ export function createMockTranslateService(
   spy.instant.and.callFake((key: string) => translations[key] || key);
   spy.getLangs.and.returnValue([]);
   spy.getCurrentLang.and.returnValue('en');
+  // `appLanguage()` follows it; the language never changes here.
+  Object.assign(spy, { onLangChange: EMPTY });
 
   return spy;
 }
