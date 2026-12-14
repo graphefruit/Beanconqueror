@@ -2339,11 +2339,6 @@
       "count": 1
     }
   },
-  "src/components/suggestion-list/suggestion-list.component.ts": {
-    "@angular-eslint/prefer-signals": {
-      "count": 1
-    }
-  },
   "src/components/timer/timer.component.ts": {
     "@angular-eslint/no-input-rename": {
       "count": 1
