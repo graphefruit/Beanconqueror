@@ -61,8 +61,6 @@ describe('PreparationCardComponent', () => {
             quantity: 0,
             beans: new Set<string>(),
             lastBrew: { config: { unix_timestamp: moment().unix() } },
-            speedUsed: false,
-            timerUsed: false,
           },
         ],
       ]),

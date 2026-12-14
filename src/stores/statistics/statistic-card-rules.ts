@@ -123,13 +123,6 @@ export function switchCard<T extends CardPlace>(
   return order.map((card) => (card.id === id ? { ...card, on } : card));
 }
 
-/** The ids of the cards that show, in their order. */
-export function shownCards<T extends string>(
-  order: readonly CardPlace<T>[],
-): T[] {
-  return order.filter((card) => card.on).map((card) => card.id);
-}
-
 /**
  * What `statistics.cards` stores for the cards of one page: each with its
  * place from 1. Written for all cards of the page at once, so the places

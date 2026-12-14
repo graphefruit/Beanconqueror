@@ -10,7 +10,6 @@ import {
   filterCount,
   firstOfList,
   inListOrder,
-  isDefaultList,
   listRows,
   listSortOf,
   orderKey,
@@ -48,8 +47,6 @@ function used(brews: number, at: number): EquipmentUsage {
     quantity: 0,
     beans: new Set(),
     lastBrew: { config: { unix_timestamp: at } },
-    speedUsed: false,
-    timerUsed: false,
   };
 }
 
@@ -163,12 +160,6 @@ describe('the state of the list', () => {
   it('counts only the chosen styles as filters for the badge', () => {
     expect(filterCount(state({ show: 'archive', sort: 'name' }))).toBe(0);
     expect(filterCount(state({ styles: [S.ESPRESSO, S.POUR_OVER] }))).toBe(2);
-  });
-
-  it('can be reset once anything differs from the start', () => {
-    expect(isDefaultList(DEFAULT_LIST_STATE)).toBeTrue();
-    expect(isDefaultList(state({ reversed: true }))).toBeFalse();
-    expect(isDefaultList(state({ query: 'x' }))).toBeTrue();
   });
 
   it('shows the archive row under the current methods only without search', () => {

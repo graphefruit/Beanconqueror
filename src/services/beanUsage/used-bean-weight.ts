@@ -6,11 +6,3 @@ export function usedBeanWeight(
 ): number {
   return brew.bean_weight_in > 0 ? brew.bean_weight_in : brew.grind_weight;
 }
-
-export function sumUsedBeanWeight(brews: Brew[]): number {
-  let used = 0;
-  for (const brew of brews) {
-    used += usedBeanWeight(brew);
-  }
-  return used;
-}

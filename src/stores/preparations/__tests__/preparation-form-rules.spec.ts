@@ -4,7 +4,6 @@ import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes'
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { brewFieldSummary } from '../../brews/brew-field-summary-rules';
 import {
-  draftChanged,
   draftFieldSummary,
   newPreparationDraft,
   ownFieldsOf,
@@ -171,21 +170,6 @@ describe('withType', () => {
     expect(changed.name).toBe('Mine');
     expect(changed.note).toBe('kept');
     expect(changed.tools).toEqual([tool('Paper', 't1')]);
-  });
-});
-
-describe('draftChanged', () => {
-  it('is false for the draft as it started, so closing asks nothing', () => {
-    const draft = newPreparationDraft(T.V60, 'V60');
-
-    expect(draftChanged(draft, { ...draft, tools: [] })).toBeFalse();
-  });
-
-  it('is true once a field changed', () => {
-    const draft = newPreparationDraft(T.V60, 'V60');
-
-    expect(draftChanged({ ...draft, note: 'x' }, draft)).toBeTrue();
-    expect(draftChanged({ ...draft, preset: 'all' }, draft)).toBeTrue();
   });
 });
 

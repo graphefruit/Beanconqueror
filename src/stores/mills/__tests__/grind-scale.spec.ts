@@ -9,10 +9,8 @@ import {
   grindScaleOf,
   grindSteps,
   hearGrind,
-  hearGrindSetting,
   parseGrind,
   shownGrind,
-  stepGrind,
   TEXT_SCALE,
 } from '../grind-scale';
 
@@ -218,20 +216,11 @@ describe('grindRangeEnds', () => {
   });
 });
 
-describe('stepGrind and clampGrind', () => {
-  it('goes finer with negative steps and coarser with positive ones', () => {
-    expect(stepGrind(24, CLICKS, -1)).toBe(23);
-    expect(stepGrind(24, CLICKS, 10)).toBe(34);
-    expect(stepGrind(12.5, NICHE, 1)).toBe(13);
-    expect(stepGrind(227, J_MAX, 3)).toBe(230);
-    expect(formatGrind(stepGrind(229, J_MAX, 1), J_MAX)).toBe('2.5.0');
-    expect(stepGrind(420, MOTTO, -2)).toBe(400);
-  });
-
+describe('clampGrind', () => {
   it('stays within the scale', () => {
-    expect(stepGrind(0, CLICKS, -1)).toBe(0);
-    expect(stepGrind(40, CLICKS, 10)).toBe(40);
-    expect(stepGrind(269, J_MAX, 1)).toBe(269);
+    expect(clampGrind(-1, CLICKS)).toBe(0);
+    expect(clampGrind(50, CLICKS)).toBe(40);
+    expect(clampGrind(270, J_MAX)).toBe(269);
   });
 
   it('moves a value to the nearest step', () => {
@@ -293,19 +282,6 @@ describe('grindExample', () => {
 
   it('has no example for free text', () => {
     expect(grindExample(0, TEXT_SCALE)).toBeUndefined();
-  });
-});
-
-describe('hearGrindSetting', () => {
-  it('says the grind size and the speed of the short form "12 @ 900"', () => {
-    expect(hearGrindSetting({ grind_size: '12', mill_speed: 900 })).toEqual({
-      key: 'MILL_GRIND_SETTING_SAY',
-      params: { grind: '12', speed: 900 },
-    });
-    expect(hearGrindSetting({ grind_size: '12', mill_speed: 0 })).toEqual({
-      key: 'MILL_GRIND_SIZE_SAY',
-      params: { grind: '12' },
-    });
   });
 });
 

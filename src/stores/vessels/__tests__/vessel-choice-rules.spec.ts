@@ -27,8 +27,6 @@ const used = (brews: number, at: number): EquipmentUsage => ({
   quantity: 0,
   beans: new Set(),
   lastBrew: { config: { unix_timestamp: at } },
-  speedUsed: false,
-  timerUsed: false,
 });
 
 const byName = { sort: 'name', reversed: false } as const;

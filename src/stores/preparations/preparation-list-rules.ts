@@ -159,16 +159,6 @@ export function filterCount(state: PreparationListState): number {
   return state.styles.length;
 }
 
-/** Whether "Reset" has nothing to reset; the search is not part of the sheet. */
-export function isDefaultList(state: PreparationListState): boolean {
-  return (
-    state.show === DEFAULT_LIST_STATE.show &&
-    state.sort === DEFAULT_LIST_STATE.sort &&
-    state.reversed === DEFAULT_LIST_STATE.reversed &&
-    state.styles.length === 0
-  );
-}
-
 /** The row "Archive · 4 methods" ends the list of current methods without search. */
 export function showsArchiveRow(
   state: PreparationListState,

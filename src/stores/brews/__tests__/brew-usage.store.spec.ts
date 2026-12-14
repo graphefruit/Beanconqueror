@@ -118,31 +118,6 @@ describe('buildEquipmentUsage', () => {
     }
   }
 
-  it('tells per grinder whether a brew has a speed or a grinding time, in the same pass', () => {
-    const usage = buildEquipmentUsage(
-      [
-        storedBrew({ mill: 'speed', mill_speed: 900 }),
-        storedBrew({ mill: 'speed' }),
-        storedBrew({ mill: 'timer', mill_timer_milliseconds: 300 }),
-        storedBrew({ mill: 'seconds', mill_timer: 12 }),
-        storedBrew({ mill: 'none' }),
-        { mill: 'old', mill_speed: '900', config: { uuid: 'o' } },
-      ],
-      'mill',
-    );
-    const used = (uuid: string) => {
-      const entry = usage.get(uuid);
-      return [entry.speedUsed, entry.timerUsed];
-    };
-
-    expect(used('speed')).toEqual([true, false]);
-    expect(used('timer')).toEqual([false, true]);
-    expect(used('seconds')).toEqual([false, true]);
-    expect(used('none')).toEqual([false, false]);
-    // A speed stored as text counts, as in `brew.mill_speed > 0` of legacy code.
-    expect(used('old')).toEqual([true, false]);
-  });
-
   it('adds weights and quantities stored as text instead of joining them', () => {
     const usage = buildEquipmentUsage(
       [
@@ -160,7 +135,6 @@ describe('buildEquipmentUsage', () => {
 
     expect(usage.grindWeight).toBe(31.5);
     expect(usage.quantity).toBe(286.5);
-    expect(usage.speedUsed).toBeTrue();
   });
 
   it('has no entry for a grinder without brews', () => {
