@@ -116,6 +116,7 @@ async function start(page: Page): Promise<void> {
     ],
   });
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible();
   await showScreen(page, '/home/profile/fields/beans/card');
   await expect(
     page.getByRole('heading', { name: 'Bohnenkarte', level: 1 }),
