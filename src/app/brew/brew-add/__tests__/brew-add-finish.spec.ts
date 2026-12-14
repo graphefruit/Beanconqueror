@@ -124,6 +124,7 @@ describe('BrewAddComponent finish', () => {
 
     brewing = {
       timer: { isTimerRunning: () => false },
+      shotImport: () => undefined,
       customCreationDate: CUSTOM_DATE,
       brewBrewingGraphEl: {
         flow_profile_raw: {
@@ -332,6 +333,19 @@ describe('BrewAddComponent finish', () => {
 
       const [stored] = brewStorage.getAllEntries();
       expect(stored.config.unix_timestamp).toBeGreaterThanOrEqual(savedAfter);
+    });
+
+    it('keeps the time of an imported shot, also while the field is hidden', async () => {
+      component = createComponent(true);
+      Object.assign(component, {
+        uiPreparationStorage: preparationWithOwnParameters(false),
+      });
+      brewing.shotImport = () => ({ machine: 'GaggiMate', time: '', rows: [] });
+
+      await component.finish();
+
+      const [stored] = brewStorage.getAllEntries();
+      expect(stored.config.unix_timestamp).toBe(moment(CUSTOM_DATE).unix());
     });
   });
 

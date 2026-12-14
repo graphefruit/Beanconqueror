@@ -8,6 +8,7 @@ import { Share } from '@capacitor/share';
 import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { resolveForStat } from '../../classes/changeTracking/attachmentRefs';
+import { StorageClass } from '../../classes/storageClass';
 import { AndroidNativeCalls } from '../../native/android-native-calls-plugin';
 import {
   CopyFolderFilesOptions,
@@ -26,7 +27,6 @@ import {
 import { UNFINISHED_EXPORT_MARKER } from '../../services/attachmentManifest/folder-export-plan';
 import {
   backupFormatProblem,
-  NotABackupError,
   splitExportPartProblem,
 } from '../../services/backup-format-rules';
 import { BrewReferencesService } from '../../services/brewReferences/brew-references.service';
@@ -38,7 +38,6 @@ import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIExcel } from '../../services/uiExcel';
 import {
   importFailureCause,
-  ImportNotRolledBackError,
   UIExportImportHelper,
 } from '../../services/uiExportImportHelper';
 import {
@@ -52,6 +51,7 @@ import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { ImportNotRolledBackError } from '../../services/uiStorage';
 import { UIUpdate } from '../../services/uiUpdate';
 import { UiVersionStorage } from '../../services/uiVersionStorage';
 import { UIVesselStorage } from '../../services/uiVesselStorage';
@@ -61,9 +61,12 @@ import { StoreHub } from '../core/store-hub';
 import { SanremoProfileStorage } from '../sanremo/sanremo-profile-storage';
 import {
   BackupContent,
+  BackupReading,
   backupToImport,
   BrewByWeightMachine,
   brewsStoppedByWeight,
+  refused,
+  zipRefusal,
 } from './backup-rules';
 import {
   folderImportItems,
@@ -78,18 +81,6 @@ import { SettingsStore } from './settings.store';
 
 /** The backup the app writes after every change (UIExportImportHelper). */
 const INTERNAL_BACKUP_FILE = 'Beanconqueror.zip';
-
-/** A chosen file read for an import, or why it is not imported. */
-export type BackupReading =
-  | { readonly kind: 'backup'; readonly content: BackupContent }
-  | {
-      readonly kind: 'refused';
-      readonly messageKey:
-        | 'IMPORT_NOT_A_BACKUP'
-        | 'IMPORT_ONLY_PART_OF_BACKUP'
-        | 'INVALID_FILE_DATA';
-      readonly problem: string | Error;
-    };
 
 /**
  * A photo or flow profile of an imported entry that is neither in the
@@ -302,10 +293,11 @@ export class BackupCommands {
           bytes as Uint8Array<ArrayBuffer>,
         );
     } catch (error) {
-      if (error instanceof NotABackupError) {
-        return refused('IMPORT_NOT_A_BACKUP', error.message);
+      const refusal = zipRefusal(error);
+      if (refusal === undefined) {
+        throw error;
       }
-      throw error;
+      return refusal;
     }
     return this.prepare(content);
   }
@@ -321,21 +313,7 @@ export class BackupCommands {
         kind: 'backup',
         content: backupToImport(
           content as BackupContent,
-          [
-            this.uiPreparationStorage,
-            this.uiBeanStorage,
-            this.uiBrewStorage,
-            this.uiSettingsStorage,
-            this.uiRoastingMachineStorage,
-            this.uiGreenBeanStorage,
-            this.uiWaterStorage,
-            this.uiVesselStorage,
-            this.uiVersionStorage,
-            this.uiGraphStorage,
-            this.uiMillStorage,
-            this.uiBaristamodeBrewStorage,
-            this.sanremoProfileStorage,
-          ].map((storage) => storage.getDBPath()),
+          this.allStorages().map((storage) => storage.getDBPath()),
           this.settingsStore.settings(),
         ),
       };
@@ -761,6 +739,28 @@ export class BackupCommands {
     return missing;
   }
 
+  /**
+   * Every collection a backup holds, in the order they are read again after
+   * an import. One missing here would keep its data from before an import.
+   */
+  private allStorages(): StorageClass[] {
+    return [
+      this.uiBeanStorage,
+      this.uiPreparationStorage,
+      this.uiSettingsStorage,
+      this.uiBrewStorage,
+      this.uiMillStorage,
+      this.uiVersionStorage,
+      this.uiGreenBeanStorage,
+      this.uiRoastingMachineStorage,
+      this.uiWaterStorage,
+      this.uiVesselStorage,
+      this.uiGraphStorage,
+      this.uiBaristamodeBrewStorage,
+      this.sanremoProfileStorage,
+    ];
+  }
+
   /** The storages whose entries have photos or graphs. */
   private attachmentStorages() {
     return [
@@ -871,21 +871,7 @@ export class BackupCommands {
    * could not be read.
    */
   private async reinitializeStorages(): Promise<void> {
-    const storages = [
-      this.uiBeanStorage,
-      this.uiPreparationStorage,
-      this.uiSettingsStorage,
-      this.uiBrewStorage,
-      this.uiMillStorage,
-      this.uiVersionStorage,
-      this.uiGreenBeanStorage,
-      this.uiRoastingMachineStorage,
-      this.uiWaterStorage,
-      this.uiVesselStorage,
-      this.uiGraphStorage,
-      this.uiBaristamodeBrewStorage,
-      this.sanremoProfileStorage,
-    ];
+    const storages = this.allStorages();
     const notRead: string[] = [];
     for (const storage of storages) {
       await storage
@@ -903,13 +889,6 @@ export class BackupCommands {
     await Promise.all(storages.map((storage) => storage.storageReady()));
     await this.uiUpdate.checkUpdate(true);
   }
-}
-
-function refused(
-  messageKey: Extract<BackupReading, { kind: 'refused' }>['messageKey'],
-  problem: string | Error,
-): BackupReading {
-  return { kind: 'refused', messageKey, problem };
 }
 
 function failed(messageKey: string, cause: unknown): ImportOutcome {

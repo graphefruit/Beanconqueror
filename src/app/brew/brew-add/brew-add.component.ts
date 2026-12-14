@@ -14,11 +14,9 @@ import {
 
 import {
   IonButton,
-  IonCol,
   IonContent,
   IonFooter,
   IonHeader,
-  IonRow,
   ModalController,
 } from '@ionic/angular';
 
@@ -48,6 +46,10 @@ import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-c
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import {
+  BrewBarAction,
+  BrewBarComponent,
+} from '../../../components/ui/brew-bar/brew-bar.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { DisableDoubleClickDirective } from '../../../directive/disable-double-click.directive';
@@ -91,6 +93,7 @@ import {
   magicTapAction,
   spokenStopTime,
 } from '../../../stores/brews/magic-tap-rules';
+import { savedBrewUnix } from '../../../stores/brews/shot-import-rules';
 import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { firstOfList } from '../../../stores/preparations/preparation-list-rules';
@@ -118,11 +121,10 @@ interface IEventPayload {
     IonButton,
     IonContent,
     IonFooter,
-    IonRow,
-    IonCol,
     HeaderComponent,
     HeaderDismissButtonComponent,
     HeaderButtonComponent,
+    BrewBarComponent,
   ],
 })
 export class BrewAddComponent implements OnDestroy {
@@ -168,11 +170,26 @@ export class BrewAddComponent implements OnDestroy {
   public brewBrewing: BrewBrewingComponent;
   // A signal: the form sets its method while it is checked, e.g. for "Brew"
   // at a method, and a plain binding would then be out of date.
-  private readonly brewing = viewChild(BrewBrewingComponent);
+  protected readonly brewForm = viewChild('brewBrewing', {
+    read: BrewBrewingComponent,
+  });
   /** "Add shot" for espresso, otherwise "Add brew". */
   protected readonly title = computed(() =>
-    addBrewTitle(this.brewing()?.style()),
+    addBrewTitle(this.brewForm()?.style()),
   );
+  /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */
+  protected readonly headSave = computed(() => {
+    const phase = this.brewForm()?.barButtons().phase ?? 'before';
+    return phase === 'before' || phase === 'waiting';
+  });
+
+  protected barPressed(_action: BrewBarAction): void {
+    if (_action === 'save') {
+      void this.finish();
+      return;
+    }
+    this.brewBrewing?.barPressed(_action);
+  }
 
   @Input() private hide_toast_message: boolean;
   private brewUuid: string | undefined;
@@ -363,27 +380,6 @@ export class BrewAddComponent implements OnDestroy {
             },
           ),
     );
-  }
-
-  public smartScaleConnected() {
-    try {
-      return this.bleManager.getScale() !== null;
-    } catch (ex) {
-      return false;
-    }
-  }
-
-  public smartScaleSupportsTaring() {
-    try {
-      return this.bleManager.getScale().supportsTaring;
-    } catch (ex) {
-      return false;
-    }
-  }
-
-  /** Through the form, so the beans weighed next count from 0. */
-  public async tareScale() {
-    await this.brewBrewing?.tareScale(undefined);
   }
 
   private async setCoordinates(_highAccuracy: boolean): Promise<void> {
@@ -694,15 +690,21 @@ export class BrewAddComponent implements OnDestroy {
     }
   }
 
-  /** Undefined stores the brew with the time it is saved. */
+  /**
+   * Undefined stores the brew with the time it is saved. An imported shot
+   * keeps its own time, also when the field "Time of the brew" is off.
+   */
   private getCustomBrewTime(): number | undefined {
     const checkData = this.getSettingsOrPreparation();
-
-    if (checkData.manage_parameters.set_custom_brew_time) {
+    const unix = savedBrewUnix({
+      fieldShown: checkData.manage_parameters.set_custom_brew_time === true,
+      imported: !!this.brewBrewing.shotImport(),
+      custom: this.brewBrewing.customCreationDate,
+    });
+    if (unix !== undefined) {
       this.uiLog.log('Brew add - Step 6');
-      return moment(this.brewBrewing.customCreationDate).unix();
     }
-    return undefined;
+    return unix;
   }
 
   private getSettingsOrPreparation(): Settings | Preparation {

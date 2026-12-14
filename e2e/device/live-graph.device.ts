@@ -64,7 +64,8 @@ async function measure(series: Series, view: LiveGraphView): Promise<void> {
     timeout: 30_000,
   });
   await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();
+  // While the timer runs, the bar "Brewing" shows "Done · 0:01".
+  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
   if (view === 'maximized') {
     await page.getByRole('button', { name: 'Maximize flow graph' }).click();
     await expect(

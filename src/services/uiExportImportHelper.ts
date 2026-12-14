@@ -20,17 +20,7 @@ import * as zip from '@zip.js/zip.js';
 import moment from 'moment';
 import { firstValueFrom } from 'rxjs';
 
-import { CHANGE_TRACKED_COLLECTIONS } from '../classes/changeTracking/changeTracking';
-import {
-  DELETION_JOURNAL_STORAGE_KEY,
-  LAST_RESTORE_STORAGE_KEY,
-  LOCAL_ONLY_STORAGE_KEYS,
-} from '../classes/changeTracking/localStorageKeys';
-import { withoutSettingsSecrets } from '../classes/settings/settingsSecrets';
-import {
-  IRestoreNote,
-  RESTORE_SOURCE,
-} from '../interfaces/changeTracking/iRestoreNote';
+import { RESTORE_SOURCE } from '../interfaces/changeTracking/iRestoreNote';
 import { DataCorruptionFoundComponent } from '../popover/data-corruption-found/data-corruption-found.component';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
 import { storedLanguage } from '../stores/settings/settings-rules';
@@ -40,9 +30,21 @@ import {
   FullExportResult,
   PickedFolderResult,
 } from './attachmentManifest/attachment-export.service';
-import { EXPORT_CHUNKING_CONFIG, NotABackupError } from './backup-format-rules';
 import {
-  canBeImportedAgain,
+  BACKUP_COUNTED,
+  BackupCounts,
+  backupCountsOf,
+  chunkFileName,
+  EXPORT_CHUNKING_CONFIG,
+  exportFiles,
+  holdsDataToSave,
+  holdsMoreThanDevice,
+  holdsUnchangedImport,
+  IncompleteExportError,
+  NotABackupError,
+  splitExportJoinProblem,
+} from './backup-format-rules';
+import {
   PreImportBackupError,
   PreImportBackupService,
 } from './preImportBackup/pre-import-backup.service';
@@ -51,7 +53,12 @@ import { UIBrewStorage } from './uiBrewStorage';
 import { UIFileHelper } from './uiFileHelper';
 import { UILog } from './uiLog';
 import { UISettingsStorage } from './uiSettingsStorage';
-import { StoredValues, UIStorage } from './uiStorage';
+import {
+  ImportNotRolledBackError,
+  ImportResult,
+  StoredValues,
+  UIStorage,
+} from './uiStorage';
 
 const EXPORT_MAIN_FILE_NAME = 'Beanconqueror.json';
 const INTERNAL_BACKUP_ZIP = 'Beanconqueror.zip';
@@ -60,9 +67,6 @@ const INTERNAL_BACKUP_PART = 'Beanconqueror.zip.part';
 const INTERNAL_BACKUP_SUMMARY = 'Beanconqueror.zip.meta.json';
 const INTERNAL_BACKUP_SUMMARY_PART = 'Beanconqueror.zip.meta.json.part';
 const INTERNAL_BACKUP_SUMMARY_VERSION = 1;
-/** The collections the check at start-up compares with the database. */
-const BACKUP_COUNTED = ['BEANS', 'BREWS', 'PREPARATION', 'MILL'] as const;
-export type BackupCounts = Record<(typeof BACKUP_COUNTED)[number], number>;
 /** The counted collections of a backup file. */
 export type BackupEntries = Partial<
   Record<keyof BackupCounts, readonly unknown[]>
@@ -78,135 +82,6 @@ interface InternalBackupSummary {
   size: number;
   mtime: number;
   counts: BackupCounts;
-}
-
-function chunkFileName(fileName: string, index: number): string {
-  return `Beanconqueror_${fileName}_${index}.json`;
-}
-
-/**
- * Whether the internal backup holds more beans, brews, preparations or
- * grinders than the device, whose counts are those of
- * UIStorage.hasCorruptedData(); always when they are not known.
- */
-function holdsMoreThanDevice(
-  _backup: Partial<BackupCounts>,
-  _device: BackupCounts | undefined,
-): boolean {
-  return (
-    !_device || BACKUP_COUNTED.some((_key) => _backup[_key] > _device[_key])
-  );
-}
-
-/**
- * The entries of each counted collection in stored values (UIStorage.export())
- * as the backup file of them holds them, none when one is no list. Copies of
- * an entry count as well: the check at start-up removes identical copies
- * from the file before it counts, so the file never holds more than this,
- * and holding no more than the device means the same for the file.
- */
-function backupCountsOf(
-  _stored: Record<string, unknown>,
-): BackupCounts | undefined {
-  const counts: Partial<BackupCounts> = {};
-  for (const key of BACKUP_COUNTED) {
-    const entries: unknown = _stored?.[key];
-    if (entries !== undefined && !Array.isArray(entries)) {
-      return undefined;
-    }
-    counts[key] = Array.isArray(entries) ? entries.length : 0;
-  }
-  return counts as BackupCounts;
-}
-
-/** Whether stored values (UIStorage.export()) hold settings or entries. */
-function holdsDataToSave(_stored: any): boolean {
-  return ['SETTINGS', ...CHANGE_TRACKED_COLLECTIONS].some(
-    (_key) => Array.isArray(_stored?.[_key]) && _stored[_key].length > 0,
-  );
-}
-
-/**
- * Whether stored values (UIStorage.export()) are what the last import of a
- * file chosen in the settings stored, while that file can still be imported
- * again at `_now` (canBeImportedAgain): no entry was added, changed or
- * deleted since, as their change info and the deletion journal tell.
- * Settings carry no change info and do not count. An entry the app adds
- * itself counts as well, like the standard mill for imported brews without
- * one. Data restored from the internal backup never counts as unchanged, as
- * the automatic backups replace that file.
- *
- * The times compared come from the clock of the device, so a change made
- * after the clock was set back can look older than the import. Two checks
- * that do not depend on the times of the entries are made first, and in
- * doubt the data counts as changed: the import must not lie in the future,
- * and the number of entries must still be the one the import stored.
- */
-function holdsUnchangedImport(_stored: any, _now: number): boolean {
-  const note: Partial<IRestoreNote> | undefined =
-    _stored?.[LAST_RESTORE_STORAGE_KEY];
-  const restoredAt = note?.last_restore_at;
-  if (
-    note?.source !== 'import' ||
-    typeof restoredAt !== 'number' ||
-    !Number.isFinite(restoredAt) ||
-    restoredAt > _now ||
-    !canBeImportedAgain(note.file_name, restoredAt, _now)
-  ) {
-    return false;
-  }
-  let recordCount = 0;
-  for (const collection of CHANGE_TRACKED_COLLECTIONS) {
-    if (Array.isArray(_stored[collection])) {
-      recordCount += _stored[collection].length;
-    }
-  }
-  if (recordCount !== note.record_count) {
-    return false;
-  }
-  const isLater = (_time: unknown) =>
-    typeof _time === 'number' && _time > restoredAt;
-  const changed = CHANGE_TRACKED_COLLECTIONS.some(
-    (_collection) =>
-      Array.isArray(_stored[_collection]) &&
-      _stored[_collection].some((_entry: any) =>
-        isLater(_entry?.config?.updated_at),
-      ),
-  );
-  const journal = _stored[DELETION_JOURNAL_STORAGE_KEY];
-  const deleted =
-    Array.isArray(journal) &&
-    journal.some((_note: any) => isLater(_note?.deleted_at));
-  return !changed && !deleted;
-}
-
-/**
- * How an import ended (UIStorage.import()): `BACKUP` is true when it failed
- * and was rolled back, `cause` is then the error of the import.
- */
-export interface ImportResult {
-  BACKUP: boolean;
-  cause?: unknown;
-}
-
-/**
- * An import failed and the values from before could not be written back
- * completely, so the stored data can be a mix of old and imported values.
- * `messageKey` is the text to show: it only names the backup written before
- * the import when there is one. `cause` is the error of the import.
- */
-export class ImportNotRolledBackError extends Error {
-  public readonly messageKey: string;
-
-  constructor(_backupWritten: boolean, _cause?: unknown) {
-    super('The import failed and could not be rolled back', {
-      cause: _cause,
-    });
-    this.name = 'ImportNotRolledBackError';
-    this.messageKey = _backupWritten
-      ? 'IMPORT_NOT_ROLLED_BACK'
-      : 'IMPORT_NOT_ROLLED_BACK_NO_BACKUP';
-  }
 }
 
 /**
@@ -360,11 +235,9 @@ export class UIExportImportHelper {
       rolledBack = result?.BACKUP === true;
       return result;
     } catch (ex) {
-      throw (ex as ImportResult)?.BACKUP === true
-        ? new ImportNotRolledBackError(
-            written !== undefined,
-            (ex as ImportResult).cause,
-          )
+      // Only here is it known whether a backup file was written before.
+      throw ex instanceof ImportNotRolledBackError && written !== undefined
+        ? new ImportNotRolledBackError(true, ex.cause)
         : ex;
     } finally {
       // Neither rejects, so a failed import keeps its own error.
@@ -532,40 +405,7 @@ export class UIExportImportHelper {
   public async buildExportZIP(_stored?: any): Promise<Blob> {
     const _data = _stored ?? (await this.uiStorage.export());
 
-    // A shallow copy is enough: keys are only removed from it and values
-    // only replaced, so the values read are never changed.
-    const mainJsonData = { ..._data };
-    // Values that belong to this installation never leave it.
-    for (const key of LOCAL_ONLY_STORAGE_KEYS) {
-      delete mainJsonData?.[key];
-    }
-    if (Array.isArray(mainJsonData?.SETTINGS)) {
-      // Backup files leave the device, so credentials are never written into them.
-      mainJsonData.SETTINGS = mainJsonData.SETTINGS.map((_settings: unknown) =>
-        withoutSettingsSecrets(_settings),
-      );
-    }
-
-    const chunkedData: { fileName: string; content: unknown }[] = [];
-    for (const c of EXPORT_CHUNKING_CONFIG) {
-      const entry = _data?.[c.propertyName];
-      if (entry?.length > 0) {
-        let chunkIndex = 0;
-        for (let i = 0; i < entry.length; i += c.chunkSize) {
-          const chunk = entry.slice(i, i + c.chunkSize);
-          if (chunkIndex == 0) {
-            // store the first chunk in the main file
-            mainJsonData[c.propertyName] = chunk;
-          } else {
-            chunkedData.push({
-              fileName: chunkFileName(c.fileName, chunkIndex),
-              content: chunk,
-            });
-          }
-          chunkIndex++;
-        }
-      }
-    }
+    const { main, parts } = exportFiles(_data);
 
     if (this.platform.is('ios')) {
       // iOS got corrupt zip file, when compression is used, removing this, results into a bigger zip file, but leads into a working zip file again.
@@ -575,13 +415,13 @@ export class UIExportImportHelper {
 
     await zipWriter.add(
       EXPORT_MAIN_FILE_NAME,
-      new TextReader(JSON.stringify(mainJsonData)),
+      new TextReader(JSON.stringify(main)),
     );
 
-    for (const chunk of chunkedData) {
+    for (const part of parts) {
       await zipWriter.add(
-        chunk.fileName,
-        new TextReader(JSON.stringify(chunk.content)),
+        part.fileName,
+        new TextReader(JSON.stringify(part.content)),
       );
     }
 
@@ -627,7 +467,31 @@ export class UIExportImportHelper {
     const generalWriter = new TextWriter();
     const generalImportText = await foundGeneralEntry.getData(generalWriter);
     const importJSONData = JSON.parse(generalImportText);
+    try {
+      await this.__joinSplitParts(entries, importJSONData);
+    } finally {
+      await zipReader.close();
+    }
+    return importJSONData;
+  }
 
+  /**
+   * Adds the further parts of a split export to `_main`, the content of its
+   * Beanconqueror.json. Rejects when a part is missing.
+   */
+  private async __joinSplitParts(
+    entries: zip.Entry[],
+    _main: Record<string, unknown[]>,
+  ): Promise<void> {
+    const joinProblem = splitExportJoinProblem(
+      _main,
+      entries
+        .filter((entry) => this.isFileEntry(entry))
+        .map((entry) => entry.filename),
+    );
+    if (joinProblem !== null) {
+      throw new IncompleteExportError(joinProblem);
+    }
     // handle chunked import data
     for (const c of EXPORT_CHUNKING_CONFIG) {
       // start at index 1 because chunk 0 is always in the main file
@@ -643,13 +507,10 @@ export class UIExportImportHelper {
         const textWriter = new TextWriter();
         const chunkJSON = await entry.getData(textWriter);
         const chunk = JSON.parse(chunkJSON);
-        importJSONData[c.propertyName].push(...chunk);
+        _main[c.propertyName].push(...chunk);
         i++;
       }
     }
-
-    await zipReader.close();
-    return importJSONData;
   }
 
   private isFileEntry(entry: zip.Entry): entry is zip.FileEntry {

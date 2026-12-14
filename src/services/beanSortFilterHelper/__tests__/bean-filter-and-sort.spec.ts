@@ -370,52 +370,78 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
     ];
 
     for (const [name, after, field] of missingTextFields) {
-      itKnownWrong(
-        `keeps a bean without ${name} from an old backup in the list sorted by ${name}`,
-        'the sort fails and the list stays empty',
-        () => {
-          const withField = (label: string, value: string) => {
-            const entry = bean(label);
-            (entry as unknown as Record<string, unknown>)[field] = value;
-            return entry;
-          };
-          const withoutField = bean('Old backup');
-          (withoutField as unknown as Record<string, unknown>)[field] = null;
+      it(`keeps a bean without ${name} from an old backup in the list sorted by ${name}`, () => {
+        const withField = (label: string, value: string) => {
+          const entry = bean(label);
+          (entry as unknown as Record<string, unknown>)[field] = value;
+          return entry;
+        };
+        const withoutField = bean('Old backup');
+        (withoutField as unknown as Record<string, unknown>)[field] = null;
 
-          let result: ReturnType<typeof sorted> = [];
-          expect(() => {
-            result = sorted(
-              [withField('B', 'b'), withoutField, withField('A', 'a')],
-              after,
-            );
-          }).not.toThrow();
+        let result: ReturnType<typeof sorted> = [];
+        expect(() => {
+          result = sorted(
+            [withField('B', 'b'), withoutField, withField('A', 'a')],
+            after,
+          );
+        }).not.toThrow();
 
-          expect(result.length).toBe(3);
-          // Without a name, the old bean shows as null in the sort by name.
-          expect(
-            result.filter((entry) => entry !== 'Old backup' && entry !== null),
-          ).toEqual(name === 'name' ? ['a', 'b'] : ['A', 'B']);
-        },
-      );
+        expect(result.length).toBe(3);
+        // Without a name, the old bean shows as null in the sort by name.
+        expect(
+          result.filter((entry) => entry !== 'Old backup' && entry !== null),
+        ).toEqual(name === 'name' ? ['a', 'b'] : ['A', 'B']);
+      });
     }
 
-    itKnownWrong(
-      'sorts by the country of the first variety although a bean has no origin',
-      'a bean without origin stops the sort, the order stays mixed',
-      () => {
-        const beans = [
-          bean('Kenya', { bean_information: origin({ country: 'Kenya' }) }),
-          bean('No origin', { bean_information: [] }),
-          bean('Brazil', { bean_information: origin({ country: 'Brazil' }) }),
-        ];
+    const originTexts: [string, BEAN_SORT_AFTER, keyof IBeanInformation][] = [
+      ['country', BEAN_SORT_AFTER.INFORMATION_COUNTRY, 'country'],
+      ['region', BEAN_SORT_AFTER.INFORMATION_REGION, 'region'],
+      ['variety', BEAN_SORT_AFTER.INFORMATION_VARIETY, 'variety'],
+      ['processing', BEAN_SORT_AFTER.INFORMATION_PROCESSING, 'processing'],
+    ];
+
+    for (const [name, after, field] of originTexts) {
+      it(`sorts by ${name} a stored bean whose origin has it as null or a number`, () => {
+        const stored = (label: string, value: unknown) => {
+          const entry = new Bean();
+          entry.initializeByObject({
+            ...JSON.parse(JSON.stringify(new Bean())),
+            name: label,
+            config: { uuid: label },
+            bean_information: [{ [field]: value }],
+          });
+          return entry;
+        };
 
         expect(
-          sorted(beans, BEAN_SORT_AFTER.INFORMATION_COUNTRY).filter(
-            (entry) => entry !== 'No origin',
+          sorted(
+            [
+              stored('B', 'b'),
+              stored('Null', null),
+              stored('A', 'a'),
+              stored('Number', 1904),
+            ],
+            after,
           ),
-        ).toEqual(['Brazil', 'Kenya']);
-      },
-    );
+        ).toEqual(['Null', 'Number', 'A', 'B']);
+      });
+    }
+
+    it('sorts by the country of the first variety although a bean has no origin', () => {
+      const beans = [
+        bean('Kenya', { bean_information: origin({ country: 'Kenya' }) }),
+        bean('No origin', { bean_information: [] }),
+        bean('Brazil', { bean_information: origin({ country: 'Brazil' }) }),
+      ];
+
+      expect(
+        sorted(beans, BEAN_SORT_AFTER.INFORMATION_COUNTRY).filter(
+          (entry) => entry !== 'No origin',
+        ),
+      ).toEqual(['Brazil', 'Kenya']);
+    });
 
     itKnownWrong(
       'sorts names as the language does, an umlaut with its letter',

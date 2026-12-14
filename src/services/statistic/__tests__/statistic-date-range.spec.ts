@@ -3,6 +3,7 @@ import moment from 'moment';
 import { Bean } from '../../../classes/bean/bean';
 import { STATISTIC_BEAN_DATE_FIELD_ENUM } from '../../../enums/settings/statisticBeanDateField';
 import {
+  customRange,
   filterBeansByRange,
   getDefaultStatisticDateRange,
   IStatisticDateRange,
@@ -22,6 +23,34 @@ describe('statistic-date-range', () => {
         start: null,
         end: null,
       });
+    });
+  });
+
+  describe('customRange', () => {
+    it('spans from the start of the first day to the end of the last', () => {
+      expect(customRange('2026-03-01T15:00:00', '2026-03-15T08:00:00')).toEqual(
+        {
+          mode: 'CUSTOM',
+          start: moment('2026-03-01T00:00:00').unix(),
+          end: moment('2026-03-15T23:59:59').unix(),
+        },
+      );
+    });
+
+    it('puts the earlier day first when the dates were chosen the other way round', () => {
+      expect(customRange('2026-03-15T08:00:00', '2026-03-01T15:00:00')).toEqual(
+        customRange('2026-03-01T15:00:00', '2026-03-15T08:00:00'),
+      );
+    });
+
+    it('spans one whole day for two times of the same day', () => {
+      expect(customRange('2026-03-15T18:00:00', '2026-03-15T08:00:00')).toEqual(
+        {
+          mode: 'CUSTOM',
+          start: moment('2026-03-15T00:00:00').unix(),
+          end: moment('2026-03-15T23:59:59').unix(),
+        },
+      );
     });
   });
 

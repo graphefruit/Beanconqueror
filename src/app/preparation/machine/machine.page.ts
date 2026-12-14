@@ -7,6 +7,7 @@ import {
   input,
   OnInit,
   signal,
+  untracked,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
@@ -194,7 +195,8 @@ export class MachinePage implements OnInit {
       if (this.type() !== PreparationDeviceType.NONE) {
         shown = true;
       } else if (shown) {
-        void this.leave();
+        // Only the machine being gone counts, not later writes to the method.
+        void untracked(() => this.leave());
       }
     });
   }

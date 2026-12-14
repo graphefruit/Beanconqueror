@@ -35,7 +35,6 @@ import {
 } from '../../../stores/settings/known-device-rules';
 import { HEADING_OFFSET } from '../group/section-title.component';
 import { KnownDeviceActions } from '../known-device-actions';
-import { SettingsDevices } from '../settings-devices';
 import { SettingsEditor } from '../settings-editor';
 
 /** What can take focus; an Ionic control takes it with the one in its shadow root. */
@@ -101,8 +100,7 @@ export class KnownDevicesComponent {
   private readonly platform = phonePlatform(inject(Platform));
 
   private readonly editor = new SettingsEditor();
-  private readonly devices = new SettingsDevices(this.editor);
-  private readonly actions = new KnownDeviceActions(this.editor, this.devices);
+  private readonly actions = new KnownDeviceActions(this.editor);
   private readonly settings = this.editor.settings;
 
   protected readonly dateFormat = computed(() => this.settings().date_format);

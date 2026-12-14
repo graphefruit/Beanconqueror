@@ -20,6 +20,7 @@ import { IMill } from '../../../interfaces/mill/iMill';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIImage } from '../../../services/uiImage';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { isArchived } from '../../../stores/core/archive-rules';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -205,7 +206,7 @@ export class MillDetailComponent {
   /** What the grinder is (V5 T10): its kind, the installed burrs or where it went. */
   protected readonly meta = computed(() => {
     const mill = this.mill();
-    const into = mill.finished
+    const into = isArchived(mill)
       ? mergedInto(this.millStore.entries(), mill.config.uuid)
       : undefined;
     return (
