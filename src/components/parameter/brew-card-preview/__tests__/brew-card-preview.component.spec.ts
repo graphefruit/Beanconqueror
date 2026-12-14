@@ -112,9 +112,9 @@ describe('BrewCardPreviewComponent', () => {
     expect(element.querySelector('.sample')?.textContent?.trim()).toBe(
       'Noch keine Brühung mit Kalita Wave – die Vorschau zeigt Beispielwerte.',
     );
-    expect(
-      element.querySelector('app-card-preview .card')?.classList,
-    ).toContain('sample-card');
+    expect(element.querySelector('app-list-row')?.classList).toContain(
+      'bq-sample-card',
+    );
     expect(element.querySelector('.title')?.textContent).toContain(
       de.BREW_CARD_PREVIEW_BEAN,
     );

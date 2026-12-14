@@ -172,14 +172,18 @@ export class CustomParameterEditor {
     make: (sets: BrewCardSets) => BrewCardPatch | undefined,
   ): Promise<boolean> {
     if (!(data instanceof Preparation)) {
-      // Worked out again from the stored settings when they are written.
-      const shown = make(brewCardSetsOf(data));
-      return shown
-        ? this.settingsEditor().change(
-            (settings) =>
-              make(brewCardSetsOf(brewParametersOf(settings))) ?? {},
-          )
-        : false;
+      // Worked out again from the stored settings when they are written; a
+      // change that comes to nothing there counts as not stored.
+      if (!make(brewCardSetsOf(data))) {
+        return false;
+      }
+      let empty = false;
+      const stored = await this.settingsEditor().change((settings) => {
+        const patch = make(brewCardSetsOf(brewParametersOf(settings)));
+        empty = !patch;
+        return patch ?? {};
+      });
+      return stored && !empty;
     }
     const patch = make(brewCardSetsOf(data));
     if (!patch) {

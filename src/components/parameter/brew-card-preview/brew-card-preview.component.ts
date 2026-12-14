@@ -74,6 +74,7 @@ interface PreviewCard {
       [(level)]="level"
     >
       <app-list-row
+        [class.bq-sample-card]="card().sample"
         [title]="card().title"
         [subtitle]="card().subtitle"
         [said]="said()"
@@ -141,14 +142,14 @@ export class BrewCardPreviewComponent {
     return last ? toLegacyBrew(last) : undefined;
   });
 
-  private readonly words = computed(() => {
-    const settings = this.settings();
-    return brewCardWords(
-      this.language(),
-      settings.brew_rating,
-      settings.brew_rating_steps,
-    );
-  });
+  // Only the parts of the settings the words need, as the card reads them.
+  private readonly ratingScale = computed(() => this.settings().brew_rating);
+  private readonly ratingSteps = computed(
+    () => this.settings().brew_rating_steps,
+  );
+  private readonly words = computed(() =>
+    brewCardWords(this.language(), this.ratingScale(), this.ratingSteps()),
+  );
 
   /** The method, or "Template". */
   private readonly name = computed(() => {

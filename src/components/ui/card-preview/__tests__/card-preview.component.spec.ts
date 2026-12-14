@@ -67,15 +67,12 @@ describe('CardPreviewComponent', () => {
     expect(fixture.componentInstance.level()).toBe('compact');
   });
 
-  it('says that it shows examples and draws the card with a dashed edge', async () => {
+  it('says that it shows examples', async () => {
     fixture.componentInstance.sample.set('Noch keine Brühung');
     await fixture.whenStable();
 
     expect(element().querySelector('.sample')?.textContent?.trim()).toBe(
       'Noch keine Brühung',
-    );
-    expect(element().querySelector('.card')?.classList).toContain(
-      'sample-card',
     );
   });
 });

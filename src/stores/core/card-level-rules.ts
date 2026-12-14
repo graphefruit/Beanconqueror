@@ -1,5 +1,4 @@
 import {
-  CARD_GROUP_NAMES,
   CARD_GROUPS,
   CARD_LEVELS,
   CardGroup,
@@ -340,9 +339,38 @@ export function moveCardValue<K extends string>(
 }
 
 /**
+ * Whether `key` fits into `group` while the others stand as in `groups`:
+ * every view it would join from `group` on has room, as `cardLevelAllowed`
+ * asks. A value out of the form takes no place.
+ */
+function fits<K extends string>(
+  source: CardLevelSource<K>,
+  groups: ReadonlyMap<K, CardGroup>,
+  key: K,
+  group: CardGroup,
+): boolean {
+  if (!source.inForm(key)) {
+    return true;
+  }
+  return (['compact', 'standard'] as const).every((view) => {
+    if (rank(group) > rank(view)) {
+      return true;
+    }
+    const taken = source.keys.filter(
+      (one) =>
+        one !== key &&
+        source.inForm(one) &&
+        rank(groups.get(one) ?? 'none') <= rank(view),
+    ).length;
+    return taken < (MAX[view] ?? Infinity);
+  });
+}
+
+/**
  * The change that gives `keys` the group they have in `before` again, e.g.
  * to take back "All one level down"; the other values keep their group, also
- * when they changed since. Undefined when nothing differs.
+ * when they changed since. A view that has no room now takes a value only as
+ * far as the next view with room. Undefined when nothing differs.
  */
 export function cardLevelsBack<K extends string>(
   source: CardLevelSource<K>,
@@ -353,9 +381,13 @@ export function cardLevelsBack<K extends string>(
   const after = new Map(cardGroups(source));
   for (const key of keys) {
     const group = was.get(key);
-    if (group) {
-      after.set(key, group);
+    if (!group) {
+      continue;
     }
+    const room = CARD_GROUPS.slice(rank(group)).find((one) =>
+      fits(source, after, key, one),
+    );
+    after.set(key, room ?? 'none');
   }
   return changeTo(source, after);
 }
@@ -380,10 +412,6 @@ export function changedPart<N extends string, T extends object>(
     ? ({ [name]: value } as Record<N, T>)
     : {};
 }
-
-/** The name of each view. */
-export const CARD_LEVEL_NAMES: Readonly<Record<CardLevel, string>> =
-  CARD_GROUP_NAMES;
 
 /** The view chosen on this device as stored; standard without one. */
 export function cardLevelOf(stored: string | null): CardLevel {

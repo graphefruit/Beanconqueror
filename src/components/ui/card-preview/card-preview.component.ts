@@ -23,8 +23,8 @@ const LEVELS = CARD_LEVELS.map((level) => ({
 /**
  * The frame of the preview of a list card, only to look at: its title, the
  * view chosen with chips (a named radio group), a note when it shows
- * examples instead of an entry, and the card (the content) on the page
- * gutter, its edge dashed while it shows examples.
+ * examples instead of an entry, and the card (the content) with its own
+ * margins. A card of examples carries the class `bq-sample-card`.
  */
 @Component({
   selector: 'app-card-preview',
@@ -48,7 +48,7 @@ const LEVELS = CARD_LEVELS.map((level) => ({
       @if (sample()) {
         <p class="sample">{{ sample() }}</p>
       }
-      <div class="card" [class.sample-card]="!!sample()">
+      <div class="card">
         <ng-content />
       </div>
     </section>

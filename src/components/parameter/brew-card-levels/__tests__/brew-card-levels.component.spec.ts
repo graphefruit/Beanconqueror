@@ -275,6 +275,69 @@ describe('BrewCardLevelsComponent', () => {
     });
   });
 
+  it('counts a change of the template that comes to nothing when stored as not stored: no announcement', async () => {
+    const { fixture, levels } = await render();
+    // Stored meanwhile elsewhere: the dose is in compact already.
+    const stored = withPatch(settings(), {
+      card_view: { compact: ['rating', 'grind_weight'] },
+    }) as Settings;
+    change.and.callFake((made: (now: Settings) => object) => {
+      patches.push(made(stored));
+      return Promise.resolve(true);
+    });
+
+    await levels.actions.choose('grind_weight', 'compact');
+    await fixture.whenStable();
+
+    expect(patches).toEqual([{}]);
+    expect(announce).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.changed).toBe(0);
+  });
+
+  it('counts the values a change before it moved into the view, when "All one level down" is written', async () => {
+    const preparation = withCard(new Preparation());
+    preparation.use_custom_parameters = true;
+    preparation.config.uuid = 'v60';
+    const { fixture, levels } = await render(preparation);
+    let release: (stored: boolean) => void = () => undefined;
+    saveCardView.and.returnValues(
+      new Promise<boolean>((resolve) => (release = resolve)),
+      Promise.resolve(true),
+    );
+
+    const first = levels.actions.choose('mill', 'standard');
+    const lowered = levels.actions.lower('standard');
+    release(true);
+    await Promise.all([first, lowered]);
+    await fixture.whenStable();
+
+    expect(showUndoToast).toHaveBeenCalledOnceWith(
+      'CARD_LEVEL_MOVED_OTHER',
+      { count: '5', level: de.CARD_LEVEL_DETAILED },
+      jasmine.anything(),
+    );
+    expect(keys(levels, 'standard')).toEqual([]);
+  });
+
+  it('keeps stored values the card does not know and reads a method without views, as older versions store it', async () => {
+    const preparation = withCard(new Preparation());
+    preparation.use_custom_parameters = true;
+    preparation.config.uuid = 'v60';
+    delete preparation.card_view;
+    const { levels } = await render(preparation);
+    expect(keys(levels, 'compact')).toEqual(['rating']);
+
+    preparation.card_view = {
+      order: ['zz_newer' as never, 'brew_time', 'grind_weight'],
+    };
+    const { levels: older } = await render(preparation);
+    await older.actions.move('brew_time', 1);
+
+    expect(
+      saveCardView.calls.mostRecent().args[1].card_view.order.slice(0, 3),
+    ).toEqual(['zz_newer', 'grind_weight', 'brew_time']);
+  });
+
   it('puts a value into another view from its sheet and says where', async () => {
     const preparation = withCard(new Preparation());
     preparation.use_custom_parameters = true;

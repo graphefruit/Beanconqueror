@@ -3,16 +3,16 @@ import { Router } from '@angular/router';
 
 import { ModalController } from '@ionic/angular';
 
+import {
+  CARD_GROUP_NAMES,
+  CARD_LEVELS,
+  CardLevel,
+} from '../../interfaces/parameter/iCardLevel';
 import { focusWhenShown } from '../../services/a11y/focus-when-shown';
 import { appLanguage, appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { CardLevelChoice, CardList } from '../../stores/core/card-level-choice';
-import {
-  CARD_LEVEL_NAMES,
-  CARD_LEVELS,
-  CardLevel,
-  cardLevelHint,
-} from '../../stores/core/card-level-rules';
+import { cardLevelHint } from '../../stores/core/card-level-rules';
 import {
   ChoiceLink,
   ChoiceOption,
@@ -28,7 +28,7 @@ export interface CardLevelEdit {
   readonly url: string;
 }
 
-export interface CardLevelSheet {
+export interface CardViewSheet {
   /** The view the cards of the list show. */
   readonly level: Signal<CardLevel>;
   /** "View: Standard", the name of the button that opens the sheet. */
@@ -48,10 +48,10 @@ export interface CardLevelSheet {
  * The choice of view of a list's cards with its sheet, kept on this device.
  * Call in an injection context.
  */
-export function injectCardLevelSheet(
+export function injectCardViewSheet(
   list: CardList,
   edit: CardLevelEdit,
-): CardLevelSheet {
+): CardViewSheet {
   const modalController = inject(ModalController);
   const tabletLayout = inject(TabletLayoutService);
   const router = inject(Router);
@@ -59,7 +59,7 @@ export function injectCardLevelSheet(
   const language = appLanguage();
   const choice = new CardLevelChoice(list);
   const label = computed(() =>
-    t('CARD_LEVEL_BUTTON', { level: t(CARD_LEVEL_NAMES[choice.level()]) }),
+    t('CARD_LEVEL_BUTTON', { level: t(CARD_GROUP_NAMES[choice.level()]) }),
   );
 
   const hintOf = (level: CardLevel, names: readonly string[]): string => {
@@ -76,7 +76,7 @@ export function injectCardLevelSheet(
   ): ChoiceOption<CardLevel>[] =>
     CARD_LEVELS.map((level) => ({
       value: level,
-      label: CARD_LEVEL_NAMES[level],
+      label: CARD_GROUP_NAMES[level],
       hint: hintOf(level, names(level)),
     }));
 

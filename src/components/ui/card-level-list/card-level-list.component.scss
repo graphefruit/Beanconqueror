@@ -44,7 +44,10 @@
 // margins keep the line as high as the heading, with or without it.
 .down {
   min-height: var(--bq-touch-target);
+  // The padding widens the target as in the concept; the margin at its start
+  // keeps the text flush with the heading when the button wraps below it.
   margin-block: calc(-1 * var(--bq-space-3));
+  margin-inline-start: calc(-1 * var(--bq-space-2));
   padding: 0 var(--bq-space-2);
   border: 0;
   background: none;

@@ -379,6 +379,16 @@ describe('card level rules', () => {
       expect(cardLevelsBack(before, before, ['a', 'b'])).toBeUndefined();
     });
 
+    it('takes a value back only as far as a view has room now', () => {
+      const before = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
+      // Compact went down; then c went into compact.
+      const meanwhile = source(['a', 'b', 'c'], { compact: ['c'] });
+      expect(cardLevelsBack(meanwhile, before, ['a', 'b'])).toEqual({
+        standard: {},
+        view: { compact: ['a', 'c'] },
+      });
+    });
+
     it('leaves a value changed meanwhile where it is now', () => {
       const before = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
       // Compact went down; then c was taken off the card.
