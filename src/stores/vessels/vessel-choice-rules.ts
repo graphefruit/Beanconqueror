@@ -2,6 +2,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { IVessel } from '../../interfaces/vessel/iVessel';
 import { EquipmentUsage } from '../brews/brew-usage.store';
 import { sortedByUse } from '../brews/usage-sort';
+import { isArchived } from '../core/archive-rules';
 import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
@@ -122,7 +123,7 @@ export function vesselChoices<V extends ChoosableVessel>(
   const inRecent = new Set(recent.map((vessel) => vessel.config.uuid));
   const all = listed.filter((vessel) => !inRecent.has(vessel.config.uuid));
   const archived = vessels.find(
-    (vessel) => vessel.finished && vessel.config.uuid === chosen,
+    (vessel) => isArchived(vessel) && vessel.config.uuid === chosen,
   );
   return { recent, all: archived ? [...all, archived] : all };
 }
@@ -137,7 +138,7 @@ export function vesselOfMethod(
 ): string {
   const current = new Set(
     vessels
-      .filter((vessel) => !vessel.finished)
+      .filter((vessel) => !isArchived(vessel))
       .map((vessel) => vessel.config.uuid),
   );
   return recentUuids.find((uuid) => current.has(uuid)) ?? '';

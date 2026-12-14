@@ -93,6 +93,7 @@ import {
   magicTapAction,
   spokenStopTime,
 } from '../../../stores/brews/magic-tap-rules';
+import { savedBrewUnix } from '../../../stores/brews/shot-import-rules';
 import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { firstOfList } from '../../../stores/preparations/preparation-list-rules';
@@ -689,15 +690,21 @@ export class BrewAddComponent implements OnDestroy {
     }
   }
 
-  /** Undefined stores the brew with the time it is saved. */
+  /**
+   * Undefined stores the brew with the time it is saved. An imported shot
+   * keeps its own time, also when the field "Time of the brew" is off.
+   */
   private getCustomBrewTime(): number | undefined {
     const checkData = this.getSettingsOrPreparation();
-
-    if (checkData.manage_parameters.set_custom_brew_time) {
+    const unix = savedBrewUnix({
+      fieldShown: checkData.manage_parameters.set_custom_brew_time === true,
+      imported: !!this.brewBrewing.shotImport(),
+      custom: this.brewBrewing.customCreationDate,
+    });
+    if (unix !== undefined) {
       this.uiLog.log('Brew add - Step 6');
-      return moment(this.brewBrewing.customCreationDate).unix();
     }
-    return undefined;
+    return unix;
   }
 
   private getSettingsOrPreparation(): Settings | Preparation {

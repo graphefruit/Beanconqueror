@@ -3,7 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { Graph } from '../../../classes/graph/graph';
 import { IGraph } from '../../../interfaces/graph/iGraph';
 import { UIGraphStorage } from '../../../services/uiGraphStorage.service';
+import { createLegacyBackup } from '../../../test-utils/legacy-data-fixture';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
+import { graphLists } from '../graph-rules';
 import { GraphStore, ingestGraph, toLegacyGraph } from '../graph.store';
 
 describe('ingestGraph', () => {
@@ -20,6 +22,18 @@ describe('ingestGraph', () => {
       config: { uuid: 'a', unix_timestamp: 1 },
       finished: false,
     } as IGraph);
+  });
+
+  it('reads a name an old backup holds as a number as text, so the library lists it', () => {
+    const stored = [
+      ...createLegacyBackup().GRAPH,
+      { name: 'Ethiopia', config: { uuid: 'g1' } },
+    ].map((entry) => ingestGraph(JSON.stringify(entry)));
+
+    expect(graphLists(stored).open.map((graph) => graph.name)).toEqual([
+      '1904',
+      'Ethiopia',
+    ]);
   });
 });
 

@@ -32,6 +32,9 @@ const UNRENDERED = new Set(['LINK', 'META', 'SCRIPT', 'STYLE', 'TEMPLATE']);
 /** Marks the focus guards, which are neither overlay nor page. */
 const FOCUS_GUARD = 'data-overlay-focus-guard';
 
+/** Ionic's own opt-out of its focus trap, read from the overlay on top. */
+const NO_FOCUS_TRAP = 'ion-disable-focus-trap';
+
 /** What Ionic hides behind an overlay that blocks the page. */
 const VIEW_CONTAINER = 'ion-router-outlet, #ion-view-container-root';
 
@@ -177,6 +180,9 @@ function exposeAlertText(alert: AlertHost): void {
  * -1, which keeps the tab order from entering it from outside. So two empty
  * guards, focusable but hidden from assistive technology, sit right before
  * and after such an overlay on top.
+ *
+ * An overlay that starts to close lets go of focus right away
+ * (`releaseFocus`).
  */
 @Service()
 export class OverlayStackA11yService {
@@ -187,6 +193,8 @@ export class OverlayStackA11yService {
   private readonly presented = new Set<OverlayHost>();
   /** Presented overlays that are closing (after willDismiss). */
   private readonly leaving = new Set<OverlayHost>();
+  /** Closing overlays whose focus trap is switched off here. */
+  private readonly untrapped = new Set<OverlayHost>();
   /** Elements made inert here, with the attribute values they had before. */
   private readonly concealed = new Map<Element, SavedAttributes>();
   private observer?: MutationObserver;
@@ -232,6 +240,9 @@ export class OverlayStackA11yService {
       guard.remove();
     }
     this.guarded = undefined;
+    for (const overlay of [...this.untrapped]) {
+      this.trapFocusAgain(overlay);
+    }
     this.presented.clear();
     this.leaving.clear();
   }
@@ -260,17 +271,41 @@ export class OverlayStackA11yService {
       case 'WillPresent':
         this.presented.add(overlay);
         this.leaving.delete(overlay);
+        this.trapFocusAgain(overlay);
         break;
       case 'WillDismiss':
         this.leaving.add(overlay);
+        this.releaseFocus(overlay);
         break;
       case 'DidDismiss':
         this.presented.delete(overlay);
         this.leaving.delete(overlay);
+        this.trapFocusAgain(overlay);
         break;
     }
     this.update();
   };
+
+  /**
+   * Ionic counts a closing overlay as the one on top until its animation has
+   * ended, and its focus trap pulls any focus that lands outside back into
+   * it. When WebKit moves focus to the sheet under a closing calendar, the
+   * sheet sends it on to its drag handle, the trap pulls it back, and so on
+   * until the call stack overflows. A closing overlay holds no focus anyway:
+   * Ionic gives it back to the opener once it is closed.
+   */
+  private releaseFocus(overlay: OverlayHost): void {
+    if (!overlay.classList.contains(NO_FOCUS_TRAP)) {
+      overlay.classList.add(NO_FOCUS_TRAP);
+      this.untrapped.add(overlay);
+    }
+  }
+
+  private trapFocusAgain(overlay: OverlayHost): void {
+    if (this.untrapped.delete(overlay)) {
+      overlay.classList.remove(NO_FOCUS_TRAP);
+    }
+  }
 
   private update(): void {
     const root = this.document.querySelector('ion-app') ?? this.document.body;
@@ -282,6 +317,7 @@ export class OverlayStackA11yService {
       if (!overlay.isConnected) {
         this.presented.delete(overlay);
         this.leaving.delete(overlay);
+        this.untrapped.delete(overlay);
       }
     }
 

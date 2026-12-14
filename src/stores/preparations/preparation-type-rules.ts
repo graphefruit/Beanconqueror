@@ -152,15 +152,6 @@ export function typeNameKey(type: string): string {
     : `PREPARATION_TYPE_${T.CUSTOM_PREPARATION}`;
 }
 
-/** The group a type shows in; an unknown type, as of a newer app, under pour-over. */
-export function groupOfType(type: string): PREPARATION_STYLE_TYPE {
-  return (
-    groupsOfAllTypes().find((group) =>
-      (group.types as readonly string[]).includes(type),
-    )?.group ?? S.POUR_OVER
-  );
-}
-
 /**
  * The groups with the types whose name, as `nameOf` gives it in the
  * language, has a word starting with `query`; all for an empty query.

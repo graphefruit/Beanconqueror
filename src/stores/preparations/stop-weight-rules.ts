@@ -1,5 +1,8 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
-import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import {
+  SANREMO_PROGRAMS,
+  sanremoProgramOfMode,
+} from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { brewSeconds } from '../mills/grind-stats';
 
@@ -27,8 +30,6 @@ export const STOP_START_PARAM = 'stopWeightStart';
 /** What a machine connected from now on starts from; stored ones keep theirs. */
 export const NEW_STOP_START: StopStart = 'bean';
 
-const SANREMO_PROGRAMS: readonly StopProgram[] = ['P1', 'P2', 'P3', 'M'];
-
 /** The machines whose shots the app stops at a weight, and their modes. */
 const MODES: Partial<Record<PreparationDeviceType, readonly StopMode[]>> = {
   [PreparationDeviceType.SANREMO_YOU]: ['barista', 'brew'],
@@ -46,7 +47,7 @@ export function stopPrograms(
   type: PreparationDeviceType,
 ): readonly StopProgram[] {
   return type === PreparationDeviceType.SANREMO_YOU
-    ? SANREMO_PROGRAMS
+    ? SANREMO_PROGRAMS.map((entry) => entry.program)
     : ['single'];
 }
 
@@ -92,13 +93,6 @@ export function stopStart(
     : 'last';
 }
 
-const MODE_PROGRAMS: Partial<Record<SanremoYOUMode, StopProgram>> = {
-  [SanremoYOUMode.PROFILE_P1_CONTROLLING]: 'P1',
-  [SanremoYOUMode.PROFILE_P2_CONTROLLING]: 'P2',
-  [SanremoYOUMode.PROFILE_P3_CONTROLLING]: 'P3',
-  [SanremoYOUMode.MANUAL_CONTROLLING]: 'M',
-};
-
 /**
  * The program of the machine settings of a brew whose weight the app stops:
  * a Sanremo YOU by its mode, Move 2 and Xenia have one. Undefined when the
@@ -111,7 +105,7 @@ export function brewStopProgram(
 ): StopProgram | undefined {
   switch (type) {
     case PreparationDeviceType.SANREMO_YOU:
-      return MODE_PROGRAMS[mode as SanremoYOUMode];
+      return sanremoProgramOfMode(mode)?.program;
     case PreparationDeviceType.MOVE2:
     case PreparationDeviceType.XENIA:
       return 'single';

@@ -23,6 +23,7 @@ const entry = (
 const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
 const DETAIL = entry(A.DETAIL, 'DETAIL', 'list-outline');
 const UNARCHIVE = entry(A.UNARCHIVE, 'WATER_UNARCHIVE', 'arrow-undo-outline');
+const PHOTO = entry(A.PHOTO_CHANGE, 'WATER_PHOTO_CHANGE', 'camera-outline');
 
 /**
  * The buttons of an opened water card before its "…": edit and the main
@@ -46,13 +47,21 @@ export interface WaterMenuContext {
  * The sheet "More actions" of a water card or of the water detail, in groups
  * (V4 K3, V5 T2): details and editing on top, then its brews and duplicating,
  * then archiving or restoring and deleting last. A water counts as archived
- * whenever `finished` is truthy, as its lists do.
+ * whenever `finished` is truthy, as its lists do. The detail of a water with
+ * a photo offers to change it (V5-12); without one, the detail itself has
+ * the row to add one.
  */
 export function waterMenu(
-  water: Pick<DeepReadonly<IWater>, 'finished'>,
+  water: Pick<DeepReadonly<IWater>, 'finished'> &
+    Partial<Pick<DeepReadonly<IWater>, 'attachments'>>,
   context: WaterMenuContext,
 ): WaterActionEntry[][] {
-  const top = context.inDetail === true ? [EDIT] : [DETAIL, EDIT];
+  const top =
+    context.inDetail !== true
+      ? [DETAIL, EDIT]
+      : (water.attachments?.length ?? 0) > 0
+        ? [EDIT, PHOTO]
+        : [EDIT];
   const brews: WaterActionEntry[] =
     context.brews > 0
       ? [

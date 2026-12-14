@@ -19,11 +19,11 @@ export type BrewBarPhase = 'before' | 'waiting' | 'running' | 'done';
 
 /** A button beside the main button. */
 export type BrewBarSide =
-  'tare' | 'ignore' | 'bloom' | 'drip' | 'reset' | 'resume' | 'rate';
+  'tare' | 'ignore' | 'bloom' | 'drip' | 'reset' | 'resume' | 'rate' | 'timer';
 
 /** The main button, which fills the rest of the line. */
 export type BrewBarMain =
-  'start' | 'waitForScale' | 'startNow' | 'finish' | 'save';
+  'start' | 'waitForScale' | 'startNow' | 'finish' | 'save' | 'import';
 
 export type BrewBarAction = BrewBarSide | BrewBarMain;
 
@@ -83,6 +83,11 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
     icon: 'star-outline',
     word: 'BREW_DATA_RATING',
     name: 'BREW_DATA_RATING',
+  },
+  timer: {
+    icon: 'beanconqueror-play',
+    word: 'A11Y.START_TIMER',
+    name: 'A11Y.START_TIMER',
   },
 };
 
@@ -190,6 +195,18 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
                 ><span aria-hidden="true">&nbsp;·&#32;</span>{{ clock() }}</span
               >
             </span>
+          </button>
+        }
+        @case ('import') {
+          <button
+            #main
+            type="button"
+            class="main"
+            data-action="import"
+            aria-haspopup="dialog"
+            (click)="press('import')"
+          >
+            <span>{{ 'SHOT_IMPORT.TITLE' | translate }}</span>
           </button>
         }
         @case ('save') {

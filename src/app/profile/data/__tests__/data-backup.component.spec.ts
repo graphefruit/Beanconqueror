@@ -45,7 +45,6 @@ import {
 } from '../../../../stores/settings/backup-commands';
 import { ImportProgress } from '../../../../stores/settings/folder-import-rules';
 import { DataSummary } from '../../../../stores/settings/import-sheet-rules';
-import { itKnownWrong } from '../../../../test-utils/known-wrong';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { DataBackupComponent } from '../data-backup.component';
 import {
@@ -2808,48 +2807,40 @@ describe('DataBackupComponent files of an export and an import', () => {
       });
     }
 
-    itKnownWrong(
-      'refuses a split export in which a part is missing, so no data is replaced with a part of the backup',
-      'imports the brews up to the missing part and leaves out the rest',
-      async () => {
-        await android();
-        readZipsForReal();
-        await writeZip('Beanconqueror.zip', {
-          'Beanconqueror.json': `{"SETTINGS":[{}],"BREWS":${brewsFrom(0, 500)}}`,
-          'Beanconqueror_Brews_1.json': brewsFrom(500, 500),
-          'Beanconqueror_Brews_3.json': brewsFrom(1500, 10),
-        });
+    it('refuses a split export in which a part is missing, so no data is replaced with a part of the backup', async () => {
+      await android();
+      readZipsForReal();
+      await writeZip('Beanconqueror.zip', {
+        'Beanconqueror.json': `{"SETTINGS":[{}],"BREWS":${brewsFrom(0, 500)}}`,
+        'Beanconqueror_Brews_1.json': brewsFrom(500, 500),
+        'Beanconqueror_Brews_3.json': brewsFrom(1500, 10),
+      });
 
-        const importJSON = await readPickedZip();
+      const importJSON = await readPickedZip();
 
-        expect(importedBackups(importJSON)).toEqual([]);
-        expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
-          'IMPORT_ONLY_PART_OF_BACKUP',
-          jasmine.any(String),
-        );
-      },
-    );
+      expect(importedBackups(importJSON)).toEqual([]);
+      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+        'IMPORT_ONLY_PART_OF_BACKUP',
+        jasmine.any(String),
+      );
+    });
 
-    itKnownWrong(
-      'refuses a split export whose main file lacks the list continued in the other files',
-      'fails with a TypeError and reports only that the file could not be read',
-      async () => {
-        await android();
-        readZipsForReal();
-        await writeZip('Beanconqueror.zip', {
-          'Beanconqueror.json': '{"SETTINGS":[{}],"BEANS":[]}',
-          'Beanconqueror_Brews_1.json': brewsFrom(500, 3),
-        });
+    it('refuses a split export whose main file lacks the list continued in the other files', async () => {
+      await android();
+      readZipsForReal();
+      await writeZip('Beanconqueror.zip', {
+        'Beanconqueror.json': '{"SETTINGS":[{}],"BEANS":[]}',
+        'Beanconqueror_Brews_1.json': brewsFrom(500, 3),
+      });
 
-        const importJSON = await readPickedZip();
+      const importJSON = await readPickedZip();
 
-        expect(importedBackups(importJSON)).toEqual([]);
-        expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
-          'IMPORT_ONLY_PART_OF_BACKUP',
-          jasmine.any(String),
-        );
-      },
-    );
+      expect(importedBackups(importJSON)).toEqual([]);
+      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+        'IMPORT_ONLY_PART_OF_BACKUP',
+        jasmine.any(String),
+      );
+    });
 
     it('imports every part of a split export in their order', async () => {
       await android();

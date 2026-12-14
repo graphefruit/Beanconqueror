@@ -1,5 +1,6 @@
+import { DeepReadonly } from '../core/read-only';
 import { SANREMO_PROFILE_MAGIC } from './profile-codec';
-import { SanremoLibraryGroup } from './profile-library';
+import { SanremoLibraryGroup, SanremoLibraryProfile } from './profile-library';
 import { SanremoRecipe } from './profile-share';
 import {
   SANREMO_KEY_SLOTS,
@@ -94,6 +95,27 @@ export function libraryGroups(
     group,
     count: shipped.filter((profile) => profile.group === group).length,
   })).filter(({ count }) => count > 0);
+}
+
+/** A shipped profile as a recipe: no author and no dose, its info as notes. */
+export function shippedRecipe(
+  shipped: DeepReadonly<SanremoLibraryProfile>,
+): SanremoRecipe {
+  return {
+    name: shipped.name,
+    author: '',
+    notes: shipped.info ?? '',
+    doseGrams: null,
+    brewTempC: shipped.tempC,
+    profile: shipped.profile,
+  };
+}
+
+/** The ceiling a shipped profile had before it was lowered; null when it was not. */
+export function shippedCeilingLoweredFrom(
+  shipped: DeepReadonly<SanremoLibraryProfile>,
+): number | null {
+  return shipped.ceilingLowered ? shipped.originalCeiling : null;
 }
 
 /** How many profiles are built in, own and in the library; none shipped before loading. */

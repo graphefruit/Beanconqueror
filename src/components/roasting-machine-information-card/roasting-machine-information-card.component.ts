@@ -34,6 +34,7 @@ import { UIRoastingMachineHelper } from '../../services/uiRoastingMachineHelper'
 import { UIToast } from '../../services/uiToast';
 import { hasPhotos } from '../../stores/beans/bean-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
+import { isArchived } from '../../stores/core/archive-rules';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { confirmAndDelete } from '../../stores/delete-flow';
@@ -128,7 +129,7 @@ export class RoastingMachineInformationCardComponent {
         role: ROASTING_MACHINE_ACTION.ARCHIVE,
         translationKey: 'ARCHIVE',
         icon: 'beanconqueror-finished',
-        visible: this.roastingMachine().finished === false,
+        visible: !isArchived(this.roastingMachine()),
       }),
       popoverAction({
         role: ROASTING_MACHINE_ACTION.PHOTO_GALLERY,

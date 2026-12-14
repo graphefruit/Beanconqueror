@@ -181,6 +181,13 @@ describe('sanremo machine rules', () => {
       ).toBeTrue();
     });
 
+    it('counts a phase that is not a number as no shot, as the device does', () => {
+      expect(
+        sanremoTelemetry({ status: 1, groupStatus: 0, statusPhase: Infinity })
+          ?.brewing,
+      ).toBeFalse();
+    });
+
     it('names alarms first, as an alert, and warnings as a status', () => {
       expect(machineReport(undefined)).toBeUndefined();
       expect(

@@ -10,14 +10,13 @@ let package = Package(
             targets: ["TextRecognitionPlugin"])
     ],
     dependencies: [
-        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "8.0.0")
+        .package(name: "capacitor-ios", path: "../../node_modules/@capacitor/ios")
     ],
     targets: [
         .target(
             name: "TextRecognitionPlugin",
             dependencies: [
-                .product(name: "Capacitor", package: "capacitor-swift-pm"),
-                .product(name: "Cordova", package: "capacitor-swift-pm")
+                .product(name: "Capacitor", package: "capacitor-ios")
             ],
             path: "ios/Sources/TextRecognitionPlugin"),
         .testTarget(

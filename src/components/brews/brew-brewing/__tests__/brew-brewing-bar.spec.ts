@@ -124,6 +124,30 @@ describe('BrewBrewingComponent bar', () => {
     }
   });
 
+  it('opens the import and starts the timer by hand beside it', () => {
+    const importShot = jasmine.createSpy('importShot').and.resolveTo();
+    Object.assign(component, {
+      brewBrewingPreparationDeviceEl: { importShot },
+    });
+
+    component.barPressed('import');
+    expect(importShot).toHaveBeenCalledTimes(1);
+
+    component.barPressed('timer');
+    expect(timer.__startTimer).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the import also without a timer', () => {
+    const importShot = jasmine.createSpy('importShot').and.resolveTo();
+    Object.assign(component, {
+      timer: undefined,
+      brewBrewingPreparationDeviceEl: { importShot },
+    });
+
+    component.barPressed('import');
+    expect(importShot).toHaveBeenCalledTimes(1);
+  });
+
   it('does nothing without a timer', () => {
     Object.assign(component, { timer: undefined });
     expect(() => component.barPressed('start')).not.toThrow();

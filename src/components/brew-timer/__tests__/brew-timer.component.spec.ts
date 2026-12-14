@@ -40,6 +40,8 @@ function offers(timer: BrewTimerComponent): string[] {
     bloom: timer.showBloomTimer,
     drip: timer.showDripTimer,
     rating: false,
+    importOffered: false,
+    imported: false,
   });
   return [...side, main];
 }

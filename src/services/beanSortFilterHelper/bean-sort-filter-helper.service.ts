@@ -13,6 +13,7 @@ import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { beanAgeInDays } from '../../stores/beans/bean-rules';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
+import { asText } from '../../stores/core/stored-entry-fields';
 import { UIBeanHelper } from '../uiBeanHelper';
 import { UIHelper } from '../uiHelper';
 import { foldSearchText } from './fold-search-text';
@@ -158,33 +159,10 @@ export class BeanSortFilterHelperService {
     ) {
       switch (sort.sort_after) {
         case BEAN_SORT_AFTER.NAME:
-          filterBeans = filterBeans.sort((a, b) => {
-            const nameA = a.name.toUpperCase();
-            const nameB = b.name.toUpperCase();
-
-            if (nameA < nameB) {
-              return -1;
-            }
-            if (nameA > nameB) {
-              return 1;
-            }
-
-            return 0;
-          });
+          filterBeans = this.sortByText(filterBeans, (bean) => bean.name);
           break;
         case BEAN_SORT_AFTER.ROASTER:
-          filterBeans = filterBeans.sort((a, b) => {
-            const roasterA = a.roaster.toUpperCase();
-            const roasterB = b.roaster.toUpperCase();
-            if (roasterA < roasterB) {
-              return -1;
-            }
-            if (roasterA > roasterB) {
-              return 1;
-            }
-
-            return 0;
-          });
+          filterBeans = this.sortByText(filterBeans, (bean) => bean.roaster);
           break;
         case BEAN_SORT_AFTER.ROASTING_DATE:
           filterBeans = filterBeans.sort((a, b) => {
@@ -260,19 +238,10 @@ export class BeanSortFilterHelperService {
           break;
         }
         case BEAN_SORT_AFTER.BEAN_ROASTING_TYPE:
-          filterBeans = filterBeans.sort((a, b) => {
-            const nameA = a.bean_roasting_type.toUpperCase();
-            const nameB = b.bean_roasting_type.toUpperCase();
-
-            if (nameA < nameB) {
-              return -1;
-            }
-            if (nameA > nameB) {
-              return 1;
-            }
-
-            return 0;
-          });
+          filterBeans = this.sortByText(
+            filterBeans,
+            (bean) => bean.bean_roasting_type,
+          );
           break;
         case BEAN_SORT_AFTER.WEIGHT:
           filterBeans = filterBeans.sort((a, b) => {
@@ -303,83 +272,31 @@ export class BeanSortFilterHelperService {
           break;
         }
         case BEAN_SORT_AFTER.AROMATICS:
-          filterBeans = filterBeans.sort((a, b) => {
-            const nameA = a.aromatics.toUpperCase();
-            const nameB = b.aromatics.toUpperCase();
-
-            if (nameA < nameB) {
-              return -1;
-            }
-            if (nameA > nameB) {
-              return 1;
-            }
-
-            return 0;
-          });
+          filterBeans = this.sortByText(filterBeans, (bean) => bean.aromatics);
           break;
         case BEAN_SORT_AFTER.INFORMATION_COUNTRY:
-          filterBeans = filterBeans.sort((a, b) => {
-            try {
-              const nameA = a.bean_information[0].country.toUpperCase();
-              const nameB = b.bean_information[0].country.toUpperCase();
-
-              if (nameA < nameB) {
-                return -1;
-              }
-              if (nameA > nameB) {
-                return 1;
-              }
-            } catch (ex) {}
-            return 0;
-          });
+          filterBeans = this.sortByText(
+            filterBeans,
+            (bean) => bean.bean_information?.[0]?.country,
+          );
           break;
         case BEAN_SORT_AFTER.INFORMATION_REGION:
-          filterBeans = filterBeans.sort((a, b) => {
-            try {
-              const nameA = a.bean_information[0].region.toUpperCase();
-              const nameB = b.bean_information[0].region.toUpperCase();
-
-              if (nameA < nameB) {
-                return -1;
-              }
-              if (nameA > nameB) {
-                return 1;
-              }
-            } catch (ex) {}
-            return 0;
-          });
+          filterBeans = this.sortByText(
+            filterBeans,
+            (bean) => bean.bean_information?.[0]?.region,
+          );
           break;
         case BEAN_SORT_AFTER.INFORMATION_VARIETY:
-          filterBeans = filterBeans.sort((a, b) => {
-            try {
-              const nameA = a.bean_information[0].variety.toUpperCase();
-              const nameB = b.bean_information[0].variety.toUpperCase();
-
-              if (nameA < nameB) {
-                return -1;
-              }
-              if (nameA > nameB) {
-                return 1;
-              }
-            } catch (ex) {}
-            return 0;
-          });
+          filterBeans = this.sortByText(
+            filterBeans,
+            (bean) => bean.bean_information?.[0]?.variety,
+          );
           break;
         case BEAN_SORT_AFTER.INFORMATION_PROCESSING:
-          filterBeans = filterBeans.sort((a, b) => {
-            try {
-              const nameA = a.bean_information[0].processing.toUpperCase();
-              const nameB = b.bean_information[0].processing.toUpperCase();
-
-              if (nameA < nameB) {
-                return -1;
-              }
-              if (nameA > nameB) {
-                return 1;
-              }
-            } catch (ex) {}
-            return 0;
-          });
+          filterBeans = this.sortByText(
+            filterBeans,
+            (bean) => bean.bean_information?.[0]?.processing,
+          );
           break;
       }
 
@@ -388,6 +305,21 @@ export class BeanSortFilterHelperService {
       }
     }
     return filterBeans;
+  }
+
+  /**
+   * Sorts ascending by the upper-case text, compared by character code. Old
+   * backups hold some texts as null or a number, which counts as its text.
+   */
+  private sortByText(beans: Bean[], textOf: (bean: Bean) => unknown): Bean[] {
+    const texts = new Map(
+      beans.map((bean) => [bean, asText(textOf(bean)).toUpperCase()]),
+    );
+    return beans.sort((a, b) => {
+      const textA = texts.get(a);
+      const textB = texts.get(b);
+      return textA < textB ? -1 : textA > textB ? 1 : 0;
+    });
   }
 
   /**

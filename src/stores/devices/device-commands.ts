@@ -1,9 +1,10 @@
-import { inject } from '@angular/core';
+import { inject, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
 import { BluetoothTypes } from '../../classes/devices';
 import { Logger } from '../../classes/devices/common/logger';
+import { storedOrReported } from '../../classes/storedOrReported';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { IScaleSetup, ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
@@ -14,13 +15,14 @@ import {
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
+import { DeepReadonly } from '../core/read-only';
 import {
   activeId,
   knownOfKind,
   sameDevice,
   withLabel,
   withoutDevice,
-} from '../../stores/settings/known-device-rules';
+} from '../settings/known-device-rules';
 import {
   addedScalePatch,
   differentRoles,
@@ -28,12 +30,13 @@ import {
   scaleTypeOf,
   setupOf,
   withoutScaleSetup,
-} from '../../stores/settings/scale-role-rules';
+} from '../settings/scale-role-rules';
 import {
-  forgottenDevice,
-  SettingsPatch,
-} from '../../stores/settings/settings-rules';
-import { SettingsEditor } from './settings-editor';
+  SettingsChange,
+  SettingsCommands,
+} from '../settings/settings-commands';
+import { forgottenDevice, SettingsPatch } from '../settings/settings-rules';
+import { SettingsStore } from '../settings/settings.store';
 
 type DeviceType =
   | BluetoothTypes.SCALE
@@ -75,16 +78,17 @@ const DEVICES: Record<DeviceType, Device> = {
 
 /**
  * Connecting, disconnecting and the log of the Bluetooth devices, for the
- * device sections of the settings page and the device menu. Built in their
- * injection context.
+ * device sections of the settings page and the device menu. A write that
+ * fails is reported to the user.
  */
-export class SettingsDevices {
+@Service()
+export class DeviceCommands {
   private readonly modalCtrl = inject(ModalController);
   private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
-
-  public constructor(private readonly editor: SettingsEditor) {}
+  private readonly commands = inject(SettingsCommands);
+  private readonly settings = inject(SettingsStore).settings;
 
   /** The chooser connects the device and stores it. */
   public async connect(type: DeviceType): Promise<void> {
@@ -104,7 +108,7 @@ export class SettingsDevices {
    * connecting that waits for it (forgetting first ends the reconnect chain).
    */
   public async disconnect(type: DeviceType): Promise<boolean> {
-    const settings = this.editor.settings();
+    const settings = this.settings();
     if (type === BluetoothTypes.SCALE && differentRoles(readSetups(settings))) {
       // With two scales both keep their roles; only the connected one is left.
       const id = this.bluetooth.getScale()?.device_id;
@@ -113,7 +117,7 @@ export class SettingsDevices {
       }
       return true;
     }
-    return this.leave(type, {});
+    return this.leave(type);
   }
 
   /**
@@ -143,11 +147,14 @@ export class SettingsDevices {
     added: AddedScale,
     role: ScaleRole | undefined,
   ): Promise<boolean> {
-    const settings = this.editor.settings();
-    const patch = role
-      ? addedScalePatch(settings, added.id, role, added.type)
-      : undefined;
-    if (patch && (await this.editor.change(patch))) {
+    const settings = this.settings();
+    if (
+      role &&
+      addedScalePatch(settings, added.id, role, added.type) &&
+      (await this.change(
+        (current) => addedScalePatch(current, added.id, role, added.type) ?? {},
+      ))
+    ) {
       this.uiLog.log('Second scale added for ' + role);
       this.bluetooth.useScale(added.id);
       return true;
@@ -180,7 +187,7 @@ export class SettingsDevices {
 
   /** Connects one of two scales now, with a search of its own; the result shows in DeviceState. */
   public connectScaleNow(id: string): void {
-    const settings = this.editor.settings();
+    const settings = this.settings();
     this.bluetooth
       .connectScale(id, scaleTypeOf(settings, id) ?? settings.scale_type)
       .catch((error: unknown) =>
@@ -208,7 +215,7 @@ export class SettingsDevices {
 
   /** What a scale role change or forgetting may change, to undo it. */
   public scaleState(): SettingsPatch {
-    const settings = this.editor.settings();
+    const settings = this.settings();
     return {
       scale_setups: Array.isArray(settings.scale_setups)
         ? (settings.scale_setups as IScaleSetup[])
@@ -224,19 +231,19 @@ export class SettingsDevices {
    * Resolves whether it was removed.
    */
   public forget(type: DeviceType, id: string): Promise<boolean> {
-    const settings = this.editor.settings();
+    const settings = this.settings();
     const device = { kind: type, id };
-    const removed: SettingsPatch = {
+    const removed = (current: DeepReadonly<ISettings>): SettingsPatch => ({
       known_bluetooth_devices: withoutDevice(
-        settings.known_bluetooth_devices ?? [],
+        current.known_bluetooth_devices ?? [],
         device,
       ) as IKnownBluetoothDevice[],
-    };
+    });
     const active = activeId(settings, type);
     const inUse =
       (active !== '' && sameDevice(device, { kind: type, id: active })) ||
       (type === BluetoothTypes.SCALE && !!setupOf(readSetups(settings), id));
-    return inUse ? this.leave(type, removed, id) : this.editor.change(removed);
+    return inUse ? this.leave(type, removed, id) : this.change(removed);
   }
 
   /**
@@ -247,12 +254,7 @@ export class SettingsDevices {
     type: DeviceType,
     id: string,
   ): IKnownBluetoothDevice | undefined {
-    const settings = this.editor.settings();
-    return knownOfKind(
-      settings.known_bluetooth_devices ?? [],
-      type,
-      settings,
-    ).find((entry) => sameDevice(entry, { kind: type, id }));
+    return knownIn(this.settings(), type, id);
   }
 
   /** Lists a forgotten device again, as it was stored, with the scale roles of before (`scaleState`). */
@@ -260,32 +262,31 @@ export class SettingsDevices {
     entry: IKnownBluetoothDevice,
     scales: SettingsPatch = {},
   ): Promise<boolean> {
-    return this.editor.change({
+    return this.change((current) => ({
       ...scales,
       known_bluetooth_devices: [
-        ...withoutDevice(
-          this.editor.settings().known_bluetooth_devices ?? [],
-          entry,
-        ),
+        ...withoutDevice(current.known_bluetooth_devices ?? [], entry),
         entry,
       ] as IKnownBluetoothDevice[],
-    });
+    }));
   }
 
   /** Stores the user's name of a known device; blank removes it. */
   /** The device in use that older versions did not list is listed with its name. */
   public rename(type: DeviceType, id: string, label: string): Promise<boolean> {
-    const list = this.editor.settings().known_bluetooth_devices ?? [];
     const device = { kind: type, id };
-    const unlisted = list.some((entry) => sameDevice(entry, device))
-      ? undefined
-      : this.known(type, id);
-    return this.editor.change({
-      known_bluetooth_devices: withLabel(
-        unlisted ? [...list, unlisted] : list,
-        device,
-        label,
-      ) as IKnownBluetoothDevice[],
+    return this.change((current) => {
+      const list = current.known_bluetooth_devices ?? [];
+      const unlisted = list.some((entry) => sameDevice(entry, device))
+        ? undefined
+        : knownIn(current, type, id);
+      return {
+        known_bluetooth_devices: withLabel(
+          unlisted ? [...list, unlisted] : list,
+          device,
+          label,
+        ) as IKnownBluetoothDevice[],
+      };
     });
   }
 
@@ -296,11 +297,11 @@ export class SettingsDevices {
    */
   private async leave(
     type: DeviceType,
-    patch: SettingsPatch,
+    patch?: (current: DeepReadonly<ISettings>) => SettingsPatch,
     deviceId?: string,
   ): Promise<boolean> {
     const device = DEVICES[type];
-    const settings = this.editor.settings();
+    const settings = this.settings();
     const id = deviceId ?? (settings[device.id] as string);
     let disconnected = true;
     const connected = this.isConnected(type, id);
@@ -321,15 +322,15 @@ export class SettingsDevices {
       );
       return false;
     }
-    const stored = await this.editor.change({
-      ...this.forgotten(type, id),
-      ...patch,
-    });
+    const stored = await this.change((current) => ({
+      ...forgotten(current, type, id),
+      ...patch?.(current),
+    }));
     if (id !== '' && !connected) {
       await this.bluetooth.disconnectById(id);
     }
     // The scale left over connects as one scale does; its role alone would not.
-    const left = this.editor.settings().scale_id;
+    const left = this.settings().scale_id;
     if (
       stored &&
       type === BluetoothTypes.SCALE &&
@@ -353,21 +354,46 @@ export class SettingsDevices {
     );
   }
 
-  private forgotten(type: DeviceType, id: string): SettingsPatch {
-    const settings = this.editor.settings();
-    if (type === BluetoothTypes.SCALE && Array.isArray(settings.scale_setups)) {
-      return withoutScaleSetup(settings, id).patch;
-    }
-    return forgottenDevice(type);
+  private change(change: SettingsChange): Promise<boolean> {
+    return storedOrReported(this.uiAlert, () => this.commands.change(change));
   }
 
-  /** Switches the Bluetooth log; logging follows what was stored. */
-  public async switchLog(on: boolean): Promise<void> {
-    await this.editor.change({ bluetooth_log: on });
-    if (this.editor.settings().bluetooth_log) {
+  /**
+   * Switches the Bluetooth log through the editor of the switch, which shows
+   * it as stored again when saving fails; logging follows what was stored.
+   */
+  public async switchLog(
+    on: boolean,
+    editor: { change(change: SettingsChange): Promise<boolean> },
+  ): Promise<void> {
+    await editor.change({ bluetooth_log: on });
+    if (this.settings().bluetooth_log) {
       Logger.enableLog();
     } else {
       Logger.disableLog();
     }
   }
+}
+
+function knownIn(
+  settings: DeepReadonly<ISettings>,
+  type: DeviceType,
+  id: string,
+): IKnownBluetoothDevice | undefined {
+  return knownOfKind(
+    settings.known_bluetooth_devices ?? [],
+    type,
+    settings,
+  ).find((entry) => sameDevice(entry, { kind: type, id }));
+}
+
+function forgotten(
+  settings: DeepReadonly<ISettings>,
+  type: DeviceType,
+  id: string,
+): SettingsPatch {
+  if (type === BluetoothTypes.SCALE && Array.isArray(settings.scale_setups)) {
+    return withoutScaleSetup(settings, id).patch;
+  }
+  return forgottenDevice(type);
 }

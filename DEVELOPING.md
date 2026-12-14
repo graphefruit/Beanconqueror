@@ -937,6 +937,77 @@ description. Lint suppressions follow [Running tests](#running-tests).
   A prefix such as `'BEAN_MIX_' + …` needs at least one key that completes it. A new function that
   appends an ending to a key goes into `KEY_COMPOSERS`.
 
+### Rebuilding brews and beans
+
+The brew and bean screens are rebuilt last and carry the most behaviour. These rules apply to every
+change that rebuilds one of them, in addition to the rules above.
+
+**R16. Pin the behaviour first, then rebuild.**
+
+- Rule: Before a brew or bean screen is rebuilt, specs pin its current behaviour through a public
+  entry point (a rule, a command, the rendered screen), never through private fields. Brewing and the
+  brew graph are pinned with recorded scale sessions as fixtures.
+- Why: The brewing and graph specs build components with `Object.create(prototype)` and set private
+  fields; they cannot survive a rebuild and would hide what changed.
+- Enforced by: review; the rebuild change shows the pinning specs green before and after.
+
+**R17. What happens after saving a brew lives in the runner.**
+
+- Rule: Follow-up steps of saving a brew (open date of the bean, machine sync, upload, statistics)
+  run in one place in the brew runner, the same for adding, repeating and quick repeat. A failure
+  before the save keeps the form open and saves nothing.
+- Why: These steps live in `brew-add` today and have already drifted: quick repeat skips the open
+  date and the machine sync, and a catch-all closes the form without saving or a message.
+- Enforced by: a spec per way of saving.
+
+**R18. Write fields, not cached objects.**
+
+- Rule: A screen writes the fields it changed through a command. It never writes back a whole
+  entity it read earlier.
+- Why: The brew form writes the whole cached preparation back and can undo a change the machine page
+  made in between.
+- Enforced by: a spec with a change from a second place between reading and writing.
+
+**R19. Rules do not build legacy classes.**
+
+- Rule: Rules work on stored data. Defaults of fields are a plain object, not `new Brew()` or
+  `new Bean()`. Rules import neither stores nor classes from `src/classes`.
+- Why: Building a legacy instance pulls storages and UI services into the rules and closes import
+  cycles.
+- Enforced by: review. Planned: a lint block for `src/stores/**/*-rules.ts`.
+
+**R20. Settings and texts follow their signals.**
+
+- Rule: Settings are read through `SettingsStore`, and a `computed()` reads only the part of the
+  settings it needs. Texts in a `computed()` come from the translation signals, not from
+  `translate.instant()`.
+- Why: Reading the legacy settings or `instant()` inside `computed()` leaves colours and labels
+  stale; reading the whole settings object re-sorts all brews on any unrelated change.
+- Enforced by: review.
+
+**R21. One clock.**
+
+- Rule: Ages, "today" and other values that depend on the current time come from one shared clock
+  that ticks and is refreshed when the app resumes, never from `Date.now()` inside a `computed()`.
+- Why: A `computed()` caches its first `Date.now()`; the bean age stays old after the app resumes.
+  Several ways of reading "now" exist today.
+- Enforced by: review; a spec that advances the clock.
+
+**R22. Stored data from older versions is normal.**
+
+- Rule: Text fields may be stored as numbers or `null`, fields may be missing and units may be old.
+  Such values are made safe when the data is read, once, not at every use. Every rebuilt screen is
+  tested with such data.
+- Why: Single legacy entries have emptied whole lists.
+- Enforced by: specs with legacy fixtures.
+
+**R23. Delete before porting.**
+
+- Rule: Before a screen is rebuilt, methods of its helpers and classes without a caller are deleted
+  in a change of their own.
+- Why: Dead helpers look like the place to extend and get ported into the new screen.
+- Enforced by: review; the line balance of the change.
+
 ### Shared helpers
 
 Before writing a helper, type, sheet opener, list or detail template or menu, look here and in
@@ -944,25 +1015,26 @@ Before writing a helper, type, sheet opener, list or detail template or menu, lo
 review; a third one is merged in the same change. Extracting shared code into these places and
 switching a sibling screen to it is part of the change, not a separate one.
 
-| Need                                                       | Use                                        | Where                                              |
-| ---------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------- |
-| Format a number in the app language                        | `numberText()`, `stepDecimals()`           | `src/stores/core/number-text.ts`                   |
-| Plural translation key                                     | `pluralKey()`                              | `src/stores/core/plural-key.ts`                    |
-| Search by name (case, accents, "ae" for "ä")               | `nameMatches()`, `nameMatching()`          | `src/stores/core/name-match.ts`, `archive-list.ts` |
-| Open / archive list with archive row                       | `archiveListRows()`, `ListShow`, `ListRow` | `src/stores/core/archive-list.ts`                  |
-| Store for a collection                                     | `CollectionStore`                          | `src/stores/core/collection-store.ts`              |
-| Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                  |
-| Read a stored entry into its model (legacy null, numbers)  | `storedFields()`                           | `src/classes/storedFields.ts`                      |
-| Equipment list page (grinders, water, vessels)             | `EquipmentListPage`                        | `src/app/equipment/equipment-list-page.ts`         |
-| Archive, delete, undo for equipment                        | `EquipmentActionRunner`                    | `src/stores/equipment-action-runner.ts`            |
-| Shared actions of an equipment menu; can it merge          | `runCommonAction()`, `canMerge()`          | `common-action.ts`, `archive-rules.ts`             |
-| Ask before discarding unsaved input                        | `DiscardGuard`                             | `src/services/discardGuard/discard-guard.ts`       |
-| Equipment form in a modal or beside the list               | `injectEquipmentForm()`, `openFormModal()` | `src/app/equipment/equipment-form.ts`              |
-| Sheet title and hiding the drag handle from screen readers | `app-sheet-head`, `hideSheetHandle()`      | `src/components/ui/sheet-head/`                    |
-| Choose one or several values in a sheet                    | `choice-sheet`, `choice-multi-sheet`       | `src/components/ui/`                               |
-| Pick a bean, grinder, preparation … in a form              | `EntityPickerDirective`                    | `src/directive/entity-picker.directive.ts`         |
-| Ticks, chosen row and result of an equipment chooser       | `selectionState()`, `selectResult()`       | `src/app/equipment/selection-state.ts`             |
-| Rows, chips, empty state, list head, split view            | the building blocks                        | `src/components/ui/`                               |
+| Need                                                       | Use                                        | Where                                                    |
+| ---------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------- |
+| Format a number in the app language                        | `numberText()`, `stepDecimals()`           | `src/stores/core/number-text.ts`                         |
+| Plural translation key                                     | `pluralKey()`                              | `src/stores/core/plural-key.ts`                          |
+| Name key of a method type or style (unknown type included) | `typeNameKey()`, `styleKey()`              | `preparation-type-rules.ts`, `preparation-list-rules.ts` |
+| Search by name (case, accents, "ae" for "ä")               | `nameMatches()`, `nameMatching()`          | `src/stores/core/name-match.ts`, `archive-list.ts`       |
+| Open / archive list with archive row                       | `archiveListRows()`, `ListShow`, `ListRow` | `src/stores/core/archive-list.ts`                        |
+| Store for a collection                                     | `CollectionStore`                          | `src/stores/core/collection-store.ts`                    |
+| Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                        |
+| Read a stored entry into its model (legacy null, numbers)  | `storedFields()`                           | `src/classes/storedFields.ts`                            |
+| Equipment list page (grinders, water, vessels)             | `EquipmentListPage`                        | `src/app/equipment/equipment-list-page.ts`               |
+| Archive, delete, undo for equipment                        | `EquipmentActionRunner`                    | `src/stores/equipment-action-runner.ts`                  |
+| Shared actions of an equipment menu; can it merge          | `runCommonAction()`, `canMerge()`          | `common-action.ts`, `archive-rules.ts`                   |
+| Ask before discarding unsaved input                        | `DiscardGuard`                             | `src/services/discardGuard/discard-guard.ts`             |
+| Equipment form in a modal or beside the list               | `injectEquipmentForm()`, `openFormModal()` | `src/app/equipment/equipment-form.ts`                    |
+| Sheet title and hiding the drag handle from screen readers | `app-sheet-head`, `hideSheetHandle()`      | `src/components/ui/sheet-head/`                          |
+| Choose one or several values in a sheet                    | `choice-sheet`, `choice-multi-sheet`       | `src/components/ui/`                                     |
+| Pick a bean, grinder, preparation … in a form              | `EntityPickerDirective`                    | `src/directive/entity-picker.directive.ts`               |
+| Ticks, chosen row and result of an equipment chooser       | `selectionState()`, `selectResult()`       | `src/app/equipment/selection-state.ts`                   |
+| Rows, chips, empty state, list head, split view            | the building blocks                        | `src/components/ui/`                                     |
 
 The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from
 there until it moves to a neutral place. Never pass the raw app language (`zh_TW`, `pt_BR`) to

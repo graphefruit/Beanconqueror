@@ -26,6 +26,7 @@ import { closeOutline, refreshOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
+import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { describeError } from '../../../services/describe-error';
@@ -234,7 +235,7 @@ export class ImportSheetComponent {
     if (this.phase() !== 'confirm') {
       return;
     }
-    this.setDismissible(false);
+    setSheetDismissible(this.host.nativeElement.closest('ion-modal'), false);
     this.phase.set('running');
     // The pressed button is gone with the confirmation.
     this.focusTitle();
@@ -262,7 +263,7 @@ export class ImportSheetComponent {
     );
     this.outcome.set(outcome);
     this.phase.set(outcome.kind === 'imported' ? 'done' : 'failed');
-    this.setDismissible(true);
+    setSheetDismissible(this.host.nativeElement.closest('ion-modal'), true);
     this.focusTitle();
     if (outcome.kind === 'failed') {
       this.later(() => this.announceFailure(outcome), FAILURE_AFTER_FOCUS_MS);
@@ -272,14 +273,6 @@ export class ImportSheetComponent {
   protected close(restore = false): void {
     const result: ImportSheetResult = { outcome: this.outcome(), restore };
     void this.modalController.dismiss(result, undefined, IMPORT_SHEET_ID);
-  }
-
-  private setDismissible(dismissible: boolean): void {
-    const modal = this.host.nativeElement.closest('ion-modal');
-    if (modal) {
-      modal.canDismiss = dismissible;
-      modal.backdropDismiss = dismissible;
-    }
   }
 
   private announceStep(

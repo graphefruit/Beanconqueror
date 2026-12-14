@@ -87,6 +87,7 @@ describe('BrewBarComponent', () => {
         START_NOW: 'Jetzt starten',
         FINISH: 'Fertig',
       },
+      SHOT_IMPORT: { TITLE: 'Brühung importieren' },
       SANREMO_START: 'Start {{place}}',
       SANREMO_START_SAID: 'Platz {{place}} starten',
       A11Y: {
@@ -209,6 +210,16 @@ describe('BrewBarComponent', () => {
     expect(host().pressed).toEqual(['save']);
   });
 
+  it('imports a shot as the main button, the timer beside it', async () => {
+    host().buttons.set({ phase: 'before', side: ['timer'], main: 'import' });
+    await settle();
+    expect(names()).toEqual(['Timer starten', 'Brühung importieren']);
+    expect(buttons()[1].getAttribute('aria-haspopup')).toBe('dialog');
+    buttons()[1].click();
+    buttons()[0].click();
+    expect(host().pressed).toEqual(['import', 'timer']);
+  });
+
   it('waits for the scale and then starts at once', async () => {
     host().buttons.set({ phase: 'before', side: [], main: 'waitForScale' });
     await settle();
@@ -244,7 +255,16 @@ describe('BrewBarComponent names in the shipped texts', () => {
       fixture.componentInstance.width.set(2000);
       fixture.componentInstance.buttons.set({
         phase: 'done',
-        side: ['tare', 'ignore', 'bloom', 'drip', 'reset', 'resume', 'rate'],
+        side: [
+          'tare',
+          'ignore',
+          'bloom',
+          'drip',
+          'reset',
+          'resume',
+          'rate',
+          'timer',
+        ],
         main: 'save',
       });
       fixture.detectChanges();
@@ -252,7 +272,7 @@ describe('BrewBarComponent names in the shipped texts', () => {
       const sides = [
         ...(fixture.nativeElement as HTMLElement).querySelectorAll('.side'),
       ];
-      expect(sides.length).toBe(7);
+      expect(sides.length).toBe(8);
       for (const side of sides) {
         const word = side.querySelector('.word').textContent.trim();
         const name = side.getAttribute('aria-label');

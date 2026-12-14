@@ -17,6 +17,15 @@ export function byName<T extends Named>(entries: readonly T[]): T[] {
 }
 
 /**
+ * Whether a grinder, vessel or roasting machine is archived. Only a real
+ * `true` counts: a damaged flag from an old backup ("true" as text, 1) keeps
+ * the entry current, so it never disappears from lists, choices or menus.
+ */
+export function isArchived(entry: { readonly finished?: unknown }): boolean {
+  return entry.finished === true;
+}
+
+/**
  * The current and the archived entries, each by name in the order of the
  * language. `isArchived` decides for every entry, so each list keeps the
  * rule it has always had for a damaged `finished`.

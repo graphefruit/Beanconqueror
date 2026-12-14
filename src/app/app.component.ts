@@ -22,7 +22,6 @@ import { Device } from '@capacitor/device';
 import { Keyboard } from '@capacitor/keyboard';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Animation, StatusBar, Style } from '@capacitor/status-bar';
-import { TranslateService } from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
 import moment from 'moment';
 import { filter } from 'rxjs/operators';
@@ -69,6 +68,7 @@ import { DeletionJournalService } from '../services/deletionJournal/deletion-jou
 import { DeviceIdentityService } from '../services/deviceIdentity/device-identity.service';
 import { DocumentLanguageService } from '../services/documentLanguage/document-language.service';
 import { HapticService } from '../services/hapticService/haptic.service';
+import { StartLanguageService } from '../services/i18n/start-language.service';
 import { IntentHandlerService } from '../services/intentHandler/intent-handler.service';
 import { IosPlatformService } from '../services/iosPlatform/ios-platform.service';
 import {
@@ -76,6 +76,7 @@ import {
   QuickActionService,
 } from '../services/quickAction/quick-action.service';
 import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
+import { OverlayBackdrop } from '../services/theme/overlay-backdrop.service';
 import { ThemeService } from '../services/theme/theme.service';
 import { UIAlert } from '../services/uiAlert';
 import { UIAnalytics } from '../services/uiAnalytics';
@@ -145,9 +146,10 @@ export class AppComponent implements AfterViewInit {
   private readonly modalCtrl = inject(ModalController);
   private readonly uiHelper = inject(UIHelper);
   private readonly uiAlert = inject(UIAlert);
-  private _translate = inject(TranslateService);
+  private readonly startLanguage = inject(StartLanguageService);
   private readonly documentLanguage = inject(DocumentLanguageService);
   private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly overlayBackdrop = inject(OverlayBackdrop);
   private readonly overlayStackA11y = inject(OverlayStackA11yService);
   private readonly ionicLabels = inject(IonicLabelsService);
   private readonly chartTextAlternative = inject(ChartTextAlternative);
@@ -188,6 +190,7 @@ export class AppComponent implements AfterViewInit {
   constructor() {
     this.documentLanguage.start();
     this.tabletLayout.start();
+    this.overlayBackdrop.start();
     this.overlayStackA11y.start();
     this.ionicLabels.start();
     this.chartTextAlternative.start();
@@ -381,27 +384,7 @@ export class AppComponent implements AfterViewInit {
           graphStorageCallback,
           baristamodeBrewStorageCallback,
         ]).then(
-          async () => {
-            this.uiLog.log('App finished loading');
-            this.uiExportImportHelper.allCollectionsRead();
-            // The data updates can show a message, which is then in the
-            // language of the app.
-            await this.__setDeviceLanguage();
-            const dataUpdate = await this.__checkUpdate();
-            this.brewReferences.logMissingReferences();
-            // After the data updates, which can still change uuids.
-            await this.deleteCommands.finishInterrupted();
-            await this.__initApp(dataUpdate);
-            this.uiHelper.setAppReady(1);
-            // Only now: every route waits for the app to be ready (app.routes.ts).
-            void this.__checkStartupView();
-            try {
-              // Not awaited: builds in the background after the app is ready.
-              void this.attachmentManifest.start();
-            } catch {
-              this.uiLog.info('Attachment manifest could not be started');
-            }
-          },
+          () => this.__finishStart(),
           async () => {
             await this.uiAlert.showAppShetItSelfMessage();
             this.uiLog.error('App finished loading, but errors occured');
@@ -412,6 +395,42 @@ export class AppComponent implements AfterViewInit {
         this.uiLog.error('App finished loading, but errors occured');
       }
     });
+  }
+
+  /**
+   * The start once every collection is read. A step that fails is reported,
+   * and the app still gets ready: every route waits for that (app.routes.ts),
+   * so the screen would stay white.
+   */
+  private async __finishStart(): Promise<void> {
+    let failed = false;
+    try {
+      this.uiLog.log('App finished loading');
+      this.uiExportImportHelper.allCollectionsRead();
+      // The data updates can show a message, which is then in the
+      // language of the app.
+      await this.startLanguage.useDeviceLanguage();
+      const dataUpdate = await this.__checkUpdate();
+      this.brewReferences.logMissingReferences();
+      // After the data updates, which can still change uuids.
+      await this.deleteCommands.finishInterrupted();
+      await this.__initApp(dataUpdate);
+    } catch (ex) {
+      failed = true;
+      this.uiLog.error('App could not finish starting', ex);
+    } finally {
+      this.uiHelper.setAppReady(1);
+    }
+    void this.__checkStartupView();
+    try {
+      // Not awaited: builds in the background after the app is ready.
+      void this.attachmentManifest.start();
+    } catch {
+      this.uiLog.info('Attachment manifest could not be started');
+    }
+    if (failed) {
+      await this.uiAlert.showAppShetItSelfMessage();
+    }
   }
 
   /**
@@ -449,125 +468,6 @@ export class AppComponent implements AfterViewInit {
     } catch {
       return undefined;
     }
-  }
-
-  private async __setDeviceLanguage(): Promise<any> {
-    return new Promise(async (resolve, _reject) => {
-      const settings: Settings = this.uiSettingsStorage.getSettings();
-      if (this.platform.is('capacitor')) {
-        try {
-          this.uiLog.info('Its a mobile device, try to set language now');
-
-          if (
-            settings.language === null ||
-            settings.language === undefined ||
-            settings.language === ''
-          ) {
-            try {
-              // Run other functions after getting device default lang
-              const normalizedSystemLanguage = navigator.language
-                .toLowerCase()
-                .replace('_', '-');
-              this.uiLog.log(
-                `Found system language: ${normalizedSystemLanguage}`,
-              );
-              const systemLanguage = normalizedSystemLanguage.split('-')[0];
-
-              let settingLanguage: string;
-              if (
-                normalizedSystemLanguage.startsWith('zh-tw') ||
-                normalizedSystemLanguage.includes('-hant')
-              ) {
-                settingLanguage = 'zh_TW';
-              } else if (systemLanguage === 'de') {
-                settingLanguage = 'de';
-              } else if (systemLanguage === 'es') {
-                settingLanguage = 'es';
-              } else if (systemLanguage === 'tr') {
-                settingLanguage = 'tr';
-              } else if (systemLanguage === 'zh') {
-                settingLanguage = 'zh';
-              } else if (systemLanguage === 'fr') {
-                settingLanguage = 'fr';
-              } else if (systemLanguage === 'id') {
-                settingLanguage = 'id';
-              } else if (systemLanguage === 'nl') {
-                settingLanguage = 'nl';
-              } else if (systemLanguage === 'no') {
-                settingLanguage = 'no';
-              } else if (systemLanguage === 'pt') {
-                settingLanguage = 'pt';
-              } else if (systemLanguage === 'el') {
-                settingLanguage = 'el';
-              } else if (systemLanguage === 'cs') {
-                settingLanguage = 'cs';
-              } else if (systemLanguage === 'ja') {
-                settingLanguage = 'ja';
-              } else {
-                settingLanguage = 'en';
-              }
-              this.uiLog.log(`Setting language: ${settingLanguage}`);
-              await this._translate.use(settingLanguage).toPromise();
-              this.uiHelper.setMomentLocale(settingLanguage);
-              await this.__saveLanguage(settingLanguage);
-              resolve(undefined);
-            } catch (ex) {
-              this.uiLog.error('Exception occured when setting language', ex);
-              await this._translate.use('en').toPromise();
-              moment.locale('en');
-              resolve(undefined);
-            }
-          } else {
-            this.uiLog.info('Language settings already existing, set language');
-            const settingLanguage: string = settings.language;
-            this.uiLog.log(`Setting language: ${settingLanguage}`);
-            await this._translate.use(settingLanguage).toPromise();
-            this.uiHelper.setMomentLocale(settingLanguage);
-            resolve(undefined);
-          }
-        } catch (ex) {
-          this.uiLog.error('Exception occured when setting language', ex);
-          await this._translate.use('en').toPromise();
-          moment.locale('en');
-          await this.__saveLanguage('en');
-          resolve(undefined);
-        }
-      } else {
-        this.uiLog.info(
-          'Cant set language for device, because no cordova device',
-        );
-        if (
-          settings.language !== null &&
-          settings.language !== undefined &&
-          settings.language !== ''
-        ) {
-          this.uiLog.info(`Set language from settings: ${settings.language}`);
-          await this._translate.use(settings.language).toPromise();
-          this.uiHelper.setMomentLocale(settings.language);
-          resolve(undefined);
-        } else {
-          this.uiLog.info(
-            `Set default language from settings, because no settings set: en `,
-          );
-          await this._translate.use('en').toPromise();
-          this.uiHelper.setMomentLocale('en');
-          await this.__saveLanguage('en');
-          resolve(undefined);
-        }
-      }
-    });
-  }
-
-  /**
-   * After the language is in use, so that a message on a failure is in it.
-   * Not saved, the language is looked up again at the next start.
-   */
-  private __saveLanguage(_language: string): Promise<boolean> {
-    return storedOrReported(this.uiAlert, () =>
-      this.settingsStore.update((draft) => {
-        draft.language = _language;
-      }),
-    );
   }
 
   /** Opens the chosen start view, Home with a message if it does not open. */
