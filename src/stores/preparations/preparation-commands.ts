@@ -2,6 +2,7 @@ import { inject, Service } from '@angular/core';
 
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationTool } from '../../interfaces/preparation/iPreparationTool';
+import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UILog } from '../../services/uiLog';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
@@ -78,17 +79,18 @@ export class PreparationCommands {
   }
 
   /**
-   * Stores the connected device of the method, without anything else the
-   * caller holds of it.
+   * Stores the connected device that `change` makes of a copy of the stored
+   * one, in turn with the other writes: two quick changes of the machine page both
+   * stay, as each starts from what the one before saved.
    */
   public saveConnectedDevice(
-    preparation: Readonly<IPreparation>,
+    uuid: string,
+    change: (device: IConnectedPreparationDevice) => IConnectedPreparationDevice,
   ): Promise<boolean> {
-    const device = JSON.parse(
-      JSON.stringify(preparation.connectedPreparationDevice),
-    ) as IPreparation['connectedPreparationDevice'];
-    return this.preparations.update(preparation.config.uuid, (stored) => {
-      stored.connectedPreparationDevice = device;
+    return this.preparations.update(uuid, (stored) => {
+      stored.connectedPreparationDevice = JSON.parse(
+        JSON.stringify(change(stored.connectedPreparationDevice)),
+      ) as IConnectedPreparationDevice;
     });
   }
 

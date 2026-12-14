@@ -28,6 +28,7 @@ import { MachineTestSheetComponent } from '../machine-test-sheet.component';
 import { MachineWrites } from '../machine-writes';
 import { MachinePage } from '../machine.page';
 import { MachineSanremoSectionComponent } from '../sections/sanremo-section.component';
+import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 
 function method(
   type: PreparationDeviceType,
@@ -40,6 +41,17 @@ function method(
   preparation.connectedPreparationDevice.url = 'http://10.0.0.2';
   preparation.connectedPreparationDevice.customParams = customParams;
   return JSON.parse(JSON.stringify(preparation)) as IPreparation;
+}
+
+
+/** The device the last connection write makes of the one the method had. */
+function written(writes: jasmine.SpyObj<MachineWrites>) {
+  const [preparation, change] = writes.connection.calls.mostRecent().args;
+  return change(
+    JSON.parse(
+      JSON.stringify(preparation.connectedPreparationDevice),
+    ) as IConnectedPreparationDevice,
+  );
 }
 
 describe('MachinePage', () => {
@@ -233,9 +245,9 @@ describe('MachinePage', () => {
       MachineSearchSheetComponent,
     );
     // Only the address changes: the learned lags stay with the machine.
-    const written = writes.connection.calls.mostRecent().args[1];
-    expect(written.url).toBe('http://10.0.0.57');
-    expect(written.customParams).toEqual(
+    const device = written(writes);
+    expect(device.url).toBe('http://10.0.0.57');
+    expect(device.customParams).toEqual(
       jasmine.objectContaining({ residualLagTimeP1: 1.1 }),
     );
     expect(element.querySelector('app-machine-problem')).toBeNull();
@@ -291,7 +303,7 @@ describe('MachinePage', () => {
     expect(create.calls.mostRecent().args[0].component).toBe(
       MachineAddressSheetComponent,
     );
-    expect(writes.connection.calls.mostRecent().args[1].url).toBe(
+    expect(written(writes).url).toBe(
       'http://10.0.0.9',
     );
     expect(

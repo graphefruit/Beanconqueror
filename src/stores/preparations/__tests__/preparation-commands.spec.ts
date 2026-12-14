@@ -4,6 +4,7 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationTool } from '../../../classes/preparation/preparationTool';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
@@ -287,20 +288,24 @@ describe('PreparationCommands', () => {
   });
 
   describe('with the connected device', () => {
-    function withDevice(uuid: string) {
-      const dialog = form(uuid);
-      dialog.name = 'Not from the dialog';
-      dialog.connectedPreparationDevice.type = PreparationDeviceType.XENIA;
-      dialog.connectedPreparationDevice.url = 'http://192.168.1.20';
-      dialog.connectedPreparationDevice.customParams = { apiVersion: 'V2' };
-      return dialog;
-    }
+    const xenia = (device: IConnectedPreparationDevice) => ({
+      ...device,
+      type: PreparationDeviceType.XENIA,
+      url: 'http://192.168.1.20',
+      customParams: { apiVersion: 'V2' },
+    });
 
-    it('stores only the device, as a copy', async () => {
+    it('stores only the device the change makes of the stored one, as a copy', async () => {
       const writes = db.writes('PREPARATION');
-      const dialog = withDevice('a');
+      let handedOut = {} as IConnectedPreparationDevice;
 
-      expect(await commands.saveConnectedDevice(dialog)).toBeTrue();
+      expect(
+        await commands.saveConnectedDevice('a', (device) => {
+          expect(device.type).toBe(PreparationDeviceType.NONE);
+          handedOut = xenia(device);
+          return handedOut;
+        }),
+      ).toBeTrue();
 
       expect(db.writes('PREPARATION')).toBe(writes + 1);
       const preparation = storedOne('a');
@@ -313,7 +318,7 @@ describe('PreparationCommands', () => {
       });
       expect(preparation.name).toBe('V60');
       expect(preparation.config.rev).toBe(4);
-      dialog.connectedPreparationDevice.url = 'changed';
+      handedOut.url = 'changed';
       expect(
         TestBed.inject(PreparationStore).entries()[0].connectedPreparationDevice
           .url,
@@ -324,17 +329,35 @@ describe('PreparationCommands', () => {
       );
     });
 
+    it('starts each change from the device the one before stored', async () => {
+      const param =
+        (key: string, value: unknown) =>
+        (device: IConnectedPreparationDevice) => ({
+          ...device,
+          customParams: { ...device.customParams, [key]: value },
+        });
+
+      expect(
+        await Promise.all([
+          commands.saveConnectedDevice('a', param('deckLight', 40)),
+          commands.saveConnectedDevice('a', param('purgeSeconds', 3)),
+        ]),
+      ).toEqual([true, true]);
+
+      expect(storedOne('a').connectedPreparationDevice.customParams).toEqual(
+        jasmine.objectContaining({ deckLight: 40, purgeSeconds: 3 }),
+      );
+    });
+
     it('keeps the device as stored when it could not be saved', async () => {
       db.failingWrites.add('PREPARATION');
 
-      expect(await commands.saveConnectedDevice(withDevice('a'))).toBeFalse();
+      expect(await commands.saveConnectedDevice('a', xenia)).toBeFalse();
 
       expect(storedOne('a').connectedPreparationDevice.type).toBe(
         PreparationDeviceType.NONE,
       );
-      const missing = withDevice('a');
-      missing.config.uuid = 'x';
-      expect(await commands.saveConnectedDevice(missing)).toBeFalse();
+      expect(await commands.saveConnectedDevice('x', xenia)).toBeFalse();
     });
   });
 

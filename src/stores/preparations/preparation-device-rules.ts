@@ -105,6 +105,46 @@ export function completedConnection(
   return copy;
 }
 
+type Connection = DeepReadonly<IConnectedPreparationDevice>;
+
+/**
+ * The change that takes back what turned `before` into `after`, for the
+ * device as it is stored when it runs: only the fields and settings that
+ * differ go back, so what was changed meanwhile stays.
+ */
+export function revertedConnection(
+  before: Connection,
+  after: Connection,
+): (device: Connection) => IConnectedPreparationDevice {
+  const copy = <V>(value: V): V =>
+    value === undefined ? value : (JSON.parse(JSON.stringify(value)) as V);
+  // Taken now: the devices may be changed after this.
+  const { customParams: wasParams, ...was } = copy(before) as Params;
+  const { customParams: nowParams, ...now } = copy(after) as Params;
+  const revert = (target: Params, from: unknown, to: unknown): void => {
+    const old = (from ?? {}) as Params;
+    const changed = (to ?? {}) as Params;
+    for (const key of new Set([...Object.keys(old), ...Object.keys(changed)])) {
+      if (JSON.stringify(old[key]) === JSON.stringify(changed[key])) {
+        continue;
+      }
+      if (key in old) {
+        target[key] = copy(old[key]);
+      } else {
+        delete target[key];
+      }
+    }
+  };
+  return (device) => {
+    const reverted = copy(device) as unknown as Params;
+    const params = { ...((reverted.customParams ?? {}) as Params) };
+    revert(reverted, was, now);
+    revert(params, wasParams, nowParams);
+    reverted.customParams = params;
+    return reverted as unknown as IConnectedPreparationDevice;
+  };
+}
+
 /** Whether the menu of a method has a section to switch its machine on and off. */
 export function switchesMachinePower(
   device:

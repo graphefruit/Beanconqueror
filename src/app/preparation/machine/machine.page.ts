@@ -248,10 +248,10 @@ export class MachinePage implements OnInit {
       this.text('PREPARATION_MACHINE_ADDRESS'),
     );
     if (url !== undefined) {
-      await this.writes.connection(preparation, {
-        ...preparation.connectedPreparationDevice,
+      await this.writes.connection(preparation, (device) => ({
+        ...device,
         url,
-      });
+      }));
       await this.readPower();
     }
   }
@@ -270,10 +270,10 @@ export class MachinePage implements OnInit {
       this.text('SANREMO_MACHINE_FIND'),
     );
     if (url !== undefined) {
-      await this.writes.connection(preparation, {
-        ...preparation.connectedPreparationDevice,
+      await this.writes.connection(preparation, (device) => ({
+        ...device,
         url,
-      });
+      }));
       await this.readPower();
     }
   }
