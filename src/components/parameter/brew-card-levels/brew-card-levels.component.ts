@@ -1,12 +1,10 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   ElementRef,
   inject,
-  Injector,
   input,
   output,
   signal,
@@ -19,6 +17,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../services/uiToast';
@@ -34,6 +33,7 @@ import {
   CardGroup,
   CardLevel,
   cardLevelAllowed,
+  cardLevelBelow,
   CardLevelChange,
   cardLevelDown,
   cardLevelsBack,
@@ -59,13 +59,6 @@ import {
   CustomParameters,
   isBrewQuantityFixed,
 } from '../custom-parameter-editor';
-
-/** The group the values of a view go to with "All one level down". */
-const BELOW: Readonly<Record<CardLevel, CardGroup>> = {
-  compact: 'standard',
-  standard: 'detailed',
-  detailed: 'none',
-};
 
 /** The sets of the brew card of a method or of the template. */
 export function brewCardSetsOf(data: CustomParameters): BrewCardSets {
@@ -115,7 +108,6 @@ export class BrewCardLevelsComponent implements CardLevelSheetHost<CardParam> {
   private readonly uiToast = inject(UIToast);
   private readonly announcer = inject(Announcer);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly injector = inject(Injector);
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly t = appText();
@@ -219,7 +211,7 @@ export class BrewCardLevelsComponent implements CardLevelSheetHost<CardParam> {
       pluralKey('CARD_LEVEL_MOVED', moved, this.language()),
       {
         count: String(moved),
-        level: this.t(CARD_GROUP_TITLES[BELOW[level]]),
+        level: this.t(CARD_GROUP_TITLES[cardLevelBelow(level)]),
       },
       { until: this.destroyRef },
     );
@@ -241,23 +233,29 @@ export class BrewCardLevelsComponent implements CardLevelSheetHost<CardParam> {
       tablet: this.tablet(),
       label: this.names().get(key)?.name,
     });
-    // Back on the row of the value, wherever it went.
-    afterNextRender(
-      () =>
-        this.host
-          .querySelector<HTMLElement>(`#brew-card-level-${key} .open`)
-          ?.focus(),
-      { injector: this.injector },
+    // Back on the row of the value, wherever it went, once it is shown.
+    focusWhenShown(
+      this.host.querySelector<HTMLElement>(`#brew-card-level-${key} .open`),
     );
   }
 
+  /**
+   * A method shows the change in its copy at once, so a next change made
+   * before this one is stored builds on it. Not stored, the copy shows what
+   * is stored again and nothing is reported.
+   */
   private async write(change: CardLevelChange<CardParam>): Promise<boolean> {
-    const stored = await this.editor.changeCardView(
+    const writing = this.editor.changeCardView(
       this.data(),
       brewCardPatch(change),
     );
     this.changes.update((changes) => changes + 1);
-    this.changed.emit();
+    const stored = await writing;
+    if (stored) {
+      this.changed.emit();
+    } else {
+      this.changes.update((changes) => changes + 1);
+    }
     return stored;
   }
 }

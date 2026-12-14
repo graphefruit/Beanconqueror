@@ -17,6 +17,7 @@ import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -24,6 +25,7 @@ import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIToast } from '../../../../services/uiToast';
 import { BREW_ORDER_FIELDS } from '../../../../stores/brews/brew-field-order-rules';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { withPatch } from '../../../../stores/settings/settings-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -87,9 +89,11 @@ describe('BrewCardLevelsComponent', () => {
   let announce: jasmine.Spy;
   let create: jasmine.Spy;
   let settings: ReturnType<typeof signal<Settings>>;
+  let storedMethods: ReturnType<typeof signal<IPreparation[]>>;
 
   beforeEach(() => {
     settings = signal(withCard(new Settings()));
+    storedMethods = signal([]);
     change = jasmine.createSpy('change').and.callFake((patch: object) => {
       settings.set(withPatch(settings(), patch) as Settings);
       return Promise.resolve(true);
@@ -117,6 +121,7 @@ describe('BrewCardLevelsComponent', () => {
           provide: PreparationCommands,
           useValue: { saveCardView, saveCustomParameters },
         },
+        { provide: PreparationStore, useValue: { entries: storedMethods } },
         {
           provide: UIAlert,
           useValue: { showMessage: () => Promise.resolve() },
@@ -303,6 +308,58 @@ describe('BrewCardLevelsComponent', () => {
       'brew_time',
       'tds',
     ]);
+  });
+
+  it('builds a second change on the first while the first is being stored', async () => {
+    const preparation = withCard(new Preparation());
+    preparation.use_custom_parameters = true;
+    preparation.config.uuid = 'v60';
+    const { fixture, levels } = await render(preparation);
+    let release: (stored: boolean) => void = () => undefined;
+    saveCardView.and.returnValue(
+      new Promise<boolean>((resolve) => (release = resolve)),
+    );
+
+    const first = levels.move('brew_time', -1);
+    const second = levels.move('tds', -1);
+    release(true);
+    await Promise.all([first, second]);
+    await fixture.whenStable();
+
+    expect(saveCardView.calls.argsFor(1)[1].card_view.order).toEqual(
+      jasmine.arrayContaining([
+        'grind_weight',
+        'brew_time',
+        'tds',
+        'brew_quantity',
+      ]),
+    );
+    expect(keys(levels, 'standard')).toEqual([
+      'grind_weight',
+      'brew_time',
+      'tds',
+      'brew_quantity',
+    ]);
+    expect(fixture.componentInstance.changed).toBe(2);
+  });
+
+  it('shows the stored views again when a change could not be stored, and reports nothing', async () => {
+    const preparation = withCard(new Preparation());
+    preparation.use_custom_parameters = true;
+    preparation.config.uuid = 'v60';
+    storedMethods.set([
+      JSON.parse(JSON.stringify(preparation)) as IPreparation,
+    ]);
+    saveCardView.and.resolveTo(false);
+    const { fixture, levels } = await render(preparation);
+
+    await levels.choose('grind_weight', 'compact');
+    await fixture.whenStable();
+
+    expect(preparation.card_view).toBeUndefined();
+    expect(keys(levels, 'compact')).toEqual(['rating']);
+    expect(announce).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.changed).toBe(0);
   });
 
   it('takes own fields with the first change of a method as the template, without a toast of its own', async () => {

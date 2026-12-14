@@ -50,10 +50,13 @@ describe('fieldsOverview', () => {
 describe('templateForLine', () => {
   it('names up to two methods and counts three and more', () => {
     expect(templateForLine([])).toEqual({ kind: 'none' });
-    expect(templateForLine(['V60'])).toEqual({ kind: 'names', names: 'V60' });
+    expect(templateForLine(['V60'])).toEqual({
+      kind: 'names',
+      names: ['V60'],
+    });
     expect(templateForLine(['V60', 'Chemex'])).toEqual({
       kind: 'names',
-      names: 'V60, Chemex',
+      names: ['V60', 'Chemex'],
     });
     expect(templateForLine(['V60', 'Chemex', 'Kalita'])).toEqual({
       kind: 'count',

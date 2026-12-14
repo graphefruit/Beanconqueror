@@ -18,16 +18,19 @@ import {
   BREW_CARD_LABELS,
   BrewCardField,
   brewCardLabel,
+  brewCardPreviewBrew,
   brewLevelFields,
 } from '../../../stores/brews/brew-card-rules';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import { CardLevel } from '../../../stores/core/card-level-rules';
+import { CARD_LEVELS, CardLevel } from '../../../stores/core/card-level-rules';
 import { numberText } from '../../../stores/core/number-text';
+import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { CARD_GROUP_TITLES } from '../../ui/card-level-list/card-level-list.component';
 import { ChipGroupComponent } from '../../ui/chip-group/chip-group.component';
 import { ListRowComponent } from '../../ui/list-row/list-row.component';
 import { ThumbComponent } from '../../ui/thumb/thumb.component';
@@ -44,11 +47,10 @@ import {
 } from './brew-preview-texts';
 
 /** The views the preview can show, smallest first. */
-const LEVELS = [
-  { value: 'compact', label: 'CARD_LEVEL_COMPACT' },
-  { value: 'standard', label: 'CARD_LEVEL_STANDARD' },
-  { value: 'detailed', label: 'CARD_LEVEL_DETAILED' },
-] as const;
+const LEVELS = CARD_LEVELS.map((level) => ({
+  value: level,
+  label: CARD_GROUP_TITLES[level],
+}));
 
 /** The example rating and values the form preview has none of. */
 const SAMPLE_RATING = 4.5;
@@ -162,26 +164,11 @@ export class BrewCardPreviewComponent {
   /** The last stored brew of the method, or of a method that follows the template. */
   private readonly lastBrew = computed((): Brew | undefined => {
     const data = this.data();
-    const usage = this.usage.byPreparation();
-    const methods =
-      data instanceof Preparation
-        ? [data.config.uuid]
-        : this.preparations
-            .entries()
-            .filter((one) => !one.use_custom_parameters && !one.finished)
-            .map((one) => one.config.uuid);
-    const at = (brew: { config?: unknown }) =>
-      Number(
-        (brew.config as { unix_timestamp?: unknown } | undefined)
-          ?.unix_timestamp,
-      ) || 0;
-    const last = methods
-      .map((uuid) => usage.get(uuid)?.lastBrew)
-      .filter((brew) => brew !== undefined)
-      .reduce<Record<string, unknown> | undefined>(
-        (latest, brew) => (!latest || at(brew) > at(latest) ? brew : latest),
-        undefined,
-      );
+    const last = brewCardPreviewBrew(
+      data instanceof Preparation ? data.config.uuid : undefined,
+      this.preparations.entries(),
+      this.usage.byPreparation(),
+    );
     return last ? toLegacyBrew(last) : undefined;
   });
 
@@ -191,7 +178,6 @@ export class BrewCardPreviewComponent {
     const number = (value: number, max = 2, min = 0) =>
       numberText(value, language, { max, min });
     return {
-      language,
       number,
       rating: (value) =>
         ratingAsStars(settings.brew_rating, settings.brew_rating_steps)
@@ -223,7 +209,7 @@ export class BrewCardPreviewComponent {
       return {
         title: this.menu.nameOf(brew),
         subtitle: [
-          this.menu.whenOf(brew).replace(' · ', ' '),
+          this.menu.whenParts(brew).join(' '),
           method?.name ?? '',
         ].filter((part) => !!part),
         picture: preparationPicture(method?.type ?? PREPARATION_TYPES.V60),
@@ -286,17 +272,16 @@ export class BrewCardPreviewComponent {
     return { short: shown(fields.short), more: shown(fields.more) };
   });
 
-  /** Said after the title: the values in words. */
+  /** Said after the title, as the card of the list says it: when, with what, the values. */
   protected readonly said = computed(() => {
-    const values = [
-      ...this.values().short,
-      ...(this.expanded() ? this.values().more : []),
-    ];
-    return values.length === 0
-      ? ''
-      : `, ${values
-          .map((value) => `${value.label} ${value.text.replace('★ ', '')}`)
-          .join(', ')}`;
+    const name = spokenName([
+      ...this.card().subtitle,
+      ...[
+        ...this.values().short,
+        ...(this.expanded() ? this.values().more : []),
+      ].map((value) => `${value.label} ${value.text.replace('★ ', '')}`),
+    ]);
+    return name ? `, ${name}` : '';
   });
 
   private sample(field: BrewCardField): string {

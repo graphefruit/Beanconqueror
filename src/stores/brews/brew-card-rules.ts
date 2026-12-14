@@ -20,6 +20,7 @@ import {
   BrewFieldSets,
   switchedOn,
 } from './brew-field-summary-rules';
+import { EquipmentUsage, lastUseOf } from './brew-usage-rules';
 
 /**
  * The values of a brew card (V5 T1), as pure functions: the values the user
@@ -427,6 +428,42 @@ export function brewCardLabel(field: BrewCardField, espresso: boolean): string {
     return BREW_CARD_LABELS.quantity;
   }
   return BREW_CARD_LABELS[field];
+}
+
+/** A method as the preview of the card chooses its brew from it. */
+export interface PreviewMethod {
+  readonly config: { readonly uuid: string };
+  readonly use_custom_parameters: boolean;
+  readonly finished?: boolean;
+}
+
+/**
+ * The stored brew the preview of the card shows: the last of `method`, of
+ * the template (no method) the last of the current methods that follow it.
+ * Undefined without one.
+ */
+export function brewCardPreviewBrew(
+  method: string | undefined,
+  methods: readonly PreviewMethod[],
+  usage: ReadonlyMap<string, EquipmentUsage>,
+): Record<string, unknown> | undefined {
+  const uuids =
+    method !== undefined
+      ? [method]
+      : methods
+          .filter((one) => !one.use_custom_parameters && !one.finished)
+          .map((one) => one.config.uuid);
+  let latest: EquipmentUsage | undefined;
+  for (const uuid of uuids) {
+    const used = usage.get(uuid);
+    if (
+      used &&
+      (!latest || (lastUseOf(used) ?? 0) > (lastUseOf(latest) ?? 0))
+    ) {
+      latest = used;
+    }
+  }
+  return latest?.lastBrew;
 }
 
 /** The name of the value a card switch shows, as the card names it. */

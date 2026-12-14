@@ -69,7 +69,7 @@ describe('BrewCardPreviewComponent', () => {
           provide: BrewMenu,
           useValue: {
             nameOf: () => 'Kiambu AA',
-            whenOf: () => 'Heute · 08:14',
+            whenParts: () => ['Heute', '08:14'],
           },
         },
         {

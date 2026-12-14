@@ -6,7 +6,6 @@ import { shownBurrName } from '../../../stores/mills/burr-rules';
 
 /** How the preview writes numbers and ratings, in the app language. */
 export interface PreviewWords {
-  readonly language: string;
   number(value: number, max?: number, min?: number): string;
   /** "★ 4,5" on five stars, else "8/10". */
   rating(value: number): string;

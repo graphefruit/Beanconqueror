@@ -27,7 +27,12 @@ import {
   writtenBrewOrder,
 } from '../../stores/brews/brew-field-order-rules';
 import { DeepReadonly, jsonCopy } from '../../stores/core/read-only';
-import { PreparationCommands } from '../../stores/preparations/preparation-commands';
+import {
+  CustomParametersPatch,
+  PreparationCommands,
+} from '../../stores/preparations/preparation-commands';
+import { ownFieldsOf } from '../../stores/preparations/preparation-form-rules';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { BackupCommands } from '../../stores/settings/backup-commands';
 
 /** Switches of several sets, stored together. */
@@ -137,19 +142,19 @@ export class CustomParameterEditor {
       for (const [section, values] of Object.entries(change)) {
         Object.assign(data[section as BrewParameterSection], values);
       }
-      return this.store(data);
+      return this.store(data, change);
     }
     return this.settingsEditor().change(change);
   }
 
   /**
    * Resolves whether a change of the views of the card was stored. A method
-   * shows it in its copy at once; with own fields only the views are
-   * written, into what is stored then, so the fields of the dialog never
-   * write them back. A method that follows the template takes the shown
-   * fields as its own with it, in one write.
+   * shows it in its copy at once, so a next change builds on it; with own
+   * fields only the views are written, into what is stored then. When that
+   * fails, the copy shows the stored views again. A method that follows the
+   * template takes the shown fields as its own with it, in one write.
    */
-  public changeCardView(
+  public async changeCardView(
     data: CustomParameters,
     patch: BrewCardPatch,
   ): Promise<boolean> {
@@ -163,11 +168,31 @@ export class CustomParameterEditor {
     );
     data.card_view = { ...data.card_view, ...jsonCopy(patch.card_view) };
     if (!own || this.dialog?.adding()) {
-      return this.store(data);
+      return this.store(data, {});
     }
-    return storedOrReported(this.uiAlert, () =>
+    const stored = await storedOrReported(this.uiAlert, () =>
       this.preparationCommands.saveCardView(data.config.uuid, patch),
     );
+    if (!stored) {
+      this.readCardViewBack(data);
+    }
+    return stored;
+  }
+
+  /** The views of the card of `data` as stored. */
+  private readCardViewBack(data: Preparation): void {
+    // Read late: only a failed write needs the store, with all it depends on.
+    const stored = this.injector
+      .get(PreparationStore)
+      .entries()
+      .find((entry) => entry.config.uuid === data.config.uuid);
+    if (stored) {
+      data.visible_list_view_parameters = Object.assign(
+        new ListViewBrewParameter(),
+        jsonCopy(stored.visible_list_view_parameters),
+      );
+      data.card_view = jsonCopy(stored.card_view) as Preparation['card_view'];
+    }
   }
 
   /**
@@ -215,7 +240,7 @@ export class CustomParameterEditor {
     const order = writtenBrewOrder(fields);
     if (data instanceof Preparation) {
       Object.assign(data.brew_order, order);
-      return this.store(data);
+      return this.store(data, { brew_order: order });
     }
     return this.settingsEditor().change({ brew_order: order });
   }
@@ -235,13 +260,28 @@ export class CustomParameterEditor {
     return this.backedUp;
   }
 
-  private async store(preparation: Preparation): Promise<boolean> {
+  /**
+   * Stores `patch`, what changed. A method that follows the template takes
+   * the shown fields as its own first, so then all of them are written.
+   */
+  private async store(
+    preparation: Preparation,
+    patch: CustomParametersPatch,
+  ): Promise<boolean> {
+    const following = !preparation.use_custom_parameters;
     const takeBack = this.dialog?.adopt();
     if (this.dialog?.adding()) {
       return true;
     }
+    const written =
+      following && preparation.use_custom_parameters
+        ? ownFieldsOf(preparation)
+        : patch;
     const stored = await storedOrReported(this.uiAlert, () =>
-      this.preparationCommands.saveCustomParameters(preparation),
+      this.preparationCommands.saveCustomParameters(
+        preparation.config.uuid,
+        written,
+      ),
     );
     if (!stored) {
       takeBack?.();

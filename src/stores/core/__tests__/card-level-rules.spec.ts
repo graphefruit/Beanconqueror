@@ -2,6 +2,7 @@ import { ICardView } from '../../../interfaces/parameter/iCardView';
 import {
   cardGroups,
   cardLevelAllowed,
+  cardLevelBelow,
   cardLevelDown,
   cardLevelKeys,
   cardLevelOf,
@@ -390,6 +391,12 @@ describe('card level rules', () => {
       expect(moveCardValue(card, 'e', 1)).toBeUndefined();
       expect(moveCardValue(card, 'a', 1)).toBeUndefined();
     });
+  });
+
+  it('names the group one level below each view', () => {
+    expect(cardLevelBelow('compact')).toBe('standard');
+    expect(cardLevelBelow('standard')).toBe('detailed');
+    expect(cardLevelBelow('detailed')).toBe('none');
   });
 
   it('reads the chosen view, standard without a valid one', () => {

@@ -7,8 +7,8 @@ import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UILog } from '../../services/uiLog';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { BrewCardPatch } from '../brews/brew-card-rules';
-import { jsonCopy } from '../core/read-only';
-import { withPatch } from '../settings/settings-rules';
+import { DeepReadonly, jsonCopy } from '../core/read-only';
+import { Patch, withPatch } from '../settings/settings-rules';
 import {
   brewsWithoutTool,
   preparationsShowingTds,
@@ -23,8 +23,23 @@ const CUSTOM_PARAMETER_FIELDS = [
   'default_last_coffee_parameters',
   'brew_order',
   'visible_list_view_parameters',
+  'card_view',
   'repeat_coffee_parameters',
 ] as const satisfies readonly (keyof IPreparation)[];
+
+type CustomParameterFields = Pick<
+  IPreparation,
+  (typeof CUSTOM_PARAMETER_FIELDS)[number]
+>;
+
+/**
+ * A change of the own fields of a method: each set holds only the switches
+ * that change. The views of the card come only whole, when the method takes
+ * the fields of the template or gets its own back.
+ */
+export type CustomParametersPatch = Patch<
+  Omit<CustomParameterFields, 'card_view'>
+> & { card_view?: IPreparation['card_view'] };
 
 /**
  * The writes of the preparation area. Each resolves whether it was saved;
@@ -61,24 +76,26 @@ export class PreparationCommands {
   }
 
   /**
-   * Stores the custom parameters of the method, without anything else the
-   * caller holds of it.
+   * Stores a change of the custom parameters of the method into what is
+   * stored then: only the switches it names change, so a change made
+   * elsewhere in between, as of the views of the card, stays.
    */
   public saveCustomParameters(
-    preparation: Readonly<IPreparation>,
+    uuid: string,
+    patch: CustomParametersPatch,
   ): Promise<boolean> {
-    const fields = jsonCopy(
-      Object.fromEntries(
-        CUSTOM_PARAMETER_FIELDS.map((key) => [key, preparation[key]]),
-      ),
-    ) as Partial<IPreparation>;
-    return this.preparations.update(preparation.config.uuid, (stored) => {
-      // The views of the card change through `saveCardView`; the dialog
-      // holds them only to take them over with the own fields or back.
-      if (stored.use_custom_parameters !== preparation.use_custom_parameters) {
-        stored.card_view = jsonCopy(preparation.card_view);
+    const { card_view, ...sets } = jsonCopy(patch);
+    return this.preparations.update(uuid, (stored) => {
+      const merged = withPatch(
+        stored as DeepReadonly<CustomParameterFields>,
+        sets,
+      );
+      for (const key of Object.keys(sets) as (keyof typeof sets)[]) {
+        Object.assign(stored, { [key]: merged[key] });
       }
-      Object.assign(stored, fields);
+      if (card_view !== undefined) {
+        stored.card_view = card_view;
+      }
     });
   }
 

@@ -88,8 +88,8 @@ describe('CardViewsPage', () => {
     expect(rows()).toEqual([
       {
         name: de.FIELDS_TEMPLATE,
-        state: 'Gilt für Kalita Wave, V60 02',
-        said: 'Gilt für Kalita Wave, V60 02',
+        state: 'Gilt für Kalita Wave und V60 02',
+        said: 'Gilt für Kalita Wave und V60 02',
       },
       { name: 'Espresso', state: 'Eigene Felder', said: undefined },
       {
@@ -112,7 +112,7 @@ describe('CardViewsPage', () => {
     expect(rows()[0]).toEqual({
       name: de.FIELDS_TEMPLATE,
       state: 'Gilt für 3 Zubereitungen',
-      said: 'Gilt für AeroPress, Kalita Wave, V60 02',
+      said: 'Gilt für AeroPress, Kalita Wave und V60 02',
     });
   });
 
