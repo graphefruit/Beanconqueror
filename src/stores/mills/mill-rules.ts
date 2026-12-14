@@ -4,7 +4,7 @@ import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { hasPhotos } from '../beans/bean-rules';
 import { EquipmentUsage } from '../brews/brew-usage.store';
 import { ListSegment } from '../core/archive-list';
-import { archiveLists } from '../core/archive-rules';
+import { archiveLists, isArchived } from '../core/archive-rules';
 import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
@@ -16,13 +16,12 @@ type MillFields = Pick<DeepReadonly<IMill>, 'name' | 'finished'>;
 
 /**
  * The current and the archived grinders of the grinder page, each by name in
- * the order of the language. A grinder whose `finished` is neither true nor
- * false, e.g. from an old backup, is current: it never disappears.
+ * the order of the language.
  */
 export function millLists<M extends MillFields>(
   mills: readonly M[],
 ): Record<ListSegment, M[]> {
-  return archiveLists(mills, (mill) => mill.finished === true);
+  return archiveLists(mills, isArchived);
 }
 
 /** The grind setting of a brew, with the grinder speed when it has one. */
@@ -90,8 +89,8 @@ export function millChoices<
   });
   const byUse = choices.sort(byLastUse);
   return {
-    open: byUse.filter((choice) => !choice.mill.finished),
-    archive: byUse.filter((choice) => !!choice.mill.finished),
+    open: byUse.filter((choice) => !isArchived(choice.mill)),
+    archive: byUse.filter((choice) => isArchived(choice.mill)),
   };
 }
 
