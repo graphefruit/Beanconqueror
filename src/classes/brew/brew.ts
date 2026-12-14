@@ -75,7 +75,7 @@ export class BrewInstanceHelper {
   }
 
   /**
-   * Drops the cached objects a change of their storage concerns: the entry
+   * Drops the cached objects a change of their storage concerns: the entries
    * an event names, or the whole collection for events without one (delete,
    * read again).
    */
@@ -84,10 +84,11 @@ export class BrewInstanceHelper {
   ): Subscription[] {
     return Object.entries(_storages).map(([_cache, _storage]) =>
       _storage.attachOnEvent().subscribe((_event) => {
-        if (_event?.uuid === undefined) {
+        if (_event.uuids.length === 0) {
           this[_cache] = {};
-        } else {
-          delete this[_cache][_event.uuid];
+        }
+        for (const uuid of _event.uuids) {
+          delete this[_cache][uuid];
         }
       }),
     );
