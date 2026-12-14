@@ -3,12 +3,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  ContentChild,
+  contentChild,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
   input,
-  OnDestroy,
   output,
   signal,
 } from '@angular/core';
@@ -106,8 +106,9 @@ let nextListId = 0;
     '(click)': 'onClick($event)',
   },
 })
-export class SuggestionListComponent implements AfterContentInit, OnDestroy {
+export class SuggestionListComponent implements AfterContentInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
 
@@ -118,7 +119,7 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
   public readonly candidates = input.required<() => readonly string[]>();
   public readonly picked = output<string>();
 
-  @ContentChild(IonInput) private field?: IonInput;
+  private readonly field = contentChild(IonInput);
 
   public readonly listId = `suggestion-list-${nextListId++}`;
   public readonly results = signal<readonly string[]>([]);
@@ -155,10 +156,14 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
         active >= 0 ? this.optionId(active) : null,
       );
     });
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.closeTimer);
+      this.announcement?.end();
+    });
   }
 
   public ngAfterContentInit(): void {
-    const field = this.field;
+    const field = this.field();
     if (!field) {
       return;
     }
@@ -168,6 +173,10 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
       .whenDefined('ion-input')
       .then(() => field.getInputElement())
       .then((nativeInput) => {
+        // A dialog closed right after opening is gone before ion-input is ready.
+        if (this.destroyRef.destroyed) {
+          return;
+        }
         nativeInput.setAttribute('role', 'combobox');
         nativeInput.setAttribute('aria-autocomplete', 'list');
         this.nativeInput.set(nativeInput);
@@ -175,11 +184,6 @@ export class SuggestionListComponent implements AfterContentInit, OnDestroy {
       // Without the native field the suggestions still work, only without
       // the combobox semantics.
       .catch(() => undefined);
-  }
-
-  public ngOnDestroy(): void {
-    clearTimeout(this.closeTimer);
-    this.announcement?.end();
   }
 
   public optionId(index: number): string {
