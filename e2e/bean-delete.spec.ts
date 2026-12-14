@@ -14,6 +14,7 @@ import {
   storedBeans,
   tabName,
 } from './support/beans';
+import { brewCards } from './support/brew-list';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
@@ -118,9 +119,7 @@ test('deleting a bean removes it and its brews after a question', async ({
     });
 
   await page.getByRole('tab', { name: 'Brews', exact: true }).click();
-  await expect(
-    page.getByRole('tab', { name: /^Current/ }),
-  ).toHaveAccessibleName(tabName('Current ( 2 )'));
+  await expect(brewCards(page)).toHaveCount(2);
 
   // Bean, brews and notes are the same after a restart.
   await page.goto('/');

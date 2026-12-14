@@ -113,3 +113,66 @@ ion-searchbar {
   color: var(--bq-text-accent);
   font-weight: 600;
 }
+
+// The values the typed text names (V5 T3): at most three rows of 48 right
+// below the search, the filter icon, the field over the name with the match
+// in bold, the brews at the end.
+.suggestions {
+  display: flex;
+  flex-direction: column;
+  padding: var(--bq-space-1) var(--bq-gutter) 0;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  min-height: calc(var(--bq-touch-target) + var(--bq-space-1));
+  padding: var(--bq-space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+
+  ion-icon {
+    flex: none;
+    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+    color: var(--bq-text-secondary);
+  }
+
+  .words {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .field {
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  .name {
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+    overflow-wrap: anywhere;
+
+    b {
+      font-weight: 700;
+    }
+  }
+
+  .count {
+    flex: none;
+    color: var(--bq-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+}

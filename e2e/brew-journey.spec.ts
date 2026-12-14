@@ -1,6 +1,5 @@
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
-import { tabName } from './support/beans';
 import {
   BREW_TEST_START,
   brewAction,
@@ -13,6 +12,7 @@ import {
   topDialog,
   WATER,
 } from './support/brew-form';
+import { brewCards } from './support/brew-list';
 import { startWithFirstBrew } from './support/first-brew';
 import { localDateTime } from './support/local-time';
 import { toast } from './support/toast';
@@ -64,17 +64,12 @@ test('a new brew shows its entered values in the list and in the details', async
   await saveBrew(page);
 
   await expect(toast(page, 'Brew added successfully')).toBeVisible();
-  await expect(
-    page.getByRole('tab', { name: tabName('Current ( 2 )') }),
-  ).toBeVisible();
-  // Newest brew first; the card shows dose, water and brew ratio, grind
-  // setting and temperature, and the rating as stars.
+  await expect(brewCards(page)).toHaveCount(2);
+  // Newest brew first; the card names rating, dose, water, brew ratio,
+  // grind setting; the temperature follows on the open card (V5 T1).
   await expect(brewList(page)).toContainText(
-    /15\.5gr \/ 250gr\s*\(1 \/ 16\.13\)\s*Grind Setting\s*14 clicks\s*Brew Temperature\s*94/,
+    'Rating 3, Ground coffee 15.5 g, Amount of water 250 g, Brew Ratio 1 / 16.13, Grind Setting 14 clicks',
   );
-  await expect(
-    page.getByRole('img', { name: 'Rating: 3 of 5 stars' }),
-  ).toBeVisible();
 
   await brewAction(page, 'Details');
   // Read in the default sort order, as shown on screen: one list without
@@ -130,10 +125,10 @@ test('editing a brew opens it with its values and saves the change', async ({
   await saveBrew(page);
 
   await expect(toast(page, 'Brew has been edited')).toBeVisible();
-  await expect(
-    page.getByRole('tab', { name: tabName('Current ( 1 )') }),
-  ).toBeVisible();
-  await expect(brewList(page)).toContainText(/20gr \/ 300gr\s*\(1 \/ 15\.00\)/);
+  await expect(brewCards(page)).toHaveCount(1);
+  await expect(brewList(page)).toContainText(
+    'Ground coffee 20 g, Amount of water 300 g, Brew Ratio 1 / 15.00',
+  );
 });
 
 test('repeating a brew opens a new brew pre-filled from it', async ({
@@ -148,12 +143,13 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
   ).toBeVisible();
 
   await saveBrew(page);
+  await expect(brewCards(page)).toHaveCount(2);
   await expect(
-    page.getByRole('tab', { name: tabName('Current ( 2 )') }),
-  ).toBeVisible();
-  await expect(brewList(page)).toContainText(
-    /18gr \/ 300gr\s*\(1 \/ 16\.67\)[^]*18gr \/ 300gr\s*\(1 \/ 16\.67\)/,
-  );
+    brewCards(page).filter({
+      hasText:
+        'Ground coffee 18 g, Amount of water 300 g, Brew Ratio 1 / 16.67',
+    }),
+  ).toHaveCount(2);
 });
 
 test('the brew details offer repeat and edit', async ({ page }) => {
@@ -210,9 +206,7 @@ test('leaving a new brew with input asks first, on cancel and on back', async ({
   await expect(question).toContainText(DISCARD_QUESTION);
   await question.getByRole('button', { name: 'Yes' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(
-    page.getByRole('tab', { name: tabName('Current ( 1 )') }),
-  ).toBeVisible();
+  await expect(brewCards(page)).toHaveCount(1);
 });
 
 test('leaving an edited brew asks first', async ({ page }) => {
@@ -225,7 +219,9 @@ test('leaving an edited brew asks first', async ({ page }) => {
   await expect(question).toContainText(DISCARD_QUESTION);
   await question.getByRole('button', { name: 'Yes' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(brewList(page)).toContainText(/18gr \/ 300gr/);
+  await expect(brewList(page)).toContainText(
+    'Ground coffee 18 g, Amount of water 300 g',
+  );
 });
 
 test('deleting a brew asks first and removes it', async ({ page }) => {
@@ -233,7 +229,7 @@ test('deleting a brew asks first and removes it', async ({ page }) => {
   const confirm = page.getByRole('alertdialog', { name: /Delete brew\?/ });
   await confirm.getByRole('button', { name: 'No' }).click();
   await expect(confirm).toHaveCount(0);
-  await expect(page.getByText('In/Out (BR)')).toBeVisible();
+  await expect(brewCards(page)).toHaveCount(1);
 
   await brewAction(page, 'Delete');
   await confirm.getByRole('button', { name: 'Yes' }).click();
@@ -242,7 +238,7 @@ test('deleting a brew asks first and removes it', async ({ page }) => {
   await expect(
     page.getByText('No brews added yet').filter({ visible: true }),
   ).toHaveCount(1);
-  await expect(page.getByText('In/Out (BR)')).toHaveCount(0);
+  await expect(brewCards(page)).toHaveCount(0);
   // Once the action sheet and the confirmation have closed, the list must not
   // stay hidden from screen readers.
   await expect

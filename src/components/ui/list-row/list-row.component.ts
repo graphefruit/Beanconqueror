@@ -92,7 +92,7 @@ export interface SublineGroup {
         />
       }
     </button>
-    <div class="values" aria-hidden="true">
+    <div class="values" [attr.aria-hidden]="valuesHidden() || null">
       <ng-content select="[bqValues]" />
     </div>
     @if (expanded()) {
@@ -114,6 +114,11 @@ export class ListRowComponent {
   public readonly expanded = input(false);
   /** Choosing instead of opening: whether this entry is the one shown. */
   public readonly current = input<boolean | undefined>(undefined);
+  /**
+   * Whether the values are only shown, said by `said`. A card with a button
+   * among its values (the heart of a brew) hides the shown words itself.
+   */
+  public readonly valuesHidden = input(true);
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();

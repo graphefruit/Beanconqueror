@@ -8,6 +8,7 @@ import {
   showBeanSegment,
   startWithBeans,
 } from './support/beans';
+import { brewCardHead, brewCards } from './support/brew-list';
 import {
   headingOutline,
   headingsInButtons,
@@ -122,11 +123,10 @@ const SCREENS: {
 
 /**
  * The card components of the lists; a card in a bean group is level 3. The
- * redesigned cards (grinders, methods, waters) are one button each, without
+ * redesigned cards (brews, grinders, methods, waters) are one button each, without
  * heading.
  */
 const LIST_CARDS: Record<string, string> = {
-  '/home/brews': 'brew-information',
   '/home/beans': 'bean-information:not(bean-information bean-information)',
   '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
@@ -280,12 +280,15 @@ for (const language of ['en', 'de'] as const) {
       {
         name: 'brew details',
         route: '/home/brews',
-        open: (page, t) =>
-          details(
+        open: async (page, t) => {
+          // "…" is at the end of an opened card (V5 T1).
+          await brewCardHead(brewCards(page).first()).click();
+          await details(
             page,
-            startsWith(t('A11Y.BREW_OPTIONS_FOR', { date: '' })),
-            t('POPOVER_BREWS_OPTION_DETAIL'),
-          ),
+            startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
+            t('DETAIL'),
+          );
+        },
       },
       {
         name: 'sort beans',
@@ -294,20 +297,20 @@ for (const language of ['en', 'de'] as const) {
         sections: ['SORT_ORDER', 'SORT_AFTER', 'EXTEND_SORT_AFTER'],
       },
       {
-        name: 'sort brews',
+        name: 'sort and filter brews',
         route: '/home/brews',
-        open: (page, t) => addBy(page, t('A11Y.SORT_BREWS')),
+        open: (page, t) =>
+          addBy(
+            page,
+            t('LIST_FILTER_SAY', { order: t('BREW_LIST_ORDER_NEWEST') }),
+          ),
       },
       {
         name: 'filter beans',
         route: '/home/beans',
         open: (page, t) => addBy(page, t('A11Y.FILTER_BEANS')),
       },
-      {
-        name: 'filter brews',
-        route: '/home/brews',
-        open: (page, t) => addBy(page, t('A11Y.FILTER_BREWS')),
-      },
+
       {
         name: 'add preparation',
         route: '/home/profile/preparations',

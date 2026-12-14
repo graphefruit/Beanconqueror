@@ -40,6 +40,7 @@ import { VesselStore } from '../../stores/vessels/vessel.store';
 import { WaterActionRunner } from '../../stores/waters/water-action-runner';
 import { WaterStore } from '../../stores/waters/water.store';
 import { BeansPage } from '../beans/beans.page';
+import { BrewMenu } from '../brew/brew-menu';
 import { BrewPage } from '../brew/brew.page';
 import { MillPage } from '../mill/mill.page';
 import { PreparationMenu } from '../preparation/preparation-menu';
@@ -128,6 +129,7 @@ function providers() {
           count: { open: 0, archive: 0 },
         }),
         references: signal(brewReferences([], [], [])),
+        rows: signal([]),
       },
     },
     { provide: MillStore, useValue: { entries: signal([]) } },
@@ -167,6 +169,7 @@ function providers() {
       UIMillHelper,
       UIPreparationHelper,
       PreparationMenu,
+      BrewMenu,
       BeanSortFilterHelperService,
       IntentHandlerService,
       OnDeviceAIBeanImportService,

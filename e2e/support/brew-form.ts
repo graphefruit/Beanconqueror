@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { brewCards, openCardSheet } from './brew-list';
 import { mainNavItem, openTab } from './navigation';
 import { openFromProfile, settingsGroupPage } from './profile';
 
@@ -9,12 +10,7 @@ import { openFromProfile, settingsGroupPage } from './profile';
  * characterization tests survive a rebuild of the brew form.
  */
 
-/**
- * Fixed start time for tests that freeze the clock before `page.goto`: 9:00
- * in the time zone the tests run the browser in, whatever zone the machine
- * that runs them is in.
- */
-export const BREW_TEST_START = new Date('2026-03-01T09:00:00+01:00');
+export { BREW_TEST_START } from './test-start';
 
 /**
  * A text field of the brew form; one that suggests earlier values is a
@@ -62,12 +58,14 @@ export async function tapAddBrew(page: Page): Promise<void> {
 export async function openAddBrew(page: Page): Promise<void> {
   await tapAddBrew(page);
   // A trial click waits until the modal has finished sliding in.
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
+  await page
+    .getByRole('button', { name: 'Save', exact: true })
+    .click({ trial: true });
   await expect(brewField(page, 'Creation Date')).toBeVisible();
 }
 
 export async function saveBrew(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
@@ -141,16 +139,13 @@ export function brewList(page: Page): Locator {
   return page.locator('brew').getByRole('main');
 }
 
-/** Opens the action sheet of the n-th brew card in the current list. */
+/** Opens the sheet of the n-th brew card of the Brews tab and picks `action`. */
 export async function brewAction(
   page: Page,
   action: string,
   index = 0,
 ): Promise<void> {
-  await page
-    .getByRole('button', { name: /^More actions for the brew of / })
-    .nth(index)
-    .click();
+  await openCardSheet(brewCards(page).nth(index));
   await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
@@ -168,7 +163,7 @@ export async function addPreparationMethod(
   await page.getByRole('button', { name: type, exact: true }).click();
   // The brew tests start from the fields of the template.
   await page.getByRole('radio', { name: /^As template/ }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await showBrewsTab(page);
 }
