@@ -276,8 +276,9 @@ test('custom parameters of a method replace the global ones for that method only
   // The switches for all fields keep the end of their row, as every other
   // switch row: the rule of the field rows had moved them into the middle
   // and pushed the one of two lines over the edge.
+  // The bean age by brew date is a value of the tab "Card" only.
   const all = page.getByRole('group', { name: 'For all fields' });
-  await expect(all.getByRole('switch')).toHaveCount(3);
+  await expect(all.getByRole('switch')).toHaveCount(2);
   const listBox = await all.boundingBox();
   const listEnd = listBox!.x + listBox!.width;
   // eslint-disable-next-line playwright/no-raw-locators -- the track of a switch has no role
@@ -322,9 +323,10 @@ test('the template has the editor of a method and lets at most six values on the
       page.getByRole('tab', { name: tab, exact: true }),
     ).toBeVisible();
   }
-  // The template repeats with its fields: no switch for all to repeat.
+  // The template repeats with its fields: no switch for all to repeat; the
+  // bean age by brew date is a value of the tab "Card" only.
   const all = page.getByRole('group', { name: 'For all fields' });
-  await expect(all.getByRole('switch')).toHaveCount(2);
+  await expect(all.getByRole('switch')).toHaveCount(1);
 
   // The defaults have more than six values on the card: a value on the card
   // can go off, one off the card is locked with the reason.

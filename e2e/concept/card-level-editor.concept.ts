@@ -99,6 +99,8 @@ async function check(
   const { framePage, frame } = await openFrame(page, screen);
   const drawn = await measure(frame, IN_FRAME, conceptFile(`${name}-frame`));
   await framePage.close();
+  // A page in the background draws no frames, so clicks would wait for it.
+  await page.bringToFront();
   const body = `${JSON.stringify(compare(app, drawn), null, 2)}\n`;
   writeFileSync(conceptFile(`${name}-deviations.json`), body);
   await testInfo.attach(`deviations-${state}`, {
