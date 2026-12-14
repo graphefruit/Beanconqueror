@@ -1,10 +1,11 @@
 /**
- * The live view of a brew (V5 T5): when "Start" opens it as a full screen,
+ * The live view of a brew when "Start" opens it as a full screen,
  * which values its measure row shows and which device delivers each of them.
  */
 
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import type { BrewBarPhase } from '../../components/ui/brew-bar/brew-bar.component';
+import { numberText } from '../core/number-text';
 
 /** What is connected for the brew. */
 export interface LiveDevices {
@@ -146,6 +147,27 @@ export function liveSources(
     },
   ];
   return sources.filter((_source) => _source.names.length > 0);
+}
+
+/**
+ * A reading of the measure row as it stands there: weight, flow and pressure
+ * with one decimal, the temperature with at most one; a dash while
+ * there is none.
+ */
+export function liveReadingText(
+  _value: Exclude<LiveValue, 'dripTime'>,
+  _reading: unknown,
+  _language: string,
+): string {
+  const reading = typeof _reading === 'string' ? Number(_reading) : _reading;
+  if (typeof reading !== 'number' || !Number.isFinite(reading)) {
+    return '–';
+  }
+  return numberText(reading, _language, {
+    max: 1,
+    min: _value === 'temperature' ? 0 : 1,
+    grouping: false,
+  });
 }
 
 /** The coffee extraction time: the seconds since the first drip. */

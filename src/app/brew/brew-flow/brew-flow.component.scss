@@ -1,4 +1,4 @@
-// The live view (V5 T5): head, measure row, the graph takes the rest, the
+// The live view head, measure row, the graph takes the rest, the
 // bar "Brewing" stays one line.
 :host {
   // The button of a mark lies on its label, in the coordinates of the graph.
@@ -14,11 +14,23 @@
     background: var(--bq-surface-page);
     box-shadow: none;
   }
+
+  // On wide screens the measure row and the bar keep the gutter of the page,
+  // not the 2.5 % of the legacy pages (app.scss), so the weight lines up with
+  // the side button of the bar and the graph spans the screen.
+  ion-content {
+    --padding-start: 0;
+    --padding-end: 0;
+  }
+
+  ion-footer {
+    padding-inline: 0;
+  }
 }
 
 .measure {
   container-type: inline-size;
-  padding: var(--bq-space-2) var(--bq-gutter) 0;
+  padding: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
   color: var(--bq-text-primary);
 
   p,
@@ -40,9 +52,10 @@
   justify-content: space-between;
   gap: 0 var(--bq-space-3);
 
-  // With large text, weight and time stay on one line (V5 T5: graph >= 300 pt at 320 pt / 200 %).
+  // With large text, weight and time stay on one line, so the graph keeps
+  // its height at 320 pt and 200 % text.
   .big {
-    font-size: min(var(--bq-type-display), 12vw);
+    font-size: min(var(--bq-type-live), 12vw);
     font-weight: 700;
     line-height: var(--bq-leading-display);
   }
@@ -73,25 +86,30 @@
 // Line 2: up to four values in cells of the same width, the name above.
 .side {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
-  gap: var(--bq-space-1) var(--bq-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, auto));
+  gap: var(--bq-space-1) var(--bq-space-2);
   margin-top: var(--bq-space-2);
   list-style: none;
 
+  // 17/600 on one line, the name 12. A column is as wide as its name, so all
+  // values stand on one line; a value adds no width, so a column does not move
+  // while its value grows by a digit.
   .value {
     display: block;
-    font-size: var(--bq-type-subhead);
+    width: 0;
+    min-width: 100%;
+    font-size: var(--bq-type-live-value);
     font-weight: 600;
+    white-space: nowrap;
   }
 
   .label {
     display: block;
     color: var(--bq-text-secondary);
-    font-size: var(--bq-type-caption);
+    font-size: var(--bq-type-micro);
     line-height: var(--bq-leading-caption);
-    hyphens: auto;
+    white-space: nowrap;
   }
-
 }
 
 // The pressure of a pressure sensor, first or below, is set to zero by a tap.

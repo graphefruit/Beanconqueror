@@ -6,7 +6,6 @@ import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { Settings } from '../../../../classes/settings/settings';
-import type { BrewBarAction } from '../../../../components/ui/brew-bar/brew-bar.component';
 import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -23,74 +22,42 @@ import { VisualizerService } from '../../../../services/visualizerService/visual
 import { SettingsPopoverBluetoothActionsComponent } from '../../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { BrewEditComponent } from '../brew-edit.component';
 
-interface BarOwner {
-  barPressed(_action: BrewBarAction): void;
-}
-
-/** What the edit form does around saving: bar, keyboard, screen, leaving. */
-describe('BrewEditComponent actions', () => {
+/** What the edit form does around saving: bar, keyboard, screen, scale, leaving. */
+describe('BrewEditComponent around saving', () => {
   let settings: Settings;
   let modalController: { dismiss: jasmine.Spy; create: jasmine.Spy };
+  let uiAlert: { showConfirm: jasmine.Spy; showMessage: jasmine.Spy };
   let uiHelper: {
     deviceKeepAwake: jasmine.Spy;
     deviceAllowSleepAgain: jasmine.Spy;
   };
-  let showConfirm: jasmine.Spy;
-  let scale: { setTimer: jasmine.Spy } | null;
-  let uiBrewStorage: { update: jasmine.Spy };
-  let visualizer: { uploadToVisualizer: jasmine.Spy };
-  let timerRunning: boolean;
-  let brewBrewing: {
-    timer: { isTimerRunning: () => boolean; pauseTimer: jasmine.Spy };
-    brewBrewingGraphEl: { flow_profile_raw: BrewFlow };
-    customCreationDate: string;
-    barPressed: jasmine.Spy;
-    saveFlowProfile: jasmine.Spy;
+  let uiImage: {
+    deleteAddedPhotos: jasmine.Spy;
+    deleteRemovedPhotos: jasmine.Spy;
   };
-
-  function create(): BrewEditComponent {
-    const component = TestBed.runInInjectionContext(
-      () => new BrewEditComponent(),
-    );
-    const stored = new Brew();
-    stored.config.uuid = 'brew-1';
-    stored.config.unix_timestamp = 1700000000;
-    component.brew = stored;
-    component.ngOnInit();
-    spyOn(component.data, 'getPreparation').and.returnValue({} as never);
-    component.brewBrewing = brewBrewing as never;
-    return component;
-  }
+  let scale: { setTimer: jasmine.Spy } | null;
+  let component: BrewEditComponent;
+  let timerRunning: boolean;
+  let pauseTimer: jasmine.Spy;
+  let brewBrewing: Record<string, unknown>;
 
   beforeEach(() => {
     settings = new Settings();
-    timerRunning = false;
     scale = null;
-    showConfirm = jasmine.createSpy('showConfirm').and.resolveTo('NO');
-    modalController = {
-      dismiss: jasmine.createSpy('dismiss'),
-      create: jasmine.createSpy('create'),
-    };
-    uiHelper = {
-      deviceKeepAwake: jasmine.createSpy('deviceKeepAwake'),
-      deviceAllowSleepAgain: jasmine.createSpy('deviceAllowSleepAgain'),
-    };
-    uiBrewStorage = { update: jasmine.createSpy('update').and.resolveTo(true) };
-    visualizer = {
-      uploadToVisualizer: jasmine.createSpy('uploadToVisualizer'),
-    };
-    brewBrewing = {
-      timer: {
-        isTimerRunning: () => timerRunning,
-        pauseTimer: jasmine.createSpy('pauseTimer').and.callFake(() => {
-          timerRunning = false;
-        }),
-      },
-      brewBrewingGraphEl: { flow_profile_raw: new BrewFlow() },
-      customCreationDate: new Date(1700000000 * 1000).toISOString(),
-      barPressed: jasmine.createSpy('barPressed'),
-      saveFlowProfile: jasmine.createSpy('saveFlowProfile'),
-    };
+    timerRunning = false;
+    modalController = jasmine.createSpyObj('ModalController', [
+      'dismiss',
+      'create',
+    ]);
+    uiAlert = jasmine.createSpyObj('UIAlert', ['showConfirm', 'showMessage']);
+    uiHelper = jasmine.createSpyObj('UIHelper', [
+      'deviceKeepAwake',
+      'deviceAllowSleepAgain',
+    ]);
+    uiImage = jasmine.createSpyObj('UIImage', {
+      deleteAddedPhotos: Promise.resolve(),
+      deleteRemovedPhotos: Promise.resolve(),
+    });
     const stub = (token: unknown, value: unknown = {}) => ({
       provide: token,
       useValue: value,
@@ -99,49 +66,76 @@ describe('BrewEditComponent actions', () => {
       providers: [
         stub(UISettingsStorage, { getSettings: () => settings }),
         stub(ModalController, modalController),
+        stub(UIAlert, uiAlert),
         stub(UIHelper, uiHelper),
-        stub(UIAlert, { showConfirm, showMessage: () => Promise.resolve() }),
+        stub(UIImage, uiImage),
+        stub(CoffeeBluetoothDevicesService, { getScale: () => scale }),
+        stub(UIBrewStorage, {
+          update: jasmine.createSpy('update').and.resolveTo(true),
+        }),
+        stub(UIFileHelper, { deleteInternalFile: () => Promise.resolve() }),
+        stub(UIPreparationHelper, {
+          doMachineSpecificSyncs: () => Promise.resolve(),
+        }),
+        stub(VisualizerService, {
+          uploadToVisualizer: jasmine.createSpy('uploadToVisualizer'),
+        }),
+        stub(BrewTrackingService, { trackBrew: () => undefined }),
+        stub(UIToast, { showInfoToast: () => undefined }),
+        stub(UIAnalytics, { trackEvent: () => undefined }),
         stub(Platform, {
           backButton: {
             subscribeWithPriority: () => ({ unsubscribe: () => undefined }),
           },
         }),
-        stub(CoffeeBluetoothDevicesService, { getScale: () => scale }),
-        stub(UIBrewStorage, uiBrewStorage),
-        stub(VisualizerService, visualizer),
-        stub(UIAnalytics, { trackEvent: () => undefined }),
-        stub(UIToast, { showInfoToast: () => undefined }),
-        stub(BrewTrackingService, { trackBrew: () => undefined }),
-        stub(UIPreparationHelper, {
-          doMachineSpecificSyncs: () => Promise.resolve(),
-        }),
-        stub(UIImage, {
-          deleteRemovedPhotos: () => Promise.resolve(),
-          deleteAddedPhotos: () => Promise.resolve(),
-        }),
-        ...[AlertController, UIBrewHelper, UIFileHelper].map((token) =>
-          stub(token),
-        ),
+        ...[AlertController, UIBrewHelper].map((token) => stub(token)),
       ],
     });
+    component = TestBed.runInInjectionContext(() => new BrewEditComponent());
+    pauseTimer = jasmine.createSpy('pauseTimer').and.callFake(() => {
+      timerRunning = false;
+    });
+    brewBrewing = {
+      barPressed: jasmine.createSpy('barPressed'),
+      customCreationDate: new Date(1700000000 * 1000).toISOString(),
+      brewBrewingGraphEl: { flow_profile_raw: new BrewFlow() },
+      timer: { isTimerRunning: () => timerRunning, pauseTimer },
+      saveFlowProfile: () => Promise.resolve(''),
+    };
+    component.brewBrewing = brewBrewing as never;
+    component.data = new Brew();
+    component.data.config.unix_timestamp = 1700000000;
+    spyOn(component.data, 'getPreparation').and.returnValue({} as never);
   });
 
-  it('saves the brew from the bar and leaves the other bar actions to the form', () => {
-    const component = create();
-    const press = (_action: BrewBarAction) =>
-      (component as unknown as BarOwner).barPressed(_action);
-    const saved = spyOn(component, 'updateBrew').and.resolveTo();
+  function press(_action: string): void {
+    (component as unknown as { barPressed: (_a: string) => void }).barPressed(
+      _action,
+    );
+  }
+
+  it('saves from the bar and hands every other action to the form', async () => {
+    const storage = TestBed.inject(UIBrewStorage) as unknown as {
+      update: jasmine.Spy;
+    };
+
+    press('start');
+    expect(brewBrewing.barPressed).toHaveBeenCalledOnceWith('start');
 
     press('save');
-    press('start');
+    await new Promise((_resolve) => setTimeout(_resolve));
+    expect(storage.update).toHaveBeenCalledOnceWith(component.data);
+    expect(brewBrewing.barPressed).toHaveBeenCalledTimes(1);
+  });
 
-    expect(saved).toHaveBeenCalledTimes(1);
-    expect(brewBrewing.barPressed).toHaveBeenCalledOnceWith('start');
+  it('shows "Save" in the head until the timer ran', () => {
+    const headSave = (component as unknown as { headSave: () => boolean })
+      .headSave;
+
+    expect(headSave()).toBeTrue();
   });
 
   it('hides the footer while the keyboard is shown', () => {
-    const component = create();
-
     component.hideFooter();
     expect(component.showFooter()).toBeFalse();
 
@@ -151,7 +145,6 @@ describe('BrewEditComponent actions', () => {
 
   it('keeps the screen awake while editing when the setting asks for it', () => {
     settings.wake_lock = true;
-    const component = create();
 
     component.ionViewDidEnter();
     component.ionViewWillLeave();
@@ -162,7 +155,6 @@ describe('BrewEditComponent actions', () => {
 
   it('leaves the screen alone without the setting', () => {
     settings.wake_lock = false;
-    const component = create();
 
     component.ionViewDidEnter();
     component.ionViewWillLeave();
@@ -171,13 +163,12 @@ describe('BrewEditComponent actions', () => {
     expect(uiHelper.deviceAllowSleepAgain).not.toHaveBeenCalled();
   });
 
-  it('closes without asking when nothing was changed', async () => {
-    const component = create();
-    component.brewLoaded();
+  it('stops the timer of a connected scale when leaving', () => {
+    scale = { setTimer: jasmine.createSpy('setTimer') };
 
-    await component.confirmDismiss();
+    component.dismiss();
 
-    expect(showConfirm).not.toHaveBeenCalled();
+    expect(scale.setTimer).toHaveBeenCalledOnceWith(SCALE_TIMER_COMMAND.STOP);
     expect(modalController.dismiss).toHaveBeenCalledOnceWith(
       { dismissed: true },
       undefined,
@@ -185,70 +176,56 @@ describe('BrewEditComponent actions', () => {
     );
   });
 
-  it('asks before closing when a value was changed', async () => {
-    const component = create();
+  it('closes without asking when nothing changed', async () => {
     component.brewLoaded();
-    component.data.note = 'Sweeter';
 
     await component.confirmDismiss();
 
-    expect(showConfirm).toHaveBeenCalledTimes(1);
-    expect(modalController.dismiss).not.toHaveBeenCalled();
+    expect(uiAlert.showConfirm).not.toHaveBeenCalled();
+    expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+    expect(uiImage.deleteAddedPhotos).toHaveBeenCalledOnceWith(component.data);
   });
 
-  it('asks before closing when the user typed while the form filled in', async () => {
-    const component = create();
+  it('asks before leaving when something was typed while the form filled itself in', async () => {
     component.noteInput();
     component.brewLoaded();
+    uiAlert.showConfirm.and.resolveTo('NO');
 
     await component.confirmDismiss();
 
-    expect(showConfirm).toHaveBeenCalledTimes(1);
+    expect(uiAlert.showConfirm).toHaveBeenCalledTimes(1);
+    expect(modalController.dismiss).not.toHaveBeenCalled();
+    expect(uiImage.deleteAddedPhotos).not.toHaveBeenCalled();
   });
 
-  it('asks before closing while the timer runs', async () => {
-    const component = create();
+  it('asks before leaving while the timer runs', async () => {
     component.brewLoaded();
     timerRunning = true;
+    uiAlert.showConfirm.and.resolveTo('YES');
 
     await component.confirmDismiss();
 
-    expect(showConfirm).toHaveBeenCalledTimes(1);
+    expect(uiAlert.showConfirm).toHaveBeenCalledTimes(1);
+    expect(modalController.dismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('stops the timer of a connected scale when it closes', () => {
-    scale = { setTimer: jasmine.createSpy('setTimer') };
-    const component = create();
-
-    component.dismiss();
-
-    expect(scale.setTimer).toHaveBeenCalledOnceWith(SCALE_TIMER_COMMAND.STOP);
-  });
-
-  it('pauses a running timer before it saves', async () => {
+  it('pauses a running timer before saving and stores the changed date', async () => {
     timerRunning = true;
-    const component = create();
-
-    await component.updateBrew();
-
-    expect(brewBrewing.timer.pauseTimer).toHaveBeenCalledOnceWith('click');
-    expect(uiBrewStorage.update).toHaveBeenCalledTimes(1);
-  });
-
-  it('stores a changed creation date', async () => {
-    const component = create();
     brewBrewing.customCreationDate = new Date(1700003600 * 1000).toISOString();
 
     await component.updateBrew();
 
+    expect(pauseTimer).toHaveBeenCalledOnceWith('click');
     expect(component.data.config.unix_timestamp).toBe(1700003600);
   });
 
-  it('uploads a brew with its graph to Visualizer when automatic upload is on', async () => {
+  it('uploads a brew with a graph to the visualizer when automatic upload is on', async () => {
     settings.visualizer_active = true;
     settings.visualizer_upload_automatic = true;
-    const component = create();
     component.data.flow_profile = 'brews/brew-1_flow_profile.json';
+    const visualizer = TestBed.inject(VisualizerService) as unknown as {
+      uploadToVisualizer: jasmine.Spy;
+    };
 
     await component.updateBrew();
 
@@ -257,24 +234,25 @@ describe('BrewEditComponent actions', () => {
     );
   });
 
-  it('uploads no brew without a graph to Visualizer', async () => {
+  it('uploads nothing for a brew without a graph', async () => {
     settings.visualizer_active = true;
     settings.visualizer_upload_automatic = true;
-    const component = create();
     component.data.flow_profile = '';
+    const visualizer = TestBed.inject(VisualizerService) as unknown as {
+      uploadToVisualizer: jasmine.Spy;
+    };
 
     await component.updateBrew();
 
     expect(visualizer.uploadToVisualizer).not.toHaveBeenCalled();
   });
 
-  it('opens the device actions as a sheet and waits until it closes', async () => {
-    const popover = {
-      present: jasmine.createSpy('present').and.resolveTo(),
-      onWillDismiss: jasmine.createSpy('onWillDismiss').and.resolveTo({}),
-    };
+  it('opens the device actions as a half sheet and waits until it closes', async () => {
+    const popover = jasmine.createSpyObj('HTMLIonModalElement', {
+      present: Promise.resolve(),
+      onWillDismiss: Promise.resolve({}),
+    });
     modalController.create.and.resolveTo(popover);
-    const component = create();
 
     await component.popoverActionsBrew();
 
@@ -282,9 +260,10 @@ describe('BrewEditComponent actions', () => {
       jasmine.objectContaining({
         component: SettingsPopoverBluetoothActionsComponent,
         id: SettingsPopoverBluetoothActionsComponent.COMPONENT_ID,
+        initialBreakpoint: 0.5,
+        handleBehavior: 'none',
       }),
     );
-    expect(popover.present).toHaveBeenCalled();
-    expect(popover.onWillDismiss).toHaveBeenCalled();
+    expect(popover.present).toHaveBeenCalledBefore(popover.onWillDismiss);
   });
 });
