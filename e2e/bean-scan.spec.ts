@@ -154,7 +154,10 @@ test.describe('without NFC and camera', () => {
     await startWithSkippedFirstRun(page);
 
     await openScan(page, 'Scan pack, camera');
-    await expect(page.getByText('Camera not allowed.')).toBeVisible();
+    // The live region speaks the same text, so the visible line is looked up by its role.
+    await expect(
+      page.getByRole('paragraph').filter({ hasText: 'Camera not allowed.' }),
+    ).toBeVisible();
     // Screen readers hear which part the settings are for.
     await expect(
       page.getByRole('button', { name: 'Open settings, camera', exact: true }),

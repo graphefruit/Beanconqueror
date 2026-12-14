@@ -70,3 +70,46 @@ ion-searchbar {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+// The terms searched last: rows of 44 below the search, the clock 20 before
+// each term; "Clear history" last in coral.
+.recent {
+  display: flex;
+  flex-direction: column;
+  padding: var(--bq-space-1) var(--bq-gutter) 0;
+}
+
+.term,
+.clear {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  min-height: var(--bq-touch-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+
+  ion-icon {
+    flex: none;
+    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+    color: var(--bq-text-secondary);
+  }
+}
+
+.clear {
+  align-self: flex-start;
+  color: var(--bq-text-accent);
+  font-weight: 600;
+}

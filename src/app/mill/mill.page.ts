@@ -37,6 +37,7 @@ import { withoutMerged } from '../../stores/mills/merge-rules';
 import { MillActionRunner } from '../../stores/mills/mill-action-runner';
 import { millLists } from '../../stores/mills/mill-rules';
 import { MillStore } from '../../stores/mills/mill.store';
+import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   EquipmentKind,
@@ -106,6 +107,8 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
     usage: inject(BrewUsageStore).byMill,
   };
   protected readonly paneForm = viewChild(MillFormComponent);
+  /** The terms searched last, on this device only. */
+  public readonly recent = new RecentSearches('mill');
   /** No grinder at all, not only none found or archived. */
   protected readonly noneAtAll = computed(
     () => !this.searching() && this.segment() === 'open',
