@@ -87,7 +87,6 @@
   "src/services/aiBeanImport/cloud-ai-bean-import.service.ts",
   "src/services/aiBeanImport/field-extraction.service.ts",
   "src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts",
-  "src/services/preImportBackup/pre-import-backup-files.ts",
   "src/services/serverCommunication/server-communication.service.ts",
   "src/services/uiAlert.ts",
   "src/services/uiBaristamodeBrewStorage.ts",
