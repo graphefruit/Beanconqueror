@@ -308,7 +308,7 @@ describe('VesselFormComponent', () => {
     await second;
     fixture.detectChanges();
 
-    expect(commands.add).toHaveBeenCalledTimes(1);
+    expect(commands.add.calls.count()).toBe(1);
     expect(button().disabled).toBeTrue();
 
     added('new');

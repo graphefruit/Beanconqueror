@@ -131,8 +131,13 @@ export interface SanremoTestBed {
   };
   readonly detected: ReturnType<typeof signal<boolean>>;
   readonly upload: jasmine.Spy;
-  readonly showMessage: jasmine.Spy;
 }
+
+/** Says nothing; a spec spies on it to see what would be said. */
+const ALERT: Provider = {
+  provide: UIAlert,
+  useValue: { showMessage: () => Promise.resolve() },
+};
 
 /** The screens with fakes for storage, machine, navigation and sheets; texts in English. */
 export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
@@ -150,7 +155,6 @@ export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
   };
   const detected = signal(true);
   const upload = jasmine.createSpy('upload').and.resolveTo();
-  const showMessage = jasmine.createSpy('showMessage').and.resolveTo();
   TestBed.configureTestingModule({
     providers: [
       provideTranslateService(),
@@ -158,7 +162,7 @@ export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
       { provide: ModalController, useValue: modals },
       { provide: NavController, useValue: nav },
       { provide: UIToast, useValue: toast },
-      { provide: UIAlert, useValue: { showMessage } },
+      ALERT,
       { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
       { provide: Announcer, useValue: { announce: () => undefined } },
       {
@@ -194,16 +198,7 @@ export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
   const translate = TestBed.inject(TranslateService);
   translate.setTranslation('en', en);
   translate.use('en');
-  return {
-    modals,
-    store,
-    commands,
-    nav,
-    toast,
-    detected,
-    upload,
-    showMessage,
-  };
+  return { modals, store, commands, nav, toast, detected, upload };
 }
 
 /** The text of the element with its white space folded. */

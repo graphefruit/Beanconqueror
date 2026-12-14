@@ -34,7 +34,7 @@ function method(customParams: Record<string, unknown>): IPreparation {
   preparation.connectedPreparationDevice.url = 'http://10.0.0.2';
   preparation.connectedPreparationDevice.customParams = customParams;
   storedDevice = copy(preparation.connectedPreparationDevice);
-  return copy(preparation) as IPreparation;
+  return copy<IPreparation>(preparation);
 }
 
 describe('MachineWrites and MachineStops', () => {
