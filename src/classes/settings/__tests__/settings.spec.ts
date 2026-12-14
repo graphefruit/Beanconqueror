@@ -26,6 +26,24 @@ describe('Settings', () => {
     expect(hydratedSettings.cloud_ai_prompt_appendix).toBe('');
   });
 
+  it('keeps the views of the brew and bean card of a backup, and stores none it was not given', () => {
+    const stored = {
+      ...JSON.parse(JSON.stringify(new Settings())),
+      card_view: { compact: ['rating'], order: ['tds'] },
+      bean_card_view: { detailed: ['cost'] },
+    } as Settings;
+    const settings = new Settings();
+
+    settings.initializeByObject(stored);
+
+    const saved = JSON.parse(JSON.stringify(settings));
+    expect(saved.card_view).toEqual({ compact: ['rating'], order: ['tds'] });
+    expect(saved.bean_card_view).toEqual({ detailed: ['cost'] });
+    expect(
+      Object.keys(JSON.parse(JSON.stringify(new Settings()))),
+    ).not.toContain('card_view');
+  });
+
   it('loads stored settings that still hold the removed safety question switch', () => {
     const stored = {
       ...JSON.parse(JSON.stringify(new Settings())),

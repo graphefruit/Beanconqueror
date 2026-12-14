@@ -2,7 +2,16 @@ import { BeanListViewParameter } from '../../../classes/parameter/beanListViewPa
 import { BeanManageParameter } from '../../../classes/parameter/beanManageParameter';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
+  cardGroups,
+  cardLevelSections,
+  moveCardValue,
+  setCardLevel,
+} from '../../core/card-level-rules';
+import {
   BEAN_CARD_KEYS,
+  beanCardPatch,
+  beanCardSource,
+  beanFieldInForm,
   beanFieldPatch,
   beanFieldRows,
   beanFieldsCount,
@@ -237,6 +246,81 @@ describe('bean field rows', () => {
       expect(
         beanFieldPatch('bean_manage_parameters', 'region', false, set([])),
       ).toEqual({ bean_manage_parameters: { region: false } });
+    });
+  });
+
+  describe('views of the card', () => {
+    const settings = () => ({
+      bean_visible_list_view_parameters: set([
+        'roaster',
+        'roastingDate',
+        'cost',
+      ]),
+      bean_manage_parameters: set(['aromatics', 'region']),
+    });
+
+    it('know the fields of the form, the variety only with it', () => {
+      const form = set(['cost', 'region']);
+      expect(beanFieldInForm(form, 'name')).toBeTrue();
+      expect(beanFieldInForm(form, 'cost')).toBeTrue();
+      expect(beanFieldInForm(form, 'url')).toBeFalse();
+      expect(beanFieldInForm(form, 'region')).toBeFalse();
+      expect(
+        beanFieldInForm(set(['bean_information', 'region']), 'region'),
+      ).toBeTrue();
+    });
+
+    it('put the age into compact and what the form records into detailed, as delivered', () => {
+      const groups = cardGroups(beanCardSource(settings()));
+      expect(groups.get('roastingDate')).toBe('compact');
+      expect(groups.get('roaster')).toBe('standard');
+      expect(groups.get('cost')).toBe('standard');
+      // Always in the form.
+      expect(groups.get('weight')).toBe('detailed');
+      expect(groups.get('aromatics')).toBe('detailed');
+      // Out of the form, and the variety is not in it.
+      expect(groups.get('url')).toBe('none');
+      expect(groups.get('region')).toBe('none');
+    });
+
+    it('list the values with a fixed place first, marked so', () => {
+      const [compact, standard] = cardLevelSections(beanCardSource(settings()));
+      expect(compact.rows).toEqual([
+        { key: 'roastingDate', inForm: true, placed: true },
+      ]);
+      expect(standard.rows).toEqual([
+        { key: 'roaster', inForm: true, placed: true },
+        { key: 'cost', inForm: true, placed: false },
+      ]);
+      expect(standard.count).toBe(3);
+    });
+
+    it('store a change as settings, the variety on the card with its values', () => {
+      const source = beanCardSource(settings());
+      const visible = settings().bean_visible_list_view_parameters;
+      expect(
+        beanCardPatch(setCardLevel(source, 'region', 'standard'), visible),
+      ).toEqual({
+        bean_visible_list_view_parameters: {
+          region: true,
+          bean_information: true,
+        },
+      });
+      expect(
+        beanCardPatch(
+          setCardLevel(source, 'roastingDate', 'standard'),
+          visible,
+        ),
+      ).toEqual({ bean_card_view: { compact: [] } });
+      expect(
+        beanCardPatch(
+          moveCardValue(source, 'roaster', 1) ?? {
+            standard: {},
+            view: {},
+          },
+          visible,
+        ),
+      ).toEqual({});
     });
   });
 });

@@ -1,0 +1,338 @@
+import { ICardView } from '../../../interfaces/parameter/iCardView';
+import {
+  cardGroups,
+  cardLevelAllowed,
+  cardLevelDown,
+  cardLevelKeys,
+  cardLevelOf,
+  cardLevelSections,
+  CardLevelSource,
+  cardOrder,
+  moveCardValue,
+  setCardLevel,
+} from '../card-level-rules';
+
+type Key = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j';
+const KEYS: readonly Key[] = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+
+/** A card with `standard` switched on and `view` beside it. */
+function source(
+  standard: readonly Key[],
+  view?: ICardView<Key>,
+  more: Partial<CardLevelSource<Key>> = {},
+): CardLevelSource<Key> {
+  return {
+    keys: KEYS,
+    placed: [],
+    standard: (key) => standard.includes(key),
+    view,
+    compactDefault: 'a',
+    detailedDefault: () => true,
+    inForm: () => true,
+    ...more,
+  };
+}
+
+const all = () => true;
+const groupsOf = (card: CardLevelSource<Key>) =>
+  Object.fromEntries(cardGroups(card));
+
+describe('card level rules', () => {
+  describe('as delivered', () => {
+    it('takes the card switches as standard, compact the default value among them, detailed all others', () => {
+      expect(groupsOf(source(['a', 'b']))).toEqual({
+        a: 'compact',
+        b: 'standard',
+        c: 'detailed',
+        d: 'detailed',
+        e: 'detailed',
+        f: 'detailed',
+        g: 'detailed',
+        h: 'detailed',
+        i: 'detailed',
+        j: 'detailed',
+      });
+    });
+
+    it('leaves compact empty while its default value is not in standard', () => {
+      expect(cardLevelKeys(source(['b', 'c']), 'compact', all)).toEqual({
+        short: [],
+        more: ['b', 'c'],
+      });
+    });
+
+    it('leaves out of detailed what its default does not show', () => {
+      const card = source(['a'], undefined, {
+        detailedDefault: (key) => key === 'c',
+      });
+      expect(groupsOf(card)).toEqual(
+        jasmine.objectContaining({ b: 'none', c: 'detailed' }),
+      );
+    });
+  });
+
+  describe('stored views', () => {
+    it('takes stored compact and detailed values, unknown values left out', () => {
+      const card = source(['a', 'b', 'c'], {
+        compact: ['c', 'x' as Key],
+        detailed: ['d'],
+      });
+      expect(groupsOf(card)).toEqual(
+        jasmine.objectContaining({
+          a: 'standard',
+          b: 'standard',
+          c: 'compact',
+          d: 'detailed',
+          e: 'none',
+        }),
+      );
+    });
+
+    it('lets the card switch win where an older version changed it', () => {
+      // Switched off elsewhere, a compact value is no longer on the card;
+      // switched on, a detailed one is standard.
+      const card = source(['b', 'd'], { compact: ['a'], detailed: ['b', 'c'] });
+      expect(groupsOf(card)).toEqual(
+        jasmine.objectContaining({
+          a: 'none',
+          b: 'standard',
+          c: 'detailed',
+          d: 'standard',
+        }),
+      );
+    });
+
+    it('reads damaged stored views as delivered', () => {
+      const card = source(['a'], {
+        compact: 'a' as unknown as Key[],
+        detailed: null,
+        order: 5 as unknown as Key[],
+      });
+      expect(groupsOf(card)).toEqual(groupsOf(source(['a'])));
+      expect(cardOrder(card)).toEqual([...KEYS]);
+    });
+  });
+
+  describe('order', () => {
+    it('keeps the order as delivered without an own one', () => {
+      expect(cardOrder(source([]))).toEqual([...KEYS]);
+    });
+
+    it('puts fixed places first, then the own order, then values it does not name', () => {
+      const card = source(
+        [],
+        { order: ['e', 'a', 'd', 'e', 'z' as Key] },
+        {
+          placed: ['a', 'b'],
+        },
+      );
+      expect(cardOrder(card)).toEqual([
+        'a',
+        'b',
+        'e',
+        'd',
+        'c',
+        'f',
+        'g',
+        'h',
+        'i',
+        'j',
+      ]);
+    });
+  });
+
+  describe('values of a card', () => {
+    const card = source(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], {
+      compact: ['a', 'b', 'c'],
+      detailed: ['i', 'j'],
+    });
+
+    it('shows two values in compact, open the rest of compact and then standard', () => {
+      expect(cardLevelKeys(card, 'compact', all)).toEqual({
+        short: ['a', 'b'],
+        more: ['c', 'd', 'e', 'f'],
+      });
+    });
+
+    it('shows six in standard, open those over six and then detailed, four together', () => {
+      expect(cardLevelKeys(card, 'standard', all)).toEqual({
+        short: ['a', 'b', 'c', 'd', 'e', 'f'],
+        more: ['g', 'h', 'i', 'j'],
+      });
+    });
+
+    it('shows all in detailed and nothing more open', () => {
+      expect(cardLevelKeys(card, 'detailed', all)).toEqual({
+        short: [...KEYS],
+        more: [],
+      });
+    });
+
+    it('moves the next value up for one that is not shown', () => {
+      const shown = (key: Key) => key !== 'a';
+      expect(cardLevelKeys(card, 'compact', shown).short).toEqual(['b', 'c']);
+    });
+  });
+
+  describe('editor', () => {
+    it('lists each value in its group, counting the smaller views with it', () => {
+      const card = source(
+        ['a', 'b', 'c'],
+        { detailed: ['d'] },
+        {
+          inForm: (key) => key !== 'c',
+          placed: ['b'],
+        },
+      );
+      const sections = cardLevelSections(card);
+      expect(sections.map((section) => section.group)).toEqual([
+        'compact',
+        'standard',
+        'detailed',
+        'none',
+      ]);
+      expect(sections[1]).toEqual({
+        group: 'standard',
+        rows: [
+          { key: 'b', inForm: true, placed: true },
+          { key: 'c', inForm: false, placed: false },
+        ],
+        // a and b: c is out of the form.
+        count: 2,
+        max: 6,
+        full: false,
+      });
+      expect(sections.map((section) => section.count)).toEqual([1, 2, 3, 6]);
+      expect(sections[3].max).toBeUndefined();
+    });
+
+    it('marks a view full at its limit and also above it, from before the limit', () => {
+      const full = cardLevelSections(
+        source(['a', 'b', 'c', 'd', 'e', 'f', 'g'], { compact: ['a', 'b'] }),
+      );
+      expect(full.map((section) => section.full)).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+      expect(full[1].count).toBe(7);
+    });
+
+    it('lets a value into a smaller view only while each view it joins has room', () => {
+      const card = source(['a', 'b', 'c', 'd', 'e', 'f'], { compact: ['a'] });
+      expect(cardLevelAllowed(card, 'g', 'standard')).toBeFalse();
+      expect(cardLevelAllowed(card, 'g', 'compact')).toBeFalse();
+      // Already counted in standard, it may go to compact.
+      expect(cardLevelAllowed(card, 'b', 'compact')).toBeTrue();
+      expect(cardLevelAllowed(card, 'b', 'none')).toBeTrue();
+      expect(cardLevelAllowed(card, 'g', 'detailed')).toBeTrue();
+    });
+  });
+
+  describe('changes', () => {
+    it('writes only the card switch where the views as delivered still fit', () => {
+      expect(setCardLevel(source(['a']), 'b', 'standard')).toEqual({
+        standard: { b: true },
+        view: {},
+      });
+    });
+
+    it('writes compact when a value goes into it, in the order of the card', () => {
+      expect(setCardLevel(source(['a', 'c']), 'c', 'compact')).toEqual({
+        standard: {},
+        view: { compact: ['a', 'c'] },
+      });
+      expect(setCardLevel(source([]), 'b', 'compact')).toEqual({
+        standard: { b: true },
+        view: { compact: ['b'] },
+      });
+    });
+
+    it('writes an empty compact when its default value leaves it', () => {
+      expect(setCardLevel(source(['a']), 'a', 'standard')).toEqual({
+        standard: {},
+        view: { compact: [] },
+      });
+    });
+
+    it('writes detailed when a value leaves the card, so it does not fall back into detailed', () => {
+      expect(setCardLevel(source(['a', 'b']), 'b', 'none')).toEqual({
+        standard: { b: false },
+        view: { detailed: ['c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'] },
+      });
+      expect(setCardLevel(source(['a']), 'c', 'none')?.view).toEqual({
+        detailed: ['b', 'd', 'e', 'f', 'g', 'h', 'i', 'j'],
+      });
+    });
+
+    it('takes the switch off when a value goes from standard to detailed', () => {
+      expect(setCardLevel(source(['a', 'b']), 'b', 'detailed')).toEqual({
+        standard: { b: false },
+        view: {},
+      });
+    });
+
+    it('changes nothing for the group a value is in or a full view', () => {
+      expect(setCardLevel(source(['a']), 'a', 'compact')).toBeUndefined();
+      const full = source(['a', 'b', 'c', 'd', 'e', 'f']);
+      expect(setCardLevel(full, 'g', 'standard')).toBeUndefined();
+    });
+
+    it('moves all shown values of a group one group down', () => {
+      const card = source(['a', 'b', 'c'], { compact: ['a', 'b'] });
+      expect(cardLevelDown(card, 'compact')).toEqual({
+        standard: {},
+        view: { compact: [] },
+      });
+      expect(cardLevelDown(card, 'standard')).toEqual({
+        standard: { c: false },
+        view: {},
+      });
+      expect(
+        cardLevelDown(source([], { detailed: ['d', 'e'] }), 'detailed'),
+      ).toEqual({ standard: {}, view: { detailed: [] } });
+    });
+
+    it('leaves a value out of the form in its group when all move down', () => {
+      const card = source(['a', 'b', 'c'], undefined, {
+        inForm: (key) => key !== 'c',
+      });
+      expect(cardLevelDown(card, 'standard')).toEqual({
+        standard: { b: false },
+        view: {},
+      });
+      expect(
+        cardLevelDown(source([], { detailed: [] }), 'detailed'),
+      ).toBeUndefined();
+    });
+
+    it('moves a value among those of its group and keeps the others in place', () => {
+      const card = source(['b', 'e'], { detailed: ['c', 'd'] });
+      expect(moveCardValue(card, 'e', -1)).toEqual({
+        standard: {},
+        view: { order: ['a', 'e', 'c', 'd', 'b', 'f', 'g', 'h', 'i', 'j'] },
+      });
+      expect(moveCardValue(card, 'c', 1)?.view.order?.slice(0, 4)).toEqual([
+        'a',
+        'b',
+        'd',
+        'c',
+      ]);
+    });
+
+    it('does not move a value at the end of its group or with a fixed place', () => {
+      const card = source(['b', 'e'], undefined, { placed: ['a'] });
+      expect(moveCardValue(card, 'b', -1)).toBeUndefined();
+      expect(moveCardValue(card, 'e', 1)).toBeUndefined();
+      expect(moveCardValue(card, 'a', 1)).toBeUndefined();
+    });
+  });
+
+  it('reads the chosen view, standard without a valid one', () => {
+    expect(cardLevelOf('compact')).toBe('compact');
+    expect(cardLevelOf('detailed')).toBe('detailed');
+    expect(cardLevelOf(null)).toBe('standard');
+    expect(cardLevelOf('none')).toBe('standard');
+  });
+});

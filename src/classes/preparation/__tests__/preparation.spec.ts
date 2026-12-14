@@ -101,6 +101,20 @@ describe('Preparation method', () => {
       return preparation;
     }
 
+    it('keeps the views of its card as stored, and has none when they were never changed', () => {
+      const view: IPreparation['card_view'] = {
+        compact: ['brew_time'],
+        detailed: [],
+        order: ['tds'],
+      };
+      const preparation = loaded({ card_view: view });
+
+      expect(preparation.card_view).toEqual(view);
+      expect(JSON.parse(JSON.stringify(preparation)).card_view).toEqual(view);
+      expect('card_view' in loaded({ name: 'Old V60' })).toBeFalse();
+      expect('card_view' in new Preparation()).toBeFalse();
+    });
+
     it('gets a connection to no machine when it was stored before machines existed', () => {
       const preparation = loaded({ name: 'Old V60' });
 

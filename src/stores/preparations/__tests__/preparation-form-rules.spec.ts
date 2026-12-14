@@ -596,6 +596,7 @@ describe('the fields a new method records', () => {
     expect(Object.keys(draft.fields).sort()).toEqual(
       [
         'brew_order',
+        'card_view',
         'default_last_coffee_parameters',
         'manage_parameters',
         'repeat_coffee_parameters',
@@ -790,11 +791,40 @@ describe('the fields of a method as its dialog shows them', () => {
     // Only the sets: the template may be the whole settings.
     expect(Object.keys(fields).sort()).toEqual([
       'brew_order',
+      'card_view',
       'default_last_coffee_parameters',
       'manage_parameters',
       'repeat_coffee_parameters',
       'visible_list_view_parameters',
     ]);
+  });
+
+  it('copies the views of the card of the template, those as delivered as such', () => {
+    template.card_view = { compact: ['brew_time'], order: ['tds'] };
+
+    const fields = templateFields(template);
+
+    expect(fields.card_view).toEqual({
+      compact: ['brew_time'],
+      order: ['tds'],
+    });
+    fields.card_view?.compact?.push('water');
+    expect(template.card_view.compact).toEqual(['brew_time']);
+    // Without views of its own the template still gives them, so that a
+    // method taking its fields keeps no views of before.
+    expect(templateFields(new Settings()).card_view).toEqual({});
+  });
+
+  it('keeps the views of the card with the own fields of a method', () => {
+    const method = storedPreparation('');
+    expect(ownFieldsOf(method).card_view).toEqual({});
+    method.card_view = { detailed: ['water'] };
+
+    const own = ownFieldsOf(method);
+
+    expect(own.card_view).toEqual({ detailed: ['water'] });
+    own.card_view?.detailed?.push('tds');
+    expect(method.card_view.detailed).toEqual(['water']);
   });
 
   it('shows the fields of the template for a method that follows it, not its hidden own ones', () => {

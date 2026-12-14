@@ -1,0 +1,323 @@
+import { ICardView } from '../../interfaces/parameter/iCardView';
+import { CARD_FIELD_MAX } from './card-field-rules';
+import { DeepReadonly } from './read-only';
+
+/**
+ * The views of a list card, shared by the brew and the bean card: compact
+ * within standard within detailed. Each value stands in one group, the
+ * views or "not on the card". Standard is the stored choice of the card
+ * switches; compact, detailed and an own order are optional data beside it.
+ */
+export type CardLevel = 'compact' | 'standard' | 'detailed';
+export type CardGroup = CardLevel | 'none';
+
+/** The groups from the smallest view on. */
+export const CARD_GROUPS: readonly CardGroup[] = [
+  'compact',
+  'standard',
+  'detailed',
+  'none',
+];
+
+/** Compact fits one line, also at the narrowest width. */
+export const COMPACT_MAX = 2;
+/** An open card shows at most four more values. */
+export const CARD_MORE = 4;
+
+const MAX: Readonly<Record<CardGroup, number | undefined>> = {
+  compact: COMPACT_MAX,
+  standard: CARD_FIELD_MAX,
+  detailed: undefined,
+  none: undefined,
+};
+
+/** The view an open card takes its further values from. */
+const NEXT: Readonly<Record<CardLevel, CardLevel | undefined>> = {
+  compact: 'standard',
+  standard: 'detailed',
+  detailed: undefined,
+};
+
+/** What the views of one card are worked out from. */
+export interface CardLevelSource<K extends string> {
+  /** All values the card can show, in the order as delivered. */
+  readonly keys: readonly K[];
+  /** Values with a fixed place on the card: first, never moved. */
+  readonly placed: readonly K[];
+  /** The stored card switch of a value: on is standard. */
+  readonly standard: (key: K) => boolean;
+  readonly view: DeepReadonly<ICardView> | undefined;
+  /** Compact as delivered: this value, while it is in standard. */
+  readonly compactDefault: K;
+  /** Detailed as delivered: whether it shows this value. */
+  readonly detailedDefault: (key: K) => boolean;
+  /** Whether the form records the value; if not, it is neither shown nor counted. */
+  readonly inForm: (key: K) => boolean;
+}
+
+/** A value in the editor of the views. */
+export interface CardLevelRow<K extends string> {
+  readonly key: K;
+  /** Out of the form: keeps its group, not shown, not counted. */
+  readonly inForm: boolean;
+  /** A fixed place on the card: it cannot be moved. */
+  readonly placed: boolean;
+}
+
+/** A group in the editor of the views, its values in the order of the card. */
+export interface CardLevelSection<K extends string> {
+  readonly group: CardGroup;
+  readonly rows: readonly CardLevelRow<K>[];
+  /** The values the view shows, those of the smaller views with them. */
+  readonly count: number;
+  readonly max: number | undefined;
+  /** No other value can come into this view. */
+  readonly full: boolean;
+}
+
+/** A change of the views: the card switches and the view data that change. */
+export interface CardLevelChange<K extends string> {
+  readonly standard: Partial<Record<K, boolean>>;
+  readonly view: ICardView<K>;
+}
+
+function rank(group: CardGroup): number {
+  return CARD_GROUPS.indexOf(group);
+}
+
+/** A stored list as safe keys of `keys`; undefined when it is not a list. */
+function storedList<K extends string>(
+  value: unknown,
+  keys: readonly K[],
+): K[] | undefined {
+  return Array.isArray(value)
+    ? keys.filter((key) => value.includes(key))
+    : undefined;
+}
+
+function groupOf<K extends string>(
+  source: CardLevelSource<K>,
+  key: K,
+  compact: readonly K[] | undefined,
+  detailed: readonly K[] | undefined,
+): CardGroup {
+  if (source.standard(key)) {
+    const inCompact = compact
+      ? compact.includes(key)
+      : key === source.compactDefault;
+    return inCompact ? 'compact' : 'standard';
+  }
+  const inDetailed = detailed
+    ? detailed.includes(key)
+    : source.detailedDefault(key);
+  return inDetailed ? 'detailed' : 'none';
+}
+
+/** The group of each value of the card. */
+export function cardGroups<K extends string>(
+  source: CardLevelSource<K>,
+): ReadonlyMap<K, CardGroup> {
+  const compact = storedList(source.view?.compact, source.keys);
+  const detailed = storedList(source.view?.detailed, source.keys);
+  return new Map(
+    source.keys.map((key) => [key, groupOf(source, key, compact, detailed)]),
+  );
+}
+
+/**
+ * The values in the order of the card: those with a fixed place first, then
+ * the own order, then values it does not name yet, as delivered.
+ */
+export function cardOrder<K extends string>(source: CardLevelSource<K>): K[] {
+  const free = source.keys.filter((key) => !source.placed.includes(key));
+  const stored: unknown = source.view?.order;
+  const own = Array.isArray(stored)
+    ? [...new Set(stored)].filter((key): key is K => free.includes(key as K))
+    : [];
+  return [
+    ...source.keys.filter((key) => source.placed.includes(key)),
+    ...own,
+    ...free.filter((key) => !own.includes(key)),
+  ];
+}
+
+/**
+ * The values a card in `level` shows that `shown` lets through (in the form,
+ * with a value): closed at most the limit of the view; open first those over
+ * the limit, then those of the next view, together at most `CARD_MORE`.
+ */
+export function cardLevelKeys<K extends string>(
+  source: CardLevelSource<K>,
+  level: CardLevel,
+  shown: (key: K) => boolean,
+): { short: K[]; more: K[] } {
+  const groups = cardGroups(source);
+  const order = cardOrder(source).filter(shown);
+  const upTo = (view: CardLevel) =>
+    order.filter((key) => rank(groups.get(key) ?? 'none') <= rank(view));
+  const own = upTo(level);
+  const short = own.slice(0, MAX[level]);
+  const next = NEXT[level];
+  const added = next ? upTo(next).filter((key) => !own.includes(key)) : [];
+  return {
+    short,
+    more: [...own.slice(short.length), ...added].slice(0, CARD_MORE),
+  };
+}
+
+/** The groups of the editor with their values, counts and limits. */
+export function cardLevelSections<K extends string>(
+  source: CardLevelSource<K>,
+): CardLevelSection<K>[] {
+  const groups = cardGroups(source);
+  const order = cardOrder(source);
+  return CARD_GROUPS.map((group) => {
+    const rows = order
+      .filter((key) => groups.get(key) === group)
+      .map((key) => ({
+        key,
+        inForm: source.inForm(key),
+        placed: source.placed.includes(key),
+      }));
+    const counted = order.filter((key) => {
+      const own = groups.get(key) ?? 'none';
+      const within =
+        group === 'none' ? own === 'none' : rank(own) <= rank(group);
+      return within && source.inForm(key);
+    });
+    const max = MAX[group];
+    return {
+      group,
+      rows,
+      count: counted.length,
+      max,
+      full: max !== undefined && counted.length >= max,
+    };
+  });
+}
+
+/**
+ * Whether `key` may go to `to`: into a smaller view only while it has room;
+ * a stored choice of more keeps its values.
+ */
+export function cardLevelAllowed<K extends string>(
+  source: CardLevelSource<K>,
+  key: K,
+  to: CardGroup,
+): boolean {
+  const from = rank(cardGroups(source).get(key) ?? 'none');
+  // The value comes into every view from `to` up to the one it is in.
+  return cardLevelSections(source).every(
+    (section) =>
+      !section.full ||
+      rank(section.group) < rank(to) ||
+      rank(section.group) >= from,
+  );
+}
+
+function sameMembers<K extends string>(
+  keys: readonly K[],
+  wanted: (key: K) => boolean,
+  now: (key: K) => boolean,
+): boolean {
+  return keys.every((key) => wanted(key) === now(key));
+}
+
+/**
+ * The change that puts each value into the group `after` gives it. A part
+ * is written only where the stored data would not give that group: what was
+ * as delivered stays so as far as it can.
+ */
+function changeTo<K extends string>(
+  source: CardLevelSource<K>,
+  after: ReadonlyMap<K, CardGroup>,
+): CardLevelChange<K> | undefined {
+  const order = cardOrder(source);
+  const groupAfter = (key: K) => after.get(key) ?? 'none';
+  const standardAfter = (key: K) => rank(groupAfter(key)) <= rank('standard');
+  const standard: Partial<Record<K, boolean>> = {};
+  for (const key of source.keys) {
+    if (standardAfter(key) !== source.standard(key)) {
+      standard[key] = standardAfter(key);
+    }
+  }
+  const kept = cardGroups({ ...source, standard: standardAfter });
+  const view: ICardView<K> = {};
+  for (const group of ['compact', 'detailed'] as const) {
+    const wanted = (key: K) => groupAfter(key) === group;
+    if (!sameMembers(source.keys, wanted, (key) => kept.get(key) === group)) {
+      view[group] = order.filter(wanted);
+    }
+  }
+  return Object.keys(standard).length > 0 || Object.keys(view).length > 0
+    ? { standard, view }
+    : undefined;
+}
+
+/**
+ * Puts `key` into the group `to`; undefined when the view is full or
+ * nothing changes. The value keeps its place in the order.
+ */
+export function setCardLevel<K extends string>(
+  source: CardLevelSource<K>,
+  key: K,
+  to: CardGroup,
+): CardLevelChange<K> | undefined {
+  if (!cardLevelAllowed(source, key, to)) {
+    return undefined;
+  }
+  const after = new Map(cardGroups(source));
+  after.set(key, to);
+  return changeTo(source, after);
+}
+
+/**
+ * Moves the shown values of the group `from` one group down: compact to
+ * standard, standard to detailed, detailed off the card. A value out of the
+ * form keeps its group. Undefined when the group shows none.
+ */
+export function cardLevelDown<K extends string>(
+  source: CardLevelSource<K>,
+  from: CardLevel,
+): CardLevelChange<K> | undefined {
+  const to = CARD_GROUPS[rank(from) + 1];
+  const after = new Map(cardGroups(source));
+  for (const [key, group] of after) {
+    if (group === from && source.inForm(key)) {
+      after.set(key, to);
+    }
+  }
+  return changeTo(source, after);
+}
+
+/**
+ * Moves `key` one place up (-1) or down (1) among the values of its group;
+ * a value with a fixed place stays. Undefined when it cannot move.
+ */
+export function moveCardValue<K extends string>(
+  source: CardLevelSource<K>,
+  key: K,
+  by: -1 | 1,
+): CardLevelChange<K> | undefined {
+  const groups = cardGroups(source);
+  const order = cardOrder(source).filter((one) => !source.placed.includes(one));
+  const same = order.filter((one) => groups.get(one) === groups.get(key));
+  const neighbour = same[same.indexOf(key) + by];
+  if (!same.includes(key) || neighbour === undefined) {
+    return undefined;
+  }
+  const at = order.indexOf(key);
+  const to = order.indexOf(neighbour);
+  order[at] = neighbour;
+  order[to] = key;
+  return { standard: {}, view: { order } };
+}
+
+const LEVELS: readonly string[] = CARD_GROUPS.slice(0, 3);
+
+/** The view chosen on this device as stored; standard without one. */
+export function cardLevelOf(stored: string | null): CardLevel {
+  return stored !== null && LEVELS.includes(stored)
+    ? (stored as CardLevel)
+    : 'standard';
+}

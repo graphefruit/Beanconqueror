@@ -21,6 +21,7 @@ const CUSTOM_PARAMETER_FIELDS = [
   'default_last_coffee_parameters',
   'brew_order',
   'visible_list_view_parameters',
+  'card_view',
   'repeat_coffee_parameters',
 ] as const satisfies readonly (keyof IPreparation)[];
 

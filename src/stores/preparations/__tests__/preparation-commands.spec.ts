@@ -202,6 +202,7 @@ describe('PreparationCommands', () => {
     dialog.visible_list_view_parameters.brew_time = false;
     dialog.repeat_coffee_parameters.coffee_type = false;
     dialog.brew_order.before.grind_size = 7;
+    dialog.card_view = { compact: ['brew_time'] };
     dialog.name = 'Not stored';
     dialog.tools = [];
     const writes = db.writes('PREPARATION');
@@ -219,6 +220,7 @@ describe('PreparationCommands', () => {
     expect(preparation.visible_list_view_parameters.brew_time).toBeFalse();
     expect(preparation.repeat_coffee_parameters.coffee_type).toBeFalse();
     expect(preparation.brew_order.before.grind_size).toBe(7);
+    expect(preparation.card_view).toEqual({ compact: ['brew_time'] });
     expect(preparation.name).toBe('V60');
     expect(preparation.tools.map((tool) => tool.name)).toEqual(['Kettle']);
     expect(preparation.config.rev).toBe(4);
