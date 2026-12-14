@@ -1,15 +1,10 @@
-import { inject, Service } from '@angular/core';
-
-import { TranslateService } from '@ngx-translate/core';
+import { Service } from '@angular/core';
 
 import { Bean } from '../classes/bean/bean';
 import { StorageClass } from '../classes/storageClass';
-import { IBean } from '../interfaces/bean/iBean';
 
 @Service()
 export class UIBeanStorage extends StorageClass {
-  private readonly translate = inject(TranslateService);
-
   /**
    * Singelton instance
    */
@@ -34,21 +29,6 @@ export class UIBeanStorage extends StorageClass {
     super.attachOnEvent().subscribe((data) => {
       this.beans = [];
     });
-  }
-
-  public getBeanNameByUUID(_uuid: string): string {
-    if (_uuid.toLowerCase() === 'standard') {
-      return 'Standard';
-    }
-
-    const entries: Array<IBean> = this.getAllEntries();
-    for (const bean of entries) {
-      if (bean.config.uuid === _uuid) {
-        return bean.name;
-      }
-    }
-
-    return this.translate.instant('NOT_FOUND');
   }
 
   public getAllEntries(): Array<Bean> {

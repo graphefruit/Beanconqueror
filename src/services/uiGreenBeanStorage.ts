@@ -1,15 +1,10 @@
-import { inject, Service } from '@angular/core';
-
-import { TranslateService } from '@ngx-translate/core';
+import { Service } from '@angular/core';
 
 import { GreenBean } from '../classes/green-bean/green-bean';
 import { StorageClass } from '../classes/storageClass';
-import { IGreenBean } from '../interfaces/green-bean/iGreenBean';
 
 @Service()
 export class UIGreenBeanStorage extends StorageClass {
-  private readonly translate = inject(TranslateService);
-
   /**
    * Singelton instance
    */
@@ -39,21 +34,6 @@ export class UIGreenBeanStorage extends StorageClass {
   public async initializeStorage() {
     this.beans = [];
     await super.__initializeStorage();
-  }
-
-  public getBeanNameByUUID(_uuid: string): string {
-    if (_uuid.toLowerCase() === 'standard') {
-      return 'Standard';
-    }
-
-    const entries: Array<IGreenBean> = this.getAllEntries();
-    for (const bean of entries) {
-      if (bean.config.uuid === _uuid) {
-        return bean.name;
-      }
-    }
-
-    return this.translate.instant('NOT_FOUND');
   }
 
   public getAllEntries(): Array<GreenBean> {

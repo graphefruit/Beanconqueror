@@ -1,15 +1,10 @@
-import { inject, Service } from '@angular/core';
-
-import { TranslateService } from '@ngx-translate/core';
+import { Service } from '@angular/core';
 
 import { Preparation } from '../classes/preparation/preparation';
 import { StorageClass } from '../classes/storageClass';
-import { IPreparation } from '../interfaces/preparation/iPreparation';
 
 @Service()
 export class UIPreparationStorage extends StorageClass {
-  private readonly translate = inject(TranslateService);
-
   /**
    * Singelton instance
    */
@@ -33,21 +28,6 @@ export class UIPreparationStorage extends StorageClass {
     super.attachOnEvent().subscribe((data) => {
       this.preparations = [];
     });
-  }
-
-  public getPreparationNameByUUID(_uuid: string): string {
-    if (_uuid.toLowerCase() === 'standard') {
-      return 'Standard';
-    }
-
-    const entries: Array<IPreparation> = this.getAllEntries();
-    for (const prep of entries) {
-      if (prep.config.uuid === _uuid) {
-        return prep.name;
-      }
-    }
-
-    return this.translate.instant('NOT_FOUND');
   }
 
   public async initializeStorage() {
