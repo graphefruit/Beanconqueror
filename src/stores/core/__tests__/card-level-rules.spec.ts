@@ -321,6 +321,23 @@ describe('card level rules', () => {
       ]);
     });
 
+    it('keeps stored values the card does not know, of another kind of method or a newer version', () => {
+      const unknown = 'zz' as Key;
+      expect(
+        setCardLevel(
+          source(['b', 'c'], { compact: [unknown, 'b'] }),
+          'c',
+          'compact',
+        )?.view,
+      ).toEqual({ compact: [unknown, 'b', 'c'] });
+      expect(
+        moveCardValue(source([], { order: ['b', unknown, 'a'] }), 'a', -1)
+          ?.view,
+      ).toEqual({
+        order: ['a', unknown, 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'],
+      });
+    });
+
     it('does not move a value at the end of its group or with a fixed place', () => {
       const card = source(['b', 'e'], undefined, { placed: ['a'] });
       expect(moveCardValue(card, 'b', -1)).toBeUndefined();

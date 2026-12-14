@@ -288,25 +288,166 @@ describe('brew-card-rules', () => {
       ...changes,
     });
 
-    it('shows in standard what the card shows today', () => {
-      const today = brewCardFields(
-        (param) => STANDARD.includes(param),
-        all,
-        form,
-        false,
-      );
-      expect(
-        brewLevelFields(
-          sets({ card_view: { detailed: [] } }),
-          'standard',
-          all,
-          false,
-        ),
-      ).toEqual(today);
-      expect(brewLevelFields(sets(), 'standard', all, false).short).toEqual(
-        today.short,
-      );
-    });
+    /** Cases with what the card showed before the views, as it returned them. */
+    const TODAY: readonly {
+      name: string;
+      on: string[];
+      empty: BrewCardField[];
+      off: string[];
+      espresso: boolean;
+      shown: { short: BrewCardField[]; more: BrewCardField[] };
+    }[] = [
+      {
+        name: 'seven of a filter brew',
+        on: [
+          'rating',
+          'grind_weight',
+          'brew_quantity',
+          'brew_time',
+          'grind_size',
+          'brew_temperature',
+          'tds',
+        ],
+        empty: [],
+        off: [],
+        espresso: false,
+        shown: {
+          short: [
+            'rating',
+            'grind_weight',
+            'quantity',
+            'ratio',
+            'brew_time',
+            'grind_size',
+            'brew_temperature',
+          ],
+          more: ['tds', 'ey'],
+        },
+      },
+      {
+        name: 'an espresso with both quantities chosen',
+        on: [
+          'rating',
+          'grind_weight',
+          'brew_quantity',
+          'brew_beverage_quantity',
+          'brew_time',
+          'tds',
+          'mill',
+        ],
+        empty: [],
+        off: [],
+        espresso: true,
+        shown: {
+          short: [
+            'rating',
+            'grind_weight',
+            'quantity',
+            'ratio',
+            'brew_time',
+            'tds',
+            'ey',
+            'mill',
+          ],
+          more: [],
+        },
+      },
+      {
+        name: 'eleven, some without a value',
+        on: [
+          'rating',
+          'grind_weight',
+          'brew_quantity',
+          'brew_time',
+          'grind_size',
+          'brew_temperature',
+          'tds',
+          'mill',
+          'water',
+          'vessel',
+          'coffee_type',
+        ],
+        empty: ['rating', 'tds'],
+        off: [],
+        espresso: false,
+        shown: {
+          short: [
+            'grind_weight',
+            'quantity',
+            'ratio',
+            'brew_time',
+            'grind_size',
+            'brew_temperature',
+            'mill',
+          ],
+          more: ['water', 'vessel', 'coffee_type'],
+        },
+      },
+      {
+        name: 'fields out of the form',
+        on: [
+          'rating',
+          'grind_weight',
+          'brew_quantity',
+          'brew_time',
+          'grind_size',
+          'brew_temperature',
+          'tds',
+          'mill',
+          'water',
+        ],
+        empty: [],
+        off: ['grind_weight', 'mill', 'bean_type'],
+        espresso: false,
+        shown: {
+          short: [
+            'rating',
+            'quantity',
+            'brew_time',
+            'grind_size',
+            'brew_temperature',
+            'tds',
+          ],
+          more: ['water'],
+        },
+      },
+      {
+        name: 'the bean age and the other quantity',
+        on: [
+          'bean_age_by_brew_date',
+          'brew_beverage_quantity',
+          'tds',
+          'brew_temperature_time',
+        ],
+        empty: [],
+        off: [],
+        espresso: false,
+        shown: {
+          short: [
+            'tds',
+            'ey',
+            'other_quantity',
+            'bean_age_by_brew_date',
+            'brew_temperature_time',
+          ],
+          more: [],
+        },
+      },
+    ];
+
+    for (const { name, on, empty, off, espresso, shown } of TODAY) {
+      it(`shows in standard what the card showed before the views: ${name}`, () => {
+        const has = (field: BrewCardField) => !empty.includes(field);
+        const inForm = formWithout(...off);
+        expect(
+          brewCardFields((param) => on.includes(param), has, inForm, espresso),
+        ).toEqual(shown);
+        const chosen = sets({ ...inForm, card_view: { detailed: [] } }, on);
+        expect(brewLevelFields(chosen, 'standard', has, espresso)).toEqual(
+          shown,
+        );
+      });
+    }
 
     it('shows the rating in compact as delivered, open the rest of standard with the ratio', () => {
       expect(brewLevelFields(sets(), 'compact', all, false)).toEqual({
@@ -414,6 +555,54 @@ describe('brew-card-rules', () => {
         false,
       );
       expect(cardLevelSections(source)[1].count).toBe(0);
+    });
+
+    it('shows ratio and yield on an open compact card once all their values show', () => {
+      const compact = sets({
+        card_view: { compact: ['grind_weight', 'brew_quantity'] },
+      });
+      expect(brewLevelFields(compact, 'compact', all, false)).toEqual({
+        short: ['grind_weight', 'quantity'],
+        more: [
+          'rating',
+          'ratio',
+          'brew_time',
+          'grind_size',
+          'brew_temperature',
+        ],
+      });
+    });
+
+    it('reads in a filter brew unchanged what an espresso wrote into the template', () => {
+      // The brew quantity, a value only the filter brew shows, not chosen.
+      const chosen = STANDARD.filter((param) => param !== 'brew_quantity');
+      const template = sets({}, chosen);
+      const filterBefore = brewLevelFields(template, 'detailed', all, false);
+      const off = setCardLevel(brewCardSource(template, true), 'water', 'none');
+      expect(off?.view.detailed).toContain('brew_quantity');
+      const after = sets({ card_view: off?.view }, chosen);
+      expect(brewLevelFields(after, 'detailed', all, false).short).toEqual(
+        filterBefore.short.filter((field) => field !== 'water'),
+      );
+      const moved = moveCardValue(brewCardSource(after, true), 'tds', -1);
+      const order = moved?.view.order ?? [];
+      expect([...order].sort()).toEqual([...brewCardParams(false)].sort());
+      expect(
+        brewLevelFields(
+          sets({ card_view: moved?.view }, chosen),
+          'standard',
+          all,
+          false,
+        ).short,
+      ).toEqual([
+        'rating',
+        'grind_weight',
+        'brew_time',
+        'grind_size',
+        'tds',
+        'ey',
+        'brew_temperature',
+      ]);
     });
 
     it('stores changes in the sets of the method or the template', () => {

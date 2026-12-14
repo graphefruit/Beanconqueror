@@ -229,6 +229,62 @@ describe('PreparationCommands', () => {
     expect(storage.getByUUID('a').use_custom_parameters).toBeTrue();
   });
 
+  describe('views of the card', () => {
+    it('merges a change into what is stored, keeping a change made in between', async () => {
+      const writes = db.writes('PREPARATION');
+      expect(
+        await commands.saveCardView('a', {
+          visible_list_view_parameters: { water: true },
+          card_view: { compact: ['brew_time'] },
+        }),
+      ).toBeTrue();
+      expect(
+        await commands.saveCardView('a', { card_view: { order: ['tds'] } }),
+      ).toBeTrue();
+
+      expect(db.writes('PREPARATION')).toBe(writes + 2);
+      const preparation = storedOne('a');
+      expect(preparation.card_view).toEqual({
+        compact: ['brew_time'],
+        order: ['tds'],
+      });
+      expect(preparation.visible_list_view_parameters.water).toBeTrue();
+      expect(preparation.visible_list_view_parameters.brew_time).toBeTrue();
+      expect(preparation.name).toBe('V60');
+    });
+
+    it('keeps the views when the dialog of the fields stores what it read before', async () => {
+      const own = form('a');
+      own.use_custom_parameters = true;
+      await commands.saveCustomParameters(own);
+      await commands.saveCardView('a', { card_view: { compact: ['rating'] } });
+      const dialog = form('a');
+      await commands.saveCardView('a', { card_view: { compact: ['tds'] } });
+
+      dialog.manage_parameters.grind_size = false;
+      await commands.saveCustomParameters(dialog);
+
+      expect(storedOne('a').card_view).toEqual({ compact: ['tds'] });
+      expect(storedOne('a').manage_parameters.grind_size).toBeFalse();
+    });
+
+    it('takes the views over with the own fields and back with them', async () => {
+      const dialog = form('a');
+      await commands.saveCardView('a', { card_view: { detailed: ['water'] } });
+      // Taking over the template: its views become the method's own.
+      dialog.use_custom_parameters = true;
+      dialog.card_view = { compact: [] };
+      await commands.saveCustomParameters(dialog);
+      expect(storedOne('a').card_view).toEqual({ compact: [] });
+
+      // "Undo" sets back what the method had.
+      dialog.use_custom_parameters = false;
+      dialog.card_view = { detailed: ['water'] };
+      await commands.saveCustomParameters(dialog);
+      expect(storedOne('a').card_view).toEqual({ detailed: ['water'] });
+    });
+  });
+
   it('keeps the custom parameters as stored when they could not be saved', async () => {
     const dialog = form('a');
     dialog.use_custom_parameters = true;

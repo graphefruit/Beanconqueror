@@ -8,6 +8,7 @@ import {
   cardLevelKeys,
   CardLevelSource,
   cardOrder,
+  changedPart,
 } from '../core/card-level-rules';
 import { DeepReadonly } from '../core/read-only';
 import { BrewOrderField } from './brew-field-order-rules';
@@ -121,9 +122,20 @@ function paramOf(
  * water amount of its own to show.
  */
 export function brewCardParams(espresso: boolean): CardParam[] {
+  return allParams(espresso).filter(
+    (param) => !(espresso && param === 'brew_quantity'),
+  );
+}
+
+/**
+ * Every switch of a value in the order of the card of the style. The views
+ * of the template serve espresso and filter alike, so both know the same
+ * switches: what one writes, the other reads unchanged.
+ */
+function allParams(espresso: boolean): CardParam[] {
   return CARD_ORDER.flatMap((field) => {
     const param = paramOf(field, espresso);
-    return param && !(espresso && param === 'brew_quantity') ? [param] : [];
+    return param ? [param] : [];
   });
 }
 
@@ -206,7 +218,7 @@ function brewSource(
   espresso: boolean,
 ): CardLevelSource<CardParam> {
   return {
-    keys: brewCardParams(espresso),
+    keys: allParams(espresso),
     placed: [],
     standard: visible,
     view,
@@ -277,13 +289,14 @@ function levelFields(
         return group.includes(field);
       }
       const shown = groups.slice(0, index + 1).flat();
-      return (
-        // Compact keeps one line: ratio and yield join from standard on.
-        (level !== 'compact' || index > 0) &&
-        from.every((one) => shown.includes(one)) &&
-        from.some((one) => group.includes(one)) &&
-        shows(field)
-      );
+      // Compact keeps one line: ratio and yield join it only when open,
+      // once all values they come from show.
+      const placed =
+        level === 'compact'
+          ? index === 1 && from.every((one) => shown.includes(one))
+          : from.every((one) => shown.includes(one)) &&
+            from.some((one) => group.includes(one));
+      return placed && shows(field);
     }),
   );
   return { short, more };
@@ -338,10 +351,8 @@ export function brewCardPatch(
   change: CardLevelChange<CardParam>,
 ): BrewCardPatch {
   return {
-    ...(Object.keys(change.standard).length > 0
-      ? { visible_list_view_parameters: change.standard }
-      : {}),
-    ...(Object.keys(change.view).length > 0 ? { card_view: change.view } : {}),
+    ...changedPart('visible_list_view_parameters', change.standard),
+    ...changedPart('card_view', change.view),
   };
 }
 

@@ -2,7 +2,11 @@ import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import { ICardView } from '../../interfaces/parameter/iCardView';
 import { cardFieldCount, cardSwitch } from '../core/card-field-rules';
-import { CardLevelChange, CardLevelSource } from '../core/card-level-rules';
+import {
+  CardLevelChange,
+  CardLevelSource,
+  changedPart,
+} from '../core/card-level-rules';
 import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { SettingsPatch } from '../settings/settings-rules';
@@ -343,11 +347,7 @@ export function beanCardPatch(
     Object.assign(next, patch);
   }
   return {
-    ...(Object.keys(switches).length > 0
-      ? { bean_visible_list_view_parameters: switches }
-      : {}),
-    ...(Object.keys(change.view).length > 0
-      ? { bean_card_view: change.view }
-      : {}),
+    ...changedPart('bean_visible_list_view_parameters', switches),
+    ...changedPart('bean_card_view', change.view),
   };
 }

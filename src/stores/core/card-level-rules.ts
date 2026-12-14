@@ -12,7 +12,7 @@ export type CardLevel = 'compact' | 'standard' | 'detailed';
 export type CardGroup = CardLevel | 'none';
 
 /** The groups from the smallest view on. */
-export const CARD_GROUPS: readonly CardGroup[] = [
+const CARD_GROUPS: readonly CardGroup[] = [
   'compact',
   'standard',
   'detailed',
@@ -20,9 +20,9 @@ export const CARD_GROUPS: readonly CardGroup[] = [
 ];
 
 /** Compact fits one line, also at the narrowest width. */
-export const COMPACT_MAX = 2;
+const COMPACT_MAX = 2;
 /** An open card shows at most four more values. */
-export const CARD_MORE = 4;
+const CARD_MORE = 4;
 
 const MAX: Readonly<Record<CardGroup, number | undefined>> = {
   compact: COMPACT_MAX,
@@ -206,13 +206,42 @@ export function cardLevelAllowed<K extends string>(
   to: CardGroup,
 ): boolean {
   const from = rank(cardGroups(source).get(key) ?? 'none');
-  // The value comes into every view from `to` up to the one it is in.
+  // The value comes into every view from `to` up to the one it is in. A
+  // value out of the form is held back too, though it takes no place now:
+  // switched on in the form again, it would push the view over its limit.
   return cardLevelSections(source).every(
     (section) =>
       !section.full ||
       rank(section.group) < rank(to) ||
       rank(section.group) >= from,
   );
+}
+
+/**
+ * `known` written into the stored list `stored`: values the source does not
+ * know (of another kind of method, of a newer version) keep their place, the
+ * known ones fill the places of the known ones before, the rest goes last.
+ */
+function withForeign<K extends string>(
+  stored: unknown,
+  keys: readonly K[],
+  known: readonly K[],
+): K[] {
+  if (!Array.isArray(stored)) {
+    return [...known];
+  }
+  const rest = [...known];
+  const kept = [...new Set(stored)].flatMap((key): K[] => {
+    if (typeof key !== 'string') {
+      return [];
+    }
+    if (!keys.includes(key as K)) {
+      return [key as K];
+    }
+    const next = rest.shift();
+    return next === undefined ? [] : [next];
+  });
+  return [...kept, ...rest];
 }
 
 function sameMembers<K extends string>(
@@ -246,7 +275,11 @@ function changeTo<K extends string>(
   for (const group of ['compact', 'detailed'] as const) {
     const wanted = (key: K) => groupAfter(key) === group;
     if (!sameMembers(source.keys, wanted, (key) => kept.get(key) === group)) {
-      view[group] = order.filter(wanted);
+      view[group] = withForeign(
+        source.view?.[group],
+        source.keys,
+        order.filter(wanted),
+      );
     }
   }
   return Object.keys(standard).length > 0 || Object.keys(view).length > 0
@@ -310,7 +343,20 @@ export function moveCardValue<K extends string>(
   const to = order.indexOf(neighbour);
   order[at] = neighbour;
   order[to] = key;
-  return { standard: {}, view: { order } };
+  return {
+    standard: {},
+    view: { order: withForeign(source.view?.order, source.keys, order) },
+  };
+}
+
+/** `{ [name]: value }` for a part of a change with something in it, else nothing. */
+export function changedPart<N extends string, T extends object>(
+  name: N,
+  value: T,
+): Partial<Record<N, T>> {
+  return Object.keys(value).length > 0
+    ? ({ [name]: value } as Record<N, T>)
+    : {};
 }
 
 const LEVELS: readonly string[] = CARD_GROUPS.slice(0, 3);

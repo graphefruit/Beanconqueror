@@ -6,7 +6,9 @@ import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UILog } from '../../services/uiLog';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
+import { BrewCardPatch } from '../brews/brew-card-rules';
 import { jsonCopy } from '../core/read-only';
+import { withPatch } from '../settings/settings-rules';
 import {
   brewsWithoutTool,
   preparationsShowingTds,
@@ -21,7 +23,6 @@ const CUSTOM_PARAMETER_FIELDS = [
   'default_last_coffee_parameters',
   'brew_order',
   'visible_list_view_parameters',
-  'card_view',
   'repeat_coffee_parameters',
 ] as const satisfies readonly (keyof IPreparation)[];
 
@@ -72,7 +73,29 @@ export class PreparationCommands {
       ),
     ) as Partial<IPreparation>;
     return this.preparations.update(preparation.config.uuid, (stored) => {
+      // The views of the card change through `saveCardView`; the dialog
+      // holds them only to take them over with the own fields or back.
+      if (stored.use_custom_parameters !== preparation.use_custom_parameters) {
+        stored.card_view = jsonCopy(preparation.card_view);
+      }
       Object.assign(stored, fields);
+    });
+  }
+
+  /**
+   * Stores a change of the views of the card of the method into what is
+   * stored then, so a change made elsewhere in between stays.
+   */
+  public saveCardView(uuid: string, patch: BrewCardPatch): Promise<boolean> {
+    return this.preparations.update(uuid, (stored) => {
+      const merged = withPatch(
+        {
+          visible_list_view_parameters: stored.visible_list_view_parameters,
+          card_view: stored.card_view ?? {},
+        },
+        jsonCopy(patch),
+      );
+      Object.assign(stored, merged);
     });
   }
 
