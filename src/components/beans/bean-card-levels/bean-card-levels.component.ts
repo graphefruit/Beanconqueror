@@ -139,13 +139,16 @@ export class BeanCardLevelsComponent {
    * The change `make` gives is worked out again from the settings as they
    * are when they are stored, so it builds on every change before it. The
    * stored settings are copied first: they change in place once the patch
-   * is written, and "Undo" keeps the views of before.
+   * is written, and "Undo" keeps the views of before. Resolves whether
+   * something was stored.
    */
-  private write(make: CardLevelMake<BeanCardKey>): Promise<boolean> {
+  private async write(make: CardLevelMake<BeanCardKey>): Promise<boolean> {
     if (!make(this.source())) {
-      return Promise.resolve(false);
+      return false;
     }
-    return this.editor.change((settings) => {
+    // A change that comes to nothing on the stored settings counts as not stored.
+    let empty = false;
+    const stored = await this.editor.change((settings) => {
       const copy = jsonCopy({
         bean_visible_list_view_parameters:
           settings.bean_visible_list_view_parameters,
@@ -153,9 +156,11 @@ export class BeanCardLevelsComponent {
         bean_card_view: settings.bean_card_view,
       });
       const change = make(beanCardSource(copy));
+      empty = !change;
       return change
         ? beanCardPatch(change, { ...copy.bean_visible_list_view_parameters })
         : {};
     });
+    return stored && !empty;
   }
 }

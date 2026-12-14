@@ -10,6 +10,7 @@ import { showScreen } from '../support/navigation';
 import { seedDatabase } from '../support/seed';
 import { compare } from './compare';
 import { conceptFile, measure, openFrame, type Targets } from './measure';
+import { settledSheet } from './sheet';
 
 /**
  * Fields › Beans › On the card (the views of the bean card) against the
@@ -55,7 +56,8 @@ const IN_FRAME: Targets = {
   card: '.av-pvc > *',
 };
 
-type State = 'karte' | 'ende' | 'blatt' | 'vorschau' | 'tablet-200';
+type State =
+  'karte' | 'ende' | 'blatt' | 'vorschau' | 'vorschau-leer' | 'tablet-200';
 
 /** The six values of the frame, the age in compact, and its detailed ones. */
 const CARD = [
@@ -104,12 +106,14 @@ async function check(
   });
 }
 
-async function start(page: Page): Promise<void> {
+/** The page of the bean card; `beans: false` starts without a bean or a brew. */
+async function start(page: Page, beans = true): Promise<void> {
   const data = createBeanDataSet({ now: BEAN_TEST_NOW });
   const switches = data.SETTINGS[0].bean_visible_list_view_parameters;
   await page.clock.install({ time: BEAN_TEST_NOW });
   await seedDatabase(page, {
     ...data,
+    ...(beans ? {} : { BEANS: [], BREWS: [] }),
     // German as the frames; the theme follows the scheme of the project.
     SETTINGS: [
       {
@@ -178,9 +182,7 @@ test('views of the bean card against the concept frame', async ({
 
   // The sheet of a value with a fixed place, once it stands.
   await page.getByRole('button', { name: /^Herkunftsland,/ }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Herkunftsland', level: 1 }),
-  ).toBeVisible();
+  await settledSheet(page);
   await check(page, testInfo, 'blatt');
   await page.keyboard.press('Escape');
   await expect(
@@ -200,4 +202,19 @@ test('views of the bean card against the concept frame', async ({
     expect(box?.x).toBeCloseTo(16, 0);
     expect(box?.width).toBeCloseTo(width - 32, 0);
   }
+});
+
+test('preview of the bean card without a bean', async ({ page }, testInfo) => {
+  await start(page, false);
+  if (!testInfo.project.name.startsWith('tablet')) {
+    await tab(page, 'Vorschau');
+  }
+  // Example values: said above the card, its edge dashed.
+  await expect(
+    page.getByText('Noch keine Bohne – die Vorschau zeigt Beispielwerte.'),
+  ).toBeVisible();
+  await expect(
+    page.locator('app-bean-card-preview app-list-row.bq-sample-card'),
+  ).toBeVisible();
+  await check(page, testInfo, 'vorschau-leer');
 });

@@ -75,6 +75,21 @@ describe('BeanCardLevelsComponent', () => {
   let create: jasmine.Spy;
   let settings: ReturnType<typeof signal<Settings>>;
 
+  /**
+   * As the settings store: the patch is worked out from a draft, which it
+   * then changes in place.
+   */
+  function fake(
+    change: object | ((now: Settings) => object),
+  ): Promise<boolean> {
+    const draft = JSON.parse(JSON.stringify(settings())) as Settings;
+    const patch = typeof change === 'function' ? change(draft) : change;
+    written.push(patch);
+    mergeInPlace(draft, patch);
+    settings.set(draft);
+    return Promise.resolve(true);
+  }
+
   function onCard(
     keys: readonly BeanCardKey[],
     view?: ICardView<BeanCardKey>,
@@ -92,18 +107,7 @@ describe('BeanCardLevelsComponent', () => {
   beforeEach(() => {
     settings = signal(onCard(SIX));
     written = [];
-    change = jasmine
-      .createSpy('change')
-      .and.callFake((change: object | ((now: Settings) => object)) => {
-        // As the settings store: the patch is worked out from a draft, which
-        // it then changes in place.
-        const draft = JSON.parse(JSON.stringify(settings())) as Settings;
-        const patch = typeof change === 'function' ? change(draft) : change;
-        written.push(patch);
-        mergeInPlace(draft, patch);
-        settings.set(draft);
-        return Promise.resolve(true);
-      });
+    change = jasmine.createSpy('change').and.callFake(fake);
     showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     announceUndone = jasmine.createSpy('announceUndone');
     announce = jasmine.createSpy('announce');
@@ -376,6 +380,42 @@ describe('BeanCardLevelsComponent', () => {
     await fixture.whenStable();
 
     expect(showUndoToast).not.toHaveBeenCalled();
+  });
+
+  it('counts a change that comes to nothing on the stored settings as not stored', async () => {
+    const { element, fixture } = await render();
+    // Stored meanwhile: compact is empty already.
+    change.and.callFake((make: (now: Settings) => object) => {
+      written.push(make(onCard(SIX, { compact: [] })));
+      return Promise.resolve(true);
+    });
+
+    element.querySelector<HTMLButtonElement>('button.down').click();
+    await fixture.whenStable();
+
+    expect(written).toEqual([{}]);
+    expect(showUndoToast).not.toHaveBeenCalled();
+  });
+
+  it('stores the next change after one that could not be stored', async () => {
+    const { levels, fixture, element } = await render();
+    const later = change.calls.count();
+    change.and.resolveTo(false);
+    await levels.actions.choose('country', 'detailed');
+    expect(announce).not.toHaveBeenCalled();
+    expect(settings().bean_visible_list_view_parameters.country).toBeTrue();
+
+    change.and.callFake(fake);
+    await levels.actions.choose('roast', 'detailed');
+    await fixture.whenStable();
+
+    expect(change.calls.count()).toBe(later + 2);
+    expect(settings().bean_visible_list_view_parameters.roast).toBeFalse();
+    expect(settings().bean_visible_list_view_parameters.country).toBeTrue();
+    expect(announce).toHaveBeenCalledOnceWith(
+      `${de.BEAN_DATA_ROAST_NAME_TYPE}: ${de.CARD_LEVEL_ONLY_DETAILED}`,
+    );
+    expect(heads(element)[1]).toBe('Standard 5 von 6');
   });
 
   it('writes nothing after a later change elsewhere in the settings', async () => {
