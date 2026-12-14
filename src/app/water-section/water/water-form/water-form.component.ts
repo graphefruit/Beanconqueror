@@ -47,6 +47,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { storedOrReported } from '../../../../classes/storedOrReported';
 import { Water } from '../../../../classes/water/water';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
+import { SaveLineComponent } from '../../../../components/ui/save-line/save-line.component';
 import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
 import TrackContentImpression from '../../../../data/tracking/trackContentImpression/trackContentImpression';
 import WATER_TRACKING from '../../../../data/tracking/waterTracking';
@@ -221,6 +222,7 @@ interface PresetRow {
   ],
   imports: [
     TranslatePipe,
+    SaveLineComponent,
     FormField,
     PhotoAddComponent,
     ThumbComponent,

@@ -142,8 +142,6 @@
     </div>
   </ion-content>
   <ion-footer class="ion-no-border">
-    <div class="bq-btnline">
-      <ion-button class="bq-primary" color="accent" [disabled]="saving()" (click)="save()">{{ 'SAVE' | translate }}</ion-button>
-    </div>
+    <app-save-line [busy]="saving()" (save)="save()" />
   </ion-footer>
 }
