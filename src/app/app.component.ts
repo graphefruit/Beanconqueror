@@ -409,7 +409,7 @@ export class AppComponent implements AfterViewInit {
       this.uiExportImportHelper.allCollectionsRead();
       // The data updates can show a message, which is then in the
       // language of the app.
-      await this.__setDeviceLanguage();
+      await this.__useDeviceLanguage();
       const dataUpdate = await this.__checkUpdate();
       this.brewReferences.logMissingReferences();
       // After the data updates, which can still change uuids.
@@ -467,6 +467,25 @@ export class AppComponent implements AfterViewInit {
       return await this.uiUpdate.checkUpdate();
     } catch {
       return undefined;
+    }
+  }
+
+  /**
+   * A language that cannot be set must not stop the start: the data updates
+   * and an interrupted delete still have to run before the app gets ready.
+   */
+  private async __useDeviceLanguage(): Promise<void> {
+    try {
+      await this.__setDeviceLanguage();
+    } catch (ex) {
+      this.uiLog.error('Language could not be set, using English', ex);
+      moment.locale('en');
+      await this._translate
+        .use('en')
+        .toPromise()
+        .catch((enEx) =>
+          this.uiLog.error('English texts could not be loaded', enEx),
+        );
     }
   }
 
