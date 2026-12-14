@@ -13,17 +13,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 
-import {
-  IonButton,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  ModalController,
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { settingsOutline } from 'ionicons/icons';
+import { IonContent, IonHeader, ModalController } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
@@ -193,7 +184,6 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
-    RouterLink,
     TranslatePipe,
     HeaderComponent,
     ListHeadComponent,
@@ -209,8 +199,6 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
     LongPressDirective,
     IonHeader,
     IonContent,
-    IonButton,
-    IonIcon,
   ],
 })
 export class BrewPage {
@@ -424,7 +412,6 @@ export class BrewPage {
   });
 
   public constructor() {
-    addIcons({ settingsOutline });
     const destroyRef = this.destroyRef;
     afterNextRender(
       () => void this.scroll.followContent(this.content(), destroyRef),

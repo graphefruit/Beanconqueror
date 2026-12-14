@@ -39,6 +39,7 @@ import { SettingsStore } from '../../stores/settings/settings.store';
 import { VesselStore } from '../../stores/vessels/vessel.store';
 import { WaterActionRunner } from '../../stores/waters/water-action-runner';
 import { WaterStore } from '../../stores/waters/water.store';
+import { BeanMenu } from '../beans/bean-menu';
 import { BeansPage } from '../beans/beans.page';
 import { BrewMenu } from '../brew/brew-menu';
 import { BrewPage } from '../brew/brew.page';
@@ -50,16 +51,14 @@ import { WaterPage } from '../water-section/water/water.page';
 /**
  * Every list adds its entries from a floating button, not from the header;
  * e2e/list-add-button.spec.ts and e2e/brew-add-button.spec.ts check where it
- * floats. Beans keep their import in the header, and beside it, as on Brews,
- * a gear leads to the fields the entries record.
+ * floats. Beans keep their import in the header. The fields the entries
+ * record have their own entry in the profile, not a gear in a list.
  */
 
 interface ListPage {
   name: string;
   page: Type<{ add(): Promise<void> }>;
   add: { en: string; de: string };
-  /** The gear in the header, with the page it leads to. */
-  gear?: { en: string; de: string; href: string };
 }
 
 const LISTS: ListPage[] = [
@@ -67,21 +66,11 @@ const LISTS: ListPage[] = [
     name: 'brews',
     page: BrewPage,
     add: { en: 'Add brew', de: 'Bezug hinzufügen' },
-    gear: {
-      en: 'Brewing Parameters',
-      de: 'Bezugsparameter',
-      href: '/home/brews/brew-parameter',
-    },
   },
   {
     name: 'beans',
     page: BeansPage,
     add: { en: 'Add bean', de: 'Bohne hinzufügen' },
-    gear: {
-      en: 'Bean parameters',
-      de: 'Bohnenparameter',
-      href: '/home/beans/bean-parameter',
-    },
   },
   {
     name: 'grinders',
@@ -154,9 +143,17 @@ function providers() {
     { provide: SettingsStore, useValue: { settings: signal(settings) } },
     {
       provide: BeanStore,
-      useValue: { entries: signal([]), changes: none() },
+      useValue: {
+        entries: signal([]),
+        byUuid: signal(new Map()),
+        changes: none(),
+      },
     },
     { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+    {
+      provide: BeanSortFilterHelperService,
+      useValue: { initializeBeansView: () => [] },
+    },
     ...[
       ModalController,
       UIHelper,
@@ -170,7 +167,7 @@ function providers() {
       UIPreparationHelper,
       PreparationMenu,
       BrewMenu,
-      BeanSortFilterHelperService,
+      BeanMenu,
       IntentHandlerService,
       OnDeviceAIBeanImportService,
       CloudAIBeanImportService,
@@ -231,21 +228,19 @@ describe('the buttons of the lists', () => {
       expect(fab[0].getAttribute('aria-label')).toBe(list.add.de);
     });
 
-    if (list.gear) {
-      const gear = list.gear;
-      it(`${list.name}: the gear in the header leads to the ${gear.en}`, () => {
-        for (const language of ['en', 'de'] as const) {
-          useLanguage(language);
-          const { header } = render(list.page);
+    it(`${list.name}: has no gear to the fields in the header`, () => {
+      for (const language of ['en', 'de'] as const) {
+        useLanguage(language);
+        const { header } = render(list.page);
 
-          const link = header.querySelector<HTMLElement>(
-            `ion-button[aria-label="${gear[language]}"]`,
-          );
-          expect(link).withContext(language).not.toBeNull();
-          expect(link.getAttribute('href')).toBe(gear.href);
-        }
-      });
-    }
+        expect(headerNames(header))
+          .withContext(language)
+          .not.toContain(language === 'en' ? 'Fields' : 'Felder');
+        expect(header.querySelector('[href*="fields"]'))
+          .withContext(language)
+          .toBeNull();
+      }
+    });
   }
 
   it('beans: "Scan pack" stays in the header', () => {

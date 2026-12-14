@@ -6,7 +6,7 @@
   },
   "e2e/a11y-forms.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 6
+      "count": 5
     },
     "playwright/no-wait-for-timeout": {
       "count": 3
@@ -14,7 +14,7 @@
   },
   "e2e/a11y-headings.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 2
     }
   },
   "e2e/a11y-tabs.spec.ts": {
@@ -24,7 +24,7 @@
   },
   "e2e/a11y-texts.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 13
+      "count": 12
     },
     "playwright/no-wait-for-timeout": {
       "count": 1
@@ -63,19 +63,9 @@
       "count": 1
     }
   },
-  "e2e/bean-list.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
-  "e2e/bean-parameter.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/bean-photo.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 4
+      "count": 3
     }
   },
   "e2e/bean-select.spec.ts": {
@@ -262,11 +252,6 @@
       "count": 3
     }
   },
-  "e2e/list-head-phone-landscape.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/mill-actions.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -294,7 +279,7 @@
   },
   "e2e/perf/large-data.perf.ts": {
     "playwright/no-raw-locators": {
-      "count": 9
+      "count": 8
     }
   },
   "e2e/preparation-actions.spec.ts": {
@@ -350,19 +335,9 @@
       "count": 2
     }
   },
-  "e2e/screens/bean-parameter.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/screens/brew-list.screens.ts": {
     "playwright/no-raw-locators": {
       "count": 4
-    }
-  },
-  "e2e/screens/brew-parameter.screens.ts": {
-    "playwright/no-raw-locators": {
-      "count": 3
     }
   },
   "e2e/screens/cupping.screens.ts": {
@@ -539,11 +514,6 @@
   "e2e/typography.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 6
-    }
-  },
-  "e2e/update-from-8-8.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
     }
   },
   "e2e/water-actions.spec.ts": {
@@ -735,9 +705,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 6
     },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "complexity": {
       "count": 2
     },
@@ -928,11 +895,6 @@
     }
   },
   "src/app/info/log/log-text/log-text.component.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/app/preparation/preparation-custom-parameters/preparation-custom-parameters.component.ts": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
@@ -2116,20 +2078,6 @@
       "count": 3
     }
   },
-  "src/components/bean-information/bean-information.component.ts": {
-    "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 5
-    },
-    "complexity": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
-    }
-  },
   "src/components/beans/bean-sort-information/__tests__/bean-sort-information.component.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
@@ -2399,11 +2347,6 @@
   "src/components/header/header-button.component.ts": {
     "@angular-eslint/prefer-signals": {
       "count": 4
-    }
-  },
-  "src/components/parameter/repeat-custom-parameter/repeat-custom-parameter.component.html": {
-    "@angular-eslint/template/eqeqeq": {
-      "count": 1
     }
   },
   "src/components/roasting-machine-information-card/roasting-machine-information-card.component.ts": {

@@ -15,6 +15,7 @@ import { IonItem, IonList, IonToggle, ModalController } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { Preparation } from '../../../classes/preparation/preparation';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import {
   BrewOrderField,
@@ -23,9 +24,14 @@ import {
   withUnlistedInPlace,
 } from '../../../stores/brews/brew-field-order-rules';
 import {
+  brewFieldCardCount,
   BrewFieldRow,
   brewFieldRows,
 } from '../../../stores/brews/brew-field-rows-rules';
+import {
+  CARD_FIELD_MAX,
+  cardSwitch,
+} from '../../../stores/core/card-field-rules';
 import { ReorderMove } from '../../reorder-buttons/reorder-buttons.component';
 import {
   ToggleListComponent,
@@ -33,7 +39,6 @@ import {
 } from '../../ui/toggle-list/toggle-list.component';
 import { BrewFieldSheetComponent } from '../brew-field-sheet/brew-field-sheet.component';
 import {
-  BrewParameters,
   BrewParameterSection,
   CustomParameterEditor,
   CustomParameters,
@@ -53,6 +58,8 @@ export interface ShownBrewField extends BrewFieldRow {
 /** What the sheet of a field reads and changes through the list. */
 export interface BrewFieldSheetHost {
   rows(): readonly ShownBrewField[];
+  /** How many values the user chose for the card. */
+  cardCount(): number;
   toggle(
     key: string,
     section: BrewParameterSection,
@@ -83,13 +90,19 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   public readonly data = input.required<CustomParameters>();
+  /** Changes with every change of a method made beside the list. */
+  public readonly version = input(0);
   /** A field was switched or moved; a method changes in place. */
   public readonly changed = output<void>();
 
   private readonly editor = new CustomParameterEditor();
   /** Counts the changes of a method, which keeps the same object. */
-  private readonly version = signal(0);
+  private readonly changes = signal(0);
   private readonly espresso = computed(() => isBrewQuantityFixed(this.data()));
+  /** The settings: the template of every method without fields of its own. */
+  protected readonly template = computed(
+    () => !(this.data() instanceof Preparation),
+  );
   /**
    * The order of the last move while moves are still being written, one after
    * the other: a write that is done must not show an older order meanwhile.
@@ -100,10 +113,13 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   private writes = 0;
   /** The shown rows: moved at once, read again once all moves are done. */
   public readonly rows = computed<readonly ShownBrewField[]>(() => {
+    this.changes();
     this.version();
-    const rows = brewFieldRows(this.data(), this.espresso()).map((row) =>
-      this.shown(row),
-    );
+    const rows = brewFieldRows(
+      this.data(),
+      this.espresso(),
+      this.template(),
+    ).map((row) => this.shown(row));
     const order = this.moving();
     if (!order) {
       return rows;
@@ -113,6 +129,12 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       const row = byKey.get(key);
       return row ? [row] : [];
     });
+  });
+  protected readonly cardMax = CARD_FIELD_MAX;
+  public readonly cardCount = computed(() => {
+    this.changes();
+    this.version();
+    return brewFieldCardCount(this.data(), this.espresso());
   });
   /** The rows as the one list shows them. */
   protected readonly listRows = computed(() =>
@@ -124,6 +146,8 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       on: row.inForm,
       always: row.always,
       locked: row.formLocked,
+      // A field out of the form keeps its place, its name grey.
+      grey: !row.inForm,
     })),
   );
   /** "10 of 25 in the form". */
@@ -135,12 +159,17 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   );
   /** The switches for all fields, below the list. */
   protected readonly all = computed(() => {
+    this.changes();
     this.version();
     const data = this.data();
     return {
       preset: data.manage_parameters.set_last_coffee_brew,
       repeat: data.repeat_coffee_parameters.repeat_coffee_active,
-      beanAge: data.visible_list_view_parameters.bean_age_by_brew_date,
+      // The bean age is a value of the card like the fields.
+      beanAge: cardSwitch(
+        data.visible_list_view_parameters.bean_age_by_brew_date,
+        this.cardCount(),
+      ),
     };
   });
 
@@ -150,6 +179,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     const parts = [
       row.prefilled ? this.t('PREPARATION_FIELDS_PREFILLED') : '',
       row.onCard ? this.t('PREPARATION_FIELDS_ON_CARD') : '',
+      row.repeated ? this.t('PREPARATION_FIELDS_REPEATED') : '',
     ].filter((part) => part !== '');
     return {
       ...row,
@@ -165,13 +195,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
     section: BrewParameterSection,
     value: boolean,
   ): Promise<void> {
-    await this.editor.toggle(
-      this.data(),
-      section,
-      // Every set the list switches has the field.
-      key as keyof BrewParameters[BrewParameterSection],
-      value,
-    );
+    await this.editor.change(this.data(), { [section]: { [key]: value } });
     this.done();
   }
 
@@ -223,7 +247,7 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
   }
 
   private done(): void {
-    this.version.update((version) => version + 1);
+    this.changes.update((changes) => changes + 1);
     this.changed.emit();
   }
 

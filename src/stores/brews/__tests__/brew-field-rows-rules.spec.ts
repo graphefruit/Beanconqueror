@@ -5,12 +5,9 @@ import {
   writtenBrewOrder,
 } from '../brew-field-order-rules';
 import {
+  brewFieldCardCount,
   brewFieldRows,
   brewOrderEntries,
-  brewParameterRows,
-  DEFAULT_ROWS,
-  LIST_VIEW_ROWS,
-  MANAGE_ROWS,
 } from '../brew-field-rows-rules';
 
 describe('brew order', () => {
@@ -37,55 +34,21 @@ describe('brew order', () => {
     ]);
   });
 
-  it('offers the fields of a tab in the order of the form', () => {
-    const order = writtenBrewOrder(['attachments', 'set_custom_brew_time']);
-
-    const manage = brewParameterRows(order, MANAGE_ROWS, false);
-    const preset = brewParameterRows(order, DEFAULT_ROWS, false);
-
-    expect(manage.length).toBe(26);
-    expect(manage.slice(0, 2).map((row) => row.key)).toEqual([
-      'attachments',
-      'set_custom_brew_time',
-    ]);
-    // Time of the brew and photos are not preset; the others follow in the
-    // order of the parts.
-    expect(preset.length).toBe(24);
-    expect(preset[0].key).toBe('grind_size');
-  });
-
   it('fixes the fields that are always there, the brew quantity of an espresso as well', () => {
-    const order = new OrderBrewParameter();
-    const fixed = (espresso: boolean) =>
-      brewParameterRows(order, MANAGE_ROWS, espresso)
-        .filter((row) => row.disabled)
+    const always = (espresso: boolean) =>
+      brewFieldRows(new Preparation(), espresso)
+        .filter((row) => row.always || row.formLocked)
         .map((row) => row.key);
 
-    expect(fixed(false)).toEqual([
-      'bean_type',
-      'mill',
-      'method_of_preparation',
-    ]);
-    expect(fixed(true)).toContain('brew_quantity');
-    expect(
-      brewParameterRows(order, LIST_VIEW_ROWS, false)
-        .filter((row) => row.disabled)
-        .map((row) => row.key),
-    ).toEqual([
-      'bean_type',
-      'grind_weight',
-      'brew_quantity',
-      'brew_beverage_quantity',
-      'tds',
-    ]);
+    expect(always(false)).toEqual(['bean_type', 'method_of_preparation']);
+    expect(always(true)).toContain('brew_quantity');
   });
 
   it('names the temperature time also as the surf time, with the hints of the field', () => {
-    const rows = brewParameterRows(
-      new OrderBrewParameter(),
-      MANAGE_ROWS,
-      false,
-    );
+    const method = new Preparation();
+    // Listed only while it is in the form.
+    method.manage_parameters.brew_temperature_time = true;
+    const rows = brewFieldRows(method, false);
     const row = (key: string) => rows.find((each) => each.key === key);
 
     expect(row('brew_temperature_time').alias).toBe('BREW_DATA_SURF_TIME');
@@ -184,14 +147,36 @@ describe('brew order', () => {
 
       preparation.manage_parameters.set_last_coffee_brew = true;
       expect(grind().prefilled).toBeTrue();
-      expect(grind().preset).toEqual({ on: true, locked: false });
+      expect(grind().preset).toEqual({ on: true });
 
       preparation.manage_parameters.grind_size = false;
       expect(grind().prefilled).toBeFalse();
-      expect(grind().preset).toEqual({ on: true, locked: false });
+      expect(grind().preset).toBeUndefined();
     });
 
-    it('offers the switches of the sheet the old tabs had, locked where they were', () => {
+    it('tells a field repeated only while repeating is on and the field is in the form, like preset and card', () => {
+      const preparation = method();
+      preparation.repeat_coffee_parameters.grind_size = true;
+      const grind = () =>
+        brewFieldRows(preparation, false).find(
+          (row) => row.key === 'grind_size',
+        );
+
+      preparation.repeat_coffee_parameters.repeat_coffee_active = false;
+      expect(grind().repeated).toBeFalse();
+
+      preparation.repeat_coffee_parameters.repeat_coffee_active = true;
+      expect(grind().repeated).toBeTrue();
+
+      preparation.repeat_coffee_parameters.grind_size = false;
+      expect(grind().repeated).toBeFalse();
+
+      preparation.repeat_coffee_parameters.grind_size = true;
+      preparation.manage_parameters.grind_size = false;
+      expect(grind().repeated).toBeFalse();
+    });
+
+    it('offers the switches of the sheet the old tabs had', () => {
       const preparation = method();
       preparation.manage_parameters.set_last_coffee_brew = true;
       preparation.repeat_coffee_parameters.repeat_coffee_active = true;
@@ -202,15 +187,246 @@ describe('brew order', () => {
       expect(row('attachments').preset).toBeUndefined();
       expect(row('attachments').repeat).toBeUndefined();
       expect(row('attachments').card).toBeUndefined();
-      // The method is always taken over; the card always names the bean.
-      expect(row('method_of_preparation').preset?.locked).toBeTrue();
-      expect(row('bean_type').card).toEqual({ on: true, locked: true });
-      expect(row('grind_size').repeat).toEqual({ on: true, locked: false });
-      expect(row('grind_size').onCard).toBeTrue();
+      expect(row('grind_size').repeat).toEqual({ on: true });
       expect(row('note').onCard).toBeFalse();
 
       preparation.repeat_coffee_parameters.repeat_coffee_active = false;
       expect(row('grind_size').repeat).toBeUndefined();
+    });
+
+    describe('the card', () => {
+      /** A method with exactly `on` on the card. */
+      function withCard(...on: string[]): Preparation {
+        const preparation = method();
+        const card =
+          preparation.visible_list_view_parameters as unknown as Record<
+            string,
+            boolean
+          >;
+        for (const key of Object.keys(card)) {
+          card[key] = on.includes(key);
+        }
+        // Only a field in the form is on the card.
+        Object.assign(preparation.manage_parameters, {
+          tds: true,
+          water: true,
+          bean_weight_in: true,
+        });
+        return preparation;
+      }
+      const row = (preparation: Preparation, key: string, espresso = false) =>
+        brewFieldRows(preparation, espresso).find((entry) => entry.key === key);
+
+      it('offers every value of the card, dose and quantities too, none fixed', () => {
+        const preparation = withCard();
+        for (const key of [
+          'grind_weight',
+          'brew_quantity',
+          'brew_beverage_quantity',
+          'tds',
+          'rating',
+          'water',
+        ]) {
+          expect(row(preparation, key).card).toEqual({
+            on: false,
+            locked: false,
+          });
+        }
+      });
+
+      it('offers no switch for what the card always or never shows', () => {
+        const preparation = withCard();
+        // The bean heads the card, the method stands under it.
+        expect(row(preparation, 'bean_type').card).toBeUndefined();
+        expect(row(preparation, 'method_of_preparation').card).toBeUndefined();
+        expect(row(preparation, 'mill_speed').card).toBeUndefined();
+        // An espresso has no water amount to show.
+        expect(row(preparation, 'brew_quantity', true).card).toBeUndefined();
+      });
+
+      it('locks the fields that are off once six are on the card', () => {
+        const preparation = withCard(
+          'rating',
+          'grind_weight',
+          'brew_quantity',
+          'brew_time',
+          'grind_size',
+          'tds',
+        );
+        expect(brewFieldCardCount(preparation, false)).toBe(6);
+        expect(row(preparation, 'water').card).toEqual({
+          on: false,
+          locked: true,
+        });
+        expect(row(preparation, 'tds').card).toEqual({
+          on: true,
+          locked: false,
+        });
+      });
+
+      it('leaves room on the card with five on', () => {
+        const preparation = withCard(
+          'rating',
+          'grind_weight',
+          'brew_quantity',
+          'brew_time',
+          'grind_size',
+        );
+        expect(row(preparation, 'water').card?.locked).toBeFalse();
+      });
+
+      it('counts the bean age, but not the note, which has its own line', () => {
+        const preparation = withCard(
+          'rating',
+          'grind_weight',
+          'brew_quantity',
+          'brew_time',
+          'grind_size',
+          'bean_age_by_brew_date',
+          'note',
+        );
+        expect(brewFieldCardCount(preparation, false)).toBe(6);
+        expect(row(preparation, 'note').card).toEqual({
+          on: true,
+          locked: false,
+        });
+        expect(row(preparation, 'water').card?.locked).toBeTrue();
+      });
+
+      it('keeps more than six stored before the limit, all of them on', () => {
+        // The defaults of a method have more than six on the card.
+        const preparation = method();
+        preparation.manage_parameters.water = true;
+        expect(brewFieldCardCount(preparation, false)).toBeGreaterThan(6);
+        expect(row(preparation, 'grind_size').card).toEqual({
+          on: true,
+          locked: false,
+        });
+        expect(row(preparation, 'water').card?.locked).toBeTrue();
+      });
+    });
+
+    it('offers repeating every field of the template, which has no switch for all to repeat', () => {
+      const settings = method();
+      settings.repeat_coffee_parameters.repeat_coffee_active = false;
+      const grind = brewFieldRows(settings, false, true).find(
+        (entry) => entry.key === 'grind_size',
+      );
+      expect(grind.repeat).toEqual({ on: true });
+    });
+
+    describe('a field out of the form', () => {
+      it('is neither on the card nor preset nor repeated, and keeps what is stored', () => {
+        const preparation = method();
+        preparation.manage_parameters.set_last_coffee_brew = true;
+        preparation.repeat_coffee_parameters.repeat_coffee_active = true;
+        preparation.visible_list_view_parameters.grind_size = true;
+        preparation.default_last_coffee_parameters.grind_size = true;
+        preparation.repeat_coffee_parameters.grind_size = true;
+        preparation.manage_parameters.grind_size = false;
+        const grind = () =>
+          brewFieldRows(preparation, false).find(
+            (row) => row.key === 'grind_size',
+          );
+
+        expect(grind()).toEqual(
+          jasmine.objectContaining({
+            inForm: false,
+            prefilled: false,
+            onCard: false,
+            repeated: false,
+            preset: undefined,
+            card: undefined,
+            repeat: undefined,
+          }),
+        );
+
+        // On again, it has its settings back.
+        preparation.manage_parameters.grind_size = true;
+        expect(grind()).toEqual(
+          jasmine.objectContaining({
+            onCard: true,
+            repeated: true,
+            preset: { on: true },
+            card: jasmine.objectContaining({ on: true }),
+            repeat: { on: true },
+          }),
+        );
+      });
+
+      it('takes no place on the card', () => {
+        const preparation = method();
+        const card =
+          preparation.visible_list_view_parameters as unknown as Record<
+            string,
+            boolean
+          >;
+        for (const key of Object.keys(card)) {
+          card[key] = [
+            'rating',
+            'grind_weight',
+            'brew_quantity',
+            'brew_time',
+            'grind_size',
+            'coffee_blooming_time',
+          ].includes(key);
+        }
+        expect(brewFieldCardCount(preparation, false)).toBe(6);
+
+        preparation.manage_parameters.grind_size = false;
+
+        expect(brewFieldCardCount(preparation, false)).toBe(5);
+        expect(
+          brewFieldRows(preparation, false).find(
+            (row) => row.key === 'brew_temperature',
+          ).card,
+        ).toEqual({ on: false, locked: false });
+      });
+
+      it('of an old method without the newer switches is off, with nothing to set', () => {
+        const preparation = method();
+        preparation.manage_parameters.set_last_coffee_brew = true;
+        const stored = preparation as unknown as Record<
+          string,
+          Record<string, unknown>
+        >;
+        for (const set of [
+          'manage_parameters',
+          'default_last_coffee_parameters',
+          'visible_list_view_parameters',
+          'repeat_coffee_parameters',
+        ]) {
+          delete stored[set].vessel;
+          delete stored[set].bean_weight_in;
+        }
+
+        for (const key of ['vessel', 'bean_weight_in']) {
+          expect(
+            brewFieldRows(preparation, false).find((row) => row.key === key),
+          ).toEqual(
+            jasmine.objectContaining({
+              inForm: false,
+              onCard: false,
+              preset: undefined,
+              card: undefined,
+            }),
+          );
+        }
+      });
+    });
+
+    it('offers no preset or repeat for the method, which they would not change, but for the bean', () => {
+      const preparation = method();
+      preparation.manage_parameters.set_last_coffee_brew = true;
+      preparation.repeat_coffee_parameters.repeat_coffee_active = true;
+      const row = (key: string) =>
+        brewFieldRows(preparation, false).find((entry) => entry.key === key);
+
+      expect(row('method_of_preparation').preset).toBeUndefined();
+      expect(row('method_of_preparation').repeat).toBeUndefined();
+      expect(row('bean_type').always).toBeTrue();
+      expect(row('bean_type').preset).toEqual({ on: true });
+      expect(row('bean_type').repeat).toEqual({ on: true });
     });
 
     it('gathers the hints of a field once, for its sheet', () => {

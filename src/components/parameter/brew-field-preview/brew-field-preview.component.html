@@ -1,8 +1,5 @@
-<h2 class="head" id="brew-field-preview-title">{{ 'PREPARATION_FIELDS_PREVIEW_TITLE' | translate: { name: data().name } }}</h2>
+<h2 class="head" id="brew-field-preview-title">{{ 'PREPARATION_FIELDS_PREVIEW_TITLE' | translate: { name: name() } }}</h2>
 <p class="cap">{{ 'PREPARATION_FIELDS_PREVIEW_INTRO' | translate: { title: ('ADD_BREW' | translate) } }}</p>
-@if (fromTemplate()) {
-  <p class="src from">{{ 'PREPARATION_FIELDS_PREVIEW_FROM_TEMPLATE' | translate: { switch: ('ENABLE_PREPARATION_CUSTOM_PARAMETERS' | translate) } }}</p>
-}
 @if (source()) {
   <p class="src">{{ source() }}</p>
 }

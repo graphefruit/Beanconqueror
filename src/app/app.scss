@@ -892,22 +892,6 @@ ion-alert {
   }
 }
 
-ion-segment.tabs {
-  display: flex;
-  flex-direction: row;
-  flex-grow: 1;
-
-  padding-top: 0px;
-
-  ion-segment-button {
-    width: 100%;
-
-    // Full label colour: faded, the count misses AA on the segment track.
-    .value {
-      font-size: var(--bq-type-caption);
-    }
-  }
-}
 .select-max-width {
   max-width: 100%;
   width: 100%;

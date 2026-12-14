@@ -4,7 +4,6 @@ import { inject, Injector, Service } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 
 import { PreparationAddComponent } from '../app/preparation/preparation-add/preparation-add.component';
-import { PreparationCustomParametersComponent } from '../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component';
 import { PreparationEditToolComponent } from '../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
 import { PreparationFormComponent } from '../app/preparation/preparation-edit/preparation-form.component';
 import { PreparationSortToolsComponent } from '../app/preparation/preparation-sort-tools/preparation-sort-tools.component';
@@ -169,7 +168,8 @@ export class UIPreparationHelper {
 
   /**
    * The fields of a stored method in their dialog, which stores them itself;
-   * or of a method being added (`adding`), which it changes in place.
+   * or of a method being added (`adding`), which it changes in place. Loaded
+   * when needed: the method model reaches this helper, the fields the model.
    */
   public async editCustomParameters(
     _preparation: DeepReadonly<IPreparation>,
@@ -179,6 +179,8 @@ export class UIPreparationHelper {
       PREPARATION_TRACKING.TITLE,
       PREPARATION_TRACKING.ACTIONS.CUSTOM_PARAMETERS,
     );
+    const { PreparationCustomParametersComponent } =
+      await import('../app/preparation/preparation-custom-parameters/preparation-custom-parameters.component');
     const modal = await this.modalController.create({
       component: PreparationCustomParametersComponent,
       componentProps: { preparation: _preparation, adding },

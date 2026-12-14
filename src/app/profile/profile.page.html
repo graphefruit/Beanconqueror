@@ -59,6 +59,7 @@
             }
           </ion-label>
         </ion-item>
+        <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: fields }" />
         <ion-item rowLink="/home/profile/mills" detail="true">
           <span class="bq-iconcircle" slot="start" aria-hidden="true">
             <ion-icon aria-hidden="true" name="beanconqueror-mill" />

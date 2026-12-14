@@ -4,6 +4,8 @@ import { expect, test } from './fixtures';
 import { axe } from './support/axe';
 import { BEANS } from './support/bean-data';
 import {
+  beanCard,
+  beanCardHead,
   dialogsClosed,
   showBeanSegment,
   startWithBeans,
@@ -57,17 +59,12 @@ const SCREENS: {
     ],
   },
   {
-    part: 'the parameters and the settings',
+    part: 'the fields',
     routes: [
-      '/home/profile/brew-parameter',
-      '/home/profile/brew-parameter/manage',
-      '/home/profile/brew-parameter/sort',
-      '/home/profile/brew-parameter/default',
-      '/home/profile/brew-parameter/listview',
-      '/home/profile/brew-parameter/repeat',
-      '/home/profile/bean-parameter',
-      '/home/profile/bean-parameter/manage',
-      '/home/profile/bean-parameter/listview',
+      '/home/profile/fields',
+      '/home/profile/fields/template',
+      '/home/profile/fields/beans/form',
+      '/home/profile/fields/beans/card',
     ],
   },
   {
@@ -122,12 +119,10 @@ const SCREENS: {
 ];
 
 /**
- * The card components of the lists; a card in a bean group is level 3. The
- * redesigned cards (brews, grinders, methods, waters) are one button each, without
- * heading.
+ * The card components of the lists. The redesigned cards (beans, brews,
+ * grinders, methods, waters) are one button each, without heading.
  */
 const LIST_CARDS: Record<string, string> = {
-  '/home/beans': 'bean-information:not(bean-information bean-information)',
   '/home/profile/graph': 'graph-information-card',
   '/home/profile/info/licences': 'licences ion-card',
   '/roasting-section/dashboard': 'green-bean-information',
@@ -264,12 +259,19 @@ for (const language of ['en', 'de'] as const) {
       {
         name: 'bean details',
         route: '/home/beans',
-        open: (page, t) =>
-          details(
+        open: async (page, t) => {
+          // "…" is at the end of an opened card.
+          await visible(page.getByRole('listitem'))
+            .first()
+            .getByRole('button')
+            .first()
+            .click();
+          await details(
             page,
             startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
             t('DETAIL'),
-          ),
+          );
+        },
         sections: ['BEAN_SORT_MORE_INFORMATION'],
       },
       {
@@ -291,10 +293,19 @@ for (const language of ['en', 'de'] as const) {
         },
       },
       {
-        name: 'sort beans',
+        // The sheets "Sort beans" and "Filter beans" are left to the bean
+        // chooser of a brew.
+        name: 'sort and filter beans',
         route: '/home/beans',
-        open: (page, t) => addBy(page, t('A11Y.SORT_BEANS')),
-        sections: ['SORT_ORDER', 'SORT_AFTER', 'EXTEND_SORT_AFTER'],
+        open: async (page, t) => {
+          await visible(
+            page.getByRole('button', {
+              name: startsWith(t('LIST_FILTER_TITLE')),
+            }),
+          )
+            .first()
+            .click();
+        },
       },
       {
         name: 'sort and filter brews',
@@ -305,12 +316,6 @@ for (const language of ['en', 'de'] as const) {
             t('LIST_FILTER_SAY', { order: t('BREW_LIST_ORDER_NEWEST') }),
           ),
       },
-      {
-        name: 'filter beans',
-        route: '/home/beans',
-        open: (page, t) => addBy(page, t('A11Y.FILTER_BEANS')),
-      },
-
       {
         name: 'add preparation',
         route: '/home/profile/preparations',
@@ -393,21 +398,20 @@ async function addNamed(
 }
 
 test.describe('bean groups', () => {
-  test('the beans of a group are level-3 headings below the group card', async ({
+  test('the card of a frozen bag opens its portions without adding headings', async ({
     page,
   }) => {
     await startWithBeans(page);
     await showBeanSegment(page, 'Frozen');
-    await visible(page.getByRole('button', { name: /^Beans in the group / }))
-      .first()
-      .click();
+    const bag = beanCard(page, BEANS.portion).first();
+    await beanCardHead(page, BEANS.portion).click();
 
-    const group = visible(
-      page.locator('bean-information:not(bean-information bean-information)'),
-    ).filter({ has: page.locator('bean-information') });
-    await expect(
-      group.getByRole('heading', { level: 3, name: new RegExp(BEANS.portion) }),
-    ).not.toHaveCount(0);
-    await expectOutline(page, 'frozen beans with an open group');
+    await expect(beanCardHead(page, BEANS.portion)).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(bag.getByRole('list')).toBeVisible();
+    await expect(bag.getByRole('heading')).toHaveCount(0);
+    await expectOutline(page, 'frozen beans with an open bag');
   });
 });

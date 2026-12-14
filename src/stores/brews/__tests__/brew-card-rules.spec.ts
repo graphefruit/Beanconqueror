@@ -6,6 +6,7 @@ import {
   brewCardFields,
   brewCardLabel,
   brewCardNoteShown,
+  brewCardParams,
   brewWhen,
 } from '../brew-card-rules';
 import { BREW_ORDER_FIELDS } from '../brew-field-order-rules';
@@ -25,8 +26,9 @@ const formWithout = (...off: string[]) => ({
 });
 
 describe('brew-card-rules', () => {
-  it('shows six values closed and four more open, in the order of the card', () => {
+  it('shows the first six chosen values closed and four more open, in the order of the card', () => {
     expect(brewCardFields(all, all, form, false)).toEqual({
+      // The ratio stands with dose and quantity, the yield with the TDS; neither is chosen itself.
       short: [
         'rating',
         'grind_weight',
@@ -34,8 +36,15 @@ describe('brew-card-rules', () => {
         'ratio',
         'brew_time',
         'grind_size',
+        'brew_temperature',
       ],
-      more: ['brew_temperature', 'tds', 'ey', 'mill'],
+      more: [
+        'tds',
+        'ey',
+        'mill',
+        'coffee_first_drip_time',
+        'coffee_blooming_time',
+      ],
     });
   });
 
@@ -54,13 +63,14 @@ describe('brew-card-rules', () => {
       'grind_size',
       'brew_temperature',
       'mill',
+      'coffee_first_drip_time',
     ]);
     // The extraction yield is switched with the TDS.
     expect(more).toEqual([
-      'coffee_first_drip_time',
       'coffee_blooming_time',
       'other_quantity',
       'bean_weight_in',
+      'mill_timer',
     ]);
   });
 
@@ -79,13 +89,71 @@ describe('brew-card-rules', () => {
       'brew_temperature',
       'tds',
       'ey',
+      'mill',
     ]);
   });
 
-  it('shows dose, quantity and ratio without a switch of the list view, while they are in the form', () => {
+  it('shows dose and quantity only when they are chosen, as every other value', () => {
     const { short, more } = brewCardFields(() => false, all, form, false);
-    expect(short).toEqual(['grind_weight', 'quantity', 'ratio']);
+    expect(short).toEqual([]);
     expect(more).toEqual([]);
+  });
+
+  it('shows the ratio only with both dose and quantity on the card', () => {
+    const chosen = new Set(['grind_weight', 'brew_time']);
+    const { short } = brewCardFields(
+      (param) => chosen.has(param),
+      all,
+      form,
+      false,
+    );
+    expect(short).toEqual(['grind_weight', 'brew_time']);
+  });
+
+  it('shows the six values a user chose, whatever their place in the card', () => {
+    const chosen = new Set([
+      'water',
+      'vessel',
+      'mill_timer',
+      'coffee_type',
+      'brew_temperature_time',
+      'bean_age_by_brew_date',
+    ]);
+    const { short, more } = brewCardFields(
+      (param) => chosen.has(param),
+      all,
+      form,
+      false,
+    );
+    expect(short).toEqual([
+      'mill_timer',
+      'water',
+      'vessel',
+      'coffee_type',
+      'bean_age_by_brew_date',
+      'brew_temperature_time',
+    ]);
+    expect(more).toEqual([]);
+  });
+
+  it('takes the quantity of an espresso from its beverage and the other from the water', () => {
+    const chosen = new Set(['brew_beverage_quantity']);
+    expect(
+      brewCardFields((param) => chosen.has(param), all, form, true).short,
+    ).toEqual(['quantity']);
+    expect(
+      brewCardFields((param) => chosen.has(param), all, form, false).short,
+    ).toEqual(['other_quantity']);
+  });
+
+  it('offers a switch for every chosen value, without the water of an espresso', () => {
+    expect(brewCardParams(false)).toContain('brew_quantity');
+    expect(brewCardParams(false)).toContain('grind_weight');
+    expect(brewCardParams(true)).not.toContain('brew_quantity');
+    expect(brewCardParams(true)).toContain('brew_beverage_quantity');
+    expect(new Set(brewCardParams(false)).size).toBe(
+      brewCardParams(false).length,
+    );
   });
 
   it('shows no value of a field that is not in the form, and moves the next one up', () => {
@@ -162,7 +230,7 @@ describe('brew-card-rules', () => {
       older,
       false,
     );
-    expect([...short, ...more]).toEqual(['grind_weight', 'quantity', 'ratio']);
+    expect([...short, ...more]).toEqual([]);
   });
 
   it('shows the note only while it is switched on and in the form', () => {

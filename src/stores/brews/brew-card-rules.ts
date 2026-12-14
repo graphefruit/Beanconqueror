@@ -1,12 +1,13 @@
 import moment from 'moment';
 
 import { IListViewBrewParameter } from '../../interfaces/parameter/iBrewParameter';
+import { CARD_FIELD_MAX } from '../core/card-field-rules';
 import { BrewOrderField } from './brew-field-order-rules';
 import { brewFieldInForm, BrewFieldSets } from './brew-field-summary-rules';
 
 /**
- * The values of a brew card (V5 T1), as pure functions: at most six on the
- * closed card, at most four more when it is open; the rest is in the detail.
+ * The values of a brew card (V5 T1), as pure functions: the values the user
+ * chose, at most six, on the closed card; the rest is in the detail.
  */
 
 /**
@@ -40,42 +41,82 @@ export type BrewCardField =
 
 export type CardParam = keyof IListViewBrewParameter;
 
-/** Closed: head and at most six values (V5 T1). */
-const SHORT = 6;
-/** Open: at most four more, then the note and the graph. */
+/** Open: at most four more chosen values, then the note and the graph. */
 const MORE = 4;
 
 /**
  * The values in the order of the card (V5 T1: "Kiambu AA", rating, dose,
- * quantity, ratio, time, grind size; open temperature, TDS, yield, grinder),
- * each with the switch of the list view that shows it. Dose, quantity and
- * ratio have none: the card shows them while their fields are in the form.
+ * quantity, ratio, time, grind size; open temperature, TDS, yield, grinder).
+ * Quantities follow the method: of an espresso `quantity` is the beverage.
  */
-const CARD_ORDER: readonly (readonly [BrewCardField, CardParam | null])[] = [
-  ['rating', 'rating'],
-  ['grind_weight', null],
-  ['quantity', null],
-  ['ratio', null],
-  ['brew_time', 'brew_time'],
-  ['grind_size', 'grind_size'],
-  ['brew_temperature', 'brew_temperature'],
-  ['tds', 'tds'],
-  ['ey', 'tds'],
-  ['mill', 'mill'],
-  ['coffee_first_drip_time', 'coffee_first_drip_time'],
-  ['coffee_blooming_time', 'coffee_blooming_time'],
-  ['other_quantity', 'brew_beverage_quantity'],
-  ['bean_weight_in', 'bean_weight_in'],
-  ['mill_timer', 'mill_timer'],
-  ['water', 'water'],
-  ['pressure_profile', 'pressure_profile'],
-  ['vessel', 'vessel'],
-  ['coffee_type', 'coffee_type'],
-  ['coffee_concentration', 'coffee_concentration'],
-  ['method_of_preparation_tool', 'method_of_preparation_tool'],
-  ['bean_age_by_brew_date', 'bean_age_by_brew_date'],
-  ['brew_temperature_time', 'brew_temperature_time'],
+const CARD_ORDER: readonly BrewCardField[] = [
+  'rating',
+  'grind_weight',
+  'quantity',
+  'ratio',
+  'brew_time',
+  'grind_size',
+  'brew_temperature',
+  'tds',
+  'ey',
+  'mill',
+  'coffee_first_drip_time',
+  'coffee_blooming_time',
+  'other_quantity',
+  'bean_weight_in',
+  'mill_timer',
+  'water',
+  'pressure_profile',
+  'vessel',
+  'coffee_type',
+  'coffee_concentration',
+  'method_of_preparation_tool',
+  'bean_age_by_brew_date',
+  'brew_temperature_time',
 ];
+
+/**
+ * Values worked out from others, with no switch of their own: they stand
+ * beside the values they come from and take no place of the six.
+ */
+const DERIVED: Readonly<Record<'ratio' | 'ey', readonly BrewCardField[]>> = {
+  ratio: ['grind_weight', 'quantity'],
+  ey: ['tds'],
+};
+
+function derivedFrom(
+  field: BrewCardField,
+): readonly BrewCardField[] | undefined {
+  return field === 'ratio' || field === 'ey' ? DERIVED[field] : undefined;
+}
+
+/** The switch of the list view that shows a chosen value. */
+function paramOf(
+  field: BrewCardField,
+  espresso: boolean,
+): CardParam | undefined {
+  if (field === 'ratio' || field === 'ey') {
+    return undefined;
+  }
+  if (field === 'quantity') {
+    return espresso ? 'brew_beverage_quantity' : 'brew_quantity';
+  }
+  if (field === 'other_quantity') {
+    return espresso ? 'brew_quantity' : 'brew_beverage_quantity';
+  }
+  return field;
+}
+
+/**
+ * The switches a user chooses the values of the card with; `espresso` has no
+ * water amount of its own to show.
+ */
+export function brewCardParams(espresso: boolean): CardParam[] {
+  return CARD_ORDER.flatMap((field) => {
+    const param = paramOf(field, espresso);
+    return param && !(espresso && param === 'brew_quantity') ? [param] : [];
+  });
+}
 
 /**
  * The fields of the form a value comes from. A value worked out of others
@@ -105,11 +146,12 @@ function formFields(
 }
 
 /**
- * The values of a brew: those whose fields are in the form (`sets`, of the
- * method or of the settings), switched on in the list view (`visible`) and
- * with a value (`has`), the first six on the closed card, the next four on
- * the open one. A field out of the form keeps its switch of the list view,
- * which counts again once the field is back.
+ * The values of a brew: those the user chose for the card (`visible`, of the
+ * method or of the settings, at most `CARD_FIELD_MAX`) whose fields are in the
+ * form (`sets`) and that have a value (`has`). The first six are on the closed
+ * card, the next four on the open one, for choices stored before the limit.
+ * Ratio and yield stand beside the values they come from. A field out of the
+ * form keeps its choice, which counts again once the field is back.
  */
 export function brewCardFields(
   visible: (param: CardParam) => boolean,
@@ -117,18 +159,34 @@ export function brewCardFields(
   sets: Pick<BrewFieldSets, 'manage_parameters'>,
   espresso: boolean,
 ): { short: BrewCardField[]; more: BrewCardField[] } {
-  const shown = CARD_ORDER.filter(
-    ([field, param]) =>
-      formFields(field, espresso).every((key) =>
-        brewFieldInForm(sets, key, espresso),
-      ) &&
-      (param === null || visible(param)) &&
-      has(field),
-  ).map(([field]) => field);
-  return {
-    short: shown.slice(0, SHORT),
-    more: shown.slice(SHORT, SHORT + MORE),
-  };
+  const inForm = (field: BrewCardField) =>
+    formFields(field, espresso).every((key) =>
+      brewFieldInForm(sets, key, espresso),
+    );
+  const chosen = CARD_ORDER.filter((field) => {
+    const param = paramOf(field, espresso);
+    return param !== undefined && visible(param) && inForm(field) && has(field);
+  });
+  const groups = [
+    chosen.slice(0, CARD_FIELD_MAX),
+    chosen.slice(CARD_FIELD_MAX, CARD_FIELD_MAX + MORE),
+  ];
+  const [short, more] = groups.map((group, index) =>
+    CARD_ORDER.filter((field) => {
+      const from = derivedFrom(field);
+      if (!from) {
+        return group.includes(field);
+      }
+      const shown = groups.slice(0, index + 1).flat();
+      return (
+        from.every((source) => shown.includes(source)) &&
+        from.some((source) => group.includes(source)) &&
+        inForm(field) &&
+        has(field)
+      );
+    }),
+  );
+  return { short, more };
 }
 
 /** Whether an open card shows the note: switched on and in the form. */

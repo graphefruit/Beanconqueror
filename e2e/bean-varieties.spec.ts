@@ -43,17 +43,16 @@ async function showTab(page: Page, name: string): Promise<void> {
 /** The variety information is switched off in a fresh install. */
 async function enableVarietyInformation(page: Page): Promise<void> {
   await openFromProfile(page, 'Bean fields');
-  await page.getByText('Manage parameters', { exact: true }).click();
-  await showTab(page, 'Variety information');
+  await page.getByRole('button', { name: /^In the form/ }).click();
+  await page.getByRole('button', { name: /^Not in the form/ }).click();
   await setParameter(page, 'Enable variety information', true);
 
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await page
-    .getByRole('banner')
-    .filter({ hasText: 'Bean parameters' })
-    .getByRole('button', { name: 'Back', exact: true })
-    .click();
-  // The parameters open from the settings group Beans; back to the hub.
+  // The pages below stay in the page with their own back buttons; the page
+  // on top comes last.
+  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await expect(page).toHaveURL(/\/home\/profile\/fields\?focus=fields\.beans$/);
+  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  // The fields open from the settings group Beans; back to the hub.
   await expect(page).toHaveURL(/\/home\/profile\/settings\/bohnen$/);
   await settingsGroupPage(page)
     .getByRole('banner')

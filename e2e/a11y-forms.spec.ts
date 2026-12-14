@@ -227,35 +227,6 @@ for (const language of ['en', 'de'] as const) {
       for (const slider of await visible(settings.getByRole('slider')).all()) {
         await expect(slider).not.toHaveAccessibleName(VALUE_ONLY);
       }
-
-      await show(page, '/home/beans');
-      await click(page, t('A11Y.FILTER_BEANS'));
-      const filter = openModal(page);
-      for (const [key, unit] of [
-        ['BEAN_DATA_ROAST_NAME', ''],
-        ['BREW_DATA_RATING', ''],
-      ]) {
-        const label = t(key);
-        await expect(
-          filter.getByRole('slider', {
-            name: t('A11Y.RANGE_FROM', { name: label }),
-          }),
-        ).toHaveAttribute('aria-valuetext', new RegExp(`^[\\d.,]+${unit}$`));
-        await expect(
-          filter.getByRole('slider', {
-            name: t('A11Y.RANGE_TO', { name: label }),
-          }),
-        ).toBeVisible();
-      }
-      // The roast date range is chosen in two named date fields.
-      for (const key of ['A11Y.ROAST_DATE_FROM', 'A11Y.ROAST_DATE_TO']) {
-        await expect(
-          filter.getByRole('textbox', { name: t(key) }),
-        ).toHaveAttribute('aria-haspopup', 'dialog');
-      }
-      for (const textbox of await visible(filter.getByRole('textbox')).all()) {
-        await expect(textbox).not.toHaveAccessibleName('');
-      }
     });
 
     test('unit choices, date fields and time fields say what they set', async ({
@@ -428,18 +399,26 @@ for (const language of ['en', 'de'] as const) {
       page,
     }) => {
       await start(page, language);
-      await show(page, '/home/profile/brew-parameter');
-      await click(page, t('NAV_SORT_PARAMETERS'));
-      const section = page.locator('sort-custom-parameter ion-card').first();
-      const moveDown = section.getByRole('button', {
+      // The template of the fields: the sheet of a field moves it.
+      await show(page, '/home/profile/fields/template');
+      const list = page.getByRole('list', {
+        name: new RegExp(`^${t('PREPARATION_FORM_FIELDS')}`),
+      });
+      const count = await list.getByRole('listitem').count();
+      await list.getByRole('listitem').first().getByRole('button').click();
+      // Ionic projects the sheet into its dialog through a slot; the page
+      // behind it is hidden, so its buttons are found on the page.
+      const moveDown = page.getByRole('button', {
         name: pattern(t, 'A11Y.MOVE_DOWN'),
       });
-      await expect(moveDown).not.toHaveCount(0);
-      const count = await moveDown.count();
-      const first = moveDown.first();
+      await expect(moveDown).toHaveCount(1);
       const entry = pattern(t, 'A11Y.MOVE_DOWN').exec(
-        (await first.getAttribute('aria-label')) ?? '',
+        (await moveDown.getAttribute('aria-label')) ?? '',
       )![1];
+      // The sheet takes the focus to its title once it is shown.
+      await expect(
+        page.getByRole('heading', { level: 1, name: entry, exact: true }),
+      ).toBeFocused();
       const stored = async () =>
         JSON.stringify(
           (await readStoredValue<{ brew_order: unknown }[]>(
@@ -449,7 +428,7 @@ for (const language of ['en', 'de'] as const) {
         );
       const before = await stored();
 
-      await first.focus();
+      await moveDown.focus();
       await page.keyboard.press('Enter');
 
       await expect(liveRegion(page)).toHaveText(
@@ -460,15 +439,13 @@ for (const language of ['en', 'de'] as const) {
         }),
       );
       await expect(
-        section.getByRole('button', {
+        page.getByRole('button', {
           name: t('A11Y.MOVE_DOWN', { name: entry }),
         }),
       ).toBeFocused();
       await expect(
-        section
-          .getByRole('button', { name: pattern(t, 'A11Y.MOVE_UP') })
-          .nth(1),
-      ).toHaveAttribute('aria-label', t('A11Y.MOVE_UP', { name: entry }));
+        page.getByRole('button', { name: pattern(t, 'A11Y.MOVE_UP') }),
+      ).toBeEnabled();
       await expect.poll(stored).not.toBe(before);
     });
 

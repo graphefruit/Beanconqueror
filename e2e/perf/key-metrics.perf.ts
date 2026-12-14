@@ -81,7 +81,7 @@ const PAGES: Record<
   },
   beans: {
     tab: 'Beans',
-    content: () => ({ selector: 'beans bean-information' }),
+    content: () => ({ selector: 'beans app-bean-card' }),
   },
   preparations: {
     tab: 'Preparations',

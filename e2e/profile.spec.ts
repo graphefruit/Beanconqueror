@@ -77,6 +77,7 @@ function entries(page: Page) {
 /** The entries of a fresh install; a settings group says its state. */
 const ENTRY_NAMES = [
   'Preparations None added yet',
+  'Fields What a brew and a bean record',
   'Grinders None added yet',
   'Statistics Your brews and beans in numbers',
   'Calculations Brew ratio, water hardness',
@@ -117,13 +118,13 @@ test('graphs and roasting join the hub once switched on', async ({ page }) => {
   await expect(page).toHaveURL(/\/home\/profile$/);
 
   await expect(entries(page)).toHaveCount(ENTRY_NAMES.length + 3);
-  await expect(entries(page).nth(2)).toHaveAccessibleName(
+  await expect(entries(page).nth(3)).toHaveAccessibleName(
     'Green beans Green beans and roasts',
   );
-  await expect(entries(page).nth(3)).toHaveAccessibleName(
+  await expect(entries(page).nth(4)).toHaveAccessibleName(
     'Roasting Machines Your roasting machines',
   );
-  await expect(entries(page).nth(6)).toHaveAccessibleName(
+  await expect(entries(page).nth(7)).toHaveAccessibleName(
     'Graphs Reference curves for brewing',
   );
 });

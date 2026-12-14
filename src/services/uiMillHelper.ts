@@ -2,7 +2,6 @@ import { inject, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
-import { MillDetailPage } from '../app/mill/mill-detail/mill-detail.page';
 import {
   MillFormComponent,
   MillFormFocus,
@@ -37,6 +36,11 @@ export class UIMillHelper {
 
   /** The grinder detail over a brew; the grinder page opens it as a page. */
   public async detailMill(_mill: DeepReadonly<IMill>) {
+    // Loaded here: through the brew helper the detail leads back to the
+    // grinder chooser of the brew form, a cycle a static import would close
+    // at start and leave the brew form without its entity picker.
+    const { MillDetailPage } =
+      await import('../app/mill/mill-detail/mill-detail.page');
     const modal = await this.modalController.create({
       component: MillDetailPage,
       id: MillDetailPage.COMPONENT_ID,

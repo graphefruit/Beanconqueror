@@ -11,6 +11,7 @@ import { ChoiceRowComponent } from '../choice-row.component';
       [valueLabel]="value()"
       [description]="description()"
       [describedFrom]="warning()"
+      [said]="said()"
       (opened)="opened = opened + 1"
     />
     <p id="warning">Lowering hides ratings.</p>`,
@@ -19,6 +20,7 @@ class HostComponent {
   public readonly value = signal('YYYY-MM-DD');
   public readonly description = signal('');
   public readonly warning = signal<string | null>(null);
+  public readonly said = signal('');
   public opened = 0;
 }
 
@@ -64,6 +66,16 @@ describe('ChoiceRowComponent', () => {
 
     expect(button().getAttribute('aria-label')).toBe('Date format, DD.MM.YYYY');
     expect(button().querySelector('.value')?.textContent).toBe('DD.MM.YYYY');
+  });
+
+  it('is named as said when the shown words read badly aloud', async () => {
+    fixture.componentInstance.said.set('Date format, year, month, day');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(button().getAttribute('aria-label')).toBe(
+      'Date format, year, month, day',
+    );
   });
 
   it('is described by its quiet line and a further text', async () => {
