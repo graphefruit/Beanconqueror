@@ -44,6 +44,7 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
+import { splitBean } from '../../../stores/beans/bean-split-rules';
 
 @Component({
   selector: 'app-bean-popover-unfreeze',
@@ -176,17 +177,16 @@ export class BeanPopoverUnfreezeComponent implements OnInit {
       newBean.attachments = [];
       // It retains frozenDate, frozenGroupId from the clone
 
-      newBean.weight = this.uiHelper.toFixedIfNecessary(this.unfreezeWeight, 1);
-
-      // Calculate cost for the new bean
-      if (this.bean.cost && this.bean.weight > 0) {
-        newBean.cost = this.uiHelper.toFixedIfNecessary(
-          (this.bean.cost / this.bean.weight) * newBean.weight,
-          2,
-        );
-      } else {
-        newBean.cost = 0;
-      }
+      const split = splitBean(
+        {
+          weight: this.bean.weight,
+          cost: this.bean.cost,
+          greenWeight: this.bean.bean_roast_information?.green_bean_weight,
+        },
+        [this.unfreezeWeight],
+      );
+      newBean.weight = split.bags[0].weight;
+      newBean.cost = split.bags[0].cost;
 
       // Copy attachments logic
       let copied = true;
@@ -243,7 +243,9 @@ export class BeanPopoverUnfreezeComponent implements OnInit {
                 img.src = fileBase64;
               });
             }
-          } catch (error) {}
+          } catch (error) {
+            this.uiLog.error('Unfreeze bean - Photo not read', error);
+          }
         }
 
         try {
@@ -259,13 +261,9 @@ export class BeanPopoverUnfreezeComponent implements OnInit {
 
       newBean.config = new Config();
 
-      const remainingWeight = this.bean.weight - this.unfreezeWeight;
-      original.weight = this.uiHelper.toFixedIfNecessary(remainingWeight, 1);
+      original.weight = split.rest.weight;
       if (this.bean.cost) {
-        original.cost = this.uiHelper.toFixedIfNecessary(
-          this.bean.cost - newBean.cost,
-          2,
-        );
+        original.cost = split.rest.cost;
       }
 
       if (

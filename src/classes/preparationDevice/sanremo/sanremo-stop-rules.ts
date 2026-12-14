@@ -80,6 +80,20 @@ export function isSanremoShotRunning(groupStatus: number): boolean {
 }
 
 /**
+ * Whether the machine brews: it reports a program, or a slot shot, which may
+ * report no program, its running phase. A value that is not a number tells
+ * nothing.
+ */
+export function isSanremoBrewing(
+  groupStatus: number | undefined,
+  statusPhase: number | undefined,
+): boolean {
+  const reported = (value: number | undefined) =>
+    Number.isFinite(value) && value !== 0;
+  return reported(groupStatus) || reported(statusPhase);
+}
+
+/**
  * Whether a status shows the shot a stop is for. Key 220 needs the program,
  * its id. A slot shot started with cmd 2 may report no program, so for 245 and
  * cmd 3, which never toggle, a running phase counts too.

@@ -140,11 +140,7 @@ export class SanremoProfilesPage {
     }),
   );
 
-  private readonly builtins = computed(() =>
-    (this.library.profiles() ?? []).filter(
-      (profile) => profile.group === 'builtin',
-    ),
-  );
+  private readonly builtins = this.library.builtins;
 
   private readonly counts = computed(() =>
     profileCounts(this.library.profiles(), this.store.profiles().length),

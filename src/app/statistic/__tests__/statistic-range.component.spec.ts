@@ -162,6 +162,22 @@ describe('the period of the statistics', () => {
     });
   });
 
+  describe('StatisticRangeSheetComponent after midnight of the last day of a month', () => {
+    it('names and sets the periods of the day the statistics were entered, as their pages count', async () => {
+      const range = TestBed.inject(StatisticRangeStore);
+      jasmine.clock().mockDate(new Date('2026-04-02T00:30:00'));
+      const fixture = TestBed.createComponent(StatisticRangeSheetComponent);
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.textContent).toContain('This month March 2026');
+
+      element.querySelectorAll<HTMLElement>('[role=radio]')[1].click();
+
+      expect(range.range().start).toBe(at('2026-03-01T00:00:00'));
+    });
+  });
+
   describe('StatisticRangeRowComponent', () => {
     it('names the period with what it means and opens the sheet', async () => {
       const present = jasmine.createSpy('present').and.resolveTo();

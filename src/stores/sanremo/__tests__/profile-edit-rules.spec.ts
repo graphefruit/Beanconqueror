@@ -1,13 +1,19 @@
-import { SANREMO_EXIT, SanremoProfile } from '../profile-codec';
+import {
+  SANREMO_EXIT,
+  SANREMO_STAGE_MODE,
+  SanremoProfile,
+} from '../profile-codec';
 import {
   addStage,
   defaultExit,
   editBounds,
   exitValue,
+  limitStart,
   PROFILE_FIELD_BOUNDS,
   profileFieldValue,
   removeStage,
   stageBounds,
+  stageUnit,
   stageValue,
   usedExits,
   withExit,
@@ -168,5 +174,21 @@ describe('Sanremo profile editing', () => {
         .withContext(String(kind))
         .toEqual([]);
     }
+  });
+
+  it('shows the target in the unit of what the stage regulates, pressure for an unknown mode', () => {
+    expect(stageUnit(SANREMO_STAGE_MODE.pressure, 'target')).toBe('bar');
+    expect(stageUnit(SANREMO_STAGE_MODE.flow, 'target')).toBe('ml/s');
+    expect(stageUnit(SANREMO_STAGE_MODE.duty, 'target')).toBe('%');
+    expect(stageUnit(7, 'target')).toBe('bar');
+  });
+
+  it('limits a pressure stage by flow and the others by pressure', () => {
+    expect(stageUnit(SANREMO_STAGE_MODE.pressure, 'limit')).toBe('ml/s');
+    expect(stageUnit(SANREMO_STAGE_MODE.flow, 'limit')).toBe('bar');
+    expect(stageUnit(SANREMO_STAGE_MODE.duty, 'limit')).toBe('bar');
+    expect(limitStart(SANREMO_STAGE_MODE.pressure)).toBe(3);
+    expect(limitStart(SANREMO_STAGE_MODE.flow)).toBe(6);
+    expect(limitStart(SANREMO_STAGE_MODE.duty)).toBe(6);
   });
 });
