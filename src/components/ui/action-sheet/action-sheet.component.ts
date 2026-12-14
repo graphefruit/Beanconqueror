@@ -228,6 +228,14 @@ export class ActionSheetComponent {
 
   protected async close(from: EventTarget | null, role: string): Promise<void> {
     const modal = (from as HTMLElement | null)?.closest('ion-modal');
-    await modal?.dismiss(undefined, role);
+    if (!modal || (await modal.dismiss(undefined, role))) {
+      return;
+    }
+    // Ionic drops a dismiss while the sheet still slides in; the tap counts
+    // once it is shown.
+    await new Promise((shown) =>
+      modal.addEventListener('ionModalDidPresent', shown, { once: true }),
+    );
+    await modal.dismiss(undefined, role);
   }
 }
