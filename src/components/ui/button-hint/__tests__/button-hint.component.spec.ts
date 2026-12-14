@@ -12,10 +12,14 @@ import { ButtonHintComponent } from '../button-hint.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ButtonHintComponent],
   template: `
-    <button id="hinted-button" type="button">Go</button>
+    <button id="hinted.button" type="button">Go</button>
     @if (shown()) {
-      <app-button-hint button="hinted-button" [text]="text()" />
+      <app-button-hint button="hinted.button" [text]="text()" />
     }
+    <button id="outside" type="button">Elsewhere</button>
+    <section>
+      <app-button-hint button="outside" text="Not beside it." />
+    </section>
   `,
 })
 class HostComponent {
@@ -45,6 +49,16 @@ describe('ButtonHintComponent', () => {
     expect(hint()?.textContent?.trim()).toBe('Nothing is lost.');
     expect(hint()?.getAttribute('aria-hidden')).toBe('true');
     expect(button?.getAttribute('aria-description')).toBe('Nothing is lost.');
+  });
+
+  it('finds its button by an id with dots, and only beside itself', async () => {
+    const { button } = await render();
+
+    expect(button?.id).toBe('hinted.button');
+    expect(button?.getAttribute('aria-description')).toBe('Nothing is lost.');
+    expect(
+      document.getElementById('outside')?.hasAttribute('aria-description'),
+    ).toBeFalse();
   });
 
   it('follows a changed sentence and takes it from the button when it goes', async () => {
