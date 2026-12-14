@@ -30,7 +30,7 @@
 
   <ion-list class="bq-rows collapse" inset>
     <ion-item id="bean-fields-off-head" lines="none" itemButton tappable [itemExpanded]="open()" aria-controls="bean-fields-off" (click)="open.set(!open())">
-      <ion-label>{{ page.off | translate }} · <span class="count">{{ rows().off.length }}</span></ion-label>
+      <ion-label>{{ 'FIELDS_NOT_IN_FORM' | translate }} · <span class="count">{{ rows().off.length }}</span></ion-label>
       <ion-icon slot="end" aria-hidden="true" [name]="open() ? 'chevron-up-outline' : 'chevron-down-outline'" />
     </ion-item>
   </ion-list>

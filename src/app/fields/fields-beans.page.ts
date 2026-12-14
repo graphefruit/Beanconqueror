@@ -82,9 +82,7 @@ export class FieldsBeansPage {
   protected readonly query = signal('');
 
   private readonly set = computed(() => this.editor.settings()[this.setting]);
-  protected readonly rows = computed(() =>
-    beanFieldRows(this.setting, this.set()),
-  );
+  protected readonly rows = computed(() => beanFieldRows(this.set()));
   protected readonly off = computed(() =>
     beanFieldsMatching(this.rows().off, this.query(), (label) => this.t(label)),
   );
@@ -100,7 +98,7 @@ export class FieldsBeansPage {
     this.announcer.announce(
       this.t('FIELDS_MOVED', {
         name: row ? this.t(row.label) : key,
-        head: this.t(on ? this.page.title : this.page.off),
+        head: this.t(on ? this.page.title : 'FIELDS_NOT_IN_FORM'),
         count: on ? rows.count : rows.off.length,
       }),
     );

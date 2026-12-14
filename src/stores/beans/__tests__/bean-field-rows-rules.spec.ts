@@ -30,7 +30,7 @@ function set(on: readonly (keyof IBeanParameter)[]): IBeanParameter {
 describe('bean field rows', () => {
   describe('of the form', () => {
     it('keep what a bean needs in its form, said as always', () => {
-      const rows = beanFieldRows('bean_manage_parameters', set([]));
+      const rows = beanFieldRows(set([]));
       expect(rows.on.map((row) => row.key)).toEqual([
         'name',
         'roaster',
@@ -50,7 +50,7 @@ describe('bean field rows', () => {
     });
 
     it('find the fields with a word starting with the search, ignoring case and accents', () => {
-      const rows = beanFieldRows('bean_manage_parameters', set([])).off;
+      const rows = beanFieldRows(set([])).off;
       const names: Readonly<Record<string, string>> = {
         BEAN_DATA_COST: 'Preis',
         BEAN_DATA_DECAFFEINATED: 'Entkoffeiniert',
@@ -68,26 +68,22 @@ describe('bean field rows', () => {
     });
 
     it('list the fields off in the order of the form, each with its hint', () => {
-      const rows = beanFieldRows('bean_manage_parameters', set([]));
+      const rows = beanFieldRows(set([]));
       expect(rows.off[0]).toEqual({
         key: 'buyDate',
         label: 'BEAN_DATA_BUY_DATE',
         hint: 'BEAN_DATA_BUY_DATE_TOOLTIP',
         on: false,
         always: false,
-        locked: false,
       });
       expect(rows.off.map((row) => row.key)).toContain('co2e_kg');
       expect(rows.off.at(-1)?.key).toBe('bean_information');
     });
 
     it('offer the fields of the variety only while it is in the form', () => {
-      const without = beanFieldRows('bean_manage_parameters', set([]));
+      const without = beanFieldRows(set([]));
       expect(without.off.map((row) => row.key)).not.toContain('country');
-      const withVariety = beanFieldRows(
-        'bean_manage_parameters',
-        set(['bean_information', 'country']),
-      );
+      const withVariety = beanFieldRows(set(['bean_information', 'country']));
       expect(withVariety.on.map((row) => row.key)).toContain('country');
       expect(withVariety.off.map((row) => row.key)).toContain('region');
       expect(withVariety.count).toBe(6);
@@ -100,44 +96,9 @@ describe('bean field rows', () => {
         4,
       );
     });
-
-    it('never lock a field of the form', () => {
-      const all = new BeanManageParameter();
-      all.activateAll();
-      const rows = beanFieldRows('bean_manage_parameters', all);
-      expect(rows.on.some((row) => row.locked)).toBeFalse();
-      expect(rows.full).toBeFalse();
-    });
   });
 
   describe('of the card', () => {
-    it('offer the values of the card, the bar and the age by their names on the card', () => {
-      const rows = beanFieldRows(
-        'bean_visible_list_view_parameters',
-        set(['weight', 'roastingDate']),
-      );
-      expect(rows.on).toEqual([
-        {
-          key: 'weight',
-          label: 'BEAN_SORT_WEIGHT_REMAINING',
-          hint: '',
-          on: true,
-          always: false,
-          locked: false,
-        },
-        jasmine.objectContaining({
-          key: 'roastingDate',
-          label: 'BEAN_SORT_BEAN_AGE',
-        }),
-      ]);
-      expect(rows.count).toBe(2);
-      expect(rows.off.map((row) => row.key)).toEqual(
-        BEAN_CARD_KEYS.filter(
-          (key) => key !== 'weight' && key !== 'roastingDate',
-        ),
-      );
-    });
-
     it('leave out what the card always shows or never shows', () => {
       const keys: string[] = [...BEAN_CARD_KEYS];
       for (const key of [
@@ -152,33 +113,19 @@ describe('bean field rows', () => {
       }
     });
 
-    it('lock the fields off once six are on, and say it', () => {
-      const six = BEAN_CARD_KEYS.slice(0, 6);
-      const rows = beanFieldRows('bean_visible_list_view_parameters', set(six));
-      expect(rows.full).toBeTrue();
-      expect(rows.off.every((row) => row.locked)).toBeTrue();
-      expect(rows.on.some((row) => row.locked)).toBeFalse();
-      const five = beanFieldRows(
-        'bean_visible_list_view_parameters',
-        set(six.slice(0, 5)),
-      );
-      expect(five.full).toBeFalse();
-      expect(five.off.some((row) => row.locked)).toBeFalse();
-    });
-
-    it('keep the stored choice of more than six as it is', () => {
-      const rows = beanFieldRows(
-        'bean_visible_list_view_parameters',
-        new BeanListViewParameter(),
-      );
-      expect(rows.count).toBeGreaterThan(6);
-      expect(rows.full).toBeTrue();
+    it('count the values switched on for the card, also a stored choice of more than six', () => {
+      expect(
+        beanFieldsCount(
+          'bean_visible_list_view_parameters',
+          set(['weight', 'roastingDate', 'name', 'note']),
+        ),
+      ).toBe(2);
       expect(
         beanFieldsCount(
           'bean_visible_list_view_parameters',
           new BeanListViewParameter(),
         ),
-      ).toBe(rows.count);
+      ).toBe(9);
     });
   });
 
