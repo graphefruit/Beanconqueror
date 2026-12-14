@@ -38,20 +38,20 @@ import {
   NO_USAGE,
 } from '../../../stores/beans/bean-usage.store';
 import { BeanStore, ingestBean } from '../../../stores/beans/bean.store';
-import { CardLevel } from '../../../stores/core/card-level-rules';
+import { CARD_LEVELS, CardLevel } from '../../../stores/core/card-level-rules';
 import { countKey } from '../../../stores/core/count-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { ratingDisplay } from '../../../stores/settings/settings-view-rules';
+import { CARD_GROUP_TITLES } from '../../ui/card-level-list/card-level-list.component';
 import { ChipGroupComponent } from '../../ui/chip-group/chip-group.component';
 import { ListRowComponent } from '../../ui/list-row/list-row.component';
 import { ThumbComponent } from '../../ui/thumb/thumb.component';
 
 /** The views the preview can show, smallest first. */
-const LEVELS = [
-  { value: 'compact', label: 'CARD_LEVEL_COMPACT' },
-  { value: 'standard', label: 'CARD_LEVEL_STANDARD' },
-  { value: 'detailed', label: 'CARD_LEVEL_DETAILED' },
-] as const;
+const LEVELS = CARD_LEVELS.map((level) => ({
+  value: level,
+  label: CARD_GROUP_TITLES[level],
+}));
 
 const SEGMENTS = [1, 2, 3, 4] as const;
 

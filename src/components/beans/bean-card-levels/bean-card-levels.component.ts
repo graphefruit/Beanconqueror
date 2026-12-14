@@ -30,6 +30,7 @@ import {
   CardGroup,
   CardLevel,
   cardLevelAllowed,
+  cardLevelBelow,
   CardLevelChange,
   cardLevelDown,
   cardLevelsBack,
@@ -50,13 +51,6 @@ import {
   CardLevelSheetHost,
 } from '../../ui/card-level-sheet/card-level-sheet.component';
 import { openSheet } from '../../ui/sheet/open-sheet';
-
-/** The group the values of a view go to with "All one level down". */
-const BELOW: Readonly<Record<CardLevel, CardGroup>> = {
-  compact: 'standard',
-  standard: 'detailed',
-  detailed: 'none',
-};
 
 /** Where a value with a fixed place stands on the card, said below its name. */
 const PLACES: Readonly<Partial<Record<BeanCardKey, string>>> = {
@@ -179,7 +173,7 @@ export class BeanCardLevelsComponent implements CardLevelSheetHost<BeanCardKey> 
       pluralKey('CARD_LEVEL_MOVED', moved, this.language()),
       {
         count: String(moved),
-        level: this.t(CARD_GROUP_TITLES[BELOW[level]]),
+        level: this.t(CARD_GROUP_TITLES[cardLevelBelow(level)]),
       },
       { until: this.destroyRef },
     );

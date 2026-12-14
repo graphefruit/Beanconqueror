@@ -122,8 +122,11 @@ describe('BeanCardLevelsComponent', () => {
 
   const words = (node: Element | null | undefined) =>
     node?.textContent?.replace(/\s+/g, ' ').trim();
+  /** Each heading as shown: the view and its count. */
   const heads = (element: HTMLElement) =>
-    [...element.querySelectorAll('h2')].map(words);
+    [...element.querySelectorAll('h2')].map((head) =>
+      [...head.children].map(words).join(' '),
+    );
   const row = (element: HTMLElement, key: string) =>
     element.querySelector<HTMLElement>(`#bean-card-level-${key}`);
   /** The name of a row and the line below it. */
