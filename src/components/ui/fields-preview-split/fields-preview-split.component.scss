@@ -34,13 +34,22 @@ ion-segment-button ion-label {
   align-items: start;
 }
 
-@container fields-split (min-width: 50rem) {
-  .side-by-side {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
+// Side by side only where the app splits list and detail (TabletLayoutService:
+// a tablet, window from 900px), as the rail in home.page.scss. 32rem: the
+// narrowest split window gives about 855px, so 100 % (512px) and 150 % (768px)
+// always fit; a usual landscape tablet (855–975px) stacks from about 170–190 %,
+// so at 200 % on all of them.
+@media (min-width: 900px) {
+  :host-context(.bq-tablet) {
+    @container fields-split (min-width: 32rem) {
+      .side-by-side {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
 
-  .preview {
-    border-inline-start: 1px solid var(--bq-border-card);
+      .preview {
+        border-inline-start: 1px solid var(--bq-border-card);
+      }
+    }
   }
 }
 

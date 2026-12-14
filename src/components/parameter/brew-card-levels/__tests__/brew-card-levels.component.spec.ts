@@ -27,7 +27,10 @@ import { BREW_ORDER_FIELDS } from '../../../../stores/brews/brew-field-order-rul
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
-import { withPatch } from '../../../../stores/settings/settings-rules';
+import {
+  applyPatch,
+  withPatch,
+} from '../../../../stores/settings/settings-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { CardLevelSheetComponent } from '../../../ui/card-level-sheet/card-level-sheet.component';
 import {
@@ -95,14 +98,16 @@ describe('BrewCardLevelsComponent', () => {
     settings = signal(withCard(new Settings()));
     storedMethods = signal([]);
     patches = [];
-    // As the commands of the settings: a function is worked out from the stored settings.
+    // As the settings store: a function gets a copy of the stored settings
+    // as its draft, and the patch then goes into that draft in place.
     change = jasmine
       .createSpy('change')
       .and.callFake((change: object | ((now: Settings) => object)) => {
-        const patch =
-          typeof change === 'function' ? change(settings()) : change;
+        const draft = JSON.parse(JSON.stringify(settings())) as Settings;
+        const patch = typeof change === 'function' ? change(draft) : change;
         patches.push(patch);
-        settings.set(withPatch(settings(), patch) as Settings);
+        applyPatch(draft, patch);
+        settings.set(draft);
         return Promise.resolve(true);
       });
     saveCardView = jasmine.createSpy('saveCardView').and.resolveTo(true);
