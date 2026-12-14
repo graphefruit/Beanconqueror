@@ -38,6 +38,7 @@ import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
   readSetups,
@@ -57,7 +58,6 @@ import {
   SectionTitleComponent,
 } from '../../settings/group/section-title.component';
 import { focusWhenShown } from '../../settings/sections/known-devices.component';
-import { SettingsDevices } from '../../settings/settings-devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { DeviceConnectionComponent } from './device-connection.component';
@@ -122,7 +122,7 @@ export class ScaleDeviceComponent {
 
   protected readonly kind = BluetoothTypes.SCALE;
   protected readonly editor = new SettingsEditor();
-  private readonly devices = new SettingsDevices(this.editor);
+  private readonly devices = inject(DeviceCommands);
   private readonly deviceState = inject(DeviceState);
   private readonly modalCtrl = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService).tablet;
