@@ -31,14 +31,12 @@ import { withPatch } from '../../../../stores/settings/settings-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { CardLevelSheetComponent } from '../../../ui/card-level-sheet/card-level-sheet.component';
 import {
+  brewCardSetsOf,
   brewParametersOf,
   CustomParameters,
   provideSettingsEditor,
 } from '../../custom-parameter-editor';
-import {
-  BrewCardLevelsComponent,
-  brewCardSetsOf,
-} from '../brew-card-levels.component';
+import { BrewCardLevelsComponent } from '../brew-card-levels.component';
 
 /** Every field in the form; on the card rating, dose, quantity, time and TDS. */
 function withCard<T extends CustomParameters>(data: T): T {
@@ -82,6 +80,8 @@ class HostComponent {
 
 describe('BrewCardLevelsComponent', () => {
   let change: jasmine.Spy;
+  /** What the commands of the settings stored. */
+  let patches: object[];
   let saveCardView: jasmine.Spy;
   let saveCustomParameters: jasmine.Spy;
   let showUndoToast: jasmine.Spy;
@@ -94,10 +94,17 @@ describe('BrewCardLevelsComponent', () => {
   beforeEach(() => {
     settings = signal(withCard(new Settings()));
     storedMethods = signal([]);
-    change = jasmine.createSpy('change').and.callFake((patch: object) => {
-      settings.set(withPatch(settings(), patch) as Settings);
-      return Promise.resolve(true);
-    });
+    patches = [];
+    // As the commands of the settings: a function is worked out from the stored settings.
+    change = jasmine
+      .createSpy('change')
+      .and.callFake((change: object | ((now: Settings) => object)) => {
+        const patch =
+          typeof change === 'function' ? change(settings()) : change;
+        patches.push(patch);
+        settings.set(withPatch(settings(), patch) as Settings);
+        return Promise.resolve(true);
+      });
     saveCardView = jasmine.createSpy('saveCardView').and.resolveTo(true);
     saveCustomParameters = jasmine
       .createSpy('saveCustomParameters')
@@ -194,11 +201,9 @@ describe('BrewCardLevelsComponent', () => {
       return true;
     });
 
-    await (levels as unknown as { lower(level: string): Promise<void> }).lower(
-      'standard',
-    );
+    await levels.actions.lower('standard');
 
-    expect(change.calls.argsFor(0)[0]).toEqual({
+    expect(patches[0]).toEqual({
       visible_list_view_parameters: {
         grind_weight: false,
         brew_quantity: false,
@@ -212,7 +217,7 @@ describe('BrewCardLevelsComponent', () => {
       jasmine.anything(),
     );
     // "Undo": the four values back in standard.
-    expect(change.calls.argsFor(1)[0]).toEqual(
+    expect(patches[1]).toEqual(
       jasmine.objectContaining({
         visible_list_view_parameters: {
           grind_weight: true,
@@ -227,14 +232,57 @@ describe('BrewCardLevelsComponent', () => {
     expect(element.querySelector('#brew-card-level-standard')).not.toBeNull();
   });
 
+  it('takes back only the values it moved, keeping a change made while its toast shows', async () => {
+    const { fixture, levels } = await render();
+    showUndoToast.and.callFake(async () => {
+      await fixture.whenStable();
+      // Meanwhile the mill goes off the card.
+      await levels.actions.choose('mill', 'none');
+      await fixture.whenStable();
+      return true;
+    });
+
+    await levels.actions.lower('standard');
+    await fixture.whenStable();
+
+    expect(keys(levels, 'standard')).toEqual([
+      'grind_weight',
+      'brew_quantity',
+      'brew_time',
+      'tds',
+    ]);
+    expect(keys(levels, 'none')).toContain('mill');
+  });
+
+  it('does not write a change that could not be stored with the next one', async () => {
+    const { fixture, levels } = await render();
+    change.and.callFake((made: (now: Settings) => object) => {
+      patches.push(made(settings()));
+      // The first is not stored; the next ones are.
+      if (patches.length === 1) {
+        return Promise.resolve(false);
+      }
+      settings.set(withPatch(settings(), patches.at(-1)) as Settings);
+      return Promise.resolve(true);
+    });
+
+    void levels.actions.choose('grind_weight', 'compact');
+    await levels.actions.choose('brew_time', 'compact');
+    await fixture.whenStable();
+
+    expect(patches[1]).toEqual({
+      card_view: { compact: ['rating', 'brew_time'] },
+    });
+  });
+
   it('puts a value into another view from its sheet and says where', async () => {
     const preparation = withCard(new Preparation());
     preparation.use_custom_parameters = true;
     preparation.config.uuid = 'v60';
     const { levels, fixture } = await render(preparation);
 
-    expect(levels.allowed('grind_weight', 'compact')).toBeTrue();
-    await levels.choose('grind_weight', 'compact');
+    expect(levels.actions.allowed('grind_weight', 'compact')).toBeTrue();
+    await levels.actions.choose('grind_weight', 'compact');
     await fixture.whenStable();
 
     expect(saveCardView).toHaveBeenCalledOnceWith('v60', {
@@ -247,7 +295,7 @@ describe('BrewCardLevelsComponent', () => {
       `${de.BREW_CARD_GRIND_WEIGHT}: ${de.CARD_LEVEL_FROM_COMPACT}`,
     );
     // Compact is full now.
-    expect(levels.allowed('brew_time', 'compact')).toBeFalse();
+    expect(levels.actions.allowed('brew_time', 'compact')).toBeFalse();
     expect(fixture.componentInstance.changed).toBe(1);
   });
 
@@ -257,12 +305,8 @@ describe('BrewCardLevelsComponent', () => {
     preparation.config.uuid = 'v60';
     const { levels, fixture } = await render(preparation);
 
-    await levels.move('brew_time', -1);
-    (
-      levels as unknown as {
-        drag(move: { key: string; by: number }): void;
-      }
-    ).drag({ key: 'tds', by: -3 });
+    await levels.actions.move('brew_time', -1);
+    levels.actions.drag({ key: 'tds', by: -3 });
     await fixture.whenStable();
 
     expect(saveCardView).toHaveBeenCalledTimes(2);
@@ -273,7 +317,7 @@ describe('BrewCardLevelsComponent', () => {
       'brew_quantity',
     ]);
     // A value that cannot move writes nothing.
-    await levels.move('rating', -1);
+    await levels.actions.move('rating', -1);
     expect(saveCardView).toHaveBeenCalledTimes(2);
   });
 
@@ -287,9 +331,7 @@ describe('BrewCardLevelsComponent', () => {
       return true;
     });
 
-    await (levels as unknown as { lower(level: string): Promise<void> }).lower(
-      'standard',
-    );
+    await levels.actions.lower('standard');
 
     expect(saveCardView).toHaveBeenCalledTimes(2);
     expect(saveCardView.calls.argsFor(1)[1]).toEqual(
@@ -320,8 +362,8 @@ describe('BrewCardLevelsComponent', () => {
       new Promise<boolean>((resolve) => (release = resolve)),
     );
 
-    const first = levels.move('brew_time', -1);
-    const second = levels.move('tds', -1);
+    const first = levels.actions.move('brew_time', -1);
+    const second = levels.actions.move('tds', -1);
     release(true);
     await Promise.all([first, second]);
     await fixture.whenStable();
@@ -353,7 +395,7 @@ describe('BrewCardLevelsComponent', () => {
     saveCardView.and.resolveTo(false);
     const { fixture, levels } = await render(preparation);
 
-    await levels.choose('grind_weight', 'compact');
+    await levels.actions.choose('grind_weight', 'compact');
     await fixture.whenStable();
 
     expect(preparation.card_view).toBeUndefined();
@@ -367,9 +409,7 @@ describe('BrewCardLevelsComponent', () => {
     preparation.use_custom_parameters = false;
     const { levels } = await render(preparation);
 
-    await (levels as unknown as { lower(level: string): Promise<void> }).lower(
-      'compact',
-    );
+    await levels.actions.lower('compact');
 
     expect(saveCardView).not.toHaveBeenCalled();
     expect(saveCustomParameters).toHaveBeenCalledTimes(1);
@@ -397,7 +437,7 @@ describe('BrewCardLevelsComponent', () => {
     expect(create).toHaveBeenCalledWith(
       jasmine.objectContaining({
         component: CardLevelSheetComponent,
-        componentProps: { host: levels, key: 'tds' },
+        componentProps: { host: levels.actions, key: 'tds' },
       }),
     );
   });

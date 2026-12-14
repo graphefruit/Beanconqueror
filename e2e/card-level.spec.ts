@@ -101,7 +101,7 @@ test('the sheet is used with the keyboard: arrows move, Enter chooses, Escape ke
   await expect(button).toBeFocused();
 });
 
-test('"Edit views" of the brew list opens the fields of the template', async ({
+test('"Edit views" of the brew list opens the views of the brew card', async ({
   page,
 }) => {
   await startWithBrews(page);
@@ -109,9 +109,10 @@ test('"Edit views" of the brew list opens the fields of the template', async ({
   await viewSheet(page)
     .getByRole('button', { name: /^Edit views/ })
     .click();
+  await expect(page).toHaveURL(/\/home\/brews\/card-views$/);
   await expect(
     page
-      .getByRole('heading', { level: 1, name: 'Template' })
+      .getByRole('heading', { level: 1, name: 'Views' })
       .filter({ visible: true }),
   ).toBeVisible();
 });

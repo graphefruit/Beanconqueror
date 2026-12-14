@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -9,7 +8,6 @@ import {
   Injector,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 
 import {
@@ -17,10 +15,7 @@ import {
   IonContent,
   IonHeader,
   IonItem,
-  IonLabel,
   IonList,
-  IonSegment,
-  IonSegmentButton,
   IonToggle,
   ModalController,
 } from '@ionic/angular';
@@ -31,10 +26,13 @@ import { HeaderComponent } from '../../../components/header/header.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import { choiceLabel } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import {
+  FieldsPreviewSplitComponent,
+  SplitView,
+} from '../../../components/ui/fields-preview-split/fields-preview-split.component';
+import {
   ToggleListComponent,
   ToggleListRow,
 } from '../../../components/ui/toggle-list/toggle-list.component';
-import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import {
   isStatisticPage,
@@ -61,10 +59,8 @@ import { StatisticCardSheetComponent } from './statistic-card-sheet.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
-    NgTemplateOutlet,
-    FormsModule,
     TranslatePipe,
-    TabPanelDirective,
+    FieldsPreviewSplitComponent,
     HeaderComponent,
     ChoiceRowComponent,
     ToggleListComponent,
@@ -72,9 +68,6 @@ import { StatisticCardSheetComponent } from './statistic-card-sheet.component';
     IonHeader,
     IonBackButton,
     IonContent,
-    IonSegment,
-    IonSegmentButton,
-    IonLabel,
     IonList,
     IonItem,
     IonToggle,
@@ -97,7 +90,7 @@ export class StatisticCustomizePage {
 
   protected readonly base = statisticBase(routePath(this.route));
   protected readonly page: StatisticPageId;
-  protected readonly view = signal<'cards' | 'preview'>('cards');
+  protected readonly view = signal<SplitView>('list');
 
   private readonly cards = statisticCardList(() => this.page, this.editor);
   private readonly order = this.cards.order;

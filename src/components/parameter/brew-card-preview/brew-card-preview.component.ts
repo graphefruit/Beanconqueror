@@ -7,8 +7,11 @@ import {
   signal,
 } from '@angular/core';
 
-import { TranslatePipe } from '@ngx-translate/core';
-
+import {
+  brewCardText,
+  brewCardWords,
+  exampleField,
+} from '../../../app/brew/brew-card/brew-card-texts';
 import { BrewMenu } from '../../../app/brew/brew-menu';
 import { Brew } from '../../../classes/brew/brew';
 import { Preparation } from '../../../classes/preparation/preparation';
@@ -23,34 +26,20 @@ import {
 } from '../../../stores/brews/brew-card-rules';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import { CARD_LEVELS, CardLevel } from '../../../stores/core/card-level-rules';
-import { numberText } from '../../../stores/core/number-text';
+import { CardLevel } from '../../../stores/core/card-level-rules';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
-import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { CARD_GROUP_TITLES } from '../../ui/card-level-list/card-level-list.component';
-import { ChipGroupComponent } from '../../ui/chip-group/chip-group.component';
+import { CardPreviewComponent } from '../../ui/card-preview/card-preview.component';
 import { ListRowComponent } from '../../ui/list-row/list-row.component';
 import { ThumbComponent } from '../../ui/thumb/thumb.component';
-import { brewCardSetsOf } from '../brew-card-levels/brew-card-levels.component';
 import { exampleText } from '../brew-field-preview/brew-field-preview.component';
 import {
+  brewCardSetsOf,
   CustomParameters,
   isBrewQuantityFixed,
 } from '../custom-parameter-editor';
-import {
-  brewPreviewText,
-  exampleField,
-  PreviewWords,
-} from './brew-preview-texts';
-
-/** The views the preview can show, smallest first. */
-const LEVELS = CARD_LEVELS.map((level) => ({
-  value: level,
-  label: CARD_GROUP_TITLES[level],
-}));
 
 /** The example rating and values the form preview has none of. */
 const SAMPLE_RATING = 4.5;
@@ -77,33 +66,14 @@ interface PreviewCard {
 @Component({
   selector: 'app-brew-card-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    TranslatePipe,
-    ChipGroupComponent,
-    ListRowComponent,
-    ThumbComponent,
-  ],
-  styleUrl: './brew-card-preview.component.scss',
+  imports: [CardPreviewComponent, ListRowComponent, ThumbComponent],
   template: `
-    <section aria-labelledby="brew-card-preview-title">
-      <h2 class="bq-section-title" id="brew-card-preview-title">
-        {{ 'BREW_CARD_PREVIEW_TITLE' | translate }}
-      </h2>
-      <p class="legend" aria-hidden="true">
-        {{ 'BREW_CARD_PREVIEW_LEVEL' | translate }}
-      </p>
-      <app-chip-group
-        class="levels"
-        [label]="'BREW_CARD_PREVIEW_LEVEL' | translate"
-        [options]="levels"
-        [(value)]="level"
-      />
-      @if (card().sample) {
-        <p class="sample">{{ sampleNote() }}</p>
-      }
+    <app-card-preview
+      headId="brew-card-preview-title"
+      [sample]="card().sample ? sampleNote() : ''"
+      [(level)]="level"
+    >
       <app-list-row
-        class="card"
-        [class.sample-card]="card().sample"
         [title]="card().title"
         [subtitle]="card().subtitle"
         [said]="said()"
@@ -116,26 +86,26 @@ interface PreviewCard {
           [icon]="card().picture.icon"
           [image]="card().picture.image"
         />
-        <div bqValues class="grid">
+        <div bqValues class="bq-card-values">
           @for (value of values().short; track value.field) {
-            <div class="cell">
-              <span class="label">{{ value.label }}</span>
-              <span class="value">{{ value.text }}</span>
+            <div class="bq-card-value">
+              <span class="bq-card-value-label">{{ value.label }}</span>
+              <span class="bq-card-value-text">{{ value.text }}</span>
             </div>
           }
         </div>
         @if (expanded() && values().more.length > 0) {
-          <div bqExtra class="grid" aria-hidden="true">
+          <div bqExtra class="bq-card-values" aria-hidden="true">
             @for (value of values().more; track value.field) {
-              <div class="cell">
-                <span class="label">{{ value.label }}</span>
-                <span class="value">{{ value.text }}</span>
+              <div class="bq-card-value">
+                <span class="bq-card-value-label">{{ value.label }}</span>
+                <span class="bq-card-value-text">{{ value.text }}</span>
               </div>
             }
           </div>
         }
       </app-list-row>
-    </section>
+    </app-card-preview>
   `,
 })
 export class BrewCardPreviewComponent {
@@ -151,7 +121,6 @@ export class BrewCardPreviewComponent {
   /** Changes with every change of a method, which keeps the same object. */
   public readonly version = input(0);
 
-  protected readonly levels = LEVELS;
   protected readonly level = signal<CardLevel>('standard');
   protected readonly expanded = signal(false);
 
@@ -172,18 +141,13 @@ export class BrewCardPreviewComponent {
     return last ? toLegacyBrew(last) : undefined;
   });
 
-  private readonly words = computed((): PreviewWords => {
-    const language = this.language();
+  private readonly words = computed(() => {
     const settings = this.settings();
-    const number = (value: number, max = 2, min = 0) =>
-      numberText(value, language, { max, min });
-    return {
-      number,
-      rating: (value) =>
-        ratingAsStars(settings.brew_rating, settings.brew_rating_steps)
-          ? `★ ${number(value)}`
-          : `${number(value)}/${number(settings.brew_rating, 0)}`,
-    };
+    return brewCardWords(
+      this.language(),
+      settings.brew_rating,
+      settings.brew_rating_steps,
+    );
   });
 
   /** The method, or "Template". */
@@ -216,7 +180,7 @@ export class BrewCardPreviewComponent {
         texts: new Map(
           fields.map((field) => [
             field,
-            brewPreviewText(brew, field, espresso, words),
+            brewCardText(brew, field, espresso, words),
           ]),
         ),
         sample: false,

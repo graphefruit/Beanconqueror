@@ -121,16 +121,18 @@ test.describe('brew cards at 200 % text size', () => {
     });
 
     const layout = await card.evaluate((cardElement, clock) => {
-      const lines = [...cardElement.querySelectorAll('.label, .value')].map(
-        (part) => {
-          const style = getComputedStyle(part);
-          return {
-            text: part.textContent?.trim(),
-            fontSize: parseFloat(style.fontSize),
-            lineHeight: parseFloat(style.lineHeight),
-          };
-        },
-      );
+      const lines = [
+        ...cardElement.querySelectorAll(
+          '.bq-card-value-label, .bq-card-value-text',
+        ),
+      ].map((part) => {
+        const style = getComputedStyle(part);
+        return {
+          text: part.textContent?.trim(),
+          fontSize: parseFloat(style.fontSize),
+          lineHeight: parseFloat(style.lineHeight),
+        };
+      });
       const sub = cardElement.querySelector('.sub')!;
       const title = cardElement
         .querySelector('.title')!

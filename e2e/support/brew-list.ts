@@ -463,7 +463,11 @@ export function brewCardLabels(
   extra = false,
 ): Promise<string[]> {
   return card
-    .locator(extra ? '[bqExtra] .cell .label' : '[bqValues] .cell .label')
+    .locator(
+      extra
+        ? '[bqExtra] .bq-card-value-label'
+        : '[bqValues] .bq-card-value-label',
+    )
     .evaluateAll((labels) =>
       labels.map((label) => (label.textContent ?? '').trim()),
     );

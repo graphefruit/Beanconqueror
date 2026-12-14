@@ -574,7 +574,7 @@ describe('BrewPage', () => {
       expect(shown.cardLevel.label()).toBe('Ansicht: Kompakt');
     });
 
-    it('leads to the fields of the template from "Edit views"', async () => {
+    it('leads to the page of the views from "Edit views"', async () => {
       Object.assign(TestBed.inject(ModalController), {
         create: () =>
           Promise.resolve({
@@ -590,9 +590,7 @@ describe('BrewPage', () => {
       element.querySelector<HTMLElement>('ion-button.card-level').click();
       await fixture.whenStable();
 
-      expect(navigate).toHaveBeenCalledOnceWith(
-        '/home/profile/fields/template',
-      );
+      expect(navigate).toHaveBeenCalledOnceWith('/home/brews/card-views');
     });
   });
 

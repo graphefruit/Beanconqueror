@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,12 +10,16 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { IonLabel, IonSegment, IonSegmentButton } from '@ionic/angular';
+import { IonSegment, IonSegmentButton } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import {
+  FieldsPreviewSplitComponent,
+  SplitView,
+} from '../../ui/fields-preview-split/fields-preview-split.component';
 import { BrewCardLevelsComponent } from '../brew-card-levels/brew-card-levels.component';
 import { BrewCardPreviewComponent } from '../brew-card-preview/brew-card-preview.component';
 import { BrewFieldListComponent } from '../brew-field-list/brew-field-list.component';
@@ -39,7 +42,6 @@ export type FieldsTab = 'form' | 'card';
   styleUrl: './brew-fields-editor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    NgTemplateOutlet,
     FormsModule,
     TranslatePipe,
     TabPanelDirective,
@@ -49,7 +51,7 @@ export type FieldsTab = 'form' | 'card';
     BrewCardPreviewComponent,
     IonSegment,
     IonSegmentButton,
-    IonLabel,
+    FieldsPreviewSplitComponent,
   ],
 })
 export class BrewFieldsEditorComponent {
@@ -66,7 +68,7 @@ export class BrewFieldsEditorComponent {
   public readonly changed = output<void>();
 
   protected readonly page = linkedSignal(() => this.tab());
-  protected readonly segment = signal<'fields' | 'preview'>('fields');
+  protected readonly segment = signal<SplitView>('list');
   /** Counts the changes made in the list, for the preview. */
   private readonly changes = signal(0);
   protected readonly previewVersion = computed(
@@ -76,7 +78,7 @@ export class BrewFieldsEditorComponent {
   /** Another tab starts with its fields. */
   protected choosePage(page: FieldsTab): void {
     this.page.set(page);
-    this.segment.set('fields');
+    this.segment.set('list');
   }
 
   protected listChanged(): void {

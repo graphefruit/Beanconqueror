@@ -21,7 +21,11 @@ import { IOrderBrewParameter } from '../../interfaces/parameter/iOrderBrewParame
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { BrewCardPatch, CardParam } from '../../stores/brews/brew-card-rules';
+import {
+  BrewCardPatch,
+  BrewCardSets,
+  CardParam,
+} from '../../stores/brews/brew-card-rules';
 import {
   BrewOrderField,
   writtenBrewOrder,
@@ -68,6 +72,15 @@ export function brewParametersOf(
   settings: DeepReadonly<ISettings>,
 ): DeepReadonly<BrewParameters> {
   return settings as unknown as DeepReadonly<BrewParameters>;
+}
+
+/** The sets of the brew card of a method or of the template. */
+export function brewCardSetsOf(data: CustomParameters): BrewCardSets {
+  return {
+    manage_parameters: data.manage_parameters,
+    visible_list_view_parameters: data.visible_list_view_parameters,
+    card_view: data.card_view,
+  };
 }
 
 /** An espresso has no brew quantity of its own, only the beverage's. */
@@ -156,10 +169,21 @@ export class CustomParameterEditor {
    */
   public async changeCardView(
     data: CustomParameters,
-    patch: BrewCardPatch,
+    make: (sets: BrewCardSets) => BrewCardPatch | undefined,
   ): Promise<boolean> {
     if (!(data instanceof Preparation)) {
-      return this.settingsEditor().change(patch);
+      // Worked out again from the stored settings when they are written.
+      const shown = make(brewCardSetsOf(data));
+      return shown
+        ? this.settingsEditor().change(
+            (settings) =>
+              make(brewCardSetsOf(brewParametersOf(settings))) ?? {},
+          )
+        : false;
+    }
+    const patch = make(brewCardSetsOf(data));
+    if (!patch) {
+      return false;
     }
     const own = data.use_custom_parameters;
     Object.assign(

@@ -1,6 +1,6 @@
 // Measures of the concept (the preview of the card, .av-pv): the title, the
-// label of the chips, the chips, a note without a brew, then the card on the
-// page gutter as in the list.
+// label of the chips, the chips, a note without an entry, then the card on
+// the page gutter as in the list.
 :host {
   display: block;
 }
@@ -39,38 +39,4 @@
   outline: 1px dashed var(--bq-border-strong);
   outline-offset: -1px;
   border-radius: var(--bq-radius-card);
-}
-
-// The values as the card of the list lays them out: three columns, two on a
-// narrow card or with large text, the name above the value.
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--bq-space-3) var(--bq-space-4);
-}
-
-@container (max-width: 20em) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.cell {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.label {
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.value {
-  font-size: var(--bq-type-body);
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  overflow-wrap: anywhere;
 }

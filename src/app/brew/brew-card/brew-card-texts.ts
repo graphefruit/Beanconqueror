@@ -2,17 +2,35 @@ import { Brew } from '../../../classes/brew/brew';
 import { brewQuantityTypeName } from '../../../enums/brews/brewQuantityTypes';
 import { BrewCardField } from '../../../stores/brews/brew-card-rules';
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
+import { numberText } from '../../../stores/core/number-text';
 import { shownBurrName } from '../../../stores/mills/burr-rules';
+import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 
-/** How the preview writes numbers and ratings, in the app language. */
-export interface PreviewWords {
+/** How the card writes numbers and ratings, in the app language. */
+export interface BrewCardWords {
   number(value: number, max?: number, min?: number): string;
   /** "★ 4,5" on five stars, else "8/10". */
   rating(value: number): string;
 }
 
+/** How a card writes in `language`, its rating on the scale of the settings. */
+export function brewCardWords(
+  language: string,
+  scale: number,
+  steps: number,
+): BrewCardWords {
+  const stars = ratingAsStars(scale, steps);
+  const number = (value: number, max = 2, min = 0) =>
+    numberText(value, language, { max, min });
+  return {
+    number,
+    rating: (value) =>
+      stars ? `★ ${number(value)}` : `${number(value)}/${number(scale, 0)}`,
+  };
+}
+
 /** `value` and its unit, '' for none. */
-function measure(value: number, unit: string, words: PreviewWords): string {
+function measure(value: number, unit: string, words: BrewCardWords): string {
   return value > 0 ? `${words.number(value)} ${unit}`.trim() : '';
 }
 
@@ -23,7 +41,7 @@ function duration(value: number, text: () => string): string {
 
 function quantity(
   [value, type]: readonly [number, string],
-  words: PreviewWords,
+  words: BrewCardWords,
 ): string {
   return measure(
     value,
@@ -32,7 +50,7 @@ function quantity(
   );
 }
 
-function grind(brew: Brew, words: PreviewWords): string {
+function grind(brew: Brew, words: BrewCardWords): string {
   const size = (brew.grind_size ?? '').trim();
   const burr = size ? shownBurrName(brew.getMill(), brew) : '';
   return [
@@ -44,7 +62,7 @@ function grind(brew: Brew, words: PreviewWords): string {
     .join(' ');
 }
 
-type Text = (brew: Brew, words: PreviewWords, espresso: boolean) => string;
+type Text = (brew: Brew, words: BrewCardWords, espresso: boolean) => string;
 
 /** The water and the beverage, of an espresso the beverage first. */
 function quantities(
@@ -119,15 +137,16 @@ const TEXTS: Readonly<Record<BrewCardField, Text>> = {
 };
 
 /**
- * The text of a value of `brew` as its card in the list shows it; '' where
- * the brew has none, which the card then leaves out. Of an espresso the
- * quantity is the beverage and the other one the water.
+ * The text of a value of `brew` on its card, in the list and in the preview
+ * of the card alike; '' where the brew has none, which the card then leaves
+ * out. Of an espresso the quantity is the beverage and the other one the
+ * water. The ratio is written in the app language, as everywhere else.
  */
-export function brewPreviewText(
+export function brewCardText(
   brew: Brew,
   field: BrewCardField,
   espresso: boolean,
-  words: PreviewWords,
+  words: BrewCardWords,
 ): string {
   return TEXTS[field](brew, words, espresso);
 }

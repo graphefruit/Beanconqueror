@@ -142,7 +142,7 @@ describe('BrewFieldsEditorComponent', () => {
     expect(shown(fixture, BrewFieldPreviewComponent)).not.toBeNull();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector(
-        '.side-by-side .added',
+        '[appTabPanel] > .added',
       ),
     ).not.toBeNull();
   });

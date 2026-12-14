@@ -92,7 +92,7 @@ describe('BrewCardPreviewComponent', () => {
 
   /** "Label value" of each value shown in `scope`. */
   const cells = (scope = '.values') =>
-    [...element.querySelectorAll(`${scope} .cell`)].map((cell) =>
+    [...element.querySelectorAll(`${scope} .bq-card-value`)].map((cell) =>
       [...cell.children].map((part) => part.textContent?.trim()).join(' '),
     );
 
@@ -107,14 +107,14 @@ describe('BrewCardPreviewComponent', () => {
     await render(method('kalita', 'Kalita Wave'));
 
     expect(element.querySelector('h2')?.textContent?.trim()).toBe(
-      de.BREW_CARD_PREVIEW_TITLE,
+      de.CARD_PREVIEW_TITLE,
     );
     expect(element.querySelector('.sample')?.textContent?.trim()).toBe(
       'Noch keine Brühung mit Kalita Wave – die Vorschau zeigt Beispielwerte.',
     );
-    expect(element.querySelector('app-list-row')?.classList).toContain(
-      'sample-card',
-    );
+    expect(
+      element.querySelector('app-card-preview .card')?.classList,
+    ).toContain('sample-card');
     expect(element.querySelector('.title')?.textContent).toContain(
       de.BREW_CARD_PREVIEW_BEAN,
     );
@@ -131,7 +131,7 @@ describe('BrewCardPreviewComponent', () => {
     await render(method('kalita', 'Kalita Wave'));
     expect(
       element.querySelector('[role=radiogroup]')?.getAttribute('aria-label'),
-    ).toBe(de.BREW_CARD_PREVIEW_LEVEL);
+    ).toBe(de.CARD_PREVIEW_LEVEL);
 
     await choose(de.CARD_LEVEL_COMPACT);
     expect(cells()).toEqual([

@@ -486,7 +486,7 @@ describe('PreparationCustomParametersComponent', () => {
     it('writes a change of own fields only as views, into what is stored then', async () => {
       const { fixture } = await render(storedMethod(true), undefined, 'card');
 
-      await cardLevels(fixture).choose('grind_weight', 'compact');
+      await cardLevels(fixture).actions.choose('grind_weight', 'compact');
 
       expect(saveCustomParameters).not.toHaveBeenCalled();
       expect(saveCardView).toHaveBeenCalledOnceWith('v60', {
@@ -507,7 +507,7 @@ describe('PreparationCustomParametersComponent', () => {
         'card',
       );
 
-      await cardLevels(fixture).choose('grind_weight', 'compact');
+      await cardLevels(fixture).actions.choose('grind_weight', 'compact');
       await fixture.whenStable();
 
       expect(saveCardView).not.toHaveBeenCalled();
@@ -529,7 +529,7 @@ describe('PreparationCustomParametersComponent', () => {
 
     it('writes a switch of the form after a change of the card only as that switch', async () => {
       const { fixture } = await render(storedMethod(true), undefined, 'card');
-      await cardLevels(fixture).choose('grind_weight', 'compact');
+      await cardLevels(fixture).actions.choose('grind_weight', 'compact');
       (
         fixture.debugElement.query(By.directive(BrewFieldsEditorComponent))
           .componentInstance as unknown as { choosePage(page: string): void }

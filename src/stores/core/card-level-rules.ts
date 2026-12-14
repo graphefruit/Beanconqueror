@@ -340,14 +340,35 @@ export function moveCardValue<K extends string>(
 }
 
 /**
- * The change that gives each value the group it has in `before` again,
- * e.g. to take back a change of the views; undefined when nothing differs.
+ * The change that gives `keys` the group they have in `before` again, e.g.
+ * to take back "All one level down"; the other values keep their group, also
+ * when they changed since. Undefined when nothing differs.
  */
 export function cardLevelsBack<K extends string>(
   source: CardLevelSource<K>,
   before: CardLevelSource<K>,
+  keys: readonly K[],
 ): CardLevelChange<K> | undefined {
-  return changeTo(source, cardGroups(before));
+  const was = cardGroups(before);
+  const after = new Map(cardGroups(source));
+  for (const key of keys) {
+    const group = was.get(key);
+    if (group) {
+      after.set(key, group);
+    }
+  }
+  return changeTo(source, after);
+}
+
+/** The values "All one level down" moves out of `level`: those in the form. */
+export function cardLevelLowered<K extends string>(
+  source: CardLevelSource<K>,
+  level: CardLevel,
+): K[] {
+  const groups = cardGroups(source);
+  return source.keys.filter(
+    (key) => groups.get(key) === level && source.inForm(key),
+  );
 }
 
 /** `{ [name]: value }` for a part of a change with something in it, else nothing. */

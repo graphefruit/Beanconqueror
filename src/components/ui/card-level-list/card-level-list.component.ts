@@ -20,37 +20,24 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import {
+  CARD_GROUP_CHOICE_NAMES,
   CARD_GROUP_NAMES,
   CardGroup,
   CardLevel,
   cardLevelBelow,
+  CardLevelMove,
+  CardLevelName,
   CardLevelSection,
 } from '../../../interfaces/parameter/iCardLevel';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 
-/** How a value of the card is named in the list, translated. */
-export interface CardLevelName {
-  readonly name: string;
-  /** Said below the name, e.g. what the value needs. */
-  readonly hint?: string;
-}
-
-/** A value moved by dragging, `by` places among the values of its group. */
-export interface CardLevelMove<K extends string> {
-  readonly key: K;
-  readonly by: number;
-}
+export type { CardLevelMove, CardLevelName };
 
 /** The title of each group. */
 export const CARD_GROUP_TITLES = CARD_GROUP_NAMES;
 
 /** Where a value of each group shows, as its sheet offers it. */
-export const CARD_GROUP_CHOICES: Readonly<Record<CardGroup, string>> = {
-  compact: 'CARD_LEVEL_FROM_COMPACT',
-  standard: 'CARD_LEVEL_FROM_STANDARD',
-  detailed: 'CARD_LEVEL_ONLY_DETAILED',
-  none: 'CARD_LEVEL_NONE',
-};
+export const CARD_GROUP_CHOICES = CARD_GROUP_CHOICE_NAMES;
 
 /** Said below the title of a view: what it shows besides its own values. */
 const GROUP_NOTES: Readonly<Partial<Record<CardGroup, string>>> = {

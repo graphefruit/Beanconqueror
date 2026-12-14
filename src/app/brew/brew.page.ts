@@ -104,17 +104,15 @@ import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
+import { CARD_VIEWS_LINK } from '../fields/card-views-link';
 import { BrewCardComponent } from './brew-card/brew-card.component';
 import { BrewMenu } from './brew-menu';
 
 type Row = ListRow<BrewListRow>;
 type BrewState = (typeof BREW_STATES)[number];
 
-/**
- * Where "Edit views" leads: the fields of the template, until the views have
- * a page of their own.
- */
-export const BREW_VIEWS_URL = '/home/profile/fields/template';
+/** Where "Edit views" leads: the page of the views of the brew card. */
+export const BREW_VIEWS_URL = CARD_VIEWS_LINK;
 
 /** The height of a closed card in each view, before it is measured. */
 const BREW_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {

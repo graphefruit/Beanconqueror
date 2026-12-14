@@ -80,7 +80,8 @@ type State =
   | 'formular'
   | 'vorschau'
   | 'leer'
-  | 'bestand';
+  | 'bestand'
+  | 'tablet-200';
 
 /** The frame of a state at the width of the project, where the concept draws one. */
 function frameOf(testInfo: TestInfo, state: State): string | undefined {
@@ -176,6 +177,7 @@ function dataSet(): object {
 async function start(page: Page): Promise<void> {
   await startAppWith(page, dataSet());
   await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible();
+  // Measured in German, where the way through the brew list has other names.
   await showScreen(page, '/home/brews/card-views');
   await expect(
     page.getByRole('heading', { name: 'Ansichten', level: 1 }),
@@ -224,6 +226,20 @@ test('views of the brew card against the concept frames', async ({
   // The espresso machine: own fields, six values on the card, a brew.
   await openMethod(page, PREPARATIONS.espresso);
   await check(page, testInfo, 'karte');
+  if (testInfo.project.name.startsWith('tablet')) {
+    // At 200 % text the preview goes below the list.
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    const columns = await page
+      .locator('ion-modal app-fields-preview-split .side-by-side')
+      .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns);
+    expect(columns.split(' ')).toHaveLength(1);
+    await check(page, testInfo, 'tablet-200');
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '';
+    });
+  }
   if (!testInfo.project.name.startsWith('tablet')) {
     await tab(page, 'Vorschau');
     await check(page, testInfo, 'vorschau');
