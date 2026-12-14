@@ -1,7 +1,12 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { BREW_TEST_START, brewAction, brewField } from '../support/brew-form';
+import {
+  BREW_TEST_START,
+  brewAction,
+  brewField,
+  leaveBrewForm,
+} from '../support/brew-form';
 import {
   addCustomMethod,
   addEspresso,
@@ -103,7 +108,7 @@ test('brew form per method', async ({ page }) => {
   await shootForm(page, 'add-sanremo');
   await chooseMethod(page, 'V60');
   await shootForm(page, 'add-filter');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await leaveBrewForm(page);
   await page
     .getByRole('alertdialog', { name: /^Are you sure\?/ })
     .getByRole('button', { name: 'Yes' })

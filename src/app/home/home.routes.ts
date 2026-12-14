@@ -17,8 +17,23 @@ const statisticPage = () =>
   import('../statistic/section/statistic-section.page');
 const statisticCustomize = () =>
   import('../statistic/customize/statistic-customize.page');
-const brewParameters = () => import('../brew-parameter/brew-parameter.routes');
-const beanParameters = () => import('../bean-parameter/bean-parameter.routes');
+const fields = () => import('../fields/fields.routes');
+
+/** The former parameter pages and list gears lead to Profile › Fields. */
+const formerFields: Routes = [
+  'brews/brew-parameter',
+  'beans/bean-parameter',
+  'brews/fields',
+  'beans/fields',
+  'profile/brew-parameter',
+  'profile/bean-parameter',
+].flatMap((path) =>
+  [path, `${path}/:page`].map((from) => ({
+    path: from,
+    redirectTo: '/home/profile/fields',
+    pathMatch: 'full' as const,
+  })),
+);
 
 /**
  * The guard of a list whose Back leaves its archive first: the page hears
@@ -96,14 +111,6 @@ export const routes: Routes = [
   // stays, that tab stays selected and back returns to where it was opened.
   ...statisticRoutes('dashboard'),
   {
-    path: 'brews/brew-parameter',
-    loadChildren: brewParameters,
-  },
-  {
-    path: 'beans/bean-parameter',
-    loadChildren: beanParameters,
-  },
-  {
     path: 'profile/preparations',
     loadComponent: () => import('../preparation/preparation.page'),
     // Back while the archive shows goes back to the current methods first.
@@ -155,13 +162,10 @@ export const routes: Routes = [
   },
   ...statisticRoutes('profile'),
   {
-    path: 'profile/brew-parameter',
-    loadChildren: brewParameters,
+    path: 'profile/fields',
+    loadChildren: fields,
   },
-  {
-    path: 'profile/bean-parameter',
-    loadChildren: beanParameters,
-  },
+  ...formerFields,
   // The settings are groups in the hub itself.
   {
     path: 'profile/settings',

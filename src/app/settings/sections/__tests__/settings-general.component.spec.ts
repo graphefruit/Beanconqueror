@@ -473,6 +473,33 @@ describe('SettingsGeneralComponent', () => {
     });
   });
 
+  it('opens the fields at the beans from Beans and at the top from Brewing', async () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+      true,
+    );
+    for (const [group, key, extras] of [
+      [
+        'bohnen',
+        'SETTINGS_ROW.BEAN_FIELDS',
+        { queryParams: { focus: 'fields.beans' } },
+      ],
+      ['bruehen', 'SETTINGS_ROW.BREW_FIELDS', undefined],
+    ] as const) {
+      harness.inputs = { group };
+      await harness.render();
+      navigate.calls.reset();
+
+      [...harness.element.querySelectorAll<HTMLElement>('ion-item')]
+        .find((each) => each.textContent.includes(harness.t(key)))
+        ?.click();
+
+      expect(navigate)
+        .withContext(group)
+        .toHaveBeenCalledOnceWith(['/home/profile/fields'], extras);
+      harness.fixture.destroy();
+    }
+  });
+
   describe('brew by weight webhook', () => {
     const row = () =>
       [...harness.element.querySelectorAll('ion-item')].find((each) =>

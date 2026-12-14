@@ -15,7 +15,10 @@ import {
 } from '../../../../services/a11y/live-region';
 import { ScreenReaderState } from '../../../../services/a11y/screen-reader-state.service';
 import { movedBrewFields } from '../../../../stores/brews/brew-field-order-rules';
-import { brewFieldRows } from '../../../../stores/brews/brew-field-rows-rules';
+import {
+  brewFieldCardCount,
+  brewFieldRows,
+} from '../../../../stores/brews/brew-field-rows-rules';
 import { advance, useFakeClock } from '../../../../test-utils/fake-clock';
 import type {
   BrewFieldSheetHost,
@@ -24,12 +27,13 @@ import type {
 import { BrewFieldSheetComponent } from '../brew-field-sheet.component';
 
 /** A list of three fields that switches and moves them as the real one. */
-function host(preparation: Preparation) {
+function host(
+  preparation: Preparation,
+  keys = ['grind_size', 'brew_quantity', 'note'],
+) {
   const shown = (): ShownBrewField[] =>
     brewFieldRows(preparation, false)
-      .filter((row) =>
-        ['grind_size', 'brew_quantity', 'note'].includes(row.key),
-      )
+      .filter((row) => keys.includes(row.key))
       .map((row) => ({
         ...row,
         name: row.key === 'brew_quantity' ? 'Wassermenge' : row.key,
@@ -39,6 +43,7 @@ function host(preparation: Preparation) {
   const rows = signal(shown());
   const list = {
     rows,
+    cardCount: () => brewFieldCardCount(preparation, false),
     toggle: jasmine
       .createSpy('toggle')
       .and.callFake((key: string, section: string, value: boolean) => {
@@ -82,10 +87,11 @@ describe('BrewFieldSheetComponent', () => {
 
   async function render(
     list: BrewFieldSheetHost,
+    key = 'brew_quantity',
   ): Promise<ComponentFixture<BrewFieldSheetComponent>> {
     const fixture = TestBed.createComponent(BrewFieldSheetComponent);
     fixture.componentRef.setInput('list', list);
-    fixture.componentRef.setInput('key', 'brew_quantity');
+    fixture.componentRef.setInput('key', key);
     document.body.appendChild(fixture.nativeElement);
     await fixture.whenStable();
     return fixture;
@@ -141,27 +147,148 @@ describe('BrewFieldSheetComponent', () => {
     preparation.repeat_coffee_parameters.repeat_coffee_active = true;
     const fixture = await render(host(preparation));
 
-    expect(texts(fixture, 'ion-item .label')).toEqual([
+    expect(texts(fixture, 'ion-toggle .label')).toEqual([
+      de.PREPARATION_FIELD_IN_FORM,
       de.PREPARATION_FIELD_ON_CARD,
       de.PREPARATION_FIELD_REPEAT,
     ]);
-    // The water is always on the card: said, not a switch that cannot move.
-    expect(texts(fixture, 'ion-toggle .label')).toEqual([
-      de.PREPARATION_FIELD_REPEAT,
-    ]);
-    expect(texts(fixture, '.fixed .always')).toEqual([
-      de.PREPARATION_FIELDS_ALWAYS,
-    ]);
+    expect(texts(fixture, '.fixed')).toEqual([]);
     expect(texts(fixture, '.hints p')).toEqual([
       de.BREW_DATA_BREW_QUANTITY_TOOLTIP,
       de.BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO,
     ]);
   });
 
+  it('offers a field out of the form only to switch it on, and its settings once it is on', async () => {
+    const preparation = new Preparation();
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    preparation.manage_parameters.brew_quantity = false;
+    const list = host(preparation);
+    const fixture = await render(list);
+
+    expect(texts(fixture, 'ion-toggle .label')).toEqual([
+      de.PREPARATION_FIELD_IN_FORM,
+    ]);
+    expect(texts(fixture, 'ion-toggle .sub')).toEqual([
+      de.PREPARATION_FIELD_IN_FORM_OFF_HINT,
+    ]);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLIonToggleElement>('ion-toggle')
+      .dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked: true } }),
+      );
+    await fixture.whenStable();
+
+    expect(list.toggle).toHaveBeenCalledOnceWith(
+      'brew_quantity',
+      'manage_parameters',
+      true,
+    );
+    expect(texts(fixture, 'ion-toggle .label')).toEqual([
+      de.PREPARATION_FIELD_IN_FORM,
+      de.PREPARATION_FIELD_PRESET,
+      de.PREPARATION_FIELD_ON_CARD,
+    ]);
+  });
+
+  it('says that the bean is always in the form, and offers what does work for it', async () => {
+    const preparation = new Preparation();
+    preparation.manage_parameters.set_last_coffee_brew = true;
+    const fixture = await render(host(preparation, ['bean_type']), 'bean_type');
+
+    expect(texts(fixture, '.fixed')).toEqual([
+      `${de.PREPARATION_FIELD_IN_FORM} ${de.PREPARATION_FIELDS_ALWAYS} ${de.PREPARATION_FIELD_ALWAYS_HINT}`,
+    ]);
+    expect(texts(fixture, 'ion-toggle .label')).toEqual([
+      de.PREPARATION_FIELD_PRESET,
+    ]);
+    // "Always" beside switches that still work: says what they are for.
+    expect(texts(fixture, '.fixed .sub')).toEqual([
+      de.PREPARATION_FIELD_ALWAYS_HINT,
+    ]);
+  });
+
+  it('says only "always" for the bean while nothing is preset or repeated', async () => {
+    const fixture = await render(
+      host(new Preparation(), ['bean_type']),
+      'bean_type',
+    );
+
+    expect(texts(fixture, '.fixed')).toEqual([
+      `${de.PREPARATION_FIELD_IN_FORM} ${de.PREPARATION_FIELDS_ALWAYS}`,
+    ]);
+    expect(texts(fixture, 'ion-toggle')).toEqual([]);
+  });
+
+  /** A method with exactly `on` on the card. */
+  function withCard(...on: string[]): Preparation {
+    const preparation = new Preparation();
+    const card = preparation.visible_list_view_parameters as unknown as Record<
+      string,
+      boolean
+    >;
+    for (const key of Object.keys(card)) {
+      card[key] = on.includes(key);
+    }
+    // Only a field in the form is on the card.
+    Object.assign(preparation.manage_parameters, { tds: true, water: true });
+    return preparation;
+  }
+
+  it('says how many values are on the card', async () => {
+    const fixture = await render(host(withCard('rating', 'brew_time')));
+
+    expect(texts(fixture, 'ion-toggle .sub')).toEqual([
+      '2 von 6 auf der Karte',
+    ]);
+  });
+
+  it('locks the card of a field off on a full card and says why', async () => {
+    const fixture = await render(
+      host(
+        withCard(
+          'rating',
+          'grind_weight',
+          'brew_time',
+          'grind_size',
+          'tds',
+          'water',
+        ),
+      ),
+    );
+    const card = (
+      fixture.nativeElement as HTMLElement
+    ).querySelectorAll<HTMLIonToggleElement>('ion-toggle')[1];
+
+    expect(card.checked).toBeFalse();
+    expect(card.disabled).toBeTrue();
+    expect(card.textContent).toContain(
+      'Die Karte ist voll (6 von 6). Erst ein anderes Feld von der Karte nehmen.',
+    );
+  });
+
+  it('keeps a field on a card with more than six from before switchable, and says what the card shows', async () => {
+    // The defaults have more than six on the card.
+    const preparation = new Preparation();
+    const count = brewFieldCardCount(preparation, false);
+    const fixture = await render(host(preparation));
+    const card = (
+      fixture.nativeElement as HTMLElement
+    ).querySelectorAll<HTMLIonToggleElement>('ion-toggle')[1];
+
+    expect(count).toBeGreaterThan(6);
+    expect(card.checked).toBeTrue();
+    expect(card.disabled).toBeFalse();
+    expect(texts(fixture, 'ion-toggle .sub')).toEqual([
+      `${count} auf der Karte, sie zeigt die ersten 6 mit Wert.`,
+    ]);
+  });
+
   // Angular drops the line breaks between the spans; without a space
   // TalkBack read "zeigenin" and "Brühungenimmer" as one word each.
-  it('keeps the words of a fixed or switchable row apart', async () => {
-    const preparation = new Preparation();
+  it('keeps the words of a switchable row apart', async () => {
+    const preparation = withCard('rating');
     preparation.manage_parameters.set_last_coffee_brew = true;
     const fixture = await render(host(preparation));
     const raw = (selector: string) =>
@@ -169,11 +296,10 @@ describe('BrewFieldSheetComponent', () => {
         ...(fixture.nativeElement as HTMLElement).querySelectorAll(selector),
       ].map((element) => element.textContent?.trim());
 
-    expect(raw('.fixed')).toEqual([
-      `${de.PREPARATION_FIELD_ON_CARD} ${de.PREPARATION_FIELD_ON_CARD_HINT} ${de.PREPARATION_FIELDS_ALWAYS}`,
-    ]);
     expect(raw('ion-toggle')).toEqual([
+      de.PREPARATION_FIELD_IN_FORM,
       `${de.PREPARATION_FIELD_PRESET} ${de.PREPARATION_FIELD_PRESET_HINT}`,
+      `${de.PREPARATION_FIELD_ON_CARD} 1 von 6 auf der Karte`,
     ]);
   });
 
@@ -185,7 +311,7 @@ describe('BrewFieldSheetComponent', () => {
     const preset = () =>
       (
         fixture.nativeElement as HTMLElement
-      ).querySelector<HTMLIonToggleElement>('ion-toggle');
+      ).querySelectorAll<HTMLIonToggleElement>('ion-toggle')[1];
     expect(preset().checked).toBeTrue();
 
     (

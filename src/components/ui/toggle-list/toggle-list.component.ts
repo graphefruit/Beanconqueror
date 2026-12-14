@@ -33,6 +33,8 @@ export interface ToggleListRow {
   readonly always?: boolean;
   /** The switch cannot be changed. */
   readonly locked?: boolean;
+  /** Its name grey at its place, e.g. a field out of the form. */
+  readonly grey?: boolean;
 }
 
 /**
@@ -79,6 +81,7 @@ export interface ToggleListRow {
             role="listitem"
             [id]="idPrefix() + row.key"
             [lines]="last ? 'none' : 'full'"
+            [class.off]="row.grey === true"
           >
             <button
               type="button"

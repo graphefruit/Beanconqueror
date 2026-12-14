@@ -10,9 +10,9 @@ import { Platform } from '@ionic/angular';
 import { defineCustomElement as defineInput } from '@ionic/core/components/ion-input.js';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 
 import { Bean } from '../../../../classes/bean/bean';
+import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { TransformDateDirective } from '../../../../directive/transform-date';
 import { BEAN_MIX_ENUM } from '../../../../enums/beans/mix';
@@ -22,6 +22,8 @@ import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBlueto
 import { VALUE_PICKER_PORT } from '../../../../services/ports/value-picker-port';
 import { ScaleSwitch } from '../../../../services/scale-switch.service';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import { rangePin } from '../../../../stores/core/number-text';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { FakeValuePickerPort } from '../../../../test-utils/fake-value-picker-port';
 import { PhotoAddComponent } from '../../../photo-add/photo-add.component';
@@ -33,8 +35,7 @@ describe('BeanGeneralInformationComponent', () => {
   let settings: Settings;
   let valuePicker: FakeValuePickerPort;
   let onDevice: boolean;
-  let scale: { scale: object | undefined; weight: number };
-  let bleEvents: Subject<unknown>;
+  let weight: number;
   let storedBeans: ReturnType<typeof signal<readonly Partial<Bean>[]>>;
 
   let forBeans: jasmine.Spy;
@@ -50,8 +51,7 @@ describe('BeanGeneralInformationComponent', () => {
     settings.bean_manage_parameters.beanMix = true;
     valuePicker = new FakeValuePickerPort();
     onDevice = false;
-    scale = { scale: undefined, weight: 0 };
-    bleEvents = new Subject();
+    weight = 0;
     storedBeans = signal([]);
 
     TestBed.configureTestingModule({
@@ -69,11 +69,7 @@ describe('BeanGeneralInformationComponent', () => {
         },
         {
           provide: CoffeeBluetoothDevicesService,
-          useValue: {
-            attachOnEvent: () => bleEvents,
-            getScale: () => scale.scale,
-            getScaleWeight: () => scale.weight,
-          },
+          useValue: { getScaleWeight: () => weight },
         },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -247,11 +243,10 @@ describe('BeanGeneralInformationComponent', () => {
       expect(tenPoints.querySelector('ngx-stars')).toBeNull();
     });
 
-    it('formats the pin of the rating with at most two decimals', async () => {
+    it('formats the pin of the rating like every slider of the app', async () => {
       await open();
 
-      expect(component.pinFormatter(2.256)).toBe('2.26');
-      expect(component.pinFormatter(Number.NaN)).toBe('0');
+      expect(component.pinFormatter).toBe(rangePin);
     });
   });
 
@@ -275,18 +270,22 @@ describe('BeanGeneralInformationComponent', () => {
       expect(button(await open())).not.toBeNull();
     });
 
-    it('shows on a device once a scale is connected and takes its weight', async () => {
+    it('shows on a device while the scale is connected and takes its weight', async () => {
       onDevice = true;
+      const devices = TestBed.inject(DeviceState);
       const element = await open();
       expect(button(element)).toBeNull();
 
-      scale.scale = {};
-      scale.weight = 18.5;
-      bleEvents.next('CONNECTED_SCALE');
+      devices.setScale({} as BluetoothScale);
+      weight = 18.5;
       await fixture.whenStable();
       (button(element) as HTMLElement).click();
 
       expect(component.data().weight).toBe(18.5);
+
+      devices.setScale(null);
+      await fixture.whenStable();
+      expect(button(element)).toBeNull();
     });
   });
 

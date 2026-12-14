@@ -1,0 +1,34 @@
+@if (follows(); as name) {
+  <p class="follows">{{ 'FIELDS_FOLLOWS_TEMPLATE' | translate: { name } }}</p>
+}
+<ng-template #list>
+  <app-brew-field-list [data]="data()" [version]="version()" (changed)="listChanged()" />
+  <ng-content />
+</ng-template>
+@if (split()) {
+  <!-- Tablet: the list and the form it gives side by side. -->
+  <div class="side-by-side">
+    <div><ng-container [ngTemplateOutlet]="list" /></div>
+    <section aria-labelledby="brew-field-preview-title">
+      <app-brew-field-preview [data]="data()" [version]="previewVersion()" />
+    </section>
+  </div>
+} @else {
+  <div class="segment">
+    <ion-segment [attr.aria-label]="'VIEW' | translate" [ngModel]="segment()" (ngModelChange)="segment.set($event)">
+      <ion-segment-button value="fields">
+        <ion-label>{{ 'PREPARATION_FORM_FIELDS' | translate }}</ion-label>
+      </ion-segment-button>
+      <ion-segment-button value="preview">
+        <ion-label>{{ 'PREPARATION_FIELDS_PREVIEW' | translate }}</ion-label>
+      </ion-segment-button>
+    </ion-segment>
+  </div>
+  <div appTabPanel>
+    @if (segment() === 'fields') {
+      <ng-container [ngTemplateOutlet]="list" />
+    } @else {
+      <app-brew-field-preview [data]="data()" [version]="previewVersion()" />
+    }
+  </div>
+}

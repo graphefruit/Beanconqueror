@@ -10,6 +10,8 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronDownOutline } from 'ionicons/icons';
 
+import { LongPressDirective } from '../../../directive/long-press.directive';
+
 /**
  * A part of the line below the title made of pieces that share a unit
  * named once, at the end: "GH 150 · KH 125 ppm". With large text each piece
@@ -26,8 +28,10 @@ export interface SublineGroup {
  * and the arrow at its end, which
  * opens and closes the card (aria-expanded) and takes a tap anywhere on the
  * card. The values (`[bqValues]`) follow and stay as they are when it opens;
- * an open card adds its actions right below them, then what only an open
- * card shows (`[bqExtra]`). A screen reader says the title and then `said`,
+ * an open card adds what only it shows (`[bqExtra]`), then its actions as
+ * the last line (V5-01 b). A long press of the time of the platform, the
+ * context menu key or Shift+F10 is `held`, which opens the sheet of "…".
+ * A screen reader says the title and then `said`,
  * the values in words (", 12 brews, …"), as the name of the button; the line
  * below the title and the values are only shown. Beside a detail on a wide
  * tablet (`current` set), the button chooses the entry instead and marks the
@@ -38,6 +42,9 @@ export interface SublineGroup {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
   styleUrl: './list-row.component.scss',
+  hostDirectives: [
+    { directive: LongPressDirective, outputs: ['long-press: held'] },
+  ],
   host: {
     '[class.open]': 'expanded()',
     '[class.current]': 'current() === true',
@@ -85,14 +92,14 @@ export interface SublineGroup {
         />
       }
     </button>
-    <div class="values" aria-hidden="true">
+    <div class="values" [attr.aria-hidden]="valuesHidden() || null">
       <ng-content select="[bqValues]" />
     </div>
     @if (expanded()) {
+      <div class="extra"><ng-content select="[bqExtra]" /></div>
       <div class="panel" [id]="panelId()">
         <ng-content />
       </div>
-      <div class="extra"><ng-content select="[bqExtra]" /></div>
     }
   `,
 })
@@ -107,6 +114,11 @@ export class ListRowComponent {
   public readonly expanded = input(false);
   /** Choosing instead of opening: whether this entry is the one shown. */
   public readonly current = input<boolean | undefined>(undefined);
+  /**
+   * Whether the values are only shown, said by `said`. A card with a button
+   * among its values (the heart of a brew) hides the shown words itself.
+   */
+  public readonly valuesHidden = input(true);
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();

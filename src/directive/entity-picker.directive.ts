@@ -1,19 +1,26 @@
 import {
+  computed,
+  DestroyRef,
   Directive,
-  DoCheck,
+  effect,
   ElementRef,
   inject,
   Injector,
   input,
   model,
+  OnInit,
   ProviderToken,
+  Signal,
+  signal,
   Type,
+  untracked,
 } from '@angular/core';
-import { NgControl, NgModel } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NgControl } from '@angular/forms';
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslateService } from '@ngx-translate/core';
+import { startWith } from 'rxjs';
 
 import { BeanModalSelectComponent } from '../app/beans/bean-modal-select/bean-modal-select.component';
 import { MillModalSelectComponent } from '../app/mill/mill-modal-select/mill-modal-select.component';
@@ -21,20 +28,18 @@ import { PreparationModalSelectComponent } from '../app/preparation/preparation-
 import { PreparationToolModalSelectComponent } from '../app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component';
 import { RoastingMachineModalSelectComponent } from '../app/roasting-section/roasting-machine/roasting-machine-modal-select/roasting-machine-modal-select.component';
 import { WaterModalSelectComponent } from '../app/water-section/water/water-modal-select/water-modal-select.component';
-import { AppEvent } from '../classes/appEvent/appEvent';
-import { AppEventType } from '../enums/appEvent/appEvent';
-import { EventQueueService } from '../services/queueService/queue-service.service';
-import { UIBeanStorage } from '../services/uiBeanStorage';
-import { UIMillStorage } from '../services/uiMillStorage';
-import { UIPreparationStorage } from '../services/uiPreparationStorage';
-import { UIRoastingMachineStorage } from '../services/uiRoastingMachineStorage';
-import { UIWaterStorage } from '../services/uiWaterStorage';
+import { appText } from '../services/i18n/app-language';
+import { BeanStore } from '../stores/beans/bean.store';
 import {
   burrChoices,
   burrIdOfBrew,
   burrLabel,
   BurrMill,
 } from '../stores/mills/burr-rules';
+import { MillStore } from '../stores/mills/mill.store';
+import { PreparationStore } from '../stores/preparations/preparation.store';
+import { RoastingMachineStore } from '../stores/roasting-machines/roasting-machine.store';
+import { WaterStore } from '../stores/waters/water.store';
 
 export type EntityKind =
   | 'bean'
@@ -52,33 +57,37 @@ interface ToolsEntry {
   tools?: readonly { name?: string; config?: { uuid?: string } }[];
 }
 
-interface ByUuid<T> {
-  getByUUID(_uuid: string): T | undefined;
+interface StoredNamedEntry extends NamedEntry, ToolsEntry {
+  readonly config: { readonly uuid: string };
+}
+
+interface NamedEntries {
+  readonly entries: Signal<readonly StoredNamedEntry[]>;
 }
 
 interface Picker {
   readonly chooser: Type<unknown> & { COMPONENT_ID: string };
-  readonly storage: ProviderToken<ByUuid<NamedEntry & ToolsEntry>>;
+  readonly store: ProviderToken<NamedEntries>;
 }
 
 /** A function, not a constant: some of these classes are still undefined while
  * an import cycle loads this module. */
 function pickerOf(_kind: EntityKind): Picker {
   const pickers: Record<EntityKind, Picker> = {
-    bean: { chooser: BeanModalSelectComponent, storage: UIBeanStorage },
-    mill: { chooser: MillModalSelectComponent, storage: UIMillStorage },
-    water: { chooser: WaterModalSelectComponent, storage: UIWaterStorage },
+    bean: { chooser: BeanModalSelectComponent, store: BeanStore },
+    mill: { chooser: MillModalSelectComponent, store: MillStore },
+    water: { chooser: WaterModalSelectComponent, store: WaterStore },
     preparation: {
       chooser: PreparationModalSelectComponent,
-      storage: UIPreparationStorage,
+      store: PreparationStore,
     },
     'preparation-tool': {
       chooser: PreparationToolModalSelectComponent,
-      storage: UIPreparationStorage,
+      store: PreparationStore,
     },
     'roasting-machine': {
       chooser: RoastingMachineModalSelectComponent,
-      storage: UIRoastingMachineStorage,
+      store: RoastingMachineStore,
     },
   };
   return pickers[_kind];
@@ -95,18 +104,21 @@ type Selection = string | readonly string[] | null | undefined;
 /**
  * Opens the chooser of one kind of entry instead of the native select and
  * shows the names of the chosen uuids in the field (`selectedText` of
- * `ion-select`).
+ * `ion-select`). The names follow the stores, so a renamed entry shows its
+ * new name.
  */
 @Directive({
   selector: '[ngModel][appEntityPicker],[formControl][appEntityPicker]',
   host: { '(click)': 'open($event)' },
 })
-export class EntityPickerDirective implements DoCheck {
+export class EntityPickerDirective implements OnInit {
   private readonly control = inject(NgControl);
   private readonly modalController = inject(ModalController);
   private readonly el =
     inject<ElementRef<{ selectedText?: string }>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly text = appText();
 
   public readonly appEntityPicker = input.required<EntityKind>();
   public readonly multiple = input<boolean>(false);
@@ -124,8 +136,43 @@ export class EntityPickerDirective implements DoCheck {
   /** An edited brew keeps its burrs on offer, even archived ones. */
   public readonly keepsBurr = input<boolean>(false);
 
-  private shownValue: Selection = undefined;
-  private shownBurr: string | undefined = undefined;
+  private readonly value = signal<Selection>(undefined);
+  private readonly burrsOffered = computed(
+    () =>
+      this.appEntityPicker() === 'mill' && this.withBurrs() && !this.multiple(),
+  );
+  /** Undefined without a value: the field then keeps the text it shows. */
+  private readonly names = computed(() => {
+    const value = this.value();
+    if (!value) {
+      return undefined;
+    }
+    const uuids = typeof value === 'string' ? [value] : value;
+    return uuids
+      .map((uuid) => this.nameOf(uuid))
+      .filter((name) => !!name)
+      .join(', ');
+  });
+
+  public constructor() {
+    effect(() => {
+      const names = this.names();
+      if (names !== undefined) {
+        this.el.nativeElement.selectedText = names;
+      }
+    });
+  }
+
+  public ngOnInit(): void {
+    // ngModel hands its value to the control only after a tick, which
+    // reports it here as well.
+    this.control.valueChanges
+      ?.pipe(
+        startWith(this.control.value as unknown),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((value) => this.value.set(value as Selection));
+  }
 
   public async open(_event: Event): Promise<void> {
     _event.preventDefault();
@@ -165,64 +212,24 @@ export class EntityPickerDirective implements DoCheck {
     if (data === undefined) {
       return;
     }
-    const chosen = this.multiple()
-      ? data.selected_values
-      : data.selected_values[0];
     if (this.burrsOffered()) {
       // Before the grinder, so whoever hears of the change finds both.
       this.millBurr.set(data.selected_burr);
     }
-    this.control.control?.setValue(chosen);
-    this.showNames(chosen);
-    if (this.appEntityPicker() === 'preparation') {
-      this.injector
-        .get(EventQueueService)
-        .dispatch(
-          new AppEvent(AppEventType.PREPARATION_SELECTION_CHANGED, undefined),
-        );
-    }
-  }
-
-  public ngDoCheck(): void {
-    const value = this.value();
-    const burr = this.millBurr();
-    if (value !== this.shownValue || burr !== this.shownBurr) {
-      this.shownValue = value;
-      this.shownBurr = burr;
-      this.showNames(value);
-    }
-  }
-
-  private burrsOffered(): boolean {
-    return (
-      this.appEntityPicker() === 'mill' && this.withBurrs() && !this.multiple()
+    this.control.control?.setValue(
+      this.multiple() ? data.selected_values : data.selected_values[0],
     );
   }
 
-  /** ngModel hands its value to the control only after a tick; read it at once. */
-  private value(): Selection {
-    return this.control instanceof NgModel
-      ? (this.control.model as Selection)
-      : (this.control.value as Selection);
-  }
-
-  private showNames(_value: Selection): void {
-    if (!_value) {
-      return;
-    }
-    const uuids = typeof _value === 'string' ? [_value] : _value;
-    this.el.nativeElement.selectedText = uuids
-      .map((uuid) => this.nameOf(uuid))
-      .filter((name) => !!name)
-      .join(', ');
-  }
-
   private nameOf(_uuid: string): string {
-    const storage = this.injector.get(pickerOf(this.appEntityPicker()).storage);
-    if (this.appEntityPicker() === 'preparation-tool') {
-      return this.toolName(storage, _uuid);
+    const kind = this.appEntityPicker();
+    // A store is created with its first use, outside of this computation.
+    const store = untracked(() => this.injector.get(pickerOf(kind).store));
+    const entries = store.entries();
+    if (kind === 'preparation-tool') {
+      return this.toolName(entries, _uuid);
     }
-    const entry = storage.getByUUID(_uuid);
+    const entry = byUuid(entries, _uuid);
     return (this.burrsOffered() && this.burrName(entry)) || (entry?.name ?? '');
   }
 
@@ -247,26 +254,31 @@ export class EntityPickerDirective implements DoCheck {
     }
     const label = burrLabel(mill.name ?? '', burr.name);
     return burr.archived
-      ? (this.injector
-          .get(TranslateService)
-          .instant('MILL_BURR_ARCHIVED_ROW', { label }) as string)
+      ? this.text('MILL_BURR_ARCHIVED_ROW', { label })
       : label;
   }
 
   private toolName(
-    _storage: ByUuid<NamedEntry & ToolsEntry>,
+    _methods: readonly StoredNamedEntry[],
     _uuid: string,
   ): string {
     const preparationId = this.preparationId();
     const methods = preparationId ? [preparationId] : this.preparationIds();
     for (const method of methods) {
-      const tool = _storage
-        .getByUUID(method)
-        ?.tools?.find((_tool) => _tool.config?.uuid === _uuid);
+      const tool = byUuid(_methods, method)?.tools?.find(
+        (_tool) => _tool.config?.uuid === _uuid,
+      );
       if (tool) {
         return tool.name ?? '';
       }
     }
     return '';
   }
+}
+
+function byUuid(
+  _entries: readonly StoredNamedEntry[],
+  _uuid: string,
+): StoredNamedEntry | undefined {
+  return _entries.find((_entry) => _entry.config.uuid === _uuid);
 }

@@ -1,7 +1,6 @@
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../enums/beans/beanFreezingStorage';
 import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import type { IBean } from '../../interfaces/bean/iBean';
-import type { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import type { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import {
   describeShareCardRating,
@@ -12,6 +11,7 @@ import {
 } from '../brews/brew-share-card-rules';
 import { pluralKey } from '../core/plural-key';
 import type { DeepReadonly } from '../core/read-only';
+import { BEAN_VARIETY_FIELDS } from './bean-field-rows-rules';
 import {
   beanAgeInDays,
   hasFrozenInformation,
@@ -70,19 +70,10 @@ export interface BeanShareCard {
 
 type Visible = keyof IBeanParameter;
 
-/** The fields of an origin in the order the bean card shows them. */
-const ORIGIN_FIELDS: readonly [keyof IBeanInformation & Visible, string][] = [
-  ['country', 'BEAN_DATA_COUNTRY'],
-  ['region', 'BEAN_DATA_REGION'],
-  ['farm', 'BEAN_DATA_FARM'],
-  ['farmer', 'BEAN_DATA_FARMER'],
-  ['elevation', 'BEAN_DATA_ELEVATION'],
-  ['variety', 'BEAN_DATA_VARIETY'],
-  ['processing', 'BEAN_DATA_PROCESSING'],
-  ['harvest_time', 'BEAN_DATA_HARVEST_TIME'],
-  ['percentage', 'BEAN_DATA_PERCENTAGE'],
-  ['certification', 'BEAN_DATA_CERTIFICATION'],
-];
+/** The fields of an origin in the order the bean card shows them, without its prices. */
+const ORIGIN_FIELDS = BEAN_VARIETY_FIELDS.filter(
+  ([key]) => key !== 'purchasing_price' && key !== 'fob_price',
+);
 
 /**
  * What the shared picture of a bean shows: the bean card as the app shows

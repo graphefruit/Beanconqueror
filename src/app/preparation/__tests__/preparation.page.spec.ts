@@ -7,7 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
@@ -22,6 +22,7 @@ import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
+import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeepReadonly, toPlainData } from '../../../stores/core/read-only';
 import { PreparationActionRunner } from '../../../stores/preparations/preparation-action-runner';
@@ -55,6 +56,7 @@ describe('PreparationPage', () => {
   let announce: jasmine.Spy;
   let update: jasmine.Spy;
   let uiAlert: jasmine.SpyObj<UIAlert>;
+  let toast: jasmine.SpyObj<UIToast>;
   let fixture: ComponentFixture<PreparationPage>;
 
   beforeEach(() => {
@@ -98,12 +100,18 @@ describe('PreparationPage', () => {
       });
     uiAlert = jasmine.createSpyObj<UIAlert>('UIAlert', ['showMessage']);
     uiAlert.showMessage.and.resolveTo();
+    toast = jasmine.createSpyObj<UIToast>('UIToast', [
+      'showUndoToast',
+      'announceUndone',
+    ]);
+    toast.showUndoToast.and.resolveTo(false);
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
         { provide: PreparationStore, useValue: { entries } },
         { provide: SettingsStore, useValue: { settings, update } },
         { provide: UIAlert, useValue: uiAlert },
+        { provide: UIToast, useValue: toast },
         { provide: UIPreparationHelper, useValue: helper },
         { provide: PreparationActionRunner, useValue: { hidden } },
         { provide: PreparationMenu, useValue: menu },
@@ -175,6 +183,22 @@ describe('PreparationPage', () => {
     expect(menu.machineSettings.calls.allArgs()).toEqual([[entries()[0]]]);
   });
 
+  it('says the count anew when the language of the app changes', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      PREPARATION_LIST_STATUS_OTHER: '{{shown}} von {{total}} Zubereitungen',
+    });
+    translate.setTranslation('en', {
+      PREPARATION_LIST_STATUS_OTHER: '{{shown}} of {{total}} methods',
+    });
+    translate.use('de');
+    expect(page().status()).toBe('2 von 4 Zubereitungen');
+
+    translate.use('en');
+
+    expect(page().status()).toBe('2 of 4 methods');
+  });
+
   it('removes a limit by its chip', () => {
     page().showArchive();
     page().removeChip('show');
@@ -220,16 +244,28 @@ describe('PreparationPage', () => {
     const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
       sort: 'name',
       reversed: false,
-      show: 'all',
+      only: [],
       picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
     });
 
     await page().openFilter();
 
-    const model = open.calls.mostRecent().args[2];
-    expect(model.shows.map((show) => show.count)).toEqual([2, 2, 4]);
-    expect(model.result(model.defaults)).toBe('PREPARATION_LIST_COUNT_OTHER');
-    expect(kinds()).toEqual(['card:Espresso', 'card:Espresso old']);
+    const [, , model, start] = open.calls.mostRecent().args;
+    expect(start).toEqual({
+      sort: 'lastUsed',
+      reversed: false,
+      only: [],
+      picked: [],
+    });
+    expect(model.only).toEqual([
+      { value: 'archive', label: 'PREPARATION_LIST_SHOW_ARCHIVE', count: 2 },
+    ]);
+    expect(model.result(start)).toBe('PREPARATION_LIST_COUNT_OTHER');
+    expect(kinds()).toEqual([
+      'card:Espresso',
+      'archiveHead:archive-head',
+      'card:Espresso old',
+    ]);
     expect(settings().preparation_sort.OPEN).toEqual({
       sort_after: PREPARATION_SORT_AFTER.NAME,
       sort_order: PREPARATION_SORT_ORDER.ASCENDING,
@@ -265,7 +301,7 @@ describe('PreparationPage', () => {
     spyOn(FilterSheetComponent, 'open').and.resolveTo({
       sort: 'brews',
       reversed: false,
-      show: 'archive',
+      only: ['archive'],
       picked: [],
     });
     await page().openFilter();
@@ -273,6 +309,24 @@ describe('PreparationPage', () => {
       jasmine.objectContaining({ sort: 'name', show: 'active' }),
     );
     expect(uiAlert.showMessage.calls.count()).toBe(1);
+  });
+
+  it('shows the archive once the sheet ticks it, and offers no box where the settings hide it', async () => {
+    const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
+      sort: 'lastUsed',
+      reversed: false,
+      only: ['archive'],
+      picked: [],
+    });
+    await page().openFilter();
+    expect(kinds()).toEqual(['card:Espresso old', 'card:Moka']);
+
+    await page().openFilter();
+    expect(open.calls.mostRecent().args[3].only).toEqual(['archive']);
+
+    settings.set({ ...settings(), show_archived_preparations: false });
+    await page().openFilter();
+    expect(open.calls.mostRecent().args[2].only).toEqual([]);
   });
 
   it('changes nothing when the sheet is closed', async () => {
@@ -286,7 +340,9 @@ describe('PreparationPage', () => {
     expect(page().searchable()).toBeFalse();
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_EMPTY',
+      note: '',
       action: 'PREPARATION_LIST_ADD_FIRST',
+      main: false,
       live: false,
     });
     await page().emptyAction();
@@ -303,23 +359,66 @@ describe('PreparationPage', () => {
     ]);
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_EMPTY',
+      note: '',
       action: 'PREPARATION_LIST_ADD_FIRST',
+      main: false,
       live: false,
     });
     await page().emptyAction();
     expect(helper.addPreparation.calls.count()).toBe(1);
   });
 
-  it('says when nothing is found and resets the filters from there', async () => {
+  it('says when nothing is found and resets the filters from there, with undo', async () => {
     page().search('nothing');
-    expect(page().empty()).toEqual(
-      jasmine.objectContaining({
-        text: 'PREPARATION_LIST_NO_HITS',
-        live: true,
-      }),
-    );
+    expect(page().empty()).toEqual({
+      text: 'PREPARATION_LIST_NO_HITS',
+      note: '',
+      action: 'LIST_FILTER_RESET_ALL',
+      main: true,
+      live: true,
+    });
     await page().emptyAction();
     expect(page().query()).toBe('');
+    expect(toast.showUndoToast.calls.allArgs()).toEqual([
+      [
+        'LIST_FILTER_RESET_UNDO',
+        undefined,
+        jasmine.objectContaining({ until: jasmine.anything() }),
+      ],
+    ]);
+    expect(toast.announceUndone.calls.count()).toBe(0);
+  });
+
+  it('brings the search and the filters back when the reset is undone', async () => {
+    toast.showUndoToast.and.resolveTo(true);
+    page().search('nothing');
+    await page().emptyAction();
+    await fixture.whenStable();
+    expect(page().query()).toBe('nothing');
+    expect(toast.announceUndone.calls.count()).toBe(1);
+  });
+
+  it('says in a sentence when the archive holds methods that match', async () => {
+    spyOn(FilterSheetComponent, 'open').and.resolveTo({
+      sort: 'lastUsed',
+      reversed: false,
+      only: [],
+      picked: [PREPARATION_STYLE_TYPE.PERCOLATION],
+    });
+    await page().openFilter();
+
+    // No archive row beside the empty list: the sentence says it.
+    expect(kinds()).toEqual([]);
+    expect(page().empty()).toEqual({
+      text: 'PREPARATION_LIST_NONE_SHOWN',
+      note: 'PREPARATION_LIST_ARCHIVE_MATCHES_ONE',
+      action: 'LIST_FILTER_RESET_ALL',
+      main: true,
+      live: true,
+    });
+
+    settings.set({ ...settings(), show_archived_preparations: false });
+    expect(page().empty().note).toBe('');
   });
 
   it('opens and closes each card on its own', () => {
@@ -390,5 +489,436 @@ describe('PreparationPage', () => {
     await settle();
     expect(add().classList).not.toContain('away');
     expect(add().hasAttribute('inert')).toBe(false);
+  });
+  // What the list does today, held before it moves onto the shared equipment
+  // list: the status, the focus once a card leaves, the archive row, the sheet
+  // and the stored sort, seen from the DOM and the settings.
+  describe('as it behaves today', () => {
+    const element = () => fixture.nativeElement as HTMLElement;
+    const focusedCard = () =>
+      document.activeElement
+        ?.closest('[data-preparation]')
+        ?.getAttribute('data-preparation');
+    const cards = () =>
+      page()
+        .rows()
+        .flatMap((row) => (row.kind === 'card' ? [row.key] : []));
+
+    /**
+     * The list draws only the rows on screen, which a test has none of: each
+     * card shown gets the element a card has, by uuid and with its head.
+     */
+    function drawCards(): void {
+      for (const uuid of cards()) {
+        const card = document.createElement('div');
+        card.setAttribute('data-preparation', uuid);
+        card.appendChild(document.createElement('button')).className = 'head';
+        element().appendChild(card);
+      }
+    }
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    async function render(): Promise<void> {
+      document.body.appendChild(element());
+      await settle();
+    }
+
+    /** The menu archives or deletes: the card leaves, then `gone`. */
+    function leaves(): void {
+      menu.run.and.callFake((entry, _role, gone) => {
+        hidden.update((uuids) => new Set([...uuids, entry.config.uuid]));
+        gone();
+        return Promise.resolve(true);
+      });
+    }
+
+    afterEach(() => element().remove());
+
+    describe('the status', () => {
+      beforeEach(() => jasmine.clock().install());
+      afterEach(() => jasmine.clock().uninstall());
+
+      it('says nothing for the whole list', () => {
+        fixture.detectChanges();
+        jasmine.clock().tick(1000);
+        expect(announce).not.toHaveBeenCalled();
+      });
+
+      it('waits anew while typing goes on and says only the last count', () => {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en', {
+          PREPARATION_LIST_STATUS_OTHER: '{{shown}} of {{total}} methods',
+        });
+        translate.use('en');
+        page().search('v');
+        fixture.detectChanges();
+        jasmine.clock().tick(400);
+        page().search('xyz');
+        fixture.detectChanges();
+        jasmine.clock().tick(400);
+        expect(announce).not.toHaveBeenCalled();
+        jasmine.clock().tick(200);
+        expect(announce.calls.allArgs()).toEqual([
+          ['0 of 4 methods', 'polite', 'preparation-list-status'],
+        ]);
+      });
+
+      it('says nothing once the search is cleared before the pause', () => {
+        page().search('e');
+        fixture.detectChanges();
+        jasmine.clock().tick(300);
+        page().search('');
+        fixture.detectChanges();
+        jasmine.clock().tick(1000);
+        expect(announce).not.toHaveBeenCalled();
+      });
+
+      it('says the count of the archive, too', () => {
+        page().showArchive();
+        fixture.detectChanges();
+        jasmine.clock().tick(600);
+        expect(announce).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('the focus once a card has left', () => {
+      beforeEach(() => leaves());
+
+      it('goes to the card after it', async () => {
+        entries.set([
+          preparation('Chemex'),
+          preparation('Espresso', false, PREPARATION_STYLE_TYPE.ESPRESSO),
+          preparation('V60'),
+        ]);
+        await render();
+        drawCards();
+        expect(cards()).toEqual(['Chemex', 'Espresso', 'V60']);
+
+        await page().more(entries()[1]);
+        await settle();
+
+        expect(cards()).toEqual(['Chemex', 'V60']);
+        expect(focusedCard()).toBe('V60');
+      });
+
+      it('goes to the card before it where it was the last', async () => {
+        await render();
+        drawCards();
+
+        await page().act(entries()[0], 'DELETE');
+        await settle();
+
+        expect(cards()).toEqual(['Espresso']);
+        expect(focusedCard()).toBe('Espresso');
+      });
+
+      it('goes to "Sort and filter" where it was the only card', async () => {
+        entries.set([
+          preparation('V60'),
+          preparation('Moka', true, PREPARATION_STYLE_TYPE.PERCOLATION),
+        ]);
+        await render();
+
+        await page().more(entries()[0]);
+        await settle();
+
+        expect(cards()).toEqual([]);
+        expect(document.activeElement?.matches('app-list-head .filter')).toBe(
+          true,
+        );
+      });
+
+      it('goes to the add button where no method is left', async () => {
+        entries.set([preparation('V60')]);
+        await render();
+
+        await page().more(entries()[0]);
+        await settle();
+
+        expect(
+          document.activeElement?.closest('app-add-button'),
+        ).not.toBeNull();
+      });
+
+      it('moves on from an archived hit of a search among all cards shown', async () => {
+        await render();
+        page().search('espresso');
+        await settle();
+        drawCards();
+
+        await page().more(entries()[1]);
+        await settle();
+
+        expect(cards()).toEqual(['Espresso old']);
+        expect(focusedCard()).toBe('Espresso old');
+      });
+
+      it('leaves the method beside the list to the first card on a wide tablet', async () => {
+        entries.set([
+          preparation('Chemex'),
+          preparation('Espresso', false, PREPARATION_STYLE_TYPE.ESPRESSO),
+          preparation('V60'),
+        ]);
+        split.set(true);
+        page().choose(entries()[1]);
+        expect(page().paneKey()).toBe('Espresso');
+
+        await page().more(entries()[1]);
+
+        expect(page().paneKey()).toBe('Chemex');
+      });
+    });
+
+    describe('the archive', () => {
+      it('shows its row with the count of all archived methods', () => {
+        expect(kinds().at(-1)).toBe('archiveRow:archive-row');
+        expect(page().archiveTexts()).toEqual({
+          row: 'PREPARATION_LIST_ARCHIVE_ROW_OTHER',
+          rowSay: 'PREPARATION_LIST_ARCHIVE_ROW_SAY_OTHER',
+          head: 'LIST_IN_ARCHIVE_HEAD',
+          headSay: 'PREPARATION_LIST_IN_ARCHIVE_SAY_OTHER',
+        });
+      });
+
+      it('opens with the focus on its chip', async () => {
+        await render();
+
+        page().showArchive();
+        await settle();
+
+        expect(cards()).toEqual(['Espresso old', 'Moka']);
+        expect(document.activeElement?.matches('app-active-chips .chip')).toBe(
+          true,
+        );
+      });
+
+      it('is left by Back with the focus on "Sort and filter"', async () => {
+        await render();
+        page().showArchive();
+        await settle();
+
+        expect(page().mayLeave('/home/profile')).toBeFalse();
+        await settle();
+
+        expect(cards()).toEqual(['Espresso', 'V60']);
+        expect(document.activeElement?.matches('app-list-head .filter')).toBe(
+          true,
+        );
+      });
+
+      it('shows an empty archive where all methods are current', () => {
+        entries.set([preparation('V60')]);
+        page().showArchive();
+        expect(kinds()).toEqual([]);
+        expect(page().empty()).toEqual({
+          text: 'PREPARATION_LIST_NONE_SHOWN',
+          note: '',
+          action: 'LIST_FILTER_RESET_ALL',
+          main: true,
+          live: true,
+        });
+      });
+
+      it('keeps its row beside a style filter that finds current methods', async () => {
+        spyOn(FilterSheetComponent, 'open').and.resolveTo({
+          sort: 'lastUsed',
+          reversed: false,
+          only: [],
+          picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
+        });
+        await page().openFilter();
+
+        expect(kinds()).toEqual(['card:Espresso', 'archiveRow:archive-row']);
+        expect(page().chips()).toEqual([
+          { key: 'styles', label: 'PREPARATION_STYLE_ESPRESSO' },
+        ]);
+        expect(page().archiveTexts().row).toBe(
+          'PREPARATION_LIST_ARCHIVE_ROW_OTHER',
+        );
+      });
+    });
+
+    describe('the sheet "Sort and filter"', () => {
+      it('offers four sorts, their orders and the styles', async () => {
+        const open = spyOn(FilterSheetComponent, 'open').and.resolveTo(
+          undefined,
+        );
+        await page().openFilter();
+        const model = open.calls.mostRecent().args[2];
+
+        expect(model.sorts).toEqual([
+          { value: 'lastUsed', label: 'PREPARATION_LIST_SORT_LASTUSED' },
+          { value: 'name', label: 'PREPARATION_LIST_SORT_NAME' },
+          { value: 'style', label: 'PREPARATION_LIST_SORT_STYLE' },
+          { value: 'brews', label: 'PREPARATION_LIST_SORT_BREWS' },
+        ]);
+        expect(model.orders('style')).toEqual([
+          'PREPARATION_LIST_ORDER_STYLE',
+          'PREPARATION_LIST_ORDER_STYLE_BACK',
+        ]);
+        expect(model.arrange).toBeUndefined();
+        expect(model.groups).toEqual([
+          {
+            title: 'PREPARATION_LIST_STYLES',
+            options: [
+              {
+                value: PREPARATION_STYLE_TYPE.POUR_OVER,
+                label: 'PREPARATION_STYLE_POUR_OVER',
+              },
+              {
+                value: PREPARATION_STYLE_TYPE.ESPRESSO,
+                label: 'PREPARATION_STYLE_ESPRESSO',
+              },
+              {
+                value: PREPARATION_STYLE_TYPE.FULL_IMMERSION,
+                label: 'PREPARATION_STYLE_FULL_IMMERSION',
+              },
+              {
+                value: PREPARATION_STYLE_TYPE.PERCOLATION,
+                label: 'PREPARATION_STYLE_PERCOLATION',
+              },
+            ],
+          },
+        ]);
+        // The count of its button follows the choice, archive and style.
+        expect(
+          model.result({
+            sort: 'lastUsed',
+            reversed: false,
+            only: ['archive'],
+            picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
+          }),
+        ).toBe('PREPARATION_LIST_COUNT_ONE');
+      });
+
+      it('starts from the stored sort, the archive and the styles', async () => {
+        settings.set({
+          ...settings(),
+          preparation_sort: {
+            OPEN: {
+              sort_after: PREPARATION_SORT_AFTER.TYPE,
+              sort_order: PREPARATION_SORT_ORDER.DESCENDING,
+            },
+            ARCHIVED: settings().preparation_sort.ARCHIVED,
+          },
+        });
+        const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
+          sort: 'style',
+          reversed: true,
+          only: ['archive'],
+          picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
+        });
+        await page().openFilter();
+        await page().openFilter();
+
+        expect(open.calls.mostRecent().args[3]).toEqual({
+          sort: 'style',
+          reversed: true,
+          only: ['archive'],
+          picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
+        });
+      });
+
+      it('resets to all current methods used last first, keeping the search', async () => {
+        page().search('e');
+        const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
+          sort: 'brews',
+          reversed: true,
+          only: ['archive'],
+          picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
+        });
+        await page().openFilter();
+        // Only the styles count as filters; the archive shows as its chip.
+        expect(page().filters()).toBe(1);
+
+        open.and.resolveTo({
+          sort: 'lastUsed',
+          reversed: false,
+          only: [],
+          picked: [],
+        });
+        await page().openFilter();
+
+        expect(page().filters()).toBe(0);
+        expect(page().chips()).toEqual([]);
+        expect(page().query()).toBe('e');
+        expect(settings().preparation_sort.OPEN).toEqual({
+          sort_after: PREPARATION_SORT_AFTER.UNKNOWN,
+          sort_order: PREPARATION_SORT_ORDER.UNKNOWN,
+        });
+      });
+
+      it('stores each sort for the current methods', async () => {
+        const open = spyOn(FilterSheetComponent, 'open');
+        const stored = async (sort: string, reversed: boolean) => {
+          open.and.resolveTo({ sort, reversed, only: [], picked: [] });
+          await page().openFilter();
+          return settings().preparation_sort.OPEN;
+        };
+
+        expect(await stored('style', false)).toEqual({
+          sort_after: PREPARATION_SORT_AFTER.TYPE,
+          sort_order: PREPARATION_SORT_ORDER.ASCENDING,
+        });
+        expect(await stored('brews', true)).toEqual({
+          sort_after: PREPARATION_SORT_AFTER.BREWS,
+          sort_order: PREPARATION_SORT_ORDER.DESCENDING,
+        });
+        expect(await stored('lastUsed', true)).toEqual({
+          sort_after: PREPARATION_SORT_AFTER.UNKNOWN,
+          sort_order: PREPARATION_SORT_ORDER.DESCENDING,
+        });
+        expect(page().shownState()).toEqual(
+          jasmine.objectContaining({ sort: 'lastUsed', reversed: true }),
+        );
+      });
+
+      it('removes the style filter by its chip, with the focus on "Sort and filter"', async () => {
+        spyOn(FilterSheetComponent, 'open').and.resolveTo({
+          sort: 'lastUsed',
+          reversed: false,
+          only: [],
+          picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
+        });
+        await render();
+        await page().openFilter();
+        await settle();
+
+        page().removeChip('styles');
+        await settle();
+
+        expect(page().narrowed()).toBeFalse();
+        expect(cards()).toEqual(['Espresso', 'V60']);
+        expect(document.activeElement?.matches('app-list-head .filter')).toBe(
+          true,
+        );
+      });
+    });
+
+    describe('leaving the page', () => {
+      it('lets go at once with a method beside the list on a wide tablet', () => {
+        split.set(true);
+        page().choose(entries()[0]);
+
+        expect(page().mayLeave('/home/profile')).toBeTrue();
+        expect(page().mayLeave()).toBeTrue();
+        expect(page().paneKey()).toBe('V60');
+      });
+
+      it('leaves the archive first beside the list, too', () => {
+        split.set(true);
+        page().showArchive();
+
+        expect(page().mayLeave('/home/profile')).toBeFalse();
+        expect(page().narrowed()).toBeFalse();
+        expect(page().mayLeave('/home/profile')).toBeTrue();
+      });
+    });
   });
 });

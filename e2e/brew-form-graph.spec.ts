@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { openAddBrew, showBrewsTab } from './support/brew-form';
+import { graphBrewAction } from './support/brew-list';
 import type { Rgb } from './support/colour';
 import { seedDatabase } from './support/seed';
 import { generateDataSet, isOpenBrew } from './support/synthetic-data';
@@ -81,14 +82,7 @@ test('editing a brew draws its stored shot in the brew form', async ({
 }) => {
   await startWithBrewWithGraph(page);
 
-  const card = page
-    .locator('brew-information')
-    .filter({ visible: true })
-    .filter({ has: page.locator('graph-display-card') });
-  await card
-    .getByRole('button', { name: /^More actions for the brew/ })
-    .click();
-  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  await graphBrewAction(page, 'Edit');
 
   const canvas = liveGraph(page);
   await canvas.scrollIntoViewIfNeeded();
@@ -132,7 +126,7 @@ test('the maximized graph goes on with the running brew and gives the form its g
 
   // The browser build feeds simulated scale weights while the timer runs.
   await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: 'Pause timer' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
   await page.getByRole('button', { name: 'Maximize flow graph' }).click();
 
   const maximized = page.locator('brew-flow');

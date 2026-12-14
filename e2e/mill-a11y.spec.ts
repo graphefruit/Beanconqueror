@@ -34,7 +34,7 @@ async function showDetail(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-test('a card is one button with the line below its name in words, opening a bar, its values and a menu', async ({
+test('a card is one button with the line below its name in words, opening its values, a bar and a menu', async ({
   page,
 }) => {
   await startWithMills(page, createBurrMillDataSet());
@@ -53,7 +53,7 @@ test('a card is one button with the line below its name in words, opening a bar,
   for (const name of ['Edit', 'Details', `More actions for ${MILLS.hand}`]) {
     await expect(bar.getByRole('button', { name, exact: true })).toBeVisible();
   }
-  // The values follow the bar as text: the grind size in words.
+  // The values come before the bar as text: the grind size in words.
   await expect(page.getByText('40 clicks', { exact: true })).toBeAttached();
 
   await openMillMenu(page, MILLS.hand);

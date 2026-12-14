@@ -20,6 +20,7 @@ import { UILog } from '../../../../services/uiLog';
 import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -46,6 +47,7 @@ describe('BrewDetailComponent sharing the graph', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ShareService, useValue: shareService },
+        { provide: VisualizerService, useValue: {} },
         { provide: UIAlert, useValue: uiAlert },
         { provide: UILog, useValue: uiLog },
         {

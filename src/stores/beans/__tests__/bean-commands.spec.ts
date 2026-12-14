@@ -74,6 +74,15 @@ describe('BeanCommands', () => {
     expect(stored('b').name).toBe('Beta');
   });
 
+  it('stores the opening date and keeps the rest of the bean', async () => {
+    expect(
+      await commands.setOpenDate('a', '2026-03-30T08:00:00.000Z'),
+    ).toBeTrue();
+
+    expect(stored('a').openDate).toBe('2026-03-30T08:00:00.000Z');
+    expect([stored('a').name, stored('a').note]).toEqual(['Alpha', 'old']);
+  });
+
   it('archives with the rating and note given and keeps the rest', async () => {
     expect(await commands.archive('a', 4.5, 'gone')).toBeTrue();
 

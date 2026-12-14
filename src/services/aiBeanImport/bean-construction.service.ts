@@ -1,31 +1,10 @@
-import { Bean } from '../../classes/bean/bean';
+import { Bean, createEmptyBeanInformation } from '../../classes/bean/bean';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
-import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import {
   OriginFieldsResult,
   TopLevelFieldsResult,
 } from './bean-extraction-types';
 import { beanMixToKeyString, roastingTypeToKeyString } from './type-mappings';
-
-/**
- * Create an empty IBeanInformation object with all fields initialized.
- */
-export function createEmptyBeanInformation(): IBeanInformation {
-  return {
-    country: '',
-    region: '',
-    farm: '',
-    farmer: '',
-    elevation: '',
-    harvest_time: '',
-    variety: '',
-    processing: '',
-    certification: '',
-    percentage: 0,
-    purchasing_price: 0,
-    fob_price: 0,
-  };
-}
 
 /**
  * Create an empty Bean with all default values.

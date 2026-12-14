@@ -49,15 +49,15 @@ import { Chart, ChartConfiguration } from 'chart.js';
 import moment from 'moment';
 
 import {
-  aroundBlocks,
+  aroundBlockGroups,
   BREW_DETAIL_FIELDS,
+  brewFieldGroups,
   brewFieldLayout,
 } from '../../../brew-session/rules/brewFieldLayout';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { Visualizer } from '../../../classes/visualizer/visualizer';
 import { BrewGraphViewComponent } from '../../../components/brews/graph/brew-graph-view/brew-graph-view.component';
 import { brewMarksIn } from '../../../components/brews/graph/brew-marks';
 import { FlowProfileReader } from '../../../components/brews/graph/flow-profile-reader.service';
@@ -89,6 +89,7 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
+import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
 import { BrewCommands } from '../../../stores/brews/brew-commands';
 import {
   applyFlowCut,
@@ -167,6 +168,7 @@ export class BrewDetailComponent {
   private readonly brewCommands = inject(BrewCommands);
   private readonly flowProfileReader = inject(FlowProfileReader);
   private readonly uiGraphHelper = inject(UIGraphHelper);
+  private readonly visualizer = inject(VisualizerService);
 
   public static readonly COMPONENT_ID = 'brew-detail';
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
@@ -241,11 +243,20 @@ export class BrewDetailComponent {
    * The fields before and after the machine; without it they are one card,
    * as in the form (V5 T6 point 4).
    */
-  protected readonly fields = computed(() => {
-    const around = aroundBlocks(this.brewFields());
-    return this.machineShown()
-      ? around
-      : { before: [], after: [...around.before, ...around.after] };
+  protected readonly fields = computed(() =>
+    this.machineShown()
+      ? aroundBlockGroups(brewFieldGroups(this.brewFields()))
+      : {
+          before: [],
+          after: brewFieldGroups(
+            this.brewFields().filter((key) => key !== 'blocks'),
+          ),
+        },
+  );
+  /** The rows the creation date ends, unless the last card is a grid. */
+  protected readonly lastRows = computed(() => {
+    const last = this.fields().after.at(-1);
+    return last?.kind === 'rows' ? last.keys : [];
   });
 
   constructor() {
@@ -380,29 +391,24 @@ export class BrewDetailComponent {
   }
 
   public async downloadVisualizerProfile() {
-    const vS: Visualizer = new Visualizer();
-
-    vS.mapBrew(this.data());
-    try {
-      if (this.data().tds > 0) {
-        vS.brew.ey = Number(this.data().getExtractionYield());
-      }
-    } catch (ex) {}
-
-    vS.mapBean(this.data().getBean());
-    vS.mapBeanShares(this.beans().sharesText);
-    vS.mapWater(this.data().getWater());
-    vS.mapPreparation(this.data().getPreparation());
-    vS.mapMill(this.data().getMill());
-    vS.brewFlow = this.flow() ?? new BrewFlow();
-
+    const vS = this.visualizer.toVisualizer(
+      this.data(),
+      this.flow() ?? new BrewFlow(),
+    );
     try {
       await this.uiHelper.exportJSON(
         this.data().config.uuid + '_visualizer.json',
         JSON.stringify(vS),
         true,
       );
-    } catch (ex) {}
+    } catch (error) {
+      // The share plugin rejects with this text when the sheet is closed.
+      if ((error as Error)?.message === 'Share canceled') {
+        return;
+      }
+      this.uiLog.error('Visualizer profile export failed', error);
+      await this.uiAlert.showMessageWithDetails('EXPORT_FAILED', error);
+    }
   }
 
   public async downloadJSONProfile() {

@@ -131,12 +131,15 @@
     [title]="kind.title | translate"
     titleId="mill-list-title"
     [searchName]="'MILL_SEARCH' | translate"
+    [recent]="recent.terms()"
     [searchable]="showSearch()"
     [query]="query()"
     [filterSay]="filterSay()"
     (filter)="openFilter()"
     (searched)="query.set($event)"
     (typing)="typing.set($event)"
+    (committed)="recent.remember($event)"
+    (recentCleared)="recent.clear()"
     (titleAway)="titleAway.set($event)"
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too (V4 2.8), not beside an open form. -->

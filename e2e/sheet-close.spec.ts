@@ -1,6 +1,11 @@
 import { expect, test } from './fixtures';
 import { BEANS } from './support/bean-data';
-import { beanCard, dialogsClosed, startWithBeans } from './support/beans';
+import {
+  beanCard,
+  beanCardHead,
+  dialogsClosed,
+  startWithBeans,
+} from './support/beans';
 import { BREW_TEST_START, openAddBrew } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
 
@@ -13,6 +18,7 @@ test('an actions menu shows no close button without a screen reader', async ({
   page,
 }) => {
   await startWithBeans(page);
+  await beanCardHead(page, BEANS.alpha).click();
   const options = beanCard(page, BEANS.alpha)
     .first()
     .getByRole('button', { name: /^More actions for / })
