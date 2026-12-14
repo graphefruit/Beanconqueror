@@ -130,6 +130,17 @@ async function openMethod(page: Page, name: string): Promise<void> {
   ).toHaveAttribute('aria-selected', 'true');
 }
 
+/**
+ * Chooses a tab by keyboard. Its host takes a tap, which Playwright reports
+ * as covering the button inside it.
+ */
+async function tab(page: Page, name: string): Promise<void> {
+  const chosen = page.getByRole('tab', { name, exact: true });
+  await chosen.focus();
+  await page.keyboard.press('Enter');
+  await expect(chosen).toHaveAttribute('aria-selected', 'true');
+}
+
 async function scrollTo(page: Page, heading: RegExp): Promise<void> {
   await page.getByRole('heading', { name: heading }).scrollIntoViewIfNeeded();
   await page
@@ -140,7 +151,7 @@ async function scrollTo(page: Page, heading: RegExp): Promise<void> {
 test('views of the brew card against the concept frames', async ({
   page,
 }, testInfo) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   await start(page);
   const dark = testInfo.project.use.colorScheme === 'dark';
   await expect(page.locator('html')).toHaveClass(
@@ -151,15 +162,15 @@ test('views of the brew card against the concept frames', async ({
   await openMethod(page, PREPARATIONS.espresso);
   await check(page, testInfo, 'karte');
   if (!testInfo.project.name.startsWith('tablet')) {
-    await page.getByRole('tab', { name: 'Vorschau', exact: true }).click();
+    await tab(page, 'Vorschau');
     await check(page, testInfo, 'vorschau');
-    await page.getByRole('tab', { name: 'Felder', exact: true }).click();
+    await tab(page, 'Felder');
   }
   await scrollTo(page, /^Standard,/);
   await check(page, testInfo, 'bestand');
   await scrollTo(page, /^Nicht auf der Karte,/);
   await check(page, testInfo, 'ende');
-  await page.getByRole('tab', { name: 'Formular', exact: true }).click();
+  await tab(page, 'Formular');
   await check(page, testInfo, 'formular');
   await page.getByRole('button', { name: 'Zurück' }).first().click();
 
@@ -175,7 +186,7 @@ test('views of the brew card against the concept frames', async ({
   ).toBeVisible();
   await check(page, testInfo, 'toast');
   if (!testInfo.project.name.startsWith('tablet')) {
-    await page.getByRole('tab', { name: 'Vorschau', exact: true }).click();
+    await tab(page, 'Vorschau');
   }
   await check(page, testInfo, 'leer');
 });

@@ -31,9 +31,11 @@
   font-weight: 400;
 }
 
-// A text button in the colour of the actions, 44 high to the touch.
+// A text button in the colour of the actions, 44 high to the touch; the
+// margins keep the line as high as the heading, with or without it.
 .down {
   min-height: var(--bq-touch-target);
+  margin-block: calc(-1 * var(--bq-space-3));
   padding: 0;
   border: 0;
   background: none;
@@ -54,7 +56,7 @@
 .note,
 .over {
   margin: 0;
-  padding: 0 var(--bq-gutter) var(--bq-head-gap);
+  padding: var(--bq-space-1) var(--bq-gutter) var(--bq-head-gap);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);

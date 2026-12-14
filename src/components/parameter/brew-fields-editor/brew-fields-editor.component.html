@@ -4,10 +4,10 @@
 <div class="page-tabs">
   <ion-segment [attr.aria-label]="'FIELDS_TABS' | translate" [ngModel]="page()" (ngModelChange)="choosePage($event)">
     <ion-segment-button value="form">
-      <ion-label>{{ 'FIELDS_TAB_FORM' | translate }}</ion-label>
+      <span class="tab-label">{{ 'FIELDS_TAB_FORM' | translate }}</span>
     </ion-segment-button>
     <ion-segment-button value="card">
-      <ion-label>{{ 'FIELDS_TAB_CARD' | translate }}</ion-label>
+      <span class="tab-label">{{ 'FIELDS_TAB_CARD' | translate }}</span>
     </ion-segment-button>
   </ion-segment>
 </div>

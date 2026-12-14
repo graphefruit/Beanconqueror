@@ -79,7 +79,16 @@ ion-segment-button ion-label {
     border-radius: 0;
   }
 
-  ion-segment-button.segment-button-checked ion-label {
+  // The body size of the tabs of the concept, not the larger one of the
+  // segment, so "Formular" keeps one line at large text.
+  .tab-label {
+    font-size: var(--bq-type-body);
+    line-height: var(--bq-leading-body);
+    white-space: normal;
+    hyphens: manual;
+  }
+
+  ion-segment-button.segment-button-checked .tab-label {
     font-weight: 600;
   }
 }
