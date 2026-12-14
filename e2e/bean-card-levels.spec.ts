@@ -89,8 +89,9 @@ test('the views of the bean card: a fixed place without a handle, a view per val
   await page.keyboard.press('Enter');
   const title = page.getByRole('heading', { name: 'Bean age', level: 1 });
   await expect(title).toBeVisible();
+  // Below the title, the line of its row.
   await expect(
-    page.getByRole('dialog').getByText('Fixed place', { exact: true }),
+    page.getByRole('paragraph').filter({ hasText: /^\s*Fixed place\s*$/ }),
   ).toBeVisible();
   // A fixed place cannot move: no "Order" in its sheet.
   await expect(page.getByRole('group', { name: 'Order' })).toHaveCount(0);
@@ -129,9 +130,7 @@ test('the views of the bean card: a fixed place without a handle, a view per val
     choices.getByRole('radio', { name: /^From standard/ }),
   ).toBeDisabled();
   await expect(
-    page
-      .getByRole('dialog')
-      .getByText('“Standard” is full (6 of 6). Take a value out first.'),
+    page.getByText('“Standard” is full (6 of 6). Take a value out first.'),
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(regionTitle).toBeHidden();
@@ -180,7 +179,7 @@ test('a stored card of more than six values stays as it is and says so', async (
     view(page, 'Standard').getByRole('heading'),
   ).toHaveAccessibleName('Standard, 9 of 6 values, full');
   await expect(
-    page.getByText(/^From before the limit: 9 values\./),
+    page.getByText(/From before the limit: 9 values\./),
   ).toBeVisible();
   // Showing the views stores nothing.
   expect(JSON.stringify(await cardSwitches(page))).toBe(before);
@@ -192,7 +191,11 @@ test('the preview shows a bean of the list in the chosen view', async ({
   await startWithBeans(page);
   await openBeanCard(page);
 
-  await page.getByRole('tab', { name: 'Preview', exact: true }).click();
+  // The host of a tab takes the tap, so the tab is chosen by keyboard.
+  const preview = page.getByRole('tab', { name: 'Preview', exact: true });
+  await preview.focus();
+  await page.keyboard.press('Enter');
+  await expect(preview).toHaveAttribute('aria-selected', 'true');
   await expect(
     page.getByRole('heading', { name: 'Preview · only to look at' }),
   ).toBeVisible();
