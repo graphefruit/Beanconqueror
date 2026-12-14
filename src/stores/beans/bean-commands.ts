@@ -43,6 +43,13 @@ export class BeanCommands {
     });
   }
 
+  /** The day the package was opened, as the first brew of the bean sets it. */
+  public setOpenDate(uuid: string, openDate: string): Promise<boolean> {
+    return this.beans.update(uuid, (bean) => {
+      bean.openDate = openDate;
+    });
+  }
+
   /** The tasting and aromas of the cupping dialog; the rest stays as stored. */
   public setCupping(
     uuid: string,

@@ -47,6 +47,7 @@ describe('BrewBrewingComponent with several beans', () => {
       uiLog: { log },
       getActualBluetoothWeight: () => weight,
       checkChanges: () => undefined,
+      changeDetectorRef: { markForCheck: () => undefined },
       injector: TestBed.inject(Injector),
       beanWeightInShown: () => false,
       modalController: {},

@@ -70,7 +70,7 @@ export function buildBeanUsage(
     const at = config?.unix_timestamp;
     if (!hasBeanParts(brew)) {
       add(
-        field(brew, 'bean', '') as string,
+        (field(brew, 'bean', '') ?? '') as string,
         usedBeanWeight({
           bean_weight_in: numberField(brew, 'bean_weight_in'),
           grind_weight: numberField(brew, 'grind_weight'),

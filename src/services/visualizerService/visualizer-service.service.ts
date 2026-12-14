@@ -103,6 +103,25 @@ export class VisualizerService {
     }
   }
 
+  /** The shot of `brew` with its bean, water, method and grinder, as visualizer.coffee reads it. */
+  public toVisualizer(brew: Brew, flow: BrewFlow): Visualizer {
+    const vS = new Visualizer();
+    vS.mapBrew(brew);
+    try {
+      if (brew.tds > 0) {
+        vS.brew.ey = Number(brew.getExtractionYield());
+      }
+    } catch {}
+
+    vS.mapBean(brew.getBean());
+    vS.mapBeanShares(this.beanNames.view(brew).sharesText);
+    vS.mapWater(brew.getWater());
+    vS.mapPreparation(brew.getPreparation());
+    vS.mapMill(brew.getMill(), shownBurrName(brew.getMill(), brew));
+    vS.brewFlow = flow;
+    return vS;
+  }
+
   public async uploadToVisualizer(
     _brew: Brew,
     _showToast = true,
@@ -112,27 +131,15 @@ export class VisualizerService {
     }
 
     const settings: Settings = this.uiSettingsStorage.getSettings();
-    const vS: Visualizer = new Visualizer();
+    let vS: Visualizer | undefined;
     try {
-      vS.mapBrew(_brew);
-      try {
-        if (_brew.tds > 0) {
-          vS.brew.ey = Number(_brew.getExtractionYield());
-        }
-      } catch (ex) {}
-
-      vS.mapBean(_brew.getBean());
-      vS.mapBeanShares(this.beanNames.view(_brew).sharesText);
-      vS.mapWater(_brew.getWater());
-      vS.mapPreparation(_brew.getPreparation());
-      vS.mapMill(_brew.getMill(), shownBurrName(_brew.getMill(), _brew));
-      vS.brewFlow = await this.readFlowProfile(_brew);
+      vS = this.toVisualizer(_brew, await this.readFlowProfile(_brew));
       // Put the actual visualizer id into the request if we stored one
-      if (_brew.customInformation && _brew.customInformation.visualizer_id) {
+      if (_brew.customInformation?.visualizer_id) {
         vS.visualizerId = _brew.customInformation.visualizer_id;
       }
-    } catch (ex) {}
-    if (vS.brewFlow === null || vS.brewFlow === undefined) {
+    } catch {}
+    if (!vS?.brewFlow) {
       const errorMessage =
         'Cannot upload visualizer shot because the data does not contain any brewflow';
       this.uiLog.error(errorMessage);

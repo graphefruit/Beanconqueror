@@ -10,12 +10,7 @@ import { Settings } from '../../../../classes/settings/settings';
 import { IBrewPageFilter } from '../../../../interfaces/brew/iBrewPageFilter';
 import { LIVE_REGION } from '../../../../services/a11y/live-region';
 import { ScreenReaderState } from '../../../../services/a11y/screen-reader-state.service';
-import { EventQueueService } from '../../../../services/queueService/queue-service.service';
-import { UIBeanStorage } from '../../../../services/uiBeanStorage';
-import { UIMillStorage } from '../../../../services/uiMillStorage';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import {
   brewReferences,
   bySegment,
@@ -91,14 +86,6 @@ describe('BrewFilterComponent', () => {
             ]),
           },
         },
-        {
-          provide: UIPreparationStorage,
-          useValue: { getByUUID: () => ({ name: 'Method' }) },
-        },
-        { provide: UIBeanStorage, useValue: {} },
-        { provide: UIMillStorage, useValue: {} },
-        { provide: UIWaterStorage, useValue: {} },
-        { provide: EventQueueService, useValue: { dispatch: () => undefined } },
         { provide: ScreenReaderState, useValue: { on: signal(false) } },
         { provide: LIVE_REGION, useValue: { announce: () => undefined } },
       ],

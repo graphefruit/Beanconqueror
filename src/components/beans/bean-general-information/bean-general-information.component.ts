@@ -5,10 +5,8 @@ import {
   effect,
   inject,
   input,
-  signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 
 import {
@@ -49,9 +47,12 @@ import {
   VALUE_PICKER_PORT,
 } from '../../../services/ports/value-picker-port';
 import { ScaleSwitch } from '../../../services/scale-switch.service';
+import { beanFormFields } from '../../../stores/beans/bean-field-rows-rules';
 import { varietiesForMix } from '../../../stores/beans/bean-form-rules';
 import { roastShownAs } from '../../../stores/beans/bean-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { rangePin } from '../../../stores/core/number-text';
+import { DeviceState } from '../../../stores/devices/device-state';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
@@ -130,6 +131,7 @@ export class BeanGeneralInformationComponent {
   private readonly beanStore = inject(BeanStore);
   private readonly valuePicker = inject(VALUE_PICKER_PORT);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
+  private readonly devices = inject(DeviceState);
 
   /** The bean being added or edited; the tab changes it in place. */
   public readonly data = input.required<Bean>();
@@ -140,8 +142,8 @@ export class BeanGeneralInformationComponent {
   protected readonly value = this.mirror.value;
 
   protected readonly settings = inject(SettingsStore).settings;
-  protected readonly fields = computed(
-    () => this.settings().bean_manage_parameters,
+  protected readonly fields = computed(() =>
+    beanFormFields(this.settings().bean_manage_parameters),
   );
   protected readonly showRatingStars = computed(() =>
     ratingAsStars(
@@ -155,11 +157,15 @@ export class BeanGeneralInformationComponent {
   /** Only a stored bean can be finished. */
   protected readonly stored = computed(() => this.data().config.uuid !== '');
   /** In the browser there is no scale to connect, so the button always shows. */
-  protected readonly scaleConnected = signal(this.hasScale());
+  protected readonly scaleConnected = computed(
+    () => !this.platform.is('capacitor') || this.devices.scaleConnected(),
+  );
 
   protected readonly roastsEnum = ROASTS_ENUM;
   protected readonly mixEnum = BEAN_MIX_ENUM;
   protected readonly beanRoastingTypeEnum = BEAN_ROASTING_TYPE_ENUM;
+
+  public readonly pinFormatter = rangePin;
 
   /** The roasters of all stored beans. */
   public readonly storedRoasters = (): string[] =>
@@ -178,22 +184,9 @@ export class BeanGeneralInformationComponent {
   constructor() {
     // With two scales one is connected for weighing beans when none is.
     inject(ScaleSwitch).forBeans();
-    this.bleManager
-      .attachOnEvent()
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.scaleConnected.set(this.hasScale()));
     // The stars take their input only when they are created.
     effect(() => this.beanStars()?.setRating(this.value().roast_range));
     effect(() => this.beanRating()?.setRating(this.value().rating));
-  }
-
-  public pinFormatter(value: number): string {
-    const parsedFloat = parseFloat(String(value));
-    if (isNaN(parsedFloat)) {
-      return `${0}`;
-    }
-    const newValue = +parsedFloat.toFixed(2);
-    return `${newValue}`;
   }
 
   public bluetoothScaleSetBeanWeight(): void {
@@ -223,9 +216,5 @@ export class BeanGeneralInformationComponent {
       bean.beanMix,
       bean.bean_information,
     );
-  }
-
-  private hasScale(): boolean {
-    return !this.platform.is('capacitor') || !!this.bleManager.getScale();
   }
 }

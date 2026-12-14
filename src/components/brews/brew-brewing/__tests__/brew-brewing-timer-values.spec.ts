@@ -79,6 +79,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
       measured: new Set(),
+      timerSeconds: signal(0),
       settings,
       touchedGrind: new Set(),
       baristamode: false,
@@ -582,6 +583,41 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(
         await stopShot(0.5, { target: 36, flowAtStop: 0.05, finalWeight: 40 }),
       ).toBeUndefined();
+    });
+
+    it('logs a lag time that could not be saved', async () => {
+      const failure = new Error('write failed');
+      setLag.and.returnValue(Promise.reject(failure));
+      const error = jasmine.createSpy('error');
+      Object.assign(component, { uiLog: { log: () => undefined, error } });
+
+      await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 37 });
+
+      expect(error).toHaveBeenCalledWith(
+        'Sanremo lag time could not be learned',
+        failure,
+      );
+    });
+
+    it('logs the last shot information that could not be handed on', async () => {
+      const failure = new Error('emit failed');
+      const error = jasmine.createSpy('error');
+      data.preparationDeviceBrew.params = { stopAtWeightP2: 36 } as never;
+      Object.assign(component, {
+        uiLog: { log: () => undefined, error },
+        lastShotInformation: {
+          emit: () => {
+            throw failure;
+          },
+        },
+      });
+
+      await stopShot(0.5, { target: 36, flowAtStop: 2, finalWeight: 36 });
+
+      expect(error).toHaveBeenCalledWith(
+        'Last shot information could not be handed on',
+        failure,
+      );
     });
 
     it('keeps the lag time when the shot hit the target', async () => {

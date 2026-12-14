@@ -215,8 +215,8 @@ describe('beverageFromScale', () => {
 });
 
 describe('prefillsVessel', () => {
-  const fields = (setLast: boolean, vessel: boolean) => ({
-    manage_parameters: { set_last_coffee_brew: setLast },
+  const fields = (setLast: boolean, vessel: boolean, inForm = true) => ({
+    manage_parameters: { set_last_coffee_brew: setLast, vessel: inForm },
     default_last_coffee_parameters: { vessel },
   });
 
@@ -252,5 +252,22 @@ describe('prefillsVessel', () => {
         fields(true, false),
       ),
     ).toBeFalse();
+  });
+
+  it('takes no vessel while the vessel is out of the form', () => {
+    expect(prefillsVessel(undefined, fields(true, true, false))).toBeFalse();
+    // A method with its own fields brings its own form.
+    expect(
+      prefillsVessel(
+        { use_custom_parameters: true, ...fields(false, true, false) },
+        fields(true, true),
+      ),
+    ).toBeFalse();
+    expect(
+      prefillsVessel(
+        { use_custom_parameters: true, ...fields(true, true) },
+        fields(true, true, false),
+      ),
+    ).toBeTrue();
   });
 });

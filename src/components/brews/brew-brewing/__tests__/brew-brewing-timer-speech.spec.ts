@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
@@ -24,6 +26,7 @@ describe('BrewBrewingComponent brew time speech', () => {
         } as Settings,
         data: {},
         measured: new Set(),
+        timerSeconds: signal(0),
         brewTimerTickedSubject: new Subject<boolean>(),
         translate: { instant: (key: string) => key } as TranslateService,
         timer: {

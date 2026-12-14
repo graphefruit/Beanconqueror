@@ -5,6 +5,7 @@ import {
   ISpeedRange,
 } from '../../interfaces/mill/iMill';
 import { Config } from '../objectConfig/objectConfig';
+import { storedFields } from '../storedFields';
 
 export class Mill implements IMill {
   public name: string;
@@ -34,7 +35,7 @@ export class Mill implements IMill {
   }
 
   public initializeByObject(millObj: IMill): void {
-    Object.assign(this, millObj);
+    Object.assign(this, storedFields(this, millObj));
   }
 
   public hasPhotos(): boolean {

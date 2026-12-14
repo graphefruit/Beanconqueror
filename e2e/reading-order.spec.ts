@@ -8,8 +8,8 @@ import {
   brewAction,
   brewField,
   openAddBrew,
-  openBrewParameterPage,
-  setParameter,
+  openFieldsTemplate,
+  setInForm,
   WATER,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
@@ -167,8 +167,8 @@ test('the brew graph stays in the brew form when the brew time is hidden', async
   page,
 }) => {
   await startWithFirstBrew(page, BREW_TEST_START);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Time', false);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Time', false);
   await backToBrews(page);
 
   await openAddBrew(page);

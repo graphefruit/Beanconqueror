@@ -12,9 +12,9 @@ import {
   chooseInBrewSelect,
   fillBrewField,
   openAddBrew,
-  openBrewParameterPage,
+  openFieldsTemplate,
   saveBrew,
-  setParameter,
+  setInForm,
   WATER,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
@@ -87,8 +87,9 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
   );
   await saveBrew(page);
 
+  // The card shows dose, water in its unit and the ratio apart (V5 T1).
   await expect(brewList(page)).toContainText(
-    /16\.5gr \/ 250ml\s*\(1 \/ 15\.15\)/,
+    'Ground coffee 16.5 g, Amount of water 250 ml, Brew Ratio 1 / 15.15',
   );
 });
 
@@ -96,8 +97,8 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
   page,
 }) => {
   await start(page);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Total dissolved solids %', true);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Total dissolved solids %', true);
   await backToBrews(page);
 
   await openAddBrew(page);
@@ -137,8 +138,8 @@ test('a user is told when the camera refuses to take a brew photo', async ({
     },
   });
   await start(page);
-  await openBrewParameterPage(page, 'Manage parameters');
-  await setParameter(page, 'Attachments / Photos', true);
+  await openFieldsTemplate(page);
+  await setInForm(page, 'Attachments / Photos', true);
   await backToBrews(page);
 
   await openAddBrew(page);

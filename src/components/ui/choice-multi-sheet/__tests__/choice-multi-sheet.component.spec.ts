@@ -111,6 +111,19 @@ describe('ChoiceMultiSheetComponent', () => {
     expect(dismissed[0].data).toEqual({ chosen: ['Basket', 'WDT'] });
   });
 
+  it('offers no new value without a word for it, and no heading for a section without a title', () => {
+    create(['Basket', 'Leveler']);
+    fixture.componentRef.setInput('addLabel', '');
+    fixture.componentRef.setInput('sections', [
+      { title: '', options: [{ value: 'Basket', label: 'Basket' }] },
+    ]);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.new')).toBeNull();
+    expect(host().querySelector('h2')).toBeNull();
+    expect(labels()).toEqual(['Basket']);
+  });
+
   it('takes a typed new value along on "Done" without its add button', async () => {
     create(['Basket', 'Leveler']);
     const type = (value: string) => {

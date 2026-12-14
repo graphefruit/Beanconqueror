@@ -49,17 +49,26 @@ import { IBean } from '../../../interfaces/bean/iBean';
 import { BeanFieldVisiblePipe } from '../../../pipes/bean/beanFieldVisible';
 import { FormatDatePipe } from '../../../pipes/formatDate';
 import { ToFixedPipe } from '../../../pipes/toFixed';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIRoastingMachineStorage } from '../../../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import {
+  beanRemaining,
+  remainingText,
+} from '../../../stores/beans/bean-card-rules';
+import {
   crackTime,
   roastShownAs,
   roastTime,
   roastWeightLoss,
 } from '../../../stores/beans/bean-rules';
+import {
+  BeanUsageStore,
+  NO_USAGE,
+} from '../../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
@@ -130,6 +139,21 @@ export class BeansDetailComponent {
   protected readonly shown = computed(
     () => this.beanStore.byUuid().get(this.bean().config.uuid) ?? this.bean(),
   );
+  private readonly usageStore = inject(BeanUsageStore);
+  private readonly t = appText();
+  private readonly language = appLanguage();
+  /** The words of the bar of the card (Jan/Lars 11.12.), only here in text. */
+  protected readonly remaining = computed(() => {
+    const bean = this.shown();
+    const text = remainingText(
+      beanRemaining(
+        bean,
+        this.usageStore.usage().get(bean.config.uuid) ?? NO_USAGE,
+      ),
+      this.language(),
+    );
+    return text ? this.t(text.key, text.params) : '';
+  });
   protected readonly roastTab = computed(
     () => this.shown().bean_roast_information?.bean_uuid !== '',
   );
