@@ -272,7 +272,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
     </ion-content>
     <ion-footer class="ion-no-border">
       <div class="bq-btnline">
-        <ion-button class="bq-primary" color="accent" (click)="save()">{{
+        <ion-button class="bq-primary" color="accent" [disabled]="saving()" (click)="save()">{{
           'SAVE' | translate
         }}</ion-button>
       </div>
@@ -397,6 +397,7 @@ export class VesselFormComponent {
     closed: this.closed,
   });
   protected readonly headingLevel = this.equipment.headingLevel;
+  protected readonly saving = this.equipment.saving;
 
   public constructor() {
     addIcons({ closeOutline });
@@ -451,7 +452,11 @@ export class VesselFormComponent {
     );
   }
 
-  protected async save(): Promise<void> {
+  protected save(): Promise<void> {
+    return this.equipment.run(() => this.store());
+  }
+
+  private async store(): Promise<void> {
     if (this.vesselForm.name().invalid()) {
       this.vesselForm.name().markAsTouched();
       await this.requiredFields.report(this.host.nativeElement);

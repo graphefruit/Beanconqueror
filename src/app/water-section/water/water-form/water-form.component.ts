@@ -349,6 +349,7 @@ export class WaterFormComponent implements OnInit {
     photos: () => this.photos(),
   });
   protected readonly headingLevel = this.equipment.headingLevel;
+  protected readonly saving = this.equipment.saving;
 
   protected readonly title = computed(() =>
     this.mode() === 'edit' ? 'WATER_FORM_EDIT' : 'WATER_FORM_NEW',
@@ -645,7 +646,11 @@ export class WaterFormComponent implements OnInit {
     }
   }
 
-  protected async save(): Promise<void> {
+  protected save(): Promise<void> {
+    return this.equipment.run(() => this.store());
+  }
+
+  private async store(): Promise<void> {
     if (this.waterForm.name().invalid()) {
       this.waterForm.name().markAsTouched();
       await this.requiredFields.report(this.host.nativeElement);

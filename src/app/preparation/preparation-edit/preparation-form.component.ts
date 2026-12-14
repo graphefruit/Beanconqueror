@@ -480,6 +480,7 @@ export class PreparationFormComponent implements OnInit {
     closed: this.closed,
     photos: () => this.photos(),
   });
+  protected readonly saving = this.equipment.saving;
 
   public constructor() {
     addIcons({ closeOutline, flashOutline });
@@ -730,12 +731,12 @@ export class PreparationFormComponent implements OnInit {
   }
 
   protected save(): Promise<void> {
-    return this.store(false);
+    return this.equipment.run(() => this.store(false));
   }
 
   /** "Connect machine" of a copy: saves it and connects it. */
   protected connect(): Promise<void> {
-    return this.store(true);
+    return this.equipment.run(() => this.store(true));
   }
 
   private async store(connect: boolean): Promise<void> {

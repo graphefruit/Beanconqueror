@@ -3,6 +3,8 @@ import {
   effect,
   inject,
   OutputEmitterRef,
+  Signal,
+  signal,
   Type,
 } from '@angular/core';
 
@@ -32,8 +34,15 @@ export interface EquipmentForm {
   /** Beside the list, below the title of the page. */
   readonly headingLevel: 1 | 2;
   readonly guard: DiscardGuard;
+  /** While a save runs; the Save button is disabled then. */
+  readonly saving: Signal<boolean>;
   /** Says `closed` and, in a modal, closes it with 'saved' or 'closed'. */
   leave(saved: boolean, data?: unknown): Promise<void>;
+  /**
+   * Runs the save `write` unless one runs: a double tap would add the entry
+   * twice. Until it ends, the form is neither closed nor left.
+   */
+  run(write: () => Promise<void>): Promise<void>;
 }
 
 /**
@@ -51,11 +60,24 @@ export function injectEquipmentForm(
     await hostModal?.dismiss(data, saved ? 'saved' : 'closed');
   };
   const initial = computed(() => JSON.stringify(options.initial()));
+  const saving = signal(false);
   const guard = injectDiscardGuard({
     question: options.question,
     changed: () => JSON.stringify(options.current()) !== initial(),
     close: () => leave(false),
+    saving,
   });
+  const run = async (write: () => Promise<void>): Promise<void> => {
+    if (saving()) {
+      return;
+    }
+    saving.set(true);
+    try {
+      await write();
+    } finally {
+      saving.set(false);
+    }
+  };
   const photos = options.photos;
   if (photos) {
     const uiImage = inject(UIImage);
@@ -67,7 +89,14 @@ export function injectEquipmentForm(
       onCleanup(() => void uiImage.deleteAddedPhotos(entry));
     });
   }
-  return { hostModal, headingLevel: hostModal ? 1 : 2, guard, leave };
+  return {
+    hostModal,
+    headingLevel: hostModal ? 1 : 2,
+    guard,
+    saving: saving.asReadonly(),
+    leave,
+    run,
+  };
 }
 
 /**

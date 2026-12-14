@@ -139,6 +139,46 @@ describe('injectEquipmentForm', () => {
     expect(showConfirm).not.toHaveBeenCalled();
   });
 
+  it('runs one save at a time and is neither closed nor left meanwhile', async () => {
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    const { form, closed } = create();
+    form.draft.set({ name: 'Cup', weight: '' });
+    let end!: () => void;
+    const write = jasmine
+      .createSpy('write')
+      .and.callFake(() => new Promise<void>((resolve) => (end = resolve)));
+
+    const first = form.form.run(write);
+    const second = form.form.run(write);
+    await second;
+
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(form.form.saving()).toBeTrue();
+    expect(await form.form.guard.confirmLeave()).toBeFalse();
+    await form.form.guard.confirmDismiss();
+    expect(showConfirm).not.toHaveBeenCalled();
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(closed).not.toHaveBeenCalled();
+    expect(deleteAddedPhotos).not.toHaveBeenCalled();
+
+    end();
+    await first;
+    expect(form.form.saving()).toBeFalse();
+  });
+
+  it('takes the next save once one has failed', async () => {
+    const { form } = create();
+
+    await expectAsync(
+      form.form.run(() => Promise.reject(new Error('not saved'))),
+    ).toBeRejectedWithError('not saved');
+
+    expect(form.form.saving()).toBeFalse();
+    const write = jasmine.createSpy('write').and.resolveTo();
+    await form.form.run(write);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
   it('gives up the photos added to an entry once it goes away or is replaced', () => {
     const fixture = TestBed.createComponent(TestFormComponent);
     fixture.detectChanges();

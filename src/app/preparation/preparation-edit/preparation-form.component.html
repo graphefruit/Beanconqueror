@@ -209,7 +209,7 @@
 </ion-content>
 <ion-footer class="ion-no-border">
   <div class="foot">
-    <ion-button class="bq-primary" color="accent" (click)="save()">{{
+    <ion-button class="bq-primary" color="accent" [disabled]="saving()" (click)="save()">{{
       (link() ? 'PREPARATION_FORM_SAVE_CONNECT' : 'SAVE') | translate
     }}</ion-button>
   </div>

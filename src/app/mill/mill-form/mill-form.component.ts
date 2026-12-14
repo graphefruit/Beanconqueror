@@ -275,6 +275,7 @@ export class MillFormComponent implements OnInit {
     photos: () => this.photos(),
   });
   protected readonly headingLevel = this.equipment.headingLevel;
+  protected readonly saving = this.equipment.saving;
 
   protected readonly openedBurr = computed(() => {
     const focus = this.focus();
@@ -413,7 +414,11 @@ export class MillFormComponent implements OnInit {
       ?.focus();
   }
 
-  protected async save(): Promise<void> {
+  protected save(): Promise<void> {
+    return this.equipment.run(() => this.store());
+  }
+
+  private async store(): Promise<void> {
     if (
       this.millForm.name().invalid() ||
       this.draft().burrs.some((burr) => isBlank(burr.name))
