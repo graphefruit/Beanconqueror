@@ -13,6 +13,7 @@ import { viewButton, viewChoice, viewSheet } from '../support/card-level';
 import { waitForAnimations } from '../support/layout';
 import { compare } from './compare';
 import { conceptFile, measure, openFrameIn, type Targets } from './measure';
+import { settledSheet } from './sheet';
 
 /**
  * The sheet "View" and the cards of the brew and the bean list in each view, against the frame
@@ -57,14 +58,35 @@ async function againstFrame(page: Page, testInfo: TestInfo, list: string) {
   const name = `card-level-sheet/${testInfo.project.name}-${list}-sheet`;
   await viewButton(page).click();
   await expect(viewSheet(page)).toBeVisible();
-  await waitForAnimations(page);
-  const app = await measure(page, APP, conceptFile(`${name}-app`));
-  expect(app['title'], 'the app is measured').not.toBeNull();
-  // At any text size the last row can be scrolled to, with room below it.
+  // At any text size the last row can be scrolled to.
   const edit = viewSheet(page).getByRole('button', { name: /^Edit views/ });
   await edit.scrollIntoViewIfNeeded();
   await expect(edit).toBeInViewport({ ratio: 1 });
+  await waitForAnimations(page);
   await page.screenshot({ path: conceptFile(`${name}-end.png`) });
+  const sheet = await settledSheet(page);
+  const app = await measure(page, APP, conceptFile(`${name}-app`));
+  expect(app['title'], 'the app is measured').not.toBeNull();
+  // The gaps the frame sets: head to rows 12, last row to the end 16.
+  const gaps = await sheet.evaluate((modal) => {
+    const box = (element: Element) => element.getBoundingClientRect();
+    const head = modal.querySelector('app-sheet-head')!;
+    const content = modal.querySelector('app-choice-sheet ion-content')!;
+    const lists = [...modal.querySelectorAll('app-choice-sheet ion-list')];
+    const last = lists[lists.length - 1];
+    const style = getComputedStyle(lists[0]);
+    return {
+      headToRows: box(lists[0]).top - box(head).bottom,
+      firstListMarginTop: style.marginTop,
+      contentPaddingTop:
+        getComputedStyle(content).getPropertyValue('--padding-top'),
+      lastToContentEnd: box(content).bottom - box(last).bottom,
+      contentHeight: box(content).height,
+      scrollHeight:
+        content.shadowRoot?.querySelector('.inner-scroll')?.scrollHeight,
+    };
+  });
+  writeFileSync(conceptFile(`${name}-gaps.json`), JSON.stringify(gaps));
   await page.keyboard.press('Escape');
   await expect(viewSheet(page)).toBeHidden();
   if (page.viewportSize()!.width !== 390 || list !== 'brews') {

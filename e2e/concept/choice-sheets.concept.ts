@@ -1,7 +1,10 @@
 import { test } from '../fixtures';
-import { SKIPPED_FIRST_RUN_DATA } from '../support/first-run';
 import { waitForAnimations } from '../support/layout';
-import { seedDatabase } from '../support/seed';
+import {
+  openSettings,
+  startOnSettings,
+  type SettingsGroup,
+} from '../support/settings';
 import { conceptFile } from './measure';
 
 /**
@@ -9,19 +12,31 @@ import { conceptFile } from './measure';
  * rows of that sheet are drawn once for all of them.
  */
 
-const GROUPS = ['allgemein', 'darstellung', 'bohnen', 'bruehen', 'datenschutz'];
+const GROUPS: readonly SettingsGroup[] = [
+  'General',
+  'Appearance & accessibility',
+  'Beans',
+  'Brewing',
+  'Privacy & connections',
+];
 
 test('the choice sheets of the settings', async ({ page }, testInfo) => {
-  await seedDatabase(page, {
-    ...SKIPPED_FIRST_RUN_DATA,
-    SETTINGS: [{ ...SKIPPED_FIRST_RUN_DATA.SETTINGS[0], theme_mode: 'DEVICE' }],
+  // On a wide tablet the groups open beside the hub, another way in; the
+  // sheet is the same dialog as in the card views of this folder.
+  test.skip(testInfo.project.name.startsWith('tablet'), 'phones only');
+  await startOnSettings(page, (settings) => {
+    Object.assign(settings, { theme_mode: 'DEVICE' });
   });
   for (const group of GROUPS) {
-    await page.goto(`/home/profile/settings/${group}`);
+    await openSettings(page, group);
     const rows = page
       .locator('app-choice-row button[aria-haspopup="dialog"]')
       .filter({ visible: true });
-    await rows.first().waitFor();
+    // Not every group has a choice.
+    await rows
+      .first()
+      .waitFor({ timeout: 3000 })
+      .catch(() => undefined);
     const count = await rows.count();
     for (let index = 0; index < count; index++) {
       const name = (await rows.nth(index).getAttribute('aria-label')) ?? '';
@@ -36,7 +51,7 @@ test('the choice sheets of the settings', async ({ page }, testInfo) => {
         const label = name.split(',')[0].replace(/[^\p{L}\p{N}]+/gu, '-');
         await page.screenshot({
           path: conceptFile(
-            `card-level-sheet/choice/${testInfo.project.name}-${group}-${label}.png`,
+            `card-level-sheet/choice/${testInfo.project.name}-${group.split(' ')[0]}-${label}.png`,
           ),
         });
       }

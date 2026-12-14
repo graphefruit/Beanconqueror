@@ -149,12 +149,16 @@ export async function openChosen<T>(
     </ion-content>
   `,
   styles: `
-    /* Below the head as in every sheet; room at the end, above the home bar. */
+    /* Room at the end of the sheet, above the home bar. */
     ion-content {
-      --padding-top: var(--bq-space-3);
       --padding-bottom: calc(
         var(--bq-space-4) + env(safe-area-inset-bottom, 0px)
       );
+    }
+
+    /* A sheet keeps its rows 12 below its head, a page 16. */
+    ion-content > ion-list.bq-rows:first-child {
+      margin-top: var(--bq-space-3);
     }
 
     /* A row of a choice: the circle first, the name 17, a line across the card between rows. */
