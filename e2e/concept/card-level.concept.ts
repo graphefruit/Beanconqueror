@@ -61,7 +61,8 @@ async function againstFrame(page: Page, testInfo: TestInfo, list: string) {
   // At any text size the last row can be scrolled to.
   const edit = viewSheet(page).getByRole('button', { name: /^Edit views/ });
   await edit.scrollIntoViewIfNeeded();
-  await expect(edit).toBeInViewport({ ratio: 1 });
+  // WebKit rounds the edge of the sheet by part of a pixel.
+  await expect(edit).toBeInViewport({ ratio: 0.99 });
   await waitForAnimations(page);
   await page.screenshot({ path: conceptFile(`${name}-end.png`) });
   const sheet = await settledSheet(page);

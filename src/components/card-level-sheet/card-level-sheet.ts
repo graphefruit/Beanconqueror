@@ -22,15 +22,10 @@ import {
 } from '../ui/choice-sheet/choice-sheet.component';
 import { openSheet } from '../ui/sheet/open-sheet';
 
-/** Where "Edit views" of a list leads, and whose values the lines name. */
+/** Where "Edit views" of a list leads. */
 export interface CardLevelEdit {
   readonly link: ChoiceLink;
   readonly url: string;
-  /**
-   * A key that frames each line, with the line as `hint`, when the values
-   * are those of another set than the cards of the list show ("Template · …").
-   */
-  readonly hintFrame?: string;
 }
 
 export interface CardLevelSheet {
@@ -73,8 +68,7 @@ export function injectCardLevelSheet(
       names.map((name) => t(name)),
       language(),
     );
-    const line = t(hint.key, hint.params);
-    return edit.hintFrame ? t(edit.hintFrame, { hint: line }) : line;
+    return t(hint.key, hint.params);
   };
 
   const options = (

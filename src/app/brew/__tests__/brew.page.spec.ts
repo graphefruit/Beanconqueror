@@ -547,10 +547,12 @@ describe('BrewPage', () => {
         },
       });
       brews.change([storedBrew('a', 1)]);
+      const measure = spyOn(VirtualListComponent.prototype, 'measure');
       const { fixture, element } = render();
       await fixture.whenStable();
       fixture.detectChanges();
-      const measure = spyOn(VirtualListComponent.prototype, 'measure');
+      // The first view is measured as the list renders: no jump on opening.
+      expect(measure).not.toHaveBeenCalled();
       const button = element.querySelector('ion-button.card-level');
       expect(button?.getAttribute('aria-label')).toBe('Ansicht: Standard');
 
@@ -561,11 +563,9 @@ describe('BrewPage', () => {
       const hints = (props['options'] as { hint: string }[]).map(
         (option) => option.hint,
       );
-      expect(hints[0]).toBe('Vorlage · Kopf und Bewertung');
+      expect(hints[0]).toBe('Kopf und Bewertung');
       // The ratio stands beside dose and quantity and takes no place.
-      expect(hints[1]).toBe(
-        'Vorlage · 6 Werte: Bewertung, Dosis, Wassermenge …',
-      );
+      expect(hints[1]).toBe('6 Werte: Bewertung, Dosis, Wassermenge …');
       const shown = fixture.componentInstance;
       expect(shown.cardLevel.level()).toBe('compact');
       // The cards are lower: the list measures them anew.

@@ -40,14 +40,14 @@ test('the brew list shows the values of the chosen view and keeps it after a rel
   await button.click();
   await expect(viewChoice(page, 'Standard')).toBeChecked();
   await expect(viewChoice(page, 'Compact')).toHaveAccessibleName(
-    /^Compact Template · Header and Rating/,
+    /^Compact Header and Rating/,
   );
   await expect(
     viewSheet(page).getByRole('radiogroup', { name: 'View' }),
   ).toBeVisible();
   await expect(
     viewSheet(page).getByRole('button', { name: /^Edit views/ }),
-  ).toHaveAccessibleName('Edit views, per method');
+  ).toHaveAccessibleName('Edit views, per method · values above: template');
   await viewChoice(page, 'Compact').click();
   await expect(viewSheet(page)).toBeHidden();
   await expect(button).toHaveAccessibleName('View: Compact');

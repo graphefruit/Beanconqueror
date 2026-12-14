@@ -500,11 +500,15 @@ for (const language of ['en', 'de'] as const) {
         .click();
       await expect(page).toHaveURL(/\/home\/beans$/);
       // "…" is at the end of an opened card; its sheet is named by the bean.
-      await visible(page.getByRole('listitem'))
+      const head = visible(page.getByRole('listitem'))
         .first()
         .getByRole('button')
-        .first()
-        .click();
+        .first();
+      await head.click();
+      // The list moves the opened card into view; its head keeps the focus
+      // and stays on the screen.
+      await expect(head).toHaveAttribute('aria-expanded', 'true');
+      await expect(head).toBeInViewport();
       const prefix = t('A11Y.OPTIONS_FOR', { name: '' });
       const options = page
         .locator('beans')

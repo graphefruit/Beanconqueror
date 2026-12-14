@@ -1,15 +1,24 @@
-import { test } from '../fixtures';
-import { waitForAnimations } from '../support/layout';
+import type { Page, TestInfo } from '@playwright/test';
+
+import { expect, test } from '../fixtures';
+import {
+  brewFilterButton,
+  brewPropertyRow,
+  startWithBrews,
+} from '../support/brew-list';
+import { openEditForm, startWithPreparations } from '../support/preparations';
 import {
   openSettings,
   startOnSettings,
   type SettingsGroup,
 } from '../support/settings';
 import { conceptFile } from './measure';
+import { settledSheet } from './sheet';
 
 /**
- * Every choice of the settings groups that opens the shared choice sheet, as a picture: the
- * rows of that sheet are drawn once for all of them.
+ * The users of the shared choice sheet, as pictures once the sheet stands still: every choice
+ * of the settings groups, the style of a preparation method and a single property of
+ * "Sort and filter". The rows of that sheet are drawn once for all of them.
  */
 
 const GROUPS: readonly SettingsGroup[] = [
@@ -20,10 +29,30 @@ const GROUPS: readonly SettingsGroup[] = [
   'Privacy & connections',
 ];
 
-test('the choice sheets of the settings', async ({ page }, testInfo) => {
+const CHOICE_SHEET = 'ion-modal app-choice-sheet';
+
+async function shoot(page: Page, testInfo: TestInfo, name: string) {
+  await settledSheet(page);
+  const label = name.replace(/[^\p{L}\p{N}]+/gu, '-');
+  await page.screenshot({
+    path: conceptFile(
+      `card-level-sheet/choice/${testInfo.project.name}-${label}.png`,
+    ),
+  });
+}
+
+async function closeSheet(page: Page) {
+  await page.keyboard.press('Escape');
+  await page.locator('ion-modal').last().waitFor({ state: 'detached' });
+}
+
+test.beforeEach(({ page: _page }, testInfo) => {
   // On a wide tablet the groups open beside the hub, another way in; the
   // sheet is the same dialog as in the card views of this folder.
   test.skip(testInfo.project.name.startsWith('tablet'), 'phones only');
+});
+
+test('the choice sheets of the settings', async ({ page }, testInfo) => {
   await startOnSettings(page, (settings) => {
     Object.assign(settings, { theme_mode: 'DEVICE' });
   });
@@ -41,22 +70,38 @@ test('the choice sheets of the settings', async ({ page }, testInfo) => {
     for (let index = 0; index < count; index++) {
       const name = (await rows.nth(index).getAttribute('aria-label')) ?? '';
       await rows.nth(index).click();
-      const sheet = page.locator('ion-modal app-choice-sheet');
-      const opened = await sheet
+      const opened = await page
+        .locator(CHOICE_SHEET)
         .waitFor({ timeout: 2000 })
         .then(() => true)
         .catch(() => false);
       if (opened) {
-        await waitForAnimations(page);
-        const label = name.split(',')[0].replace(/[^\p{L}\p{N}]+/gu, '-');
-        await page.screenshot({
-          path: conceptFile(
-            `card-level-sheet/choice/${testInfo.project.name}-${group.split(' ')[0]}-${label}.png`,
-          ),
-        });
+        await shoot(
+          page,
+          testInfo,
+          `${group.split(' ')[0]}-${name.split(',')[0]}`,
+        );
       }
-      await page.keyboard.press('Escape');
-      await page.locator('ion-modal').last().waitFor({ state: 'detached' });
+      await closeSheet(page);
     }
   }
+});
+
+test('the style of a preparation method', async ({ page }, testInfo) => {
+  await startWithPreparations(page);
+  await openEditForm(page, 'V60');
+  await page
+    .getByRole('button', { name: /^Preparation style/ })
+    .filter({ visible: true })
+    .click();
+  await expect(page.locator(CHOICE_SHEET)).toBeVisible();
+  await shoot(page, testInfo, 'Preparation-style');
+});
+
+test('a single property of "Sort and filter"', async ({ page }, testInfo) => {
+  await startWithBrews(page);
+  await brewFilterButton(page).click();
+  await brewPropertyRow(page, 'Rating').click();
+  await expect(page.locator(CHOICE_SHEET)).toBeVisible();
+  await shoot(page, testInfo, 'Filter-Rating');
 });

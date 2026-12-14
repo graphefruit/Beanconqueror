@@ -32,12 +32,11 @@ describe('injectCardLevelSheet', () => {
   let navigate: jasmine.Spy;
   let button: HTMLButtonElement;
 
-  function sheet(hintFrame?: string): CardLevelSheet {
+  function sheet(): CardLevelSheet {
     return TestBed.runInInjectionContext(() =>
       injectCardLevelSheet('BREWS', {
         link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BREWS' },
         url: '/home/profile/fields/template',
-        hintFrame,
       }),
     );
   }
@@ -49,13 +48,6 @@ describe('injectCardLevelSheet', () => {
     const event = new Event('click');
     Object.defineProperty(event, 'target', { value: icon });
     return view.open((level) => NAMES[level], event);
-  }
-
-  function hints(): string[] {
-    const { componentProps } = create.calls.mostRecent().args[0] as {
-      componentProps: { options: { hint: string }[] };
-    };
-    return componentProps.options.map((option) => option.hint);
   }
 
   beforeEach(() => {
@@ -127,11 +119,6 @@ describe('injectCardLevelSheet', () => {
       label: 'CARD_LEVEL_EDIT',
       hint: 'CARD_LEVEL_EDIT_BREWS',
     });
-  });
-
-  it('frames the lines when they name the values of the template', async () => {
-    await open(sheet('CARD_LEVEL_TEMPLATE_HINT'));
-    expect(hints()[1]).toBe('Vorlage · 4 Werte: Bewertung, Dosis, Menge …');
   });
 
   it('shows the chosen view, keeps it on this device and focuses the button, which names it', async () => {

@@ -371,10 +371,15 @@ export class BeansPage {
 
   public constructor() {
     addIcons({ scanOutline });
-    // All cards change their height with the view.
+    // All cards change their height with another view; the first view is
+    // measured as the list renders, and a jump then would undo a restore.
+    let measuredLevel = this.cardLevel.level();
     effect(() => {
-      this.cardLevel.level();
-      untracked(() => this.list()?.measure());
+      const level = this.cardLevel.level();
+      if (level !== measuredLevel) {
+        measuredLevel = level;
+        untracked(() => this.list()?.measure());
+      }
     });
     void inject(NFC_PORT)
       .state()

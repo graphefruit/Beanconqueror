@@ -258,7 +258,6 @@ export class BrewPage {
   public readonly cardLevel: CardLevelSheet = injectCardLevelSheet('BREWS', {
     link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BREWS' },
     url: BREW_VIEWS_URL,
-    hintFrame: 'CARD_LEVEL_TEMPLATE_HINT',
   });
   /** The height of a card before it is measured, by the view. */
   public readonly estimate = computed(
@@ -446,10 +445,15 @@ export class BrewPage {
   });
 
   public constructor() {
-    // All cards change their height with the view.
+    // All cards change their height with another view; the first view is
+    // measured as the list renders, and a jump then would undo a restore.
+    let measuredLevel = this.cardLevel.level();
     effect(() => {
-      this.cardLevel.level();
-      untracked(() => this.list()?.measure());
+      const level = this.cardLevel.level();
+      if (level !== measuredLevel) {
+        measuredLevel = level;
+        untracked(() => this.list()?.measure());
+      }
     });
     const destroyRef = this.destroyRef;
     afterNextRender(

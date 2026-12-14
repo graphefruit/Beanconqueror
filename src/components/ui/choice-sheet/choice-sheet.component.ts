@@ -161,9 +161,14 @@ export async function openChosen<T>(
       margin-top: var(--bq-space-3);
     }
 
-    /* A row of a choice: the circle first, the name 17, a line across the card between rows. */
-    ion-item {
-      --min-height: 48px;
+    /*
+     * A row of a choice: the circle first, 12 before the name, the name 17,
+     * a line across the card between rows, 4 above and below the text. Ionic
+     * adds the padding to the least height: 40 and 8 make the 48 of a row
+     * of one line.
+     */
+    ion-list.bq-rows ion-item {
+      --min-height: calc(48px - 2 * var(--bq-space-1));
       --padding-top: var(--bq-space-1);
       --padding-bottom: var(--bq-space-1);
     }
@@ -172,7 +177,10 @@ export async function openChosen<T>(
       border-top: 1px solid var(--bq-border-subtle);
     }
 
+    /* Ionic's label keeps 10 above and below and 16 off the circle. */
     ion-radio::part(label) {
+      margin-block: 0;
+      margin-inline-start: var(--bq-space-3);
       white-space: normal;
     }
 
@@ -181,8 +189,10 @@ export async function openChosen<T>(
       display: block;
     }
 
+    /* 17 as the names of the sheet rows of the concept; the scale has no step for it. */
     .label {
       font-size: 1.0625rem;
+      line-height: var(--bq-leading-caption);
     }
 
     .hint {
@@ -191,9 +201,14 @@ export async function openChosen<T>(
       color: var(--bq-text-secondary);
     }
 
-    /* The row that leads elsewhere: as high as a row with a second line. */
-    .link ion-item {
-      --min-height: calc(var(--bq-touch-target) + var(--bq-space-3));
+    /*
+     * The row that leads elsewhere: 8 above and below its two lines, 62 in
+     * all as the navigation row of the concept, so the name and the line
+     * below it sit as on the other rows. Ionic adds the padding to the
+     * least height.
+     */
+    ion-list.bq-rows.link ion-item {
+      --min-height: calc(62px - 2 * var(--bq-space-2));
       --padding-top: var(--bq-space-2);
       --padding-bottom: var(--bq-space-2);
     }
