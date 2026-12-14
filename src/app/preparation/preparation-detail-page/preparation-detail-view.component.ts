@@ -28,7 +28,7 @@ import { BeanStore } from '../../../stores/beans/bean.store';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { countKey } from '../../../stores/core/count-key';
-import { numberText } from '../../../stores/core/number-text';
+import { languageTag, numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
@@ -551,7 +551,9 @@ export class PreparationDetailViewComponent {
   private when(at: number, inSentence = false): string {
     const day =
       lastUsedText(at, this.settings().date_format, (key) => this.t(key)) ?? '';
-    const word = inSentence ? day.toLocaleLowerCase(this.language()) : day;
+    const word = inSentence
+      ? day.toLocaleLowerCase(languageTag(this.language()))
+      : day;
     return `${word} ${moment.unix(at).format('H:mm')}`.trim();
   }
 
