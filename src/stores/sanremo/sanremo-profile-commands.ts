@@ -8,6 +8,7 @@ import {
   withRecipe,
 } from './own-profile-rules';
 import { SanremoLibraryProfile } from './profile-library';
+import { shippedCeilingLoweredFrom, shippedRecipe } from './profile-list-rules';
 import { SanremoRecipe } from './profile-share';
 import { SanremoProfileStore } from './sanremo-profile.store';
 import {
@@ -36,22 +37,10 @@ export class SanremoProfileCommands {
   public copyShipped(
     shipped: DeepReadonly<SanremoLibraryProfile>,
   ): Promise<string | undefined> {
-    return this.addRecipe(
-      {
-        name: shipped.name,
-        author: '',
-        notes: shipped.info ?? '',
-        doseGrams: null,
-        brewTempC: shipped.tempC,
-        profile: shipped.profile,
-      },
-      {
-        origin: shipped.id,
-        ceilingLoweredFrom: shipped.ceilingLowered
-          ? shipped.originalCeiling
-          : null,
-      },
-    );
+    return this.addRecipe(shippedRecipe(shipped), {
+      origin: shipped.id,
+      ceilingLoweredFrom: shippedCeilingLoweredFrom(shipped),
+    });
   }
 
   public async duplicate(uuid: string): Promise<string | undefined> {

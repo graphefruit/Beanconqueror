@@ -84,8 +84,10 @@ describe('BeanPopoverFreezeComponent', () => {
   let settingsStorageSpy: jasmine.SpyObj<UISettingsStorage>;
   let platformSpy: jasmine.SpyObj<Platform>;
   let uiAnalyticsSpy: jasmine.SpyObj<UIAnalytics>;
+  let uiLogError: jasmine.Spy;
 
   beforeEach(() => {
+    uiLogError = jasmine.createSpy('error');
     modalCtrlSpy = jasmine.createSpyObj('ModalController', [
       'dismiss',
       'create',
@@ -151,7 +153,7 @@ describe('BeanPopoverFreezeComponent', () => {
         { provide: UIHelper, useValue: uiHelperSpy },
         { provide: UISettingsStorage, useValue: settingsStorageSpy },
         { provide: Platform, useValue: platformSpy },
-        { provide: UILog, useValue: jasmine.createSpyObj('UILog', ['error']) },
+        { provide: UILog, useValue: { error: uiLogError } },
         { provide: UIAnalytics, useValue: uiAnalyticsSpy },
         ChangeDetectorRef,
       ],
@@ -508,6 +510,18 @@ describe('BeanPopoverFreezeComponent', () => {
 
         expect(storedCopies()[0].cost).toBe(3.33);
         expect(storedOriginal().cost).toBe(6.67);
+      });
+
+      it('loses no cent of the cost to the rounding', async () => {
+        bean.cost = 10;
+        bean.weight = 300;
+        open();
+        addBags(100, 100);
+
+        await component.save();
+
+        expect(storedCopies().map((copy) => copy.cost)).toEqual([3.33, 3.33]);
+        expect(storedOriginal().cost).toBe(3.34);
       });
 
       it('keeps a bean without cost free of cost', async () => {
@@ -1040,7 +1054,7 @@ describe('BeanPopoverFreezeComponent', () => {
         expect(storedOriginal().cost).toBe(20);
       });
 
-      it('known gap: a bag with weight gets an infinite cost and the original a negative weight', async () => {
+      it('known gap: a bag with weight gives the original a negative weight', async () => {
         open();
         component.addedBags = [
           { weight: 10, type: BEAN_FREEZING_STORAGE_ENUM.UNKNOWN },
@@ -1048,9 +1062,10 @@ describe('BeanPopoverFreezeComponent', () => {
 
         await component.save();
 
-        expect(storedCopies()[0].cost).toBe(Infinity);
+        // The cost no longer becomes infinite: the bag costs nothing.
+        expect(storedCopies()[0].cost).toBe(0);
         expect(storedOriginal().weight).toBe(-10);
-        expect(storedOriginal().cost).toBe(-Infinity);
+        expect(storedOriginal().cost).toBe(20);
       });
     });
 
@@ -1129,6 +1144,9 @@ describe('BeanPopoverFreezeComponent', () => {
         expect(storedCopies()[0].attachments).toEqual(['photo-1.png']);
         expect(storedOriginal().weight).toBe(150);
         expect(steps).toContain('list shown');
+        expect(uiLogError.calls.allArgs()).toEqual([
+          ['Freeze bean - Photo not read', jasmine.any(Error)],
+        ]);
       });
 
       it('gives every bag files of its own', async () => {
