@@ -43,6 +43,14 @@ import { markExtent, marksOnAxis } from './brew-marks';
 import { lowerBound, type FlowSeriesBuffer } from './flow-series-buffer';
 import { graphFontPx, graphShortLabels } from './graph-text';
 import { groundOf, insetAxesPlugin, insetSide } from './inset-axes';
+import {
+  LIVE_COLOURS,
+  liveAxesPlugin,
+  liveHeaderHeight,
+  liveMargin,
+  liveSidePadding,
+  liveTimeHeight,
+} from './live-axes';
 import { BrewMarksPlugin, markTapBox } from './overlays/brew-marks-plugin';
 import type {
   UplotOverlayPlugin,
@@ -220,6 +228,11 @@ interface Look {
   textScale?: number;
   /** Ground the axis values stand on; null on a picture without ground. */
   ground: string | null;
+  /**
+   * The running brew on screen: two value axes, highest values above the
+   * plot at this page gutter (CSS px).
+   */
+  liveAxes?: number;
 }
 
 export class UplotRenderer implements BrewChartPort {
@@ -614,6 +627,7 @@ export class UplotRenderer implements BrewChartPort {
           ground:
             groundOf(el) ??
             CHART_PALETTE[this.dark ? 'dark' : 'light'].background,
+          liveAxes: this.opts?.mode === 'live' ? liveMargin(el) : undefined,
         },
         this.size.width,
         this.size.height,
@@ -775,50 +789,75 @@ export class UplotRenderer implements BrewChartPort {
     for (const axisId of this.layout.axes) {
       scales[axisId] = { auto: false, range: identity };
     }
-    const inset = insetAxesPlugin({
-      axes: this.layout.axes.map((axisId, i) => {
-        const onAxis = this.layout.drawn.filter((d) => d.axisId === axisId);
-        const owners = [
-          ...onAxis.filter((d) => d.kind === 'live'),
-          ...onAxis.filter((d) => d.kind === 'reference'),
-        ];
-        // Water dispensed flow is a guest on the scale's flow axis: while the
-        // scale delivers flow, even hidden, the axis keeps the flow colour.
-        const host = (d: SeriesDef): boolean =>
-          d.id !== 'waterDispensedFlowSecond' && this.drawnOrAwaited(d);
-        return {
+    const owners = (axisId: AxisId): SeriesDef[] => {
+      const onAxis = this.layout.drawn.filter((d) => d.axisId === axisId);
+      return [
+        ...onAxis.filter((d) => d.kind === 'live'),
+        ...onAxis.filter((d) => d.kind === 'reference'),
+      ];
+    };
+    // Water dispensed flow is a guest on the scale's flow axis: while the
+    // scale delivers flow, even hidden, the axis keeps the flow colour.
+    const host = (d: SeriesDef): boolean =>
+      d.id !== 'waterDispensedFlowSecond' && this.drawnOrAwaited(d);
+    /** The first series drawn on the axis, whose colour and unit it takes. */
+    const ownerOf = (axisId: AxisId): SeriesDef | undefined => {
+      const all = owners(axisId);
+      const shown = all.filter((d) => !this.hidden.has(d.id));
+      return (
+        shown.find(host) ??
+        all.find(host) ??
+        shown.find((d) => this.drawnOrAwaited(d)) ??
+        shown[0] ??
+        all[0]
+      );
+    };
+    const colourOf = (axisId: AxisId) => (): string => {
+      if (look.ink) {
+        return look.ink;
+      }
+      const owner = ownerOf(axisId);
+      const colour = owner ? seriesColour(owner, look.dark) : palette.text;
+      return look.ground
+        ? readableLine(colour, look.ground, VALUE_CONTRAST)
+        : colour;
+    };
+    const margin = look.liveAxes;
+    const live =
+      margin !== undefined
+        ? liveAxesPlugin({
+            axes: this.layout.axes.map((axisId, i) => ({
+              index: i + 1,
+              axisId,
+              unit: () => ownerOf(axisId)?.unit ?? '',
+            })),
+            ...LIVE_COLOURS[look.dark ? 'dark' : 'light'],
+            font: FONT,
+            fontPx,
+            margin,
+            format: (value) => lib.fmtNum(value),
+            formatTime: formatSeconds,
+            short: outside,
+            target: () => this.annotations.some((a) => a.id === 'target'),
+          })
+        : null;
+    const axisPlugin =
+      live ??
+      insetAxesPlugin({
+        axes: this.layout.axes.map((axisId, i) => ({
           index: i + 1,
           axisId,
-          // The values take the colour of the first series drawn on the axis.
-          colour: (): string => {
-            if (look.ink) {
-              return look.ink;
-            }
-            const shown = owners.filter((d) => !this.hidden.has(d.id));
-            const owner =
-              shown.find(host) ??
-              owners.find(host) ??
-              shown.find((d) => this.drawnOrAwaited(d)) ??
-              shown[0] ??
-              owners[0];
-            const colour = owner
-              ? seriesColour(owner, look.dark)
-              : palette.text;
-            return look.ground
-              ? readableLine(colour, look.ground, VALUE_CONTRAST)
-              : colour;
-          },
-        };
-      }),
-      halo: look.ground,
-      baseline: look.ink ?? palette.axis,
-      font: FONT,
-      fontPx,
-      format: (value) => lib.fmtNum(value),
-      k,
-      outside,
-      live: this.opts?.mode === 'live',
-    });
+          colour: colourOf(axisId),
+        })),
+        halo: look.ground,
+        baseline: look.ink ?? palette.axis,
+        font: FONT,
+        fontPx,
+        format: (value) => lib.fmtNum(value),
+        k,
+        outside,
+        live: this.opts?.mode === 'live',
+      });
     const linear = lib.paths.linear?.();
     const series: uPlot.Series[] = [
       {},
@@ -841,21 +880,28 @@ export class UplotRenderer implements BrewChartPort {
         stroke: look.ink ?? palette.text,
         font,
         // Ticks, gap and text; as far apart as three digits and a colon need.
-        size: (17 + fontPx) * k,
+        size: live ? liveTimeHeight(fontPx) : (17 + fontPx) * k,
         space: Math.max(40, 3 * fontPx) * k,
         incrs: TIME_INCRS,
         grid: { show: false },
-        ticks: { stroke: look.ink ?? palette.axis, width: k, size: 5 * k },
-        values: (_u, splits) => splits.map(formatSeconds),
+        ticks: {
+          show: !live,
+          stroke: look.ink ?? palette.axis,
+          width: k,
+          size: 5 * k,
+        },
+        // The live axes write start and end themselves, inside the plot width.
+        values: live ? live.values : (_u, splits) => splits.map(formatSeconds),
       },
       ...this.layout.axes.map((axisId): uPlot.Axis => ({
         scale: axisId,
         side: insetSide(axisId) === 'left' ? 3 : 1,
-        size: inset.size,
+        size: axisPlugin.size,
         space: Math.max(24, 1.7 * fontPx) * k,
+        splits: live?.splits,
         grid: { show: false },
         ticks: { show: false },
-        values: inset.values,
+        values: axisPlugin.values,
         // uPlot only initialises axes created visible; render() hides them.
         show: true,
       })),
@@ -866,14 +912,21 @@ export class UplotRenderer implements BrewChartPort {
       height,
       // Room for the half time label at either end and the top value; values
       // beside the plot give that room already.
-      padding: [8 * k, timeRoom, 0, timeRoom],
+      padding: live
+        ? [
+            liveHeaderHeight(fontPx),
+            liveSidePadding('right', outside, margin),
+            0,
+            liveSidePadding('left', outside, margin),
+          ]
+        : [8 * k, timeRoom, 0, timeRoom],
       legend: { show: false },
       cursor: { show: false, drag: { x: false, y: false, setScale: false } },
       scales,
       series,
       axes,
       // Overlays draw last, so the cursor labels lie above the axis values.
-      plugins: [inset.plugin, ...this.plugins.map((p) => p.hooks())],
+      plugins: [axisPlugin.plugin, ...this.plugins.map((p) => p.hooks())],
     };
   }
 
