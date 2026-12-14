@@ -2,7 +2,9 @@ import { CHANGE_TRACKED_COLLECTIONS } from '../classes/changeTracking/changeTrac
 import {
   DELETION_JOURNAL_STORAGE_KEY,
   LAST_RESTORE_STORAGE_KEY,
+  LOCAL_ONLY_STORAGE_KEYS,
 } from '../classes/changeTracking/localStorageKeys';
+import { withoutSettingsSecrets } from '../classes/settings/settingsSecrets';
 import { IRestoreNote } from '../interfaces/changeTracking/iRestoreNote';
 import { canBeImportedAgain } from './preImportBackup/pre-import-backup.service';
 
@@ -37,6 +39,50 @@ export const EXPORT_CHUNKING_CONFIG = [
 /** The name of part `index` of the list `fileName` names in a split export. */
 export function chunkFileName(fileName: string, index: number): string {
   return `Beanconqueror_${fileName}_${index}.json`;
+}
+
+/**
+ * The files of an export of `_data`, the values of UIStorage.export(): the
+ * content of Beanconqueror.json and the further parts of the split lists.
+ * `_data` itself is not changed.
+ */
+export function exportFiles(_data: Record<string, unknown>): {
+  main: Record<string, unknown>;
+  parts: { fileName: string; content: unknown[] }[];
+} {
+  // A shallow copy is enough: keys are only removed from it and values
+  // only replaced, so the values read are never changed.
+  const main = { ..._data };
+  // Values that belong to this installation never leave it.
+  for (const key of LOCAL_ONLY_STORAGE_KEYS) {
+    delete main[key];
+  }
+  if (Array.isArray(main.SETTINGS)) {
+    // Backup files leave the device, so credentials are never written into them.
+    main.SETTINGS = main.SETTINGS.map((_settings: unknown) =>
+      withoutSettingsSecrets(_settings),
+    );
+  }
+  const parts: { fileName: string; content: unknown[] }[] = [];
+  for (const c of EXPORT_CHUNKING_CONFIG) {
+    const entry = _data?.[c.propertyName];
+    if (!Array.isArray(entry) || entry.length === 0) {
+      continue;
+    }
+    for (let i = 0; i < entry.length; i += c.chunkSize) {
+      const chunk = entry.slice(i, i + c.chunkSize);
+      if (i === 0) {
+        // The first part stays in the main file.
+        main[c.propertyName] = chunk;
+      } else {
+        parts.push({
+          fileName: chunkFileName(c.fileName, i / c.chunkSize),
+          content: chunk,
+        });
+      }
+    }
+  }
+  return { main, parts };
 }
 
 /**

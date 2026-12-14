@@ -1,8 +1,10 @@
+import { DELETION_JOURNAL_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
 import {
   backupCountsOf,
   backupFormatProblem,
   chunkFileName,
   countTrackedRecords,
+  exportFiles,
   holdsDataToSave,
   holdsMoreThanDevice,
   holdsUnchangedImport,
@@ -253,5 +255,47 @@ describe('the checks of the stored data before a backup or an import', () => {
       ).toBeFalse();
       expect(holdsUnchangedImport(undefined, now)).toBeFalse();
     });
+  });
+});
+
+describe('exportFiles', () => {
+  const brews = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ index }));
+
+  it('keeps a short list in the main file and writes no parts', () => {
+    const data = { BREWS: brews(3), MILL: [{ name: 'Mill' }] };
+    const { main, parts } = exportFiles(data);
+    expect(main).toEqual(data);
+    expect(parts).toEqual([]);
+  });
+
+  it('splits a long list into the main file and numbered parts', () => {
+    const data = { BREWS: brews(1001), BEANS: [] as unknown[] };
+    const { main, parts } = exportFiles(data);
+    expect((main.BREWS as unknown[]).length).toBe(500);
+    expect(main.BEANS).toEqual([]);
+    expect(parts.map((part) => part.fileName)).toEqual([
+      chunkFileName('Brews', 1),
+      chunkFileName('Brews', 2),
+    ]);
+    expect(parts[0].content[0]).toEqual({ index: 500 });
+    expect(parts[1].content).toEqual([{ index: 1000 }]);
+    expect(data.BREWS.length).toBe(1001);
+  });
+
+  it('leaves out local values and credentials without changing the data', () => {
+    const settings = { visualizer_password: 'secret', language: 'de' };
+    const data = {
+      SETTINGS: [settings],
+      [DELETION_JOURNAL_STORAGE_KEY]: [{ deleted_at: 1 }],
+    };
+    const { main } = exportFiles(data);
+    expect(DELETION_JOURNAL_STORAGE_KEY in main).toBeFalse();
+    expect(
+      (main.SETTINGS as { visualizer_password?: string }[])[0]
+        .visualizer_password,
+    ).not.toBe('secret');
+    expect(settings.visualizer_password).toBe('secret');
+    expect(DELETION_JOURNAL_STORAGE_KEY in data).toBeTrue();
   });
 });
