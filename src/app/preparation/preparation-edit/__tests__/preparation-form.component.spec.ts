@@ -543,6 +543,22 @@ describe('PreparationFormComponent', () => {
       expect(trackEvent).toHaveBeenCalledWith('PREPARATION', 'EDIT');
     });
 
+    it('names a type of a newer app as an own method and keeps it', () => {
+      show({
+        preparation: storedPreparation('new', {
+          name: 'New dripper',
+          type: 'NEW_DRIPPER' as PREPARATION_TYPES,
+        }),
+      });
+
+      expect(
+        element()
+          .querySelector('#preparation-form-type')
+          ?.getAttribute('aria-label'),
+      ).toBe('Type, Own preparation');
+      expect(form().draft().type).toBe('NEW_DRIPPER' as PREPARATION_TYPES);
+    });
+
     it('keeps the focus on the accessories when a taken suggestion makes them one row', async () => {
       entries.update(([v60, ...rest]) => [
         {

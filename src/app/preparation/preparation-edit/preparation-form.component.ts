@@ -109,6 +109,7 @@ import {
 import {
   duplicatePreparation,
   machineLink,
+  typeNameKey,
 } from '../../../stores/preparations/preparation-type-rules';
 import {
   PreparationStore,
@@ -264,9 +265,7 @@ export class PreparationFormComponent implements OnInit {
           this.type(),
           this.type() === PREPARATION_TYPES.CUSTOM_PREPARATION
             ? ''
-            : (this.translate.instant(
-                `PREPARATION_TYPE_${this.type()}`,
-              ) as string),
+            : (this.translate.instant(typeNameKey(this.type())) as string),
         )
       : preparationDraft(this.base()),
   );
@@ -348,8 +347,7 @@ export class PreparationFormComponent implements OnInit {
     preparationPicture(this.draft().type),
   );
   protected readonly typeName = computed(
-    () =>
-      this.translate.instant(`PREPARATION_TYPE_${this.draft().type}`) as string,
+    () => this.translate.instant(typeNameKey(this.draft().type)) as string,
   );
   protected readonly styleName = computed(
     () => this.translate.instant(styleKey(this.draft().style_type)) as string,

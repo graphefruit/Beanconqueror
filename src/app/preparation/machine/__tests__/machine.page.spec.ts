@@ -340,6 +340,21 @@ describe('MachinePage', () => {
     ]);
   });
 
+  it('leaves once, not again on each later change of the method', async () => {
+    const { fixture } = setup(method(PreparationDeviceType.XENIA));
+    await settle(fixture);
+
+    entries.set([method(PreparationDeviceType.NONE)]);
+    await settle(fixture);
+    expect(navigateBack).toHaveBeenCalledTimes(1);
+
+    entries.set([
+      { ...method(PreparationDeviceType.NONE), name: 'Espresso renamed' },
+    ]);
+    await settle(fixture);
+    expect(navigateBack).toHaveBeenCalledTimes(1);
+  });
+
   it('changes nothing when the disconnect sheet is closed', async () => {
     const { fixture, element } = setup(method(PreparationDeviceType.XENIA));
     await settle(fixture);
