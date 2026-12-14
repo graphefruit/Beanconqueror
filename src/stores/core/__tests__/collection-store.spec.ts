@@ -94,6 +94,28 @@ describe('CollectionStore', () => {
     expect(ingested.length).toBe(3);
   });
 
+  it('writes a change made during a reload onto the data read anew', async () => {
+    await source.load([entry('a', 'before')]);
+    expect(store.entries()[0].name).toBe('before');
+    let change!: Promise<boolean>;
+
+    await hub.reload(async () => {
+      source.reread([entry('a', 'imported'), entry('b')]);
+      // A write in the background, e.g. after an upload, while the store
+      // still shows the entries from before the import.
+      change = store.update('a', (draft) => {
+        draft.name += ' and uploaded';
+      });
+      await Promise.resolve();
+    });
+
+    expect(await change).toBeTrue();
+    expect(source.entries).toEqual([
+      entry('a', 'imported and uploaded'),
+      entry('b'),
+    ]);
+  });
+
   it('shows the last entries read after a reload that failed', async () => {
     await source.load([entry('a')]);
     expect(store.entries().length).toBe(1);

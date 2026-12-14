@@ -1,4 +1,4 @@
-import { freezeInDev, toPlainData } from '../read-only';
+import { freezeInDev, jsonCopy, toPlainData } from '../read-only';
 
 class Point {
   public x = 1;
@@ -63,5 +63,21 @@ describe('freezeInDev', () => {
   it('leaves values that are no objects as they are', () => {
     expect(freezeInDev(null)).toBeNull();
     expect(freezeInDev(3)).toBe(3);
+  });
+});
+
+describe('jsonCopy', () => {
+  it('copies nested data without sharing an object', () => {
+    const value = { a: { b: [1, { c: 2 }] }, at: undefined };
+
+    const copy = jsonCopy(value);
+
+    expect(copy).toEqual({ a: { b: [1, { c: 2 }] } } as typeof value);
+    expect(copy.a).not.toBe(value.a);
+    expect(copy.a.b[1]).not.toBe(value.a.b[1]);
+  });
+
+  it('leaves undefined as it is instead of throwing', () => {
+    expect(jsonCopy(undefined)).toBeUndefined();
   });
 });

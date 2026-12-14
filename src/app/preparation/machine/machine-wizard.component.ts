@@ -398,23 +398,20 @@ export class MachineWizardComponent implements OnInit {
       return;
     }
     this.saving.set(true);
-    const preparation = this.preparation();
-    const connection = connectionFor(
-      preparation.connectedPreparationDevice,
-      machine,
-      this.link$(),
-    );
+    const link = this.link$();
+    const firmware = this.sanremo() ? { firmware: this.firmware() } : {};
     const stored = await this.writes.connection(
-      preparation,
-      this.sanremo()
-        ? {
-            ...connection,
-            customParams: {
-              ...(connection.customParams as Record<string, unknown>),
-              firmware: this.firmware(),
-            },
-          }
-        : connection,
+      this.preparation(),
+      (device) => {
+        const connection = connectionFor(device, machine, link);
+        return {
+          ...connection,
+          customParams: {
+            ...(connection.customParams as Record<string, unknown>),
+            ...firmware,
+          },
+        };
+      },
     );
     if (stored && !this.importOnly()) {
       const patch = chosenMachineSettings(

@@ -293,6 +293,31 @@ describe('VesselFormComponent', () => {
     expect(closed).not.toHaveBeenCalled();
   });
 
+  it('adds the vessel once when Save is tapped twice, and disables Save meanwhile', async () => {
+    let added!: (uuid: string) => void;
+    commands.add.and.returnValue(
+      new Promise<string | undefined>((resolve) => (added = resolve)),
+    );
+    show();
+    form().draft.set({ name: 'Glass', weight: '' });
+    const button = () =>
+      element().querySelector<HTMLIonButtonElement>('ion-button.bq-primary');
+
+    const first = form().save();
+    const second = form().save();
+    await second;
+    fixture.detectChanges();
+
+    expect(commands.add.calls.count()).toBe(1);
+    expect(button().disabled).toBeTrue();
+
+    added('new');
+    await first;
+    fixture.detectChanges();
+    expect(closed).toHaveBeenCalledOnceWith(true);
+    expect(button().disabled).toBeFalse();
+  });
+
   it('offers no weighing without a connected scale', () => {
     show();
 

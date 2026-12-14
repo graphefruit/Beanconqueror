@@ -11,6 +11,7 @@ import {
   deviceParams,
   machinePowerMenu,
   normalizeDeviceUrl,
+  revertedConnection,
   switchesMachinePower,
   xeniaPower,
 } from '../preparation-device-rules';
@@ -212,5 +213,48 @@ describe('preparation device rules', () => {
     for (const answer of [undefined, null, '', {}, { MA_STATUS: '1' }]) {
       expect(xeniaPower(answer)).toBe('offline');
     }
+  });
+
+  it('takes back only what a change changed, on the device as it is now', () => {
+    const before = device(PreparationDeviceType.SANREMO_YOU, {
+      url: 'http://10.0.0.2',
+      customParams: { residualLagTimeP1: 0.7, stopAtWeightP1: 36, old: 1 },
+    });
+    const after = device(PreparationDeviceType.NONE, {
+      url: '',
+      customParams: {
+        residualLagTimeP1: 0.9,
+        residualLagTimeP1SetAt: 1_700_000_000,
+        stopAtWeightP1: 36,
+      },
+    });
+    const revert = revertedConnection(before, after);
+    // Changed by the change itself, after it was taken.
+    after.customParams.residualLagTimeP1 = 5;
+    const now = device(PreparationDeviceType.NONE, {
+      url: '',
+      bluetoothName: 'Found meanwhile',
+      customParams: { ...after.customParams, stopAtWeightP1: 38 },
+    });
+
+    expect(revert(now)).toEqual(
+      device(PreparationDeviceType.SANREMO_YOU, {
+        url: 'http://10.0.0.2',
+        bluetoothName: 'Found meanwhile',
+        customParams: { residualLagTimeP1: 0.7, stopAtWeightP1: 38, old: 1 },
+      }),
+    );
+    expect(now.type).toBe(PreparationDeviceType.NONE);
+  });
+
+  it('takes back nothing when nothing changed', () => {
+    const same = device(PreparationDeviceType.XENIA, {
+      customParams: { apiVersion: 'V2' },
+    });
+    const now = device(PreparationDeviceType.XENIA, {
+      customParams: { apiVersion: 'V1' },
+    });
+
+    expect(revertedConnection(same, same)(now)).toEqual(now);
   });
 });

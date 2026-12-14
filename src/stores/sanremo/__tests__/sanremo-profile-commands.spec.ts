@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { StorageClass } from '../../../classes/storageClass';
 import { UILog } from '../../../services/uiLog';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
+import { StoreHub } from '../../core/store-hub';
 import { newOwnProfile, SanremoOwnProfile } from '../own-profile-rules';
 import { SanremoProfileCommands } from '../sanremo-profile-commands';
 import { SanremoProfileStorage } from '../sanremo-profile-storage';
@@ -164,6 +165,40 @@ describe('SanremoProfileCommands', () => {
         .map((e) => (e.config as { uuid: string }).uuid)
         .sort(),
     ).toEqual(['a', 'b']);
+  });
+
+  it('records a slot the machine reports during an import into the imported records', async () => {
+    await start([stored('a'), slot('old', { slot: 3 })]);
+    let finish!: () => void;
+    const imported = TestBed.inject(StoreHub).reload(async () => {
+      db.values.set(KEY, [
+        stored('imported'),
+        slot('newer', { slot: 3, at: 2 }),
+        slot('older', { slot: 3, at: 1 }),
+      ]);
+      await new Promise<void>((resolve) => (finish = resolve));
+      await TestBed.inject(SanremoProfileStorage).reinitializeStorage();
+    });
+
+    const recorded = commands.recordSlot(
+      'you',
+      3,
+      { id: 'imported', name: 'Blooming 18 g', data: 'NEW' },
+      'sent',
+      500,
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+    finish();
+    await imported;
+
+    expect(await recorded).toBeTrue();
+    expect(entries().map((e) => (e.config as { uuid: string }).uuid)).toEqual([
+      'imported',
+      'newer',
+    ]);
+    expect(entries()[1]).toEqual(
+      jasmine.objectContaining({ kind: 'slot', slot: 3, data: 'NEW', at: 500 }),
+    );
   });
 
   it('records a slot in place of its record and drops older duplicates, with one save', async () => {

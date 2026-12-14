@@ -9,6 +9,7 @@ import { DeviceIdentityService } from '../services/deviceIdentity/device-identit
 import type { UIAlert as UIAlertService } from '../services/uiAlert';
 import { UILog } from '../services/uiLog';
 import { UIStorage } from '../services/uiStorage';
+import { StoreHub, writesInTurn } from '../stores/core/store-hub';
 import {
   copyChangeInfo,
   isChangeTrackedCollection,
@@ -120,8 +121,6 @@ export abstract class StorageClass {
 
   private static messagesShown = 0;
 
-  private lastWrite: Promise<unknown> = Promise.resolve();
-
   protected constructor(protected dbPath: string) {
     this.DB_PATH = dbPath;
   }
@@ -230,13 +229,12 @@ export abstract class StorageClass {
    * Writes of one collection run one after the other. Each changes the
    * entries in memory, saves all of them and takes its change back when the
    * save failed; a write in between would be saved or taken back with it.
-   * So a write never waits for another write of its collection.
+   * A write must not wait for another write of its own collection, which
+   * starts only after it. None starts while an import reloads the stores,
+   * until the collection was read anew.
    */
-  private __inTurn<T>(_write: () => Promise<T>): Promise<T> {
-    const result = this.lastWrite.then(_write);
-    this.lastWrite = result.catch(() => undefined);
-    return result;
-  }
+  private readonly __storeHub = inject(StoreHub);
+  private readonly __inTurn = writesInTurn(this.__storeHub, this);
 
   public async initializeStorage() {
     await this.__initializeStorage();
@@ -275,6 +273,9 @@ export abstract class StorageClass {
     this.isInitialized = -1;
     try {
       await this.__initializeStorage();
+      if (this.isRead()) {
+        this.__storeHub.wasReadAnew(this);
+      }
     } finally {
       // Also when the entries could not be read: the ones read before are
       // gone, so the typed storages have to drop their cached objects.

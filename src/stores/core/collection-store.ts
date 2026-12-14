@@ -8,7 +8,12 @@ import type {
 } from '../../classes/storageClass';
 import type { UILog } from '../../services/uiLog';
 import { DeepReadonly, freezeInDev } from './read-only';
-import { collectionVersion, readSettled, StoreHub } from './store-hub';
+import {
+  collectionVersion,
+  readSettled,
+  StoreHub,
+  writesInTurn,
+} from './store-hub';
 import { isStoredObject } from './stored-entry-fields';
 
 /** What a store reads from a legacy collection; every `StorageClass` has it. */
@@ -54,7 +59,13 @@ export class CollectionStore<T extends StoredEntry> {
   private readonly version: Signal<number>;
   private readonly snapshot: Signal<Snapshot<T>>;
   private skipped = 0;
-  private lastWrite: Promise<unknown> = Promise.resolve();
+  /**
+   * Writes of the store run one after the other, so each one starts from
+   * what the one before saved: two quick taps on a toggle end where they
+   * began. None starts while the stores reload: `entries` still holds the
+   * data from before.
+   */
+  protected readonly inTurn: <R>(write: () => Promise<R>) => Promise<R>;
 
   /**
    * In stored order. Empty until the collection has been read; while it is
@@ -84,6 +95,7 @@ export class CollectionStore<T extends StoredEntry> {
     private readonly toStored: (entry: T) => unknown,
     hub: StoreHub,
   ) {
+    this.inTurn = writesInTurn(hub);
     this.version = collectionVersion(source);
     const empty: Snapshot<T> = { entries: [], prints: [] };
     this.snapshot = readSettled(
@@ -158,17 +170,6 @@ export class CollectionStore<T extends StoredEntry> {
       }
       return (await this.source.applyChanges({ remove: [uuid] })).saved;
     });
-  }
-
-  /**
-   * Writes of the store run one after the other, so each one starts from
-   * what the one before saved: two quick taps on a toggle end where they
-   * began.
-   */
-  private inTurn<R>(write: () => Promise<R>): Promise<R> {
-    const result = this.lastWrite.then(write);
-    this.lastWrite = result.catch(() => undefined);
-    return result;
   }
 
   private find(uuid: string, action: string): DeepReadonly<T> | undefined {

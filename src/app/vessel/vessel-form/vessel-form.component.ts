@@ -37,6 +37,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { auditTime, map, of, startWith, switchMap } from 'rxjs';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
@@ -110,6 +111,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
   ],
   imports: [
     TranslatePipe,
+    SaveLineComponent,
     FormField,
     IonButton,
     IonButtons,
@@ -271,11 +273,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
       }
     </ion-content>
     <ion-footer class="ion-no-border">
-      <div class="bq-btnline">
-        <ion-button class="bq-primary" color="accent" (click)="save()">{{
-          'SAVE' | translate
-        }}</ion-button>
-      </div>
+      <app-save-line [busy]="saving()" (save)="save()" />
     </ion-footer>
   `,
 })
@@ -397,6 +395,7 @@ export class VesselFormComponent {
     closed: this.closed,
   });
   protected readonly headingLevel = this.equipment.headingLevel;
+  protected readonly saving = this.equipment.saving;
 
   public constructor() {
     addIcons({ closeOutline });
@@ -451,7 +450,11 @@ export class VesselFormComponent {
     );
   }
 
-  protected async save(): Promise<void> {
+  protected save(): Promise<void> {
+    return this.equipment.run(() => this.store());
+  }
+
+  private async store(): Promise<void> {
     if (this.vesselForm.name().invalid()) {
       this.vesselForm.name().markAsTouched();
       await this.requiredFields.report(this.host.nativeElement);

@@ -7,15 +7,24 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
+import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
+import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { SHEET_DONE } from '../machine-sheet';
 import { MachineStopSheetComponent } from '../machine-stop-sheet.component';
 import { MachineStops } from '../machine-stops';
 import { MachineWrites } from '../machine-writes';
+
+const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** The device as stored; `method` stores the one of the method it makes. */
+let storedDevice: IConnectedPreparationDevice;
 
 function method(customParams: Record<string, unknown>): IPreparation {
   const preparation = new Preparation();
@@ -24,11 +33,13 @@ function method(customParams: Record<string, unknown>): IPreparation {
     PreparationDeviceType.SANREMO_YOU;
   preparation.connectedPreparationDevice.url = 'http://10.0.0.2';
   preparation.connectedPreparationDevice.customParams = customParams;
-  return JSON.parse(JSON.stringify(preparation)) as IPreparation;
+  storedDevice = copy(preparation.connectedPreparationDevice);
+  return copy<IPreparation>(preparation);
 }
 
 describe('MachineWrites and MachineStops', () => {
   let saveConnectedDevice: jasmine.Spy;
+  let devicesStored: IConnectedPreparationDevice[];
   let showUndoToast: jasmine.Spy;
   let announceUndone: jasmine.Spy;
   let sheet: { data?: unknown; role?: string };
@@ -37,9 +48,22 @@ describe('MachineWrites and MachineStops', () => {
 
   beforeEach(() => {
     baristaShots = [];
+    devicesStored = [];
+    // Applies each change to the device as stored, as the store does.
     saveConnectedDevice = jasmine
       .createSpy('saveConnectedDevice')
-      .and.resolveTo(true);
+      .and.callFake(
+        (
+          _uuid: string,
+          change: (
+            device: IConnectedPreparationDevice,
+          ) => IConnectedPreparationDevice,
+        ) => {
+          storedDevice = copy(change(copy(storedDevice)));
+          devicesStored.push(storedDevice);
+          return Promise.resolve(true);
+        },
+      );
     showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     announceUndone = jasmine.createSpy('announceUndone');
     sheet = {};
@@ -70,8 +94,7 @@ describe('MachineWrites and MachineStops', () => {
   });
 
   function stored(call = -1) {
-    return (saveConnectedDevice.calls.all().at(call).args[0] as IPreparation)
-      .connectedPreparationDevice;
+    return devicesStored.at(call);
   }
 
   it('stores one setting and keeps the others', async () => {
@@ -80,6 +103,46 @@ describe('MachineWrites and MachineStops', () => {
     await writes.param(method({ apiVersion: 'V2', a: 1 }), 'apiVersion', 'V1');
 
     expect(stored().customParams).toEqual({ apiVersion: 'V1', a: 1 });
+  });
+
+  it('applies each setting to the device as stored, so a setting stored meanwhile stays', async () => {
+    const writes = TestBed.inject(MachineWrites);
+    const shown = method({ apiVersion: 'V2' });
+
+    await writes.param(shown, 'firmware', 'custom');
+    await writes.param(shown, 'deckLight', 40);
+
+    expect(stored().customParams).toEqual({
+      apiVersion: 'V2',
+      firmware: 'custom',
+      deckLight: 40,
+    });
+  });
+
+  it('takes back on Undo only what the reset changed', async () => {
+    let undo!: (chosen: boolean) => void;
+    showUndoToast.and.returnValue(
+      new Promise<boolean>((resolve) => (undo = resolve)),
+    );
+    const preparation = method({ residualLagTimeP1: 0.7, stopAtWeightP1: 36 });
+    const writes = TestBed.inject(MachineWrites);
+    const [p1] = TestBed.inject(MachineStops).parts(preparation)[0].stops;
+
+    const reset = writes.stop(
+      preparation,
+      p1.entry,
+      { weight: 36, lag: 0.9 },
+      { key: 'UNDO_KEY', params: {} },
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+    await writes.param(preparation, 'stopAtWeightP1', 38);
+    undo(true);
+    await reset;
+
+    expect(stored().customParams).toEqual({
+      residualLagTimeP1: 0.7,
+      stopAtWeightP1: 38,
+    });
   });
 
   it('stores a reset lag of a program and the value before on Undo', async () => {
@@ -257,5 +320,52 @@ describe('MachineWrites and MachineStops', () => {
     expect(shown[0].entry.lag.misses).toEqual([0.2, 0.2, 0.2, 0.2, 0.2]);
     expect(shown[0].entry.lag.summary.state).toBe('settled');
     expect(shown[1].entry.lag.summary.state).toBe('learning');
+  });
+});
+
+describe('MachineWrites on the stored methods', () => {
+  let db: MemoryDatabase;
+
+  beforeEach(async () => {
+    db = new MemoryDatabase();
+    TestBed.configureTestingModule({
+      providers: [
+        ...db.providers(),
+        {
+          provide: UIAlert,
+          useValue: { showMessage: () => Promise.resolve() },
+        },
+        {
+          provide: UIToast,
+          useValue: {
+            showUndoToast: () => Promise.resolve(false),
+            announceUndone: () => undefined,
+          },
+        },
+      ],
+    });
+    db.values.set('PREPARATION', [method({ apiVersion: 'V2' })]);
+    await TestBed.inject(UIPreparationStorage).initializeStorage();
+    TestBed.inject(PreparationStore);
+    await Promise.resolve();
+  });
+
+  it('keeps both of two settings changed at once', async () => {
+    const writes = TestBed.inject(MachineWrites);
+    const shown = TestBed.inject(PreparationStore).entries()[0];
+
+    expect(
+      await Promise.all([
+        writes.param(shown, 'firmware', 'custom'),
+        writes.param(shown, 'deckLight', 40),
+      ]),
+    ).toEqual([true, true]);
+
+    const [stored] = db.values.get('PREPARATION') as IPreparation[];
+    expect(stored.connectedPreparationDevice.customParams).toEqual({
+      apiVersion: 'V2',
+      firmware: 'custom',
+      deckLight: 40,
+    });
   });
 });

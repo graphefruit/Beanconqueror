@@ -2,9 +2,11 @@ import { inject, Service } from '@angular/core';
 
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationTool } from '../../interfaces/preparation/iPreparationTool';
+import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UILog } from '../../services/uiLog';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
+import { jsonCopy } from '../core/read-only';
 import {
   brewsWithoutTool,
   preparationsShowingTds,
@@ -49,9 +51,7 @@ export class PreparationCommands {
    * is counted up by the storage.
    */
   public edit(preparation: IPreparation): Promise<boolean> {
-    const fields: Partial<IPreparation> = JSON.parse(
-      JSON.stringify(preparation),
-    ) as IPreparation;
+    const fields: Partial<IPreparation> = jsonCopy(preparation);
     delete fields.config;
     return this.preparations.update(preparation.config.uuid, (stored) => {
       Object.assign(stored, fields);
@@ -65,11 +65,9 @@ export class PreparationCommands {
   public saveCustomParameters(
     preparation: Readonly<IPreparation>,
   ): Promise<boolean> {
-    const fields = JSON.parse(
-      JSON.stringify(
-        Object.fromEntries(
-          CUSTOM_PARAMETER_FIELDS.map((key) => [key, preparation[key]]),
-        ),
+    const fields = jsonCopy(
+      Object.fromEntries(
+        CUSTOM_PARAMETER_FIELDS.map((key) => [key, preparation[key]]),
       ),
     ) as Partial<IPreparation>;
     return this.preparations.update(preparation.config.uuid, (stored) => {
@@ -78,17 +76,20 @@ export class PreparationCommands {
   }
 
   /**
-   * Stores the connected device of the method, without anything else the
-   * caller holds of it.
+   * Stores the connected device that `change` makes of a copy of the stored
+   * one, in turn with the other writes: two quick changes of the machine page both
+   * stay, as each starts from what the one before saved.
    */
   public saveConnectedDevice(
-    preparation: Readonly<IPreparation>,
+    uuid: string,
+    change: (
+      device: IConnectedPreparationDevice,
+    ) => IConnectedPreparationDevice,
   ): Promise<boolean> {
-    const device = JSON.parse(
-      JSON.stringify(preparation.connectedPreparationDevice),
-    ) as IPreparation['connectedPreparationDevice'];
-    return this.preparations.update(preparation.config.uuid, (stored) => {
-      stored.connectedPreparationDevice = device;
+    return this.preparations.update(uuid, (stored) => {
+      stored.connectedPreparationDevice = jsonCopy(
+        change(stored.connectedPreparationDevice),
+      );
     });
   }
 
@@ -135,7 +136,7 @@ export class PreparationCommands {
     preparationUuid: string,
     tool: Readonly<IPreparationTool>,
   ): Promise<boolean> {
-    const copy = JSON.parse(JSON.stringify(tool)) as IPreparationTool;
+    const copy = jsonCopy(tool as IPreparationTool);
     return this.preparations.update(preparationUuid, (preparation) => {
       const index = preparation.tools.findIndex(
         (stored) => stored.config.uuid === copy.config.uuid,

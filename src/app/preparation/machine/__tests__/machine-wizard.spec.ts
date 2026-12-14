@@ -10,6 +10,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import {
@@ -27,6 +28,16 @@ function method(type: string): IPreparation {
   preparation.type = type as PREPARATION_TYPES;
   preparation.config.uuid = 'm1';
   return JSON.parse(JSON.stringify(preparation)) as IPreparation;
+}
+
+/** The device the last connection write makes of the one the method had. */
+function written(writes: jasmine.SpyObj<MachineWrites>) {
+  const [preparation, change] = writes.connection.calls.mostRecent().args;
+  return change(
+    JSON.parse(
+      JSON.stringify(preparation.connectedPreparationDevice),
+    ) as IConnectedPreparationDevice,
+  );
 }
 
 describe('MachineWizardComponent', () => {
@@ -164,7 +175,7 @@ describe('MachineWizardComponent', () => {
     buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
     await settle(fixture);
 
-    const stored = writes.connection.calls.mostRecent().args[1];
+    const stored = written(writes);
     expect(stored.type).toBe(PreparationDeviceType.SANREMO_YOU);
     expect(stored.url).toBe('http://192.168.1.40');
     expect(stored.customParams).toEqual(
@@ -215,7 +226,7 @@ describe('MachineWizardComponent', () => {
     buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
     await settle(fixture);
 
-    const stored = writes.connection.calls.mostRecent().args[1];
+    const stored = written(writes);
     expect(stored.url).toBe('http://192.168.1.40');
     expect(stored.customParams).toEqual(
       jasmine.objectContaining({ firmware: 'standard' }),
@@ -294,7 +305,7 @@ describe('MachineWizardComponent', () => {
     buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
     await settle(fixture);
 
-    const stored = writes.connection.calls.mostRecent().args[1];
+    const stored = written(writes);
     expect(stored.type).toBe(PreparationDeviceType.MOVE2);
     expect(stored.bluetoothId).toBe('AA');
     expect(stored.bluetoothName).toBe('MOVE2');

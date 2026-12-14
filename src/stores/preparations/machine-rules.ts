@@ -7,7 +7,7 @@ import {
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { numberText } from '../core/number-text';
-import { DeepReadonly } from '../core/read-only';
+import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { lagShots, lagState, LagSummary } from './lag-rules';
 import {
   completedConnection,
@@ -113,10 +113,6 @@ export function addressProblem(input: string): AddressProblem | undefined {
   return undefined;
 }
 
-function copy<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value ?? {})) as T;
-}
-
 /**
  * The connection to store when the wizard is done: the machine with its
  * address or Bluetooth device, its own settings completed. The settings of
@@ -128,7 +124,9 @@ export function connectionFor(
   type: PreparationDeviceType,
   link: { url?: string; bluetoothId?: string; bluetoothName?: string },
 ): IConnectedPreparationDevice {
-  const { machine, ...kept } = copy(previous.customParams as Params);
+  const { machine, ...kept } = jsonCopy(
+    (previous.customParams ?? {}) as Params,
+  );
   const keep =
     previous.type === type ||
     (previous.type === PreparationDeviceType.NONE &&
@@ -158,7 +156,7 @@ export function connectionFor(
 export function disconnectedConnection(
   device: Connection,
 ): IConnectedPreparationDevice {
-  const kept = copy(device as IConnectedPreparationDevice);
+  const kept = jsonCopy(device as IConnectedPreparationDevice);
   return {
     ...kept,
     type: PreparationDeviceType.NONE,
@@ -415,7 +413,7 @@ export function withLag(
   seconds: number,
   setAt: number,
 ): IConnectedPreparationDevice {
-  const changed = copy(device as IConnectedPreparationDevice);
+  const changed = jsonCopy(device as IConnectedPreparationDevice);
   changed.customParams = {
     ...(changed.customParams as Params),
     [param]: Math.round(seconds * 100) / 100,
@@ -485,7 +483,7 @@ export function withStop(
   const weight = Math.round(Math.max(0, values.weight) * 10) / 10;
   if (weight !== stop.weight) {
     changed = {
-      ...copy(device as IConnectedPreparationDevice),
+      ...jsonCopy(device as IConnectedPreparationDevice),
       customParams: { ...params(), [stop.weightParam]: weight },
     };
   }
@@ -494,7 +492,7 @@ export function withStop(
     values.brewByWeight !== stop.brewByWeight
   ) {
     changed = {
-      ...copy(changed ?? (device as IConnectedPreparationDevice)),
+      ...jsonCopy(changed ?? (device as IConnectedPreparationDevice)),
       customParams: {
         ...params(),
         [XENIA_BREW_BY_WEIGHT_PARAM]: values.brewByWeight,

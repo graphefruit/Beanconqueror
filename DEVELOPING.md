@@ -1023,6 +1023,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Search by name (case, accents, "ae" for "ä")               | `nameMatches()`, `nameMatching()`          | `src/stores/core/name-match.ts`, `archive-list.ts`       |
 | Open / archive list with archive row                       | `archiveListRows()`, `ListShow`, `ListRow` | `src/stores/core/archive-list.ts`                        |
 | Store for a collection                                     | `CollectionStore`                          | `src/stores/core/collection-store.ts`                    |
+| Copy JSON data so nothing is shared                        | `jsonCopy()`                               | `src/stores/core/read-only.ts`                           |
+| Writes one after the other, held while an import reloads   | `writesInTurn()`                           | `src/stores/core/store-hub.ts`                           |
 | Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                        |
 | Read a stored entry into its model (legacy null, numbers)  | `storedFields()`                           | `src/classes/storedFields.ts`                            |
 | Equipment list page (grinders, water, vessels)             | `EquipmentListPage`                        | `src/app/equipment/equipment-list-page.ts`               |
@@ -1032,6 +1034,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Equipment form in a modal or beside the list               | `injectEquipmentForm()`, `openFormModal()` | `src/app/equipment/equipment-form.ts`                    |
 | Sheet title and hiding the drag handle from screen readers | `app-sheet-head`, `hideSheetHandle()`      | `src/components/ui/sheet-head/`                          |
 | Open a sheet (phone height, tablet dialog) and close it    | `openSheet()`, `closeSheet()`              | `src/components/ui/sheet/open-sheet.ts`                  |
+| Full-width Save in a form footer, off while it saves       | `app-save-line`                            | `src/components/ui/save-line/`                           |
 | Choose one or several values in a sheet                    | `choice-sheet`, `choice-multi-sheet`       | `src/components/ui/`                                     |
 | Pick a bean, grinder, preparation … in a form              | `EntityPickerDirective`                    | `src/directive/entity-picker.directive.ts`               |
 | Ticks, chosen row and result of an equipment chooser       | `selectionState()`, `selectResult()`       | `src/app/equipment/selection-state.ts`                   |
