@@ -13,6 +13,7 @@ import { SanremoMachines } from '../app/sanremo/sanremo-machines.service';
 import en from '../assets/i18n/en.json';
 import { Announcer } from '../services/a11y/announcer.service';
 import { TabletLayoutService } from '../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../services/uiAlert';
 import { UILog } from '../services/uiLog';
 import { UIToast } from '../services/uiToast';
 import { sanremoTestProfile } from '../stores/sanremo/__tests__/sanremo-test-profiles';
@@ -130,6 +131,7 @@ export interface SanremoTestBed {
   };
   readonly detected: ReturnType<typeof signal<boolean>>;
   readonly upload: jasmine.Spy;
+  readonly showMessage: jasmine.Spy;
 }
 
 /** The screens with fakes for storage, machine, navigation and sheets; texts in English. */
@@ -148,6 +150,7 @@ export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
   };
   const detected = signal(true);
   const upload = jasmine.createSpy('upload').and.resolveTo();
+  const showMessage = jasmine.createSpy('showMessage').and.resolveTo();
   TestBed.configureTestingModule({
     providers: [
       provideTranslateService(),
@@ -155,6 +158,7 @@ export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
       { provide: ModalController, useValue: modals },
       { provide: NavController, useValue: nav },
       { provide: UIToast, useValue: toast },
+      { provide: UIAlert, useValue: { showMessage } },
       { provide: TabletLayoutService, useValue: { tablet: signal(false) } },
       { provide: Announcer, useValue: { announce: () => undefined } },
       {
@@ -190,7 +194,16 @@ export function setUpSanremo(extra: Provider[] = []): SanremoTestBed {
   const translate = TestBed.inject(TranslateService);
   translate.setTranslation('en', en);
   translate.use('en');
-  return { modals, store, commands, nav, toast, detected, upload };
+  return {
+    modals,
+    store,
+    commands,
+    nav,
+    toast,
+    detected,
+    upload,
+    showMessage,
+  };
 }
 
 /** The text of the element with its white space folded. */

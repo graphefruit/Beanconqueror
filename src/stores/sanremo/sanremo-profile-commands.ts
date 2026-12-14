@@ -19,8 +19,9 @@ import {
 
 /**
  * The only writes of own Sanremo YOU profiles and the slot journal. Nothing
- * replaces another profile: a new one gets a free name. A failed save has
- * been reported by the collection; each command resolves whether it saved.
+ * replaces another profile: a new one gets a free name. Each command
+ * resolves whether it saved. Not every failure has been reported, e.g. not
+ * a profile that is gone: the caller reports it (`storedOrReported`).
  */
 @Service()
 export class SanremoProfileCommands {

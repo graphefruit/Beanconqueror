@@ -37,8 +37,10 @@ import {
   ActionsPopoverComponent,
   popoverAction,
 } from '../../components/actions-popover/actions-popover.component';
+import { storedOrReported } from '../../classes/storedOrReported';
 import { appLanguage } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
+import { UIAlert } from '../../services/uiAlert';
 import { UIToast } from '../../services/uiToast';
 import { numberText } from '../../stores/core/number-text';
 import { ownProfileRecipe } from '../../stores/sanremo/own-profile-rules';
@@ -179,6 +181,7 @@ export class SanremoProfilePage {
   private readonly library = inject(SanremoLibraryStore);
   private readonly commands = inject(SanremoProfileCommands);
   private readonly toast = inject(UIToast);
+  private readonly alert = inject(UIAlert);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute).snapshot.paramMap;
 
@@ -367,7 +370,9 @@ export class SanremoProfilePage {
   }
 
   private save(recipe: SanremoRecipe): Promise<boolean> {
-    return this.commands.saveRecipe(this.id, recipe);
+    return storedOrReported(this.alert, () =>
+      this.commands.saveRecipe(this.id, recipe),
+    );
   }
 
   protected async editField(
