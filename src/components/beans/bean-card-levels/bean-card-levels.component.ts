@@ -28,6 +28,7 @@ import {
   CardLevelMake,
 } from '../../../stores/core/card-level-actions';
 import { cardLevelSections } from '../../../stores/core/card-level-rules';
+import { jsonCopy } from '../../../stores/core/read-only';
 import { CardLevelListComponent } from '../../ui/card-level-list/card-level-list.component';
 import { CardLevelSheetComponent } from '../../ui/card-level-sheet/card-level-sheet.component';
 import { openSheet } from '../../ui/sheet/open-sheet';
@@ -136,18 +137,24 @@ export class BeanCardLevelsComponent {
 
   /**
    * The change `make` gives is worked out again from the settings as they
-   * are when they are stored, so it builds on every change before it.
+   * are when they are stored, so it builds on every change before it. The
+   * stored settings are copied first: they change in place once the patch
+   * is written, and "Undo" keeps the views of before.
    */
   private write(make: CardLevelMake<BeanCardKey>): Promise<boolean> {
     if (!make(this.source())) {
       return Promise.resolve(false);
     }
     return this.editor.change((settings) => {
-      const change = make(beanCardSource(settings));
+      const copy = jsonCopy({
+        bean_visible_list_view_parameters:
+          settings.bean_visible_list_view_parameters,
+        bean_manage_parameters: settings.bean_manage_parameters,
+        bean_card_view: settings.bean_card_view,
+      });
+      const change = make(beanCardSource(copy));
       return change
-        ? beanCardPatch(change, {
-            ...settings.bean_visible_list_view_parameters,
-          })
+        ? beanCardPatch(change, { ...copy.bean_visible_list_view_parameters })
         : {};
     });
   }

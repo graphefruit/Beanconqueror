@@ -191,4 +191,13 @@ test('views of the bean card against the concept frame', async ({
     await tab(page, 'Vorschau');
   }
   await check(page, testInfo, 'vorschau');
+  if (!testInfo.project.name.startsWith('tablet')) {
+    // As the frame: the card on the page gutter of 16, once, as in the list.
+    const box = await page
+      .locator('app-bean-card-preview app-list-row')
+      .boundingBox();
+    const width = page.viewportSize()!.width;
+    expect(box?.x).toBeCloseTo(16, 0);
+    expect(box?.width).toBeCloseTo(width - 32, 0);
+  }
 });

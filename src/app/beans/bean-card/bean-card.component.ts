@@ -99,6 +99,7 @@ const SEGMENTS = [1, 2, 3, 4] as const;
   ],
   template: `
     <app-list-row
+      [class.bq-sample-card]="sample()"
       [title]="bean().name"
       [subtitle]="subtitle()"
       [side]="side()"
@@ -212,6 +213,8 @@ export class BeanCardComponent {
   public readonly menuOpen = input(false);
   /** An opened card offers its actions; not in a preview only to look at. */
   public readonly withActions = input(true);
+  /** Example values in a preview, not a stored bean: the edge is dashed. */
+  public readonly sample = input(false);
   public readonly toggled = output<void>();
   /** A button of an opened card: its role. */
   public readonly action = output<string>();

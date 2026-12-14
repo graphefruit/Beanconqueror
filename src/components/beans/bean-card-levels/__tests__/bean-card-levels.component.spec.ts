@@ -39,6 +39,25 @@ const SIX: readonly BeanCardKey[] = [
   'roast',
 ];
 
+/** Writes `patch` into `target` in place, as the store writes its draft. */
+function mergeInPlace(target: object, patch: object): void {
+  const into = target as Record<string, unknown>;
+  for (const [key, value] of Object.entries(patch)) {
+    const now = into[key];
+    if (
+      value !== null &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      now !== null &&
+      typeof now === 'object'
+    ) {
+      mergeInPlace(now, value as object);
+    } else {
+      into[key] = value;
+    }
+  }
+}
+
 @Component({
   imports: [BeanCardLevelsComponent],
   providers: [provideSettingsEditor()],
@@ -76,10 +95,13 @@ describe('BeanCardLevelsComponent', () => {
     change = jasmine
       .createSpy('change')
       .and.callFake((change: object | ((now: Settings) => object)) => {
-        const patch =
-          typeof change === 'function' ? change(settings()) : change;
+        // As the settings store: the patch is worked out from a draft, which
+        // it then changes in place.
+        const draft = JSON.parse(JSON.stringify(settings())) as Settings;
+        const patch = typeof change === 'function' ? change(draft) : change;
         written.push(patch);
-        settings.set(withPatch(settings(), patch) as Settings);
+        mergeInPlace(draft, patch);
+        settings.set(draft);
         return Promise.resolve(true);
       });
     showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);

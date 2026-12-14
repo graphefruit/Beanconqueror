@@ -41,16 +41,10 @@ import { CardPreviewComponent } from '../../ui/card-preview/card-preview.compone
         [level]="level()"
         [expanded]="expanded()"
         [withActions]="false"
+        [sample]="sample()"
         (toggled)="expanded.set(!expanded())"
       />
     </app-card-preview>
-  `,
-  // The frame puts the card on the page gutter; the card of the list keeps
-  // its own, which would take it twice.
-  styles: `
-    app-bean-card {
-      --bq-gutter: 0px;
-    }
   `,
 })
 export class BeanCardPreviewComponent {

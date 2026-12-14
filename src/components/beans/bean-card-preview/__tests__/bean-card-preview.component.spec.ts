@@ -107,6 +107,7 @@ describe('BeanCardPreviewComponent', () => {
 
     expect(words(element.querySelector('h2'))).toBe(de.CARD_PREVIEW_TITLE);
     expect(element.querySelector('.sample')).toBeNull();
+    expect(card()?.querySelector('.bq-sample-card')).toBeNull();
     expect(words(card())).toContain('Kiambu AA');
     expect(words(card())).toContain('The Barn');
     expect(words(card())).toContain('Kenia');
@@ -170,6 +171,9 @@ describe('BeanCardPreviewComponent', () => {
 
     expect(words(element.querySelector('.sample'))).toBe(
       de.BEAN_CARD_PREVIEW_SAMPLE,
+    );
+    expect(card()?.querySelector('app-list-row')?.classList).toContain(
+      'bq-sample-card',
     );
     expect(words(card())).toContain(de.BEAN_CARD_PREVIEW_NAME);
     expect(words(card())).toContain(de.BEAN_CARD_PREVIEW_ROASTER);
