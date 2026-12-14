@@ -27,7 +27,6 @@ import {
 import { UNFINISHED_EXPORT_MARKER } from '../../services/attachmentManifest/folder-export-plan';
 import {
   backupFormatProblem,
-  NotABackupError,
   splitExportPartProblem,
 } from '../../services/backup-format-rules';
 import { BrewReferencesService } from '../../services/brewReferences/brew-references.service';
@@ -62,9 +61,12 @@ import { StoreHub } from '../core/store-hub';
 import { SanremoProfileStorage } from '../sanremo/sanremo-profile-storage';
 import {
   BackupContent,
+  BackupReading,
   backupToImport,
   BrewByWeightMachine,
   brewsStoppedByWeight,
+  refused,
+  zipRefusal,
 } from './backup-rules';
 import {
   folderImportItems,
@@ -79,18 +81,6 @@ import { SettingsStore } from './settings.store';
 
 /** The backup the app writes after every change (UIExportImportHelper). */
 const INTERNAL_BACKUP_FILE = 'Beanconqueror.zip';
-
-/** A chosen file read for an import, or why it is not imported. */
-export type BackupReading =
-  | { readonly kind: 'backup'; readonly content: BackupContent }
-  | {
-      readonly kind: 'refused';
-      readonly messageKey:
-        | 'IMPORT_NOT_A_BACKUP'
-        | 'IMPORT_ONLY_PART_OF_BACKUP'
-        | 'INVALID_FILE_DATA';
-      readonly problem: string | Error;
-    };
 
 /**
  * A photo or flow profile of an imported entry that is neither in the
@@ -303,10 +293,11 @@ export class BackupCommands {
           bytes as Uint8Array<ArrayBuffer>,
         );
     } catch (error) {
-      if (error instanceof NotABackupError) {
-        return refused('IMPORT_NOT_A_BACKUP', error.message);
+      const refusal = zipRefusal(error);
+      if (refusal === undefined) {
+        throw error;
       }
-      throw error;
+      return refusal;
     }
     return this.prepare(content);
   }
@@ -898,13 +889,6 @@ export class BackupCommands {
     await Promise.all(storages.map((storage) => storage.storageReady()));
     await this.uiUpdate.checkUpdate(true);
   }
-}
-
-function refused(
-  messageKey: Extract<BackupReading, { kind: 'refused' }>['messageKey'],
-  problem: string | Error,
-): BackupReading {
-  return { kind: 'refused', messageKey, problem };
 }
 
 function failed(messageKey: string, cause: unknown): ImportOutcome {

@@ -20,8 +20,6 @@ import * as zip from '@zip.js/zip.js';
 import moment from 'moment';
 import { firstValueFrom } from 'rxjs';
 
-import { LOCAL_ONLY_STORAGE_KEYS } from '../classes/changeTracking/localStorageKeys';
-import { withoutSettingsSecrets } from '../classes/settings/settingsSecrets';
 import { RESTORE_SOURCE } from '../interfaces/changeTracking/iRestoreNote';
 import { DataCorruptionFoundComponent } from '../popover/data-corruption-found/data-corruption-found.component';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
@@ -36,11 +34,15 @@ import {
   BACKUP_COUNTED,
   BackupCounts,
   backupCountsOf,
+  chunkFileName,
   EXPORT_CHUNKING_CONFIG,
+  exportFiles,
   holdsDataToSave,
   holdsMoreThanDevice,
   holdsUnchangedImport,
+  IncompleteExportError,
   NotABackupError,
+  splitExportJoinProblem,
 } from './backup-format-rules';
 import {
   PreImportBackupError,
@@ -80,10 +82,6 @@ interface InternalBackupSummary {
   size: number;
   mtime: number;
   counts: BackupCounts;
-}
-
-function chunkFileName(fileName: string, index: number): string {
-  return `Beanconqueror_${fileName}_${index}.json`;
 }
 
 /**
@@ -407,40 +405,7 @@ export class UIExportImportHelper {
   public async buildExportZIP(_stored?: any): Promise<Blob> {
     const _data = _stored ?? (await this.uiStorage.export());
 
-    // A shallow copy is enough: keys are only removed from it and values
-    // only replaced, so the values read are never changed.
-    const mainJsonData = { ..._data };
-    // Values that belong to this installation never leave it.
-    for (const key of LOCAL_ONLY_STORAGE_KEYS) {
-      delete mainJsonData?.[key];
-    }
-    if (Array.isArray(mainJsonData?.SETTINGS)) {
-      // Backup files leave the device, so credentials are never written into them.
-      mainJsonData.SETTINGS = mainJsonData.SETTINGS.map((_settings: unknown) =>
-        withoutSettingsSecrets(_settings),
-      );
-    }
-
-    const chunkedData: { fileName: string; content: unknown }[] = [];
-    for (const c of EXPORT_CHUNKING_CONFIG) {
-      const entry = _data?.[c.propertyName];
-      if (entry?.length > 0) {
-        let chunkIndex = 0;
-        for (let i = 0; i < entry.length; i += c.chunkSize) {
-          const chunk = entry.slice(i, i + c.chunkSize);
-          if (chunkIndex == 0) {
-            // store the first chunk in the main file
-            mainJsonData[c.propertyName] = chunk;
-          } else {
-            chunkedData.push({
-              fileName: chunkFileName(c.fileName, chunkIndex),
-              content: chunk,
-            });
-          }
-          chunkIndex++;
-        }
-      }
-    }
+    const { main, parts } = exportFiles(_data);
 
     if (this.platform.is('ios')) {
       // iOS got corrupt zip file, when compression is used, removing this, results into a bigger zip file, but leads into a working zip file again.
@@ -450,13 +415,13 @@ export class UIExportImportHelper {
 
     await zipWriter.add(
       EXPORT_MAIN_FILE_NAME,
-      new TextReader(JSON.stringify(mainJsonData)),
+      new TextReader(JSON.stringify(main)),
     );
 
-    for (const chunk of chunkedData) {
+    for (const part of parts) {
       await zipWriter.add(
-        chunk.fileName,
-        new TextReader(JSON.stringify(chunk.content)),
+        part.fileName,
+        new TextReader(JSON.stringify(part.content)),
       );
     }
 
@@ -502,7 +467,31 @@ export class UIExportImportHelper {
     const generalWriter = new TextWriter();
     const generalImportText = await foundGeneralEntry.getData(generalWriter);
     const importJSONData = JSON.parse(generalImportText);
+    try {
+      await this.__joinSplitParts(entries, importJSONData);
+    } finally {
+      await zipReader.close();
+    }
+    return importJSONData;
+  }
 
+  /**
+   * Adds the further parts of a split export to `_main`, the content of its
+   * Beanconqueror.json. Rejects when a part is missing.
+   */
+  private async __joinSplitParts(
+    entries: zip.Entry[],
+    _main: Record<string, unknown[]>,
+  ): Promise<void> {
+    const joinProblem = splitExportJoinProblem(
+      _main,
+      entries
+        .filter((entry) => this.isFileEntry(entry))
+        .map((entry) => entry.filename),
+    );
+    if (joinProblem !== null) {
+      throw new IncompleteExportError(joinProblem);
+    }
     // handle chunked import data
     for (const c of EXPORT_CHUNKING_CONFIG) {
       // start at index 1 because chunk 0 is always in the main file
@@ -518,13 +507,10 @@ export class UIExportImportHelper {
         const textWriter = new TextWriter();
         const chunkJSON = await entry.getData(textWriter);
         const chunk = JSON.parse(chunkJSON);
-        importJSONData[c.propertyName].push(...chunk);
+        _main[c.propertyName].push(...chunk);
         i++;
       }
     }
-
-    await zipReader.close();
-    return importJSONData;
   }
 
   private isFileEntry(entry: zip.Entry): entry is zip.FileEntry {

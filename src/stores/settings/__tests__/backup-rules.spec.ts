@@ -1,10 +1,15 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
 import {
+  IncompleteExportError,
+  NotABackupError,
+} from '../../../services/backup-format-rules';
+import {
   backupToImport,
   brewsStoppedByWeight,
   hasMachine,
   importKind,
+  zipRefusal,
 } from '../backup-rules';
 
 describe('backup rules', () => {
@@ -238,6 +243,29 @@ describe('backup rules', () => {
       expect(importKind('noending')).toBe(undefined);
       // Without a dot the whole name is the ending, as before.
       expect(importKind('zip')).toBe('zip');
+    });
+  });
+
+  describe('zipRefusal', () => {
+    it('refuses a zip that holds no backup', () => {
+      expect(zipRefusal(new NotABackupError('empty'))).toEqual({
+        kind: 'refused',
+        messageKey: 'IMPORT_NOT_A_BACKUP',
+        problem: 'empty',
+      });
+    });
+
+    it('refuses a split export with a missing part', () => {
+      expect(zipRefusal(new IncompleteExportError('part 2 missing'))).toEqual({
+        kind: 'refused',
+        messageKey: 'IMPORT_ONLY_PART_OF_BACKUP',
+        problem: 'part 2 missing',
+      });
+    });
+
+    it('gives no answer for any other error', () => {
+      expect(zipRefusal(new Error('disk'))).toBeUndefined();
+      expect(zipRefusal('text')).toBeUndefined();
     });
   });
 });

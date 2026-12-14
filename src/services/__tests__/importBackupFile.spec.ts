@@ -25,6 +25,7 @@ import {
   RESTORE_SOURCE,
 } from '../../interfaces/changeTracking/iRestoreNote';
 import { createMockTranslateService } from '../../test-utils';
+import { failBlobReads } from '../../test-utils/fail-blob-reads';
 import {
   createLegacyBackup,
   LEGACY_OLD_FORMS_BEAN_UUID,
@@ -2140,6 +2141,21 @@ describe('The backup before a deletion with brews', () => {
   it('resolves false when the file cannot be written', async () => {
     const device = await startDevice(storedData('own'));
     device.directory.failing.write = true;
+
+    expect(await device.helper.writeBackupBeforeChange()).toBeFalse();
+
+    expect(deleteBackups(device)).toEqual([]);
+    expect(device.uiLog.error).toHaveBeenCalled();
+  });
+
+  it('resolves false when the data cannot be read for the file', async () => {
+    const device = await startDevice(storedData('own'));
+    const fileHelper = TestBed.runInInjectionContext(() => new UIFileHelper());
+    (device.directory.files.write as jasmine.Spy).and.callFake(
+      (_path: string, _data: Blob) =>
+        fileHelper.writeFileFromBlob(_data, _path, Directory.Data),
+    );
+    failBlobReads();
 
     expect(await device.helper.writeBackupBeforeChange()).toBeFalse();
 

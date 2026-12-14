@@ -43,6 +43,7 @@ import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { TranslatedText } from '../../../stores/delete-rules';
+import { MergeResult } from '../../../stores/equipment-action-runner';
 import {
   burrsOf,
   burrUses,
@@ -54,10 +55,7 @@ import {
   unfittingAfterMerge,
   withoutMerged,
 } from '../../../stores/mills/merge-rules';
-import {
-  MergeResult,
-  MillActionRunner,
-} from '../../../stores/mills/mill-action-runner';
+import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
 import { lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { scaleSummary } from '../../../stores/mills/mill-form-rules';
 import { millLists } from '../../../stores/mills/mill-rules';
