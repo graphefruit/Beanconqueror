@@ -11,7 +11,6 @@
   "src/app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component.ts",
   "src/app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component.ts",
   "src/app/brew/brew-edit/brew-edit.component.ts",
-  "src/app/brew/brew-flow/brew-flow.component.ts",
   "src/app/helper/helper.routes.ts",
   "src/app/home/home.routes.ts",
   "src/app/info/cookie/cookie.component.ts",

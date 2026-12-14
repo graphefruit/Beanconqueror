@@ -20,6 +20,7 @@ describe('BrewBrewingComponent maximized graph', () => {
       {
         modalController,
         maximizeFlowGraphIsShown: false,
+        liveOpen: signal(false),
         brewBrewingGraphEl: { closeMaximized: () => undefined },
         brewRatio: signal('1 / ?'),
         language: () => 'de',
@@ -56,6 +57,7 @@ describe('BrewBrewingComponent maximized graph', () => {
           create: Promise.resolve(modal),
         }),
         maximizeFlowGraphIsShown: false,
+        liveOpen: signal(false),
         brewBrewingGraphEl: { closeMaximized },
         brewRatio: signal('1 / ?'),
         language: () => 'de',

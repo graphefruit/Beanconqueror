@@ -175,7 +175,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
           choosenPreparation: preparation,
           brewBrewingPreparationDeviceEl: prepDeviceEl,
           getTime: () => Math.floor((Date.now() - shotStart) / 1000),
-          setCoffeeDripTime: () => undefined,
+          firstDripDetected: () => undefined,
           checkChanges: () => undefined,
         },
       },

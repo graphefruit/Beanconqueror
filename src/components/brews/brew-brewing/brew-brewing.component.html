@@ -1,6 +1,14 @@
 <!-- Without a device or a curve the graph hides itself; the timer then offers the maximized controls. -->
 @let graphHidden = graph()?.shallFlowProfileBeHidden() !== false;
 @let blocksHead = !graphHidden || flowProfileDownloadable();
+@if(recordingRow()) {
+  <!-- The brew goes on in the live view; there is no second live picture here. -->
+  <button type="button" class="recording-row" (click)="maximizeFlowGraph()"
+          [attr.aria-label]="'LIVE.RECORDING_NAME' | translate: { time: barClock() }">
+    <span aria-hidden="true">{{ 'LIVE.RECORDING' | translate }} · <span class="clock">{{ barClock() }}</span></span>
+    <span class="open" aria-hidden="true">{{ 'LIVE.OPEN' | translate }} ›</span>
+  </button>
+}
 @if(choosenPreparation && baristamode === false) {
   <!-- One list of fields without sections. The machine and the devices with the graph are blocks, no fields: they stay at their
        place before the first measured field, so a new layout never creates them anew. -->
