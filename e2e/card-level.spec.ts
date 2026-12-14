@@ -35,7 +35,7 @@ test('the brew list shows the values of the chosen view and keeps it after a rel
   const standard = await brewCardLabels(card);
   expect(standard[0]).toBe('Rating');
   expect(standard.length).toBeGreaterThan(2);
-  expect(standard).not.toContain('Grinder');
+  expect(standard).not.toContain('Bean Age');
 
   await button.click();
   await expect(viewChoice(page, 'Standard')).toBeChecked();
@@ -64,8 +64,8 @@ test('the brew list shows the values of the chosen view and keeps it after a rel
 
   await viewButton(page).click();
   await viewChoice(page, 'Detailed').click();
-  // Detailed: every value the brew has, the grinder among them.
-  await expect.poll(() => brewCardLabels(card)).toContain('Grinder');
+  // Detailed: every value the brew has, beyond the six of standard.
+  await expect.poll(() => brewCardLabels(card)).toContain('Bean Age');
   expect((await brewCardLabels(card)).length).toBeGreaterThan(standard.length);
 
   await page.reload();
