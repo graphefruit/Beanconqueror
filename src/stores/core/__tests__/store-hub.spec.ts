@@ -32,6 +32,25 @@ describe('StoreHub', () => {
     expect(hub.loadState()).toBe('ready');
   });
 
+  it('is idle once every reload has ended, also a failed one', async () => {
+    let endFirst!: () => void;
+    const first = hub.reload(
+      () => new Promise<void>((resolve) => (endFirst = resolve)),
+    );
+    const second = hub.reload(() => Promise.reject(new Error('failed')));
+    let idle = false;
+    const waited = hub.idle().then(() => (idle = true));
+
+    await expectAsync(second).toBeRejectedWithError('failed');
+    expect(idle).toBeFalse();
+
+    endFirst();
+    await first;
+    await waited;
+    expect(idle).toBeTrue();
+    await expectAsync(hub.idle()).toBeResolved();
+  });
+
   it('stays reloading until reloads started together have all ended', async () => {
     let endFirst!: () => void;
     const first = hub.reload(

@@ -21,6 +21,7 @@ interface Snapshot {
 @Service()
 export class SettingsStore {
   private readonly legacy = inject(UISettingsStorage);
+  private readonly hub = inject(StoreHub);
   private readonly version = signal(0);
   private instanceBuilt = false;
   private lastWrite: Promise<unknown> = Promise.resolve();
@@ -40,7 +41,7 @@ export class SettingsStore {
       this.legacy.getSettings(),
     );
     const snapshot = readSettled(
-      inject(StoreHub),
+      this.hub,
       // The instance is built only after the stored settings were read.
       { isRead: () => this.instanceBuilt && this.legacy.isRead() },
       this.version,
@@ -58,13 +59,14 @@ export class SettingsStore {
   }
 
   /**
-   * `change` gets a copy of the settings as they are when the writes before
-   * have ended. What it changed goes into the settings instance in place and
+   * `change` gets a copy of the settings as they are when the writes before,
+   * and a reload of the stores, have ended. What it changed goes into the settings instance in place and
    * is saved. Resolves whether it was saved; when not, the instance is as
    * before.
    */
   public update(change: (draft: ISettings) => void): Promise<boolean> {
     const result = this.lastWrite.then(async () => {
+      await this.hub.idle();
       const live = this.legacy.getSettings() as unknown as Fields;
       const draft = toPlainData(live);
       change(draft as unknown as ISettings);

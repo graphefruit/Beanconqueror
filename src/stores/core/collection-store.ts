@@ -82,7 +82,7 @@ export class CollectionStore<T extends StoredEntry> {
     private readonly ingest: (json: string) => T,
     private readonly uiLog: Pick<UILog, 'error'>,
     private readonly toStored: (entry: T) => unknown,
-    hub: StoreHub,
+    private readonly hub: StoreHub,
   ) {
     this.version = collectionVersion(source);
     const empty: Snapshot<T> = { entries: [], prints: [] };
@@ -163,10 +163,11 @@ export class CollectionStore<T extends StoredEntry> {
   /**
    * Writes of the store run one after the other, so each one starts from
    * what the one before saved: two quick taps on a toggle end where they
-   * began.
+   * began. None starts while the stores reload: `entries` still holds the
+   * data from before.
    */
   private inTurn<R>(write: () => Promise<R>): Promise<R> {
-    const result = this.lastWrite.then(write);
+    const result = this.lastWrite.then(() => this.hub.idle()).then(write);
     this.lastWrite = result.catch(() => undefined);
     return result;
   }

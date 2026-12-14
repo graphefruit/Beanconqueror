@@ -12,6 +12,7 @@ export type StoreLoadState = 'ready' | 'reloading';
 @Service()
 export class StoreHub {
   private readonly reloads = signal(0);
+  private waiting: (() => void)[] = [];
 
   public readonly loadState: Signal<StoreLoadState> = computed(() =>
     this.reloads() > 0 ? 'reloading' : 'ready',
@@ -24,7 +25,22 @@ export class StoreHub {
       return await work();
     } finally {
       this.reloads.update((reloads) => reloads - 1);
+      if (this.reloads() === 0) {
+        const waiting = this.waiting;
+        this.waiting = [];
+        waiting.forEach((resume) => resume());
+      }
     }
+  }
+
+  /**
+   * Resolves once no reload runs. A write that starts from what a store
+   * showed before the reload would put that back over the new data.
+   */
+  public idle(): Promise<void> {
+    return this.reloads() === 0
+      ? Promise.resolve()
+      : new Promise((resume) => this.waiting.push(resume));
   }
 }
 

@@ -150,6 +150,24 @@ describe('SettingsStore', () => {
     expect(during).toBe(5);
     expect(store.settings().bean_rating).toBe(10);
   });
+
+  it('saves a change made during an import onto the imported settings', async () => {
+    const hub = TestBed.inject(StoreHub);
+    let change!: Promise<boolean>;
+
+    await hub.reload(async () => {
+      db.values.set('SETTINGS', [storedSettings({ bean_rating: 10 })]);
+      change = store.update((draft) => {
+        draft.wake_lock = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve));
+      await legacy.reinitializeStorage();
+    });
+
+    expect(await change).toBeTrue();
+    expect(stored().bean_rating).toBe(10);
+    expect(stored().wake_lock).toBeTrue();
+  });
 });
 
 describe('assignInPlace', () => {
