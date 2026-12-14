@@ -154,6 +154,49 @@ describe('confirmAndDelete', () => {
     expect(after).not.toHaveBeenCalled();
   });
 
+  it('backs up under the spinner before it tracks and deletes', async () => {
+    await run(
+      flow('deleted', {
+        spinner: 'PLEASE_WAIT',
+        backup: () => {
+          steps.push('backup');
+          return Promise.resolve(true);
+        },
+      }),
+    );
+
+    expect(steps).toEqual([
+      'spinner PLEASE_WAIT',
+      'backup',
+      'track',
+      'run',
+      'toast',
+      'spinner hidden',
+    ]);
+  });
+
+  it('deletes nothing and says so when the backup failed', async () => {
+    await run(
+      flow('deleted', {
+        spinner: 'PLEASE_WAIT',
+        backup: () => {
+          steps.push('backup');
+          return Promise.resolve(false);
+        },
+      }),
+    );
+
+    expect(steps).toEqual([
+      'spinner PLEASE_WAIT',
+      'backup',
+      'spinner hidden',
+      'message',
+    ]);
+    expect(uiAlert.showMessage.calls.allArgs()).toEqual([
+      ['DELETE_BACKUP_FAILED', 'CARE', undefined, true],
+    ]);
+  });
+
   it('shows nothing more when a collection reported the failure', async () => {
     await run(flow('reported'));
 

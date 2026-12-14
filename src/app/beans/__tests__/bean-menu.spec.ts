@@ -13,6 +13,7 @@ import {
   ActionSheetComponent,
   ActionSheetOptions,
 } from '../../../components/ui/action-sheet/action-sheet.component';
+import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import QR_TRACKING from '../../../data/tracking/qrTracking';
 import { BEAN_ACTION } from '../../../enums/beans/beanAction';
@@ -33,6 +34,7 @@ import { UIToast } from '../../../services/uiToast';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';
 import { DeleteCommands, Deletion } from '../../../stores/delete-commands';
+import { BackupCommands } from '../../../stores/settings/backup-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BeanMenu } from '../bean-menu';
 
@@ -108,6 +110,7 @@ describe('BeanMenu', () => {
   let beanWrites: jasmine.Spy;
   let brews: FakeBrewStorage;
   let commands: Record<string, jasmine.Spy>;
+  let backup: Record<string, jasmine.Spy>;
   let analytics: Record<string, jasmine.Spy>;
   let settingsStorage: jasmine.SpyObj<UISettingsStorage>;
   let settings: Settings;
@@ -184,6 +187,7 @@ describe('BeanMenu', () => {
     );
     toast = spies(['showInfoToast']);
     commands = spies(['deleteBean', 'beanBrewCounts']);
+    backup = spies(['backupBeforeChange']);
     commands.deleteBean.and.resolveTo('deleted');
     commands.beanBrewCounts.and.returnValue({ deleted: 1, kept: 0 });
     analytics = spies(['trackEvent']);
@@ -218,6 +222,7 @@ describe('BeanMenu', () => {
         { provide: UIHelper, useValue: uiHelper },
         { provide: UIAnalytics, useValue: analytics },
         { provide: DeleteCommands, useValue: commands },
+        { provide: BackupCommands, useValue: backup },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -534,6 +539,7 @@ describe('BeanMenu', () => {
     describe('delete the bean and its brews', () => {
       /** What happened, in order. */
       let steps: string[];
+      let sheet: jasmine.Spy;
 
       beforeEach(() => {
         steps = [];
@@ -563,6 +569,8 @@ describe('BeanMenu', () => {
         step('message', alert.showMessage, Promise.resolve());
         gone.and.callFake(() => steps.push('gone'));
         alert.showConfirm.and.resolveTo('YES');
+        sheet = spyOn(DeleteSheetComponent, 'ask').and.resolveTo('delete');
+        step('backup', backup.backupBeforeChange, Promise.resolve(true));
         choose(BEAN_ACTION.DELETE);
       });
 
@@ -573,38 +581,126 @@ describe('BeanMenu', () => {
         });
       }
 
-      it('not without a yes to the question', async () => {
-        alert.showConfirm.and.resolveTo('NO');
+      it('asks a bean with brews in the delete sheet, which may archive it instead', async () => {
+        sheet.and.resolveTo(undefined);
         await open();
 
         expect(commands.beanBrewCounts).toHaveBeenCalledOnceWith(
           'bean',
           'alpha',
         );
-        expect(alert.showConfirm).toHaveBeenCalledOnceWith(
-          'DELETE_BEAN_QUESTION_ONE',
-          'SURE_QUESTION',
-          true,
-          { count: 1 },
+        expect(sheet).toHaveBeenCalledOnceWith(
+          modal as never,
+          TestBed.inject(TranslateService),
+          false,
+          {
+            brews: 1,
+            titlePlural: 'BEAN_DELETE_SHEET_TITLE',
+            textPlural: 'BEAN_DELETE_SHEET_TEXT',
+            deletePlural: 'BEAN_DELETE_SHEET_DELETE',
+            params: { name: 'Alpha', kept: '' },
+            archived: false,
+          },
         );
+        expect(alert.showConfirm).not.toHaveBeenCalled();
+        expect(alert.showConfirmOfTexts).not.toHaveBeenCalled();
+        expect(backup.backupBeforeChange).not.toHaveBeenCalled();
         expect(commands.deleteBean).not.toHaveBeenCalled();
         expect(steps).toEqual([]);
       });
 
-      it('names the brews that go along and those that keep their other beans', async () => {
+      it('names the brews that keep their other beans in the sheet', async () => {
+        TestBed.inject(TranslateService).setTranslation(
+          'en',
+          {
+            DELETE_BEAN_KEEPS_BREWS_OTHER:
+              '{{count}} brews keep their other beans.',
+          },
+          true,
+        );
         commands.beanBrewCounts.and.returnValue({ deleted: 1, kept: 2 });
-        alert.showConfirmOfTexts.and.resolveTo('NO');
+        sheet.and.resolveTo(undefined);
         await open();
 
-        expect(alert.showConfirm).not.toHaveBeenCalled();
-        expect(alert.showConfirmOfTexts).toHaveBeenCalledOnceWith(
-          [
-            { key: 'DELETE_BEAN_QUESTION_ONE', params: { count: 1 } },
-            { key: 'DELETE_BEAN_KEEPS_BREWS_OTHER', params: { count: 2 } },
-          ],
-          'SURE_QUESTION',
+        expect(sheet.calls.mostRecent().args[3]).toEqual(
+          jasmine.objectContaining({
+            brews: 1,
+            params: {
+              name: 'Alpha',
+              kept: ' 2 brews keep their other beans.',
+            },
+          }),
         );
+      });
+
+      it('offers no archiving for a bean in the archive', async () => {
+        beans.change([storedBean('alpha', { ...alpha, finished: true })]);
+        sheet.and.resolveTo(undefined);
+        await open();
+
+        expect(sheet.calls.mostRecent().args[3]).toEqual(
+          jasmine.objectContaining({ archived: true }),
+        );
+      });
+
+      it('archives instead when the sheet says so, and deletes nothing', async () => {
+        sheet.and.resolveTo('archive');
+        await open();
+
+        expect(handed(helper.archiveBeanWithRatingQuestion).config.uuid).toBe(
+          'alpha',
+        );
+        expect(gone).toHaveBeenCalledTimes(1);
+        expect(backup.backupBeforeChange).not.toHaveBeenCalled();
         expect(commands.deleteBean).not.toHaveBeenCalled();
+      });
+
+      it('deletes nothing when the backup failed', async () => {
+        backup.backupBeforeChange.and.callFake(() => {
+          steps.push('backup');
+          return Promise.resolve(false);
+        });
+        await open();
+
+        expect(commands.deleteBean).not.toHaveBeenCalled();
+        expect(steps).toEqual([
+          'spinner shown',
+          'backup',
+          'spinner hidden',
+          'message',
+        ]);
+        expect(alert.showMessage).toHaveBeenCalledOnceWith(
+          'DELETE_BACKUP_FAILED',
+          'CARE',
+          undefined,
+          true,
+        );
+        expect(gone).not.toHaveBeenCalled();
+      });
+
+      it('asks a bean without brews by name and backs nothing up', async () => {
+        commands.beanBrewCounts.and.returnValue({ deleted: 0, kept: 0 });
+        command(Promise.resolve('deleted'));
+        await open();
+
+        expect(sheet).not.toHaveBeenCalled();
+        expect(alert.showConfirm).toHaveBeenCalledOnceWith(
+          'DELETE_NAMED_QUESTION',
+          'SURE_QUESTION',
+          true,
+          { name: 'Alpha' },
+        );
+        expect(backup.backupBeforeChange).not.toHaveBeenCalled();
+        expect(commands.deleteBean).toHaveBeenCalledOnceWith('alpha');
+      });
+
+      it('not without a yes to the question by name', async () => {
+        commands.beanBrewCounts.and.returnValue({ deleted: 0, kept: 0 });
+        alert.showConfirm.and.resolveTo('NO');
+        await open();
+
+        expect(commands.deleteBean).not.toHaveBeenCalled();
+        expect(steps).toEqual([]);
       });
 
       it('with a toast, and the bean gone from the list once it is done', async () => {
@@ -614,6 +710,7 @@ describe('BeanMenu', () => {
         expect(commands.deleteBean).toHaveBeenCalledOnceWith('alpha');
         expect(steps).toEqual([
           'spinner shown',
+          'backup',
           'tracked',
           'command',
           'toast',
@@ -635,6 +732,7 @@ describe('BeanMenu', () => {
 
         expect(steps).toEqual([
           'spinner shown',
+          'backup',
           'tracked',
           'command',
           'spinner hidden',
@@ -655,6 +753,7 @@ describe('BeanMenu', () => {
 
         expect(steps).toEqual([
           'spinner shown',
+          'backup',
           'tracked',
           'command',
           'spinner hidden',
@@ -670,6 +769,7 @@ describe('BeanMenu', () => {
 
         expect(steps).toEqual([
           'spinner shown',
+          'backup',
           'tracked',
           'command',
           'spinner hidden',

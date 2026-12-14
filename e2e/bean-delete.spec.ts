@@ -18,7 +18,7 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Deleting a bean: after a question the bean and all of its brews are
+ * Deleting a bean: after the delete sheet the bean and all of its brews are
  * removed, and each removed entry leaves a local note.
  */
 
@@ -27,7 +27,7 @@ interface StoredBrew {
   config: { uuid: string };
 }
 
-test('deleting a bean removes it and its brews after a question', async ({
+test('deleting a bean removes it and its brews after the delete sheet', async ({
   page,
 }) => {
   const data = await startWithBeans(page, {
@@ -44,13 +44,20 @@ test('deleting a bean removes it and its brews after a question', async ({
   expect(brews).toHaveLength(3);
 
   await beanAction(page, BEANS.overused, 'Delete');
-  const question = page.getByRole('alertdialog');
-  await expect(question).toContainText(
-    'Delete bean? 3 brews of this bean will be deleted as well!',
-  );
-  // The number is part of the name a screen reader announces.
-  await expect(question).toHaveAccessibleName(/3 brews/);
-  await question.getByRole('button', { name: 'No' }).click();
+  // The delete sheet of the other equipment, named by the bean.
+  const sheet = page.getByRole('dialog', {
+    name: `Delete “${BEANS.overused}”?`,
+  });
+  await expect(sheet).toBeVisible();
+  await expect(
+    page.getByText(
+      'Deleting also removes 3 brews with this bean. All data is backed up first.',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Archive instead' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
   await expect(beanCard(page, BEANS.overused)).toBeVisible();
   expect(await storedBeans(page)).toHaveLength(14);
@@ -58,7 +65,8 @@ test('deleting a bean removes it and its brews after a question', async ({
   const names = await beanNames(page);
   const next = names[names.indexOf(BEANS.overused) + 1];
   await beanAction(page, BEANS.overused, 'Delete');
-  await question.getByRole('button', { name: 'Yes' }).click();
+  await expect(sheet).toBeVisible();
+  await page.getByRole('button', { name: 'Delete bean and 3 brews' }).click();
 
   await expect(toast(page, 'Bean has been deleted')).toBeVisible();
   await dialogsClosed(page);
