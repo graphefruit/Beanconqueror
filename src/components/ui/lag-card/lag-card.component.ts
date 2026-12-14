@@ -71,18 +71,11 @@ export function lagDots(misses: readonly number[]): LagDot[] {
     @if (hint()) {
       <p class="quiet">{{ hint() }}</p>
     }
-    @if (changeLabel() || resetLabel()) {
+    @if (resetLabel()) {
       <div class="actions">
-        @if (changeLabel()) {
-          <button type="button" class="outline" (click)="changed.emit()">
-            {{ changeLabel() }}
-          </button>
-        }
-        @if (resetLabel()) {
-          <button type="button" class="text" (click)="resetTapped.emit()">
-            {{ resetLabel() }}
-          </button>
-        }
+        <button type="button" class="text" (click)="resetTapped.emit()">
+          {{ resetLabel() }}
+        </button>
       </div>
     }
   `,
@@ -177,15 +170,6 @@ export function lagDots(misses: readonly number[]): LagDot[] {
       text-align: start;
     }
 
-    .outline {
-      min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
-      padding: var(--bq-space-1) var(--bq-space-4);
-      border: 1px solid var(--bq-border-strong);
-      border-radius: var(--bq-radius-pill);
-      color: var(--bq-text-primary);
-      font-weight: 500;
-    }
-
     button:focus-visible {
       outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
       outline-offset: var(--bq-focus-ring-offset);
@@ -204,13 +188,10 @@ export class LagCardComponent {
   /** A hint, e.g. why the lag is unstable. */
   public readonly hint = input('');
   public readonly resetLabel = input('');
-  public readonly changeLabel = input('');
   /** Unique within the page, for the name of the region. */
   public readonly cardId = input.required<string>();
   /** "Reset" was tapped. */
   public readonly resetTapped = output();
-  /** "Change" was tapped. */
-  public readonly changed = output();
 
   protected readonly titleId = computed(() => `${this.cardId()}-title`);
   protected readonly dots = computed(() => lagDots(this.misses()));

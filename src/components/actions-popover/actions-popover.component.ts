@@ -50,56 +50,16 @@ export interface PopoverAction {
   translationKey: string;
   subtitleTranslationKey?: string;
   icon: string;
-  iconColor?: string;
   /** Drawn in the accent, icon and word, as deleting. */
   danger?: boolean;
   lines?: 'full' | 'inset' | 'none';
   visible?: boolean | Signal<boolean>;
 }
 
-export interface PopoverHeader {
-  itemType: 'header';
-  translationKey: string;
-  visible?: boolean | Signal<boolean>;
-}
-
-export interface PopoverDivider {
-  itemType: 'divider';
-  visible?: boolean | Signal<boolean>;
-}
-
-/** A line that tells a state and cannot be chosen; a screen reader reads out each change of its text. */
-export interface PopoverStatus {
-  itemType: 'status';
-  translationKey: Signal<string>;
-  visible?: boolean | Signal<boolean>;
-}
-
-export type PopoverItem =
-  PopoverAction | PopoverHeader | PopoverDivider | PopoverStatus;
-
 export function popoverAction(
   config: Omit<PopoverAction, 'itemType'>,
 ): PopoverAction {
   return { itemType: 'action', ...config };
-}
-
-export function popoverHeader(
-  config: Omit<PopoverHeader, 'itemType'>,
-): PopoverHeader {
-  return { itemType: 'header', ...config };
-}
-
-export function popoverStatus(
-  config: Omit<PopoverStatus, 'itemType'>,
-): PopoverStatus {
-  return { itemType: 'status', ...config };
-}
-
-export function popoverDivider(
-  config: Omit<PopoverDivider, 'itemType'> = {},
-): PopoverDivider {
-  return { itemType: 'divider', ...config };
 }
 
 /**
@@ -118,7 +78,7 @@ function buttonName(button: Element): string | null {
 
 interface ActionsPopoverOptions {
   id: string;
-  items: PopoverItem[];
+  items: PopoverAction[];
   breakpoints: number[];
   initialBreakpoint: number;
   /**
@@ -129,54 +89,7 @@ interface ActionsPopoverOptions {
   openedBy?: Event;
 }
 
-/** A run of entries under one header, or after a divider. */
-export interface PopoverGroup {
-  /** Stable across visibility changes: the header or the first entry. */
-  id: string;
-  header?: PopoverHeader;
-  /** A divider stands before the group. */
-  divided: boolean;
-  /** Stands before the entries and keeps its element while its text changes. */
-  status?: PopoverStatus;
-  actions: PopoverAction[];
-}
-
-/**
- * The visible entries in the groups a menu reads them in. A group starts with
- * its first visible entry, so a header without one is left out.
- */
-export function popoverGroups(items: readonly PopoverItem[]): PopoverGroup[] {
-  const groups: PopoverGroup[] = [];
-  let open: PopoverGroup | undefined;
-  let header: PopoverHeader | undefined;
-  let divided = false;
-  for (const item of items.filter(isVisible)) {
-    if (item.itemType === 'action' || item.itemType === 'status') {
-      if (!open) {
-        const own =
-          item.itemType === 'action' ? `action:${item.role}` : 'status';
-        const id = header ? `header:${header.translationKey}` : own;
-        open = { id, header, divided, actions: [] };
-        groups.push(open);
-        divided = false;
-      }
-      if (item.itemType === 'action') {
-        open.actions.push(item);
-      } else {
-        open.status = item;
-      }
-      continue;
-    }
-    open = undefined;
-    header = item.itemType === 'header' ? item : undefined;
-    if (item.itemType === 'divider') {
-      divided = groups.length > 0;
-    }
-  }
-  return groups;
-}
-
-function isVisible(item: PopoverItem): boolean {
+function isVisible(item: PopoverAction): boolean {
   const visible =
     typeof item.visible === 'function' ? item.visible() : item.visible;
   return visible !== false;
@@ -189,52 +102,26 @@ function isVisible(item: PopoverItem): boolean {
     <ion-header translucent aria-hidden="true" />
     <ion-content>
       <div class="menu" role="menu" tabindex="-1" (keydown)="move($event)">
-        @for (group of groups(); track group.id; let firstGroup = $first) {
-          @if (group.divided) {
-            <hr />
-          }
-          <div
-            role="group"
-            [attr.aria-labelledby]="
-              group.header ? componentId() + '-' + group.id : null
-            "
+        @for (item of actions(); track item.role; let first = $first) {
+          <button
+            type="button"
+            role="menuitem"
+            class="entry"
+            [class.entry-lines-none]="item.lines === 'none'"
+            [class.danger]="item.danger"
+            [tabIndex]="first ? 0 : -1"
+            (click)="choose(item.role)"
           >
-            @if (group.header) {
-              <h4 [id]="componentId() + '-' + group.id" aria-hidden="true">
-                {{ group.header.translationKey | translate }}
-              </h4>
-            }
-            @if (group.status; as status) {
-              <p class="status" role="status">
-                {{ status.translationKey() | translate }}
-              </p>
-            }
-            @for (item of group.actions; track item.role; let first = $first) {
-              <button
-                type="button"
-                role="menuitem"
-                class="entry"
-                [class.entry-lines-none]="item.lines === 'none'"
-                [class.danger]="item.danger"
-                [tabIndex]="firstGroup && first ? 0 : -1"
-                (click)="choose(item.role)"
-              >
-                <ion-icon
-                  aria-hidden="true"
-                  [name]="item.icon"
-                  [style.color]="item.iconColor"
-                />
-                <span class="entry-text">
-                  {{ item.translationKey | translate }}
-                  @if (item.subtitleTranslationKey) {
-                    <span class="entry-subtitle">{{
-                      item.subtitleTranslationKey | translate
-                    }}</span>
-                  }
-                </span>
-              </button>
-            }
-          </div>
+            <ion-icon aria-hidden="true" [name]="item.icon" />
+            <span class="entry-text">
+              {{ item.translationKey | translate }}
+              @if (item.subtitleTranslationKey) {
+                <span class="entry-subtitle">{{
+                  item.subtitleTranslationKey | translate
+                }}</span>
+              }
+            </span>
+          </button>
         }
       </div>
       <app-sheet-close-button />
@@ -254,10 +141,6 @@ function isVisible(item: PopoverItem): boolean {
      */
     .menu {
       padding-block: var(--bq-space-2);
-    }
-
-    h4 {
-      margin-inline: var(--bq-space-8);
     }
 
     .entry {
@@ -282,7 +165,7 @@ function isVisible(item: PopoverItem): boolean {
       background: var(--bq-surface-mid);
     }
 
-    .menu > div:last-child .entry:last-child,
+    .entry:last-child,
     .entry-lines-none {
       border-bottom: 0;
     }
@@ -290,12 +173,6 @@ function isVisible(item: PopoverItem): boolean {
     ion-icon {
       flex-shrink: 0;
       font-size: 1.5em;
-      color: var(--bq-text-secondary);
-    }
-
-    .status {
-      margin: 0;
-      padding: 0.625rem var(--bq-space-8);
       color: var(--bq-text-secondary);
     }
 
@@ -323,9 +200,9 @@ export class ActionsPopoverComponent {
   private readonly modalController = inject(ModalController);
 
   public readonly componentId = input.required<string>();
-  public readonly items = input.required<PopoverItem[]>();
+  public readonly items = input.required<PopoverAction[]>();
 
-  protected readonly groups = computed(() => popoverGroups(this.items()));
+  protected readonly actions = computed(() => this.items().filter(isVisible));
 
   constructor() {
     // Icons referenced by any caller/user must be registered here
@@ -374,11 +251,7 @@ export class ActionsPopoverComponent {
     );
     await popover.present();
     const { role } = await popover.onWillDismiss();
-    return opts.items.some(
-      (item) => item.itemType === 'action' && item.role === role,
-    )
-      ? role
-      : undefined;
+    return opts.items.some((item) => item.role === role) ? role : undefined;
   }
 
   private static create(

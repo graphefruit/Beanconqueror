@@ -1,7 +1,6 @@
 import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
 import {
-  parseSanremoCounters,
   parseSanremoIdInfo,
   parseSanremoName,
   parseSanremoResult,
@@ -281,36 +280,10 @@ describe('Sanremo official Local API', () => {
     });
   });
 
-  describe('name, counters, buttons', () => {
+  describe('name and buttons', () => {
     it('reads the name', () => {
       expect(parseSanremoName({ name: 'SANREMO YOU' })).toBe('SANREMO YOU');
       expect(errorCode(() => parseSanremoName({ name: 5 }))).toBe('BAD_ANSWER');
-    });
-
-    it('reads the counters and leaves a missing one empty', () => {
-      expect(
-        parseSanremoCounters({
-          key1: 38,
-          key2: 37,
-          key3: 1,
-          keyM: 4,
-          lever: 11,
-          steam: 0,
-          tea: 1,
-          totals: 92,
-        }),
-      ).toEqual({
-        key1: 38,
-        key2: 37,
-        key3: 1,
-        keyM: 4,
-        lever: 11,
-        steam: 0,
-        tea: 1,
-        totals: 92,
-      });
-      expect(parseSanremoCounters({ totals: 5 }).key1).toBeNull();
-      expect(errorCode(() => parseSanremoCounters(7))).toBe('BAD_ANSWER');
     });
 
     it('starts and stops each button and the paddle', () => {

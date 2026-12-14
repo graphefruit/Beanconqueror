@@ -16,9 +16,7 @@ import { sleep } from '../../devices';
 import { Preparation } from '../../preparation/preparation';
 import { PreparationDevice } from '../preparationDevice';
 import {
-  parseSanremoCounters,
   parseSanremoIdInfo,
-  parseSanremoName,
   parseSanremoResult,
   parseSanremoScheduler,
   parseSanremoSteamPressure,
@@ -26,7 +24,6 @@ import {
   SANREMO_PATH,
   sanremoActionPath,
   SanremoApiError,
-  SanremoCounters,
   SanremoIdInfo,
   SanremoScheduler,
   SanremoSchedulerSlot,
@@ -1054,14 +1051,6 @@ export class SanremoYOUDevice extends PreparationDevice {
       sanremoSetSchedulerSlotPath(slot, value),
       parseSanremoResult,
     );
-  }
-
-  public getMachineName(): Promise<string> {
-    return this.api(SANREMO_PATH.name, parseSanremoName);
-  }
-
-  public getCounters(): Promise<SanremoCounters> {
-    return this.api(SANREMO_PATH.counters, parseSanremoCounters);
   }
 
   public paddle(action: 'start' | 'stop'): Promise<void> {

@@ -1,22 +1,17 @@
-import { computed, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import {
   ActionsPopoverComponent,
   popoverAction,
-  popoverDivider,
-  popoverGroups,
-  popoverHeader,
-  popoverStatus,
 } from '../actions-popover.component';
 
 describe('ActionsPopoverComponent', () => {
   const items = [
-    popoverHeader({ translationKey: 'HEADER' }),
     popoverAction({ role: 'EDIT', translationKey: 'EDIT', icon: 'edit' }),
     popoverAction({ role: 'DELETE', translationKey: 'DELETE', icon: 'delete' }),
   ];
@@ -44,7 +39,7 @@ describe('ActionsPopoverComponent', () => {
 
   // Ionic closes with 'backdrop' on a tap beside the menu, on Escape and on
   // the back button, and with 'gesture' when the menu is pulled down.
-  for (const role of ['backdrop', 'gesture', 'HEADER', undefined]) {
+  for (const role of ['backdrop', 'gesture', undefined]) {
     it(`resolves no action for a menu closed with ${role}`, async () => {
       expect(await closedWith(role)).toBeUndefined();
     });
@@ -146,86 +141,6 @@ describe('ActionsPopoverComponent', () => {
     });
   }
 
-  describe('popoverGroups', () => {
-    it('groups the visible entries under their header and after a divider', () => {
-      const groups = popoverGroups([
-        popoverHeader({ translationKey: 'MACHINE' }),
-        popoverAction({ role: 'ON', translationKey: 'ON', icon: 'on' }),
-        popoverAction({
-          role: 'OFF',
-          translationKey: 'OFF',
-          icon: 'off',
-          visible: false,
-        }),
-        popoverDivider(),
-        popoverAction({ role: 'EDIT', translationKey: 'EDIT', icon: 'edit' }),
-        popoverAction({ role: 'COPY', translationKey: 'COPY', icon: 'copy' }),
-      ]);
-
-      expect(
-        groups.map((group) => ({
-          id: group.id,
-          divided: group.divided,
-          roles: group.actions.map((action) => action.role),
-        })),
-      ).toEqual([
-        { id: 'header:MACHINE', divided: false, roles: ['ON'] },
-        { id: 'action:EDIT', divided: true, roles: ['EDIT', 'COPY'] },
-      ]);
-    });
-
-    it('leaves out a hidden header and a divider with nothing before it', () => {
-      const groups = popoverGroups([
-        popoverHeader({ translationKey: 'MACHINE', visible: false }),
-        popoverDivider(),
-        popoverAction({ role: 'EDIT', translationKey: 'EDIT', icon: 'edit' }),
-      ]);
-
-      expect(groups).toEqual([
-        jasmine.objectContaining({
-          id: 'action:EDIT',
-          header: undefined,
-          divided: false,
-        }),
-      ]);
-    });
-
-    // An empty group would leave an orphan header on screen and, as the first
-    // group, take the menu's only tab stop with it.
-    it('leaves out a header whose entries are all hidden', () => {
-      const groups = popoverGroups([
-        popoverHeader({ translationKey: 'MACHINE' }),
-        popoverAction({
-          role: 'ON',
-          translationKey: 'ON',
-          icon: 'on',
-          visible: false,
-        }),
-        popoverHeader({ translationKey: 'BEAN' }),
-        popoverAction({ role: 'EDIT', translationKey: 'EDIT', icon: 'edit' }),
-      ]);
-
-      expect(groups.map((group) => group.id)).toEqual(['header:BEAN']);
-    });
-
-    it('keeps a divider before the next group when the group after it is empty', () => {
-      const groups = popoverGroups([
-        popoverAction({ role: 'COPY', translationKey: 'COPY', icon: 'copy' }),
-        popoverDivider(),
-        popoverHeader({ translationKey: 'MACHINE' }),
-        popoverHeader({ translationKey: 'BEAN' }),
-        popoverAction({ role: 'EDIT', translationKey: 'EDIT', icon: 'edit' }),
-      ]);
-
-      expect(
-        groups.map((group) => ({ id: group.id, divided: group.divided })),
-      ).toEqual([
-        { id: 'action:COPY', divided: false },
-        { id: 'header:BEAN', divided: true },
-      ]);
-    });
-  });
-
   describe('the menu', () => {
     const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     const machineConnected = signal(true);
@@ -248,7 +163,6 @@ describe('ActionsPopoverComponent', () => {
           visible: machineConnected,
         }),
         ...items,
-        popoverDivider(),
         popoverAction({
           role: 'HIDDEN',
           translationKey: 'HIDDEN',
@@ -284,68 +198,6 @@ describe('ActionsPopoverComponent', () => {
       expect(menu.querySelector('ion-header').getAttribute('aria-hidden')).toBe(
         'true',
       );
-    });
-
-    it('names the group of entries after its header', () => {
-      const { menu } = render();
-
-      const group = menu.querySelector('[role="group"][aria-labelledby]');
-      const header = menu.querySelector(
-        `#${CSS.escape(group.getAttribute('aria-labelledby'))}`,
-      );
-      expect(header.textContent.trim()).toBe('HEADER');
-      expect(group.querySelectorAll('[role="menuitem"]').length).toBe(2);
-    });
-
-    it('tells a state in a line that cannot be chosen and reads out its change', () => {
-      TestBed.configureTestingModule({
-        imports: [ActionsPopoverComponent],
-        providers: [
-          provideTranslateService(),
-          { provide: ModalController, useValue: { dismiss } },
-        ],
-      });
-      const translate = TestBed.inject(TranslateService);
-      translate.setTranslation('en', {
-        CHECKING: 'Checking',
-        OFFLINE: 'Offline',
-      });
-      translate.use('en');
-      const fixture = TestBed.createComponent(ActionsPopoverComponent);
-      const state = signal('CHECKING');
-      const answered = signal(false);
-      fixture.componentRef.setInput('componentId', 'menu');
-      fixture.componentRef.setInput('items', [
-        popoverHeader({ translationKey: 'MACHINE' }),
-        popoverStatus({
-          translationKey: state,
-          visible: computed(() => !answered()),
-        }),
-        popoverAction({
-          role: 'ON',
-          translationKey: 'ON',
-          icon: 'power',
-          visible: answered,
-        }),
-      ]);
-      fixture.detectChanges();
-      const menu = fixture.nativeElement as HTMLElement;
-      const status = menu.querySelector('[role="status"]');
-
-      expect(status?.textContent?.trim()).toBe('Checking');
-      expect(status?.closest('[role="menuitem"]')).toBeNull();
-      expect(status?.closest('[role="group"]')).not.toBeNull();
-      expect(menu.querySelector('h4')?.textContent?.trim()).toBe('MACHINE');
-
-      state.set('OFFLINE');
-      fixture.detectChanges();
-      expect(menu.querySelector('[role="status"]')).toBe(status);
-      expect(status?.textContent?.trim()).toBe('Offline');
-
-      answered.set(true);
-      fixture.detectChanges();
-      expect(menu.querySelector('[role="status"]')).toBeNull();
-      expect(menu.querySelectorAll('[role="menuitem"]').length).toBe(1);
     });
 
     it('closes with the role of the chosen action', () => {

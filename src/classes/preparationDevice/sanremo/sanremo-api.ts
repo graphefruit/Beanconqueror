@@ -47,7 +47,6 @@ export const SANREMO_PATH = {
   id: '/api/id',
   runtime: '/api/runtime',
   name: '/api/name',
-  counters: '/api/counters',
   scheduler: '/api/scheduler',
   steamPressure: '/api/pressure/steamPressure',
 } as const;
@@ -144,31 +143,6 @@ export function parseSanremoName(data: unknown): string {
     throw new SanremoApiError('BAD_ANSWER', 'name');
   }
   return name;
-}
-
-const COUNTER_KEYS = [
-  'key1',
-  'key2',
-  'key3',
-  'keyM',
-  'lever',
-  'steam',
-  'tea',
-  'totals',
-] as const;
-
-export type SanremoCounters = Readonly<
-  Record<(typeof COUNTER_KEYS)[number], number | null>
->;
-
-export function parseSanremoCounters(data: unknown): SanremoCounters {
-  const answer = record(data);
-  return Object.fromEntries(
-    COUNTER_KEYS.map((key) => [
-      key,
-      Number.isFinite(answer[key]) ? (answer[key] as number) : null,
-    ]),
-  ) as SanremoCounters;
 }
 
 /** What the machine does when a scheduler window ends. */

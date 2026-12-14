@@ -13,17 +13,13 @@ import { LagCardComponent, lagDots } from '../lag-card.component';
     alt="Letzte 2 Shots: 1 innerhalb ±0,5 g, Mittel +0,1 g"
     [hint]="hint()"
     resetLabel="Zurücksetzen auf 0,90 s"
-    [changeLabel]="changeLabel()"
     (resetTapped)="resets = resets + 1"
-    (changed)="changes = changes + 1"
   />`,
 })
 class HostComponent {
   public readonly misses = signal<readonly number[]>([0.8, -0.2]);
   public readonly hint = signal('');
-  public readonly changeLabel = signal('');
   public resets = 0;
-  public changes = 0;
 }
 
 function setup() {
@@ -79,16 +75,11 @@ describe('LagCardComponent', () => {
     expect(element.textContent).toContain('Die Shots streuen.');
   });
 
-  it('reports Reset and Change', () => {
+  it('reports Reset', () => {
     const { fixture, element } = setup();
-    expect(element.querySelector('.outline')).toBeNull();
-    fixture.componentInstance.changeLabel.set('Ändern');
-    fixture.detectChanges();
 
     element.querySelector<HTMLButtonElement>('.text')?.click();
-    element.querySelector<HTMLButtonElement>('.outline')?.click();
 
     expect(fixture.componentInstance.resets).toBe(1);
-    expect(fixture.componentInstance.changes).toBe(1);
   });
 });
