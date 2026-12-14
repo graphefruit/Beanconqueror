@@ -1,0 +1,179 @@
+import { writeFileSync } from 'node:fs';
+
+import type { Page, TestInfo } from '@playwright/test';
+
+import { expect, test } from '../fixtures';
+import { waitForAnimations } from '../support/layout';
+import { showScreen } from '../support/navigation';
+import {
+  createPreparationDataSet,
+  PREPARATIONS,
+  startAppWith,
+} from '../support/preparations';
+import { compare } from './compare';
+import { conceptFile, measure, openFrame, type Targets } from './measure';
+
+/**
+ * The views of the brew card (page "Views", the tabs "Form · Card" of the
+ * fields of a method) against the frames of the concept, in German as the
+ * frames are drawn. Each state is measured at every width; it is compared
+ * where the concept draws it (390, 320 at 200 %, the tablet across).
+ */
+
+const APP: Targets = {
+  title: 'ion-header [role="heading"]',
+  pageTabs: '.page-tabs ion-segment',
+  segment: '.segment ion-segment',
+  note: 'app-brew-card-levels .derived',
+  levelHead: 'app-card-level-list h2',
+  levelDown: 'app-card-level-list button.down',
+  levelRows: 'app-card-level-list ion-list',
+  levelRow: 'app-card-level-list ion-item',
+  lead: 'p.bq-lead',
+  sectionTitle: 'app-section-title h2',
+  rows: 'app-card-views-page ion-list.bq-rows',
+  row: 'app-card-views-page ion-list.bq-rows ion-item',
+  previewTitle: 'app-brew-card-preview h2',
+  chips: 'app-brew-card-preview app-chip-group',
+  card: 'app-brew-card-preview app-list-row',
+  formRow: 'app-brew-field-list ion-item',
+};
+const IN_FRAME: Targets = {
+  title: 'h1',
+  pageTabs: '.av-tabs',
+  segment: '.av-seg',
+  note: '.av-cap',
+  levelHead: 'h2.av-sh',
+  levelDown: '.av-clr',
+  levelRows: '.av-lvl .bq-rows',
+  levelRow: '.av-lvl .bq-row',
+  lead: '.av-cap',
+  sectionTitle: 'h2.av-sh',
+  rows: '.bq-rows',
+  row: '.bq-navrow',
+  previewTitle: 'h2.av-pvl',
+  chips: '.av-chips',
+  card: '.av-pvc > *',
+  formRow: '.bq-fe5-row',
+};
+
+type State =
+  | 'ansichten'
+  | 'karte'
+  | 'toast'
+  | 'ende'
+  | 'formular'
+  | 'vorschau'
+  | 'leer'
+  | 'bestand';
+
+/** The frame of a state at the width of the project, where the concept draws one. */
+function frameOf(testInfo: TestInfo, state: State): string | undefined {
+  const project = testInfo.project.name;
+  if (project.startsWith('tablet-landscape')) {
+    return state === 'karte' ? 'card-level-e-tablet' : undefined;
+  }
+  if (project.startsWith('320-chromium-text200')) {
+    return state === 'karte'
+      ? 'card-level-e-320'
+      : state === 'vorschau'
+        ? 'card-level-e-320v'
+        : undefined;
+  }
+  return project.startsWith('390') ? `card-level-e-${state}` : undefined;
+}
+
+async function check(
+  page: Page,
+  testInfo: TestInfo,
+  state: State,
+): Promise<void> {
+  await waitForAnimations(page);
+  const name = `card-level-editor/${state}-${testInfo.project.name}`;
+  const app = await measure(page, APP, conceptFile(`${name}-app`));
+  expect(app['title'], 'the app is measured').not.toBeNull();
+  const screen = frameOf(testInfo, state);
+  if (!screen) {
+    return;
+  }
+  const { framePage, frame } = await openFrame(page, screen);
+  const drawn = await measure(frame, IN_FRAME, conceptFile(`${name}-frame`));
+  await framePage.close();
+  const body = `${JSON.stringify(compare(app, drawn), null, 2)}\n`;
+  writeFileSync(conceptFile(`${name}-deviations.json`), body);
+  await testInfo.attach(`deviations-${state}`, {
+    body,
+    contentType: 'application/json',
+  });
+}
+
+async function start(page: Page): Promise<void> {
+  const data = createPreparationDataSet();
+  await startAppWith(page, {
+    ...data,
+    // German as the frames; the theme follows the scheme of the project.
+    SETTINGS: [{ ...data.SETTINGS[0], language: 'de', theme_mode: 'DEVICE' }],
+  });
+  await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible();
+  await showScreen(page, '/home/brews/card-views');
+  await expect(
+    page.getByRole('heading', { name: 'Ansichten', level: 1 }),
+  ).toBeVisible();
+}
+
+async function openMethod(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: new RegExp(`^${name} `) }).click();
+  await expect(
+    page.getByRole('tab', { name: 'Karte', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+}
+
+async function scrollTo(page: Page, heading: RegExp): Promise<void> {
+  await page.getByRole('heading', { name: heading }).scrollIntoViewIfNeeded();
+  await page
+    .getByRole('heading', { name: heading })
+    .evaluate((element) => element.scrollIntoView({ block: 'start' }));
+}
+
+test('views of the brew card against the concept frames', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await start(page);
+  const dark = testInfo.project.use.colorScheme === 'dark';
+  await expect(page.locator('html')).toHaveClass(
+    dark ? /ion-palette-dark/ : /^(?!.*ion-palette-dark)/,
+  );
+  await check(page, testInfo, 'ansichten');
+
+  await openMethod(page, PREPARATIONS.espresso);
+  await check(page, testInfo, 'karte');
+  if (!testInfo.project.name.startsWith('tablet')) {
+    await page.getByRole('tab', { name: 'Vorschau', exact: true }).click();
+    await check(page, testInfo, 'vorschau');
+    await page.getByRole('tab', { name: 'Felder', exact: true }).click();
+  }
+  await scrollTo(page, /^Standard,/);
+  await check(page, testInfo, 'bestand');
+  await scrollTo(page, /^Nicht auf der Karte,/);
+  await check(page, testInfo, 'ende');
+  await page.getByRole('tab', { name: 'Formular', exact: true }).click();
+  await check(page, testInfo, 'formular');
+  await page.getByRole('button', { name: 'Zurück' }).first().click();
+
+  // Own fields and no brew: the toast after "All one level down", and examples.
+  await openMethod(page, PREPARATIONS.jebena);
+  await page
+    .getByRole('button', {
+      name: 'Alle aus Standard eine Stufe tiefer, nach Ausführlich',
+    })
+    .click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'verschoben' }),
+  ).toBeVisible();
+  await check(page, testInfo, 'toast');
+  if (!testInfo.project.name.startsWith('tablet')) {
+    await page.getByRole('tab', { name: 'Vorschau', exact: true }).click();
+  }
+  await check(page, testInfo, 'leer');
+});
