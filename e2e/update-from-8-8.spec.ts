@@ -8,6 +8,7 @@ import {
   saveBrew,
   showBrewsTab,
 } from './support/brew-form';
+import { brewCards } from './support/brew-list';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import {
@@ -88,12 +89,14 @@ test('the first start after 8.8 runs all updates and keeps every entry', async (
   await expectMigrated(page, expected);
 
   await showBrewsTab(page);
+  // Every current brew has its card; the archive row follows them.
   const current = expected.BREWS.filter((brew) =>
     isOpenBrew(expected, brew),
   ).length;
-  await expect(
-    page.getByRole('tab', { name: `Current, ${current} in total` }),
-  ).toBeVisible();
+  await expect(brewCards(page).first()).toHaveAttribute(
+    'aria-setsize',
+    String(current + (expected.BREWS.length > current ? 1 : 0)),
+  );
 });
 
 test.describe('when UPDATE_16 fails at the first start', () => {
@@ -143,16 +146,18 @@ test.describe('when UPDATE_16 fails at the first start', () => {
     expect(await readStoredValue(page, 'BEANS')).toEqual(eight.BEANS);
 
     await showBrewsTab(page);
-    await expect(
-      page.locator('brew brew-information').filter({ visible: true }).first(),
-    ).toBeVisible();
+    await expect(brewCards(page).first()).toBeVisible();
     await brewAction(page, 'Details');
     await expect(page.getByRole('button', { name: 'Edit brew' })).toBeVisible();
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await dialogsClosed(page);
 
     await openBeansTab(page);
-    await beanCards(page).first().locator('.ion-title').click();
+    // Details are the first entry of the sheet of "…" of an opened card.
+    const card = beanCards(page).first();
+    await card.getByRole('button').first().click();
+    await card.getByRole('button', { name: /^More actions for / }).click();
+    await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
     await expect(
       page.getByRole('dialog', { name: 'Bean details' }),
     ).toBeVisible();

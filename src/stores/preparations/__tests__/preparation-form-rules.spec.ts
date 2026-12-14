@@ -13,6 +13,8 @@ import {
   presetFields,
   presetFieldSummary,
   savedPreparation,
+  shownOwnFields,
+  templateFields,
   toggledTool,
   TOOL_CHIPS_MAX,
   toolChips,
@@ -679,5 +681,61 @@ describe('withStoredTools', () => {
       tool('Leveler', 'd'),
       tool('Melodrip', 'new-1'),
     ]);
+  });
+});
+
+describe('the fields of a method as its dialog shows them', () => {
+  let template: Settings;
+
+  beforeEach(() => {
+    template = new Settings();
+    template.manage_parameters.tds = true;
+    template.visible_list_view_parameters.water = true;
+  });
+
+  it('copies all sets of the template, which later changes do not reach', () => {
+    const fields = templateFields(template);
+
+    expect(fields.manage_parameters.tds).toBeTrue();
+    expect(fields.visible_list_view_parameters.water).toBeTrue();
+    expect(JSON.stringify(fields.brew_order)).toBe(
+      JSON.stringify(template.brew_order),
+    );
+    fields.manage_parameters.tds = false;
+    expect(template.manage_parameters.tds).toBeTrue();
+    // Only the sets: the template may be the whole settings.
+    expect(Object.keys(fields).sort()).toEqual([
+      'brew_order',
+      'default_last_coffee_parameters',
+      'manage_parameters',
+      'repeat_coffee_parameters',
+      'visible_list_view_parameters',
+    ]);
+  });
+
+  it('shows the fields of the template for a method that follows it, not its hidden own ones', () => {
+    const method = storedPreparation('');
+    method.use_custom_parameters = false;
+    method.manage_parameters.tds = false;
+
+    const shown = shownOwnFields(method, template);
+
+    expect(shown.use_custom_parameters).toBeFalse();
+    expect(shown.manage_parameters.tds).toBeTrue();
+    expect(shown.visible_list_view_parameters.water).toBeTrue();
+    // The method itself keeps its own until a change is stored.
+    expect(method.manage_parameters.tds).toBeFalse();
+  });
+
+  it('shows a copy of the own fields of a method that has them', () => {
+    const method = storedPreparation('');
+    method.use_custom_parameters = true;
+    method.manage_parameters.tds = false;
+
+    const shown = shownOwnFields(method, template);
+
+    expect(shown).toEqual(ownFieldsOf(method));
+    shown.manage_parameters.tds = true;
+    expect(method.manage_parameters.tds).toBeFalse();
   });
 });

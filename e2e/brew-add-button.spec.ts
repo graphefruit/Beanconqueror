@@ -73,7 +73,7 @@ async function showLongBrewList(page: Page) {
   );
   await page.goto('/');
   await showBrews(page);
-  await expect(page.locator('brew brew-information').first()).toBeVisible();
+  await expect(page.locator('brew app-brew-card').first()).toBeVisible();
 }
 
 /** The list renders only the cards in view. */
@@ -85,7 +85,7 @@ test('the last brew of a long list scrolls clear of the add button', async ({
   page,
 }) => {
   await showLongBrewList(page);
-  const cards = page.locator('brew brew-information');
+  const cards = page.locator('brew app-brew-card');
   await scrollToEnd(brewList(page));
 
   const button = (await addBrew(page).boundingBox())!;
@@ -95,20 +95,15 @@ test('the last brew of a long list scrolls clear of the add button', async ({
   }).toPass();
 });
 
-// Collapsed cards are short, so their options sit closest to the bottom.
-test('the options of the last brew can be tapped past the add button', async ({
+test('the heart of the last brew can be tapped past the add button', async ({
   page,
 }) => {
   await showLongBrewList(page);
-  await page
-    .getByRole('button', { name: 'Collapse brew list items' })
-    .filter({ visible: true })
-    .click();
 
   const options = page
-    .locator('brew brew-information')
+    .locator('brew app-brew-card')
     .last()
-    .getByRole('button', { name: /^More actions for the brew of / });
+    .getByRole('button', { name: /^Favourite, / });
   await scrollToEnd(brewList(page));
   await expect(options).toBeInViewport();
   await expect.poll(() => isUncovered(options)).toBe(true);

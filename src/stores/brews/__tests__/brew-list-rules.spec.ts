@@ -8,8 +8,6 @@ import {
   brewReferences,
   BrewReferences,
   bySegment,
-  chooseSortAfter,
-  chooseSortOrder,
   filterAndSort,
   filterPressureProfiles,
   filterRatingMax,
@@ -97,6 +95,12 @@ describe('toListRows', () => {
     expect(rows[0].hasFlow).toBeTrue();
   });
 
+  it('reads a graph stored as null as none', () => {
+    const [row] = toListRows([stored('a', { flow_profile: null })]);
+
+    expect(row.hasFlow).toBeFalse();
+  });
+
   it('gives every stored brew its own key, also brews of one uuid', () => {
     const rows = toListRows([stored('a'), stored('b'), stored('a')]);
 
@@ -104,7 +108,7 @@ describe('toListRows', () => {
     expect(uuids(rows)).toEqual(['a', 'b', 'a']);
   });
 
-  it('reads brews without config or with texts that are none', () => {
+  it('reads brews without config, with texts as numbers or that are none', () => {
     const [first] = toListRows([
       {
         config: null,
@@ -116,7 +120,8 @@ describe('toListRows', () => {
 
     expect(first.uuid).toBe('');
     expect(first.at).toBeUndefined();
-    expect(first.note).toBe('');
+    // As the brew class reads it.
+    expect(first.note).toBe('5');
     expect(first.coffeeType).toBe('');
     expect(first.method_of_preparation_tools).toEqual([]);
   });
@@ -456,42 +461,6 @@ describe('brew filter options', () => {
     // A method that is gone has no tools.
     expect(hasPreparationTools(['gone'], preparations)).toBeFalse();
     expect(hasPreparationTools([], preparations)).toBeFalse();
-  });
-});
-
-describe('sort sheet of the brew list', () => {
-  const unset = {
-    sort_after: BREW_SORT_AFTER.UNKOWN,
-    sort_order: BREW_SORT_ORDER.UNKOWN,
-  };
-
-  it('sorts the newest first when only a criterion is chosen', () => {
-    expect(chooseSortAfter(unset, BREW_SORT_AFTER.RATING)).toEqual({
-      sort_after: BREW_SORT_AFTER.RATING,
-      sort_order: BREW_SORT_ORDER.DESCENDING,
-    });
-  });
-
-  it('sorts by time when only a direction is chosen', () => {
-    expect(chooseSortOrder(unset, BREW_SORT_ORDER.ASCENDING)).toEqual({
-      sort_after: BREW_SORT_AFTER.BREW_DATE,
-      sort_order: BREW_SORT_ORDER.ASCENDING,
-    });
-  });
-
-  it('keeps the other half of a chosen sort', () => {
-    const sort = {
-      sort_after: BREW_SORT_AFTER.GRINDER,
-      sort_order: BREW_SORT_ORDER.ASCENDING,
-    };
-    expect(chooseSortAfter(sort, BREW_SORT_AFTER.BEAN_NAME)).toEqual({
-      sort_after: BREW_SORT_AFTER.BEAN_NAME,
-      sort_order: BREW_SORT_ORDER.ASCENDING,
-    });
-    expect(chooseSortOrder(sort, BREW_SORT_ORDER.DESCENDING)).toEqual({
-      sort_after: BREW_SORT_AFTER.GRINDER,
-      sort_order: BREW_SORT_ORDER.DESCENDING,
-    });
   });
 });
 

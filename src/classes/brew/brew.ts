@@ -39,6 +39,7 @@ import { Config } from '../objectConfig/objectConfig';
 import { Preparation } from '../preparation/preparation';
 import { PreparationTool } from '../preparation/preparationTool';
 import type { StorageClass } from '../storageClass';
+import { storedFields } from '../storedFields';
 import { Vessel } from '../vessel/vessel';
 import { Water } from '../water/water';
 import { CustomInformationBrew } from './customInformationBrew';
@@ -235,35 +236,14 @@ export class Brew implements IBrew {
   }
 
   public initializeByObject(brewObj: IBrew): void {
-    Object.assign(this, brewObj);
+    // Years old stores hold null or numbers in text fields such as the grind
+    // size or the note; text methods on them threw and emptied lists.
+    Object.assign(this, storedFields(this, brewObj ?? {}));
     // Its own parts, so that changing them in a form leaves the stored brew.
     if (Array.isArray(brewObj?.bean_parts)) {
       this.bean_parts = brewObj.bean_parts.map((_part) =>
         _part !== null && typeof _part === 'object' ? { ..._part } : _part,
       );
-    }
-
-    if (this.cupping === undefined) {
-      this.cupping = {
-        body: 0,
-        brightness: 0,
-        clean_cup: 0,
-        complexity: 0,
-        cuppers_correction: 0,
-        dry_fragrance: 0,
-        finish: 0,
-        flavor: 0,
-        sweetness: 0,
-        uniformity: 0,
-        wet_aroma: 0,
-        notes: '',
-      };
-    }
-    if (this.cupped_flavor === undefined) {
-      this.cupped_flavor = {
-        predefined_flavors: {},
-        custom_flavors: [],
-      } as IFlavor;
     }
   }
 

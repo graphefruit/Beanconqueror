@@ -1,5 +1,6 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 
 /**
@@ -18,6 +19,20 @@ interface BrewPreparation extends ManagesBrewParameters {
   readonly use_custom_parameters: boolean;
 }
 
+/** What the timer buttons read: also the switches of a stored method. */
+interface ManagesTimerParameters {
+  readonly manage_parameters: Readonly<
+    Pick<
+      IManageBrewParameter,
+      'coffee_blooming_time' | 'coffee_first_drip_time'
+    >
+  >;
+}
+
+interface TimerPreparation extends ManagesTimerParameters {
+  readonly use_custom_parameters: boolean;
+}
+
 /**
  * The switched-on parameters: those of the preparation when it uses custom
  * parameters, the global ones otherwise.
@@ -29,6 +44,20 @@ export function managedBrewParameters(
   return _preparation.use_custom_parameters === true
     ? _preparation.manage_parameters
     : _settings.manage_parameters;
+}
+
+/**
+ * Whether a new brew takes the value of a field from another brew: `_wanted`
+ * (presetting with the last brew, or repeating) switches it on and the field
+ * is in the form. A field out of the form keeps its switch for when it is
+ * back. The brew quantity of an espresso follows its switch, as saving
+ * does, though its form hides it.
+ */
+export function takenFromBrew(
+  _wanted: Readonly<Partial<IBrewParameter>>,
+  _inForm: Readonly<Partial<IManageBrewParameter>>,
+): (_key: keyof IBrewParameter) => boolean {
+  return (_key) => !!_wanted[_key] && !!_inForm[_key];
 }
 
 export function brewFieldVisible(
@@ -74,8 +103,8 @@ export function clearsHiddenValue(
 
 /** Whether the brew timer offers a button that takes the blooming time. */
 export function bloomTimerShown(
-  _preparation: BrewPreparation,
-  _settings: ManagesBrewParameters,
+  _preparation: TimerPreparation,
+  _settings: ManagesTimerParameters,
 ): boolean {
   return brewFieldVisible(
     _settings.manage_parameters.coffee_blooming_time,
@@ -102,10 +131,10 @@ export function firstDripDetected(
  * unless the app sets the first drip itself.
  */
 export function dripTimerShown(
-  _preparation: BrewPreparation & {
+  _preparation: TimerPreparation & {
     readonly style_type: PREPARATION_STYLE_TYPE;
   },
-  _settings: ManagesBrewParameters,
+  _settings: ManagesTimerParameters,
   weightDelivered = false,
 ): boolean {
   if (firstDripDetected(_preparation.style_type, weightDelivered)) {

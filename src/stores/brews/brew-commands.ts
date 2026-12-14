@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
 
 import { Brew } from '../../classes/brew/brew';
+import { StorageAddOptions } from '../../classes/storageClass';
 import { ICupping } from '../../interfaces/cupping/iCupping';
 import { IFlavor } from '../../interfaces/flavor/iFlavor';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
@@ -11,11 +12,11 @@ import { toLegacyBrew } from './brew-overview.store';
 import { applyFlowCut, FlowCutSave } from './flow-cut-rules';
 
 /**
- * The writes of the brew list, its cards and the brew detail. Each changes
- * the brew as it is stored when the write runs, not a brew on the screen,
- * and resolves whether it was saved; when not, the stored brews are as they
- * were. Asking, toasts and tracking stay with the caller. Deleting goes
- * through `DeleteCommands`.
+ * The writes of the brew forms, the brew list, its cards and the brew detail.
+ * The writes but `add` and `update` change the brew as it is stored when the
+ * write runs, not a brew on the screen. Each resolves whether it was saved;
+ * when not, the stored brews are as they were. Asking, toasts and tracking
+ * stay with the caller. Deleting goes through `DeleteCommands`.
  */
 @Service()
 export class BrewCommands {
@@ -23,9 +24,25 @@ export class BrewCommands {
   private readonly uiLog = inject(UILog);
   private lastWrite: Promise<unknown> = Promise.resolve();
 
+  /**
+   * Stores the brew of the add form as a new brew. The entry resolved is the
+   * stored brew, or only what would have been stored when it was not saved.
+   */
+  public add(
+    brew: Brew,
+    options: StorageAddOptions = {},
+  ): Promise<{ entry: Brew; saved: boolean }> {
+    return this.inTurn(() => this.brews.addAndConfirm(brew, options));
+  }
+
+  /** Stores the brew of the edit form in place of the stored one. */
+  public update(brew: Brew): Promise<boolean> {
+    return this.inTurn(() => this.brews.update(brew));
+  }
+
   /** Stores the copy of a brew to repeat as a new brew. */
   public async repeat(copy: Brew): Promise<boolean> {
-    return (await this.brews.addAndConfirm(copy)).saved;
+    return (await this.add(copy)).saved;
   }
 
   public setFavourite(uuid: string, favourite: boolean): Promise<boolean> {
@@ -101,7 +118,7 @@ export class BrewCommands {
     edit: (brew: Brew) => void,
     along: (brew: Brew) => Brew[] = () => [],
   ): Promise<boolean> {
-    const result = this.lastWrite.then(async () => {
+    return this.inTurn(async () => {
       try {
         if (this.brews.getByUUID(uuid) === undefined) {
           this.uiLog.error(`BrewCommands - ${uuid} not found, nothing saved`);
@@ -118,7 +135,15 @@ export class BrewCommands {
         return false;
       }
     });
-    this.lastWrite = result;
+  }
+
+  /**
+   * Writes run one after the other, so a change right after a new brew finds
+   * it stored.
+   */
+  private inTurn<T>(write: () => Promise<T>): Promise<T> {
+    const result = this.lastWrite.then(write);
+    this.lastWrite = result.catch(() => undefined);
     return result;
   }
 

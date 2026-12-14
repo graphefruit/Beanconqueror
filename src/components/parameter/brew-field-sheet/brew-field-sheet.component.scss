@@ -29,15 +29,17 @@
 .fixed {
   display: flex;
   flex: 1 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--bq-space-3);
+  column-gap: var(--bq-space-3);
   min-width: 0;
   padding-block: var(--bq-space-2);
-}
 
-.text {
-  min-width: 0;
+  // The hint takes a line of its own below "In the form · always".
+  .sub {
+    flex-basis: 100%;
+  }
 }
 
 .always {

@@ -21,6 +21,7 @@ import { UILog } from '../../../../services/uiLog';
 import { UIMillHelper } from '../../../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { FlowCutSave } from '../../../../stores/brews/flow-cut-rules';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
@@ -121,6 +122,7 @@ describe('BrewDetailComponent cut flow profile', () => {
         { provide: TranslateService, useValue: {} },
         { provide: AlertController, useValue: {} },
         { provide: ShareService, useValue: {} },
+        { provide: VisualizerService, useValue: {} },
         { provide: FlowProfileReader, useValue: {} },
         { provide: UIGraphHelper, useValue: {} },
       ],

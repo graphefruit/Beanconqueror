@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { openBeansTab } from '../support/beans';
 import { BREW_TEST_START, brewField, openAddBrew } from '../support/brew-form';
+import { brewCardHead, brewCardWithGraph } from '../support/brew-list';
 import { startWithFirstBrew } from '../support/first-brew';
 import { seedDatabase } from '../support/seed';
 import {
@@ -107,11 +108,8 @@ test('graph of a brew card', async ({ page }) => {
     history.pushState({}, '', '/home/brews');
     dispatchEvent(new PopStateEvent('popstate'));
   });
-  const card = page
-    .locator('brew-information')
-    .filter({ visible: true })
-    .filter({ has: page.locator('graph-display-card') });
-  await card.locator('.swiper-pagination-bullet').nth(1).click();
+  const card = await brewCardWithGraph(page);
+  await brewCardHead(card).click();
   const graph = card.locator('graph-display-card');
   await expect(graph.locator('.uplot canvas')).toBeVisible();
   await expect(graph).toHaveScreenshot('brew-graph.png');

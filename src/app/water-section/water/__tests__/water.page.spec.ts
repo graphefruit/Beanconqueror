@@ -608,7 +608,7 @@ describe('WaterPage', () => {
   });
 
   describe('sort and filter (V4 C6)', () => {
-    it('sorts by last use first, then as the sheet sets it: by brews, by name, the archive or all (V4 K3)', async () => {
+    it('sorts by last use first, then as the sheet sets it: by brews, by name, the archive (V4 K3, V5-11 b)', async () => {
       usage.set(
         new Map([
           [
@@ -624,7 +624,7 @@ describe('WaterPage', () => {
       const open = spyOn(FilterSheetComponent, 'open').and.resolveTo({
         sort: 'brews',
         reversed: false,
-        show: 'open',
+        only: [],
         picked: [],
       });
       const shown = page();
@@ -640,19 +640,17 @@ describe('WaterPage', () => {
         'name',
         'brews',
       ]);
-      expect(model.shows.map((show) => [show.value, show.count])).toEqual([
-        ['open', 2],
+      expect(model.only.map((only) => [only.value, only.count])).toEqual([
         ['archive', 1],
-        ['all', 3],
       ]);
-      expect(model.result({ ...state, show: 'all' })).toBe(
-        'WATER_LIST_COUNT_OTHER',
+      expect(model.result({ ...state, only: ['archive'] })).toBe(
+        'WATER_LIST_COUNT_ONE',
       );
       expect(model.groups).toEqual([]);
       expect(state).toEqual({
         sort: 'lastUsed',
         reversed: false,
-        show: 'open',
+        only: [],
         picked: [],
       });
       expect(names(shown)).toEqual(['B', 'A']);
@@ -660,43 +658,25 @@ describe('WaterPage', () => {
       open.and.resolveTo({
         sort: 'name',
         reversed: true,
-        show: 'archive',
+        only: ['archive'],
         picked: [],
       });
       await shown.openFilter();
       expect(shown.segment()).toBe('archive');
       expect(names(shown)).toEqual(['Z']);
+      expect(shown.chips()).toEqual([
+        { key: 'show', label: 'PREPARATION_LIST_SHOW_ARCHIVE' },
+      ]);
 
       // Z to A in the order of the language, the current ones as well.
       open.and.resolveTo({
         sort: 'name',
         reversed: true,
-        show: 'open',
+        only: [],
         picked: [],
       });
       await shown.openFilter();
       expect(names(shown)).toEqual(['B', 'A']);
-
-      // All: current and archived waters in one order, with the chip "All ×".
-      open.and.resolveTo({
-        sort: 'name',
-        reversed: false,
-        show: 'all',
-        picked: [],
-      });
-      await shown.openFilter();
-      expect(shown.segment()).toBe('all');
-      expect(names(shown)).toEqual(['A', 'B', 'Z']);
-      expect(shown.rows().map((row) => row.kind)).toEqual([
-        'card',
-        'card',
-        'card',
-      ]);
-      expect(shown.chips()).toEqual([
-        { key: 'show', label: 'PREPARATION_LIST_SHOW_ALL' },
-      ]);
-      expect(await shown.mayLeave('/home/profile')).toBeFalse();
-      expect(shown.segment()).toBe('open');
     });
 
     it('keeps the list as it was when the sheet closes without its button', async () => {

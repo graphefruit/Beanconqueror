@@ -6,7 +6,7 @@
 <ion-content>
   <app-virtual-list [items]="frozenBeansList" [itemKey]="beanKey" [estimateSize]="180" [clearOfAddButton]="false">
     <ng-template [appVirtualRow]="frozenBeansList" let-bean>
-      <bean-information [disabled]='true' [showActions]='false' [bean]="bean" />
+      <bean-information [disabled]='true' [bean]="bean" />
     </ng-template>
   </app-virtual-list>
 </ion-content>

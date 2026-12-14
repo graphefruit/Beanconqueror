@@ -31,6 +31,7 @@ import {
   ISettings,
 } from '../../interfaces/settings/iSettings';
 import { IUserProfile } from '../../interfaces/settings/iUserProfile';
+import { noBeanFilter } from '../../stores/beans/bean-sheet-rules';
 import { storedBluetoothLog } from '../../stores/settings/bluetooth-log-rules';
 import { storedKnownDevices } from '../../stores/settings/known-device-rules';
 import {
@@ -319,21 +320,7 @@ export class Settings implements ISettings {
   public bluetooth_devices_show_connection_messages: boolean;
   public bluetooth_log: boolean;
   public GET_BEAN_FILTER(): IBeanPageFilter {
-    const upperRating: number = this.bean_rating;
-    return {
-      favourite: false,
-      rating: {
-        upper: upperRating,
-        lower: 0,
-      },
-      roast_range: {
-        upper: 5,
-        lower: 0,
-      },
-      bean_roasting_type: [],
-      roastingDateStart: '',
-      roastingDateEnd: '',
-    } as IBeanPageFilter;
+    return noBeanFilter(this.bean_rating);
   }
 
   public GET_BREW_FILTER(): IBrewPageFilter {

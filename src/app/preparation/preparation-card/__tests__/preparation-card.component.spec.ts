@@ -134,6 +134,25 @@ describe('PreparationCardComponent', () => {
     expect(thumb.querySelector(':scope > img')).toBeNull();
   });
 
+  it('says the card anew when the language of the app changes', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      PREPARATION_LIST_TODAY: 'today',
+      PREPARATION_STYLE_POUR_OVER: 'Pour-over',
+      PREPARATION_LIST_BREWS_OTHER: '{{count}} brews',
+    });
+    usage.update(
+      (all) => new Map([['v60', { ...all.get('v60'), brews: 1234 }]]),
+    );
+    await settle();
+    expect(sub()).toBe('Handfilter · 1.234 Brühungen · heute');
+
+    translate.use('en');
+    await settle();
+
+    expect(sub()).toBe('Pour-over · 1,234 brews · today');
+  });
+
   // V5 T10: one line beside the tile, no sentence of its own below it.
   it('shows the style, the brews and the last use below the name, said as one name', () => {
     expect(sub()).toBe('Handfilter · 412 Brühungen · heute');
@@ -176,7 +195,7 @@ describe('PreparationCardComponent', () => {
     }
   });
 
-  it('opens with its buttons right below the line, then its tools, no foot', async () => {
+  it('opens with its tools, then its buttons at the end of the card, no foot', async () => {
     fixture.componentRef.setInput(
       'preparation',
       method({
@@ -190,6 +209,8 @@ describe('PreparationCardComponent', () => {
     await settle();
 
     expect(element().querySelector('.panel app-card-actions')).not.toBeNull();
+    const extra = element().querySelector('.extra');
+    expect(extra.nextElementSibling).toBe(element().querySelector('.panel'));
     const places = [
       ...element().querySelectorAll('app-card-actions button.pill'),
     ].map((place) => place.textContent.trim());
@@ -215,7 +236,7 @@ describe('PreparationCardComponent', () => {
     const row = fixture.debugElement.query(
       (node) => node.name === 'app-list-row',
     );
-    row.triggerEventHandler('long-press', new Event('touchstart'));
+    row.triggerEventHandler('held');
     expect(more).toBe(1);
   });
 

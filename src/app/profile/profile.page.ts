@@ -28,6 +28,7 @@ import {
   codeSlashOutline,
   contrastOutline,
   informationCircleOutline,
+  listOutline,
   logoDiscord,
   logoFacebook,
   logoInstagram,
@@ -60,6 +61,7 @@ import {
   brewingState,
   countLine,
   devicesState,
+  FIELDS,
   generalState,
   GROUP_ICONS,
   HUB_GROUPS,
@@ -264,6 +266,7 @@ export class ProfilePage {
   public readonly baristaMode = computed(() =>
     baristaModeEntry(this.preparationEntries()),
   );
+  public readonly fields = FIELDS;
   public readonly insights = computed(() => insightEntries(this.settings()));
   public readonly socialLinks = SOCIAL_LINKS;
 
@@ -334,6 +337,7 @@ export class ProfilePage {
       codeSlashOutline,
       contrastOutline,
       informationCircleOutline,
+      listOutline,
       logoDiscord,
       logoFacebook,
       logoInstagram,
