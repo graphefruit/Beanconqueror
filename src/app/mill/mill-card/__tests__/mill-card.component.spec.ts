@@ -168,7 +168,7 @@ describe('MillCardComponent', () => {
     expect(element().querySelector('app-card-actions')).toBeNull();
   });
 
-  it('opens to kind of scale, last grind size and last use, its actions last, the brews only once (V5-01 b)', async () => {
+  it('opens to kind of scale, last grind size and last use, its actions last, the brews only once', async () => {
     usage.set(
       new Map([
         [

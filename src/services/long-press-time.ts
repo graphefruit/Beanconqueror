@@ -38,7 +38,7 @@ export function longPressMs(told: number | undefined): number {
 }
 
 /**
- * How long a long press lasts on this device (V5-02): Android's time, which
+ * How long a long press lasts on this device: Android's time, which
  * its accessibility settings change, read at start and on every return to
  * the foreground; else 0.5 s.
  */

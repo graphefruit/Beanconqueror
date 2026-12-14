@@ -1956,11 +1956,6 @@
       "count": 2
     }
   },
-  "src/classes/preparationDevice/gaggimate/gaggimateShotData.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/classes/preparationDevice/gaggiuino/gaggiuinoDevice.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -1972,11 +1967,6 @@
       "count": 1
     },
     "no-var": {
-      "count": 1
-    }
-  },
-  "src/classes/preparationDevice/gaggiuino/gaggiuinoShotData.ts": {
-    "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
   },
@@ -2484,9 +2474,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    },
-    "no-var": {
-      "count": 1
     }
   },
   "src/directive/max-number-value.directive.ts": {
@@ -2537,16 +2524,6 @@
       "count": 1
     },
     "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 1
-    }
-  },
-  "src/interfaces/preparationDevices/gaggimate/iGaggimateShotData.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/interfaces/preparationDevices/gaggiuino/iGaggiuinoShotData.ts": {
-    "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
   },

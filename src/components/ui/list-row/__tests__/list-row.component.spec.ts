@@ -143,7 +143,7 @@ describe('ListRowComponent', () => {
     expect(element().textContent).not.toContain('Mehr zeigen');
   });
 
-  it('puts the actions last, at the end of an open card, 16 below what it adds (V5-01 b)', async () => {
+  it('puts the actions last, at the end of an open card, 16 below what it adds', async () => {
     const values = element().querySelector('.values');
     expect(head().contains(values)).toBeFalse();
     expect(values.getAttribute('aria-hidden')).toBe('true');

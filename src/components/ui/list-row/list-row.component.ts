@@ -29,7 +29,7 @@ export interface SublineGroup {
  * opens and closes the card (aria-expanded) and takes a tap anywhere on the
  * card. The values (`[bqValues]`) follow and stay as they are when it opens;
  * an open card adds what only it shows (`[bqExtra]`), then its actions as
- * the last line (V5-01 b). A long press of the time of the platform, the
+ * the last line. A long press of the time of the platform, the
  * context menu key or Shift+F10 is `held`, which opens the sheet of "…".
  * A screen reader says the title and then `said`,
  * the values in words (", 12 brews, …"), as the name of the button; the line
