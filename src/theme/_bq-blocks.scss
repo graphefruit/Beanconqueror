@@ -86,11 +86,12 @@ $bq-page: ':where(.bq-page):is(html *)';
       margin: 0;
       font-weight: 600;
       letter-spacing: normal;
+    }
 
-      // Its symbol in the colour of its word, e.g. the bin of "Delete" (T2).
-      ion-icon {
-        color: inherit;
-      }
+    // A symbol in the colour of its word, e.g. the bin of "Delete" (T2) or
+    // the arrow of a red outline button.
+    ion-button:is(.bq-text, .bq-secondary[color]) ion-icon {
+      color: inherit;
     }
 
     // Buttons side by side; they wrap at large text sizes.

@@ -21,6 +21,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import {
   hideSheetHandle,
   setSheetDismissible,
@@ -69,6 +70,7 @@ interface Row {
     IonItem,
     IonList,
     SheetHeadComponent,
+    ButtonHintComponent,
   ],
   styles: `
     .into,
@@ -151,16 +153,16 @@ interface Row {
     </ion-content>
     <ion-footer class="ion-no-border">
       <div class="bq-btnline">
-        <!-- Said with the button: Ionic moves an id reference into its
-             shadow root, where it finds nothing. -->
-        <p class="lead" aria-hidden="true">
-          {{ 'VESSEL.MERGE_NOTE' | translate }}
-        </p>
+        <app-button-hint
+          class="lead"
+          button="vessel-merge-go"
+          [text]="'VESSEL.MERGE_NOTE' | translate"
+        />
         <ion-button
+          id="vessel-merge-go"
           class="bq-primary"
           color="accent"
           expand="block"
-          [attr.aria-description]="'VESSEL.MERGE_NOTE' | translate"
           [disabled]="picked().size === 0 || busy()"
           (click)="merge()"
           >{{ goLabel() | translate }}</ion-button

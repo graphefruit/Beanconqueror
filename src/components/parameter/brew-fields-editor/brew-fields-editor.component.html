@@ -1,5 +1,5 @@
 @if (follows(); as name) {
-  <p class="follows">{{ 'FIELDS_FOLLOWS_TEMPLATE' | translate: { name } }}</p>
+  <p class="follows" tabindex="-1">{{ 'FIELDS_FOLLOWS_TEMPLATE' | translate: { name } }}</p>
 }
 <div class="page-tabs">
   <ion-segment [attr.aria-label]="'FIELDS_TABS' | translate" [ngModel]="page()" (ngModelChange)="choosePage($event)">
@@ -18,7 +18,6 @@
     } @else {
       <app-brew-card-levels [data]="data()" [version]="version()" (changed)="listChanged()" />
     }
-    <ng-content />
   </ng-template>
   <ng-template #preview>
     @if (page() === 'form') {
@@ -56,4 +55,6 @@
       }
     </div>
   }
+  <!-- What the host adds ends both tabs, below the fields and the preview. -->
+  <ng-content />
 </div>
