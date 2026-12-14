@@ -15,9 +15,6 @@ export interface EquipmentUsage {
    * with that time the one stored first, as a stable sort leaves it in front.
    */
   readonly lastBrew: Record<string, unknown>;
-  /** Whether a brew has a grinder speed, or a grinding time, above 0. */
-  readonly speedUsed: boolean;
-  readonly timerUsed: boolean;
 }
 
 /**
