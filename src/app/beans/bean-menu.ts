@@ -35,6 +35,7 @@ import {
   ActionSheetComponent,
   sheetGroupsOf,
 } from '../../components/ui/action-sheet/action-sheet.component';
+import { DeleteSheetComponent } from '../../components/ui/delete-sheet/delete-sheet.component';
 import BEAN_TRACKING from '../../data/tracking/beanTracking';
 import QR_TRACKING from '../../data/tracking/qrTracking';
 import { BEAN_ACTION } from '../../enums/beans/beanAction';
@@ -63,8 +64,9 @@ import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteCommands } from '../../stores/delete-commands';
-import { confirmAndDelete } from '../../stores/delete-flow';
-import { deleteBeanQuestion } from '../../stores/delete-rules';
+import { deleteAgreed, DeleteChoice } from '../../stores/delete-flow';
+import { deleteBeanSheet } from '../../stores/delete-rules';
+import { BackupCommands } from '../../stores/settings/backup-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
 
 type BeanEntry = DeepReadonly<IBean>;
@@ -92,6 +94,7 @@ export class BeanMenu {
   private readonly server = inject(ServerCommunicationService);
   private readonly beanCommands = inject(BeanCommands);
   private readonly deleteCommands = inject(DeleteCommands);
+  private readonly backup = inject(BackupCommands);
   private readonly modalController = inject(ModalController);
   private readonly actionSheetCtrl = inject(ActionSheetController);
   private readonly tabletLayout = inject(TabletLayoutService);
@@ -179,10 +182,7 @@ export class BeanMenu {
     },
     [BEAN_ACTION.EDIT]: (bean) => this.uiBeanHelper.editBean(bean),
     [BEAN_ACTION.DELETE]: (bean, gone) => this.delete(bean, gone),
-    [BEAN_ACTION.BEANS_CONSUMED]: async (bean, gone) => {
-      await this.uiBeanHelper.archiveBeanWithRatingQuestion(bean);
-      gone();
-    },
+    [BEAN_ACTION.BEANS_CONSUMED]: (bean, gone) => this.archive(bean, gone),
     [BEAN_ACTION.PHOTO_GALLERY]: async (bean) => {
       this.uiAnalytics.trackEvent(
         BEAN_TRACKING.TITLE,
@@ -375,21 +375,41 @@ export class BeanMenu {
     }
   }
 
+  /**
+   * Asks before deleting: a bean with brews in the delete sheet, which may
+   * archive it instead and backs up all data first; one without by name.
+   */
   private async delete(bean: Bean, gone: () => void): Promise<void> {
-    await confirmAndDelete(
+    const uuid = bean.config.uuid;
+    const brews = this.deleteCommands.beanBrewCounts('bean', uuid);
+    const withBrews = brews.deleted + brews.kept > 0;
+    const choice = withBrews
+      ? await this.askDelete(bean, brews)
+      : (await this.uiAlert.showConfirm(
+            'DELETE_NAMED_QUESTION',
+            'SURE_QUESTION',
+            true,
+            { name: bean.name },
+          )) === 'YES'
+        ? 'delete'
+        : undefined;
+    if (choice === 'archive') {
+      await this.archive(bean, gone);
+      return;
+    }
+    if (choice !== 'delete') {
+      return;
+    }
+    await deleteAgreed(
       { alert: this.uiAlert, toast: this.uiToast },
       {
-        question: deleteBeanQuestion(
-          'DELETE_BEAN_QUESTION',
-          this.deleteCommands.beanBrewCounts('bean', bean.config.uuid),
-          this.settings().language,
-        ),
+        backup: withBrews ? () => this.backup.backupBeforeChange() : undefined,
         track: () =>
           this.uiAnalytics.trackEvent(
             BEAN_TRACKING.TITLE,
             BEAN_TRACKING.ACTIONS.DELETE,
           ),
-        run: () => this.deleteCommands.deleteBean(bean.config.uuid),
+        run: () => this.deleteCommands.deleteBean(uuid),
         toast: 'TOAST_BEAN_DELETED_SUCCESSFULLY',
         afterDeleted: () => {
           gone();
@@ -398,5 +418,32 @@ export class BeanMenu {
         spinner: 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
       },
     );
+  }
+
+  private askDelete(
+    bean: Bean,
+    brews: { deleted: number; kept: number },
+  ): Promise<DeleteChoice> {
+    const { kept, ...sheet } = deleteBeanSheet(brews, this.settings().language);
+    return DeleteSheetComponent.ask(
+      this.modalController,
+      this.translate,
+      this.tabletLayout.tablet(),
+      {
+        ...sheet,
+        params: {
+          name: bean.name,
+          kept: kept
+            ? ` ${this.translate.instant(kept.key, kept.params) as string}`
+            : '',
+        },
+        archived: bean.finished !== false,
+      },
+    );
+  }
+
+  private async archive(bean: Bean, gone: () => void): Promise<void> {
+    await this.uiBeanHelper.archiveBeanWithRatingQuestion(bean);
+    gone();
   }
 }

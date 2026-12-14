@@ -2,6 +2,7 @@ import {
   beansRoastedFrom,
   brewsDeletedWith,
   deleteBeanQuestion,
+  deleteBeanSheet,
   deleteQuestion,
   StoredEntry,
   uuidsWhere,
@@ -95,5 +96,31 @@ describe('delete rules', () => {
       { key: 'DELETE_BEAN_QUESTION_FEW', params: { count: 2 } },
       { key: 'DELETE_BEAN_KEEPS_BREWS_FEW', params: { count: 2 } },
     ]);
+  });
+  describe('the delete sheet of a bean', () => {
+    it('counts the brews that go along, without a sentence about others', () => {
+      expect(deleteBeanSheet({ deleted: 3, kept: 0 }, 'en')).toEqual({
+        brews: 3,
+        titlePlural: 'BEAN_DELETE_SHEET_TITLE',
+        textPlural: 'BEAN_DELETE_SHEET_TEXT',
+        deletePlural: 'BEAN_DELETE_SHEET_DELETE',
+      });
+    });
+
+    it('names the brews that keep their other beans in the plural form of the language', () => {
+      expect(deleteBeanSheet({ deleted: 1, kept: 2 }, 'ru').kept).toEqual({
+        key: 'DELETE_BEAN_KEEPS_BREWS_FEW',
+        params: { count: 2 },
+      });
+    });
+
+    it('counts the brews that stay when none goes along', () => {
+      expect(deleteBeanSheet({ deleted: 0, kept: 2 }, 'en')).toEqual({
+        brews: 2,
+        titlePlural: 'BEAN_DELETE_SHEET_TITLE',
+        textPlural: 'BEAN_DELETE_SHEET_TEXT_KEPT',
+        deletePlural: 'BEAN_DELETE_SHEET_DELETE_KEPT',
+      });
+    });
   });
 });
