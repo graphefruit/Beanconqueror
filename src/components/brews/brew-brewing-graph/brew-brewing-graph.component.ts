@@ -1106,13 +1106,28 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
             switch (event.command) {
               case SCALE_TIMER_COMMAND.START:
                 if (this.brewComponent?.timer?.isTimerRunning() === false) {
-                  this.brewComponent.timer.startTimer();
+                  // A scale can start the timer on its own (e.g. the BOOKOO ULTRA
+                  // in automatic mode as soon as flow is detected). Start the brew
+                  // like a manually pressed start, so the graph attaches its
+                  // subscriptions, else we would only run the timer without data.
+                  this.ngZone.run(() => {
+                    void this.brewComponent.timerStartPressed(
+                      'AUTO_START_SCALE',
+                    );
+                  });
                   this.checkChanges();
                 }
                 break;
               case SCALE_TIMER_COMMAND.STOP:
-                this.brewComponent.timer.pauseTimer();
-                this.checkChanges();
+                if (this.brewComponent?.timer?.isTimerRunning() === true) {
+                  // Only pause a running brew. A stopped scale (e.g. BOOKOO ULTRA
+                  // automatic mode when the carafe is removed) reports STOP, and
+                  // the pause itself sends a stop command back to the scale.
+                  this.ngZone.run(() => {
+                    this.brewComponent.timer.pauseTimer();
+                  });
+                  this.checkChanges();
+                }
                 break;
               case SCALE_TIMER_COMMAND.RESET:
                 // HACK: We don't handle the rejection case for this promise
@@ -2287,7 +2302,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
     if (
       _event !== 'AUTO_LISTEN_SCALE' &&
       _event !== 'AUTO_START_PRESSURE' &&
-      _event !== 'AUTO_START_TEMPERATURE'
+      _event !== 'AUTO_START_TEMPERATURE' &&
+      _event !== 'AUTO_START_SCALE'
     ) {
       const scale: BluetoothScale = this.bleManager.getScale();
       if (scale) {
@@ -2450,9 +2466,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         }
       }
 
-      if (scale) {
+      if (scale && _event !== 'AUTO_START_SCALE') {
         /** We don't need any delay here anymore, because all taring action was already done before, so just trigger the start
          * This will also reduce the issue that the DiFluid reports the Start and we don't attach anymore to changes.
+         * Don't echo START back when the scale started on its own (Bookoo auto
+         * mode ignores START in auto mode and it can interfere).
          * **/
         scale.setTimer(SCALE_TIMER_COMMAND.START);
       }
