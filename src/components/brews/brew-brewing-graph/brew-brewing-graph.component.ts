@@ -2466,9 +2466,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy {
         }
       }
 
-      if (scale) {
+      if (scale && _event !== 'AUTO_START_SCALE') {
         /** We don't need any delay here anymore, because all taring action was already done before, so just trigger the start
          * This will also reduce the issue that the DiFluid reports the Start and we don't attach anymore to changes.
+         * Don't echo START back when the scale started on its own (Bookoo auto
+         * mode ignores START in auto mode and it can interfere).
          * **/
         scale.setTimer(SCALE_TIMER_COMMAND.START);
       }

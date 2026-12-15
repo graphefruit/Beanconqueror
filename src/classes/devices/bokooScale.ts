@@ -136,6 +136,8 @@ export class BookooScale extends BluetoothScale {
 
   private logger: Logger;
   private lastAutoModeState: BOOKOO_AUTO_MODE_STATE = undefined;
+  private lastWeightTimerMilliseconds: number = 0;
+  private weightTimerRunning: boolean = false;
 
   constructor(data: PeripheralData, type: ScaleType) {
     super(data, type);
@@ -156,6 +158,8 @@ export class BookooScale extends BluetoothScale {
     // Start fresh: a reconnected scale may still be running in automatic mode
     // and would otherwise be swallowed by the state deduplication.
     this.lastAutoModeState = undefined;
+    this.lastWeightTimerMilliseconds = 0;
+    this.weightTimerRunning = false;
     await this.attachNotification();
   }
 
@@ -249,6 +253,9 @@ export class BookooScale extends BluetoothScale {
     if (weightPacket) {
       this.batteryLevel = weightPacket.batteryLevel;
       this.setWeight(weightPacket.weight);
+      // Some Bookoo Ultra modes/firmwares expose the running timer only in 0x0B
+      // weight packets and never emit 0x0D auto-mode events.
+      this.handleWeightTimerFallback(weightPacket.timerMilliseconds);
       return;
     }
 
@@ -263,6 +270,10 @@ export class BookooScale extends BluetoothScale {
   private handleAutoModeEvent(_packet: BookooAutoModePacket) {
     const stateChanged = this.lastAutoModeState !== _packet.state;
     this.lastAutoModeState = _packet.state;
+    if (stateChanged === false) {
+      return;
+    }
+
     this.logger.log(
       'Automatic mode event, state',
       _packet.state,
@@ -274,14 +285,53 @@ export class BookooScale extends BluetoothScale {
       _packet.result,
     );
 
-    // The scale repeats the event packet, we only react on state changes.
-    if (stateChanged === false) {
-      return;
-    }
-
     const timerCommand = getBookooTimerCommandForAutoModeState(_packet.state);
     if (timerCommand) {
       this.timerEvent.emit({ command: timerCommand, data: _packet });
+    }
+  }
+
+  /**
+   * Fallback for modes/firmwares that do not emit 0x0D auto-mode events but do
+   * expose the scale timer in 0x0B weight packets (observed on Bookoo Ultra).
+   * We infer START on 0 -> running and STOP on running -> 0.
+   */
+  private handleWeightTimerFallback(_timerMilliseconds: number) {
+    // If we have seen real 0x0D auto-mode events, prefer them.
+    if (this.lastAutoModeState !== undefined) {
+      this.lastWeightTimerMilliseconds = _timerMilliseconds;
+      this.weightTimerRunning = _timerMilliseconds > 0;
+      return;
+    }
+
+    const previous = this.lastWeightTimerMilliseconds;
+    this.lastWeightTimerMilliseconds = _timerMilliseconds;
+
+    if (
+      this.weightTimerRunning === false &&
+      previous === 0 &&
+      _timerMilliseconds > 0
+    ) {
+      this.weightTimerRunning = true;
+      this.logger.log('Inferred timer START from 0x0B', _timerMilliseconds);
+      this.timerEvent.emit({
+        command: SCALE_TIMER_COMMAND.START,
+        data: { timerMilliseconds: _timerMilliseconds },
+      });
+      return;
+    }
+
+    if (
+      this.weightTimerRunning === true &&
+      _timerMilliseconds === 0 &&
+      previous > 0
+    ) {
+      this.weightTimerRunning = false;
+      this.logger.log('Inferred timer STOP from 0x0B');
+      this.timerEvent.emit({
+        command: SCALE_TIMER_COMMAND.STOP,
+        data: { timerMilliseconds: _timerMilliseconds },
+      });
     }
   }
 

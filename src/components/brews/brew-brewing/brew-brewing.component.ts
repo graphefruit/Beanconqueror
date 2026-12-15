@@ -773,6 +773,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public async timerStartPressed(_event) {
     if (this.data.brew_time > 0) {
+      if (_event === 'AUTO_START_SCALE') {
+        // A scale auto-start should not pop the "timer not reset" dialog. If the
+        // timer is idle, reset the leftover time so the new brew can start.
+        if (this.timer?.isTimerRunning() === false) {
+          this.timer.reset();
+        } else {
+          return;
+        }
+      }
       if (
         this.brewBrewingGraphEl.smartScaleConnected() ||
         this.brewBrewingGraphEl.pressureDeviceConnected() ||
