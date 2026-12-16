@@ -2,6 +2,7 @@ import { CardValue } from '../../../components/ui/card-values/card-values.compon
 import { AppText } from '../../../interfaces/i18n/appText';
 import {
   BeanRemaining,
+  ORIGIN_KEYS,
   RemainingLevel,
 } from '../../../stores/beans/bean-card-rules';
 import { BeanCardKey } from '../../../stores/beans/bean-field-rows-rules';
@@ -14,6 +15,7 @@ import {
   noteCells,
   restText,
 } from '../../../stores/core/value-text';
+import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 
 /** The line of the rest of a bag below the head of a bean card. */
 export interface BeanRestLine {
@@ -71,9 +73,10 @@ export function beanRestLine(input: BeanRestInput): BeanRestLine {
       strong: count,
       quiet: amountText(grams, 'g', language, 1),
       dot: grams > 0,
-      spoken: [count, grams > 0 ? gramsSaid(grams, language, t) : '']
-        .filter((part) => !!part)
-        .join(', '),
+      spoken: spokenName([
+        count,
+        grams > 0 ? gramsSaid(grams, language, t) : undefined,
+      ]),
     };
   }
   const rest = restText(remaining.grams, input.weight, language, t);
@@ -97,9 +100,7 @@ export function beanRestLine(input: BeanRestInput): BeanRestLine {
       strong: rest.shown,
       quiet: bag,
       dot: !!bag,
-      spoken: [`${label} ${rest.spoken}`, bagSaid]
-        .filter((part) => !!part)
-        .join(', '),
+      spoken: spokenName([`${label} ${rest.spoken}`, bagSaid]),
     };
   }
   // The rest in bold where the translation starts with it.
@@ -129,6 +130,8 @@ export interface BeanCardViewInput {
   };
   /** The value of a key; its texts are empty where the bean has none. */
   readonly value: (key: BeanCardKey) => BeanCardCell;
+  /** "Herkunft": the values of an origin of `keys` as one cell. */
+  readonly origin: (keys: readonly BeanCardKey[]) => BeanCardCell;
   /** Roast date, brews and last use, which an open card adds. */
   readonly facts: readonly BeanCardCell[];
   /** The note, where the card shows it; '' for none. */
@@ -155,6 +158,26 @@ export interface BeanCardView {
 const IN_LINE: readonly BeanCardKey[] = ['roaster', 'roast', 'country'];
 
 /**
+ * The cells of `keys`: the values of an origin as one cell "Herkunft" at the
+ * place of the first, where open or detailed show them (`!marked`); compact
+ * and standard keep each at its place.
+ */
+function withOrigin(
+  keys: readonly BeanCardKey[],
+  input: BeanCardViewInput,
+  marked: boolean,
+): BeanCardCell[] {
+  const origin = marked ? [] : keys.filter((key) => ORIGIN_KEYS.includes(key));
+  return keys.flatMap((key): BeanCardCell[] => {
+    if (!origin.includes(key)) {
+      return [input.value(key)];
+    }
+    const joined = input.origin(origin);
+    return key === origin[0] && joined.shown !== '' ? [joined] : [];
+  });
+}
+
+/**
  * The card of a bean in `level`: name, the facts of the bean with roaster,
  * roast type and country below it (in detailed the roast type has a cell),
  * the rating in the head and the rest of the bag below it. Compact shows the
@@ -172,7 +195,7 @@ export function beanCardView(input: BeanCardViewInput): BeanCardView {
   const inLine = new Set(
     keys.short.filter(
       (key) =>
-        IN_LINE.includes(key) && (key !== 'roast' || level !== 'detailed'),
+        IN_LINE.includes(key) && (level !== 'detailed' || key === 'roaster'),
     ),
   );
   const ageInLine = level === 'compact' && keys.short.includes('roastingDate');
@@ -185,16 +208,17 @@ export function beanCardView(input: BeanCardViewInput): BeanCardView {
     inLine.has(key) ||
     key === 'weight' ||
     (ageInLine && key === 'roastingDate');
-  const cells = keys.short
-    .filter((key) => !placed(key) && (marked || filled(key)))
-    .map((key) => {
-      const one = input.value(key);
-      return marked ? heldEmpty(one, t('VALUE_NOT_RECORDED')) : one;
-    });
+  const cells = withOrigin(
+    keys.short.filter((key) => !placed(key) && (marked || filled(key))),
+    input,
+    marked,
+  ).map((one) => (marked ? heldEmpty(one, t('VALUE_NOT_RECORDED')) : one));
   const notes = noteCells(input.note, t('NOTES'), level === 'detailed');
-  const further = keys.more
-    .filter((key) => key !== 'rating' && filled(key))
-    .map((key) => input.value(key));
+  const further = withOrigin(
+    keys.more.filter((key) => key !== 'rating' && filled(key)),
+    input,
+    false,
+  );
   const opened = [
     ...further.filter((cell) => !cell.wide),
     ...input.facts.filter(

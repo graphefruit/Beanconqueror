@@ -52,7 +52,9 @@ export function beanRemaining(
   if (!(weight > 0) || !Number.isFinite(weight)) {
     return { level: undefined, grams: 0, low: false };
   }
-  const grams = Math.max(0, weight - usage.grams);
+  // To a tenth of a gram, as it is shown: a sum of doses in floating point
+  // leaves a trace of a gram in a bag that is empty.
+  const grams = Math.max(0, Math.round((weight - usage.grams) * 10) / 10);
   const share = grams / weight;
   let level: RemainingLevel;
   if (grams === 0) {
@@ -75,11 +77,14 @@ export function portionsRest<T extends { readonly weight: number }>(
 ): { count: number; grams: number } {
   return {
     count: portions.length,
-    grams: portions.reduce(
-      (sum, portion) =>
-        sum + beanRemaining(portion, { grams: used(portion) }).grams,
-      0,
-    ),
+    grams:
+      Math.round(
+        portions.reduce(
+          (sum, portion) =>
+            sum + beanRemaining(portion, { grams: used(portion) }).grams,
+          0,
+        ) * 10,
+      ) / 10,
   };
 }
 
@@ -163,6 +168,70 @@ export function beanSubline(
       ...(countries ? [{ text: countries }] : []),
     ],
   };
+}
+
+/** The values of an origin that "Herkunft" joins into one cell. */
+export const ORIGIN_KEYS: readonly BeanCardKey[] = [
+  'country',
+  'region',
+  'variety',
+  'processing',
+];
+
+/**
+ * The origin of a bean as one text, of the values `keys` names as far as
+ * recorded: "Kenia · Kiambu · SL28 · Gewaschen"; a blend by its sorts with
+ * their shares, "60 % Brasilien, 40 % Indien". Empty without a value.
+ */
+export function beanOrigin(
+  bean: { readonly bean_information?: readonly Partial<IBeanInformation>[] },
+  keys: readonly BeanCardKey[],
+): string {
+  const origins = (bean.bean_information ?? []).filter(
+    (one) => !!one && String(one.country ?? '').trim() !== '',
+  );
+  if (origins.length > 1 && keys.includes('country')) {
+    return origins
+      .map((one) => {
+        const share = Number(one.percentage);
+        const country = String(one.country).trim();
+        return share > 0 ? `${share} % ${country}` : country;
+      })
+      .join(', ');
+  }
+  return ORIGIN_KEYS.filter((key) => keys.includes(key))
+    .map((key) => originValues(bean, key as Origin))
+    .filter((text) => text !== '')
+    .join(' · ');
+}
+
+/** A part of the line below the name; one that yields goes first where it is tight. */
+export type LinePart = Part & { readonly yields?: boolean };
+
+/**
+ * The line below the name in the order shown: the facts, then the others,
+ * of which only a roaster yields, and only with something after it. Compact
+ * (`compact`) names a frozen bag only frozen and since when (`since`),
+ * other beans with their `age` after the facts.
+ */
+export function beanLine(
+  bean: SublineFields,
+  inLine: ReadonlySet<BeanCardKey>,
+  compact?: { readonly age?: string; readonly since?: string },
+): LinePart[] {
+  const { facts, others } = beanSubline(bean, inLine, true);
+  const roaster =
+    inLine.has('roaster') && !isFrozen(bean) && roasterPart(bean) !== undefined;
+  const rest = others.map((part, index): LinePart =>
+    roaster && index === 0 && others.length > 1
+      ? { ...part, yields: true }
+      : part,
+  );
+  if (compact?.since && isFrozen(bean)) {
+    return [facts[0], { text: compact.since }, ...rest];
+  }
+  const age = compact?.age ? [{ text: compact.age }] : [];
+  return [...facts, ...age, ...rest];
 }
 
 /** A value of the card: a key to translate, a stored text, a date or a cost. */

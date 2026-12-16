@@ -304,6 +304,17 @@ export async function beanAction(
   await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
+/** Picks a way to share a bean card from the choice "Share …" of its sheet. */
+export async function beanShareAction(
+  page: Page,
+  name: string,
+  way: 'Share as URL' | 'Share as image' | 'Copy frozen id',
+): Promise<void> {
+  await beanAction(page, name, 'Share …');
+  await expect(page.getByRole('dialog', { name: 'Share' })).toBeVisible();
+  await page.getByRole('menuitem', { name: way, exact: true }).click();
+}
+
 /**
  * Holds a finger on a card for longer than a long press of the platform. The time passes on the
  * browser clock, which the bean tests install.

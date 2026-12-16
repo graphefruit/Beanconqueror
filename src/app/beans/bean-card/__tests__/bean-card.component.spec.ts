@@ -188,7 +188,10 @@ describe('BeanCardComponent', () => {
     expect(tapped).toBe(1);
 
     await show(stored(), { withActions: false });
-    expect(element().querySelector('.heart')).toBeNull();
+    expect(element().querySelector('button.heart')).toBeNull();
+    expect(
+      element().querySelector('ion-icon.heart')?.getAttribute('aria-hidden'),
+    ).toBe('true');
   });
 
   it('marks a nearly empty bag red, calls an empty one empty and one without a weight not recorded', async () => {
@@ -255,6 +258,26 @@ describe('BeanCardComponent', () => {
     );
   });
 
+  it('lets only a roaster yield where the line is tight, never the roast type of a bean without one', async () => {
+    const yields = () =>
+      [...element().querySelectorAll('.sub .part.yields')].map(
+        (part) => part.textContent,
+      );
+    await show(stored());
+    expect(yields()).toEqual(['The Barn']);
+
+    settings.update((each) => ({
+      ...each,
+      bean_visible_list_view_parameters: {
+        ...each.bean_visible_list_view_parameters,
+        country: true,
+      },
+    }));
+    await show(stored({ roaster: '' }));
+    expect(sub()).toBe('City roast · Kenia');
+    expect(yields()).toEqual([]);
+  });
+
   it('follows the age on to the next day of the clock', async () => {
     await show(stored());
     now.set(NOW + DAY);
@@ -262,6 +285,17 @@ describe('BeanCardComponent', () => {
     await fixture.whenStable();
 
     expect(cells()[0]).toBe('Bohnenalter: 20 Tage');
+  });
+
+  it('names the last use as of the day of the clock', async () => {
+    now.set(NOW + DAY);
+    await show(stored(), { level: 'compact', expanded: true });
+
+    const last = cells('.extra').find((cell) =>
+      cell.startsWith(`${de.LAST_USE}:`),
+    );
+    expect(last).toBeDefined();
+    expect(last).not.toBe(`${de.LAST_USE}: ${de.PREPARATION_LIST_YESTERDAY}`);
   });
 
   describe('compact', () => {
@@ -337,6 +371,20 @@ describe('BeanCardComponent', () => {
     expect(
       element().querySelector('.values .bq-card-value.clamp'),
     ).not.toBeNull();
+  });
+
+  it('names the origin as one cell "Herkunft" in detailed, the country out of the line below the name', async () => {
+    settings.update((each) => ({
+      ...each,
+      bean_visible_list_view_parameters: {
+        ...each.bean_visible_list_view_parameters,
+        country: true,
+      },
+    }));
+    await show(stored(), { level: 'detailed' });
+
+    expect(sub()).toBe('The Barn');
+    expect(cells()).toContain(`${de.BEAN_CARD_ORIGIN}: Kenia`);
   });
 
   describe('a frozen bag', () => {

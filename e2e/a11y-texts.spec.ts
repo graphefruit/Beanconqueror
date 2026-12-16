@@ -179,7 +179,7 @@ for (const language of ['en', 'de'] as const) {
       // The heart of the first card (V5 T1).
       await visible(
         page.getByRole('button', {
-          name: startsWith(t('BREW_CARD_FAVOURITE', { name: '' })),
+          name: startsWith(t('CARD_FAVOURITE', { name: '' })),
         }),
       )
         .first()

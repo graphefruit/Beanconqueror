@@ -7,6 +7,10 @@ import {
   output,
 } from '@angular/core';
 
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { heart } from 'ionicons/icons';
+
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
@@ -34,8 +38,9 @@ import {
   beanCardValue,
   BeanCardValue,
   beanLevelKeys,
+  beanLine,
+  beanOrigin,
   beanRemaining,
-  beanSubline,
   Part,
   portionLines,
   portionsRest,
@@ -105,6 +110,7 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
     '[class.lifted]': 'menuOpen()',
   },
   imports: [
+    IonIcon,
     TranslatePipe,
     BeanRestComponent,
     CardHeartComponent,
@@ -141,9 +147,12 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
         <app-card-heart
           bqMarks
           [on]="!!bean().favourite"
-          [label]="'BREW_CARD_FAVOURITE' | translate: { name: bean().name }"
+          [label]="'CARD_FAVOURITE' | translate: { name: bean().name }"
           (toggled)="favourite.emit()"
         />
+      } @else if (bean().favourite) {
+        <!-- Only to look at: a favourite shows its heart, which takes no tap. -->
+        <ion-icon bqMarks class="heart" name="heart" aria-hidden="true" />
       }
       @if (rest(); as rest) {
         <app-bean-rest bqBelow [rest]="rest" />
@@ -290,6 +299,7 @@ export class BeanCardComponent {
       keys: this.keys(),
       value: (key) => this.cell(bean, key),
       facts: this.facts(),
+      origin: (keys) => this.originCell(bean, keys),
       note: this.noteOn() ? String(bean.note ?? '').trim() : '',
       t: this.t,
     });
@@ -311,45 +321,31 @@ export class BeanCardComponent {
     });
   });
 
-  /** The parts of the line below the name, each with a short form. */
+  /** The line below the name, as shown and said (`beanLine`). */
   private readonly lineParts = computed(() => {
-    const bean = this.bean();
     const view = this.view();
-    const line = beanSubline(bean, view.inLine, true);
-    const facts = line.facts.map((part) => this.linePart(part));
-    const others = line.others.map((part) => this.linePart(part));
-    const roaster = view.inLine.has('roaster') && !isFrozen(bean);
-    if (this.level() !== 'compact') {
-      return { facts, others, roaster };
-    }
-    // Compact: the facts, then since when a bag is frozen, or the age.
-    const since = isFrozen(bean) ? this.frozenSince() : '';
-    if (since) {
-      return { facts: [facts[0], { text: since }], others, roaster: false };
-    }
-    return {
-      facts: view.ageInLine ? [...facts, { text: this.ageInLine() }] : facts,
-      others,
-      roaster,
-    };
+    const compact = this.level() === 'compact';
+    return beanLine(
+      this.bean(),
+      view.inLine,
+      compact
+        ? {
+            age: view.ageInLine ? this.ageInLine() : undefined,
+            since: this.frozenSince(),
+          }
+        : undefined,
+    ).map((part) => ({ ...this.linePart(part), yields: part.yields }));
   });
 
   /** Facts first, then the others; the roaster yields where it is tight. */
-  protected readonly subtitle = computed((): SublineGroup[] => {
-    const { facts, others, roaster } = this.lineParts();
-    return [
-      ...facts.map((part) => ({
-        pieces: [part.text],
-        unit: '',
-        short: part.short,
-      })),
-      ...others.map((part, index) => ({
-        pieces: [part.text],
-        unit: '',
-        yields: roaster && index === 0 && others.length > 1,
-      })),
-    ];
-  });
+  protected readonly subtitle = computed((): SublineGroup[] =>
+    this.lineParts().map((part) => ({
+      pieces: [part.text],
+      unit: '',
+      short: part.short,
+      yields: part.yields,
+    })),
+  );
 
   /** "Archive" beside the name of an archived bean, found by the search. */
   protected readonly side = computed(() =>
@@ -458,14 +454,28 @@ export class BeanCardComponent {
    * the bag and "Archived"; rating and values follow the button.
    */
   protected readonly said = computed(() => {
-    const { facts, others } = this.lineParts();
     const name = spokenName([
-      ...[...facts, ...others].map((part) => part.text),
+      ...this.lineParts().map((part) => part.text),
       this.rest()?.spoken,
       this.side(),
     ]);
     return name ? `, ${name}` : '';
   });
+
+  /** "Herkunft": the values of the origin of `keys` as one cell. */
+  private originCell(
+    bean: BeanEntry,
+    keys: readonly BeanCardKey[],
+  ): BeanCardCell {
+    const shown = beanOrigin(bean, keys);
+    return {
+      key: 'origin',
+      label: this.t('BEAN_CARD_ORIGIN'),
+      shown,
+      spoken: spokenName([shown]),
+      wide: true,
+    };
+  }
 
   /** A value of the card as a cell; its texts are empty without one. */
   private cell(bean: BeanEntry, key: BeanCardKey): BeanCardCell {
@@ -547,6 +557,17 @@ export class BeanCardComponent {
     at: number,
     formats: { date: string; withYear: string },
   ): string {
-    return preparationLastUsed(at, (key) => this.t(key), formats) ?? '';
+    return (
+      preparationLastUsed(
+        at,
+        (key) => this.t(key),
+        formats,
+        moment(this.now()),
+      ) ?? ''
+    );
+  }
+
+  public constructor() {
+    addIcons({ heart });
   }
 }

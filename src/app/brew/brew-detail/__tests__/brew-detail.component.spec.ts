@@ -607,7 +607,10 @@ describe('BrewDetailComponent', () => {
       await fixture.whenStable();
     }
 
-    expect(menu.pick.calls.allArgs()).toContain([component.data(), true]);
+    expect(menu.pick.calls.allArgs()).toContain([
+      component.data(),
+      { inDetail: true },
+    ]);
     expect(cut).toHaveBeenCalledTimes(1);
     expect(share).toHaveBeenCalledTimes(1);
     expect(pickExport).toHaveBeenCalledTimes(1);

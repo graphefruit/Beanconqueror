@@ -8,6 +8,7 @@ import { BREWS, createBrewListDataSet } from '../support/brew-list';
 import { waitForAnimations } from '../support/layout';
 import { openTab } from '../support/navigation';
 import { seedDatabase } from '../support/seed';
+import { checkActions } from './actions';
 import { conceptFile, measure, openFrameIn, type Targets } from './measure';
 
 /**
@@ -285,3 +286,61 @@ for (const view of ['K', 'S', 'A', 'S-open'] as const) {
     });
   });
 }
+
+/** The width of the frame for the screen of a project. */
+function frameWidth(project: string): string {
+  return project.startsWith('tablet')
+    ? '1024'
+    : project.startsWith('320')
+      ? '320'
+      : '390';
+}
+
+test('brew actions against the concept', async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const project = testInfo.project.name;
+  test.skip(project.includes('webkit'), 'measured in Chromium');
+  await startApp(page, 'S-open');
+  await waitForAnimations(page);
+  await checkActions(
+    page,
+    testInfo,
+    'brews',
+    page.locator('app-brew-card').first(),
+    frameWidth(project),
+    project.includes('text200') ? '2' : '1',
+  );
+});
+
+test.describe('actions at 130 %', () => {
+  test.use({ textSize: '130%' });
+
+  test('brew actions at 130 % on 320, 390 and the Pixel', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    const project = testInfo.project.name;
+    test.skip(
+      !project.startsWith('390-chromium') &&
+        !project.startsWith('320-chromium-light') &&
+        !project.startsWith('320-chromium-dark'),
+      'phones of 320 and 390 and the Pixel',
+    );
+    const widths = project.startsWith('390') ? ['390', 'px'] : ['320'];
+    for (const width of widths) {
+      if (width === 'px') {
+        await page.setViewportSize({ width: 411, height: 823 });
+      }
+      await startApp(page, 'S-open');
+      await waitForAnimations(page);
+      await checkActions(
+        page,
+        testInfo,
+        'brews',
+        page.locator('app-brew-card').first(),
+        width,
+        '1.3',
+      );
+    }
+  });
+});

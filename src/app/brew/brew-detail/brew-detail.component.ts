@@ -833,7 +833,7 @@ export class BrewDetailComponent {
   /** The sheet of "…": what the card offers, and the graph. */
   protected async more(): Promise<void> {
     this.menuOpen.set(true);
-    const role = await this.menu.pick(this.data(), true);
+    const role = await this.menu.pick(this.data(), { inDetail: true });
     this.menuOpen.set(false);
     switch (role) {
       case undefined:

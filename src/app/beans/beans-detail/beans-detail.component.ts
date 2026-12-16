@@ -682,7 +682,7 @@ export class BeansDetailComponent {
   /** The sheet of "…", without details and editing. */
   protected async more(): Promise<void> {
     this.menuOpen.set(true);
-    const role = await this.menu.pick(this.shown(), true);
+    const role = await this.menu.pick(this.shown(), { inDetail: true });
     this.menuOpen.set(false);
     await this.menu.run(this.shown(), role, () => this.dismiss());
   }

@@ -21,3 +21,16 @@ export function storedFields(
   }
   return fields;
 }
+
+/**
+ * A stored number as a number. Older data and imports keep some numbers as
+ * text, also with a decimal comma ('250', '12,50'); a value that is missing,
+ * empty or no number is 0.
+ */
+export function storedNumber(value: unknown): number {
+  const number =
+    typeof value === 'string' && value.trim() !== ''
+      ? Number(value.trim().replace(',', '.'))
+      : value;
+  return typeof number === 'number' && Number.isFinite(number) ? number : 0;
+}

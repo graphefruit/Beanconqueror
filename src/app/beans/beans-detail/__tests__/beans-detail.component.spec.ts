@@ -270,6 +270,24 @@ describe('BeansDetailComponent', () => {
     expect(element.querySelector('app-card-rating')).toBeNull();
   });
 
+  it('calls a bag empty whose doses add up to it in floating point', async () => {
+    // 57 doses of 17.3 g and one of 13.9 g are 999.999999999999 g.
+    const grams = [...Array<number>(57).fill(17.3), 13.9].reduce(
+      (sum, dose) => sum + dose,
+      0,
+    );
+    usage.set(
+      new Map([['blend', { brews: 58, grams, lastBrewAt: undefined }]]),
+    );
+    const fixture = await open(blend());
+    const rest = readable(
+      (fixture.nativeElement as HTMLElement).querySelector('app-bean-rest'),
+    );
+
+    expect(rest).toContain('empty');
+    expect(rest).not.toContain(' of 1,000');
+  });
+
   it('shows each variety of a blend as a line with its share', async () => {
     const fixture = await open(blend());
 
@@ -445,7 +463,7 @@ describe('BeansDetailComponent', () => {
       jasmine.anything(),
       BEAN_ACTION.SHOW_BREWS,
     ]);
-    expect(menu.pick.calls.allArgs()).toContain([jasmine.anything(), true]);
+    expect(menu.pick.calls.allArgs()).toContain([jasmine.anything(), { inDetail: true }]);
     // Deleting or archiving closes the details.
     const [, role, gone] = menu.run.calls.mostRecent().args;
     expect(role).toBe(BEAN_ACTION.DELETE);

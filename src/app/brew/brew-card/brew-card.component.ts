@@ -117,7 +117,7 @@ const GRAPH_HEIGHT = 120;
       <app-card-heart
         bqMarks
         [on]="!!brew().favourite"
-        [label]="'BREW_CARD_FAVOURITE' | translate: { name: actionsName() }"
+        [label]="'CARD_FAVOURITE' | translate: { name: actionsName() }"
         (toggled)="favourite.emit()"
       />
       @if (view().line; as line) {

@@ -490,18 +490,33 @@ export class BeansPage {
 
   /** A button of an opened card, or an entry of its sheet. */
   public async act(bean: BeanEntry, role: string | undefined): Promise<void> {
-    const next = this.neighbour(bean.config.uuid);
-    await this.menu.run(bean, role as BeanRole | undefined, () =>
-      this.moveFocus(next),
-    );
+    const uuid = bean.config.uuid;
+    const next = this.neighbour(uuid);
+    let moved = false;
+    await this.menu.run(bean, role as BeanRole | undefined, () => {
+      moved = true;
+      this.moveFocus(next);
+    });
+    // A card that leaves the list by a filter, such as a favourite under
+    // "Only favourites" whose heart is tapped, takes the focus along.
+    if (!moved && !this.rows().rows.some(this.holds(uuid))) {
+      this.moveFocus(next);
+    }
   }
 
-  /** "…" of a card, a long press on it, or a portion of a bag: its sheet. */
-  public async more(bean: BeanEntry): Promise<void> {
+  /** Whether a row is the card of the bean `uuid`, also as a portion of a bag. */
+  private holds(uuid: string): (row: Row) => boolean {
+    return (row) =>
+      row.bean.config.uuid === uuid ||
+      row.portions.some((portion) => portion.config.uuid === uuid);
+  }
+
+  /** "…" of a card, a long press on it, or a `portion` of a bag: its sheet. */
+  public async more(bean: BeanEntry, portion = false): Promise<void> {
     this.menuFor.set(bean.config.uuid);
     let role: BeanRole | undefined;
     try {
-      role = await this.menu.pick(bean);
+      role = await this.menu.pick(bean, { portion });
     } finally {
       this.menuFor.set(null);
     }
@@ -668,11 +683,7 @@ export class BeansPage {
   /** The card after the one of `uuid`, or the one before; focus goes there next. */
   private neighbour(uuid: string): string | undefined {
     const rows = this.rows().rows;
-    const at = rows.findIndex(
-      (row) =>
-        row.bean.config.uuid === uuid ||
-        row.portions.some((portion) => portion.config.uuid === uuid),
-    );
+    const at = rows.findIndex(this.holds(uuid));
     return (rows[at + 1] ?? rows[at - 1])?.bean.config.uuid;
   }
 
@@ -943,8 +954,7 @@ export class BeansPage {
 
       if (
         role === 'cancel' ||
-        !data ||
-        !data.photoPaths ||
+        !data?.photoPaths ||
         data.photoPaths.length === 0
       ) {
         return;
@@ -1055,8 +1065,7 @@ export class BeansPage {
 
       if (
         role === 'cancel' ||
-        !data ||
-        !data.photoPaths ||
+        !data?.photoPaths ||
         data.photoPaths.length === 0
       ) {
         return;

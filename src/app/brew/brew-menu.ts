@@ -89,7 +89,7 @@ export class BrewMenu {
    */
   public async pick(
     brew: Brew,
-    inDetail = false,
+    { inDetail = false } = {},
   ): Promise<BREW_ACTION | undefined> {
     this.runner.trackMenu();
     const settings = this.settings();

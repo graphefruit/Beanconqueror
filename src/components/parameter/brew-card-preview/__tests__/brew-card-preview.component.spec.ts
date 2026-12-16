@@ -5,6 +5,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { BrewMenu } from '../../../../app/brew/brew-menu';
 import de from '../../../../assets/i18n/de.json';
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -57,6 +58,10 @@ describe('BrewCardPreviewComponent', () => {
   let entries: ReturnType<typeof signal<DeepReadonly<IPreparation>[]>>;
 
   beforeEach(() => {
+    // The text size of this page, not one a spec before left measured: at
+    // 200 % the pairs of the recipe become their parts.
+    document.documentElement.style.fontSize = '';
+    refreshTextScale(document);
     usage = signal(new Map());
     entries = signal([]);
     TestBed.configureTestingModule({

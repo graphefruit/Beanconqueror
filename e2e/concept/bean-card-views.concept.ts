@@ -8,6 +8,7 @@ import { searchBeans } from '../support/beans';
 import { waitForAnimations } from '../support/layout';
 import { openTab } from '../support/navigation';
 import { seedDatabase } from '../support/seed';
+import { checkActions } from './actions';
 import { conceptFile, measure, openFrameIn, type Targets } from './measure';
 
 /**
@@ -123,6 +124,55 @@ function dataSet(): object {
     new Date(`${date}T10:00:00+01:00`).toISOString();
   const beans: Stored[] = [];
   const brews: Stored[] = [];
+  const origin = (
+    country: string,
+    region = '',
+    variety = '',
+    processing = '',
+  ) => ({
+    ...(template['bean_information'] as object[])[0],
+    country,
+    region,
+    variety,
+    processing,
+  });
+  const ORIGINS: Record<string, object[]> = {
+    [FIRST]: [origin('Kenia', 'Kiambu', 'SL28, SL34', 'Gewaschen')],
+    'Daterra Sweet Collection': [
+      origin(
+        'Brasilien',
+        'Cerrado Mineiro',
+        'Mundo Novo, Catuaí',
+        'Pulped Natural',
+      ),
+    ],
+    'Guji Natural': [origin('Äthiopien', 'Guji', 'Heirloom', 'Natural')],
+    'Honduras Marcala': [
+      origin('Honduras', 'Marcala', 'Catuaí, Lempira', 'Gewaschen'),
+    ],
+    Hausmischung: [
+      {
+        ...origin('Brasilien', 'Cerrado', 'Catuaí', 'Natural'),
+        percentage: 60,
+      },
+      {
+        ...origin('Indien', 'Chikmagalur', 'Robusta', 'Gewaschen'),
+        percentage: 40,
+      },
+    ],
+    'Kolumbien Huila Geisha': [
+      origin('Kolumbien', 'Huila', 'Geisha', 'Gewaschen'),
+    ],
+    'Ruanda Huye Mountain': [
+      origin('Ruanda', 'Huye', 'Red Bourbon', 'Gewaschen'),
+    ],
+    'Kolumbien Decaf': [
+      origin('Kolumbien', 'Huila', 'Caturra', 'Zuckerrohr-Entkoffeinierung'),
+    ],
+    'Äthiopien Sidamo': [
+      origin('Äthiopien', 'Sidamo', 'Heirloom', 'Gewaschen'),
+    ],
+  };
   const add = (name: string, values: object, used = 0): Stored => {
     const index = beans.length + 1;
     const uuid = `bean-0000-4000-8000-${String(index).padStart(12, '0')}`;
@@ -152,6 +202,7 @@ function dataSet(): object {
         ...(template['bean_roast_information'] as object),
         bean_uuid: '',
       },
+      bean_information: ORIGINS[name] ?? [origin('')],
       ...values,
       config: {
         ...(template['config'] as object),
@@ -306,9 +357,15 @@ function dataSet(): object {
           ...DELIVERED,
           country: false,
         },
+        // The form records the origin, so detailed shows it.
         bean_manage_parameters: {
           ...(data.SETTINGS[0]['bean_manage_parameters'] as object),
           ...DELIVERED,
+          bean_information: true,
+          country: true,
+          region: true,
+          variety: true,
+          processing: true,
         },
         bean_sort: undefined,
       },
@@ -505,3 +562,61 @@ for (const view of ['K', 'S', 'A', 'K-open', 'S-open'] as const) {
     });
   });
 }
+
+/** The width of the frame for the screen of a project. */
+function frameWidth(project: string): string {
+  return project.startsWith('tablet')
+    ? '1024'
+    : project.startsWith('320')
+      ? '320'
+      : '390';
+}
+
+test('bean actions against the concept', async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const project = testInfo.project.name;
+  test.skip(project.includes('webkit'), 'measured in Chromium');
+  await startApp(page, 'S-open');
+  await waitForAnimations(page);
+  await checkActions(
+    page,
+    testInfo,
+    'beans',
+    page.locator(`app-bean-card[data-bean="${FIRST_UUID}"]`).first(),
+    frameWidth(project),
+    project.includes('text200') ? '2' : '1',
+  );
+});
+
+test.describe('actions at 130 %', () => {
+  test.use({ textSize: '130%' });
+
+  test('bean actions at 130 % on 320, 390 and the Pixel', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(300_000);
+    const project = testInfo.project.name;
+    test.skip(
+      !project.startsWith('390-chromium') &&
+        !project.startsWith('320-chromium-light') &&
+        !project.startsWith('320-chromium-dark'),
+      'phones of 320 and 390 and the Pixel',
+    );
+    const widths = project.startsWith('390') ? ['390', 'px'] : ['320'];
+    for (const width of widths) {
+      if (width === 'px') {
+        await page.setViewportSize({ width: 411, height: 823 });
+      }
+      await startApp(page, 'S-open');
+      await waitForAnimations(page);
+      await checkActions(
+        page,
+        testInfo,
+        'beans',
+        page.locator(`app-bean-card[data-bean="${FIRST_UUID}"]`).first(),
+        width,
+        '1.3',
+      );
+    }
+  });
+});

@@ -15,7 +15,7 @@ import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorag
 import { roastShownAs } from '../../stores/beans/bean-rules';
 import { Config } from '../objectConfig/objectConfig';
 import { RoastingMachine } from '../roasting-machine/roasting-machine';
-import { storedFields } from '../storedFields';
+import { storedFields, storedNumber } from '../storedFields';
 import { BeanRoastInformation } from './beanRoastInformation';
 
 /** An origin with all fields empty. */
@@ -196,6 +196,10 @@ export class Bean implements IBean {
     // Shared beans imported before that import was fixed are stored with
     // fields set to undefined; else every list filter hides them.
     Object.assign(this, storedFields(this, beanObj));
+    // 8.x backups keep weight and cost as text; the card and the rest of the
+    // bag count with numbers.
+    this.weight = storedNumber(this.weight);
+    this.cost = storedNumber(this.cost);
     // Origins of old backups hold the same null and number forms. Fields an
     // origin lacks stay missing, so that saving writes back what was stored.
     if (Array.isArray(beanObj.bean_information)) {

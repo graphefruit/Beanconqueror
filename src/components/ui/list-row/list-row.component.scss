@@ -192,26 +192,40 @@
 // A line that fits itself (a bean): two lines at most, each part on one
 // line, cut with "…" only when it alone is wider than the line. Where that
 // is too little, a part takes its short form, then a part that yields is
-// left out (measured, see `fitLine`).
-:host(.fit-sub) .sub {
-  max-height: calc(2 * var(--bq-type-caption) * var(--bq-leading-caption));
-}
-
-:host(.fit-sub) .part {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  vertical-align: top;
-}
-
-.shorter,
-.sub.short .long,
-.sub.yield .yields {
+// left out (`sublineFit`). What is left out stays measurable, hidden and
+// out of the flow, so each form is worked out from one reading.
+.shorter {
   display: none;
 }
 
-.sub.short .shorter {
-  display: inline;
+:host(.fit-sub) {
+  .sub {
+    position: relative;
+    max-height: calc(2 * var(--bq-type-caption) * var(--bq-leading-caption));
+  }
+
+  .part {
+    position: relative;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    vertical-align: top;
+  }
+
+  .shorter,
+  .sub.short .long,
+  .sub.yield .yields {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: inline;
+    visibility: hidden;
+  }
+
+  .sub.short .shorter {
+    position: static;
+    visibility: visible;
+  }
 }
 
 // On a brew card a part wider than its line (a long name of a method)

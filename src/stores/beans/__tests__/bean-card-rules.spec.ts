@@ -7,6 +7,8 @@ import {
   beanCardValue,
   beanLevelKeys,
   beanLevelLabels,
+  beanLine,
+  beanOrigin,
   beanRemaining,
   beanSubline,
   DECAF_SHORT_KEY,
@@ -79,6 +81,24 @@ describe('bean-card-rules', () => {
         low: false,
       });
       expect(beanRemaining({ weight: 250 }, { grams: 260 }).grams).toBe(0);
+    });
+
+    it('calls a bag empty whose doses add up to it in floating point', () => {
+      // 13 doses of 18.2 g and one of 13.4 g are 249.99999999999994 g.
+      const doses = [...Array<number>(13).fill(18.2), 13.4];
+      const grams = doses.reduce((sum, dose) => sum + dose, 0);
+      expect(beanRemaining({ weight: 250 }, { grams })).toEqual({
+        level: 0,
+        grams: 0,
+        low: true,
+      });
+      // The rest of a bag is said to a tenth of a gram.
+      expect(beanRemaining({ weight: 250 }, { grams: 36.44 }).grams).toBe(
+        213.6,
+      );
+      expect(
+        portionsRest([{ weight: 60 }, { weight: 60 }], () => grams / 10).grams,
+      ).toBe(70);
     });
 
     it('knows nothing of a bean without a weight', () => {
@@ -221,6 +241,131 @@ describe('bean-card-rules', () => {
       expect(beanSubline(bean(), new Set(['roaster']), true).others).toEqual([
         { text: 'The Barn' },
       ]);
+    });
+  });
+
+  describe('beanLine', () => {
+    const ALL = new Set<BeanCardKey>(['roaster', 'country', 'roast']);
+    const bean = (changes: Record<string, unknown> = {}) => ({
+      roaster: 'The Barn',
+      bean_information: [{ country: 'Kenia' }],
+      bean_roast_information: { bean_uuid: '' },
+      frozenDate: '',
+      unfrozenDate: '',
+      frozenId: '',
+      decaffeinated: false,
+      roast: 'CITY_ROAST' as Bean['roast'],
+      roast_custom: '',
+      ...changes,
+    });
+
+    it('lets the roaster yield, only with something after it', () => {
+      expect(beanLine(bean(), ALL)).toEqual([
+        { text: 'The Barn', yields: true },
+        { text: 'City roast' },
+        { text: 'Kenia' },
+      ]);
+      expect(beanLine(bean(), new Set(['roaster']))).toEqual([
+        { text: 'The Barn' },
+      ]);
+    });
+
+    it('lets nothing yield for a bean without a roaster', () => {
+      expect(beanLine(bean({ roaster: '' }), ALL)).toEqual([
+        { text: 'City roast' },
+        { text: 'Kenia' },
+      ]);
+    });
+
+    it('puts the age after the facts in compact', () => {
+      expect(
+        beanLine(bean({ decaffeinated: true }), new Set(), {
+          age: '26 Tage alt',
+        }),
+      ).toEqual([
+        { key: 'BEAN_DATA_DECAFFEINATED', short: DECAF_SHORT_KEY },
+        { text: '26 Tage alt' },
+      ]);
+    });
+
+    it('names a frozen bag in compact frozen and since when, without its id or age', () => {
+      const frozen = bean({
+        frozenDate: '2026-10-09T10:00:00.000Z',
+        frozenId: 'KO1',
+      });
+      expect(
+        beanLine(frozen, new Set(), {
+          age: '7 Tage alt',
+          since: 'seit 9. Okt.',
+        }),
+      ).toEqual([{ key: 'FROZEN_BEANS' }, { text: 'seit 9. Okt.' }]);
+      // Without a day of freezing, as the other beans.
+      expect(beanLine(frozen, new Set(), { age: '7 Tage alt' })).toEqual([
+        { key: 'FROZEN_BEANS' },
+        { text: 'KO1' },
+        { text: '7 Tage alt' },
+      ]);
+    });
+  });
+
+  describe('beanOrigin', () => {
+    const ORIGIN: readonly BeanCardKey[] = [
+      'country',
+      'region',
+      'variety',
+      'processing',
+    ];
+
+    it('names country, region, variety and processing of one origin in one line, as far as recorded', () => {
+      const bean = {
+        bean_information: [
+          origin({
+            country: 'Kenia',
+            region: 'Kiambu',
+            variety: 'SL28, SL34',
+            processing: 'Gewaschen',
+          }),
+        ],
+      };
+      expect(beanOrigin(bean, ORIGIN)).toBe(
+        'Kenia · Kiambu · SL28, SL34 · Gewaschen',
+      );
+      expect(beanOrigin(bean, ['country', 'processing'])).toBe(
+        'Kenia · Gewaschen',
+      );
+      expect(
+        beanOrigin(
+          { bean_information: [origin({ country: 'Kenia' })] },
+          ORIGIN,
+        ),
+      ).toBe('Kenia');
+    });
+
+    it('names each sort of a blend with its share', () => {
+      const bean = {
+        bean_information: [
+          origin({ country: 'Brasilien', region: 'Cerrado', percentage: 60 }),
+          origin({ country: 'Indien', percentage: '40' as unknown as number }),
+        ],
+      };
+      expect(beanOrigin(bean, ORIGIN)).toBe('60 % Brasilien, 40 % Indien');
+      // Without shares, the countries.
+      expect(
+        beanOrigin(
+          {
+            bean_information: [
+              origin({ country: 'Brasilien' }),
+              origin({ country: 'Indien' }),
+            ],
+          },
+          ORIGIN,
+        ),
+      ).toBe('Brasilien, Indien');
+    });
+
+    it('is empty without a recorded value, also for stored beans without origins', () => {
+      expect(beanOrigin({ bean_information: [origin()] }, ORIGIN)).toBe('');
+      expect(beanOrigin({}, ORIGIN)).toBe('');
     });
   });
 

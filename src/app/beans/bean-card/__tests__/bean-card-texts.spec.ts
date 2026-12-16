@@ -169,6 +169,7 @@ describe('beanCardView', () => {
       value: (key) => cell(key, values),
       facts: FACTS,
       note: '',
+      origin: () => ({ key: 'origin', label: '', shown: '', spoken: '' }),
       t,
       ...changes,
     });
@@ -229,6 +230,58 @@ describe('beanCardView', () => {
       'roastDate',
       'brews',
     ]);
+  });
+
+  it('joins country, region, variety and processing as one cell "Herkunft" in detailed and when open', () => {
+    const values = {
+      ...VALUES,
+      country: 'Kenia',
+      region: 'Kiambu',
+      processing: 'Gewaschen',
+    };
+    const origin = (keys: readonly BeanCardKey[]): BeanCardCell => ({
+      key: 'origin',
+      label: 'Herkunft',
+      shown: keys.join(' · '),
+      spoken: keys.join(', '),
+      wide: true,
+    });
+    const detailed = view(
+      {
+        level: 'detailed',
+        origin,
+        keys: {
+          short: [
+            'roaster',
+            'country',
+            'weight',
+            'cost',
+            'region',
+            'processing',
+          ],
+          more: [],
+        },
+      },
+      values,
+    );
+    expect([...detailed.inLine]).toEqual(['roaster']);
+    expect(keysOf(detailed.cells)).toEqual(['origin', 'cost']);
+    expect(detailed.cells[0].shown).toBe('country · region · processing');
+
+    const open = view(
+      {
+        expanded: true,
+        origin,
+        keys: {
+          short: ['roaster', 'weight', 'roastingDate'],
+          more: ['region', 'cost', 'variety'],
+        },
+      },
+      values,
+    );
+    // Only the values recorded; long texts last.
+    expect(keysOf(open.more)).toEqual(['cost', 'brews', 'origin']);
+    expect(open.more[2].shown).toBe('region');
   });
 
   it('gives the roast type a cell in detailed, leaves out values the bean lacks and clamps the note', () => {
