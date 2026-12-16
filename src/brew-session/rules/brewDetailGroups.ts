@@ -131,8 +131,6 @@ export function brewDetailGroups(
   };
   return detailGroups(
     GROUPS,
-    (key) =>
-      switchedOn(key) &&
-      (key === 'machine' || key === 'graph' || brew.has(key)),
+    (key) => switchedOn(key) && (key === 'graph' || brew.has(key)),
   );
 }

@@ -521,6 +521,20 @@ describe('BrewDetailComponent', () => {
     expect(labelsOf('machine')).toEqual(['SANREMO_BREW.MODE']);
   });
 
+  it('leaves out the machine of an older Sanremo brew that stored no mode', async () => {
+    const brew = fullBrew();
+    brew.preparationDeviceBrew.type = PreparationDeviceType.SANREMO_YOU;
+    brew.preparationDeviceBrew.params = new SanremoYOUParams();
+    (
+      brew.preparationDeviceBrew.params as { selectedMode: unknown }
+    ).selectedMode = undefined;
+    await show(brew);
+
+    expect(headings()).not.toContain(
+      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.TITLE',
+    );
+  });
+
   it('shows the graph with its flows and enlarges it', async () => {
     const brew = fullBrew();
     brew.flow_profile = 'brews/brew_flow_profile.json';

@@ -200,9 +200,25 @@ describe('brewDetailGroups', () => {
     expect(ids(layout, facts({ severalBeans: true }))).not.toContain('beans');
   });
 
-  it('shows the machine after the recipe and before the graph, also without values', () => {
-    const brew = facts({ machine: true, graph: true, has: () => false });
-    expect(ids(allOn(), brew)).toEqual(['machine', 'graph']);
+  it('shows the machine after the recipe and before the graph', () => {
+    const brew = facts({ machine: true, graph: true });
+    expect(ids(allOn(), brew).slice(0, 3)).toEqual([
+      'recipe',
+      'machine',
+      'graph',
+    ]);
+  });
+
+  it('leaves out the machine of an older brew that stored nothing of it', () => {
+    const brew = facts({
+      machine: true,
+      graph: true,
+      has: (key) => key !== 'machine',
+    });
+    expect(ids(allOn(), brew)).not.toContain('machine');
+    expect(ids(allOn(), facts({ graph: true, has: () => false }))).toEqual([
+      'graph',
+    ]);
   });
 
   it('shows the ratio only with the dose and a quantity it is made of', () => {

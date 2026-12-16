@@ -426,6 +426,8 @@ export class BrewDetailComponent {
       graph: !!brew.flow_profile,
       has: (key) => {
         switch (key) {
+          case 'machine':
+            return this.machineValues().length > 0;
           case 'note':
             return this.note() !== '';
           case 'attachments':
