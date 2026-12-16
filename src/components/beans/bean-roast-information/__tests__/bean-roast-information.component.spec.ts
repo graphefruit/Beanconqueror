@@ -123,7 +123,8 @@ describe('BeanRoastInformationComponent', () => {
   it('shows the weight loss and follows both weights', async () => {
     await open();
     const loss = field('ROASTING_SECTION.BEAN.WEIGHT_LOSS');
-    expect(loss.value).toBe('16.67% (50.0g)');
+    // In the app language, through the one formatter of values.
+    expect(loss.value).toBe('16.67\u00a0% (50\u00a0g)');
 
     component.weight.setValue(400);
     await fixture.whenStable();

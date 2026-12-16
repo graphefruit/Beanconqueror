@@ -28,6 +28,7 @@ import {
   restText,
   temperatureValue,
   ValueText,
+  weightLossText,
 } from '../value-text';
 
 const t = fileTranslator(de);
@@ -427,5 +428,19 @@ describe('value texts', () => {
       ]);
       expect(noteCells('', 'Notizen', false)).toEqual([]);
     });
+  });
+});
+
+describe('weightLossText', () => {
+  it('writes the share and the grams a roast lost in the app language', () => {
+    expect(
+      weightLossText({ percent: (200 / 1200) * 100, grams: 200 }, 'de'),
+    ).toEqual({
+      shown: '16,67\u00a0% (200\u00a0g)',
+      spoken: '16,67\u00a0% (200\u00a0g)',
+    });
+    expect(weightLossText({ percent: 12.5, grams: 31.25 }, 'en').shown).toBe(
+      '12.5\u00a0% (31.3\u00a0g)',
+    );
   });
 });

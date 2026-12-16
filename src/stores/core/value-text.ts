@@ -468,3 +468,13 @@ export function timeText(at: number, language: string): string {
   }
   return format.format(at * 1000);
 }
+
+/** What a roast lost: "16,67 % (200 g)", the grams with at most one decimal. */
+export function weightLossText(
+  loss: { readonly percent: number; readonly grams: number },
+  language: string,
+): ValueText {
+  const percent = numberText(loss.percent, language, { max: 2 });
+  const shown = `${percent}\u00a0% (${amountText(loss.grams, 'g', language, 1) || `0\u00a0g`})`;
+  return { shown, spoken: shown };
+}
