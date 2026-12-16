@@ -1050,9 +1050,12 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Arrow keys, Home/End and Tab stop of a radio group         | `radioKeyTarget()`, `chooseByKey()`        | `src/components/ui/radio-keys/`                          |
 | An empty origin of a bean                                  | `emptyOrigin()`                            | `src/stores/beans/bean-origin-rules.ts`                  |
 | Focus an element Ionic has not rendered or shown yet       | `focusWhenShown()`                         | `src/services/a11y/focus-when-shown.ts`                  |
+| Suggestions while typing in a field (combobox, keys, ARIA) | `app-typeahead`, `combobox.ts`             | `src/components/ui/typeahead/`                           |
+| Say how many suggestions a field shows                     | `suggestionCountAnnouncer()`               | `src/services/a11y/suggestion-count.ts`                  |
+| Count values across entries, without blanks                | `countValues()`                            | `src/stores/core/count-values.ts`                        |
 
-The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from
-there until it moves to a neutral place. Never pass the raw app language (`zh_TW`, `pt_BR`) to
+The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
+`src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to
 `Intl` or `toLocale*String`: it is not a valid language tag and throws.
 
 ## Building and Running Beanconqueror

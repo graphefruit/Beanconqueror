@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import { IStatisticDateRange } from '../../services/statistic/statistic-date-range';
 import { isActiveBean } from '../beans/bean-list-rules';
+import { countValues } from '../core/count-values';
 import { pluralKey } from '../core/plural-key';
 import { TranslatedText } from '../delete-rules';
 
@@ -52,20 +53,7 @@ export function countByValue<T>(
   items: readonly T[],
   valuesOf: (item: T) => readonly (string | null | undefined)[],
 ): { rows: ChartRow[]; without: number } {
-  const counts = new Map<string, number>();
-  let without = 0;
-  for (const item of items) {
-    let counted = false;
-    for (const value of new Set(valuesOf(item))) {
-      if (value && value.trim() !== '') {
-        counts.set(value, (counts.get(value) ?? 0) + 1);
-        counted = true;
-      }
-    }
-    if (!counted) {
-      without++;
-    }
-  }
+  const { counts, without } = countValues(items, valuesOf);
   return {
     rows: byValue([...counts].map(([label, value]) => ({ label, value }))),
     without,

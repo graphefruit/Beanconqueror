@@ -151,32 +151,51 @@ export function roastSeconds(timeOfDay: string): number {
   return moment.duration(time.diff(time.clone().startOf('day'))).asSeconds();
 }
 
+/** Where a field holding several values ("Bourbon, Typica; Geisha") is cut. */
+const VARIETY_SEPARATOR = /(?:,|; )+/g;
+
+/** The values of a field that holds several, without blanks. */
+export function varietyParts(text: string): string[] {
+  return text
+    .split(VARIETY_SEPARATOR)
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+}
+
+/** A field holding several values cut before the one being typed, its last. */
+export function lastVarietyPart(text: string): { kept: string; last: string } {
+  let cut = 0;
+  for (const separator of text.matchAll(VARIETY_SEPARATOR)) {
+    cut = separator.index + separator[0].length;
+  }
+  return { kept: text.slice(0, cut), last: text.slice(cut) };
+}
+
+interface WithVarieties {
+  readonly bean_information?: readonly Readonly<Partial<IBeanInformation>>[];
+}
+
+/** The values of a variety field of one bean, each part of a list on its own. */
+export function beanVarietyValues(
+  bean: WithVarieties,
+  field: keyof IBeanInformation,
+): string[] {
+  return (bean.bean_information ?? []).flatMap((information) => {
+    // Old backups can hold a missing variety or a number in a text field.
+    const value: unknown = information?.[field];
+    return typeof value === 'string' ? varietyParts(value) : [];
+  });
+}
+
 /**
  * The values of a variety field across `beans`, a list like
  * "Bourbon, Typica; Geisha" split into its parts, for the suggestions.
  */
 export function storedVarietyValues(
-  beans: readonly {
-    readonly bean_information?: readonly Readonly<Partial<IBeanInformation>>[];
-  }[],
+  beans: readonly WithVarieties[],
   field: keyof IBeanInformation,
 ): string[] {
-  const values: string[] = [];
-  for (const bean of beans) {
-    for (const information of bean.bean_information ?? []) {
-      // Old backups can hold a missing variety or a number in a text field.
-      const value: unknown = information?.[field];
-      if (typeof value === 'string') {
-        values.push(
-          ...value
-            .split(/(?:,|; )+/)
-            .map((part) => part.trim())
-            .filter((part) => part !== ''),
-        );
-      }
-    }
-  }
-  return values;
+  return beans.flatMap((bean) => beanVarietyValues(bean, field));
 }
 
 /**

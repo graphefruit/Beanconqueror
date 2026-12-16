@@ -16,10 +16,10 @@ import {
   LiveRegion,
 } from '../../../services/a11y/live-region';
 import { drainMicrotasks, withMockClock } from '../../../test-utils/fake-clock';
+import { SUGGESTION_LIMIT } from '../../ui/typeahead/combobox';
 import {
   matchSuggestions,
   splitAtMatch,
-  SUGGESTION_LIMIT,
   SuggestionListComponent,
 } from '../suggestion-list.component';
 
