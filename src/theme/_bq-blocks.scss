@@ -695,6 +695,23 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // The details of a brew or bean: the whole screen of a phone, a window of
+  // 680 over the list on a tablet, 24 from its edges.
+  ion-modal.bq-detail-modal {
+    --width: 100%;
+    --height: 100%;
+  }
+
+  &.bq-tablet ion-modal.bq-detail-modal {
+    --width: min(680px, calc(100% - 2 * var(--bq-space-6)));
+    --height: calc(100% - 2 * var(--bq-space-6));
+    --backdrop-opacity: var(--ion-backdrop-opacity);
+
+    &::part(content) {
+      border-radius: var(--bq-radius-card);
+    }
+  }
+
   // ── List | detail on wide tablets (app-split-view) ────────────────────────
   // The list comes first in the DOM, so it is read and tabbed first.
   .bq-split {

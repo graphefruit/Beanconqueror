@@ -490,6 +490,7 @@ export class UIBeanHelper {
     const modal = await this.modalController.create({
       component: BeansDetailComponent,
       id: BeansDetailComponent.COMPONENT_ID,
+      cssClass: 'bq-detail-modal',
       componentProps: { bean: _bean },
     });
     await modal.present();

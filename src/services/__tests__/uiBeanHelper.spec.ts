@@ -516,6 +516,8 @@ describe('UIBeanHelper', () => {
         {
           component: BeansDetailComponent,
           id: 'bean-detail',
+          // A window over the list on a tablet.
+          cssClass: 'bq-detail-modal',
           componentProps: { bean },
         },
       ],
