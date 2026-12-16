@@ -77,6 +77,30 @@ test('the list shows the beans in stock by name, compact with the age and the re
   await expect(page.getByRole('tab', { name: /^Available/ })).toHaveCount(0);
 });
 
+test('a heart tapped under "Only favourites" takes the focus along when its card leaves the list', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await openBeanFilter(page);
+  await sheet(page)
+    .getByRole('checkbox', { name: /^Only favourites,/ })
+    .click();
+  await sheet(page)
+    .getByRole('button', { name: /^Show / })
+    .click();
+  await dialogsClosed(page);
+  await expect.poll(() => beanNames(page)).toEqual([BEANS.alpha]);
+
+  const heart = beanCard(page, BEANS.alpha).getByRole('button', {
+    name: `Favourite, ${BEANS.alpha}`,
+  });
+  await heart.click();
+
+  await expect(beanCards(page)).toHaveCount(0);
+  // The only favourite is gone: the focus goes to "Sort and filter".
+  await expect(beanFilterButton(page)).toBeFocused();
+});
+
 test('frozen and archived beans show by the boxes under "Filter"; one line counts the filters and resets them', async ({
   page,
 }) => {

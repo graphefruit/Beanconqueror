@@ -530,6 +530,35 @@ describe('BeansPage', () => {
     ]);
   });
 
+  it('moves the focus on when a card leaves the list by a filter, as a heart tapped under "Only favourites"', async () => {
+    sheet((state) => ({ ...state, only: ['favourite'] }));
+    await page().openFilter();
+    const [alpha] = entries();
+    page().open.set(keys()[0]);
+    menu.run.and.callFake((bean) => {
+      entries.update((all) =>
+        all.map((one) => (one === bean ? { ...one, favourite: false } : one)),
+      );
+      return Promise.resolve();
+    });
+
+    await page().act(alpha, 'TOGGLE_FAVOURITE');
+
+    expect(keys()).toEqual([]);
+    // The card is gone: no card stays open, the focus moves on.
+    expect(page().open()).toBeNull();
+  });
+
+  it('leaves the focus on a card that stays', async () => {
+    const [alpha] = entries();
+    page().open.set(keys()[0]);
+    menu.run.and.resolveTo();
+
+    await page().act(alpha, 'TOGGLE_FAVOURITE');
+
+    expect(page().open()).toBe(keys()[0]);
+  });
+
   it('names the button of the sheet with the sort and the filters set', async () => {
     expect(page().filterSay()).toBe('LIST_FILTER_SAY');
     sheet((state) => ({ ...state, only: ['favourite'] }));
