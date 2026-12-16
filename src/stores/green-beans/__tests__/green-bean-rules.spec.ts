@@ -2,6 +2,12 @@ import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanPageSort } from '../../../interfaces/bean/iBeanPageSort';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
+import {
+  legacyBeanEntry,
+  legacyRoastedBeanEntry,
+} from '../../../test-utils/legacy-bean-entries';
+import { ingestBean } from '../../beans/bean.store';
 import {
   greenBeanView,
   isSortActive,
@@ -171,6 +177,43 @@ describe('green bean rules', () => {
       expect(roastUse(beans, 'brazil')).toEqual({ count: 2, used: 1500 });
       expect(roastUse(beans, 'kenya')).toEqual({ count: 2, used: 400 });
       expect(roastUse(beans, 'none')).toEqual({ count: 0, used: 0 });
+    });
+
+    describe('of older data, as the bean store reads it', () => {
+      /** A roast of `green` with its green bean weight in a stored form. */
+      const stored = (weight: unknown, frozenGroupId = '') => {
+        const entry = legacyRoastedBeanEntry('green');
+        entry.bean_roast_information.green_bean_weight = weight;
+        entry.frozenGroupId = frozenGroupId;
+        return ingestBean(JSON.stringify(entry));
+      };
+      const notRoasted = () => {
+        const entry = legacyBeanEntry();
+        delete entry.bean_roast_information;
+        return ingestBean(JSON.stringify(entry));
+      };
+
+      it('counts a roast without green bean weight with 0 and ignores a bean without roast information', () => {
+        expect(
+          roastUse([stored(null), stored(250), notRoasted()], 'green'),
+        ).toEqual({ count: 2, used: 250 });
+      });
+
+      it('counts the frozen portions of a roast stored as text as one roast', () => {
+        expect(
+          roastUse([stored(100, 'bag'), stored(100, 'bag')], 'green').count,
+        ).toBe(1);
+      });
+
+      itKnownWrong(
+        'adds up green bean weights stored as text as numbers',
+        'joins them as text, "0300100"',
+        () => {
+          expect(roastUse([stored('300'), stored(100)], 'green').used).toBe(
+            400,
+          );
+        },
+      );
     });
   });
 

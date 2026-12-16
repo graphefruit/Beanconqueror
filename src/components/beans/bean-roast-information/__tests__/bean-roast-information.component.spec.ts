@@ -15,8 +15,10 @@ import { DatetimePopoverComponent } from '../../../../popover/datetime-popover/d
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { ScaleSwitch } from '../../../../services/scale-switch.service';
 import { roastTimeOfDay } from '../../../../stores/beans/bean-form-rules';
+import { ingestBean, toLegacyBean } from '../../../../stores/beans/bean.store';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { RoastingMachineStore } from '../../../../stores/roasting-machines/roasting-machine.store';
+import { legacyRoastedBeanEntry } from '../../../../test-utils/legacy-bean-entries';
 import { BeanRoastInformationComponent } from '../bean-roast-information.component';
 
 describe('BeanRoastInformationComponent', () => {
@@ -72,12 +74,17 @@ describe('BeanRoastInformationComponent', () => {
     });
   });
 
-  async function open(): Promise<void> {
-    bean = new Bean();
-    bean.weight = 250;
-    bean.bean_roast_information.green_bean_weight = 300;
-    bean.bean_roast_information.roast_length = 610;
-    bean.bean_roast_information.roaster_machine = 'machine-1';
+  function roastedBean(): Bean {
+    const roasted = new Bean();
+    roasted.weight = 250;
+    roasted.bean_roast_information.green_bean_weight = 300;
+    roasted.bean_roast_information.roast_length = 610;
+    roasted.bean_roast_information.roaster_machine = 'machine-1';
+    return roasted;
+  }
+
+  async function open(start = roastedBean()): Promise<void> {
+    bean = start;
     fixture = TestBed.createComponent(BeanRoastInformationComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('data', bean);
@@ -246,6 +253,50 @@ describe('BeanRoastInformationComponent', () => {
       ]);
 
       expect(modalCreate).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('with a roasted bean of older data', () => {
+    /** Green bean weight and a temperature as text, null and missing values. */
+    const legacy = () =>
+      toLegacyBean(
+        ingestBean(JSON.stringify(legacyRoastedBeanEntry('green-bean'))),
+      );
+
+    it('shows the values as stored and leaves them so until they are changed', async () => {
+      await open(legacy());
+      const before = JSON.stringify(bean);
+
+      expect(component.form.controls.green_bean_weight.value).toBe(
+        '300' as unknown as number,
+      );
+      expect(component.form.controls.humidity.value).toBeNull();
+      expect(component.form.controls.roaster_machine.value).toBeNull();
+      expect(component.form.controls.roast_length.value).toBe(0);
+      // Fixed to a number only when the bean is saved.
+      expect(component.weight.value).toBe('250' as unknown as number);
+      expect(field('ROASTING_SECTION.BEAN.WEIGHT_LOSS').value).toBe(
+        '16.67% (50.0g)',
+      );
+      expect(JSON.stringify(bean)).toBe(before);
+    });
+
+    it('writes the changed weights into the bean and keeps the other values as stored', async () => {
+      await open(legacy());
+
+      component.form.controls.green_bean_weight.setValue(320);
+      component.weight.setValue(260);
+      await fixture.whenStable();
+
+      expect(bean.bean_roast_information.green_bean_weight).toBe(320);
+      expect(bean.weight).toBe(260);
+      expect(bean.bean_roast_information.first_crack_temperature).toBe(
+        '196' as unknown as number,
+      );
+      expect(bean.bean_roast_information.humidity).toBeNull();
+      expect(field('ROASTING_SECTION.BEAN.WEIGHT_LOSS').value).toBe(
+        '18.75% (60.0g)',
+      );
     });
   });
 });
