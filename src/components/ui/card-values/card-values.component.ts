@@ -16,6 +16,7 @@ import { addIcons } from 'ionicons';
 import { star } from 'ionicons/icons';
 
 import { appTextScale } from '../../../classes/angular/text-scale';
+import { windowSizes } from '../../../classes/angular/window-size';
 import { fullAmong, tooWide, valuesAsList } from './card-values-rules';
 
 /**
@@ -71,18 +72,6 @@ interface CardValueCell extends CardValue {
 }
 
 const NONE: ReadonlySet<string> = new Set();
-
-// One listener for all cards: a turn or a new window size may change what
-// fits. An app-wide singleton, so it is never removed.
-const windowSize = signal(0);
-let listening = false;
-function windowSizes(): () => number {
-  if (!listening) {
-    listening = true;
-    window.addEventListener('resize', () => windowSize.update((n) => n + 1));
-  }
-  return windowSize;
-}
 
 /**
  * The values of a brew or bean card as a term–value list in a grid. The

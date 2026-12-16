@@ -9,41 +9,6 @@
     inset 0 0 0 1px var(--bq-list-card-edge);
 }
 
-// The heart at the end of the head: 28 seen in the line of the marks, a tap
-// of 44 from the edge of the card down, into its padding at the end; the
-// arrow keeps 8 below it.
-.heart {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: var(--bq-touch-target);
-  height: var(--bq-touch-target);
-  margin-block: calc(-1 * var(--bq-card-pad))
-    calc(
-      var(--bq-space-6) + var(--bq-space-1) - var(--bq-touch-target) +
-        var(--bq-card-pad)
-    );
-  margin-inline: calc(-1 * var(--bq-space-1)) calc(-1 * var(--bq-space-3));
-  padding: 0;
-  border: 0;
-  border-radius: var(--bq-radius-pill);
-  background: transparent;
-  color: var(--bq-text-accent);
-  cursor: pointer;
-  // The marks let taps through to the card; the heart takes its own.
-  pointer-events: auto;
-
-  // Coral as the button, over the colour of all icons (app.scss).
-  ion-icon {
-    font-size: 1.375rem;
-    color: inherit;
-  }
-
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-  }
-}
-
 .best {
   width: 1em;
   height: 1em;

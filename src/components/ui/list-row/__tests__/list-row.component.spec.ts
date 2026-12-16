@@ -161,7 +161,11 @@ describe('ListRowComponent', () => {
     const parts = [...element().querySelector('app-list-row').children].map(
       (part) => part.className.split(' ')[0],
     );
-    expect(parts).toEqual(['top', 'values', 'extra', 'panel']);
+    expect(parts).toEqual(['top', 'below', 'values', 'extra', 'panel']);
+    // Nothing below the head: it takes no place.
+    expect(getComputedStyle(element().querySelector('.below')).display).toBe(
+      'none',
+    );
     const extra = element().querySelector('.extra');
     expect(extra.querySelector('.extra-link').textContent).toBe('Alle Details');
     expect(extra.closest('[aria-hidden]')).toBeNull();
@@ -556,6 +560,118 @@ describe('ListRowComponent', () => {
         document.documentElement.style.fontSize = '';
         refreshTextScale(document);
       }
+    });
+  });
+
+  describe('with a line below the title that fits itself', () => {
+    @Component({
+      imports: [ListRowComponent],
+      template: `<app-list-row
+        objectCard
+        fitSubline
+        title="Kolumbien Decaf"
+        [subtitle]="subtitle()"
+        said=", Rest 213 von 250 Gramm"
+        panelId="bean-1-actions"
+      >
+        <span bqBelow class="rest">213 g von 250 g</span>
+      </app-list-row>`,
+    })
+    class BeanHostComponent {
+      public readonly subtitle = signal<readonly SublineGroup[]>([
+        {
+          pieces: ['Entkoffeiniert'],
+          unit: '',
+          short: 'Entkoff.',
+        },
+        { pieces: ['Rösterei Nord am Hafen Altona'], unit: '', yields: true },
+        { pieces: ['Full City Roast'], unit: '' },
+      ]);
+    }
+
+    let card: ComponentFixture<BeanHostComponent>;
+
+    function root(): HTMLElement {
+      return card.nativeElement as HTMLElement;
+    }
+
+    function sub(): HTMLElement {
+      return root().querySelector('.sub');
+    }
+
+    function shown(): string[] {
+      return [...sub().querySelectorAll<HTMLElement>('.part')]
+        .filter((part) => getComputedStyle(part).display !== 'none')
+        .map((part) =>
+          [...part.childNodes]
+            .filter((node) =>
+              node instanceof HTMLElement
+                ? getComputedStyle(node).display !== 'none'
+                : node.nodeType === Node.TEXT_NODE,
+            )
+            .map((node) => node.textContent)
+            .join(''),
+        );
+    }
+
+    async function width(px: number): Promise<void> {
+      root().querySelector<HTMLElement>('app-list-row').style.width = `${px}px`;
+      window.dispatchEvent(new Event('resize'));
+      card.detectChanges();
+      await card.whenStable();
+      card.detectChanges();
+      await card.whenStable();
+    }
+
+    beforeEach(async () => {
+      document.documentElement.style.setProperty('--bq-leading-caption', '1.4');
+      document.documentElement.style.setProperty('--bq-type-caption', '14px');
+      card = TestBed.createComponent(BeanHostComponent);
+      card.detectChanges();
+      await card.whenStable();
+    });
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--bq-leading-caption');
+      document.documentElement.style.removeProperty('--bq-type-caption');
+    });
+
+    it('keeps every part whole where they fit in two lines', async () => {
+      await width(600);
+      expect(shown()).toEqual([
+        'Entkoffeiniert',
+        'Rösterei Nord am Hafen Altona',
+        'Full City Roast',
+      ]);
+      expect(sub().classList).not.toContain('short');
+    });
+
+    it('shortens a fact first, then leaves out what yields, never more than two lines', async () => {
+      await width(290);
+      expect(sub().classList).toContain('short');
+      expect(sub().classList).not.toContain('yield');
+      expect(shown()).toEqual([
+        'Entkoff.',
+        'Rösterei Nord am Hafen Altona',
+        'Full City Roast',
+      ]);
+
+      await width(250);
+      expect(sub().classList).toContain('yield');
+      expect(shown()).toEqual(['Entkoff.', 'Full City Roast']);
+      expect(sub().getBoundingClientRect().height).toBeLessThanOrEqual(
+        2 * 14 * 1.4 + 0.5,
+      );
+    });
+
+    it('puts what lies below the head over the width of the card, read with the button', () => {
+      const below = root().querySelector('.below');
+      expect(below.getAttribute('aria-hidden')).toBe('true');
+      expect(below.textContent).toContain('213 g von 250 g');
+      expect(root().querySelector('.top').nextElementSibling).toBe(below);
+      expect(root().querySelector('button.head .title').textContent).toContain(
+        'Rest 213 von 250 Gramm',
+      );
     });
   });
 });

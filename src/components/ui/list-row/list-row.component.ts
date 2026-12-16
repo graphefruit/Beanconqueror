@@ -1,10 +1,15 @@
 import {
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
   output,
+  signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
@@ -12,6 +17,7 @@ import { addIcons } from 'ionicons';
 import { chevronDownOutline } from 'ionicons/icons';
 
 import { appTextScale } from '../../../classes/angular/text-scale';
+import { windowSizes } from '../../../classes/angular/window-size';
 import { LongPressDirective } from '../../../directive/long-press.directive';
 import { valuesAsList } from '../card-values/card-values-rules';
 
@@ -23,7 +29,14 @@ import { valuesAsList } from '../card-values/card-values-rules';
 export interface SublineGroup {
   readonly pieces: readonly string[];
   readonly unit: string;
+  /** A shorter form of a single piece, where the line is tight. */
+  readonly short?: string;
+  /** Left out first where the line is tight even so (a roaster). */
+  readonly yields?: boolean;
 }
+
+/** How tight the line below the title is: short forms, then parts left out. */
+type SublineFit = 'all' | 'short' | 'yield';
 
 /**
  * The card of an entry in a list (V5 T1, T10): one button with a picture
@@ -38,7 +51,8 @@ export interface SublineGroup {
  * the values in words (", 12 brews, …"), as the name of the button; the line
  * below the title and the values are only shown, unless `valuesRead` makes
  * the values a list of their own. A line in the head below the title
- * (`[bqLine]`) belongs to the name of the button. Beside a detail on a wide
+ * (`[bqLine]`) belongs to the name of the button, as does one below the
+ * whole head (`[bqBelow]`, the rest of a bag). Beside a detail on a wide
  * tablet (`current` set), the button chooses the entry instead and marks the
  * chosen one (aria-current).
  */
@@ -58,6 +72,7 @@ export interface SublineGroup {
     '[class.two-lines]': 'titleLines() === 2',
     '[class.bare]': '!tileAtLargeText()',
     '[class.large-text]': 'largeText()',
+    '[class.fit-sub]': 'fitSubline()',
   },
   template: `
     <!-- The button is named by its title and by \`said\`, the values in
@@ -85,11 +100,16 @@ export interface SublineGroup {
             }
           </span>
           @if (parts().length > 0) {
-            <span class="sub" aria-hidden="true"
+            <span
+              #sub
+              class="sub"
+              aria-hidden="true"
+              [class.short]="fit() !== 'all'"
+              [class.yield]="fit() === 'yield'"
               ><span class="parts">
                 @for (part of parts(); track $index) {
                   <!-- prettier-ignore -->
-                  <span class="part">@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}</span>
+                  <span class="part" [class.yields]="!!part.yields">@if (part.short) {<span class="long">{{ part.pieces[0] }}</span><span class="shorter">{{ part.short }}</span>} @else {@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}}</span>
                 }
               </span></span
             >
@@ -117,6 +137,10 @@ export interface SublineGroup {
           }
         </span>
       }
+    </div>
+    <!-- Below the head over the width of the card, read with the button. -->
+    <div class="below" aria-hidden="true">
+      <ng-content select="[bqBelow]" />
     </div>
     @if (objectCard() && line()) {
       <div class="rule" aria-hidden="true"></div>
@@ -167,6 +191,12 @@ export class ListRowComponent {
    * its form only at 200 % text and the text takes the picture's place.
    */
   public readonly tileAtLargeText = input(true);
+  /**
+   * The line below the title in at most two lines: where they are too
+   * few, parts with a short form take it, then parts that yield are left
+   * out. At large text it takes as many lines as it needs.
+   */
+  public readonly fitSubline = input(false, { transform: booleanAttribute });
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();
@@ -174,6 +204,9 @@ export class ListRowComponent {
   /** 200 % text, where the values become a list. */
   protected readonly largeText = computed(() => valuesAsList(this.textScale()));
   private readonly textScale = appTextScale();
+  private readonly windowSize = windowSizes();
+  private readonly sub = viewChild<ElementRef<HTMLElement>>('sub');
+  protected readonly fit = signal<SublineFit>('all');
 
   protected readonly parts = computed((): readonly SublineGroup[] =>
     this.subtitle().map((part) =>
@@ -188,5 +221,39 @@ export class ListRowComponent {
 
   public constructor() {
     addIcons({ chevronDownOutline });
+    // Measured when the parts, the text size or the window change; each step
+    // is read in one layout before anything is drawn.
+    afterRenderEffect(() => {
+      this.parts();
+      this.textScale();
+      this.windowSize();
+      if (this.fitSubline()) {
+        untracked(() => this.fitLine());
+      }
+    });
+  }
+
+  /** The least tight form of the line below the title that fits. */
+  private fitLine(): void {
+    const sub = this.sub()?.nativeElement;
+    if (!sub) {
+      return;
+    }
+    const over = () =>
+      sub.scrollHeight > sub.clientHeight + 1 ||
+      [...sub.querySelectorAll<HTMLElement>('.part')].some(
+        (part) => part.scrollWidth > part.clientWidth + 1,
+      );
+    sub.classList.remove('short', 'yield');
+    let fit: SublineFit = 'all';
+    if (over()) {
+      sub.classList.add('short');
+      fit = 'short';
+      if (over()) {
+        sub.classList.add('yield');
+        fit = 'yield';
+      }
+    }
+    this.fit.set(fit);
   }
 }

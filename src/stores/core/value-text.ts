@@ -40,6 +40,38 @@ export interface ValueText {
 /** Shown for a value that was not recorded. */
 export const NO_VALUE = '–';
 
+/**
+ * A value the entry lacks, kept at its fixed place: "–", said as not
+ * recorded (`notRecorded`). A value with a text stays as it is.
+ */
+export function heldEmpty<
+  T extends { readonly shown: string; readonly spoken?: string },
+>(value: T, notRecorded: string): T {
+  return value.shown === ''
+    ? { ...value, shown: NO_VALUE, figure: undefined, spoken: notRecorded }
+    : value;
+}
+
+/**
+ * The note of a brew or bean as a cell over the full width: in two lines on
+ * the closed card of detailed (`clamped`), opened all of it; none for ''.
+ */
+export function noteCells(
+  note: string,
+  label: string,
+  clamped: boolean,
+): {
+  key: string;
+  label: string;
+  shown: string;
+  wide: boolean;
+  clamp: boolean;
+}[] {
+  return note
+    ? [{ key: 'note', label, shown: note, wide: true, clamp: clamped }]
+    : [];
+}
+
 /** A number and its unit never part at the end of a line. */
 const UNIT_SPACE = ' ';
 

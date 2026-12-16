@@ -117,7 +117,7 @@ describe('BrewCardComponent', () => {
   }
 
   function rating(): Element | null {
-    return element().querySelector('.marks app-brew-rating');
+    return element().querySelector('.marks app-card-rating');
   }
 
   function heart(): HTMLButtonElement {

@@ -18,8 +18,10 @@ import {
   durationText,
   figureText,
   grindText,
+  heldEmpty,
   millSpeedText,
   NO_VALUE,
+  noteCells,
   ratingText,
   ratioShown,
   ratioText,
@@ -392,6 +394,38 @@ describe('value texts', () => {
         spoken: `18${_}g`,
         figure: { number: '18', unit: 'g' },
       });
+    });
+  });
+  describe('heldEmpty', () => {
+    it('marks a value without a text "–", said as not recorded, and keeps one with a text', () => {
+      expect(
+        heldEmpty(
+          { key: 'age', shown: '', spoken: '', figure: undefined },
+          'nicht erfasst',
+        ),
+      ).toEqual({
+        key: 'age',
+        shown: '–',
+        spoken: 'nicht erfasst',
+        figure: undefined,
+      });
+      const kept = { key: 'age', shown: '12 Tage', spoken: '12 Tage' };
+      expect(heldEmpty(kept, 'nicht erfasst')).toBe(kept);
+    });
+  });
+
+  describe('noteCells', () => {
+    it('gives a note one cell over the full width, clamped where asked, none without a note', () => {
+      expect(noteCells('Saftig.', 'Notizen', true)).toEqual([
+        {
+          key: 'note',
+          label: 'Notizen',
+          shown: 'Saftig.',
+          wide: true,
+          clamp: true,
+        },
+      ]);
+      expect(noteCells('', 'Notizen', false)).toEqual([]);
     });
   });
 });

@@ -4,6 +4,7 @@ import {
   BEAN_TEST_NOW,
   beanAction,
   beanCard,
+  beanCardHead,
   beanCards,
   beanField,
   beanStateCount,
@@ -102,7 +103,10 @@ test('freezing a part of a bag creates a frozen bean and reduces the bag', async
   await openBeansTab(page);
   await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(5);
   await showBeanSegment(page, 'Frozen');
-  await expect(beanCard(page, BEANS.alpha)).toContainText(frozen.frozenId);
+  // Compact names the frozen portion and since when, its id in the detail.
+  await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
+    new RegExp(`^${BEANS.alpha} ?, Frozen, since .+, 1 portion, \\d+ grams$`),
+  );
 });
 
 test('freezing a whole bag keeps the bean and marks it as frozen', async ({

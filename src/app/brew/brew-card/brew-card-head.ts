@@ -1,33 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { BrewCardLine, BrewCardValue } from './brew-card-texts';
-
-/**
- * "★ 4" among the marks at the end of the head of a brew card, said with
- * its scale; the card of the list and its preview show it alike.
- */
-@Component({
-  selector: 'app-brew-rating',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: `
-    /* 15/600. */
-    :host {
-      font-size: 0.9375rem;
-      font-weight: 600;
-      line-height: var(--bq-leading-caption);
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-    }
-  `,
-  template: `<!-- prettier-ignore -->
-    <span aria-hidden="true">{{ rating().shown }}</span><span
-      class="visually-hidden"
-      >{{ rating().label }} {{ rating().spoken }}</span
-    >`,
-})
-export class BrewRatingComponent {
-  public readonly rating = input.required<BrewCardValue>();
-}
+import { BrewCardLine } from './brew-card-texts';
 
 /**
  * The one line of compact below the title of a brew card, "18 g → 37,2 g

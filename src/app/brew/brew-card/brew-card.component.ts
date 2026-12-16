@@ -9,7 +9,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { heart, heartOutline, trophy } from 'ionicons/icons';
+import { trophy } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
@@ -20,6 +20,10 @@ import {
   CardAction,
   CardActionsComponent,
 } from '../../../components/ui/card-actions/card-actions.component';
+import {
+  CardHeartComponent,
+  CardRatingComponent,
+} from '../../../components/ui/card-marks/card-marks.component';
 import { CardValuesComponent } from '../../../components/ui/card-values/card-values.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
@@ -41,7 +45,7 @@ import { ValueText } from '../../../stores/core/value-text';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { BrewLineComponent, BrewRatingComponent } from './brew-card-head';
+import { BrewLineComponent } from './brew-card-head';
 import {
   brewCardText,
   brewCardValue,
@@ -74,7 +78,8 @@ const GRAPH_HEIGHT = 120;
   imports: [
     TranslatePipe,
     BrewLineComponent,
-    BrewRatingComponent,
+    CardHeartComponent,
+    CardRatingComponent,
     IonIcon,
     ListRowComponent,
     CardActionsComponent,
@@ -107,23 +112,14 @@ const GRAPH_HEIGHT = 120;
         <ion-icon bqMarks class="best" name="trophy" aria-hidden="true" />
       }
       @if (view().rating; as rating) {
-        <app-brew-rating bqMarks [rating]="rating" />
+        <app-card-rating bqMarks [rating]="rating" />
       }
-      <button
+      <app-card-heart
         bqMarks
-        type="button"
-        class="heart"
-        [attr.aria-pressed]="!!brew().favourite"
-        [attr.aria-label]="
-          'BREW_CARD_FAVOURITE' | translate: { name: actionsName() }
-        "
-        (click)="favourite.emit()"
-      >
-        <ion-icon
-          [name]="brew().favourite ? 'heart' : 'heart-outline'"
-          aria-hidden="true"
-        />
-      </button>
+        [on]="!!brew().favourite"
+        [label]="'BREW_CARD_FAVOURITE' | translate: { name: actionsName() }"
+        (toggled)="favourite.emit()"
+      />
       @if (view().line; as line) {
         <app-brew-line bqLine [line]="line" />
       }
@@ -325,7 +321,7 @@ export class BrewCardComponent {
   });
 
   public constructor() {
-    addIcons({ heart, heartOutline, trophy });
+    addIcons({ trophy });
   }
 
   /** How the card writes its values, in the app language. */

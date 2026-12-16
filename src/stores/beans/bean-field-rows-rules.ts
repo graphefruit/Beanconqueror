@@ -285,7 +285,8 @@ export function beanCardSource(
     placed: BEAN_CARD_PLACED,
     standard: (key) => visible[key] === true,
     view: settings.bean_card_view,
-    compactDefault: ['roastingDate'],
+    // Name, age and the rest of the bag are enough to choose a bean.
+    compactDefault: ['weight', 'roastingDate'],
     detailedDefault: (key) => form !== undefined && beanFieldInForm(form, key),
     inForm: () => true,
   };

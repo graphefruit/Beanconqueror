@@ -189,12 +189,47 @@
   }
 }
 
+// A line that fits itself (a bean): two lines at most, each part on one
+// line, cut with "…" only when it alone is wider than the line. Where that
+// is too little, a part takes its short form, then a part that yields is
+// left out (measured, see `fitLine`).
+:host(.fit-sub) .sub {
+  max-height: calc(2 * var(--bq-type-caption) * var(--bq-leading-caption));
+}
+
+:host(.fit-sub) .part {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+.shorter,
+.sub.short .long,
+.sub.yield .yields {
+  display: none;
+}
+
+.sub.short .shorter {
+  display: inline;
+}
+
 // On a brew card a part wider than its line (a long name of a method)
 // wraps inside, its next lines at the start of the line, not under the
 // cut-off dot.
 :host(.bare) .part {
   padding-inline-start: 1em;
   text-indent: -1em;
+}
+
+// The rest of a bag below the head: 6 below it, as the line of the head
+// has 2 of its own below the text.
+.below {
+  margin-block-start: calc(var(--bq-space-1) / -2);
+
+  &:empty {
+    display: none;
+  }
 }
 
 // The values as blocks: a line of 14 is no higher than its text.
@@ -249,6 +284,7 @@
     }
 
     .sub {
+      max-height: none;
       margin-block-start: var(--bq-text-gap);
       overflow: visible;
     }
@@ -259,8 +295,10 @@
 
     .part {
       display: block;
+      overflow: visible;
       padding-inline-start: 0;
       text-indent: 0;
+      white-space: normal;
 
       &::before {
         content: none;

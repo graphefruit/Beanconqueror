@@ -122,9 +122,9 @@ const STATUS_PAUSE_MS = 600;
 
 /** The height of a closed card in each view, before it is measured. */
 const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
-  compact: 110,
-  standard: 164,
-  detailed: 220,
+  compact: 120,
+  standard: 183,
+  detailed: 260,
 };
 
 /** A bean stores the key of its roasting type ("FILTER"), not its value. */

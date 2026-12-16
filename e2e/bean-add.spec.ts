@@ -92,9 +92,9 @@ test('a new bean is stored with its values and can be brewed', async ({
   await expect.poll(() => beanStateCount(page, 'Available')).toBe(8);
   await searchBeans(page, 'Kenia');
   const card = beanCard(page, 'Test Kenia');
-  await expect(card).toContainText(ROASTER_NORTH);
+  await expect(card).toContainText('250.5 g of 250.5 g');
   await expect(beanCardHead(page, 'Test Kenia')).toHaveAccessibleName(
-    /, Remaining 250.5 g/,
+    /, Remaining 250\.5 of 250\.5 grams$/,
   );
 
   const device = await readStoredValue<{ device_id: string }>(page, 'DEVICE');

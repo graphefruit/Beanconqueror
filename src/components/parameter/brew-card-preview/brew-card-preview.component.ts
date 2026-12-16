@@ -7,10 +7,7 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  BrewLineComponent,
-  BrewRatingComponent,
-} from '../../../app/brew/brew-card/brew-card-head';
+import { BrewLineComponent } from '../../../app/brew/brew-card/brew-card-head';
 import {
   brewCardText,
   brewCardValue,
@@ -44,6 +41,7 @@ import { spokenName } from '../../../stores/preparations/preparation-card-rules'
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { CardRatingComponent } from '../../ui/card-marks/card-marks.component';
 import { CardPreviewComponent } from '../../ui/card-preview/card-preview.component';
 import { CardValuesComponent } from '../../ui/card-values/card-values.component';
 import { ListRowComponent } from '../../ui/list-row/list-row.component';
@@ -82,7 +80,7 @@ interface PreviewCard {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     BrewLineComponent,
-    BrewRatingComponent,
+    CardRatingComponent,
     CardPreviewComponent,
     CardValuesComponent,
     ListRowComponent,
@@ -114,7 +112,7 @@ interface PreviewCard {
           [image]="card().picture.image"
         />
         @if (view().rating; as rating) {
-          <app-brew-rating bqMarks [rating]="rating" />
+          <app-card-rating bqMarks [rating]="rating" />
         }
         @if (view().line; as line) {
           <app-brew-line bqLine [line]="line" />

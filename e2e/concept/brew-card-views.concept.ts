@@ -36,7 +36,7 @@ const APP: Targets = {
   tile: `${CARD} app-thumb`,
   title: `${CARD} .title`,
   sub: `${CARD} .sub`,
-  rating: `${CARD} .marks app-brew-rating`,
+  rating: `${CARD} .marks app-card-rating`,
   heart: `${CARD} .marks .heart`,
   chevron: `${CARD} .marks .chevron`,
   flow: `${CARD} app-brew-line`,

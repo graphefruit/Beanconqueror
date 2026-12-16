@@ -17,7 +17,9 @@ import {
   durationText,
   figureText,
   grindText,
+  heldEmpty,
   millSpeedText,
+  noteCells,
   ratingText,
   ratioText,
   temperatureValue,
@@ -313,9 +315,6 @@ export interface BrewCardViewInput {
   readonly shares?: string;
 }
 
-/** Shown for a value the brew lacks, at its fixed place. */
-const EMPTY = '–';
-
 /** The name of the quantity in the recipe: "Getränk", "Menge". */
 function quantityWord(espresso: boolean, t: AppText): string {
   return t(espresso ? 'BREW_CARD_BEVERAGE' : 'BREW_CARD_AMOUNT');
@@ -495,18 +494,11 @@ function notes(input: BrewCardViewInput): {
           },
         ]
       : [],
-    note: input.note
-      ? [
-          {
-            key: 'note',
-            label: t('BREW_DATA_NOTES'),
-            shown: input.note,
-            wide: true,
-            // Two lines on the closed card of detailed; opened, all of it.
-            clamp: input.level === 'detailed',
-          },
-        ]
-      : [],
+    note: noteCells(
+      input.note ?? '',
+      t('BREW_DATA_NOTES'),
+      input.level === 'detailed',
+    ),
   };
 }
 
@@ -523,14 +515,7 @@ export function brewCardView(input: BrewCardViewInput): BrewCardView {
   const marked = level !== 'detailed';
   const value = (field: BrewCardField): BrewCardValue => {
     const one = input.value(field);
-    return one.shown === '' && marked
-      ? {
-          ...one,
-          shown: EMPTY,
-          figure: undefined,
-          spoken: t('VALUE_NOT_RECORDED'),
-        }
-      : one;
+    return marked ? heldEmpty(one, t('VALUE_NOT_RECORDED')) : one;
   };
   const filled = (field: BrewCardField) => input.value(field).shown !== '';
   const ratingShown =

@@ -43,7 +43,7 @@ function sheet(page: Page) {
   return page;
 }
 
-test('the list shows the beans in stock by name, each card with its bar, rating and bean age', async ({
+test('the list shows the beans in stock by name, compact with the age and the rest of the bag', async ({
   page,
 }) => {
   await startWithBeans(page);
@@ -53,29 +53,27 @@ test('the list shows the beans in stock by name, each card with its bar, rating 
   await expect
     .poll(async () => (await beanNames(page)).slice(0, 4))
     .toEqual(STOCK.slice(0, 4));
-  // 213.5 g of 250 g left at 18.25 g a brew: the words are said, not shown.
+  // 213.5 g of 250 g left; the button is named short, the rest said.
   const alpha = beanCard(page, BEANS.alpha);
   await expect(beanCardHead(page, BEANS.alpha)).toHaveAccessibleName(
+    // Chrome puts a space after the last word of the name.
     new RegExp(
-      `^${BEANS.alpha} ?, ${ROASTER_NORTH}.*, Remaining, enough for 11 brews, Favourite, Bean age 10 Days$`,
+      `^${BEANS.alpha} ?, 10 days old, Remaining 213\\.5 of 250 grams$`,
     ),
   );
-  // Shown is only the bar: the words are in the name alone.
-  const shown = await alpha.evaluate((card) => {
-    const copy = card.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll('.visually-hidden').forEach((one) => one.remove());
-    return copy.textContent ?? '';
-  });
-  expect(shown).not.toContain('enough for');
-  await expect(alpha).toContainText('10 Days');
-  // More used than the bag held: an empty bar.
+  await expect(alpha).toContainText('213.5 g of 250 g');
+  // More used than the bag held: empty.
   await expect(beanCardHead(page, BEANS.overused)).toHaveAccessibleName(
-    /, Remaining: empty,/,
+    /, Remaining empty$/,
   );
-  // Without a weight there is no bar.
-  await expect(beanCardHead(page, BEANS.ethiopia)).not.toHaveAccessibleName(
-    /Remaining/,
+  // Without a weight the card says so.
+  await expect(beanCardHead(page, BEANS.ethiopia)).toHaveAccessibleName(
+    /, Weight not recorded$/,
   );
+  // The heart is a toggle of its own, named with the bean.
+  await expect(
+    alpha.getByRole('button', { name: `Favourite, ${BEANS.alpha}` }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('tab', { name: /^Available/ })).toHaveCount(0);
 });
 
@@ -132,8 +130,9 @@ test('a search finds over all states and names the state of each card', async ({
   await expect
     .poll(() => beanNames(page))
     .toEqual([BEANS.frozen, BEANS.archived]);
+  // Compact names since when it is frozen instead of its age.
   await expect(beanCardHead(page, BEANS.frozen)).toHaveAccessibleName(
-    new RegExp(`^${BEANS.frozen} ?, Frozen, EF1`),
+    new RegExp(`^${BEANS.frozen} ?, Frozen, since `),
   );
   await expect(
     page.getByRole('button', { name: /^2 of \d+ beans$/ }),
@@ -258,7 +257,11 @@ test('the card of a frozen bag lists its portions, each with its own sheet', asy
     )
     .toEqual([true, false, false]);
   const bag = beanCard(page, BEANS.portion).first();
-  await expect(bag.getByText(/^Frozen on /)).toBeVisible();
+  // Compact names the day of freezing below the name, the portions with
+  // their grams below the head.
+  await expect(beanCardHead(page, BEANS.portion)).toHaveAccessibleName(
+    new RegExp(`^${BEANS.portion} ?, Frozen, since .+, 3 portions, 240 grams$`),
+  );
   // Numbered in the order they were made; a row names its weight and id.
   const rows = bag.getByRole('list').getByRole('button');
   await expect(rows).toHaveCount(3);

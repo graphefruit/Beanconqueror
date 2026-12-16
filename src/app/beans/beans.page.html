@@ -56,6 +56,7 @@
         (action)="act(row.bean, $event)"
         (more)="more(row.bean)"
         (portion)="more($event)"
+        (favourite)="act(row.bean, 'TOGGLE_FAVOURITE')"
       />
     </ng-template>
   </app-virtual-list>

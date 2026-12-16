@@ -431,9 +431,12 @@ export function changedPart<N extends string, T extends object>(
     : {};
 }
 
-/** The view chosen on this device as stored; standard without one. */
-export function cardLevelOf(stored: string | null): CardLevel {
-  return CARD_LEVELS.find((level) => level === stored) ?? 'standard';
+/** The view chosen on this device as stored; `first` without one. */
+export function cardLevelOf(
+  stored: string | null,
+  first: CardLevel = 'standard',
+): CardLevel {
+  return CARD_LEVELS.find((level) => level === stored) ?? first;
 }
 
 /** Standard names this many of its values, then "…". */

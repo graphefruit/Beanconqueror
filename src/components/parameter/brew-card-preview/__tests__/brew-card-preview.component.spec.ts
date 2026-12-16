@@ -111,7 +111,7 @@ describe('BrewCardPreviewComponent', () => {
 
   /** The rating in the head, as shown. */
   const rating = () => {
-    const mark = element.querySelector('.marks app-brew-rating');
+    const mark = element.querySelector('.marks app-card-rating');
     return mark ? shown(mark) : undefined;
   };
 
