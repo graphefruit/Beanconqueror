@@ -116,3 +116,18 @@ test('the bar gives its title the room between Back and Edit on the smallest pho
   expect(title.x - (back.x + back.width)).toBeLessThanOrEqual(8);
   expect(edit.x - (title.x + title.width)).toBeLessThanOrEqual(8);
 });
+
+test('the main action of the details is a pill of 48 in 600', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await searchBeans(page, 'Gamma');
+  await beanAction(page, BEANS.blend, 'Details');
+  await expect(detailName(page)).toHaveText(BEANS.blend);
+
+  const main = detailMainButton(page);
+  expect((await main.boundingBox())!.height).toBeCloseTo(48, 0);
+  await expect(main).toHaveCSS('font-weight', '600');
+  // Round at the ends, as the main actions of the forms.
+  await expect(main).toHaveCSS('border-top-left-radius', '9999px');
+});
