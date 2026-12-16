@@ -203,6 +203,20 @@ export class CardValuesComponent {
       this.windowSize();
       untracked(() => this.fit());
     });
+    // A grid first drawn without its width, as in a dialog that still opens,
+    // is measured again once it has one.
+    afterRenderEffect((onCleanup) => {
+      const grid = this.grid().nativeElement;
+      let width = grid.getBoundingClientRect().width;
+      const observer = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width !== width) {
+          width = entry.contentRect.width;
+          this.fit();
+        }
+      });
+      observer.observe(grid);
+      onCleanup(() => observer.disconnect());
+    });
   }
 
   /** Gives a cell whose label or value would be cut off the full width. */

@@ -385,6 +385,26 @@ describe('CardValuesComponent', () => {
     expect(full('origin')).toBeFalse();
   });
 
+  it('measures anew when a grid first drawn without its width gets one', async () => {
+    // A dialog that still opens: the grid has no width at its first render.
+    fixture.componentInstance.width.set(0);
+    fixture.componentInstance.values.set([
+      DOSE,
+      {
+        key: 'origin',
+        label: 'Optimales Datum für die Bohne',
+        shown: '02.12.2026',
+      },
+    ]);
+    await settle();
+    fixture.componentInstance.width.set(326);
+    await settle();
+    // No resize of the window: the grid itself grew.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await settle();
+    expect(full('origin')).toBeTrue();
+  });
+
   it('measures anew when the window changes the width of the card', async () => {
     fixture.componentInstance.values.set([
       DOSE,
