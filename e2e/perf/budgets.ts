@@ -104,8 +104,8 @@ export interface Budget {
  * before it is compared with its budget, so a budget and its reserve cover the app's work only.
  */
 export const FIXED_DELAYS = {
-  /** The search field of the brew list (`app-list-head`) filters on every input, without a debounce. */
-  search: 0,
+  /** `BrewPage.searchDebounce`: the brew list searches after a pause in typing. */
+  search: 300,
   /** `setTimeout(…, 250)` in `UIFileHelper.exportFileInBrowser()`. */
   export: 250,
 } as const satisfies Partial<Record<keyof Budget, number>>;

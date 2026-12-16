@@ -31,8 +31,10 @@ import {
   measureMachineLoad,
   report,
   scrollListBy,
+  spinnerGoneAfterInput,
   throttleCpu,
   waitUntilSettled,
+  watchSpinner,
 } from './perf';
 import { dataSet, END_DATE, startWithData, tabBar } from './start';
 
@@ -448,9 +450,11 @@ for (const tier of TIERS) {
       const card = page.locator('app-bean-card').filter({ visible: true });
       await expect(card).toHaveCount(1);
       await beanAction(page, DELETED_BEAN_NAME, 'Delete');
+      // The delete sheet; in the browser the backup before the deletion is skipped.
       await page
-        .getByRole('alertdialog')
-        .getByRole('button', { name: 'Yes' })
+        .getByRole('button', {
+          name: `Delete bean and ${BREWS_OF_DELETED_BEAN} brews`,
+        })
         .click();
       // From the answer until the list has lost the bean and the main thread is quiet: the line
       // below the search counts no hit any more.
@@ -498,12 +502,9 @@ for (const tier of TIERS) {
       await expect(card).toHaveCount(0);
       // Undo is offered first; closing the message deletes at once. From then until the spinner
       // over the deletion is gone.
-      const started = Date.now();
+      await watchSpinner(page);
       await page.getByRole('button', { name: 'Close', exact: true }).click();
-      await expect(page.locator('ion-loading')).toHaveCount(0, {
-        timeout: 120_000,
-      });
-      const deleted = { settled: Date.now() - started };
+      const deleted = await spinnerGoneAfterInput(page);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'grinder delete', {
         deletedBrews: brews,
@@ -551,12 +552,9 @@ for (const tier of TIERS) {
       await expect(card).toHaveCount(0);
       // Undo is offered first; closing the message deletes at once. From then until the spinner
       // over the deletion is gone.
-      const started = Date.now();
+      await watchSpinner(page);
       await page.getByRole('button', { name: 'Close', exact: true }).click();
-      await expect(page.locator('ion-loading')).toHaveCount(0, {
-        timeout: 120_000,
-      });
-      const deleted = { settled: Date.now() - started };
+      const deleted = await spinnerGoneAfterInput(page);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'water delete', {
         changedBrews: brews,
