@@ -43,7 +43,7 @@ describe('Saving roasting machines', () => {
   let dismiss: jasmine.Spy;
   let deleteRemovedPhotos: jasmine.Spy;
 
-  const stored = () => db.values.get('ROASTING_MACHINES') as IRoastingMachine[];
+  const stored = () => db.entries<IRoastingMachine>('ROASTING_MACHINES');
   const store = () => TestBed.inject(RoastingMachineStore);
   /** Messages the user got: from the storage and from the caller. */
   const messages = () =>

@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { Platform } from '@ionic/angular';
+
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
@@ -11,11 +13,11 @@ import { Settings } from '../../../../classes/settings/settings';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { IBeanParameter } from '../../../../interfaces/parameter/iBeanParameter';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
-import { DayClock } from '../../../../services/clock/day-clock';
 import {
   BeanUsage,
   BeanUsageStore,
 } from '../../../../stores/beans/bean-usage.store';
+import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly, toPlainData } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BeanCardComponent } from '../bean-card.component';
@@ -44,7 +46,6 @@ function stored(fields: Partial<IBean> = {}): IBean {
 
 describe('BeanCardComponent', () => {
   const usage = signal(new Map<string, BeanUsage>());
-  const now = signal(NOW);
   const settings = signal<DeepReadonly<ISettings>>(
     toPlainData<ISettings>(new Settings()),
   );
@@ -99,7 +100,6 @@ describe('BeanCardComponent', () => {
   beforeEach(() => {
     // The last use is named as of now.
     spyOn(Date, 'now').and.returnValue(NOW);
-    now.set(NOW);
     usage.set(
       new Map([
         ['kiambu', { brews: 4, grams: 72, lastBrewAt: (NOW - DAY) / 1000 }],
@@ -114,7 +114,6 @@ describe('BeanCardComponent', () => {
         provideTranslateService(),
         { provide: BeanUsageStore, useValue: { usage } },
         { provide: SettingsStore, useValue: { settings } },
-        { provide: DayClock, useValue: { now } },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -278,9 +277,10 @@ describe('BeanCardComponent', () => {
     expect(yields()).toEqual([]);
   });
 
-  it('follows the age on to the next day of the clock', async () => {
+  it('counts the age on when the app comes back the next day', async () => {
     await show(stored());
-    now.set(NOW + DAY);
+    (Date.now as jasmine.Spy).and.returnValue(NOW + DAY);
+    TestBed.inject(Platform).resume.next();
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -288,7 +288,8 @@ describe('BeanCardComponent', () => {
   });
 
   it('names the last use as of the day of the clock', async () => {
-    now.set(NOW + DAY);
+    (Date.now as jasmine.Spy).and.returnValue(NOW + DAY);
+    TestBed.inject(AppClock).tick();
     await show(stored(), { level: 'compact', expanded: true });
 
     const last = cells('.extra').find((cell) =>

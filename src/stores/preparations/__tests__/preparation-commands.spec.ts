@@ -31,7 +31,7 @@ describe('PreparationCommands', () => {
   let storage: UIPreparationStorage;
   let commands: PreparationCommands;
 
-  const stored = () => db.values.get('PREPARATION') as IPreparation[];
+  const stored = () => db.entries<IPreparation>('PREPARATION');
   const storedOne = (uuid: string) =>
     stored().find((preparation) => preparation.config.uuid === uuid);
   const form = (uuid: string) => {

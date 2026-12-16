@@ -200,7 +200,7 @@ describe('Bean stored by older versions with null or numbers for text', () => {
 
   it('lets the bean list sort them by name', () => {
     const entries = [...stored, legacyBean('e', { name: null })].map(
-      (json) => JSON.parse(json) as IBean,
+      ingestBean,
     );
 
     expect(beansByName(entries).map((bean) => bean.name)).toEqual([

@@ -15,6 +15,7 @@ import {
 } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
 import { Brew } from '../../classes/brew/brew';
 import { BrewShareComponent } from '../../components/brew-share/brew-share.component';
@@ -29,6 +30,7 @@ import { brewMenu } from '../../stores/brews/brew-action-rules';
 import { BrewActionRunner } from '../../stores/brews/brew-action-runner';
 import { brewWhen } from '../../stores/brews/brew-card-rules';
 import { brewFieldVisible } from '../../stores/brews/brew-visibility-rules';
+import { AppClock } from '../../stores/core/app-clock';
 import { SettingsStore } from '../../stores/settings/settings.store';
 
 /**
@@ -43,6 +45,7 @@ export class BrewMenu {
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
+  private readonly today = inject(AppClock).today;
 
   public constructor() {
     // The icons of the sheet not drawn by the app's own set (brew-action-rules).
@@ -79,6 +82,7 @@ export class BrewMenu {
       this.settings().date_format,
       (key) => this.translate.instant(key) as string,
       this.translate.getCurrentLang() ?? 'en',
+      moment(this.today()),
     );
     return [date, time];
   }

@@ -40,7 +40,6 @@ import { BEAN_ACTION } from '../../../enums/beans/beanAction';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
-import { DayClock } from '../../../services/clock/day-clock';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
@@ -75,6 +74,7 @@ import {
   NO_USAGE,
 } from '../../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -206,7 +206,7 @@ export class BeansDetailComponent {
   private readonly beanStore = inject(BeanStore);
   private readonly roastingMachines = inject(RoastingMachineStore).entries;
   private readonly menu = inject(BeanMenu);
-  private readonly now = inject(DayClock).now;
+  private readonly today = inject(AppClock).today;
 
   public static readonly COMPONENT_ID: string = 'bean-detail';
 
@@ -630,7 +630,7 @@ export class BeansDetailComponent {
   private age(): ValueText | undefined {
     const days = beanAgeInDays(
       this.shown(),
-      this.now(),
+      this.today(),
       this.usage().lastBrewAt,
     );
     const text = countKey('BEAN_AGE.DAYS', days, this.language());

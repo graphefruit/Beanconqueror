@@ -95,7 +95,7 @@ export class BrewDayHeadComponent {
   public readonly count = input(0);
   /** Only read out: the month the list starts with. */
   public readonly first = input(false);
-  /** Now, in milliseconds: what is "Today". */
+  /** The current day, in milliseconds: what is "Today". */
   public readonly today = input.required<number>();
 
   protected readonly label = computed(() => {

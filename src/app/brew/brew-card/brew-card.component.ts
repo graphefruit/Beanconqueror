@@ -30,7 +30,6 @@ import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../../enums/brews/brewDisplayImageType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
-import { DayClock } from '../../../services/clock/day-clock';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBar } from '../../../stores/brews/brew-action-rules';
 import {
@@ -40,6 +39,7 @@ import {
   brewLevelFields,
   brewWhen,
 } from '../../../stores/brews/brew-card-rules';
+import { AppClock } from '../../../stores/core/app-clock';
 import { CardLevel } from '../../../stores/core/card-level-rules';
 import { ValueText } from '../../../stores/core/value-text';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
@@ -198,7 +198,7 @@ export class BrewCardComponent {
     () => `brew-${this.brew().config.uuid}-actions`,
   );
   private readonly dateFormat = computed(() => this.settings().date_format);
-  private readonly now = inject(DayClock).now;
+  private readonly today = inject(AppClock).today;
   /** ["Today", "08:14"], following the day, the date format and the language. */
   private readonly whenParts = computed(() => {
     const { date, time } = brewWhen(
@@ -206,7 +206,7 @@ export class BrewCardComponent {
       this.dateFormat(),
       this.t,
       this.language(),
-      moment(this.now()),
+      moment(this.today()),
     );
     return [date, time];
   });

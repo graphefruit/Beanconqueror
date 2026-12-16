@@ -13,11 +13,11 @@ import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { IBrew } from '../../../../interfaces/brew/iBrew';
 import { BrewBeanNames } from '../../../../services/brewBeanNames/brew-bean-names';
-import { DayClock } from '../../../../services/clock/day-clock';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIMillStorage } from '../../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { AppClock } from '../../../../stores/core/app-clock';
 import { CardLevel } from '../../../../stores/core/card-level-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewMenu } from '../../brew-menu';
@@ -151,8 +151,8 @@ describe('BrewCardComponent', () => {
         },
         // 14 December 2026, 20:00: the brews of the tests are of today.
         {
-          provide: DayClock,
-          useValue: { now: signal(new Date(2026, 11, 14, 20).getTime()) },
+          provide: AppClock,
+          useValue: { today: signal(new Date(2026, 11, 14, 20).getTime()) },
         },
       ],
     });

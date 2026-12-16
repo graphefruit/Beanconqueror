@@ -10,7 +10,6 @@ import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
 import { BEAN_ACTION } from '../../../../enums/beans/beanAction';
 import { IBean } from '../../../../interfaces/bean/iBean';
-import { DayClock } from '../../../../services/clock/day-clock';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIHelper } from '../../../../services/uiHelper';
@@ -19,6 +18,7 @@ import {
   BeanUsageStore,
 } from '../../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { RoastingMachineStore } from '../../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -96,7 +96,7 @@ describe('BeansDetailComponent', () => {
           },
         },
         { provide: BeanMenu, useValue: menu },
-        { provide: DayClock, useValue: { now: signal(NOW) } },
+        { provide: AppClock, useValue: { today: signal(NOW) } },
         { provide: BeanStore, useValue: { byUuid: stored } },
         { provide: SettingsStore, useValue: { settings: storedSettings } },
         { provide: BeanUsageStore, useValue: { usage } },

@@ -3,7 +3,6 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import type { IManageBrewParameter } from '../../../interfaces/parameter/iManageBrewParameter';
 import {
   bloomTimerShown,
-  brewFieldOrder,
   brewFieldVisible,
   clearsHiddenValue,
   dripTimerShown,
@@ -126,7 +125,7 @@ describe('brew visibility rules', () => {
     }
   });
 
-  describe('brewFieldVisible and brewFieldOrder', () => {
+  describe('brewFieldVisible', () => {
     const cases: [boolean, boolean, boolean, boolean][] = [
       [true, false, false, true],
       [false, true, false, false],
@@ -140,11 +139,6 @@ describe('brew visibility rules', () => {
         );
       });
     }
-
-    it('takes the order of the preparation only with custom parameters', () => {
-      expect(brewFieldOrder(1, 2, false)).toBe(1);
-      expect(brewFieldOrder(1, 2, true)).toBe(2);
-    });
   });
 
   describe('brew timer buttons', () => {

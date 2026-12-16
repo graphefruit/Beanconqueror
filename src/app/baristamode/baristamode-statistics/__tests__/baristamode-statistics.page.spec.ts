@@ -1,6 +1,8 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { Platform } from '@ionic/angular';
+
 import { provideTranslateService } from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
 import moment from 'moment';
@@ -240,6 +242,22 @@ describe('BaristamodeStatisticsPage', () => {
       // Shown again a day later, the shot is no longer from today.
       jasmine.clock().mockDate(moment().add(1, 'day').toDate());
       page.ionViewWillEnter();
+      expect(page.window().totals.count).toBe(0);
+    } finally {
+      page.ionViewWillLeave();
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('ends the time windows anew when the app comes back on another day', () => {
+    entries.set([shot(moment())]);
+    page.ionViewWillEnter();
+    expect(page.window().totals.count).toBe(1);
+
+    jasmine.clock().install();
+    try {
+      jasmine.clock().mockDate(moment().add(1, 'day').toDate());
+      TestBed.inject(Platform).resume.next();
       expect(page.window().totals.count).toBe(0);
     } finally {
       page.ionViewWillLeave();

@@ -108,7 +108,7 @@ export function preparationLastUsed(
   at: number | undefined,
   t: (key: string) => string,
   formats: DateFormats,
-  now: moment.Moment = moment(),
+  now: moment.Moment,
 ): string | undefined {
   return lastUsedText(
     at,

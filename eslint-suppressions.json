@@ -274,7 +274,7 @@
   },
   "e2e/perf/large-data.perf.ts": {
     "playwright/no-raw-locators": {
-      "count": 8
+      "count": 6
     }
   },
   "e2e/preparation-actions.spec.ts": {
@@ -912,9 +912,6 @@
       "count": 2
     },
     "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "prefer-const": {
       "count": 1
     }
   },

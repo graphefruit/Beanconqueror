@@ -50,6 +50,7 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIHelper } from '../../services/uiHelper';
+import { AppClock } from '../../stores/core/app-clock';
 import { DeviceState } from '../../stores/devices/device-state';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
@@ -211,7 +212,7 @@ export class ProfilePage {
 
   /** Read again each time the hub shows (ionViewWillEnter). */
   private readonly backupAt = signal<number | undefined>(undefined);
-  private readonly now = signal(Date.now());
+  private readonly clock = inject(AppClock);
 
   /** Beside the hub, sliders are locked while the page scrolls. */
   protected readonly scroll = scrollLock();
@@ -300,7 +301,11 @@ export class ProfilePage {
       ),
       bruehen: brewingState(settings),
       bohnen: beansState(settings),
-      daten: backupState(this.backupAt(), this.now(), settings.language),
+      daten: backupState(
+        this.backupAt(),
+        this.clock.today(),
+        settings.language,
+      ),
       allgemein: generalState(settings),
       darstellung: appearanceState(settings, this.speechAvailable),
       datenschutz: privacyState(settings),
@@ -350,7 +355,8 @@ export class ProfilePage {
   }
 
   public async ionViewWillEnter(): Promise<void> {
-    this.now.set(Date.now());
+    // The minute of the clock may not have come yet after midnight.
+    this.clock.tick();
     this.backupAt.set(await this.backup.lastAutomaticBackup());
   }
 

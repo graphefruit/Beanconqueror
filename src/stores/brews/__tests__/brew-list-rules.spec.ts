@@ -3,7 +3,9 @@ import { Settings } from '../../../classes/settings/settings';
 import { BREW_SORT_AFTER } from '../../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../../interfaces/brew/iBrewPageFilter';
+import { jsonCopy } from '../../core/read-only';
 import {
+  BREW_FIELD_DEFAULTS,
   BrewListRow,
   brewReferences,
   BrewReferences,
@@ -68,6 +70,25 @@ function noFilter(): IBrewPageFilter {
 }
 
 describe('toListRows', () => {
+  it('has the field defaults of a new brew', () => {
+    const brew = new Brew() as unknown as Record<string, unknown>;
+
+    for (const [key, value] of Object.entries(BREW_FIELD_DEFAULTS)) {
+      expect(jsonCopy(brew[key])).withContext(key).toEqual(value);
+    }
+  });
+
+  it('gives an entry without fields the defaults', () => {
+    const [row] = toListRows([{}]);
+
+    expect(row.uuid).toBe('');
+    expect(row.at).toBe(0);
+    expect(row.bean).toBe('');
+    expect(row.rating).toBe(0);
+    expect(row.best_brew).toBeFalse();
+    expect(row.method_of_preparation_tools).toEqual([]);
+  });
+
   it('takes what the list needs, with the defaults of a new brew', () => {
     const [first] = toListRows([
       { config: { uuid: 'a', unix_timestamp: 5 }, note: 'Fruity NOTE' },

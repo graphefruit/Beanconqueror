@@ -163,7 +163,7 @@ export function lastUsedText(
   at: number | undefined,
   dateFormat: string,
   t: (key: string) => string,
-  now: moment.Moment = moment(),
+  now: moment.Moment,
 ): string | undefined {
   if (at === undefined || at < 0) {
     return undefined;

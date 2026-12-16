@@ -63,14 +63,8 @@ export class UIBeanHelper {
   private readonly http = inject(HttpClient);
 
   private static instance: UIBeanHelper;
-  private allStoredBeans: Array<Bean> = [];
 
   constructor() {
-    this.uiBeanStorage.attachOnEvent().subscribe((_val) => {
-      // If an brew is deleted, we need to reset our array for the next call.
-      this.allStoredBeans = [];
-    });
-
     if (UIBeanHelper.instance === undefined) {
       UIBeanHelper.instance = this;
     }
@@ -106,34 +100,6 @@ export class UIBeanHelper {
       used.set(bean, usage.grams);
     }
     return used;
-  }
-
-  public getAllRoastedBeansForThisGreenBean(_uuid: string): Array<Bean> {
-    if (this.allStoredBeans.length <= 0) {
-      // Load just if needed, performance reasons
-      this.allStoredBeans = this.uiBeanStorage.getAllEntries();
-    }
-
-    const roastedBeans = this.allStoredBeans.filter(
-      (e) =>
-        e.bean_roast_information &&
-        e.bean_roast_information.bean_uuid === _uuid,
-    );
-    return roastedBeans;
-  }
-
-  public getAllRoastedBeansForRoastingMachine(_uuid: string) {
-    if (this.allStoredBeans.length <= 0) {
-      // Load just if needed, performance reasons
-      this.allStoredBeans = this.uiBeanStorage.getAllEntries();
-    }
-
-    const roastedBeans = this.allStoredBeans.filter(
-      (e) =>
-        e.bean_roast_information &&
-        e.bean_roast_information.roaster_machine === _uuid,
-    );
-    return roastedBeans;
   }
 
   public async __checkQRCodeScannerInformationPage() {

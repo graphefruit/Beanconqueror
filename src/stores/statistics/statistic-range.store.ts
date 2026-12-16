@@ -1,13 +1,10 @@
-import { Service, signal } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 
 import {
   getDefaultStatisticDateRange,
   IStatisticDateRange,
 } from '../../services/statistic/statistic-date-range';
-
-function nowSeconds(): number {
-  return Math.floor(Date.now() / 1000);
-}
+import { AppClock } from '../core/app-clock';
 
 /** The overview of the statistics, its pages and their settings. */
 const STATISTIC_URL = /\/statistic(?:[/?#]|$)/;
@@ -28,23 +25,28 @@ export function entersStatistics(url: string): boolean {
  */
 @Service()
 export class StatisticRangeStore {
+  private readonly clock = inject(AppClock);
   private readonly chosen = signal(getDefaultStatisticDateRange());
   public readonly range = this.chosen.asReadonly();
-  private readonly today = signal(nowSeconds());
+  private readonly taken = signal(this.clock.now());
   /**
    * Today, in unix seconds, for the store and the pages alike: taken anew
-   * with each period and each entering of a page, not by the clock.
+   * with each period, each entering of a page and when the day changes, not
+   * with each minute of the clock, which would count all brews again while a
+   * page is looked at.
    */
-  public readonly now = this.today.asReadonly();
+  public readonly now = computed(() =>
+    Math.floor(Math.max(this.taken(), this.clock.today()) / 1000),
+  );
 
   public set(range: IStatisticDateRange): void {
-    this.today.set(nowSeconds());
+    this.taken.set(this.clock.take());
     this.chosen.set(range);
   }
 
   /** The statistics are entered, coming from `from`. */
   public enter(from: string): void {
-    this.today.set(nowSeconds());
+    this.taken.set(this.clock.take());
     if (entersStatistics(from)) {
       this.chosen.set(getDefaultStatisticDateRange());
     }

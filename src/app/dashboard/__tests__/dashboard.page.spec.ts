@@ -155,7 +155,6 @@ describe('DashboardPage', () => {
         bean('c', 0, { frozenGroupId: 'g' }),
       ]);
       const page = t.page();
-      page.ionViewWillEnter();
 
       expect(page.brewCount()).toBe(14);
       expect(page.beanCount()).toBe(2);
@@ -201,47 +200,10 @@ describe('DashboardPage', () => {
       });
     });
 
-    it('reads the clock again on each visit', () => {
+    it('follows the app clock, once a minute', () => {
       const t = setUp();
       t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
       const page = t.page();
-
-      expect(page.withoutCoffee()).toEqual({
-        amount: 1,
-        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
-      });
-
-      jasmine.clock().tick(2 * 3600 * 1000);
-      page.ionViewWillEnter();
-      expect(page.withoutCoffee()).toEqual({
-        amount: 2,
-        key: 'DASHBOARD.WITHOUT_COFFEE_HOURS_OTHER',
-      });
-    });
-
-    it('reads the clock again when the app comes back from the background', () => {
-      const t = setUp();
-      t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
-      const page = t.page();
-      expect(page.withoutCoffee()).toEqual({
-        amount: 1,
-        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
-      });
-
-      jasmine.clock().tick(2 * 3600 * 1000);
-      TestBed.inject(Platform).resume.next();
-      expect(page.withoutCoffee()).toEqual({
-        amount: 2,
-        key: 'DASHBOARD.WITHOUT_COFFEE_HOURS_OTHER',
-      });
-    });
-
-    it('reads the clock once a minute while the page is shown', () => {
-      const t = setUp();
-      t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
-      const page = t.page();
-      page.ionViewWillEnter();
-      page.ionViewDidEnter();
       expect(page.withoutCoffee()).toEqual({
         amount: 1,
         key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
@@ -252,49 +214,24 @@ describe('DashboardPage', () => {
         amount: 2,
         key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_OTHER',
       });
+    });
 
-      page.ionViewWillLeave();
-      jasmine.clock().tick(5 * 60 * 1000);
+    it('reads the clock again when the app comes back from the background', () => {
+      const t = setUp();
+      t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
+      const page = t.page();
+      TestBed.inject(Platform).pause.next();
+
+      jasmine.clock().tick(2 * 3600 * 1000);
+      expect(page.withoutCoffee()).toEqual({
+        amount: 1,
+        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
+      });
+
+      TestBed.inject(Platform).resume.next();
       expect(page.withoutCoffee()).toEqual({
         amount: 2,
-        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_OTHER',
-      });
-    });
-
-    it('keeps a single minute timer over repeated visits', () => {
-      const t = setUp();
-      t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
-      const page = t.page();
-      page.ionViewDidEnter();
-      page.ionViewDidEnter();
-      expect(page.withoutCoffee()).toEqual({
-        amount: 1,
-        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
-      });
-
-      page.ionViewWillLeave();
-      jasmine.clock().tick(5 * 60 * 1000);
-      expect(page.withoutCoffee()).toEqual({
-        amount: 1,
-        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
-      });
-    });
-
-    it('stops the minute timer with the page', () => {
-      const t = setUp();
-      t.overview.set({ count: 1, lastBrewAt: nowUnix() - 60, recent: [] });
-      const page = t.page();
-      page.ionViewDidEnter();
-      expect(page.withoutCoffee()).toEqual({
-        amount: 1,
-        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
-      });
-
-      TestBed.resetTestingModule();
-      jasmine.clock().tick(5 * 60 * 1000);
-      expect(page.withoutCoffee()).toEqual({
-        amount: 1,
-        key: 'DASHBOARD.WITHOUT_COFFEE_MINUTES_ONE',
+        key: 'DASHBOARD.WITHOUT_COFFEE_HOURS_OTHER',
       });
     });
 
@@ -441,7 +378,7 @@ describe('DashboardPage', () => {
       expect(page.showUnwrappedButton()).toBeTrue();
     });
 
-    it('appears on the first visit in December', () => {
+    it('appears when December begins', () => {
       const t = setUp();
       t.getUnwrappedData.and.returnValue(stats);
       jasmine.clock().mockDate(new Date(2026, 10, 30, 23, 59));
@@ -449,7 +386,6 @@ describe('DashboardPage', () => {
       expect(page.showUnwrappedButton()).toBeFalse();
 
       jasmine.clock().tick(2 * 60 * 1000);
-      page.ionViewWillEnter();
       expect(page.showUnwrappedButton()).toBeTrue();
     });
 

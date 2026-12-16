@@ -546,7 +546,7 @@ export function brewWhen(
   dateFormat: string,
   t: (key: string) => string,
   language: string,
-  now: moment.Moment = moment(),
+  now: moment.Moment,
 ): { date: string; time: string } {
   return {
     date: lastUsedText(at, dateFormat, t, now) ?? '',

@@ -30,7 +30,6 @@ import {
 } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IBean } from '../../../interfaces/bean/iBean';
-import { DayClock } from '../../../services/clock/day-clock';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { beanBar } from '../../../stores/beans/bean-action-rules';
 import {
@@ -58,6 +57,7 @@ import {
   BeanUsageStore,
   NO_USAGE,
 } from '../../../stores/beans/bean-usage.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import { CardLevel } from '../../../stores/core/card-level-rules';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
@@ -197,8 +197,8 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
 })
 export class BeanCardComponent {
   private readonly usageStore = inject(BeanUsageStore);
+  private readonly today = inject(AppClock).today;
   private readonly settings = inject(SettingsStore).settings;
-  private readonly now = inject(DayClock).now;
   private readonly t = appText();
 
   public readonly bean = input.required<BeanEntry>();
@@ -287,7 +287,7 @@ export class BeanCardComponent {
 
   /** "12 Tage": the age of the bean, read on the day of the clock. */
   private readonly ageDays = computed(() =>
-    beanAgeInDays(this.bean(), this.now(), this.usage().lastBrewAt),
+    beanAgeInDays(this.bean(), this.today(), this.usage().lastBrewAt),
   );
 
   /** Where each value stands in the view, and the cells. */
@@ -550,7 +550,7 @@ export class BeanCardComponent {
 
   private day(at: number): ValueText {
     this.language();
-    return dayText(at, this.dateFormats(), moment(this.now()));
+    return dayText(at, this.dateFormats(), moment(this.today()));
   }
 
   private lastUsed(
@@ -562,7 +562,7 @@ export class BeanCardComponent {
         at,
         (key) => this.t(key),
         formats,
-        moment(this.now()),
+        moment(this.today()),
       ) ?? ''
     );
   }

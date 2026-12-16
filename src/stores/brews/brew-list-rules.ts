@@ -1,4 +1,3 @@
-import { Brew } from '../../classes/brew/brew';
 import { BREW_SORT_AFTER } from '../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
@@ -158,12 +157,29 @@ export function brewReferences(
 }
 
 /**
+ * The value a row takes for a field the stored brew does not have: the
+ * initial value of that field in the brew class.
+ */
+export const BREW_FIELD_DEFAULTS = Object.freeze({
+  config: Object.freeze({ uuid: '', unix_timestamp: 0 }),
+  bean: '',
+  mill: '',
+  method_of_preparation: '',
+  method_of_preparation_tools: Object.freeze([]),
+  water: '',
+  vessel: '',
+  pressure_profile: '',
+  favourite: false,
+  best_brew: false,
+  rating: 0,
+});
+
+/**
  * One row per stored brew, in their stored order. A field a stored brew does
- * not have counts with its default in `new Brew()`. An entry that is no
- * object (damaged import) has no row.
+ * not have counts with its value in `BREW_FIELD_DEFAULTS`. An entry that is
+ * no object (damaged import) has no row.
  */
 export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
-  const defaults = new Brew() as unknown as Record<string, unknown>;
   const seen = new Map<string, number>();
   const rows: BrewListRow[] = [];
   for (const entry of storedBrews) {
@@ -171,7 +187,8 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
       continue;
     }
     const brew = entry as Record<string, unknown>;
-    const value = (key: string) => field(brew, key, defaults[key]);
+    const value = (key: keyof typeof BREW_FIELD_DEFAULTS) =>
+      field(brew, key, BREW_FIELD_DEFAULTS[key]);
     const config = value('config') as {
       uuid?: unknown;
       unix_timestamp?: unknown;

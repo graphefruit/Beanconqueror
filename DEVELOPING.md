@@ -988,7 +988,8 @@ change that rebuilds one of them, in addition to the rules above.
 **R21. One clock.**
 
 - Rule: Ages, "today" and other values that depend on the current time come from one shared clock
-  that ticks and is refreshed when the app resumes, never from `Date.now()` inside a `computed()`.
+  (`AppClock`) that ticks and is refreshed when the app resumes, never from `Date.now()` inside a
+  `computed()`.
 - Why: A `computed()` caches its first `Date.now()`; the bean age stays old after the app resumes.
   Several ways of reading "now" exist today.
 - Enforced by: review; a spec that advances the clock.
@@ -1030,7 +1031,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Heads of days and months of the brew list sorted by date               | `withDayHeads()` (in the first card row of a day), `app-brew-day-head` | `brew-list-view-rules.ts`, `src/app/brew/brew-day-head/`      |
 | Day and month of a time on this device; a stored time made safe        | `localDay()`, `storedSeconds()`                                        | `src/stores/core/local-day.ts`                                |
 | Month name, time of day in the app language                            | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
-| Now for "Today", read again on resume and at midnight                  | `DayClock`                                                             | `src/services/clock/day-clock.ts`                             |
+| The current time for ages and "today" (ticks, resumes, new day)        | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
 | Rating and heart (a toggle) in the head of a brew or bean card         | `app-card-rating`, `app-card-heart`                                    | `src/components/ui/card-marks/`                               |
 | Compact line of a brew card                                            | `app-brew-line`                                                        | `src/app/brew/brew-card/brew-card-head.ts`                    |
 | A bean card in a view; the rest of a bag as shown and said             | `beanCardView()`, `beanRestLine()`, `app-bean-rest`                    | `src/app/beans/bean-card/`                                    |

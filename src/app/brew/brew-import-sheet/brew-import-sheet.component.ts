@@ -50,6 +50,7 @@ import {
   shotImportRows,
   shotTimeOfDay,
 } from '../../../stores/brews/shot-import-rules';
+import { AppClock } from '../../../stores/core/app-clock';
 import { languageTag } from '../../../stores/core/number-text';
 import { ShotEntry, ShotLoader, ShotPage } from './shot-loaders';
 
@@ -105,6 +106,7 @@ interface ListRow {
 })
 export class BrewImportSheetComponent implements OnInit {
   private readonly translate = inject(TranslateService);
+  private readonly today = inject(AppClock).today;
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly injector = inject(Injector);
 
@@ -163,16 +165,18 @@ export class BrewImportSheetComponent implements OnInit {
 
   protected readonly groups = computed(() => {
     const isImported = this.importedBefore();
-    return shotDayGroups(this.entries(), new Date()).map((group, index) => ({
-      key: `${group.day}-${index}`,
-      title: this.dayTitle(group.day, group.date),
-      rows: group.shots.map((entry): ListRow => ({
-        entry,
-        title: this.rowTitle(entry),
-        detail: this.rowDetail(entry.ms, entry.weight),
-        importedBefore: isImported(entry),
-      })),
-    }));
+    return shotDayGroups(this.entries(), new Date(this.today())).map(
+      (group, index) => ({
+        key: `${group.day}-${index}`,
+        title: this.dayTitle(group.day, group.date),
+        rows: group.shots.map((entry): ListRow => ({
+          entry,
+          title: this.rowTitle(entry),
+          detail: this.rowDetail(entry.ms, entry.weight),
+          importedBefore: isImported(entry),
+        })),
+      }),
+    );
   });
 
   protected readonly duplicate = computed(() => {

@@ -24,7 +24,7 @@ describe('WaterCommands', () => {
   let storage: UIWaterStorage;
   let commands: WaterCommands;
 
-  const stored = () => db.values.get('WATER') as IWater[];
+  const stored = () => db.entries<IWater>('WATER');
   const storedOne = (uuid: string) =>
     stored().find((water) => water.config.uuid === uuid);
 

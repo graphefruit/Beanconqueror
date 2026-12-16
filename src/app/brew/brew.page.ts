@@ -58,7 +58,6 @@ import { brewCardsShownWith, BrewOfRowPipe } from '../../pipes/brew/brewOfRow';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
-import { DayClock } from '../../services/clock/day-clock';
 import { appLanguage, appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
@@ -96,6 +95,7 @@ import {
   SearchFacet,
   searchSuggestions,
 } from '../../stores/brews/brew-search-rules';
+import { AppClock } from '../../stores/core/app-clock';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
@@ -337,8 +337,8 @@ export class BrewPage {
       this.byDate(),
     ),
   );
-  /** Now, for "Today" and "Yesterday" in the heads, as the cards read it. */
-  public readonly today = inject(DayClock).now;
+  /** The current day, for "Today" and "Yesterday" in the heads, as the cards read it. */
+  public readonly today = inject(AppClock).today;
 
   /** No search and no sort without a brew. */
   public readonly searchable = computed(() => this.brewList.rows().length > 0);

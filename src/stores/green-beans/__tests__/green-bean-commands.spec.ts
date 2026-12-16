@@ -25,7 +25,7 @@ describe('GreenBeanCommands', () => {
   let storage: UIGreenBeanStorage;
   let commands: GreenBeanCommands;
 
-  const stored = () => db.values.get('GREEN_BEANS') as IGreenBean[];
+  const stored = () => db.entries<IGreenBean>('GREEN_BEANS');
   const storedOne = (uuid: string) =>
     stored().find((greenBean) => greenBean.config.uuid === uuid);
 

@@ -69,7 +69,7 @@ describe('Saving grinders', () => {
   let resetFilters: jasmine.Spy;
   let showUndoToast: jasmine.Spy;
 
-  const stored = () => db.values.get('MILL') as IMill[];
+  const stored = () => db.entries<IMill>('MILL');
   /** Messages the user got: from the storage and from the caller. */
   const messages = () =>
     (UIAlert.getInstance().showMessage as jasmine.Spy).calls.count() +
