@@ -379,6 +379,23 @@ describe('RoastFormComponent', () => {
       expect(noteOf(length)).toBe('ROAST_CHECK_ORDER');
     });
 
+    it('says a warning once as it comes, not again while typing on', async () => {
+      await open({ greenBeanUuid: 'kenya' }, []);
+      const status = () =>
+        element().querySelector('p[role="status"]')?.textContent?.trim();
+      expect(status()).toBe('');
+
+      await type('ROASTING_SECTION.BEAN.ROAST_LENGTH', '3100');
+      const said = status();
+      await type('ROASTING_SECTION.BEAN.ROAST_LENGTH', '3200');
+
+      expect(said).toBe('ROAST_CHECK_SAID');
+      expect(status()).toBe(said);
+      expect(noteOf('ROASTING_SECTION.BEAN.ROAST_LENGTH')).toBe(
+        'ROAST_CHECK_LONG',
+      );
+    });
+
     it('warns of more green bean than in stock and of a roasted weight over the green one, live', async () => {
       await open({ greenBeanUuid: 'kenya' }, [last]);
 
