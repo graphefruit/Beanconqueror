@@ -245,7 +245,9 @@ describe('CellComponent', () => {
     host.recognised.set(true);
     await render();
 
-    expect(element().querySelector('.label svg.recognised')).not.toBeNull();
+    expect(
+      element().querySelector('.label app-recognised-mark'),
+    ).not.toBeNull();
     expect(fieldName()).toBe('Weight, recognised');
   });
 
@@ -264,6 +266,8 @@ describe('CellComponent', () => {
     await render();
     await fixture.whenStable();
     const text = field();
+    // A combobox is a line, never a text area (ARIA).
+    expect(text.tagName).toBe('INPUT');
     expect(text.getAttribute('role')).toBe('combobox');
 
     text.focus();

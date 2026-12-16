@@ -43,10 +43,20 @@
     <h2 class="group-title">{{ 'BEAN_PAGE_ROAST' | translate }}</h2>
     <div class="bq-card group">
       @if (roast(); as roast) {
-        <div class="from">
-          <span class="from-label">{{ 'BEAN_PAGE_SELF_ROASTED_FROM' | translate }}</span>
-          <span class="from-name">{{ roast.from || '–' }}</span>
-        </div>
+        @if (roast.greenBean) {
+          <app-choice-row
+            class="row"
+            controlId="bean-form-from"
+            [label]="'BEAN_PAGE_SELF_ROASTED_FROM' | translate"
+            [valueLabel]="roast.from"
+            (opened)="openGreenBean()"
+          />
+        } @else {
+          <div class="from">
+            <span class="from-label">{{ 'BEAN_PAGE_SELF_ROASTED_FROM' | translate }}</span>
+            <span class="from-name">–</span>
+          </div>
+        }
       }
       <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().roast }" />
       @if (roast(); as roast) {
@@ -234,6 +244,9 @@
     }
     @case ('rating') {
       <app-field-row #ratingRow id="bean-form-rating" label="BREW_DATA_RATING">
+        @if (rating().stars) {
+          <app-star-rating [label]="'BREW_DATA_RATING' | translate" [value]="rating().value" (valueChange)="setRating($event)" />
+        } @else {
         <app-stepper
           [label]="'BREW_DATA_RATING' | translate"
           [controlId]="ratingRow.labelId + '-value'"
@@ -244,6 +257,7 @@
           (valueChange)="setRating($event)"
           (announce)="announce($event)"
         />
+        }
       </app-field-row>
     }
     @case ('attachments') {

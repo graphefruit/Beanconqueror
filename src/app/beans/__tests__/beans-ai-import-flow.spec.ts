@@ -197,6 +197,7 @@ describe('BeansPage AI import of a bean', () => {
               template: bean,
               reuseAttachments: true,
               recognised: true,
+              photoCount: 2,
             },
           }),
         );

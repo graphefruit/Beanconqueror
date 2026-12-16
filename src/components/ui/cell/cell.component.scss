@@ -213,16 +213,3 @@ button {
     flex: 1 1 auto;
   }
 }
-
-// A value an import filled in.
-.recognised {
-  flex: none;
-  align-self: center;
-  width: 1em;
-  height: 1em;
-  fill: none;
-  stroke: var(--bq-text-accent);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}

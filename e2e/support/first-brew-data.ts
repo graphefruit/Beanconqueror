@@ -1165,13 +1165,23 @@ const NEW_INSTALL_BREW_ORDER = {
 };
 
 /**
- * The settings a first run stores: FIRST_BREW_DATA's with the new order, and
- * "Start" opens the live view; an existing installation keeps its own.
+ * The settings a first run stores: FIRST_BREW_DATA's with the new order,
+ * "Start" opens the live view and the bean fields of a new installation; an
+ * existing installation keeps its own.
  */
 export const NEW_INSTALL_SETTINGS = [
   {
     ...FIRST_BREW_DATA.SETTINGS[0],
     brew_order: NEW_INSTALL_BREW_ORDER,
     bluetooth_scale_maximize_on_start_timer: true,
+    // A new installation shows roast degree, roast type and origin in the
+    // bean form, the website not.
+    bean_manage_parameters: {
+      ...FIRST_BREW_DATA.SETTINGS[0].bean_manage_parameters,
+      roast: true,
+      roast_range: true,
+      url: false,
+      bean_information: true,
+    },
   },
 ];

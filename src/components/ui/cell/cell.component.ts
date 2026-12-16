@@ -15,6 +15,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
 import { CELL_TRACKS, CellPlace } from '../cell-grid/cell-grid-layout';
+import { RecognisedMarkComponent } from '../recognised-mark/recognised-mark.component';
 import { TypeaheadComponent } from '../typeahead/typeahead.component';
 
 let nextId = 0;
@@ -30,7 +31,12 @@ let nextId = 0;
 @Component({
   selector: 'app-cell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, NgTemplateOutlet, TypeaheadComponent],
+  imports: [
+    TranslatePipe,
+    NgTemplateOutlet,
+    RecognisedMarkComponent,
+    TypeaheadComponent,
+  ],
   styleUrl: './cell.component.scss',
   host: {
     '[style.grid-column]': 'gridColumn()',
@@ -74,17 +80,7 @@ let nextId = 0;
           <span class="required" aria-hidden="true">*</span>
         }
         @if (recognised()) {
-          <svg
-            class="recognised"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path d="M5 12.5l4.5 4.5L19 7.5" />
-          </svg>
-          <span class="visually-hidden"
-            >, {{ 'A11Y.CELL_RECOGNISED' | translate }}</span
-          >
+          <app-recognised-mark />
         }
       </label>
       <span class="line">
@@ -131,7 +127,8 @@ let nextId = 0;
       }
     }
     <ng-template #fieldTemplate>
-      @if (kind() === 'text') {
+      <!-- A text with suggestions is a line: a combobox cannot be a text area. -->
+      @if (kind() === 'text' && !suggest()) {
         <textarea
           #field
           class="value text"
@@ -153,7 +150,7 @@ let nextId = 0;
           placeholder="–"
           autocomplete="off"
           [id]="id"
-          [attr.inputmode]="kind()"
+          [attr.inputmode]="kind() === 'text' ? null : kind()"
           [value]="value()"
           [attr.aria-labelledby]="labelledBy()"
           [attr.aria-describedby]="describedBy()"

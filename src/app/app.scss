@@ -558,12 +558,12 @@ ion-alert {
       // forms stay readable. Barista mode, the live brew chart and sheets keep
       // their own width and edges. The menu is no page (rule above).
       .ion-page:not(
-        app-baristamode,
-        app-barista,
-        app-baristamode-brews,
-        app-baristamode-statistics,
-        brew-flow
-      ):where(:not(ion-modal.bq-sheet *)) {
+          app-baristamode,
+          app-barista,
+          app-baristamode-brews,
+          app-baristamode-statistics,
+          brew-flow
+        ):where(:not(ion-modal.bq-sheet *)) {
         // Resolved where it is used: the percentage is the page width.
         --bq-content-inset: max(
           var(--bq-content-gutter),
@@ -733,10 +733,18 @@ ion-alert {
     // The star icon is 15.317px wide: the half on the side of the full stars is full.
     .star-half {
       mask-image: url('../assets/custom-ion-icons/beanconqueror-brew-rating-full.svg');
-      background-image: linear-gradient(90deg, var(--beanconqueror-icon-star-full-color) 7.66px, var(--beanconqueror-icon-star-empty-color) 7.66px);
+      background-image: linear-gradient(
+        90deg,
+        var(--beanconqueror-icon-star-full-color) 7.66px,
+        var(--beanconqueror-icon-star-empty-color) 7.66px
+      );
     }
     .star-half:dir(rtl) {
-      background-image: linear-gradient(90deg, var(--beanconqueror-icon-star-empty-color) 7.66px, var(--beanconqueror-icon-star-full-color) 7.66px);
+      background-image: linear-gradient(
+        90deg,
+        var(--beanconqueror-icon-star-empty-color) 7.66px,
+        var(--beanconqueror-icon-star-full-color) 7.66px
+      );
     }
     /** Fix for iphone 5 - beans would be to near **/
     .star-half,

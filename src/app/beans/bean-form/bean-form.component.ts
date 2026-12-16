@@ -50,6 +50,7 @@ import { MoreRowComponent } from '../../../components/ui/more-row/more-row.compo
 import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
 import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
+import { StarRatingComponent } from '../../../components/ui/star-rating/star-rating.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { ROASTS_ENUM } from '../../../enums/beans/roasts';
@@ -103,7 +104,10 @@ import {
 } from '../../../stores/green-beans/green-bean.store';
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { injectEquipmentForm } from '../../equipment/equipment-form';
+import {
+  injectEquipmentForm,
+  openFormModal,
+} from '../../equipment/equipment-form';
 import { RoastOpener } from '../../roasting-section/roast/roast-opener';
 import { announceStep } from '../../settings/group/open-choice';
 import { BeanDateRowComponent } from './bean-date-row.component';
@@ -211,6 +215,7 @@ const FREEZING_STORAGES: readonly ChoiceOption<string>[] = Object.keys(
     RoastSwatchesComponent,
     SaveLineComponent,
     SegmentComponent,
+    StarRatingComponent,
     StepperComponent,
     IonButton,
     IonButtons,
@@ -267,6 +272,8 @@ export class BeanFormComponent {
   public readonly reuseAttachments = input(false);
   /** The template came from photos of the pack: its fields are marked as recognised. */
   public readonly recognised = input(false);
+  /** How many photos of the pack the import read; 0 where it is not known. */
+  public readonly photoCount = input(0);
   /** "Scan · AI import" at the top of a new bean; `aiImport` where the import is offered. */
   public readonly quickStart = input(false);
   public readonly aiImport = input(false);
@@ -400,20 +407,20 @@ export class BeanFormComponent {
       : new Set();
   });
   protected readonly recognisedOrigin = this.recognisedSet;
+  /** "From 2 photos recognised: 12 fields", without the photos where their count is unknown. */
   protected readonly recognisedText = computed(() => {
     const count = this.recognisedSet().size;
+    const photos = this.photoCount();
+    const key =
+      photos === 0
+        ? 'BEAN_PAGE_RECOGNISED_FIELDS'
+        : photos === 1
+          ? 'BEAN_PAGE_RECOGNISED_PHOTO'
+          : 'BEAN_PAGE_RECOGNISED_PHOTOS';
     return count > 0
-      ? this.t(
-          pluralKey('BEAN_PAGE_RECOGNISED_FIELDS', count, this.language()),
-          {
-            count,
-          },
-        )
+      ? this.t(pluralKey(key, count, this.language()), { count, photos })
       : '';
   });
-  protected readonly recognisedKeys = computed(() =>
-    Object.fromEntries([...this.recognisedSet()].map((key) => [key, true])),
-  );
 
   private readonly roasterSuggest = computed<Suggest>(() => {
     const { counts } = countValues(this.beanStore.entries(), (bean) =>
@@ -520,10 +527,14 @@ export class BeanFormComponent {
     const value = positiveDecimal(this.draft().rating);
     const scale = Number(this.settings().bean_rating) || 5;
     // A stored rating above today's scale is shown as it is, not cut.
+    const step = Number(this.settings().bean_rating_steps) || 1;
     return {
       value,
       max: Math.max(scale, value),
-      step: Number(this.settings().bean_rating_steps) || 1,
+      step,
+      // Whole stars on the scale 5; any other scale, or a stored rating
+      // beyond it, steps with − and +.
+      stars: scale === 5 && step === 1 && Number.isInteger(value) && value <= 5,
     };
   });
 
@@ -541,11 +552,12 @@ export class BeanFormComponent {
     const machine = this.machineStore
       .entries()
       .find((entry) => entry.config.uuid === machineUuid);
+    const greenBean = this.greenBeanStore
+      .entries()
+      .find((entry) => entry.config.uuid === uuid);
     return {
-      from:
-        this.greenBeanStore
-          .entries()
-          .find((entry) => entry.config.uuid === uuid)?.name ?? '',
+      from: greenBean?.name ?? '',
+      greenBean,
       values: roastValues(draft, machine?.name ?? '', this.language()),
     };
   });
@@ -658,6 +670,18 @@ export class BeanFormComponent {
       return next;
     });
     this.set('weight', weight);
+  }
+
+  /** The green bean a bean was roasted from, on the page of its own. */
+  protected async openGreenBean(): Promise<void> {
+    const greenBean = this.roast()?.greenBean;
+    if (greenBean) {
+      await openFormModal(this.modalController, BeanFormComponent, {
+        kind: 'green',
+        greenBean,
+      });
+    }
+    this.focus('#bean-form-from');
   }
 
   /** The roast mask, for the roast data of a self-roasted bean. */

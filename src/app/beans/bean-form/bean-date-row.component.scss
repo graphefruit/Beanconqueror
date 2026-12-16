@@ -17,16 +17,6 @@
   color: var(--bq-text-primary);
 }
 
-.recognised {
-  width: 1em;
-  height: 1em;
-  fill: none;
-  stroke: var(--bq-text-accent);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .quick {
   display: inline-flex;
   flex-wrap: wrap;

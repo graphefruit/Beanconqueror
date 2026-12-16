@@ -112,8 +112,8 @@ describe('BeanOriginsComponent', () => {
       mix: 'SINGLE_ORIGIN',
     });
     await new Promise((resolve) => setTimeout(resolve));
-    const country = element.querySelector<HTMLTextAreaElement>(
-      '[id$="-0-country"] textarea',
+    const country = element.querySelector<HTMLInputElement>(
+      '[id$="-0-country"] input',
     );
     expect(country?.getAttribute('role')).toBe('combobox');
 
@@ -192,12 +192,13 @@ describe('BeanOriginsComponent', () => {
 
   it('removes an origin at once and brings it back with "Undo"', async () => {
     harness.undo.and.resolveTo(true);
-    const { element, click } = await show({
+    const { element, click, render } = await show({
       origins: [KENYA, ETHIOPIA],
       mix: 'BLEND',
     });
     // Open the second origin.
     element.querySelectorAll<HTMLButtonElement>('.origin-head')[1].click();
+    await render();
 
     await click('Remove origin');
 
@@ -267,8 +268,8 @@ describe('BeanOriginsComponent', () => {
     });
     await click('Blend');
     await click('Add another origin');
-    const country = element.querySelector<HTMLTextAreaElement>(
-      '[id$="-1-country"] textarea',
+    const country = element.querySelector<HTMLInputElement>(
+      '[id$="-1-country"] input',
     );
     country.value = 'Eth';
     country.dispatchEvent(new Event('input', { bubbles: true }));
@@ -277,5 +278,20 @@ describe('BeanOriginsComponent', () => {
     expect(emitted.origins.at(-1)?.length).toBe(2);
     expect(emitted.origins.at(-1)?.[1].country).toBe('Eth');
     expect(element.querySelectorAll('.origin-head').length).toBe(2);
+  });
+
+  it('shows several origins of a stored bean as closed rows that name them', async () => {
+    const { element } = await show({
+      origins: [KENYA, ETHIOPIA],
+      mix: 'BLEND',
+    });
+
+    const heads = [...element.querySelectorAll('.origin-head')];
+    expect(heads.map((head) => head.getAttribute('aria-expanded'))).toEqual([
+      'false',
+      'false',
+    ]);
+    expect(heads[1].textContent).toContain('Ethiopia · Guji');
+    expect(element.querySelector('app-cell')).toBeNull();
   });
 });

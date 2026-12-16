@@ -164,7 +164,11 @@ export class BeanOriginsComponent {
   protected readonly uid = `bean-origins-${nextId++}`;
   protected readonly mixOptions = MIX_OPTIONS;
   /** The origins of a blend that are open; a single origin is always. */
-  private readonly opened = signal<ReadonlySet<number>>(new Set([0]));
+  /** Chosen by a tap; until then several origins show as rows, one stays open. */
+  private readonly chosenOpen = signal<ReadonlySet<number> | null>(null);
+  private readonly opened = computed(
+    () => this.chosenOpen() ?? new Set(this.origins().length > 1 ? [] : [0]),
+  );
   private readonly detailsOpened = signal<ReadonlySet<number>>(new Set());
   /** What was typed into a number, until it is a number to show again. */
   private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
@@ -319,7 +323,7 @@ export class BeanOriginsComponent {
   }
 
   protected toggle(index: number): void {
-    this.opened.update((opened) => toggled(opened, index));
+    this.chosenOpen.set(toggled(this.opened(), index));
   }
 
   protected toggleDetails(index: number): void {
@@ -353,7 +357,7 @@ export class BeanOriginsComponent {
       }
     }
     this.typed.set(new Map());
-    this.opened.set(new Set([0]));
+    this.chosenOpen.set(null);
     this.mixChange.emit(next);
     this.originsChange.emit([...change.origins]);
   }
@@ -362,14 +366,14 @@ export class BeanOriginsComponent {
     const origins = [...this.origins()];
     origins.splice(index + 1, 0, structuredClone(origins[index]));
     this.typed.set(new Map());
-    this.opened.set(new Set([index + 1]));
+    this.chosenOpen.set(new Set([index + 1]));
     this.originsChange.emit(origins);
     this.focus(`#${this.uid}-${index + 1}-head`);
   }
 
   protected add(): void {
     const origins = [...this.origins(), addedOrigin(this.origins())];
-    this.opened.set(new Set([origins.length - 1]));
+    this.chosenOpen.set(new Set([origins.length - 1]));
     this.originsChange.emit(origins);
     this.focus(`#${this.uid}-${origins.length - 1}-head`);
   }
@@ -379,7 +383,7 @@ export class BeanOriginsComponent {
     const before = this.origins();
     const origins = before.filter((_, at) => at !== index);
     this.typed.set(new Map());
-    this.opened.set(new Set());
+    this.chosenOpen.set(new Set());
     this.originsChange.emit(origins);
     this.focus(
       origins.length > index

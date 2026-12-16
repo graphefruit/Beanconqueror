@@ -6,11 +6,10 @@
     height: 100%;
   }
   ion-content {
-    min-height: 100px!important;
+    min-height: 100px !important;
     span {
-
       word-wrap: break-word;
-      word-break:break-word;
+      word-break: break-word;
     }
   }
 }

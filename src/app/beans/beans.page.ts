@@ -937,6 +937,7 @@ export class BeansPage {
             template: result.bean,
             reuseAttachments: !!result.attachmentPaths?.length,
             recognised: true,
+            photoCount: data.photoPaths.length,
           });
 
           // If user cancelled the add modal and photos were attached, clean them up
@@ -1044,6 +1045,7 @@ export class BeansPage {
             template: result.bean,
             reuseAttachments: !!result.attachmentPaths?.length,
             recognised: true,
+            photoCount: data.photoPaths.length,
           });
 
           // If user cancelled the add modal and photos were attached, clean them up

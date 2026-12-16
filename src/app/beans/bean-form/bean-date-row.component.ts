@@ -14,6 +14,7 @@ import { Platform } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { RecognisedMarkComponent } from '../../../components/ui/recognised-mark/recognised-mark.component';
 import {
   pickedDateValue,
   VALUE_PICKER_PORT,
@@ -31,23 +32,13 @@ let nextId = 0;
 @Component({
   selector: 'app-bean-date-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, RecognisedMarkComponent],
   styleUrl: './bean-date-row.component.scss',
   template: `
     <span class="label" [id]="labelId"
       >{{ label() | translate }}
       @if (recognised()) {
-        <svg
-          class="recognised"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
-        <span class="visually-hidden"
-          >, {{ 'A11Y.CELL_RECOGNISED' | translate }}</span
-        >
+        <app-recognised-mark />
       }
     </span>
     @if (shown()) {

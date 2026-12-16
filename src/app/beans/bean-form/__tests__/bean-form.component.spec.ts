@@ -464,7 +464,7 @@ describe('BeanFormComponent', () => {
       });
 
       expect(page.roast()?.from).toBe('Raw Kenya');
-      expect(element.querySelector('.from')?.textContent).toContain(
+      expect(element.querySelector('#bean-form-from')?.textContent).toContain(
         'Raw Kenya',
       );
       expect(element.textContent).toContain('Aillio Bullet');
@@ -484,10 +484,10 @@ describe('BeanFormComponent', () => {
         element.querySelector('.recognised[role="status"]')?.textContent,
       ).toContain('Recognised: 4 fields');
       expect(
-        element.querySelectorAll('#bean-form-name svg.recognised').length,
+        element.querySelectorAll('#bean-form-name app-recognised-mark').length,
       ).toBe(1);
       expect(
-        element.querySelectorAll('#bean-form-cost svg.recognised').length,
+        element.querySelectorAll('#bean-form-cost app-recognised-mark').length,
       ).toBe(0);
     });
 
@@ -618,5 +618,61 @@ describe('BeanFormComponent', () => {
     expect(stored.bean_information.map((origin) => origin.country)).toEqual([
       'Kenya',
     ]);
+  });
+
+  it('rates with stars on the scale 5 and steps above it', async () => {
+    const { page, element, render } = await harness.open({});
+    const stars = () =>
+      element.querySelectorAll<HTMLButtonElement>(
+        '#bean-form-rating [role="radio"]',
+      );
+    expect(stars().length).toBe(5);
+
+    stars()[3].click();
+    await render();
+    expect(page.draft().rating).toBe(4);
+
+    const settings = new Settings();
+    settings.bean_rating = 10;
+    harness.form.settings.set(settings);
+    await render();
+    expect(stars().length).toBe(0);
+    expect(
+      element.querySelector<HTMLInputElement>('#bean-form-rating input')?.value,
+    ).toBe('4');
+  });
+
+  it('opens the green bean a bean was roasted from on its own page', async () => {
+    harness.create.and.resolveTo({
+      present: () => Promise.resolve(),
+      onWillDismiss: () => Promise.resolve({}),
+    });
+    const { element } = await harness.open({
+      bean: ingestBean(JSON.stringify(fullBean())),
+    });
+
+    element.querySelector<HTMLButtonElement>('#bean-form-from')?.click();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    const options = harness.create.calls.mostRecent().args[0] as {
+      component: unknown;
+      componentProps: { kind: string; greenBean: IGreenBean };
+    };
+    expect(options.component).toBe(BeanFormComponent);
+    expect(options.componentProps.kind).toBe('green');
+    expect(options.componentProps.greenBean.name).toBe('Raw Kenya');
+  });
+
+  it('says from how many photos the import recognised the fields', async () => {
+    const template = { name: 'Kiambu', roaster: 'Nord' } as IBean;
+    const { element } = await harness.open({
+      template,
+      recognised: true,
+      photoCount: 2,
+    });
+
+    expect(
+      element.querySelector('.recognised[role="status"]')?.textContent,
+    ).toContain('From 2 photos recognised: 2 fields');
   });
 });
