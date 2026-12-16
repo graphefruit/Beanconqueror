@@ -284,6 +284,17 @@ describe('BeanCardComponent', () => {
     expect(cells()[0]).toBe('Bohnenalter: 20 Tage');
   });
 
+  it('names the last use as of the day of the clock', async () => {
+    now.set(NOW + DAY);
+    await show(stored(), { level: 'compact', expanded: true });
+
+    const last = cells('.extra').find((cell) =>
+      cell.startsWith(`${de.LAST_USE}:`),
+    );
+    expect(last).toBeDefined();
+    expect(last).not.toBe(`${de.LAST_USE}: ${de.PREPARATION_LIST_YESTERDAY}`);
+  });
+
   describe('compact', () => {
     it('shows the age below the name and the rest, without a line, rating or values', async () => {
       await show(stored({ decaffeinated: true }), { level: 'compact' });

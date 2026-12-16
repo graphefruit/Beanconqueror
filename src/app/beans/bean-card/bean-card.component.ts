@@ -532,6 +532,13 @@ export class BeanCardComponent {
     at: number,
     formats: { date: string; withYear: string },
   ): string {
-    return preparationLastUsed(at, (key) => this.t(key), formats) ?? '';
+    return (
+      preparationLastUsed(
+        at,
+        (key) => this.t(key),
+        formats,
+        moment(this.now()),
+      ) ?? ''
+    );
   }
 }

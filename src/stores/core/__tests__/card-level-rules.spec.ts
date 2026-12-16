@@ -447,10 +447,10 @@ describe('card level rules', () => {
   });
 
   it('reads the chosen view, the first view of the list without a valid one', () => {
-    expect(cardLevelOf('compact')).toBe('compact');
+    expect(cardLevelOf('compact', 'standard')).toBe('compact');
     expect(cardLevelOf('detailed', 'compact')).toBe('detailed');
-    expect(cardLevelOf(null)).toBe('standard');
-    expect(cardLevelOf('none')).toBe('standard');
+    expect(cardLevelOf(null, 'standard')).toBe('standard');
+    expect(cardLevelOf('none', 'standard')).toBe('standard');
     expect(cardLevelOf(null, 'compact')).toBe('compact');
   });
 

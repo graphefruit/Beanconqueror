@@ -14,6 +14,7 @@ import {
   noteCells,
   restText,
 } from '../../../stores/core/value-text';
+import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 
 /** The line of the rest of a bag below the head of a bean card. */
 export interface BeanRestLine {
@@ -71,9 +72,10 @@ export function beanRestLine(input: BeanRestInput): BeanRestLine {
       strong: count,
       quiet: amountText(grams, 'g', language, 1),
       dot: grams > 0,
-      spoken: [count, grams > 0 ? gramsSaid(grams, language, t) : '']
-        .filter((part) => !!part)
-        .join(', '),
+      spoken: spokenName([
+        count,
+        grams > 0 ? gramsSaid(grams, language, t) : undefined,
+      ]),
     };
   }
   const rest = restText(remaining.grams, input.weight, language, t);
@@ -97,9 +99,7 @@ export function beanRestLine(input: BeanRestInput): BeanRestLine {
       strong: rest.shown,
       quiet: bag,
       dot: !!bag,
-      spoken: [`${label} ${rest.spoken}`, bagSaid]
-        .filter((part) => !!part)
-        .join(', '),
+      spoken: spokenName([`${label} ${rest.spoken}`, bagSaid]),
     };
   }
   // The rest in bold where the translation starts with it.
