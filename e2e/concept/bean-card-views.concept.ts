@@ -123,6 +123,55 @@ function dataSet(): object {
     new Date(`${date}T10:00:00+01:00`).toISOString();
   const beans: Stored[] = [];
   const brews: Stored[] = [];
+  const origin = (
+    country: string,
+    region = '',
+    variety = '',
+    processing = '',
+  ) => ({
+    ...(template['bean_information'] as object[])[0],
+    country,
+    region,
+    variety,
+    processing,
+  });
+  const ORIGINS: Record<string, object[]> = {
+    [FIRST]: [origin('Kenia', 'Kiambu', 'SL28, SL34', 'Gewaschen')],
+    'Daterra Sweet Collection': [
+      origin(
+        'Brasilien',
+        'Cerrado Mineiro',
+        'Mundo Novo, Catuaí',
+        'Pulped Natural',
+      ),
+    ],
+    'Guji Natural': [origin('Äthiopien', 'Guji', 'Heirloom', 'Natural')],
+    'Honduras Marcala': [
+      origin('Honduras', 'Marcala', 'Catuaí, Lempira', 'Gewaschen'),
+    ],
+    Hausmischung: [
+      {
+        ...origin('Brasilien', 'Cerrado', 'Catuaí', 'Natural'),
+        percentage: 60,
+      },
+      {
+        ...origin('Indien', 'Chikmagalur', 'Robusta', 'Gewaschen'),
+        percentage: 40,
+      },
+    ],
+    'Kolumbien Huila Geisha': [
+      origin('Kolumbien', 'Huila', 'Geisha', 'Gewaschen'),
+    ],
+    'Ruanda Huye Mountain': [
+      origin('Ruanda', 'Huye', 'Red Bourbon', 'Gewaschen'),
+    ],
+    'Kolumbien Decaf': [
+      origin('Kolumbien', 'Huila', 'Caturra', 'Zuckerrohr-Entkoffeinierung'),
+    ],
+    'Äthiopien Sidamo': [
+      origin('Äthiopien', 'Sidamo', 'Heirloom', 'Gewaschen'),
+    ],
+  };
   const add = (name: string, values: object, used = 0): Stored => {
     const index = beans.length + 1;
     const uuid = `bean-0000-4000-8000-${String(index).padStart(12, '0')}`;
@@ -152,6 +201,7 @@ function dataSet(): object {
         ...(template['bean_roast_information'] as object),
         bean_uuid: '',
       },
+      bean_information: ORIGINS[name] ?? [origin('')],
       ...values,
       config: {
         ...(template['config'] as object),
@@ -306,9 +356,15 @@ function dataSet(): object {
           ...DELIVERED,
           country: false,
         },
+        // The form records the origin, so detailed shows it.
         bean_manage_parameters: {
           ...(data.SETTINGS[0]['bean_manage_parameters'] as object),
           ...DELIVERED,
+          bean_information: true,
+          country: true,
+          region: true,
+          variety: true,
+          processing: true,
         },
         bean_sort: undefined,
       },
