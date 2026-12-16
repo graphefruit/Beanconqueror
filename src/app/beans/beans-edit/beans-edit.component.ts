@@ -134,7 +134,7 @@ export class BeansEditComponent {
     }
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.beanCommands.saveEdit(data),
+        this.beanCommands.saveEdit(data.config.uuid, data),
       ))
     ) {
       return;

@@ -18,16 +18,15 @@ export class GreenBeanCommands {
   }
 
   /**
-   * Stores what the form changed. The change info stays the stored one and
-   * is counted up by the storage.
+   * Writes the fields the form changed onto the green bean as it is stored
+   * now, so a change made elsewhere since the form opened stays. The change
+   * info stays the stored one and is counted up by the storage.
    */
-  public edit(greenBean: IGreenBean): Promise<boolean> {
-    const fields: Partial<IGreenBean> = JSON.parse(
-      JSON.stringify(greenBean),
-    ) as IGreenBean;
-    delete fields.config;
-    return this.greenBeans.update(greenBean.config.uuid, (stored) => {
-      Object.assign(stored, fields);
+  public edit(uuid: string, fields: Partial<IGreenBean>): Promise<boolean> {
+    const changed = structuredClone(fields);
+    delete changed.config;
+    return this.greenBeans.update(uuid, (stored) => {
+      Object.assign(stored, changed);
     });
   }
 

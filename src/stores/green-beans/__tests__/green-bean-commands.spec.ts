@@ -66,7 +66,7 @@ describe('GreenBeanCommands', () => {
     form.config.unix_timestamp = 1;
     const writes = db.writes('GREEN_BEANS');
 
-    expect(await commands.edit(form)).toBeTrue();
+    expect(await commands.edit('a', form)).toBeTrue();
 
     expect(db.writes('GREEN_BEANS')).toBe(writes + 1);
     const greenBean = storedOne('a');
@@ -82,6 +82,16 @@ describe('GreenBeanCommands', () => {
     expect(greenBean.config.rev).toBe(4);
     expect(greenBean.config.unix_timestamp).toBe(1_700_000_000);
     expect(storedOne('b').name).toBe('Sumatra');
+  });
+
+  it('writes only the given fields, keeping a change made since the form opened', async () => {
+    await commands.archive('a');
+
+    expect(await commands.edit('a', { name: 'Brazil 2' })).toBeTrue();
+
+    expect(storedOne('a').name).toBe('Brazil 2');
+    expect(storedOne('a').finished).toBeTrue();
+    expect(storedOne('a').note).toBe('kept');
   });
 
   it('archives a green bean with one save and counts the change up', async () => {
@@ -104,7 +114,7 @@ describe('GreenBeanCommands', () => {
     form.config.uuid = 'x';
 
     expect(await commands.archive('x')).toBeFalse();
-    expect(await commands.edit(form)).toBeFalse();
+    expect(await commands.edit('x', form)).toBeFalse();
 
     expect(db.writes('GREEN_BEANS')).toBe(writes);
   });
@@ -115,7 +125,7 @@ describe('GreenBeanCommands', () => {
     form.name = 'Lost';
 
     expect(await commands.archive('a')).toBeFalse();
-    expect(await commands.edit(form)).toBeFalse();
+    expect(await commands.edit('x', form)).toBeFalse();
     expect(await commands.add(new GreenBean())).toBeFalse();
 
     expect(storage.getByUUID('a').finished).toBeFalse();

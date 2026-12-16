@@ -107,7 +107,7 @@ export class GreenBeanEditComponent {
     }
     if (
       !(await storedOrReported(this.uiAlert, () =>
-        this.greenBeanCommands.edit(data),
+        this.greenBeanCommands.edit(data.config.uuid, data),
       ))
     ) {
       return;
