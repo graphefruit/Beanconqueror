@@ -5,7 +5,6 @@ import { BEANS } from './support/bean-data';
 import { beanAction, startWithBeans } from './support/beans';
 import { startWithFirstBrew } from './support/first-brew';
 import { startWithSkippedFirstRun } from './support/first-run';
-import { localDateTime } from './support/local-time';
 
 /**
  * Text grows with the user's text size, but the app itself does not zoom:
@@ -112,7 +111,12 @@ test.describe('brew cards at 200 % text size', () => {
   test('the brew list card keeps labels, date and time readable', async ({
     page,
   }) => {
-    const clock = localDateTime(now).slice(-5);
+    // The time as the app language writes it, in the time zone of the
+    // browser: "10:30 AM", "8:30 AM" in UTC.
+    const clock = await page.evaluate(
+      (at) => new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(at),
+      now.getTime(),
+    );
     await page.getByRole('tab', { name: 'Brews' }).click();
     const card = page.locator('brew app-brew-card').first();
     await expect(card).toBeVisible();

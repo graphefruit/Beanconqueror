@@ -495,10 +495,17 @@ describe('ListRowComponent', () => {
     }
 
     beforeEach(async () => {
+      // A line height of the app's token: "normal" depends on the fonts of
+      // the system and does not grow in proportion with the text.
+      document.documentElement.style.setProperty('--bq-leading-caption', '1.4');
       card = TestBed.createComponent(BrewHostComponent);
       card.detectChanges();
       await card.whenStable();
       await width(358);
+    });
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--bq-leading-caption');
     });
 
     it('lets a screen reader read the values after the button, and the line below the title with it', () => {
@@ -538,7 +545,13 @@ describe('ListRowComponent', () => {
         expect(root().querySelector('app-list-row').classList).toContain(
           'large-text',
         );
-        expect(title().getBoundingClientRect().height).toBeCloseTo(4 * line, 0);
+        // Two lines of twice the size.
+        const twice = parseFloat(getComputedStyle(title()).lineHeight);
+        expect(twice).toBeCloseTo(2 * line, 0);
+        expect(title().getBoundingClientRect().height).toBeCloseTo(
+          2 * twice,
+          0,
+        );
       } finally {
         document.documentElement.style.fontSize = '';
         refreshTextScale(document);
