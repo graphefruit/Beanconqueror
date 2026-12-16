@@ -988,7 +988,8 @@ change that rebuilds one of them, in addition to the rules above.
 **R21. One clock.**
 
 - Rule: Ages, "today" and other values that depend on the current time come from one shared clock
-  that ticks and is refreshed when the app resumes, never from `Date.now()` inside a `computed()`.
+  (`AppClock`) that ticks and is refreshed when the app resumes, never from `Date.now()` inside a
+  `computed()`.
 - Why: A `computed()` caches its first `Date.now()`; the bean age stays old after the app resumes.
   Several ways of reading "now" exist today.
 - Enforced by: review; a spec that advances the clock.
@@ -1024,6 +1025,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Open / archive list with archive row                       | `archiveListRows()`, `ListShow`, `ListRow` | `src/stores/core/archive-list.ts`                        |
 | Store for a collection                                     | `CollectionStore`                          | `src/stores/core/collection-store.ts`                    |
 | Copy JSON data so nothing is shared                        | `jsonCopy()`                               | `src/stores/core/read-only.ts`                           |
+| The current time for ages and "today" (ticks, resumes)     | `AppClock` (`now()`, `tick()`)             | `src/stores/core/app-clock.ts`                           |
 | Writes one after the other, held while an import reloads   | `writesInTurn()`                           | `src/stores/core/store-hub.ts`                           |
 | Save and report a failure to the user                      | `storedOrReported()`                       | `src/classes/storedOrReported.ts`                        |
 | Read a stored entry into its model (legacy null, numbers)  | `storedFields()`                           | `src/classes/storedFields.ts`                            |

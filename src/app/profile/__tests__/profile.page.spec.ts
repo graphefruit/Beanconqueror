@@ -201,7 +201,10 @@ describe('ProfilePage', () => {
           provide: UIHealthKit,
           useValue: { isAvailable: () => Promise.reject(new Error('none')) },
         },
-        { provide: Platform, useValue: { is: () => false } },
+        {
+          provide: Platform,
+          useValue: { is: () => false, pause: NEVER, resume: NEVER },
+        },
         { provide: Announcer, useValue: { announce } },
         { provide: UIAlert, useValue: {} },
         { provide: ShareService, useValue: {} },

@@ -42,6 +42,7 @@ import {
   windowStats,
   WindowStats,
 } from '../../../stores/baristamode/baristamode-stats-rules';
+import { AppClock } from '../../../stores/core/app-clock';
 
 /** The charts are drawn once their canvases are shown. */
 const CHART_DELAY = 150;
@@ -74,6 +75,7 @@ const CHART_DELAY = 150;
 export class BaristamodeStatisticsPage {
   private readonly store = inject(BaristamodeBrewStore);
   private readonly translate = inject(TranslateService);
+  private readonly clock = inject(AppClock);
 
   private readonly accuracyChart =
     viewChild<ElementRef<HTMLCanvasElement>>('accuracyChart');
@@ -84,8 +86,11 @@ export class BaristamodeStatisticsPage {
     viewChild<ElementRef<HTMLCanvasElement>>('waterBeverageChart');
 
   public readonly segment = signal<StatsSegment>('DAILY');
-  /** The time windows end when the page was shown last. */
-  private readonly now = signal(Date.now());
+  /**
+   * The time windows end when the page was shown last, not with each minute,
+   * so the charts are not drawn again while they are looked at.
+   */
+  private readonly now = signal(this.clock.now());
   private readonly shown = signal(false);
 
   /** All shots. */
@@ -124,7 +129,8 @@ export class BaristamodeStatisticsPage {
       attributes: true,
       attributeFilter: ['class'],
     });
-    this.now.set(Date.now());
+    this.clock.tick();
+    this.now.set(this.clock.now());
     this.shown.set(true);
   }
 

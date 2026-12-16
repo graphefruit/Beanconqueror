@@ -50,6 +50,7 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIHelper } from '../../services/uiHelper';
+import { AppClock } from '../../stores/core/app-clock';
 import { DeviceState } from '../../stores/devices/device-state';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
@@ -211,7 +212,7 @@ export class ProfilePage {
 
   /** Read again each time the hub shows (ionViewWillEnter). */
   private readonly backupAt = signal<number | undefined>(undefined);
-  private readonly now = signal(Date.now());
+  private readonly now = inject(AppClock).now;
 
   /** Beside the hub, sliders are locked while the page scrolls. */
   protected readonly scroll = scrollLock();
@@ -350,7 +351,6 @@ export class ProfilePage {
   }
 
   public async ionViewWillEnter(): Promise<void> {
-    this.now.set(Date.now());
     this.backupAt.set(await this.backup.lastAutomaticBackup());
   }
 
