@@ -19,7 +19,7 @@
       <app-card-heart
         bqMarks
         [on]="!!shown().favourite"
-        [label]="'BREW_CARD_FAVOURITE' | translate: { name: shown().name }"
+        [label]="'CARD_FAVOURITE' | translate: { name: shown().name }"
         (toggled)="toggleFavourite()"
       />
       @if (rest(); as line) {
