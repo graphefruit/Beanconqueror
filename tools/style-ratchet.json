@@ -1,7 +1,7 @@
 {
-  "important": 171,
-  "inlineStyles": 201,
-  "pxSpacing": 299,
+  "important": 170,
+  "inlineStyles": 173,
+  "pxSpacing": 288,
   "appScssLines": 1328,
-  "stylelintDisables": 21
+  "stylelintDisables": 20
 }
