@@ -127,10 +127,15 @@ export function costText(
   language: string,
   currency: string,
 ): string {
-  const symbol =
+  return `${numberText(cost, language, { max: 2 })}\u00a0${currencySymbol(currency)}`;
+}
+
+/** The symbol of the `currency` chosen in the settings ('EUR'); its code if it has none. */
+export function currencySymbol(currency: string): string {
+  return (
     (currencyToSymbolMap as Record<string, string | undefined>)[currency] ??
-    currency;
-  return `${numberText(cost, language, { max: 2 })}\u00a0${symbol}`;
+    currency
+  );
 }
 
 type CardBean = DeepReadonly<IBean>;

@@ -1,0 +1,355 @@
+import { BeanManageParameter } from '../../../classes/parameter/beanManageParameter';
+import { BEAN_ROASTING_TYPE_ENUM } from '../../../enums/beans/beanRoastingType';
+import { BEAN_MIX_ENUM } from '../../../enums/beans/mix';
+import { ROASTS_ENUM } from '../../../enums/beans/roasts';
+import { IBean } from '../../../interfaces/bean/iBean';
+import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
+import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
+import {
+  BeanFormLayout,
+  beanFormLayout,
+  cellNumberText,
+  costCell,
+  originLayout,
+} from '../bean-form-layout-rules';
+
+/** The switches of a new installation. */
+function factory(): IBeanParameter {
+  return { ...new BeanManageParameter() };
+}
+
+function moreKeys(layout: BeanFormLayout): Record<string, string[]> {
+  return Object.fromEntries(
+    layout.more.map((group) => [
+      group.group,
+      group.fields.map((field) => field.key),
+    ]),
+  );
+}
+
+describe('bean form layout rules', () => {
+  describe('beanFormLayout', () => {
+    it('lays out a new bean of a new installation as the concept draws it', () => {
+      const layout = beanFormLayout(factory(), {}, false);
+
+      expect(layout.sections).toEqual({
+        bean: ['name', 'roaster', 'roastingDate', 'weight', 'cost'],
+        roast: ['bean_roasting_type', 'roast_range', 'roast', 'decaffeinated'],
+        origin: ['beanMix', 'bean_information'],
+        tasting: ['aromatics', 'rating', 'note'],
+      });
+      expect(moreKeys(layout)).toEqual({
+        purchase: ['buyDate', 'openDate', 'bestDate'],
+        roaster: ['url', 'ean_article_number', 'co2e_kg', 'cupping_points'],
+        origin: ['certification', 'purchasing_price', 'fob_price'],
+        other: ['attachments'],
+      });
+      expect(layout.moreCount).toBe(11);
+      expect(layout.more.map((group) => group.label)).toEqual([
+        'BEAN_FORM_GROUP_PURCHASE',
+        'BEAN_FORM_GROUP_ROASTER',
+        'BEAN_FORM_GROUP_ORIGIN',
+        'BEAN_FORM_GROUP_MISC',
+      ]);
+    });
+
+    it('offers "Finished?" only for a stored bean', () => {
+      expect(moreKeys(beanFormLayout(factory(), {}, true)).other).toEqual([
+        'attachments',
+        'finished',
+      ]);
+    });
+
+    it('puts every field switched off into its group of more fields', () => {
+      const off: IBeanParameter = {
+        ...factory(),
+        cost: false,
+        roast: false,
+        roast_range: false,
+        bean_roasting_type: false,
+        decaffeinated: false,
+        rating: false,
+        aromatics: false,
+        note: false,
+        beanMix: false,
+        bean_information: false,
+      };
+      const layout = beanFormLayout(off, {}, false);
+
+      expect(layout.sections).toEqual({
+        bean: ['name', 'roaster', 'roastingDate', 'weight'],
+        roast: [],
+        origin: [],
+        tasting: [],
+      });
+      expect(moreKeys(layout)).toEqual({
+        purchase: ['buyDate', 'openDate', 'bestDate', 'cost'],
+        roaster: [
+          'url',
+          'ean_article_number',
+          'co2e_kg',
+          'bean_roasting_type',
+          'roast_range',
+          'roast',
+          'decaffeinated',
+          'cupping_points',
+        ],
+        // The origins hide as one: their own switches only count with them.
+        origin: ['beanMix', 'bean_information'],
+        other: ['aromatics', 'rating', 'note', 'attachments'],
+      });
+    });
+
+    it('keeps the fields a bean needs, also where they were stored off', () => {
+      const stored = {
+        ...factory(),
+        name: false,
+        roaster: false,
+        roastingDate: false,
+        weight: false,
+      };
+
+      expect(beanFormLayout(stored, {}, false).sections.bean).toEqual([
+        'name',
+        'roaster',
+        'roastingDate',
+        'weight',
+        'cost',
+      ]);
+    });
+
+    it('shows a field switched off where the bean holds a value', () => {
+      const off: IBeanParameter = {
+        ...factory(),
+        url: false,
+        buyDate: false,
+        roast: false,
+        roast_range: false,
+        bean_roasting_type: false,
+        decaffeinated: false,
+        cupping_points: false,
+        beanMix: false,
+        bean_information: false,
+      };
+      const bean: Partial<IBean> = {
+        url: 'https://roaster.example',
+        buyDate: '2026-12-01',
+        roast: ROASTS_ENUM.CUSTOM_ROAST,
+        roast_range: 2.5,
+        bean_roasting_type: BEAN_ROASTING_TYPE_ENUM.OMNI,
+        decaffeinated: true,
+        cupping_points: '86',
+        beanMix: BEAN_MIX_ENUM.BLEND,
+        bean_information: [{ country: 'Kenia' } as IBeanInformation],
+        attachments: ['a.jpg'],
+      };
+      const layout = beanFormLayout(off, bean, false);
+
+      expect(layout.sections).toEqual({
+        bean: [
+          'name',
+          'roaster',
+          'roastingDate',
+          'buyDate',
+          'weight',
+          'cost',
+          'url',
+          'attachments',
+        ],
+        roast: ['bean_roasting_type', 'roast_range', 'roast', 'decaffeinated'],
+        origin: ['beanMix', 'bean_information'],
+        tasting: ['aromatics', 'cupping_points', 'rating', 'note'],
+      });
+    });
+
+    it('takes what a new bean holds for no value', () => {
+      const off: IBeanParameter = {
+        ...factory(),
+        roast: false,
+        bean_roasting_type: false,
+        beanMix: false,
+        cupping_points: false,
+        rating: false,
+      };
+      const fresh: Partial<IBean> = {
+        roast: ROASTS_ENUM.UNKNOWN,
+        bean_roasting_type: BEAN_ROASTING_TYPE_ENUM.UNKNOWN,
+        beanMix: BEAN_MIX_ENUM.SINGLE_ORIGIN,
+        bean_information: [{ percentage: 100 } as IBeanInformation],
+        cupping_points: '0',
+        rating: 0,
+      };
+      const layout = beanFormLayout(off, fresh, false);
+
+      expect(layout.sections.roast).not.toContain('roast');
+      expect(layout.sections.roast).not.toContain('bean_roasting_type');
+      expect(layout.sections.origin).toEqual(['bean_information']);
+      expect(layout.sections.tasting).toEqual(['aromatics', 'note']);
+    });
+
+    it('shows the type of roast for an own roast name alone', () => {
+      const off = { ...factory(), roast: false };
+
+      expect(
+        beanFormLayout(off, { roast_custom: 'Nordic light' }, false).sections
+          .roast,
+      ).toContain('roast');
+    });
+
+    it('shows mix and origins for a stored bean with several origins', () => {
+      const off = { ...factory(), beanMix: false, bean_information: false };
+      const bean: Partial<IBean> = {
+        beanMix: BEAN_MIX_ENUM.UNKNOWN,
+        bean_information: [
+          { country: 'Ethiopia' } as IBeanInformation,
+          { country: 'Ethiopia', region: 'Sidama' } as IBeanInformation,
+        ],
+      };
+
+      expect(beanFormLayout(off, bean, false).sections.origin).toEqual([
+        'beanMix',
+        'bean_information',
+      ]);
+    });
+
+    it('lists an origin value switched off only while no origin holds it', () => {
+      const bean: Partial<IBean> = {
+        bean_information: [
+          { country: 'Kenia' } as IBeanInformation,
+          { certification: 'Bio' } as IBeanInformation,
+        ],
+      };
+
+      expect(moreKeys(beanFormLayout(factory(), bean, false)).origin).toEqual([
+        'purchasing_price',
+        'fob_price',
+      ]);
+    });
+
+    it('lists the share switched off only for a blend', () => {
+      const off = { ...factory(), percentage: false };
+
+      expect(moreKeys(beanFormLayout(off, {}, false)).origin).not.toContain(
+        'percentage',
+      );
+      expect(
+        moreKeys(beanFormLayout(off, { beanMix: BEAN_MIX_ENUM.BLEND }, false))
+          .origin,
+      ).toContain('percentage');
+    });
+
+    it('reads legacy values: numbers in text fields, missing fields', () => {
+      const off = { ...factory(), url: false, ean_article_number: false };
+      const legacy = {
+        url: null,
+        ean_article_number: 4006381333931,
+        bean_information: [null],
+      } as unknown as Partial<IBean>;
+      const layout = beanFormLayout(off, legacy, false);
+
+      expect(layout.sections.bean).toContain('ean_article_number');
+      expect(layout.sections.bean).not.toContain('url');
+    });
+  });
+
+  describe('originLayout', () => {
+    it('shows four values and keeps four details behind "More details"', () => {
+      expect(originLayout(factory(), {}, false)).toEqual({
+        grid: ['country', 'region', 'variety', 'processing'],
+        more: ['elevation', 'harvest_time', 'farm', 'farmer'],
+        share: false,
+      });
+    });
+
+    it('shows a detail with a value in the grid, and its count drops', () => {
+      const layout = originLayout(
+        factory(),
+        { elevation: '1700', farm: 'Kiambu' },
+        false,
+      );
+
+      expect(layout.grid).toEqual([
+        'country',
+        'region',
+        'variety',
+        'processing',
+        'elevation',
+        'farm',
+      ]);
+      expect(layout.more).toEqual(['harvest_time', 'farmer']);
+    });
+
+    it('shows a value switched off only with a value', () => {
+      const set = { ...factory(), region: false, farmer: false };
+      const layout = originLayout(
+        set,
+        { region: 'Guji', fob_price: 4.2 },
+        false,
+      );
+
+      expect(layout.grid).toEqual([
+        'country',
+        'region',
+        'variety',
+        'processing',
+        'fob_price',
+      ]);
+      expect(layout.more).toEqual(['elevation', 'harvest_time', 'farm']);
+      expect(originLayout(set, {}, false).grid).not.toContain('region');
+    });
+
+    it('shows the share in a blend only', () => {
+      expect(originLayout(factory(), {}, true).share).toBeTrue();
+      expect(
+        originLayout({ ...factory(), percentage: false }, {}, true).share,
+      ).toBeFalse();
+      expect(
+        originLayout(
+          { ...factory(), percentage: false },
+          { percentage: 30 },
+          true,
+        ).share,
+      ).toBeTrue();
+    });
+  });
+
+  describe('cellNumberText', () => {
+    const cases: [unknown, string, string][] = [
+      [0, 'de', ''],
+      [undefined, 'de', ''],
+      [null, 'de', ''],
+      [-1, 'de', ''],
+      [250, 'de', '250'],
+      [24.9, 'de', '24,9'],
+      [24.9, 'en', '24.9'],
+    ];
+    for (const [value, language, expected] of cases) {
+      it(`writes ${JSON.stringify(value)} in ${language} as "${expected}"`, () => {
+        expect(cellNumberText(value, language)).toBe(expected);
+      });
+    }
+  });
+
+  describe('costCell', () => {
+    it('shows two decimals and the symbol of the chosen currency', () => {
+      expect(costCell(24.9, 'de', 'EUR')).toEqual({
+        value: '24,90',
+        unit: '€',
+      });
+      expect(costCell(1234.5, 'en', 'USD')).toEqual({
+        value: '1234.50',
+        unit: '$',
+      });
+      expect(costCell(12, 'de', 'CHF').unit).toBe('CHF');
+    });
+
+    it('shows no cost as empty, still with the unit for when one is typed', () => {
+      expect(costCell(0, 'de', 'EUR')).toEqual({ value: '', unit: '€' });
+      expect(costCell(null, 'de', 'EUR').value).toBe('');
+    });
+
+    it('keeps a code without a symbol as it is', () => {
+      expect(costCell(3, 'en', 'XYZ').unit).toBe('XYZ');
+    });
+  });
+});

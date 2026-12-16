@@ -112,16 +112,23 @@ export function hasSortInformation(
 }
 
 /**
- * The varieties a bean keeps once its mix is chosen: a blend keeps all of
- * them, any other mix only the first. The field holds the key of the mix
+ * Whether `beanMix` is a blend. The field holds the key of the mix
  * (`BLEND`); a bean saved with the name of the mix (`Blend`) is a blend too.
+ */
+export function isBlendMix(beanMix: string | undefined): boolean {
+  const blend: readonly string[] = ['BLEND', BEAN_MIX_ENUM.BLEND];
+  return blend.includes(beanMix);
+}
+
+/**
+ * The varieties a bean keeps once its mix is chosen: a blend keeps all of
+ * them, any other mix only the first.
  */
 export function varietiesForMix<T>(
   beanMix: string | undefined,
   varieties: T[],
 ): T[] {
-  const blend: readonly string[] = ['BLEND', BEAN_MIX_ENUM.BLEND];
-  return blend.includes(beanMix) ? varieties : [varieties[0]];
+  return isBlendMix(beanMix) ? varieties : [varieties[0]];
 }
 
 /**
