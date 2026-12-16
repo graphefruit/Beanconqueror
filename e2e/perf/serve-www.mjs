@@ -36,7 +36,9 @@ const TYPES = {
 createServer((request, response) => {
   let path;
   try {
-    path = normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname));
+    path = normalize(
+      decodeURIComponent(new URL(request.url, 'http://x').pathname),
+    );
   } catch {
     response.writeHead(400).end();
     return;

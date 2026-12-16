@@ -6,6 +6,7 @@ import {
   BEAN_TEST_NOW,
   beanAction,
   beanCardValue,
+  closeBeanPage,
   dialogsClosed,
   findBean,
   openBeansTab,
@@ -55,7 +56,7 @@ async function openRoast(page: Page): Promise<void> {
 async function saveRoast(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('button', { name: /^Edit roast/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Close' }).click();
+  await closeBeanPage(page);
   await dialogsClosed(page);
 }
 
@@ -186,7 +187,7 @@ test('only a bean roasted from a green bean offers "Edit roast"', async ({
   await expect(page.getByRole('button', { name: /^Edit roast/ })).toHaveCount(
     0,
   );
-  await page.getByRole('button', { name: 'Close' }).click();
+  await closeBeanPage(page);
   await dialogsClosed(page);
 });
 

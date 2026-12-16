@@ -137,6 +137,8 @@ for (const dark of [false, true]) {
   }) => {
     await openAddBean(page);
     await setDark(page, dark);
+    // Switched off in this installation: in "More fields".
+    await page.getByRole('button', { name: /^More fields/ }).click();
     await page.getByRole('button', { name: /^Roast style/ }).click();
     const choices = page.getByRole('dialog', { name: 'Roast style' });
     await expect(choices.getByRole('radio', { name: 'Unknown' })).toBeChecked();

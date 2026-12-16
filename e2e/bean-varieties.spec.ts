@@ -2,8 +2,10 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { suggestionField } from './support/beans';
+import { setParameter } from './support/brew-form';
 import { contrast, firstColour } from './support/colour';
 import { startWithSkippedFirstRun } from './support/first-run';
+import { openFromProfile, settingsGroupPage } from './support/profile';
 import { readStoredValue } from './support/stored-values';
 
 interface StoredBean {
@@ -21,6 +23,27 @@ function textField(page: Page, name: string | RegExp) {
     exact: typeof name === 'string',
     disabled: false,
   });
+}
+
+/** Makes sure the origin is in the form; this installation has it off. */
+async function enableVarietyInformation(page: Page): Promise<void> {
+  await openFromProfile(page, 'Bean fields');
+  await page.getByRole('button', { name: /^In the form/ }).click();
+  await page.getByRole('button', { name: /^Not in the form/ }).click();
+  await setParameter(page, 'Enable variety information', true);
+
+  // The pages below stay in the page with their own back buttons; the page
+  // on top comes last.
+  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await expect(page).toHaveURL(/\/home\/profile\/fields\?focus=fields\.beans$/);
+  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  // The fields open from the settings group Beans; back to the hub.
+  await expect(page).toHaveURL(/\/home\/profile\/settings\/bohnen$/);
+  await settingsGroupPage(page)
+    .getByRole('banner')
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/home\/profile$/);
 }
 
 async function openAddBean(page: Page): Promise<void> {
@@ -48,8 +71,8 @@ async function saveBean(page: Page): Promise<void> {
 test('a suggestion picked in the second origin of a blend fills that origin', async ({
   page,
 }) => {
-  // New installations show the origin in the form.
   await startWithSkippedFirstRun(page);
+  await enableVarietyInformation(page);
 
   // The country suggestions come from the stored beans.
   await openAddBean(page);
@@ -91,6 +114,7 @@ for (const dark of [false, true]) {
     page,
   }) => {
     await startWithSkippedFirstRun(page);
+    await enableVarietyInformation(page);
     await openAddBean(page);
     await chooseBlend(page);
     await page.evaluate(

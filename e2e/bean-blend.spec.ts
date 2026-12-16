@@ -94,7 +94,7 @@ test('a blend turned into a single origin bean keeps its first origin once that 
 
   await chooseMix(page, 'Single Origin');
   const question = page.getByRole('alertdialog', {
-    name: 'Remove 2 origins?',
+    name: /^Remove 2 origins\?/,
   });
   await expect(question).toContainText('Brazil');
   await question.getByRole('button', { name: 'Remove origin' }).click();

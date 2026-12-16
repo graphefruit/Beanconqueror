@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
 import { BEANS } from './support/bean-data';
-import { dialogsClosed, showTab } from './support/beans';
+import { closeBeanPage, dialogsClosed, showTab } from './support/beans';
 import {
   createRoastingDataSet,
   GREEN_BEANS,
@@ -108,7 +108,7 @@ test('a green bean without a name is not added', async ({ page }) => {
     page.getByRole('dialog', { name: 'Add green coffee' }),
   ).toBeVisible();
 
-  await page.getByRole('button', { name: 'Close' }).click();
+  await closeBeanPage(page);
   await dialogsClosed(page);
   expect(await storedGreenBeans(page)).toEqual(data.GREEN_BEANS);
 });
@@ -186,7 +186,7 @@ test('a green bean without a name is not saved', async ({ page }) => {
   await expect(
     page.getByRole('dialog', { name: 'Edit green coffee' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Close' }).click();
+  await closeBeanPage(page);
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Yes' })
@@ -201,7 +201,7 @@ test('closing, the back key and Escape ask before the changes are dropped', asyn
   const data = createRoastingDataSet();
   await startWithGreenBeans(page, data);
   const leave = [
-    () => page.getByRole('button', { name: 'Close' }).click(),
+    () => closeBeanPage(page),
     () => pressHardwareBack(page),
     () => page.keyboard.press('Escape'),
   ];

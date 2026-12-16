@@ -6,6 +6,7 @@ import {
   beanCardHead,
   beanField,
   beanStateCount,
+  closeBeanPage,
   dialogsClosed,
   openAddBean,
   saveBean,
@@ -43,12 +44,12 @@ test('a bean cannot be saved without a name', async ({ page }) => {
   // Scoped to the form: the live announcer may say the same text at the time.
   await expect(
     page
-      .getByRole('dialog', { name: 'Add bean' })
+      .locator('app-bean-form')
       .getByText('Please enter a name for these beans.'),
   ).toBeVisible();
 
   // The roaster was entered, so leaving asks first.
-  await page.getByRole('button', { name: 'Close' }).click();
+  await closeBeanPage(page);
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Yes' })
@@ -68,8 +69,7 @@ test('a new bean is stored with its values and can be brewed', async ({
   // The roasters of the stored beans are suggested.
   await suggestionField(page, 'Roaster').pressSequentially('Rös');
   const suggestion = page.getByRole('option', {
-    name: ROASTER_NORTH,
-    exact: true,
+    name: new RegExp(`^${ROASTER_NORTH}`),
   });
   await expect(suggestion).toBeVisible();
   // The list closes shortly after the field is left; a tap delivers the

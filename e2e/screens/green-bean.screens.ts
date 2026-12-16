@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { dialogsClosed, showTab } from '../support/beans';
+import { closeBeanPage, dialogsClosed, showTab } from '../support/beans';
 import {
   createRoastingDataSet,
   GREEN_BEANS,
@@ -67,7 +67,7 @@ test('green bean page and dialogs', async ({ page }) => {
     page.getByRole('textbox', { name: 'Name', exact: true, disabled: false }),
   ).toHaveAttribute('aria-invalid', 'true');
   await shot(page, 'add-without-name');
-  await page.getByRole('button', { name: 'Close' }).click();
+  await closeBeanPage(page);
   await dialogsClosed(page);
 
   await page.getByRole('button', { name: 'Sort green beans' }).click();

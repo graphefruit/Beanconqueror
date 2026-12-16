@@ -5,6 +5,7 @@ import { BEANS } from './support/bean-data';
 import {
   beanCard,
   beanCardHead,
+  closeBeanPage,
   dialogsClosed,
   openAddBean,
   openBeansTab,
@@ -89,7 +90,7 @@ test('a field switched on in the bean form is stored and shown there', async ({
   await openAddBean(page);
   // Switched on, the buy date stands in the card of the bag, not in "More fields".
   await expect(page.getByRole('group', { name: 'Buy date' })).toBeVisible();
-  await page.getByRole('button', { name: 'Close' }).click();
+  await closeBeanPage(page);
   await dialogsClosed(page);
 
   await page.reload();

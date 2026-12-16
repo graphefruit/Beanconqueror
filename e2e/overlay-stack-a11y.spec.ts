@@ -405,18 +405,19 @@ test('three dialogs stacked at first start are peeled off one by one', async ({
   await expect(welcome).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(1);
 
-  const roastType = page.getByRole('button', { name: /^Roast type/ });
+  // The roast style opens a sheet above the bean page.
+  const roastType = page.getByRole('button', { name: /^Roast style/ });
   await roastType.focus();
   await page.keyboard.press('Enter');
-  const choices = page.getByRole('alertdialog', { name: 'Roast type' });
+  const choices = page.getByRole('dialog', { name: 'Roast style' });
   await expect(choices).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(beanName).toHaveCount(0);
   await expect(welcome).toHaveCount(0);
-  const cancel = choices.getByRole('button', { name: 'Cancel' });
-  await expectFocusStaysOn(cancel, behind(page, 'textbox', /^Name/));
+  const unknown = choices.getByRole('radio', { name: 'Unknown' });
+  await expectFocusStaysOn(unknown, behind(page, 'textbox', /^Name/));
 
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
   await expect(choices).toHaveCount(0);
   await expect(roastType).toBeFocused();
   await expect(beanName).toBeVisible();

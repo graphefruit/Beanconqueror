@@ -10,6 +10,7 @@ import {
   beanField,
   beanNames,
   beanStateCount,
+  closeBeanPage,
   dialogsClosed,
   longPress,
   saveBean,
@@ -82,7 +83,11 @@ for (const close of ['Save', 'Close'] as const) {
     await startWithBeans(page);
     await beanAction(page, BEANS.alpha, 'Edit');
     await expect(beanField(page, /^Name/)).toHaveValue(BEANS.alpha);
-    await page.getByRole('button', { name: close, exact: true }).click();
+    if (close === 'Close') {
+      await closeBeanPage(page);
+    } else {
+      await page.getByRole('button', { name: close, exact: true }).click();
+    }
     await dialogsClosed(page);
 
     const card = beanCard(page, BEANS.alpha).first();
@@ -125,13 +130,13 @@ test('cancelling a changed bean asks before the changes are dropped', async ({
   await beanAction(page, BEANS.alpha, 'Edit');
 
   // Nothing changed: no question.
-  await page.getByRole('button', { name: 'Close' }).click();
+  await closeBeanPage(page);
   await dialogsClosed(page);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
   await beanAction(page, BEANS.alpha, 'Edit');
   await beanField(page, /^Name/).fill('Verworfen');
-  await page.getByRole('button', { name: 'Close' }).click();
+  await closeBeanPage(page);
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText(DISCARD_QUESTION);
   await question.getByRole('button', { name: 'No' }).click();
@@ -139,7 +144,7 @@ test('cancelling a changed bean asks before the changes are dropped', async ({
   await expect(beanField(page, /^Name/)).toHaveValue('Verworfen');
   await expect.poll(() => focusInBeanForm(page)).toBe(true);
 
-  await page.getByRole('button', { name: 'Close' }).click();
+  await closeBeanPage(page);
   await question.getByRole('button', { name: 'Yes' }).click();
   await dialogsClosed(page);
   await expect(beanCard(page, BEANS.alpha)).toBeVisible();
