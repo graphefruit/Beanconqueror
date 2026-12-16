@@ -10,8 +10,8 @@ import {
   openAddBrew,
   saveBrew,
   showBrewsTab,
-  topDialog,
 } from './support/brew-form';
+import { detailGroup, detailValue } from './support/details';
 import { startWithFirstBrew, type FirstBrewData } from './support/first-brew';
 import { timeInput } from './support/overlays';
 import { openFromProfile } from './support/profile';
@@ -169,10 +169,12 @@ test.describe(() => {
     await saveBrew(page);
     await brewAction(page, 'Details');
     // Details show the times as the card does, minutes without a leading
-    // zero, in the list without sections.
-    await expect(topDialog(page)).toMatchAriaSnapshot(`
-    - text: "/Brew time: ${total} Bloom Time \\\\/ Pre-infusion: ${bloom}/"
-  `);
+    // zero, in the recipe.
+    const recipe = detailGroup(page, 'Recipe');
+    await expect(recipe).toContainText(total);
+    await expect(
+      detailValue(page, 'Bloom Time / Pre-infusion', recipe),
+    ).toHaveText(bloom);
   });
 
   test('an espresso method takes the first drip from the scale and changes it at its mark', async ({
@@ -244,12 +246,9 @@ test.describe(() => {
 
     await saveBrew(page);
     await brewAction(page, 'Details');
-    // The details list their fields without sections. A colon would end the
-    // YAML key of the snapshot, so \W stands for it.
-    // eslint-disable-next-line playwright/no-raw-locators -- Ionic slots the dialog content
-    await expect(page.locator('brew-detail')).toMatchAriaSnapshot(`
-    - text: /First drip time\\W+0\\W0${chosen}\\b/
-  `);
+    await expect(
+      detailValue(page, 'First drip time', detailGroup(page, 'Recipe')),
+    ).toHaveText(`0:0${chosen}`);
   });
 
   // Tapping the pressure tile zeroes the sensor; keyboard and screen reader

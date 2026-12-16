@@ -1,0 +1,90 @@
+import type { Locator, Page } from '@playwright/test';
+
+/**
+ * Helpers for the brew and bean details: a bar with Back, Edit and "…", the
+ * head as the card of the entry, the values in groups (regions named by
+ * their heading, each a term–value list) and the main button in the footer.
+ */
+
+/** The details shown last, of a brew or a bean. */
+export function details(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('brew-detail, app-beans-detail').last();
+}
+
+/** The head of the details: picture, name, lines and marks. */
+export function detailHead(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return details(page).locator('app-detail-head');
+}
+
+/** The name of the entry in the head of the details. */
+export function detailName(page: Page): Locator {
+  return details(page).getByRole('heading', { level: 2 });
+}
+
+/** A group of the details by its heading. */
+export function detailGroup(page: Page, name: string): Locator {
+  return details(page).getByRole('region', { name, exact: true });
+}
+
+/** The headings of the groups, in their order. */
+export function detailGroupNames(page: Page): Promise<string[]> {
+  return details(page).getByRole('heading', { level: 3 }).allTextContents();
+}
+
+/**
+ * A term of exactly `text`; a pair also says both its names after it
+ * ("Dose → amount" then "Dose and Amount of water").
+ */
+function term(text: string): RegExp {
+  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^\\s*${escaped}(?:\\s*$|(?=[A-Z]))`);
+}
+
+/** The value under the term `label`; `scope` narrows it to a group. */
+export function detailValue(
+  page: Page,
+  label: string,
+  scope: Locator = details(page),
+): Locator {
+  // A cell holds a term and its value; the list has no role for the pair.
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const cells = scope.locator('.bq-card-value');
+  return cells
+    .filter({ has: page.getByRole('term').filter({ hasText: term(label) }) })
+    .getByRole('definition');
+}
+
+/** The terms of a group, in their order; a pair says both its names. */
+export function detailTerms(group: Locator): Promise<string[]> {
+  return group
+    .getByRole('term')
+    .evaluateAll((terms) =>
+      terms
+        .filter((term) => (term as HTMLElement).offsetParent !== null)
+        .map((term) =>
+          (
+            term.querySelector('[aria-hidden="true"]') ?? term
+          ).textContent!.trim(),
+        ),
+    );
+}
+
+/** A button of the bar of the details: Back, Edit or "…". */
+export function detailBarButton(
+  page: Page,
+  name: 'Back' | 'Edit' | 'More',
+): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const bar = details(page).locator('app-detail-bar');
+  return name === 'More'
+    ? bar.getByRole('button', { name: /^More actions for / })
+    : bar.getByRole('button', { name, exact: true });
+}
+
+/** The main button in the footer of the details. */
+export function detailMainButton(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return details(page).locator('ion-footer').getByRole('button');
+}

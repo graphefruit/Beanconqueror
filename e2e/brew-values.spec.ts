@@ -18,6 +18,7 @@ import {
   WATER,
 } from './support/brew-form';
 import { brewCards } from './support/brew-list';
+import { detailValue } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
 import { NativeError } from './support/native';
 import { readStoredValue } from './support/stored-values';
@@ -130,11 +131,13 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
   await saveBrew(page);
 
   await brewAction(page, 'Details');
+  // The yield is the button that opens its chart.
   await expect(
-    page.getByText('Extraction Yield %:', { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText('20.25', { exact: true })).toBeVisible();
-  await expect(page.getByText('1.35', { exact: true })).toBeVisible();
+    detailValue(page, 'Extraction yield').getByRole('button'),
+  ).toHaveText(/^20\.25\s%/);
+  await expect(detailValue(page, 'Total dissolved solids %')).toHaveText(
+    /^1\.35\s%$/,
+  );
 });
 
 test('a user is told when the camera refuses to take a brew photo', async ({
@@ -195,7 +198,7 @@ test('tasting notes picked in the cupping are shown in the brew details', async 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await brewAction(page, 'Details');
-  await expect(page.getByText('Lime', { exact: true })).toBeVisible();
+  await expect(detailValue(page, 'Aromas')).toHaveText('Lime');
 });
 
 test('grind time and brew time keep their stored value when their fields are shown again', async ({

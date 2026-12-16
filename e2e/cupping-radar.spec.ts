@@ -17,6 +17,12 @@ import {
   storedBeanCupping,
   storedBrewCupping,
 } from './support/cupping';
+import {
+  detailBarButton,
+  detailGroup,
+  detailName,
+  detailValue,
+} from './support/details';
 import { toast } from './support/toast';
 
 /**
@@ -141,12 +147,10 @@ test('a brew that was never cupped starts at zero and shows no tasting card', as
 }) => {
   await startForCupping(page);
   await brewAction(page, 'Details');
-  const details = page.locator('brew-detail');
-  await expect(details.getByText('Bean Type:', { exact: true })).toBeVisible();
-  await expect(details.getByRole('heading', { name: 'Tasting' })).toHaveCount(
-    0,
-  );
-  await page.getByRole('button', { name: 'Close' }).first().click();
+  await expect(detailName(page)).toBeVisible();
+  await expect(detailValue(page, 'Tasting')).toHaveCount(0);
+  await expect(detailValue(page, 'Cupping note')).toHaveCount(0);
+  await detailBarButton(page, 'Back').click();
   await dialogsClosed(page);
 
   await openBrewCupping(page);
@@ -173,16 +177,17 @@ test('the brew details show a cupped brew with its notes and aromas', async ({
     brew: { cupping: SEEDED_CUPPING, cupped_flavor: SEEDED_FLAVOR },
   });
   await brewAction(page, 'Details');
-  const tasting = page
-    .locator('brew-detail ion-card')
-    .filter({ has: page.getByRole('heading', { level: 2, name: 'Tasting' }) });
-  await expect(tasting.locator('canvas')).toBeVisible();
-  await expect(tasting.locator('pre')).toHaveText('Juicy');
+  const result = detailGroup(page, 'Result');
+  await expect(detailValue(page, 'Cupping note', result)).toHaveText('Juicy');
   for (const aroma of ['Hibiscus', 'Lime', 'Green apple']) {
-    await expect(
-      page.locator('brew-detail').getByText(aroma, { exact: true }),
-    ).toBeVisible();
+    await expect(detailValue(page, 'Aromas', result)).toContainText(aroma);
   }
+  // The tasting opens the cupping with its chart.
+  await detailValue(page, 'Tasting', result)
+    .getByRole('button', { name: 'Chart' })
+    .click();
+  await showCuppingRadar(page);
+  await expect(cuppingScore(page)).toHaveText(/^Score: [1-9]/);
 });
 
 test('a bean is cupped in the same dialog and saved on the bean', async ({

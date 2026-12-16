@@ -22,6 +22,7 @@ import {
   vesselField,
   WATER,
 } from './support/brew-form';
+import { detailGroup, detailTerms } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
 import { showScreen } from './support/navigation';
 import { openPreparationDetailRow } from './support/preparations';
@@ -208,12 +209,12 @@ test('the fields of the template hide and show fields in the brew form', async (
   // Hidden fields are hidden in the details too.
   await leaveBrewForm(page);
   await brewAction(page, 'Details');
-  await expect(page.getByText('Coffee Type:', { exact: true })).toBeVisible();
-  await expect(
-    page.getByText('Total dissolved solids %:', { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText('Grind Setting:', { exact: true })).toHaveCount(
-    0,
+  const result = detailGroup(page, 'Result');
+  expect(await detailTerms(result)).toEqual(
+    expect.arrayContaining(['Coffee Type', 'Total dissolved solids %']),
+  );
+  expect(await detailTerms(detailGroup(page, 'Grinding'))).not.toContain(
+    'Grind Setting',
   );
 });
 

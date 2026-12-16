@@ -4,12 +4,7 @@ import type { Locator, Page, TestInfo } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { BEANS } from '../support/bean-data';
-import { beanAction, searchBeans } from '../support/beans';
-import {
-  brewCardAction,
-  BREWS,
-  createBrewListDataSet,
-} from '../support/brew-list';
+import { BREWS, createBrewListDataSet } from '../support/brew-list';
 import { waitForAnimations } from '../support/layout';
 import { openTab } from '../support/navigation';
 import { seedDatabase } from '../support/seed';
@@ -76,6 +71,73 @@ const FRAME: Targets = {
   foot: '.dfoot',
   main: '.dfoot .pill',
 };
+
+/** The fields of the brew form, all switched on for the frame. */
+const BREW_FIELDS = [
+  'brew_temperature_time',
+  'brew_time',
+  'grind_size',
+  'grind_weight',
+  'mill',
+  'mill_speed',
+  'mill_timer',
+  'pressure_profile',
+  'method_of_preparation',
+  'brew_quantity',
+  'bean_type',
+  'brew_temperature',
+  'note',
+  'coffee_type',
+  'coffee_concentration',
+  'coffee_first_drip_time',
+  'coffee_blooming_time',
+  'rating',
+  'tds',
+  'brew_beverage_quantity',
+  'attachments',
+  'method_of_preparation_tool',
+  'water',
+  'bean_weight_in',
+  'vessel',
+] as const;
+
+/** The fields of the bean form, all switched on for the frame. */
+const BEAN_FIELDS = [
+  'name',
+  'buyDate',
+  'roastingDate',
+  'beanMix',
+  'aromatics',
+  'note',
+  'roaster',
+  'roast',
+  'roast_range',
+  'weight',
+  'cost',
+  'attachments',
+  'url',
+  'ean_article_number',
+  'cupping_points',
+  'decaffeinated',
+  'bean_roasting_type',
+  'bean_information',
+  'country',
+  'region',
+  'farm',
+  'farmer',
+  'elevation',
+  'harvest_time',
+  'variety',
+  'processing',
+  'certification',
+  'percentage',
+  'purchasing_price',
+  'fob_price',
+  'rating',
+  'bestDate',
+  'openDate',
+  'co2e_kg',
+] as const;
 
 type Stored = Record<string, unknown> & {
   config: { uuid: string; unix_timestamp: number };
@@ -194,10 +256,8 @@ function dataSet(): object {
     brew(old).config.unix_timestamp = now - 2 * DAY_S;
   }
   const settings = data.SETTINGS[0];
-  const allOn = (parameters: unknown) =>
-    Object.fromEntries(
-      Object.keys(parameters as object).map((key) => [key, true]),
-    );
+  const allOn = (keys: readonly string[]) =>
+    Object.fromEntries(keys.map((key) => [key, true]));
   return {
     ...data,
     SETTINGS: [
@@ -206,8 +266,8 @@ function dataSet(): object {
         language: 'de',
         theme_mode: 'DEVICE',
         date_format: 'DD.MM.YYYY',
-        manage_parameters: allOn(settings['manage_parameters']),
-        bean_manage_parameters: allOn(settings['bean_manage_parameters']),
+        manage_parameters: allOn(BREW_FIELDS),
+        bean_manage_parameters: allOn(BEAN_FIELDS),
         bean_rating: 5,
         bean_rating_steps: 0.5,
       },
@@ -256,14 +316,31 @@ async function openDetail(page: Page, detail: Detail): Promise<void> {
   await page.clock.install({ time: FRAME_NOW });
   await seedDatabase(page, dataSet());
   await page.goto('/');
+  // Opened from the sheet of "…" of the opened card, in German.
+  const open = async (card: Locator, name: string) => {
+    if ((await card.getAttribute('aria-expanded')) !== 'true') {
+      await card.click();
+    }
+    await page
+      .getByRole('button', { name: `Weitere Aktionen für ${name}` })
+      .first()
+      .click();
+    await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
+  };
   if (detail === 'brew') {
     await openTab(page, 'Brühungen');
-    await brewCardAction(page, 'favourite', 'Details');
+    await open(
+      page.getByRole('button', { name: /^Daterra Sweet Collection / }).first(),
+      'Daterra Sweet Collection',
+    );
     await expect(page.locator('brew-detail app-detail-head')).toBeVisible();
   } else {
     await openTab(page, 'Bohnen');
-    await searchBeans(page, 'Kiambu');
-    await beanAction(page, 'Kiambu AA', 'Details');
+    await page.getByRole('searchbox').fill('Kiambu');
+    await open(
+      page.getByRole('button', { name: /^Kiambu AA / }).first(),
+      'Kiambu AA',
+    );
     await expect(
       page.locator('app-beans-detail app-detail-head'),
     ).toBeVisible();

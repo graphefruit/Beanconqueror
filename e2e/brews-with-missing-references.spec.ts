@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import { brewCards, openCardSheet } from './support/brew-list';
+import { detailBarButton } from './support/details';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 
@@ -43,6 +44,6 @@ for (const { what, reference, collection } of MISSING) {
     await expect(newest).toBeVisible();
     await openCardSheet(newest);
     await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Edit brew' })).toBeVisible();
+    await expect(detailBarButton(page, 'Edit')).toBeVisible();
   });
 }
