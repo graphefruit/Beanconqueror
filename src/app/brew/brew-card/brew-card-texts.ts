@@ -1,6 +1,7 @@
 import { computed, Signal } from '@angular/core';
 
 import { Brew } from '../../../classes/brew/brew';
+import { CardValue } from '../../../components/ui/card-values/card-values.component';
 import { brewQuantityUnit } from '../../../enums/brews/brewQuantityTypes';
 import { AppText } from '../../../interfaces/i18n/appText';
 import { ISettings } from '../../../interfaces/settings/iSettings';
@@ -217,6 +218,18 @@ export function brewCardText(
   words: BrewCardWords,
 ): ValueText | undefined {
   return TEXTS[field](brew, words, espresso);
+}
+
+/** Names that need a line of their own beside two columns of numbers. */
+const WIDE: readonly BrewCardField[] = ['mill', 'water'];
+
+/** A shown value as a cell of the card, in the list and in the preview. */
+export function brewCardCell(
+  field: BrewCardField,
+  label: string,
+  shown: string,
+): CardValue {
+  return { key: field, label, shown, wide: WIDE.includes(field) };
 }
 
 /** The field of the form an example of a value of the card is taken from. */

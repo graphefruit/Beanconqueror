@@ -32,12 +32,19 @@
   box-shadow: var(--bq-shadow-card-open);
 }
 
+// The head: the button, and on a brew or bean card the marks beside it.
+.top {
+  display: flex;
+  align-items: flex-start;
+}
+
 // Picture and arrow on the middle of the text (V5 T10).
 .head {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--bq-space-3);
-  width: 100%;
+  min-width: 0;
   min-height: calc(var(--bq-space-12) + var(--bq-space-2));
   padding: 0;
   border: 0;
@@ -241,7 +248,7 @@
     display: block;
   }
 
-  .title::before {
+  :host(:not(.object)) .title::before {
     content: '';
     float: inline-end;
     width: calc(var(--chevron-size) + var(--bq-space-1));
@@ -278,7 +285,7 @@
     display: none;
   }
 
-  .chevron {
+  :host(:not(.object)) .chevron {
     position: absolute;
     top: calc(
       var(--bq-space-2) +
@@ -287,5 +294,107 @@
     );
     inset-inline-end: var(--bq-card-pad);
     padding-inline: 0;
+  }
+}
+
+// ── The card of a brew or bean ────────────────────────────────────────────
+// 12 above and below, 16 at the sides, 10 to the next card; the title 17/700
+// and the line below it in one block of 44 beside the tile, which is 2 lower
+// than the title. In dark mode an edge, as the surface alone is too close to
+// the page.
+:host(.object) {
+  margin-block-end: calc(var(--bq-card-gap) + var(--bq-space-1) / 2);
+  padding: var(--bq-card-pad) var(--bq-space-4);
+  box-shadow:
+    var(--bq-shadow-card),
+    inset 0 0 0 1px var(--bq-list-card-edge);
+}
+
+:host(.object.open) {
+  padding-block-end: var(--bq-space-4);
+  box-shadow:
+    var(--bq-shadow-card-open),
+    inset 0 0 0 1px var(--bq-list-card-edge);
+}
+
+:host(.object) .head {
+  align-items: flex-start;
+  min-height: var(--bq-touch-target);
+}
+
+:host(.object) .lead {
+  margin-block-start: calc(var(--bq-space-1) / 2);
+}
+
+:host(.object) .text {
+  gap: 0;
+}
+
+:host(.object) .title {
+  font-weight: 700;
+}
+
+// Rating and heart in a line of 28, the arrow of 20 below at the same end.
+// Above the button of the card; a tap on the arrow falls through to it.
+.marks {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+
+  .chevron {
+    --chevron-size: min(1.25rem, var(--bq-space-8));
+
+    align-self: flex-end;
+    padding-inline: 0;
+  }
+}
+
+.marks-line {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) / 2);
+  min-height: calc(var(--bq-space-6) + var(--bq-space-1));
+  pointer-events: auto;
+}
+
+// The one line between head and values, from padding edge to padding edge,
+// 10 from each.
+.rule {
+  height: 1px;
+  margin-block: calc(var(--bq-space-1) / 2);
+  background: var(--bq-border-subtle);
+}
+
+// Large text, as above: the marks and the arrow move below the text, the
+// arrow to the end.
+@container (max-width: 12.5em) {
+  :host(.object) .top {
+    flex-wrap: wrap;
+  }
+
+  :host(.object) .head {
+    flex-basis: 100%;
+  }
+
+  // The heart keeps its tap of 44 inside the row.
+  .marks-line {
+    min-height: var(--bq-touch-target);
+  }
+
+  .marks {
+    flex-basis: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--bq-space-3);
+    margin-block-start: var(--bq-space-1);
+  }
+
+  .marks .chevron {
+    align-self: center;
+    margin-inline-start: auto;
   }
 }

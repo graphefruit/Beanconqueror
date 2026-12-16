@@ -112,8 +112,7 @@ export class VirtualRowDirective<T> {
       overflow-anchor: none;
     }
     :host(.clear-of-add-button) {
-      /* 56px is the size of Ionic's floating button. */
-      padding-bottom: calc(56px + 2 * var(--bq-space-4));
+      padding-bottom: var(--bq-clear-of-add);
     }
     :host(.card) .panel {
       /* Ionic's card margin. */

@@ -1,0 +1,83 @@
+// The grid of a list card: rows 10 apart, columns 12. The columns follow the
+// measured width (data-columns), not a container query in em, which counts
+// the text size in and left a phone at 130 % with one column.
+:host {
+  --cell-row-gap: calc(var(--bq-space-2) + var(--bq-space-1) / 2);
+
+  display: block;
+}
+
+.bq-card-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cell-row-gap) var(--bq-space-3);
+  margin: 0;
+}
+
+:host([data-columns='3']) .bq-card-values {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+// At 200 % text one value per line, its label above it.
+:host([data-columns='1']) .bq-card-values {
+  display: flex;
+  flex-direction: column;
+}
+
+.bq-card-value {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  &.full {
+    grid-column: 1 / -1;
+  }
+}
+
+// No colon; a label breaks between words only, never inside one.
+.bq-card-value-label {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-tertiary);
+  hyphens: manual;
+  overflow-wrap: normal;
+}
+
+// A text: a grinder, a water, a country.
+.bq-card-value-text {
+  margin: 0;
+  font-size: var(--bq-type-body);
+  font-weight: 400;
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-primary);
+  overflow-wrap: break-word;
+}
+
+// A number, its unit set smaller.
+.bq-card-value-text.figure {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: var(--bq-leading-subhead);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  color: var(--bq-text-secondary);
+}
+
+.star {
+  margin-inline-end: var(--bq-space-1);
+  font-size: 0.875em;
+  vertical-align: -0.0625em;
+  color: var(--bq-text-accent);
+}
+
+// In a cell of two or three, label and value keep one line: what does not
+// fit is measured and gets the full width, where it wraps.
+:host(:not([data-columns='1'])) .bq-card-value:not(.full) > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

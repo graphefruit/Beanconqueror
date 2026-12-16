@@ -46,7 +46,7 @@ function items(count: number, height = 100): Item[] {
   template: `
     <div
       id="scroller"
-      style="height: ${SCREEN}px; width: ${WIDTH}px; overflow: auto; --bq-space-4: 16px"
+      style="height: ${SCREEN}px; width: ${WIDTH}px; overflow: auto; --bq-clear-of-add: 88px"
     >
       <app-virtual-list
         [items]="items()"

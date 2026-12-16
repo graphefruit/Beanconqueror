@@ -185,20 +185,18 @@ describe('BrewCardComponent', () => {
     expect(said.textContent.replace(/\u00a0/g, ' ')).toContain(
       'Heute, 08:14, V60 02, Bewertung 4,5 von 5, Dosis 15 g, Wassermenge 250 g, Brühverhältnis 1 zu 16,7, Brühzeit 3 Minuten 10 Sekunden',
     );
-    // The values are only shown; the heart among them is a button.
+    // The values are only shown.
     expect(
       element()
         .querySelector('[bqValues] .bq-card-value-label')
-        .getAttribute('aria-hidden'),
-    ).toBe('true');
+        .closest('[aria-hidden="true"]'),
+    ).not.toBeNull();
   });
 
-  it('has a heart of its own in the rating cell, pressed for a favourite', () => {
+  it('has a heart of its own at the end of the head, pressed for a favourite', () => {
     render(makeBrew({ favourite: true }));
 
-    expect(heart().closest('.bq-card-value').textContent).toContain(
-      'Bewertung',
-    );
+    expect(heart().closest('.marks')).not.toBeNull();
     expect(heart().closest('button.head')).toBeNull();
     expect(heart().getAttribute('aria-pressed')).toBe('true');
     expect(heart().getAttribute('aria-label')).toBe(
@@ -208,10 +206,19 @@ describe('BrewCardComponent', () => {
     expect(emitted).toEqual(['favourite']);
   });
 
-  it('keeps the heart without a rating, in a cell of its own', () => {
+  it('keeps the heart without a rating, and no empty cell for it', () => {
     render(makeBrew({ rating: 0 }));
-    expect(values()[0]).toBe(': ');
+    expect(values()[0]).toBe('Dosis: 15 g');
+    expect(heart().closest('.marks')).not.toBeNull();
     expect(heart().getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('draws the line below the head in standard, not in compact', () => {
+    render(makeBrew({}));
+    expect(element().querySelector('app-list-row .rule')).not.toBeNull();
+    fixture.componentRef.setInput('level', 'compact');
+    fixture.detectChanges();
+    expect(element().querySelector('app-list-row .rule')).toBeNull();
   });
 
   it('shows the beverage of an espresso and a rating out of the scale as points', () => {
@@ -254,7 +261,7 @@ describe('BrewCardComponent', () => {
     // Each part reaches its slot, 16 apart: the values and the note in the
     // part an open card adds, the actions as its last line.
     const row = element().querySelector('app-list-row');
-    expect(row.querySelector('.extra > .bq-card-values')).not.toBeNull();
+    expect(row.querySelector('.extra > app-card-values')).not.toBeNull();
     expect(row.querySelector('.extra > .note')).not.toBeNull();
     expect(row.querySelector('.panel > app-card-actions')).not.toBeNull();
     expect(
@@ -384,7 +391,7 @@ describe('BrewCardComponent', () => {
       preparation.card_view = { compact: ['grind_weight'] };
       render(brew, false, 'compact');
 
-      expect(values()).toEqual([': ', 'Dosis: 15 g']);
+      expect(values()).toEqual(['Dosis: 15 g']);
     });
   });
 

@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -47,52 +48,71 @@ export interface SublineGroup {
   ],
   host: {
     '[class.open]': 'expanded()',
+    '[class.object]': 'objectCard()',
     '[class.current]': 'current() === true',
   },
   template: `
     <!-- The button is named by its title and by \`said\`, the values in
          words; what is only shown is hidden from screen readers. -->
-    <button
-      type="button"
-      class="head"
-      [attr.aria-expanded]="current() === undefined ? expanded() : null"
-      [attr.aria-current]="current() ? 'true' : null"
-      [attr.aria-controls]="expanded() ? panelId() : null"
-      (click)="toggled.emit()"
-    >
-      <span class="lead" aria-hidden="true"
-        ><ng-content select="[bqLead]"
-      /></span>
-      <span class="text">
-        <span class="line">
-          <!-- Words apart, so that only one wider than its line is
-               hyphenated; a line break here would add a space. -->
-          <!-- prettier-ignore -->
-          <span class="title"><span class="first">{{ words().first }}</span>@for (word of words().rest; track $index) {{{ ' ' }}<span class="word">{{ word }}</span>}<span class="visually-hidden">{{ said() }}</span></span>
-          @if (side()) {
-            <span class="side" aria-hidden="true">{{ side() }}</span>
+    <div class="top">
+      <button
+        type="button"
+        class="head"
+        [attr.aria-expanded]="current() === undefined ? expanded() : null"
+        [attr.aria-current]="current() ? 'true' : null"
+        [attr.aria-controls]="expanded() ? panelId() : null"
+        (click)="toggled.emit()"
+      >
+        <span class="lead" aria-hidden="true"
+          ><ng-content select="[bqLead]"
+        /></span>
+        <span class="text">
+          <span class="line">
+            <!-- Words apart, so that only one wider than its line is
+                 hyphenated; a line break here would add a space. -->
+            <!-- prettier-ignore -->
+            <span class="title"><span class="first">{{ words().first }}</span>@for (word of words().rest; track $index) {{{ ' ' }}<span class="word">{{ word }}</span>}<span class="visually-hidden">{{ said() }}</span></span>
+            @if (side()) {
+              <span class="side" aria-hidden="true">{{ side() }}</span>
+            }
+          </span>
+          @if (parts().length > 0) {
+            <span class="sub" aria-hidden="true"
+              ><span class="parts">
+                @for (part of parts(); track $index) {
+                  <!-- prettier-ignore -->
+                  <span class="part">@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}</span>
+                }
+              </span></span
+            >
           }
         </span>
-        @if (parts().length > 0) {
-          <span class="sub" aria-hidden="true"
-            ><span class="parts">
-              @for (part of parts(); track $index) {
-                <!-- prettier-ignore -->
-                <span class="part">@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}</span>
-              }
-            </span></span
-          >
+        @if (current() === undefined && !objectCard()) {
+          <ion-icon
+            class="chevron"
+            name="chevron-down-outline"
+            aria-hidden="true"
+          />
         }
-      </span>
-      @if (current() === undefined) {
-        <ion-icon
-          class="chevron"
-          name="chevron-down-outline"
-          aria-hidden="true"
-        />
+      </button>
+      @if (objectCard()) {
+        <!-- Above the button, which still takes a tap beside the marks. -->
+        <span class="marks">
+          <span class="marks-line"><ng-content select="[bqMarks]" /></span>
+          @if (current() === undefined) {
+            <ion-icon
+              class="chevron"
+              name="chevron-down-outline"
+              aria-hidden="true"
+            />
+          }
+        </span>
       }
-    </button>
-    <div class="values" [attr.aria-hidden]="valuesHidden() || null">
+    </div>
+    @if (objectCard() && line()) {
+      <div class="rule" aria-hidden="true"></div>
+    }
+    <div class="values" aria-hidden="true">
       <ng-content select="[bqValues]" />
     </div>
     @if (expanded()) {
@@ -115,10 +135,13 @@ export class ListRowComponent {
   /** Choosing instead of opening: whether this entry is the one shown. */
   public readonly current = input<boolean | undefined>(undefined);
   /**
-   * Whether the values are only shown, said by `said`. A card with a button
-   * among its values (the heart of a brew) hides the shown words itself.
+   * The card of a brew or a bean: the title in bold, at its end what
+   * `[bqMarks]` projects (rating, heart) with the arrow below, and a line
+   * between the head and the values.
    */
-  public readonly valuesHidden = input(true);
+  public readonly objectCard = input(false, { transform: booleanAttribute });
+  /** The line below the head of such a card; the compact view has none. */
+  public readonly line = input(true);
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();

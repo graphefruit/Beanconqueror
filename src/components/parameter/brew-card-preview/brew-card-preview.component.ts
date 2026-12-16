@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 
 import {
+  brewCardCell,
   brewCardText,
   brewCardWords,
   exampleField,
@@ -39,6 +40,7 @@ import { preparationPicture } from '../../../stores/preparations/preparation-rul
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { CardPreviewComponent } from '../../ui/card-preview/card-preview.component';
+import { CardValuesComponent } from '../../ui/card-values/card-values.component';
 import { ListRowComponent } from '../../ui/list-row/list-row.component';
 import { ThumbComponent } from '../../ui/thumb/thumb.component';
 import { exampleText } from '../brew-field-preview/brew-field-preview.component';
@@ -73,7 +75,12 @@ interface PreviewCard {
 @Component({
   selector: 'app-brew-card-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardPreviewComponent, ListRowComponent, ThumbComponent],
+  imports: [
+    CardPreviewComponent,
+    CardValuesComponent,
+    ListRowComponent,
+    ThumbComponent,
+  ],
   template: `
     <app-card-preview
       headId="brew-card-preview-title"
@@ -81,6 +88,8 @@ interface PreviewCard {
       [(level)]="level"
     >
       <app-list-row
+        objectCard
+        [line]="level() !== 'compact'"
         [class.bq-sample-card]="card().sample"
         [title]="card().title"
         [subtitle]="card().subtitle"
@@ -94,23 +103,9 @@ interface PreviewCard {
           [icon]="card().picture.icon"
           [image]="card().picture.image"
         />
-        <div bqValues class="bq-card-values">
-          @for (value of values().short; track value.field) {
-            <div class="bq-card-value">
-              <span class="bq-card-value-label">{{ value.label }}</span>
-              <span class="bq-card-value-text">{{ value.text }}</span>
-            </div>
-          }
-        </div>
-        @if (expanded() && values().more.length > 0) {
-          <div bqExtra class="bq-card-values" aria-hidden="true">
-            @for (value of values().more; track value.field) {
-              <div class="bq-card-value">
-                <span class="bq-card-value-label">{{ value.label }}</span>
-                <span class="bq-card-value-text">{{ value.text }}</span>
-              </div>
-            }
-          </div>
+        <app-card-values bqValues [values]="cells().short" />
+        @if (expanded() && cells().more.length > 0) {
+          <app-card-values bqExtra aria-hidden="true" [values]="cells().more" />
         }
       </app-list-row>
     </app-card-preview>
@@ -220,7 +215,7 @@ export class BrewCardPreviewComponent {
   });
 
   /** The values the card shows closed and open in the chosen view. */
-  protected readonly values = computed(() => {
+  private readonly values = computed(() => {
     const texts = this.card().texts;
     const labels = this.labels();
     const fields = brewLevelFields(
@@ -237,6 +232,13 @@ export class BrewCardPreviewComponent {
         spoken: texts.get(field)?.spoken ?? '',
       }));
     return { short: shown(fields.short), more: shown(fields.more) };
+  });
+
+  protected readonly cells = computed(() => {
+    const { short, more } = this.values();
+    const cells = (list: typeof short) =>
+      list.map((value) => brewCardCell(value.field, value.label, value.text));
+    return { short: cells(short), more: cells(more) };
   });
 
   /** Said after the title, as the card of the list says it: when, with what, the values. */

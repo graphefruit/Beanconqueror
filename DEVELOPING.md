@@ -1025,7 +1025,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Preview of a list card in a chosen view                              | `app-card-preview`                                                  | `src/components/ui/card-preview/`                             |
 | A list and its preview: segment on a phone, side by side on a tablet | `app-fields-preview-split`                                          | `src/components/ui/fields-preview-split/`                     |
 | The text of a value of the brew card                                 | `brewCardText()`, `brewCardWords()`                                 | `src/app/brew/brew-card/brew-card-texts.ts`                   |
-| The values of a card as a grid                                       | `.bq-card-values`                                                   | `src/theme/_bq-blocks.scss`                                   |
+| The values of a card as a grid (columns by measured width)           | `app-card-values`, `cardColumns()`, `fullCells()`                   | `src/components/ui/card-values/`                              |
+| Head, marks (rating, heart), arrow and line of a brew or bean card   | `app-list-row objectCard`, `[bqMarks]`                              | `src/components/ui/list-row/`                                 |
 | Name key of a method type or style (unknown type included)           | `typeNameKey()`, `styleKey()`                                       | `preparation-type-rules.ts`, `preparation-list-rules.ts`      |
 | Search by name (case, accents, "ae" for "ä")                         | `nameMatches()`, `nameMatching()`                                   | `src/stores/core/name-match.ts`, `archive-list.ts`            |
 | Open / archive list with archive row                                 | `archiveListRows()`, `ListShow`, `ListRow`                          | `src/stores/core/archive-list.ts`                             |

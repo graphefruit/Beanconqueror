@@ -14,7 +14,6 @@ import { ListRowComponent, SublineGroup } from '../list-row.component';
     panelId="mill-1-actions"
     [expanded]="open()"
     [current]="current()"
-    [valuesHidden]="valuesHidden()"
     (toggled)="open.set(!open())"
     (held)="held = held + 1"
   >
@@ -35,7 +34,6 @@ class HostComponent {
     'Zahl',
   ]);
   public readonly values = signal(true);
-  public readonly valuesHidden = signal(true);
   public held = 0;
 }
 
@@ -57,6 +55,10 @@ describe('ListRowComponent', () => {
 
   // The spacing tokens of the app (bq-tokens.scss), which tests do not load.
   const TOKENS = {
+    '--bq-space-1': '4px',
+    '--bq-card-pad': '12px',
+    '--bq-touch-target': '44px',
+    '--bq-border-subtle': 'rgba(33, 25, 20, 0.1)',
     '--bq-space-2': '8px',
     '--bq-space-3': '12px',
     '--bq-space-4': '16px',
@@ -145,14 +147,6 @@ describe('ListRowComponent', () => {
     expect(element().textContent).not.toContain('Mehr zeigen');
   });
 
-  it('leaves the values in reach of a screen reader where the card hides its words itself', async () => {
-    fixture.componentInstance.valuesHidden.set(false);
-    await settle();
-    expect(
-      element().querySelector('.values').hasAttribute('aria-hidden'),
-    ).toBeFalse();
-  });
-
   it('puts the actions last, at the end of an open card, 16 below what it adds', async () => {
     const values = element().querySelector('.values');
     expect(head().contains(values)).toBeFalse();
@@ -166,7 +160,7 @@ describe('ListRowComponent', () => {
     const parts = [...element().querySelector('app-list-row').children].map(
       (part) => part.className.split(' ')[0],
     );
-    expect(parts).toEqual(['head', 'values', 'extra', 'panel']);
+    expect(parts).toEqual(['top', 'values', 'extra', 'panel']);
     const extra = element().querySelector('.extra');
     expect(extra.querySelector('.extra-link').textContent).toBe('Alle Details');
     expect(extra.closest('[aria-hidden]')).toBeNull();
@@ -308,5 +302,129 @@ describe('ListRowComponent', () => {
     expect(getComputedStyle(gh, '::after').content).toBe('"\u00a0ppm"');
     // The last one names its unit itself.
     expect(kh.hasAttribute('data-unit')).toBeFalse();
+  });
+
+  it('keeps the title 600 and the arrow in the button, without marks or line', () => {
+    expect(getComputedStyle(head().querySelector('.title')).fontWeight).toBe(
+      '600',
+    );
+    expect(element().querySelector('.marks')).toBeNull();
+    expect(element().querySelector('.rule')).toBeNull();
+    expect(head().querySelector('.chevron')).not.toBeNull();
+  });
+
+  describe('as the card of a brew or bean', () => {
+    @Component({
+      imports: [ListRowComponent],
+      template: `<app-list-row
+        objectCard
+        [line]="line()"
+        title="Kiambu AA"
+        [subtitle]="['Heute 08:14', 'V60']"
+        panelId="brew-1-actions"
+        [expanded]="open()"
+        (toggled)="open.set(!open())"
+      >
+        <span bqLead class="lead-tile">Bild</span>
+        <span bqMarks class="stars">★ 4</span>
+        <button bqMarks type="button" class="heart">Favorit</button>
+        <span bqValues>Werte</span>
+      </app-list-row>`,
+    })
+    class CardHostComponent {
+      public readonly open = signal(false);
+      public readonly line = signal(true);
+    }
+
+    let card: ComponentFixture<CardHostComponent>;
+
+    function root(): HTMLElement {
+      return card.nativeElement as HTMLElement;
+    }
+
+    function box(selector: string): DOMRect {
+      return root().querySelector(selector).getBoundingClientRect();
+    }
+
+    beforeEach(async () => {
+      card = TestBed.createComponent(CardHostComponent);
+      card.detectChanges();
+      await card.whenStable();
+    });
+
+    it('sets rating and heart at the end of the head, the arrow below them, outside the button', () => {
+      const button = root().querySelector('button.head');
+      const marks = root().querySelector('.marks');
+      expect(marks.querySelector('.stars')).not.toBeNull();
+      expect(marks.querySelector('.heart')).not.toBeNull();
+      expect(marks.lastElementChild.classList).toContain('chevron');
+      expect(button.contains(marks)).toBeFalse();
+      expect(button.querySelector('.chevron')).toBeNull();
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      // The arrow lies below the marks, at the same end.
+      expect(box('.marks .chevron').top).toBeGreaterThanOrEqual(
+        box('.marks .heart').bottom - 0.5,
+      );
+      expect(box('.marks .chevron').right).toBeCloseTo(box('.marks').right, 0);
+      expect(box('.marks').right).toBeCloseTo(
+        box('app-list-row').right - 16,
+        0,
+      );
+    });
+
+    it('leaves a tap on the arrow to the button of the card', () => {
+      const arrow = box('.marks .chevron');
+      const hit = document.elementFromPoint(
+        arrow.left + arrow.width / 2,
+        arrow.top + arrow.height / 2,
+      );
+      expect(hit.closest('button')?.classList).toContain('head');
+      expect(
+        getComputedStyle(root().querySelector('.marks .heart')).pointerEvents,
+      ).toBe('auto');
+    });
+
+    it('draws one neutral line of 1 px between head and values, from padding edge to padding edge', () => {
+      const rule = root().querySelector('.rule');
+      expect(rule.getAttribute('aria-hidden')).toBe('true');
+      const host = box('app-list-row');
+      expect(box('.rule').height).toBe(1);
+      expect(box('.rule').left).toBeCloseTo(host.left + 16, 0);
+      expect(box('.rule').right).toBeCloseTo(host.right - 16, 0);
+      expect(box('.rule').top).toBeGreaterThan(box('.top').bottom);
+      expect(box('.rule').bottom).toBeLessThan(box('.values').top);
+      expect(getComputedStyle(rule).backgroundColor).not.toBe(
+        'rgba(0, 0, 0, 0)',
+      );
+    });
+
+    it('sets the marks and the arrow in a row below the text at large text sizes', async () => {
+      root().querySelector<HTMLElement>('app-list-row').style.width = '180px';
+      card.detectChanges();
+      await card.whenStable();
+      const head = box('button.head');
+      const marks = box('.marks');
+      expect(head.width).toBeGreaterThan(140);
+      expect(marks.top).toBeGreaterThanOrEqual(head.bottom);
+      expect(box('.marks .chevron').top).toBeLessThan(marks.bottom);
+      expect(box('.marks .chevron').right).toBeCloseTo(marks.right, 0);
+      expect(box('.marks .heart').left).toBeLessThan(
+        box('.marks .chevron').left,
+      );
+    });
+
+    it('draws no line in the compact view', async () => {
+      card.componentInstance.line.set(false);
+      card.detectChanges();
+      await card.whenStable();
+      expect(root().querySelector('.rule')).toBeNull();
+    });
+
+    it('sets the title 17/700 and keeps 12 above the head', () => {
+      const title = root().querySelector('.title');
+      expect(getComputedStyle(title).fontWeight).toBe('700');
+      expect(getComputedStyle(title).fontSize).toBe('17px');
+      expect(box('.top').top - box('app-list-row').top).toBeCloseTo(12, 0);
+    });
   });
 });

@@ -162,11 +162,11 @@ describe('BeanCardComponent', () => {
     // 178 of 250 g left: three of four segments.
     expect(filled()).toBe(3);
     expect(element().querySelector('.bar.low')).toBeNull();
-    expect(text('.grid')).toContain('Bewertung');
-    expect(text('.grid')).toContain('4');
-    expect(element().querySelector('.heart')).not.toBeNull();
-    expect(element().querySelector('.star')).not.toBeNull();
-    expect(text('.grid')).toContain('19 Tage');
+    expect(text('app-card-values')).toContain('Bewertung');
+    expect(text('app-card-values')).toContain('4');
+    expect(element().querySelector('.marks .heart')).not.toBeNull();
+    expect(element().querySelector('app-card-values .star')).not.toBeNull();
+    expect(text('app-card-values')).toContain('19 Tage');
     // The words of the bar are said, not shown.
     expect(text('.values')).not.toContain('reicht');
   });
@@ -239,7 +239,7 @@ describe('BeanCardComponent', () => {
 
     expect(sub()).toBe('Selbst geröstet · Kenia');
     expect(text('.traits')).toBe('Entkoffeiniert · Aufgetaut');
-    expect(text('.grid')).toBe('');
+    expect(text('app-card-values')).toBe('');
     expect(element().querySelector('.heart')).toBeNull();
     expect(said()).toContain(
       'Selbst geröstet, Kenia, Entkoffeiniert, Aufgetaut',
@@ -317,9 +317,13 @@ describe('BeanCardComponent', () => {
 
       expect(sub()).toBe('');
       expect(element().querySelector('.bar')).toBeNull();
-      expect(text('.grid')).toContain('19 Tage');
-      expect(text('.grid')).not.toContain('Bewertung');
+      expect(text('app-card-values')).toContain('19 Tage');
+      expect(text('app-card-values')).not.toContain('Bewertung');
       expect(said()).not.toContain('The Barn');
+      // No line between head and values in compact; standard draws one.
+      expect(element().querySelector('.rule')).toBeNull();
+      await show(stored(), { level: 'standard' });
+      expect(element().querySelector('.rule')).not.toBeNull();
     });
 
     it('adds the rest of standard in words when a compact card opens', async () => {
@@ -361,17 +365,17 @@ describe('BeanCardComponent', () => {
       // The roaster below the name, the bar, rating, age and two more: six.
       expect(sub()).toBe('The Barn');
       expect(element().querySelector('.bar')).not.toBeNull();
-      expect(element().querySelectorAll('.grid .cell').length).toBe(4);
+      expect(element().querySelectorAll('.bq-card-value').length).toBe(4);
     });
 
     it('adds the values of detailed when a standard card opens, and shows them closed in detailed', async () => {
       const bean = stored({ aromatics: 'Kirsche' });
       await show(bean, { expanded: true });
       expect(facts()[0]).toBe('BEAN_DATA_AROMATICS: Kirsche');
-      expect(text('.grid')).not.toContain('Kirsche');
+      expect(text('app-card-values')).not.toContain('Kirsche');
 
       await show(bean, { level: 'detailed', expanded: false });
-      expect(text('.grid')).toContain('Kirsche');
+      expect(text('app-card-values')).toContain('Kirsche');
       expect(sub()).toBe('The Barn · Kenia');
     });
   });
@@ -456,29 +460,29 @@ describe('BeanCardComponent', () => {
     // Off the card: roaster, country, the bar and the age.
     expect(sub()).toBe('');
     expect(element().querySelector('.bar')).toBeNull();
-    const labels = [...element().querySelectorAll('.grid .label')].map(
+    const labels = [...element().querySelectorAll('.bq-card-value-label')].map(
       (label) => label.textContent,
     );
     expect(labels).toEqual(['Bewertung', 'Kaufdatum', 'Aromen']);
-    expect(text('.grid')).toContain('Kirsche');
+    expect(text('app-card-values')).toContain('Kirsche');
     // The date as the other dates of the card; the format is the language's.
-    expect(text('.grid')).toContain('Kaufdatum10.');
+    expect(text('app-card-values')).toContain('Kaufdatum10.');
     expect(said()).toMatch(/Kaufdatum 10\. .+, Aromen Kirsche$/);
     expect(said()).not.toContain('Restmenge');
     expect(said()).not.toContain('Bohnenalter');
   });
 
-  it('keeps the heart of a favourite, unlabelled, without the rating on the card', async () => {
+  it('keeps the heart of a favourite at the end of the head, without the rating on the card', async () => {
     settings.update((each) => ({
       ...each,
       bean_visible_list_view_parameters: card([]),
     }));
     await show(stored());
 
-    expect(element().querySelector('.heart')).not.toBeNull();
+    expect(element().querySelector('.marks .heart')).not.toBeNull();
     expect(element().querySelector('.star')).toBeNull();
     // The rating is not chosen: the heart takes no label "Rating".
-    expect(element().querySelector('.grid .label')).toBeNull();
+    expect(element().querySelector('.bq-card-value-label')).toBeNull();
     expect(said()).toContain('Favorit');
     expect(said()).not.toContain('Bewertung');
   });

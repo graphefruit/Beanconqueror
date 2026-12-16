@@ -17,6 +17,10 @@ import {
   CardAction,
   CardActionsComponent,
 } from '../../../components/ui/card-actions/card-actions.component';
+import {
+  CardValuesComponent,
+  CardValue as GridValue,
+} from '../../../components/ui/card-values/card-values.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
@@ -100,12 +104,15 @@ const SEGMENTS = [1, 2, 3, 4] as const;
   imports: [
     ListRowComponent,
     CardActionsComponent,
+    CardValuesComponent,
     ChoiceRowComponent,
     ThumbComponent,
     IonIcon,
   ],
   template: `
     <app-list-row
+      objectCard
+      [line]="level() !== 'compact'"
       [class.bq-sample-card]="sample()"
       [title]="bean().name"
       [subtitle]="subtitle()"
@@ -117,48 +124,24 @@ const SEGMENTS = [1, 2, 3, 4] as const;
       (held)="more.emit()"
     >
       <app-thumb bqLead icon="beanconqueror-beans" [photo]="photo()" />
+      @if (bean().favourite) {
+        <ion-icon bqMarks class="heart" name="heart" />
+      }
       <div bqValues class="values">
         @if (traits()) {
           <p class="traits">{{ traits() }}</p>
         }
-        @let level = barLevel();
-        @if (level !== undefined) {
-          <span class="bar" [class.low]="level <= 1">
+        @let rest = barLevel();
+        @if (rest !== undefined) {
+          <span class="bar" [class.low]="rest <= 1">
             @for (segment of segments; track segment) {
-              <span class="segment" [class.filled]="segment <= level"></span>
+              <span class="segment" [class.filled]="segment <= rest"></span>
             }
           </span>
         }
-        <div class="grid">
-          @if (rating(); as stars) {
-            <div class="cell">
-              @if (stars.label) {
-                <span class="label">{{ stars.label }}</span>
-              }
-              <span class="value">
-                @if (stars.stars) {
-                  <ion-icon class="star" name="star" />
-                }
-                {{ stars.text }}
-                @if (bean().favourite) {
-                  <ion-icon class="heart" name="heart" />
-                }
-              </span>
-            </div>
-          }
-          @if (age(); as days) {
-            <div class="cell">
-              <span class="label">{{ labels().age }}</span>
-              <span class="value">{{ days.shown }}</span>
-            </div>
-          }
-          @for (cell of cells(); track cell.label) {
-            <div class="cell">
-              <span class="label">{{ cell.label }}</span>
-              <span class="value">{{ cell.value }}</span>
-            </div>
-          }
-        </div>
+        @if (gridValues().length > 0) {
+          <app-card-values [values]="gridValues()" />
+        }
       </div>
       <!-- A frozen bag lists its portions below the values of the view. -->
       <dl bqExtra class="facts">
@@ -305,19 +288,35 @@ export class BeanCardComponent {
       .join(' · '),
   );
 
-  /**
-   * Rating and heart; the heart of a favourite shows without the rating, and
-   * without its label, as the rating is not chosen for the card.
-   */
-  protected readonly rating = computed(() => {
-    const rated = this.shown().has('rating');
-    if (!rated && !this.bean().favourite) {
-      return undefined;
-    }
-    const display = this.ratingShown();
-    return rated
-      ? { ...display, label: this.labels().rating }
-      : { ...display, stars: false, text: '', label: '' };
+  /** The rating, where it is chosen for the card. */
+  private readonly rating = computed(() =>
+    this.shown().has('rating') ? this.ratingShown() : undefined,
+  );
+
+  /** Rating, age and the other chosen values, in the grid of the card. */
+  protected readonly gridValues = computed((): GridValue[] => {
+    const rating = this.rating();
+    const age = this.age();
+    return [
+      ...(rating
+        ? [
+            {
+              key: 'rating',
+              label: this.labels().rating,
+              shown: rating.text,
+              star: rating.stars,
+            },
+          ]
+        : []),
+      ...(age
+        ? [{ key: 'roastingDate', label: this.labels().age, shown: age.shown }]
+        : []),
+      ...this.cells().map((cell) => ({
+        key: cell.label,
+        label: cell.label,
+        shown: cell.value,
+      })),
+    ];
   });
 
   private readonly ratingMax = computed(() => this.settings().bean_rating);
@@ -362,7 +361,7 @@ export class BeanCardComponent {
   });
 
   /** The other chosen values, as shown and as said. */
-  protected readonly cells = computed((): Fact[] =>
+  private readonly cells = computed((): Fact[] =>
     [...this.shown()]
       .filter((key) => !BEAN_CARD_PLACED.includes(key))
       .flatMap((key) => {

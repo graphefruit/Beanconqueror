@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,6 +19,10 @@ import {
   CardAction,
   CardActionsComponent,
 } from '../../../components/ui/card-actions/card-actions.component';
+import {
+  CardValue,
+  CardValuesComponent,
+} from '../../../components/ui/card-values/card-values.component';
 import { ListRowComponent } from '../../../components/ui/list-row/list-row.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../../enums/brews/brewDisplayImageType';
@@ -38,10 +41,10 @@ import { spokenName } from '../../../stores/preparations/preparation-card-rules'
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewMenu } from '../brew-menu';
-import { brewCardText, brewCardWords } from './brew-card-texts';
+import { brewCardCell, brewCardText, brewCardWords } from './brew-card-texts';
 
 /** A value of the card in words, as shown and as said. */
-interface CardValue {
+interface ShownValue {
   readonly field: BrewCardField;
   readonly label: string;
   readonly text: string;
@@ -54,8 +57,8 @@ const GRAPH_HEIGHT = 120;
 /**
  * The card of a brew (V5 T1): the picture of its method, the beans as its
  * name, when and with what below, and the values of the view chosen for the
- * list (`level`); the heart in the rating cell is a button of its own, away
- * from the arrow of the head.
+ * list (`level`); the heart at the end of the head is a button of its own,
+ * the arrow below it.
  * Opened, up to four more values, the note and the graph follow, then
  * Edit · Repeat · "…" as the last line. A long press opens the sheet of "…".
  * The page carries out the actions.
@@ -69,22 +72,23 @@ const GRAPH_HEIGHT = 120;
     '[class.lifted]': 'menuOpen()',
   },
   imports: [
-    NgTemplateOutlet,
     TranslatePipe,
     IonIcon,
     ListRowComponent,
     CardActionsComponent,
+    CardValuesComponent,
     ThumbComponent,
     GraphDisplayCardComponent,
   ],
   template: `
     <app-list-row
+      objectCard
+      [line]="level() !== 'compact'"
       [title]="name()"
       [subtitle]="subtitle()"
       [said]="said()"
       [expanded]="expanded()"
       [panelId]="panelId()"
-      [valuesHidden]="false"
       (toggled)="toggled.emit()"
       (held)="more.emit()"
     >
@@ -94,39 +98,28 @@ const GRAPH_HEIGHT = 120;
         [image]="picture().image"
         [photo]="photo()"
       />
-      <div bqValues class="bq-card-values">
-        @if (!hasRating()) {
-          <div class="bq-card-value">
-            <span class="bq-card-value-label" aria-hidden="true"></span>
-            <span class="bq-card-value-text">
-              <ng-container [ngTemplateOutlet]="marks" />
-            </span>
-          </div>
-        }
-        @for (value of short(); track value.field) {
-          <div class="bq-card-value">
-            <span class="bq-card-value-label" aria-hidden="true">{{
-              value.label
-            }}</span>
-            <span class="bq-card-value-text">
-              <span aria-hidden="true">{{ value.text }}</span>
-              @if (value.field === 'rating') {
-                <ng-container [ngTemplateOutlet]="marks" />
-              }
-            </span>
-          </div>
-        }
-      </div>
+      @if (best()) {
+        <ion-icon bqMarks class="best" name="trophy" aria-hidden="true" />
+      }
+      <button
+        bqMarks
+        type="button"
+        class="heart"
+        [attr.aria-pressed]="!!brew().favourite"
+        [attr.aria-label]="
+          'BREW_CARD_FAVOURITE' | translate: { name: actionsName() }
+        "
+        (click)="favourite.emit()"
+      >
+        <ion-icon
+          [name]="brew().favourite ? 'heart' : 'heart-outline'"
+          aria-hidden="true"
+        />
+      </button>
+      <app-card-values bqValues [values]="shortCells()" />
       <!-- One element per block: only so does it reach its slot, 16 apart. -->
       @if (expanded() && extra().length > 0) {
-        <div bqExtra class="bq-card-values" aria-hidden="true">
-          @for (value of extra(); track value.field) {
-            <div class="bq-card-value">
-              <span class="bq-card-value-label">{{ value.label }}</span>
-              <span class="bq-card-value-text">{{ value.text }}</span>
-            </div>
-          }
-        </div>
+        <app-card-values bqExtra aria-hidden="true" [values]="extraCells()" />
       }
       @if (expanded() && note()) {
         <p bqExtra class="note">
@@ -153,25 +146,6 @@ const GRAPH_HEIGHT = 120;
         />
       }
     </app-list-row>
-    <ng-template #marks>
-      <button
-        type="button"
-        class="heart"
-        [attr.aria-pressed]="!!brew().favourite"
-        [attr.aria-label]="
-          'BREW_CARD_FAVOURITE' | translate: { name: actionsName() }
-        "
-        (click)="favourite.emit()"
-      >
-        <ion-icon
-          [name]="brew().favourite ? 'heart' : 'heart-outline'"
-          aria-hidden="true"
-        />
-      </button>
-      @if (best()) {
-        <ion-icon class="best" name="trophy" aria-hidden="true" />
-      }
-    </ng-template>
   `,
 })
 export class BrewCardComponent {
@@ -282,9 +256,8 @@ export class BrewCardComponent {
 
   protected readonly short = computed(() => this.values(this.fields().short));
   protected readonly extra = computed(() => this.values(this.fields().more));
-  protected readonly hasRating = computed(() =>
-    this.fields().short.includes('rating'),
-  );
+  protected readonly shortCells = computed(() => this.cells(this.short()));
+  protected readonly extraCells = computed(() => this.cells(this.extra()));
   protected readonly note = computed(() => {
     const sets = this.sets();
     return brewCardNoteShown(!!sets.visible_list_view_parameters?.note, sets)
@@ -312,7 +285,13 @@ export class BrewCardComponent {
     addIcons({ heart, heartOutline, trophy });
   }
 
-  private values(fields: readonly BrewCardField[]): CardValue[] {
+  private cells(values: readonly ShownValue[]): CardValue[] {
+    return values.map((value) =>
+      brewCardCell(value.field, value.label, value.text),
+    );
+  }
+
+  private values(fields: readonly BrewCardField[]): ShownValue[] {
     const brew = this.brew();
     return fields.map((field) => {
       const text = this.textOf(brew, field);

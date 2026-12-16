@@ -100,6 +100,9 @@ $bq-on-action-primary: #ffffff;
   // keeps a list of shadows valid.
   --bq-shadow-card: 0 1px 2px rgba(33, 25, 20, 0.08);
   --bq-card-edge: transparent;
+  // A brew or bean card: an edge in dark mode only, where its surface
+  // alone is too close to the page.
+  --bq-list-card-edge: transparent;
   // An opened card, and a lifted one; in dark mode only by its lighter
   // surface, without an edge (V5 T1).
   --bq-surface-card-open: var(--bq-surface-card);
@@ -179,6 +182,9 @@ $bq-on-action-primary: #ffffff;
   --bq-card-gap: var(--bq-space-2);
   // Between the parts of a card: head, action bar, values.
   --bq-stack: var(--bq-space-2);
+  // Below the last card of a list and as its scroll padding: the "+" (56,
+  // Ionic's floating button) with 16 on either side, so nothing lies under it.
+  --bq-clear-of-add: calc(56px + 2 * var(--bq-space-4));
   // Title to the line below it, label to value.
   --bq-text-gap: 0.25em;
   // Before a section title, and from it to its card.
@@ -440,6 +446,7 @@ brew-timer,
   --bq-shadow-card: 0 0 transparent;
   // Dark cards are a lighter surface without an outline (V5 T1 point 6).
   --bq-card-edge: transparent;
+  --bq-list-card-edge: var(--bq-border-card);
   --bq-surface-card-open: #33291f;
   --bq-shadow-card-open: 0 8px 24px rgba(0, 0, 0, 0.45);
   --bq-shadow-fab: 0 0 transparent;
