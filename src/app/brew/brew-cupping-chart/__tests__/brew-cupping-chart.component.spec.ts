@@ -6,11 +6,11 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
+import { IonContent, ModalController } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 
-import { CuppingRadarComponent } from '../../../../components/cupping-radar/cupping-radar.component';
+import { SheetHeadComponent } from '../../../../components/ui/sheet-head/sheet-head.component';
 import { ICupping } from '../../../../interfaces/cupping/iCupping';
 import { BrewCuppingChartComponent } from '../brew-cupping-chart.component';
 
@@ -29,8 +29,14 @@ describe('BrewCuppingChartComponent', () => {
 
   beforeEach(() => {
     TestBed.overrideComponent(BrewCuppingChartComponent, {
-      remove: { imports: [CuppingRadarComponent] },
-      add: { imports: [CuppingRadarStubComponent] },
+      set: {
+        imports: [
+          TranslatePipe,
+          IonContent,
+          SheetHeadComponent,
+          CuppingRadarStubComponent,
+        ],
+      },
     });
     TestBed.configureTestingModule({
       providers: [provideZonelessChangeDetection(), provideTranslateService()],
@@ -48,6 +54,32 @@ describe('BrewCuppingChartComponent', () => {
     const stub = radar?.componentInstance as CuppingRadarStubComponent;
     expect(stub.cupping()).toBe(cupping);
     expect(stub.readonly()).toBeTrue();
+  });
+
+  it('closes the sheet it sits in from its head', async () => {
+    const fixture = TestBed.createComponent(BrewCuppingChartComponent);
+    fixture.componentRef.setInput('cupping', cupping);
+    await fixture.whenStable();
+    const modal = document.createElement(
+      'ion-modal',
+    ) as unknown as HTMLElement & {
+      dismiss: jasmine.Spy;
+    };
+    modal.dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    const head = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-sheet-head',
+    );
+    modal.append(head);
+    document.body.append(modal);
+
+    (
+      fixture.componentInstance as unknown as {
+        close: (from: EventTarget | null) => void;
+      }
+    ).close(head);
+    modal.remove();
+
+    expect(modal.dismiss.calls.allArgs()).toEqual([[undefined, 'cancel']]);
   });
 
   it('opens as a sheet with the cupping', async () => {
