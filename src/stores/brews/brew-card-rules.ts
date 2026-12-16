@@ -459,7 +459,7 @@ export const BREW_CARD_LABELS: Readonly<Record<BrewCardField, string>> = {
   brew_time: 'BREW_DATA_TIME',
   grind_size: 'BREW_DATA_GRIND_SIZE',
   brew_temperature: 'BREW_DATA_BREW_TEMPERATURE',
-  tds: 'BREW_DATA_TDS',
+  tds: 'BREW_CARD_TDS',
   ey: 'BREW_CARD_EXTRACTION_YIELD',
   mill: 'BREW_DATA_MILL',
   coffee_first_drip_time: 'BREW_DATA_COFFEE_FIRST_DRIP_TIME',
@@ -473,7 +473,7 @@ export const BREW_CARD_LABELS: Readonly<Record<BrewCardField, string>> = {
   coffee_type: 'BREW_DATA_COFFEE_TYPE',
   coffee_concentration: 'BREW_DATA_COFFEE_CONCENTRATION',
   method_of_preparation_tool: 'BREW_DATA_PREPARATION_METHOD_TOOL',
-  bean_age_by_brew_date: 'BREW_INFORMATION_BEAN_AGE',
+  bean_age_by_brew_date: 'BREW_CARD_BEAN_AGE',
   brew_temperature_time: 'BREW_DATA_TEMPERATURE_TIME',
 };
 

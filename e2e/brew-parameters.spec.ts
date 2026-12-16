@@ -214,7 +214,7 @@ test('the fields of the template hide and show fields in the brew form', async (
   await brewAction(page, 'Details');
   const result = detailGroup(page, 'Result');
   expect(await detailTerms(result)).toEqual(
-    expect.arrayContaining(['Coffee Type', 'Total dissolved solids %']),
+    expect.arrayContaining(['Coffee Type', 'Total dissolved solids (TDS)']),
   );
   expect(await detailTerms(detailGroup(page, 'Grinding'))).not.toContain(
     'Grind Setting',

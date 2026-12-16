@@ -411,7 +411,7 @@ describe('BrewCardComponent', () => {
     expect(
       values('[bqExtra] .bq-card-value').map((value) => value.split(':')[0]),
     ).toEqual([
-      'Gelöste Stoffe (TDS %)',
+      'Gelöste Stoffe (TDS)',
       'Extraktionsausbeute',
       'Mühle',
       'Getränkemenge',

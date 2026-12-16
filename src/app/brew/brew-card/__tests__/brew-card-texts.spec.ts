@@ -98,9 +98,26 @@ describe('brewCardText', () => {
       coffee_type: 'Filter',
       coffee_concentration: '1:16',
       method_of_preparation_tool: 'Filter',
-      bean_age_by_brew_date: '13',
+      bean_age_by_brew_date: '13 Tage',
       brew_temperature_time: '1:02:10',
     });
+  });
+
+  it('names TDS and the bean age without a unit, as the value carries it', () => {
+    const t = fileTranslator(de);
+    expect(t(brewCardLabel('tds', false))).toBe('Gelöste Stoffe (TDS)');
+    expect(t(brewCardLabel('bean_age_by_brew_date', false))).toBe(
+      'Bohnenalter',
+    );
+    const age = brewCardText(fullBrew(), 'bean_age_by_brew_date', false, words);
+    expect(age?.figure).toEqual({ number: '13', unit: 'Tage' });
+    const oneDay = {
+      ...fullBrew(),
+      getCalculatedBeanAge: () => 1,
+    } as unknown as Brew;
+    expect(
+      brewCardText(oneDay, 'bean_age_by_brew_date', false, words)?.shown,
+    ).toBe('1 Tag');
   });
 
   it('says ratio, times and rating in words', () => {

@@ -38,7 +38,7 @@ test('the brew list shows the values of the chosen view and keeps it after a rel
   await expect(card.getByText('Rating 4 of 5')).toBeAttached();
   expect(standard[0]).toBe('Dose → amount');
   expect(standard.length).toBeGreaterThan(2);
-  expect(standard).not.toContain('Bean Age');
+  expect(standard).not.toContain('Bean age');
 
   await button.click();
   await expect(viewChoice(page, 'Standard')).toBeChecked();
@@ -73,7 +73,7 @@ test('the brew list shows the values of the chosen view and keeps it after a rel
   await viewButton(page).click();
   await viewChoice(page, 'Detailed').click();
   // Detailed: every value the brew has, beyond the six of standard.
-  await expect.poll(() => brewCardLabels(card)).toContain('Bean Age');
+  await expect.poll(() => brewCardLabels(card)).toContain('Bean age');
   expect((await brewCardLabels(card)).length).toBeGreaterThan(standard.length);
 
   await page.reload();

@@ -2610,6 +2610,8 @@
     "CARD_FAVOURITE": "Favourite, {{name}}",
     "BREW_CARD_GRIND_WEIGHT": "Dose",
     "BREW_CARD_EXTRACTION_YIELD": "Extraction yield",
+    "BREW_CARD_TDS": "Total dissolved solids (TDS)",
+    "BREW_CARD_BEAN_AGE": "Bean age",
     "BREW_CARD_BEAN_WEIGHT_IN": "Bean weight",
     "BREW_CARD_DOSE_BEVERAGE": "Dose → beverage",
     "BREW_CARD_DOSE_AMOUNT": "Dose → amount",

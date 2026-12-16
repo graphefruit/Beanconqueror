@@ -135,7 +135,7 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
   await expect(
     detailDefinition(page, 'Extraction yield').getByRole('button'),
   ).toHaveText(/^20\.25\s%/);
-  await expect(detailValue(page, 'Total dissolved solids %')).toHaveText(
+  await expect(detailValue(page, 'Total dissolved solids (TDS)')).toHaveText(
     /^1\.35\s%$/,
   );
 });

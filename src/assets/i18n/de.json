@@ -2610,6 +2610,8 @@
     "CARD_FAVOURITE": "Favorit, {{name}}",
     "BREW_CARD_GRIND_WEIGHT": "Dosis",
     "BREW_CARD_EXTRACTION_YIELD": "Extraktionsausbeute",
+    "BREW_CARD_TDS": "Gelöste Stoffe (TDS)",
+    "BREW_CARD_BEAN_AGE": "Bohnenalter",
     "BREW_CARD_BEAN_WEIGHT_IN": "Bohnenmenge",
     "BREW_CARD_DOSE_BEVERAGE": "Dosis → Getränk",
     "BREW_CARD_DOSE_AMOUNT": "Dosis → Menge",

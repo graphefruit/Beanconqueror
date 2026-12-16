@@ -344,7 +344,7 @@ describe('BrewDetailComponent', () => {
       'BREW_DATA_MILL_TIMER',
     ]);
     expect(labelsOf('result')).toEqual([
-      'BREW_DATA_TDS',
+      'BREW_CARD_TDS',
       'BREW_CARD_EXTRACTION_YIELD',
       'BREW_DATA_COFFEE_TYPE',
     ]);

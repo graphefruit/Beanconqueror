@@ -11,11 +11,12 @@ import { ISettings } from '../../../interfaces/settings/iSettings';
 import { BrewCardField } from '../../../stores/brews/brew-card-rules';
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import { CardLevel } from '../../../stores/core/card-level-rules';
+import { countKey } from '../../../stores/core/count-key';
 import {
   amountValue,
   asShown,
+  countFigure,
   durationText,
-  figureText,
   grindText,
   heldEmpty,
   millSpeedText,
@@ -171,10 +172,14 @@ const TEXTS: Readonly<Record<BrewCardField, Text>> = {
     const ey = brew.tds > 0 ? Number(brew.getExtractionYield()) : NaN;
     return measure(ey, '%', words);
   },
-  bean_age_by_brew_date: (brew) =>
-    brew.bean && brew.getBean()?.roastingDate
-      ? figureText(String(brew.getCalculatedBeanAge()))
-      : undefined,
+  bean_age_by_brew_date: (brew, words) => {
+    if (!brew.bean || !brew.getBean()?.roastingDate) {
+      return undefined;
+    }
+    const days = brew.getCalculatedBeanAge();
+    const text = countKey('BEAN_AGE.DAYS', days, words.language);
+    return countFigure(words.t(text.key, text.params), String(days));
+  },
   brew_time: (brew, words) =>
     duration(brew.brew_time, brew.brew_time_milliseconds, words),
   coffee_first_drip_time: (brew, words) =>
