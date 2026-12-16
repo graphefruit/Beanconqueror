@@ -12,33 +12,22 @@ import { AlertController, ModalController, Platform } from '@ionic/angular';
 import { EMPTY } from 'rxjs';
 
 import { Settings } from '../classes/settings/settings';
-import { StorageClass } from '../classes/storageClass';
 import { ISettings } from '../interfaces/settings/iSettings';
-import { RequiredFields } from '../services/a11y/required-fields.service';
 import { ScaleSwitch } from '../services/scale-switch.service';
 import { UIAlert } from '../services/uiAlert';
 import { UIAnalytics } from '../services/uiAnalytics';
-import { UIBeanHelper } from '../services/uiBeanHelper';
 import { UIFileHelper } from '../services/uiFileHelper';
-import { UIHelper } from '../services/uiHelper';
 import { UIImage } from '../services/uiImage';
 import { UIToast } from '../services/uiToast';
 import { SettingsStore } from '../stores/settings/settings.store';
 
 /**
- * The services around the bean and green bean add and edit forms, as spies.
- * Toasts, closing, photo deletion and commands are logged in `steps` in the
- * order they happen. The commands themselves are the spec's: a spy from
- * `command()` or the real ones on a `MemoryDatabase`.
+ * The services around the bean page, as spies. Toasts, closing and photo
+ * deletion are logged in `steps` in the order they happen. The commands are
+ * the real ones on a `MemoryDatabase`.
  */
 export class BeanFormHarness {
   public readonly steps: string[] = [];
-  /** What a command from `command()` resolves. */
-  public saved = true;
-  /** Messages the collection shows when a command from `command()` runs. */
-  public reported = 0;
-  private shown = 0;
-  private counting = false;
 
   public readonly settings = signal<ISettings>(new Settings());
   public readonly updateSettings = jasmine
@@ -50,7 +39,6 @@ export class BeanFormHarness {
   public readonly showConfirm = jasmine
     .createSpy('showConfirm')
     .and.resolveTo('YES');
-  public readonly report = jasmine.createSpy('report').and.resolveTo();
   /** The answer to a question with own buttons, e.g. "Remove 1 origin?". */
   public readonly ask = jasmine
     .createSpy('showConfirmWithYesNoTranslation')
@@ -74,22 +62,6 @@ export class BeanFormHarness {
     }
   }
 
-  /**
-   * A command that logs `<name> <name of the bean>` and resolves `saved`;
-   * the storage counts `reported` messages for it.
-   */
-  public command(name: string): jasmine.Spy {
-    if (!this.counting) {
-      this.counting = true;
-      spyOn(StorageClass, 'getMessagesShown').and.callFake(() => this.shown);
-    }
-    return jasmine.createSpy(name).and.callFake((bean: { name: string }) => {
-      this.steps.push(`${name} ${bean.name}`);
-      this.shown += this.reported;
-      return Promise.resolve(this.saved);
-    });
-  }
-
   public providers(): (Provider | EnvironmentProviders)[] {
     return [
       provideZonelessChangeDetection(),
@@ -97,7 +69,6 @@ export class BeanFormHarness {
         provide: SettingsStore,
         useValue: { settings: this.settings, update: this.updateSettings },
       },
-      { provide: RequiredFields, useValue: { report: this.report } },
       {
         provide: UIAlert,
         useValue: {
@@ -113,10 +84,6 @@ export class BeanFormHarness {
           trackBulkEvents: this.trackBulkEvents,
           trackBulkContentImpressions: this.trackBulkContentImpressions,
         },
-      },
-      {
-        provide: UIHelper,
-        useValue: { cloneData: (v: unknown) => StorageClass.cloneData(v) },
       },
       {
         provide: UIFileHelper,
@@ -136,10 +103,6 @@ export class BeanFormHarness {
   private loggedProviders(): Provider[] {
     const log = (step: string) => this.steps.push(step);
     return [
-      {
-        provide: UIBeanHelper,
-        useValue: { logUsedBeanParameters: () => log('log parameters') },
-      },
       {
         provide: UIImage,
         useValue: {
