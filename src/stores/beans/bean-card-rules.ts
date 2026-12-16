@@ -260,7 +260,8 @@ function roastValue(
     case 'custom':
       return text(bean.roast_custom);
     case 'named':
-      return text(ROASTS_ENUM[roast as keyof typeof ROASTS_ENUM]);
+      // A name of older data the list no longer knows stays as stored.
+      return text(ROASTS_ENUM[roast as keyof typeof ROASTS_ENUM] ?? roast);
     default:
       return undefined;
   }

@@ -590,6 +590,15 @@ describe('bean-card-rules', () => {
       expect(beanCardValue(bean, 'roast')).toEqual({ text: 'City roast' });
     });
 
+    it('gives a roast of older data that is no longer a name as stored, never "undefined"', () => {
+      const bean = new Bean();
+      bean.roast = 'VIENNA_ROAST' as Bean['roast'];
+      expect(beanCardValue(bean, 'roast')).toEqual({ text: 'VIENNA_ROAST' });
+      expect(
+        beanSubline(bean, new Set<BeanCardKey>(['roast']), true).others,
+      ).toEqual([{ text: 'VIENNA_ROAST' }]);
+    });
+
     it('gives nothing for an unknown or empty value', () => {
       const bean = new Bean();
       bean.beanMix = 'UNKNOWN' as Bean['beanMix'];
