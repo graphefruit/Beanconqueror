@@ -227,6 +227,8 @@ describe('BeanMenu', () => {
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
+      SHARE: 'Teilen',
+      BEAN_SHEET_ROASTED: 'Geröstet am {{date}}',
       BEAN_AGE: {
         DAYS_OLD_ONE: '{{count}} day old',
         DAYS_OLD_OTHER: '{{count}} days old',
@@ -349,12 +351,14 @@ describe('BeanMenu', () => {
       return (await menu()).map(([role]) => role);
     }
 
-    it('open the sheet of the stored bean with its name, in the groups of the rules and its brews written out', async () => {
+    it('open the sheet of the stored bean with its name and roast day, in the groups of the rules and its brews written out', async () => {
       helper.getAllBrewsForThisBean.and.returnValue([activeBrew(1)]);
 
       await menu();
 
       expect(opened.title).toBe('Alpha');
+      expect(opened.subtitle).toEqual(['Geröstet am 19.02.2026']);
+      expect(opened.subtitleSaid).toBe('Geröstet am 19.02.2026');
       expect(opened.id).toBe('bean-actions');
       expect(
         opened
@@ -364,18 +368,14 @@ describe('BeanMenu', () => {
         [A.DETAIL, A.EDIT],
         [
           'BREW',
-          A.REPEAT,
           A.REPEAT_LAST_OR_BEST_BREW,
-          A.SHOW_BREWS,
-          A.CUPPING,
           A.FREEZE,
-          A.COPY_FROZEN_ID,
-          A.REFRESH_DATA_FROM_QR_CODE,
-          A.TOGGLE_FAVOURITE,
-          A.SHARE,
-          A.SHARE_IMAGE,
+          A.REPEAT,
+          A.SHOW_BREWS,
           A.PHOTO_GALLERY,
-          A.GENERATE_INTERNAL_SHARE_CODE,
+          A.CUPPING,
+          A.REFRESH_DATA_FROM_QR_CODE,
+          'SHARE_CHOICE',
         ],
         [A.BEANS_CONSUMED, A.DELETE],
       ]);
@@ -386,6 +386,71 @@ describe('BeanMenu', () => {
         '2',
       ]);
       expect(helper.getAllBrewsForThisBean.calls.argsFor(0)).toEqual(['alpha']);
+    });
+
+    it('write the roast day in the format of the settings, and leave it out without one', async () => {
+      settings.date_format = 'YYYY-MM-DD';
+      await menu();
+      expect(opened.subtitle).toEqual(['Geröstet am 2026-02-19']);
+
+      for (const roastingDate of ['', null, 'not a day']) {
+        beans.change([storedBean('alpha', { ...alpha, roastingDate })]);
+        await menu();
+        expect(opened.subtitle).toBeUndefined();
+      }
+    });
+
+    it('offer the favourite on a portion of a bag, which has no heart', async () => {
+      choose(undefined);
+      await beanMenu.pick(alpha, { portion: true });
+
+      expect(
+        opened.groups().flatMap((group) => group.actions.map((e) => e.role)),
+      ).toContain(A.TOGGLE_FAVOURITE);
+      await menu();
+      expect(
+        opened.groups().flatMap((group) => group.actions.map((e) => e.role)),
+      ).not.toContain(A.TOGGLE_FAVOURITE);
+    });
+
+    it('share from a choice of its own, which carries out the way picked', async () => {
+      const picks = ['SHARE_CHOICE', BEAN_ACTION.COPY_FROZEN_ID];
+      (ActionSheetComponent.pick as jasmine.Spy).and.callFake(
+        (_modals: unknown, options: ActionSheetOptions) => {
+          opened = options;
+          return Promise.resolve(picks.shift());
+        },
+      );
+
+      await open();
+
+      expect(opened.id).toBe('bean-share');
+      expect(opened.title).toBe('Teilen');
+      expect(opened.subtitle).toEqual(['Alpha']);
+      expect(
+        opened.groups().map((group) => group.actions.map((e) => e.role)),
+      ).toEqual([
+        [
+          A.SHARE,
+          A.SHARE_IMAGE,
+          A.GENERATE_INTERNAL_SHARE_CODE,
+          A.COPY_FROZEN_ID,
+        ],
+      ]);
+      expect(uiHelper.copyToClipboard).toHaveBeenCalledWith('F1');
+    });
+
+    it('share nothing when the choice is closed', async () => {
+      const picks = ['SHARE_CHOICE', undefined];
+      (ActionSheetComponent.pick as jasmine.Spy).and.callFake(() =>
+        Promise.resolve(picks.shift()),
+      );
+
+      await open();
+
+      expect(share.shareBean).not.toHaveBeenCalled();
+      expect(uiHelper.copyToClipboard).not.toHaveBeenCalled();
+      expect(helper.generateQRCode).not.toHaveBeenCalled();
     });
 
     it('offer no gallery for a bean without a photo', async () => {

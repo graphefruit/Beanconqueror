@@ -2652,6 +2652,8 @@
     "PREPARATION_LIST_ADD_FIRST": "Add the first preparation",
     "BEAN_ACTION_BREW": "Brew",
     "BEAN_ACTION_REBUY": "Buy again",
+    "BEAN_ACTION_SHARE": "Share …",
+    "BEAN_SHEET_ROASTED": "Roasted on {{date}}",
     "BEAN_CARD_THAWED": "Thawed",
     "CARD_LEVEL_BUTTON": "View: {{level}}",
     "CARD_LEVEL_COMPACT": "Compact",

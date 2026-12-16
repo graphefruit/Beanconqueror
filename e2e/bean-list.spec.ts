@@ -18,6 +18,7 @@ import {
   storedBeanFilters,
   storedBeansNamed,
 } from './support/beans';
+import { sheetEntryNames } from './support/list-cards';
 import { isUncovered, scrollToEnd, VIRTUAL_LIST } from './support/virtual-list';
 
 /**
@@ -242,27 +243,63 @@ test('an opened card ends with Edit, Brew and "…"; a long press opens the same
   for (const [index, name] of names.entries()) {
     await expect(bar.nth(index)).toHaveAccessibleName(name);
   }
-  await alpha
-    .getByRole('button', { name: `More actions for ${BEANS.alpha}` })
-    .click();
-  await expect(page.getByRole('dialog', { name: BEANS.alpha })).toBeVisible();
-  // Ionic slots the entries into the dialog: the page is their scope.
-  const menu = page;
-  // Details and editing first, deleting last.
-  await expect(menu.getByRole('menuitem').first()).toHaveAccessibleName(
+  const more = alpha.getByRole('button', {
+    name: `More actions for ${BEANS.alpha}`,
+  });
+  await more.click();
+  const dialog = page.getByRole('dialog', { name: BEANS.alpha });
+  await expect(dialog).toBeVisible();
+  // Named with its roast day; details and editing first, then the main
+  // action and the rest by use, archiving and deleting last. The heart
+  // keeps the favourite, "Share …" the ways to share.
+  await expect(dialog).toHaveAccessibleDescription(/^Roasted on \d/);
+  expect(await sheetEntryNames(page)).toEqual([
     'Details',
-  );
-  await expect(menu.getByRole('menuitem').last()).toHaveAccessibleName(
+    'Edit',
+    'Brew',
+    'Repeat last brew',
+    'Freeze coffee bean',
+    'Buy again',
+    'Show brews, 2',
+    'Cupping',
+    'Share …',
+    'Archive',
     'Delete',
-  );
-  await expect(
-    menu.getByRole('menuitem', { name: 'Buy again', exact: true }),
-  ).toBeVisible();
+  ]);
   await page.keyboard.press('Escape');
   await dialogsClosed(page);
+  await expect(more).toBeFocused();
 
   await longPress(page, beanCard(page, BEANS.small));
   await expect(page.getByRole('dialog', { name: BEANS.small })).toBeVisible();
+});
+
+test('the sheet of a bean shows Delete without scrolling at 390 and shares from a choice of its own', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startWithBeans(page);
+  await beanCardHead(page, BEANS.alpha).click();
+  const more = beanCard(page, BEANS.alpha).getByRole('button', {
+    name: `More actions for ${BEANS.alpha}`,
+  });
+  await more.click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Delete', exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole('menuitem', { name: 'Share …', exact: true }).click();
+  const choice = page.getByRole('dialog', { name: 'Share' });
+  await expect(choice).toBeVisible();
+  await expect(choice).toHaveAccessibleDescription(BEANS.alpha);
+  expect(await sheetEntryNames(page)).toEqual([
+    'Share as URL',
+    'Share as image',
+    'Generate share code / nfc',
+  ]);
+  await page.keyboard.press('Escape');
+  await dialogsClosed(page);
+  await expect(more).toBeFocused();
 });
 
 test('the card of a frozen bag lists its portions, each with its own sheet', async ({

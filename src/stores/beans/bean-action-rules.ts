@@ -1,10 +1,13 @@
+import moment from 'moment';
+
 import { BEAN_ACTION } from '../../enums/beans/beanAction';
 import { IBean } from '../../interfaces/bean/iBean';
 import { DeepReadonly } from '../core/read-only';
+import { sheetGroups, SheetOrder } from '../core/sheet-order';
 import { isFrozen, isScannedBean } from './bean-rules';
 
-/** Brewing with a bean has no role of the old menu. */
-export type BeanRole = BEAN_ACTION | 'BREW';
+/** Brewing with a bean and the choice "Share …" have no role of the old menu. */
+export type BeanRole = BEAN_ACTION | 'BREW' | 'SHARE_CHOICE';
 
 /** An action of a bean card or of its sheet "More actions". */
 export interface BeanActionEntry {
@@ -34,6 +37,8 @@ export interface BeanMenuContext {
   /** Whether the bean has a brew that can be repeated. */
   readonly hasActiveBrews: boolean;
   readonly brews: number;
+  /** Opened for a portion of a bag, whose row has no heart of its own. */
+  readonly portion?: boolean;
 }
 
 const A = BEAN_ACTION;
@@ -78,11 +83,32 @@ export function beanBar(
   return [EDIT, mainAction(bean, freezeEnabled)];
 }
 
+/** The main action of each state first, the rest by use. */
+const BEAN_SHEET: SheetOrder<BeanRole> = {
+  head: [A.DETAIL, A.EDIT],
+  byUse: [
+    A.UNARCHIVE,
+    A.UNFREEZE,
+    'BREW',
+    A.REPEAT_LAST_OR_BEST_BREW,
+    A.FREEZE,
+    A.REPEAT,
+    A.SHOW_BREWS,
+    A.PHOTO_GALLERY,
+    A.CUPPING,
+    A.REFRESH_DATA_FROM_QR_CODE,
+    A.TOGGLE_FAVOURITE,
+    'SHARE_CHOICE',
+  ],
+  end: [A.BEANS_CONSUMED, A.DELETE],
+};
+
 /**
- * The sheet "More actions" of "…" and of a long press on a bean card, in
- * groups (V5 T2): details and editing, then what is done with the bean in
- * the order of the former menu, then archiving or taking back and deleting.
- * Nothing of the former menu falls away; "Repeat" is "Buy again" now.
+ * The sheet "More actions" of "…" and of a long press on a bean card, in the
+ * order every sheet of an object follows (`sheetGroups`). The favourite is
+ * the heart of the card, except on a portion of a bag; sharing is one entry
+ * that opens `beanShareMenu`. Nothing else of the former menu falls away;
+ * "Repeat" is "Buy again" now.
  */
 export function beanMenu(
   bean: MenuBean,
@@ -91,6 +117,8 @@ export function beanMenu(
   const frozen = isFrozen(bean);
   const freezing = context.freezeEnabled;
   const rows: [BeanActionEntry, boolean][] = [
+    [entry(A.DETAIL, 'DETAIL', 'list-outline'), true],
+    [EDIT, true],
     [BREW, bean.finished !== true && !(freezing && frozen)],
     [entry(A.REPEAT, 'BEAN_ACTION_REBUY', 'bag-add-outline'), true],
     [
@@ -115,10 +143,6 @@ export function beanMenu(
     [FREEZE, freezing && !frozen],
     [UNFREEZE, freezing && frozen],
     [
-      entry(A.COPY_FROZEN_ID, 'POPOVER_COPY_FROZEN_ID', 'copy-outline'),
-      !!bean.frozenId,
-    ],
-    [
       entry(
         A.REFRESH_DATA_FROM_QR_CODE,
         'POPOVER_QR_CODE_REFRESH',
@@ -132,10 +156,8 @@ export function beanMenu(
         'POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE',
         bean.favourite ? 'heart' : 'heart-outline',
       ),
-      true,
+      context.portion === true,
     ],
-    [entry(A.SHARE, 'SHARE_BEAN_URL', 'share-social-outline'), true],
-    [entry(A.SHARE_IMAGE, 'SHARE_CARD.MENU', 'image-outline'), true],
     [
       entry(
         A.PHOTO_GALLERY,
@@ -144,27 +166,51 @@ export function beanMenu(
       ),
       bean.attachments.length > 0,
     ],
+    [entry('SHARE_CHOICE', 'BEAN_ACTION_SHARE', 'share-social-outline'), true],
+    [UNARCHIVE, bean.finished === true],
     [
-      entry(
-        A.GENERATE_INTERNAL_SHARE_CODE,
-        'POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE',
-        'qr-code-outline',
-      ),
-      true,
+      entry(A.BEANS_CONSUMED, 'BEANS_CONSUMED', 'archive-outline'),
+      bean.finished === false,
     ],
+    [{ ...entry(A.DELETE, 'DELETE', 'trash-outline'), danger: true }, true],
   ];
-  const end: BeanActionEntry[] = [
-    ...(bean.finished === true ? [UNARCHIVE] : []),
-    ...(bean.finished === false
-      ? [entry(A.BEANS_CONSUMED, 'BEANS_CONSUMED', 'archive-outline')]
-      : []),
-    { ...entry(A.DELETE, 'DELETE', 'trash-outline'), danger: true },
-  ];
-  return [
-    [entry(A.DETAIL, 'DETAIL', 'list-outline'), EDIT],
+  return sheetGroups(
     rows.filter(([, shown]) => shown).map(([action]) => action),
-    end,
+    BEAN_SHEET,
+  );
+}
+
+/**
+ * The choice of "Share …" on a bean: as a link, as a picture, as a code
+ * for a QR code or an NFC tag, and its frozen id where it has one.
+ */
+export function beanShareMenu(
+  bean: Pick<MenuBean, 'frozenId'>,
+): BeanActionEntry[] {
+  return [
+    entry(A.SHARE, 'SHARE_BEAN_URL', 'share-social-outline'),
+    entry(A.SHARE_IMAGE, 'SHARE_CARD.MENU', 'image-outline'),
+    entry(
+      A.GENERATE_INTERNAL_SHARE_CODE,
+      'POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE',
+      'qr-code-outline',
+    ),
+    ...(bean.frozenId
+      ? [entry(A.COPY_FROZEN_ID, 'POPOVER_COPY_FROZEN_ID', 'copy-outline')]
+      : []),
   ];
+}
+
+/**
+ * The roast day of a bean for the head of its sheet, in the date format of
+ * the settings; undefined without a day that can be read.
+ */
+export function beanSheetDay(
+  roastingDate: string | null | undefined,
+  dateFormat: string,
+): string | undefined {
+  const day = roastingDate ? moment(roastingDate, moment.ISO_8601) : undefined;
+  return day?.isValid() ? day.format(dateFormat) : undefined;
 }
 
 interface RepeatableBrew {

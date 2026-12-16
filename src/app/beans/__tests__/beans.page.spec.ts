@@ -467,7 +467,7 @@ describe('BeansPage', () => {
       fixture.detectChanges();
 
       expect(
-        (opened.props['options'] as { value: string }[]).map(
+        (opened.props.options as { value: string }[]).map(
           (option) => option.value,
         ),
       ).toEqual(['compact', 'standard', 'detailed']);
@@ -513,11 +513,27 @@ describe('BeansPage', () => {
 
     expect(marked).toBe('Alpha');
     expect(page().menuFor()).toBeNull();
+    expect(menu.pick.calls.mostRecent().args).toEqual([
+      alpha,
+      { portion: false },
+    ]);
     expect(menu.run.calls.allArgs()).toEqual([
       [alpha, BEAN_ACTION.BEANS_CONSUMED, jasmine.any(Function)],
     ]);
     // Gone from the list: the card closes.
     expect(page().open()).toBeNull();
+  });
+
+  it('opens the sheet of a portion of a bag as one', async () => {
+    const alpha = entries()[0];
+    menu.pick.and.resolveTo(undefined);
+
+    await page().more(alpha, true);
+
+    expect(menu.pick.calls.mostRecent().args).toEqual([
+      alpha,
+      { portion: true },
+    ]);
   });
 
   it('carries out a button of an opened card', async () => {

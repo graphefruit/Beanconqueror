@@ -511,12 +511,12 @@ export class BeansPage {
       row.portions.some((portion) => portion.config.uuid === uuid);
   }
 
-  /** "…" of a card, a long press on it, or a portion of a bag: its sheet. */
-  public async more(bean: BeanEntry): Promise<void> {
+  /** "…" of a card, a long press on it, or a `portion` of a bag: its sheet. */
+  public async more(bean: BeanEntry, portion = false): Promise<void> {
     this.menuFor.set(bean.config.uuid);
     let role: BeanRole | undefined;
     try {
-      role = await this.menu.pick(bean);
+      role = await this.menu.pick(bean, { portion });
     } finally {
       this.menuFor.set(null);
     }
@@ -954,8 +954,7 @@ export class BeansPage {
 
       if (
         role === 'cancel' ||
-        !data ||
-        !data.photoPaths ||
+        !data?.photoPaths ||
         data.photoPaths.length === 0
       ) {
         return;
@@ -1066,8 +1065,7 @@ export class BeansPage {
 
       if (
         role === 'cancel' ||
-        !data ||
-        !data.photoPaths ||
+        !data?.photoPaths ||
         data.photoPaths.length === 0
       ) {
         return;

@@ -2652,6 +2652,8 @@
     "PREPARATION_LIST_ADD_FIRST": "Erste Zubereitung anlegen",
     "BEAN_ACTION_BREW": "Brühen",
     "BEAN_ACTION_REBUY": "Nachkaufen",
+    "BEAN_ACTION_SHARE": "Teilen …",
+    "BEAN_SHEET_ROASTED": "Geröstet am {{date}}",
     "BEAN_CARD_THAWED": "Aufgetaut",
     "CARD_LEVEL_BUTTON": "Ansicht: {{level}}",
     "CARD_LEVEL_COMPACT": "Kompakt",

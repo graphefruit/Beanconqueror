@@ -1,4 +1,4 @@
-import { computed, inject, Service } from '@angular/core';
+import { computed, inject, Service, signal } from '@angular/core';
 
 import { ActionSheetController, ModalController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -56,6 +56,8 @@ import { UIToast } from '../../services/uiToast';
 import {
   beanMenu,
   BeanRole,
+  beanShareMenu,
+  beanSheetDay,
   pickRepeatBrew,
 } from '../../stores/beans/bean-action-rules';
 import { BeanCommands } from '../../stores/beans/bean-commands';
@@ -126,8 +128,14 @@ export class BeanMenu {
     });
   }
 
-  /** Shows the sheet of `bean`; the role of the entry picked. */
-  public async pick(bean: BeanEntry): Promise<BeanRole | undefined> {
+  /**
+   * Shows the sheet of `bean`, named with its roast day; the role of the
+   * entry picked. `portion`: opened for a portion of a bag.
+   */
+  public async pick(
+    bean: BeanEntry,
+    { portion = false } = {},
+  ): Promise<BeanRole | undefined> {
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.POPOVER_ACTIONS,
@@ -139,6 +147,7 @@ export class BeanMenu {
       freezeEnabled: this.settings().freeze_coffee_beans === true,
       hasActiveBrews: this.hasActiveBrews(uuid),
       brews,
+      portion,
     };
     const language = this.language();
     const groups = computed(() =>
@@ -146,9 +155,14 @@ export class BeanMenu {
         numberText(count, language, { max: 0 }),
       ),
     );
+    const day = beanSheetDay(shown.roastingDate, this.settings().date_format);
+    const line = day
+      ? (this.translate.instant('BEAN_SHEET_ROASTED', { date: day }) as string)
+      : undefined;
     return (await ActionSheetComponent.pick(this.modalController, {
       id: 'bean-actions',
       title: shown.name,
+      ...(line ? { subtitle: [line], subtitleSaid: line } : {}),
       groups,
       tablet: this.tabletLayout.tablet(),
     })) as BeanRole | undefined;
@@ -192,6 +206,7 @@ export class BeanMenu {
     },
     [BEAN_ACTION.CUPPING]: (bean) => this.uiBeanHelper.cupBean(bean),
     [BEAN_ACTION.TOGGLE_FAVOURITE]: (bean) => this.toggleFavourite(bean),
+    SHARE_CHOICE: (bean, gone) => this.shareChoice(bean, gone),
     [BEAN_ACTION.SHARE]: (bean) => this.shareService.shareBean(bean),
     [BEAN_ACTION.SHARE_IMAGE]: (bean) => this.shareImage(bean),
     [BEAN_ACTION.REFRESH_DATA_FROM_QR_CODE]: (bean) =>
@@ -225,6 +240,19 @@ export class BeanMenu {
       await this.uiHelper.copyToClipboard(bean.frozenId);
     },
   };
+
+  /** "Share …": the ways to share the bean in a sheet of their own. */
+  private async shareChoice(bean: Bean, gone: () => void): Promise<void> {
+    const role = (await ActionSheetComponent.pick(this.modalController, {
+      id: 'bean-share',
+      title: this.translate.instant('SHARE') as string,
+      subtitle: [bean.name],
+      subtitleSaid: bean.name,
+      groups: signal(sheetGroupsOf([beanShareMenu(bean)], String)),
+      tablet: this.tabletLayout.tablet(),
+    })) as BeanRole | undefined;
+    await (role && this.actions[role])?.(bean, gone);
+  }
 
   private async shareImage(bean: Bean): Promise<void> {
     this.uiAnalytics.trackEvent(
