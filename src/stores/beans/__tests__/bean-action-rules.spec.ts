@@ -425,6 +425,12 @@ describe('bean action rules', () => {
       expect(beanSheetDay(day, 'YYYY-MM-DD')).toBe('2026-02-19');
     });
 
+    it('reads a day stored by an older version as the card does', () => {
+      expect(
+        beanSheetDay('Thu Feb 19 2026 08:00:00 GMT+0100', 'DD.MM.YYYY'),
+      ).toBe('19.02.2026');
+    });
+
     it('names no day for an empty, missing or broken one', () => {
       for (const day of ['', null, undefined, 'soon']) {
         expect(beanSheetDay(day, 'DD.MM.YYYY')).toBeUndefined();
