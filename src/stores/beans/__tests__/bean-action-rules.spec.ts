@@ -59,12 +59,12 @@ describe('bean action rules', () => {
           },
           {
             role: A.REPEAT_LAST_OR_BEST_BREW,
-            translationKey: 'POPOVER_BEANS_OPTION_REPEAT',
+            translationKey: 'REPEAT_LAST_BREW',
             icon: 'repeat-outline',
           },
           {
             role: A.FREEZE,
-            translationKey: 'POPOVER_FREEZE_COFFEE_BEAN',
+            translationKey: 'BEAN_ACTION_FREEZE',
             icon: 'snow-outline',
           },
           {
@@ -74,7 +74,7 @@ describe('bean action rules', () => {
           },
           {
             role: A.SHOW_BREWS,
-            translationKey: 'POPOVER_SHOW_BREWS',
+            translationKey: 'BEAN_DETAIL_BREWS',
             icon: 'reorder-three-outline',
             count: 3,
           },

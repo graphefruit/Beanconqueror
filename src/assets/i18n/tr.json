@@ -1139,7 +1139,6 @@
     "PAGE_BEANS_DISCARD_CONFIRM": "Çekirdek bilgileri değiştirildi. Sayfayı kaydetmeden çıkmak istediğinizden emin misiniz?",
     "PAGE_BREW_DISCARD_CONFIRM": "Demleme bilgisi değiştirildi. Sayfayı kaydetmeden çıkmak istediğinizden emin misiniz?",
     "NO_ENTRIES_FOUND": "Hiçbir girdi bulunamadı",
-    "POPOVER_BEANS_OPTION_REPEAT": "Son demlemeyi tekrarla",
     "REPEAT_LAST_BREW": "Son demlemeyi tekrarla",
     "REPEAT_BEST_BREW": "En iyi demlemeyi tekrarlayın",
     "PAGE_SETTINGS_VISUALIZER_SECTION": "Görüntüleyici",

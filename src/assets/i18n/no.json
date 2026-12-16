@@ -1139,7 +1139,6 @@
     "PAGE_BEANS_DISCARD_CONFIRM": "Bønneinformasjonen er endret. Er du sikker på at du vil forlate siden uten å lagre?",
     "PAGE_BREW_DISCARD_CONFIRM": "Informasjonen om brygget er endret. Er du sikker på at du vil forlate siden uten å lagre?",
     "NO_ENTRIES_FOUND": "Ingen oppføringer funnet",
-    "POPOVER_BEANS_OPTION_REPEAT": "Gjenta siste brygg",
     "REPEAT_LAST_BREW": "Gjenta siste brygg",
     "REPEAT_BEST_BREW": "Gjenta beste brygg",
     "PAGE_SETTINGS_VISUALIZER_SECTION": "Visualizer",

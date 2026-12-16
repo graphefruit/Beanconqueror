@@ -1139,7 +1139,6 @@
     "PAGE_BEANS_DISCARD_CONFIRM": "豆情報が変更されています。保存せずにページを離れてもよろしいですか？",
     "PAGE_BREW_DISCARD_CONFIRM": "抽出情報が変更されています。保存せずにページを離れてもよろしいですか？",
     "NO_ENTRIES_FOUND": "エントリが見つかりません",
-    "POPOVER_BEANS_OPTION_REPEAT": "前回の抽出を繰り返す",
     "REPEAT_LAST_BREW": "前回の抽出を繰り返す",
     "REPEAT_BEST_BREW": "ベストブリューを繰り返す",
     "PAGE_SETTINGS_VISUALIZER_SECTION": "ビジュアライザー",

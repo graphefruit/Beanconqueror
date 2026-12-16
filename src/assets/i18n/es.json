@@ -1139,7 +1139,6 @@
     "PAGE_BEANS_DISCARD_CONFIRM": "Se ha modificado la información del café. ¿Seguro que quieres salir sin guardar?",
     "PAGE_BREW_DISCARD_CONFIRM": "Se ha modificado la información de la preparación. ¿Seguro que quieres salir sin guardar?",
     "NO_ENTRIES_FOUND": "No se han encontrado coincidencias",
-    "POPOVER_BEANS_OPTION_REPEAT": "Repetir última preparación",
     "REPEAT_LAST_BREW": "Repetir última preparación",
     "REPEAT_BEST_BREW": "Repetir mejor preparación",
     "PAGE_SETTINGS_VISUALIZER_SECTION": "Visualizer",

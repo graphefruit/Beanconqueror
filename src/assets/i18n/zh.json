@@ -1139,7 +1139,6 @@
     "PAGE_BEANS_DISCARD_CONFIRM": "咖啡豆信息已更改。确定要在不保存的情况下离开页面吗？",
     "PAGE_BREW_DISCARD_CONFIRM": "冲泡信息已修改。确定要在不保存的情况下离开页面吗？",
     "NO_ENTRIES_FOUND": "未找到条目",
-    "POPOVER_BEANS_OPTION_REPEAT": "重复上次冲泡",
     "REPEAT_LAST_BREW": "重复上次冲泡",
     "REPEAT_BEST_BREW": "重复最佳冲泡",
     "PAGE_SETTINGS_VISUALIZER_SECTION": "可视化器",

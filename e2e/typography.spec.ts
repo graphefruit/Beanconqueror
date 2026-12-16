@@ -283,7 +283,7 @@ test.describe('screen text at 200 % text size', () => {
 
   test('freeze dialog lines', async ({ page }) => {
     await startWithBeans(page);
-    await beanAction(page, BEANS.alpha, 'Freeze coffee bean');
+    await beanAction(page, BEANS.alpha, 'Freeze');
     // Wrapped lines must keep their spacing instead of running into each
     // other.
     await expectTextToGrow(

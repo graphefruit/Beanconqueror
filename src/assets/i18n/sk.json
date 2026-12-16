@@ -1124,7 +1124,6 @@
     "PAGE_BEANS_DISCARD_CONFIRM": "Informácie o zrnách boli zmenené. Naozaj chcete opustiť stránku bez uloženia?",
     "PAGE_BREW_DISCARD_CONFIRM": "Informácie o príprave boli zmenené. Naozaj chcete opustiť stránku bez uloženia?",
     "NO_ENTRIES_FOUND": "Záznamy nenájdené",
-    "POPOVER_BEANS_OPTION_REPEAT": "Opakovať poslednú prípravu",
     "REPEAT_LAST_BREW": "Opakovať poslednú prípravu",
     "REPEAT_BEST_BREW": "Opakovať najlepšiu prípravu",
     "PAGE_SETTINGS_VISUALIZER_SECTION": "Visualizer",

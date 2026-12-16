@@ -53,7 +53,7 @@ function entry(
 
 const EDIT = entry(A.EDIT, 'EDIT', 'pencil-outline');
 const BREW = entry('BREW', 'BEAN_ACTION_BREW', 'cafe-outline');
-const FREEZE = entry(A.FREEZE, 'POPOVER_FREEZE_COFFEE_BEAN', 'snow-outline');
+const FREEZE = entry(A.FREEZE, 'BEAN_ACTION_FREEZE', 'snow-outline');
 const UNFREEZE = entry(
   A.UNFREEZE,
   'POPOVER_UNFREEZE_COFFEE_BEAN',
@@ -126,16 +126,13 @@ export function beanMenu(
     [BREW, bean.finished !== true && !(freezing && frozen)],
     [entry(A.REPEAT, 'BEAN_ACTION_REBUY', 'bag-add-outline'), true],
     [
-      entry(
-        A.REPEAT_LAST_OR_BEST_BREW,
-        'POPOVER_BEANS_OPTION_REPEAT',
-        'repeat-outline',
-      ),
+      entry(A.REPEAT_LAST_OR_BEST_BREW, 'REPEAT_LAST_BREW', 'repeat-outline'),
       context.hasActiveBrews,
     ],
     [
       {
-        ...entry(A.SHOW_BREWS, 'POPOVER_SHOW_BREWS', 'reorder-three-outline'),
+        // Named as in the details of the bean.
+        ...entry(A.SHOW_BREWS, 'BEAN_DETAIL_BREWS', 'reorder-three-outline'),
         count: context.brews,
       },
       context.brews > 0,

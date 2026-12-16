@@ -381,7 +381,7 @@ describe('BeanMenu', () => {
       ]);
       expect(await menu()).toContain([
         A.SHOW_BREWS,
-        'POPOVER_SHOW_BREWS',
+        'BEAN_DETAIL_BREWS',
         'reorder-three-outline',
         '2',
       ]);

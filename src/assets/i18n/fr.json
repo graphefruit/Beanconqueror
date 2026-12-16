@@ -1139,7 +1139,6 @@
     "PAGE_BEANS_DISCARD_CONFIRM": "Les informations sur les grains de cafés ont été modifiées. Es-tu sûr de vouloir quitter la page sans enregistrer ?",
     "PAGE_BREW_DISCARD_CONFIRM": "Les informations de préparation ont été modifiées. Es-tu sûr de vouloir quitter la page sans enregistrer ?",
     "NO_ENTRIES_FOUND": "Aucun élément trouvé",
-    "POPOVER_BEANS_OPTION_REPEAT": "Répéter la dernière infusion",
     "REPEAT_LAST_BREW": "Répéter la dernière infusion",
     "REPEAT_BEST_BREW": "Répéter la meilleure infusion",
     "PAGE_SETTINGS_VISUALIZER_SECTION": "Visualizer",

@@ -1139,7 +1139,6 @@
     "PAGE_BEANS_DISCARD_CONFIRM": "Informace o zrnu byly změněny. Opravdu chcete stránku opustit bez uložení?",
     "PAGE_BREW_DISCARD_CONFIRM": "Informace o přípravě vaření byly upraveny. Opravdu chcete stránku opustit bez uložení?",
     "NO_ENTRIES_FOUND": "Nebyly nalezeny žádné záznamy",
-    "POPOVER_BEANS_OPTION_REPEAT": "Zopakovat poslední přípravu vaření",
     "REPEAT_LAST_BREW": "Zopakovat poslední přípravu vaření",
     "REPEAT_BEST_BREW": "Opakovat nejlepší přípravu vaření",
     "PAGE_SETTINGS_VISUALIZER_SECTION": "Visualizer",
