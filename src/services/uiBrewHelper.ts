@@ -38,7 +38,6 @@ import {
 } from '../stores/brews/brew-bean-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
 import {
-  brewFieldOrder,
   brewFieldVisible,
   clearsHiddenValue,
   managedBrewParameters,
@@ -116,20 +115,6 @@ export class UIBrewHelper {
     });
     return sortedBrews;
   }
-  public static sortBrewsASC(_sortingBrews: Array<Brew>): Array<Brew> {
-    const sortedBrews: Array<Brew> = _sortingBrews.sort((obj1, obj2) => {
-      if (obj1.config.unix_timestamp > obj2.config.unix_timestamp) {
-        return 1;
-      }
-      if (obj1.config.unix_timestamp < obj2.config.unix_timestamp) {
-        return -1;
-      }
-
-      return 0;
-    });
-    return sortedBrews;
-  }
-
   constructor() {
     this.uiBeanStorage.attachOnEvent().subscribe(() => {
       this.canBrewBoolean = undefined;
@@ -154,18 +139,6 @@ export class UIBrewHelper {
     return brewFieldVisible(
       _settingsField,
       _preparationField,
-      _useCustomPreparation,
-    );
-  }
-
-  public fieldOrder(
-    _settingsOrder: number,
-    _preparationOrder: number,
-    _useCustomPreparation: boolean,
-  ) {
-    return brewFieldOrder(
-      _settingsOrder,
-      _preparationOrder,
       _useCustomPreparation,
     );
   }

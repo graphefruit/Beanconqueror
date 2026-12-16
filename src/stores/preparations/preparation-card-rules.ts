@@ -97,7 +97,7 @@ export function preparationLastUsed(
   at: number | undefined,
   t: (key: string) => string,
   formats: DateFormats,
-  now: moment.Moment = moment(),
+  now: moment.Moment,
 ): string | undefined {
   const thisYear = at !== undefined && moment.unix(at).isSame(now, 'year');
   return lastUsedText(

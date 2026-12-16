@@ -35,6 +35,7 @@ import {
   shownBeanShareRows,
 } from '../../stores/beans/bean-share-card-rules';
 import { BeanUsage } from '../../stores/beans/bean-usage.store';
+import { AppClock } from '../../stores/core/app-clock';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
@@ -76,6 +77,7 @@ export class BeanShareComponent implements OnInit {
   private readonly modalController = inject(ModalController);
   private readonly translate = inject(TranslateService);
   private readonly settings = inject(SettingsStore).settings;
+  private readonly today = inject(AppClock).today;
   private readonly shareService = inject(ShareService);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiFileHelper = inject(UIFileHelper);
@@ -111,7 +113,7 @@ export class BeanShareComponent implements OnInit {
         settings.bean_rating_steps,
       ),
       usage: this.usage(),
-      now: Date.now(),
+      now: this.today(),
       language,
       formatDate: (date) =>
         this.formatDate.transform(date, [settings.date_format]) as string,

@@ -88,7 +88,7 @@ import {
   MAIN_BEAN_SORTS,
   noBeanFilter,
 } from '../../stores/beans/bean-sheet-rules';
-import { BeanStore } from '../../stores/beans/bean.store';
+import { BeanStore, readOnlyLegacyBean } from '../../stores/beans/bean.store';
 import { countKey } from '../../stores/core/count-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { RecentSearches } from '../../stores/recent-searches';
@@ -485,7 +485,7 @@ export class BeansPage {
     const passed = this.beanSortFilterHelper
       .initializeBeansView(
         'all',
-        beansByName(this.entries()),
+        beansByName(this.entries()).map(readOnlyLegacyBean),
         query.toLowerCase(),
         sort,
         filter,

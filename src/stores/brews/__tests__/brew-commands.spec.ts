@@ -25,7 +25,7 @@ describe('BrewCommands', () => {
   let storage: UIBrewStorage;
   let commands: BrewCommands;
 
-  const stored = () => db.values.get('BREWS') as IBrew[];
+  const stored = () => db.entries<IBrew>('BREWS');
   const storedOne = (uuid: string) =>
     stored().find((brew) => brew.config.uuid === uuid);
 

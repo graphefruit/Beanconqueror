@@ -48,6 +48,18 @@ export function ingestBean(json: string): IBean {
 }
 
 /**
+ * A store entry as a `Bean`, only to be read: its nested values are those of
+ * the entry and are not frozen in production, so a change would alter the
+ * store. Unlike `toLegacyBean` it copies nothing, because the bean list sorts
+ * all beans this way on every change.
+ */
+export function readOnlyLegacyBean(entry: DeepReadonly<IBean>): Bean {
+  const bean = new Bean();
+  bean.initializeByObject(entry as IBean);
+  return bean;
+}
+
+/**
  * A deep copy of a store entry as a `Bean`, for legacy code that changes and
  * saves it, and the form in which the store saves a bean.
  */

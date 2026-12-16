@@ -61,7 +61,7 @@ describe('BaristamodeBrewCommands', () => {
   let logError: jasmine.Spy;
   let commands: BaristamodeBrewCommands;
 
-  const stored = () => db.values.get(KEY) as IBaristamodeBrew[];
+  const stored = () => db.entries<IBaristamodeBrew>(KEY);
 
   beforeEach(() => {
     db = new MemoryDatabase();

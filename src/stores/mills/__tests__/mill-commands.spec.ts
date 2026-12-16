@@ -40,7 +40,7 @@ describe('MillCommands', () => {
   let storage: UIMillStorage;
   let commands: MillCommands;
 
-  const stored = () => db.values.get('MILL') as IMill[];
+  const stored = () => db.entries<IMill>('MILL');
   const storedOne = (uuid: string) =>
     stored().find((mill) => mill.config.uuid === uuid);
 

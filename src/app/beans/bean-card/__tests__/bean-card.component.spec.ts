@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { Platform } from '@ionic/angular';
+
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../../classes/bean/bean';
@@ -168,6 +170,18 @@ describe('BeanCardComponent', () => {
     expect(text('.grid')).toContain('19 Tage');
     // The words of the bar are said, not shown.
     expect(text('.values')).not.toContain('reicht');
+  });
+
+  it('counts the age on when the app comes back the next day', async () => {
+    await show(stored());
+    expect(text('.grid')).toContain('19 Tage');
+
+    (Date.now as jasmine.Spy).and.returnValue(NOW + DAY);
+    TestBed.inject(Platform).resume.next();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(text('.grid')).toContain('20 Tage');
   });
 
   it('says the card in the order shown, with the rest of the bag in words', async () => {

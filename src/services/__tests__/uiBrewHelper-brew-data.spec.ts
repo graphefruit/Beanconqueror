@@ -1011,38 +1011,12 @@ describe('UIBrewHelper brew data', () => {
         'old',
       ]);
     });
-
-    it('puts the oldest first and keeps brews of the same time in their order', () => {
-      const list = [
-        brewAt('new', 30),
-        brewAt('same-a', 20),
-        brewAt('old', 10),
-        brewAt('same-b', 20),
-      ];
-
-      const sorted = UIBrewHelper.sortBrewsASC(list);
-
-      expect(uuids(sorted)).toEqual(['old', 'same-a', 'same-b', 'new']);
-      expect(sorted).toBe(list);
-    });
-
-    it('leaves a list alone that has the oldest first already', () => {
-      const list = [brewAt('old', 10), brewAt('middle', 20), brewAt('new', 30)];
-
-      expect(uuids(UIBrewHelper.sortBrewsASC(list))).toEqual([
-        'old',
-        'middle',
-        'new',
-      ]);
-    });
   });
 
   describe('field switches', () => {
     it('picks the preparation value for a preparation with custom parameters', () => {
       expect(helper.fieldVisible(true, false, true)).toBeFalse();
       expect(helper.fieldVisible(true, false, false)).toBeTrue();
-      expect(helper.fieldOrder(1, 7, true)).toBe(7);
-      expect(helper.fieldOrder(1, 7, false)).toBe(1);
     });
   });
 

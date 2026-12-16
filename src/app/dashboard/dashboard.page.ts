@@ -2,11 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   inject,
-  signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -19,13 +16,11 @@ import {
   IonIcon,
   IonRow,
   ModalController,
-  Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { giftOutline, snowOutline, thermometerOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import moment from 'moment/moment';
 
 import { BrewInformationComponent } from '../../components/brew-information/brew-information.component';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
@@ -50,6 +45,7 @@ import {
   showUnwrapped,
   UNWRAPPED_YEAR,
 } from '../../stores/brews/unwrapped-visibility-rules';
+import { AppClock } from '../../stores/core/app-clock';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -88,13 +84,7 @@ export class DashboardPage {
   private readonly mills = inject(MillStore).entries;
   private readonly preparations = inject(PreparationStore).entries;
   private readonly settings = inject(SettingsStore).settings;
-
-  /**
-   * Counts up on each visit, on each return of the app from the background and
-   * once a minute while the page is shown, for what depends on the clock.
-   */
-  private readonly clock = signal(0);
-  private minuteTimer: ReturnType<typeof setInterval> | undefined;
+  private readonly clock = inject(AppClock);
   protected readonly unwrappedYear = UNWRAPPED_YEAR;
 
   public readonly freezing = computed(
@@ -106,14 +96,13 @@ export class DashboardPage {
 
   public readonly beanCount = computed(() => beansExplored(this.beans()));
 
-  public readonly withoutCoffee = computed(() => {
-    this.clock();
-    return timeSinceLastBrew(
+  public readonly withoutCoffee = computed(() =>
+    timeSinceLastBrew(
       this.overview().lastBrewAt,
-      moment().unix(),
+      Math.floor(this.clock.now() / 1000),
       this.settings().language,
-    );
-  });
+    ),
+  );
 
   public readonly beansLeft = computed(() =>
     formatWeight(
@@ -140,43 +129,16 @@ export class DashboardPage {
     return this.overview().recent.map(toLegacyBrew);
   });
 
-  public readonly showUnwrappedButton = computed(() => {
-    this.clock();
-    return showUnwrapped({
+  public readonly showUnwrappedButton = computed(() =>
+    showUnwrapped({
       forced: !!environment.SHOW_UNWRAPPED,
-      now: new Date(),
+      now: new Date(this.clock.today()),
       hasDataInYear: (year) => this.unwrappedService.hasUnwrappedData(year),
-    });
-  });
+    }),
+  );
 
   public constructor() {
     addIcons({ giftOutline, thermometerOutline, snowOutline });
-    inject(Platform)
-      .resume.pipe(takeUntilDestroyed())
-      .subscribe(() => this.tick());
-    inject(DestroyRef).onDestroy(() => this.stopMinuteTimer());
-  }
-
-  public ionViewWillEnter(): void {
-    this.tick();
-  }
-
-  public ionViewDidEnter(): void {
-    this.stopMinuteTimer();
-    this.minuteTimer = setInterval(() => this.tick(), 60_000);
-  }
-
-  public ionViewWillLeave(): void {
-    this.stopMinuteTimer();
-  }
-
-  private tick(): void {
-    this.clock.update((ticks) => ticks + 1);
-  }
-
-  private stopMinuteTimer(): void {
-    clearInterval(this.minuteTimer);
-    this.minuteTimer = undefined;
   }
 
   public async openUnwrapped(year: number) {

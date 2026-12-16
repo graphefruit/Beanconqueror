@@ -34,11 +34,13 @@ import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 import { map } from 'rxjs';
 
 import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -262,6 +264,7 @@ export class MillMergeComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly translate = inject(TranslateService);
+  private readonly today = inject(AppClock).today;
   private readonly millStore = inject(MillStore);
   private readonly usage = inject(BrewUsageStore);
   private readonly runner = inject(MillActionRunner);
@@ -550,6 +553,7 @@ export class MillMergeComponent {
       at?.unix_timestamp,
       this.settings().date_format,
       (key) => this.t(key),
+      moment(this.today()),
     );
     return {
       uuid: mill.config.uuid,

@@ -36,6 +36,7 @@ import {
   roastTimeOfDay,
 } from '../../../stores/beans/bean-form-rules';
 import { roastWeightLoss } from '../../../stores/beans/bean-rules';
+import { AppClock } from '../../../stores/core/app-clock';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { mirroredFields } from '../bean-form-fields';
 
@@ -85,6 +86,7 @@ export class BeanRoastInformationComponent {
   private readonly modalCtrl = inject(ModalController);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly deviceState = inject(DeviceState);
+  private readonly clock = inject(AppClock);
 
   public readonly data = input.required<Bean>();
 
@@ -105,7 +107,7 @@ export class BeanRoastInformationComponent {
   /** The times as times of today, which the time field and picker show. */
   protected readonly times = computed(() => {
     const value = this.roast.value();
-    const now = new Date();
+    const now = new Date(this.clock.today());
     return {
       roast_length: roastTimeOfDay(value.roast_length, now),
       first_crack_minute: roastTimeOfDay(value.first_crack_minute, now),

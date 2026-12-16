@@ -45,6 +45,7 @@ import {
   BeanUsageStore,
   NO_USAGE,
 } from '../../../stores/beans/bean-usage.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -197,6 +198,7 @@ const SEGMENTS = [1, 2, 3, 4] as const;
 })
 export class BeanCardComponent {
   private readonly usageStore = inject(BeanUsageStore);
+  private readonly today = inject(AppClock).today;
   private readonly settings = inject(SettingsStore).settings;
   private readonly t = appText();
 
@@ -304,7 +306,7 @@ export class BeanCardComponent {
     if (!this.shown().has('roastingDate')) {
       return undefined;
     }
-    const days = beanAgeInDays(bean, Date.now(), this.usage().lastBrewAt);
+    const days = beanAgeInDays(bean, this.today(), this.usage().lastBrewAt);
     const text = countKey('BEAN_AGE.DAYS', days, this.language());
     const shown = this.t(text.key, text.params);
     return { shown, heard: `${this.labels().age} ${shown}` };
@@ -450,7 +452,7 @@ export class BeanCardComponent {
   ): string {
     const day = moment.unix(at);
     return day.format(
-      day.isSame(moment(), 'year') ? formats.date : formats.withYear,
+      day.isSame(this.today(), 'year') ? formats.date : formats.withYear,
     );
   }
 
@@ -458,7 +460,14 @@ export class BeanCardComponent {
     at: number,
     formats: { date: string; withYear: string },
   ): string {
-    return preparationLastUsed(at, (key) => this.t(key), formats) ?? '';
+    return (
+      preparationLastUsed(
+        at,
+        (key) => this.t(key),
+        formats,
+        moment(this.today()),
+      ) ?? ''
+    );
   }
 
   public constructor() {

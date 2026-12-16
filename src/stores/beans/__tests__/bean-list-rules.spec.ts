@@ -66,12 +66,17 @@ describe('bean list rules', () => {
     expect(countBySegment([])).toEqual({ open: 0, frozen: 0, archive: 0 });
   });
 
-  it('sorts the stored beans by name as beans', () => {
-    const beans = beansByName([entry('Kenya'), entry('brazil'), entry('Peru')]);
+  it('sorts the stored beans by name into a new list', () => {
+    const entries = [entry('Kenya'), entry('brazil'), entry('Peru')];
+
+    const beans = beansByName(entries);
 
     expect(beans.map((bean) => bean.name)).toEqual(['brazil', 'Kenya', 'Peru']);
-    expect(beans[0]).toBeInstanceOf(Bean);
-    expect(beans[0].isFrozen()).toBeFalse();
+    expect(entries.map((bean) => bean.name)).toEqual([
+      'Kenya',
+      'brazil',
+      'Peru',
+    ]);
   });
 
   it('makes one value for each tab', () => {
