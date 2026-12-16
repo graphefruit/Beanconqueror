@@ -5,6 +5,7 @@
     padding-right: 0px;
   }
 
+
   .dashboard-stats-card {
     text-align: center;
     padding: 12px;
@@ -18,6 +19,7 @@
     -webkit-box-shadow: none;
     color: var(--ion-text-color);
     outline: none;
+
   }
 
   .stat-value {
@@ -40,6 +42,8 @@
     background: rgba(var(--ion-text-color-rgb, 0, 0, 0), 0.08);
     margin: 16px 5px;
   }
+
+
 
   /* Chart Styles */
   .chart-card {

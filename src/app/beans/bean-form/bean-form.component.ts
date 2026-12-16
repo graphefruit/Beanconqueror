@@ -428,15 +428,29 @@ export class BeanFormComponent {
   protected readonly recognisedText = computed(() => {
     const count = this.recognisedSet().size;
     const photos = this.photoCount();
-    const key =
-      photos === 0
-        ? 'BEAN_PAGE_RECOGNISED_FIELDS'
-        : photos === 1
-          ? 'BEAN_PAGE_RECOGNISED_PHOTO'
-          : 'BEAN_PAGE_RECOGNISED_PHOTOS';
-    return count > 0
-      ? this.text(pluralKey(key, count, this.language()), { count, photos })
-      : '';
+    const language = this.language();
+    if (count === 0) {
+      return '';
+    }
+    if (photos === 0) {
+      return this.text(
+        pluralKey('BEAN_PAGE_RECOGNISED_FIELDS', count, language),
+        {
+          count,
+        },
+      );
+    }
+    const from = this.text(
+      pluralKey('BEAN_PAGE_FROM_PHOTOS', photos, language),
+      {
+        count: photos,
+      },
+    );
+    const fields = this.text(
+      pluralKey('BEAN_PAGE_RECOGNISED_COUNT', count, language),
+      { count },
+    );
+    return `${from} ${fields}`;
   });
 
   private readonly roasterSuggest = computed<Suggest>(() => {
