@@ -296,3 +296,53 @@ describe('toolMenu', () => {
     expect(menu[1][1].danger).toBeTrue();
   });
 });
+
+describe('preparationMenu order', () => {
+  it('keeps every entry in its group and place', () => {
+    const espresso = prep(PreparationDeviceType.SANREMO_YOU, { photos: 1 });
+    expect(
+      groups(preparationMenu(espresso, { brews: 2, power: 'off' })),
+    ).toEqual([
+      [A.DETAIL, A.EDIT],
+      [
+        A.SHOW_BREWS,
+        'BARISTA',
+        A.REPEAT,
+        A.CUSTOM_PARAMETERS,
+        A.PHOTO_GALLERY,
+        A.EDIT_DEVICE_CONNECTION,
+        A.TURN_MACHINE_ON,
+      ],
+      [A.ARCHIVE, A.DELETE],
+    ]);
+    expect(
+      groups(
+        preparationMenu(prep(PreparationDeviceType.NONE, { espresso: true }), {
+          brews: 0,
+          power: 'checking',
+        }),
+      ),
+    ).toEqual([
+      [A.DETAIL, A.EDIT],
+      ['BREW', A.REPEAT, A.CUSTOM_PARAMETERS, A.CONNECT_DEVICE],
+      [A.ARCHIVE, A.DELETE],
+    ]);
+    expect(
+      groups(
+        preparationMenu(prep(PreparationDeviceType.NONE, { finished: true }), {
+          brews: 1,
+          power: 'checking',
+          inDetail: true,
+        }),
+      ),
+    ).toEqual([[A.EDIT], [A.SHOW_BREWS, A.REPEAT], ['UNARCHIVE', A.DELETE]]);
+    expect(groups(toolMenu({ archived: false }))).toEqual([
+      [A.EDIT],
+      [A.ARCHIVE, A.DELETE],
+    ]);
+    expect(groups(toolMenu({ archived: true }))).toEqual([
+      [A.EDIT],
+      ['UNARCHIVE', A.DELETE],
+    ]);
+  });
+});
