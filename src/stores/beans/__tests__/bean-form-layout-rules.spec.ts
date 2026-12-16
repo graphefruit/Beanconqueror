@@ -11,6 +11,7 @@ import {
   cellNumberText,
   costCell,
   originLayout,
+  savedCost,
 } from '../bean-form-layout-rules';
 
 /**
@@ -25,6 +26,44 @@ function factory(): IBeanParameter {
     roast_range: true,
     url: false,
   };
+}
+
+/**
+ * A new bean as `new Bean()` stores it: the choices hold the keys of their
+ * enums ('UNKNOWN'), not their names ('Unknown').
+ */
+const NEW_BEAN = {
+  name: '',
+  buyDate: '',
+  roastingDate: '',
+  note: '',
+  roaster: '',
+  roast: 'UNKNOWN',
+  roast_range: 0,
+  roast_custom: '',
+  beanMix: 'SINGLE_ORIGIN',
+  aromatics: '',
+  weight: 0,
+  finished: false,
+  cost: 0,
+  attachments: [],
+  decaffeinated: false,
+  cupping_points: '',
+  bean_roasting_type: 'UNKNOWN',
+  bean_information: [],
+  url: '',
+  ean_article_number: '',
+  rating: 0,
+  bestDate: '',
+  openDate: '',
+  co2e_kg: 0,
+} as unknown as Partial<IBean>;
+
+/** Every switch of the bean fields off. */
+function allOff(): IBeanParameter {
+  return Object.fromEntries(
+    Object.keys(factory()).map((key) => [key, false]),
+  ) as unknown as IBeanParameter;
 }
 
 function moreKeys(layout: BeanFormLayout): Record<string, string[]> {
@@ -169,6 +208,78 @@ describe('bean form layout rules', () => {
         origin: ['beanMix', 'bean_information'],
         tasting: ['aromatics', 'cupping_points', 'rating', 'note'],
       });
+    });
+
+    it('takes a new bean as it is stored for one without any value', () => {
+      const layout = beanFormLayout(allOff(), NEW_BEAN, false);
+
+      expect(layout.sections).toEqual({
+        bean: ['name', 'roaster', 'roastingDate', 'weight'],
+        roast: [],
+        origin: [],
+        tasting: [],
+      });
+      expect(moreKeys(layout).roaster).toEqual([
+        'url',
+        'ean_article_number',
+        'co2e_kg',
+        'bean_roasting_type',
+        'roast_range',
+        'roast',
+        'decaffeinated',
+        'cupping_points',
+      ]);
+    });
+
+    for (const unknown of ['UNKNOWN', 'Unknown', '', null, undefined]) {
+      it(`takes the choice ${JSON.stringify(unknown)} for none`, () => {
+        const bean = {
+          roast: unknown,
+          bean_roasting_type: unknown,
+        } as unknown as Partial<IBean>;
+
+        expect(beanFormLayout(allOff(), bean, false).sections.roast).toEqual(
+          [],
+        );
+      });
+    }
+
+    it('shows the values of beans stored by older versions', () => {
+      const legacy = {
+        ...NEW_BEAN,
+        weight: '250',
+        cost: '12,5',
+        co2e_kg: '0',
+        rating: null,
+        roast_range: 0.5,
+        roast: 'CITY_ROAST',
+        bean_roasting_type: 'ESPRESSO',
+        cupping_points: '86,5',
+        ean_article_number: 4006381333931,
+        url: null,
+        bean_information: [{ percentage: '0', fob_price: '4,2' }],
+      } as unknown as Partial<IBean>;
+      const layout = beanFormLayout(
+        { ...allOff(), bean_information: true },
+        legacy,
+        false,
+      );
+
+      expect(layout.sections.bean).toEqual([
+        'name',
+        'roaster',
+        'roastingDate',
+        'weight',
+        'cost',
+        'ean_article_number',
+      ]);
+      expect(layout.sections.roast).toEqual([
+        'bean_roasting_type',
+        'roast_range',
+        'roast',
+      ]);
+      expect(layout.sections.tasting).toEqual(['cupping_points']);
+      expect(moreKeys(layout).origin).not.toContain('fob_price');
     });
 
     it('takes what a new bean holds for no value', () => {
@@ -339,7 +450,21 @@ describe('bean form layout rules', () => {
     }
   });
 
+  describe('cellNumberText of numbers stored as text', () => {
+    it('reads "12,5" and "250" as numbers, "0" and "x" as none', () => {
+      expect(cellNumberText('12,5', 'de')).toBe('12,5');
+      expect(cellNumberText('250', 'en')).toBe('250');
+      expect(cellNumberText('0', 'de')).toBe('');
+      expect(cellNumberText('x', 'de')).toBe('');
+    });
+  });
+
   describe('costCell', () => {
+    it('shows every stored decimal beyond two, so none is lost', () => {
+      expect(costCell(12.345, 'de', 'EUR').value).toBe('12,345');
+      expect(costCell('7,5', 'de', 'EUR').value).toBe('7,50');
+    });
+
     it('shows two decimals and the symbol of the chosen currency', () => {
       expect(costCell(24.9, 'de', 'EUR')).toEqual({
         value: '24,90',
@@ -359,6 +484,19 @@ describe('bean form layout rules', () => {
 
     it('keeps a code without a symbol as it is', () => {
       expect(costCell(3, 'en', 'XYZ').unit).toBe('XYZ');
+    });
+  });
+
+  describe('savedCost', () => {
+    it('keeps a stored cost the cell only showed', () => {
+      expect(savedCost('12,345', 12.345, 'de', 'EUR')).toBe(12.345);
+      expect(savedCost('24,90', 24.9, 'de', 'EUR')).toBe(24.9);
+      expect(savedCost('', 0, 'de', 'EUR')).toBe(0);
+    });
+
+    it('takes a typed cost, 0 for none', () => {
+      expect(savedCost('12,35', 12.345, 'de', 'EUR')).toBe(12.35);
+      expect(savedCost('', 24.9, 'de', 'EUR')).toBe(0);
     });
   });
 });

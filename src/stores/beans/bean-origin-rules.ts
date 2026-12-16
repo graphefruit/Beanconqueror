@@ -1,9 +1,9 @@
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
-import { Translate } from '../brews/brew-share-card-rules';
-import { numberText } from '../core/number-text';
+import { numberText, positiveDecimal } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
+import { Translate } from '../core/translate';
 import { hasSortInformation, isBlendMix } from './bean-form-rules';
 
 /**
@@ -26,7 +26,7 @@ export type MixChange<T> =
 
 /**
  * The origins once the mix is `mix`: a blend keeps all; any other mix keeps
- * the first. Empty origins go without a word; when one with values would
+ * the first one with values, or the first. Empty origins go without a word; when one with values would
  * go, the form has to ask, naming `removed`, before it takes `origins`.
  */
 export function mixChange<T extends Origin>(
@@ -36,10 +36,11 @@ export function mixChange<T extends Origin>(
   if (isBlendMix(mix) || origins.length <= 1) {
     return { kind: 'apply', origins };
   }
-  const kept = origins.slice(0, 1);
-  const removed = origins
-    .slice(1)
-    .filter((origin) => !!origin && hasSortInformation(origin));
+  const holds = (origin: T) => !!origin && hasSortInformation(origin);
+  // An empty first origin is no reason to drop one with values.
+  const first = Math.max(0, origins.findIndex(holds));
+  const kept = [origins[first]];
+  const removed = origins.filter((origin, at) => at !== first && holds(origin));
   return removed.length > 0
     ? { kind: 'confirm', origins: kept, removed }
     : { kind: 'apply', origins: kept };
@@ -71,8 +72,7 @@ export function originSummary(origin: Origin): string {
 }
 
 function share(origin: Origin): number {
-  const value = Number(origin?.percentage);
-  return Number.isFinite(value) && value > 0 ? value : 0;
+  return positiveDecimal(origin?.percentage);
 }
 
 /**

@@ -1,11 +1,13 @@
-import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
-import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
-import { numberText, typedNumberText } from '../core/number-text';
+import { currencySymbol } from '../core/currency';
+import {
+  numberText,
+  positiveDecimal,
+  typedNumberText,
+} from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
-import { currencySymbol } from './bean-card-rules';
 import { BEAN_VARIETY_FIELDS, beanFormFields } from './bean-field-rows-rules';
 import { hasSortInformation, isBlendMix } from './bean-form-rules';
 
@@ -56,60 +58,78 @@ interface Place {
   readonly filled: (bean: FormBean) => boolean;
 }
 
-const text = (value: unknown): boolean =>
-  (typeof value === 'string' && value.trim() !== '') ||
-  (typeof value === 'number' && value !== 0);
-const amount = (value: unknown): boolean =>
-  typeof value === 'number' && value > 0;
+/**
+ * Whether a stored field holds a value. Older versions stored numbers as
+ * text ("250", "12,5") and text as numbers; 0, "0", '' and null are what
+ * an empty field left behind.
+ */
+function filled(value: unknown): boolean {
+  if (typeof value === 'number') {
+    return positiveDecimal(value) > 0;
+  }
+  if (typeof value !== 'string' || value.trim() === '') {
+    return false;
+  }
+  return positiveDecimal(value) > 0 || !NUMBER.test(value.trim());
+}
+
+const NUMBER = /^[-+]?[\d.,]+$/;
+
+/** Stored as the key of the choice ('UNKNOWN') or as its name ('Unknown'). */
+const NO_CHOICE: readonly string[] = ['UNKNOWN', 'Unknown'];
+
+function chosen(value: unknown): boolean {
+  return filled(value) && !NO_CHOICE.includes(value as string);
+}
 
 /**
  * Every field of the bean form, in its order. The roast fields count as a
  * value only where they differ from what a new bean has.
  */
 const PLACES: readonly Place[] = [
-  place('name', 'BEAN_DATA_NAME', 'bean', 'other', (b) => text(b.name)),
+  place('name', 'BEAN_DATA_NAME', 'bean', 'other', (b) => filled(b.name)),
   place('roaster', 'BEAN_DATA_ROASTER', 'bean', 'other', (b) =>
-    text(b.roaster),
+    filled(b.roaster),
   ),
   place('roastingDate', 'BEAN_DATA_ROASTING_DATE', 'bean', 'purchase', (b) =>
-    text(b.roastingDate),
+    filled(b.roastingDate),
   ),
   place('buyDate', 'BEAN_DATA_BUY_DATE', 'bean', 'purchase', (b) =>
-    text(b.buyDate),
+    filled(b.buyDate),
   ),
   place('openDate', 'BEAN_DATA_OPEN_DATE', 'bean', 'purchase', (b) =>
-    text(b.openDate),
+    filled(b.openDate),
   ),
   place('bestDate', 'BEAN_DATA_BEST_DATE', 'bean', 'purchase', (b) =>
-    text(b.bestDate),
+    filled(b.bestDate),
   ),
   place('weight', 'BEAN_DATA_WEIGHT', 'bean', 'purchase', (b) =>
-    amount(b.weight),
+    filled(b.weight),
   ),
-  place('cost', 'BEAN_DATA_COST', 'bean', 'purchase', (b) => amount(b.cost)),
-  place('url', 'BEAN_DATA_URL', 'bean', 'roaster', (b) => text(b.url)),
+  place('cost', 'BEAN_DATA_COST', 'bean', 'purchase', (b) => filled(b.cost)),
+  place('url', 'BEAN_DATA_URL', 'bean', 'roaster', (b) => filled(b.url)),
   place('ean_article_number', 'BEAN_DATA_EAN', 'bean', 'roaster', (b) =>
-    text(b.ean_article_number),
+    filled(b.ean_article_number),
   ),
   place('co2e_kg', 'BEAN_DATA_CO2E_KG', 'bean', 'roaster', (b) =>
-    amount(b.co2e_kg),
+    filled(b.co2e_kg),
   ),
   place(
     'bean_roasting_type',
     'BEAN_DATA_ROASTING_TYPE',
     'roast',
     'roaster',
-    (b) => known(b.bean_roasting_type, BEAN_ROASTING_TYPE_ENUM.UNKNOWN),
+    (b) => chosen(b.bean_roasting_type),
   ),
   place('roast_range', 'BEAN_DATA_ROAST_NAME', 'roast', 'roaster', (b) =>
-    amount(b.roast_range),
+    filled(b.roast_range),
   ),
   place(
     'roast',
     'BEAN_DATA_ROAST_NAME_TYPE',
     'roast',
     'roaster',
-    (b) => known(b.roast, ROASTS_ENUM.UNKNOWN) || text(b.roast_custom),
+    (b) => chosen(b.roast) || filled(b.roast_custom),
   ),
   place(
     'decaffeinated',
@@ -131,20 +151,19 @@ const PLACES: readonly Place[] = [
     ),
   ),
   place('aromatics', 'BEAN_DATA_AROMATICS', 'tasting', 'other', (b) =>
-    text(b.aromatics),
+    filled(b.aromatics),
   ),
-  // Stored as text; "0" is what an empty field left behind.
   place(
     'cupping_points',
     'BEAN_DATA_CUPPING_POINTS',
     'tasting',
     'roaster',
-    (b) => text(b.cupping_points) && Number(b.cupping_points) !== 0,
+    (b) => filled(b.cupping_points),
   ),
   place('rating', 'BREW_DATA_RATING', 'tasting', 'other', (b) =>
-    amount(b.rating),
+    filled(b.rating),
   ),
-  place('note', 'NOTES', 'tasting', 'other', (b) => text(b.note)),
+  place('note', 'NOTES', 'tasting', 'other', (b) => filled(b.note)),
   // Photos sit with the bag once there are some (they are mostly of it);
   // without any they wait in "More fields", as rarely added in the form.
   place(
@@ -171,10 +190,6 @@ function place(
   filled: (bean: FormBean) => boolean,
 ): Place {
   return { key, label, section, group, filled };
-}
-
-function known(value: unknown, unknown: string): boolean {
-  return text(value) && value !== unknown;
 }
 
 /**
@@ -211,7 +226,7 @@ export function beanFormLayout(
     const origins = bean.bean_information ?? [];
     const blend = isBlendMix(bean.beanMix);
     for (const [key, label] of BEAN_VARIETY_FIELDS) {
-      const empty = !origins.some((origin) => text(origin?.[key]));
+      const empty = !origins.some((origin) => filled(origin?.[key]));
       if (!fields[key] && empty && (key !== 'percentage' || blend)) {
         toMore('origin', { key, label });
       }
@@ -263,7 +278,7 @@ export function originLayout(
   origin: DeepReadonly<Partial<IBeanInformation>>,
   blend: boolean,
 ): OriginLayout {
-  const has = (key: keyof IBeanInformation) => text(origin[key]);
+  const has = (key: keyof IBeanInformation) => filled(origin[key]);
   const shown = (key: keyof IBeanInformation & keyof IBeanParameter) =>
     set[key] === true || has(key);
   return {
@@ -280,13 +295,14 @@ export function originLayout(
 /**
  * A number as a cell of the form holds it, to type on: '' for 0, which the
  * cell shows as "–" and which is saved as 0 again, as the stored fields
- * have no empty number.
+ * have no empty number. A number stored as text ("12,5") is read as one.
  */
 export function cellNumberText(value: unknown, language: string): string {
-  return amount(value) ? typedNumberText(value as number, language) : '';
+  const number = positiveDecimal(value);
+  return number > 0 ? typedNumberText(number, language) : '';
 }
 
-/** A cost as its cell shows it: two decimals and the chosen currency. */
+/** A cost as its cell shows it, beside the chosen currency. */
 export interface CostCell {
   /** '' for no cost. */
   readonly value: string;
@@ -294,22 +310,40 @@ export interface CostCell {
 }
 
 /**
- * The cost of a bag with two decimals in the language of the app, beside
- * the symbol of the currency of the settings; the bean stores no currency.
+ * The cost of a bag with two decimals in the language of the app, all of
+ * them where more are stored, beside the symbol of the currency of the
+ * settings; the bean stores no currency.
  */
 export function costCell(
   cost: unknown,
   language: string,
   currency: string,
 ): CostCell {
+  const number = positiveDecimal(cost);
+  const rounded = Math.round(number * 100) / 100;
   return {
-    value: amount(cost)
-      ? numberText(cost as number, language, {
-          min: 2,
-          max: 2,
-          grouping: false,
-        })
-      : '',
+    value:
+      number === 0
+        ? ''
+        : rounded === number
+          ? numberText(number, language, { min: 2, max: 2, grouping: false })
+          : typedNumberText(number, language),
     unit: currencySymbol(currency),
   };
+}
+
+/**
+ * The cost to save from the text of its cell: the stored cost while the
+ * text is still what the cell showed of it, so a cost is never changed
+ * only by being shown; else the typed number, 0 for none.
+ */
+export function savedCost(
+  typed: string,
+  stored: unknown,
+  language: string,
+  currency: string,
+): number {
+  return typed === costCell(stored, language, currency).value
+    ? positiveDecimal(stored)
+    : positiveDecimal(typed);
 }

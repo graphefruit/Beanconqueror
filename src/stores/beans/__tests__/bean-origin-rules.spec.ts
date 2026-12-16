@@ -58,6 +58,15 @@ describe('bean origin rules', () => {
       expect(change.kind === 'confirm' && change.removed).toEqual([india]);
     });
 
+    it('keeps the first origin with values, not an empty first one', () => {
+      expect(
+        mixChange(BEAN_MIX_ENUM.SINGLE_ORIGIN, [emptyOrigin(), india]),
+      ).toEqual({ kind: 'apply', origins: [india] });
+      expect(
+        mixChange(BEAN_MIX_ENUM.SINGLE_ORIGIN, [null, brazil, india]),
+      ).toEqual({ kind: 'confirm', origins: [brazil], removed: [india] });
+    });
+
     it('changes nothing for one origin or none', () => {
       expect(mixChange(BEAN_MIX_ENUM.SINGLE_ORIGIN, [brazil])).toEqual({
         kind: 'apply',
@@ -157,11 +166,13 @@ describe('bean origin rules', () => {
     it('reads a share stored as text', () => {
       const legacy = [
         { percentage: '50' },
+        { percentage: '12,5' },
         { percentage: 'x' },
+        { percentage: null },
       ] as unknown as IBeanInformation[];
 
       expect(originSharesText('BLEND', legacy, 'de', t)).toBe(
-        'BEAN_ORIGIN_SHARES {"sum":"50"} · BEAN_ORIGIN_SHARES_MISSING {"share":"50"}',
+        'BEAN_ORIGIN_SHARES {"sum":"62,5"} · BEAN_ORIGIN_SHARES_MISSING {"share":"37,5"}',
       );
     });
   });
