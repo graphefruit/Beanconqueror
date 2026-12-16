@@ -2,6 +2,9 @@ import { BREW_ACTION } from '../../enums/brews/brewAction';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
+import { sheetGroups, SheetOrder } from '../core/sheet-order';
+
+const A = BREW_ACTION;
 
 /** An entry of the menu of a brew card or a shot card. */
 export interface BrewActionEntry {
@@ -44,7 +47,6 @@ function sharedEntries(
   brew: Pick<MenuBrew, 'flow_profile' | 'customInformation'>,
   settings: BrewActionSettings,
 ): Record<'graph' | 'upload' | 'showUploaded' | 'delete', Entry> {
-  const A = BREW_ACTION;
   const hasFlowProfile = !!brew.flow_profile && brew.flow_profile.length > 0;
   const hasVisualizerId = !!brew.customInformation?.visualizer_id;
   return {
@@ -88,7 +90,6 @@ export function brewActions(
     archived: boolean;
   },
 ): BrewActionEntry[] {
-  const A = BREW_ACTION;
   const { settings } = context;
   const shared = sharedEntries(brew, settings);
   const latitude = brew.coordinates.latitude;
@@ -197,11 +198,29 @@ const NOT_OWN: readonly BREW_ACTION[] = [
   BREW_ACTION.DELETE,
 ];
 
+/** Repeating is the main action of the card; the rest follows by use. */
+const BREW_SHEET: SheetOrder<BREW_ACTION> = {
+  head: [A.DETAIL, A.EDIT],
+  byUse: [
+    A.REPEAT,
+    A.FAST_REPEAT,
+    A.RATING,
+    A.TOGGLE_BEST_BREW,
+    A.CUPPING,
+    A.SHOW_GRAPH,
+    A.PHOTO_GALLERY,
+    A.SHOW_MAP_COORDINATES,
+    A.SHARE,
+    A.VISUALIZER,
+    A.SHOW_VISUALIZER,
+  ],
+  end: [A.DELETE],
+};
+
 /**
- * The sheet "More actions" of "…" and of a long press on a brew card (V5
- * T2): details and editing, then the entries of the former menu in their
- * order, then deleting. The favourite is the heart of the card, so it is no
- * entry; nothing else falls away.
+ * The sheet "More actions" of "…" and of a long press on a brew card, in the
+ * order every sheet of an object follows (`sheetGroups`). The favourite is
+ * the heart of the card, so it is no entry; nothing else falls away.
  */
 export function brewMenu(
   brew: MenuBrew,
@@ -210,16 +229,17 @@ export function brewMenu(
   const own = brewActions(brew, context).filter(
     (entry) => !NOT_OWN.includes(entry.role),
   );
-  return [
-    [...HEAD],
-    own,
+  return sheetGroups<BREW_ACTION, BrewMenuEntry>(
     [
+      ...HEAD,
+      ...own,
       {
-        role: BREW_ACTION.DELETE,
+        role: A.DELETE,
         translationKey: 'DELETE',
         icon: 'trash-outline',
         danger: true,
       },
     ],
-  ];
+    BREW_SHEET,
+  );
 }
