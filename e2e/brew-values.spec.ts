@@ -43,7 +43,7 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
   await start(page);
   await openAddBrew(page);
   const water = brewField(page, WATER);
-  await expect(water).toHaveAccessibleName('Amount of water (1 / ? , ? g/l)');
+  await expect(water).toHaveAccessibleName('Amount of water (– , ? g/l)');
 
   // The number fields clean up their input; the rules are component tests
   // of the directives, this checks they are on the dose field.
@@ -60,13 +60,13 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
   await fillBrewField(page, 'Dose (g)', '15');
   await fillBrewField(page, WATER, '250');
   await expect(water).toHaveAccessibleName(
-    'Amount of water (1 / 16.67 , 60 g/l)',
+    /^Amount of water \(1\s:\s16\.7 , 60 g\/l\)$/,
   );
   // A decimal comma is read as a point.
   await fillBrewField(page, 'Dose (g)', '16,5');
   await expect(dose).toHaveValue('16.5');
   await expect(water).toHaveAccessibleName(
-    'Amount of water (1 / 15.15 , 66 g/l)',
+    /^Amount of water \(1\s:\s15\.2 , 66 g\/l\)$/,
   );
 
   // Switching the water unit to ml keeps the ratio as it is.
@@ -83,7 +83,7 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
     }),
   ).toBeVisible();
   await expect(water).toHaveAccessibleName(
-    'Amount of water (1 / 15.15 , 66 g/l)',
+    /^Amount of water \(1\s:\s15\.2 , 66 g\/l\)$/,
   );
   await saveBrew(page);
 

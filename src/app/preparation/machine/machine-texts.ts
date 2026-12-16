@@ -1,3 +1,4 @@
+import { AppText } from '../../../interfaces/i18n/appText';
 import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import {
@@ -14,12 +15,6 @@ import {
   StopProgram,
   volumeTooSmall,
 } from '../../../stores/preparations/stop-weight-rules';
-
-/** Translates a key with its parameters, as TranslateService.instant does. */
-export type Translate = (
-  key: string,
-  params?: Record<string, unknown>,
-) => string;
 
 const STATE_KEYS: Record<LagState, string> = {
   learning: 'PREPARATION_MACHINE_LAG_LEARNING',
@@ -67,7 +62,7 @@ const LABEL_KEYS: Record<StopProgram, string> = {
  */
 function originText(
   summary: LagSummary,
-  translate: Translate,
+  translate: AppText,
   language: string,
 ): string {
   if (summary.shots === 0) {
@@ -90,7 +85,7 @@ function originText(
 /** What the page says about a lag, in the language of the app. */
 export function lagTexts(
   entry: LagEntry,
-  translate: Translate,
+  translate: AppText,
   language: string,
 ): LagTexts {
   const { summary } = entry;
@@ -149,7 +144,7 @@ export interface StopTexts {
  */
 export function stopTexts(
   entry: StopEntry,
-  translate: Translate,
+  translate: AppText,
   language: string,
   volume?: number,
 ): StopTexts {

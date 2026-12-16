@@ -82,6 +82,17 @@ export interface DateFormats {
   readonly withYear: string;
 }
 
+/** The format of the day of unix seconds `at`: with the year only outside the year of `now`. */
+export function formatOfYear(
+  at: number | undefined,
+  formats: DateFormats,
+  now: moment.Moment,
+): string {
+  return at !== undefined && moment.unix(at).isSame(now, 'year')
+    ? formats.date
+    : formats.withYear;
+}
+
 /** Today and yesterday as words within the sentence "412 brews · today". */
 const SENTENCE_WORDS: Readonly<Record<string, string>> = {
   TODAY: 'PREPARATION_LIST_TODAY',
@@ -99,10 +110,9 @@ export function preparationLastUsed(
   formats: DateFormats,
   now: moment.Moment = moment(),
 ): string | undefined {
-  const thisYear = at !== undefined && moment.unix(at).isSame(now, 'year');
   return lastUsedText(
     at,
-    thisYear ? formats.date : formats.withYear,
+    formatOfYear(at, formats, now),
     (key) => t(SENTENCE_WORDS[key] ?? key),
     now,
   );

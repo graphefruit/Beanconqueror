@@ -83,6 +83,10 @@ export function stepDecimals(step: number): number {
  * decimal it has, no grouping, only the decimal sign of `language`.
  */
 export function typedNumberText(value: number, language: string): string {
-  const sign = numberText(1.5, language, { max: 1 }).charAt(1);
-  return String(value).replace('.', sign);
+  return String(value).replace('.', decimalSign(language));
+}
+
+/** The sign between whole and decimals in `language`: "," in German. */
+export function decimalSign(language: string): string {
+  return numberText(1.5, language, { max: 1 }).charAt(1);
 }

@@ -27,11 +27,11 @@ export class BrewFunction implements PipeTransform {
         case BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO:
           return value.getBrewRatio(this.language());
         case BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_TEMPERATURE_TIME:
-          return value.getFormattedTotalCoffeeTemperatureTime();
+          return value.getFormattedTotalCoffeeTemperatureTime(this.language());
         case BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_BLOOMING_TIME:
-          return value.getFormattedTotalCoffeeBloomingTime();
+          return value.getFormattedTotalCoffeeBloomingTime(this.language());
         case BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_FIRST_DRIP_TIME:
-          return value.getFormattedTotalCoffeeFirstDripTime();
+          return value.getFormattedTotalCoffeeFirstDripTime(this.language());
         case BREW_FUNCTION_PIPE_ENUM.GET_CALCULATED_BEAN_AGE:
           return value.getCalculatedBeanAge();
         case BREW_FUNCTION_PIPE_ENUM.IS_ARCHIVED:
@@ -39,9 +39,9 @@ export class BrewFunction implements PipeTransform {
         case BREW_FUNCTION_PIPE_ENUM.GET_GRAMS_PER_LITER:
           return value.getGramsPerLiter(this.language());
         case BREW_FUNCTION_PIPE_ENUM.FORMATTED_COFFEE_BREW_TIME:
-          return value.getFormattedCoffeeBrewTime();
+          return value.getFormattedCoffeeBrewTime(this.language());
         case BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_BREW_TIME:
-          return value.getFormattedTotalCoffeeBrewTime();
+          return value.getFormattedTotalCoffeeBrewTime(this.language());
         case BREW_FUNCTION_PIPE_ENUM.GET_PREPARATION_TOOL_NAME:
           return value.getPreparationToolName(arg[1]);
         case BREW_FUNCTION_PIPE_ENUM.GET_MILL_NAME:

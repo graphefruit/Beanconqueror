@@ -9,8 +9,8 @@ import {
 
 import {
   brewCardText,
+  brewCardWords,
   exampleField,
-  msDigitsOf,
 } from '../../../app/brew/brew-card/brew-card-texts';
 import { BrewMenu } from '../../../app/brew/brew-menu';
 import { Brew } from '../../../classes/brew/brew';
@@ -29,6 +29,7 @@ import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { CardLevel } from '../../../stores/core/card-level-rules';
 import {
   amountText,
+  asShown,
   ratingText,
   ratioText,
   ValueText,
@@ -149,18 +150,7 @@ export class BrewCardPreviewComponent {
   });
 
   // Only the parts of the settings the words need, as the card reads them.
-  private readonly ratingScale = computed(() => this.settings().brew_rating);
-  private readonly ratingSteps = computed(
-    () => this.settings().brew_rating_steps,
-  );
-  private readonly msDigits = computed(() => msDigitsOf(this.settings()));
-  private readonly words = computed(() => ({
-    language: this.language(),
-    t: this.t,
-    ratingMax: this.ratingScale(),
-    ratingSteps: this.ratingSteps(),
-    msDigits: this.msDigits(),
-  }));
+  private readonly words = brewCardWords(this.settings, this.language, this.t);
 
   /** The method, or "Template". */
   private readonly name = computed(() => {
@@ -283,7 +273,7 @@ export class BrewCardPreviewComponent {
         : field === 'ey'
           ? amountText(extra, '%', words.language)
           : String(extra);
-    return text ? { shown: text, spoken: text } : undefined;
+    return asShown(text);
   }
 
   private example(field: BrewCardField): string {

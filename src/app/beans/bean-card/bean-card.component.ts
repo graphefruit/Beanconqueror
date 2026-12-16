@@ -51,6 +51,7 @@ import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   amountText,
+  asShown,
   costText,
   dayText,
   ratingText,
@@ -319,27 +320,30 @@ export class BeanCardComponent {
       : { ...display, stars: false, text: '', label: '' };
   });
 
-  /** "★ 4", said "4 von 5". */
-  private readonly ratingWords = computed(() => {
-    const settings = this.settings();
-    return ratingText(
+  private readonly ratingMax = computed(() => this.settings().bean_rating);
+  private readonly ratingSteps = computed(
+    () => this.settings().bean_rating_steps,
+  );
+
+  /** "★ 4", said "4 von 5": the digits of `ratingShown`. */
+  private readonly ratingWords = computed(() =>
+    ratingText(
       this.bean().rating,
-      settings.bean_rating,
-      settings.bean_rating_steps,
+      this.ratingMax(),
+      this.ratingSteps(),
       this.language(),
       this.t,
-    );
-  });
+    ),
+  );
 
-  private readonly ratingShown = computed(() => {
-    const settings = this.settings();
-    return ratingDisplay(
+  private readonly ratingShown = computed(() =>
+    ratingDisplay(
       this.bean().rating,
-      settings.bean_rating,
-      settings.bean_rating_steps,
+      this.ratingMax(),
+      this.ratingSteps(),
       this.language(),
-    );
-  });
+    ),
+  );
 
   /** "12 days": the age of the bean. */
   private readonly ageWords = computed(() => {
@@ -469,7 +473,7 @@ export class BeanCardComponent {
     const idLabel = this.t('BEAN_DATA_FROZEN_ID');
     return portionLines(this.portions()).map(({ portion, number, grams }) => {
       const name = this.t('BEAN_CARD_PORTION', { number });
-      const weight = amountText(grams, 'g', this.language());
+      const weight = amountText(grams, 'g', this.language(), 1);
       const id = portion.frozenId;
       return {
         uuid: portion.config.uuid,
@@ -492,7 +496,7 @@ export class BeanCardComponent {
       this.remainingSaid(),
       !rating || rating.empty || rating.text === ''
         ? undefined
-        : `${this.labels().rating} ${this.ratingWords().spoken}`,
+        : `${this.labels().rating} ${this.ratingWords()?.spoken}`,
       this.bean().favourite
         ? this.t('POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE')
         : undefined,
@@ -504,18 +508,14 @@ export class BeanCardComponent {
   });
 
   /** A value of the card as shown and as said; undefined without one. */
-  private words(
-    key: BeanCardKey,
-  ): { shown: string; spoken: string } | undefined {
-    const same = (text: string) =>
-      text ? { shown: text, spoken: text } : undefined;
+  private words(key: BeanCardKey): ValueText | undefined {
     switch (key) {
       case 'rating':
         return this.ratingShown().empty ? undefined : this.ratingWords();
       case 'roastingDate':
-        return same(this.ageWords());
+        return asShown(this.ageWords());
       case 'weight':
-        return same(this.remainingWords());
+        return asShown(this.remainingWords());
       default: {
         const value = beanCardValue(this.bean(), key);
         return value ? this.value(value) : undefined;
@@ -527,7 +527,7 @@ export class BeanCardComponent {
     return 'key' in part ? this.t(part.key) : part.text;
   }
 
-  private value(value: CardValue): ValueText {
+  private value(value: CardValue): ValueText | undefined {
     if ('date' in value) {
       return this.day(moment(value.date).unix());
     }
@@ -535,12 +535,12 @@ export class BeanCardComponent {
       'cost' in value
         ? costText(value.cost, this.language(), this.settings().currency)
         : this.part(value);
-    return { shown: text, spoken: text };
+    return asShown(text);
   }
 
   private day(at: number): ValueText {
     this.language();
-    return dayText(at, moment(), this.t);
+    return dayText(at, this.dateFormats(), moment());
   }
 
   private lastUsed(

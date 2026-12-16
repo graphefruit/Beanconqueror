@@ -11,32 +11,3 @@ export function localDateTime(at: string | number | Date): string {
     `${two(date.getHours())}:${two(date.getMinutes())}`
   );
 }
-
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-/**
- * A day of this year with its weekday and the time, as the brew details show it in English
- * ("Sun, Mar 1 09:00"), in the test's time zone.
- */
-export function localDayWithWeekday(at: string | number | Date): string {
-  const date = new Date(at);
-  const two = (value: number) => String(value).padStart(2, '0');
-  return (
-    `${WEEKDAYS[date.getDay()]}, ${MONTHS[date.getMonth()]} ${date.getDate()} ` +
-    `${two(date.getHours())}:${two(date.getMinutes())}`
-  );
-}

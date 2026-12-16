@@ -68,7 +68,7 @@
     }
     <!-- The creation date has no sort order of its own and always comes last. -->
     <ion-item lines="none">
-      <ion-label><div class="field-label">{{"BREW_CREATION_DATE" | translate}}</div><div class="field-value">{{ texts().created }}</div></ion-label>
+      <ion-label><div class="field-label">{{"BREW_CREATION_DATE" | translate}}</div><div class="field-value">{{ data().config.unix_timestamp | formatDate:[dateFormat()] }}&nbsp;{{ data().config.unix_timestamp | formatDate:["HH:mm"] }}</div></ion-label>
     </ion-item>
     <div class="last-item"></div>
   </ion-card>
@@ -390,7 +390,7 @@
       <ion-item lines="full">
         <ion-label>
           <div class="field-label">{{'BREW_DATA_CALCULATED_COFFEE_BREW_TIME' | translate}}:</div>
-          <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_COFFEE_BREW_TIME}}</div>
+          <div class="field-value">{{texts().coffee_brew_time}}</div>
         </ion-label>
       </ion-item>
     }

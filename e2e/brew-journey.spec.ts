@@ -14,7 +14,7 @@ import {
 } from './support/brew-form';
 import { brewCards } from './support/brew-list';
 import { startWithFirstBrew } from './support/first-brew';
-import { localDayWithWeekday } from './support/local-time';
+import { localDateTime } from './support/local-time';
 import { toast } from './support/toast';
 
 /**
@@ -110,7 +110,7 @@ test('a new brew shows its entered values in the list and in the details', async
   await expect(details).toContainText(
     /Ethiopia Yirgacheffe Natural[^]*1\s:\s16\.1[^]*15\.5\sg[^]*14 clicks[^]*94\s°C[^]*–[^]*250\sg[^]*–[^]*★ 3[^]*Juicy, bright/,
   );
-  await expect(details).toContainText(localDayWithWeekday(BREW_TEST_START));
+  await expect(details).toContainText(localDateTime(BREW_TEST_START));
 });
 
 test('editing a brew opens it with its values and saves the change', async ({

@@ -1,47 +1,63 @@
+import { computed, Signal } from '@angular/core';
+
 import { Brew } from '../../../classes/brew/brew';
-import { brewQuantityTypeName } from '../../../enums/brews/brewQuantityTypes';
+import { brewQuantityUnit } from '../../../enums/brews/brewQuantityTypes';
+import { AppText } from '../../../interfaces/i18n/appText';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { BrewCardField } from '../../../stores/brews/brew-card-rules';
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
 import {
   amountText,
+  asShown,
   durationText,
   grindText,
   millSpeedText,
   ratingText,
   ratioText,
   temperatureText,
-  Translate,
   ValueText,
 } from '../../../stores/core/value-text';
 import { shownBurrName } from '../../../stores/mills/burr-rules';
+import { msDigitsOf } from '../../../stores/settings/settings-view-rules';
 
-type TimeSettings = Pick<
+type WordSettings = Pick<
   ISettings,
-  'brew_milliseconds' | 'brew_milliseconds_leading_digits'
+  | 'brew_rating'
+  | 'brew_rating_steps'
+  | 'brew_milliseconds'
+  | 'brew_milliseconds_leading_digits'
 >;
 
 /** How the card writes its values: the app language and the settings. */
 export interface BrewCardWords {
   readonly language: string;
-  readonly t: Translate;
+  readonly t: AppText;
   readonly ratingMax: number;
   readonly ratingSteps: number;
   /** Digits of the milliseconds after the seconds, 0 for none. */
   readonly msDigits: number;
 }
 
-/** The digits of the milliseconds the settings show, 0 when they are off. */
-export function msDigitsOf(settings: TimeSettings): number {
-  if (!settings.brew_milliseconds) {
-    return 0;
-  }
-  const digits = settings.brew_milliseconds_leading_digits;
-  return digits === 2 || digits === 3 ? digits : 1;
-}
-
-function same(text: string): ValueText | undefined {
-  return text ? { shown: text, spoken: text } : undefined;
+/**
+ * How brew values are written, following the app language and only the
+ * settings they use, so another change of the settings writes nothing anew.
+ * Call in an injection context of the screen.
+ */
+export function brewCardWords(
+  settings: Signal<WordSettings>,
+  language: Signal<string>,
+  t: AppText,
+): Signal<BrewCardWords> {
+  const ratingMax = computed(() => settings().brew_rating);
+  const ratingSteps = computed(() => settings().brew_rating_steps);
+  const msDigits = computed(() => msDigitsOf(settings()));
+  return computed(() => ({
+    language: language(),
+    t,
+    ratingMax: ratingMax(),
+    ratingSteps: ratingSteps(),
+    msDigits: msDigits(),
+  }));
 }
 
 function measure(
@@ -49,7 +65,7 @@ function measure(
   unit: string,
   words: BrewCardWords,
 ): ValueText | undefined {
-  return same(amountText(value, unit, words.language));
+  return asShown(amountText(value, unit, words.language));
 }
 
 function duration(
@@ -70,11 +86,7 @@ function quantity(
   [value, type]: readonly [number, string],
   words: BrewCardWords,
 ): ValueText | undefined {
-  return measure(
-    value,
-    brewQuantityTypeName(type) === 'ml' ? 'ml' : 'g',
-    words,
-  );
+  return measure(value, brewQuantityUnit(type), words);
 }
 
 /** The grind size in the scale of the grinder, the burrs and the speed. */
@@ -84,7 +96,7 @@ function grind(brew: Brew, words: BrewCardWords): ValueText | undefined {
   const burr = size ? shownBurrName(mill, brew) : '';
   const parts = [
     size,
-    same(burr),
+    asShown(burr),
     millSpeedText(brew.mill_speed, words.language, words.t),
   ].filter((part) => part !== undefined);
   return parts.length > 0
@@ -115,7 +127,7 @@ function quantities(
 }
 
 function named(name: string | undefined): ValueText | undefined {
-  return same((name ?? '').trim());
+  return asShown((name ?? '').trim());
 }
 
 const TEXTS: Readonly<Record<BrewCardField, Text>> = {
@@ -149,7 +161,7 @@ const TEXTS: Readonly<Record<BrewCardField, Text>> = {
   },
   bean_age_by_brew_date: (brew) =>
     brew.bean && brew.getBean()?.roastingDate
-      ? same(String(brew.getCalculatedBeanAge()))
+      ? asShown(String(brew.getCalculatedBeanAge()))
       : undefined,
   brew_time: (brew, words) =>
     duration(brew.brew_time, brew.brew_time_milliseconds, words),
@@ -175,13 +187,13 @@ const TEXTS: Readonly<Record<BrewCardField, Text>> = {
     ),
   grind_size: (brew, words) => grind(brew, words),
   brew_temperature: (brew, words) =>
-    same(temperatureText(brew.brew_temperature, words.language)),
+    asShown(temperatureText(brew.brew_temperature, words.language)),
   tds: (brew, words) => measure(brew.tds, '%', words),
   mill: (brew) => (brew.mill ? named(brew.getMill()?.name) : undefined),
   water: (brew) => (brew.water ? named(brew.getWater()?.name) : undefined),
   vessel: (brew) => (brew.vessel ? named(brew.getVessel()?.name) : undefined),
   method_of_preparation_tool: (brew) =>
-    same(
+    asShown(
       brew.method_of_preparation_tools
         .map((uuid) => brew.getPreparationToolName(uuid))
         .filter((tool) => !!tool)

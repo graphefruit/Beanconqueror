@@ -5,12 +5,7 @@ import {
   BrewCardField,
 } from '../../../../stores/brews/brew-card-rules';
 import { fileTranslator } from '../../../../test-utils/translator';
-import {
-  brewCardText,
-  BrewCardWords,
-  exampleField,
-  msDigitsOf,
-} from '../brew-card-texts';
+import { brewCardText, BrewCardWords, exampleField } from '../brew-card-texts';
 
 /** The space between a number and its unit. */
 const _ = ' ';
@@ -131,18 +126,6 @@ describe('brewCardText', () => {
   });
 
   it('adds the milliseconds the settings show', () => {
-    expect(
-      msDigitsOf({
-        brew_milliseconds: true,
-        brew_milliseconds_leading_digits: 2,
-      }),
-    ).toBe(2);
-    expect(
-      msDigitsOf({
-        brew_milliseconds: false,
-        brew_milliseconds_leading_digits: 3,
-      }),
-    ).toBe(0);
     const withMs: BrewCardWords = { ...words, ratingMax: 10, msDigits: 1 };
     const brew = { ...fullBrew(), brew_time_milliseconds: 340 } as Brew;
     expect(brewCardText(brew, 'brew_time', false, withMs)?.shown).toBe(

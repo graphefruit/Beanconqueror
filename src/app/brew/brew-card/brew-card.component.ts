@@ -38,7 +38,7 @@ import { spokenName } from '../../../stores/preparations/preparation-card-rules'
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewMenu } from '../brew-menu';
-import { brewCardText, msDigitsOf } from './brew-card-texts';
+import { brewCardText, brewCardWords } from './brew-card-texts';
 
 /** A value of the card in words, as shown and as said. */
 interface CardValue {
@@ -217,10 +217,6 @@ export class BrewCardComponent {
     this.language();
     return this.menu.whenOf(this.brew());
   });
-  private readonly whenSaid = computed(() => {
-    this.language();
-    return this.menu.whenSaid(this.brew());
-  });
   /** "Kiambu AA, Today · 08:14": names the heart, the bar and "…". */
   protected readonly actionsName = computed(
     () => `${this.name()}, ${this.when()}`,
@@ -261,11 +257,6 @@ export class BrewCardComponent {
     () => this.settings().visible_list_view_parameters,
   );
   private readonly templateViews = computed(() => this.settings().card_view);
-  private readonly ratingScale = computed(() => this.settings().brew_rating);
-  private readonly ratingSteps = computed(
-    () => this.settings().brew_rating_steps,
-  );
-  private readonly msDigits = computed(() => msDigitsOf(this.settings()));
 
   /** The fields of the form and the views of the card: of the method, or of the template. */
   private readonly sets = computed(() => {
@@ -305,7 +296,7 @@ export class BrewCardComponent {
   protected readonly said = computed(() => {
     const brew = this.brew();
     const parts = [
-      this.whenSaid(),
+      this.when(),
       this.preparation().name,
       this.best() ? this.t('POPOVER_BEST_BREW') : undefined,
       ...[...this.short(), ...(this.expanded() ? this.extra() : [])].map(
@@ -335,13 +326,7 @@ export class BrewCardComponent {
   }
 
   /** How the card writes its values, in the app language. */
-  private readonly words = computed(() => ({
-    language: this.language(),
-    t: this.t,
-    ratingMax: this.ratingScale(),
-    ratingSteps: this.ratingSteps(),
-    msDigits: this.msDigits(),
-  }));
+  private readonly words = brewCardWords(this.settings, this.language, this.t);
 
   /** A value in words; undefined where the brew has none. */
   private textOf(brew: Brew, field: BrewCardField): ValueText | undefined {

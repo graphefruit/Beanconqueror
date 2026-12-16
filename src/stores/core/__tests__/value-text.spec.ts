@@ -8,14 +8,16 @@ import { IGrindScale } from '../../../interfaces/mill/iMill';
 import { fileTranslator } from '../../../test-utils/translator';
 import {
   amountText,
+  coffeeBrewTimeShown,
   costText,
   dayText,
+  durationShown,
   durationText,
   grindText,
   millSpeedText,
   NO_VALUE,
-  noValue,
   ratingText,
+  ratioShown,
   ratioText,
   restText,
   temperatureText,
@@ -45,6 +47,16 @@ describe('value texts', () => {
       expect(ratioText(1, 1500, 'de', t)?.shown).toBe(`1${_}:${_}1500,0`);
     });
 
+    it('rounds first, then chooses the decimals', () => {
+      expect(ratioText(18, 179.93, 'de', t)?.shown).toBe(`1${_}:${_}10,0`);
+      expect(ratioText(18, 179.8, 'de', t)?.shown).toBe(`1${_}:${_}9,99`);
+    });
+
+    it('shows the ratio alone where nothing is said', () => {
+      expect(ratioShown(18, 37.2, 'en')).toBe(`1${_}:${_}2.07`);
+      expect(ratioShown(0, 37.2, 'en')).toBeUndefined();
+    });
+
     it('needs a dose and a quantity', () => {
       expect(ratioText(0, 250, 'de', t)).toBeUndefined();
       expect(ratioText(15, 0, 'de', t)).toBeUndefined();
@@ -61,6 +73,10 @@ describe('value texts', () => {
     it('groups thousands', () => {
       expect(amountText(1000, 'g', 'de')).toBe(`1.000${_}g`);
       expect(amountText(1000, 'g', 'en')).toBe(`1,000${_}g`);
+    });
+
+    it('keeps one decimal where asked', () => {
+      expect(amountText(12.35, 'g', 'de', 1)).toBe(`12,4${_}g`);
     });
 
     it('is empty for nothing recorded', () => {
@@ -102,6 +118,25 @@ describe('value texts', () => {
         shown: '0:01.000',
         spoken: '1 second',
       });
+    });
+
+    it('shows the time alone where nothing is said', () => {
+      expect(durationShown(224, 0, 0, 'de')).toBe('3:44');
+      expect(durationShown(27, 340, 1, 'de')).toBe('0:27,3');
+      expect(durationShown(0, 0, 0, 'de')).toBeUndefined();
+    });
+
+    it('shows the brew time after the first drip, with a minus before it', () => {
+      const times = (brew: number, drip: number, dripMs = 0) => ({
+        brew_time: brew,
+        brew_time_milliseconds: 0,
+        coffee_first_drip_time: drip,
+        coffee_first_drip_time_milliseconds: dripMs,
+      });
+      expect(coffeeBrewTimeShown(times(30, 8), 0, 'de')).toBe('0:22');
+      expect(coffeeBrewTimeShown(times(30, 0, 400), 1, 'de')).toBe('0:29,6');
+      expect(coffeeBrewTimeShown(times(30, 40), 0, 'de')).toBe('-0:10');
+      expect(coffeeBrewTimeShown(times(0, 0), 0, 'de')).toBeUndefined();
     });
 
     it('is undefined for no time', () => {
@@ -179,6 +214,13 @@ describe('value texts', () => {
       expect(ratingText(4.5, 5, 0.5, 'de', t)?.shown).toBe('★ 4,5');
     });
 
+    it('shows and says a rating with the same digits', () => {
+      expect(ratingText(4.25, 5, 0.5, 'de', t)).toEqual({
+        shown: '★ 4,25',
+        spoken: '4,25 von 5',
+      });
+    });
+
     it('keeps a rating off the steps of the scale as stored', () => {
       expect(ratingText(4.5, 5, 1, 'de', t).shown).toBe('★ 4,5');
       expect(ratingText(7.25, 10, 1, 'en', tEn).shown).toBe('7.25/10');
@@ -214,6 +256,10 @@ describe('value texts', () => {
     let locale: string;
     const now = moment('2026-12-16T10:00:00');
     const unix = (day: string) => moment(day).unix();
+    const formats = {
+      date: t('PREPARATION_LIST_DATE'),
+      withYear: t('PREPARATION_LIST_DATE_YEAR'),
+    };
 
     beforeAll(() => {
       locale = moment.locale();
@@ -222,22 +268,12 @@ describe('value texts', () => {
     afterAll(() => moment.locale(locale));
 
     it('writes the day and the short month, the year only outside this year', () => {
-      expect(dayText(unix('2026-12-14T08:00'), now, t)).toEqual({
+      expect(dayText(unix('2026-12-14T08:00'), formats, now)).toEqual({
         shown: `14.${_}Dez.`,
         spoken: `14.${_}Dezember`,
       });
-      expect(dayText(unix('2025-11-18T08:00'), now, t).shown).toBe(
+      expect(dayText(unix('2025-11-18T08:00'), formats, now).shown).toBe(
         `18.${_}Nov. 2025`,
-      );
-    });
-
-    it('adds the weekday where asked', () => {
-      expect(dayText(unix('2026-12-14T08:00'), now, t, true)).toEqual({
-        shown: `Mo., 14.${_}Dez.`,
-        spoken: `Montag, 14.${_}Dezember`,
-      });
-      expect(dayText(unix('2025-11-18T08:00'), now, t, true).shown).toBe(
-        `Di., 18.${_}Nov. 2025`,
       );
     });
   });
@@ -260,18 +296,18 @@ describe('value texts', () => {
     it('writes the rest of the bag of its weight, with at most one decimal', () => {
       expect(restText(927.43, 1000, 'de', t)).toEqual({
         shown: `927,4${_}g von 1.000${_}g`,
-        spoken: 'Rest 927,4 von 1.000 Gramm',
+        spoken: '927,4 von 1.000 Gramm',
       });
       expect(restText(213, 250, 'en', tEn)).toEqual({
         shown: `213${_}g of 250${_}g`,
-        spoken: 'Remaining 213 of 250 grams',
+        spoken: '213 of 250 grams',
       });
     });
 
     it('names an empty bag empty', () => {
       expect(restText(0, 250, 'de', t)).toEqual({
-        shown: 'Restmenge: leer',
-        spoken: 'Restmenge: leer',
+        shown: 'leer',
+        spoken: 'leer',
       });
     });
 
@@ -280,8 +316,7 @@ describe('value texts', () => {
     });
   });
 
-  it('shows a dash for a value not recorded, said "nicht erfasst"', () => {
+  it('shows a dash for a value not recorded', () => {
     expect(NO_VALUE).toBe('–');
-    expect(noValue(t)).toEqual({ shown: '–', spoken: 'nicht erfasst' });
   });
 });

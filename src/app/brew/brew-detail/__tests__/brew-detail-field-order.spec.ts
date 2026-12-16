@@ -568,7 +568,7 @@ describe('BrewDetailComponent field order', () => {
     expect(shown.nativeElement.textContent).not.toContain('(gr)');
   });
 
-  it('writes the values as the brew card does, the day with its weekday', async () => {
+  it('writes the values as the brew card does, the day in the format of the settings', async () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', de);
     translate.use('de');
@@ -603,7 +603,7 @@ describe('BrewDetailComponent field order', () => {
         `93${_}°C`,
         `1.200${_}U/min`,
         'Nicht bewertet',
-        `Mo., 17.${_}Nov. 2025${_}08:14`,
+        `17.11.2025${_}08:14`,
       ]),
     );
   });

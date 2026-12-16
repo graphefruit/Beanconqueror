@@ -209,7 +209,7 @@ test.describe(() => {
     const brewTime = seconds(total) - seconds(drip);
     await expect(page.getByText(/Coffee Brew Time:/)).toHaveText(
       new RegExp(
-        `Coffee Brew Time:\\s*00:00:${String(brewTime).padStart(2, '0')}$`,
+        `Coffee Brew Time:\\s*0:${String(brewTime).padStart(2, '0')}$`,
       ),
     );
 

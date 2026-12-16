@@ -19,11 +19,8 @@ import {
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import {
-  appLanguage,
-  AppText,
-  appText,
-} from '../../../services/i18n/app-language';
+import { AppText } from '../../../interfaces/i18n/appText';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import {
   BrewOrderField,
   isBrewOrderField,

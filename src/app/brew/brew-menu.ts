@@ -63,28 +63,19 @@ export class BrewMenu {
     );
   }
 
-  /** "Today · 08:14", "4. Dez. · 17:05". */
+  /** "Today · 08:14", "04.12.2026 · 17:05". */
   public whenOf(brew: Brew): string {
     return this.whenParts(brew).join(' · ');
   }
 
-  /** "Today · 08:14", "4. Dezember · 17:05": as a screen reader says it. */
-  public whenSaid(brew: Brew): string {
-    const { said, time } = this.when(brew);
-    return `${said} · ${time}`;
-  }
-
   /** Date and time of `brew`, apart: ["Today", "08:14"]. */
   public whenParts(brew: Brew): readonly string[] {
-    const { date, time } = this.when(brew);
-    return [date, time];
-  }
-
-  private when(brew: Brew) {
-    return brewWhen(
+    const { date, time } = brewWhen(
       brew.config.unix_timestamp,
-      (key, params) => this.translate.instant(key, params) as string,
+      this.settings().date_format,
+      (key) => this.translate.instant(key) as string,
     );
+    return [date, time];
   }
 
   /** Shows the sheet of `brew`; the role of the entry picked. */
@@ -108,7 +99,7 @@ export class BrewMenu {
       id: 'brew-actions',
       title: this.nameOf(brew),
       subtitle: this.whenParts(brew),
-      subtitleSaid: this.whenSaid(brew),
+      subtitleSaid: this.whenOf(brew),
       groups: signal(groups),
       tablet: this.tabletLayout.tablet(),
     })) as BREW_ACTION | undefined;

@@ -150,7 +150,7 @@ test('an espresso method replaces the amount of water by first drip and coffee b
   await fillBrewField(page, 'Dose (g)', '18');
   await fillBrewField(page, BEVERAGE, '36');
   await expect(brewField(page, BEVERAGE)).toHaveAccessibleName(
-    'Beverage quantity (1 / 2.00 , 500 g/l)',
+    /^Beverage quantity \(1\s:\s2\.00 , 500 g\/l\)$/,
   );
 
   // Switching the method in the open form switches the field set.

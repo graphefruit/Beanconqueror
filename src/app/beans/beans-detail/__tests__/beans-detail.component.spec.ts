@@ -6,7 +6,6 @@ import { defineCustomElement as defineSegmentButton } from '@ionic/core/componen
 import { defineCustomElement as defineSegment } from '@ionic/core/components/ion-segment.js';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
-import moment from 'moment';
 import { NgxStarsComponent } from 'ngx-stars';
 
 import en from '../../../../assets/i18n/en.json';
@@ -44,7 +43,6 @@ function readable(element: Element): string {
 
 describe('BeansDetailComponent', () => {
   let settings: Settings;
-  let locale: string;
   const storedSettings = signal(new Settings());
   const stored = signal(new Map<string, DeepReadonly<IBean>>());
   const usage = signal(new Map<string, BeanUsage>());
@@ -105,13 +103,7 @@ describe('BeansDetailComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
     translate.use('en');
-    // Days are written against today, the year only outside this year.
-    spyOn(Date, 'now').and.returnValue(NOW);
-    locale = moment.locale();
-    moment.locale('en');
   });
-
-  afterEach(() => moment.locale(locale));
 
   /** Opens the details of `bean` on the tab `segment`. */
   async function open(
@@ -160,14 +152,14 @@ describe('BeansDetailComponent', () => {
         [...item.querySelectorAll('ion-label > *')].map(readable),
       ),
     ).toEqual([
-      ['Frozen date:', 'Nov 21, 2025'],
-      ['Unfrozen date:', 'Feb 24'],
+      ['Frozen date:', '21.11.2025'],
+      ['Unfrozen date:', '24.02.2026'],
       ['Freezing storage type:', 'Unknown'],
       ['Frozen notes:', ''],
     ]);
     // As laid out, so each field and value is read on its own.
     expect((panel as HTMLElement).innerText.replace(/\s+/g, ' ').trim()).toBe(
-      'Frozen date: Nov 21, 2025 Unfrozen date: Feb 24 Freezing storage type: Unknown Frozen notes:',
+      'Frozen date: 21.11.2025 Unfrozen date: 24.02.2026 Freezing storage type: Unknown Frozen notes:',
     );
     // The id of the frozen bag, which the card shows, is missing here.
     expect(element.textContent).not.toContain('TA1');
@@ -262,8 +254,11 @@ describe('BeansDetailComponent', () => {
       ['Variety information', false],
     ]);
     expect(panel.innerText.replace(/\s+/g, ' ').trim()).toBe(
-      'Name: Gamma Blend Roaster: Rösterei Süd Roast date: – Roast type: Filter Rating ★ 5 Blend: Blend More information Weight: 1,000 g 900 g of 1,000 g Cost: 30.00 € Flavour profile: Decaffeinated: Website: Archive?: Notes:',
+      'Name: Gamma Blend Roaster: Rösterei Süd Roast date: Roast type: Filter Rating ★ 5 Blend: Blend More information Weight: 1,000 g Remaining: 900 g of 1,000 g900 of 1,000 grams Cost: 30.00 € Flavour profile: Decaffeinated: Website: Archive?: Notes:',
     );
+    // The rest is shown with its unit and said in words.
+    const rest = panel.querySelector('.field-value [aria-hidden="true"]');
+    expect(rest.nextElementSibling.textContent).toBe('900 of 1,000 grams');
     const heading = panel.querySelector('[role="heading"]');
     expect([readable(heading), heading.getAttribute('aria-level')]).toEqual([
       'More information',
@@ -331,7 +326,7 @@ describe('BeansDetailComponent', () => {
     ).querySelector<HTMLElement>('[appTabPanel]');
 
     expect(panel.innerText.replace(/\s+/g, ' ').trim()).toBe(
-      'Frozen date: – Unfrozen date: – Freezing storage type: Unknown Frozen notes:',
+      'Frozen date: Unfrozen date: Freezing storage type: Unknown Frozen notes:',
     );
   });
 

@@ -4,12 +4,12 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { Settings } from '../../../classes/settings/settings';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { AppText } from '../../../interfaces/i18n/appText';
 import {
   brewShareCard,
   BrewShareSource,
   BrewShareTexts,
   describeBrewShareCard,
-  Translate,
 } from '../brew-share-card-rules';
 
 const TEXTS: BrewShareTexts = {
@@ -371,10 +371,11 @@ describe('brew share card rules', () => {
       },
     };
     const translate =
-      (language: string): Translate =>
+      (language: string): AppText =>
       (key, params = {}) =>
         Object.entries(params).reduce(
-          (text, [name, value]) => text.replace(`{{${name}}}`, String(value)),
+          (text, [name, value]) =>
+            text.replace(`{{${name}}}`, String(value as string | number)),
           translations[language][key] ?? key,
         );
 

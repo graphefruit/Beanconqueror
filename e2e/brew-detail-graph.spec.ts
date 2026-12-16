@@ -97,7 +97,8 @@ test('the brew details still draw the graph after the brew is edited', async ({
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toHaveCount(0);
 
-  await expect(details.getByText('21', { exact: true })).toBeVisible();
+  // The dose as the details write it, with its unit.
+  await expect(details.getByText('21 g', { exact: true })).toBeVisible();
   const graph = graphOf(page);
   await graph.scrollIntoViewIfNeeded();
   await expect(graph.locator('.uplot canvas')).toBeVisible();

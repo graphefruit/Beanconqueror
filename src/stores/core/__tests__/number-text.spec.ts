@@ -1,4 +1,5 @@
 import {
+  decimalSign,
   languageTag,
   numberText,
   positiveDecimal,
@@ -112,5 +113,12 @@ describe('rangePin', () => {
     expect(rangePin(4)).toBe('4');
     expect(rangePin('abc')).toBe('0');
     expect(rangePin(undefined)).toBe('0');
+  });
+});
+
+describe('decimalSign', () => {
+  it('is the sign between whole and decimals in the app language', () => {
+    expect(decimalSign('de')).toBe(',');
+    expect(decimalSign('en')).toBe('.');
   });
 });

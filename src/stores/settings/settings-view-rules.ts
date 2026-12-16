@@ -1,5 +1,5 @@
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { numberText, stepDecimals } from '../core/number-text';
+import { numberText } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { SettingsPatch } from './settings-rules';
@@ -94,6 +94,8 @@ export function ratingsAbove(
 export interface RatingShown {
   /** "4.5", "8/10", "–" without a rating; numbers in the given language. */
   readonly text: string;
+  /** The rating alone, "4.5" or "8"; '' without a rating. */
+  readonly number: string;
   /** Shown as stars (a scale up to 5). */
   readonly stars: boolean;
   /** Rated above the maximum of the scale, e.g. after the scale was lowered. */
@@ -112,7 +114,8 @@ export function ratingAsStars(max: number, step: number): boolean {
 
 /**
  * A rating as all screens show it: on 5 whole or half stars as stars with the
- * number ("4.5"), otherwise as points ("8/10"). 0 means not rated.
+ * number ("4.5"), otherwise as points ("8/10"). The value as stored, with at
+ * most two decimals, also off the steps of the scale. 0 means not rated.
  */
 export function ratingDisplay(
   value: number,
@@ -121,23 +124,18 @@ export function ratingDisplay(
   language: string,
 ): RatingShown {
   if (!Number.isFinite(value) || value <= 0) {
-    return { text: '–', stars: false, over: false, empty: true };
+    return { text: '–', number: '', stars: false, over: false, empty: true };
   }
-  const number = numberText(value, language, {
-    max: Math.min(stepDecimals(steps), 2),
-  });
+  const number = numberText(value, language, { max: 2 });
   const stars = ratingAsStars(max, steps);
+  const shown = { number, stars, empty: false };
   if (value > max) {
-    return { text: number, stars, over: true, empty: false };
-  }
-  if (stars) {
-    return { text: number, stars: true, over: false, empty: false };
+    return { ...shown, text: number, over: true };
   }
   return {
-    text: `${number}/${numberText(max, language, { max: 0 })}`,
-    stars: false,
+    ...shown,
+    text: stars ? number : `${number}/${numberText(max, language, { max: 0 })}`,
     over: false,
-    empty: false,
   };
 }
 
@@ -392,4 +390,18 @@ export function withStartAxes<T extends DeepReadonly<LiveAxisSettings>>(
       [key]: { ...weight, upper: axes.weight },
     },
   };
+}
+
+/** The digits of the milliseconds after the seconds of a time, 0 when they are off. */
+export function msDigitsOf(
+  settings: Pick<
+    ISettings,
+    'brew_milliseconds' | 'brew_milliseconds_leading_digits'
+  >,
+): number {
+  if (!settings.brew_milliseconds) {
+    return 0;
+  }
+  const digits = Number(settings.brew_milliseconds_leading_digits);
+  return digits === 2 || digits === 3 ? digits : 1;
 }

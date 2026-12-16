@@ -107,7 +107,6 @@ describe('BrewCardComponent', () => {
           useValue: {
             nameOf: (brew: Brew) => brew.getBean().name,
             whenOf: () => 'Heute · 08:14',
-            whenSaid: () => 'Heute · 08:14',
           },
         },
       ],

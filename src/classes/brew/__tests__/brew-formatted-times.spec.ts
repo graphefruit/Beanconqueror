@@ -1,6 +1,5 @@
 import { Brew } from 'src/classes/brew/brew';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { Settings } from '../../settings/settings';
 import BaristamodeBrew from '../baristamodeBrew';
 
@@ -33,46 +32,42 @@ describe('Brew times as shown', () => {
     }
 
     it('shows minutes and seconds below an hour', () => {
-      expect(shown(0)).toBe('00:00');
-      expect(shown(65)).toBe('01:05');
+      expect(shown(0)).toBe('0:00');
+      expect(shown(65)).toBe('1:05');
       expect(shown(3599)).toBe('59:59');
     });
 
     it('shows the hours from one hour on', () => {
-      expect(shown(3600)).toBe('01:00:00');
-      expect(shown(3725)).toBe('01:02:05');
+      expect(shown(3600)).toBe('1:00:00');
+      expect(shown(3725)).toBe('1:02:05');
       expect(shown(18 * 3600 + 30)).toBe('18:00:30');
     });
 
     it('leaves the milliseconds out unless they are turned on', () => {
-      expect(shown(65, 450)).toBe('01:05');
+      expect(shown(65, 450)).toBe('1:05');
     });
 
     it('shows the milliseconds with the digits set', () => {
       showMilliseconds(3);
-      expect(shown(65, 450)).toBe('01:05.450');
+      expect(shown(65, 450)).toBe('1:05.450');
 
       showMilliseconds(2);
-      expect(shown(65, 450)).toBe('01:05.45');
+      expect(shown(65, 450)).toBe('1:05.45');
 
       showMilliseconds(1);
-      expect(shown(65, 450)).toBe('01:05.4');
+      expect(shown(65, 450)).toBe('1:05.4');
     });
 
     it('shows the milliseconds also with hours', () => {
       showMilliseconds(1);
 
-      expect(shown(3725, 120)).toBe('01:02:05.1');
+      expect(shown(3725, 120)).toBe('1:02:05.1');
     });
 
-    itKnownWrong(
-      'counts the hours on beyond a day, as a cold brew takes',
-      'starts again at 00 after 24 hours',
-      () => {
-        expect(shown(24 * 3600 + 5 * 60)).toBe('24:05:00');
-        expect(shown(26 * 3600)).toBe('26:00:00');
-      },
-    );
+    it('counts the hours on beyond a day, as a cold brew takes', () => {
+      expect(shown(24 * 3600 + 5 * 60)).toBe('24:05:00');
+      expect(shown(26 * 3600)).toBe('26:00:00');
+    });
   });
 
   describe('the other times of a brew', () => {
@@ -112,12 +107,12 @@ describe('Brew times as shown', () => {
             }),
           );
 
-        expect(brew(65, 450)).toBe('01:05');
-        expect(brew(3725, 0)).toBe('01:02:05');
+        expect(brew(65, 450)).toBe('1:05');
+        expect(brew(3725, 0)).toBe('1:02:05');
 
         showMilliseconds(2);
-        expect(brew(65, 450)).toBe('01:05.45');
-        expect(brew(3725, 450)).toBe('01:02:05.45');
+        expect(brew(65, 450)).toBe('1:05.45');
+        expect(brew(3725, 450)).toBe('1:02:05.45');
       });
     }
   });
@@ -169,7 +164,7 @@ describe('Brew times as shown', () => {
           coffee_first_drip_time: 8,
           coffee_first_drip_time_milliseconds: 200,
         }).getFormattedCoffeeBrewTime(),
-      ).toBe('00:00:22.3');
+      ).toBe('0:22.3');
     });
 
     it('takes a first drip of only milliseconds into account', () => {
@@ -182,7 +177,7 @@ describe('Brew times as shown', () => {
           coffee_first_drip_time: 0,
           coffee_first_drip_time_milliseconds: 400,
         }).getFormattedCoffeeBrewTime(),
-      ).toBe('00:00:29.600');
+      ).toBe('0:29.600');
     });
 
     it('shows a minus when the first drip came after the end of the brew time', () => {
@@ -191,7 +186,7 @@ describe('Brew times as shown', () => {
           brew_time: 30,
           coffee_first_drip_time: 40,
         }).getFormattedCoffeeBrewTime(),
-      ).toBe(' - 00:00:10');
+      ).toBe('-0:10');
     });
   });
 });

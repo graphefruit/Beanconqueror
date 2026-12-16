@@ -68,12 +68,13 @@ import { PhotoViewComponent } from '../../../components/photo-view/photo-view.co
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { ItemButtonDirective } from '../../../directive/item-button.directive';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
-import { brewQuantityTypeName } from '../../../enums/brews/brewQuantityTypes';
+import { brewQuantityUnit } from '../../../enums/brews/brewQuantityTypes';
 import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
+import { FormatDatePipe } from '../../../pipes/formatDate';
 import { MillFunction } from '../../../pipes/mill/millFunction';
 import { ToFixedPipe } from '../../../pipes/toFixed';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
@@ -101,20 +102,16 @@ import {
 import { averageFlow, peakFlow } from '../../../stores/brews/flow-stats-rules';
 import {
   amountText,
-  dayText,
+  coffeeBrewTimeShown,
   grindText,
   millSpeedText,
-  noValue,
+  NO_VALUE,
   ratingText,
 } from '../../../stores/core/value-text';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { VesselTextPipe } from '../../vessel/vessel-text.pipe';
-import {
-  brewCardText,
-  BrewCardWords,
-  msDigitsOf,
-} from '../brew-card/brew-card-texts';
+import { brewCardText, brewCardWords } from '../brew-card/brew-card-texts';
 import { BrewPopoverCutComponent } from '../brew-popover-cut/brew-popover-cut.component';
 import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
 
@@ -138,6 +135,7 @@ let noPreparation: Preparation | undefined;
     KeyValuePipe,
     TranslatePipe,
     ToFixedPipe,
+    FormatDatePipe,
     BrewFunction,
     MillFunction,
     HeaderComponent,
@@ -225,45 +223,46 @@ export class BrewDetailComponent {
   );
 
   private readonly shownSettings = inject(SettingsStore).settings;
+  protected readonly dateFormat = computed(
+    () => this.shownSettings().date_format,
+  );
   private readonly language = appLanguage();
   private readonly t = appText();
+  private readonly words = brewCardWords(
+    this.shownSettings,
+    this.language,
+    this.t,
+  );
   /** The values of the brew, written as its card writes them; a dash for none. */
   protected readonly texts = computed(() => {
     const brew = this.data();
-    const settings = this.shownSettings();
-    const language = this.language();
-    const words: BrewCardWords = {
-      language,
-      t: this.t,
-      ratingMax: settings.brew_rating,
-      ratingSteps: settings.brew_rating_steps,
-      msDigits: msDigitsOf(settings),
-    };
+    const words = this.words();
+    const { language, t } = words;
     const espresso =
       brew.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO;
-    const none = noValue(this.t).shown;
     const card = (field: BrewCardField) =>
-      brewCardText(brew, field, espresso, words)?.shown ?? none;
+      brewCardText(brew, field, espresso, words)?.shown ?? NO_VALUE;
     const amount = (value: number, type: string) =>
-      amountText(value, brewQuantityTypeName(type), language) || none;
-    const made = brew.config.unix_timestamp;
+      amountText(value, brewQuantityUnit(type), language) || NO_VALUE;
     return {
       grind_size:
         grindText(
           brew.grind_size,
           brew.mill ? this.mill() : undefined,
           language,
-          this.t,
+          t,
         )?.shown ?? '',
       grind_weight: card('grind_weight'),
       bean_weight_in: card('bean_weight_in'),
       brew_temperature: card('brew_temperature'),
       ratio: card('ratio'),
       mill_speed:
-        millSpeedText(brew.mill_speed, language, this.t)?.shown ?? none,
+        millSpeedText(brew.mill_speed, language, t)?.shown ?? NO_VALUE,
       mill_timer: card('mill_timer'),
       brew_temperature_time: card('brew_temperature_time'),
       brew_time: card('brew_time'),
+      coffee_brew_time:
+        coffeeBrewTimeShown(brew, words.msDigits, language) ?? NO_VALUE,
       coffee_blooming_time: card('coffee_blooming_time'),
       coffee_first_drip_time: card('coffee_first_drip_time'),
       brew_quantity: amount(brew.brew_quantity, brew.brew_quantity_type),
@@ -271,14 +270,9 @@ export class BrewDetailComponent {
         brew.brew_beverage_quantity,
         brew.brew_beverage_quantity_type,
       ),
-      rating: ratingText(
-        brew.rating,
-        settings.brew_rating,
-        settings.brew_rating_steps,
-        language,
-        this.t,
-      ).shown,
-      created: `${dayText(made, moment(), this.t, true).shown}\u00a0${moment.unix(made).format('HH:mm')}`,
+      rating:
+        ratingText(brew.rating, words.ratingMax, words.ratingSteps, language, t)
+          ?.shown ?? '',
     };
   });
   private readonly preparations = inject(PreparationStore).entries;

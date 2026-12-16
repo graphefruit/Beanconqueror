@@ -32,7 +32,6 @@ import { addIcons } from 'ionicons';
 import { create, globeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import moment from 'moment';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { RoastingMachine } from '../../../classes/roasting-machine/roasting-machine';
@@ -48,6 +47,7 @@ import { StarsNameDirective } from '../../../directive/stars-name.directive';
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { BeanFieldVisiblePipe } from '../../../pipes/bean/beanFieldVisible';
+import { FormatDatePipe } from '../../../pipes/formatDate';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
@@ -70,8 +70,7 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   amountText,
   costText,
-  dayText,
-  noValue,
+  NO_VALUE,
   ratingText,
   restText,
 } from '../../../stores/core/value-text';
@@ -91,6 +90,7 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
     PhotoViewComponent,
     BeanDetailSortInformationComponent,
     TranslatePipe,
+    FormatDatePipe,
     BeanFieldVisiblePipe,
     HeaderComponent,
     HeaderDismissButtonComponent,
@@ -144,39 +144,37 @@ export class BeansDetailComponent {
   private readonly usageStore = inject(BeanUsageStore);
   private readonly t = appText();
   private readonly language = appLanguage();
+  // Each a part of the settings, so a change elsewhere writes nothing anew.
+  private readonly currency = computed(
+    () => this.settingsStore.settings().currency,
+  );
+  private readonly ratingMax = computed(
+    () => this.settingsStore.settings().bean_rating,
+  );
+  private readonly ratingSteps = computed(
+    () => this.settingsStore.settings().bean_rating_steps,
+  );
   /** The values of the bean, written as its card writes them. */
   protected readonly texts = computed(() => {
     const bean = this.shown();
-    const settings = this.settingsStore.settings();
     const language = this.language();
-    const none = noValue(this.t).shown;
-    const day = (date: string | undefined) =>
-      date ? dayText(moment(date).unix(), moment(), this.t).shown : none;
     const left = beanRemaining(
       bean,
       this.usageStore.usage().get(bean.config.uuid) ?? NO_USAGE,
     );
+    const cost = Number(bean.cost);
     return {
-      weight: amountText(Number(bean.weight), 'g', language) || none,
-      remaining:
-        restText(left.grams, bean.weight, language, this.t)?.shown ?? '',
-      cost:
-        Number(bean.cost) > 0
-          ? costText(Number(bean.cost), language, settings.currency)
-          : none,
-      rating: ratingText(
-        bean.rating,
-        settings.bean_rating,
-        settings.bean_rating_steps,
-        language,
-        this.t,
-      ).shown,
-      buyDate: day(bean.buyDate),
-      bestDate: day(bean.bestDate),
-      openDate: day(bean.openDate),
-      roastingDate: day(bean.roastingDate),
-      frozenDate: day(bean.frozenDate),
-      unfrozenDate: day(bean.unfrozenDate),
+      weight: amountText(Number(bean.weight), 'g', language) || NO_VALUE,
+      rest: restText(left.grams, bean.weight, language, this.t),
+      cost: cost > 0 ? costText(cost, language, this.currency()) : NO_VALUE,
+      rating:
+        ratingText(
+          bean.rating,
+          this.ratingMax(),
+          this.ratingSteps(),
+          language,
+          this.t,
+        )?.shown ?? '',
     };
   });
   protected readonly roastTab = computed(

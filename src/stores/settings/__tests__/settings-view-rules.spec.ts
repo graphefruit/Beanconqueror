@@ -2,6 +2,7 @@ import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { withPatch } from '../settings-rules';
 import {
+  msDigitsOf,
   OFF_STEPPERS,
   offStepperPatch,
   offStepperState,
@@ -96,6 +97,7 @@ describe('settings view rules', () => {
       expect(ratingAsStars(3, 1)).toBeFalse();
       expect(ratingDisplay(2, 3, 1, 'en')).toEqual({
         text: '2/3',
+        number: '2',
         stars: false,
         over: false,
         empty: false,
@@ -105,6 +107,7 @@ describe('settings view rules', () => {
     it('shows a scale of 5 stars as stars with the number, above as points', () => {
       expect(ratingDisplay(4.5, 5, 0.5, 'de')).toEqual({
         text: '4,5',
+        number: '4,5',
         stars: true,
         over: false,
         empty: false,
@@ -116,6 +119,7 @@ describe('settings view rules', () => {
     it('shows no rating as a dash and a rating above the scale as such', () => {
       expect(ratingDisplay(0, 5, 1, 'en')).toEqual({
         text: '–',
+        number: '',
         stars: false,
         over: false,
         empty: true,
@@ -123,10 +127,35 @@ describe('settings view rules', () => {
       expect(ratingDisplay(Number.NaN, 5, 1, 'en').empty).toBeTrue();
       expect(ratingDisplay(8, 5, 1, 'en')).toEqual({
         text: '8',
+        number: '8',
         stars: true,
         over: true,
         empty: false,
       });
+    });
+
+    it('shows the stored rating with at most two decimals, also off the steps', () => {
+      expect(ratingDisplay(4.25, 5, 0.5, 'de').text).toBe('4,25');
+      expect(ratingDisplay(4.5, 5, 1, 'de').text).toBe('4,5');
+      expect(ratingDisplay(7.125, 10, 1, 'en')).toEqual({
+        text: '7.13/10',
+        number: '7.13',
+        stars: false,
+        over: false,
+        empty: false,
+      });
+    });
+
+    it('takes the digits of the milliseconds from the settings', () => {
+      const ms = (on: boolean, digits: number) =>
+        msDigitsOf({
+          brew_milliseconds: on,
+          brew_milliseconds_leading_digits: digits,
+        });
+      expect(ms(false, 3)).toBe(0);
+      expect(ms(true, 2)).toBe(2);
+      expect(ms(true, 3)).toBe(3);
+      expect(ms(true, 0)).toBe(1);
     });
 
     it('formats with a plain number when the language is unknown', () => {
