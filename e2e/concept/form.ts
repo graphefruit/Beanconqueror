@@ -3,9 +3,7 @@ import { writeFileSync } from 'node:fs';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 
 import { expect } from '../fixtures';
-import { BEANS } from '../support/bean-data';
 import { waitForAnimations } from '../support/layout';
-import type { RoastingDataSet } from '../support/roasting';
 import { compare } from './compare';
 import { conceptFile, measure, openFrame, type Targets } from './measure';
 
@@ -25,29 +23,30 @@ export interface FormCheck {
   app: Locator;
   appTargets: Targets;
   frameTargets: Targets;
+  /** What is done in the frame before it is measured, e.g. a tap that opens a part. */
+  onFrame?: (frame: Locator) => Promise<void>;
+  /** A sheet or a message over the page: pictures of the whole screen of both sides. */
+  overlay?: boolean;
+  /**
+   * The most differences in height, padding, type, colour and presence the state may have
+   * (positions and widths follow from them); more fails the check.
+   */
+  budget?: number;
 }
 
-/**
- * The roasting data with the theme of the device and the measured values the frames draw for the
- * roast of "Alpha Filter" (9:40 · 212 °C, first crack 7:55 · 196 °C, 120 g roasted to 101 g),
- * so the roast mask offers "Take over the last roast".
- */
-export function withMeasuredRoast(data: RoastingDataSet): RoastingDataSet {
-  data.SETTINGS[0].theme_mode = 'DEVICE';
-  const alpha = data.BEANS.find((bean) => bean.name === BEANS.alpha)!;
-  alpha.weight = 101;
-  alpha.bean_roast_information = {
-    ...alpha.bean_roast_information,
-    green_bean_weight: 120,
-    roast_length: 580,
-    drop_temperature: 212,
-    first_crack_minute: 475,
-    first_crack_temperature: 196,
-    outside_temperature: 21,
-    humidity: 48,
-  };
-  return data;
-}
+/** The properties a difference in counts against the budget. */
+const COUNTED = new Set([
+  'present',
+  'height',
+  'paddingTop',
+  'paddingRight',
+  'paddingBottom',
+  'paddingLeft',
+  'fontSize',
+  'fontWeight',
+  'color',
+  'background',
+]);
 
 /**
  * Waits until a form page with the title `title` has opened. Not by a trial click on "Save":
@@ -76,7 +75,9 @@ export async function checkForm(
   testInfo: TestInfo,
   check: FormCheck,
 ): Promise<void> {
-  await waitForAnimations(page);
+  if (!check.overlay) {
+    await waitForAnimations(page);
+  }
   const file = `${check.name}/${testInfo.project.name}`;
   const app = await measure(
     check.app,
@@ -84,7 +85,9 @@ export async function checkForm(
     conceptFile(`${file}-app`),
   );
   expect(app['title'], 'the app is measured').not.toBeNull();
-  await wholePage(page, check.app, conceptFile(`${file}-app-full.png`));
+  if (!check.overlay) {
+    await wholePage(page, check.app, conceptFile(`${file}-app-full.png`));
+  }
 
   const { textSize } = testInfo.project.use as { textSize?: string };
   const textScale = textSize === '200%' ? 2 : 1;
@@ -92,6 +95,16 @@ export async function checkForm(
     state: check.state,
     textScale,
   });
+  if (check.onFrame) {
+    await check.onFrame(frame);
+    await framePage.evaluate(() => document.fonts.ready);
+  }
+  if (check.overlay) {
+    await page.screenshot({ path: conceptFile(`${file}-app-screen.png`) });
+    await frame
+      .locator('xpath=ancestor-or-self::*[contains(@class,"ph")][1]')
+      .screenshot({ path: conceptFile(`${file}-frame-screen.png`) });
+  }
   const drawn = await measure(
     frame,
     check.frameTargets,
@@ -109,12 +122,20 @@ export async function checkForm(
   await framePage.close();
   expect(drawn['title'], 'the frame is measured').not.toBeNull();
 
-  const body = `${JSON.stringify(compare(app, drawn), null, 2)}\n`;
+  const deviations = compare(app, drawn);
+  const body = `${JSON.stringify(deviations, null, 2)}\n`;
   writeFileSync(conceptFile(`${file}-deviations.json`), body);
   await testInfo.attach(`deviations-${check.name}`, {
     body,
     contentType: 'application/json',
   });
+  const counted = deviations.filter((one) => COUNTED.has(one.property));
+  if (check.budget !== undefined) {
+    expect(
+      counted.length,
+      `differences of ${check.name}: ${JSON.stringify(counted)}`,
+    ).toBeLessThanOrEqual(check.budget);
+  }
 }
 
 /** A picture of the whole page of the app: a viewport as tall as its content, then back. */
@@ -138,6 +159,40 @@ async function wholePage(
   await app.screenshot({ path, animations: 'disabled' });
   await page.setViewportSize(viewport);
   await waitForAnimations(page);
+}
+
+/** Clicks in the frame by the page: at 200 % its switches may lie over the parts. */
+export async function tapInFrame(
+  frame: Locator,
+  selector: string,
+): Promise<void> {
+  await frame
+    .locator(selector)
+    .first()
+    .evaluate((element) => (element as HTMLElement).click());
+}
+
+/**
+ * Pictures of the screen of the app and of the frame, for what only shows for a moment or over
+ * the page (a message after saving): `<name>/<project>-{app,frame}-screen.png`.
+ */
+export async function pictures(
+  page: Page,
+  testInfo: TestInfo,
+  check: Pick<FormCheck, 'name' | 'screen' | 'state' | 'onFrame'>,
+): Promise<void> {
+  const file = `${check.name}/${testInfo.project.name}`;
+  await page.screenshot({ path: conceptFile(`${file}-app-screen.png`) });
+  const { textSize } = testInfo.project.use as { textSize?: string };
+  const { framePage, frame } = await openFrame(page, check.screen, {
+    state: check.state,
+    textScale: textSize === '200%' ? 2 : 1,
+  });
+  await check.onFrame?.(frame);
+  await frame
+    .locator('xpath=ancestor-or-self::*[contains(@class,"ph")][1]')
+    .screenshot({ path: conceptFile(`${file}-frame-screen.png`) });
+  await framePage.close();
 }
 
 /** What both form pages share: head, group titles, cards and the cells of the grid. */

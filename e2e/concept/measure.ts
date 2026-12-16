@@ -185,6 +185,11 @@ export async function openFrame(
   });
   await framePage.goto(`file://${withCharset(`${framesDir()}/${file}`)}`);
 
+  // The frames draw their own text size (switch "Schrift"); the 200 % of the
+  // project, which the context sets on every page, would scale the page around them.
+  await framePage.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
   const width = String(framePage.viewportSize()?.width);
   const dark = await framePage.evaluate(
     () => matchMedia('(prefers-color-scheme: dark)').matches,
