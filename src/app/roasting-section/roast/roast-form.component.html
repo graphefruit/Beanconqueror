@@ -62,14 +62,15 @@
           {{ dateText() }}
         </button>
       </app-field-row>
-      <app-segment
-        class="category"
-        label="BEAN_DATA_ROASTING_TYPE"
-        [options]="categories"
-        [deselectable]="true"
-        [value]="draft().bean_roasting_type || null"
-        (valueChange)="setCategory($event)"
-      />
+      <app-field-row label="BEAN_DATA_ROASTING_TYPE">
+        <app-segment
+          label="BEAN_DATA_ROASTING_TYPE"
+          [options]="categories"
+          [deselectable]="true"
+          [value]="draft().bean_roasting_type || null"
+          (valueChange)="setCategory($event)"
+        />
+      </app-field-row>
     }
   </section>
 

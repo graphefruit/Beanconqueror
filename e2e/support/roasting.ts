@@ -419,6 +419,14 @@ export function greenBeanSegment(
     .getByRole('tab', { name, exact: true });
 }
 
+/** The roast mask; Ionic puts its content into the dialog through a slot. */
+export function roastMask(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('ion-modal').filter({
+    has: page.getByRole('heading', { level: 1, name: /^(Roast|Edit roast)$/ }),
+  });
+}
+
 export async function greenBeanAction(
   page: Page,
   name: string,
