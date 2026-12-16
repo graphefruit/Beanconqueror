@@ -784,8 +784,10 @@ export class BeansPage {
           BEAN_TRACKING.ACTIONS.AI_IMPORT_SUCCESS,
         );
 
+        // Read from a photo that is not kept: nothing to copy.
         await this.uiBeanHelper.openBeanForm({
           template: bean,
+          reuseAttachments: true,
           recognised: true,
         });
       }
@@ -837,8 +839,10 @@ export class BeansPage {
           BEAN_TRACKING.ACTIONS.AI_IMPORT_CLOUD_SUCCESS,
         );
 
+        // Read from a photo that is not kept: nothing to copy.
         await this.uiBeanHelper.openBeanForm({
           template: bean,
+          reuseAttachments: true,
           recognised: true,
         });
       }

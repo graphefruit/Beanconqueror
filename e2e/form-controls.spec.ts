@@ -160,7 +160,7 @@ for (const dark of [false, true]) {
     await openAddBean(page);
     await setDark(page, dark);
 
-    // A cell has no box (V6E-14); the focus shows the ring around the cell
+    // A cell has no box; the focus shows the ring around the cell
     // and a line under the value.
     const name = textField(page, /^Name/);
     await name.focus();

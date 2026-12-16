@@ -480,9 +480,9 @@ describe('BeanFormComponent', () => {
       } as IBean;
       const { element } = await harness.open({ template, recognised: true });
 
-      expect(
-        element.querySelector('.recognised[role="status"]')?.textContent,
-      ).toContain('Recognised: 4 fields');
+      expect(element.querySelector('p.recognised')?.textContent).toContain(
+        'Recognised: 4 fields',
+      );
       expect(
         element.querySelectorAll('#bean-form-name app-recognised-mark').length,
       ).toBe(1);
@@ -671,8 +671,58 @@ describe('BeanFormComponent', () => {
       photoCount: 2,
     });
 
-    expect(
-      element.querySelector('.recognised[role="status"]')?.textContent,
-    ).toContain('From 2 photos recognised: 2 fields');
+    expect(element.querySelector('p.recognised')?.textContent).toContain(
+      'From 2 photos recognised: 2 fields',
+    );
+  });
+
+  describe('the photos of a template', () => {
+    const template = () =>
+      ({ name: 'Repeated', weight: 250, attachments: ['a.jpg'] }) as IBean;
+
+    it('keeps what was typed while its photos are copied', async () => {
+      let copied: (path: string) => void = () => undefined;
+      harness.form.duplicate.and.returnValue(
+        new Promise<string>((resolve) => (copied = resolve)),
+      );
+      const fixture = TestBed.createComponent(BeanFormComponent);
+      fixture.componentRef.setInput('template', template());
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      const entering = page.ionViewWillEnter();
+      page.draft.update((draft) => ({ ...draft, weight: 300 }));
+
+      copied('copy-a.jpg');
+      await entering;
+      await page.save();
+
+      const stored = harness.db.entry<IBean>('BEANS');
+      expect(stored.weight).toBe(300);
+      expect(stored.attachments).toEqual(['copy-a.jpg']);
+      // Copies of the page: removed again when it is left without saving.
+      expect(harness.form.photoAdded).toHaveBeenCalledWith(
+        jasmine.anything(),
+        'copy-a.jpg',
+      );
+    });
+
+    it('takes over photos of a share or an import without copying them', async () => {
+      const { page } = await harness.open({
+        template: template(),
+        reuseAttachments: true,
+      });
+      await page.save();
+
+      expect(harness.form.duplicate).not.toHaveBeenCalled();
+      expect(harness.db.entry<IBean>('BEANS').attachments).toEqual(['a.jpg']);
+    });
+
+    it('leaves out a photo that cannot be copied', async () => {
+      harness.form.duplicate.and.rejectWith(new Error('gone'));
+      const { page } = await harness.open({ template: template() });
+      await page.save();
+
+      expect(harness.db.entry<IBean>('BEANS').attachments).toEqual([]);
+    });
   });
 });

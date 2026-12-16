@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -15,6 +14,7 @@ import { Platform } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { RecognisedMarkComponent } from '../../../components/ui/recognised-mark/recognised-mark.component';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import {
   pickedDateValue,
   VALUE_PICKER_PORT,
@@ -123,10 +123,6 @@ export class BeanDateRowComponent {
   private set(value: string): void {
     this.valueChange.emit(value);
     // The buttons give way to the date, or back: the focus goes along.
-    afterNextRender(
-      () =>
-        this.host.nativeElement.querySelector<HTMLElement>('button')?.focus(),
-      { injector: this.injector },
-    );
+    focusAfterRender(this.host.nativeElement, 'button', this.injector);
   }
 }

@@ -46,7 +46,12 @@
       </button>
     }
     @if (origin.open) {
-      <div class="origin" [id]="origin.id">
+      <div
+        class="origin"
+        [id]="origin.id"
+        [attr.role]="listed() ? 'group' : null"
+        [attr.aria-labelledby]="listed() ? origin.id + '-head' : null"
+      >
         <app-cell-grid>
           @if (origin.share; as share) {
             <app-cell
@@ -86,6 +91,7 @@
             <button
               type="button"
               class="text-button"
+              [attr.aria-describedby]="origin.id + '-head'"
               (click)="copy(origin.index)"
             >
               {{ 'BEAN_PAGE_ORIGIN_COPY' | translate }}
@@ -93,6 +99,7 @@
             <button
               type="button"
               class="text-button remove"
+              [attr.aria-describedby]="origin.id + '-head'"
               (click)="remove(origin.index)"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

@@ -17,7 +17,7 @@ export function appLanguage(): Signal<string> {
 }
 
 /** A text of the app by its key, translated with its parameters. */
-export type AppText = (key: string, params?: Record<string, unknown>) => string;
+export type AppText = (key: string, params?: object) => string;
 
 /**
  * Translates in the language of the app. The translations are signals, so a
@@ -25,5 +25,6 @@ export type AppText = (key: string, params?: Record<string, unknown>) => string;
  */
 export function appText(): AppText {
   const translate = inject(TranslateService);
-  return (key, params) => translate.instant(key, params) as string;
+  return (key, params) =>
+    translate.instant(key, params as Record<string, unknown>) as string;
 }

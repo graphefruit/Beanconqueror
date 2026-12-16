@@ -51,6 +51,7 @@ export class BeanFormHarness {
   public readonly trackBulkContentImpressions = jasmine.createSpy(
     'trackBulkContentImpressions',
   );
+  public readonly photoAdded = jasmine.createSpy('photoAdded');
   public readonly deleteAddedPhotos = jasmine
     .createSpy('deleteAddedPhotos')
     .and.resolveTo();
@@ -107,6 +108,7 @@ export class BeanFormHarness {
         provide: UIImage,
         useValue: {
           deleteAddedPhotos: this.deleteAddedPhotos,
+          photoAdded: this.photoAdded,
           deleteRemovedPhotos: () => {
             log('delete removed photos');
             return Promise.resolve();

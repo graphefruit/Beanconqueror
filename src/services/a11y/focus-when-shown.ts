@@ -1,3 +1,5 @@
+import { afterNextRender, Injector } from '@angular/core';
+
 /** What can take focus; an Ionic control takes it with the one in its shadow root. */
 const FOCUSABLE = 'button, [tabindex]';
 
@@ -20,4 +22,19 @@ export function focusWhenShown(
   if (document.activeElement !== element && frames > 0) {
     requestAnimationFrame(() => focusWhenShown(element, frames - 1));
   }
+}
+
+/**
+ * Once the next change has rendered, the element of `host` that `selector`
+ * finds takes the focus, as soon as it is shown.
+ */
+export function focusAfterRender(
+  host: HTMLElement,
+  selector: string,
+  injector: Injector,
+): void {
+  afterNextRender(
+    () => focusWhenShown(host.querySelector<HTMLElement>(selector)),
+    { injector },
+  );
 }

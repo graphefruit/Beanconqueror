@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -10,7 +9,6 @@ import {
   input,
   linkedSignal,
   output,
-  Signal,
   signal,
 } from '@angular/core';
 
@@ -24,7 +22,7 @@ import { MoreRowComponent } from '../../../components/ui/more-row/more-row.compo
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
-import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { suggestionCountAnnouncer } from '../../../services/a11y/suggestion-count';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIAlert } from '../../../services/uiAlert';
@@ -44,17 +42,8 @@ import {
   originSummary,
 } from '../../../stores/beans/bean-origin-rules';
 import { storedText } from '../../../stores/beans/bean-page-rules';
-import { BeanStore } from '../../../stores/beans/bean.store';
-import {
-  knownOriginValues,
-  originPool,
-  originSuggestions,
-  ownOriginValues,
-} from '../../../stores/beans/origin-suggestion-rules';
-import { AppClock } from '../../../stores/core/app-clock';
 import { positiveDecimal } from '../../../stores/core/number-text';
-import { Translate } from '../../../stores/core/translate';
-import { GreenBeanStore } from '../../../stores/green-beans/green-bean.store';
+import { OriginSuggestions } from './origin-suggestions';
 
 export type OriginKey = keyof IBeanInformation;
 
@@ -62,18 +51,6 @@ const NUMBERS: readonly OriginKey[] = [
   'percentage',
   'purchasing_price',
   'fob_price',
-];
-
-/** The fields that suggest values; the variety holds a list of them. */
-const SUGGESTED: readonly OriginKey[] = [
-  'country',
-  'region',
-  'variety',
-  'processing',
-  'harvest_time',
-  'farm',
-  'farmer',
-  'certification',
 ];
 
 const LABELS = new Map<OriginKey, string>(
@@ -133,16 +110,11 @@ let nextId = 0;
 export class BeanOriginsComponent {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
-  private readonly beans = inject(BeanStore);
-  private readonly greenBeans = inject(GreenBeanStore);
-  private readonly clock = inject(AppClock);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly text = appText();
   private readonly language = appLanguage();
-  private readonly t: Translate = (key, params) =>
-    this.text(key, params as Record<string, unknown>);
   protected readonly announceCount = suggestionCountAnnouncer();
 
   public readonly origins = input.required<readonly IBeanInformation[]>();
@@ -164,6 +136,13 @@ export class BeanOriginsComponent {
   protected readonly uid = `bean-origins-${nextId++}`;
   protected readonly mixOptions = MIX_OPTIONS;
   /** The origins of a blend that are open; a single origin is always. */
+  /**
+   * The origins as the page shows them: a stored bean without any shows
+   * one empty origin to fill in, as a new bean has.
+   */
+  private readonly shown = computed<readonly IBeanInformation[]>(() =>
+    this.origins().length > 0 ? this.origins() : [{} as IBeanInformation],
+  );
   /** Chosen by a tap; until then several origins show as rows, one stays open. */
   private readonly chosenOpen = signal<ReadonlySet<number> | null>(null);
   private readonly opened = computed(
@@ -188,10 +167,10 @@ export class BeanOriginsComponent {
     () => !this.green() && this.mixValue() === null,
   );
   protected readonly offerBlend = computed(() =>
-    offerBlendText(this.mix(), this.origins(), this.language(), this.t),
+    offerBlendText(this.mix(), this.origins(), this.language(), this.text),
   );
   protected readonly shares = computed(() =>
-    originSharesText(this.mix(), this.origins(), this.language(), this.t),
+    originSharesText(this.mix(), this.origins(), this.language(), this.text),
   );
   protected readonly withMix = computed(
     () => !this.green() && ['all', 'mix'].includes(this.part()),
@@ -204,7 +183,7 @@ export class BeanOriginsComponent {
     const several = this.origins().length > 1;
     return this.part() !== 'fields'
       ? []
-      : this.origins().map((origin, index) => ({
+      : this.shown().map((origin, index) => ({
           index,
           cells: this.fields().map((key) => {
             const cell = this.cell(origin, index, key);
@@ -218,45 +197,10 @@ export class BeanOriginsComponent {
         }));
   });
   protected readonly views = computed(() =>
-    this.origins().map((origin, index) => this.view(origin, index)),
+    this.shown().map((origin, index) => this.view(origin, index)),
   );
 
-  private readonly pools = new Map(
-    SUGGESTED.map((field) => [field, this.poolOf(field)] as const),
-  );
-  /** One function per field, so a field keeps its suggestions while typing. */
-  protected readonly suggest: Readonly<Partial<Record<OriginKey, Suggest>>> =
-    Object.fromEntries(
-      SUGGESTED.map((field) => [
-        field,
-        (text: string, limit: number) =>
-          originSuggestions(
-            this.pools.get(field)(),
-            text,
-            limit,
-            field === 'variety',
-          ),
-      ]),
-    );
-
-  /** The own and known values of a field, prepared once per language and data. */
-  private poolOf(field: OriginKey): Signal<ReturnType<typeof originPool>> {
-    const entries = computed(() => [
-      ...this.beans.entries(),
-      ...this.greenBeans.entries(),
-    ]);
-    const year = computed(() => new Date(this.clock.today()).getFullYear());
-    return computed(() =>
-      originPool(
-        ownOriginValues(entries(), field),
-        knownOriginValues(field, {
-          language: this.language(),
-          year: year(),
-          text: (key) => this.text(key),
-        }),
-      ),
-    );
-  }
+  protected readonly suggest = inject(OriginSuggestions).suggest;
 
   private view(origin: IBeanInformation, index: number): OriginView {
     const layout = originLayout(
@@ -314,7 +258,7 @@ export class BeanOriginsComponent {
     if (number) {
       this.typed.update((typed) => new Map(typed).set(`${index}.${key}`, text));
     }
-    const origins = [...this.origins()];
+    const origins = [...this.shown()];
     origins[index] = {
       ...(origins[index] ?? ({} as IBeanInformation)),
       [key]: number ? positiveDecimal(text) : text,
@@ -341,7 +285,7 @@ export class BeanOriginsComponent {
       const { question, names } = originRemoveQuestion(
         change.removed,
         this.language(),
-        this.t,
+        this.text,
       );
       // Translated as keys: the question and names are texts already.
       const answer = await this.uiAlert.showConfirmWithYesNoTranslation(
@@ -363,7 +307,7 @@ export class BeanOriginsComponent {
   }
 
   protected copy(index: number): void {
-    const origins = [...this.origins()];
+    const origins = [...this.shown()];
     origins.splice(index + 1, 0, structuredClone(origins[index]));
     this.typed.set(new Map());
     this.chosenOpen.set(new Set([index + 1]));
@@ -372,7 +316,7 @@ export class BeanOriginsComponent {
   }
 
   protected add(): void {
-    const origins = [...this.origins(), addedOrigin(this.origins())];
+    const origins = [...this.shown(), addedOrigin(this.shown())];
     this.chosenOpen.set(new Set([origins.length - 1]));
     this.originsChange.emit(origins);
     this.focus(`#${this.uid}-${origins.length - 1}-head`);
@@ -402,11 +346,7 @@ export class BeanOriginsComponent {
   }
 
   private focus(selector: string): void {
-    afterNextRender(
-      () =>
-        this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
-      { injector: this.injector },
-    );
+    focusAfterRender(this.host.nativeElement, selector, this.injector);
   }
 }
 

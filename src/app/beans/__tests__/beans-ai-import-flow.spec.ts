@@ -134,7 +134,11 @@ describe('BeansPage AI import of a bean', () => {
         expect(created).toEqual([
           jasmine.objectContaining({
             component: BeanFormComponent,
-            componentProps: { template: bean, recognised: true },
+            componentProps: {
+              template: bean,
+              reuseAttachments: true,
+              recognised: true,
+            },
           }),
         ]);
       });

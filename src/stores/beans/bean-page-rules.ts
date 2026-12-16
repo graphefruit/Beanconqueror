@@ -3,9 +3,10 @@ import moment from 'moment';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
+import { clockText } from '../core/clock-text';
 import { numberText, positiveDecimal } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
-import { DeepReadonly } from '../core/read-only';
+import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { Translate } from '../core/translate';
 import { RoastUse } from '../green-beans/green-bean-rules';
 
@@ -39,10 +40,6 @@ const TEMPLATE_FIELDS = [
   'qr_code',
 ] as const satisfies readonly (keyof IBean)[];
 
-function copy<T>(value: T): T {
-  return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
-}
-
 /**
  * What a new bean starts from: the fields `template` hands on, not its
  * rating, dates of purchase, opening and freezing, nor its roast. Always one
@@ -54,23 +51,25 @@ export function newBeanStart(template: Template | undefined): Partial<IBean> {
   if (template) {
     for (const field of TEMPLATE_FIELDS) {
       if (template[field] !== undefined) {
-        Object.assign(start, { [field]: copy(template[field]) });
+        Object.assign(start, { [field]: jsonCopy(template[field]) });
       }
     }
     start.finished = false;
-    start.bean_information = copy(
+    start.bean_information = jsonCopy(
       template.bean_information ?? [],
     ) as IBeanInformation[];
     if (template.cupped_flavor) {
-      start.cupped_flavor = copy(
+      start.cupped_flavor = jsonCopy(
         template.cupped_flavor,
       ) as IBean['cupped_flavor'];
     }
     if (template.cupping) {
-      start.cupping = copy(template.cupping);
+      start.cupping = jsonCopy(template.cupping);
     }
   }
   if (!start.bean_information?.length) {
+    // Stored as an empty object, as new beans always were; not
+    // emptyOrigin(), which would store every field of an untouched origin.
     start.bean_information = [{} as IBeanInformation];
   }
   return start;
@@ -200,16 +199,8 @@ export function dateShown(value: unknown, format: string): string {
 
 /** A roast length of seconds as "9:40", with hours "1:02:05"; '' for none. */
 export function roastLengthText(seconds: unknown): string {
-  const whole = Math.floor(positiveDecimal(seconds));
-  if (whole === 0) {
-    return '';
-  }
-  const hours = Math.floor(whole / 3600);
-  const minutes = Math.floor(whole / 60) % 60;
-  const rest = String(whole % 60).padStart(2, '0');
-  return hours > 0
-    ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}`
-    : `${minutes}:${rest}`;
+  const whole = positiveDecimal(seconds);
+  return whole > 0 ? clockText(whole, { hours: true }) : '';
 }
 
 /** A value the roast of a self-roasted bean shows to be read. */

@@ -59,6 +59,7 @@ import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../../interfaces/green-bean/iGreenBean';
 import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { suggestionCountAnnouncer } from '../../../services/a11y/suggestion-count';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { ScaleSwitch } from '../../../services/scale-switch.service';
@@ -92,7 +93,6 @@ import { countValues } from '../../../stores/core/count-values';
 import { positiveDecimal } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { Translate } from '../../../stores/core/translate';
 import { DeviceState } from '../../../stores/devices/device-state';
 import {
   repeatedGreenBean,
@@ -114,6 +114,7 @@ import { BeanDateRowComponent } from './bean-date-row.component';
 import { beanBlocks } from './bean-form-blocks';
 import { BeanFormSaving } from './bean-form-saving';
 import { BeanOriginsComponent } from './bean-origins.component';
+import { OriginSuggestions } from './origin-suggestions';
 
 /** What the page edits: the fields of a bean or of a green bean, as stored. */
 export type BeanDraft = Partial<IBean> & Partial<IGreenBean>;
@@ -201,6 +202,7 @@ const FREEZING_STORAGES: readonly ChoiceOption<string>[] = Object.keys(
   selector: 'app-bean-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
+  providers: [OriginSuggestions],
   imports: [
     TranslatePipe,
     NgTemplateOutlet,
@@ -246,8 +248,6 @@ export class BeanFormComponent {
   private readonly roastOpener = inject(RoastOpener);
   private readonly saving = new BeanFormSaving();
   private readonly text = appText();
-  private readonly t: Translate = (key, params) =>
-    this.text(key, params as Record<string, unknown>);
   protected readonly language = appLanguage();
   protected readonly announce = announceStep();
   protected readonly announceCount = suggestionCountAnnouncer();
@@ -296,12 +296,30 @@ export class BeanFormComponent {
         : 'ADD_BEAN',
   );
   protected readonly settings = this.settingsStore.settings;
+  // Only the parts of the settings the page reads, so another setting
+  // changes nothing here.
+  protected readonly beanFields = computed(
+    () => this.settings().bean_manage_parameters,
+  );
+  private readonly freezing = computed(
+    () => this.settings().freeze_coffee_beans,
+  );
+  private readonly currency = computed(() => this.settings().currency);
+  private readonly ratingScale = computed(
+    () => ({
+      scale: Number(this.settings().bean_rating) || 5,
+      step: Number(this.settings().bean_rating_steps) || 1,
+    }),
+    { equal: (a, b) => a.scale === b.scale && a.step === b.step },
+  );
 
   /** What the page started from, as it would be stored. */
   public readonly start = linkedSignal<BeanDraft>(() => this.opened());
   /** The fields as changed on the page; numbers as typed live in `typed`. */
+  // From what opened, not from `start`: the photos of a template arrive
+  // later and must not take back what was typed meanwhile.
   public readonly draft = linkedSignal<BeanDraft>(() =>
-    structuredClone(this.start()),
+    structuredClone(this.opened()),
   );
   private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly nameMissing = signal(false);
@@ -312,8 +330,8 @@ export class BeanFormComponent {
   /** The photo field puts its photos on this entry. */
   protected readonly photos = linkedSignal(() => {
     const entry = this.green() ? new GreenBean() : new Bean();
-    entry.config.uuid = this.start().config?.uuid ?? '';
-    entry.attachments = [...(this.start().attachments ?? [])];
+    entry.config.uuid = this.opened().config?.uuid ?? '';
+    entry.attachments = [...(this.opened().attachments ?? [])];
     return entry;
   });
 
@@ -340,12 +358,11 @@ export class BeanFormComponent {
         return structuredClone(greenBean) as BeanDraft;
       }
       const template = this.greenTemplate();
+      const repeated = template ? repeatedGreenBean(template) : undefined;
       return ingestGreenBean(
         JSON.stringify({
-          ...(template ? repeatedGreenBean(template) : {}),
-          bean_information: newGreenBeanOrigins(
-            template ? repeatedGreenBean(template).bean_information : undefined,
-          ),
+          ...repeated,
+          bean_information: newGreenBeanOrigins(repeated?.bean_information),
           attachments: [],
         }),
       );
@@ -362,10 +379,10 @@ export class BeanFormComponent {
     this.green()
       ? greenBeanFormLayout(this.start(), this.editing())
       : beanFormLayout(
-          this.settings().bean_manage_parameters,
+          this.beanFields(),
           this.start(),
           this.editing(),
-          this.settings().freeze_coffee_beans,
+          this.freezing(),
         ),
   );
   private readonly custom = computed(
@@ -418,7 +435,7 @@ export class BeanFormComponent {
           ? 'BEAN_PAGE_RECOGNISED_PHOTO'
           : 'BEAN_PAGE_RECOGNISED_PHOTOS';
     return count > 0
-      ? this.t(pluralKey(key, count, this.language()), { count, photos })
+      ? this.text(pluralKey(key, count, this.language()), { count, photos })
       : '';
   });
 
@@ -440,11 +457,7 @@ export class BeanFormComponent {
   protected readonly cells = computed<Readonly<Record<string, CellView>>>(
     () => {
       const draft = this.draft() as Record<string, unknown>;
-      const cost = costCell(
-        draft.cost,
-        this.language(),
-        this.settings().currency,
-      );
+      const cost = costCell(draft.cost, this.language(), this.currency());
       return Object.fromEntries(
         Object.keys(LABELS).map((key) => [
           key,
@@ -525,9 +538,8 @@ export class BeanFormComponent {
   });
   protected readonly rating = computed(() => {
     const value = positiveDecimal(this.draft().rating);
-    const scale = Number(this.settings().bean_rating) || 5;
+    const { scale, step } = this.ratingScale();
     // A stored rating above today's scale is shown as it is, not cut.
-    const step = Number(this.settings().bean_rating_steps) || 1;
     return {
       value,
       max: Math.max(scale, value),
@@ -562,18 +574,20 @@ export class BeanFormComponent {
     };
   });
 
+  /** The roasts of a green bean being edited, from all beans once per change of them. */
+  private readonly roastsOfGreenBean = computed(() => {
+    const greenBean = this.greenBean();
+    return this.green() && greenBean
+      ? roastUse(this.beanStore.entries(), greenBean.config.uuid)
+      : undefined;
+  });
+
   /** "Stock · 2 400 g" of a green bean being edited. */
   protected readonly stock = computed(() => {
-    const greenBean = this.greenBean();
-    if (!this.green() || !greenBean) {
-      return undefined;
-    }
-    return greenBeanStock(
-      this.draft().weight,
-      roastUse(this.beanStore.entries(), greenBean.config.uuid),
-      this.language(),
-      this.t,
-    );
+    const use = this.roastsOfGreenBean();
+    return use
+      ? greenBeanStock(this.draft().weight, use, this.language(), this.text)
+      : undefined;
   });
 
   /** What the folded freezing holds, so nothing stored is hidden unsaid. */
@@ -618,12 +632,19 @@ export class BeanFormComponent {
     if (!template || this.editing()) {
       return;
     }
-    const shared = this.reuseAttachments() || this.recognised();
-    const attachments =
-      this.green() || !shared
-        ? await this.saving.copyPhotos(template.attachments ?? [])
-        : [...(template.attachments ?? [])];
+    const copied = this.green() || !this.reuseAttachments();
+    const attachments = copied
+      ? await this.saving.copyPhotos(template.attachments ?? [])
+      : [...(template.attachments ?? [])];
+    const entry = this.photos();
+    if (copied) {
+      // Copies of this page: left without saving, their files go again.
+      attachments.forEach((path) => this.uiImage.photoAdded(entry, path));
+    }
+    // Only the photos change: what was typed meanwhile stays.
+    entry.attachments = [...attachments, ...entry.attachments];
     this.start.update((start) => ({ ...start, attachments }));
+    this.draft.update((draft) => ({ ...draft, attachments }));
   }
 
   /** "×", Android back and Escape: asks first when something changed. */
@@ -772,11 +793,7 @@ export class BeanFormComponent {
   }
 
   private focus(selector: string): void {
-    afterNextRender(
-      () =>
-        this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(),
-      { injector: this.injector },
-    );
+    focusAfterRender(this.host.nativeElement, selector, this.injector);
   }
 }
 

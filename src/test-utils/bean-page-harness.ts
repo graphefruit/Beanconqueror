@@ -5,6 +5,7 @@ import { ModalController } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { BeanFormComponent } from '../app/beans/bean-form/bean-form.component';
+import { OriginSuggestions } from '../app/beans/bean-form/origin-suggestions';
 import { RoastOpener } from '../app/roasting-section/roast/roast-opener';
 import en from '../assets/i18n/en.json';
 import { Announcer } from '../services/a11y/announcer.service';
@@ -48,6 +49,8 @@ export class BeanPageHarness {
         },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         { provide: RoastOpener, useValue: { edit: this.roastEdit } },
+        // Provided by the page; here also for its parts on their own.
+        OriginSuggestions,
         {
           provide: ModalController,
           useValue: {

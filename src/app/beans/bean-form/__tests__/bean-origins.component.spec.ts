@@ -294,4 +294,39 @@ describe('BeanOriginsComponent', () => {
     expect(heads[1].textContent).toContain('Ethiopia · Guji');
     expect(element.querySelector('app-cell')).toBeNull();
   });
+
+  it('names an open origin of a list and what its buttons act on by its head', async () => {
+    const { element, render } = await show({
+      origins: [KENYA, ETHIOPIA],
+      mix: 'BLEND',
+    });
+    element.querySelectorAll<HTMLButtonElement>('.origin-head')[1].click();
+    await render();
+
+    const group = element.querySelector('.origin');
+    const head = element.querySelectorAll('.origin-head')[1];
+    expect(group?.getAttribute('role')).toBe('group');
+    expect(group?.getAttribute('aria-labelledby')).toBe(head.id);
+    const actions = [...group!.querySelectorAll('.actions button')];
+    expect(
+      actions.map((button) => button.getAttribute('aria-describedby')),
+    ).toEqual([head.id, head.id]);
+  });
+
+  it('shows a stored bean without origins one empty origin to fill in', async () => {
+    const { element, render } = await show({
+      origins: [],
+      mix: 'SINGLE_ORIGIN',
+    });
+    const country = element.querySelector<HTMLInputElement>(
+      '[id$="-0-country"] input',
+    );
+    expect(country).not.toBeNull();
+
+    country!.value = 'Kenya';
+    country!.dispatchEvent(new Event('input', { bubbles: true }));
+    await render();
+
+    expect(emitted.origins.at(-1)).toEqual([{ country: 'Kenya' } as never]);
+  });
 });
