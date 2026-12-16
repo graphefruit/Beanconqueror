@@ -8,7 +8,7 @@ import { CardAction, CardActionsComponent } from '../card-actions.component';
 @Component({
   imports: [CardActionsComponent],
   template: `<app-card-actions
-    [actions]="actions"
+    [actions]="actions()"
     name="Niche Zero"
     [menuOpen]="open()"
     (action)="chosen.push($event)"
@@ -16,10 +16,10 @@ import { CardAction, CardActionsComponent } from '../card-actions.component';
   />`,
 })
 class HostComponent {
-  public readonly actions: readonly CardAction[] = [
+  public readonly actions = signal<readonly CardAction[]>([
     { id: 'edit', label: 'EDIT' },
     { id: 'detail', label: 'DETAIL' },
-  ];
+  ]);
   public readonly open = signal(false);
   public readonly chosen: string[] = [];
   public more = 0;
@@ -87,6 +87,79 @@ describe('CardActionsComponent', () => {
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
     expect(buttons()[2].getAttribute('aria-expanded')).toBe('true');
+  });
+
+  describe('never leaves "…" alone in a line', () => {
+    const LONG = 'Wiederholungsbrühung mit allen Werten';
+
+    /** The boxes of the buttons once the bar is `width` wide. */
+    async function at(width: number): Promise<DOMRect[]> {
+      const bar = (fixture.nativeElement as HTMLElement).querySelector(
+        '.actions',
+      ) as HTMLElement;
+      bar.style.width = `${width}px`;
+      await fixture.whenStable();
+      return buttons().map((button) => button.getBoundingClientRect());
+    }
+
+    /** Whether two boxes stand in one line. */
+    function together(one: DOMRect, other: DOMRect): boolean {
+      return one.top < other.bottom && other.top < one.bottom;
+    }
+
+    beforeEach(() => {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.fontSize = '16px';
+      // The spacing tokens of the app, which unit tests do not load.
+      for (const [step, px] of [
+        [1, 4],
+        [2, 8],
+        [4, 16],
+      ]) {
+        host.style.setProperty(`--bq-space-${step}`, `${px}px`);
+      }
+    });
+
+    it('takes the main action along when "…" does not fit', async () => {
+      // The brew card at 320 and normal text.
+      fixture.componentInstance.actions.set([
+        { id: 'edit', label: 'EDIT' },
+        { id: 'repeat', label: 'Wiederholen' },
+      ]);
+      fixture.detectChanges();
+      const [edit, main] = await at(1000);
+      // Edit and the main action fit, "…" does not.
+      const [first, second, more] = await at(
+        Math.ceil(edit.width + 8 + main.width + 20),
+      );
+
+      expect(together(first, second)).toBeFalse();
+      expect(together(second, more)).toBeTrue();
+      expect(more.left).toBeGreaterThan(second.right);
+    });
+
+    it('keeps all in one line when they fit', async () => {
+      const [edit, main, more] = await at(1000);
+
+      expect(together(edit, main)).toBeTrue();
+      expect(together(main, more)).toBeTrue();
+    });
+
+    it('wraps the words of a long main action beside "…"', async () => {
+      fixture.componentInstance.actions.set([
+        { id: 'edit', label: 'EDIT' },
+        { id: 'detail', label: LONG },
+      ]);
+      fixture.detectChanges();
+      const [, main, more] = await at(200);
+      const bar = (fixture.nativeElement as HTMLElement)
+        .querySelector('.actions')
+        .getBoundingClientRect();
+
+      expect(together(main, more)).toBeTrue();
+      expect(more.right).toBeLessThanOrEqual(bar.right + 0.5);
+    });
   });
 
   it('keeps "…" round at large text: 40 × 40, its dots at most 1.5 times (V5 T13, O10)', async () => {
