@@ -212,7 +212,8 @@ export function beanSheetDay(
   roastingDate: string | null | undefined,
   dateFormat: string,
 ): string | undefined {
-  const day = roastingDate ? moment(roastingDate, moment.ISO_8601) : undefined;
+  // Read as the card reads it, so both show a day stored by an older version.
+  const day = roastingDate ? moment(roastingDate) : undefined;
   return day?.isValid() ? day.format(dateFormat) : undefined;
 }
 

@@ -4,6 +4,7 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { DeepReadonly } from '../core/read-only';
+import { sheetGroups, SheetOrder } from '../core/sheet-order';
 import { connectsMachine } from './preparation-detail-rules';
 import {
   MachinePower,
@@ -162,6 +163,23 @@ const DELETE: PreparationActionEntry = {
   danger: true,
 };
 
+const PREPARATION_SHEET: SheetOrder<PreparationRole> = {
+  head: [A.DETAIL, A.EDIT],
+  byUse: [
+    A.SHOW_BREWS,
+    'BREW',
+    'BARISTA',
+    A.REPEAT,
+    A.CUSTOM_PARAMETERS,
+    A.PHOTO_GALLERY,
+    A.EDIT_DEVICE_CONNECTION,
+    A.CONNECT_DEVICE,
+    A.TURN_MACHINE_ON,
+    A.TURN_MACHINE_OFF,
+  ],
+  end: [A.ARCHIVE, 'UNARCHIVE', A.DELETE],
+};
+
 /**
  * The sheet "More actions" of "…" and of a long press on the card, in
  * groups (V5 T2): details and editing on top, then the brews, brewing,
@@ -193,12 +211,10 @@ export function preparationMenu(
     ...entry(A.SHOW_BREWS, 'POPOVER_SHOW_BREWS', 'reorder-three-outline'),
     count: context.brews,
   };
-  return [
+  return sheetGroups(
     shown([
       [DETAIL, outsideDetail],
       [EDIT, true],
-    ]),
-    shown([
       [brews, context.brews > 0],
       [mainAction(preparation), !archived],
       [DUPLICATE, true],
@@ -208,9 +224,11 @@ export function preparationMenu(
       [CONNECT, outsideDetail && !hasMachine && connects],
       [SWITCH_ON, switchable && power.switchOn],
       [STANDBY, switchable && power.switchOff],
+      [archived ? MAIN.UNARCHIVE : ARCHIVE, true],
+      [DELETE, true],
     ]),
-    [archived ? MAIN.UNARCHIVE : ARCHIVE, DELETE],
-  ].filter((group) => group.length > 0);
+    PREPARATION_SHEET,
+  );
 }
 
 /**
@@ -220,5 +238,8 @@ export function preparationMenu(
 export function toolMenu(tool: {
   readonly archived: boolean;
 }): PreparationActionEntry[][] {
-  return [[EDIT], [tool.archived ? MAIN.UNARCHIVE : ARCHIVE, DELETE]];
+  return sheetGroups(
+    [EDIT, tool.archived ? MAIN.UNARCHIVE : ARCHIVE, DELETE],
+    PREPARATION_SHEET,
+  );
 }

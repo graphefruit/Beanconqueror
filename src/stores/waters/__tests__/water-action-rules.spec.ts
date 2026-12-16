@@ -103,3 +103,25 @@ describe('waterMenu', () => {
     expect(icons.every((icon) => icon.endsWith('-outline'))).toBeTrue();
   });
 });
+
+describe('waterMenu order', () => {
+  it('keeps every entry in its group and place', () => {
+    expect(groups(waterMenu({ finished: false }, { brews: 4 }))).toEqual([
+      [A.DETAIL, A.EDIT],
+      [A.SHOW_BREWS, A.DUPLICATE],
+      [A.ARCHIVE, A.DELETE],
+    ]);
+    expect(
+      groups(
+        waterMenu(
+          { finished: true, attachments: ['a.jpg'] },
+          { brews: 0, inDetail: true },
+        ),
+      ),
+    ).toEqual([
+      [A.EDIT, A.PHOTO_CHANGE],
+      [A.DUPLICATE],
+      [A.UNARCHIVE, A.DELETE],
+    ]);
+  });
+});
