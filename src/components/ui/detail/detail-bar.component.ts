@@ -59,7 +59,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     /* 16/600 in the colour of actions. */
     .edit {
       --color: var(--bq-text-accent);
-      color: var(--bq-text-accent);
+      --ion-toolbar-color: var(--bq-text-accent);
       --padding-start: var(--bq-space-3);
       --padding-end: var(--bq-space-3);
       min-height: var(--bq-touch-target);
@@ -99,7 +99,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     @container (width < 17em) {
       .edit {
         --color: var(--bq-text-primary);
-        color: var(--bq-text-primary);
+        --ion-toolbar-color: var(--bq-text-primary);
       }
 
       .edit .word {

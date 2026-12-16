@@ -110,9 +110,12 @@ const HEADINGS: Readonly<Record<BeanDetailGroupId, string>> = {
   photos: 'DETAIL_GROUP_PHOTOS',
 };
 
-/** Labels the bean form has no field for. */
+/** Labels the bean form has no field for, or a longer one. */
 const LABELS: Partial<Record<BeanDetailKey, string>> = {
   age: 'BEAN_SORT_BEAN_AGE',
+  // Shorter than in the form, so two dates share a row.
+  bestDate: 'BEAN_DETAIL_BEST_DATE',
+  openDate: 'BEAN_DETAIL_OPEN_DATE',
   frozenDate: 'BEAN_DATA_FROZEN_DATE',
   unfrozenDate: 'BEAN_DATA_UNFROZEN_DATE',
   frozenId: 'BEAN_DATA_FROZEN_ID',

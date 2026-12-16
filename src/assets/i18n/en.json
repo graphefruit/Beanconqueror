@@ -1,4 +1,9 @@
 {
+    "BEAN_DETAIL_BEST_DATE": "Best date",
+    "BEAN_DETAIL_OPEN_DATE": "Opened",
+    "BREW_DETAIL_PREINFUSION": "Pre-infusion",
+    "BREW_DETAIL_BLOOM": "Bloom",
+    "BREW_DETAIL_FIRST_DRIP": "First drip",
     "BREW_DETAIL_TITLE": "Brew",
     "BEAN_DETAIL_TITLE": "Bean",
     "BREW_DETAIL_GROUP_BEANS": "Beans",

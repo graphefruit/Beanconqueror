@@ -172,9 +172,7 @@ test.describe(() => {
     // zero, in the recipe.
     const recipe = detailGroup(page, 'Recipe');
     await expect(recipe).toContainText(total);
-    await expect(
-      detailValue(page, 'Bloom Time / Pre-infusion', recipe),
-    ).toHaveText(bloom);
+    await expect(detailValue(page, 'Bloom', recipe)).toHaveText(bloom);
   });
 
   test('an espresso method takes the first drip from the scale and changes it at its mark', async ({
@@ -247,7 +245,7 @@ test.describe(() => {
     await saveBrew(page);
     await brewAction(page, 'Details');
     await expect(
-      detailValue(page, 'First drip time', detailGroup(page, 'Recipe')),
+      detailValue(page, 'First drip', detailGroup(page, 'Recipe')),
     ).toHaveText(`0:0${chosen}`);
   });
 

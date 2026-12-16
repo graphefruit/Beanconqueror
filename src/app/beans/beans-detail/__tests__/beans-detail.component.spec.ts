@@ -219,7 +219,7 @@ describe('BeansDetailComponent', () => {
     expect(cells(element, 'freshness')).toEqual([
       ['Roast date', '03.02.2026'],
       ['Bean age', '26 Days'],
-      ['Best bean date', '19.02.2026'],
+      ['Best date', '19.02.2026'],
     ]);
     expect(cells(element, 'origin')).toEqual([
       ['Country', 'Kenya'],

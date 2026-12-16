@@ -234,6 +234,21 @@ export class DetailHeadComponent {
       this.windowSize();
       untracked(() => this.fit());
     });
+    // A head first drawn without its width or before its font, as in a
+    // dialog that still opens, is measured again once it has them.
+    afterRenderEffect((onCleanup) => {
+      const head = this.head().nativeElement;
+      let width = head.getBoundingClientRect().width;
+      const observer = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width !== width) {
+          width = entry.contentRect.width;
+          this.fit();
+        }
+      });
+      observer.observe(head);
+      void document.fonts?.ready.then(() => this.fit());
+      onCleanup(() => observer.disconnect());
+    });
   }
 
   /** Whether the widest word of the name fits its column beside the picture. */

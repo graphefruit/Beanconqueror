@@ -1,4 +1,9 @@
 {
+    "BEAN_DETAIL_BEST_DATE": "Optimales Datum",
+    "BEAN_DETAIL_OPEN_DATE": "Geöffnet",
+    "BREW_DETAIL_PREINFUSION": "Preinfusion",
+    "BREW_DETAIL_BLOOM": "Blooming",
+    "BREW_DETAIL_FIRST_DRIP": "Erster Tropfen",
     "BREW_DETAIL_TITLE": "Brühung",
     "BEAN_DETAIL_TITLE": "Bohne",
     "BREW_DETAIL_GROUP_BEANS": "Bohnen",

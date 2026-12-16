@@ -145,6 +145,15 @@ const CARD_FIELDS: Partial<Record<BrewDetailKey, BrewCardField>> = {
   pressure_profile: 'pressure_profile',
 };
 
+/** Labels shorter than on the card, so two times share a row. */
+const SHORT_LABELS: Readonly<
+  Record<string, ((espresso: boolean) => string) | undefined>
+> = {
+  coffee_blooming_time: (espresso) =>
+    espresso ? 'BREW_DETAIL_PREINFUSION' : 'BREW_DETAIL_BLOOM',
+  coffee_first_drip_time: () => 'BREW_DETAIL_FIRST_DRIP',
+};
+
 /** The headings of the groups. */
 const HEADINGS: Readonly<Record<BrewDetailGroupId, string>> = {
   beans: 'BREW_DETAIL_GROUP_BEANS',
@@ -511,13 +520,19 @@ export class BrewDetailComponent {
         ),
       t: this.t,
     }).cells.map((cell) =>
-      cell.key === 'pressure_profile'
+      SHORT_LABELS[cell.key]
         ? {
             ...cell,
-            wide: true,
-            link: !!brew.pressure_profile?.toLowerCase().startsWith('http'),
+            label: this.t(SHORT_LABELS[cell.key](espresso)),
+            labelSaid: undefined,
           }
-        : cell,
+        : cell.key === 'pressure_profile'
+          ? {
+              ...cell,
+              wide: true,
+              link: !!brew.pressure_profile?.toLowerCase().startsWith('http'),
+            }
+          : cell,
     );
     const coffee = keys.includes('calculated_coffee_brew_time')
       ? this.valuesOf('calculated_coffee_brew_time')
