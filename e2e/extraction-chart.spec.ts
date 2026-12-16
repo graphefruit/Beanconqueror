@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { axe } from './support/axe';
 import { brewAction } from './support/brew-form';
-import { detailValue } from './support/details';
+import { detailDefinition } from './support/details';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 
@@ -52,7 +52,7 @@ async function openExtractionChart(
   await page.getByRole('tab', { name: 'Brews', exact: true }).click();
   await brewAction(page, 'Details');
   // The value of the extraction yield opens its chart.
-  await detailValue(page, 'Extraction yield').getByRole('button').click();
+  await detailDefinition(page, 'Extraction yield').getByRole('button').click();
 }
 
 for (const { style, preparation, brew, name } of CHARTS) {

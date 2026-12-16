@@ -18,7 +18,7 @@ import {
   WATER,
 } from './support/brew-form';
 import { brewCards } from './support/brew-list';
-import { detailValue } from './support/details';
+import { detailDefinition, detailValue } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
 import { NativeError } from './support/native';
 import { readStoredValue } from './support/stored-values';
@@ -133,7 +133,7 @@ test('TDS gives the extraction yield from dose and beverage quantity', async ({
   await brewAction(page, 'Details');
   // The yield is the button that opens its chart.
   await expect(
-    detailValue(page, 'Extraction yield').getByRole('button'),
+    detailDefinition(page, 'Extraction yield').getByRole('button'),
   ).toHaveText(/^20\.25\s%/);
   await expect(detailValue(page, 'Total dissolved solids %')).toHaveText(
     /^1\.35\s%$/,

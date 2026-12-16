@@ -19,6 +19,7 @@ import {
 } from './support/cupping';
 import {
   detailBarButton,
+  detailDefinition,
   detailGroup,
   detailName,
   detailValue,
@@ -183,7 +184,7 @@ test('the brew details show a cupped brew with its notes and aromas', async ({
     await expect(detailValue(page, 'Aromas', result)).toContainText(aroma);
   }
   // The tasting opens the cupping with its chart.
-  await detailValue(page, 'Tasting', result)
+  await detailDefinition(page, 'Tasting', result)
     .getByRole('button', { name: 'Chart' })
     .click();
   await showCuppingRadar(page);

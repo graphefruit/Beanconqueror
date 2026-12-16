@@ -48,7 +48,7 @@ test('the details of a blend show its values in groups and each variety with its
     'Variety 3 · 20 %',
   ]);
   await expect(detailValue(page, 'Cost')).toHaveText(/30\.00/);
-  await expect(detailMainButton(page)).toHaveText('Brew');
+  await expect(detailMainButton(page)).toHaveAccessibleName('Brew');
 
   await detailBarButton(page, 'Back').click();
   await dialogsClosed(page);

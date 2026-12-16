@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * Helpers for the brew and bean details: a bar with Back, Edit and "…", the
@@ -28,9 +28,11 @@ export function detailGroup(page: Page, name: string): Locator {
   return details(page).getByRole('region', { name, exact: true });
 }
 
-/** The headings of the groups, in their order. */
-export function detailGroupNames(page: Page): Promise<string[]> {
-  return details(page).getByRole('heading', { level: 3 }).allTextContents();
+/** The headings of the groups, in their order, once the groups are shown. */
+export async function detailGroupNames(page: Page): Promise<string[]> {
+  const headings = details(page).getByRole('heading', { level: 3 });
+  await expect(headings.first()).toBeVisible();
+  return headings.allTextContents();
 }
 
 /**
@@ -42,8 +44,11 @@ function term(text: string): RegExp {
   return new RegExp(`^\\s*${escaped}(?:\\s*$|(?=[A-Z]))`);
 }
 
-/** The value under the term `label`; `scope` narrows it to a group. */
-export function detailValue(
+/**
+ * The value under the term `label` (its definition: what is shown and, for
+ * a screen reader, said); `scope` narrows it to a group.
+ */
+export function detailDefinition(
   page: Page,
   label: string,
   scope: Locator = details(page),
@@ -56,8 +61,20 @@ export function detailValue(
     .getByRole('definition');
 }
 
+/** The value under the term `label` as it is shown. */
+export function detailValue(
+  page: Page,
+  label: string,
+  scope: Locator = details(page),
+): Locator {
+  // The first span holds what is shown; a second one what is said instead.
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return detailDefinition(page, label, scope).locator('span').first();
+}
+
 /** The terms of a group, in their order; a pair says both its names. */
-export function detailTerms(group: Locator): Promise<string[]> {
+export async function detailTerms(group: Locator): Promise<string[]> {
+  await expect(group).toBeVisible();
   return group
     .getByRole('term')
     .evaluateAll((terms) =>

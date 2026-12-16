@@ -104,7 +104,9 @@ test('the brew details still draw the graph after the brew is edited', async ({
   await expect(edit).toHaveCount(0);
 
   // The dose as the details write it, with its unit.
-  await expect(detailGroup(page, 'Recipe')).toContainText(/\b21\sg\b/);
+  await expect(
+    detailValue(page, 'Dose → amount', detailGroup(page, 'Recipe')),
+  ).toHaveText(/^21\sg\s→/);
   const graph = graphOf(page);
   await graph.scrollIntoViewIfNeeded();
   await expect(graph.locator('.uplot canvas')).toBeVisible();

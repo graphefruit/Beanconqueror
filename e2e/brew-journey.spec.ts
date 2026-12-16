@@ -95,10 +95,10 @@ test('a new brew shows its entered values in the list and in the details', async
       name: 'Ethiopia Yirgacheffe Natural',
     }),
   ).toBeVisible();
+  // The rating stands in the head, so no result is left to group.
   expect(await detailGroupNames(page)).toEqual([
     'Recipe',
     'Grinding',
-    'Result',
     'Equipment',
     'Note',
   ]);
@@ -180,7 +180,7 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
 
 test('the brew details offer repeat and edit', async ({ page }) => {
   await brewAction(page, 'Details');
-  await expect(detailMainButton(page)).toHaveText('Repeat');
+  await expect(detailMainButton(page)).toHaveAccessibleName('Repeat');
   await detailMainButton(page).click();
   await expect(
     page.getByRole('heading', { name: 'New brew', exact: true }),
