@@ -10,6 +10,7 @@ import {
 import {
   brewCardText,
   brewCardValue,
+  brewCardView,
   brewCardWords,
   exampleField,
 } from '../../../app/brew/brew-card/brew-card-texts';
@@ -75,6 +76,7 @@ interface PreviewCard {
 @Component({
   selector: 'app-brew-card-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: '../../../app/brew/brew-card/brew-card.component.scss',
   imports: [
     CardPreviewComponent,
     CardValuesComponent,
@@ -89,7 +91,10 @@ interface PreviewCard {
     >
       <app-list-row
         objectCard
+        valuesRead
         [line]="level() !== 'compact'"
+        [titleLines]="level() === 'detailed' ? 2 : 1"
+        [tileAtLargeText]="false"
         [class.bq-sample-card]="card().sample"
         [title]="card().title"
         [subtitle]="card().subtitle"
@@ -103,13 +108,32 @@ interface PreviewCard {
           [icon]="card().picture.icon"
           [image]="card().picture.image"
         />
-        <app-card-values bqValues [values]="values().short" />
-        @if (expanded() && values().more.length > 0) {
-          <app-card-values
-            bqExtra
-            aria-hidden="true"
-            [values]="values().more"
-          />
+        @if (view().rating; as rating) {
+          <span bqMarks class="rating"
+            ><span aria-hidden="true">{{ rating.shown }}</span
+            ><span class="visually-hidden"
+              >{{ rating.label }} {{ rating.spoken }}</span
+            ></span
+          >
+        }
+        @if (view().line; as line) {
+          <span bqLine class="flow"
+            ><span aria-hidden="true">
+              @for (piece of line.pieces; track $index; let last = $last) {
+                <!-- prettier-ignore -->
+                <span class="piece">@for (part of piece.parts; track $index; let first = $first) {@if (!first) {<span class="joint"> → </span>}@if (part.figure; as figure) {<span class="number">{{ figure.number }}</span>@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}} @else {<span class="number">{{ part.shown }}</span>}}<span class="word">&#160;{{ piece.word }}</span></span>
+                @if (!last) {
+                  <span class="joint"> · </span>
+                }
+              }</span
+            ><span class="visually-hidden">, {{ line.spoken }}</span></span
+          >
+        }
+        @if (view().cells.length > 0) {
+          <app-card-values bqValues [values]="view().cells" />
+        }
+        @if (view().more.length > 0) {
+          <app-card-values bqExtra [values]="view().more" />
         }
       </app-list-row>
     </app-card-preview>
@@ -218,32 +242,29 @@ export class BrewCardPreviewComponent {
     ) as Record<BrewCardField, string>;
   });
 
-  /** The values the card shows closed and open in the chosen view. */
-  protected readonly values = computed(() => {
+  /** What the card shows closed and open in the chosen view. */
+  protected readonly view = computed(() => {
     const texts = this.card().texts;
     const labels = this.labels();
-    const fields = brewLevelFields(
-      this.sets(),
-      this.level(),
-      (field) => texts.get(field) !== undefined,
-      this.espresso(),
-    );
-    const shown = (list: readonly BrewCardField[]) =>
-      list.map((field) =>
-        brewCardValue(field, labels[field], texts.get(field)),
-      );
-    return { short: shown(fields.short), more: shown(fields.more) };
+    const espresso = this.espresso();
+    return brewCardView({
+      level: this.level(),
+      fields: brewLevelFields(
+        this.sets(),
+        this.level(),
+        (field) => texts.get(field) !== undefined,
+        espresso,
+      ),
+      expanded: this.expanded(),
+      espresso,
+      value: (field) => brewCardValue(field, labels[field], texts.get(field)),
+      t: this.t,
+    });
   });
 
-  /** Said after the title, as the card of the list says it: when, with what, the values. */
+  /** Said after the title, as the card of the list says it: when, with what. */
   protected readonly said = computed(() => {
-    const name = spokenName([
-      ...this.card().subtitle,
-      ...[
-        ...this.values().short,
-        ...(this.expanded() ? this.values().more : []),
-      ].map((value) => `${value.label} ${value.spoken}`),
-    ]);
+    const name = spokenName(this.card().subtitle);
     return name ? `, ${name}` : '';
   });
 

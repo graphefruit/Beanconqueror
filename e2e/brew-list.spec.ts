@@ -12,6 +12,7 @@ import {
   brewCards,
   brewList,
   brewSearch,
+  brewSorts,
   brewUuidOf,
   createBrewListDataSet,
   openBrewMenu,
@@ -21,6 +22,7 @@ import {
   storedBrew,
   type BrewName,
 } from './support/brew-list';
+import { cardSubline } from './support/list-cards';
 import { currentMainNavItem, openTab } from './support/navigation';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
@@ -218,6 +220,44 @@ test('the heart sets and takes the favourite, the card stays closed', async ({
     .toBe(false);
 });
 
+test('sorted by date the list heads each day with its count, the cards with their time only @date', async ({
+  page,
+}) => {
+  await startWithBrews(page);
+  const list = brewList(page);
+  // The first brew was made yesterday, the next ones each a day earlier.
+  const yesterday = list.getByRole('heading', { level: 3, name: 'Yesterday' });
+  await expect(yesterday).toBeVisible();
+  await expect(list.getByText('1 brew', { exact: true }).first()).toBeVisible();
+  // The month the list starts with is only read out, above the days.
+  await expect(list.getByRole('heading', { level: 2 }).first()).toBeAttached();
+  const card = brewCard(page, 'favourite');
+  // The card names itself short: name, when, with what; its sub line shows
+  // only the time under the head of its day.
+  await expect(brewCardHead(card)).toHaveAccessibleName(
+    /^Alpha Filter ?, Yesterday, \d\d:\d\d, V60$/,
+  );
+  expect(await cardSubline(card)).toEqual([
+    expect.stringMatching(/^\d\d:\d\d$/),
+    'V60',
+  ]);
+  // The values follow the button as a list of terms and their values.
+  await expect(
+    card.getByRole('term').filter({ hasText: 'Dose and amount' }),
+  ).toBeVisible();
+});
+
+test('sorted otherwise the list has no heads of days @date', async ({
+  page,
+}) => {
+  await startWithBrews(
+    page,
+    createBrewListDataSet({ brew_sort: brewSorts('RATING', 'DESCENDING') }),
+  );
+  await expect(brewCards(page).first()).toBeVisible();
+  await expect(brewList(page).getByRole('heading')).toHaveCount(0);
+});
+
 test('one card is open at a time, with Edit, Repeat and "…" at its end', async ({
   page,
 }) => {
@@ -410,12 +450,14 @@ test('a deleted brew passes the focus on to the brew at its place', async ({
   page,
 }) => {
   await showManyBrews(page);
+  await expect.poll(() => brewCards(page).count()).toBeGreaterThan(1);
   const uuids = await brewCards(page).evaluateAll((rows) =>
     rows.map((row) =>
       row.querySelector('app-brew-card')?.getAttribute('data-brew'),
     ),
   );
 
-  await deleteBrew(page, uuids[1]!);
-  await expect.poll(() => focusedCard(page)).toBe(uuids[2]);
+  // The head of the next day may lie between the two cards.
+  await deleteBrew(page, uuids[0]!);
+  await expect.poll(() => focusedCard(page)).toBe(uuids[1]);
 });

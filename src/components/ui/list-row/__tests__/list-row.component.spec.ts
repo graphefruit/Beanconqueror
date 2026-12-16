@@ -450,4 +450,90 @@ describe('ListRowComponent', () => {
       expect(box('.top').top - box('app-list-row').top).toBeCloseTo(12, 0);
     });
   });
+  describe('as the card of a brew with values to read', () => {
+    @Component({
+      imports: [ListRowComponent],
+      template: `<app-list-row
+        objectCard
+        valuesRead
+        [titleLines]="lines()"
+        [tileAtLargeText]="false"
+        [title]="title()"
+        [subtitle]="['08:14', 'V60']"
+        panelId="brew-2-actions"
+      >
+        <span bqLead class="lead-tile">Bild</span>
+        <span bqLine class="flow">18 g → 36 g Getränk</span>
+        <dl bqValues>
+          <dt>Mahlgrad</dt>
+          <dd>12</dd>
+        </dl>
+      </app-list-row>`,
+    })
+    class BrewHostComponent {
+      public readonly lines = signal<1 | 2>(1);
+      public readonly title = signal(
+        'Daterra Sweet Collection Natural Reserve Lot 7',
+      );
+    }
+
+    let card: ComponentFixture<BrewHostComponent>;
+
+    function root(): HTMLElement {
+      return card.nativeElement as HTMLElement;
+    }
+
+    function title(): HTMLElement {
+      return root().querySelector('.title');
+    }
+
+    async function width(px: number): Promise<void> {
+      root().querySelector<HTMLElement>('app-list-row').style.width = `${px}px`;
+      card.detectChanges();
+      await card.whenStable();
+    }
+
+    beforeEach(async () => {
+      card = TestBed.createComponent(BrewHostComponent);
+      card.detectChanges();
+      await card.whenStable();
+      await width(358);
+    });
+
+    it('lets a screen reader read the values after the button, and the line below the title with it', () => {
+      expect(
+        root().querySelector('.values').getAttribute('aria-hidden'),
+      ).toBeNull();
+      expect(
+        root().querySelector('button.head').querySelector('.flow'),
+      ).not.toBeNull();
+    });
+
+    it('keeps the title to one line, cut with "…", or to two, never inside a word', async () => {
+      const line = title().getBoundingClientRect().height;
+      expect(getComputedStyle(title()).textOverflow).toBe('ellipsis');
+      expect(title().scrollWidth).toBeGreaterThan(title().clientWidth);
+      card.componentInstance.lines.set(2);
+      card.detectChanges();
+      await card.whenStable();
+      expect(title().getBoundingClientRect().height).toBeCloseTo(2 * line, 0);
+      expect(getComputedStyle(title()).hyphens).toBe('manual');
+      expect(getComputedStyle(title()).overflowWrap).toBe('normal');
+    });
+
+    it('drops the picture at large text and gives the title two lines', async () => {
+      const line = title().getBoundingClientRect().height;
+      // 320 pt at 130 % text still shows the picture and one line.
+      await width(190);
+      expect(getComputedStyle(root().querySelector('.lead')).display).not.toBe(
+        'none',
+      );
+      expect(title().getBoundingClientRect().height).toBeCloseTo(line, 0);
+      await width(160);
+      expect(getComputedStyle(root().querySelector('.lead')).display).toBe(
+        'none',
+      );
+      expect(title().getBoundingClientRect().height).toBeCloseTo(2 * line, 0);
+    });
+  });
 });

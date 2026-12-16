@@ -18,18 +18,46 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
 
-  &.full2 {
-    grid-column: 1 / -1;
+// Each form of the grid by the card's width; a cell may be left out of some
+// (the recipe as a pair or as its parts). In a cell of a row, label and
+// value keep one line; what does not fit is measured and gets the full
+// width, where it wraps. A narrow card is 320 pt at 130 % text.
+@container (max-width: 15em) {
+  :host(:not(.list)) .bq-card-value {
+    &.hide-narrow {
+      display: none;
+    }
+
+    &.full-narrow {
+      grid-column: 1 / -1;
+    }
+
+    &:not(.full-narrow) > * {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
   }
 }
 
-// In a cell of a row, label and value keep one line; what does not fit is
-// measured and gets the full width, where it wraps.
-:host(:not(.list)) .bq-card-value:not(.full2) > * {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+@container (min-width: 15em) and (max-width: 519.98px) {
+  :host(:not(.list)) .bq-card-value {
+    &.hide-two {
+      display: none;
+    }
+
+    &.full2 {
+      grid-column: 1 / -1;
+    }
+
+    &:not(.full2) > * {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
 }
 
 // A tablet, a phone turned sideways.
@@ -38,23 +66,20 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .bq-card-value.full2 {
-    grid-column: auto;
-  }
+  :host(:not(.list)) .bq-card-value {
+    &.hide-three {
+      display: none;
+    }
 
-  .bq-card-value.full3 {
-    grid-column: 1 / -1;
-  }
+    &.full3 {
+      grid-column: 1 / -1;
+    }
 
-  :host(:not(.list)) .bq-card-value.full2:not(.full3) > * {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  :host(:not(.list)) .bq-card-value.full3 > * {
-    overflow: visible;
-    white-space: normal;
+    &:not(.full3) > * {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
   }
 }
 
@@ -62,6 +87,20 @@
 :host(.list) .bq-card-values {
   display: flex;
   flex-direction: column;
+}
+
+:host(.list) .bq-card-value.hide-list {
+  display: none;
+}
+
+// A note: at most two lines, in every form.
+.bq-card-value.clamp > .bq-card-value-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
 }
 
 // While measuring: each part at its natural width on one line.
@@ -99,6 +138,17 @@
 }
 
 .unit {
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  color: var(--bq-text-secondary);
+}
+
+.piece {
+  white-space: nowrap;
+}
+
+// The sign between the two values of a pair, as a unit.
+.joint {
   font-size: var(--bq-type-caption);
   font-weight: 400;
   color: var(--bq-text-secondary);

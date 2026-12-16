@@ -10,6 +10,7 @@ import {
   brewCard,
   brewCardHead,
   brewCardLabels,
+  brewCardLine,
   startWithBrews,
 } from './support/brew-list';
 import { viewButton, viewChoice, viewSheet } from './support/card-level';
@@ -33,14 +34,16 @@ test('the brew list shows the values of the chosen view and keeps it after a rel
   const card = brewCard(page, 'favourite');
   await expect(card).toBeVisible();
   const standard = await brewCardLabels(card);
-  expect(standard[0]).toBe('Rating');
+  // The rating in the head, the recipe as pairs.
+  await expect(card.getByText('Rating 4 of 5')).toBeAttached();
+  expect(standard[0]).toBe('Dose → amount');
   expect(standard.length).toBeGreaterThan(2);
   expect(standard).not.toContain('Bean Age');
 
   await button.click();
   await expect(viewChoice(page, 'Standard')).toBeChecked();
   await expect(viewChoice(page, 'Compact')).toHaveAccessibleName(
-    /^Compact Header and Rating/,
+    /^Compact Header and Dose, Amount of water/,
   );
   await expect(
     viewSheet(page).getByRole('radiogroup', { name: 'View' }),
@@ -54,13 +57,18 @@ test('the brew list shows the values of the chosen view and keeps it after a rel
   await expect(button).toBeFocused();
 
   // Compact: the head and one line; opened, the rest of standard.
-  await expect.poll(() => brewCardLabels(card)).toEqual(['Rating']);
+  await expect.poll(() => brewCardLabels(card)).toEqual([]);
+  await expect.poll(() => brewCardLine(card)).toMatch(/ Amount$/);
   await brewCardHead(card).click();
   await expect
     .poll(async () => (await brewCardLabels(card, true)).length)
     .toBeGreaterThan(0);
+  // Opened, the rest of standard; dose and quantity stay in the line. A
+  // value the brew lacks is left out there, so a pair of standard may stand
+  // alone.
   const opened = await brewCardLabels(card, true);
-  expect(opened.every((label) => standard.includes(label))).toBe(true);
+  expect(opened).toContain('Grind Setting');
+  expect(opened).not.toContain('Dose → amount');
 
   await viewButton(page).click();
   await viewChoice(page, 'Detailed').click();

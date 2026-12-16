@@ -51,8 +51,8 @@ export interface CardLevelSource<K extends string> {
   /** The stored card switch of a value: on is standard. */
   readonly standard: (key: K) => boolean;
   readonly view: DeepReadonly<ICardView> | undefined;
-  /** Compact as delivered: this value, while it is in standard. */
-  readonly compactDefault: K;
+  /** Compact as delivered: these values, while they are in standard. */
+  readonly compactDefault: readonly K[];
   /** Detailed as delivered: whether it shows this value. */
   readonly detailedDefault: (key: K) => boolean;
   /** Whether the form records the value; if not, it is neither shown nor counted. */
@@ -88,7 +88,7 @@ function groupOf<K extends string>(
   if (source.standard(key)) {
     const inCompact = compact
       ? compact.includes(key)
-      : key === source.compactDefault;
+      : source.compactDefault.includes(key);
     return inCompact ? 'compact' : 'standard';
   }
   const inDetailed = detailed
@@ -129,23 +129,33 @@ export function cardOrder<K extends string>(source: CardLevelSource<K>): K[] {
  * The values a card in `level` shows that `shown` lets through (in the form,
  * with a value): closed at most the limit of the view; open first those over
  * the limit, then those of the next view, together at most `CARD_MORE`.
+ * A value `held` keeps its place closed without passing `shown`, so that a
+ * card can mark it as missing; open, only values that pass `shown` follow.
  */
 export function cardLevelKeys<K extends string>(
   source: CardLevelSource<K>,
   level: CardLevel,
   shown: (key: K) => boolean,
+  held: (key: K) => boolean = () => false,
 ): { short: K[]; more: K[] } {
   const groups = cardGroups(source);
-  const order = cardOrder(source).filter(shown);
-  const upTo = (view: CardLevel) =>
-    order.filter((key) => rank(groups.get(key) ?? 'none') <= rank(view));
-  const own = upTo(level);
+  const order = cardOrder(source);
+  const upTo = (view: CardLevel, passes: (key: K) => boolean) =>
+    order.filter(
+      (key) => passes(key) && rank(groups.get(key) ?? 'none') <= rank(view),
+    );
+  const own = upTo(level, (key) => shown(key) || held(key));
   const short = own.slice(0, MAX[level]);
   const next = NEXT[level];
-  const added = next ? upTo(next).filter((key) => !own.includes(key)) : [];
+  const added = next
+    ? upTo(next, shown).filter((key) => !own.includes(key))
+    : [];
   return {
     short,
-    more: [...own.slice(short.length), ...added].slice(0, CARD_MORE),
+    more: [...own.slice(short.length).filter(shown), ...added].slice(
+      0,
+      CARD_MORE,
+    ),
   };
 }
 

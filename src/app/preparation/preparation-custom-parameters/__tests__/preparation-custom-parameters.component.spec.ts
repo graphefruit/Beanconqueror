@@ -476,7 +476,8 @@ describe('PreparationCustomParametersComponent', () => {
 
       const levels = cardLevels(fixture);
       expect(levels.sections()[0].rows.map((row) => row.key)).toEqual([
-        'rating',
+        'grind_weight',
+        'brew_quantity',
       ]);
       expect(
         fixture.debugElement.query(By.directive(BrewFieldListComponent)),
@@ -486,11 +487,11 @@ describe('PreparationCustomParametersComponent', () => {
     it('writes a change of own fields only as views, into what is stored then', async () => {
       const { fixture } = await render(storedMethod(true), undefined, 'card');
 
-      await cardLevels(fixture).actions.choose('grind_weight', 'compact');
+      await cardLevels(fixture).actions.choose('brew_quantity', 'standard');
 
       expect(saveCustomParameters).not.toHaveBeenCalled();
       expect(saveCardView).toHaveBeenCalledOnceWith('v60', {
-        card_view: { compact: ['rating', 'grind_weight'] },
+        card_view: { compact: ['grind_weight'] },
       });
     });
 
@@ -507,14 +508,12 @@ describe('PreparationCustomParametersComponent', () => {
         'card',
       );
 
-      await cardLevels(fixture).actions.choose('grind_weight', 'compact');
+      await cardLevels(fixture).actions.choose('brew_quantity', 'standard');
       await fixture.whenStable();
 
       expect(saveCardView).not.toHaveBeenCalled();
       expect(copies[0].use_custom_parameters).toBeTrue();
-      expect(copies[0].card_view).toEqual({
-        compact: ['rating', 'grind_weight'],
-      });
+      expect(copies[0].card_view).toEqual({ compact: ['grind_weight'] });
       expect(showUndoToast).toHaveBeenCalledOnceWith(
         'FIELDS_OWN_CREATED',
         { name: 'V60' },
@@ -529,7 +528,7 @@ describe('PreparationCustomParametersComponent', () => {
 
     it('writes a switch of the form after a change of the card only as that switch', async () => {
       const { fixture } = await render(storedMethod(true), undefined, 'card');
-      await cardLevels(fixture).actions.choose('grind_weight', 'compact');
+      await cardLevels(fixture).actions.choose('brew_quantity', 'standard');
       (
         fixture.debugElement.query(By.directive(BrewFieldsEditorComponent))
           .componentInstance as unknown as { choosePage(page: string): void }

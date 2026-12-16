@@ -282,3 +282,100 @@ export function fromBrewFilterState(
     show: state.only.includes('archive') ? 'archive' : 'active',
   };
 }
+
+/** A card of the brew list; under the head of its day it shows only the time. */
+export type BrewCardRow = Extract<ListRow<BrewListRow>, { kind: 'card' }> & {
+  readonly timeOnly?: boolean;
+};
+
+/**
+ * A head of the brew list sorted by date: the month at a change of month,
+ * the first one only read out, and below it each day with its count.
+ */
+export type BrewHeadRow =
+  | {
+      readonly kind: 'month';
+      readonly key: string;
+      /** A brew of the month, in seconds. */
+      readonly at: number;
+      /** Read out only: the month the list starts with. */
+      readonly first: boolean;
+    }
+  | {
+      readonly kind: 'day';
+      readonly key: string;
+      readonly at: number;
+      readonly count: number;
+    };
+
+export type BrewRow =
+  BrewCardRow | Exclude<ListRow<BrewListRow>, { kind: 'card' }> | BrewHeadRow;
+
+/** When a brew was made, in seconds; undefined for a value that is no time. */
+function brewAt(row: BrewListRow): number | undefined {
+  const at = Number(row.at);
+  return Number.isFinite(at) && at > 0 ? at : undefined;
+}
+
+/**
+ * The rows with a head for each day and a month head at each change of
+ * month, while the list is sorted by date (`byDate`). Only the cards before
+ * the archived hits of a search get heads; those cards show only their time.
+ * `dayOf` and `monthOf` name the day and the month of a time in the time
+ * zone of the device, e.g. "2026-12-14" and "2026-12". A brew without a time
+ * keeps its date on the card and gets no head.
+ */
+export function withDayHeads(
+  rows: readonly ListRow<BrewListRow>[],
+  byDate: boolean,
+  dayOf: (at: number) => string,
+  monthOf: (at: number) => string,
+): BrewRow[] {
+  if (!byDate) {
+    return [...rows];
+  }
+  const end = rows.findIndex((row) => row.kind !== 'card');
+  const cards = end < 0 ? rows : rows.slice(0, end);
+  const result: BrewRow[] = [];
+  let month = '';
+  let day = '';
+  let dayHead: { at: number; count: number; index: number } | undefined;
+  const closeDay = () => {
+    if (dayHead) {
+      result[dayHead.index] = {
+        kind: 'day',
+        key: `day-${day}`,
+        at: dayHead.at,
+        count: dayHead.count,
+      };
+    }
+  };
+  for (const row of cards) {
+    const at = row.kind === 'card' ? brewAt(row.item) : undefined;
+    if (row.kind !== 'card' || at === undefined) {
+      result.push(row);
+      continue;
+    }
+    if (dayOf(at) !== day) {
+      closeDay();
+      if (monthOf(at) !== month) {
+        result.push({
+          kind: 'month',
+          key: `month-${monthOf(at)}`,
+          at,
+          first: month === '',
+        });
+        month = monthOf(at);
+      }
+      day = dayOf(at);
+      dayHead = { at, count: 0, index: result.length };
+      result.push({ kind: 'day', key: `day-${day}`, at, count: 0 });
+    }
+    if (dayHead) {
+      dayHead.count++;
+    }
+    result.push({ ...row, timeOnly: true });
+  }
+  closeDay();
+  return end < 0 ? result : [...result, ...rows.slice(end)];
+}

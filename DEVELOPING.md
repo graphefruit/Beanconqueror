@@ -1015,44 +1015,46 @@ Before writing a helper, type, sheet opener, list or detail template or menu, lo
 review; a third one is merged in the same change. Extracting shared code into these places and
 switching a sibling screen to it is part of the change, not a separate one.
 
-| Need                                                                 | Use                                                                 | Where                                                         |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Format a number in the app language                                  | `numberText()`, `stepDecimals()`                                    | `src/stores/core/number-text.ts`                              |
-| A value of a brew or bean as shown and said (ratio, amount, time …)  | `ratioText()`, `amountText()`, `durationText()`, `dayText()` …      | `src/stores/core/value-text.ts`                               |
-| Plural translation key                                               | `pluralKey()`                                                       | `src/stores/core/plural-key.ts`                               |
-| Names as a list ("V60, Chemex and Kalita")                           | `listText()`                                                        | `src/stores/core/list-text.ts`                                |
-| Views of a list card: list, sheet of a value, actions                | `app-card-level-list`, `app-card-level-sheet`, `cardLevelActions()` | `src/components/ui/`, `src/stores/core/card-level-actions.ts` |
-| Preview of a list card in a chosen view                              | `app-card-preview`                                                  | `src/components/ui/card-preview/`                             |
-| A list and its preview: segment on a phone, side by side on a tablet | `app-fields-preview-split`                                          | `src/components/ui/fields-preview-split/`                     |
-| The text of a value of the brew card                                 | `brewCardText()`, `brewCardWords()`                                 | `src/app/brew/brew-card/brew-card-texts.ts`                   |
-| The values of a card as a grid (columns by the card's width)         | `app-card-values`, `fullCells()`, `valuesAsList()`                  | `src/components/ui/card-values/`                              |
-| A number and its unit for a card (not parsed back from text)         | `figureText()`, `amountValue()`, `countFigure()`                    | `src/stores/core/value-text.ts`                               |
-| The user's text size as a signal                                     | `appTextScale()`, `measureTextScale()`                              | `src/classes/angular/text-scale.ts`                           |
-| Head, marks (rating, heart), arrow and line of a brew or bean card   | `app-list-row objectCard`, `[bqMarks]`                              | `src/components/ui/list-row/`                                 |
-| Name key of a method type or style (unknown type included)           | `typeNameKey()`, `styleKey()`                                       | `preparation-type-rules.ts`, `preparation-list-rules.ts`      |
-| Search by name (case, accents, "ae" for "ä")                         | `nameMatches()`, `nameMatching()`                                   | `src/stores/core/name-match.ts`, `archive-list.ts`            |
-| Open / archive list with archive row                                 | `archiveListRows()`, `ListShow`, `ListRow`                          | `src/stores/core/archive-list.ts`                             |
-| Store for a collection                                               | `CollectionStore`                                                   | `src/stores/core/collection-store.ts`                         |
-| Copy JSON data so nothing is shared                                  | `jsonCopy()`                                                        | `src/stores/core/read-only.ts`                                |
-| Writes one after the other, held while an import reloads             | `writesInTurn()`                                                    | `src/stores/core/store-hub.ts`                                |
-| Save and report a failure to the user                                | `storedOrReported()`                                                | `src/classes/storedOrReported.ts`                             |
-| Read a stored entry into its model (legacy null, numbers)            | `storedFields()`                                                    | `src/classes/storedFields.ts`                                 |
-| Equipment list page (grinders, water, vessels)                       | `EquipmentListPage`                                                 | `src/app/equipment/equipment-list-page.ts`                    |
-| Archive, delete, undo for equipment                                  | `EquipmentActionRunner`                                             | `src/stores/equipment-action-runner.ts`                       |
-| Shared actions of an equipment menu; can it merge                    | `runCommonAction()`, `canMerge()`                                   | `common-action.ts`, `archive-rules.ts`                        |
-| Ask before discarding unsaved input                                  | `DiscardGuard`                                                      | `src/services/discardGuard/discard-guard.ts`                  |
-| Close a full-screen view with Android back                           | `dismissOnHardwareBack()`                                           | `src/services/discardGuard/`                                  |
-| Equipment form in a modal or beside the list                         | `injectEquipmentForm()`, `openFormModal()`                          | `src/app/equipment/equipment-form.ts`                         |
-| Sheet title and hiding the drag handle from screen readers           | `app-sheet-head`, `hideSheetHandle()`                               | `src/components/ui/sheet-head/`                               |
-| Open a sheet (phone height, tablet dialog) and close it              | `openSheet()`, `closeSheet()`                                       | `src/components/ui/sheet/open-sheet.ts`                       |
-| Full-width Save in a form footer, off while it saves                 | `app-save-line`                                                     | `src/components/ui/save-line/`                                |
-| Choose one or several values in a sheet                              | `choice-sheet`, `choice-multi-sheet`                                | `src/components/ui/`                                          |
-| Pick a bean, grinder, preparation … in a form                        | `EntityPickerDirective`                                             | `src/directive/entity-picker.directive.ts`                    |
-| Ticks, chosen row and result of an equipment chooser                 | `selectionState()`, `selectResult()`                                | `src/app/equipment/selection-state.ts`                        |
-| Rows, chips, empty state, list head, split view                      | the building blocks                                                 | `src/components/ui/`                                          |
-| Focus an element Ionic has not rendered or shown yet                 | `focusWhenShown()`                                                  | `src/services/a11y/focus-when-shown.ts`                       |
-| Focus an element after the render that shows it                      | `focusAfterRender()`                                                | `src/services/a11y/focus-when-shown.ts`                       |
-| A sentence under or above a button, said with the button             | `app-button-hint`                                                   | `src/components/ui/button-hint/`                              |
+| Need                                                                  | Use                                                                    | Where                                                         |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Format a number in the app language                                   | `numberText()`, `stepDecimals()`                                       | `src/stores/core/number-text.ts`                              |
+| A value of a brew or bean as shown and said (ratio, amount, time …)   | `ratioText()`, `amountText()`, `durationText()`, `dayText()` …         | `src/stores/core/value-text.ts`                               |
+| Plural translation key                                                | `pluralKey()`                                                          | `src/stores/core/plural-key.ts`                               |
+| Names as a list ("V60, Chemex and Kalita")                            | `listText()`                                                           | `src/stores/core/list-text.ts`                                |
+| Views of a list card: list, sheet of a value, actions                 | `app-card-level-list`, `app-card-level-sheet`, `cardLevelActions()`    | `src/components/ui/`, `src/stores/core/card-level-actions.ts` |
+| Preview of a list card in a chosen view                               | `app-card-preview`                                                     | `src/components/ui/card-preview/`                             |
+| A list and its preview: segment on a phone, side by side on a tablet  | `app-fields-preview-split`                                             | `src/components/ui/fields-preview-split/`                     |
+| The text of a value of the brew card                                  | `brewCardText()`, `brewCardWords()`                                    | `src/app/brew/brew-card/brew-card-texts.ts`                   |
+| A brew card in a view: rating in the head, compact line, recipe pairs | `brewCardView()`                                                       | `src/app/brew/brew-card/brew-card-texts.ts`                   |
+| The values of a card as a grid (columns by the card's width)          | `app-card-values` (pairs, `hiddenIn`), `fullAmong()`, `valuesAsList()` | `src/components/ui/card-values/`                              |
+| Heads of days and months of the brew list sorted by date              | `withDayHeads()`, `app-brew-day-head`                                  | `brew-list-view-rules.ts`, `src/app/brew/brew-day-head/`      |
+| A number and its unit for a card (not parsed back from text)          | `figureText()`, `amountValue()`, `countFigure()`                       | `src/stores/core/value-text.ts`                               |
+| The user's text size as a signal                                      | `appTextScale()`, `measureTextScale()`                                 | `src/classes/angular/text-scale.ts`                           |
+| Head, marks (rating, heart), arrow and line of a brew or bean card    | `app-list-row objectCard`, `[bqMarks]`                                 | `src/components/ui/list-row/`                                 |
+| Name key of a method type or style (unknown type included)            | `typeNameKey()`, `styleKey()`                                          | `preparation-type-rules.ts`, `preparation-list-rules.ts`      |
+| Search by name (case, accents, "ae" for "ä")                          | `nameMatches()`, `nameMatching()`                                      | `src/stores/core/name-match.ts`, `archive-list.ts`            |
+| Open / archive list with archive row                                  | `archiveListRows()`, `ListShow`, `ListRow`                             | `src/stores/core/archive-list.ts`                             |
+| Store for a collection                                                | `CollectionStore`                                                      | `src/stores/core/collection-store.ts`                         |
+| Copy JSON data so nothing is shared                                   | `jsonCopy()`                                                           | `src/stores/core/read-only.ts`                                |
+| Writes one after the other, held while an import reloads              | `writesInTurn()`                                                       | `src/stores/core/store-hub.ts`                                |
+| Save and report a failure to the user                                 | `storedOrReported()`                                                   | `src/classes/storedOrReported.ts`                             |
+| Read a stored entry into its model (legacy null, numbers)             | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
+| Equipment list page (grinders, water, vessels)                        | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |
+| Archive, delete, undo for equipment                                   | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
+| Shared actions of an equipment menu; can it merge                     | `runCommonAction()`, `canMerge()`                                      | `common-action.ts`, `archive-rules.ts`                        |
+| Ask before discarding unsaved input                                   | `DiscardGuard`                                                         | `src/services/discardGuard/discard-guard.ts`                  |
+| Close a full-screen view with Android back                            | `dismissOnHardwareBack()`                                              | `src/services/discardGuard/`                                  |
+| Equipment form in a modal or beside the list                          | `injectEquipmentForm()`, `openFormModal()`                             | `src/app/equipment/equipment-form.ts`                         |
+| Sheet title and hiding the drag handle from screen readers            | `app-sheet-head`, `hideSheetHandle()`                                  | `src/components/ui/sheet-head/`                               |
+| Open a sheet (phone height, tablet dialog) and close it               | `openSheet()`, `closeSheet()`                                          | `src/components/ui/sheet/open-sheet.ts`                       |
+| Full-width Save in a form footer, off while it saves                  | `app-save-line`                                                        | `src/components/ui/save-line/`                                |
+| Choose one or several values in a sheet                               | `choice-sheet`, `choice-multi-sheet`                                   | `src/components/ui/`                                          |
+| Pick a bean, grinder, preparation … in a form                         | `EntityPickerDirective`                                                | `src/directive/entity-picker.directive.ts`                    |
+| Ticks, chosen row and result of an equipment chooser                  | `selectionState()`, `selectResult()`                                   | `src/app/equipment/selection-state.ts`                        |
+| Rows, chips, empty state, list head, split view                       | the building blocks                                                    | `src/components/ui/`                                          |
+| Focus an element Ionic has not rendered or shown yet                  | `focusWhenShown()`                                                     | `src/services/a11y/focus-when-shown.ts`                       |
+| Focus an element after the render that shows it                       | `focusAfterRender()`                                                   | `src/services/a11y/focus-when-shown.ts`                       |
+| A sentence under or above a button, said with the button              | `app-button-hint`                                                      | `src/components/ui/button-hint/`                              |
 
 The language as a signal (`appLanguage()`) still lives in `src/app/sanremo/sr-text.ts`; use it from
 there until it moves to a neutral place. Never pass the raw app language (`zh_TW`, `pt_BR`) to

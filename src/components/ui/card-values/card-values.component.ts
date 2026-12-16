@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -15,7 +16,19 @@ import { addIcons } from 'ionicons';
 import { star } from 'ionicons/icons';
 
 import { appTextScale } from '../../../classes/angular/text-scale';
-import { fullCells, tooWide, valuesAsList } from './card-values-rules';
+import { fullAmong, tooWide, valuesAsList } from './card-values-rules';
+
+/**
+ * The forms of the grid by the card's width: two columns, two on a narrow
+ * card (320 pt at 130 %), three, and the list of large text.
+ */
+export type CardForm = 'two' | 'narrow' | 'three' | 'list';
+
+/** A part of a cell that holds two values, "18 g" of "18 g → 37,2 g". */
+export interface CardValuePart {
+  readonly shown: string;
+  readonly figure?: { readonly number: string; readonly unit: string };
+}
 
 /** A value of a list card under its label. */
 export interface CardValue {
@@ -29,12 +42,32 @@ export interface CardValue {
   readonly star?: boolean;
   /** Always the full width: a grinder, a water. */
   readonly wide?: boolean;
+  /**
+   * Said instead of what is shown, with its unit in words; the shown text
+   * is then hidden from screen readers. Without it the shown text is read.
+   */
+  readonly spoken?: string;
+  /** Said instead of the label: "Dosis und Getränk" for "Dosis → Getränk". */
+  readonly labelSaid?: string;
+  /** Two values in one cell with `joint` between them: "18 g → 37,2 g". */
+  readonly parts?: readonly CardValuePart[];
+  readonly joint?: string;
+  /** The forms the cell is left out of, as a pair of the recipe and its parts. */
+  readonly hiddenIn?: readonly CardForm[];
+  /** A note: at most two lines, then "…". */
+  readonly clamp?: boolean;
 }
 
 interface CardValueCell extends CardValue {
-  /** Over the full width of two columns, and of three. */
+  /** Said instead of what is shown, where the two differ. */
+  readonly said?: string;
+  /** Over the full width of two columns, of a narrow card and of three. */
   readonly full2: boolean;
+  readonly fullNarrow: boolean;
   readonly full3: boolean;
+  readonly hidden: Readonly<Record<Exclude<CardForm, 'list'>, boolean>> & {
+    readonly list: boolean;
+  };
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -55,14 +88,15 @@ function windowSizes(): () => number {
  * The values of a brew or bean card as a term–value list in a grid. The
  * card's own width decides the columns in CSS (two, three from 520 px), so
  * a new card is drawn right at once; at 200 % text the values become a
- * list. A label or value that does not fit its column on one line takes the
+ * list. A cell can hold two values (the recipe) and be left out of some
+ * forms of the grid, where its parts stand as cells of their own. A label or value that does not fit its column on one line takes the
  * full width, as does a single cell left over in a row. Numbers 17/600 with
  * their unit smaller, texts 16/400, labels 14 in the quietest text colour.
  */
 @Component({
   selector: 'app-card-values',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon],
+  imports: [IonIcon, NgTemplateOutlet],
   styleUrl: './card-values.component.scss',
   host: { '[class.list]': 'listed()' },
   template: `
@@ -71,22 +105,32 @@ function windowSizes(): () => number {
         <div
           class="bq-card-value"
           [class.full2]="cell.full2"
+          [class.full-narrow]="cell.fullNarrow"
           [class.full3]="cell.full3"
+          [class.hide-two]="cell.hidden.two"
+          [class.hide-narrow]="cell.hidden.narrow"
+          [class.hide-three]="cell.hidden.three"
+          [class.hide-list]="cell.hidden.list"
+          [class.clamp]="!!cell.clamp"
           [attr.data-key]="cell.key"
         >
-          <dt class="bq-card-value-label">{{ cell.label }}</dt>
-          <dd class="bq-card-value-text" [class.figure]="!!cell.figure">
-            @if (cell.star) {
-              <ion-icon class="star" name="star" aria-hidden="true" />
+          <!-- prettier-ignore -->
+          <dt class="bq-card-value-label">@if (cell.labelSaid) {<span aria-hidden="true">{{ cell.label }}</span><span class="visually-hidden">{{ cell.labelSaid }}</span>} @else {{{ cell.label }}}</dt>
+          <dd
+            class="bq-card-value-text"
+            [class.figure]="!!cell.figure || !!cell.parts"
+          >
+            <!-- prettier-ignore -->
+            <span [attr.aria-hidden]="cell.said ? 'true' : null">@if (cell.star) {<ion-icon class="star" name="star" aria-hidden="true" />}@if (cell.parts; as parts) {@for (part of parts; track $index; let last = $last) {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: part }" />@if (!last) {<span class="joint">&#160;{{ cell.joint }} </span>}}} @else {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: cell }" />}</span>
+            @if (cell.said) {
+              <span class="visually-hidden">{{ cell.said }}</span>
             }
-            <!-- prettier-ignore -->
-            @if (cell.figure; as figure) {{{ figure.number }}@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}}
-            <!-- prettier-ignore -->
-            @if (!cell.figure) {{{ cell.shown }}}
           </dd>
         </div>
       }
     </dl>
+    <!-- prettier-ignore -->
+    <ng-template #piece let-part>@if (part.figure; as figure) {<span class="piece">{{ figure.number }}@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}</span>} @else {{{ part.shown }}}</ng-template>
   `,
 })
 export class CardValuesComponent {
@@ -104,13 +148,26 @@ export class CardValuesComponent {
   protected readonly rows = computed((): CardValueCell[] => {
     const values = this.values();
     const cut = this.cut();
-    const wide = values.map((value) => !!value.wide || cut.has(value.key));
-    const two = fullCells(wide, 2);
-    const three = fullCells(wide, 3);
+    const wide = values.map(
+      (value) => !!value.wide || !!value.clamp || cut.has(value.key),
+    );
+    const shownIn = (form: CardForm) =>
+      values.map((value) => !value.hiddenIn?.includes(form));
+    const two = fullAmong(shownIn('two'), wide, 2);
+    const narrow = fullAmong(shownIn('narrow'), wide, 2);
+    const three = fullAmong(shownIn('three'), wide, 3);
     return values.map((value, index) => ({
       ...value,
+      said: value.spoken !== value.shown ? value.spoken : undefined,
       full2: two[index],
+      fullNarrow: narrow[index],
       full3: three[index],
+      hidden: {
+        two: !!value.hiddenIn?.includes('two'),
+        narrow: !!value.hiddenIn?.includes('narrow'),
+        three: !!value.hiddenIn?.includes('three'),
+        list: !!value.hiddenIn?.includes('list'),
+      },
     }));
   });
 

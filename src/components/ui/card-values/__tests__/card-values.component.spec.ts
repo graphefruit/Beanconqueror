@@ -90,7 +90,13 @@ describe('CardValuesComponent', () => {
     '--bq-leading-subhead': '1.3',
   };
 
+  // The class of the app (app.scss), which tests do not load.
+  const hidden = document.createElement('style');
+  hidden.textContent =
+    '.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }';
+
   beforeEach(async () => {
+    document.head.append(hidden);
     for (const [name, value] of Object.entries(TOKENS)) {
       document.documentElement.style.setProperty(name, value);
     }
@@ -101,6 +107,7 @@ describe('CardValuesComponent', () => {
   });
 
   afterEach(() => {
+    hidden.remove();
     for (const name of Object.keys(TOKENS)) {
       document.documentElement.style.removeProperty(name);
     }
@@ -201,6 +208,97 @@ describe('CardValuesComponent', () => {
     const rating = cell('rating').getBoundingClientRect();
     const dose = cell('dose').getBoundingClientRect();
     expect(dose.top).toBeGreaterThanOrEqual(rating.bottom);
+  });
+
+  describe('a pair of values', () => {
+    const RECIPE: CardValue[] = [
+      {
+        key: 'recipe',
+        label: 'Dosis → Getränk',
+        labelSaid: 'Dosis und Getränk',
+        shown: '18 g → 36 g',
+        parts: [
+          { shown: '18 g', figure: FIGURE('18', 'g') },
+          { shown: '36 g', figure: FIGURE('36', 'g') },
+        ],
+        joint: '→',
+        spoken: 'Dosis 18 Gramm, Getränkemenge 36 Gramm',
+        hiddenIn: ['narrow', 'three'],
+      },
+      { ...DOSE, hiddenIn: ['two', 'list'] },
+      {
+        key: 'beverage',
+        label: 'Getränk',
+        shown: '36 g',
+        figure: FIGURE('36', 'g'),
+        hiddenIn: ['two', 'list'],
+      },
+      { key: 'grind', label: 'Mahlgrad', shown: '12', figure: FIGURE('12') },
+    ];
+
+    const shownKeys = () =>
+      [...element().querySelectorAll<HTMLElement>('.bq-card-value')]
+        .filter((one) => getComputedStyle(one).display !== 'none')
+        .map((one) => one.getAttribute('data-key'));
+
+    beforeEach(async () => {
+      fixture.componentInstance.values.set(RECIPE);
+      await settle();
+    });
+
+    it('shows the pair in two columns, said with its names, the arrow as "and"', () => {
+      expect(shownKeys()).toEqual(['recipe', 'grind']);
+      const recipe = cell('recipe');
+      expect(recipe.querySelector('dt [aria-hidden="true"]').textContent).toBe(
+        'Dosis → Getränk',
+      );
+      expect(recipe.querySelector('dt .visually-hidden').textContent).toBe(
+        'Dosis und Getränk',
+      );
+      const value = recipe.querySelector('dd');
+      expect(value.querySelector('[aria-hidden="true"]').textContent).toBe(
+        '18\u00a0g\u00a0→ 36\u00a0g',
+      );
+      expect(value.querySelector('.visually-hidden').textContent).toBe(
+        'Dosis 18 Gramm, Getränkemenge 36 Gramm',
+      );
+      expect(full('recipe')).toBeFalse();
+    });
+
+    it('shows its parts on a narrow card at 130 % text and in three columns', async () => {
+      textSize('130%');
+      fixture.componentInstance.width.set(256);
+      await settle();
+      expect(shownKeys()).toEqual(['dose', 'beverage', 'grind']);
+      expect(full('grind')).toBeTrue();
+      textSize('');
+      fixture.componentInstance.width.set(560);
+      await settle();
+      expect(shownKeys()).toEqual(['dose', 'beverage', 'grind']);
+      expect(full('grind')).toBeFalse();
+    });
+
+    it('keeps the pair in the list of large text', async () => {
+      textSize('200%');
+      await settle();
+      expect(shownKeys()).toEqual(['recipe', 'grind']);
+    });
+
+    it('keeps a note to two lines', async () => {
+      fixture.componentInstance.values.set([
+        {
+          key: 'note',
+          label: 'Notiz',
+          shown: 'Süß und rund, '.repeat(20),
+          clamp: true,
+        },
+      ]);
+      await settle();
+      const note = cell('note').querySelector('dd');
+      const lines = note.getBoundingClientRect().height / 22;
+      expect(Math.round(lines)).toBe(2);
+      expect(full('note')).toBeTrue();
+    });
   });
 
   it('gives a value that does not fit its cell the full width', async () => {

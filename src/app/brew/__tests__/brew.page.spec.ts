@@ -202,8 +202,12 @@ describe('BrewPage', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
-  /** The cards and rows of the list, by their keys. */
-  const keys = (shown: BrewPage) => shown.rows().map((row) => row.key);
+  /** The cards and rows of the list, by their keys, without the heads of days. */
+  const keys = (shown: BrewPage) =>
+    shown
+      .rows()
+      .filter((row) => row.kind !== 'day' && row.kind !== 'month')
+      .map((row) => row.key);
 
   function setFilter(values: Partial<ISettings['brew_filter']['OPEN']>): void {
     const filter = { ...settings().brew_filter.OPEN, ...values };
@@ -229,6 +233,45 @@ describe('BrewPage', () => {
     brews.change([storedBrew('a', 1), storedBrew('b', 2, 'done')]);
     settings.set({ ...settings(), show_archived_brews: false });
     expect(keys(shown)).toEqual(['a']);
+  });
+
+  it('heads the days and months of a list sorted by date, the cards then with their time only', () => {
+    const shown = page();
+    const day = 86_400;
+    // 14 and 13 December 2026 and 30 November 2026, at noon UTC.
+    const dec14 = Date.UTC(2026, 11, 14, 12) / 1000;
+    brews.change([
+      storedBrew('a', dec14),
+      storedBrew('b', dec14 - 3600),
+      storedBrew('c', dec14 - day),
+      storedBrew('d', dec14 - 14 * day),
+    ]);
+    const rows = shown.rows();
+    expect(rows.map((row) => row.kind)).toEqual([
+      'month',
+      'day',
+      'card',
+      'card',
+      'day',
+      'card',
+      'month',
+      'day',
+      'card',
+    ]);
+    expect(rows[1]).toEqual(jasmine.objectContaining({ count: 2 }));
+    expect(rows[2]).toEqual(jasmine.objectContaining({ timeOnly: true }));
+
+    settings.set({
+      ...settings(),
+      brew_sort: {
+        ...settings().brew_sort,
+        OPEN: {
+          sort_after: BREW_SORT_AFTER.RATING,
+          sort_order: BREW_SORT_ORDER.DESCENDING,
+        },
+      },
+    });
+    expect(shown.rows().every((row) => row.kind === 'card')).toBeTrue();
   });
 
   it('shows the archive, which counts as a filter', () => {
@@ -563,7 +606,7 @@ describe('BrewPage', () => {
       const hints = (props['options'] as { hint: string }[]).map(
         (option) => option.hint,
       );
-      expect(hints[0]).toBe('Kopf und Bewertung');
+      expect(hints[0]).toBe('Kopf und Dosis, Wassermenge');
       // The ratio stands beside dose and quantity and takes no place.
       expect(hints[1]).toBe('6 Werte: Bewertung, Dosis, Wassermenge …');
       const shown = fixture.componentInstance;

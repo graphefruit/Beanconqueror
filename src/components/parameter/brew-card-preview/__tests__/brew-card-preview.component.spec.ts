@@ -86,17 +86,34 @@ describe('BrewCardPreviewComponent', () => {
   async function render(data: CustomParameters): Promise<void> {
     fixture = TestBed.createComponent(BrewCardPreviewComponent);
     fixture.componentRef.setInput('data', data);
-    await fixture.whenStable();
     element = fixture.nativeElement as HTMLElement;
+    // A phone of 390: two columns of values.
+    element.style.display = 'block';
+    element.style.width = '390px';
+    await fixture.whenStable();
   }
+
+  /** What `part` shows, without what only a screen reader reads. */
+  const shown = (part: Element) => {
+    const copy = part.cloneNode(true) as Element;
+    copy.querySelectorAll('.visually-hidden').forEach((one) => one.remove());
+    return (copy.textContent ?? '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  };
 
   /** "Label value" of each value shown in `scope`. */
   const cells = (scope = '.values') =>
-    [...element.querySelectorAll(`${scope} .bq-card-value`)].map((cell) =>
-      [...cell.children]
-        .map((part) => part.textContent?.trim().replace(/\u00a0/g, ' '))
-        .join(' '),
-    );
+    [...element.querySelectorAll(`${scope} .bq-card-value`)]
+      .filter((cell) => getComputedStyle(cell).display !== 'none')
+      .map((cell) => [...cell.children].map(shown).join(' '));
+
+  /** The rating in the head, as shown. */
+  const rating = () => {
+    const mark = element.querySelector('.marks .rating');
+    return mark ? shown(mark) : undefined;
+  };
 
   const choose = async (label: string) => {
     [...element.querySelectorAll<HTMLButtonElement>('[role=radio]')]
@@ -120,12 +137,10 @@ describe('BrewCardPreviewComponent', () => {
     expect(element.querySelector('.title')?.textContent).toContain(
       de.BREW_CARD_PREVIEW_BEAN,
     );
+    expect(rating()).toBe('★ 4,5');
     expect(cells()).toEqual([
-      'Bewertung ★ 4,5',
-      `${de.BREW_CARD_GRIND_WEIGHT} 15 g`,
-      `${de.BREW_DATA_BREW_QUANTITY} 250 g`,
-      `${de.BREW_INFORMATION_BREW_RATIO} 1 : 16,7`,
-      `${de.BREW_DATA_TIME} 2:30`,
+      `${de.BREW_CARD_DOSE_AMOUNT} 15 g → 250 g`,
+      `${de.BREW_CARD_RATIO_TIME} 1 : 16,7 · 2:30`,
     ]);
   });
 
@@ -136,10 +151,11 @@ describe('BrewCardPreviewComponent', () => {
     ).toBe(de.CARD_PREVIEW_LEVEL);
 
     await choose(de.CARD_LEVEL_COMPACT);
-    expect(cells()).toEqual([
-      'Bewertung ★ 4,5',
-      `${de.BREW_CARD_GRIND_WEIGHT} 15 g`,
-    ]);
+    expect(cells()).toEqual([]);
+    expect(rating()).toBe('★ 4,5');
+    expect(shown(element.querySelector('.flow'))).toBe(
+      `15 g ${de.BREW_CARD_GRIND_WEIGHT}`,
+    );
 
     await choose(de.CARD_LEVEL_DETAILED);
     expect(cells()).toContain(`${de.BREW_DATA_BREW_TEMPERATURE} 94 °C`);
@@ -180,11 +196,11 @@ describe('BrewCardPreviewComponent', () => {
         part.textContent?.trim(),
       ),
     ).toEqual(['Heute 08:14', 'V60']);
+    expect(rating()).toBe('★ 4');
+    // The time the brew lacks keeps its place.
     expect(cells()).toEqual([
-      'Bewertung ★ 4',
-      `${de.BREW_CARD_GRIND_WEIGHT} 18 g`,
-      `${de.BREW_DATA_BREW_QUANTITY} 300 g`,
-      `${de.BREW_INFORMATION_BREW_RATIO} 1 : 16,7`,
+      `${de.BREW_CARD_DOSE_AMOUNT} 18 g → 300 g`,
+      `${de.BREW_CARD_RATIO_TIME} 1 : 16,7 · –`,
     ]);
   });
 
@@ -216,7 +232,7 @@ describe('BrewCardPreviewComponent', () => {
     const template = withCard(new Settings());
     await render(template);
 
-    expect(cells()[0]).toBe('Bewertung ★ 2');
+    expect(rating()).toBe('★ 2');
     expect(element.querySelector('.sub')?.textContent).toContain('Chemex');
   });
 
@@ -231,6 +247,6 @@ describe('BrewCardPreviewComponent', () => {
 
     await render(espresso);
     // Of an espresso the quantity is the beverage.
-    expect(cells()).toContain(`${de.BREW_DATA_BREW_BEVERAGE_QUANTITY} 230 g`);
+    expect(cells()).toContain(`${de.BREW_CARD_DOSE_BEVERAGE} 15 g → 230 g`);
   });
 });

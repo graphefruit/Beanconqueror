@@ -528,22 +528,34 @@ export class VirtualListComponent<T> {
    * false when nothing there takes it.
    */
   private focusInPlaceOfLastRow(): boolean {
-    const document = this.host.nativeElement.ownerDocument;
     const index = Math.min(
       this.lastFocusedRow?.index ?? 0,
       this.items().length - 1,
     );
-    const element = this.rowElements().find(
-      ({ nativeElement }) =>
-        nativeElement.getAttribute('data-index') === `${index}`,
-    )?.nativeElement;
-    for (const control of element?.querySelectorAll<HTMLElement>(FOCUSABLE) ??
-      []) {
+    const rendered = this.rowElements()
+      .map(({ nativeElement }) => ({
+        element: nativeElement,
+        at: Number(nativeElement.getAttribute('data-index')),
+      }))
+      .sort((one, other) => one.at - other.at);
+    // A row without a control (the head of a day) passes the focus on to the
+    // next row, or to the one before at the end of the list.
+    const order = [
+      ...rendered.filter((row) => row.at >= index),
+      ...rendered.filter((row) => row.at < index).reverse(),
+    ];
+    return order.some((row) => this.focusIn(row.element));
+  }
+
+  /** Focuses the first control in `element` that takes the focus. */
+  private focusIn(element: HTMLElement): boolean {
+    const document = this.host.nativeElement.ownerDocument;
+    for (const control of element.querySelectorAll<HTMLElement>(FOCUSABLE)) {
       // An Ionic button takes focus with the button in its shadow root.
       (
         control.shadowRoot?.querySelector<HTMLElement>(FOCUSABLE) ?? control
       ).focus();
-      if (element?.contains(document.activeElement)) {
+      if (element.contains(document.activeElement)) {
         return true;
       }
     }

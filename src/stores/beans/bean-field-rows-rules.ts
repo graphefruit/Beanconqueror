@@ -285,7 +285,7 @@ export function beanCardSource(
     placed: BEAN_CARD_PLACED,
     standard: (key) => visible[key] === true,
     view: settings.bean_card_view,
-    compactDefault: 'roastingDate',
+    compactDefault: ['roastingDate'],
     detailedDefault: (key) => form !== undefined && beanFieldInForm(form, key),
     inForm: () => true,
   };

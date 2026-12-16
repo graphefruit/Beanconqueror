@@ -116,23 +116,28 @@ describe('brew-card-rules', () => {
     ]);
   });
 
-  it('leaves out a field without a value', () => {
+  it('keeps the place of a value without one in standard, and leaves it out in detailed', () => {
     const empty = new Set<BrewCardField>(['rating', 'ratio', 'grind_size']);
-    const { short } = brewCardFields(
-      all,
-      (field) => !empty.has(field),
-      form,
-      false,
-    );
+    const has = (field: BrewCardField) => !empty.has(field);
+    const { short } = brewCardFields(all, has, form, false);
     expect(short).toEqual([
+      'rating',
       'grind_weight',
       'quantity',
+      'ratio',
       'brew_time',
+      'grind_size',
       'brew_temperature',
-      'tds',
-      'ey',
-      'mill',
     ]);
+    const detailed = brewLevelFields(
+      { ...form, visible_list_view_parameters: {} },
+      'detailed',
+      has,
+      false,
+    ).short;
+    expect(detailed).not.toContain('rating');
+    expect(detailed).not.toContain('ratio');
+    expect(detailed).not.toContain('grind_size');
   });
 
   it('shows dose and quantity only when they are chosen, as every other value', () => {
@@ -385,7 +390,7 @@ describe('brew-card-rules', () => {
         },
       },
       {
-        name: 'eleven, some without a value',
+        name: 'eleven, two without a value at their places',
         on: [
           'rating',
           'grind_weight',
@@ -404,15 +409,15 @@ describe('brew-card-rules', () => {
         espresso: false,
         shown: {
           short: [
+            'rating',
             'grind_weight',
             'quantity',
             'ratio',
             'brew_time',
             'grind_size',
             'brew_temperature',
-            'mill',
           ],
-          more: ['water', 'vessel', 'coffee_type'],
+          more: ['mill', 'water', 'vessel', 'coffee_type'],
         },
       },
       {
@@ -481,15 +486,40 @@ describe('brew-card-rules', () => {
       });
     }
 
-    it('shows the rating in compact as delivered, open the rest of standard with the ratio', () => {
+    it('shows dose and quantity in compact as delivered, open the rest of standard with the ratio', () => {
       expect(brewLevelFields(sets(), 'compact', all, false)).toEqual({
-        short: ['rating'],
-        more: ['grind_weight', 'quantity', 'ratio', 'brew_time', 'grind_size'],
+        short: ['grind_weight', 'quantity'],
+        more: [
+          'rating',
+          'ratio',
+          'brew_time',
+          'grind_size',
+          'brew_temperature',
+        ],
       });
+      expect(brewLevelFields(sets({}, STANDARD), 'compact', all, true)).toEqual(
+        {
+          short: ['grind_weight'],
+          more: ['rating', 'brew_time', 'grind_size', 'brew_temperature'],
+        },
+      );
     });
 
-    it('leaves compact empty as delivered without the rating on the card', () => {
-      const without = sets({}, STANDARD.slice(1));
+    it('keeps the places of compact for a dose or quantity the brew lacks', () => {
+      const lacks = (field: BrewCardField) => field !== 'quantity';
+      expect(brewLevelFields(sets(), 'compact', lacks, false).short).toEqual([
+        'grind_weight',
+        'quantity',
+      ]);
+    });
+
+    it('leaves compact empty as delivered without dose and quantity on the card', () => {
+      const without = sets(
+        {},
+        STANDARD.filter(
+          (param) => param !== 'grind_weight' && param !== 'brew_quantity',
+        ),
+      );
       expect(brewLevelFields(without, 'compact', all, false).short).toEqual([]);
     });
 
@@ -558,7 +588,10 @@ describe('brew-card-rules', () => {
         false,
       );
       const [compact, standard] = cardLevelSections(source);
-      expect(compact.rows.map((row) => row.key)).toEqual(['rating']);
+      expect(compact.rows.map((row) => row.key)).toEqual([
+        'grind_weight',
+        'brew_quantity',
+      ]);
       expect(standard.rows).toContain({
         key: 'grind_size',
         inForm: false,
@@ -656,7 +689,7 @@ describe('brew-card-rules', () => {
         brewCardPatch(
           moveCardValue(source, 'brew_time', -1),
         ).card_view?.order?.slice(0, 4),
-      ).toEqual(['rating', 'grind_weight', 'brew_time', 'brew_quantity']);
+      ).toEqual(['brew_time', 'grind_weight', 'brew_quantity', 'rating']);
     });
   });
 
@@ -677,7 +710,7 @@ describe('brew-card-rules', () => {
       );
       expect(
         brewCardSections(sets, false)[0].rows.map((row) => row.key),
-      ).toEqual(['rating']);
+      ).toEqual(['grind_weight']);
     });
 
     it('lists the temperature time only while the form records it', () => {
@@ -799,7 +832,8 @@ describe('brewLevelLabels', () => {
       'BREW_DATA_BREW_QUANTITY',
     ]);
     expect(brewLevelLabels(sets, 'compact', false)).toEqual([
-      'BREW_DATA_RATING',
+      'BREW_CARD_GRIND_WEIGHT',
+      'BREW_DATA_BREW_QUANTITY',
     ]);
   });
 

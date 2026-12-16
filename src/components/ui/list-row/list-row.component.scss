@@ -180,6 +180,10 @@
 .part {
   display: inline-block;
   max-width: 100%;
+  // A part wider than its line wraps inside, its next lines at the start of
+  // the line, not under the cut-off dot.
+  padding-inline-start: 1em;
+  text-indent: -1em;
 
   &::before {
     content: '·';
@@ -213,39 +217,80 @@
 // Large text (from about 150 % at 320 pt, as the actions below): the
 // picture beside the first line, the text runs below it over the full
 // width, one part of the line below the title per line; the arrow stays on
-// the first line, which keeps room for it.
+// the first line, which keeps room for it. `$card` narrows the rules to the
+// cards of one kind (see the end of the file).
+@mixin large-text($card) {
+  :host(#{$card}) {
+    .head {
+      display: flow-root;
+      width: auto;
+    }
+
+    .lead {
+      float: inline-start;
+      margin-block-start: calc(
+        (
+            var(--title-size) *
+              var(--bq-leading-caption) - var(--bq-space-8) - var(--bq-space-2)
+          ) /
+          2
+      );
+      margin-inline-end: var(--bq-space-3);
+    }
+
+    .text,
+    .line,
+    .side {
+      display: block;
+    }
+
+    .sub {
+      margin-block-start: var(--bq-text-gap);
+      overflow: visible;
+    }
+
+    .parts {
+      margin-inline-start: 0;
+    }
+
+    .part {
+      display: block;
+      padding-inline-start: 0;
+      text-indent: 0;
+
+      &::before {
+        content: none;
+      }
+    }
+
+    // "GH 150 · KH 125 ppm" becomes "GH 150 ppm" over "KH 125 ppm".
+    .piece {
+      display: block;
+    }
+
+    .piece[data-unit]::after {
+      content: '\00a0' attr(data-unit);
+    }
+
+    .dot {
+      display: none;
+    }
+  }
+}
+
 @container (max-width: 12.5em) {
+  @include large-text(':not(.bare)');
+
   // 12 at the sides instead of 16 (--bq-card-pad), so a long name keeps a
-  // word more per line; the card itself is the container and keeps its
-  // padding, so its content reaches 4 into it.
-  .head,
-  .panel,
-  .extra,
-  .values {
-    margin-inline: calc(var(--bq-card-pad) - var(--bq-space-4));
-  }
-
-  .head {
-    display: flow-root;
-    width: auto;
-  }
-
-  .lead {
-    float: inline-start;
-    margin-block-start: calc(
-      (
-          var(--title-size) *
-            var(--bq-leading-caption) - var(--bq-space-8) - var(--bq-space-2)
-        ) /
-        2
-    );
-    margin-inline-end: var(--bq-space-3);
-  }
-
-  .text,
-  .line,
-  .side {
-    display: block;
+  // word more per line beside the picture; the card itself is the container
+  // and keeps its padding, so its content reaches 4 into it.
+  :host(:not(.bare)) {
+    .head,
+    .panel,
+    .extra,
+    .values {
+      margin-inline: calc(var(--bq-card-pad) - var(--bq-space-4));
+    }
   }
 
   :host(:not(.object)) .title::before {
@@ -253,36 +298,6 @@
     float: inline-end;
     width: calc(var(--chevron-size) + var(--bq-space-1));
     height: 1px;
-  }
-
-  .sub {
-    margin-block-start: var(--bq-text-gap);
-    overflow: visible;
-  }
-
-  .parts {
-    margin-inline-start: 0;
-  }
-
-  .part {
-    display: block;
-
-    &::before {
-      content: none;
-    }
-  }
-
-  // "GH 150 · KH 125 ppm" becomes "GH 150 ppm" over "KH 125 ppm" (V5 3.2).
-  .piece {
-    display: block;
-  }
-
-  .piece[data-unit]::after {
-    content: '\00a0' attr(data-unit);
-  }
-
-  .dot {
-    display: none;
   }
 
   :host(:not(.object)) .chevron {
@@ -379,31 +394,87 @@
 
 // Large text, as above: the marks and the arrow move below the text, the
 // arrow to the end.
+@mixin large-marks($card) {
+  :host(.object#{$card}) {
+    .top {
+      flex-wrap: wrap;
+    }
+
+    .head {
+      flex-basis: 100%;
+    }
+
+    // The heart keeps its tap of 44 inside the row.
+    .marks-line {
+      min-height: var(--bq-touch-target);
+    }
+
+    .marks {
+      flex-basis: 100%;
+      flex-direction: row;
+      align-items: center;
+      gap: var(--bq-space-3);
+      margin-block-start: var(--bq-space-1);
+    }
+
+    .marks .chevron {
+      align-self: center;
+      margin-block-start: 0;
+      margin-inline-start: auto;
+    }
+  }
+}
+
 @container (max-width: 12.5em) {
-  :host(.object) .top {
-    flex-wrap: wrap;
+  @include large-marks(':not(.bare)');
+}
+
+// A title kept to one or two lines ends in "…" and breaks only between
+// words; the full name is read from the text.
+:host(.one-line) .title,
+:host(.two-lines) .title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: normal;
+  hyphens: manual;
+
+  .first,
+  .word {
+    display: inline;
+    hyphens: manual;
+  }
+}
+
+:host(.one-line) .title {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+:host(.two-lines) .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+// A card without its picture at large text (a brew) keeps the picture up
+// to a little larger text, as it takes the picture's room only from about
+// 150 % at 320 pt; there the text takes the width, all of it at the padding
+// edge, and a title of one line gets two.
+@container (max-width: 11em) {
+  @include large-text('.bare');
+  @include large-marks('.bare');
+
+  :host(.bare) .lead {
+    display: none;
   }
 
-  :host(.object) .head {
-    flex-basis: 100%;
-  }
-
-  // The heart keeps its tap of 44 inside the row.
-  .marks-line {
-    min-height: var(--bq-touch-target);
-  }
-
-  .marks {
-    flex-basis: 100%;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--bq-space-3);
-    margin-block-start: var(--bq-space-1);
-  }
-
-  .marks .chevron {
-    align-self: center;
-    margin-block-start: 0;
-    margin-inline-start: auto;
+  :host(.bare.one-line) .title {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 }

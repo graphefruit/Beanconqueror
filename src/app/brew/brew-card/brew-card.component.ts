@@ -24,6 +24,7 @@ import { ListRowComponent } from '../../../components/ui/list-row/list-row.compo
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../../enums/brews/brewDisplayImageType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBar } from '../../../stores/brews/brew-action-rules';
 import {
@@ -40,22 +41,24 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewMenu } from '../brew-menu';
 import {
   brewCardText,
-  BrewCardValue,
   brewCardValue,
+  brewCardView,
   brewCardWords,
 } from './brew-card-texts';
 
-/** Height of the graph of an open card, without its box (V5 T1). */
+/** Height of the graph of an open card, without its box. */
 const GRAPH_HEIGHT = 120;
 
 /**
- * The card of a brew (V5 T1): the picture of its method, the beans as its
- * name, when and with what below, and the values of the view chosen for the
- * list (`level`); the heart at the end of the head is a button of its own,
- * the arrow below it.
- * Opened, up to four more values, the note and the graph follow, then
- * Edit · Repeat · "…" as the last line. A long press opens the sheet of "…".
- * The page carries out the actions.
+ * The card of a brew: the picture of its method, the beans as its name,
+ * when and with what below, and the values of the view chosen for the list
+ * (`level`): compact in one line below the title, standard with the recipe
+ * in pairs, detailed with all of them. The rating and the heart, a button
+ * of its own, stand at the end of the head, the arrow below them. Opened,
+ * up to four more values and the graph follow, then Edit · Repeat · "…" as
+ * the last line. A long press opens the sheet of "…". The button of the card
+ * has a short name; the values follow it as a term–value list. Under a head
+ * of its day the card shows only the time. The page carries out the actions.
  */
 @Component({
   selector: 'app-brew-card',
@@ -77,7 +80,10 @@ const GRAPH_HEIGHT = 120;
   template: `
     <app-list-row
       objectCard
+      valuesRead
       [line]="level() !== 'compact'"
+      [titleLines]="level() === 'detailed' ? 2 : 1"
+      [tileAtLargeText]="false"
       [title]="name()"
       [subtitle]="subtitle()"
       [said]="said()"
@@ -95,6 +101,14 @@ const GRAPH_HEIGHT = 120;
       @if (best()) {
         <ion-icon bqMarks class="best" name="trophy" aria-hidden="true" />
       }
+      @if (view().rating; as rating) {
+        <span bqMarks class="rating"
+          ><span aria-hidden="true">{{ rating.shown }}</span
+          ><span class="visually-hidden"
+            >{{ rating.label }} {{ rating.spoken }}</span
+          ></span
+        >
+      }
       <button
         bqMarks
         type="button"
@@ -110,17 +124,25 @@ const GRAPH_HEIGHT = 120;
           aria-hidden="true"
         />
       </button>
-      <app-card-values bqValues [values]="short()" />
-      <!-- One element per block: only so does it reach its slot, 16 apart. -->
-      @if (expanded() && extra().length > 0) {
-        <app-card-values bqExtra aria-hidden="true" [values]="extra()" />
+      @if (view().line; as line) {
+        <span bqLine class="flow"
+          ><span aria-hidden="true">
+            @for (piece of line.pieces; track $index; let last = $last) {
+              <!-- prettier-ignore -->
+              <span class="piece">@for (part of piece.parts; track $index; let first = $first) {@if (!first) {<span class="joint"> → </span>}@if (part.figure; as figure) {<span class="number">{{ figure.number }}</span>@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}} @else {<span class="number">{{ part.shown }}</span>}}<span class="word">&#160;{{ piece.word }}</span></span>
+              @if (!last) {
+                <span class="joint"> · </span>
+              }
+            }</span
+          ><span class="visually-hidden">, {{ line.spoken }}</span></span
+        >
       }
-      @if (expanded() && note()) {
-        <p bqExtra class="note">
-          <span class="visually-hidden"
-            >{{ 'BREW_DATA_NOTES' | translate }}: </span
-          >{{ note() }}
-        </p>
+      @if (view().cells.length > 0) {
+        <app-card-values bqValues [values]="view().cells" />
+      }
+      <!-- One element per block: only so does it reach its slot, 16 apart. -->
+      @if (view().more.length > 0) {
+        <app-card-values bqExtra [values]="view().more" />
       }
       @if (expanded() && brew().flow_profile) {
         <graph-display-card
@@ -145,6 +167,7 @@ const GRAPH_HEIGHT = 120;
 export class BrewCardComponent {
   private readonly settings = inject(SettingsStore).settings;
   private readonly menu = inject(BrewMenu);
+  private readonly beanNames = inject(BrewBeanNames);
   private readonly t = appText();
 
   /** A new instance after every change of the brew or what it names. */
@@ -152,6 +175,8 @@ export class BrewCardComponent {
   /** The view of the list: which values show closed and opened. */
   public readonly level = input<CardLevel>('standard');
   public readonly expanded = input(false);
+  /** Under a head of its day: the line below the title shows only the time. */
+  public readonly timeOnly = input(false);
   public readonly menuOpen = input(false);
   public readonly toggled = output<void>();
   /** A button of an opened card: its role. */
@@ -181,20 +206,23 @@ export class BrewCardComponent {
   protected readonly panelId = computed(
     () => `brew-${this.brew().config.uuid}-actions`,
   );
-  private readonly when = computed(() => {
+  private readonly whenParts = computed(() => {
     this.language();
-    return this.menu.whenOf(this.brew());
+    return this.menu.whenParts(this.brew());
   });
+  private readonly when = computed(() => this.whenParts().join(' · '));
   /** "Kiambu AA, Today · 08:14": names the heart, the bar and "…". */
   protected readonly actionsName = computed(
     () => `${this.name()}, ${this.when()}`,
   );
-  /** "Today 08:14 · V60". */
-  protected readonly subtitle = computed(() =>
-    [this.when().replace(' · ', ' '), this.preparation().name].filter(
-      (part) => !!part,
-    ),
-  );
+  /** "Today 08:14 · V60", under the head of its day "08:14 · V60". */
+  protected readonly subtitle = computed(() => {
+    const [date, time] = this.whenParts();
+    return [
+      this.timeOnly() ? time : `${date} ${time}`,
+      this.preparation().name,
+    ].filter((part) => !!part);
+  });
 
   protected readonly picture = computed(() =>
     preparationPicture(this.preparation().type),
@@ -248,44 +276,55 @@ export class BrewCardComponent {
     );
   });
 
-  protected readonly short = computed(() => this.values(this.fields().short));
-  protected readonly extra = computed(() => this.values(this.fields().more));
-  protected readonly note = computed(() => {
+  private readonly note = computed(() => {
     const sets = this.sets();
     return brewCardNoteShown(!!sets.visible_list_view_parameters?.note, sets)
       ? (this.brew().note ?? '').trim()
       : '';
   });
 
-  /** Said after the name: when, with what, the values in words. */
-  protected readonly said = computed(() => {
+  /** "Kiambu AA 9 g, Guji 9 g" of a brew of several beans. */
+  private readonly shares = computed(() => {
+    this.language();
+    return this.beanNames.view(this.brew()).sharesText;
+  });
+
+  /** What the card shows in its view: rating, line, cells. */
+  protected readonly view = computed(() => {
     const brew = this.brew();
-    const parts = [
+    const espresso = this.espresso();
+    return brewCardView({
+      level: this.level(),
+      fields: this.fields(),
+      expanded: this.expanded(),
+      espresso,
+      value: (field) =>
+        brewCardValue(
+          field,
+          this.t(brewCardLabel(field, espresso)),
+          this.textOf(brew, field),
+        ),
+      t: this.t,
+      note: this.note(),
+      shares: this.shares(),
+    });
+  });
+
+  /** Said after the name: when, with what; the values follow as a list. */
+  protected readonly said = computed(() => {
+    const name = spokenName([
       this.when(),
       this.preparation().name,
       this.best() ? this.t('POPOVER_BEST_BREW') : undefined,
-      ...[...this.short(), ...(this.expanded() ? this.extra() : [])].map(
-        (value) => `${value.label} ${value.spoken}`,
-      ),
-      brew.isArchived() ? this.t('PREPARATION_LIST_IN_ARCHIVE') : undefined,
-    ];
-    const name = spokenName(parts);
+      this.brew().isArchived()
+        ? this.t('PREPARATION_LIST_IN_ARCHIVE')
+        : undefined,
+    ]);
     return name ? `, ${name}` : '';
   });
 
   public constructor() {
     addIcons({ heart, heartOutline, trophy });
-  }
-
-  private values(fields: readonly BrewCardField[]): BrewCardValue[] {
-    const brew = this.brew();
-    return fields.map((field) =>
-      brewCardValue(
-        field,
-        this.t(brewCardLabel(field, this.espresso())),
-        this.textOf(brew, field),
-      ),
-    );
   }
 
   /** How the card writes its values, in the app language. */

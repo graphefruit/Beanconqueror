@@ -81,11 +81,13 @@ import {
   brewFilterCount,
   brewListRows,
   brewListView,
+  BrewRow,
   BrewShow,
   defaultBrewFilter,
   fromBrewFilterState,
   ratingNarrows,
   toBrewFilterState,
+  withDayHeads,
   withSuggestion,
 } from '../../stores/brews/brew-list-view-rules';
 import { BrewListStore } from '../../stores/brews/brew-list.store';
@@ -98,7 +100,6 @@ import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { MillStore } from '../../stores/mills/mill.store';
-import { ListRow } from '../../stores/preparations/preparation-list-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
@@ -106,9 +107,10 @@ import { SettingsStore } from '../../stores/settings/settings.store';
 import { WaterStore } from '../../stores/waters/water.store';
 import { CARD_VIEWS_LINK } from '../fields/card-views-link';
 import { BrewCardComponent } from './brew-card/brew-card.component';
+import { BrewDayHeadComponent } from './brew-day-head/brew-day-head.component';
 import { BrewMenu } from './brew-menu';
 
-type Row = ListRow<BrewListRow>;
+type Row = BrewRow;
 type BrewState = (typeof BREW_STATES)[number];
 
 /** The height of a closed card in each view, before it is measured. */
@@ -117,6 +119,18 @@ const BREW_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
   standard: 180,
   detailed: 260,
 };
+
+// The day and the month of a brew on this device, as keys. A Date, not
+// moment: the list asks this of every brew, up to 30,000, on each search.
+function dayOf(at: number): string {
+  const day = new Date(at * 1000);
+  return `${monthOf(at)}-${day.getDate()}`;
+}
+
+function monthOf(at: number): string {
+  const day = new Date(at * 1000);
+  return `${day.getFullYear()}-${day.getMonth() + 1}`;
+}
 
 /** The count of a narrowed list is said once typing pauses. */
 const STATUS_PAUSE_MS = 600;
@@ -214,6 +228,7 @@ function namesOf(entries: readonly Named[]): Map<string, string> {
     GroupHeadComponent,
     AddButtonComponent,
     BrewCardComponent,
+    BrewDayHeadComponent,
     BrewOfRowPipe,
     VirtualListComponent,
     VirtualRowDirective,
@@ -304,15 +319,26 @@ export class BrewPage {
       this.archive(),
     ),
   );
+  /** Sorted by date, the list has a head for each day and month. */
+  private readonly byDate = computed(
+    () => sortEntry(this.sort().sort_after)[0] === BREW_SORT_AFTER.BREW_DATE,
+  );
   public readonly rows = computed(() =>
-    brewListRows(
-      this.view(),
-      this.query(),
-      this.shownState(),
-      this.archive(),
-      this.filters() > 0,
+    withDayHeads(
+      brewListRows(
+        this.view(),
+        this.query(),
+        this.shownState(),
+        this.archive(),
+        this.filters() > 0,
+      ),
+      this.byDate(),
+      dayOf,
+      monthOf,
     ),
   );
+  /** Today, for "Today" and "Yesterday" in the heads; new on each visit. */
+  public readonly today = signal(Date.now());
 
   /** No search and no sort without a brew. */
   public readonly searchable = computed(() => this.brewList.rows().length > 0);
@@ -476,6 +502,11 @@ export class BrewPage {
           this.bringOnScreen(change.uuid);
         }
       });
+  }
+
+  /** "Today" in the heads of the days moves on with each visit of the list. */
+  public ionViewWillEnter(): void {
+    this.today.set(Date.now());
   }
 
   private foundIn(segment: BrewSegment): Signal<readonly BrewListRow[]> {

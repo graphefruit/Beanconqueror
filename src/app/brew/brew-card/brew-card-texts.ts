@@ -1,12 +1,16 @@
 import { computed, Signal } from '@angular/core';
 
 import { Brew } from '../../../classes/brew/brew';
-import { CardValue } from '../../../components/ui/card-values/card-values.component';
+import {
+  CardValue,
+  CardValuePart,
+} from '../../../components/ui/card-values/card-values.component';
 import { brewQuantityUnit } from '../../../enums/brews/brewQuantityTypes';
 import { AppText } from '../../../interfaces/i18n/appText';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { BrewCardField } from '../../../stores/brews/brew-card-rules';
 import { BrewOrderField } from '../../../stores/brews/brew-field-order-rules';
+import { CardLevel } from '../../../stores/core/card-level-rules';
 import {
   amountValue,
   asShown,
@@ -268,4 +272,275 @@ export function exampleField(
     default:
       return field;
   }
+}
+
+/** The values of a card of a brew in a view, as its head and grid show them. */
+export interface BrewCardView {
+  /** "★ 4" at the end of the head; the rating takes no cell. */
+  readonly rating?: BrewCardValue;
+  /** The one line of compact below the title: "18 g → 37,2 g Getränk". */
+  readonly line?: BrewCardLine;
+  /** The cells of the closed card. */
+  readonly cells: readonly CardValue[];
+  /** The cells an open card adds. */
+  readonly more: readonly CardValue[];
+}
+
+/** The line of compact: its pieces as shown and the whole as said. */
+export interface BrewCardLine {
+  readonly pieces: readonly {
+    readonly parts: readonly CardValuePart[];
+    readonly word: string;
+  }[];
+  readonly spoken: string;
+}
+
+/** What a view of the card is built from. */
+export interface BrewCardViewInput {
+  readonly level: CardLevel;
+  readonly fields: {
+    readonly short: readonly BrewCardField[];
+    readonly more: readonly BrewCardField[];
+  };
+  readonly expanded: boolean;
+  readonly espresso: boolean;
+  /** The value of a field; its texts are empty where the brew has none. */
+  readonly value: (field: BrewCardField) => BrewCardValue;
+  readonly t: AppText;
+  /** The note shown with the values; '' for none. */
+  readonly note?: string;
+  /** "Kiambu AA 9 g · Guji 9 g" of a brew of several beans; '' for one. */
+  readonly shares?: string;
+}
+
+/** Shown for a value the brew lacks, at its fixed place. */
+const EMPTY = '–';
+
+/** The name of the quantity in the recipe: "Getränk", "Menge". */
+function quantityWord(espresso: boolean, t: AppText): string {
+  return t(espresso ? 'BREW_CARD_BEVERAGE' : 'BREW_CARD_AMOUNT');
+}
+
+function said(value: BrewCardValue): string {
+  return `${value.label} ${value.spoken}`;
+}
+
+function part(value: BrewCardValue): CardValuePart {
+  return { shown: value.shown, figure: value.figure };
+}
+
+/** Dose and quantity as one cell "Dosis → Getränk", and as their parts. */
+function doseCells(
+  value: (field: BrewCardField) => BrewCardValue,
+  espresso: boolean,
+  t: AppText,
+): CardValue[] {
+  const dose = value('grind_weight');
+  const quantity = value('quantity');
+  const [labelKey, saidKey] = espresso
+    ? ['BREW_CARD_DOSE_BEVERAGE', 'BREW_CARD_DOSE_BEVERAGE_SAID']
+    : ['BREW_CARD_DOSE_AMOUNT', 'BREW_CARD_DOSE_AMOUNT_SAID'];
+  return [
+    {
+      key: 'recipe',
+      label: t(labelKey),
+      labelSaid: t(saidKey),
+      shown: `${dose.shown} → ${quantity.shown}`,
+      parts: [part(dose), part(quantity)],
+      joint: '→',
+      spoken: `${said(dose)}, ${said(quantity)}`,
+      hiddenIn: ['narrow', 'three'],
+    },
+    { ...dose, hiddenIn: ['two', 'list'] },
+    {
+      ...quantity,
+      label: quantityWord(espresso, t),
+      labelSaid: quantity.label,
+      hiddenIn: ['two', 'list'],
+    },
+  ];
+}
+
+/** Ratio and time as one cell "Verhältnis · Zeit", and as their parts. */
+function ratioCells(
+  value: (field: BrewCardField) => BrewCardValue,
+  t: AppText,
+): CardValue[] {
+  const ratio = value('ratio');
+  const time = value('brew_time');
+  return [
+    {
+      key: 'ratio_time',
+      label: t('BREW_CARD_RATIO_TIME'),
+      labelSaid: t('BREW_CARD_RATIO_TIME_SAID'),
+      shown: `${ratio.shown} · ${time.shown}`,
+      parts: [part(ratio), part(time)],
+      joint: '·',
+      spoken: `${said(ratio)}, ${said(time)}`,
+      hiddenIn: ['narrow', 'three', 'list'],
+    },
+    {
+      ...ratio,
+      label: t('BREW_CARD_RATIO'),
+      labelSaid: ratio.label,
+      hiddenIn: ['two'],
+    },
+    { ...time, hiddenIn: ['two'] },
+  ];
+}
+
+/** The pairs of the recipe, each by the fields it joins. */
+const PAIRS: readonly (readonly [BrewCardField, BrewCardField])[] = [
+  ['grind_weight', 'quantity'],
+  ['ratio', 'brew_time'],
+];
+
+/**
+ * The cells of `fields`: dose and quantity as one cell "Dosis → Getränk",
+ * ratio and time as one "Verhältnis · Zeit" where both of a pair show, at
+ * the place of the first. Each pair also stands as its single values, which
+ * a narrow card and three columns show instead; the large-text list keeps
+ * the dose with its quantity and the ratio apart from the time.
+ */
+function brewCells(
+  fields: readonly BrewCardField[],
+  value: (field: BrewCardField) => BrewCardValue,
+  espresso: boolean,
+  t: AppText,
+): CardValue[] {
+  const pairs = PAIRS.filter((pair) =>
+    pair.every((field) => fields.includes(field)),
+  );
+  const done = new Set<BrewCardField>();
+  return fields.flatMap((field): CardValue[] => {
+    const pair = pairs.find((one) => one.includes(field));
+    if (!pair) {
+      return [value(field)];
+    }
+    if (done.has(field)) {
+      return [];
+    }
+    pair.forEach((one) => done.add(one));
+    return pair[0] === 'grind_weight'
+      ? doseCells(value, espresso, t)
+      : ratioCells(value, t);
+  });
+}
+
+/** The line of compact: the recipe as "18 g → 37,2 g Getränk", other values with their name. */
+function compactLine(
+  fields: readonly BrewCardField[],
+  value: (field: BrewCardField) => BrewCardValue,
+  espresso: boolean,
+  t: AppText,
+): BrewCardLine | undefined {
+  const recipe = fields.includes('grind_weight') && fields.includes('quantity');
+  const pieces: BrewCardLine['pieces'][number][] = [];
+  const spoken: string[] = [];
+  for (const field of fields) {
+    const one = value(field);
+    if (recipe && field === 'quantity') {
+      continue;
+    }
+    if (recipe && field === 'grind_weight') {
+      const quantity = value('quantity');
+      pieces.push({
+        parts: [part(one), part(quantity)],
+        word: quantityWord(espresso, t),
+      });
+      spoken.push(said(one), said(quantity));
+    } else {
+      pieces.push({
+        parts: [part(one)],
+        word: field === 'quantity' ? quantityWord(espresso, t) : one.label,
+      });
+      spoken.push(said(one));
+    }
+  }
+  return pieces.length > 0 ? { pieces, spoken: spoken.join(', ') } : undefined;
+}
+
+/** The shares of several beans and the note as cells. */
+function notes(input: BrewCardViewInput): {
+  shares: CardValue[];
+  note: CardValue[];
+} {
+  const { t } = input;
+  return {
+    shares: input.shares
+      ? [
+          {
+            key: 'shares',
+            label: t('BREW_CARD_BEANS'),
+            shown: input.shares,
+            wide: true,
+          },
+        ]
+      : [],
+    note: input.note
+      ? [
+          {
+            key: 'note',
+            label: t('BREW_DATA_NOTES'),
+            shown: input.note,
+            clamp: true,
+          },
+        ]
+      : [],
+  };
+}
+
+/**
+ * The card of a brew in `level`: the rating in the head; compact in one
+ * line below the title, standard and detailed as cells with the recipe in
+ * pairs. Compact and standard mark a value the brew lacks with "–" at its
+ * place ("not recorded"); detailed and an open card leave it out. The note
+ * and the shares of several beans stand in detailed, and open in the other
+ * views.
+ */
+export function brewCardView(input: BrewCardViewInput): BrewCardView {
+  const { level, fields, expanded, espresso, t } = input;
+  const marked = level !== 'detailed';
+  const value = (field: BrewCardField): BrewCardValue => {
+    const one = input.value(field);
+    return one.shown === '' && marked
+      ? {
+          ...one,
+          shown: EMPTY,
+          figure: undefined,
+          spoken: t('VALUE_NOT_RECORDED'),
+        }
+      : one;
+  };
+  const filled = (field: BrewCardField) => input.value(field).shown !== '';
+  const ratingShown =
+    (fields.short.includes('rating') ||
+      (expanded && fields.more.includes('rating'))) &&
+    filled('rating');
+  const short = fields.short.filter(
+    (field) => field !== 'rating' && (marked || filled(field)),
+  );
+  const more = fields.more.filter(
+    (field) => field !== 'rating' && filled(field),
+  );
+  const { shares, note } = notes(input);
+  // Open, standard shows the shares first; compact has too little room.
+  const opened = [
+    ...(level === 'standard' ? shares : []),
+    ...brewCells(more, input.value, espresso, t),
+    ...(level === 'detailed' ? [] : note),
+  ];
+  return {
+    rating: ratingShown ? input.value('rating') : undefined,
+    line:
+      level === 'compact' ? compactLine(short, value, espresso, t) : undefined,
+    cells:
+      level === 'compact'
+        ? []
+        : [
+            ...brewCells(short, value, espresso, t),
+            ...(level === 'detailed' ? [...shares, ...note] : []),
+          ],
+    more: expanded ? opened : [],
+  };
 }

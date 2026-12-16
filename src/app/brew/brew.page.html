@@ -52,12 +52,19 @@
             [brew]="brew"
             [level]="cardLevel.level()"
             [expanded]="open() === row.key"
+            [timeOnly]="!!row.timeOnly"
             [menuOpen]="menuFor() === row.key"
             (toggled)="toggle(row.key)"
             (action)="act(brew, $event)"
             (favourite)="act(brew, 'TOGGLE_FAVOURITE')"
             (more)="more(brew, row.key)"
           />
+        }
+        @case ('month') {
+          <app-brew-day-head kind="month" [at]="row.at" [first]="row.first" [today]="today()" />
+        }
+        @case ('day') {
+          <app-brew-day-head kind="day" [at]="row.at" [count]="row.count" [today]="today()" />
         }
         @case ('archiveHead') {
           <app-group-head [label]="archiveTexts().head" [count]="row.count" [say]="archiveTexts().headSay" />

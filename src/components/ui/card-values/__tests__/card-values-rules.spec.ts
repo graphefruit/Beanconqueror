@@ -1,4 +1,9 @@
-import { fullCells, tooWide, valuesAsList } from '../card-values-rules';
+import {
+  fullAmong,
+  fullCells,
+  tooWide,
+  valuesAsList,
+} from '../card-values-rules';
 
 describe('card values rules', () => {
   describe('valuesAsList', () => {
@@ -11,6 +16,29 @@ describe('card values rules', () => {
     it('lists the values one below the other from 200 % text', () => {
       expect(valuesAsList(2)).toBeTrue();
       expect(valuesAsList(3.1)).toBeTrue();
+    });
+  });
+
+  describe('fullAmong', () => {
+    it('counts only the cells a form shows', () => {
+      // A pair and its two parts: the form of the pair shows it alone.
+      const pairShown = [true, false, false, true, true];
+      const partsShown = [false, true, true, true, true];
+      const wide = [false, false, false, false, false];
+      expect(fullAmong(pairShown, wide, 2)).toEqual([
+        false,
+        false,
+        false,
+        false,
+        true,
+      ]);
+      expect(fullAmong(partsShown, wide, 2)).toEqual([
+        false,
+        false,
+        false,
+        false,
+        false,
+      ]);
     });
   });
 

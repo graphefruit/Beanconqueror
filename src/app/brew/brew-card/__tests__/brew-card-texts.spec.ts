@@ -1,13 +1,17 @@
 import de from '../../../../assets/i18n/de.json';
 import { Brew } from '../../../../classes/brew/brew';
+import { CardValue } from '../../../../components/ui/card-values/card-values.component';
 import {
   BREW_CARD_LABELS,
   BrewCardField,
+  brewCardLabel,
 } from '../../../../stores/brews/brew-card-rules';
 import { fileTranslator } from '../../../../test-utils/translator';
 import {
   brewCardText,
   brewCardValue,
+  brewCardView,
+  BrewCardViewInput,
   BrewCardWords,
   exampleField,
 } from '../brew-card-texts';
@@ -201,5 +205,226 @@ describe('brewCardText', () => {
     expect(value('mill').figure).toBeUndefined();
     expect(value('grind_weight').figure).toEqual({ number: '18', unit: 'g' });
     expect(value('grind_weight').spoken).toBe(`18${_}g`);
+  });
+});
+
+describe('brewCardView', () => {
+  const t = fileTranslator(de);
+
+  function input(
+    changes: Partial<BrewCardViewInput> = {},
+    brew: Brew = fullBrew(),
+  ): BrewCardViewInput {
+    const espresso = changes.espresso ?? true;
+    return {
+      level: 'standard',
+      fields: {
+        short: [
+          'rating',
+          'grind_weight',
+          'quantity',
+          'ratio',
+          'brew_time',
+          'grind_size',
+          'brew_temperature',
+        ],
+        more: ['tds', 'ey', 'mill'],
+      },
+      expanded: false,
+      espresso,
+      value: (field) =>
+        brewCardValue(
+          field,
+          t(brewCardLabel(field, espresso)),
+          brewCardText(brew, field, espresso, words),
+        ),
+      t,
+      ...changes,
+    };
+  }
+
+  /** Label and value of each cell, with the forms it is left out of. */
+  const cells = (values: readonly CardValue[]) =>
+    values.map((cell) => [
+      cell.label,
+      cell.shown,
+      (cell.hiddenIn ?? []).join(' '),
+    ]);
+
+  it('puts the rating into the head and the recipe into two pairs, each with its parts', () => {
+    const view = brewCardView(input());
+    expect(view.rating?.shown).toBe('★ 4');
+    expect(view.line).toBeUndefined();
+    expect(cells(view.cells)).toEqual([
+      ['Dosis → Getränk', `18${_}g → 36${_}ml`, 'narrow three'],
+      ['Dosis', `18${_}g`, 'two list'],
+      ['Getränk', `36${_}ml`, 'two list'],
+      ['Verhältnis · Zeit', `1${_}:${_}2,00 · 0:30`, 'narrow three list'],
+      ['Verhältnis', `1${_}:${_}2,00`, 'two'],
+      ['Brühzeit', '0:30', 'two'],
+      ['Mahlgrad', `14 · 1.200${_}U/min`, ''],
+      ['Brühtemperatur', `93${_}°C`, ''],
+    ]);
+    expect(view.more).toEqual([]);
+  });
+
+  it('says the pairs with their names, the arrow as "and"', () => {
+    const [dose, , quantity, ratio] = brewCardView(input()).cells;
+    expect(dose.labelSaid).toBe('Dosis und Getränk');
+    expect(dose.spoken).toBe(`Dosis 18${_}g, Getränkemenge 36${_}ml`);
+    expect(quantity.labelSaid).toBe('Getränkemenge');
+    expect(ratio.spoken).toBe('Brühverhältnis 1 zu 2,00, Brühzeit 30 Sekunden');
+  });
+
+  it('names the quantity of a filter brew "Menge", said as the water amount', () => {
+    const [dose, , quantity] = brewCardView(input({ espresso: false })).cells;
+    expect(dose.label).toBe('Dosis → Menge');
+    expect(quantity.label).toBe('Menge');
+    expect(quantity.labelSaid).toBe('Wassermenge');
+  });
+
+  it('marks a value the brew lacks with "–" in compact and standard, said as not recorded', () => {
+    const onlyDose = {
+      ...fullBrew(),
+      rating: 0,
+      brew_beverage_quantity: 0,
+      brew_time: 0,
+      grind_size: '',
+      mill_speed: 0,
+      brew_temperature: 0,
+    } as unknown as Brew;
+    const view = brewCardView(input({}, onlyDose));
+    expect(view.rating).toBeUndefined();
+    expect(cells(view.cells).map(([label, shown]) => [label, shown])).toEqual([
+      ['Dosis → Getränk', `18${_}g → –`],
+      ['Dosis', `18${_}g`],
+      ['Getränk', '–'],
+      ['Verhältnis · Zeit', '– · –'],
+      ['Verhältnis', '–'],
+      ['Brühzeit', '–'],
+      ['Mahlgrad', '–'],
+      ['Brühtemperatur', '–'],
+    ]);
+    expect(view.cells[0].spoken).toBe(
+      `Dosis 18${_}g, Getränkemenge nicht erfasst`,
+    );
+    const compact = brewCardView(
+      input(
+        {
+          level: 'compact',
+          fields: { short: ['grind_weight', 'quantity'], more: [] },
+        },
+        onlyDose,
+      ),
+    );
+    expect(
+      compact.line?.pieces.map((piece) =>
+        piece.parts.map((part) => part.shown),
+      ),
+    ).toEqual([[`18${_}g`, '–']]);
+  });
+
+  it('leaves out what a brew lacks in detailed and on an open card', () => {
+    const noTds = {
+      ...fullBrew(),
+      tds: 0,
+      grind_size: '',
+      mill_speed: 0,
+    } as unknown as Brew;
+    const detailed = brewCardView(
+      input(
+        {
+          level: 'detailed',
+          fields: { short: ['grind_weight', 'grind_size', 'tds'], more: [] },
+        },
+        noTds,
+      ),
+    );
+    expect(detailed.cells.map((cell) => cell.key)).toEqual(['grind_weight']);
+    const open = brewCardView(input({ expanded: true }, noTds));
+    expect(open.more.map((cell) => cell.key)).toEqual(['mill']);
+  });
+
+  it('writes compact as one line "18 g → 36 ml Getränk", the rating in the head once open', () => {
+    const fields = {
+      short: ['grind_weight', 'quantity'] as BrewCardField[],
+      more: ['rating', 'ratio', 'brew_time', 'grind_size'] as BrewCardField[],
+    };
+    const closed = brewCardView(input({ level: 'compact', fields }));
+    expect(closed.cells).toEqual([]);
+    expect(closed.rating).toBeUndefined();
+    expect(closed.line).toEqual({
+      pieces: [
+        {
+          parts: [
+            { shown: `18${_}g`, figure: { number: '18', unit: 'g' } },
+            { shown: `36${_}ml`, figure: { number: '36', unit: 'ml' } },
+          ],
+          word: 'Getränk',
+        },
+      ],
+      spoken: `Dosis 18${_}g, Getränkemenge 36${_}ml`,
+    });
+    const open = brewCardView(
+      input({ level: 'compact', fields, expanded: true }),
+    );
+    expect(open.rating?.shown).toBe('★ 4');
+    expect(cells(open.more).map(([label]) => label)).toEqual([
+      'Verhältnis · Zeit',
+      'Verhältnis',
+      'Brühzeit',
+      'Mahlgrad',
+    ]);
+  });
+
+  it('writes other values of compact with their name', () => {
+    const line = brewCardView(
+      input({
+        level: 'compact',
+        fields: { short: ['brew_time', 'quantity'], more: [] },
+      }),
+    ).line;
+    expect(line?.pieces.map((piece) => piece.word)).toEqual([
+      'Brühzeit',
+      'Getränk',
+    ]);
+    expect(line?.spoken).toBe(`Brühzeit 30 Sekunden, Getränkemenge 36${_}ml`);
+  });
+
+  it('shows the shares of several beans and the note in detailed, open in standard', () => {
+    const extras = { note: 'Süß', shares: `Kiambu 9${_}g, Guji 9${_}g` };
+    const detailed = brewCardView(
+      input({
+        level: 'detailed',
+        fields: { short: ['grind_weight'], more: [] },
+        ...extras,
+      }),
+    );
+    expect(detailed.cells.map((cell) => cell.key)).toEqual([
+      'grind_weight',
+      'shares',
+      'note',
+    ]);
+    expect(detailed.cells[2].clamp).toBeTrue();
+    expect(
+      brewCardView(input(extras)).cells.map((cell) => cell.key),
+    ).not.toContain('shares');
+    const open = brewCardView(input({ ...extras, expanded: true }));
+    expect(open.more.map((cell) => cell.key)).toEqual([
+      'shares',
+      'tds',
+      'ey',
+      'mill',
+      'note',
+    ]);
+    const compact = brewCardView(
+      input({
+        level: 'compact',
+        fields: { short: [], more: [] },
+        expanded: true,
+        ...extras,
+      }),
+    );
+    expect(compact.more.map((cell) => cell.key)).toEqual(['note']);
   });
 });

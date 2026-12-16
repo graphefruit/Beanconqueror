@@ -36,6 +36,25 @@ export function fullCells(wide: readonly boolean[], columns: 2 | 3): boolean[] {
   return full;
 }
 
+/**
+ * `fullCells` among the cells `shown` in a form of the grid; a cell the
+ * form leaves out takes no place and spans nothing.
+ */
+export function fullAmong(
+  shown: readonly boolean[],
+  wide: readonly boolean[],
+  columns: 2 | 3,
+): boolean[] {
+  const indexes = shown.flatMap((isShown, index) => (isShown ? [index] : []));
+  const full = fullCells(
+    indexes.map((index) => wide[index]),
+    columns,
+  );
+  const result = shown.map(() => false);
+  indexes.forEach((index, at) => (result[index] = full[at]));
+  return result;
+}
+
 /** The natural widths of the cells against the width of one column. */
 export interface CellWidths {
   readonly key: string;

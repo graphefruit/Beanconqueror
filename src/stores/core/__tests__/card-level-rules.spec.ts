@@ -30,7 +30,7 @@ function source(
     placed: [],
     standard: (key) => standard.includes(key),
     view,
-    compactDefault: 'a',
+    compactDefault: ['a'],
     detailedDefault: () => true,
     inForm: () => true,
     ...more,
@@ -175,6 +175,19 @@ describe('card level rules', () => {
     it('moves the next value up for one that is not shown', () => {
       const shown = (key: Key) => key !== 'a';
       expect(cardLevelKeys(card, 'compact', shown).short).toEqual(['b', 'c']);
+    });
+
+    it('keeps the place of a held value without one, and leaves it out open', () => {
+      const shown = (key: Key) => key !== 'a' && key !== 'g';
+      const held = (key: Key) => key === 'a' || key === 'g';
+      expect(cardLevelKeys(card, 'compact', shown, held)).toEqual({
+        short: ['a', 'b'],
+        more: ['c', 'd', 'e', 'f'],
+      });
+      expect(cardLevelKeys(card, 'standard', shown, held)).toEqual({
+        short: ['a', 'b', 'c', 'd', 'e', 'f'],
+        more: ['h', 'i', 'j'],
+      });
     });
   });
 

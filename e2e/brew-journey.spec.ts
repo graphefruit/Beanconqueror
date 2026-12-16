@@ -65,11 +65,17 @@ test('a new brew shows its entered values in the list and in the details', async
 
   await expect(toast(page, 'Brew added successfully')).toBeVisible();
   await expect(brewCards(page)).toHaveCount(2);
-  // Newest brew first; the card names rating, dose, water, brew ratio,
-  // grind setting; the temperature follows on the open card (V5 T1).
-  await expect(brewList(page)).toContainText(
-    'Rating 3 of 5, Dose 15.5 g, Amount of water 250 g, Brew ratio 1 to 16.1, Grind Setting 14 clicks',
+  // Newest brew first; the card reads the rating in its head, then dose and
+  // water as one value, ratio and time as one, the grind setting.
+  const newest = brewCards(page).first();
+  await expect(newest).toContainText('Rating 3 of 5');
+  await expect(newest).toContainText('Dose 15.5 g, Amount of water 250 g');
+  await expect(newest).toContainText(
+    'Brew ratio 1 to 16.1, Brew time not recorded',
   );
+  await expect(
+    newest.getByRole('definition').filter({ hasText: '14 clicks' }),
+  ).toBeVisible();
 
   await brewAction(page, 'Details');
   // Read in the default sort order, as shown on screen: one list without
@@ -127,8 +133,9 @@ test('editing a brew opens it with its values and saves the change', async ({
   await expect(toast(page, 'Brew has been edited')).toBeVisible();
   await expect(brewCards(page)).toHaveCount(1);
   await expect(brewList(page)).toContainText(
-    'Dose 20 g, Amount of water 300 g, Brew ratio 1 to 15.0',
+    'Dose 20 g, Amount of water 300 g',
   );
+  await expect(brewList(page)).toContainText('Brew ratio 1 to 15.0');
 });
 
 test('repeating a brew opens a new brew pre-filled from it', async ({
@@ -148,7 +155,7 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
   await expect(brewCards(page)).toHaveCount(2);
   await expect(
     brewCards(page).filter({
-      hasText: 'Dose 18 g, Amount of water 300 g, Brew ratio 1 to 16.7',
+      hasText: 'Dose 18 g, Amount of water 300 g',
     }),
   ).toHaveCount(2);
 });

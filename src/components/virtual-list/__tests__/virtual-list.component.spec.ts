@@ -26,6 +26,8 @@ interface Item {
   height: number;
   /** Width to height: the row is as high as its width allows. */
   ratio?: number;
+  /** A row without a control, as the head of a day. */
+  head?: boolean;
 }
 
 /** The content above the rows, where a page shows it. */
@@ -59,15 +61,21 @@ function items(count: number, height = 100): Item[] {
           <p class="above" style="height: ${ABOVE}px; margin: 0">Above</p>
         }
         <ng-template [appVirtualRow]="items()" let-item>
-          <button
-            class="item"
-            style="display: block; width: 100%"
-            [id]="item.id"
-            [style.height.px]="item.ratio ? null : item.height"
-            [style.aspect-ratio]="item.ratio ?? null"
-          >
-            {{ item.id }}
-          </button>
+          @if (item.head) {
+            <h3 [id]="item.id" [style.height.px]="item.height">
+              {{ item.id }}
+            </h3>
+          } @else {
+            <button
+              class="item"
+              style="display: block; width: 100%"
+              [id]="item.id"
+              [style.height.px]="item.ratio ? null : item.height"
+              [style.aspect-ratio]="item.ratio ?? null"
+            >
+              {{ item.id }}
+            </button>
+          }
         </ng-template>
       </app-virtual-list>
     </div>
@@ -419,6 +427,21 @@ describe('VirtualListComponent', () => {
       document.getElementById('item-2').focus();
 
       without('item-2');
+      await settle();
+
+      expect(document.activeElement?.id).toBe('item-3');
+    });
+
+    it('passes the focus over a row without a control, such as the head of a day', async () => {
+      host.items.set([
+        ...items(2),
+        { id: 'head-2', height: 40, head: true },
+        ...items(5).slice(3),
+      ]);
+      await settle();
+      document.getElementById('item-1').focus();
+
+      without('item-1');
       await settle();
 
       expect(document.activeElement?.id).toBe('item-3');

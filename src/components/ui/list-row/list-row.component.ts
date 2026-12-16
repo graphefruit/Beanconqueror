@@ -34,7 +34,9 @@ export interface SublineGroup {
  * context menu key or Shift+F10 is `held`, which opens the sheet of "…".
  * A screen reader says the title and then `said`,
  * the values in words (", 12 brews, …"), as the name of the button; the line
- * below the title and the values are only shown. Beside a detail on a wide
+ * below the title and the values are only shown, unless `valuesRead` makes
+ * the values a list of their own. A line in the head below the title
+ * (`[bqLine]`) belongs to the name of the button. Beside a detail on a wide
  * tablet (`current` set), the button chooses the entry instead and marks the
  * chosen one (aria-current).
  */
@@ -50,6 +52,9 @@ export interface SublineGroup {
     '[class.open]': 'expanded()',
     '[class.object]': 'objectCard()',
     '[class.current]': 'current() === true',
+    '[class.one-line]': 'titleLines() === 1',
+    '[class.two-lines]': 'titleLines() === 2',
+    '[class.bare]': '!tileAtLargeText()',
   },
   template: `
     <!-- The button is named by its title and by \`said\`, the values in
@@ -86,6 +91,7 @@ export interface SublineGroup {
               </span></span
             >
           }
+          <ng-content select="[bqLine]" />
         </span>
         @if (current() === undefined && !objectCard()) {
           <ion-icon
@@ -112,7 +118,7 @@ export interface SublineGroup {
     @if (objectCard() && line()) {
       <div class="rule" aria-hidden="true"></div>
     }
-    <div class="values" aria-hidden="true">
+    <div class="values" [attr.aria-hidden]="valuesRead() ? null : 'true'">
       <ng-content select="[bqValues]" />
     </div>
     @if (expanded()) {
@@ -142,6 +148,19 @@ export class ListRowComponent {
   public readonly objectCard = input(false, { transform: booleanAttribute });
   /** The line below the head of such a card; the compact view has none. */
   public readonly line = input(true);
+  /**
+   * The values are read as a term–value list after the button; without,
+   * only `said` names them and they are hidden from screen readers.
+   */
+  public readonly valuesRead = input(false, { transform: booleanAttribute });
+  /**
+   * The title in at most one or two lines, then "…", never broken inside a
+   * word; without, it wraps as far as it needs. Large text gives one line
+   * two.
+   */
+  public readonly titleLines = input<1 | 2 | undefined>(undefined);
+  /** The picture beside the title at large text; without, the text takes its place. */
+  public readonly tileAtLargeText = input(true);
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();

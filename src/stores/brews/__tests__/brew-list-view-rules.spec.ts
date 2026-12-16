@@ -9,6 +9,7 @@ import {
   defaultBrewFilter,
   fromBrewFilterState,
   toBrewFilterState,
+  withDayHeads,
   withSuggestion,
 } from '../brew-list-view-rules';
 
@@ -24,7 +25,85 @@ function filter(values: Partial<IBrewPageFilter> = {}): IBrewPageFilter {
   return { ...defaultBrewFilter(5), ...values };
 }
 
+/** A day as "YYYY-MM-DD" and its month, at noon UTC so no zone moves it. */
+const at = (date: string) => Date.parse(`${date}T12:00:00Z`) / 1000;
+const dayOf = (seconds: number) =>
+  new Date(seconds * 1000).toISOString().slice(0, 10);
+const monthOf = (seconds: number) => dayOf(seconds).slice(0, 7);
+
+function brewAt(key: string, date: unknown): BrewListRow {
+  return {
+    key,
+    uuid: key,
+    at: typeof date === 'string' ? at(date) : date,
+  } as BrewListRow;
+}
+
 describe('brew-list-view-rules', () => {
+  describe('withDayHeads', () => {
+    const card = (item: BrewListRow) => ({
+      kind: 'card' as const,
+      key: item.key,
+      item,
+    });
+
+    it('heads each day with its count and each change of month, the first month only read out', () => {
+      const rows = [
+        brewAt('b1', '2026-12-14'),
+        brewAt('b2', '2026-12-14'),
+        brewAt('b3', '2026-12-13'),
+        brewAt('b4', '2026-11-30'),
+      ].map(card);
+      const headed = withDayHeads(rows, true, dayOf, monthOf);
+      expect(
+        headed.map((one) =>
+          one.kind === 'card'
+            ? `${one.key}${one.timeOnly ? ' time' : ''}`
+            : one.kind === 'day'
+              ? `${one.key} ${one.count}`
+              : one.kind === 'month'
+                ? `${one.key}${one.first ? ' first' : ''}`
+                : one.key,
+        ),
+      ).toEqual([
+        'month-2026-12 first',
+        'day-2026-12-14 2',
+        'b1 time',
+        'b2 time',
+        'day-2026-12-13 1',
+        'b3 time',
+        'month-2026-11',
+        'day-2026-11-30 1',
+        'b4 time',
+      ]);
+    });
+
+    it('leaves the rows as they are when the list is not sorted by date', () => {
+      const rows = [brewAt('b1', '2026-12-14')].map(card);
+      expect(withDayHeads(rows, false, dayOf, monthOf)).toEqual(rows);
+    });
+
+    it('gives the archived hits of a search and a brew without a time no head', () => {
+      const rows = [
+        card(brewAt('b1', '2026-12-14')),
+        card(brewAt('old', null)),
+        { kind: 'archiveHead' as const, key: 'archive-head', count: 1 },
+        card(brewAt('a1', '2026-12-14')),
+      ];
+      const headed = withDayHeads(rows, true, dayOf, monthOf);
+      expect(headed.map((one) => one.key)).toEqual([
+        'month-2026-12',
+        'day-2026-12-14',
+        'b1',
+        'old',
+        'archive-head',
+        'a1',
+      ]);
+      expect(headed[3]).toEqual(rows[1]);
+      expect(headed[5]).toEqual(rows[3]);
+    });
+  });
+
   describe('brewListView', () => {
     it('shows the current brews and counts the archived ones that match', () => {
       const view = brewListView({ open, archive }, counts, '', 'active', true);

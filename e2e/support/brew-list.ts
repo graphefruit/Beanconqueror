@@ -480,6 +480,23 @@ export function brewCardLabels(
         : '[bqValues] .bq-card-value-label',
     )
     .evaluateAll((labels) =>
-      labels.map((label) => (label.textContent ?? '').trim()),
+      labels
+        // A pair of the recipe or its parts: only one shows at a width.
+        .filter((label) => (label as HTMLElement).offsetParent !== null)
+        .map(
+          (label) =>
+            (
+              label.querySelector('[aria-hidden="true"]') ?? label
+            ).textContent?.trim() ?? '',
+        ),
     );
+}
+
+/** The line of a compact brew card below its title, as shown; '' without. */
+export function brewCardLine(card: Locator): Promise<string> {
+  return card.evaluate((element) =>
+    (element.querySelector('.flow [aria-hidden="true"]')?.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );
 }

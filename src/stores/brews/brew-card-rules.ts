@@ -232,7 +232,11 @@ export function brewCardSource(
     standard: (param) =>
       switchedOn(sets.visible_list_view_parameters ?? {}, param),
     view: sets.card_view,
-    compactDefault: 'rating',
+    // Compact as delivered is the recipe in one line: dose → quantity.
+    compactDefault: [
+      'grind_weight',
+      paramOf('quantity', espresso) ?? 'brew_quantity',
+    ],
     // The form decides what detailed shows; out of it nothing is shown.
     detailedDefault: () => true,
     inForm: (param) => {
@@ -288,10 +292,16 @@ function levelFields(
 ): { short: BrewCardField[]; more: BrewCardField[] } {
   const shows = (field: BrewCardField) =>
     inForm(field, sets, espresso) && has(field);
-  const keys = cardLevelKeys(source, level, (param) => {
-    const field = fieldOf(param, espresso);
-    return field !== undefined && shows(field);
-  });
+  // Compact and standard keep a fixed place for a value the brew lacks, so
+  // every card of the list is alike; detailed and an open card leave it out.
+  const holds = level !== 'detailed';
+  const held = (field: BrewCardField) => holds && inForm(field, sets, espresso);
+  const byParam =
+    (test: (field: BrewCardField) => boolean) => (param: CardParam) => {
+      const field = fieldOf(param, espresso);
+      return field !== undefined && test(field);
+    };
+  const keys = cardLevelKeys(source, level, byParam(shows), byParam(held));
   const groups = [keys.short, keys.more].map((group) =>
     fieldsOf(group, espresso),
   );
@@ -310,7 +320,7 @@ function levelFields(
           ? index === 1 && from.every((one) => shown.includes(one))
           : from.every((one) => shown.includes(one)) &&
             from.some((one) => group.includes(one));
-      return placed && shows(field);
+      return placed && (shows(field) || (index === 0 && held(field)));
     }),
   );
   return { short, more };
