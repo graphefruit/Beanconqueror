@@ -1,6 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -630,15 +629,6 @@ export class BeanFormComponent {
     addIcons({ closeOutline, qrCodeOutline, documentTextOutline });
     // With two scales one is connected for weighing beans when none is.
     inject(ScaleSwitch).forBeans();
-    // The title takes the focus as the page opens, so it is read from its
-    // name on; later it would take the focus from a field reached first.
-    afterNextRender(() => {
-      const page = this.host.nativeElement;
-      // Never away from a field reached first.
-      if (!page.contains(document.activeElement)) {
-        page.querySelector<HTMLElement>('#bean-form-title')?.focus();
-      }
-    });
   }
 
   /**
@@ -664,6 +654,21 @@ export class BeanFormComponent {
     entry.attachments = [...attachments, ...entry.attachments];
     this.start.update((start) => ({ ...start, attachments }));
     this.draft.update((draft) => ({ ...draft, attachments }));
+  }
+
+  /**
+   * Once Ionic has opened the page, the title takes the focus, so the page
+   * is read from its name on; only while the focus is still where Ionic put
+   * it, never away from a field reached first.
+   */
+  public ionViewDidEnter(): void {
+    const active = document.activeElement;
+    const modal = this.host.nativeElement.closest('ion-modal');
+    if (!active || active === document.body || active === modal) {
+      this.host.nativeElement
+        .querySelector<HTMLElement>('#bean-form-title')
+        ?.focus();
+    }
   }
 
   /** "×", Android back and Escape: asks first when something changed. */
