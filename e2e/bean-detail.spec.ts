@@ -99,3 +99,20 @@ test('the sheet of the details offers what the card offers, without details and 
   await expect(page.getByRole('menuitem')).toHaveCount(0);
   await expect(detailName(page)).toHaveText(BEANS.blend);
 });
+
+test('the bar gives its title the room between Back and Edit on the smallest phone', async ({
+  page,
+}) => {
+  // Where the title was cut to "Brühu…".
+  await page.setViewportSize({ width: 320, height: 568 });
+  await startWithBeans(page);
+  await searchBeans(page, 'Gamma');
+  await beanAction(page, BEANS.blend, 'Details');
+  await expect(detailName(page)).toHaveText(BEANS.blend);
+
+  const back = (await detailBarButton(page, 'Back').boundingBox())!;
+  const edit = (await detailBarButton(page, 'Edit').boundingBox())!;
+  const title = (await detailTitle(page).boundingBox())!;
+  expect(title.x - (back.x + back.width)).toBeLessThanOrEqual(8);
+  expect(edit.x - (title.x + title.width)).toBeLessThanOrEqual(8);
+});

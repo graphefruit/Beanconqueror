@@ -30,7 +30,7 @@ import { valuesAsList } from '../card-values/card-values-rules';
  * spans the card. The name is never cut: it wraps between words, and where
  * one word does not fit beside the picture, or at 200 % text, the picture
  * goes and the marks move below. A `link` name is the button that opens
- * what it names, with "›".
+ * what it names, with "›" after its last word, measured with it.
  */
 @Component({
   selector: 'app-detail-head',
@@ -107,6 +107,7 @@ import { valuesAsList } from '../card-values/card-values-rules';
     }
 
     .chevron {
+      display: inline-block;
       width: 0.7em;
       height: 0.7em;
       margin-inline-start: var(--bq-space-1);
@@ -177,11 +178,7 @@ import { valuesAsList } from '../card-values/card-values-rules';
       <h2 class="name">
         @if (link()) {
           <button type="button" class="link" (click)="opened.emit()">
-            <ng-container *ngTemplateOutlet="wordsOfName" /><ion-icon
-              class="chevron"
-              name="chevron-forward-outline"
-              aria-hidden="true"
-            />
+            <ng-container *ngTemplateOutlet="wordsOfName" />
           </button>
         } @else {
           <ng-container *ngTemplateOutlet="wordsOfName" />
@@ -200,8 +197,10 @@ import { valuesAsList } from '../card-values/card-values-rules';
     </div>
     <ng-content select="[bqBelow]" />
     <ng-template #wordsOfName>
+      <!-- The arrow of a link is joined to the last word (word joiner), so
+           it never stands alone in a line. -->
       <!-- prettier-ignore -->
-      @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}
+      @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}@if (last && link()) {&#8288;<ion-icon class="chevron" name="chevron-forward-outline" aria-hidden="true" />}</span>{{ last ? '' : ' ' }}}
     </ng-template>
   `,
 })

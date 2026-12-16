@@ -76,7 +76,8 @@ describe('detail building blocks', () => {
     );
 
     const button = head.querySelector<HTMLButtonElement>('h2 button');
-    expect(button.textContent.trim()).toBe('Kiambu AA');
+    // The arrow is joined to the last word by a word joiner (U+2060).
+    expect(button.textContent.trim()).toBe('Kiambu AA\u2060');
     button.click();
     expect(fixture.componentInstance.opened).toBe(1);
     expect(head.querySelector('p.lines').textContent).toContain('The Barn');
@@ -95,6 +96,41 @@ describe('detail building blocks', () => {
       (fixture.nativeElement as HTMLElement).querySelector('app-detail-head')
         .classList,
     ).toContain('bare');
+  });
+
+  it('keeps the arrow of a linked name with its last word, the picture going where both do not fit beside it', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.name.set('Daterra Sweet Collection');
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const head = root.querySelector('app-detail-head');
+    const name = () => head.querySelector<HTMLElement>('h2');
+    const words = () => [...head.querySelectorAll<HTMLElement>('.word')];
+    // The head is measured again once its new width is observed, after
+    // the layout of the next frame.
+    const settle = async () => {
+      for (let frame = 0; frame < 2; frame++) {
+        await fixture.whenStable();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      await fixture.whenStable();
+    };
+    // The last word alone just fits its column beside the picture, the
+    // arrow after it does not.
+    const text = document.createRange();
+    text.selectNodeContents(words().at(-1).firstChild);
+    const lastWord = text.getBoundingClientRect().width;
+    const around =
+      head.getBoundingClientRect().width - name().getBoundingClientRect().width;
+    fixture.componentInstance.width.set(Math.ceil(lastWord + around + 2));
+    await settle();
+
+    const chevron = head.querySelector('.chevron').getBoundingClientRect();
+    text.selectNodeContents(words().at(-1).firstChild);
+    const word = text.getBoundingClientRect();
+    expect(chevron.top).toBeLessThan(word.bottom);
+    expect(chevron.left).toBeGreaterThanOrEqual(word.right - 0.5);
+    expect(head.classList).toContain('bare');
   });
 
   it('names a group by its heading', async () => {
