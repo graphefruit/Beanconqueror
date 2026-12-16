@@ -6,10 +6,12 @@ import { IBean } from '../../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
+  BeanFormKey,
   BeanFormLayout,
   beanFormLayout,
   cellNumberText,
   costCell,
+  greenBeanFormLayout,
   originLayout,
   savedCost,
 } from '../bean-form-layout-rules';
@@ -499,6 +501,105 @@ describe('bean form layout rules', () => {
     it('takes a typed cost, 0 for none', () => {
       expect(savedCost('12,35', 12.345, 'de', 'EUR')).toBe(12.35);
       expect(savedCost('', 24.9, 'de', 'EUR')).toBe(0);
+    });
+  });
+});
+
+describe('bean form layout of freezing and of green beans', () => {
+  const frozenFields: BeanFormKey[] = [
+    'frozenDate',
+    'unfrozenDate',
+    'frozenStorageType',
+    'frozenNote',
+  ];
+
+  it('shows the fields of freezing only while freezing is on', () => {
+    expect(beanFormLayout(factory(), {}, true).frozen).toEqual([]);
+    expect(beanFormLayout(factory(), {}, true, true).frozen).toEqual(
+      frozenFields,
+    );
+  });
+
+  for (const frozen of [
+    { frozenDate: '2026-01-01T00:00:00.000Z' },
+    { unfrozenDate: '2026-01-01T00:00:00.000Z' },
+    { frozenNote: 'top shelf' },
+    { frozenStorageType: 'COFFEE_BAG' },
+  ] as Partial<IBean>[]) {
+    it(`keeps showing freezing for a bean with ${Object.keys(frozen)[0]}, also with freezing off`, () => {
+      expect(beanFormLayout(factory(), frozen, true).frozen).toEqual(
+        frozenFields,
+      );
+    });
+  }
+
+  it('takes no storage type of before for frozen data', () => {
+    expect(
+      beanFormLayout(
+        factory(),
+        { frozenStorageType: 'UNKNOWN' } as Partial<IBean>,
+        true,
+      ).frozen,
+    ).toEqual([]);
+  });
+
+  it('lays out a new green bean with the rare fields in "More fields"', () => {
+    const layout = greenBeanFormLayout({}, false);
+
+    expect(layout.sections).toEqual({
+      bean: ['name', 'date', 'weight', 'cost'],
+      roast: [],
+      origin: ['bean_information'],
+      tasting: ['aromatics', 'rating', 'note'],
+    });
+    expect(moreKeys(layout)).toEqual({
+      other: [
+        'url',
+        'ean_article_number',
+        'cupping_points',
+        'decaffeinated',
+        'attachments',
+      ],
+    });
+    expect(layout.moreCount).toBe(5);
+  });
+
+  it('shows the rare fields of a green bean that hold a value, and "Finished?" of a stored one', () => {
+    const layout = greenBeanFormLayout(
+      {
+        url: 'https://importer.example',
+        ean_article_number: '400',
+        cupping_points: '86',
+        decaffeinated: true,
+        attachments: ['a.jpg'],
+      },
+      true,
+    );
+
+    expect(layout.sections.bean).toEqual([
+      'name',
+      'date',
+      'weight',
+      'cost',
+      'url',
+      'ean_article_number',
+      'attachments',
+    ]);
+    expect(layout.sections.tasting).toEqual([
+      'aromatics',
+      'rating',
+      'note',
+      'cupping_points',
+      'decaffeinated',
+    ]);
+    expect(moreKeys(layout)).toEqual({ other: ['finished'] });
+  });
+
+  it('puts the harvest of a green bean into the grid of its origin', () => {
+    expect(originLayout(factory(), {}, false, true)).toEqual({
+      grid: ['country', 'region', 'variety', 'processing', 'harvest_time'],
+      more: ['elevation', 'farm', 'farmer'],
+      share: false,
     });
   });
 });

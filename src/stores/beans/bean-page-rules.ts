@@ -1,0 +1,278 @@
+import moment from 'moment';
+
+import { IBean } from '../../interfaces/bean/iBean';
+import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
+import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
+import { numberText, positiveDecimal } from '../core/number-text';
+import { pluralKey } from '../core/plural-key';
+import { DeepReadonly } from '../core/read-only';
+import { Translate } from '../core/translate';
+import { RoastUse } from '../green-beans/green-bean-rules';
+
+/**
+ * The rules of the one page that adds and edits beans and green beans: what
+ * a new entry starts from, which fields an import recognised, the stock of
+ * a green bean and the roast values of a self-roasted bean.
+ */
+
+type Template = DeepReadonly<Partial<IBean>>;
+type GreenTemplate = DeepReadonly<
+  Pick<
+    IGreenBean,
+    | 'name'
+    | 'cupping_points'
+    | 'ean_article_number'
+    | 'url'
+    | 'decaffeinated'
+    | 'aromatics'
+    | 'note'
+    | 'bean_information'
+    | 'config'
+  >
+>;
+
+/** The fields a bean to repeat, or one read from a code, a share or photos, hands on. */
+const TEMPLATE_FIELDS = [
+  'name',
+  'roastingDate',
+  'note',
+  'roaster',
+  'roast',
+  'beanMix',
+  'roast_custom',
+  'aromatics',
+  'weight',
+  'cost',
+  'bean_roasting_type',
+  'decaffeinated',
+  'url',
+  'ean_article_number',
+  'co2e_kg',
+  'cupping_points',
+  'roast_range',
+  'qr_code',
+] as const satisfies readonly (keyof IBean)[];
+
+function copy<T>(value: T): T {
+  return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
+}
+
+/**
+ * What a new bean starts from: the fields `template` hands on (not its
+ * rating, dates of purchase, opening and freezing, nor its roast), and from
+ * the green bean it was roasted from its texts and origins, roasted today.
+ * Always one origin, empty when nothing gives one. The photos are the
+ * page's, as they may have to be copied.
+ */
+export function newBeanStart(
+  template: Template | undefined,
+  greenBean: GreenTemplate | undefined,
+  now: number,
+): Partial<IBean> {
+  const start: Partial<IBean> = {};
+  if (template) {
+    for (const field of TEMPLATE_FIELDS) {
+      if (template[field] !== undefined) {
+        Object.assign(start, { [field]: copy(template[field]) });
+      }
+    }
+    start.finished = false;
+    start.bean_information = copy(
+      template.bean_information ?? [],
+    ) as IBeanInformation[];
+    if (template.cupped_flavor) {
+      start.cupped_flavor = copy(
+        template.cupped_flavor,
+      ) as IBean['cupped_flavor'];
+    }
+    if (template.cupping) {
+      start.cupping = copy(template.cupping) as IBean['cupping'];
+    }
+  }
+  if (greenBean) {
+    Object.assign(start, {
+      bean_roast_information: { bean_uuid: greenBean.config.uuid },
+      bean_information: copy(greenBean.bean_information),
+      name: greenBean.name,
+      cupping_points: greenBean.cupping_points,
+      ean_article_number: greenBean.ean_article_number,
+      url: greenBean.url,
+      decaffeinated: greenBean.decaffeinated,
+      aromatics: greenBean.aromatics,
+      note: greenBean.note,
+      beanMix: 'SINGLE_ORIGIN',
+      roastingDate: new Date(now).toISOString(),
+    });
+  }
+  if (!start.bean_information?.length) {
+    start.bean_information = [{} as IBeanInformation];
+  }
+  return start;
+}
+
+/** A new green bean has one origin, all of it. */
+export function newGreenBeanOrigins(
+  origins: readonly IBeanInformation[] | undefined,
+): IBeanInformation[] {
+  return origins?.length
+    ? [...origins]
+    : [{ percentage: 100 } as IBeanInformation];
+}
+
+/** The fields an import from photos of a pack fills in, as the page names them. */
+const RECOGNISABLE = [
+  'name',
+  'roaster',
+  'roastingDate',
+  'weight',
+  'bean_roasting_type',
+  'beanMix',
+  'aromatics',
+  'cupping_points',
+  'decaffeinated',
+] as const;
+
+const RECOGNISABLE_ORIGIN = [
+  'country',
+  'region',
+  'variety',
+  'processing',
+  'elevation',
+  'harvest_time',
+  'farm',
+  'farmer',
+] as const;
+
+function given(value: unknown): boolean {
+  return typeof value === 'number'
+    ? value > 0
+    : typeof value === 'boolean'
+      ? value
+      : typeof value === 'string' && value.trim() !== '' && value !== 'UNKNOWN';
+}
+
+/**
+ * The fields the import filled in, which the page marks as recognised: of
+ * the bean by its field name, of the first origin as `origin.<field>`.
+ */
+export function recognisedFields(template: Template): ReadonlySet<string> {
+  const found = new Set<string>(
+    RECOGNISABLE.filter((field) => given(template[field])),
+  );
+  const origin = template.bean_information?.[0];
+  for (const field of RECOGNISABLE_ORIGIN) {
+    if (origin && given(origin[field])) {
+      found.add(`origin.${field}`);
+    }
+  }
+  return found;
+}
+
+/** Grams as the page shows them: "2 400 g", one decimal at most. */
+export function gramsText(grams: number, language: string): string {
+  return `${numberText(grams, language, { max: 1 })} g`;
+}
+
+/** The stock line of a green bean being edited. */
+export interface GreenBeanStock {
+  /** "2 400 g", or '' without a weight. */
+  readonly value: string;
+  /** "600 g consumed · 5 roasts", or only the roasts without a weight. */
+  readonly note: string;
+}
+
+/**
+ * What is left of a green bean after its roasts, which the app works out
+ * from the green bean weights of the roasted beans. Without a weight of the
+ * green bean only the number of roasts: nothing is consumed from nothing.
+ */
+export function greenBeanStock(
+  weight: unknown,
+  use: RoastUse,
+  language: string,
+  t: Translate,
+): GreenBeanStock {
+  const total = positiveDecimal(weight);
+  const roasts = t(pluralKey('BEAN_PAGE_ROASTS', use.count, language), {
+    count: use.count,
+  });
+  if (total === 0) {
+    return { value: '', note: roasts };
+  }
+  const used = t('BEAN_PAGE_CONSUMED', {
+    weight: gramsText(use.used, language),
+  });
+  return {
+    value: gramsText(total - use.used, language),
+    note: `${used} · ${roasts}`,
+  };
+}
+
+/** The date a quick button sets: today, or `daysBack` days before. */
+export function quickDate(now: number, daysBack: number): string {
+  return moment(now).subtract(daysBack, 'days').toISOString();
+}
+
+/** A stored date in the format of the settings; '' for none. */
+export function dateShown(value: unknown, format: string): string {
+  return typeof value === 'string' && value !== ''
+    ? moment(value).format(format)
+    : '';
+}
+
+/** A roast length of seconds as "9:40", with hours "1:02:05"; '' for none. */
+export function roastLengthText(seconds: unknown): string {
+  const whole = Math.floor(positiveDecimal(seconds));
+  if (whole === 0) {
+    return '';
+  }
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor(whole / 60) % 60;
+  const rest = String(whole % 60).padStart(2, '0');
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}`
+    : `${minutes}:${rest}`;
+}
+
+/** A value the roast of a self-roasted bean shows to be read. */
+export interface RoastValue {
+  readonly label: string;
+  readonly value: string;
+  readonly unit: string;
+}
+
+/**
+ * What the roast of a self-roasted bean shows to be read: the green bean
+ * weight, the weight loss, the roasting machine and the roast length.
+ */
+export function roastValues(
+  bean: DeepReadonly<Pick<IBean, 'bean_roast_information' | 'weight'>>,
+  machineName: string,
+  language: string,
+): RoastValue[] {
+  const roast = bean.bean_roast_information;
+  const green = positiveDecimal(roast?.green_bean_weight);
+  const roasted = positiveDecimal(bean.weight);
+  const loss =
+    green > 0 && roasted > 0 && green >= roasted
+      ? numberText(((green - roasted) / green) * 100, language, { max: 1 })
+      : '';
+  return [
+    {
+      label: 'ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT',
+      value: green > 0 ? numberText(green, language, { max: 1 }) : '',
+      unit: 'g',
+    },
+    { label: 'ROASTING_SECTION.BEAN.WEIGHT_LOSS', value: loss, unit: '%' },
+    {
+      label: 'ROASTING_SECTION.BEAN.ROASTER_MACHINE',
+      value: machineName,
+      unit: '',
+    },
+    {
+      label: 'ROASTING_SECTION.BEAN.ROAST_LENGTH',
+      value: roastLengthText(roast?.roast_length),
+      unit: '',
+    },
+  ];
+}

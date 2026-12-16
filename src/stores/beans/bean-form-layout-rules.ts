@@ -1,5 +1,6 @@
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
+import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { IBeanParameter } from '../../interfaces/parameter/iBeanParameter';
 import { currencySymbol } from '../core/currency';
 import {
@@ -24,8 +25,20 @@ export type BeanFormSection = 'bean' | 'roast' | 'origin' | 'tasting';
 /** The groups of "More fields", in this order. */
 export type BeanMoreGroup = 'purchase' | 'roaster' | 'origin' | 'other';
 
-/** A field of the form: a switch of the bean fields, or "Finished?". */
-export type BeanFormKey = keyof IBeanParameter | 'finished';
+/** The fields of a frozen bean, which have no switch of their own. */
+export const FROZEN_KEYS = [
+  'frozenDate',
+  'unfrozenDate',
+  'frozenStorageType',
+  'frozenNote',
+] as const;
+
+/**
+ * A field of the form: a switch of the bean fields, "Finished?", a field of
+ * a frozen bean, or the buy date of a green bean.
+ */
+export type BeanFormKey =
+  keyof IBeanParameter | 'finished' | 'date' | (typeof FROZEN_KEYS)[number];
 
 export interface BeanFormField {
   readonly key: BeanFormKey;
@@ -45,6 +58,8 @@ export interface BeanFormLayout {
   readonly more: readonly BeanMoreFields[];
   /** The n of "More fields · n". */
   readonly moreCount: number;
+  /** The fields of freezing, all or none. */
+  readonly frozen: readonly BeanFormKey[];
 }
 
 type FormBean = DeepReadonly<Partial<IBean>>;
@@ -202,6 +217,7 @@ export function beanFormLayout(
   set: Readonly<IBeanParameter>,
   bean: FormBean,
   editing: boolean,
+  freezing = false,
 ): BeanFormLayout {
   const fields = beanFormFields(set);
   const sections: Record<BeanFormSection, BeanFormKey[]> = {
@@ -235,6 +251,28 @@ export function beanFormLayout(
   if (editing) {
     toMore('other', { key: 'finished', label: 'FINISHED' });
   }
+  return withGroups(
+    sections,
+    more,
+    freezing || hasFrozenData(bean) ? FROZEN_KEYS : [],
+  );
+}
+
+/** A bean that was frozen keeps showing it, also once freezing is off. */
+function hasFrozenData(bean: FormBean): boolean {
+  return (
+    filled(bean.frozenDate) ||
+    filled(bean.unfrozenDate) ||
+    filled(bean.frozenNote) ||
+    chosen(bean.frozenStorageType)
+  );
+}
+
+function withGroups(
+  sections: Record<BeanFormSection, BeanFormKey[]>,
+  more: ReadonlyMap<BeanMoreGroup, BeanFormField[]>,
+  frozen: readonly BeanFormKey[],
+): BeanFormLayout {
   const groups = (Object.keys(GROUP_LABELS) as BeanMoreGroup[])
     .filter((group) => more.has(group))
     .map((group) => ({
@@ -246,7 +284,74 @@ export function beanFormLayout(
     sections,
     more: groups,
     moreCount: groups.reduce((sum, group) => sum + group.fields.length, 0),
+    frozen,
   };
+}
+
+type FormGreenBean = DeepReadonly<Partial<IGreenBean>>;
+
+/** The fields of a green bean that wait in "More fields" while empty. */
+const GREEN_RARE: readonly Readonly<
+  [BeanFormKey, string, BeanFormSection, (green: FormGreenBean) => boolean]
+>[] = [
+  ['url', 'BEAN_DATA_URL', 'bean', (g) => filled(g.url)],
+  [
+    'ean_article_number',
+    'BEAN_DATA_EAN',
+    'bean',
+    (g) => filled(g.ean_article_number),
+  ],
+  [
+    'cupping_points',
+    'BEAN_DATA_CUPPING_POINTS',
+    'tasting',
+    (g) => filled(g.cupping_points),
+  ],
+  [
+    'decaffeinated',
+    'BEAN_DATA_DECAFFEINATED',
+    'tasting',
+    (g) => g.decaffeinated === true,
+  ],
+  [
+    'attachments',
+    'BREW_DATA_ATTACHMENTS',
+    'bean',
+    (g) => (g.attachments?.length ?? 0) > 0,
+  ],
+];
+
+/**
+ * The fields of a green bean: name, buy date, weight, cost, one origin,
+ * flavour, rating and notes always; the rarer ones once they hold a value,
+ * else in "More fields", where "Finished?" of a stored one waits too. The
+ * green bean has no switches of its own.
+ */
+export function greenBeanFormLayout(
+  greenBean: FormGreenBean,
+  editing: boolean,
+): BeanFormLayout {
+  const sections: Record<BeanFormSection, BeanFormKey[]> = {
+    bean: ['name', 'date', 'weight', 'cost'],
+    roast: [],
+    origin: ['bean_information'],
+    tasting: ['aromatics', 'rating', 'note'],
+  };
+  const rare: BeanFormField[] = [];
+  for (const [key, label, section, has] of GREEN_RARE) {
+    if (has(greenBean)) {
+      sections[section].push(key);
+    } else {
+      rare.push({ key, label });
+    }
+  }
+  if (editing) {
+    rare.push({ key: 'finished', label: 'FINISHED' });
+  }
+  const more = new Map<BeanMoreGroup, BeanFormField[]>(
+    rare.length > 0 ? [['other', rare]] : [],
+  );
+  return withGroups(sections, more, []);
 }
 
 /** The fields of one origin, by where the form shows them. */
@@ -277,17 +382,23 @@ export function originLayout(
   set: Readonly<IBeanParameter>,
   origin: DeepReadonly<Partial<IBeanInformation>>,
   blend: boolean,
+  green = false,
 ): OriginLayout {
   const has = (key: keyof IBeanInformation) => filled(origin[key]);
   const shown = (key: keyof IBeanInformation & keyof IBeanParameter) =>
     set[key] === true || has(key);
+  // The harvest is what a green bean is bought by.
+  const main: readonly (keyof IBeanInformation & keyof IBeanParameter)[] = green
+    ? [...ORIGIN_MAIN, 'harvest_time']
+    : ORIGIN_MAIN;
+  const details = ORIGIN_DETAILS.filter((key) => !main.includes(key));
   return {
     grid: [
-      ...ORIGIN_MAIN.filter(shown),
-      ...ORIGIN_DETAILS.filter(has),
+      ...main.filter(shown),
+      ...details.filter(has),
       ...ORIGIN_EXTRA.filter(shown),
     ],
-    more: ORIGIN_DETAILS.filter((key) => set[key] === true && !has(key)),
+    more: details.filter((key) => set[key] === true && !has(key)),
     share: blend && shown('percentage'),
   };
 }
