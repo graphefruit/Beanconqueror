@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
@@ -7,7 +7,7 @@ import { FieldRowComponent } from '../field-row.component';
 
 @Component({
   imports: [FieldRowComponent],
-  template: `<div [style.width.px]="320">
+  template: `<div [style.width.px]="320" [style.font-size.px]="fontSize()">
     <app-field-row #row label="BEAN_DATA_DECAFFEINATED">
       <button
         type="button"
@@ -20,7 +20,9 @@ import { FieldRowComponent } from '../field-row.component';
     </app-field-row>
   </div>`,
 })
-class HostComponent {}
+class HostComponent {
+  public readonly fontSize = signal(16);
+}
 
 describe('FieldRowComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
@@ -62,5 +64,24 @@ describe('FieldRowComponent', () => {
 
     expect(Math.round(value.top)).toBeLessThan(Math.round(label.bottom));
     expect(value.left).toBeGreaterThan(label.left);
+  });
+
+  it('stands the value below the label at large text', async () => {
+    fixture.componentInstance.fontSize.set(32);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    for (let frame = 0; frame < 2; frame++) {
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const label = element
+      .querySelector('.amount-label')
+      .getBoundingClientRect();
+    const value = element.querySelector('.amount-in').getBoundingClientRect();
+
+    expect(element.querySelector('.amount')?.classList).toContain('stacked');
+    expect(value.top).toBeGreaterThanOrEqual(label.bottom - 1);
   });
 });

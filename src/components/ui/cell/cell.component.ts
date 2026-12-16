@@ -33,93 +33,104 @@ let nextId = 0;
     '[style.grid-column]': 'gridColumn()',
     '[class.top]': 'place().top',
     '[class.start]': 'place().start',
-    '[class.wide]': 'wide()',
+    '[class.end]': 'place().end',
+    '[class.wide]': 'place().span === tracks',
     '[class.error]': 'error() !== ""',
     '[class.readonly]': 'readonly()',
     '(click)': 'focusField($event)',
   },
   template: `
-    <label class="label" [id]="labelId" [attr.for]="readonly() ? null : id"
-      ><span #labelText>{{ label() | translate }}</span>
-      @if (required()) {
-        <span class="required" aria-hidden="true">*</span>
-      }
-    </label>
-    <span class="line">
-      @if (readonly()) {
-        <span class="value">{{ shown() }}</span>
-      } @else if (kind() === 'text') {
-        <textarea
-          #field
-          class="value text"
-          rows="1"
-          placeholder="–"
-          autocomplete="off"
-          [id]="id"
-          [value]="value()"
-          [attr.aria-labelledby]="labelledBy()"
-          [attr.aria-describedby]="describedBy()"
-          [attr.aria-invalid]="error() ? true : null"
-          [attr.aria-required]="required() || null"
-          (input)="typed($event)"
-        ></textarea>
-      } @else {
-        <input
-          #field
-          class="value"
-          placeholder="–"
-          autocomplete="off"
-          [id]="id"
-          [attr.inputmode]="kind()"
-          [value]="value()"
-          [attr.aria-labelledby]="labelledBy()"
-          [attr.aria-describedby]="describedBy()"
-          [attr.aria-invalid]="error() ? true : null"
-          [attr.aria-required]="required() || null"
-          (input)="typed($event)"
-        />
-      }
-      @if (unitToggle()) {
-        <button
-          type="button"
-          class="unit-toggle"
-          [attr.aria-label]="
-            ('A11Y.UNIT_OF' | translate: { field: (label() | translate) }) +
-            ': ' +
-            unitName()
-          "
-          (click)="unitPressed.emit()"
+    @if (readonly()) {
+      <div
+        class="group"
+        role="group"
+        [attr.aria-label]="
+          'A11Y.CELL_VALUE'
+            | translate
+              : {
+                  label: (label() | translate),
+                  value: said() || ('A11Y.CELL_EMPTY' | translate),
+                }
+        "
+      >
+        <span class="label" aria-hidden="true"
+          ><span #labelText>{{ label() | translate }}</span></span
         >
-          {{ unit()
-          }}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </button>
-      } @else if (unitShown()) {
-        <span class="unit" [attr.aria-hidden]="unitSaid() ? true : null">{{
-          unit()
-        }}</span>
+        <span class="line" aria-hidden="true">
+          <span class="value">{{ shown() }}</span>
+          @if (unitShown()) {
+            <span class="unit">{{ unit() }}</span>
+          }
+        </span>
+        @if (source()) {
+          <span class="note" aria-hidden="true">{{ source() }}</span>
+        }
+      </div>
+    } @else {
+      <label class="label" [id]="labelId" [for]="id"
+        ><span #labelText>{{ label() | translate }}</span>
+        @if (required()) {
+          <span class="required" aria-hidden="true">*</span>
+        }
+      </label>
+      <span class="line">
+        @if (kind() === 'text') {
+          <textarea
+            #field
+            class="value text"
+            rows="1"
+            placeholder="–"
+            autocomplete="off"
+            [id]="id"
+            [value]="value()"
+            [attr.aria-labelledby]="labelledBy()"
+            [attr.aria-describedby]="describedBy()"
+            [attr.aria-invalid]="error() ? true : null"
+            [attr.aria-required]="required() || null"
+            (input)="typed($event)"
+          ></textarea>
+        } @else {
+          <input
+            #field
+            class="value"
+            placeholder="–"
+            autocomplete="off"
+            [id]="id"
+            [attr.inputmode]="kind()"
+            [value]="value()"
+            [attr.aria-labelledby]="labelledBy()"
+            [attr.aria-describedby]="describedBy()"
+            [attr.aria-invalid]="error() ? true : null"
+            [attr.aria-required]="required() || null"
+            (input)="typed($event)"
+          />
+        }
+        @if (unitShown()) {
+          <span class="unit" [attr.aria-hidden]="unitSaid() ? true : null">{{
+            unit()
+          }}</span>
+        }
+        @if (scaleLabel()) {
+          <button
+            type="button"
+            class="scale"
+            [attr.aria-label]="scaleLabel() | translate"
+            (click)="scalePressed.emit()"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 18h16M6 18l2-9h8l2 9M12 9V6M9 6h6" />
+            </svg>
+          </button>
+        }
+      </span>
+      @if (error()) {
+        <span class="note" [id]="noteId">{{ error() | translate }}</span>
+      } @else if (source()) {
+        <span class="note" [id]="noteId">{{ source() }}</span>
       }
-      @if (scaleLabel()) {
-        <button
-          type="button"
-          class="scale"
-          [attr.aria-label]="scaleLabel() | translate"
-          (click)="scalePressed.emit()"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M4 18h16M6 18l2-9h8l2 9M12 9V6M9 6h6" />
-          </svg>
-        </button>
+      @if (unitShown() && unitSaid()) {
+        <span class="visually-hidden" [id]="unitId">{{ unitSaid() }}</span>
       }
-    </span>
-    @if (error()) {
-      <span class="note" [id]="noteId">{{ error() | translate }}</span>
-    } @else if (source()) {
-      <span class="note" [id]="noteId">{{ source() }}</span>
-    }
-    @if (unitShown() && unitSaid()) {
-      <span class="visually-hidden" [id]="unitId">{{ unitSaid() }}</span>
     }
   `,
 })
@@ -130,12 +141,10 @@ export class CellComponent {
   public readonly value = model('');
   /** 'decimal' and 'numeric' choose the keyboard; 'text' wraps long text. */
   public readonly kind = input<'decimal' | 'numeric' | 'text'>('decimal');
-  /** Shown after a value, e.g. "g"; the outlined unit button shows it always. */
+  /** Shown after a value, e.g. "g". */
   public readonly unit = input('');
   /** The unit as a screen reader says it, e.g. "grams"; the unit itself by default. */
   public readonly unitSaid = input('');
-  /** The unit is a button that switches it. */
-  public readonly unitToggle = input(false);
   /** Translation key of the name of the scale button; none without. */
   public readonly scaleLabel = input('');
   /** A short line below the value, e.g. "from the scale". */
@@ -147,7 +156,6 @@ export class CellComponent {
   public readonly readonly = input(false);
   /** Takes a row of the grid on its own. */
   public readonly wide = input(false);
-  public readonly unitPressed = output();
   public readonly scalePressed = output();
 
   /** Set by the grid. */
@@ -155,7 +163,9 @@ export class CellComponent {
     span: CELL_TRACKS,
     top: true,
     start: true,
+    end: true,
   });
+  protected readonly tracks = CELL_TRACKS;
 
   protected readonly id = `bq-cell-${nextId++}`;
   protected readonly labelId = `${this.id}-label`;
@@ -171,10 +181,15 @@ export class CellComponent {
   protected readonly unitShown = computed(
     () => this.unit() !== '' && this.value() !== '',
   );
-  protected readonly unitName = computed(() => this.unitSaid() || this.unit());
   protected readonly shown = computed(() => this.value() || '–');
+  /** A value to read as said: with its unit in words where given. */
+  protected readonly said = computed(() => {
+    const value = this.value();
+    const unit = this.unitSaid() || this.unit();
+    return value && unit ? `${value} ${unit}` : value;
+  });
   protected readonly labelledBy = computed(() =>
-    this.unitSaid() && !this.unitToggle() && this.unitShown()
+    this.unitSaid() && this.unitShown()
       ? `${this.labelId} ${this.unitId}`
       : this.labelId,
   );
@@ -183,14 +198,21 @@ export class CellComponent {
   );
 
   /**
-   * Whether the label needs more than two lines or has a word wider than
-   * the cell: then the cell takes a row of its own.
+   * Whether the label needs more than two lines, or the label or a text has
+   * a word wider than the cell: then the cell takes a row of its own.
    */
   public tooNarrow(): boolean {
+    // Read so that a grid measures again when the text changes.
+    this.value();
     const label = this.labelText().nativeElement;
     const lineHeight = parseFloat(getComputedStyle(label).lineHeight);
     const lines = label.getBoundingClientRect().height / lineHeight;
-    return lines > 2.5 || label.scrollWidth > label.clientWidth + 1;
+    const text = this.kind() === 'text' ? this.field()?.nativeElement : null;
+    return (
+      lines > 2.5 ||
+      label.scrollWidth > label.clientWidth + 1 ||
+      (!!text && text.scrollWidth > text.clientWidth + 1)
+    );
   }
 
   /** A tap anywhere in the cell, not on its buttons, puts the cursor in the field. */

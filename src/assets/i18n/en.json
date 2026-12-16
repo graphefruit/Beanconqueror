@@ -1016,6 +1016,7 @@
     "BEAN_ROAST_RANGE_LIGHT": "light",
     "BEAN_ROAST_RANGE_DARK": "dark",
     "BEAN_ROAST_RANGE_HALF_KEPT": "Stays until you choose a field",
+    "BEAN_ROAST_RANGE_STORED_AT": "{{field}}, stored is {{value}}",
     "BEAN_FORM_GROUP_PURCHASE": "Purchase",
     "BEAN_FORM_GROUP_ROASTER": "From the roaster",
     "BEAN_FORM_GROUP_ORIGIN": "Origin",
@@ -3581,6 +3582,8 @@
         "BEV_TARED": "Scale tared, vessel not subtracted"
     },
     "A11Y": {
+        "CELL_VALUE": "{{label}}: {{value}}",
+        "CELL_EMPTY": "empty",
         "BEAN_QR_CODE": "QR code of {{name}}: {{action}}",
         "SHARE_BACKUP_FILE": "Share {{name}} from {{date}}",
         "SHARE_LATEST_BACKUP_FILE": "Share {{name}}, the latest automatic backup, from {{date}}",

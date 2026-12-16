@@ -9,6 +9,8 @@ import {
   viewChildren,
 } from '@angular/core';
 
+import { radioKeyTarget } from '../radio-keys/radio-keys';
+
 /**
  * One row of a choice; `label` and `hint` are shown as they are, a hint may
  * hold more than one line (`\n`). A disabled row stays readable and
@@ -117,31 +119,17 @@ export class ChoiceRowsComponent<T> {
   }
 
   protected key(event: KeyboardEvent): void {
-    const count = this.options().length;
     const current = this.focusIndex();
-    let next: number | undefined;
-    switch (event.key) {
-      case 'ArrowDown':
-      case 'ArrowRight':
-        next = (current + 1) % count;
-        break;
-      case 'ArrowUp':
-      case 'ArrowLeft':
-        next = (current - 1 + count) % count;
-        break;
-      case 'Home':
-        next = 0;
-        break;
-      case 'End':
-        next = count - 1;
-        break;
-      case ' ':
-      case 'Enter':
-        event.preventDefault();
-        this.choose(current);
-        return;
-      default:
-        return;
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault();
+      this.choose(current);
+      return;
+    }
+    const next = radioKeyTarget(event, current, this.options().length, {
+      homeEnd: true,
+    });
+    if (next === undefined) {
+      return;
     }
     event.preventDefault();
     this.moveTo(next);

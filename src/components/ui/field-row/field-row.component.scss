@@ -20,3 +20,8 @@
   flex-wrap: wrap;
   max-width: 100%;
 }
+
+// At large text the value stands below its label, at its edge.
+.stacked .amount-label {
+  flex-basis: 100%;
+}

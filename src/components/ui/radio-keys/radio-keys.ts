@@ -1,3 +1,5 @@
+import { ElementRef } from '@angular/core';
+
 const STEPS: Readonly<Record<string, number>> = {
   ArrowRight: 1,
   ArrowDown: 1,
@@ -5,8 +7,15 @@ const STEPS: Readonly<Record<string, number>> = {
   ArrowUp: -1,
 };
 
+export interface RadioKeys {
+  /** Home and End go to the first and the last option. */
+  readonly homeEnd?: boolean;
+  /** Up and down move as well as left and right; true by default. */
+  readonly upDown?: boolean;
+}
+
 /**
- * The option an arrow key moves a radio group to from option `at` of
+ * The option an arrow key moves a group of options to from option `at` of
  * `count`, round at the ends; undefined for any other key. Left and right
  * follow the direction of the text, as in a native radio group.
  */
@@ -14,14 +23,55 @@ export function radioKeyTarget(
   event: KeyboardEvent,
   at: number,
   count: number,
+  { homeEnd = false, upDown = true }: RadioKeys = {},
 ): number | undefined {
-  const step = STEPS[event.key];
-  if (step === undefined || count === 0) {
+  if (count === 0) {
     return undefined;
   }
+  if (homeEnd && (event.key === 'Home' || event.key === 'End')) {
+    return event.key === 'Home' ? 0 : count - 1;
+  }
+  const step = arrowStep(event, upDown);
+  return step === undefined
+    ? undefined
+    : (((at + step) % count) + count) % count;
+}
+
+/** The step of an arrow key, left and right swapped in right-to-left text. */
+function arrowStep(event: KeyboardEvent, upDown: boolean): number | undefined {
+  const sideways = event.key === 'ArrowRight' || event.key === 'ArrowLeft';
+  const step = sideways || upDown ? STEPS[event.key] : undefined;
   const rtl =
-    (event.key === 'ArrowRight' || event.key === 'ArrowLeft') &&
+    sideways &&
     event.target instanceof Element &&
     getComputedStyle(event.target).direction === 'rtl';
-  return (at + (rtl ? -step : step) + count) % count;
+  return rtl ? -step : step;
+}
+
+/** The value Tab reaches in a radio group: the chosen one, else the first. */
+export function radioTabStop<V>(
+  values: readonly V[],
+  chosen: V | null | undefined,
+): V | undefined {
+  return (values as readonly unknown[]).includes(chosen) ? chosen : values[0];
+}
+
+/**
+ * Chooses the option an arrow key moves to and focuses it, as a native
+ * radio group does; other keys are left to the page.
+ */
+export function chooseByKey<V>(
+  event: KeyboardEvent,
+  at: number,
+  values: readonly V[],
+  choose: (value: V) => void,
+  buttons: readonly ElementRef<HTMLElement>[],
+): void {
+  const next = radioKeyTarget(event, at, values.length);
+  if (next === undefined) {
+    return;
+  }
+  event.preventDefault();
+  choose(values[next]);
+  buttons[next]?.nativeElement.focus();
 }

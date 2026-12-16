@@ -80,6 +80,10 @@ button {
   background: var(--bq-text-primary);
 }
 
+.mark.before {
+  inset-inline: calc(-1 * var(--bq-space-1) - var(--bq-space-1) / 2) auto;
+}
+
 .ends {
   display: flex;
   justify-content: space-between;

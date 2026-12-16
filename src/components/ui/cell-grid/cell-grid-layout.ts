@@ -13,8 +13,24 @@ const MIN_CELL = 7.5;
 /** From this width (CSS px) a grid has room for more than two columns, like Android's sw600dp. */
 const WIDE_GRID = 600;
 
-/** From this text size (px of 1em, 16 at 100 %) a grid has one column. */
-const ONE_COLUMN_TEXT = 32;
+/** From this text size (px of 1em, 16 at 100 %) everything stacks. */
+const LARGE_TEXT = 32;
+
+/** On a screen narrower than this (a 320 pt phone), everything stacks from 130 %. */
+const NARROW_SCREEN = 360;
+const NARROW_LARGE_TEXT = 1.3 * 16;
+
+/**
+ * Whether the text is large enough for every form row to stack, label over
+ * value, and every grid to have one column: from 200 %, on a 320 pt phone
+ * from 130 %.
+ */
+export function largeText(screenWidth: number, fontSize: number): boolean {
+  return (
+    fontSize >= LARGE_TEXT ||
+    (screenWidth < NARROW_SCREEN && fontSize >= NARROW_LARGE_TEXT - 0.5)
+  );
+}
 
 /**
  * The columns for `count` cells in a grid `width` wide at the text size
@@ -25,8 +41,9 @@ export function cellColumns(
   count: number,
   width: number,
   fontSize: number,
+  screenWidth = Number.POSITIVE_INFINITY,
 ): number {
-  if (count <= 1 || fontSize >= ONE_COLUMN_TEXT) {
+  if (count <= 1 || largeText(screenWidth, fontSize)) {
     return 1;
   }
   const most = width >= WIDE_GRID ? 4 : 2;
@@ -57,6 +74,8 @@ export interface CellPlace {
   readonly top: boolean;
   /** At the start of its row: its line starts at the text edge. */
   readonly start: boolean;
+  /** At the end of its row: no line after it. */
+  readonly end: boolean;
 }
 
 /**
@@ -75,7 +94,12 @@ export function cellPlaces(
     const end = wide[at] ? at + 1 : rowEnd(wide, at, columns);
     const span = CELL_TRACKS / (end - at);
     for (let cell = at; cell < end; cell++) {
-      places.push({ span, top: row === 0, start: cell === at });
+      places.push({
+        span,
+        top: row === 0,
+        start: cell === at,
+        end: cell === end - 1,
+      });
     }
     row++;
     at = end;

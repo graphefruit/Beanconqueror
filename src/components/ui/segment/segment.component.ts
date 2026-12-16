@@ -12,8 +12,9 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { largeText } from '../cell-grid/cell-grid-layout';
 import { ChoiceOption } from '../choice-sheet/choice-sheet.component';
-import { radioKeyTarget } from '../radio-keys/radio-keys';
+import { chooseByKey, radioTabStop } from '../radio-keys/radio-keys';
 
 let nextId = 0;
 
@@ -23,8 +24,8 @@ let nextId = 0;
  * form allows no choice ("unknown"), a tap on the chosen option takes it
  * back. Tab reaches the chosen option, the arrow keys choose a neighbour. A
  * hint of the chosen option shows below it ("Omni: for filter and
- * espresso"). When the options do not fit side by side, as at large text
- * sizes, they stand below each other.
+ * espresso"). At large text, and where the options do not fit side by
+ * side, they stand below each other as rows.
  */
 @Component({
   selector: 'app-segment',
@@ -82,13 +83,13 @@ export class SegmentComponent<T> {
       '',
   );
 
+  private readonly values = computed(() =>
+    this.options().map((option) => option.value),
+  );
   /** The option Tab reaches: the chosen one, else the first. */
-  protected readonly focusable = computed(() => {
-    const options = this.options();
-    return options.some((option) => option.value === this.value())
-      ? this.value()
-      : options[0]?.value;
-  });
+  protected readonly focusable = computed(() =>
+    radioTabStop(this.values(), this.value()),
+  );
 
   public constructor() {
     // Width and text size change what fits; both change the size of the track.
@@ -120,22 +121,27 @@ export class SegmentComponent<T> {
   }
 
   protected move(event: KeyboardEvent, at: number): void {
-    const options = this.options();
-    const next = radioKeyTarget(event, at, options.length);
-    if (next === undefined) {
-      return;
-    }
-    event.preventDefault();
-    this.value.set(options[next].value);
-    this.buttons()[next]?.nativeElement.focus();
+    chooseByKey(
+      event,
+      at,
+      this.values(),
+      (value) => this.value.set(value),
+      this.buttons(),
+    );
   }
 
   /**
-   * Side by side, or below each other where a label would be cut. Straight
+   * Side by side, or below each other at large text and where a label
+   * would be cut. Straight
    * on the element: measuring needs the track drawn each way.
    */
   private fit(track: HTMLElement): void {
     track.classList.remove('stacked');
+    const fontSize = parseFloat(getComputedStyle(track).fontSize);
+    if (largeText(window.innerWidth, fontSize)) {
+      track.classList.add('stacked');
+      return;
+    }
     const cut = [...track.children].some(
       (button) => button.scrollWidth > button.clientWidth + 1,
     );

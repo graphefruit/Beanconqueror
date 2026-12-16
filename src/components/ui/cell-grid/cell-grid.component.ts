@@ -7,6 +7,7 @@ import {
   effect,
   ElementRef,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -34,32 +35,35 @@ export class CellGridComponent {
   private readonly cells = contentChildren(CellComponent);
   private readonly grid = viewChild.required<ElementRef<HTMLElement>>('grid');
 
-  private readonly size = signal({ width: 0, fontSize: 16 });
+  private readonly size = signal({ width: 0, fontSize: 16, screen: 0 });
   /** Cells measured too narrow at the present size. */
   private readonly narrow = signal<ReadonlySet<CellComponent>>(new Set());
 
   private readonly places = computed(() => {
     const narrow = this.narrow();
     const wide = this.cells().map((cell) => cell.wide() || narrow.has(cell));
-    const { width, fontSize } = this.size();
+    const { width, fontSize, screen } = this.size();
     const count = wide.filter((isWide) => !isWide).length;
-    return cellPlaces(wide, cellColumns(count, width, fontSize));
+    return cellPlaces(wide, cellColumns(count, width, fontSize, screen));
   });
 
   public constructor() {
     afterRenderEffect((onCleanup) => {
       const grid = this.grid().nativeElement;
-      const resize = new ResizeObserver(() => {
+      const measure = () => {
         const width = grid.clientWidth;
         const fontSize = parseFloat(getComputedStyle(grid).fontSize);
-        const before = this.size();
+        const before = untracked(this.size);
         // The height follows the layout; only width and text size change it.
         if (width !== before.width || fontSize !== before.fontSize) {
           // A new size may give a narrow cell room again: measured anew.
           this.narrow.set(new Set());
-          this.size.set({ width, fontSize });
+          this.size.set({ width, fontSize, screen: window.innerWidth });
         }
-      });
+      };
+      // At once, so the first frame does not show one column.
+      measure();
+      const resize = new ResizeObserver(measure);
       resize.observe(grid);
       onCleanup(() => resize.disconnect());
     });

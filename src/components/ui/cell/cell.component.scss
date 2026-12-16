@@ -31,6 +31,15 @@
   inset-inline-start: var(--bq-space-4);
 }
 
+// A line between the cells of a row.
+:host(:not(.end))::after {
+  content: '';
+  position: absolute;
+  inset-block: var(--bq-space-3);
+  inset-inline-end: 0;
+  border-inline-end: 1px solid var(--bq-border-subtle);
+}
+
 // The field has the focus: the ring of the app around the cell and a line
 // under the value.
 :host(:has(.value:focus-visible)) {
@@ -107,13 +116,27 @@
   }
 }
 
-// Text grows with its lines instead of scrolling inside one.
+// Text grows with its lines instead of scrolling inside one. A word wider
+// than the cell is measured and gives it a row of its own, where it breaks.
 .text {
   display: block;
   font-weight: 400;
   resize: none;
   overflow: hidden;
+  overflow-wrap: normal;
   field-sizing: content;
+}
+
+:host(.wide) .text {
+  overflow-wrap: break-word;
+}
+
+// A value to read: one group named "label: value", its parts in the rows.
+.group {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  min-width: 0;
 }
 
 :host(.readonly) .value {
@@ -153,28 +176,6 @@ button {
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
-  }
-}
-
-// A small outlined "g ⌄"; its target reaches above and below it.
-.unit-toggle {
-  gap: var(--bq-space-1);
-  min-height: var(--bq-space-8);
-  padding-inline: var(--bq-space-2) var(--bq-space-1);
-  border: 1px solid var(--bq-border-strong);
-  border-radius: var(--bq-radius-pill);
-  font-size: var(--bq-type-caption);
-
-  svg {
-    width: 1em;
-    height: 1em;
-  }
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset-block: calc(var(--bq-space-2) * -1);
-    inset-inline: 0;
   }
 }
 

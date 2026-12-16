@@ -121,4 +121,16 @@ describe('SegmentComponent', () => {
 
     expect(track.classList).toContain('stacked');
   });
+
+  it('stands the options below each other at large text, though they fit', async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    element.style.display = 'block';
+    element.style.fontSize = '32px';
+    element.style.width = '2000px';
+    for (let frame = 0; frame < 3; frame++) {
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+
+    expect(element.querySelector('.track')?.classList).toContain('stacked');
+  });
 });

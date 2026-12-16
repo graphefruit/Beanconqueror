@@ -12,6 +12,7 @@
   padding: var(--bq-space-1);
   border-radius: var(--bq-radius-pill);
   background: var(--bq-segment-track);
+  font-size: var(--bq-type-body);
 }
 
 button {
@@ -48,7 +49,7 @@ button {
 [aria-checked='true'] {
   background: var(--bq-segment-selected);
   box-shadow:
-    inset 0 0 0 1.5px var(--bq-text-accent),
+    inset 0 0 0 var(--bq-control-border-width) var(--bq-text-accent),
     var(--bq-shadow-segment);
   color: var(--bq-text-accent);
   font-weight: 600;

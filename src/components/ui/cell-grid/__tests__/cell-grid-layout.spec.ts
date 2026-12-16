@@ -1,4 +1,4 @@
-import { cellColumns, cellPlaces } from '../cell-grid-layout';
+import { cellColumns, cellPlaces, largeText } from '../cell-grid-layout';
 
 describe('cell grid layout', () => {
   describe('cellColumns', () => {
@@ -28,12 +28,34 @@ describe('cell grid layout', () => {
     }
   });
 
+  describe('largeText', () => {
+    // [screen width, text size, stacks]
+    const cases: [number, number, boolean][] = [
+      [320, 16, false],
+      [320, 20.8, true],
+      [390, 20.8, false],
+      [390, 32, true],
+      [1180, 32, true],
+      [1180, 24, false],
+    ];
+    for (const [screen, fontSize, stacks] of cases) {
+      it(`is ${stacks} at ${screen} pt and ${fontSize} px`, () => {
+        expect(largeText(screen, fontSize)).toBe(stacks);
+      });
+    }
+
+    it('gives a grid one column on a 320 pt phone from 130 %', () => {
+      expect(cellColumns(4, 288, 20.8, 320)).toBe(1);
+      expect(cellColumns(4, 288, 16, 320)).toBe(2);
+    });
+  });
+
   describe('cellPlaces', () => {
     it('fills rows of two, the short last row evenly', () => {
       expect(cellPlaces([false, false, false], 2)).toEqual([
-        { span: 6, top: true, start: true },
-        { span: 6, top: true, start: false },
-        { span: 12, top: false, start: true },
+        { span: 6, top: true, start: true, end: false },
+        { span: 6, top: true, start: false, end: true },
+        { span: 12, top: false, start: true, end: true },
       ]);
     });
 
@@ -56,8 +78,8 @@ describe('cell grid layout', () => {
 
     it('stacks every cell in one column', () => {
       expect(cellPlaces([false, false], 1)).toEqual([
-        { span: 12, top: true, start: true },
-        { span: 12, top: false, start: true },
+        { span: 12, top: true, start: true, end: true },
+        { span: 12, top: false, start: true, end: true },
       ]);
     });
   });

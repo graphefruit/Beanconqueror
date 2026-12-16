@@ -13,13 +13,11 @@ import { CellComponent } from '../cell.component';
     [kind]="kind()"
     [unit]="unit()"
     [unitSaid]="unitSaid()"
-    [unitToggle]="unitToggle()"
     [scaleLabel]="scaleLabel()"
     [source]="source()"
     [required]="required()"
     [error]="error()"
     [readonly]="readonly()"
-    (unitPressed)="unitPresses = unitPresses + 1"
     (scalePressed)="scalePresses = scalePresses + 1"
   />`,
 })
@@ -28,13 +26,11 @@ class HostComponent {
   public readonly kind = signal<'decimal' | 'text'>('decimal');
   public readonly unit = signal('g');
   public readonly unitSaid = signal('');
-  public readonly unitToggle = signal(false);
   public readonly scaleLabel = signal('');
   public readonly source = signal('');
   public readonly required = signal(false);
   public readonly error = signal('');
   public readonly readonly = signal(false);
-  public unitPresses = 0;
   public scalePresses = 0;
 }
 
@@ -73,7 +69,7 @@ describe('CellComponent', () => {
       BEAN_DATA_WEIGHT: 'Weight',
       BEAN_FORM_SCALE: 'Weight from the scale',
       BEAN_DATA_NAME_REQUIRED: 'Please enter a name.',
-      A11Y: { UNIT_OF: 'Unit of {{field}}' },
+      A11Y: { CELL_VALUE: '{{label}}: {{value}}', CELL_EMPTY: 'empty' },
     });
     TestBed.inject(TranslateService).use('en');
     fixture = TestBed.createComponent(HostComponent);
@@ -139,21 +135,6 @@ describe('CellComponent', () => {
     expect(element().querySelector('app-cell')?.classList).toContain('error');
   });
 
-  it('switches the unit with an outlined button named with field and unit', async () => {
-    host.unitToggle.set(true);
-    host.unitSaid.set('grams');
-    await render();
-    const toggle = element().querySelector<HTMLButtonElement>('.unit-toggle');
-
-    expect(toggle.type).toBe('button');
-    expect(toggle.getAttribute('aria-label')).toBe('Unit of Weight: grams');
-    expect(toggle.textContent?.trim()).toBe('g');
-    toggle.click();
-    expect(host.unitPresses).toBe(1);
-    // The button already names the unit; the field does not say it again.
-    expect(fieldName()).toBe('Weight');
-  });
-
   it('takes the weight from the scale with a named button', async () => {
     host.scaleLabel.set('BEAN_FORM_SCALE');
     await render();
@@ -184,18 +165,26 @@ describe('CellComponent', () => {
     expect(fieldName()).toBe('Weight');
   });
 
-  it('shows a value to read with its label, "–" for none', async () => {
+  it('shows a value to read as a group named with label and value', async () => {
     host.readonly.set(true);
+    host.unitSaid.set('grams');
     await render();
+    const group = () => element().querySelector('[role="group"]');
 
     expect(field()).toBeNull();
+    expect(element().querySelector('label')).toBeNull();
+    expect(group()?.getAttribute('aria-label')).toBe('Weight: empty');
     expect(element().querySelector('.value')?.textContent).toBe('–');
-    host.value.set('15,8');
+
+    host.value.set('120');
     await render();
-    expect(element().querySelector('app-cell')?.textContent).toContain(
-      'Weight',
-    );
-    expect(element().querySelector('.value')?.textContent).toBe('15,8');
+    expect(group()?.getAttribute('aria-label')).toBe('Weight: 120 grams');
+    expect(element().querySelector('.value')?.textContent).toBe('120');
+    expect(
+      [...group().children].every(
+        (part) => part.getAttribute('aria-hidden') === 'true',
+      ),
+    ).toBeTrue();
   });
 
   it('takes the full width outside a grid', () => {

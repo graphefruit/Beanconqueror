@@ -13,6 +13,9 @@ import { CellGridComponent } from '../cell-grid.component';
       <app-cell label="Weight" />
       <app-cell label="Cost" />
       <app-cell [label]="third()" />
+      @if (text()) {
+        <app-cell label="Note" kind="text" [value]="text()" />
+      }
     </app-cell-grid>
   </div>`,
 })
@@ -20,6 +23,7 @@ class HostComponent {
   public readonly width = signal(358);
   public readonly fontSize = signal(16);
   public readonly third = signal('Roast date');
+  public readonly text = signal('');
 }
 
 describe('CellGridComponent', () => {
@@ -73,6 +77,16 @@ describe('CellGridComponent', () => {
     expect(spans()).toEqual(['span 12', 'span 12', 'span 12']);
   });
 
+  it('gives a text cell whose word does not fit a row of its own', async () => {
+    fixture.componentInstance.width.set(690);
+    fixture.componentInstance.text.set(
+      'Extraktionsausbeuteberechnungsgrundlagen',
+    );
+    await settle();
+
+    expect(spans()).toEqual(['span 4', 'span 4', 'span 4', 'span 12']);
+  });
+
   it('gives a cell whose word does not fit a row of its own', async () => {
     fixture.componentInstance.third.set(
       'Extraktionsausbeuteberechnungsgrundlage',
@@ -83,7 +97,7 @@ describe('CellGridComponent', () => {
     expect(spans()).toEqual(['span 6', 'span 6', 'span 12']);
   });
 
-  it('draws a line above each row but the first', () => {
+  it('draws a line above each row but the first, and between the cells of a row', () => {
     const cells = [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll('app-cell'),
     ];
@@ -96,6 +110,11 @@ describe('CellGridComponent', () => {
     expect(cells.map((cell) => cell.classList.contains('start'))).toEqual([
       true,
       false,
+      true,
+    ]);
+    expect(cells.map((cell) => cell.classList.contains('end'))).toEqual([
+      false,
+      true,
       true,
     ]);
   });
