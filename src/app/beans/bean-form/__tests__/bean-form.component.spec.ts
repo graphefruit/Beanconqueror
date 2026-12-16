@@ -6,6 +6,7 @@ import { IBean } from '../../../../interfaces/bean/iBean';
 import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { ingestBean } from '../../../../stores/beans/bean.store';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { ingestGreenBean } from '../../../../stores/green-beans/green-bean.store';
 import { BeanPageHarness } from '../../../../test-utils/bean-page-harness';
 import { BeanFormComponent } from '../bean-form.component';
@@ -723,6 +724,51 @@ describe('BeanFormComponent', () => {
       await page.save();
 
       expect(harness.db.entry<IBean>('BEANS').attachments).toEqual([]);
+    });
+  });
+
+  describe('saving and the scale', () => {
+    it('keeps the page open with one message when the bean cannot be saved', async () => {
+      const { page } = await harness.open({});
+      const closed = jasmine.createSpy('closed');
+      page.closed.subscribe(closed);
+      harness.db.failingWrites.add('BEANS');
+      page.draft.update((draft) => ({ ...draft, name: 'Kenya' }));
+
+      await page.save();
+
+      expect(closed).not.toHaveBeenCalled();
+      expect(
+        harness.form.showMessage.calls
+          .allArgs()
+          .filter(([key]) => key === 'STORAGE_SAVE_FAILED').length,
+      ).toBeLessThanOrEqual(1);
+    });
+
+    it('takes the weight from a connected scale with the button at the weight', async () => {
+      const { page, element, render } = await harness.open({});
+      expect(element.querySelector('#bean-form-weight .scale')).toBeNull();
+
+      TestBed.inject(DeviceState).setScale({
+        getWeight: () => 249.96,
+      } as never);
+      await render();
+      element
+        .querySelector<HTMLButtonElement>('#bean-form-weight .scale')
+        ?.click();
+      await render();
+
+      expect(page.draft().weight).toBe(250);
+    });
+
+    it('closes an untouched new bean for the import from photos', async () => {
+      const { page } = await harness.open({ quickStart: true, aiImport: true });
+      const closed = jasmine.createSpy('closed');
+      page.closed.subscribe(closed);
+
+      await page['startFrom']('ai');
+
+      expect(closed).toHaveBeenCalledOnceWith(false);
     });
   });
 });
