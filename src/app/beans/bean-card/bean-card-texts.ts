@@ -32,6 +32,8 @@ export interface BeanRestLine {
   readonly dot: boolean;
   /** "Rest 213 von 250 Gramm". */
   readonly spoken: string;
+  /** "reicht für 11 Brühungen" at the end, in the details. */
+  readonly side?: string;
 }
 
 /** What the rest line of a bean is worked out from. */
@@ -42,6 +44,8 @@ export interface BeanRestInput {
   readonly compact: boolean;
   /** The portions of a frozen bag and their grams. */
   readonly frozen?: { readonly count: number; readonly grams: number };
+  /** The brews the rest is enough for (`beanBrewsLeft`), in the details. */
+  readonly brewsLeft?: number;
   readonly language: string;
   readonly t: AppText;
 }
@@ -106,12 +110,30 @@ export function beanRestLine(input: BeanRestInput): BeanRestLine {
   // The rest in bold where the translation starts with it.
   const lead = amountText(remaining.grams, 'g', language, 1);
   const led = rest.shown.startsWith(lead);
+  const side = enoughFor(input.brewsLeft, language, t);
   return {
     ...line,
     strong: led ? lead : rest.shown,
     quiet: led ? rest.shown.slice(lead.length).trim() : '',
-    spoken: `${label} ${rest.spoken}`,
+    spoken: spokenName([`${label} ${rest.spoken}`, side]),
+    ...(side ? { side } : {}),
   };
+}
+
+/** "reicht für 11 Brühungen", "reicht für keine ganze Brühung"; '' unknown. */
+function enoughFor(
+  brews: number | undefined,
+  language: string,
+  t: AppText,
+): string {
+  if (brews === undefined) {
+    return '';
+  }
+  return brews < 1
+    ? t('BEAN_REST_ENOUGH_FOR_NONE')
+    : t(pluralKey('BEAN_REST_ENOUGH_FOR', brews, language), {
+        count: numberText(brews, language, { max: 0 }),
+      });
 }
 
 /** A value of the bean card as a cell, and as it is said. */

@@ -100,6 +100,26 @@ describe('beanRestLine', () => {
     );
   });
 
+  it('says in the details how many brews the rest is enough for, shown at the end and said after it', () => {
+    expect(rest(250, 37, { brewsLeft: 11 })).toEqual(
+      jasmine.objectContaining({
+        strong: `213${_}g`,
+        side: 'reicht für 11 Brühungen',
+        spoken: 'Rest 213 von 250 Gramm, reicht für 11 Brühungen',
+      }),
+    );
+    expect(rest(250, 240, { brewsLeft: 1 }).side).toBe('reicht für 1 Brühung');
+    expect(rest(250, 245, { brewsLeft: 0 }).side).toBe(
+      'reicht für keine ganze Brühung',
+    );
+    // An empty bag and a frozen one say nothing of it.
+    expect(rest(250, 250, { brewsLeft: 0 }).side).toBeUndefined();
+    expect(
+      rest(0, 0, { frozen: { count: 2, grams: 90 }, brewsLeft: 4 }).side,
+    ).toBeUndefined();
+    expect(rest(250, 37).side).toBeUndefined();
+  });
+
   it('keeps the whole text where the translation does not start with the rest', () => {
     const line = beanRestLine({
       weight: 250,

@@ -46,6 +46,7 @@ import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { mainAction } from '../../../stores/beans/bean-action-rules';
 import {
+  beanBrewsLeft,
   beanCardValue,
   beanRemaining,
   Part,
@@ -294,10 +295,12 @@ export class BeansDetailComponent {
       return undefined;
     }
     const usage = this.usageStore.usage();
+    const remaining = beanRemaining(bean, this.usage());
     return beanRestLine({
       weight: bean.weight,
-      remaining: beanRemaining(bean, this.usage()),
+      remaining,
       compact: false,
+      brewsLeft: beanBrewsLeft(remaining.grams, this.usage()),
       frozen: isFrozen(bean)
         ? portionsRest(
             [bean],

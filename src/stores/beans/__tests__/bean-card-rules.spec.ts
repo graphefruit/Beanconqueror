@@ -4,6 +4,7 @@ import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import {
   bagFrozenDate,
+  beanBrewsLeft,
   beanCardValue,
   beanLevelKeys,
   beanLevelLabels,
@@ -107,6 +108,22 @@ describe('bean-card-rules', () => {
         grams: 0,
         low: false,
       });
+    });
+  });
+
+  describe('beanBrewsLeft', () => {
+    it('counts the whole brews the rest is enough for at the mean dose of the brews so far', () => {
+      // 213 g left after 37 g in two brews: 18.5 g each, enough for 11.
+      expect(beanBrewsLeft(213, { brews: 2, grams: 37 })).toBe(11);
+      expect(beanBrewsLeft(18.5, { brews: 2, grams: 37 })).toBe(1);
+      expect(beanBrewsLeft(10, { brews: 2, grams: 37 })).toBe(0);
+      expect(beanBrewsLeft(0.3, { brews: 1, grams: 0.1 })).toBe(3);
+    });
+
+    it('knows nothing without brews, without doses or without a rest', () => {
+      expect(beanBrewsLeft(213, { brews: 0, grams: 0 })).toBeUndefined();
+      expect(beanBrewsLeft(213, { brews: 3, grams: 0 })).toBeUndefined();
+      expect(beanBrewsLeft(0, { brews: 3, grams: 54 })).toBeUndefined();
     });
   });
 

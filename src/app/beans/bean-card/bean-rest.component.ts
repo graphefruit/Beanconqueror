@@ -18,7 +18,8 @@ const SEGMENTS = [1, 2, 3, 4] as const;
  * The rest of a bag below the head of a bean card: four segments and
  * "213 g von 250 g", red from a quarter left; a frozen bag its portions
  * with their grams. Only shown: the card says it with its name. `large`
- * spreads it over the width of the head of the details.
+ * spreads it over the width of the head of the details, with how many
+ * brews the rest is enough for at the end.
  */
 @Component({
   selector: 'app-bean-rest',
@@ -105,6 +106,25 @@ const SEGMENTS = [1, 2, 3, 4] as const;
       gap: calc(var(--bq-space-1) * 1.5);
     }
 
+    /* The rest and, at the end, how many brews it is enough for, 14; on a
+       narrow head the two wrap 2 apart. */
+    .row {
+      display: contents;
+    }
+
+    :host(.large) .row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: calc(var(--bq-space-1) / 2) var(--bq-space-3);
+    }
+
+    .side {
+      font-size: var(--bq-type-caption);
+      color: var(--bq-text-secondary);
+    }
+
     :host(.large) .bars i {
       flex: 1;
       width: auto;
@@ -133,12 +153,17 @@ const SEGMENTS = [1, 2, 3, 4] as const;
         }
       </span>
     }
-    <span class="text">
-      @if (rest().strong) {
-        <span class="strong">{{ strong() }}</span>
-      }
-      @if (rest().quiet) {
-        <span class="quiet">{{ quiet() }}</span>
+    <span class="row">
+      <span class="text">
+        @if (rest().strong) {
+          <span class="strong">{{ strong() }}</span>
+        }
+        @if (rest().quiet) {
+          <span class="quiet">{{ quiet() }}</span>
+        }
+      </span>
+      @if (rest().side; as side) {
+        <span class="side">{{ side }}</span>
       }
     </span>
   `,

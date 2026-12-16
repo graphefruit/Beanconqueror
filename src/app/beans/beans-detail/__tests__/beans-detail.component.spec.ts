@@ -198,7 +198,7 @@ describe('BeansDetailComponent', () => {
       'true',
     );
     // The rest of the bag as on its card, said in words.
-    expect(readable(head.querySelector('app-bean-rest'))).toBe(
+    expect(readable(head.querySelector('app-bean-rest .text'))).toBe(
       '213 g of 250 g',
     );
     expect(readable(head.querySelector('.rest .visually-hidden'))).toContain(
@@ -231,6 +231,24 @@ describe('BeansDetailComponent', () => {
       'Brews of this bean, 4, last 28.02.2026',
     );
     expect(readable(element.querySelector('ion-footer'))).toBe('Brew');
+  });
+
+  it('says beside the rest how many brews it is enough for', async () => {
+    // 37 g in two brews: 18.5 g each, and 213 g left are enough for 11.
+    usage.set(
+      new Map([['kiambu', { brews: 2, grams: 37, lastBrewAt: undefined }]]),
+    );
+    const fixture = await open(kiambu());
+    const head = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-head',
+    );
+
+    expect(readable(head.querySelector('app-bean-rest .side'))).toBe(
+      'enough for 11 brews',
+    );
+    expect(readable(head.querySelector('.rest .visually-hidden'))).toBe(
+      'Remaining 213 of 250 grams, enough for 11 brews',
+    );
   });
 
   it('names its bar by the kind of entry, with Back, Edit and the sheet', async () => {

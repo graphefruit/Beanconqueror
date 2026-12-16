@@ -68,6 +68,19 @@ export function beanRemaining(
 }
 
 /**
+ * The whole brews `grams` left of a bag are enough for at the mean dose of
+ * the brews of the bean so far; undefined without a rest or a dose.
+ */
+export function beanBrewsLeft(
+  grams: number,
+  usage: { readonly brews: number; readonly grams: number },
+): number | undefined {
+  const dose = usage.brews > 0 ? usage.grams / usage.brews : 0;
+  // A trace of floating point must not cost a whole brew (0.3 / 0.1).
+  return grams > 0 && dose > 0 ? Math.floor(grams / dose + 1e-9) : undefined;
+}
+
+/**
  * The frozen portions of one bag: how many, and the grams left of them all;
  * a portion without a weight counts no grams.
  */
