@@ -17,7 +17,9 @@ import {
   FlowProfileReader,
   ReferenceFlow,
 } from '../../../../components/brews/graph/flow-profile-reader.service';
+import { BREW_ACTION } from '../../../../enums/brews/brewAction';
 import { ShareService } from '../../../../services/shareService/share-service.service';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
@@ -33,10 +35,13 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BaristamodeBrewCommands } from '../../../../stores/baristamode/baristamode-brew-commands';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
+import { BrewListStore } from '../../../../stores/brews/brew-list.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { createMockTranslateService } from '../../../../test-utils/mock-services';
+import { VesselWording } from '../../../vessel/vessel-wording';
+import { BrewMenu } from '../../brew-menu';
 import { BrewDetailComponent } from '../brew-detail.component';
 
 const PATH = 'brews/abc_flow_profile.json';
@@ -59,6 +64,7 @@ describe('BrewDetailComponent graph', () => {
   let showMessageWithDetails: jasmine.Spy;
   let editBrew: jasmine.Spy;
   let repeatBrew: jasmine.Spy;
+  let runAction: jasmine.Spy;
   let file: BrewFlow | null;
   let reference: ReferenceFlow;
 
@@ -105,6 +111,7 @@ describe('BrewDetailComponent graph', () => {
       .and.resolveTo();
     editBrew = jasmine.createSpy('editBrew').and.resolveTo(undefined);
     repeatBrew = jasmine.createSpy('repeatBrew').and.resolveTo();
+    runAction = jasmine.createSpy('run').and.resolveTo();
     spyOn(Brew.prototype, 'getBean').and.returnValue(new Bean());
     spyOn(Brew.prototype, 'getPreparation').and.returnValue(new Preparation());
     spyOn(Brew.prototype, 'getMill').and.returnValue(new Mill());
@@ -116,6 +123,10 @@ describe('BrewDetailComponent graph', () => {
         BrewDetailComponent,
         { provide: FlowProfileReader, useValue: { read, readReference } },
         { provide: UIGraphHelper, useValue: { detailBrewGraph } },
+        { provide: BrewMenu, useValue: { run: runAction } },
+        { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        { provide: VesselWording, useValue: {} },
+        { provide: BrewListStore, useValue: { rows: signal([]) } },
         { provide: UIExcel, useValue: { exportBrewFlowProfile } },
         {
           provide: UIHelper,
@@ -314,7 +325,11 @@ describe('BrewDetailComponent graph', () => {
     await component.edit();
     await component.repeat();
 
-    expect(repeatBrew).toHaveBeenCalledOnceWith(component.data());
+    // Repeated as from the card, with its check and tracking.
+    expect(runAction).toHaveBeenCalledOnceWith(
+      component.data(),
+      BREW_ACTION.REPEAT,
+    );
     expect(read).toHaveBeenCalledTimes(1);
     expect(shown().flow).toBe(before);
   });

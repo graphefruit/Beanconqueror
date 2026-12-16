@@ -46,7 +46,6 @@ const GROUPS: readonly (readonly [
     [
       'grind_weight',
       'brew_quantity',
-      'brew_beverage_quantity',
       'brew_ratio',
       'brew_time',
       'brew_temperature',
@@ -54,6 +53,7 @@ const GROUPS: readonly (readonly [
       'brew_temperature_time',
       'coffee_blooming_time',
       'coffee_first_drip_time',
+      'brew_beverage_quantity',
       'pressure_profile',
     ],
   ],

@@ -4,6 +4,8 @@ import { ModalController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   analyticsOutline,
+  cutOutline,
+  downloadOutline,
   listOutline,
   pencilOutline,
   shareSocialOutline,
@@ -46,6 +48,8 @@ export class BrewMenu {
     // The icons of the sheet not drawn by the app's own set (brew-action-rules).
     addIcons({
       analyticsOutline,
+      cutOutline,
+      downloadOutline,
       listOutline,
       pencilOutline,
       shareSocialOutline,
@@ -79,8 +83,14 @@ export class BrewMenu {
     return [date, time];
   }
 
-  /** Shows the sheet of `brew`; the role of the entry picked. */
-  public async pick(brew: Brew): Promise<BREW_ACTION | undefined> {
+  /**
+   * Shows the sheet of `brew`; the role of the entry picked. `inDetail`:
+   * opened in the details, which edit in their head and show the graph.
+   */
+  public async pick(
+    brew: Brew,
+    inDetail = false,
+  ): Promise<BREW_ACTION | undefined> {
     this.runner.trackMenu();
     const settings = this.settings();
     const preparation = brew.getPreparation();
@@ -93,6 +103,7 @@ export class BrewMenu {
           preparation.use_custom_parameters,
         ),
         archived: brew.isArchived(),
+        inDetail,
       }),
       String,
     );

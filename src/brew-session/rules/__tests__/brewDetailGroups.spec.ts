@@ -70,11 +70,10 @@ describe('brewDetailGroups', () => {
     ]);
   });
 
-  it('orders the recipe from dose and water to the profile', () => {
+  it('orders the recipe from dose and water to the second quantity and the profile', () => {
     expect(keysOf(allOn(), 'recipe')).toEqual([
       'grind_weight',
       'brew_quantity',
-      'brew_beverage_quantity',
       'brew_ratio',
       'brew_time',
       'brew_temperature',
@@ -82,6 +81,7 @@ describe('brewDetailGroups', () => {
       'brew_temperature_time',
       'coffee_blooming_time',
       'coffee_first_drip_time',
+      'brew_beverage_quantity',
       'pressure_profile',
     ]);
   });

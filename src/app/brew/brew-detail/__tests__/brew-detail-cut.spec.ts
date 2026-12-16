@@ -9,6 +9,7 @@ import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
 import { ShareService } from '../../../../services/shareService/share-service.service';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../../services/uiBeanHelper';
@@ -23,11 +24,14 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
+import { BrewListStore } from '../../../../stores/brews/brew-list.store';
 import { FlowCutSave } from '../../../../stores/brews/flow-cut-rules';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
 import { createMockTranslateService } from '../../../../test-utils/mock-services';
+import { VesselWording } from '../../../vessel/vessel-wording';
+import { BrewMenu } from '../../brew-menu';
 import { BrewDetailComponent } from '../brew-detail.component';
 
 const PATH = 'brews/abc_flow_profile.json';
@@ -44,11 +48,6 @@ describe('BrewDetailComponent cut flow profile', () => {
   let createModal: jasmine.Spy;
   let platforms: string[];
   let cut: FlowCutSave;
-
-  const click = {
-    stopPropagation: () => undefined,
-    stopImmediatePropagation: () => undefined,
-  } as unknown as Event;
 
   beforeEach(() => {
     platforms = ['capacitor', 'android'];
@@ -126,6 +125,10 @@ describe('BrewDetailComponent cut flow profile', () => {
         { provide: VisualizerService, useValue: {} },
         { provide: FlowProfileReader, useValue: {} },
         { provide: UIGraphHelper, useValue: {} },
+        { provide: BrewMenu, useValue: {} },
+        { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        { provide: VesselWording, useValue: {} },
+        { provide: BrewListStore, useValue: { rows: signal([]) } },
       ],
     });
     component = TestBed.inject(BrewDetailComponent);
@@ -144,7 +147,7 @@ describe('BrewDetailComponent cut flow profile', () => {
   }
 
   it('writes the cut profile, keeps the one from before and saves the brew', async () => {
-    await component.cutFlowProfile(click);
+    await component.cutFlowProfile();
 
     expect(replaceFile).toHaveBeenCalledOnceWith(
       JSON.stringify(cut.flowProfile),
@@ -163,7 +166,7 @@ describe('BrewDetailComponent cut flow profile', () => {
     replaceFile.and.rejectWith(new Error('disk full'));
     const before = component.data();
 
-    await component.cutFlowProfile(click);
+    await component.cutFlowProfile();
 
     expect(update).not.toHaveBeenCalled();
     expect(component.data()).toBe(before);
@@ -182,7 +185,7 @@ describe('BrewDetailComponent cut flow profile', () => {
     update.and.resolveTo(false);
     const before = component.data();
 
-    await component.cutFlowProfile(click);
+    await component.cutFlowProfile();
 
     expect(restoreFile).toHaveBeenCalledOnceWith(BEFORE_CUT, PATH);
     expect(component.data()).toBe(before);
@@ -194,7 +197,7 @@ describe('BrewDetailComponent cut flow profile', () => {
     update.and.resolveTo(false);
     restoreFile.and.rejectWith(new Error('gone'));
 
-    await component.cutFlowProfile(click);
+    await component.cutFlowProfile();
 
     expect(showMessage).toHaveBeenCalledTimes(1);
     expect(component.data().brew_time).toBe(30);
@@ -203,7 +206,7 @@ describe('BrewDetailComponent cut flow profile', () => {
   it('saves only the brew in the browser, which shows a sample profile', async () => {
     platforms = ['desktop'];
 
-    await component.cutFlowProfile(click);
+    await component.cutFlowProfile();
 
     expect(readFile).not.toHaveBeenCalled();
     expect(replaceFile).not.toHaveBeenCalled();
@@ -219,7 +222,7 @@ describe('BrewDetailComponent cut flow profile', () => {
       }),
     );
 
-    await component.cutFlowProfile(click);
+    await component.cutFlowProfile();
 
     expect(replaceFile).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
