@@ -160,3 +160,39 @@
   vertical-align: -0.0625em;
   color: var(--bq-text-accent);
 }
+
+// A value that opens what it names: the value itself is the button, with
+// "›" after it and a target of 44 high that does not move the row.
+.link {
+  position: relative;
+  display: inline;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: var(--bq-touch-target);
+    transform: translateY(-50%);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.chevron {
+  margin-inline-start: var(--bq-space-1);
+  font-size: 1em;
+  vertical-align: -0.125em;
+  color: var(--bq-text-secondary);
+}

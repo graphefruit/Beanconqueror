@@ -16,11 +16,12 @@ const DOSE: CardValue = {
 @Component({
   imports: [CardValuesComponent],
   template: `<div [style.width.px]="width()">
-    <app-card-values [values]="values()" />
+    <app-card-values [values]="values()" (opened)="opened.push($event)" />
   </div>`,
 })
 class HostComponent {
   public readonly width = signal(326);
+  public readonly opened: string[] = [];
   public readonly values = signal<readonly CardValue[]>([
     {
       key: 'rating',
@@ -308,6 +309,23 @@ describe('CardValuesComponent', () => {
       expect(Math.round(lines)).toBe(2);
       expect(full('note')).toBeTrue();
     });
+  });
+
+  it('makes a linked value the button that opens it, named by the value with its term before it', async () => {
+    fixture.componentInstance.values.set([
+      DOSE,
+      { key: 'mill', label: 'Mühle', shown: 'Comandante', link: true },
+    ]);
+    await settle();
+    expect(cell('dose').querySelector('button')).toBeNull();
+    const button = cell('mill').querySelector<HTMLButtonElement>('dd button');
+    expect(button.textContent.trim()).toBe('Comandante');
+    expect(button.querySelector('ion-icon').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(cell('mill').querySelector('dt').textContent).toBe('Mühle');
+    button.click();
+    expect(fixture.componentInstance.opened).toEqual(['mill']);
   });
 
   it('gives a value that does not fit its cell the full width', async () => {

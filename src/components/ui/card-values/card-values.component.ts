@@ -6,6 +6,7 @@ import {
   computed,
   ElementRef,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -13,7 +14,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { star } from 'ionicons/icons';
+import { chevronForwardOutline, star } from 'ionicons/icons';
 
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
@@ -57,6 +58,11 @@ export interface CardValue {
   readonly hiddenIn?: readonly CardForm[];
   /** A note: at most two lines, then "…". */
   readonly clamp?: boolean;
+  /**
+   * The value is a button with "›" that opens what it names (the bean, the
+   * grinder, a chart); `opened` reports its key.
+   */
+  readonly link?: boolean;
 }
 
 interface CardValueCell extends CardValue {
@@ -77,7 +83,8 @@ const NONE: ReadonlySet<string> = new Set();
  * The values of a brew or bean card as a term–value list in a grid. The
  * card's own width decides the columns in CSS (two, three from 520 px), so
  * a new card is drawn right at once; at 200 % text the values become a
- * list. A cell can hold two values (the recipe) and be left out of some
+ * list. A value can be a button that opens what it names, marked "›". A
+ * cell can hold two values (the recipe) and be left out of some
  * forms of the grid, where its parts stand as cells of their own. A label or value that does not fit its column on one line takes the
  * full width, as does a single cell left over in a row. Numbers 17/600 with
  * their unit smaller, texts 16/400, labels 14 in the quietest text colour.
@@ -109,21 +116,46 @@ const NONE: ReadonlySet<string> = new Set();
             class="bq-card-value-text"
             [class.figure]="!!cell.figure || !!cell.parts"
           >
-            <!-- prettier-ignore -->
-            <span [attr.aria-hidden]="cell.said ? 'true' : null">@if (cell.star) {<ion-icon class="star" name="star" aria-hidden="true" />}@if (cell.parts; as parts) {@for (part of parts; track $index; let last = $last) {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: part }" />@if (!last) {<span class="joint">&#160;{{ cell.joint }} </span>}}} @else {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: cell }" />}</span>
-            @if (cell.said) {
-              <span class="visually-hidden">{{ cell.said }}</span>
+            @if (cell.link) {
+              <button
+                type="button"
+                class="link"
+                (click)="opened.emit(cell.key)"
+              >
+                <ng-container
+                  [ngTemplateOutlet]="value"
+                  [ngTemplateOutletContext]="{ $implicit: cell }"
+                /><ion-icon
+                  class="chevron"
+                  name="chevron-forward-outline"
+                  aria-hidden="true"
+                />
+              </button>
+            } @else {
+              <ng-container
+                [ngTemplateOutlet]="value"
+                [ngTemplateOutletContext]="{ $implicit: cell }"
+              />
             }
           </dd>
         </div>
       }
     </dl>
+    <ng-template #value let-cell>
+      <!-- prettier-ignore -->
+      <span [attr.aria-hidden]="cell.said ? 'true' : null">@if (cell.star) {<ion-icon class="star" name="star" aria-hidden="true" />}@if (cell.parts; as parts) {@for (part of parts; track $index; let last = $last) {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: part }" />@if (!last) {<span class="joint">&#160;{{ cell.joint }} </span>}}} @else {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: cell }" />}</span>
+      @if (cell.said) {
+        <span class="visually-hidden">{{ cell.said }}</span>
+      }
+    </ng-template>
     <!-- prettier-ignore -->
     <ng-template #piece let-part>@if (part.figure; as figure) {<span class="piece">{{ figure.number }}@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}</span>} @else {{{ part.shown }}}</ng-template>
   `,
 })
 export class CardValuesComponent {
   public readonly values = input.required<readonly CardValue[]>();
+  /** A value that is a link was tapped: its key. */
+  public readonly opened = output<string>();
 
   private readonly grid = viewChild.required<ElementRef<HTMLElement>>('grid');
   private readonly textScale = appTextScale();
@@ -161,7 +193,7 @@ export class CardValuesComponent {
   });
 
   public constructor() {
-    addIcons({ star });
+    addIcons({ chevronForwardOutline, star });
     // Measured when the texts, the text size or the window change, not on
     // every render; the measure itself does not depend on what it decided
     // before, so it settles in one step.
