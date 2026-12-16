@@ -17,6 +17,7 @@ import {
   detailMainButton,
   detailName,
   detailTerms,
+  detailTitle,
   detailValue,
 } from './support/details';
 
@@ -36,7 +37,7 @@ test('the details of a blend show its values in groups and each variety with its
   // Details are the first entry of the sheet "More actions" (V5 T1).
   await findBean(page, BEANS.blend);
   await beanAction(page, BEANS.blend, 'Details');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bean');
+  await expect(detailTitle(page)).toHaveText('Bean');
   await expect(detailName(page)).toHaveText(BEANS.blend);
 
   expect(await detailGroupNames(page)).toEqual(

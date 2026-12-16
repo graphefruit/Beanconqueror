@@ -206,8 +206,11 @@ test('the fields of the template hide and show fields in the brew form', async (
   // Extraction yield needs ground coffee, beverage quantity and TDS.
   await expect(page.getByText(/Extraction Yield %:/)).toBeVisible();
 
-  // Hidden fields are hidden in the details too.
-  await leaveBrewForm(page);
+  // The details show the fields switched on that the brew has, and never
+  // one switched off, even where the brew still has a value for it.
+  await brewField(page, 'Coffee Type').fill('Espresso');
+  await fillBrewField(page, 'Total dissolved solids %', '1,35');
+  await saveBrew(page);
   await brewAction(page, 'Details');
   const result = detailGroup(page, 'Result');
   expect(await detailTerms(result)).toEqual(

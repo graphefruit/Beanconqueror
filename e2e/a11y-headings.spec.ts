@@ -390,6 +390,10 @@ for (const language of ['en', 'de'] as const) {
           ).toEqual(dialog.sections.map((key) => t(key)));
         }
         if (dialog.groups) {
+          // The details draw their groups once the dialog has opened.
+          await expect(
+            visible(page.getByRole('heading', { level: 3 })).first(),
+          ).toBeVisible();
           const outline = await headingOutline(page);
           expect(outline.filter(({ level }) => level === 2)).toHaveLength(1);
           expect(

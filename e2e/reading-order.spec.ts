@@ -53,6 +53,8 @@ async function top(locator: Locator): Promise<number> {
 async function startWithBrewTemperatureFirst(page: Page): Promise<void> {
   await startWithFirstBrew(page, BREW_TEST_START, (data) => {
     data.SETTINGS[0].brew_order.before.brew_temperature = 0;
+    // A temperature the details can show.
+    data.BREWS[0].brew_temperature = 93;
   });
 }
 
@@ -160,7 +162,6 @@ test('the brew details read their groups and values in the order shown, whatever
     'Grinding',
     'Result',
     'Equipment',
-    'Note',
   ]);
   const recipe = await detailTerms(detailGroup(page, 'Recipe'));
   expect(recipe[0]).toBe('Dose → amount');

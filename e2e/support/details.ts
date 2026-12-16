@@ -18,6 +18,11 @@ export function detailHead(page: Page): Locator {
   return details(page).locator('app-detail-head');
 }
 
+/** The title of the bar of the details: the kind of the entry. */
+export function detailTitle(page: Page): Locator {
+  return details(page).getByRole('heading', { level: 1 });
+}
+
 /** The name of the entry in the head of the details. */
 export function detailName(page: Page): Locator {
   return details(page).getByRole('heading', { level: 2 });
