@@ -17,8 +17,9 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 /**
  * A head of the brew list sorted by date, as a row of its own: the month
  * ("November 2026", a heading of level 2, the first one only read out) or
- * the day ("Today", "Yesterday" or the date in the format of the settings,
- * a heading of level 3) with the number of its brews at the end.
+ * the day (the date in the format of the settings, after "Today" or
+ * "Yesterday" for those, a heading of level 3) with the number of its brews
+ * at the end.
  */
 @Component({
   selector: 'app-brew-day-head',
@@ -76,7 +77,8 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
       </h2>
     } @else {
       <div class="day">
-        <h3>{{ label() }}</h3>
+        <!-- prettier-ignore -->
+        <h3>@if (named(); as name) {{{ name }}<span aria-hidden="true">&#160;·</span><span class="visually-hidden">,</span>{{ ' ' }}}{{ label() }}</h3>
         <span class="count">{{ countText() }}</span>
       </div>
     }
@@ -98,16 +100,28 @@ export class BrewDayHeadComponent {
   /** The current day, in milliseconds: what is "Today". */
   public readonly today = input.required<number>();
 
+  /** The month, or the day in the date format of the settings. */
   protected readonly label = computed(() => {
     // Moment follows the language of the app: a new name with it.
     this.language();
     const at = this.at();
+    return this.kind() === 'month'
+      ? monthText(at)
+      : moment.unix(at).format(this.dateFormat());
+  });
+
+  /** "Today" or "Yesterday" before the date of those days. */
+  protected readonly named = computed(() => {
     if (this.kind() === 'month') {
-      return monthText(at);
+      return '';
     }
-    return (
-      lastUsedText(at, this.dateFormat(), this.t, moment(this.today())) ?? ''
+    const name = lastUsedText(
+      this.at(),
+      this.dateFormat(),
+      this.t,
+      moment(this.today()),
     );
+    return name === this.label() ? '' : (name ?? '');
   });
 
   protected readonly countText = computed(() => {

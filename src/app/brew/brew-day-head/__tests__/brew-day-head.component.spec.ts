@@ -49,18 +49,35 @@ describe('BrewDayHeadComponent', () => {
     fixture = TestBed.createComponent(BrewDayHeadComponent);
   });
 
-  it('names today and yesterday, an older day in the date format of the settings, with its count', () => {
+  /** The head as shown: without what only a screen reader gets. */
+  function shown(): string {
+    const head = element().querySelector('h3').cloneNode(true) as HTMLElement;
+    head
+      .querySelectorAll('.visually-hidden')
+      .forEach((hidden) => hidden.remove());
+    return head.textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  it('names today and yesterday with their date, an older day in the date format of the settings, with its count', () => {
     show('day', new Date(2026, 11, 14, 7), { count: 3 });
-    expect(element().querySelector('h3').textContent.trim()).toBe('Heute');
+    expect(shown()).toBe('Heute · 14.12.2026');
+    // Said with a pause instead of the dot.
+    const said = element().querySelector('h3').cloneNode(true) as HTMLElement;
+    said
+      .querySelectorAll('[aria-hidden="true"]')
+      .forEach((dot) => dot.remove());
+    expect(said.textContent.replace(/\s+/g, ' ').trim()).toBe(
+      'Heute, 14.12.2026',
+    );
     expect(element().querySelector('.count').textContent).toBe('3 Brühungen');
     show('day', new Date(2026, 11, 13, 22), { count: 1 });
-    expect(element().querySelector('h3').textContent.trim()).toBe('Gestern');
+    expect(shown()).toBe('Gestern · 13.12.2026');
     expect(element().querySelector('.count').textContent).toBe('1 Brühung');
     show('day', new Date(2026, 11, 12, 9));
-    expect(element().querySelector('h3').textContent.trim()).toBe('12.12.2026');
+    expect(shown()).toBe('12.12.2026');
     settings.set(Object.assign(new Settings(), { date_format: 'MM/DD/YYYY' }));
     fixture.detectChanges();
-    expect(element().querySelector('h3').textContent.trim()).toBe('12/12/2026');
+    expect(shown()).toBe('12/12/2026');
   });
 
   it('names the month as a heading above the days, the first one only read out', () => {

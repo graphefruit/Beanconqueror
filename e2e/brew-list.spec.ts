@@ -227,8 +227,12 @@ test('sorted by date the list heads each day with its count, the cards with thei
 }) => {
   await startWithBrews(page);
   const list = brewList(page);
-  // The first brew was made yesterday, the next ones each a day earlier.
-  const yesterday = list.getByRole('heading', { level: 3, name: 'Yesterday' });
+  // The first brew was made yesterday, the next ones each a day earlier;
+  // yesterday is named with its date.
+  const yesterday = list.getByRole('heading', {
+    level: 3,
+    name: /^Yesterday, \d/,
+  });
   await expect(yesterday).toBeVisible();
   await expect(list.getByText('1 brew', { exact: true }).first()).toBeVisible();
   // The month the list starts with is only read out, above the days.
