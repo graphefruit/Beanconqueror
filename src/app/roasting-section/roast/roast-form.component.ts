@@ -15,6 +15,7 @@ import {
   IonButton,
   IonButtons,
   IonContent,
+  IonFooter,
   IonHeader,
   IonIcon,
   IonToolbar,
@@ -43,6 +44,7 @@ import {
 import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
 import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
@@ -148,9 +150,11 @@ const TIME_LABELS: Readonly<Record<RoastTimeField, string>> = {
     MoreRowComponent,
     RoastSwatchesComponent,
     SegmentComponent,
+    SaveLineComponent,
     IonButton,
     IonButtons,
     IonContent,
+    IonFooter,
     IonHeader,
     IonIcon,
     IonToolbar,
@@ -332,16 +336,33 @@ export class RoastFormComponent {
     }
     return said;
   });
-  /** The warnings of the mask in one line, said as they change. */
-  protected readonly warningsSaid = computed(() =>
-    [
-      this.stockWarning(),
-      ...Object.values(this.checks()),
+  /**
+   * The warnings of the mask in one line, said when one comes or goes. Fixed
+   * texts without the typed values, so typing on is not said again.
+   */
+  protected readonly warningsSaid = computed(() => {
+    const draft = this.draft();
+    const checks = roastTimeChecks({
+      roast_length: draft.roast_length,
+      first_crack_minute: draft.first_crack_minute,
+      second_crack_minute: draft.second_crack_minute,
+    });
+    return [
+      this.stockWarning() ? this.text('ROAST_STOCK_OVER_SAID') : '',
+      ...(Object.entries(checks) as [RoastTimeField, string][]).map(
+        ([field, key]) =>
+          this.text('ROAST_CHECK_SAID', {
+            label: this.text(TIME_LABELS[field]),
+            check: this.text(
+              key === 'ROAST_CHECK_LONG' ? 'ROAST_CHECK_LONG_SAID' : key,
+            ),
+          }),
+      ),
       this.overGreen() ? this.text('ROAST_OVER_GREEN') : '',
     ]
       .filter((text) => text)
-      .join(' '),
-  );
+      .join(' ');
+  });
   protected readonly developmentText = computed(() => {
     const draft = this.draft();
     const shown = development(

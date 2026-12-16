@@ -4369,5 +4369,9 @@
     "ROAST_SAVED_PARTS_OTHER": "Röstung gespeichert für alle {{count}} Teile",
     "ROAST_LAST_FIRST_CRACK": "First Crack {{values}}",
     "ROAST_SOURCE_GONE": "Den Rohkaffee oder die Bohne gibt es nicht mehr; nichts wurde gespeichert.",
-    "ROAST_TIME_SAID": "in Minuten und Sekunden"
+    "ROAST_TIME_SAID": "in Minuten und Sekunden",
+    "ROAST_CHECK_MINUTES": "Minuten prüfen.",
+    "ROAST_CHECK_SAID": "{{label}}: {{check}}",
+    "ROAST_CHECK_LONG_SAID": "länger als 30 Minuten – prüfen.",
+    "ROAST_STOCK_OVER_SAID": "Rohbohnengewicht: mehr als im Lager."
 }

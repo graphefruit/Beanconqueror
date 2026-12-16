@@ -69,7 +69,13 @@ describe('RoastCommands', () => {
     db.failingWrites.add('BEANS');
 
     expect(await commands.undoRecord('a')).toBe('failed');
-    expect(await commands.undoRecord('none')).toBe('failed');
+  });
+
+  it('counts a bean deleted elsewhere meanwhile as taken back', async () => {
+    const writes = db.writes('BEANS');
+
+    expect(await commands.undoRecord('none')).toBe('removed');
+    expect(db.writes('BEANS')).toBe(writes);
   });
 
   it('writes nothing for an edit that changes nothing', async () => {

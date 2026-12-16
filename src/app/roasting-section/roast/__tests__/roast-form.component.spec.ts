@@ -301,7 +301,7 @@ describe('RoastFormComponent', () => {
   }
 
   async function save(): Promise<void> {
-    element().querySelector<HTMLElement>('ion-button.save').click();
+    element().querySelector<HTMLElement>('app-save-line ion-button').click();
     await render();
     await new Promise((resolve) => setTimeout(resolve));
     await render();
@@ -377,6 +377,23 @@ describe('RoastFormComponent', () => {
       expect(noteOf(length)).toBe('ROAST_CHECK_SECONDS');
       await type(length, '7:30');
       expect(noteOf(length)).toBe('ROAST_CHECK_ORDER');
+    });
+
+    it('says a warning once as it comes, not again while typing on', async () => {
+      await open({ greenBeanUuid: 'kenya' }, []);
+      const status = () =>
+        element().querySelector('p[role="status"]')?.textContent?.trim();
+      expect(status()).toBe('');
+
+      await type('ROASTING_SECTION.BEAN.ROAST_LENGTH', '3100');
+      const said = status();
+      await type('ROASTING_SECTION.BEAN.ROAST_LENGTH', '3200');
+
+      expect(said).toBe('ROAST_CHECK_SAID');
+      expect(status()).toBe(said);
+      expect(noteOf('ROASTING_SECTION.BEAN.ROAST_LENGTH')).toBe(
+        'ROAST_CHECK_LONG',
+      );
     });
 
     it('warns of more green bean than in stock and of a roasted weight over the green one, live', async () => {
@@ -457,6 +474,24 @@ describe('RoastFormComponent', () => {
       // Taken back: only the bean of before is left.
       expect(db.uuids('BEANS')).toEqual(['last']);
       expect(announceUndone).toHaveBeenCalled();
+    });
+
+    it('saves from the full-width button at the foot, once on a double tap', async () => {
+      await open({ greenBeanUuid: 'kenya' }, [last]);
+      await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');
+      const button = element().querySelector<HTMLElement>(
+        'ion-footer app-save-line ion-button',
+      );
+      const writes = db.writes('BEANS');
+
+      button.click();
+      button.click();
+      await render();
+      await new Promise((resolve) => setTimeout(resolve));
+      await render();
+
+      expect(db.writes('BEANS')).toBe(writes + 1);
+      expect(element().querySelector('ion-header ion-button.save')).toBeNull();
     });
 
     it('stores what the copy list shows', async () => {

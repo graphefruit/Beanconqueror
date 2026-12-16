@@ -38,6 +38,10 @@ export class RoastCommands {
    * check runs in the turn of the removal, right before it.
    */
   public async undoRecord(uuid: string): Promise<RoastUndo> {
+    // Deleted elsewhere meanwhile: it is gone as asked.
+    if (!this.beans.byUuid().has(uuid)) {
+      return 'removed';
+    }
     let used = false;
     const removed = await this.beans.remove(uuid, () => {
       const brews = this.deletes.beanBrewCounts('bean', uuid);

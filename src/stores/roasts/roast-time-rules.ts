@@ -23,7 +23,8 @@ export function typedRoastTime(
   typed: string,
   autoColon: boolean,
 ): TypedRoastTime {
-  if (typed.includes(':') && !autoColon) {
+  // A colon typed by hand, or a pasted h:mm:ss, stays as it is.
+  if ((typed.includes(':') && !autoColon) || typed.split(':').length > 2) {
     return { text: typed, autoColon: false };
   }
   const digits = typed.replace(/\D/g, '').slice(0, 4);
@@ -58,22 +59,33 @@ export function roastTimeText(seconds: number | null | undefined): string {
   return seconds && seconds > 0 ? clockText(seconds) : '';
 }
 
-/** Seconds over 59 after the colon, which the field keeps to be checked. */
-function hasBadSeconds(text: string): boolean {
-  const seconds = /:(\d+)$/.exec(text.trim());
-  return !!seconds && Number(seconds[1]) > 59;
+/**
+ * What the field keeps to be checked, as a translation key: seconds over
+ * 59, or in h:mm:ss minutes over 59; undefined when both are right.
+ */
+function badPart(text: string): string | undefined {
+  const parts = text.trim().split(':');
+  if (parts.length < 2) {
+    return undefined;
+  }
+  if (Number(parts[parts.length - 1]) > 59) {
+    return 'ROAST_CHECK_SECONDS';
+  }
+  return parts.length > 2 && Number(parts[parts.length - 2]) > 59
+    ? 'ROAST_CHECK_MINUTES'
+    : undefined;
 }
 
-/** The time once its field is left: as m:ss, unless its seconds are to be checked. */
+/** The time once its field is left: as m:ss, unless a part of it is to be checked. */
 export function leftRoastTime(text: string): string {
-  return hasBadSeconds(text) ? text : roastTimeText(parseRoastTime(text));
+  return badPart(text) ? text : roastTimeText(parseRoastTime(text));
 }
 
 export type RoastTimeTexts = Readonly<Record<RoastTimeField, string>>;
 
 /**
- * What to check at each time, as a translation key: seconds over 59 at each
- * field that has them; only when all seconds are right, a time over 30
+ * What to check at each time, as a translation key: seconds (or in h:mm:ss
+ * minutes) over 59 at each field that has them; only when all seconds are right, a time over 30
  * minutes and then the order of the times, at the field that breaks it.
  * Saving stays allowed.
  */
@@ -83,8 +95,9 @@ export function roastTimeChecks(
   const fields = Object.keys(texts) as RoastTimeField[];
   const checks: Partial<Record<RoastTimeField, string>> = {};
   for (const field of fields) {
-    if (hasBadSeconds(texts[field])) {
-      checks[field] = 'ROAST_CHECK_SECONDS';
+    const bad = badPart(texts[field]);
+    if (bad) {
+      checks[field] = bad;
     }
   }
   if (Object.keys(checks).length) {

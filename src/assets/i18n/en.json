@@ -4369,5 +4369,9 @@
     "ROAST_SAVED_PARTS_OTHER": "Roast saved for all {{count}} portions",
     "ROAST_LAST_FIRST_CRACK": "First Crack {{values}}",
     "ROAST_SOURCE_GONE": "The green coffee or the bean no longer exists; nothing was saved.",
-    "ROAST_TIME_SAID": "in minutes and seconds"
+    "ROAST_TIME_SAID": "in minutes and seconds",
+    "ROAST_CHECK_MINUTES": "Check the minutes.",
+    "ROAST_CHECK_SAID": "{{label}}: {{check}}",
+    "ROAST_CHECK_LONG_SAID": "longer than 30 minutes – check.",
+    "ROAST_STOCK_OVER_SAID": "Green bean weight: more than in stock."
 }

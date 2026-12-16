@@ -22,6 +22,8 @@ describe('roast time rules', () => {
       ['1:0', true, '10', false],
       // A colon typed by hand stays as typed.
       ['12:5', false, '12:5', false],
+      // Pasted h:mm:ss stays, also into a field whose colon the app set.
+      ['1:02:03', true, '1:02:03', false],
       ['9:', false, '9:', false],
       ['9a4', false, '94', false],
       ['', false, '', false],
@@ -68,6 +70,8 @@ describe('roast time rules', () => {
     expect(leftRoastTime('8')).toBe('8:00');
     expect(leftRoastTime('12:5')).toBe('12:05');
     expect(leftRoastTime('9:75')).toBe('9:75');
+    expect(leftRoastTime('1:75:00')).toBe('1:75:00');
+    expect(leftRoastTime('0:10:30')).toBe('10:30');
     expect(leftRoastTime('')).toBe('');
   });
 
@@ -91,6 +95,11 @@ describe('roast time rules', () => {
           roast_length: 'ROAST_CHECK_SECONDS',
           first_crack_minute: 'ROAST_CHECK_SECONDS',
         },
+      ],
+      [
+        'minutes over 59 in h:mm:ss',
+        times('1:75:00', '', ''),
+        { roast_length: 'ROAST_CHECK_MINUTES' },
       ],
       [
         'a first crack after the second',
