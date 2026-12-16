@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -16,7 +17,8 @@ const SEGMENTS = [1, 2, 3, 4] as const;
 /**
  * The rest of a bag below the head of a bean card: four segments and
  * "213 g von 250 g", red from a quarter left; a frozen bag its portions
- * with their grams. Only shown: the card says it with its name.
+ * with their grams. Only shown: the card says it with its name. `large`
+ * spreads it over the width of the head of the details.
  */
 @Component({
   selector: 'app-bean-rest',
@@ -90,8 +92,34 @@ const SEGMENTS = [1, 2, 3, 4] as const;
     .text {
       white-space: nowrap;
     }
+
+    /* Large in the details: the segments over the width, the rest 20/600. */
+    :host(.large) {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--bq-space-2);
+      font-size: var(--bq-type-body);
+    }
+
+    :host(.large) .bars {
+      gap: calc(var(--bq-space-1) * 1.5);
+    }
+
+    :host(.large) .bars i {
+      flex: 1;
+      width: auto;
+    }
+
+    :host(.large) .strong {
+      font-size: var(--bq-type-value-large);
+    }
+
+    :host(.large) .text {
+      white-space: normal;
+    }
   `,
   host: {
+    '[class.large]': 'large()',
     '[class.low]': 'rest().low',
     '[class.missing]': '!rest().frozen && rest().level === undefined',
   },
@@ -117,6 +145,8 @@ const SEGMENTS = [1, 2, 3, 4] as const;
 })
 export class BeanRestComponent {
   public readonly rest = input.required<BeanRestLine>();
+  /** In the head of the details: over the width, the rest larger. */
+  public readonly large = input(false, { transform: booleanAttribute });
 
   protected readonly segments = SEGMENTS;
   /** "leer ·" where a note on the bag follows. */

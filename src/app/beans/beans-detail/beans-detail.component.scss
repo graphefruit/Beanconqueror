@@ -2,14 +2,9 @@
 
 @include detail-page.page;
 
-// The rest of the bag below the head over the width of the card, in the
-// size of the text of the page.
+// The rest of the bag below the head over the width of the card.
 .rest {
   margin-top: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
-}
-
-app-bean-rest {
-  font-size: var(--bq-type-body);
 }
 
 // "Brews of this bean · 12 · last 13.12.2026 ›" as a card of its own, one

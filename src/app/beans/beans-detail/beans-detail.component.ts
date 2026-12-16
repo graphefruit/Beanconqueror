@@ -85,6 +85,7 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   amountText,
   costText,
+  countFigure,
   NO_VALUE,
   ratingText,
   restText,
@@ -651,15 +652,14 @@ export class BeansDetailComponent {
   }
 
   /** "12 Tage": the age of the bean, read on the day of the clock. */
-  private age(): ValueText {
+  private age(): ValueText | undefined {
     const days = beanAgeInDays(
       this.shown(),
       this.now(),
       this.usage().lastBrewAt,
     );
     const text = countKey('BEAN_AGE.DAYS', days, this.language());
-    const shown = this.t(text.key, text.params);
-    return { shown, spoken: shown };
+    return countFigure(this.t(text.key, text.params), String(days));
   }
 
   private part(part: Part): string {

@@ -204,6 +204,9 @@ describe('BeansDetailComponent', () => {
     expect(readable(head.querySelector('.rest .visually-hidden'))).toContain(
       '213',
     );
+    // Large: the four segments share the width of the head.
+    const segment = head.querySelector('app-bean-rest .bars i');
+    expect(getComputedStyle(segment).flexGrow).toBe('1');
 
     expect(headings(element)).toEqual([
       'Freshness',

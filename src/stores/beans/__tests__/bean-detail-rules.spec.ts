@@ -77,11 +77,11 @@ describe('beanDetailGroups', () => {
     ]);
   });
 
-  it('puts degree, type, roast, mix and decaf under the roast', () => {
+  it('puts degree, roast, roast type, mix and decaf under the roast', () => {
     expect(keysOf('roast')).toEqual([
       'roast_range',
-      'bean_roasting_type',
       'roast',
+      'bean_roasting_type',
       'beanMix',
       'decaffeinated',
     ]);

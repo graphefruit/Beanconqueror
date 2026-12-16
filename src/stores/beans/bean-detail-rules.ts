@@ -126,7 +126,7 @@ const GROUPS: readonly (readonly [
   ['freshness', ['roastingDate', 'age', 'bestDate', 'openDate', ...FROZEN]],
   [
     'roast',
-    ['roast_range', 'bean_roasting_type', 'roast', 'beanMix', 'decaffeinated'],
+    ['roast_range', 'roast', 'bean_roasting_type', 'beanMix', 'decaffeinated'],
   ],
   ['roastLog', ROAST_LOG],
   ['origin', [...VARIETY, 'varieties']],
