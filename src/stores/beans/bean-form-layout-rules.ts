@@ -463,19 +463,3 @@ export function costCell(
     unit: currencySymbol(currency),
   };
 }
-
-/**
- * The cost to save from the text of its cell: the stored cost while the
- * text is still what the cell showed of it, so a cost is never changed
- * only by being shown; else the typed number, 0 for none.
- */
-export function savedCost(
-  typed: string,
-  stored: unknown,
-  language: string,
-  currency: string,
-): number {
-  return typed === costCell(stored, language, currency).value
-    ? positiveDecimal(stored)
-    : positiveDecimal(typed);
-}

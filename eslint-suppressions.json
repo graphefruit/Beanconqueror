@@ -211,7 +211,7 @@
   },
   "e2e/green-bean-actions.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/green-bean-edit.spec.ts": {

@@ -157,6 +157,7 @@ let nextId = 0;
           [attr.aria-invalid]="error() ? true : null"
           [attr.aria-required]="required() || null"
           (input)="typed($event)"
+          (blur)="left.emit()"
         />
       }
     </ng-template>
@@ -188,9 +189,16 @@ export class CellComponent {
   public readonly recognised = input(false);
   /** Suggestions while typing; none without. */
   public readonly suggest = input<Suggest | undefined>(undefined);
+  /**
+   * Turns the text as typed into the text the field holds, e.g. a time
+   * whose colon the form sets; the field shows the result at once.
+   */
+  public readonly format = input<((typed: string) => string) | null>(null);
   public readonly scalePressed = output();
   /** How many suggestions show, for the page to say; 0 once the list closes. */
   public readonly suggestionCount = output<number>();
+  /** The field lost the focus. */
+  public readonly left = output();
 
   /** Set by the grid. */
   public readonly place = signal<CellPlace>({
@@ -263,6 +271,13 @@ export class CellComponent {
   }
 
   protected typed(event: Event): void {
-    this.value.set((event.target as HTMLInputElement).value);
+    const field = event.target as HTMLInputElement;
+    const format = this.format();
+    if (format) {
+      // Also when the result equals the value before: the binding would
+      // not write it back, and the field would keep the typed text.
+      field.value = format(field.value);
+    }
+    this.value.set(field.value);
   }
 }

@@ -55,11 +55,8 @@
             <app-cell [label]="value.label" [value]="value.value" [unit]="value.unit" [readonly]="true" />
           }
         </app-cell-grid>
-        <app-more-row label="BEAN_PAGE_ROAST_EDIT" [(expanded)]="roastOpen" controls="bean-form-roast-edit" />
-        @if (roastOpen()) {
-          <div id="bean-form-roast-edit">
-            <bean-roast-information [data]="roastEdit()" />
-          </div>
+        @if (editing()) {
+          <app-choice-row class="row" controlId="bean-form-roast-edit" [label]="'BEAN_PAGE_ROAST_EDIT' | translate" valueLabel="" (opened)="editRoast()" />
         }
       }
     </div>

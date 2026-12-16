@@ -152,7 +152,6 @@ const BEAN_FIELDS = [
   'frozenNote',
 ];
 const ORIGIN_FIELDS = Object.keys(ORIGIN);
-const ROAST_FIELDS = Object.keys(fullBean().bean_roast_information);
 const GREEN_FIELDS = [
   'name',
   'date',
@@ -250,10 +249,8 @@ describe('BeanFormComponent', () => {
         );
         expect(missing).toEqual([]);
         expect(missingOrigin).toEqual([]);
-        // The roast fields of before, behind "Edit roast".
-        const roast = element.querySelector('bean-roast-information');
-        expect(roast).not.toBeNull();
-        expect(ROAST_FIELDS.length).toBe(11);
+        // The roast fields of before, in the roast mask behind "Edit roast".
+        expect(element.querySelector('#bean-form-roast-edit')).not.toBeNull();
       });
 
       it(`shows every field of a green bean holding a value, with all bean fields ${on ? 'on' : 'off'}`, async () => {
@@ -582,18 +579,15 @@ describe('BeanFormComponent', () => {
       ]);
     });
 
-    it('keeps the roast fields of before reachable for a self-roasted bean, its weight included', async () => {
-      const { page } = await harness.open({
-        bean: ingestBean(JSON.stringify(fullBean())),
-      });
-      page.roastEdit().bean_roast_information.green_bean_weight = 320;
-      page.roastEdit().weight = 240;
+    it('opens the roast mask for the roast data of a self-roasted bean', async () => {
+      const bean = ingestBean(JSON.stringify(fullBean()));
+      const { element } = await harness.open({ bean });
 
-      await page.save();
+      element
+        .querySelector<HTMLButtonElement>('#bean-form-roast-edit')
+        ?.click();
 
-      const stored = harness.db.entry<IBean>('BEANS', 'full');
-      expect(stored.bean_roast_information.green_bean_weight).toBe(320);
-      expect(stored.weight).toBe(240);
+      expect(harness.roastEdit).toHaveBeenCalledOnceWith(bean);
     });
 
     it('closes an untouched new bean for the scan', async () => {

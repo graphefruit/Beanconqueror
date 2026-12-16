@@ -19,7 +19,7 @@ const t = (key: string, params?: object) =>
 describe('bean page rules', () => {
   describe('newBeanStart', () => {
     it('starts a bean of nothing with one empty origin', () => {
-      expect(newBeanStart(undefined, undefined, NOW)).toEqual({
+      expect(newBeanStart(undefined)).toEqual({
         bean_information: [{} as IBean['bean_information'][number]],
       });
     });
@@ -41,7 +41,7 @@ describe('bean page rules', () => {
         cupping: { body: 1 },
       } as unknown as IBean;
 
-      const start = newBeanStart(template, undefined, NOW);
+      const start = newBeanStart(template);
 
       expect(start).toEqual(
         jasmine.objectContaining({
@@ -62,35 +62,6 @@ describe('bean page rules', () => {
       expect(start.bean_information).toEqual(template.bean_information);
       expect(start.bean_information).not.toBe(template.bean_information);
       expect(start.cupping).not.toBe(template.cupping);
-    });
-
-    it('roasts a green bean today, as a single origin linked to it', () => {
-      const start = newBeanStart(
-        undefined,
-        {
-          name: 'Raw Kenya',
-          cupping_points: '86',
-          ean_article_number: '4006',
-          url: 'u',
-          decaffeinated: true,
-          aromatics: 'Currant',
-          note: 'Lot 7',
-          bean_information: [{ country: 'Kenya' }],
-          config: { uuid: 'green-1', unix_timestamp: 0 },
-        } as never,
-        NOW,
-      );
-
-      expect(start).toEqual(
-        jasmine.objectContaining({
-          name: 'Raw Kenya',
-          beanMix: 'SINGLE_ORIGIN' as IBean['beanMix'],
-          roastingDate: new Date(NOW).toISOString(),
-          note: 'Lot 7',
-          bean_roast_information: { bean_uuid: 'green-1' } as never,
-          bean_information: [{ country: 'Kenya' } as never],
-        }),
-      );
     });
   });
 

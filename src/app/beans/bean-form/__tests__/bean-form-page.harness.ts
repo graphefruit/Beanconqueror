@@ -14,6 +14,7 @@ import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachine
 import { UIToast } from '../../../../services/uiToast';
 import { BeanFormHarness } from '../../../../test-utils/bean-form-harness';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
+import { RoastOpener } from '../../../roasting-section/roast/roast-opener';
 import { BeanFormComponent } from '../bean-form.component';
 
 /**
@@ -25,6 +26,7 @@ export class BeanPageHarness {
   public readonly form = new BeanFormHarness();
   public readonly announce = jasmine.createSpy('announce');
   public readonly create = jasmine.createSpy('create');
+  public readonly roastEdit = jasmine.createSpy('edit').and.resolveTo(false);
   public readonly undo = jasmine
     .createSpy('showUndoToast')
     .and.resolveTo(false);
@@ -46,6 +48,7 @@ export class BeanPageHarness {
           },
         },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        { provide: RoastOpener, useValue: { edit: this.roastEdit } },
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: { getScaleWeight: () => 0 },

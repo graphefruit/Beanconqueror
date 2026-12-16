@@ -32,7 +32,6 @@ import de from '../../assets/i18n/de.json';
 import en from '../../assets/i18n/en.json';
 import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
-import { GreenBean } from '../../classes/green-bean/green-bean';
 import { Settings } from '../../classes/settings/settings';
 import { StorageClass } from '../../classes/storageClass';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
@@ -377,7 +376,6 @@ describe('UIBeanHelper', () => {
 
   describe('opening a dialog', () => {
     const bean = Object.assign(new Bean(), { name: 'Alpha' });
-    const greenBean = new GreenBean();
     const cases: [string, () => Promise<void>, Opened][] = [
       [
         'adding a bean',
@@ -431,15 +429,6 @@ describe('UIBeanHelper', () => {
           component: BeanFormComponent,
           id: 'bean-form',
           componentProps: { template: bean },
-        },
-      ],
-      [
-        'roasting a green bean',
-        () => helper.addRoastedBean(greenBean),
-        {
-          component: BeanFormComponent,
-          id: 'bean-form',
-          componentProps: { roastedFrom: greenBean },
         },
       ],
       [
@@ -688,9 +677,9 @@ describe('UIBeanHelper', () => {
       expect(steps).toEqual([
         'spinner',
         'spinner hidden',
-        'create bean-add',
-        'present bean-add',
-        'dismissed bean-add',
+        'create bean-form',
+        'present bean-form',
+        'dismissed bean-form',
       ]);
       expect(showMessage).not.toHaveBeenCalled();
     });
@@ -902,9 +891,9 @@ describe('UIBeanHelper', () => {
       expect('external_images' in template()).toBeFalse();
       expect(steps).toEqual([
         'spinner hidden',
-        'create bean-add',
-        'present bean-add',
-        'dismissed bean-add',
+        'create bean-form',
+        'present bean-form',
+        'dismissed bean-form',
         'spinner hidden',
       ]);
       expect(log.error).not.toHaveBeenCalled();

@@ -16,20 +16,6 @@ import { RoastUse } from '../green-beans/green-bean-rules';
  */
 
 type Template = DeepReadonly<Partial<IBean>>;
-type GreenTemplate = DeepReadonly<
-  Pick<
-    IGreenBean,
-    | 'name'
-    | 'cupping_points'
-    | 'ean_article_number'
-    | 'url'
-    | 'decaffeinated'
-    | 'aromatics'
-    | 'note'
-    | 'bean_information'
-    | 'config'
-  >
->;
 
 /** The fields a bean to repeat, or one read from a code, a share or photos, hands on. */
 const TEMPLATE_FIELDS = [
@@ -58,17 +44,12 @@ function copy<T>(value: T): T {
 }
 
 /**
- * What a new bean starts from: the fields `template` hands on (not its
- * rating, dates of purchase, opening and freezing, nor its roast), and from
- * the green bean it was roasted from its texts and origins, roasted today.
- * Always one origin, empty when nothing gives one. The photos are the
- * page's, as they may have to be copied.
+ * What a new bean starts from: the fields `template` hands on, not its
+ * rating, dates of purchase, opening and freezing, nor its roast. Always one
+ * origin, empty when nothing gives one. The photos are the page's, as they
+ * may have to be copied.
  */
-export function newBeanStart(
-  template: Template | undefined,
-  greenBean: GreenTemplate | undefined,
-  now: number,
-): Partial<IBean> {
+export function newBeanStart(template: Template | undefined): Partial<IBean> {
   const start: Partial<IBean> = {};
   if (template) {
     for (const field of TEMPLATE_FIELDS) {
@@ -88,21 +69,6 @@ export function newBeanStart(
     if (template.cupping) {
       start.cupping = copy(template.cupping);
     }
-  }
-  if (greenBean) {
-    Object.assign(start, {
-      bean_roast_information: { bean_uuid: greenBean.config.uuid },
-      bean_information: copy(greenBean.bean_information),
-      name: greenBean.name,
-      cupping_points: greenBean.cupping_points,
-      ean_article_number: greenBean.ean_article_number,
-      url: greenBean.url,
-      decaffeinated: greenBean.decaffeinated,
-      aromatics: greenBean.aromatics,
-      note: greenBean.note,
-      beanMix: 'SINGLE_ORIGIN',
-      roastingDate: new Date(now).toISOString(),
-    });
   }
   if (!start.bean_information?.length) {
     start.bean_information = [{} as IBeanInformation];
@@ -258,7 +224,7 @@ export interface RoastValue {
  * weight, the weight loss, the roasting machine and the roast length.
  */
 export function roastValues(
-  bean: DeepReadonly<Pick<IBean, 'bean_roast_information' | 'weight'>>,
+  bean: DeepReadonly<Partial<Pick<IBean, 'bean_roast_information' | 'weight'>>>,
   machineName: string,
   language: string,
 ): RoastValue[] {

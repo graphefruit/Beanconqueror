@@ -164,7 +164,9 @@ test('"No" keeps the green bean', async ({ page }) => {
   expect(await storedBeans(page)).toEqual(data.BEANS);
 });
 
-test('"Roast" adds a bean roasted from the green bean', async ({ page }) => {
+test('"Roast" records a roast in the roast mask and adds the roasted bean', async ({
+  page,
+}) => {
   const data = createRoastingDataSet();
   await startWithGreenBeans(page, data);
   const brazil = data.GREEN_BEANS.find(
@@ -172,35 +174,36 @@ test('"Roast" adds a bean roasted from the green bean', async ({ page }) => {
   )!;
 
   await greenBeanAction(page, GREEN_BEANS.brazil, 'Roast');
-  await expect(page.getByRole('dialog', { name: 'Add bean' })).toBeVisible();
-  // Ionic puts the content of a dialog into it through a slot, so it is found by element.
-  const dialog = page.locator('ion-modal');
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-  // The roast tab comes first, but the general tab is shown.
-  const tabs = dialog.getByRole('tab');
-  await expect(tabs.first()).toHaveAccessibleName('Roast information');
-  await expect(dialog.getByRole('tab', { name: 'General' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  // The bean takes over what the green bean knows.
-  for (const [field, value] of [
-    ['Name*', GREEN_BEANS.brazil],
-    ['Flavour profile', 'Nutty'],
-    ['Website', 'https://example.com/brazil'],
-    ['Notes', 'Natural\nfrom the cooperative'],
-    ['Roast date', '01.03.2026'],
-  ]) {
-    await expect(
-      dialog.getByRole('textbox', { name: field, exact: true }),
-    ).toHaveValue(value);
-  }
-  await page.getByRole('button', { name: 'Save' }).click();
+  const mask = page.getByRole('dialog', { name: 'Roast', exact: true });
+  await expect(mask).toBeVisible();
+  await expect(mask).toContainText(`${GREEN_BEANS.brazil} · green coffee`);
+  await mask.getByRole('textbox', { name: /^Green bean weight/ }).fill('120');
+  // The app sets the colon of a time while it is typed.
+  const length = mask.getByRole('textbox', { name: 'Roast length' });
+  await length.pressSequentially('1030');
+  await expect(length).toHaveValue('10:30');
+  await mask
+    .getByRole('textbox', { name: /^Weight after roasting/ })
+    .fill('101');
+  await expect(mask).toContainText('15.8');
+  await mask.getByRole('textbox', { name: 'Notes' }).fill('First roast');
+  await mask.getByRole('button', { name: 'Save' }).click();
+  await expect(toast(page, 'Roasted bean added')).toBeVisible();
   await dialogsClosed(page);
 
-  const [roasted] = await storedRoastedBeans(page, GREEN_BEANS.brazil);
-  expect(roasted.bean_roast_information.bean_uuid).toBe(brazil.config.uuid);
-  expect(roasted.bean_roast_information.roaster_machine).toBe('');
+  const [roasted] = (await storedRoastedBeans(page, GREEN_BEANS.brazil)).filter(
+    (bean) => bean.bean_roast_information.green_bean_weight === 120,
+  );
+  expect(roasted.bean_roast_information).toEqual(
+    expect.objectContaining({
+      bean_uuid: brazil.config.uuid,
+      roast_length: 630,
+      green_bean_weight: 120,
+    }),
+  );
+  expect(roasted.weight).toBe(101);
+  // The note of this roast; the green bean's own note stays with it.
+  expect(roasted.note).toBe('First roast');
   expect(roasted.bean_information.map((info) => info.country)).toEqual([
     'Brazil',
   ]);

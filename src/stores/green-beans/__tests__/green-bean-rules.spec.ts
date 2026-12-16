@@ -2,7 +2,6 @@ import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanPageSort } from '../../../interfaces/bean/iBeanPageSort';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import {
   legacyBeanEntry,
   legacyRoastedBeanEntry,
@@ -207,15 +206,18 @@ describe('green bean rules', () => {
         ).toBe(1);
       });
 
-      itKnownWrong(
-        'adds up green bean weights stored as text as numbers',
-        'joins them as text, "0300100"',
-        () => {
-          expect(roastUse([stored('300'), stored(100)], 'green').used).toBe(
-            400,
-          );
-        },
-      );
+      it('adds up green bean weights stored as text as numbers', () => {
+        expect(roastUse([stored('300'), stored(100)], 'green').used).toBe(400);
+      });
+
+      it('ignores a roast information stored as null', () => {
+        const entry = legacyRoastedBeanEntry('green');
+        entry.bean_roast_information = null;
+        expect(roastUse([ingestBean(JSON.stringify(entry))], 'green')).toEqual({
+          count: 0,
+          used: 0,
+        });
+      });
     });
   });
 

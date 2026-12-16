@@ -13,7 +13,6 @@ import {
   costCell,
   greenBeanFormLayout,
   originLayout,
-  savedCost,
 } from '../bean-form-layout-rules';
 
 /**
@@ -488,19 +487,6 @@ describe('bean form layout rules', () => {
 
     it('keeps a code without a symbol as it is', () => {
       expect(costCell(3, 'en', 'XYZ').unit).toBe('XYZ');
-    });
-  });
-
-  describe('savedCost', () => {
-    it('keeps a stored cost the cell only showed', () => {
-      expect(savedCost('12,345', 12.345, 'de', 'EUR')).toBe(12.345);
-      expect(savedCost('24,90', 24.9, 'de', 'EUR')).toBe(24.9);
-      expect(savedCost('', 0, 'de', 'EUR')).toBe(0);
-    });
-
-    it('takes a typed cost, 0 for none', () => {
-      expect(savedCost('12,35', 12.345, 'de', 'EUR')).toBe(12.35);
-      expect(savedCost('', 24.9, 'de', 'EUR')).toBe(0);
     });
   });
 });

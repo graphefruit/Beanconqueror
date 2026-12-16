@@ -17,7 +17,6 @@ import { BrewCuppingComponent } from '../app/brew/brew-cupping/brew-cupping.comp
 import { openFormModal } from '../app/equipment/equipment-form';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
-import { GreenBean } from '../classes/green-bean/green-bean';
 import { Config } from '../classes/objectConfig/objectConfig';
 import BEAN_TRACKING from '../data/tracking/beanTracking';
 import QR_TRACKING from '../data/tracking/qrTracking';
@@ -175,12 +174,12 @@ export class UIBeanHelper {
   public async openBeanForm(
     props: Record<string, unknown> = {},
   ): Promise<string | undefined> {
-    const { role } = await openFormModal(
+    const closed = await openFormModal(
       this.modalController,
       BeanFormComponent,
       props,
     );
-    return role;
+    return closed?.role;
   }
 
   public async freezeBean(_bean: Bean) {
@@ -344,10 +343,6 @@ export class UIBeanHelper {
         this.uiLog.error('Error downloading attachments', ex);
       }
     }
-  }
-
-  public async addRoastedBean(_greenBean: GreenBean) {
-    await this.openBeanForm({ roastedFrom: _greenBean });
   }
 
   public async showBeans(_beanList: Array<Bean>) {

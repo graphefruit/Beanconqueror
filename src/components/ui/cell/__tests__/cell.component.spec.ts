@@ -25,6 +25,8 @@ import { CellComponent } from '../cell.component';
     [recognised]="recognised()"
     [suggest]="suggest()"
     (suggestionCount)="counts.push($event)"
+    [format]="format()"
+    (left)="leaves = leaves + 1"
     (scalePressed)="scalePresses = scalePresses + 1"
   />`,
 })
@@ -41,7 +43,9 @@ class HostComponent {
   public readonly recognised = signal(false);
   public readonly suggest = signal<Suggest | undefined>(undefined);
   public readonly counts: number[] = [];
+  public readonly format = signal<((typed: string) => string) | null>(null);
   public scalePresses = 0;
+  public leaves = 0;
 }
 
 describe('CellComponent', () => {
@@ -124,6 +128,24 @@ describe('CellComponent', () => {
 
     expect(host.value()).toBe('12,5');
     expect(element().querySelector('.unit')).not.toBeNull();
+  });
+
+  it('shows what is typed as the form formats it, also when that is the value before', async () => {
+    host.format.set((typed) => typed.replace(/\D/g, ''));
+    host.value.set('12');
+    await render();
+    field().value = '12x';
+    field().dispatchEvent(new Event('input'));
+    await render();
+
+    expect(field().value).toBe('12');
+    expect(host.value()).toBe('12');
+  });
+
+  it('says when the field is left', () => {
+    field().dispatchEvent(new Event('blur'));
+
+    expect(host.leaves).toBe(1);
   });
 
   it('marks a required field for the eye and for the screen reader', async () => {

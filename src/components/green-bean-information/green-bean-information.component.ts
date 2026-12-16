@@ -25,6 +25,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
+import { RoastOpener } from '../../app/roasting-section/roast/roast-opener';
 import { storedOrReported } from '../../classes/storedOrReported';
 import GREEN_BEAN_TRACKING from '../../data/tracking/greenBeanTracking';
 import { LongPressDirective } from '../../directive/long-press.directive';
@@ -34,7 +35,6 @@ import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { FormatDatePipe } from '../../pipes/formatDate';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
-import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIGreenBeanHelper } from '../../services/uiGreenBeanHelper';
 import { UIImage } from '../../services/uiImage';
 import { UIToast } from '../../services/uiToast';
@@ -81,7 +81,7 @@ import { AsyncImageComponent } from '../async-image/async-image.component';
   ],
 })
 export class GreenBeanInformationComponent {
-  private readonly uiBeanHelper = inject(UIBeanHelper);
+  private readonly roastOpener = inject(RoastOpener);
   private readonly beanStore = inject(BeanStore);
   private readonly greenBeanCommands = inject(GreenBeanCommands);
   private readonly deleteCommands = inject(DeleteCommands);
@@ -231,7 +231,7 @@ export class GreenBeanInformationComponent {
       GREEN_BEAN_TRACKING.TITLE,
       GREEN_BEAN_TRACKING.ACTIONS.TRANSFER_ROAST,
     );
-    await this.uiBeanHelper.addRoastedBean(toLegacyGreenBean(this.greenBean()));
+    await this.roastOpener.record(this.greenBean());
   }
 
   public async beansConsumed() {

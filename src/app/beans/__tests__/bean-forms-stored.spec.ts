@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import moment from 'moment';
 
 import { IBean } from '../../../interfaces/bean/iBean';
-import { IBeanRoastInformation } from '../../../interfaces/bean/iBeanRoastInformation';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIGreenBeanStorage } from '../../../services/uiGreenBeanStorage';
 import { ingestBean, toLegacyBean } from '../../../stores/beans/bean.store';
@@ -130,19 +129,15 @@ describe('What the bean forms store', () => {
   }
 
   /** The inputs of the forms of before, by the names of the bean page. */
-  const INPUTS: Record<string, string> = {
-    bean_template: 'template',
-    greenBean: 'roastedFrom',
-  };
+  const INPUTS: Record<string, string> = { bean_template: 'template' };
 
   /**
-   * Opens the bean page with `inputs`, enters `entered` and `roast` as its
-   * fields and the roast fields do, and saves.
+   * Opens the bean page with `inputs`, enters `entered` as its fields do,
+   * and saves.
    */
   async function add(
     inputs: Record<string, unknown>,
     entered: Partial<IBean> = {},
-    roast: Partial<IBeanRoastInformation> = {},
   ): Promise<BeanFormComponent> {
     const fixture = TestBed.createComponent(BeanFormComponent);
     for (const [name, value] of Object.entries(inputs)) {
@@ -151,7 +146,6 @@ describe('What the bean forms store', () => {
     const form = fixture.componentInstance;
     await form.ionViewWillEnter();
     form.draft.update((draft) => ({ ...draft, ...entered }));
-    Object.assign(form.roastEdit().bean_roast_information, roast);
     await form.save();
     return form;
   }
@@ -207,74 +201,6 @@ describe('What the bean forms store', () => {
         ],
         cupped_flavor: { predefined_flavors: {}, custom_flavors: ['jasmine'] },
       });
-    });
-
-    it('roasts a green bean of older data into a new bean linked to it', async () => {
-      const greenBean = ingestGreenBean(JSON.stringify(legacyGreenBeanEntry()));
-      await add(
-        { greenBean: toLegacyGreenBean(greenBean) },
-        { weight: 250 },
-        { green_bean_weight: 300, roast_length: 610 },
-      );
-
-      const bean = stored();
-      expect(moment(bean.roastingDate as string).valueOf()).toBe(NOW);
-      const withoutDate: Record<string, unknown> = {
-        ...bean,
-        roastingDate: '',
-      };
-      expect(withoutDate).toEqual({
-        ...NEW_BEAN,
-        name: 'Raw Kenya',
-        weight: 250,
-        // Taken over from the green bean as it reads them.
-        cupping_points: '86',
-        ean_article_number: '4006381333931',
-        bean_information: [{ country: 'Kenya', percentage: '100' }],
-        bean_roast_information: {
-          ...NEW_BEAN.bean_roast_information,
-          bean_uuid: 'green-bean-0',
-          green_bean_weight: 300,
-          roast_length: 610,
-        },
-      });
-      expect(db.writes('GREEN_BEANS')).toBe(0);
-    });
-
-    it('takes over the texts, flavours and mix of the green bean, not its weight, cost or rating', async () => {
-      const greenBean = {
-        ...legacyGreenBeanEntry(),
-        aromatics: 'Blackcurrant',
-        note: 'Lot 7',
-        url: 'https://importer.example/kenya',
-        decaffeinated: true,
-        weight: 1000,
-        cost: 30,
-        rating: 4,
-        date: '2026-01-01',
-        attachments: ['green.jpg'],
-      };
-      await add({
-        greenBean: toLegacyGreenBean(
-          ingestGreenBean(JSON.stringify(greenBean)),
-        ),
-      });
-
-      expect(stored()).toEqual(
-        jasmine.objectContaining({
-          aromatics: 'Blackcurrant',
-          note: 'Lot 7',
-          url: 'https://importer.example/kenya',
-          decaffeinated: true,
-          beanMix: 'SINGLE_ORIGIN' as IBean['beanMix'],
-          weight: 0,
-          cost: 0,
-          rating: 0,
-          buyDate: '',
-          attachments: [],
-          roaster: '',
-        }),
-      );
     });
   });
 
@@ -344,7 +270,7 @@ describe('What the bean forms store', () => {
       );
     });
 
-    it('keeps the roast information of a roasted bean of older data as stored, filling in what is missing', async () => {
+    it('stores the roast information of a roasted bean of older data as numbers and text, filling in what is missing', async () => {
       const form = await edit(legacyRoastedBeanEntry('green-bean-0'));
 
       expect(!!form.roast()).toBeTrue();
@@ -352,10 +278,9 @@ describe('What the bean forms store', () => {
       expect(stored('roasted').bean_roast_information).toEqual({
         ...NEW_BEAN.bean_roast_information,
         bean_uuid: 'green-bean-0',
-        green_bean_weight: '300',
-        first_crack_temperature: '196',
-        humidity: null,
-        roaster_machine: null,
+        // Read so once by the bean, as text added up to "0300100".
+        green_bean_weight: 300,
+        first_crack_temperature: 196,
       });
       expect(stored('roasted').weight).toBe(250);
     });

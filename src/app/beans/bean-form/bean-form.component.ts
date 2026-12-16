@@ -36,7 +36,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Bean } from '../../../classes/bean/bean';
 import { GreenBean } from '../../../classes/green-bean/green-bean';
 import { storedOrReported } from '../../../classes/storedOrReported';
-import { BeanRoastInformationComponent } from '../../../components/beans/bean-roast-information/bean-roast-information.component';
 import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
 import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
 import { CellComponent } from '../../../components/ui/cell/cell.component';
@@ -81,11 +80,7 @@ import {
   roastValues,
   storedText as textOf,
 } from '../../../stores/beans/bean-page-rules';
-import {
-  BeanStore,
-  ingestBean,
-  toLegacyBean,
-} from '../../../stores/beans/bean.store';
+import { BeanStore, ingestBean } from '../../../stores/beans/bean.store';
 import {
   originPool,
   originSuggestions,
@@ -109,6 +104,7 @@ import {
 import { RoastingMachineStore } from '../../../stores/roasting-machines/roasting-machine.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { injectEquipmentForm } from '../../equipment/equipment-form';
+import { RoastOpener } from '../../roasting-section/roast/roast-opener';
 import { announceStep } from '../../settings/group/open-choice';
 import { BeanDateRowComponent } from './bean-date-row.component';
 import { beanBlocks } from './bean-form-blocks';
@@ -206,7 +202,6 @@ const FREEZING_STORAGES: readonly ChoiceOption<string>[] = Object.keys(
     NgTemplateOutlet,
     BeanDateRowComponent,
     BeanOriginsComponent,
-    BeanRoastInformationComponent,
     CellComponent,
     CellGridComponent,
     ChoiceRowComponent,
@@ -243,6 +238,7 @@ export class BeanFormComponent {
   private readonly clock = inject(AppClock);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiImage = inject(UIImage);
+  private readonly roastOpener = inject(RoastOpener);
   private readonly saving = new BeanFormSaving();
   private readonly text = appText();
   private readonly t: Translate = (key, params) =>
@@ -265,10 +261,6 @@ export class BeanFormComponent {
   public readonly template = input<DeepReadonly<IBean> | undefined>(undefined);
   /** A green bean to repeat. */
   public readonly greenTemplate = input<DeepReadonly<IGreenBean> | undefined>(
-    undefined,
-  );
-  /** The green bean a new bean was roasted from. */
-  public readonly roastedFrom = input<DeepReadonly<IGreenBean> | undefined>(
     undefined,
   );
   /** The photos of the template are its own already and are not copied. */
@@ -307,14 +299,6 @@ export class BeanFormComponent {
   private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly nameMissing = signal(false);
 
-  /**
-   * The roast of a self-roasted bean, edited in place by the roast fields of
-   * before until the roast page takes it over; read when saving.
-   */
-  public readonly roastEdit = linkedSignal(() =>
-    toLegacyBean(this.start() as IBean),
-  );
-  protected readonly roastOpen = signal(false);
   protected readonly frozenOpen = signal(false);
   protected readonly moreOpen = signal(false);
 
@@ -333,7 +317,7 @@ export class BeanFormComponent {
       photos: this.start().attachments ?? [],
     }),
     current: () => ({
-      fields: this.current(),
+      fields: this.draft(),
       photos: this.photos().attachments,
     }),
     closed: this.closed,
@@ -363,11 +347,7 @@ export class BeanFormComponent {
     if (bean) {
       return structuredClone(bean) as BeanDraft;
     }
-    return ingestBean(
-      JSON.stringify(
-        newBeanStart(this.template(), this.roastedFrom(), this.clock.now()),
-      ),
-    );
+    return ingestBean(JSON.stringify(newBeanStart(this.template())));
   });
 
   /** The places of the fields, from what the page opened with, so nothing jumps while typing. */
@@ -549,11 +529,14 @@ export class BeanFormComponent {
 
   /** "Self-roasted from …" with the roast to read, for a bean roasted here. */
   public readonly roast = computed(() => {
-    const draft = this.draft();
-    const uuid = draft.bean_roast_information?.bean_uuid;
+    const uuid = this.draft().bean_roast_information?.bean_uuid;
     if (this.green() || !uuid) {
       return undefined;
     }
+    // As stored: the roast mask saves the roast on its own.
+    const draft =
+      this.beanStore.byUuid().get(this.bean()?.config.uuid ?? '') ??
+      this.draft();
     const machineUuid = draft.bean_roast_information?.roaster_machine;
     const machine = this.machineStore
       .entries()
@@ -563,7 +546,7 @@ export class BeanFormComponent {
         this.greenBeanStore
           .entries()
           .find((entry) => entry.config.uuid === uuid)?.name ?? '',
-      values: roastValues(draft as IBean, machine?.name ?? '', this.language()),
+      values: roastValues(draft, machine?.name ?? '', this.language()),
     };
   });
 
@@ -629,29 +612,6 @@ export class BeanFormComponent {
     return this.equipment.guard.confirmDismiss();
   }
 
-  /** The fields as they would be stored now. */
-  private current(): BeanDraft {
-    const draft = this.draft();
-    const start = this.start();
-    if (this.green() || !draft.bean_roast_information?.bean_uuid) {
-      return draft;
-    }
-    // The roast fields of before change their own copy; its weight is the bean's.
-    const roast = this.roastEdit();
-    const weight =
-      draft.weight === start.weight && roast.weight !== start.weight
-        ? positiveDecimal(roast.weight)
-        : draft.weight;
-    return {
-      ...draft,
-      weight,
-      bean_roast_information: {
-        ...start.bean_roast_information,
-        ...structuredClone(roast.bean_roast_information),
-      },
-    };
-  }
-
   protected set(key: string, value: unknown): void {
     this.draft.update((draft) => ({ ...draft, [key]: value }));
   }
@@ -691,6 +651,15 @@ export class BeanFormComponent {
       return next;
     });
     this.set('weight', weight);
+  }
+
+  /** The roast mask, for the roast data of a self-roasted bean. */
+  protected async editRoast(): Promise<void> {
+    const bean = this.bean();
+    if (bean) {
+      await this.roastOpener.edit(bean);
+    }
+    this.focus('#bean-form-roast-edit');
   }
 
   protected async chooseRoastType(): Promise<void> {
@@ -742,7 +711,7 @@ export class BeanFormComponent {
   }
 
   private async store(): Promise<void> {
-    const draft = this.current();
+    const draft = this.draft();
     if (!hasBeanName({ name: textOf(draft.name) })) {
       this.nameMissing.set(true);
       this.announcer.announce(this.text('BEAN.VALIDATION.NAME_REQUIRED'));

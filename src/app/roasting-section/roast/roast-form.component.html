@@ -1,0 +1,216 @@
+<ion-header>
+  <ion-toolbar class="bq-head">
+    <ion-buttons slot="start">
+      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+    <!-- Not ion-title: the title grows with the text and may wrap. -->
+    <div class="bq-form-title">
+      <span role="heading" aria-level="1">{{ (editing() ? 'ROAST_FORM_EDIT' : 'ROAST_FORM_RECORD') | translate }}</span>
+    </div>
+    <ion-buttons slot="end">
+      <ion-button class="save" color="accent" fill="clear" [disabled]="saving()" (click)="save()">{{
+        'SAVE' | translate
+      }}</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  @if (head()) {
+    <p class="head-line">
+      <ion-icon name="flame-outline" aria-hidden="true" />
+      <span>{{ head() }}</span>
+    </p>
+  }
+
+  <h2 class="bq-section-title">{{ 'ROAST_GROUP_SETUP' | translate }}</h2>
+  <section class="bq-card roast-card" [attr.aria-label]="'ROAST_GROUP_SETUP' | translate">
+    <button type="button" class="pick" id="roast-form-machine" aria-haspopup="dialog" (click)="chooseMachine()">
+      <span class="pick-text">
+        <span class="pick-label">{{ 'ROASTING_SECTION.BEAN.ROASTER_MACHINE' | translate }}</span>
+        <span class="pick-value">{{ machineName() || '–' }}</span>
+      </span>
+      <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+    </button>
+    <app-cell-grid>
+      <app-cell
+        label="ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT"
+        unit="g"
+        [unitSaid]="'ROAST_UNIT_GRAMS' | translate"
+        [wide]="true"
+        [value]="draft().green_bean_weight"
+        [scaleLabel]="scaleShown() ? 'A11Y.SET_GREEN_BEAN_WEIGHT_FROM_SCALE' : ''"
+        [source]="greenSource() || portionLine()"
+        [error]="stockWarning()"
+        (valueChange)="set('green_bean_weight', $event)"
+        (scalePressed)="weigh('green_bean_weight')"
+      />
+    </app-cell-grid>
+    @if (stockWarning() && portionLine()) {
+      <p class="note">{{ portionLine() }}</p>
+    }
+    @if (!editing()) {
+      <app-field-row #dateRow label="BEAN_DATA_ROASTING_DATE">
+        <button
+          type="button"
+          class="value-button"
+          id="roast-form-date"
+          [attr.aria-labelledby]="dateRow.labelId + ' roast-form-date'"
+          (click)="chooseDate()"
+        >
+          {{ dateText() }}
+        </button>
+      </app-field-row>
+      <app-segment
+        class="category"
+        label="BEAN_DATA_ROASTING_TYPE"
+        [options]="categories"
+        [deselectable]="true"
+        [value]="draft().bean_roasting_type || null"
+        (valueChange)="setCategory($event)"
+      />
+    }
+  </section>
+
+  <h2 class="bq-section-title">
+    {{ 'ROAST_GROUP_MEASURE' | translate }}
+    @if (measureTitle()) {
+      <span class="title-note">· {{ measureTitle() }}</span>
+    }
+  </h2>
+  <section class="bq-card roast-card" [attr.aria-label]="('ROAST_GROUP_MEASURE' | translate) + (measureTitle() ? ', ' + measureTitle() : '')">
+    <app-cell-grid>
+      <app-cell
+        label="ROASTING_SECTION.BEAN.ROAST_LENGTH"
+        kind="numeric"
+        [value]="draft().roast_length"
+        [format]="timeFormat.roast_length"
+        [error]="checks().roast_length ?? ''"
+        (valueChange)="set('roast_length', $event)"
+        (left)="leftTime('roast_length')"
+      />
+      <app-cell
+        label="ROASTING_SECTION.BEAN.DROP_TEMPERATURE"
+        unit="°C"
+        [unitSaid]="'ROAST_UNIT_DEGREES' | translate"
+        [value]="draft().drop_temperature"
+        (valueChange)="set('drop_temperature', $event)"
+      />
+      <app-cell
+        label="ROASTING_SECTION.BEAN.FIRST_CRACK_MINUTE"
+        kind="numeric"
+        [value]="draft().first_crack_minute"
+        [format]="timeFormat.first_crack_minute"
+        [error]="checks().first_crack_minute ?? ''"
+        (valueChange)="set('first_crack_minute', $event)"
+        (left)="leftTime('first_crack_minute')"
+      />
+      <app-cell
+        label="ROASTING_SECTION.BEAN.FIRST_CRACK_TEMPERATURE"
+        unit="°C"
+        [unitSaid]="'ROAST_UNIT_DEGREES' | translate"
+        [value]="draft().first_crack_temperature"
+        (valueChange)="set('first_crack_temperature', $event)"
+      />
+      <app-cell
+        label="ROASTING_SECTION.BEAN.SECOND_CRACK_MINUTE"
+        kind="numeric"
+        [value]="draft().second_crack_minute"
+        [format]="timeFormat.second_crack_minute"
+        [error]="checks().second_crack_minute ?? ''"
+        (valueChange)="set('second_crack_minute', $event)"
+        (left)="leftTime('second_crack_minute')"
+      />
+      <app-cell
+        label="ROASTING_SECTION.BEAN.SECOND_CRACK_TEMPERATURE"
+        unit="°C"
+        [unitSaid]="'ROAST_UNIT_DEGREES' | translate"
+        [value]="draft().second_crack_temperature"
+        (valueChange)="set('second_crack_temperature', $event)"
+      />
+      <app-cell label="ROAST_DEVELOPMENT" [readonly]="true" [value]="developmentText()" />
+      @if (moreShown()) {
+        <app-cell
+          label="ROASTING_SECTION.BEAN.OUTSIDE_TEMPERATURE"
+          unit="°C"
+          [unitSaid]="'ROAST_UNIT_DEGREES' | translate"
+          [value]="draft().outside_temperature"
+          (valueChange)="set('outside_temperature', $event)"
+        />
+        <app-cell
+          label="ROASTING_SECTION.BEAN.HUMIDITY"
+          unit="%"
+          [unitSaid]="'ROAST_UNIT_PERCENT' | translate"
+          [value]="draft().humidity"
+          (valueChange)="set('humidity', $event)"
+        />
+      }
+    </app-cell-grid>
+    @if (lastLine()) {
+      <button type="button" class="add-row" (click)="takeLast()">
+        <ion-icon name="time-outline" aria-hidden="true" />
+        <span class="pick-text">
+          <span>{{ 'ROAST_LAST' | translate }}</span>
+          <span class="pick-note">{{ lastLine() }}</span>
+        </span>
+      </button>
+    }
+    <app-more-row label="ROAST_MORE" [count]="2" [(expanded)]="moreShown" />
+  </section>
+
+  <h2 class="bq-section-title">{{ 'ROAST_GROUP_RESULT' | translate }}</h2>
+  <section class="bq-card roast-card" [attr.aria-label]="'ROAST_GROUP_RESULT' | translate">
+    <app-cell-grid>
+      <app-cell
+        label="BEAN_DATA_WEIGHT_AFTER_ROASTING"
+        unit="g"
+        [unitSaid]="'ROAST_UNIT_GRAMS' | translate"
+        [value]="draft().weight"
+        [scaleLabel]="scaleShown() ? 'A11Y.SET_ROASTED_BEAN_WEIGHT_FROM_SCALE' : ''"
+        [source]="weightSource()"
+        [error]="overGreen() ? 'ROAST_OVER_GREEN' : ''"
+        (valueChange)="set('weight', $event)"
+        (scalePressed)="weigh('weight')"
+      />
+      <app-cell label="ROASTING_SECTION.BEAN.WEIGHT_LOSS" [readonly]="true" [value]="lossText()" />
+    </app-cell-grid>
+    @if (!editing()) {
+      <app-roast-swatches
+        label="BEAN_DATA_ROAST_NAME"
+        [value]="draft().roast_range"
+        [valueText]="degreeText()"
+        (valueChange)="setDegree($event)"
+      />
+      <button type="button" class="pick row" id="roast-form-type" aria-haspopup="dialog" (click)="chooseRoastType()">
+        <span class="row-label">{{ 'BEAN_DATA_ROAST_NAME_TYPE' | translate }}</span>
+        <span class="row-value" [class.empty]="!roastTypeLabel()">{{ roastTypeLabel() ? (roastTypeLabel() | translate) : '–' }}</span>
+        <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+      </button>
+      <app-cell-grid>
+        @if (draft().roast === 'CUSTOM_ROAST') {
+          <app-cell
+            label="BEAN_DATA_CUSTOM_ROAST_NAME"
+            kind="text"
+            [wide]="true"
+            [value]="draft().roast_custom"
+            (valueChange)="set('roast_custom', $event)"
+          />
+        }
+        <app-cell label="NOTES" kind="text" [wide]="true" [value]="draft().note" (valueChange)="set('note', $event)" />
+      </app-cell-grid>
+    }
+  </section>
+
+  @if (!editing()) {
+    <section class="bq-card roast-card copy" [attr.aria-label]="'ROAST_BECOMES' | translate">
+      <button type="button" class="pick" id="roast-form-copy" aria-haspopup="dialog" (click)="showCopyList()">
+        <span class="pick-text">
+          <span class="pick-value">{{ 'ROAST_BECOMES' | translate }}</span>
+          <span class="pick-note">{{ copyLine() }}</span>
+        </span>
+        <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+      </button>
+    </section>
+  }
+</ion-content>

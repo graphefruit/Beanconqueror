@@ -208,6 +208,7 @@ export default defineConfig(
       'src/app/preparation/machine/**/*.ts',
       'src/app/sanremo/**/*.ts',
       'src/app/statistic/**/*.ts',
+      'src/app/roasting-section/roast/**/*.ts',
     ],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
     rules: {
