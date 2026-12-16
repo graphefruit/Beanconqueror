@@ -1,0 +1,56 @@
+:host {
+  display: block;
+  position: relative;
+}
+
+// Floats over what follows, so the form does not jump while typing.
+.list {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  z-index: 10;
+  max-block-size: 60vh;
+  overflow-y: auto;
+  border: 1px solid var(--bq-overlay-border);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-overlay);
+  box-shadow: var(--bq-shadow-overlay);
+  color: var(--bq-text-primary);
+}
+
+.head {
+  padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-1);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  min-block-size: var(--bq-touch-target);
+  padding: var(--bq-space-2) var(--bq-space-4);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &.active {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.value {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+strong {
+  font-weight: 700;
+}
+
+.alias,
+.count {
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+}

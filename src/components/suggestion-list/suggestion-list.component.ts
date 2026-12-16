@@ -15,13 +15,10 @@ import {
 
 import { IonInput, IonItem } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
-import {
-  Announcer,
-  ProgressAnnouncement,
-} from '../../services/a11y/announcer.service';
-import { pluralKey } from '../../stores/core/plural-key';
+import { suggestionCountAnnouncer } from '../../services/a11y/suggestion-count';
+import { nextActive } from '../ui/typeahead/next-active';
 
 /** The most suggestions shown at once. */
 export const SUGGESTION_LIMIT = 8;
@@ -109,8 +106,7 @@ let nextListId = 0;
 export class SuggestionListComponent implements AfterContentInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly announcer = inject(Announcer);
-  private readonly translate = inject(TranslateService);
+  private readonly announceCount = suggestionCountAnnouncer();
 
   /**
    * Every value to suggest from, in the order to suggest them. Called once
@@ -138,7 +134,6 @@ export class SuggestionListComponent implements AfterContentInit {
   private pool: readonly string[] = [];
   private focused = false;
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
-  private announcement: ProgressAnnouncement | undefined;
 
   constructor() {
     effect(() => {
@@ -156,10 +151,7 @@ export class SuggestionListComponent implements AfterContentInit {
         active >= 0 ? this.optionId(active) : null,
       );
     });
-    this.destroyRef.onDestroy(() => {
-      clearTimeout(this.closeTimer);
-      this.announcement?.end();
-    });
+    this.destroyRef.onDestroy(() => clearTimeout(this.closeTimer));
   }
 
   public ngAfterContentInit(): void {
@@ -231,13 +223,11 @@ export class SuggestionListComponent implements AfterContentInit {
       case 'ArrowDown':
       case 'ArrowUp': {
         event.preventDefault();
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        const next =
-          active < 0
-            ? step > 0
-              ? 0
-              : count - 1
-            : (active + step + count) % count;
+        const next = nextActive(
+          active,
+          count,
+          event.key === 'ArrowDown' ? 1 : -1,
+        );
         this.activeIndex.set(next);
         this.host.nativeElement
           .querySelector(`#${this.optionId(next)}`)
@@ -286,34 +276,13 @@ export class SuggestionListComponent implements AfterContentInit {
   private show(results: string[]): void {
     this.results.set(results);
     this.activeIndex.set(-1);
-    if (results.length === 0) {
-      this.endAnnouncement();
-      return;
-    }
-    const message = this.translate.instant(
-      pluralKey(
-        'SUGGESTIONS_COUNT',
-        results.length,
-        this.translate.getCurrentLang() ?? 'en',
-      ),
-      { count: results.length },
-    );
-    if (this.announcement) {
-      this.announcement.update(message);
-    } else {
-      this.announcement = this.announcer.startProgress(message);
-    }
+    this.announceCount(results.length);
   }
 
   private close(): void {
     this.results.set([]);
     this.activeIndex.set(-1);
-    this.endAnnouncement();
-  }
-
-  private endAnnouncement(): void {
-    this.announcement?.end();
-    this.announcement = undefined;
+    this.announceCount(0);
   }
 }
 

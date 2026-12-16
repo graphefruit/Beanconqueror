@@ -1,0 +1,20 @@
+<ng-content />
+@if (groups().length > 0) {
+  <div [attr.aria-label]="'SUGGESTIONS_LIST_A11Y' | translate" [id]="listId" class="list" role="listbox">
+    @for (group of groups(); track group.label) {
+      <div [attr.aria-label]="group.label | translate" role="group">
+        <div aria-hidden="true" class="head">{{ group.label | translate }}</div>
+        @for (option of group.options; track option.value) {
+          <div [attr.aria-selected]="option.index === active()" [class.active]="option.index === active()" [id]="option.id"
+            class="option" role="option">
+            <span class="value">{{ option.before }}@if (option.match) {<strong>{{ option.match }}</strong>}{{ option.after }}@if (option.alias) {<span class="alias"> · {{ option.alias }}</span>}</span>
+            @if (option.count > 0) {
+              <span aria-hidden="true" class="count">{{ option.count }}×</span>
+              <span class="visually-hidden">, {{ 'SUGGESTIONS_USED' | pluralKey: option.count | translate: { count: option.count } }}</span>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+}
