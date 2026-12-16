@@ -138,7 +138,7 @@ import { TranslatePipe } from '@ngx-translate/core';
       <ion-buttons slot="end">
         <ion-button
           class="edit"
-          [attr.aria-label]="'EDIT' | translate"
+          [attr.aria-label]="editLabel() | translate"
           (click)="edit.emit()"
         >
           <span class="word" aria-hidden="true">{{ 'EDIT' | translate }}</span>
@@ -167,6 +167,8 @@ export class DetailBarComponent {
   /** The name of the entry, which names "…". */
   public readonly name = input.required<string>();
   public readonly menuOpen = input(false);
+  /** Edit named with its object: "Edit brew". */
+  public readonly editLabel = input.required<string>();
   public readonly back = output<void>();
   public readonly edit = output<void>();
   public readonly more = output<void>();

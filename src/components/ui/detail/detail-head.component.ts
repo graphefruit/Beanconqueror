@@ -148,20 +148,21 @@ import { valuesAsList } from '../card-values/card-values-rules';
       overflow-wrap: anywhere;
     }
 
-    /* While measuring: the head beside the picture, each word on one line. */
-    .head.measuring {
+    /* While measuring: the head beside the picture, each word on one line;
+       as strong as the rules of a bare head, after them. */
+    :host .head.measuring {
       display: grid;
     }
 
-    .head.measuring .lead {
+    :host .head.measuring .lead {
       display: block;
     }
 
-    .head.measuring .word {
+    :host .head.measuring .word {
       white-space: nowrap;
     }
 
-    .head.measuring .marks {
+    :host .head.measuring .marks {
       order: 0;
       margin-top: 0;
     }
@@ -197,9 +198,8 @@ import { valuesAsList } from '../card-values/card-values-rules';
     </div>
     <ng-content select="[bqBelow]" />
     <ng-template #wordsOfName>
-      @for (word of words(); track $index; let last = $last) {
-        <span class="word">{{ word }}</span>{{ last ? '' : ' ' }}
-      }
+      <!-- prettier-ignore -->
+      @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}
     </ng-template>
   `,
 })
