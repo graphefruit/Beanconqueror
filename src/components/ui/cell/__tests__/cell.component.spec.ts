@@ -18,6 +18,8 @@ import { CellComponent } from '../cell.component';
     [required]="required()"
     [error]="error()"
     [readonly]="readonly()"
+    [format]="format()"
+    (left)="leaves = leaves + 1"
     (scalePressed)="scalePresses = scalePresses + 1"
   />`,
 })
@@ -31,7 +33,9 @@ class HostComponent {
   public readonly required = signal(false);
   public readonly error = signal('');
   public readonly readonly = signal(false);
+  public readonly format = signal<((typed: string) => string) | null>(null);
   public scalePresses = 0;
+  public leaves = 0;
 }
 
 describe('CellComponent', () => {
@@ -108,6 +112,24 @@ describe('CellComponent', () => {
 
     expect(host.value()).toBe('12,5');
     expect(element().querySelector('.unit')).not.toBeNull();
+  });
+
+  it('shows what is typed as the form formats it, also when that is the value before', async () => {
+    host.format.set((typed) => typed.replace(/\D/g, ''));
+    host.value.set('12');
+    await render();
+    field().value = '12x';
+    field().dispatchEvent(new Event('input'));
+    await render();
+
+    expect(field().value).toBe('12');
+    expect(host.value()).toBe('12');
+  });
+
+  it('says when the field is left', () => {
+    field().dispatchEvent(new Event('blur'));
+
+    expect(host.leaves).toBe(1);
   });
 
   it('marks a required field for the eye and for the screen reader', async () => {
