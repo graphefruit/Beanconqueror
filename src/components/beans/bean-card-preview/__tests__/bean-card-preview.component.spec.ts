@@ -112,9 +112,10 @@ describe('BeanCardPreviewComponent', () => {
     expect(words(card())).toContain('The Barn');
     expect(words(card())).toContain('Kenia');
     // The card draws the rest of the bag itself: 220 of 250 g; only to
-    // look at, it has no heart to tap.
+    // look at, the heart of a favourite shows but takes no tap.
     expect(card()?.querySelectorAll('app-bean-rest .bars i.on').length).toBe(3);
-    expect(card()?.querySelector('.heart')).toBeNull();
+    expect(card()?.querySelector('ion-icon.heart')).not.toBeNull();
+    expect(card()?.querySelector('button.heart')).toBeNull();
     expect(words(card())).not.toContain(de.BEAN_DATA_COST);
   });
 

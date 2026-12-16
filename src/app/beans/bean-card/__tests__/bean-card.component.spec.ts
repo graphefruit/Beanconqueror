@@ -188,7 +188,10 @@ describe('BeanCardComponent', () => {
     expect(tapped).toBe(1);
 
     await show(stored(), { withActions: false });
-    expect(element().querySelector('.heart')).toBeNull();
+    expect(element().querySelector('button.heart')).toBeNull();
+    expect(
+      element().querySelector('ion-icon.heart')?.getAttribute('aria-hidden'),
+    ).toBe('true');
   });
 
   it('marks a nearly empty bag red, calls an empty one empty and one without a weight not recorded', async () => {

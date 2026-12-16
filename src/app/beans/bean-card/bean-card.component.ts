@@ -7,6 +7,10 @@ import {
   output,
 } from '@angular/core';
 
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { heart } from 'ionicons/icons';
+
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
@@ -105,6 +109,7 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
     '[class.lifted]': 'menuOpen()',
   },
   imports: [
+    IonIcon,
     TranslatePipe,
     BeanRestComponent,
     CardHeartComponent,
@@ -141,9 +146,12 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'url'];
         <app-card-heart
           bqMarks
           [on]="!!bean().favourite"
-          [label]="'BREW_CARD_FAVOURITE' | translate: { name: bean().name }"
+          [label]="'CARD_FAVOURITE' | translate: { name: bean().name }"
           (toggled)="favourite.emit()"
         />
+      } @else if (bean().favourite) {
+        <!-- Only to look at: a favourite shows its heart, which takes no tap. -->
+        <ion-icon bqMarks class="heart" name="heart" aria-hidden="true" />
       }
       @if (rest(); as rest) {
         <app-bean-rest bqBelow [rest]="rest" />
@@ -540,5 +548,9 @@ export class BeanCardComponent {
         moment(this.now()),
       ) ?? ''
     );
+  }
+
+  public constructor() {
+    addIcons({ heart });
   }
 }

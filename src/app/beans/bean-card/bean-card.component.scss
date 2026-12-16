@@ -9,6 +9,12 @@
     inset 0 0 0 1px var(--bq-list-card-edge);
 }
 
+// The heart of a favourite in a preview, 22 in the line of the marks.
+.heart {
+  font-size: 1.375rem;
+  color: var(--bq-text-accent);
+}
+
 // The portions of a bag: the day they were frozen once above
 // them, then a row each with a line between, which opens its sheet.
 .bag {
