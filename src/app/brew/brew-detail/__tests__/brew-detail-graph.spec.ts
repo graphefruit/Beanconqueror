@@ -36,6 +36,7 @@ import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
+import { createMockTranslateService } from '../../../../test-utils/mock-services';
 import { BrewDetailComponent } from '../brew-detail.component';
 
 const PATH = 'brews/abc_flow_profile.json';
@@ -146,7 +147,7 @@ describe('BrewDetailComponent graph', () => {
         { provide: UIBeanHelper, useValue: {} },
         { provide: UIPreparationHelper, useValue: {} },
         { provide: UIMillHelper, useValue: {} },
-        { provide: TranslateService, useValue: {} },
+        { provide: TranslateService, useValue: createMockTranslateService() },
         { provide: AlertController, useValue: {} },
         { provide: ShareService, useValue: {} },
       ],

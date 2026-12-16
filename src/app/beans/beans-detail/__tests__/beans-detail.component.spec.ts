@@ -6,6 +6,7 @@ import { defineCustomElement as defineSegmentButton } from '@ionic/core/componen
 import { defineCustomElement as defineSegment } from '@ionic/core/components/ion-segment.js';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 import { NgxStarsComponent } from 'ngx-stars';
 
 import en from '../../../../assets/i18n/en.json';
@@ -43,6 +44,7 @@ function readable(element: Element): string {
 
 describe('BeansDetailComponent', () => {
   let settings: Settings;
+  let locale: string;
   const storedSettings = signal(new Settings());
   const stored = signal(new Map<string, DeepReadonly<IBean>>());
   const usage = signal(new Map<string, BeanUsage>());
@@ -103,7 +105,13 @@ describe('BeansDetailComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
     translate.use('en');
+    // Days are written against today, the year only outside this year.
+    spyOn(Date, 'now').and.returnValue(NOW);
+    locale = moment.locale();
+    moment.locale('en');
   });
+
+  afterEach(() => moment.locale(locale));
 
   /** Opens the details of `bean` on the tab `segment`. */
   async function open(
@@ -152,14 +160,14 @@ describe('BeansDetailComponent', () => {
         [...item.querySelectorAll('ion-label > *')].map(readable),
       ),
     ).toEqual([
-      ['Frozen date:', '21.11.2025'],
-      ['Unfrozen date:', '24.02.2026'],
+      ['Frozen date:', 'Nov 21, 2025'],
+      ['Unfrozen date:', 'Feb 24'],
       ['Freezing storage type:', 'Unknown'],
       ['Frozen notes:', ''],
     ]);
     // As laid out, so each field and value is read on its own.
     expect((panel as HTMLElement).innerText.replace(/\s+/g, ' ').trim()).toBe(
-      'Frozen date: 21.11.2025 Unfrozen date: 24.02.2026 Freezing storage type: Unknown Frozen notes:',
+      'Frozen date: Nov 21, 2025 Unfrozen date: Feb 24 Freezing storage type: Unknown Frozen notes:',
     );
     // The id of the frozen bag, which the card shows, is missing here.
     expect(element.textContent).not.toContain('TA1');
@@ -225,7 +233,7 @@ describe('BeansDetailComponent', () => {
     await fixture.whenStable();
 
     expect(panel.querySelector('ngx-stars')).toBeNull();
-    expect(readable(panel.querySelector('ion-range ion-badge'))).toBe('5');
+    expect(readable(panel.querySelector('ion-range ion-badge'))).toBe('5/10');
   });
 
   // Brews, usage, age and the favourite mark of the card are not shown here.
@@ -233,7 +241,7 @@ describe('BeansDetailComponent', () => {
   // the card shows under the same label.
   it('shows the general information of a bean to read only', async () => {
     settings.bean_manage_parameters.bean_information = true;
-    // 900 of 1000 g left at 25 g a brew: the words of the bar of the card.
+    // 900 of 1000 g left: the rest as a number, in the language of the app.
     usage.set(
       new Map([['blend', { brews: 4, grams: 100, lastBrewAt: undefined }]]),
     );
@@ -254,7 +262,7 @@ describe('BeansDetailComponent', () => {
       ['Variety information', false],
     ]);
     expect(panel.innerText.replace(/\s+/g, ' ').trim()).toBe(
-      'Name: Gamma Blend Roaster: Rösterei Süd Roast date: Roast type: Filter Rating 5 Blend: Blend More information Weight: 1000 Remaining, enough for 36 brews Cost: 30 Flavour profile: Decaffeinated: Website: Archive?: Notes:',
+      'Name: Gamma Blend Roaster: Rösterei Süd Roast date: – Roast type: Filter Rating ★ 5 Blend: Blend More information Weight: 1,000 g 900 g of 1,000 g Cost: 30.00 € Flavour profile: Decaffeinated: Website: Archive?: Notes:',
     );
     const heading = panel.querySelector('[role="heading"]');
     expect([readable(heading), heading.getAttribute('aria-level')]).toEqual([
@@ -304,16 +312,16 @@ describe('BeansDetailComponent', () => {
     const panel = (
       fixture.nativeElement as HTMLElement
     ).querySelector<HTMLElement>('[appTabPanel]');
-    expect(panel.innerText).toContain('Remaining 999.5 g');
+    expect(panel.innerText).toContain('999.5\u00a0g of 1,000\u00a0g');
 
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
-      BEAN_CARD_REMAINING_GRAMS: 'Restmenge {{grams}} g',
+      VALUE_REST: '{{rest}} g von {{weight}} g',
     });
     translate.use('de');
     await fixture.whenStable();
 
-    expect(panel.innerText).toContain('Restmenge 999,5 g');
+    expect(panel.innerText).toContain('999,5 g von 1.000 g');
   });
 
   it('has the frozen tab for a bean that was never frozen', async () => {
@@ -323,7 +331,7 @@ describe('BeansDetailComponent', () => {
     ).querySelector<HTMLElement>('[appTabPanel]');
 
     expect(panel.innerText.replace(/\s+/g, ' ').trim()).toBe(
-      'Frozen date: Unfrozen date: Freezing storage type: Unknown Frozen notes:',
+      'Frozen date: – Unfrozen date: – Freezing storage type: Unknown Frozen notes:',
     );
   });
 
@@ -391,7 +399,7 @@ describe('BeansDetailComponent', () => {
       'Roast length: 00:12:05',
       'Roasting machine: Aillio Bullet',
       'Green bean weight: 1200',
-      'Weight after roasting: 1000',
+      'Weight after roasting: 1,000 g',
       'Weight loss: 16.67% (200.0g)',
       'First crack minute: 00:08:00',
       'First crack temperature: 0',
@@ -416,7 +424,7 @@ describe('BeansDetailComponent', () => {
 
     const panel = panelText();
     expect(panel).toContain('Name: Gamma Neu');
-    expect(panel).toContain('Rating 3');
+    expect(panel).toContain('Rating ★ 3');
     expect(tabs(element)[0][0]).toBe('Roast information');
   });
 
@@ -442,7 +450,7 @@ describe('BeansDetailComponent', () => {
     expect(element.querySelector('ngx-stars.brew-stars')).toBeNull();
     expect(
       readable(element.querySelector('ion-range .ion-text-right ion-badge')),
-    ).toBe('7.5');
+    ).toBe('7.5/10');
   });
 
   it('opens the website of the bean and closes itself', async () => {

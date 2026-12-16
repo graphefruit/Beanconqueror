@@ -81,13 +81,12 @@ describe('BrewCardComponent', () => {
     fixture.detectChanges();
   }
 
-  /** The values shown, label and value, in their order. */
+  /** The values shown, label and value, in their order; units spaced as words. */
   function values(selector = '[bqValues] .bq-card-value'): string[] {
-    return [...element().querySelectorAll(selector)].map(
-      (cell) =>
-        `${cell.querySelector('.bq-card-value-label').textContent.trim()}: ${cell
-          .querySelector('.bq-card-value-text')
-          ?.textContent.trim()}`,
+    return [...element().querySelectorAll(selector)].map((cell) =>
+      `${cell.querySelector('.bq-card-value-label').textContent.trim()}: ${cell
+        .querySelector('.bq-card-value-text')
+        ?.textContent.trim()}`.replace(/\u00a0/g, ' '),
     );
   }
 
@@ -108,6 +107,7 @@ describe('BrewCardComponent', () => {
           useValue: {
             nameOf: (brew: Brew) => brew.getBean().name,
             whenOf: () => 'Heute · 08:14',
+            whenSaid: () => 'Heute · 08:14',
           },
         },
       ],
@@ -142,15 +142,15 @@ describe('BrewCardComponent', () => {
         part.textContent.trim(),
       ),
     ).toEqual(['Heute 08:14', 'V60 02']);
-    // The ratio in the app language too, as the preview of the card shows it.
+    // Ratio, time and temperature in the app language, as the preview of the card shows them.
     expect(values()).toEqual([
       'Bewertung: ★ 4,5',
       'Dosis: 15 g',
       'Wassermenge: 250 g',
-      'Brühverhältnis: 1 / 16,67',
-      'Brühzeit: 03:10',
+      'Brühverhältnis: 1 : 16,7',
+      'Brühzeit: 3:10',
       'Mahlgrad: 24',
-      'Brühtemperatur: 93',
+      'Brühtemperatur: 93 °C',
     ]);
     // Opened only: more values, the note and the actions.
     expect(element().querySelector('.note')).toBeNull();
@@ -180,11 +180,11 @@ describe('BrewCardComponent', () => {
     expect(values()).toContain('Mahlgrad: 24');
   });
 
-  it('says the values after the name, the star of the scale left out', () => {
+  it('says the values after the name in words, the rating of its scale', () => {
     render(makeBrew());
     const said = element().querySelector('.title .visually-hidden');
-    expect(said.textContent).toContain(
-      'Heute, 08:14, V60 02, Bewertung 4,5, Dosis 15 g',
+    expect(said.textContent.replace(/\u00a0/g, ' ')).toContain(
+      'Heute, 08:14, V60 02, Bewertung 4,5 von 5, Dosis 15 g, Wassermenge 250 g, Brühverhältnis 1 zu 16,7, Brühzeit 3 Minuten 10 Sekunden',
     );
     // The values are only shown; the heart among them is a button.
     expect(

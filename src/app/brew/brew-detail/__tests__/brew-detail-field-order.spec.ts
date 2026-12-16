@@ -23,7 +23,11 @@ import {
   TranslateService,
 } from '@ngx-translate/core';
 import { Chart, registerables } from 'chart.js';
+import moment from 'moment';
 
+import 'moment/locale/de';
+
+import de from '../../../../assets/i18n/de.json';
 import {
   BREW_DETAIL_FIELDS,
   BrewFieldLayout,
@@ -305,7 +309,7 @@ describe('BrewDetailComponent field order', () => {
       'BREW_DATA_BREW_TEMPERATURE:',
       'BREW_DATA_BEAN_TYPE:',
       'BREW_INFORMATION_BREW_RATIO:',
-      'BREW_DATA_GRIND_WEIGHT:',
+      'BREW_CARD_GRIND_WEIGHT:',
       'BREW_DATA_MILL:',
       'BREW_DATA_GRIND_SIZE:',
       'BREW_DATA_PREPARATION_METHOD:',
@@ -344,7 +348,7 @@ describe('BrewDetailComponent field order', () => {
         label.textContent.trim(),
       ),
     ).toEqual([
-      'BREW_DATA_GRIND_WEIGHT:',
+      'BREW_CARD_GRIND_WEIGHT:',
       'BREW_DATA_BREW_QUANTITY:',
       'BREW_INFORMATION_BREW_RATIO:',
       'BREW_DATA_BREW_TEMPERATURE:',
@@ -352,7 +356,7 @@ describe('BrewDetailComponent field order', () => {
     // The last card is the grid, so the creation date gets a card of its own.
     expect(labels()).toEqual([
       'BREW_DATA_BEAN_TYPE:',
-      'BREW_DATA_GRIND_WEIGHT:',
+      'BREW_CARD_GRIND_WEIGHT:',
       'BREW_DATA_BREW_QUANTITY:',
       'BREW_INFORMATION_BREW_RATIO:',
       'BREW_DATA_BREW_TEMPERATURE:',
@@ -559,9 +563,49 @@ describe('BrewDetailComponent field order', () => {
     const values = Array.from(
       (shown.nativeElement as HTMLElement).querySelectorAll('.field-value'),
     ).map((value) => value.textContent.replace(/\s+/g, ' ').trim());
-    expect(values).toContain('200 (g)');
-    expect(values).toContain('40.3 (g)');
+    expect(values).toContain('200 g');
+    expect(values).toContain('40.3 g');
     expect(shown.nativeElement.textContent).not.toContain('(gr)');
+  });
+
+  it('writes the values as the brew card does, the day with its weekday', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', de);
+    translate.use('de');
+    const locale = moment.locale();
+    moment.locale('de');
+    settings.manage_parameters.mill_speed = true;
+    settings.manage_parameters.rating = true;
+    const shown = TestBed.createComponent(BrewDetailComponent);
+    const brew = new Brew();
+    brew.method_of_preparation = 'pour-over';
+    brew.config.unix_timestamp = moment('2025-11-17T08:14:00').unix();
+    brew.grind_weight = 18;
+    brew.brew_quantity = 37.2;
+    brew.brew_time = 224;
+    brew.brew_temperature = 93;
+    brew.mill_speed = 1200;
+    shown.componentRef.setInput('brew', brew);
+    await shown.componentInstance.ionViewDidEnter();
+    await shown.whenStable();
+    moment.locale(locale);
+
+    const values = Array.from(
+      (shown.nativeElement as HTMLElement).querySelectorAll('.field-value'),
+    ).map((value) => value.textContent.trim());
+    const _ = '\u00a0';
+    expect(values).toEqual(
+      jasmine.arrayContaining([
+        `18${_}g`,
+        `37,2${_}g`,
+        `1${_}:${_}2,07`,
+        '3:44',
+        `93${_}°C`,
+        `1.200${_}U/min`,
+        'Nicht bewertet',
+        `Mo., 17.${_}Nov. 2025${_}08:14`,
+      ]),
+    );
   });
 
   it('names the place a Sanremo brew ran from', async () => {

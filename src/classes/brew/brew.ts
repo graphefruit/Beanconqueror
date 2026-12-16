@@ -591,39 +591,6 @@ export class Brew implements IBrew {
     return formatted;
   }
 
-  public getFormattedTotalMillTimerTime(): string {
-    const secs = this.mill_timer;
-
-    const millisecondsEnabled: boolean =
-      this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    let formatted: string;
-    if (millisecondsEnabled) {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.mill_timer_milliseconds)
-        .format('mm:ss' + this.getMillisecondsFormat());
-    } else {
-      formatted = moment
-        .utc(secs * 1000)
-        .add('milliseconds', this.mill_timer_milliseconds)
-        .format('mm:ss');
-    }
-
-    if (moment.utc(secs * 1000).hours() > 0) {
-      if (millisecondsEnabled) {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.mill_timer_milliseconds)
-          .format('HH:mm:ss' + this.getMillisecondsFormat());
-      } else {
-        formatted = moment
-          .utc(secs * 1000)
-          .add('milliseconds', this.mill_timer_milliseconds)
-          .format('HH:mm:ss');
-      }
-    }
-    return formatted;
-  }
   public getFormattedTotalCoffeeTemperatureTime(): string {
     const secs = this.brew_temperature_time;
 
@@ -722,21 +689,6 @@ export class Brew implements IBrew {
           .format('HH:mm:ss');
       }
     }
-    return formatted;
-  }
-
-  public getFormattedBrewTime(): string {
-    const secs = this.brew_time;
-    let formattingStr: string = 'HH:mm:ss';
-    const millisecondsEnabled: boolean =
-      this.getSettingsStorageInstance().getSettings().brew_milliseconds;
-    if (millisecondsEnabled) {
-      formattingStr = 'HH:mm:ss' + this.getMillisecondsFormat();
-    }
-    const formatted = moment
-      .utc(secs * 1000)
-      .add('milliseconds', this.brew_time_milliseconds)
-      .format(formattingStr);
     return formatted;
   }
 

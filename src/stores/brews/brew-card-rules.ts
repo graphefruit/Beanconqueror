@@ -14,6 +14,7 @@ import {
   changedPart,
 } from '../core/card-level-rules';
 import { DeepReadonly } from '../core/read-only';
+import { dayText, Translate } from '../core/value-text';
 import { BrewOrderField } from './brew-field-order-rules';
 import {
   brewFieldInForm,
@@ -484,26 +485,24 @@ export function brewCardParamLabel(
   return field ? brewCardLabel(field, espresso) : param;
 }
 
+/** Today and yesterday by their names, by days before today. */
+const NEAR_DAYS: readonly string[] = ['TODAY', 'YESTERDAY'];
+
 /**
  * When a brew was made, for the line under its name: "Today", "Yesterday"
- * or the date in the format of the settings, and the time.
+ * or its day ("4. Dez."), as shown and as said, and the time.
  */
 export function brewWhen(
   at: number,
-  dateFormat: string,
-  words: { readonly today: string; readonly yesterday: string },
+  t: Translate,
   now: moment.Moment = moment(),
-): { date: string; time: string } {
+): { date: string; said: string; time: string } {
   const made = moment.unix(at);
   const days = now
     .clone()
     .startOf('day')
     .diff(made.clone().startOf('day'), 'days');
-  const date =
-    days === 0
-      ? words.today
-      : days === 1
-        ? words.yesterday
-        : made.format(dateFormat);
-  return { date, time: made.format('HH:mm') };
+  const word: string | undefined = NEAR_DAYS[days];
+  const day = word ? { shown: t(word), spoken: t(word) } : dayText(at, now, t);
+  return { date: day.shown, said: day.spoken, time: made.format('HH:mm') };
 }

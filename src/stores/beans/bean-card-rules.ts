@@ -1,5 +1,3 @@
-import currencyToSymbolMap from 'currency-symbol-map/map';
-
 import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
@@ -117,21 +115,6 @@ export function beanSubline(
 /** A value of the card: a key to translate, a stored text, a date or a cost. */
 export type CardValue =
   Part | { readonly date: string } | { readonly cost: number };
-
-/**
- * A cost as the statistics show money: the number in the language of the
- * app and the symbol of the `currency` chosen in the settings ('EUR').
- */
-export function costText(
-  cost: number,
-  language: string,
-  currency: string,
-): string {
-  const symbol =
-    (currencyToSymbolMap as Record<string, string | undefined>)[currency] ??
-    currency;
-  return `${numberText(cost, language, { max: 2 })}\u00a0${symbol}`;
-}
 
 type CardBean = DeepReadonly<IBean>;
 

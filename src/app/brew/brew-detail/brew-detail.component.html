@@ -68,7 +68,7 @@
     }
     <!-- The creation date has no sort order of its own and always comes last. -->
     <ion-item lines="none">
-      <ion-label><div class="field-label">{{"BREW_CREATION_DATE" | translate}}</div><div class="field-value">{{ data().config.unix_timestamp | formatDate:[dateFormat()] }}&nbsp;{{ data().config.unix_timestamp | formatDate:["HH:mm"] }}</div></ion-label>
+      <ion-label><div class="field-label">{{"BREW_CREATION_DATE" | translate}}</div><div class="field-value">{{ texts().created }}</div></ion-label>
     </ion-item>
     <div class="last-item"></div>
   </ion-card>
@@ -154,15 +154,15 @@
       <ion-item>
         <ion-label>
           <div class="field-label">{{"BREW_DATA_GRIND_SIZE" | translate}}:</div>
-          <div class="field-value">{{data().grind_size}}@if (data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BURR_NAME; as burr) {&nbsp;·&nbsp;{{ burr }}}</div>
+          <div class="field-value">{{texts().grind_size}}@if (data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BURR_NAME; as burr) {&nbsp;·&nbsp;{{ burr }}}</div>
         </ion-label>
       </ion-item>
     }
     @case ('grind_weight') {
       <ion-item>
         <ion-label>
-          <div class="field-label">{{"BREW_DATA_GRIND_WEIGHT" | translate}}:</div>
-          <div class="field-value">{{data().grind_weight}}</div>
+          <div class="field-label">{{"BREW_CARD_GRIND_WEIGHT" | translate}}:</div>
+          <div class="field-value">{{texts().grind_weight}}</div>
           @if (beans().sharesText) {
             <div class="field-value">{{beans().sharesText}}</div>
           }
@@ -173,7 +173,7 @@
       <ion-item>
         <ion-label>
           <div class="field-label">{{"BREW_DATA_BREW_TEMPERATURE" | translate}}:</div>
-          <div class="field-value">{{data().brew_temperature}}</div>
+          <div class="field-value">{{texts().brew_temperature}}</div>
         </ion-label>
       </ion-item>
     }
@@ -225,7 +225,7 @@
       <ion-item>
         <ion-label>
           <div class="field-label">{{"BREW_INFORMATION_BREW_RATIO" | translate}}:</div>
-          <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.GET_BREW_RATIO}}</div>
+          <div class="field-value">{{texts().ratio}}</div>
         </ion-label>
       </ion-item>
     }
@@ -241,8 +241,8 @@
       @if(!mill() || (mill() | millFunctionPipe: MILL_FUNCTION_PIPE_ENUM.HAS_ADJUSTABLE_SPEED)) {
         <ion-item>
           <ion-label>
-            <div class="field-label">{{"BREW_DATA_MILL_SPEED" | translate}}:</div>
-            <div class="field-value">{{data().mill_speed}}</div>
+            <div class="field-label">{{"MILL_SPEED" | translate}}:</div>
+            <div class="field-value">{{texts().mill_speed}}</div>
           </ion-label>
         </ion-item>
       }
@@ -252,7 +252,7 @@
         <ion-item>
           <ion-label>
             <div class="field-label">{{"BREW_DATA_MILL_TIMER" | translate}}:</div>
-            <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_MILL_TIME}}</div>
+            <div class="field-value">{{texts().mill_timer}}</div>
           </ion-label>
         </ion-item>
       }
@@ -287,8 +287,8 @@
     @case ('bean_weight_in') {
       <ion-item>
         <ion-label>
-          <div class="field-label">{{"BREW_DATA_BEAN_WEIGHT_IN" | translate}}:</div>
-          <div class="field-value">{{data().bean_weight_in}}</div>
+          <div class="field-label">{{"BREW_CARD_BEAN_WEIGHT_IN" | translate}}:</div>
+          <div class="field-value">{{texts().bean_weight_in}}</div>
           @if (beans().beanWeightInText) {
             <div class="field-value">{{beans().beanWeightInText}}</div>
           }
@@ -316,7 +316,7 @@
       <ion-item>
         <ion-label>
           <div class="field-label">{{'BREW_DATA_TEMPERATURE_TIME' | translate}} / {{'BREW_DATA_SURF_TIME' | translate}}:</div>
-          <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_TEMPERATURE_TIME}}</div>
+          <div class="field-value">{{texts().brew_temperature_time}}</div>
         </ion-label>
       </ion-item>
     }
@@ -382,7 +382,7 @@
       <ion-item>
         <ion-label>
           <div class="field-label">{{'BREW_DATA_TIME' | translate}}:</div>
-          <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_BREW_TIME}}</div>
+          <div class="field-value">{{texts().brew_time}}</div>
         </ion-label>
       </ion-item>
     }
@@ -398,7 +398,7 @@
       <ion-item>
         <ion-label>
           <div class="field-label">{{"BREW_DATA_COFFEE_BLOOMING_TIME" | translate}}:</div>
-          <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_BLOOMING_TIME}}</div>
+          <div class="field-value">{{texts().coffee_blooming_time}}</div>
         </ion-label>
       </ion-item>
     }
@@ -406,7 +406,7 @@
       <ion-item>
         <ion-label>
           <div class="field-label">{{"BREW_DATA_COFFEE_FIRST_DRIP_TIME" | translate}}:</div>
-          <div class="field-value">{{data() | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_FIRST_DRIP_TIME}}</div>
+          <div class="field-value">{{texts().coffee_first_drip_time}}</div>
         </ion-label>
       </ion-item>
     }
@@ -414,7 +414,7 @@
       <ion-item>
         <ion-label>
           <div class="field-label">{{"BREW_DATA_BREW_QUANTITY" | translate}}:</div>
-          <div class="field-value">{{data().brew_quantity}} ({{data().getBrewQuantityTypeName()}})</div>
+          <div class="field-value">{{texts().brew_quantity}}</div>
         </ion-label>
       </ion-item>
     }
@@ -438,7 +438,7 @@
       <ion-item>
         <ion-label>
           <div class="field-label">{{"BREW_DATA_RATING" | translate }}:</div>
-          <div class="field-value">{{data().rating | number : '.0-2'}}</div>
+          <div class="field-value">{{texts().rating}}</div>
         </ion-label>
       </ion-item>
     }
@@ -446,7 +446,7 @@
       <ion-item>
         <ion-label>
           <div class="field-label">{{"BREW_DATA_BREW_BEVERAGE_QUANTITY" | translate }}:</div>
-          <div class="field-value">{{data().brew_beverage_quantity}}&nbsp;({{data().getBrewBeverageQuantityTypeName()}})</div>
+          <div class="field-value">{{texts().brew_beverage_quantity}}</div>
         </ion-label>
       </ion-item>
     }

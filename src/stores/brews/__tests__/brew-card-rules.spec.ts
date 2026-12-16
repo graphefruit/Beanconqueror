@@ -1,6 +1,10 @@
 import moment from 'moment';
 
+import 'moment/locale/de';
+
+import de from '../../../assets/i18n/de.json';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import { fileTranslator } from '../../../test-utils/translator';
 import {
   cardLevelDown,
   cardLevelSections,
@@ -750,25 +754,34 @@ describe('brew-card-rules', () => {
 
   describe('brewWhen', () => {
     const now = moment('2026-12-06T20:00:00');
-    const words = { today: 'Heute', yesterday: 'Gestern' };
+    const t = fileTranslator(de);
     const at = (text: string) => moment(text).unix();
+    let locale: string;
+
+    beforeAll(() => {
+      locale = moment.locale();
+      moment.locale('de');
+    });
+    afterAll(() => moment.locale(locale));
 
     it('says today and yesterday by the day, not by 24 hours', () => {
-      expect(
-        brewWhen(at('2026-12-06T08:14:00'), 'DD.MM.YYYY', words, now),
-      ).toEqual({
+      expect(brewWhen(at('2026-12-06T08:14:00'), t, now)).toEqual({
         date: 'Heute',
+        said: 'Heute',
         time: '08:14',
       });
-      expect(
-        brewWhen(at('2026-12-05T23:59:00'), 'DD.MM.YYYY', words, now).date,
-      ).toBe('Gestern');
+      expect(brewWhen(at('2026-12-05T23:59:00'), t, now).date).toBe('Gestern');
     });
 
-    it('writes an older day in the format of the settings', () => {
-      expect(
-        brewWhen(at('2026-12-04T17:05:00'), 'DD.MM.YYYY', words, now),
-      ).toEqual({ date: '04.12.2026', time: '17:05' });
+    it('writes an older day with the short month, the year only outside this year', () => {
+      expect(brewWhen(at('2026-12-04T17:05:00'), t, now)).toEqual({
+        date: '4.\u00a0Dez.',
+        said: '4.\u00a0Dezember',
+        time: '17:05',
+      });
+      expect(brewWhen(at('2025-11-18T09:00:00'), t, now).date).toBe(
+        '18.\u00a0Nov. 2025',
+      );
     });
   });
 });

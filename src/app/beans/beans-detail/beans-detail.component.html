@@ -62,7 +62,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BEAN_DATA_WEIGHT_AFTER_ROASTING" | translate}}:</div>
-                <div class="field-value">{{shown().weight}}</div>
+                <div class="field-value">{{texts().weight}}</div>
               </ion-label>
             </ion-item>
             <ion-item>
@@ -129,12 +129,7 @@
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BEAN_DATA_BUY_DATE" | translate}}:</div>
-                  @if (shown().buyDate) {
-                    <div class="field-value">{{shown().buyDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
-                  }
-                  @if (!shown().buyDate) {
-                    <div class="field-value">-</div>
-                  }
+                  <div class="field-value">{{texts().buyDate}}</div>
                 </ion-label>
               </ion-item>
             }
@@ -142,12 +137,7 @@
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BEAN_DATA_BEST_DATE" | translate}}:</div>
-                  @if (shown().bestDate) {
-                    <div class="field-value">{{shown().bestDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
-                  }
-                  @if (!shown().bestDate) {
-                    <div class="field-value">-</div>
-                  }
+                  <div class="field-value">{{texts().bestDate}}</div>
                 </ion-label>
               </ion-item>
             }
@@ -155,19 +145,14 @@
               <ion-item>
                 <ion-label>
                   <div class="field-label">{{"BEAN_DATA_OPEN_DATE" | translate}}:</div>
-                  @if (shown().openDate) {
-                    <div class="field-value">{{shown().openDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
-                  }
-                  @if (!shown().openDate) {
-                    <div class="field-value">-</div>
-                  }
+                  <div class="field-value">{{texts().openDate}}</div>
                 </ion-label>
               </ion-item>
             }
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BEAN_DATA_ROASTING_DATE" | translate}}:</div>
-                <div class="field-value">{{shown().roastingDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
+                <div class="field-value">{{texts().roastingDate}}</div>
               </ion-label>
             </ion-item>
             @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.bean_roasting_type])) {
@@ -216,7 +201,7 @@
             @if ((settings | beanFieldVisiblePipe: [settings.bean_manage_parameters.rating])) {
               <ion-item >
                 <ion-label position="stacked" style="min-height:30px;">{{"BREW_DATA_RATING" | translate }}&nbsp;<ion-badge
-                style="vertical-align: top;">{{shown().rating}}</ion-badge>
+                style="vertical-align: top;">{{texts().rating}}</ion-badge>
               </ion-label>
             </ion-item>
           }
@@ -229,7 +214,7 @@
                   }
                   @if (shown().rating > 0 && customRatingRange()) {
                     <div  class="ion-text-right">
-                      <ion-badge>{{shown().rating | toFixed: 2}}</ion-badge>
+                      <ion-badge>{{texts().rating}}</ion-badge>
                     </div>
                   }
                 </div>
@@ -252,13 +237,13 @@
           <ion-item>
             <ion-label>
               <div class="field-label">{{"BEAN_DATA_WEIGHT" | translate}}:</div>
-              <div class="field-value">{{shown().weight}}</div>
+              <div class="field-value">{{texts().weight}}</div>
             </ion-label>
           </ion-item>
-          @if (remaining()) {
+          @if (texts().remaining) {
             <ion-item>
               <ion-label>
-                <div class="field-value">{{remaining()}}</div>
+                <div class="field-value">{{texts().remaining}}</div>
               </ion-label>
             </ion-item>
           }
@@ -266,7 +251,7 @@
             <ion-item>
               <ion-label>
                 <div class="field-label">{{"BEAN_DATA_COST" | translate}}:</div>
-                <div class="field-value">{{shown().cost}}</div>
+                <div class="field-value">{{texts().cost}}</div>
               </ion-label>
             </ion-item>
           }
@@ -343,13 +328,13 @@
           <ion-item >
             <ion-label>
               <div class="field-label">{{"BEAN_DATA_FROZEN_DATE" | translate}}:</div>
-              <div class="field-value">{{shown().frozenDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
+              <div class="field-value">{{texts().frozenDate}}</div>
             </ion-label>
           </ion-item>
           <ion-item>
             <ion-label>
               <div class="field-label">{{"BEAN_DATA_UNFROZEN_DATE" | translate}}:</div>
-              <div class="field-value">{{shown().unfrozenDate | formatDate:[$safeNavigationMigration(settings?.date_format)]}}</div>
+              <div class="field-value">{{texts().unfrozenDate}}</div>
             </ion-label>
           </ion-item>
           <ion-item>

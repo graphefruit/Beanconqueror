@@ -83,12 +83,6 @@ describe('Brew times as shown', () => {
       shown: (brew: Brew) => string;
     }[] = [
       {
-        name: 'grind time',
-        seconds: 'mill_timer',
-        milliseconds: 'mill_timer_milliseconds',
-        shown: (brew) => brew.getFormattedTotalMillTimerTime(),
-      },
-      {
         name: 'temperature time',
         seconds: 'brew_temperature_time',
         milliseconds: 'brew_temperature_time_milliseconds',

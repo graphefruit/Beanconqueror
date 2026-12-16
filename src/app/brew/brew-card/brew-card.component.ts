@@ -33,17 +33,19 @@ import {
   brewLevelFields,
 } from '../../../stores/brews/brew-card-rules';
 import { CardLevel } from '../../../stores/core/card-level-rules';
+import { ValueText } from '../../../stores/core/value-text';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewMenu } from '../brew-menu';
-import { brewCardText, brewCardWords } from './brew-card-texts';
+import { brewCardText, msDigitsOf } from './brew-card-texts';
 
-/** A value of the card in words. */
+/** A value of the card in words, as shown and as said. */
 interface CardValue {
   readonly field: BrewCardField;
   readonly label: string;
   readonly text: string;
+  readonly spoken: string;
 }
 
 /** Height of the graph of an open card, without its box (V5 T1). */
@@ -215,6 +217,10 @@ export class BrewCardComponent {
     this.language();
     return this.menu.whenOf(this.brew());
   });
+  private readonly whenSaid = computed(() => {
+    this.language();
+    return this.menu.whenSaid(this.brew());
+  });
   /** "Kiambu AA, Today · 08:14": names the heart, the bar and "…". */
   protected readonly actionsName = computed(
     () => `${this.name()}, ${this.when()}`,
@@ -259,6 +265,7 @@ export class BrewCardComponent {
   private readonly ratingSteps = computed(
     () => this.settings().brew_rating_steps,
   );
+  private readonly msDigits = computed(() => msDigitsOf(this.settings()));
 
   /** The fields of the form and the views of the card: of the method, or of the template. */
   private readonly sets = computed(() => {
@@ -277,7 +284,7 @@ export class BrewCardComponent {
     return brewLevelFields(
       this.sets(),
       this.level(),
-      (field) => this.textOf(brew, field) !== '',
+      (field) => this.textOf(brew, field) !== undefined,
       this.espresso(),
     );
   });
@@ -298,12 +305,11 @@ export class BrewCardComponent {
   protected readonly said = computed(() => {
     const brew = this.brew();
     const parts = [
-      this.when(),
+      this.whenSaid(),
       this.preparation().name,
       this.best() ? this.t('POPOVER_BEST_BREW') : undefined,
-      // The star is a picture of the scale, not a word.
       ...[...this.short(), ...(this.expanded() ? this.extra() : [])].map(
-        (value) => `${value.label} ${value.text.replace('★ ', '')}`,
+        (value) => `${value.label} ${value.spoken}`,
       ),
       brew.isArchived() ? this.t('PREPARATION_LIST_IN_ARCHIVE') : undefined,
     ];
@@ -317,20 +323,28 @@ export class BrewCardComponent {
 
   private values(fields: readonly BrewCardField[]): CardValue[] {
     const brew = this.brew();
-    return fields.map((field) => ({
-      field,
-      label: this.t(brewCardLabel(field, this.espresso())),
-      text: this.textOf(brew, field),
-    }));
+    return fields.map((field) => {
+      const text = this.textOf(brew, field);
+      return {
+        field,
+        label: this.t(brewCardLabel(field, this.espresso())),
+        text: text?.shown ?? '',
+        spoken: text?.spoken ?? '',
+      };
+    });
   }
 
-  /** How the card writes numbers and ratings, in the app language. */
-  private readonly words = computed(() =>
-    brewCardWords(this.language(), this.ratingScale(), this.ratingSteps()),
-  );
+  /** How the card writes its values, in the app language. */
+  private readonly words = computed(() => ({
+    language: this.language(),
+    t: this.t,
+    ratingMax: this.ratingScale(),
+    ratingSteps: this.ratingSteps(),
+    msDigits: this.msDigits(),
+  }));
 
-  /** A value in words; '' where the brew has none. */
-  private textOf(brew: Brew, field: BrewCardField): string {
+  /** A value in words; undefined where the brew has none. */
+  private textOf(brew: Brew, field: BrewCardField): ValueText | undefined {
     return brewCardText(brew, field, this.espresso(), this.words());
   }
 }

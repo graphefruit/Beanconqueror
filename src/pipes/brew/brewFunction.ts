@@ -38,10 +38,6 @@ export class BrewFunction implements PipeTransform {
           return value.isArchived();
         case BREW_FUNCTION_PIPE_ENUM.GET_GRAMS_PER_LITER:
           return value.getGramsPerLiter(this.language());
-        case BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_MILL_TIME:
-          return value.getFormattedTotalMillTimerTime();
-        case BREW_FUNCTION_PIPE_ENUM.FORMATTED_BREW_TIME:
-          return value.getFormattedBrewTime();
         case BREW_FUNCTION_PIPE_ENUM.FORMATTED_COFFEE_BREW_TIME:
           return value.getFormattedCoffeeBrewTime();
         case BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_BREW_TIME:

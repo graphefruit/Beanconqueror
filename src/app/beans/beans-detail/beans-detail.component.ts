@@ -32,6 +32,7 @@ import { addIcons } from 'ionicons';
 import { create, globeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
+import moment from 'moment';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
 
 import { RoastingMachine } from '../../../classes/roasting-machine/roasting-machine';
@@ -47,18 +48,13 @@ import { StarsNameDirective } from '../../../directive/stars-name.directive';
 import { TabPanelDirective } from '../../../directive/tab-panel.directive';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { BeanFieldVisiblePipe } from '../../../pipes/bean/beanFieldVisible';
-import { FormatDatePipe } from '../../../pipes/formatDate';
-import { ToFixedPipe } from '../../../pipes/toFixed';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIRoastingMachineStorage } from '../../../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import {
-  beanRemaining,
-  remainingText,
-} from '../../../stores/beans/bean-card-rules';
+import { beanRemaining } from '../../../stores/beans/bean-card-rules';
 import {
   crackTime,
   roastShownAs,
@@ -71,6 +67,14 @@ import {
 } from '../../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import {
+  amountText,
+  costText,
+  dayText,
+  noValue,
+  ratingText,
+  restText,
+} from '../../../stores/core/value-text';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
@@ -87,8 +91,6 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
     PhotoViewComponent,
     BeanDetailSortInformationComponent,
     TranslatePipe,
-    FormatDatePipe,
-    ToFixedPipe,
     BeanFieldVisiblePipe,
     HeaderComponent,
     HeaderDismissButtonComponent,
@@ -142,17 +144,40 @@ export class BeansDetailComponent {
   private readonly usageStore = inject(BeanUsageStore);
   private readonly t = appText();
   private readonly language = appLanguage();
-  /** The words of the bar of the card (Jan/Lars 11.12.), only here in text. */
-  protected readonly remaining = computed(() => {
+  /** The values of the bean, written as its card writes them. */
+  protected readonly texts = computed(() => {
     const bean = this.shown();
-    const text = remainingText(
-      beanRemaining(
-        bean,
-        this.usageStore.usage().get(bean.config.uuid) ?? NO_USAGE,
-      ),
-      this.language(),
+    const settings = this.settingsStore.settings();
+    const language = this.language();
+    const none = noValue(this.t).shown;
+    const day = (date: string | undefined) =>
+      date ? dayText(moment(date).unix(), moment(), this.t).shown : none;
+    const left = beanRemaining(
+      bean,
+      this.usageStore.usage().get(bean.config.uuid) ?? NO_USAGE,
     );
-    return text ? this.t(text.key, text.params) : '';
+    return {
+      weight: amountText(Number(bean.weight), 'g', language) || none,
+      remaining:
+        restText(left.grams, bean.weight, language, this.t)?.shown ?? '',
+      cost:
+        Number(bean.cost) > 0
+          ? costText(Number(bean.cost), language, settings.currency)
+          : none,
+      rating: ratingText(
+        bean.rating,
+        settings.bean_rating,
+        settings.bean_rating_steps,
+        language,
+        this.t,
+      ).shown,
+      buyDate: day(bean.buyDate),
+      bestDate: day(bean.bestDate),
+      openDate: day(bean.openDate),
+      roastingDate: day(bean.roastingDate),
+      frozenDate: day(bean.frozenDate),
+      unfrozenDate: day(bean.unfrozenDate),
+    };
   });
   protected readonly roastTab = computed(
     () => this.shown().bean_roast_information?.bean_uuid !== '',

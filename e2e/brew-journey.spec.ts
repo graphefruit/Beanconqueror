@@ -14,7 +14,7 @@ import {
 } from './support/brew-form';
 import { brewCards } from './support/brew-list';
 import { startWithFirstBrew } from './support/first-brew';
-import { localDateTime } from './support/local-time';
+import { localDayWithWeekday } from './support/local-time';
 import { toast } from './support/toast';
 
 /**
@@ -68,7 +68,7 @@ test('a new brew shows its entered values in the list and in the details', async
   // Newest brew first; the card names rating, dose, water, brew ratio,
   // grind setting; the temperature follows on the open card (V5 T1).
   await expect(brewList(page)).toContainText(
-    'Rating 3, Dose 15.5 g, Amount of water 250 g, Brew ratio 1 / 16.13, Grind Setting 14 clicks',
+    'Rating 3 of 5, Dose 15.5 g, Amount of water 250 g, Brew ratio 1 to 16.1, Grind Setting 14 clicks',
   );
 
   await brewAction(page, 'Details');
@@ -90,7 +90,7 @@ test('a new brew shows its entered values in the list and in the details', async
   for (const label of [
     'Bean Type:',
     'Brew ratio:',
-    'Dose (g):',
+    'Dose:',
     'Grinder:',
     'Grind Setting:',
     'Preparation:',
@@ -106,11 +106,11 @@ test('a new brew shows its entered values in the list and in the details', async
     expect(box?.y, label).toBeGreaterThan(previous);
     previous = box!.y;
   }
-  // The beverage quantity keeps its unit on its line (no-break space).
+  // Written as the card writes them; a value not recorded is a dash.
   await expect(details).toContainText(
-    /Ethiopia Yirgacheffe Natural[^]*1 \/ 16\.13[^]*15\.5[^]*14 clicks[^]*94[^]*00:00:00[^]*250 \(g\)[^]*0\s\(g\)[^]*3[^]*Juicy, bright/,
+    /Ethiopia Yirgacheffe Natural[^]*1\s:\s16\.1[^]*15\.5\sg[^]*14 clicks[^]*94\s°C[^]*–[^]*250\sg[^]*–[^]*★ 3[^]*Juicy, bright/,
   );
-  await expect(details).toContainText(localDateTime(BREW_TEST_START));
+  await expect(details).toContainText(localDayWithWeekday(BREW_TEST_START));
 });
 
 test('editing a brew opens it with its values and saves the change', async ({
@@ -127,7 +127,7 @@ test('editing a brew opens it with its values and saves the change', async ({
   await expect(toast(page, 'Brew has been edited')).toBeVisible();
   await expect(brewCards(page)).toHaveCount(1);
   await expect(brewList(page)).toContainText(
-    'Dose 20 g, Amount of water 300 g, Brew ratio 1 / 15.00',
+    'Dose 20 g, Amount of water 300 g, Brew ratio 1 to 15.0',
   );
 });
 
@@ -148,7 +148,7 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
   await expect(brewCards(page)).toHaveCount(2);
   await expect(
     brewCards(page).filter({
-      hasText: 'Dose 18 g, Amount of water 300 g, Brew ratio 1 / 16.67',
+      hasText: 'Dose 18 g, Amount of water 300 g, Brew ratio 1 to 16.7',
     }),
   ).toHaveCount(2);
 });

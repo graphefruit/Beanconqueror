@@ -24,6 +24,7 @@ import { VisualizerService } from '../../../../services/visualizerService/visual
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { createMockTranslateService } from '../../../../test-utils/mock-services';
 import { BrewDetailComponent } from '../brew-detail.component';
 
 const IMAGE = 'data:image/png;base64,AAEC';
@@ -61,7 +62,7 @@ describe('BrewDetailComponent sharing the graph', () => {
         { provide: ModalController, useValue: {} },
         { provide: AlertController, useValue: {} },
         { provide: Platform, useValue: { is: () => true } },
-        { provide: TranslateService, useValue: {} },
+        { provide: TranslateService, useValue: createMockTranslateService() },
         { provide: UIHelper, useValue: {} },
         { provide: UIBrewHelper, useValue: {} },
         { provide: UIAnalytics, useValue: {} },

@@ -1018,6 +1018,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Need                                                                 | Use                                                                 | Where                                                         |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Format a number in the app language                                  | `numberText()`, `stepDecimals()`                                    | `src/stores/core/number-text.ts`                              |
+| A value of a brew or bean as shown and said (ratio, amount, time …)  | `ratioText()`, `amountText()`, `durationText()`, `dayText()` …      | `src/stores/core/value-text.ts`                               |
 | Plural translation key                                               | `pluralKey()`                                                       | `src/stores/core/plural-key.ts`                               |
 | Names as a list ("V60, Chemex and Kalita")                           | `listText()`                                                        | `src/stores/core/list-text.ts`                                |
 | Views of a list card: list, sheet of a value, actions                | `app-card-level-list`, `app-card-level-sheet`, `cardLevelActions()` | `src/components/ui/`, `src/stores/core/card-level-actions.ts` |

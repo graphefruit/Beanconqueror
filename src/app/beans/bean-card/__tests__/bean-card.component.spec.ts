@@ -122,6 +122,7 @@ describe('BeanCardComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       BREW_DATA_RATING: 'Bewertung',
+      VALUE_RATING_SAID: '{{rating}} von {{max}}',
       BEAN_SORT_BEAN_AGE: 'Bohnenalter',
       BEAN_AGE: { DAYS_OTHER: '{{count}} Tage', DAYS_ONE: '{{count}} Tag' },
       BEAN_CARD_REMAINING_BREWS_OTHER:
@@ -174,7 +175,7 @@ describe('BeanCardComponent', () => {
     await show(stored());
 
     expect(said()).toBe(
-      'Kiambu AA, The Barn, Kenia, Restmenge, reicht für 9 Brühungen, Bewertung 4, Favorit, Bohnenalter 19 Tage',
+      'Kiambu AA, The Barn, Kenia, Restmenge, reicht für 9 Brühungen, Bewertung 4 von 5, Favorit, Bohnenalter 19 Tage',
     );
   });
 
@@ -183,6 +184,7 @@ describe('BeanCardComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
       BREW_DATA_RATING: 'Rating',
+      VALUE_RATING_SAID: '{{rating}} of {{max}}',
       BEAN_SORT_BEAN_AGE: 'Bean age',
       BEAN_AGE: { DAYS_OTHER: '{{count}} days', DAYS_ONE: '{{count}} day' },
       BEAN_CARD_REMAINING_BREWS_OTHER: 'Remaining, enough for {{count}} brews',
@@ -194,7 +196,7 @@ describe('BeanCardComponent', () => {
     await fixture.whenStable();
 
     expect(said()).toBe(
-      'Kiambu AA, The Barn, Kenia, Remaining, enough for 9 brews, Rating 4, Favourite, Bean age 19 days',
+      'Kiambu AA, The Barn, Kenia, Remaining, enough for 9 brews, Rating 4 of 5, Favourite, Bean age 19 days',
     );
   });
 
@@ -415,7 +417,11 @@ describe('BeanCardComponent', () => {
     expect(
       rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual(['Portion 1 · 25 g P2', 'Portion 2 · 25 g P1']);
-    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+    expect(
+      rows.map((row) =>
+        row.getAttribute('aria-label')?.replace(/\u00a0/g, ' '),
+      ),
+    ).toEqual([
       'Portion 1, 25 g, Gefrier ID P2',
       'Portion 2, 25 g, Gefrier ID P1',
     ]);

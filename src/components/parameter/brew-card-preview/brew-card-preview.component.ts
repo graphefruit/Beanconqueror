@@ -9,8 +9,8 @@ import {
 
 import {
   brewCardText,
-  brewCardWords,
   exampleField,
+  msDigitsOf,
 } from '../../../app/brew/brew-card/brew-card-texts';
 import { BrewMenu } from '../../../app/brew/brew-menu';
 import { Brew } from '../../../classes/brew/brew';
@@ -27,6 +27,12 @@ import {
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { CardLevel } from '../../../stores/core/card-level-rules';
+import {
+  amountText,
+  ratingText,
+  ratioText,
+  ValueText,
+} from '../../../stores/core/value-text';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
@@ -53,7 +59,7 @@ interface PreviewCard {
   readonly title: string;
   readonly subtitle: readonly string[];
   readonly picture: { readonly icon: string; readonly image?: string };
-  readonly texts: ReadonlyMap<BrewCardField, string>;
+  readonly texts: ReadonlyMap<BrewCardField, ValueText | undefined>;
   readonly sample: boolean;
 }
 
@@ -147,9 +153,14 @@ export class BrewCardPreviewComponent {
   private readonly ratingSteps = computed(
     () => this.settings().brew_rating_steps,
   );
-  private readonly words = computed(() =>
-    brewCardWords(this.language(), this.ratingScale(), this.ratingSteps()),
-  );
+  private readonly msDigits = computed(() => msDigitsOf(this.settings()));
+  private readonly words = computed(() => ({
+    language: this.language(),
+    t: this.t,
+    ratingMax: this.ratingScale(),
+    ratingSteps: this.ratingSteps(),
+    msDigits: this.msDigits(),
+  }));
 
   /** The method, or "Template". */
   private readonly name = computed(() => {
@@ -225,14 +236,15 @@ export class BrewCardPreviewComponent {
     const fields = brewLevelFields(
       this.sets(),
       this.level(),
-      (field) => !!texts.get(field),
+      (field) => texts.get(field) !== undefined,
       this.espresso(),
     );
     const shown = (list: readonly BrewCardField[]) =>
       list.map((field) => ({
         field,
         label: labels[field],
-        text: texts.get(field) ?? '',
+        text: texts.get(field)?.shown ?? '',
+        spoken: texts.get(field)?.spoken ?? '',
       }));
     return { short: shown(fields.short), more: shown(fields.more) };
   });
@@ -244,24 +256,37 @@ export class BrewCardPreviewComponent {
       ...[
         ...this.values().short,
         ...(this.expanded() ? this.values().more : []),
-      ].map((value) => `${value.label} ${value.text.replace('★ ', '')}`),
+      ].map((value) => `${value.label} ${value.spoken}`),
     ]);
     return name ? `, ${name}` : '';
   });
 
-  private sample(field: BrewCardField): string {
+  private sample(field: BrewCardField): ValueText | undefined {
     const words = this.words();
     if (field === 'rating') {
-      return words.rating(SAMPLE_RATING);
+      return ratingText(
+        SAMPLE_RATING,
+        words.ratingMax,
+        words.ratingSteps,
+        words.language,
+        words.t,
+      );
     }
     if (field === 'ratio') {
       // The examples of ground coffee and water, 15 g and 250 g.
-      return `1 / ${words.number(250 / 15, 2, 2)}`;
+      return ratioText(15, 250, words.language, words.t);
     }
     const extra = SAMPLE_EXTRA[field];
-    if (extra !== undefined) {
-      return field === 'ey' ? `${words.number(extra)} %` : String(extra);
-    }
+    const text =
+      extra === undefined
+        ? this.example(field)
+        : field === 'ey'
+          ? amountText(extra, '%', words.language)
+          : String(extra);
+    return text ? { shown: text, spoken: text } : undefined;
+  }
+
+  private example(field: BrewCardField): string {
     const from = exampleField(field, this.espresso());
     return from ? exampleText(from, this.t) : '';
   }

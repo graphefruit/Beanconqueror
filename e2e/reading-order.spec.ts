@@ -151,7 +151,7 @@ test('the brew details read their fields in the sorted order', async ({
     'Brew Temperature:',
     'Bean Type:',
     'Brew ratio:',
-    'Dose (g):',
+    'Dose:',
     'Grinder:',
     'Grind Setting:',
     'Preparation:',

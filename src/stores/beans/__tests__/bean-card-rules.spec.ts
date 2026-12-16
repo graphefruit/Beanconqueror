@@ -10,7 +10,6 @@ import {
   beanRemaining,
   beanSubline,
   beanTraits,
-  costText,
   portionLines,
   RemainingLevel,
   remainingText,
@@ -373,20 +372,6 @@ describe('bean-card-rules', () => {
       const bean = new Bean();
       bean.cost = 11.75;
       expect(beanCardValue(bean, 'cost')).toEqual({ cost: 11.75 });
-    });
-  });
-
-  describe('costText', () => {
-    it('writes the cost in the language of the app with the currency symbol', () => {
-      expect(costText(11.75, 'de', 'EUR')).toBe('11,75\u00a0€');
-      expect(costText(3.335, 'de', 'EUR')).toBe('3,34\u00a0€');
-      expect(costText(1250, 'de', 'EUR')).toBe('1.250\u00a0€');
-      expect(costText(11.75, 'en', 'USD')).toBe('11.75\u00a0$');
-      expect(costText(11.75, 'zh_TW', 'TWD')).toBe('11.75\u00a0NT$');
-    });
-
-    it('names a currency without a symbol by its code', () => {
-      expect(costText(2, 'de', 'XYZ')).toBe('2\u00a0XYZ');
     });
   });
 

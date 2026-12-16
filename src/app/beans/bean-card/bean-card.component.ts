@@ -31,7 +31,6 @@ import {
   beanSubline,
   beanTraits,
   CardValue,
-  costText,
   Part,
   portionLines,
   remainingText,
@@ -50,6 +49,13 @@ import { CardLevel } from '../../../stores/core/card-level-rules';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import {
+  amountText,
+  costText,
+  dayText,
+  ratingText,
+  ValueText,
+} from '../../../stores/core/value-text';
 import {
   preparationLastUsed,
   spokenFormats,
@@ -313,6 +319,18 @@ export class BeanCardComponent {
       : { ...display, stars: false, text: '', label: '' };
   });
 
+  /** "★ 4", said "4 von 5". */
+  private readonly ratingWords = computed(() => {
+    const settings = this.settings();
+    return ratingText(
+      this.bean().rating,
+      settings.bean_rating,
+      settings.bean_rating_steps,
+      this.language(),
+      this.t,
+    );
+  });
+
   private readonly ratingShown = computed(() => {
     const settings = this.settings();
     return ratingDisplay(
@@ -403,10 +421,11 @@ export class BeanCardComponent {
     }
     if (bean.roastingDate) {
       const at = moment(bean.roastingDate).unix();
+      const day = this.day(at);
       facts.push({
         label: this.t('BEAN_DATA_ROASTING_DATE'),
-        value: this.date(at, this.dateFormats()),
-        heard: this.date(at, spokenFormats(this.dateFormats())),
+        value: day.shown,
+        heard: day.spoken,
       });
     }
     if (usage.brews > 0) {
@@ -437,7 +456,7 @@ export class BeanCardComponent {
     const day = bagFrozenDate(this.portions());
     return day
       ? this.t('BEAN_CARD_FROZEN_ON', {
-          date: this.date(moment(day).unix(), this.dateFormats()),
+          date: this.day(moment(day).unix()).shown,
         })
       : '';
   });
@@ -450,8 +469,7 @@ export class BeanCardComponent {
     const idLabel = this.t('BEAN_DATA_FROZEN_ID');
     return portionLines(this.portions()).map(({ portion, number, grams }) => {
       const name = this.t('BEAN_CARD_PORTION', { number });
-      const weight =
-        grams > 0 ? `${numberText(grams, this.language(), { max: 1 })} g` : '';
+      const weight = amountText(grams, 'g', this.language());
       const id = portion.frozenId;
       return {
         uuid: portion.config.uuid,
@@ -474,7 +492,7 @@ export class BeanCardComponent {
       this.remainingSaid(),
       !rating || rating.empty || rating.text === ''
         ? undefined
-        : `${this.labels().rating} ${rating.text}`,
+        : `${this.labels().rating} ${this.ratingWords().spoken}`,
       this.bean().favourite
         ? this.t('POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE')
         : undefined,
@@ -492,27 +510,15 @@ export class BeanCardComponent {
     const same = (text: string) =>
       text ? { shown: text, spoken: text } : undefined;
     switch (key) {
-      case 'rating': {
-        const rating = this.ratingShown();
-        return rating.empty
-          ? undefined
-          : {
-              shown: `${rating.stars ? '★ ' : ''}${rating.text}`,
-              spoken: rating.text,
-            };
-      }
+      case 'rating':
+        return this.ratingShown().empty ? undefined : this.ratingWords();
       case 'roastingDate':
         return same(this.ageWords());
       case 'weight':
         return same(this.remainingWords());
       default: {
         const value = beanCardValue(this.bean(), key);
-        return value
-          ? {
-              shown: this.value(value, this.dateFormats()),
-              spoken: this.value(value, spokenFormats(this.dateFormats())),
-            }
-          : undefined;
+        return value ? this.value(value) : undefined;
       }
     }
   }
@@ -521,26 +527,20 @@ export class BeanCardComponent {
     return 'key' in part ? this.t(part.key) : part.text;
   }
 
-  private value(
-    value: CardValue,
-    formats: { date: string; withYear: string },
-  ): string {
+  private value(value: CardValue): ValueText {
     if ('date' in value) {
-      return this.date(moment(value.date).unix(), formats);
+      return this.day(moment(value.date).unix());
     }
-    return 'cost' in value
-      ? costText(value.cost, this.language(), this.settings().currency)
-      : this.part(value);
+    const text =
+      'cost' in value
+        ? costText(value.cost, this.language(), this.settings().currency)
+        : this.part(value);
+    return { shown: text, spoken: text };
   }
 
-  private date(
-    at: number,
-    formats: { date: string; withYear: string },
-  ): string {
-    const day = moment.unix(at);
-    return day.format(
-      day.isSame(moment(), 'year') ? formats.date : formats.withYear,
-    );
+  private day(at: number): ValueText {
+    this.language();
+    return dayText(at, moment(), this.t);
   }
 
   private lastUsed(

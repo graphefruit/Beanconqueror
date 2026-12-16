@@ -93,7 +93,9 @@ describe('BrewCardPreviewComponent', () => {
   /** "Label value" of each value shown in `scope`. */
   const cells = (scope = '.values') =>
     [...element.querySelectorAll(`${scope} .bq-card-value`)].map((cell) =>
-      [...cell.children].map((part) => part.textContent?.trim()).join(' '),
+      [...cell.children]
+        .map((part) => part.textContent?.trim().replace(/\u00a0/g, ' '))
+        .join(' '),
     );
 
   const choose = async (label: string) => {
@@ -122,7 +124,7 @@ describe('BrewCardPreviewComponent', () => {
       'Bewertung ★ 4,5',
       `${de.BREW_CARD_GRIND_WEIGHT} 15 g`,
       `${de.BREW_DATA_BREW_QUANTITY} 250 g`,
-      `${de.BREW_INFORMATION_BREW_RATIO} 1 / 16,67`,
+      `${de.BREW_INFORMATION_BREW_RATIO} 1 : 16,7`,
       `${de.BREW_DATA_TIME} 2:30`,
     ]);
   });
@@ -182,7 +184,7 @@ describe('BrewCardPreviewComponent', () => {
       'Bewertung ★ 4',
       `${de.BREW_CARD_GRIND_WEIGHT} 18 g`,
       `${de.BREW_DATA_BREW_QUANTITY} 300 g`,
-      `${de.BREW_INFORMATION_BREW_RATIO} 1 / 16,67`,
+      `${de.BREW_INFORMATION_BREW_RATIO} 1 : 16,7`,
     ]);
   });
 
