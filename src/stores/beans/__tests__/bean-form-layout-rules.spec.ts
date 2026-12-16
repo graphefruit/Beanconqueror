@@ -556,9 +556,9 @@ describe('bean form layout of freezing and of green beans', () => {
       other: [
         'url',
         'ean_article_number',
+        'attachments',
         'cupping_points',
         'decaffeinated',
-        'attachments',
       ],
     });
     expect(layout.moreCount).toBe(5);
@@ -587,10 +587,10 @@ describe('bean form layout of freezing and of green beans', () => {
     ]);
     expect(layout.sections.tasting).toEqual([
       'aromatics',
-      'rating',
-      'note',
       'cupping_points',
       'decaffeinated',
+      'rating',
+      'note',
     ]);
     expect(moreKeys(layout)).toEqual({ other: ['finished'] });
   });

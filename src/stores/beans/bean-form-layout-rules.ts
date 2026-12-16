@@ -291,35 +291,55 @@ function withGroups(
 
 type FormGreenBean = DeepReadonly<Partial<IGreenBean>>;
 
-/** The fields of a green bean that wait in "More fields" while empty. */
-const GREEN_RARE: readonly Readonly<
-  [BeanFormKey, string, BeanFormSection, (green: FormGreenBean) => boolean]
->[] = [
-  ['url', 'BEAN_DATA_URL', 'bean', (g) => filled(g.url)],
-  [
-    'ean_article_number',
-    'BEAN_DATA_EAN',
-    'bean',
-    (g) => filled(g.ean_article_number),
-  ],
-  [
-    'cupping_points',
-    'BEAN_DATA_CUPPING_POINTS',
-    'tasting',
-    (g) => filled(g.cupping_points),
-  ],
-  [
-    'decaffeinated',
-    'BEAN_DATA_DECAFFEINATED',
-    'tasting',
-    (g) => g.decaffeinated === true,
-  ],
-  [
-    'attachments',
-    'BREW_DATA_ATTACHMENTS',
-    'bean',
-    (g) => (g.attachments?.length ?? 0) > 0,
-  ],
+/** The fields of a green bean in their order, and which wait in "More fields" while empty. */
+const GREEN_PLACES: readonly Readonly<{
+  key: BeanFormKey;
+  label: string;
+  section: BeanFormSection;
+  rare?: (green: FormGreenBean) => boolean;
+}>[] = [
+  { key: 'name', label: 'BEAN_DATA_NAME', section: 'bean' },
+  { key: 'date', label: 'BEAN_DATA_BUY_DATE', section: 'bean' },
+  { key: 'weight', label: 'BEAN_DATA_WEIGHT', section: 'bean' },
+  { key: 'cost', label: 'BEAN_DATA_COST', section: 'bean' },
+  {
+    key: 'url',
+    label: 'BEAN_DATA_URL',
+    section: 'bean',
+    rare: (g) => filled(g.url),
+  },
+  {
+    key: 'ean_article_number',
+    label: 'BEAN_DATA_EAN',
+    section: 'bean',
+    rare: (g) => filled(g.ean_article_number),
+  },
+  {
+    key: 'attachments',
+    label: 'BREW_DATA_ATTACHMENTS',
+    section: 'bean',
+    rare: (g) => (g.attachments?.length ?? 0) > 0,
+  },
+  {
+    key: 'bean_information',
+    label: 'BEAN_SORT_INFORMATION',
+    section: 'origin',
+  },
+  { key: 'aromatics', label: 'BEAN_DATA_AROMATICS', section: 'tasting' },
+  {
+    key: 'cupping_points',
+    label: 'BEAN_DATA_CUPPING_POINTS',
+    section: 'tasting',
+    rare: (g) => filled(g.cupping_points),
+  },
+  {
+    key: 'decaffeinated',
+    label: 'BEAN_DATA_DECAFFEINATED',
+    section: 'tasting',
+    rare: (g) => g.decaffeinated === true,
+  },
+  { key: 'rating', label: 'BREW_DATA_RATING', section: 'tasting' },
+  { key: 'note', label: 'NOTES', section: 'tasting' },
 ];
 
 /**
@@ -333,14 +353,14 @@ export function greenBeanFormLayout(
   editing: boolean,
 ): BeanFormLayout {
   const sections: Record<BeanFormSection, BeanFormKey[]> = {
-    bean: ['name', 'date', 'weight', 'cost'],
+    bean: [],
     roast: [],
-    origin: ['bean_information'],
-    tasting: ['aromatics', 'rating', 'note'],
+    origin: [],
+    tasting: [],
   };
   const rare: BeanFormField[] = [];
-  for (const [key, label, section, has] of GREEN_RARE) {
-    if (has(greenBean)) {
+  for (const { key, label, section, rare: has } of GREEN_PLACES) {
+    if (!has || has(greenBean)) {
       sections[section].push(key);
     } else {
       rare.push({ key, label });

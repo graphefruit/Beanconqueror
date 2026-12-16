@@ -19,6 +19,11 @@
   min-height: var(--bq-touch-target);
 }
 
+app-cell-grid,
+app-bean-origins {
+  display: block;
+}
+
 app-field-row {
   display: block;
   padding: var(--bq-space-1) var(--bq-space-4);
