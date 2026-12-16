@@ -111,7 +111,7 @@ describe('BrewCardPreviewComponent', () => {
 
   /** The rating in the head, as shown. */
   const rating = () => {
-    const mark = element.querySelector('.marks .rating');
+    const mark = element.querySelector('.marks app-brew-rating');
     return mark ? shown(mark) : undefined;
   };
 
@@ -153,7 +153,7 @@ describe('BrewCardPreviewComponent', () => {
     await choose(de.CARD_LEVEL_COMPACT);
     expect(cells()).toEqual([]);
     expect(rating()).toBe('★ 4,5');
-    expect(shown(element.querySelector('.flow'))).toBe(
+    expect(shown(element.querySelector('app-brew-line'))).toBe(
       `15 g ${de.BREW_CARD_GRIND_WEIGHT}`,
     );
 

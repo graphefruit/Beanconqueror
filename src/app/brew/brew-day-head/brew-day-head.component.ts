@@ -10,7 +10,7 @@ import moment from 'moment';
 
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { countKey } from '../../../stores/core/count-key';
-import { languageTag } from '../../../stores/core/number-text';
+import { monthText } from '../../../stores/core/value-text';
 import { lastUsedText } from '../../../stores/mills/mill-card-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
@@ -99,13 +99,11 @@ export class BrewDayHeadComponent {
   public readonly today = input.required<number>();
 
   protected readonly label = computed(() => {
-    const language = this.language();
+    // Moment follows the language of the app: a new name with it.
+    this.language();
     const at = this.at();
     if (this.kind() === 'month') {
-      return new Intl.DateTimeFormat(languageTag(language), {
-        month: 'long',
-        year: 'numeric',
-      }).format(at * 1000);
+      return monthText(at);
     }
     return (
       lastUsedText(at, this.dateFormat(), this.t, moment(this.today())) ?? ''

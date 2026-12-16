@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
 import de from '../../../../assets/i18n/de.json';
 import { Settings } from '../../../../classes/settings/settings';
@@ -63,13 +64,20 @@ describe('BrewDayHeadComponent', () => {
   });
 
   it('names the month as a heading above the days, the first one only read out', () => {
-    show('month', new Date(2026, 10, 30));
-    const heading = element().querySelector('h2');
-    expect(heading.textContent.trim()).toBe('November 2026');
-    expect(heading.classList).not.toContain('visually-hidden');
-    show('month', new Date(2026, 11, 14), { first: true });
-    expect(element().querySelector('h2').classList).toContain(
-      'visually-hidden',
-    );
+    // As the app sets it for its language; other specs keep theirs.
+    const before = moment.locale();
+    moment.locale('en');
+    try {
+      show('month', new Date(2026, 10, 30));
+      const heading = element().querySelector('h2');
+      expect(heading.textContent.trim()).toBe('November 2026');
+      expect(heading.classList).not.toContain('visually-hidden');
+      show('month', new Date(2026, 11, 14), { first: true });
+      expect(element().querySelector('h2').classList).toContain(
+        'visually-hidden',
+      );
+    } finally {
+      moment.locale(before);
+    }
   });
 });

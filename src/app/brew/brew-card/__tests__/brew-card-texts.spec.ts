@@ -268,12 +268,13 @@ describe('brewCardView', () => {
     expect(view.more).toEqual([]);
   });
 
-  it('says the pairs with their names, the arrow as "and"', () => {
+  it('says each pair once, its names as its parts are named, the arrow as "and"', () => {
     const [dose, , quantity, ratio] = brewCardView(input()).cells;
-    expect(dose.labelSaid).toBe('Dosis und Getränk');
-    expect(dose.spoken).toBe(`Dosis 18${_}g, Getränkemenge 36${_}ml`);
+    expect(dose.labelSaid).toBe('Dosis und Getränkemenge');
+    expect(dose.spoken).toBe(`18${_}g und 36${_}ml`);
     expect(quantity.labelSaid).toBe('Getränkemenge');
-    expect(ratio.spoken).toBe('Brühverhältnis 1 zu 2,00, Brühzeit 30 Sekunden');
+    expect(ratio.labelSaid).toBe('Brühverhältnis und Brühzeit');
+    expect(ratio.spoken).toBe('1 zu 2,00 und 30 Sekunden');
   });
 
   it('names the quantity of a filter brew "Menge", said as the water amount', () => {
@@ -305,9 +306,7 @@ describe('brewCardView', () => {
       ['Mahlgrad', '–'],
       ['Brühtemperatur', '–'],
     ]);
-    expect(view.cells[0].spoken).toBe(
-      `Dosis 18${_}g, Getränkemenge nicht erfasst`,
-    );
+    expect(view.cells[0].spoken).toBe(`18${_}g und nicht erfasst`);
     const compact = brewCardView(
       input(
         {
@@ -417,6 +416,8 @@ describe('brewCardView', () => {
       'mill',
       'note',
     ]);
+    // Opened, the whole note; two lines only on the closed card of detailed.
+    expect(open.more.find((cell) => cell.key === 'note')?.clamp).toBeFalse();
     const compact = brewCardView(
       input({
         level: 'compact',

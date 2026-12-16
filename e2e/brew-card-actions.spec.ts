@@ -132,12 +132,11 @@ test('a half rating on the five-star scale shows one star and the number', async
   data.BREWS.find((brew) => brew.config.uuid === BREWS.favourite)!.rating = 4.5;
   await startWithBrews(page, data);
 
-  // No stars over 5 and no half star drawn (V5 A4): "★ 4.5".
-  await expect(
-    brewCard(page, 'favourite')
-      .locator('[bqValues] .bq-card-value-text')
-      .first(),
-  ).toHaveText(/★ 4\.5/);
+  // No stars over 5 and no half star drawn: "★ 4.5", in the head of
+  // the card, said with its scale.
+  const card = brewCard(page, 'favourite');
+  await expect(card.getByText(/^★\s4\.5$/)).toBeVisible();
+  await expect(card.getByText('Rating 4.5 of 5')).toBeAttached();
 });
 
 test('choosing the preparation method of a new brew shows when each was last used', async ({

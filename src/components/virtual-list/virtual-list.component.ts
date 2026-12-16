@@ -191,10 +191,13 @@ export class VirtualListComponent<T> {
   public readonly items = input.required<readonly T[]>();
   public readonly itemKey = input.required<(item: T) => RowKey>();
   /**
-   * The height of a row before it is measured. Measured rows keep their
-   * height when it changes; `measure` forgets them.
+   * The height of a row before it is measured, the same for all rows or by
+   * the item of the row. Measured rows keep their height when it changes;
+   * `measure` forgets them.
    */
-  public readonly estimateSize = input.required<number>();
+  public readonly estimateSize = input.required<
+    number | ((item: T) => number)
+  >();
   /** Whether a floating add button lies over the end of the list. */
   public readonly clearOfAddButton = input(true);
   /**
@@ -259,13 +262,15 @@ export class VirtualListComponent<T> {
     () => {
       const items = this.items();
       const key = this.itemKey();
-      const size = this.estimateSize();
+      const estimate = this.estimateSize();
+      const size = (index: number) =>
+        typeof estimate === 'number' ? estimate : estimate(items[index]);
       const kept = this.keptIndexes();
       return {
         scrollElement: this.scroller(),
         count: items.length,
         getItemKey: (index) => key(items[index]),
-        estimateSize: () => size,
+        estimateSize: size,
         rangeExtractor: (range) =>
           withIndexes(defaultRangeExtractor(range), kept),
         // Only the ResizeObserver measures a row: when it is rendered, its
@@ -277,11 +282,11 @@ export class VirtualListComponent<T> {
             this.observeRows();
           }
           const measured = entry ? measureElement(element, entry, instance) : 0;
+          const index = instance.indexFromElement(element);
           return measured > 0
             ? measured
-            : (instance.itemSizeCache.get(
-                instance.options.getItemKey(instance.indexFromElement(element)),
-              ) ?? size);
+            : (instance.itemSizeCache.get(instance.options.getItemKey(index)) ??
+                size(index));
         },
         // A hidden page (another tab) has no height and reads as scrolled to
         // the top. The list keeps its rows and position meanwhile, so that

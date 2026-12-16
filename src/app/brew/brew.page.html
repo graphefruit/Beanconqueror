@@ -46,6 +46,12 @@
     <ng-template [appVirtualRow]="shown" let-row>
       @switch (row.kind) {
         @case ('card') {
+          @if (row.heads; as heads) {
+            @if (heads.month; as month) {
+              <app-brew-day-head kind="month" [at]="heads.at" [first]="month.first" [today]="today()" />
+            }
+            <app-brew-day-head kind="day" [at]="heads.at" [count]="heads.count" [today]="today()" />
+          }
           @let brew = row.item | brewOfRow: shownWith();
           <app-brew-card
             [attr.data-list-key]="row.key"
@@ -59,12 +65,6 @@
             (favourite)="act(brew, 'TOGGLE_FAVOURITE')"
             (more)="more(brew, row.key)"
           />
-        }
-        @case ('month') {
-          <app-brew-day-head kind="month" [at]="row.at" [first]="row.first" [today]="today()" />
-        }
-        @case ('day') {
-          <app-brew-day-head kind="day" [at]="row.at" [count]="row.count" [today]="today()" />
         }
         @case ('archiveHead') {
           <app-group-head [label]="archiveTexts().head" [count]="row.count" [say]="archiveTexts().headSay" />

@@ -11,7 +11,9 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronDownOutline } from 'ionicons/icons';
 
+import { appTextScale } from '../../../classes/angular/text-scale';
 import { LongPressDirective } from '../../../directive/long-press.directive';
+import { valuesAsList } from '../card-values/card-values-rules';
 
 /**
  * A part of the line below the title made of pieces that share a unit
@@ -55,6 +57,7 @@ export interface SublineGroup {
     '[class.one-line]': 'titleLines() === 1',
     '[class.two-lines]': 'titleLines() === 2',
     '[class.bare]': '!tileAtLargeText()',
+    '[class.large-text]': 'largeText()',
   },
   template: `
     <!-- The button is named by its title and by \`said\`, the values in
@@ -159,11 +162,18 @@ export class ListRowComponent {
    * two.
    */
   public readonly titleLines = input<1 | 2 | undefined>(undefined);
-  /** The picture beside the title at large text; without, the text takes its place. */
+  /**
+   * The picture beside the title at large text; without, the card changes
+   * its form only at 200 % text and the text takes the picture's place.
+   */
   public readonly tileAtLargeText = input(true);
   /** Id of the part an open card adds; unique on the page. */
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();
+
+  /** 200 % text, where the values become a list. */
+  protected readonly largeText = computed(() => valuesAsList(this.textScale()));
+  private readonly textScale = appTextScale();
 
   protected readonly parts = computed((): readonly SublineGroup[] =>
     this.subtitle().map((part) =>

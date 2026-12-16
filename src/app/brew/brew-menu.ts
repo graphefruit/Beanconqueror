@@ -74,6 +74,7 @@ export class BrewMenu {
       brew.config.unix_timestamp,
       this.settings().date_format,
       (key) => this.translate.instant(key) as string,
+      this.translate.getCurrentLang() ?? 'en',
     );
     return [date, time];
   }

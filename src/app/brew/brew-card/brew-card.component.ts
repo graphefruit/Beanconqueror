@@ -12,6 +12,7 @@ import { addIcons } from 'ionicons';
 import { heart, heartOutline, trophy } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
+import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
 import { GraphDisplayCardComponent } from '../../../components/graph-display-card/graph-display-card.component';
@@ -25,6 +26,7 @@ import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../../../enums/brews/brewDisplayImageType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
+import { DayClock } from '../../../services/clock/day-clock';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBar } from '../../../stores/brews/brew-action-rules';
 import {
@@ -32,13 +34,14 @@ import {
   brewCardLabel,
   brewCardNoteShown,
   brewLevelFields,
+  brewWhen,
 } from '../../../stores/brews/brew-card-rules';
 import { CardLevel } from '../../../stores/core/card-level-rules';
 import { ValueText } from '../../../stores/core/value-text';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { BrewMenu } from '../brew-menu';
+import { BrewLineComponent, BrewRatingComponent } from './brew-card-head';
 import {
   brewCardText,
   brewCardValue,
@@ -70,6 +73,8 @@ const GRAPH_HEIGHT = 120;
   },
   imports: [
     TranslatePipe,
+    BrewLineComponent,
+    BrewRatingComponent,
     IonIcon,
     ListRowComponent,
     CardActionsComponent,
@@ -102,12 +107,7 @@ const GRAPH_HEIGHT = 120;
         <ion-icon bqMarks class="best" name="trophy" aria-hidden="true" />
       }
       @if (view().rating; as rating) {
-        <span bqMarks class="rating"
-          ><span aria-hidden="true">{{ rating.shown }}</span
-          ><span class="visually-hidden"
-            >{{ rating.label }} {{ rating.spoken }}</span
-          ></span
-        >
+        <app-brew-rating bqMarks [rating]="rating" />
       }
       <button
         bqMarks
@@ -125,17 +125,7 @@ const GRAPH_HEIGHT = 120;
         />
       </button>
       @if (view().line; as line) {
-        <span bqLine class="flow"
-          ><span aria-hidden="true">
-            @for (piece of line.pieces; track $index; let last = $last) {
-              <!-- prettier-ignore -->
-              <span class="piece">@for (part of piece.parts; track $index; let first = $first) {@if (!first) {<span class="joint"> → </span>}@if (part.figure; as figure) {<span class="number">{{ figure.number }}</span>@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}} @else {<span class="number">{{ part.shown }}</span>}}<span class="word">&#160;{{ piece.word }}</span></span>
-              @if (!last) {
-                <span class="joint"> · </span>
-              }
-            }</span
-          ><span class="visually-hidden">, {{ line.spoken }}</span></span
-        >
+        <app-brew-line bqLine [line]="line" />
       }
       @if (view().cells.length > 0) {
         <app-card-values bqValues [values]="view().cells" />
@@ -166,7 +156,6 @@ const GRAPH_HEIGHT = 120;
 })
 export class BrewCardComponent {
   private readonly settings = inject(SettingsStore).settings;
-  private readonly menu = inject(BrewMenu);
   private readonly beanNames = inject(BrewBeanNames);
   private readonly t = appText();
 
@@ -199,16 +188,31 @@ export class BrewCardComponent {
     () => this.preparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   );
 
-  protected readonly name = computed(() => {
-    this.language();
-    return this.menu.nameOf(this.brew());
-  });
+  /** The names and shares of the beans, as the menu names the brew. */
+  private readonly beans = computed(() =>
+    this.beanNames.view(
+      this.brew(),
+      this.beanNames.textsOf(this.t, this.dateFormat(), this.language()),
+    ),
+  );
+  protected readonly name = computed(
+    () => this.beans().name || this.t('BREW_CARD_NO_BEAN'),
+  );
   protected readonly panelId = computed(
     () => `brew-${this.brew().config.uuid}-actions`,
   );
+  private readonly dateFormat = computed(() => this.settings().date_format);
+  private readonly now = inject(DayClock).now;
+  /** ["Today", "08:14"], following the day, the date format and the language. */
   private readonly whenParts = computed(() => {
-    this.language();
-    return this.menu.whenParts(this.brew());
+    const { date, time } = brewWhen(
+      this.brew().config.unix_timestamp,
+      this.dateFormat(),
+      this.t,
+      this.language(),
+      moment(this.now()),
+    );
+    return [date, time];
   });
   private readonly when = computed(() => this.whenParts().join(' · '));
   /** "Kiambu AA, Today · 08:14": names the heart, the bar and "…". */
@@ -284,10 +288,7 @@ export class BrewCardComponent {
   });
 
   /** "Kiambu AA 9 g, Guji 9 g" of a brew of several beans. */
-  private readonly shares = computed(() => {
-    this.language();
-    return this.beanNames.view(this.brew()).sharesText;
-  });
+  private readonly shares = computed(() => this.beans().sharesText);
 
   /** What the card shows in its view: rating, line, cells. */
   protected readonly view = computed(() => {

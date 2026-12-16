@@ -180,14 +180,34 @@ describe('card level rules', () => {
     it('keeps the place of a held value without one, and leaves it out open', () => {
       const shown = (key: Key) => key !== 'a' && key !== 'g';
       const held = (key: Key) => key === 'a' || key === 'g';
-      expect(cardLevelKeys(card, 'compact', shown, held)).toEqual({
+      expect(cardLevelKeys(card, 'compact', shown, { held })).toEqual({
         short: ['a', 'b'],
         more: ['c', 'd', 'e', 'f'],
       });
-      expect(cardLevelKeys(card, 'standard', shown, held)).toEqual({
+      expect(cardLevelKeys(card, 'standard', shown, { held })).toEqual({
         short: ['a', 'b', 'c', 'd', 'e', 'f'],
         more: ['h', 'i', 'j'],
       });
+    });
+  });
+
+  describe('values shown elsewhere', () => {
+    it('does not count a value an open card shows in its head', () => {
+      const card = source(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+      const free = (key: Key) => key === 'c';
+      expect(cardLevelKeys(card, 'compact', all).more).toEqual([
+        'b',
+        'c',
+        'd',
+        'e',
+      ]);
+      expect(cardLevelKeys(card, 'compact', all, { free }).more).toEqual([
+        'b',
+        'c',
+        'd',
+        'e',
+        'f',
+      ]);
     });
   });
 

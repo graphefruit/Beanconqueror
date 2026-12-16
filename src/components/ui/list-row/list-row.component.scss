@@ -180,10 +180,6 @@
 .part {
   display: inline-block;
   max-width: 100%;
-  // A part wider than its line wraps inside, its next lines at the start of
-  // the line, not under the cut-off dot.
-  padding-inline-start: 1em;
-  text-indent: -1em;
 
   &::before {
     content: '·';
@@ -191,6 +187,14 @@
     width: 1em;
     text-align: center;
   }
+}
+
+// On a brew card a part wider than its line (a long name of a method)
+// wraps inside, its next lines at the start of the line, not under the
+// cut-off dot.
+:host(.bare) .part {
+  padding-inline-start: 1em;
+  text-indent: -1em;
 }
 
 // The values as blocks: a line of 14 is no higher than its text.
@@ -458,23 +462,21 @@
   line-clamp: 2;
 }
 
-// A card without its picture at large text (a brew) keeps the picture up
-// to a little larger text, as it takes the picture's room only from about
-// 150 % at 320 pt; there the text takes the width, all of it at the padding
-// edge, and a title of one line gets two.
-@container (max-width: 11em) {
-  @include large-text('.bare');
-  @include large-marks('.bare');
+// A card without its picture at large text (a brew) changes its form at
+// 200 % text, as its values do (`valuesAsList`), whatever its width: the text
+// takes the width, all of it at the padding edge, and a title of one line
+// gets two.
+@include large-text('.bare.large-text');
+@include large-marks('.bare.large-text');
 
-  :host(.bare) .lead {
-    display: none;
-  }
+:host(.bare.large-text) .lead {
+  display: none;
+}
 
-  :host(.bare.one-line) .title {
-    display: -webkit-box;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
+:host(.bare.large-text.one-line) .title {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }

@@ -278,6 +278,15 @@ describe('CardValuesComponent', () => {
       expect(full('grind')).toBeFalse();
     });
 
+    it('shows the pair at a card of exactly 15 em, the parts below it', async () => {
+      fixture.componentInstance.width.set(240);
+      await settle();
+      expect(shownKeys()).toEqual(['recipe', 'grind']);
+      fixture.componentInstance.width.set(239);
+      await settle();
+      expect(shownKeys()).toEqual(['dose', 'beverage', 'grind']);
+    });
+
     it('keeps the pair in the list of large text', async () => {
       textSize('200%');
       await settle();

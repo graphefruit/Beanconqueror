@@ -3,6 +3,7 @@ import moment from 'moment';
 import { IStatisticDateRange } from '../../services/statistic/statistic-date-range';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
+import { monthText } from '../../stores/core/value-text';
 import { TranslatedText } from '../../stores/delete-rules';
 import { StatisticPageId } from '../../stores/statistics/statistic-card-rules';
 import {
@@ -264,10 +265,6 @@ export interface ViewContext {
   readonly now: number;
 }
 
-function monthLabel(at: number): string {
-  return moment.unix(at).format('MMMM YYYY');
-}
-
 /**
  * The months of a chart: within one year named without it, the year said
  * once with the total ("175 brews of 2026") and in the head of the table.
@@ -276,7 +273,7 @@ function monthsOf(texts: StatisticTexts, times: readonly number[]) {
   const year = oneYear(times);
   return {
     label: (at: number) =>
-      year ? moment.unix(at).format('MMMM') : monthLabel(at),
+      year ? moment.unix(at).format('MMMM') : monthText(at),
     total: (total: TranslatedText): TranslatedText =>
       year
         ? { key: 'STATISTIC_TOTAL_OF_YEAR', params: { total, year } }
@@ -607,7 +604,7 @@ function perDayTableView(context: ViewContext): TableView {
       ...(byMonth ? [texts.translate('STATISTIC_COLUMN_MEAN')] : []),
     ],
     rows: rows.map((row) => ({
-      label: byMonth ? monthLabel(row.at) : dayLabel(texts, row.at),
+      label: byMonth ? monthText(row.at) : dayLabel(texts, row.at),
       cells: [
         { shown: number(texts, row.sum) },
         ...(byMonth ? [{ shown: number(texts, row.mean ?? 0, 1) }] : []),
@@ -632,7 +629,7 @@ function columnsSay(
   if (data.unit === 'day' && context.range.mode === 'ALL' && !empty) {
     return monthDaysSummary(
       values,
-      monthLabel(times[0]),
+      monthText(times[0]),
       monthWhen(times[0], context.now),
     );
   }
@@ -861,12 +858,12 @@ export function rangeHint(
       return since === undefined
         ? ''
         : texts.translate('STATISTIC_RANGE_SINCE', {
-            date: monthLabel(since),
+            date: monthText(since),
           });
     case 'THIS_MONTH':
-      return monthLabel(now);
+      return monthText(now);
     case 'LAST_MONTH':
-      return monthLabel(moment.unix(now).subtract(1, 'month').unix());
+      return monthText(moment.unix(now).subtract(1, 'month').unix());
     case 'THIS_YEAR':
       return moment.unix(now).format('YYYY');
     default: {

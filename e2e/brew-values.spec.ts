@@ -17,6 +17,7 @@ import {
   setInForm,
   WATER,
 } from './support/brew-form';
+import { brewCards } from './support/brew-list';
 import { startWithFirstBrew } from './support/first-brew';
 import { NativeError } from './support/native';
 import { readStoredValue } from './support/stored-values';
@@ -87,10 +88,18 @@ test('the brew ratio follows dose and water live and ignores the water unit', as
   );
   await saveBrew(page);
 
-  // The card shows dose, water in its unit and the ratio apart.
-  await expect(brewList(page)).toContainText(
-    'Dose 16.5 g, Amount of water 250 ml, Brew ratio 1 to 15.2',
-  );
+  // The card shows dose and water in its unit as one value, said once with
+  // their names, and the ratio beside the time.
+  const list = brewCards(page).first();
+  await expect(
+    list.getByRole('term').filter({ hasText: 'Dose and Amount of water' }),
+  ).toHaveCount(1);
+  await expect(
+    list.getByRole('definition').filter({ hasText: '16.5 g and 250 ml' }),
+  ).toHaveCount(1);
+  await expect(
+    list.getByRole('definition').filter({ hasText: '1 to 15.2 and' }),
+  ).toHaveCount(1);
 });
 
 test('TDS gives the extraction yield from dose and beverage quantity', async ({

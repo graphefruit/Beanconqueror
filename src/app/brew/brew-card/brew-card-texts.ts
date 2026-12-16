@@ -329,6 +329,30 @@ function part(value: BrewCardValue): CardValuePart {
   return { shown: value.shown, figure: value.figure };
 }
 
+/**
+ * Two values as one cell, said once each with the words of their labels:
+ * "Dosis und Wassermenge", "15 g und 250 g".
+ */
+function pairCell(
+  key: string,
+  label: string,
+  [first, second]: readonly [BrewCardValue, BrewCardValue],
+  joint: string,
+  t: AppText,
+): CardValue {
+  const and = (one: string, other: string) =>
+    t('BREW_CARD_PAIR_SAID', { first: one, second: other });
+  return {
+    key,
+    label,
+    labelSaid: and(first.label, second.label),
+    shown: `${first.shown} ${joint} ${second.shown}`,
+    parts: [part(first), part(second)],
+    joint,
+    spoken: and(first.spoken, second.spoken),
+  };
+}
+
 /** Dose and quantity as one cell "Dosis → Getränk", and as their parts. */
 function doseCells(
   value: (field: BrewCardField) => BrewCardValue,
@@ -337,18 +361,12 @@ function doseCells(
 ): CardValue[] {
   const dose = value('grind_weight');
   const quantity = value('quantity');
-  const [labelKey, saidKey] = espresso
-    ? ['BREW_CARD_DOSE_BEVERAGE', 'BREW_CARD_DOSE_BEVERAGE_SAID']
-    : ['BREW_CARD_DOSE_AMOUNT', 'BREW_CARD_DOSE_AMOUNT_SAID'];
+  const label = t(
+    espresso ? 'BREW_CARD_DOSE_BEVERAGE' : 'BREW_CARD_DOSE_AMOUNT',
+  );
   return [
     {
-      key: 'recipe',
-      label: t(labelKey),
-      labelSaid: t(saidKey),
-      shown: `${dose.shown} → ${quantity.shown}`,
-      parts: [part(dose), part(quantity)],
-      joint: '→',
-      spoken: `${said(dose)}, ${said(quantity)}`,
+      ...pairCell('recipe', label, [dose, quantity], '→', t),
       hiddenIn: ['narrow', 'three'],
     },
     { ...dose, hiddenIn: ['two', 'list'] },
@@ -370,13 +388,13 @@ function ratioCells(
   const time = value('brew_time');
   return [
     {
-      key: 'ratio_time',
-      label: t('BREW_CARD_RATIO_TIME'),
-      labelSaid: t('BREW_CARD_RATIO_TIME_SAID'),
-      shown: `${ratio.shown} · ${time.shown}`,
-      parts: [part(ratio), part(time)],
-      joint: '·',
-      spoken: `${said(ratio)}, ${said(time)}`,
+      ...pairCell(
+        'ratio_time',
+        t('BREW_CARD_RATIO_TIME'),
+        [ratio, time],
+        '·',
+        t,
+      ),
       hiddenIn: ['narrow', 'three', 'list'],
     },
     {
@@ -483,7 +501,9 @@ function notes(input: BrewCardViewInput): {
             key: 'note',
             label: t('BREW_DATA_NOTES'),
             shown: input.note,
-            clamp: true,
+            wide: true,
+            // Two lines on the closed card of detailed; opened, all of it.
+            clamp: input.level === 'detailed',
           },
         ]
       : [],

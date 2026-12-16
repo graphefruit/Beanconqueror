@@ -51,60 +51,6 @@
   color: var(--bq-text-accent);
 }
 
-// "★ 4" in the line of the marks, 15/600.
-.rating {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-// The one line of compact: "18 g → 37,2 g Getränk", 15/600, units and
-// names quieter; one line, cut with "…" (large text wraps it).
-.flow {
-  display: block;
-  margin-block-start: calc(var(--bq-space-1) / 2);
-  overflow: hidden;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.flow .unit,
-.flow .joint {
-  font-size: var(--bq-type-caption);
-  font-weight: 400;
-  color: var(--bq-text-secondary);
-}
-
-.flow .word {
-  font-size: var(--bq-type-caption);
-  font-weight: 400;
-  color: var(--bq-text-placeholder);
-}
-
-// A narrow card (320 pt at 130 %) leaves out the name of the quantity.
-@container (max-width: 15em) {
-  .flow .word {
-    display: none;
-  }
-}
-
-// Large text: the line wraps between its pieces.
-@container (max-width: 11em) {
-  .flow {
-    white-space: normal;
-  }
-
-  .flow .piece {
-    white-space: nowrap;
-  }
-}
-
 .graph {
   display: block;
 }

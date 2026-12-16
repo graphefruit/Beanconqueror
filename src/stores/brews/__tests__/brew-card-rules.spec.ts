@@ -495,14 +495,72 @@ describe('brew-card-rules', () => {
           'brew_time',
           'grind_size',
           'brew_temperature',
+          'tds',
+          'ey',
         ],
       });
       expect(brewLevelFields(sets({}, STANDARD), 'compact', all, true)).toEqual(
         {
           short: ['grind_weight'],
-          more: ['rating', 'brew_time', 'grind_size', 'brew_temperature'],
+          more: [
+            'rating',
+            'brew_time',
+            'grind_size',
+            'brew_temperature',
+            'tds',
+            'ey',
+          ],
         },
       );
+    });
+
+    it('reads the compact quantity as the beverage of an espresso, also when the template was changed for filter', () => {
+      // Written by the editor of the template, which serves filter.
+      const filter = brewCardSource(
+        sets({ card_view: { compact: ['grind_weight'] } }),
+        false,
+      );
+      const stored = sets({
+        card_view: brewCardPatch(
+          setCardLevel(filter, 'brew_quantity', 'compact'),
+        ).card_view,
+      });
+      expect(stored.card_view?.compact).toEqual([
+        'grind_weight',
+        'brew_quantity',
+      ]);
+      const espresso = sets({ card_view: stored.card_view }, [
+        ...STANDARD,
+        'brew_beverage_quantity',
+      ]);
+      expect(brewLevelFields(espresso, 'compact', all, true).short).toEqual([
+        'grind_weight',
+        'quantity',
+      ]);
+      // An espresso writes the quantity back as stored.
+      const back = setCardLevel(
+        brewCardSource(espresso, true),
+        'brew_beverage_quantity',
+        'standard',
+      );
+      expect(brewCardPatch(back, true).card_view?.compact).toEqual([
+        'grind_weight',
+      ]);
+      const own = setCardLevel(
+        brewCardSource(
+          sets({ card_view: { compact: ['grind_weight'] } }, [
+            ...STANDARD,
+            'brew_beverage_quantity',
+          ]),
+          true,
+        ),
+        'brew_beverage_quantity',
+        'compact',
+      );
+      expect(brewCardPatch(own, true).card_view?.compact).toEqual([
+        'grind_weight',
+        'brew_quantity',
+      ]);
     });
 
     it('keeps the places of compact for a dose or quantity the brew lacks', () => {
@@ -626,6 +684,7 @@ describe('brew-card-rules', () => {
       const compact = sets({
         card_view: { compact: ['grind_weight', 'brew_quantity'] },
       });
+      // The rating stands in the head and counts not among the four.
       expect(brewLevelFields(compact, 'compact', all, false)).toEqual({
         short: ['grind_weight', 'quantity'],
         more: [
@@ -634,6 +693,8 @@ describe('brew-card-rules', () => {
           'brew_time',
           'grind_size',
           'brew_temperature',
+          'tds',
+          'ey',
         ],
       });
     });
@@ -791,20 +852,30 @@ describe('brew-card-rules', () => {
     const at = (text: string) => moment(text).unix();
 
     it('says today and yesterday by the day, not by 24 hours', () => {
-      expect(brewWhen(at('2026-12-06T08:14:00'), 'DD.MM.YYYY', t, now)).toEqual(
-        {
-          date: 'Heute',
-          time: '08:14',
-        },
-      );
       expect(
-        brewWhen(at('2026-12-05T23:59:00'), 'DD.MM.YYYY', t, now).date,
+        brewWhen(at('2026-12-06T08:14:00'), 'DD.MM.YYYY', t, 'de', now),
+      ).toEqual({
+        date: 'Heute',
+        time: '08:14',
+      });
+      expect(
+        brewWhen(at('2026-12-05T23:59:00'), 'DD.MM.YYYY', t, 'de', now).date,
       ).toBe('Gestern');
     });
 
     it('writes an older day in the format of the settings', () => {
-      expect(brewWhen(at('2026-12-04T17:05:00'), 'DD.MM.YYYY', t, now)).toEqual(
-        { date: '04.12.2026', time: '17:05' },
+      expect(
+        brewWhen(at('2026-12-04T17:05:00'), 'DD.MM.YYYY', t, 'de', now),
+      ).toEqual({ date: '04.12.2026', time: '17:05' });
+    });
+
+    it('writes the time as the language of the app writes it', () => {
+      const evening = at('2026-12-04T17:05:00');
+      expect(brewWhen(evening, 'MM/DD/YYYY', t, 'en', now).time).toMatch(
+        /^5:05\sPM$/,
+      );
+      expect(brewWhen(evening, 'DD.MM.YYYY', t, 'pt_BR', now).time).toBe(
+        '17:05',
       );
     });
   });

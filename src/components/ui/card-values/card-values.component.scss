@@ -24,7 +24,7 @@
 // (the recipe as a pair or as its parts). In a cell of a row, label and
 // value keep one line; what does not fit is measured and gets the full
 // width, where it wraps. A narrow card is 320 pt at 130 % text.
-@container (max-width: 15em) {
+@container (width < 15em) {
   :host(:not(.list)) .bq-card-value {
     &.hide-narrow {
       display: none;
@@ -42,7 +42,7 @@
   }
 }
 
-@container (min-width: 15em) and (max-width: 519.98px) {
+@container (15em <= width < 520px) {
   :host(:not(.list)) .bq-card-value {
     &.hide-two {
       display: none;
@@ -61,7 +61,7 @@
 }
 
 // A tablet, a phone turned sideways.
-@container (min-width: 520px) {
+@container (width >= 520px) {
   .bq-card-values {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

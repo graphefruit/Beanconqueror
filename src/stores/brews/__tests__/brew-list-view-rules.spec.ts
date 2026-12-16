@@ -1,11 +1,12 @@
 import { BREW_SORT_AFTER } from '../../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../../interfaces/brew/iBrewPageFilter';
-import { BrewListRow } from '../brew-list-rules';
+import { BrewListRow, filterAndSort, toListRows } from '../brew-list-rules';
 import {
   brewFilterCount,
   brewListRows,
   brewListView,
+  BrewRow,
   defaultBrewFilter,
   fromBrewFilterState,
   toBrewFilterState,
@@ -25,82 +26,104 @@ function filter(values: Partial<IBrewPageFilter> = {}): IBrewPageFilter {
   return { ...defaultBrewFilter(5), ...values };
 }
 
-/** A day as "YYYY-MM-DD" and its month, at noon UTC so no zone moves it. */
-const at = (date: string) => Date.parse(`${date}T12:00:00Z`) / 1000;
-const dayOf = (seconds: number) =>
-  new Date(seconds * 1000).toISOString().slice(0, 10);
-const monthOf = (seconds: number) => dayOf(seconds).slice(0, 7);
-
-function brewAt(key: string, date: unknown): BrewListRow {
-  return {
-    key,
-    uuid: key,
-    at: typeof date === 'string' ? at(date) : date,
-  } as BrewListRow;
+/** A stored brew made at noon of `date` ("2026-12-14"), or with `stamp` as stored. */
+function brewAt(
+  key: string,
+  date: string | undefined,
+  stamp?: unknown,
+): BrewListRow {
+  const stored = {
+    config: {
+      uuid: key,
+      unix_timestamp:
+        date === undefined
+          ? stamp
+          : new Date(`${date}T12:00:00`).getTime() / 1000,
+    },
+  };
+  return { ...toListRows([stored])[0], key };
 }
 
 describe('brew-list-view-rules', () => {
   describe('withDayHeads', () => {
-    const card = (item: BrewListRow) => ({
-      kind: 'card' as const,
-      key: item.key,
-      item,
-    });
+    /** Each row; the first card of a day with its heads in brackets. */
+    const shown = (rows: readonly BrewRow[]) =>
+      rows.map((one) => {
+        if (one.kind !== 'card') {
+          return one.key;
+        }
+        const heads = one.heads;
+        const month = heads?.month
+          ? `month${heads.month.first ? ' first' : ''}, `
+          : '';
+        return `${heads ? `[${month}day ${heads.count}] ` : ''}${one.key}${
+          one.timeOnly ? ' time' : ''
+        }`;
+      });
 
-    it('heads each day with its count and each change of month, the first month only read out', () => {
+    it('heads each day with its count and each change of month in the first card of the day, the first month only read out', () => {
       const rows = [
         brewAt('b1', '2026-12-14'),
         brewAt('b2', '2026-12-14'),
         brewAt('b3', '2026-12-13'),
         brewAt('b4', '2026-11-30'),
-      ].map(card);
-      const headed = withDayHeads(rows, true, dayOf, monthOf);
-      expect(
-        headed.map((one) =>
-          one.kind === 'card'
-            ? `${one.key}${one.timeOnly ? ' time' : ''}`
-            : one.kind === 'day'
-              ? `${one.key} ${one.count}`
-              : one.kind === 'month'
-                ? `${one.key}${one.first ? ' first' : ''}`
-                : one.key,
-        ),
-      ).toEqual([
-        'month-2026-12 first',
-        'day-2026-12-14 2',
-        'b1 time',
-        'b2 time',
-        'day-2026-12-13 1',
-        'b3 time',
-        'month-2026-11',
-        'day-2026-11-30 1',
-        'b4 time',
-      ]);
-    });
-
-    it('leaves the rows as they are when the list is not sorted by date', () => {
-      const rows = [brewAt('b1', '2026-12-14')].map(card);
-      expect(withDayHeads(rows, false, dayOf, monthOf)).toEqual(rows);
-    });
-
-    it('gives the archived hits of a search and a brew without a time no head', () => {
-      const rows = [
-        card(brewAt('b1', '2026-12-14')),
-        card(brewAt('old', null)),
-        { kind: 'archiveHead' as const, key: 'archive-head', count: 1 },
-        card(brewAt('a1', '2026-12-14')),
       ];
-      const headed = withDayHeads(rows, true, dayOf, monthOf);
-      expect(headed.map((one) => one.key)).toEqual([
-        'month-2026-12',
-        'day-2026-12-14',
-        'b1',
-        'old',
+      const headed = withDayHeads(rows);
+      expect(shown(headed)).toEqual([
+        '[month first, day 2] b1 time',
+        'b2 time',
+        '[day 1] b3 time',
+        '[month, day 1] b4 time',
+      ]);
+      expect(headed[0].heads?.at).toBe(rows[0].time);
+      // The list keeps one row per brew.
+      expect(headed.length).toBe(rows.length);
+    });
+
+    for (const order of [
+      BREW_SORT_ORDER.DESCENDING,
+      BREW_SORT_ORDER.ASCENDING,
+    ]) {
+      it(`gives every row its own key and each day one head with brews without a time, ${order}`, () => {
+        const sorted = filterAndSort(
+          [
+            brewAt('a1', '2026-12-14'),
+            brewAt('none', undefined, undefined),
+            brewAt('b', '2026-12-13'),
+            brewAt('text', undefined, 'gestern'),
+            brewAt('a2', '2026-12-14'),
+          ],
+          filter(),
+          { sort_after: BREW_SORT_AFTER.BREW_DATE, sort_order: order },
+          { beans: new Map(), mills: new Map(), preparations: new Map() },
+        );
+        const rows = withDayHeads(sorted);
+        const keys = rows.map((one) => one.key);
+        expect(new Set(keys).size).toBe(keys.length);
+        // Without a time: last, without a head, with their date.
+        expect(shown(rows).slice(-2)).toEqual(['none', 'text']);
+        expect(rows.filter((one) => one.heads).length).toBe(2);
+        expect(rows.find((one) => one.heads?.count === 2)).toBeDefined();
+      });
+    }
+
+    it('heads only the current brews, not the archived hits of a search', () => {
+      const view = brewListView(
+        {
+          open: [brewAt('b1', '2026-12-14')],
+          archive: [brewAt('a1', '2026-12-14')],
+        },
+        counts,
+        'ki',
+        'active',
+        true,
+      );
+      const rows = brewListRows(view, 'ki', 'active', true, false, true);
+      expect(shown(rows)).toEqual([
+        '[month first, day 1] b1 time',
         'archive-head',
         'a1',
       ]);
-      expect(headed[3]).toEqual(rows[1]);
-      expect(headed[5]).toEqual(rows[3]);
     });
   });
 

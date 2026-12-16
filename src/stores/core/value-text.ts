@@ -15,7 +15,7 @@ import {
   spokenFormats,
 } from '../preparations/preparation-card-rules';
 import { ratingDisplay } from '../settings/settings-view-rules';
-import { decimalSign, numberText } from './number-text';
+import { decimalSign, languageTag, numberText } from './number-text';
 import { pluralKey } from './plural-key';
 
 /**
@@ -413,4 +413,26 @@ export function restText(
     shown: t('VALUE_REST', params),
     spoken: t('VALUE_REST_SAID', params),
   };
+}
+
+/** "November 2026": the month of `at` (seconds) in the locale moment is set to. */
+export function monthText(at: number): string {
+  return moment.unix(at).format('MMMM YYYY');
+}
+
+const timeFormats = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * The time of day of `at` (seconds) as the app language writes it: "08:14",
+ * "8:14 AM". The app has no setting of its own for the time.
+ */
+export function timeText(at: number, language: string): string {
+  let format = timeFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(languageTag(language), {
+      timeStyle: 'short',
+    });
+    timeFormats.set(language, format);
+  }
+  return format.format(at * 1000);
 }

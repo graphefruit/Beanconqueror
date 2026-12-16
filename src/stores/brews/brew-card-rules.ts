@@ -14,6 +14,7 @@ import {
   changedPart,
 } from '../core/card-level-rules';
 import { DeepReadonly } from '../core/read-only';
+import { timeText } from '../core/value-text';
 import { lastUsedText } from '../mills/mill-card-rules';
 import { BrewOrderField } from './brew-field-order-rules';
 import {
@@ -217,6 +218,33 @@ export interface BrewCardSets {
   readonly card_view?: DeepReadonly<ICardView>;
 }
 
+/** The quantity of a brew and the other one, swapped for an espresso. */
+const QUANTITY_SWAP: Readonly<Partial<Record<string, CardParam>>> = {
+  brew_quantity: 'brew_beverage_quantity',
+  brew_beverage_quantity: 'brew_quantity',
+};
+
+/**
+ * The stored compact view names the quantity of the brew as
+ * `brew_quantity`, whatever kind of method wrote it: the template serves
+ * filter and espresso alike. An espresso reads and writes it as its
+ * beverage.
+ */
+function compactOfEspresso(
+  view: DeepReadonly<ICardView> | undefined,
+): DeepReadonly<ICardView> | undefined {
+  const compact: unknown = view?.compact;
+  return Array.isArray(compact)
+    ? {
+        ...view,
+        // Keys are text; anything else is no key of the card.
+        compact: compact
+          .filter((key): key is string => typeof key === 'string')
+          .map((key) => QUANTITY_SWAP[key] ?? key),
+      }
+    : view;
+}
+
 /**
  * What the views of a brew card are worked out from: the card switches are
  * standard, `card_view` the rest. A value whose field is out of the form
@@ -231,7 +259,7 @@ export function brewCardSource(
     placed: [],
     standard: (param) =>
       switchedOn(sets.visible_list_view_parameters ?? {}, param),
-    view: sets.card_view,
+    view: espresso ? compactOfEspresso(sets.card_view) : sets.card_view,
     // Compact as delivered is the recipe in one line: dose → quantity.
     compactDefault: [
       'grind_weight',
@@ -301,7 +329,11 @@ function levelFields(
       const field = fieldOf(param, espresso);
       return field !== undefined && test(field);
     };
-  const keys = cardLevelKeys(source, level, byParam(shows), byParam(held));
+  const keys = cardLevelKeys(source, level, byParam(shows), {
+    held: byParam(held),
+    // The rating of an open card stands in its head, not among its values.
+    free: (param) => param === 'rating',
+  });
   const groups = [keys.short, keys.more].map((group) =>
     fieldsOf(group, espresso),
   );
@@ -391,13 +423,22 @@ export interface BrewCardPatch {
   card_view?: ICardView<CardParam>;
 }
 
-/** `change` as the fields of the method or the template it changes. */
+/**
+ * `change` as the fields of the method or the template it changes; of an
+ * espresso its compact view names the quantity as stored (see
+ * `compactOfEspresso`).
+ */
 export function brewCardPatch(
   change: CardLevelChange<CardParam>,
+  espresso = false,
 ): BrewCardPatch {
+  const view =
+    espresso && change.view.compact
+      ? (compactOfEspresso(change.view) as ICardView<CardParam>)
+      : change.view;
   return {
     ...changedPart('visible_list_view_parameters', change.standard),
-    ...changedPart('card_view', change.view),
+    ...changedPart('card_view', view),
   };
 }
 
@@ -497,16 +538,18 @@ export function brewCardParamLabel(
 
 /**
  * When a brew was made, for the line under its name: "Today", "Yesterday"
- * or the date in the format of the settings, and the time.
+ * or the date in the format of the settings, and the time as the app
+ * language writes it.
  */
 export function brewWhen(
   at: number,
   dateFormat: string,
   t: (key: string) => string,
+  language: string,
   now: moment.Moment = moment(),
 ): { date: string; time: string } {
   return {
     date: lastUsedText(at, dateFormat, t, now) ?? '',
-    time: moment.unix(at).format('HH:mm'),
+    time: timeText(at, language),
   };
 }

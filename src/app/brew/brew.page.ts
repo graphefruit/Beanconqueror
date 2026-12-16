@@ -58,6 +58,7 @@ import { brewCardsShownWith, BrewOfRowPipe } from '../../pipes/brew/brewOfRow';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
+import { DayClock } from '../../services/clock/day-clock';
 import { appLanguage, appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
@@ -87,7 +88,6 @@ import {
   fromBrewFilterState,
   ratingNarrows,
   toBrewFilterState,
-  withDayHeads,
   withSuggestion,
 } from '../../stores/brews/brew-list-view-rules';
 import { BrewListStore } from '../../stores/brews/brew-list.store';
@@ -113,24 +113,17 @@ import { BrewMenu } from './brew-menu';
 type Row = BrewRow;
 type BrewState = (typeof BREW_STATES)[number];
 
-/** The height of a closed card in each view, before it is measured. */
+/** The height of a closed card in each view, before it is measured (390 pt). */
 const BREW_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
-  compact: 120,
-  standard: 180,
-  detailed: 260,
+  compact: 100,
+  standard: 200,
+  detailed: 300,
 };
 
-// The day and the month of a brew on this device, as keys. A Date, not
-// moment: the list asks this of every brew, up to 30,000, on each search.
-function dayOf(at: number): string {
-  const day = new Date(at * 1000);
-  return `${monthOf(at)}-${day.getDate()}`;
-}
-
-function monthOf(at: number): string {
-  const day = new Date(at * 1000);
-  return `${day.getFullYear()}-${day.getMonth() + 1}`;
-}
+/** The heights of the heads of a day and a month, and of the other rows. */
+const DAY_HEAD_ESTIMATE = 43;
+const MONTH_HEAD_ESTIMATE = 46;
+const ROW_ESTIMATE = 56;
 
 /** The count of a narrowed list is said once typing pauses. */
 const STATUS_PAUSE_MS = 600;
@@ -269,10 +262,21 @@ export class BrewPage {
     link: { label: 'CARD_LEVEL_EDIT', hint: 'CARD_LEVEL_EDIT_BREWS' },
     url: CARD_VIEWS_LINK,
   });
-  /** The height of a card before it is measured, by the view. */
-  public readonly estimate = computed(
-    () => BREW_CARD_ESTIMATE[this.cardLevel.level()],
-  );
+  /** The height of a row before it is measured: a card by the view, with its heads. */
+  public readonly estimate = computed(() => {
+    const card = BREW_CARD_ESTIMATE[this.cardLevel.level()];
+    return (row: Row): number => {
+      if (row.kind !== 'card') {
+        return ROW_ESTIMATE;
+      }
+      const heads = row.heads;
+      if (!heads) {
+        return card;
+      }
+      const month = heads.month && !heads.month.first ? MONTH_HEAD_ESTIMATE : 0;
+      return card + DAY_HEAD_ESTIMATE + month;
+    };
+  });
 
   public readonly query = signal('');
   /** A search through 30,000 brews takes about 160 ms: not on every keystroke. */
@@ -324,21 +328,17 @@ export class BrewPage {
     () => sortEntry(this.sort().sort_after)[0] === BREW_SORT_AFTER.BREW_DATE,
   );
   public readonly rows = computed(() =>
-    withDayHeads(
-      brewListRows(
-        this.view(),
-        this.query(),
-        this.shownState(),
-        this.archive(),
-        this.filters() > 0,
-      ),
+    brewListRows(
+      this.view(),
+      this.query(),
+      this.shownState(),
+      this.archive(),
+      this.filters() > 0,
       this.byDate(),
-      dayOf,
-      monthOf,
     ),
   );
-  /** Today, for "Today" and "Yesterday" in the heads; new on each visit. */
-  public readonly today = signal(Date.now());
+  /** Now, for "Today" and "Yesterday" in the heads, as the cards read it. */
+  public readonly today = inject(DayClock).now;
 
   /** No search and no sort without a brew. */
   public readonly searchable = computed(() => this.brewList.rows().length > 0);
@@ -502,11 +502,6 @@ export class BrewPage {
           this.bringOnScreen(change.uuid);
         }
       });
-  }
-
-  /** "Today" in the heads of the days moves on with each visit of the list. */
-  public ionViewWillEnter(): void {
-    this.today.set(Date.now());
   }
 
   private foundIn(segment: BrewSegment): Signal<readonly BrewListRow[]> {

@@ -13,6 +13,7 @@ import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { IBrew } from '../../../../interfaces/brew/iBrew';
 import { BrewBeanNames } from '../../../../services/brewBeanNames/brew-bean-names';
+import { DayClock } from '../../../../services/clock/day-clock';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIMillStorage } from '../../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
@@ -55,7 +56,9 @@ describe('BrewCardComponent', () => {
     (UISettingsStorage as unknown as Statics).instance = {
       getSettings: () => settings(),
     };
-    return Object.assign(new Brew(), {
+    const brew = new Brew();
+    brew.config.unix_timestamp = new Date(2026, 11, 14, 8, 14).getTime() / 1000;
+    return Object.assign(brew, {
       bean: 'bean-1',
       method_of_preparation: 'prep-1',
       mill: 'mill-1',
@@ -109,12 +112,12 @@ describe('BrewCardComponent', () => {
 
   /** The line of compact below the title, as shown. */
   function line(): string | undefined {
-    const flow = element().querySelector('.flow');
+    const flow = element().querySelector('app-brew-line');
     return flow ? shown(flow) : undefined;
   }
 
   function rating(): Element | null {
-    return element().querySelector('.marks .rating');
+    return element().querySelector('.marks app-brew-rating');
   }
 
   function heart(): HTMLButtonElement {
@@ -138,7 +141,18 @@ describe('BrewCardComponent', () => {
         },
         {
           provide: BrewBeanNames,
-          useValue: { view: () => ({ sharesText: shares }) },
+          useValue: {
+            view: (brew: Brew) => ({
+              name: brew.getBean().name,
+              sharesText: shares,
+            }),
+            textsOf: () => ({}),
+          },
+        },
+        // 14 December 2026, 20:00: the brews of the tests are of today.
+        {
+          provide: DayClock,
+          useValue: { now: signal(new Date(2026, 11, 14, 20).getTime()) },
         },
       ],
     });
@@ -225,15 +239,15 @@ describe('BrewCardComponent', () => {
     expect(values.closest('[aria-hidden="true"]')).toBeNull();
     const recipe = values.querySelector('[data-key="recipe"]');
     expect(recipe.querySelector('dt .visually-hidden').textContent).toBe(
-      'Dosis und Menge',
+      'Dosis und Wassermenge',
     );
     expect(recipe.querySelector('dd .visually-hidden').textContent).toBe(
-      'Dosis 15 g, Wassermenge 250 g'.replace(/ g/g, '\u00a0g'),
+      '15\u00a0g und 250\u00a0g',
     );
     expect(
       values.querySelector('[data-key="ratio_time"] dd .visually-hidden')
         .textContent,
-    ).toBe('Brühverhältnis 1 zu 16,7, Brühzeit 3 Minuten 10 Sekunden');
+    ).toBe('1 zu 16,7 und 3 Minuten 10 Sekunden');
   });
 
   it('shows only the time under the head of its day', () => {
@@ -490,16 +504,18 @@ describe('BrewCardComponent', () => {
       expect(rating()).toBeNull();
       // The line belongs to the name of the card.
       expect(
-        element().querySelector('button.head .flow .visually-hidden')
+        element().querySelector('button.head app-brew-line .visually-hidden')
           .textContent,
       ).toBe(', Dosis 15\u00a0g, Wassermenge 250\u00a0g');
 
       render(makeBrew(), true, 'compact');
       expect(shown(rating())).toBe('★ 4,5');
+      // Four values besides the rating in the head.
       expect(labels('[bqExtra] .bq-card-value')).toEqual([
         'Verhältnis · Zeit',
         'Mahlgrad',
         'Brühtemperatur',
+        'Mühle',
       ]);
     });
 

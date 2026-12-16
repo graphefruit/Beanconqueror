@@ -62,7 +62,11 @@ function items(count: number, height = 100): Item[] {
         }
         <ng-template [appVirtualRow]="items()" let-item>
           @if (item.head) {
-            <h3 [id]="item.id" [style.height.px]="item.height">
+            <h3
+              [id]="item.id"
+              style="margin: 0"
+              [style.height.px]="item.height"
+            >
               {{ item.id }}
             </h3>
           } @else {
@@ -92,7 +96,7 @@ function items(count: number, height = 100): Item[] {
 })
 class HostComponent {
   public readonly items = signal(items(100));
-  public readonly estimate = signal(100);
+  public readonly estimate = signal<number | ((item: Item) => number)>(100);
   public readonly clearOfAddButton = signal(true);
   public readonly contentAbove = signal(false);
   public ends = 0;
@@ -209,6 +213,20 @@ describe('VirtualListComponent', () => {
     expect(top('item-0')).toBe(0);
     // The list ends with room for the add button.
     expect(scroller().scrollHeight).toBe(100 * 100 + 56 + 2 * 16);
+  });
+
+  it('estimates a row not yet measured by its item', async () => {
+    // Rows of 40 and of 100: the heads of days and the cards of a list.
+    host.items.set(
+      items(100).map((item, index) =>
+        index % 2 === 0 ? { ...item, height: 40, head: true } : item,
+      ),
+    );
+    host.estimate.set((item) => (item.head ? 40 : 100));
+    await settle();
+
+    // Measured or not, the list is as high as its rows.
+    expect(scroller().scrollHeight).toBe(50 * 40 + 50 * 100 + 56 + 2 * 16);
   });
 
   it('tells when the last row is rendered, to load more', async () => {

@@ -88,7 +88,7 @@
   },
   "e2e/brew-card-actions.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 3
+      "count": 2
     }
   },
   "e2e/brew-cut.spec.ts": {

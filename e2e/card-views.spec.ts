@@ -180,12 +180,15 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
     .focus();
   await page.keyboard.press('Enter');
   await expect(head).toBeFocused();
-  const moved = '3 values moved to Detailed';
+  // Dose and beverage are the compact view as delivered: standard holds
+  // the rating and one more value.
+  const moved = '2 values moved to Detailed';
   await expect(toast(page, moved)).toBeVisible();
-  await expect(row(page, 'Detailed', 'Dose')).toBeVisible();
-  await expect(row(page, 'Standard', 'Dose')).toHaveCount(0);
+  await expect(row(page, 'Detailed', 'Rating')).toBeVisible();
+  await expect(row(page, 'Standard', 'Rating')).toHaveCount(0);
+  await expect(row(page, 'Compact', 'Dose')).toBeVisible();
   await toastButton(page, moved, 'Undo').click();
-  await expect(row(page, 'Standard', 'Dose')).toBeVisible();
+  await expect(row(page, 'Standard', 'Rating')).toBeVisible();
   await expect(head).toBeFocused();
 
   // Stored: opened again, the method has its own fields and its views.
@@ -195,5 +198,6 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
   );
   await openMethod(page, ESPRESSO);
   await expect(row(page, 'Detailed', 'Brew time')).toBeVisible();
-  await expect(row(page, 'Standard', 'Dose')).toBeVisible();
+  await expect(row(page, 'Standard', 'Rating')).toBeVisible();
+  await expect(row(page, 'Compact', 'Dose')).toBeVisible();
 });

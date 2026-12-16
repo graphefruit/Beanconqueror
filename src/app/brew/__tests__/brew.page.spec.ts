@@ -202,12 +202,8 @@ describe('BrewPage', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
-  /** The cards and rows of the list, by their keys, without the heads of days. */
-  const keys = (shown: BrewPage) =>
-    shown
-      .rows()
-      .filter((row) => row.kind !== 'day' && row.kind !== 'month')
-      .map((row) => row.key);
+  /** The cards and rows of the list, by their keys. */
+  const keys = (shown: BrewPage) => shown.rows().map((row) => row.key);
 
   function setFilter(values: Partial<ISettings['brew_filter']['OPEN']>): void {
     const filter = { ...settings().brew_filter.OPEN, ...values };
@@ -247,19 +243,20 @@ describe('BrewPage', () => {
       storedBrew('d', dec14 - 14 * day),
     ]);
     const rows = shown.rows();
-    expect(rows.map((row) => row.kind)).toEqual([
-      'month',
-      'day',
-      'card',
-      'card',
-      'day',
-      'card',
-      'month',
-      'day',
-      'card',
+    // The heads stand in the first card of each day: one row per brew.
+    expect(keys(shown)).toEqual(['a', 'b', 'c', 'd']);
+    expect(
+      rows.map((row) =>
+        row.kind === 'card'
+          ? [row.timeOnly, row.heads?.count, !!row.heads?.month]
+          : [],
+      ),
+    ).toEqual([
+      [true, 2, true],
+      [true, undefined, false],
+      [true, 1, false],
+      [true, 1, true],
     ]);
-    expect(rows[1]).toEqual(jasmine.objectContaining({ count: 2 }));
-    expect(rows[2]).toEqual(jasmine.objectContaining({ timeOnly: true }));
 
     settings.set({
       ...settings(),
@@ -271,7 +268,9 @@ describe('BrewPage', () => {
         },
       },
     });
-    expect(shown.rows().every((row) => row.kind === 'card')).toBeTrue();
+    expect(
+      shown.rows().every((row) => row.kind === 'card' && !row.heads),
+    ).toBeTrue();
   });
 
   it('shows the archive, which counts as a filter', () => {
@@ -613,7 +612,12 @@ describe('BrewPage', () => {
       expect(shown.cardLevel.level()).toBe('compact');
       // The cards are lower: the list measures them anew.
       expect(measure).toHaveBeenCalled();
-      expect(shown.estimate()).toBeLessThan(180);
+      const [first] = shown.rows();
+      // A card of compact with the heads of its day and month above it.
+      expect(shown.estimate()(first)).toBe(100 + 43);
+      expect(
+        shown.estimate()({ kind: 'archiveRow', key: 'archive-row', count: 1 }),
+      ).toBe(56);
       expect(shown.cardLevel.label()).toBe('Ansicht: Kompakt');
     });
 

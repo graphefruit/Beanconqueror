@@ -8,6 +8,10 @@ import {
 } from '@angular/core';
 
 import {
+  BrewLineComponent,
+  BrewRatingComponent,
+} from '../../../app/brew/brew-card/brew-card-head';
+import {
   brewCardText,
   brewCardValue,
   brewCardView,
@@ -76,8 +80,9 @@ interface PreviewCard {
 @Component({
   selector: 'app-brew-card-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: '../../../app/brew/brew-card/brew-card.component.scss',
   imports: [
+    BrewLineComponent,
+    BrewRatingComponent,
     CardPreviewComponent,
     CardValuesComponent,
     ListRowComponent,
@@ -109,25 +114,10 @@ interface PreviewCard {
           [image]="card().picture.image"
         />
         @if (view().rating; as rating) {
-          <span bqMarks class="rating"
-            ><span aria-hidden="true">{{ rating.shown }}</span
-            ><span class="visually-hidden"
-              >{{ rating.label }} {{ rating.spoken }}</span
-            ></span
-          >
+          <app-brew-rating bqMarks [rating]="rating" />
         }
         @if (view().line; as line) {
-          <span bqLine class="flow"
-            ><span aria-hidden="true">
-              @for (piece of line.pieces; track $index; let last = $last) {
-                <!-- prettier-ignore -->
-                <span class="piece">@for (part of piece.parts; track $index; let first = $first) {@if (!first) {<span class="joint"> → </span>}@if (part.figure; as figure) {<span class="number">{{ figure.number }}</span>@if (figure.unit) {&#160;<span class="unit">{{ figure.unit }}</span>}} @else {<span class="number">{{ part.shown }}</span>}}<span class="word">&#160;{{ piece.word }}</span></span>
-                @if (!last) {
-                  <span class="joint"> · </span>
-                }
-              }</span
-            ><span class="visually-hidden">, {{ line.spoken }}</span></span
-          >
+          <app-brew-line bqLine [line]="line" />
         }
         @if (view().cells.length > 0) {
           <app-card-values bqValues [values]="view().cells" />

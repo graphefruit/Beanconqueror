@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { LongPressDirective } from '../../../../directive/long-press.directive';
 import { ListRowComponent, SublineGroup } from '../list-row.component';
 
@@ -521,19 +522,27 @@ describe('ListRowComponent', () => {
       expect(getComputedStyle(title()).overflowWrap).toBe('normal');
     });
 
-    it('drops the picture at large text and gives the title two lines', async () => {
+    it('drops the picture at 200 % text, whatever the width, and gives the title two lines', async () => {
       const line = title().getBoundingClientRect().height;
-      // 320 pt at 130 % text still shows the picture and one line.
-      await width(190);
-      expect(getComputedStyle(root().querySelector('.lead')).display).not.toBe(
-        'none',
-      );
-      expect(title().getBoundingClientRect().height).toBeCloseTo(line, 0);
+      const lead = () =>
+        getComputedStyle(root().querySelector('.lead')).display;
+      // Narrow at normal text: still the picture and one line.
       await width(160);
-      expect(getComputedStyle(root().querySelector('.lead')).display).toBe(
-        'none',
-      );
-      expect(title().getBoundingClientRect().height).toBeCloseTo(2 * line, 0);
+      expect(lead()).not.toBe('none');
+      expect(title().getBoundingClientRect().height).toBeCloseTo(line, 0);
+      try {
+        document.documentElement.style.fontSize = '200%';
+        refreshTextScale(document);
+        await width(358);
+        expect(lead()).toBe('none');
+        expect(root().querySelector('app-list-row').classList).toContain(
+          'large-text',
+        );
+        expect(title().getBoundingClientRect().height).toBeCloseTo(4 * line, 0);
+      } finally {
+        document.documentElement.style.fontSize = '';
+        refreshTextScale(document);
+      }
     });
   });
 });

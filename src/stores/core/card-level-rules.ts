@@ -125,18 +125,28 @@ export function cardOrder<K extends string>(source: CardLevelSource<K>): K[] {
   ];
 }
 
+/** How a card shows the values of its views beyond what it lets through. */
+export interface CardLevelShow<K extends string> {
+  /**
+   * Keeps its place closed without passing `shown`, so that a card can mark
+   * it as missing; open, only values that pass `shown` follow.
+   */
+  readonly held?: (key: K) => boolean;
+  /** Shown elsewhere on an open card (the rating in its head): not counted. */
+  readonly free?: (key: K) => boolean;
+}
+
 /**
  * The values a card in `level` shows that `shown` lets through (in the form,
  * with a value): closed at most the limit of the view; open first those over
- * the limit, then those of the next view, together at most `CARD_MORE`.
- * A value `held` keeps its place closed without passing `shown`, so that a
- * card can mark it as missing; open, only values that pass `shown` follow.
+ * the limit, then those of the next view, together at most `CARD_MORE`
+ * besides those `free`.
  */
 export function cardLevelKeys<K extends string>(
   source: CardLevelSource<K>,
   level: CardLevel,
   shown: (key: K) => boolean,
-  held: (key: K) => boolean = () => false,
+  { held = () => false, free = () => false }: CardLevelShow<K> = {},
 ): { short: K[]; more: K[] } {
   const groups = cardGroups(source);
   const order = cardOrder(source);
@@ -150,13 +160,11 @@ export function cardLevelKeys<K extends string>(
   const added = next
     ? upTo(next, shown).filter((key) => !own.includes(key))
     : [];
-  return {
-    short,
-    more: [...own.slice(short.length).filter(shown), ...added].slice(
-      0,
-      CARD_MORE,
-    ),
-  };
+  let counted = 0;
+  const more = [...own.slice(short.length).filter(shown), ...added].filter(
+    (key) => free(key) || counted++ < CARD_MORE,
+  );
+  return { short, more };
 }
 
 /** The groups of the editor with their values, counts and limits. */

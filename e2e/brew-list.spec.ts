@@ -11,6 +11,8 @@ import {
   brewCardOf,
   brewCards,
   brewList,
+  brewRow,
+  BREWS,
   brewSearch,
   brewSorts,
   brewUuidOf,
@@ -235,10 +237,10 @@ test('sorted by date the list heads each day with its count, the cards with thei
   // The card names itself short: name, when, with what; its sub line shows
   // only the time under the head of its day.
   await expect(brewCardHead(card)).toHaveAccessibleName(
-    /^Alpha Filter ?, Yesterday, \d\d:\d\d, V60$/,
+    /^Alpha Filter ?, Yesterday, \d{1,2}:\d\d\W[AP]M, V60$/,
   );
   expect(await cardSubline(card)).toEqual([
-    expect.stringMatching(/^\d\d:\d\d$/),
+    expect.stringMatching(/^\d{1,2}:\d\d\W[AP]M$/),
     'V60',
   ]);
   // The values follow the button as a list of terms and their values.
@@ -286,9 +288,9 @@ test('"…" and a long press open the sheet of the brew, named with its date', a
   const dialog = page.getByRole('dialog', { name: 'Gamma Blend' });
   await expect(dialog).toBeVisible();
   // The line below the title shows date and time; the dialog is described by it.
-  await expect(dialog).toHaveAccessibleDescription(/ · \d\d:\d\d$/);
+  await expect(dialog).toHaveAccessibleDescription(/ · \d{1,2}:\d\d\W[AP]M$/);
   const sheet = sheetWithHeading(page, 'Gamma Blend');
-  await expect(sheet.getByText(/^\d\d:\d\d$/)).toBeVisible();
+  await expect(sheet.getByText(/^\d{1,2}:\d\d\W[AP]M$/)).toBeVisible();
   await expect(sheet.getByRole('menuitem')).toHaveText([
     'Details',
     'Edit',
@@ -460,4 +462,29 @@ test('a deleted brew passes the focus on to the brew at its place', async ({
   // The head of the next day may lie between the two cards.
   await deleteBrew(page, uuids[0]!);
   await expect.poll(() => focusedCard(page)).toBe(uuids[1]);
+});
+
+test('a deleted brew at the end of its day passes the focus over the head of the next day @date', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 2000 });
+  const data = createBrewListDataSet();
+  // "Äthiopien Natural" and "Gamma Blend" on the same day, the blend later
+  // that day; the next brews a day after.
+  const best = data.BREWS.find((brew) => brew.config.uuid === BREWS.best)!;
+  const blend = data.BREWS.find((brew) => brew.config.uuid === BREWS.blend)!;
+  blend.config = {
+    ...blend.config,
+    unix_timestamp: best.config.unix_timestamp - 3600,
+  };
+  await startWithBrews(page, data);
+  const order = await shownBrews(page);
+  const next = order[order.indexOf('blend') + 1] as BrewName;
+  // The next brew is of another day: its row starts with the head of its day.
+  await expect(
+    brewRow(page, next).getByRole('heading', { level: 3 }),
+  ).toHaveCount(1);
+
+  await deleteBrew(page, BREWS.blend);
+  await expect.poll(() => focusedCard(page)).toBe(BREWS[next]);
 });

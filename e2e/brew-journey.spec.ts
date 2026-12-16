@@ -69,10 +69,9 @@ test('a new brew shows its entered values in the list and in the details', async
   // water as one value, ratio and time as one, the grind setting.
   const newest = brewCards(page).first();
   await expect(newest).toContainText('Rating 3 of 5');
-  await expect(newest).toContainText('Dose 15.5 g, Amount of water 250 g');
-  await expect(newest).toContainText(
-    'Brew ratio 1 to 16.1, Brew time not recorded',
-  );
+  await expect(newest).toContainText('Dose and Amount of water');
+  await expect(newest).toContainText('15.5 g and 250 g');
+  await expect(newest).toContainText('1 to 16.1 and not recorded');
   await expect(
     newest.getByRole('definition').filter({ hasText: '14 clicks' }),
   ).toBeVisible();
@@ -132,10 +131,8 @@ test('editing a brew opens it with its values and saves the change', async ({
 
   await expect(toast(page, 'Brew has been edited')).toBeVisible();
   await expect(brewCards(page)).toHaveCount(1);
-  await expect(brewList(page)).toContainText(
-    'Dose 20 g, Amount of water 300 g',
-  );
-  await expect(brewList(page)).toContainText('Brew ratio 1 to 15.0');
+  await expect(brewList(page)).toContainText('20 g and 300 g');
+  await expect(brewList(page)).toContainText('1 to 15.0');
 });
 
 test('repeating a brew opens a new brew pre-filled from it', async ({
@@ -155,7 +152,7 @@ test('repeating a brew opens a new brew pre-filled from it', async ({
   await expect(brewCards(page)).toHaveCount(2);
   await expect(
     brewCards(page).filter({
-      hasText: 'Dose 18 g, Amount of water 300 g',
+      hasText: '18 g and 300 g',
     }),
   ).toHaveCount(2);
 });
@@ -229,9 +226,7 @@ test('leaving an edited brew asks first', async ({ page }) => {
   await expect(question).toContainText(DISCARD_QUESTION);
   await question.getByRole('button', { name: 'Yes' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(brewList(page)).toContainText(
-    'Dose 18 g, Amount of water 300 g',
-  );
+  await expect(brewList(page)).toContainText('18 g and 300 g');
 });
 
 test('deleting a brew asks first and removes it', async ({ page }) => {
